@@ -8349,6 +8349,45 @@ class NegationSelectorDiscriminationTests(unittest.TestCase):
         self.assertNotIn((residual, "inheritance-target"), reported)
         self.assertEqual(1, reported.get((inheritance, "inheritance-target")))
 
+    def test_inheritance_union_counts_a_mapping_target_naming_no_component(self) -> None:
+        """A dangling `#/components/schemas/<name>` target is still a variant.
+
+        `inheritance_discriminated_union` of `src/ir.rs` builds the union when a
+        mapping entry names no component (the certified pair wraps an unknown
+        `value`: `union-modelling/inheritance-dangling-target`), so the census
+        counts that base. A target dangling in any other spelling — a deeper
+        pointer, or a bare name — still unresolvable, keeps it out.
+        """
+        inheritance = "schema.properties>schema.allOf:annotated-ref&schema.allOf>schema.$ref~>schema.discriminator:inheritance-union"
+        cat = {
+            "type": "object",
+            "required": ["kind"],
+            "properties": {"kind": {"type": "string", "enum": ["cat"]}},
+        }
+
+        def document(dangling: str) -> dict[str, Any]:
+            return {
+                "Root": {"properties": {"p": {"allOf": ANNOTATED}}},
+                "Target": {
+                    "discriminator": {
+                        "propertyName": "kind",
+                        "mapping": {"cat": "#/components/schemas/Cat", "dial": dangling},
+                    }
+                },
+                "Cat": cat,
+            }
+
+        reported = self.censused(
+            {
+                "dangling-component": document("#/components/schemas/Dial"),
+                "dangling-deeper-pointer": document("#/components/schemas/Dial/properties/kind"),
+                "dangling-bare-name": document("Dial"),
+            }
+        )
+        self.assertEqual(1, reported.get((inheritance, "dangling-component")))
+        self.assertNotIn((inheritance, "dangling-deeper-pointer"), reported)
+        self.assertNotIn((inheritance, "dangling-bare-name"), reported)
+
     def test_property_residual_counts_closed_objects_without_properties(self) -> None:
         residual = "schema.properties>!schema.anyOf&!schema.const:string-valued&!schema.enum:string-valued&!schema.oneOf&!schema.properties:non-empty&!schema.type:primary=array"
         reported = self.censused(

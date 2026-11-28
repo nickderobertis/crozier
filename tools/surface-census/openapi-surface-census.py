@@ -3119,6 +3119,13 @@ PORT_PINS = (
         "that GET bodies are still excluded from the union-member refusal reading",
         "f241ea1396dee606",
     ),
+    PortPin(
+        "inheritance_discriminated_union",
+        "inheritance_union",
+        "src/ir.rs::inheritance_discriminated_union",
+        "that a discriminator base with a non-empty mapping, its targets resolving or naming no component, is still the inheritance union",
+        "0dbc615109225ff2",
+    ),
 )
 
 
