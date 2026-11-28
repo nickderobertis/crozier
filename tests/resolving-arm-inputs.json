@@ -12637,6 +12637,12 @@
      "arms": [
       "nested_array_element:2"
      ]
+    },
+    "du-nested-inheritance-dangling-mapping": {
+     "form": "a mapping whose target names no component of this document, which the certified pair still reads as a variant wrapping an unknown `value` (the `union-modelling/inheritance-dangling-target` measurement)",
+     "arms": [
+      "nested_array_element:2"
+     ]
     }
    },
    "near": {
@@ -12649,13 +12655,6 @@
     },
     "du-nested-inheritance-empty-mapping": {
      "part": "schema.discriminator:inheritance-union: a discriminator with no mapping, so there is no variant list to read",
-     "arms": [],
-     "entered": {
-      "declaration": "Object(MatrixItemItem)"
-     }
-    },
-    "du-nested-inheritance-dangling-mapping": {
-     "part": "schema.discriminator:inheritance-union: a mapping whose target names no component of this document",
      "arms": [],
      "entered": {
       "declaration": "Object(MatrixItemItem)"
@@ -13458,18 +13457,17 @@
      "arms": [
       "nested_array_element:2"
      ]
+    },
+    "du-nested-inheritance-dangling-mapping": {
+     "form": "a mapping whose target names no component of this document, which the certified pair still reads as a variant wrapping an unknown `value` (the `union-modelling/inheritance-dangling-target` measurement)",
+     "arms": [
+      "nested_array_element:2"
+     ]
     }
    },
    "near": {
     "du-nested-inheritance-empty-mapping": {
      "part": "a discriminator with no mapping",
-     "arms": [],
-     "entered": {
-      "declaration": "Object(MatrixItemItem)"
-     }
-    },
-    "du-nested-inheritance-dangling-mapping": {
-     "part": "a mapping whose target names no component of this document",
      "arms": [],
      "entered": {
       "declaration": "Object(MatrixItemItem)"

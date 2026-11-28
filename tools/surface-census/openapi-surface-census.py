@@ -1829,7 +1829,8 @@ PREDICATES = {
         "discriminated union — OpenAPI's other polymorphism spelling, which "
         "`inheritance_discriminated_union` of `src/ir.rs` reads: a `discriminator` "
         "with a non-empty `propertyName` and a non-empty `mapping` every entry of "
-        "which resolves, on a schema declaring no `oneOf` and no `anyOf` of its "
+        "which resolves or names no component of the document, on a schema "
+        "declaring no `oneOf` and no `anyOf` of its "
         "own. It is the arm `discriminated_union` delegates to before it looks at "
         "a union head at all"
     ),
@@ -2039,7 +2040,7 @@ CONJUNCTIONS = {
     "schema.properties>schema.allOf:annotated-ref&schema.allOf>schema.$ref~>schema.const:string-valued": "one per Schema Object one of whose properties is an annotated `$ref` whose target declares a string-valued `const`",
     "schema.properties>schema.allOf:annotated-ref&schema.allOf>schema.$ref~>schema.oneOf": "one per Schema Object one of whose properties is an annotated `$ref` whose target declares `oneOf`",
     "schema.properties>schema.allOf:annotated-ref&schema.allOf>schema.$ref~>schema.anyOf": "one per Schema Object one of whose properties is an annotated `$ref` whose target declares `anyOf`",
-    "schema.properties>schema.allOf:annotated-ref&schema.allOf>schema.$ref~>schema.discriminator:inheritance-union": "one per Schema Object one of whose properties is an annotated `$ref` whose target is the base of an inheritance-style discriminated union, declaring a resolving `discriminator` mapping and no composition of its own",
+    "schema.properties>schema.allOf:annotated-ref&schema.allOf>schema.$ref~>schema.discriminator:inheritance-union": "one per Schema Object one of whose properties is an annotated `$ref` whose target is the base of an inheritance-style discriminated union, declaring a `discriminator` mapping every entry of which resolves or names no component, and no composition of its own",
     "schema.properties>schema.allOf:annotated-ref&schema.allOf>schema.$ref~>schema.properties:non-empty": "one per Schema Object one of whose properties is an annotated `$ref` whose target declares a non-empty `properties` map",
     "schema.properties>schema.allOf:annotated-ref&schema.allOf>schema.$ref~>schema.allOf": "one per Schema Object one of whose properties is an annotated `$ref` whose target declares `allOf`",
     "schema.properties>schema.allOf:annotated-ref&schema.allOf>schema.$ref~>schema.additionalProperties=false": "one per Schema Object one of whose properties is an annotated `$ref` whose target declares `additionalProperties: false`",
@@ -2047,7 +2048,7 @@ CONJUNCTIONS = {
     "schema.anyOf>schema.type:primary=array&schema.items>schema.allOf:annotated-ref&schema.allOf>schema.$ref:resolves-to-component": "one per Schema Object one of whose `anyOf` members declares `array` as its primary type over `items` that are an annotated `$ref` resolving to a component of this document",
     "schema.items>schema.oneOf:discriminated-union": "one per Schema Object whose `items` value is a union `discriminated_union` of `src/ir.rs` builds from its `oneOf`",
     "schema.items>schema.anyOf:discriminated-union": "one per Schema Object whose `items` value is such a union built from its `anyOf`, written where no `oneOf` is",
-    "schema.items>schema.discriminator:inheritance-union": "one per Schema Object whose `items` value is the base of an inheritance-style discriminated union, declaring a resolving `discriminator` mapping and no composition of its own",
+    "schema.items>schema.discriminator:inheritance-union": "one per Schema Object whose `items` value is the base of an inheritance-style discriminated union, declaring a `discriminator` mapping every entry of which resolves or names no component, and no composition of its own",
     "schema.oneOf>schema.type:primary=array&schema.items>schema.oneOf:discriminated-union": "one per Schema Object one of whose `oneOf` members declares `array` as its primary type over `items` that are a union `discriminated_union` builds from their `oneOf`",
     "schema.oneOf>schema.type:primary=array&schema.items>schema.anyOf:discriminated-union": "one per Schema Object one of whose `oneOf` members declares `array` as its primary type over `items` that are such a union built from their `anyOf`",
     "schema.anyOf>schema.type:primary=array&schema.items>schema.oneOf:discriminated-union": "one per Schema Object one of whose `anyOf` members declares `array` as its primary type over `items` that are a union `discriminated_union` builds from their `oneOf`",
@@ -6355,16 +6356,21 @@ def inheritance_union(node: dict[Any, Any], schemas: dict[Any, Any]) -> bool:
     OpenAPI's other polymorphism spelling: a base object whose `discriminator`
     names its subtypes through a `mapping`, with no `oneOf` or `anyOf` of its own.
     Its three conditions are a `discriminator`, a non-empty `propertyName`, and a
-    non-empty `mapping` every entry of which resolves.
+    non-empty `mapping` every entry of which resolves or is a
+    `#/components/schemas/<name>` pointer naming no component (`names_no_component`):
+    the certified pair still reads a dangling target as a variant, wrapping an
+    unknown `value` (the `union-modelling/inheritance-dangling-target`
+    measurement's `Gadget_Dial`).
 
     **One reading rather than a port.** The Rust lets a mapping entry naming the
     union's *own* coined class name through without resolving it — the wrapper
     holds the alias in a `value` field — and that name is coined from the call
     site rather than declared by the document, so no census can decide it. This
-    requires every entry to resolve. The two disagree only on a mapping naming a
-    component this document does not declare whose class name is nonetheless the
-    one the caller would coin, which is a document contradicting itself; the case
-    analysis records the divergence beside the case.
+    requires every entry to resolve or dangle. The two disagree only on a mapping
+    written in a spelling other than a component pointer, naming a component this
+    document does not declare whose class name is nonetheless the one the caller
+    would coin, which is a document contradicting itself; the case analysis
+    records the divergence beside the case.
     """
     discriminator = _written_discriminator(node)
     if discriminator is None:
@@ -6375,7 +6381,10 @@ def inheritance_union(node: dict[Any, Any], schemas: dict[Any, Any]) -> bool:
     mapping = discriminator.get("mapping")
     if not isinstance(mapping, dict) or not mapping:
         return False
-    return _mapping_targets_resolve(mapping, schemas)
+    return all(
+        _mapping_targets_resolve({key: target}, schemas) or _dangling_component_pointer(target, schemas)
+        for key, target in mapping.items()
+    )
 
 
 def discriminated_union_head(node: dict[Any, Any], schemas: dict[Any, Any]) -> str | None:

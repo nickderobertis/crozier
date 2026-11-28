@@ -26871,19 +26871,22 @@ mod tests {
         )));
         // A local pointer outside `#/components/schemas/` is no schema Fern can
         // reach either (outstack/enveloper's `#/Components/schemas/…`). Only an
-        // error body reads that, the one form measured; a reference to another
-        // document is left to the resolver.
+        // error body reads that, the one form measured.
         let elsewhere = serde_json::json!({ "apple": "#/Components/schemas/apple" });
         let elsewhere = union(serde_json::json!({}), elsewhere);
         assert!(!super::unresolvable_mapped_union(&elsewhere));
         assert!(super::unresolvable_mapped_error_body(&elsewhere));
         let bare = union(serde_json::json!({}), serde_json::json!({ "pear": "Pear" }));
         assert!(super::unresolvable_mapped_error_body(&bare));
-        let external = serde_json::json!({ "apple": "fruit.yml#/Apple" });
-        assert!(!super::unresolvable_mapped_error_body(&union(
+        // A target in another document is unresolvable in every position, an
+        // error body included: the `type-lowering/discriminator-tag-reach`
+        // measurement types such a union `typing.Any`.
+        let external = union(
             serde_json::json!({}),
-            external
-        )));
+            serde_json::json!({ "apple": "fruit.yml#/Apple" }),
+        );
+        assert!(super::unresolvable_mapped_union(&external));
+        assert!(super::unresolvable_mapped_error_body(&external));
         assert!(!super::unresolvable_mapped_error_body(&union(
             serde_json::json!({}),
             serde_json::json!({ "apple": "#/components/schemas/Apple" })

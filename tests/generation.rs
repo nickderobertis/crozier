@@ -4502,11 +4502,13 @@ components:
         .split("def raw(")
         .nth(1)
         .expect("inline wildcard high-level method");
+    // Fern writes the declared string example as `request="string"` to this
+    // `bytes` parameter; crozier passes it as a bytes literal (#987).
     assert!(
         raw_example.contains("request: bytes")
-            && raw_example.contains("request=\"string\"")
-            && !raw_example.contains("request=b\"string\""),
-        "Fern's high-level bytes contract keeps its string example: {raw_example}"
+            && raw_example.contains("request=b\"string\"")
+            && !raw_example.contains("request=\"string\""),
+        "the high-level bytes contract's example is a bytes literal: {raw_example}"
     );
     // At the certified pair the reference writer types an inline `*/*` binary
     // body as `bytes`, as the `apideck.com-file-storage` golden documents
