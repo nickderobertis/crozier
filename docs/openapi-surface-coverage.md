@@ -1669,7 +1669,8 @@ script's `COMBINATIONS` with their keys and regions:
 - `schema.properties>schema.allOf:annotated-ref&schema.allOf>schema.$ref~>schema.discriminator:inheritance-union` —
   one per Schema Object one of whose properties is an annotated `$ref` whose
   target is the base of an inheritance-style discriminated union, declaring a
-  resolving `discriminator` mapping and no composition of its own.
+  `discriminator` mapping every entry of which resolves or names no component,
+  and no composition of its own.
 - `schema.properties>schema.allOf:annotated-ref&schema.allOf>schema.$ref~>schema.properties:non-empty` —
   one per Schema Object one of whose properties is an annotated `$ref` whose
   target declares a non-empty `properties` map.
@@ -1695,8 +1696,9 @@ script's `COMBINATIONS` with their keys and regions:
   `anyOf`, written where no `oneOf` is.
 - `schema.items>schema.discriminator:inheritance-union` —
   one per Schema Object whose `items` value is the base of an
-  inheritance-style discriminated union, declaring a resolving
-  `discriminator` mapping and no composition of its own.
+  inheritance-style discriminated union, declaring a `discriminator` mapping
+  every entry of which resolves or names no component, and no composition of
+  its own.
 - `schema.oneOf>schema.type:primary=array&schema.items>schema.oneOf:discriminated-union` —
   one per Schema Object one of whose `oneOf` members declares `array` as its
   primary type over `items` that are a union `discriminated_union` builds
