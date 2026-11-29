@@ -149,6 +149,10 @@ def earlier_rows(tree: Tree) -> dict[tuple[str, str], set[str]]:
             if row["key"] not in SCREEN.KEYS:
                 fail(f"{tree.earlier}: key {row['key']!r} is none of the combination keys; restore it from git")
             document = archive_document(row["document"]) if population == "apis-guru" else row["document"]
+            if population == "handed-off" and (handed := HANDED_OFF_ID.fullmatch(document)):
+                # Named as `handed_off` names it: where the document lies in its repository.
+                repository, path, commit = handed.groups()
+                document = f"{repository}:{repository_relative(repository, path, commit)}@{commit}"
             listed[(population, document)].add(row["key"])
     return listed
 
@@ -250,6 +254,7 @@ def named_census(tree: Tree) -> NamedCensus:
             if named is None or source not in ("", *CENSUS_SOURCE):
                 fail(f"{where}: {source or 'its'} document {document!r} is no form this builder reads")
             sourcegraph, repository, file, commit = named.groups()
+            file = repository_relative(repository, file, commit)
             if repository == ARCHIVE_REPOSITORY:
                 census.add("apis-guru", archive_listing(document), key)
                 continue
@@ -341,7 +346,7 @@ def ledger_identities(tree: Tree, population: str) -> tuple[LedgerRecord, ...]:
             rows.append(
                 LedgerRecord(
                     str(record.get("repository", "")),
-                    record["path"],
+                    repository_relative(str(record.get("repository", "")), record["path"], record["commit"]),
                     record["commit"],
                     record["sha256"],
                     str(record.get("key", "")),
@@ -353,6 +358,22 @@ def ledger_identities(tree: Tree, population: str) -> tuple[LedgerRecord, ...]:
             )
     # Read once per tree and population: the plan, the census and the record each walk the ledgers.
     return tuple(rows)
+
+
+def repository_relative(repository: str, path: str, commit: str) -> str:
+    """`path` as it lies in `repository` at `commit`, less the directory a download of it was unpacked into.
+
+    A walk that unpacks a repository's archive files each document under that download's own top directory:
+    `<owner>--<repo>/` for the vendor-portal walk (`witness-search-portal-trees.py`) and
+    `<owner>-<repo>-<commit[:7]>/` for GitHub's own archive. Neither directory is in the repository, so an
+    identity naming it asks raw GitHub for a file that is not there. Only that repository's own unpack
+    directory is removed; any other leading directory is the repository's.
+    """
+    owner, _, name = repository.removeprefix("github.com/").partition("/")
+    for unpacked in (f"{owner}--{name}/", f"{owner}-{name}-{commit[:7]}/"):
+        if name and path.startswith(unpacked) and len(path) > len(unpacked):
+            return path.removeprefix(unpacked)
+    return path
 
 
 def github_repository(repository: str) -> str | None:
@@ -443,7 +464,10 @@ def handed_off(tree: Tree) -> list[HandedOff]:
                     fail(f"{tree.handed_off}:{number}: {document!r} is no repository:path@commit; restore it from git")
                 rows.append(HandedOff(document, digest, None))
                 continue
-            provenance = Provenance(*match.groups())
+            repository, path, commit = match.groups()
+            provenance = Provenance(repository, repository_relative(repository, path, commit), commit)
+            # The public identity names the document where it lies in the repository.
+            document = f"{provenance.repository}:{provenance.path}@{provenance.commit}"
             if not SCREEN.witness_screen().repository_name(
                 provenance.repository
             ) or not SCREEN.witness_screen().repository_path(provenance.path):

@@ -2351,6 +2351,124 @@ class BuildTests(BuildHarness):
         self.assertEqual([f"screened-nonpublic-input:v2:{'4' * 32}:1"], list(census.nonpublic))
         self.assertFalse([row for row in rows if "crozier-property-name" in row[2] or "nonpublic" in row[2]])
 
+    def test_a_witness_named_under_its_download_directory_is_identified_where_it_lies_in_its_repository(
+        self,
+    ) -> None:
+        # The vendor-portal walk files each repository's documents under `<owner>--<repo>/`, and the earlier
+        # censuses copied that unpack directory into the identities they list. Raw GitHub has no such directory.
+        commit, tarball = "c" * 40, "d" * 40
+        portal = json.dumps(CASES[3][1]).encode()
+        archived = json.dumps(CASES[0][1]).encode()
+        handed = json.dumps(CASES[1][1]).encode()
+        digest, archived_digest = hashlib.sha256(portal).hexdigest(), hashlib.sha256(archived).hexdigest()
+        self.combination_census(
+            "witness-search-operation-combinations/census.tsv.gz",
+            [
+                (KEY_SA, f"acme/portal:acme--portal/specs/openapi.json@{commit}", digest),
+                # GitHub's own archive unpacks under `<owner>-<repo>-<commit[:7]>/`.
+                (KEY_SO, f"acme/tarball:acme-tarball-{tarball[:7]}/openapi.json@{tarball}", archived_digest),
+                # A leading directory that is the repository's own stays.
+                (KEY_T, f"acme/portal:other--portal/openapi.json@{commit}", "-"),
+            ],
+        )
+        handed_off = self.root / "docs/fern-measurements/handed-off/documents.tsv"
+        with handed_off.open("a", encoding="utf-8", newline="\n") as handle:
+            handle.write(
+                f"acme/portal:acme--portal/handed/openapi.json@{commit}\t{hashlib.sha256(handed).hexdigest()}"
+                "\t-\t-\tdiffers\t-\t-\n"
+            )
+        census_plan, plan = self.scratch / "census.tsv", self.scratch / "plan.tsv.gz"
+        self.assertEqual(0, self.build("census", "--output", str(census_plan)).returncode)
+        self.assertEqual(0, self.build("identities", "--output", str(plan)).returncode)
+        identities = {
+            (i.population, i.document): (i.repository, i.path, i.commit, i.pin)
+            for i in [*SCREEN.read_identities(census_plan), *SCREEN.read_identities(plan)]
+        }
+        self.assertEqual(
+            ("acme/portal", "specs/openapi.json", commit, digest),
+            identities[("github", "acme/portal/specs/openapi.json")],
+        )
+        self.assertEqual(
+            ("acme/tarball", "openapi.json", tarball, archived_digest),
+            identities[("github", "acme/tarball/openapi.json")],
+        )
+        self.assertEqual(
+            ("acme/portal", "other--portal/openapi.json", commit, f"commit:{commit}"),
+            identities[("github", "acme/portal/other--portal/openapi.json")],
+        )
+        self.assertEqual(
+            ("acme/portal", "handed/openapi.json", commit, hashlib.sha256(handed).hexdigest()),
+            identities[("handed-off", f"acme/portal:handed/openapi.json@{commit}")],
+        )
+        self.assertFalse(
+            [document for _, document in identities if "acme--portal" in document or "acme-tarball-" in document]
+        )
+        # Raw GitHub serves the documents only at their repository paths, and the real acquirer finds them there.
+        self.server.files[f"/acme/portal/{commit}/specs/openapi.json"] = portal
+        self.server.files[f"/acme/tarball/{tarball}/openapi.json"] = archived
+        evidence = self.scratch / "evidence"
+        acquired = self.run_cli(
+            "acquire",
+            "--identities",
+            str(census_plan),
+            "--evidence",
+            str(evidence),
+            "--store",
+            str(self.store),
+            "--responses",
+            str(self.scratch / "no-responses"),
+        )
+        self.assertEqual(0, acquired.returncode, acquired.stderr)
+        self.assertEqual("population-screen: acquire: raw 2, refused-http-404 1\n", acquired.stdout)
+        SCREEN.store(handed, self.store)
+        manifest = self.scratch / "population.tsv"
+        built = self.build(
+            "manifest",
+            "--identities",
+            str(plan),
+            "--identities",
+            str(census_plan),
+            "--archive",
+            str(self.archive),
+            "--store",
+            str(self.store),
+            "--preflight",
+            str(self.scratch / "none"),
+            "--acquisitions",
+            str(evidence / "acquisitions.jsonl"),
+            "--search-evidence",
+            str(self.scratch / "no-search"),
+            "--output",
+            str(manifest),
+        )
+        self.assertEqual(0, built.returncode, built.stderr)
+        self.assertNotIn("acme--portal", manifest.read_text(encoding="utf-8"))
+        screened = SCREEN.run_screen(
+            SCREEN.read_manifest(manifest),
+            root=self.root,
+            store_root=self.store,
+            fetch_file=lambda *_args: None,
+            discover=False,
+        )
+        rows = {(row.key, row.population, row.document): row for row in screened}
+        for key, document, source, data in (
+            (KEY_SA, "acme/portal/specs/openapi.json", f"acme/portal/{commit}/specs/openapi.json", portal),
+            (KEY_SO, "acme/tarball/openapi.json", f"acme/tarball/{tarball}/openapi.json", archived),
+        ):
+            with self.subTest(document=document):
+                row = rows[(key, "github", document)]
+                # Its pinned commit and byte digest are the census's, and its bytes are read and screened.
+                self.assertEqual((f"{BUILD.RAW}/{source}", hashlib.sha256(data).hexdigest()), (row.source, row.sha256))
+                self.assertFalse(row.status.startswith("unfetchable"), row)
+        self.assertIn(
+            (f"acme/portal:handed/openapi.json@{commit}", f"{BUILD.RAW}/acme/portal/{commit}/handed/openapi.json"),
+            {
+                (entry.document, entry.source)
+                for entry in SCREEN.read_manifest(manifest)
+                if entry.population == "handed-off"
+            },
+        )
+
     def test_an_acquisition_record_outside_its_population_or_naming_held_bytes_by_a_pin_is_refused(self) -> None:
         plan = self.scratch / "plan.tsv.gz"
         self.assertEqual(0, self.build("identities", "--output", str(plan)).returncode)
