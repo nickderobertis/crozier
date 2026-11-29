@@ -37,11 +37,11 @@ the module raises on import, "Model 'QueryResponse_StoreQueryV1' needs a
 discriminator field for key 'schema'". Run the same way over crozier's
 generated tree with `valid`, Pydantic 2.14.4 prints
 `{"pydantic": "2.14.4", "constructed": "QueryResponse_StoreStatusV1(schema_='store.status.v1', scope_id='s', status=<QueryStatusStatus.READY: 'ready'>)"}`.
-Under Pydantic 1.10.27 crozier's module imports; `pydantic.parse_obj_as` over
-the wire payload returns the same variant, while the SDK core's own
-`parse_obj_as`, which renames the payload's keys to field names before pydantic
-reads them and is shared byte for byte with Fern's runtime, reports
-`ValidationError` (the drafted follow-up on the core's v1 dealiasing).
+Under Pydantic 1.10.27 crozier's module imports and the SDK core's own
+`parse_obj_as` returns the same variant, because crozier's runtime keeps a
+discriminated union's wire keys under v1 (the
+[`discriminated-union-v1-wire-keys`](discriminated-union-v1-wire-keys.md)
+departure, #983).
 
 ## The rule
 
