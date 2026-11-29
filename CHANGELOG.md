@@ -6,6 +6,12 @@ Commit messages; do not edit released sections by hand.
 
 ## [Unreleased]
 
+## [0.0.176](https://github.com/nickderobertis/crozier/compare/v0.0.175...v0.0.176) - 2026-11-29
+
+### Fixed
+
+- *(parity)* match the certified pair on string compositions, class names, accepted documents and worked examples ([#1004](https://github.com/nickderobertis/crozier/pull/1004))
+
 ## [0.0.175](https://github.com/nickderobertis/crozier/compare/v0.0.174...v0.0.175) - 2026-11-26
 
 ### Fixed
