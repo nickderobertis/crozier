@@ -3108,7 +3108,11 @@ pub fn build(doc: &OpenApi, config: &GenerateConfig) -> Ir {
         copying_refs: Vec::new(),
     };
     for (key, schema) in &doc.components.schemas {
-        builder.add_named(&naming::class_name(key), schema);
+        let class = naming::class_name(key);
+        match schema.colliding_class.as_deref() {
+            Some(shared) if shared != class => builder.add_colliding_named(&class, shared, schema),
+            _ => builder.add_named(&class, schema),
+        }
     }
     // A webhook naming its SDK group and method (`x-fern-sdk-group-name` beside
     // `x-fern-sdk-method-name`) has its inline payload named for both and placed
@@ -13378,14 +13382,30 @@ fn endpoint_modules(doc: &OpenApi) -> Vec<String> {
 }
 
 /// The `reference.md` / sub-client section title for each module. Keyed by module
-/// name, first title wins. See [`module_title`] for the casing rule.
+/// name, the first operation with an id titling it; a module whose operations
+/// all lack one is titled by its first. pAI-OS's `Abilities Management` section
+/// opens with id-less `GET /abilities`, whose title would be the PascalCased
+/// `AbilitiesManagement`, and the certified pair heads it with the verbatim tag
+/// its `backend.api.AbilitiesView.install` gives, where its all-id-less
+/// `Asset Management` section is `AssetManagement`. See [`module_title`] for the
+/// casing rule.
 fn endpoint_module_titles(doc: &OpenApi) -> std::collections::BTreeMap<String, String> {
     let mut titles = std::collections::BTreeMap::new();
+    let mut titled_by_id = std::collections::HashSet::new();
     for (url, item) in &doc.paths {
         for (_, op) in item.operations() {
-            titles
-                .entry(endpoint_module(op, url))
-                .or_insert_with(|| module_title(doc, op, url));
+            let module = endpoint_module(op, url);
+            let has_id = op
+                .operation_id
+                .as_deref()
+                .is_some_and(|id| !id.trim().is_empty());
+            if titled_by_id.contains(&module) || (titles.contains_key(&module) && !has_id) {
+                continue;
+            }
+            if has_id {
+                titled_by_id.insert(module.clone());
+            }
+            titles.insert(module, module_title(doc, op, url));
         }
     }
     titles
@@ -15479,6 +15499,34 @@ impl Builder<'_> {
                 }
             }
         }
+    }
+
+    /// [`Builder::add_named`] for a component renamed off a class name another
+    /// component keeps (`colliding-component-own-class`): it keeps its own
+    /// `class`, while every type hoisted out of it is named from the `shared`
+    /// class, as it is under the merge the departure corrects. Cedardevs
+    /// onestop's object `LineString`, renamed `LineString2` beside the array
+    /// `lineString`, hoists its `type` enum as `LineStringType`. A discriminated
+    /// union, whose variant wrappers are named from it, is lowered under its own
+    /// class as before.
+    fn add_colliding_named(&mut self, class: &str, shared: &str, schema: &Schema) {
+        let before = self.types.len();
+        self.add_named(shared, schema);
+        let own = self.types[before..]
+            .iter_mut()
+            .find(|decl| decl.name() == shared);
+        let (name, module) = match own {
+            Some(TypeDecl::Object(o)) => (&mut o.name, &mut o.module),
+            Some(TypeDecl::Alias(a)) => (&mut a.name, &mut a.module),
+            Some(TypeDecl::Enum(e)) => (&mut e.name, &mut e.module),
+            Some(TypeDecl::DiscriminatedUnion(_)) | None => {
+                self.types.truncate(before);
+                self.add_named(class, schema);
+                return;
+            }
+        };
+        *name = class.to_string();
+        *module = naming::module_name(class);
     }
 
     fn add_named_shape(&mut self, name: &str, schema: &Schema) {

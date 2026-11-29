@@ -684,6 +684,63 @@ fn colliding_components_take_the_first_free_ordinal_of_their_own_path() {
     }
 }
 
+/// A renamed colliding component keeps its own class, while the types hoisted
+/// out of it are named from the class it shares, as they are under Fern's merge
+/// (cedardevs onestop's object `LineString` beside the array `lineString`).
+#[test]
+fn a_renamed_colliding_component_names_its_hoisted_types_from_the_shared_class() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let spec = temp.path().join("openapi.yml");
+    std::fs::write(
+        &spec,
+        "openapi: 3.0.3\ninfo: {title: Gauges, version: 1.0.0}\npaths:\n  /gauges:\n    post:\n      operationId: createGauges\n      requestBody:\n        content:\n          application/json:\n            schema:\n              type: object\n              properties:\n                reading: {$ref: '#/components/schemas/Gauge'}\n                readings: {$ref: '#/components/schemas/gauge'}\n      responses:\n        '204': {description: Created.}\ncomponents:\n  schemas:\n    Gauge:\n      type: object\n      properties:\n        kind: {type: string, enum: [dial, needle]}\n    gauge: {type: array, items: {type: string}}\n",
+    )
+    .expect("write the document");
+    let out = temp.path().join("sdk");
+    probe_command(&spec, &out).assert().success();
+    let types = out.join("src/fern/types");
+    let renamed = read(&types.join("gauge2.py"));
+    assert!(
+        renamed.contains(
+            "class Gauge2(UniversalBaseModel):\n    kind: typing.Optional[GaugeKind] = None"
+        ),
+        "{renamed}"
+    );
+    assert!(read(&types.join("gauge_kind.py")).contains("class GaugeKind("));
+    assert!(
+        !types.join("gauge2kind.py").exists(),
+        "the hoisted enum takes the shared class's name"
+    );
+}
+
+/// A `reference.md` section is titled by the first of its operations with an
+/// id, an id-less one titling it only when none has one: a declared tag whose
+/// section holds a dotted id keeps its spelling, where a section of id-less
+/// operations alone is PascalCased (pAI-OS's `Abilities Management` and
+/// `AssetManagement`).
+#[test]
+fn a_reference_section_is_titled_by_its_first_operation_with_an_id() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let spec = temp.path().join("openapi.yml");
+    std::fs::write(
+        &spec,
+        "openapi: 3.0.3\ninfo: {title: Kilns, version: 1.0.0}\ntags:\n  - name: Kiln Firing\n  - name: Glaze Mixing\npaths:\n  /firings:\n    get:\n      tags: [Kiln Firing]\n      responses:\n        '204': {description: Listed.}\n  /firings/{id}/start:\n    post:\n      tags: [Kiln Firing]\n      operationId: backend.api.FiringsView.start\n      parameters:\n        - {name: id, in: path, required: true, schema: {type: string}}\n      responses:\n        '204': {description: Started.}\n  /glazes:\n    get:\n      tags: [Glaze Mixing]\n      responses:\n        '204': {description: Listed.}\n",
+    )
+    .expect("write the document");
+    let out = temp.path().join("sdk");
+    probe_command(&spec, &out).assert().success();
+    let reference = read(&out.join("reference.md"));
+    let headings: Vec<&str> = reference
+        .lines()
+        .filter(|line| line.starts_with("## "))
+        .collect();
+    assert_eq!(
+        vec!["## Kiln Firing", "## GlazeMixing"],
+        headings,
+        "{reference}"
+    );
+}
+
 /// The `colliding-component-own-class` rule takes exactly the renamed class's
 /// own lines: once the #944 measurement matches, an unrelated change on a line
 /// naming `KilnGlazeCoat2`, an added line naming no renamed class, and a
