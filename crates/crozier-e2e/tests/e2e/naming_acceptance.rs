@@ -686,32 +686,51 @@ fn colliding_components_take_the_first_free_ordinal_of_their_own_path() {
 
 /// A renamed colliding component keeps its own class, while the types hoisted
 /// out of it are named from the class it shares, as they are under Fern's merge
-/// (cedardevs onestop's object `LineString` beside the array `lineString`).
+/// (cedardevs onestop's object `LineString` beside the array `lineString`): an
+/// object's property enum and an array alias's item model take the shared name,
+/// an enum keeps its own class and module, and a discriminated union, whose
+/// wrappers are named from it, is lowered under its own class alone.
 #[test]
 fn a_renamed_colliding_component_names_its_hoisted_types_from_the_shared_class() {
     let temp = tempfile::tempdir().expect("tempdir");
     let spec = temp.path().join("openapi.yml");
-    std::fs::write(
-        &spec,
-        "openapi: 3.0.3\ninfo: {title: Gauges, version: 1.0.0}\npaths:\n  /gauges:\n    post:\n      operationId: createGauges\n      requestBody:\n        content:\n          application/json:\n            schema:\n              type: object\n              properties:\n                reading: {$ref: '#/components/schemas/Gauge'}\n                readings: {$ref: '#/components/schemas/gauge'}\n      responses:\n        '204': {description: Created.}\ncomponents:\n  schemas:\n    Gauge:\n      type: object\n      properties:\n        kind: {type: string, enum: [dial, needle]}\n    gauge: {type: array, items: {type: string}}\n",
-    )
-    .expect("write the document");
+    std::fs::write(&spec, SPEC).expect("write the document");
     let out = temp.path().join("sdk");
     probe_command(&spec, &out).assert().success();
     let types = out.join("src/fern/types");
-    let renamed = read(&types.join("gauge2.py"));
-    assert!(
-        renamed.contains(
-            "class Gauge2(UniversalBaseModel):\n    kind: typing.Optional[GaugeKind] = None"
+    for (module, expected) in [
+        (
+            "gauge2",
+            "class Gauge2(UniversalBaseModel):\n    kind: typing.Optional[GaugeKind] = None",
         ),
-        "{renamed}"
-    );
-    assert!(read(&types.join("gauge_kind.py")).contains("class GaugeKind("));
+        ("gauge_kind", "class GaugeKind("),
+        ("level2", "Level2 = typing.List[LevelItem]"),
+        (
+            "level_item",
+            "class LevelItem(UniversalBaseModel):\n    unit: typing.Optional[LevelItemUnit] = None",
+        ),
+        ("mode2", "class Mode2(enum.StrEnum):"),
+        ("shape2", "class Shape2_Circle(UniversalBaseModel):"),
+    ] {
+        let text = read(&types.join(format!("{module}.py")));
+        assert!(text.contains(expected), "{module}: {text}");
+    }
+    for stale in ["gauge2kind", "level2item"] {
+        assert!(
+            !types.join(format!("{stale}.py")).exists(),
+            "{stale}: a hoisted type takes the shared class's name"
+        );
+    }
+    let exports = read(&types.join("__init__.py"));
     assert!(
-        !types.join("gauge2kind.py").exists(),
-        "the hoisted enum takes the shared class's name"
+        !exports.contains("Shape_Circle"),
+        "a discriminated union lowered under its own class leaves no wrapper of the shared one: {exports}"
     );
 }
+
+/// Each colliding pair the test above reads: an object, an array alias, an
+/// enum and a discriminated union, each declared before a case-variant twin.
+const SPEC: &str = "openapi: 3.0.3\ninfo: {title: Gauges, version: 1.0.0}\npaths:\n  /gauges:\n    post:\n      operationId: createGauges\n      requestBody:\n        content:\n          application/json:\n            schema:\n              type: object\n              properties:\n                reading: {$ref: '#/components/schemas/Gauge'}\n                readings: {$ref: '#/components/schemas/gauge'}\n                levels: {$ref: '#/components/schemas/Level'}\n                level: {$ref: '#/components/schemas/level'}\n                mode: {$ref: '#/components/schemas/Mode'}\n                modes: {$ref: '#/components/schemas/mode'}\n                shape: {$ref: '#/components/schemas/Shape'}\n                shapes: {$ref: '#/components/schemas/shape'}\n      responses:\n        '204': {description: Created.}\ncomponents:\n  schemas:\n    Gauge:\n      type: object\n      properties:\n        kind: {type: string, enum: [dial, needle]}\n    gauge: {type: array, items: {type: string}}\n    Level:\n      type: array\n      items:\n        type: object\n        properties:\n          unit: {type: string, enum: [metres, feet]}\n    level: {type: object, properties: {depth: {type: integer}}}\n    Mode: {type: string, enum: [manual, auto]}\n    mode: {type: object, properties: {name: {type: string}}}\n    Shape:\n      oneOf:\n        - $ref: '#/components/schemas/Circle'\n        - $ref: '#/components/schemas/Square'\n      discriminator:\n        propertyName: kind\n        mapping: {circle: '#/components/schemas/Circle', square: '#/components/schemas/Square'}\n    shape: {type: object, properties: {sides: {type: integer}}}\n    Circle: {type: object, required: [kind], properties: {kind: {type: string}, radius: {type: number}}}\n    Square: {type: object, required: [kind], properties: {kind: {type: string}, side: {type: number}}}\n";
 
 /// A `reference.md` section is titled by the first of its operations with an
 /// id, an id-less one titling it only when none has one: a declared tag whose
