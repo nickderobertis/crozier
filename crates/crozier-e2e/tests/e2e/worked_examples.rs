@@ -963,6 +963,47 @@ fn sdk_env_worked_examples_bind_and_their_repaired_values_validate() {
         );
     }
 
+    // The verdicts and refusals are UTF-8 whatever the platform's code page:
+    // a piped stream takes the locale's on Windows (cp1252), forced here,
+    // which would rewrite a non-ASCII value the caller reads back.
+    let short = work.path().join("short.json");
+    std::fs::write(
+        &short,
+        serde_json::json!({"openapi": "3.1.0", "info": {"title": "t", "version": "1"}, "paths": {},
+            "components": {"schemas": {"Word": {"type": "string", "maxLength": 4}}}})
+        .to_string(),
+    )
+    .expect("write the document");
+    let legacy = |left: &str, right: &str| {
+        let run = std::process::Command::new(&python)
+            .arg(&validator)
+            .arg(&short)
+            .arg("/components/schemas/Word")
+            .arg(left)
+            .arg(right)
+            .arg("word")
+            .env("PYTHONDONTWRITEBYTECODE", "1")
+            .env("PYTHONIOENCODING", "cp1252")
+            .output()
+            .expect("run the example validator");
+        let stdout = String::from_utf8(run.stdout).expect("the verdicts are UTF-8");
+        let stderr = String::from_utf8(run.stderr).expect("the refusal is UTF-8");
+        (run.status.code(), stdout, stderr)
+    };
+    let long = lines("long.py", "    word=\"caf\u{e9}s\",\n");
+    let fits = lines("fits.py", "    word=b\"caf\\xc3\\xa9\",\n");
+    let (status, stdout, stderr) = legacy(&long, &fits);
+    assert_eq!(status, Some(1), "{stdout}{stderr}");
+    assert!(
+        stdout.contains("fern word='caf\u{e9}s': rejected")
+            && stdout.contains("crozier word='caf\u{c3}\u{a9}': rejected"),
+        "{stdout}"
+    );
+    let gone = work.path().join("caf\u{e9}-gone.py");
+    let (status, stdout, stderr) = legacy(&long, &format!("{}:1", gone.display()));
+    assert_eq!(status, Some(2), "{stdout}{stderr}");
+    assert!(stderr.contains("caf\u{e9}-gone.py"), "{stderr}");
+
     // A model constructor is read as the object of its keywords, a value
     // nested in it the same way; a constructor taking a positional argument is
     // no literal. A docstring line is read as the docstring renders it: a

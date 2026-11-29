@@ -10,7 +10,8 @@ use std::path::Path;
 use std::process::Command;
 
 use super::{
-    handwritten_document_as_json, probe_command, python_interpreter, repo_root, runtime_python_env,
+    copy_dir, handwritten_document_as_json, probe_command, python_interpreter, repo_root,
+    runtime_python_env,
 };
 
 /// The audit, beside the evidence note that reports its population.
@@ -231,6 +232,40 @@ fn the_audit_finds_fern_s_undefined_client_import() {
         .is_empty(),
         "{}",
         found.stdout
+    );
+}
+
+/// The audit writes UTF-8 on both streams whatever the platform's code page:
+/// a piped stream takes the locale's on Windows (cp1252), forced here, which
+/// would rewrite a non-ASCII tree name its rows and refusals repeat.
+#[test]
+fn the_audit_writes_utf8_under_a_legacy_code_page() {
+    let scratch = tempfile::tempdir().unwrap();
+    let tree = scratch.path().join("caf\u{e9}-reference");
+    copy_dir(
+        &repo_root().join("docs/departures/evidence/readme-client-class-casing/fern-reference"),
+        &tree,
+    );
+    let missing = scratch.path().join("caf\u{e9}-missing");
+    let python = python_interpreter().expect("a python3 interpreter runs the documentation audit");
+    let output = Command::new(python)
+        .arg(repo_root().join(SCRIPT))
+        .arg(&tree)
+        .arg(&missing)
+        .env("PYTHONIOENCODING", "cp1252")
+        .output()
+        .unwrap();
+    let stdout = String::from_utf8(output.stdout).expect("the audit's rows are UTF-8");
+    let stderr = String::from_utf8(output.stderr).expect("the audit's refusal is UTF-8");
+    assert_eq!(output.status.code(), Some(2), "{stdout}{stderr}");
+    let prefix = format!("{}\t", tree.display());
+    assert!(
+        !stdout.is_empty() && stdout.lines().all(|row| row.starts_with(&prefix)),
+        "{stdout}"
+    );
+    assert!(
+        stderr.contains(&format!("{} is not a directory", missing.display())),
+        "{stderr}"
     );
 }
 
