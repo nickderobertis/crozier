@@ -8,9 +8,9 @@ A `certified-screen-pending` row is an exact trigger over admissible bytes, not 
 
 | population | what was read | documents screened | unfetchable entries |
 |---|---|---:|---:|
-| `registered` | every registered corpus row's committed source document (`tests/fixtures/corpus-sources.tsv`) | 387 | 0 |
+| `registered` | every registered corpus row's committed source document (`tests/fixtures/corpus-sources.tsv`) | 394 | 0 |
 | `apis-guru` | every `openapi.*` document of the pinned APIs.guru archive, `APIs-guru/openapi-directory` at `f04b8d0bcd39c52e1cf3ad7a5fe744709832ae49`; this is where the earlier census's archive declarations come from | 1970 | 0 |
-| `github` | every recorded GitHub code-search identity whose exact bytes this host now holds, recovered from the shared response cache or re-fetched at its commit, and this search's code-search hits fetched the same way | 14163 | 921 |
+| `github` | every recorded GitHub code-search identity whose exact bytes this host now holds, recovered from the shared response cache or re-fetched at its commit, and this search's code-search hits fetched the same way | 14176 | 908 |
 | `sourcegraph` | every recorded Sourcegraph identity on github.com whose exact bytes this host now holds, recovered or re-fetched the same way | 3334 | 16 |
 | `archive` | the APIs.guru served-index versions that have no document at the archive pin (`witness-search-apis.guru/unread-responses.jsonl`) | 0 | 0 |
 | `handed-off` | every handed-off document `docs/fern-measurements/handed-off/documents.tsv` names by repository, path and commit | 131 | 0 |
@@ -26,28 +26,28 @@ Each earlier combination search's census lists candidates of these keys: [`witne
 
 | key | verdict | certified-screen-pending | `registered` | `apis-guru` | `github` | `sourcegraph` | `archive` | `handed-off` | `authored` | rejected-trigger | rejected-licence | unfetchable |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `combo-allof-unresolved-nested-pointer` | `search-incomplete` | 3 | 0 | 3 | 215 | 7 | 0 | 0 | 1 | 0 | 17 | 205 |
-| `combo-anyof-beside-properties` | `search-incomplete` | 0 | 14 | 23 | 1553 | 472 | 0 | 4 | 340 | 1800 | 4 | 267 |
+| `combo-allof-unresolved-nested-pointer` | `search-incomplete` | 3 | 0 | 3 | 217 | 7 | 0 | 0 | 1 | 0 | 19 | 205 |
+| `combo-anyof-beside-properties` | `search-incomplete` | 0 | 14 | 23 | 1562 | 472 | 0 | 4 | 340 | 1809 | 4 | 267 |
 | `combo-array-defs-pointer` | `search-incomplete` | 0 | 1 | 0 | 170 | 28 | 0 | 0 | 4 | 53 | 0 | 149 |
-| `combo-array-unresolved-nested-pointer` | `search-incomplete` | 1 | 0 | 6 | 173 | 9 | 0 | 1 | 3 | 0 | 42 | 149 |
-| `combo-body-property-named-as-path-param` | `search-incomplete` | 1714 | 43 | 410 | 3597 | 573 | 0 | 16 | 730 | 1915 | 902 | 109 |
+| `combo-array-unresolved-nested-pointer` | `search-incomplete` | 2 | 1 | 6 | 175 | 9 | 0 | 1 | 3 | 0 | 44 | 149 |
+| `combo-body-property-named-as-path-param` | `search-incomplete` | 1724 | 44 | 410 | 3597 | 573 | 0 | 16 | 730 | 1917 | 904 | 96 |
 | `combo-header-array-accepted-placements` | `search-incomplete` | 27 | 1 | 2 | 236 | 31 | 0 | 0 | 396 | 65 | 27 | 154 |
-| `combo-header-string-default` | `search-incomplete` | 22 | 14 | 54 | 569 | 148 | 0 | 9 | 390 | 613 | 65 | 96 |
-| `combo-map-beside-oneof` | `search-incomplete` | 8 | 9 | 3 | 743 | 100 | 0 | 8 | 284 | 636 | 12 | 212 |
-| `combo-map-unresolved-nested-pointer` | `search-incomplete` | 0 | 0 | 2 | 236 | 9 | 0 | 0 | 3 | 0 | 12 | 238 |
-| `combo-nullable-allof-parent-own-property` | `search-incomplete` | 0 | 2 | 2 | 155 | 7 | 0 | 1 | 1 | 20 | 0 | 147 |
-| `combo-property-anyof-composed-sibling` | `search-incomplete` | 152 | 3 | 1 | 300 | 19 | 0 | 0 | 13 | 0 | 18 | 158 |
+| `combo-header-string-default` | `search-incomplete` | 23 | 15 | 54 | 571 | 148 | 0 | 9 | 390 | 615 | 65 | 96 |
+| `combo-map-beside-oneof` | `search-incomplete` | 9 | 10 | 3 | 745 | 100 | 0 | 8 | 284 | 638 | 12 | 212 |
+| `combo-map-unresolved-nested-pointer` | `search-incomplete` | 0 | 0 | 2 | 238 | 9 | 0 | 0 | 3 | 0 | 14 | 238 |
+| `combo-nullable-allof-parent-own-property` | `search-incomplete` | 1 | 2 | 2 | 156 | 7 | 0 | 1 | 1 | 20 | 0 | 147 |
+| `combo-property-anyof-composed-sibling` | `search-incomplete` | 154 | 3 | 1 | 302 | 19 | 0 | 0 | 13 | 0 | 18 | 158 |
 | `combo-property-defs-pointer` | `search-incomplete` | 0 | 1 | 0 | 168 | 27 | 0 | 0 | 5 | 50 | 0 | 149 |
-| `combo-property-unresolved-nested-pointer` | `search-incomplete` | 1 | 0 | 7 | 173 | 9 | 0 | 1 | 5 | 0 | 43 | 149 |
-| `combo-query-param-inline-object` | `search-incomplete` | 47 | 3 | 33 | 2879 | 87 | 0 | 3 | 310 | 2712 | 17 | 232 |
-| `combo-request-unresolved-nested-pointer` | `search-incomplete` | 1 | 0 | 0 | 147 | 9 | 0 | 0 | 3 | 0 | 9 | 149 |
+| `combo-property-unresolved-nested-pointer` | `search-incomplete` | 1 | 0 | 7 | 175 | 9 | 0 | 1 | 5 | 0 | 45 | 149 |
+| `combo-query-param-inline-object` | `search-incomplete` | 49 | 4 | 33 | 2879 | 87 | 0 | 3 | 310 | 2724 | 17 | 219 |
+| `combo-request-unresolved-nested-pointer` | `search-incomplete` | 2 | 1 | 0 | 149 | 9 | 0 | 0 | 3 | 0 | 11 | 149 |
 | `combo-required-query-array-enum-items` | `search-incomplete` | 10 | 8 | 25 | 378 | 149 | 0 | 5 | 119 | 427 | 38 | 90 |
-| `combo-response-unresolved-nested-pointer` | `search-incomplete` | 4 | 0 | 0 | 150 | 11 | 0 | 0 | 3 | 0 | 11 | 149 |
-| `combo-success-anyof-nullable` | `search-incomplete` | 159 | 5 | 13 | 2678 | 45 | 0 | 2 | 295 | 2441 | 56 | 87 |
-| `combo-success-oneof-nullable` | `search-incomplete` | 42 | 2 | 13 | 2627 | 7 | 0 | 1 | 298 | 2480 | 41 | 87 |
+| `combo-response-unresolved-nested-pointer` | `search-incomplete` | 6 | 2 | 0 | 150 | 11 | 0 | 0 | 3 | 0 | 11 | 149 |
+| `combo-success-anyof-nullable` | `search-incomplete` | 159 | 5 | 13 | 2678 | 45 | 0 | 2 | 295 | 2454 | 56 | 74 |
+| `combo-success-oneof-nullable` | `search-incomplete` | 42 | 2 | 13 | 2627 | 7 | 0 | 1 | 298 | 2493 | 41 | 74 |
 | `combo-tag-only-operation-id` | `search-incomplete` | 15 | 1 | 1 | 7 | 6 | 0 | 0 | 5 | 0 | 0 | 0 |
-| `combo-unrequired-tag-anyof-reference` | `search-incomplete` | 133 | 29 | 51 | 1555 | 455 | 0 | 12 | 117 | 1844 | 105 | 20 |
-| `combo-unrequired-tag-oneof-reference` | `search-incomplete` | 320 | 57 | 74 | 3853 | 917 | 0 | 33 | 470 | 4243 | 271 | 100 |
+| `combo-unrequired-tag-anyof-reference` | `search-incomplete` | 144 | 30 | 51 | 1565 | 455 | 0 | 12 | 117 | 1844 | 105 | 20 |
+| `combo-unrequired-tag-oneof-reference` | `search-incomplete` | 324 | 59 | 74 | 3863 | 917 | 0 | 33 | 470 | 4251 | 271 | 100 |
 
 
 Every key stays `search-incomplete`: no certified screen runs here, and each has a population below that could not be had whole. The population columns count candidate rows; the last three count rows by status.
@@ -136,7 +136,7 @@ Every key stays `search-incomplete`: no certified screen runs here, and each has
 
 | population | what could not be had, what was tried, and why it failed |
 |---|---|
-| `github` | 46148 of the 61321 planned GitHub documents were never fetched: the earlier acquisition's bytes were not retained on this host, and the manager-ruled bound of about six hours of paced raw fetching was spent on higher-ranked identities first. 179 fetched ones were refused (refused-http-0 13, refused-http-404 166). 713 of the planned documents are this search's own code-search hits, of which 3 were fetched. Each refused document its recorded hits tie to a key, and each unfetched hit, is a candidate the table keeps; with the earlier named censuses' refused, unreached and digest-only candidates (above) they are 2976 `unfetchable:<reason>` rows naming what was tried: a refused document under the keys its recorded hits match by field name (as the plan ranks it) with the SHA-256 the ledger recorded, a hit under the key whose query found it with `-`. A ledger document never asked that no earlier census lists is tied to a key only by the plan's field-name ranking: by the manager's ruling those heuristic associations, never asked within the six-hour bound, are counted (per key, in the table below) rather than listed, and owe no row. |
+| `github` | 46148 of the 61321 planned GitHub documents were never fetched: the earlier acquisition's bytes were not retained on this host, and the manager-ruled bound of about six hours of paced raw fetching was spent on higher-ranked identities first. 179 fetched ones were refused (refused-http-0 13, refused-http-404 166). 713 of the planned documents are this search's own code-search hits, of which 3 were fetched. Each refused document its recorded hits tie to a key, and each unfetched hit, is a candidate the table keeps; with the earlier named censuses' refused, unreached and digest-only candidates (above) they are 2924 `unfetchable:<reason>` rows naming what was tried: a refused document under the keys its recorded hits match by field name (as the plan ranks it) with the SHA-256 the ledger recorded, a hit under the key whose query found it with `-`. A ledger document never asked that no earlier census lists is tied to a key only by the plan's field-name ranking: by the manager's ruling those heuristic associations, never asked within the six-hour bound, are counted (per key, in the table below) rather than listed, and owe no row. |
 | `sourcegraph` | 7223 of the 10823 planned Sourcegraph documents were never fetched, on the same terms (bytes not retained on this host; the six-hour bound spent first on higher-ranked identities); 17 fetched ones were refused, and are 75 `unfetchable:<reason>` rows of the table on the same terms. The anonymous Sourcegraph search answered 29602 matches, which name no content digest to pin a fetch to, so none was planned. |
 | `archive` | 98 served-index versions were acquired by an earlier run from mutable `api.apis.guru` URLs; 20 are byte-identical to registered corpus sources and are screened under `registered`, and the other 78 were not retained on this host. No immutable source names their bytes, so they were not re-fetched. |
 | `handed-off` | 2 of the 146 handed-off documents record bytes only, with no repository, path or commit; their bytes were not retained on this host (not in the tree, the preflight cache or the response cache), so nothing names a source to fetch them from. |
@@ -315,7 +315,7 @@ Each pause the guard took on the code-search bucket, with the allowance it last 
 **Sourcegraph** — 2 anonymous search requests through the guard's paced lane, HTTP 200, HTTP 200. The first was the one attempt the manager allowed; the second was an unintended repeat by a re-run of the search command before it learned to skip a recorded answer, and asked the same query.
 
 
-**Raw lane** — 9987 exact-commit downloads from raw.githubusercontent.com between 2026-11-13 05:45 UTC and 2026-11-13 20:24 UTC, through the acquirer's paced raw lane (2 s spacing; the host publishes no allowance, so no remaining figure exists to log), each logged with its status and digest in [acquisition/raw-github-calls.jsonl](acquisition/raw-github-calls.jsonl): HTTP 200 9798, HTTP 404 189. It paused 9911 times for its spacing. Every answer was written to the shared response cache. Each planned identity it reached is in [acquisition/acquisitions.jsonl](acquisition/acquisitions.jsonl) with how its bytes were had: raw 9873, refused-http-0 76, refused-http-404 349, shared-cache 2585, store 27627.
+**Raw lane** — 9987 exact-commit downloads from raw.githubusercontent.com between 2026-11-13 05:45 UTC and 2026-11-13 20:24 UTC, through the acquirer's paced raw lane (2 s spacing; the host publishes no allowance, so no remaining figure exists to log), each logged with its status and digest in [acquisition/raw-github-calls.jsonl](acquisition/raw-github-calls.jsonl): HTTP 200 9798, HTTP 404 189. It paused 9911 times for its spacing. Every answer was written to the shared response cache. Each planned identity it reached is in [acquisition/acquisitions.jsonl](acquisition/acquisitions.jsonl) with how its bytes were had: raw 9888, refused-http-0 76, refused-http-404 349, shared-cache 2585, store 27627.
 
 
 ## Reproduce
