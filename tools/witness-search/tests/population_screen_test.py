@@ -2377,6 +2377,26 @@ class BuildTests(BuildHarness):
                 f"acme/portal:acme--portal/handed/openapi.json@{commit}\t{hashlib.sha256(handed).hexdigest()}"
                 "\t-\t-\tdiffers\t-\t-\n"
             )
+        # A candidate ledger records a walked document under the same directory, and the ledger-remainders
+        # census lists the prefixed handed-off document for a key.
+        ledgered = "e" * 64
+        ledger = self.root / "docs/openapi-surface/witness-search-github-code-search/candidates.jsonl"
+        with ledger.open("a", encoding="utf-8", newline="\n") as handle:
+            record = {
+                "repository": "acme/ledgered",
+                "path": "acme--ledgered/openapi.json",
+                "commit": tarball,
+                "sha256": ledgered,
+                "key": "oneof-anyof-variant",
+                "selector": "schema.oneOf>schema.anyOf",
+                "disposition": "declares",
+            }
+            handle.write(json.dumps(record) + "\n")
+        remainders = self.root / "docs/openapi-surface/witness-search-ledger-remainders/census.tsv"
+        with remainders.open("a", encoding="utf-8", newline="\n") as handle:
+            handle.write(
+                f"{KEY_HD}\thanded-off\tacme/portal:acme--portal/handed/openapi.json@{commit}\t-\t1\tunscreened\t-\n"
+            )
         census_plan, plan = self.scratch / "census.tsv", self.scratch / "plan.tsv.gz"
         self.assertEqual(0, self.build("census", "--output", str(census_plan)).returncode)
         self.assertEqual(0, self.build("identities", "--output", str(plan)).returncode)
@@ -2400,8 +2420,15 @@ class BuildTests(BuildHarness):
             ("acme/portal", "handed/openapi.json", commit, hashlib.sha256(handed).hexdigest()),
             identities[("handed-off", f"acme/portal:handed/openapi.json@{commit}")],
         )
+        self.assertEqual(
+            ("acme/ledgered", "openapi.json", tarball, ledgered), identities[("github", "acme/ledgered/openapi.json")]
+        )
         self.assertFalse(
-            [document for _, document in identities if "acme--portal" in document or "acme-tarball-" in document]
+            [
+                document
+                for _, document in identities
+                if any(unpacked in document for unpacked in ("acme--portal/", "acme--ledgered/", "acme-tarball-"))
+            ]
         )
         # Raw GitHub serves the documents only at their repository paths, and the real acquirer finds them there.
         self.server.files[f"/acme/portal/{commit}/specs/openapi.json"] = portal
@@ -2468,6 +2495,8 @@ class BuildTests(BuildHarness):
                 if entry.population == "handed-off"
             },
         )
+        # The census's listing of the prefixed handed-off document reaches the one identity, and owes its row there.
+        self.assertIn((KEY_HD, "handed-off", f"acme/portal:handed/openapi.json@{commit}"), rows)
 
     def test_an_acquisition_record_outside_its_population_or_naming_held_bytes_by_a_pin_is_refused(self) -> None:
         plan = self.scratch / "plan.tsv.gz"
