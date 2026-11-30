@@ -484,6 +484,7 @@ type-lowering/parameter-member-nullability	docs/fern-measurements/type-lowering/
 type-lowering/recursive-json-alias	docs/fern-measurements/type-lowering/recursive-json-alias/openapi.yml	python-enums	packaged	-
 type-lowering/reference-compositions	docs/fern-measurements/type-lowering/reference-compositions/openapi.yml	python-enums	packaged	-
 type-lowering/reference-siblings-legacy	docs/fern-measurements/type-lowering/reference-siblings-legacy/openapi.yml	python-enums	packaged	-
+type-lowering/type-array-member-nullability	docs/fern-measurements/type-lowering/type-array-member-nullability/openapi.yml	python-enums	packaged	-
 type-lowering/union-branch-flattening	docs/fern-measurements/type-lowering/union-branch-flattening/openapi.yml	python-enums	packaged	-
 type-lowering/union-member-lowering	docs/fern-measurements/type-lowering/union-member-lowering/openapi.yml	python-enums	packaged	-
 type-lowering/anyof-discriminators/expected-literals	docs/fern-measurements/type-lowering/anyof-discriminators/openapi.yml	literals	packaged	fern-expected:docs/fern-measurements/type-lowering/anyof-discriminators/fern-expected
@@ -498,6 +499,7 @@ type-lowering/parameter-member-nullability/expected-literals	docs/fern-measureme
 type-lowering/recursive-json-alias/expected-literals	docs/fern-measurements/type-lowering/recursive-json-alias/openapi.yml	literals	packaged	fern-expected:docs/fern-measurements/type-lowering/recursive-json-alias/fern-expected
 type-lowering/reference-compositions/expected-literals	docs/fern-measurements/type-lowering/reference-compositions/openapi.yml	literals	packaged	fern-expected:docs/fern-measurements/type-lowering/reference-compositions/fern-expected
 type-lowering/reference-siblings-legacy/expected-literals	docs/fern-measurements/type-lowering/reference-siblings-legacy/openapi.yml	literals	packaged	fern-expected:docs/fern-measurements/type-lowering/reference-siblings-legacy/fern-expected
+type-lowering/type-array-member-nullability/expected-literals	docs/fern-measurements/type-lowering/type-array-member-nullability/openapi.yml	literals	packaged	fern-expected:docs/fern-measurements/type-lowering/type-array-member-nullability/fern-expected
 type-lowering/union-branch-flattening/expected-literals	docs/fern-measurements/type-lowering/union-branch-flattening/openapi.yml	literals	packaged	fern-expected:docs/fern-measurements/type-lowering/union-branch-flattening/fern-expected
 type-lowering/union-member-lowering/expected-literals	docs/fern-measurements/type-lowering/union-member-lowering/openapi.yml	literals	packaged	fern-expected:docs/fern-measurements/type-lowering/union-member-lowering/fern-expected
 type-lowering/recursive-alias-cycle	docs/fern-measurements/type-lowering/recursive-alias-cycle/openapi.yml	python-enums	packaged	-

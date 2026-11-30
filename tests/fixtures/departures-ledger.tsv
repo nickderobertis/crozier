@@ -3073,6 +3073,13 @@ docs/fern-measurements/type-lowering/string-member-compositions/fern-expected	sr
 docs/fern-measurements/type-lowering/string-member-compositions/fern-expected	src/fern/core/client_wrapper.py	37	sdk-identity-header-prefix
 docs/fern-measurements/type-lowering/string-member-compositions/fern-expected	src/fern/core/client_wrapper.py	38	sdk-identity-header-prefix
 docs/fern-measurements/type-lowering/string-member-compositions/fern-expected	src/fern/core/pydantic_utilities.py	294	discriminated-union-v1-wire-keys
+docs/fern-measurements/type-lowering/type-array-member-nullability/expected-literals/fern-expected	.fern/metadata.json	5	fern-metadata-generator-config
+docs/fern-measurements/type-lowering/type-array-member-nullability/fern-expected	src/fern/core/client_wrapper.py	34	sdk-identity-header-prefix
+docs/fern-measurements/type-lowering/type-array-member-nullability/fern-expected	src/fern/core/client_wrapper.py	35	sdk-identity-header-prefix
+docs/fern-measurements/type-lowering/type-array-member-nullability/fern-expected	src/fern/core/client_wrapper.py	36	sdk-identity-header-prefix
+docs/fern-measurements/type-lowering/type-array-member-nullability/fern-expected	src/fern/core/client_wrapper.py	37	sdk-identity-header-prefix
+docs/fern-measurements/type-lowering/type-array-member-nullability/fern-expected	src/fern/core/client_wrapper.py	38	sdk-identity-header-prefix
+docs/fern-measurements/type-lowering/type-array-member-nullability/fern-expected	src/fern/core/pydantic_utilities.py	294	discriminated-union-v1-wire-keys
 docs/fern-measurements/type-lowering/union-branch-flattening/expected-literals/fern-expected	.fern/metadata.json	5	fern-metadata-generator-config
 docs/fern-measurements/type-lowering/union-branch-flattening/fern-expected	src/fern/core/client_wrapper.py	34	sdk-identity-header-prefix
 docs/fern-measurements/type-lowering/union-branch-flattening/fern-expected	src/fern/core/client_wrapper.py	35	sdk-identity-header-prefix

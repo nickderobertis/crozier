@@ -811,4 +811,31 @@ fn constrained_array_references_and_lone_item_alternatives_are_the_array() {
         ],
     );
 }
+/// n8n's 3.1 description (witness `60cc3990`): a union member written
+/// `type: [T, "null"]` keeps its nullability as a 3.0 `nullable: true` member
+/// does, in a property's hoisted alias and in a component's own union, where
+/// crozier dropped it.
+#[test]
+fn type_array_null_members_keep_their_nullability() {
+    holds(
+        "type-array-member-nullability",
+        &[
+            (
+                "60cc3990",
+                "src/fern/types/log_state.py",
+                "LogState = typing.Union[typing.Optional[str], typing.Optional[typing.Dict[str, typing.Any]]]\n",
+            ),
+            (
+                "60cc3990",
+                "src/fern/types/reading.py",
+                "Reading = typing.Union[typing.Optional[float], typing.Optional[typing.List[float]]]\n",
+            ),
+            (
+                "60cc3990",
+                "src/fern/types/label.py",
+                "Label = typing.Union[typing.Optional[str], int]\n",
+            ),
+        ],
+    );
+}
 // llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]

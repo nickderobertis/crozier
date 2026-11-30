@@ -19798,11 +19798,11 @@ impl Builder<'_> {
         // last, a nullable `{type: object, properties: {}, additionalProperties:
         // true}`, and the certified pair's alias closes
         // `typing.Optional[typing.Dict[str, typing.Any]]`.
-        let nullable_array = variant.nullable == Some(true)
+        let nullable_array = member_declares_null(variant)
             && variant.ty.as_ref().and_then(TypeField::primary) == Some("array");
         let free_form_map = matches!(member, TypeRef::Dict(..));
         if (is_plain_scalar(variant) || nullable_array || free_form_map)
-            && variant.nullable == Some(true)
+            && member_declares_null(variant)
         {
             return optional_type_ref(member);
         }
@@ -23207,10 +23207,24 @@ fn merge_restated_parent_properties(
 /// member keeps it, arrays included: Fern's IR wraps Cradl's `nullable` array
 /// member of `Prediction.predictions` in `nullable`, and the alias writes
 /// `Optional[List[PredictionPredictionsZeroItem]]`.
+/// Whether a union member declares its own nullability: 3.0's `nullable: true`,
+/// or 3.1's `type: [T, "null"]`, which spells the same thing. The
+/// `type-lowering/type-array-member-nullability` measurement's `LogState`,
+/// `Reading` and `Label` keep `Optional` on each such member at the certified
+/// pair (`Union[Optional[str], Optional[Dict[str, Any]]]`, n8n's 3.1
+/// `staticData`, witness `60cc3990`), as the 3.0 spelling's members do.
+fn member_declares_null(member: &Schema) -> bool {
+    member.nullable == Some(true)
+        || matches!(
+            member.ty.as_ref(),
+            Some(TypeField::Multiple(types)) if types.iter().any(|ty| ty == "null")
+        )
+}
+
 fn nullable_member(member: &Schema, ty: TypeRef) -> TypeRef {
     // Wrapped as-is: a member declaring only `nullable: true` stays
     // `Optional[Any]`, as braintrust's `PatchProjectAutomation.config` shows.
-    if member.nullable == Some(true) && member.reference.is_none() {
+    if member_declares_null(member) && member.reference.is_none() {
         TypeRef::Optional(Box::new(ty))
     } else {
         ty
@@ -23356,7 +23370,7 @@ fn flattens_on_nullable_annotation(member: &Schema) -> bool {
 /// true}]`, and the certified pair's alias is `Union[Optional[EventAttemptBodyZero],
 /// Optional[str]]`; a nullable enum member is `Optional[…Zero]` the same way.
 fn own_nullability(variant: &Schema, member: TypeRef) -> TypeRef {
-    if variant.reference.is_none() && variant.nullable == Some(true) {
+    if variant.reference.is_none() && member_declares_null(variant) {
         optional_type_ref(member)
     } else {
         member

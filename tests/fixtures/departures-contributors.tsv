@@ -529,6 +529,8 @@ docs/fern-measurements/type-lowering/reference-siblings-legacy/expected-literals
 docs/fern-measurements/type-lowering/reference-siblings-legacy/fern-expected	crozier-e2e::e2e	type_lowering::reference_compositions_match_the_certified_pair
 docs/fern-measurements/type-lowering/string-member-compositions/expected-literals/fern-expected	crozier-e2e::e2e	type_lowering::string_compositions_keep_the_certified_scalar_type
 docs/fern-measurements/type-lowering/string-member-compositions/fern-expected	crozier-e2e::e2e	type_lowering::string_compositions_keep_the_certified_scalar_type
+docs/fern-measurements/type-lowering/type-array-member-nullability/expected-literals/fern-expected	crozier-e2e::e2e	type_lowering::type_array_null_members_keep_their_nullability
+docs/fern-measurements/type-lowering/type-array-member-nullability/fern-expected	crozier-e2e::e2e	type_lowering::type_array_null_members_keep_their_nullability
 docs/fern-measurements/type-lowering/union-branch-flattening/expected-literals/fern-expected	crozier-e2e::e2e	type_lowering::flattened_union_branches_keep_fields_and_first_branch_precedence
 docs/fern-measurements/type-lowering/union-branch-flattening/fern-expected	crozier-e2e::e2e	type_lowering::flattened_union_branches_keep_fields_and_first_branch_precedence
 docs/fern-measurements/type-lowering/union-member-lowering/expected-literals/fern-expected	crozier-e2e::e2e	type_lowering::union_members_lower_dedupe_merge_and_hoist_as_the_certified_pair

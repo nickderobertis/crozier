@@ -889,6 +889,12 @@
       ]
     },
     "docs/fern-measurements/type-lowering/string-member-compositions/fern-expected": {},
+    "docs/fern-measurements/type-lowering/type-array-member-nullability/expected-literals/fern-expected": {
+      "excluded": [
+        ".crozier-overlay.json"
+      ]
+    },
+    "docs/fern-measurements/type-lowering/type-array-member-nullability/fern-expected": {},
     "docs/fern-measurements/type-lowering/union-branch-flattening/expected-literals/fern-expected": {
       "excluded": [
         ".crozier-overlay.json"
