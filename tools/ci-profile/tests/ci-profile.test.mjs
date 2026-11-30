@@ -352,6 +352,12 @@ test("a cached jobs answer that is not GitHub's is refused, naming the file to d
   assert.equal(result.status, 1);
   assert.match(result.stderr, /jobs are not GitHub jobs of that run/);
   assert.ok(result.stderr.includes(join(r.cache, RUN, "jobs.json")));
+  writeFileSync(join(r.cache, RUN, "jobs.json"), "{");
+  const torn = r.run(["run", RUN]);
+  assert.equal(torn.status, 1);
+  assert.match(torn.stderr, /the jobs answer at .*jobs\.json is not JSON/);
+  assert.match(torn.stderr, /delete .*jobs\.json and rerun/);
+  assert.deepEqual(r.fetches(), []);
 });
 
 test("a local gate log lists every unittest case's seconds, reconciled against what unittest ran", (t) => {

@@ -69,13 +69,14 @@ function fetched(path, fetch) {
   return body;
 }
 
-function readCachedJson(path, what) {
+function parseJson(text, path, what) {
   try {
-    return JSON.parse(readFileSync(path, "utf8"));
+    return JSON.parse(text);
   } catch (error) {
-    throw new Refusal(`the cached ${what} at ${path} is not JSON (${error.message})`, `delete ${path} and rerun to fetch it again`);
+    throw new Refusal(`the ${what} at ${path} is not JSON (${error.message})`, `delete ${path} and rerun to fetch it again`);
   }
 }
+const readCachedJson = (path, what) => parseJson(readFileSync(path, "utf8"), path, `cached ${what}`);
 
 const stepOk = (s) => s && typeof s.name === "string" && ["started_at", "completed_at"].every((k) => s[k] == null || validTimestamp(s[k]));
 const labelsOk = (j) => j.labels === undefined || (Array.isArray(j.labels) && j.labels.every((l) => typeof l === "string"));
@@ -99,7 +100,7 @@ function readRun(runId, dir) {
   if (run.status !== "completed") throw new Refusal(`run ${runId} is ${run.status}`, "read it once it completes; a new push cancels a run in progress");
   if (!existsSync(runPath)) writeFileSync(runPath, JSON.stringify(run, null, 2));
   const jobsPath = join(dir, "jobs.json");
-  const jobs = JSON.parse(fetched(jobsPath, () => {
+  const jobs = parseJson(fetched(jobsPath, () => {
     const all = [];
     for (let page = 1; ; page++) {
       const answer = command("gh", ["api", "--method", "GET", `repos/${REPOSITORY}/actions/runs/${runId}/jobs?filter=latest&per_page=100&page=${page}`]);
@@ -108,7 +109,8 @@ function readRun(runId, dir) {
       if (answer.jobs.length < 100) break;
     }
     return JSON.stringify({ jobs: all }, null, 2);
-  })).jobs;
+  }), jobsPath, "jobs answer").jobs;
+  if (!Array.isArray(jobs)) throw new Refusal(`run ${runId}'s jobs answer at ${jobsPath} holds no jobs`, `delete ${jobsPath} and rerun`);
   // A rerun of some jobs leaves the others on their earlier attempt: validate each attempt's jobs as that attempt.
   try {
     const attempts = new Set(jobs.map((j) => j?.run_attempt));
@@ -123,7 +125,7 @@ function readRun(runId, dir) {
 /** The run's artifacts by name, as GitHub lists them. */
 function readArtifacts(runId, dir) {
   const path = join(dir, "artifacts.json");
-  const answer = JSON.parse(fetched(path, () => readText("gh", ["api", "--method", "GET", `repos/${REPOSITORY}/actions/runs/${runId}/artifacts?per_page=100`])));
+  const answer = parseJson(fetched(path, () => readText("gh", ["api", "--method", "GET", `repos/${REPOSITORY}/actions/runs/${runId}/artifacts?per_page=100`])), path, "artifact list");
   const list = answer?.artifacts;
   if (!Array.isArray(list) || !list.every((a) => Number.isSafeInteger(a?.id) && typeof a.name === "string" && typeof a.expired === "boolean")) {
     throw new Refusal(`run ${runId}'s artifact list is not GitHub's`, `delete ${path} and rerun`);
