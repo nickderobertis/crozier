@@ -21,6 +21,8 @@ on:
     # report the required contexts on its head commit, and marking it ready
     # changes no commit, so a run on the lift would only repeat them.
     types: [opened, synchronize, reopened]
+    # DO NOT MERGE: the demonstration runs only its own workflow.
+    branches: [main]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}

@@ -1,0 +1,89 @@
+# DO NOT MERGE: a throwaway demonstration. It runs the Windows golden replays
+# (crozier-e2e's suite) with CROZIER_PROFILE set, once on the base's per-file
+# formatter and once on the batched one, every run uncached, and uploads each
+# side's profiles.
+name: demo-format-profile
+on:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  replays:
+    strategy:
+      fail-fast: false
+      matrix:
+        side: [before, after]
+    runs-on: windows-latest
+    timeout-minutes: 240
+    steps:
+      - name: Enable Git long paths
+        run: git config --global core.longpaths true
+      - name: Leave this job's own directories out of Defender scanning
+        shell: pwsh
+        run: Add-MpPreference -ExclusionPath $env:GITHUB_WORKSPACE, $env:RUNNER_TEMP, $env:TEMP
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: extractions/setup-just@v2
+        with:
+          just-version: "1.58.0"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - uses: actions-rust-lang/setup-rust-toolchain@v1
+        with:
+          cache-key: demo-${{ matrix.side }}
+          rustflags: ""
+          matcher: false
+      - name: Install cargo tools
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-nextest,cargo-llvm-cov,cargo-deny,cargo-machete
+      - uses: astral-sh/setup-uv@v8.3.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+      - name: Bootstrap
+        run: just bootstrap
+      - name: Name the processor
+        shell: pwsh
+        run: Get-CimInstance Win32_Processor | Select-Object -ExpandProperty Name
+      - name: Put the base's per-file formatter back
+        if: matrix.side == 'before'
+        shell: bash
+        run: git checkout 94f5833515 -- src Cargo.toml && git status --short
+      - name: Golden replays with CROZIER_PROFILE
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/profiles"
+          cargo build --locked --profile e2e -p crozier --bin crozier
+          started=$(date +%s)
+          CROZIER_PROFILE="$RUNNER_TEMP/profiles" cargo nextest run --locked --cargo-profile e2e -p crozier-e2e --no-fail-fast
+          echo "suite seconds: $(( $(date +%s) - started ))"
+      - name: Sum the profiles
+        if: always()
+        shell: bash
+        run: |
+          node -e '
+            const fs = require("fs"), path = require("path");
+            const dir = process.argv[1];
+            const phases = {}, spawns = {}; let files = 0, generates = 0;
+            for (const name of fs.readdirSync(dir)) {
+              const p = JSON.parse(fs.readFileSync(path.join(dir, name), "utf8"));
+              files++; if (p.command === "generate") generates++;
+              for (const ph of p.phases) { const t = phases[ph.name] ??= {seconds: 0, count: 0}; t.seconds += ph.seconds; t.count += ph.count; }
+              for (const s of p.subprocesses) { const t = spawns[s.program] ??= {seconds: 0, spawns: 0}; t.seconds += s.seconds; t.spawns += s.spawns; }
+            }
+            console.log(JSON.stringify({side: process.argv[2], profiles: files, generate_profiles: generates, phases, subprocesses: spawns}, null, 1));
+          ' "$RUNNER_TEMP/profiles" "${{ matrix.side }}" | tee "$RUNNER_TEMP/profile-totals-${{ matrix.side }}.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: crozier-profiles-${{ matrix.side }}
+          path: |
+            ${{ runner.temp }}/profiles
+            ${{ runner.temp }}/profile-totals-${{ matrix.side }}.json
+          retention-days: 7
