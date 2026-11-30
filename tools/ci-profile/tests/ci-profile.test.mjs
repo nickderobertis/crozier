@@ -833,3 +833,9 @@ test("every outcome nextest ends a case with is one case, and a slow notice is n
   assert.deepEqual(l.cases.map((c) => [c.case, c.seconds]).sort((a, b) => a[1] - b[1]), outcomes.map((_, i) => [`crate::suite case_${i}`, i + 1]));
   assert.deepEqual(l.missing, []);
 });
+
+test("a runner that prints its count but no per-case durations is named for that", (t) => {
+  // unittest without --durations, as a suite that never asked for them prints it.
+  const log = ["> nx run old:test", "", "test_a (suite.Tests.test_a) ... ok", "", "----------------------------------------------------------------------", "Ran 6 tests in 0.010s", "", "OK", "", "gate: task old:test: 1.000s (success)"].join("\n");
+  assert.deepEqual(readLog(t, log).missing, ["old:test: unittest reports 6 executed but printed no per-case durations"]);
+});

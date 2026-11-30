@@ -295,7 +295,8 @@ export function reconcile({ cases, reported, notes, sections }) {
   for (const r of reported) {
     const found = parsed.get(`${r.target}\u0000${r.kind}`) ?? 0;
     const expected = r.count === r.upTo ? `${r.count}` : `${r.count} to ${r.upTo}`;
-    if (found < r.count || found > r.upTo) missing.push(`${r.target}: ${found} ${r.kind} case(s) parsed where the runner reports ${expected} executed`);
+    if (found === 0 && r.count > 0) missing.push(`${r.target}: ${r.kind} reports ${expected} executed but printed no per-case durations`);
+    else if (found < r.count || found > r.upTo) missing.push(`${r.target}: ${found} ${r.kind} case(s) parsed where the runner reports ${expected} executed`);
   }
   for (const key of parsed.keys()) {
     const [target, kind] = key.split("\u0000");
