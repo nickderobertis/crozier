@@ -323,6 +323,16 @@ jobs:
           CROZIER_COLD_REGISTRY_HANDOFF: "1"
         run: just ci-test --projects=tag:lane:live
       # llmlint: ignore-end[external_service_suite_stays_out_of_the_affected_tier, live_tier_compiles_and_requires_credential]
+      # Every gate log this lane wrote, for `just ci-profile run`: each test case's
+      # seconds, kept whatever the lane concluded.
+      - name: Keep the test timings
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-timings-${{ github.job }}
+          path: .nx/logs/gate-*.log
+          if-no-files-found: ignore
+          retention-days: 14
 
   # llmlint: ignore[comments_earn_their_place] Manager ruling c-de8af5d0b87584fa7cfb48d4c2b4deed requires these measured figures and their run beside the limit they justify.
   # The Windows test lane. Measured limit: run 42345332459 spent 4307 s on this work
@@ -408,6 +418,16 @@ jobs:
         run: cargo install --path . --locked
       - name: Smoke-test the installed binary
         run: crozier --version
+      # Every gate log this lane wrote, for `just ci-profile run`: each test case's
+      # seconds, kept whatever the lane concluded.
+      - name: Keep the test timings
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-timings-${{ github.job }}
+          path: .nx/logs/gate-*.log
+          if-no-files-found: ignore
+          retention-days: 14
 
   # llmlint: ignore[comments_earn_their_place] Manager ruling c-de8af5d0b87584fa7cfb48d4c2b4deed requires these measured figures and their run beside the limit they justify.
   # The Mac test lane, one job per run. Measured limit (manager ruling c-602a8b0c568f2b4c9e7f3104a9e7a581):
@@ -487,3 +507,13 @@ jobs:
         run: cargo install --path . --locked
       - name: Smoke-test the installed binary
         run: crozier --version
+      # Every gate log this lane wrote, for `just ci-profile run`: each test case's
+      # seconds, kept whatever the lane concluded.
+      - name: Keep the test timings
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-timings-${{ github.job }}
+          path: .nx/logs/gate-*.log
+          if-no-files-found: ignore
+          retention-days: 14

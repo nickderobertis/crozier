@@ -1,0 +1,412 @@
+$ rustup toolchain install --no-self-update
+info: using existing install for 1.96.0-x86_64-unknown-linux-gnu
+info: the active toolchain `1.96.0-x86_64-unknown-linux-gnu` has been installed
+info: it's active because: overridden by '/home/runner/work/crozier/crozier/rust-toolchain.toml'
+$ nx run-many --targets=test,build,coverage,budgets --projects=ci,ci-journeys,corpus,corpus-fetch,corpus-licensing,crozier,crozier-e2e,crozier-test-support,crozier-tool-journeys,fern-goldens,fern-goldens-git,fern-goldens-weekly,fern-references-check,fern-refusals,fern-refusals-strict,gate-timing,github-action,github-workflows,golden-reach,lane-inventory,llmlint-resolution,llmlint-tooling,nested-discriminator-golden,pool-maintenance,python-workspace,repin-cost,screenshots,suite-cases,surface-census,surface-reach,surface-repin,witness-search,witness-search-git,workspace --outputStyle=static --skipNxCache
+
+::group::✅ [2m> [22m[2mnx run[22m crozier:build
+
+[2m> [22mcargo build -p crozier --bin crozier --locked
+
+[1m[92m    Blocking[0m waiting for file lock on package cache
+[1m[92m   Compiling[0m crozier v0.0.175 (/home/runner/work/crozier/crozier)
+[1m[92m    Finished[0m `dev` profile [unoptimized] target(s) in 29.30s
+::endgroup::
+::group::✅ [2m> [22m[2mnx run[22m llmlint-resolution:test
+
+[2m> [22muv run --locked --all-packages pytest --cov --cov-report= tools/llmlint-resolution/tests/llmlint_resolution_test.py tools/llmlint-resolution/tests/judged_lint_job_test.py
+
+[1m============================= test session starts ==============================[0m
+platform linux -- Python 3.14.4, pytest-9.1.1, pluggy-1.6.0
+rootdir: /home/runner/work/crozier/crozier
+configfile: pyproject.toml
+plugins: anyio-4.15.1, cov-7.1.0
+collected 10 items
+
+tools/llmlint-resolution/tests/llmlint_resolution_test.py [32m.[0m[32m.[0m[33ms[0m[33ms[0m[33ms[0m[33ms[0m[32m         [ 60%][0m
+tools/llmlint-resolution/tests/judged_lint_job_test.py [32m.[0m[33ms[0m[33ms[0m[33ms[0m/home/runner/work/crozier/crozier/.venv/lib/python3.14/site-packages/coverage/control.py:967: CoverageWarning: No data was collected. (no-data-collected); see https://coverage.readthedocs.io/en/7.16.2/messages.html#warning-no-data-collected
+  self._warn("No data was collected.", slug="no-data-collected")
+[32m              [100%][0m
+
+============================== slowest durations ===============================
+0.06s call     tools/llmlint-resolution/tests/judged_lint_job_test.py::TheJudgedStepsAreTheWorkflowsOwn::test_the_judge_step_and_the_step_that_withholds_its_verdict_are_read_from_ci_yml
+0.00s call     tools/llmlint-resolution/tests/llmlint_resolution_test.py::TheGateAndTheRequiredCheckRunThisSuite::test_the_required_llmlint_check_runs_it_without_the_skip
+0.00s setup    tools/llmlint-resolution/tests/llmlint_resolution_test.py::TheGateAndTheRequiredCheckRunThisSuite::test_check_runs_this_file
+0.00s call     tools/llmlint-resolution/tests/llmlint_resolution_test.py::TheGateAndTheRequiredCheckRunThisSuite::test_check_runs_this_file
+0.00s setup    tools/llmlint-resolution/tests/judged_lint_job_test.py::TheRequiredLintJobsConclusion::test_a_rule_violation_concludes_failure_and_names_the_rule
+0.00s setup    tools/llmlint-resolution/tests/llmlint_resolution_test.py::ResolvesWithTheOriginUnreachable::test_repaired_config_reaches_a_verdict_with_the_origin_refused
+0.00s setup    tools/llmlint-resolution/tests/judged_lint_job_test.py::TheJudgedStepsAreTheWorkflowsOwn::test_the_judge_step_and_the_step_that_withholds_its_verdict_are_read_from_ci_yml
+0.00s setup    tools/llmlint-resolution/tests/llmlint_resolution_test.py::TheGateAndTheRequiredCheckRunThisSuite::test_the_required_llmlint_check_runs_it_without_the_skip
+0.00s teardown tools/llmlint-resolution/tests/llmlint_resolution_test.py::TheGateAndTheRequiredCheckRunThisSuite::test_check_runs_this_file
+0.00s teardown tools/llmlint-resolution/tests/llmlint_resolution_test.py::TheGateAndTheRequiredCheckRunThisSuite::test_the_required_llmlint_check_runs_it_without_the_skip
+0.00s setup    tools/llmlint-resolution/tests/llmlint_resolution_test.py::ResolvesWithTheOriginUnreachable::test_resolved_rules_are_exactly_the_ones_the_lock_records
+0.00s setup    tools/llmlint-resolution/tests/judged_lint_job_test.py::TheRequiredLintJobsConclusion::test_batches_unanswered_after_the_retries_conclude_neither_success_nor_failure
+0.00s teardown tools/llmlint-resolution/tests/judged_lint_job_test.py::TheJudgedStepsAreTheWorkflowsOwn::test_the_judge_step_and_the_step_that_withholds_its_verdict_are_read_from_ci_yml
+0.00s setup    tools/llmlint-resolution/tests/llmlint_resolution_test.py::ResolvesWithTheOriginUnreachable::test_the_judged_run_plans_every_recorded_rule_with_the_origin_refused
+0.00s setup    tools/llmlint-resolution/tests/judged_lint_job_test.py::TheRequiredLintJobsConclusion::test_batches_unavailable_and_then_answered_conclude_success
+0.00s setup    tools/llmlint-resolution/tests/llmlint_resolution_test.py::ResolvesWithTheOriginUnreachable::test_the_url_spelling_still_fails_with_the_origin_refused
+0.00s teardown tools/llmlint-resolution/tests/judged_lint_job_test.py::TheRequiredLintJobsConclusion::test_a_rule_violation_concludes_failure_and_names_the_rule
+0.00s teardown tools/llmlint-resolution/tests/llmlint_resolution_test.py::ResolvesWithTheOriginUnreachable::test_repaired_config_reaches_a_verdict_with_the_origin_refused
+0.00s teardown tools/llmlint-resolution/tests/judged_lint_job_test.py::TheRequiredLintJobsConclusion::test_batches_unavailable_and_then_answered_conclude_success
+0.00s teardown tools/llmlint-resolution/tests/llmlint_resolution_test.py::ResolvesWithTheOriginUnreachable::test_the_url_spelling_still_fails_with_the_origin_refused
+0.00s teardown tools/llmlint-resolution/tests/judged_lint_job_test.py::TheRequiredLintJobsConclusion::test_batches_unanswered_after_the_retries_conclude_neither_success_nor_failure
+0.00s teardown tools/llmlint-resolution/tests/llmlint_resolution_test.py::ResolvesWithTheOriginUnreachable::test_resolved_rules_are_exactly_the_ones_the_lock_records
+0.00s teardown tools/llmlint-resolution/tests/llmlint_resolution_test.py::ResolvesWithTheOriginUnreachable::test_the_judged_run_plans_every_recorded_rule_with_the_origin_refused
+0.00s call     tools/llmlint-resolution/tests/llmlint_resolution_test.py::TheGateAndTheRequiredCheckRunThisSuite::test_the_required_llmlint_check_runs_it_without_the_skip
+0.00s call     tools/llmlint-resolution/tests/llmlint_resolution_test.py::TheGateAndTheRequiredCheckRunThisSuite::test_the_required_llmlint_check_runs_it_without_the_skip
+[32m========================= [32m[1m3 passed[0m, [33m7 skipped[0m[32m in 0.19s[0m[32m =========================[0m
+::endgroup::
+::group::✅ [2m> [22m[2mnx run[22m github-workflows:test
+
+[2m> [22mbash .github/run-tests.sh
+
+TAP version 13
+# fern-goldens plan: 1616 items, 4 shards, 135.75 minutes predicted
+# Subtest: the weekly shard planner records its plan of the whole reference inventory
+ok 1 - the weekly shard planner records its plan of the whole reference inventory
+  ---
+  duration_ms: 661.431895
+  type: 'test'
+  ...
+# Subtest: the reader reports the recorded minutes and their detail through the SDK
+ok 2 - the reader reports the recorded minutes and their detail through the SDK
+  ---
+  duration_ms: 770.05199
+  type: 'test'
+  ...
+# Subtest: the reader refuses a usage error, missing telemetry and a subset plan
+ok 3 - the reader refuses a usage error, missing telemetry and a subset plan
+  ---
+  duration_ms: 1562.717865
+  type: 'test'
+  ...
+# Subtest: actual workflow/call graph resolves event fan-out and records authoritative workload telemetry
+ok 4 - actual workflow/call graph resolves event fan-out and records authoritative workload telemetry
+  ---
+  duration_ms: 387.775875
+  type: 'test'
+  ...
+# Subtest: marking a draft ready starts no run; the head's opened or synchronize run already reports every required context, Mac included
+ok 5 - marking a draft ready starts no run; the head's opened or synchronize run already reports every required context, Mac included
+  ---
+  duration_ms: 94.537794
+  type: 'test'
+  ...
+# Subtest: unknown runners, calls, matrices and cycles fail loudly; real matrix include/exclude expands
+ok 6 - unknown runners, calls, matrices and cycles fail loudly; real matrix include/exclude expands
+  ---
+  duration_ms: 2.134101
+  type: 'test'
+  ...
+# Subtest: shorthand triggers route declared events and unsupported glob filters fail explicitly
+ok 7 - shorthand triggers route declared events and unsupported glob filters fail explicitly
+  ---
+  duration_ms: 0.651938
+  type: 'test'
+  ...
+# Subtest: the real telemetry reader reports both actual graph metrics and event/architecture detail through the SDK
+ok 8 - the real telemetry reader reports both actual graph metrics and event/architecture detail through the SDK
+  ---
+  duration_ms: 755.609303
+  type: 'test'
+  ...
+# Subtest: recorded workload integrity rejects truncation, bad rows/runners and lifecycle inconsistencies
+ok 9 - recorded workload integrity rejects truncation, bad rows/runners and lifecycle inconsistencies
+  ---
+  duration_ms: 489.530654
+  type: 'test'
+  ...
+# Subtest: a local reusable workflow resolves its jobs; a remote one, or a missing one, fails rather than hiding its slots
+ok 10 - a local reusable workflow resolves its jobs; a remote one, or a missing one, fails rather than hiding its slots
+  ---
+  duration_ms: 33.799157
+  type: 'test'
+  ...
+# Subtest: producer wiring changes refuse measurement instead of silently using assumed outputs
+ok 11 - producer wiring changes refuse measurement instead of silently using assumed outputs
+  ---
+  duration_ms: 34.482877
+  type: 'test'
+  ...
+# Subtest: budget CLI distinguishes invalid invocation from telemetry IO failure
+ok 12 - budget CLI distinguishes invalid invocation from telemetry IO failure
+  ---
+  duration_ms: 496.776572
+  type: 'test'
+  ...
+# Subtest: the budget wrapper accepts actual telemetry and rejects each exceeded limit through the SDK
+ok 13 - the budget wrapper accepts actual telemetry and rejects each exceeded limit through the SDK
+  ---
+  duration_ms: 5125.374685
+  type: 'test'
+  ...
+# Subtest: an ordinary pull request push runs exactly the four governed lanes, none waiting on another
+ok 14 - an ordinary pull request push runs exactly the four governed lanes, none waiting on another
+  ---
+  duration_ms: 47.555239
+  type: 'test'
+  ...
+# Subtest: no run on push to main comes from CI: only delivery and the workflows that gate nothing
+ok 15 - no run on push to main comes from CI: only delivery and the workflows that gate nothing
+  ---
+  duration_ms: 22.869398
+  type: 'test'
+  ...
+# Subtest: a release branch runs lint alone, its guard among its steps; a fork or other branch of that name owes every lane
+ok 16 - a release branch runs lint alone, its guard among its steps; a fork or other branch of that name owes every lane
+  ---
+  duration_ms: 23.678796
+  type: 'test'
+  ...
+# Subtest: the final governance declaration names the four lanes, non-strict, and every one is a real job
+ok 17 - the final governance declaration names the four lanes, non-strict, and every one is a real job
+  ---
+  duration_ms: 23.159248
+  type: 'test'
+  ...
+# Subtest: every former platform proof is a step of the lane that owes it, each project in one step per lane
+ok 18 - every former platform proof is a step of the lane that owes it, each project in one step per lane
+  ---
+  duration_ms: 25.203911
+  type: 'test'
+  ...
+# Subtest: visual docs are lint steps over the same x86_64 baseline, and only its upkeep has its own events
+ok 19 - visual docs are lint steps over the same x86_64 baseline, and only its upkeep has its own events
+  ---
+  duration_ms: 24.108745
+  type: 'test'
+  ...
+# Subtest: release.yml keeps its build, install and publish proof with no test sweep
+ok 20 - release.yml keeps its build, install and publish proof with no test sweep
+  ---
+  duration_ms: 23.40778
+  type: 'test'
+  ...
+# Subtest: real packer validates the Apple Silicon target and refuses malformed/ambiguous wheels
+ok 21 - real packer validates the Apple Silicon target and refuses malformed/ambiguous wheels
+  ---
+  duration_ms: 5518.77995
+  type: 'test'
+  ...
+# Subtest: production Linux handoff uploads staged Darwin archives/checksums/bundles and carries wheels; missing products or transport failure refuse
+ok 22 - production Linux handoff uploads staged Darwin archives/checksums/bundles and carries wheels; missing products or transport failure refuse
+  ---
+  duration_ms: 382.332142
+  type: 'test'
+  ...
+# Subtest: actual workflow artifact paths and signer subjects feed the actual Linux publication command and wheel handoff
+ok 23 - actual workflow artifact paths and signer subjects feed the actual Linux publication command and wheel handoff
+  ---
+  duration_ms: 225.244116
+  type: 'test'
+  ...
+# Subtest: real release builder rejects unsafe manifest versions before building or deriving paths
+ok 24 - real release builder rejects unsafe manifest versions before building or deriving paths
+  ---
+  duration_ms: 794.69319
+  type: 'test'
+  ...
+# Subtest: real release builder rejects missing or malformed manifest package tables with actionable errors
+ok 25 - real release builder rejects missing or malformed manifest package tables with actionable errors
+  ---
+  duration_ms: 720.399597
+  type: 'test'
+  ...
+# Subtest: real packer refuses an absent wheel and recovers in the same staging directory
+ok 26 - real packer refuses an absent wheel and recovers in the same staging directory
+  ---
+  duration_ms: 189.079801
+  type: 'test'
+  ...
+# Subtest: release builder help documents statuses and invalid invocation uses argparse status 2
+ok 27 - release builder help documents statuses and invalid invocation uses argparse status 2
+  ---
+  duration_ms: 287.985536
+  type: 'test'
+  ...
+# Subtest: install.sh refuses Intel macOS and resolves Apple Silicon to the arm64 archive
+ok 28 - install.sh refuses Intel macOS and resolves Apple Silicon to the arm64 archive
+  ---
+  duration_ms: 47.145591
+  type: 'test'
+  ...
+# Subtest: ARM Linux pack-only rejects an Intel executable and recovers with its declared aarch64 wheel
+ok 29 - ARM Linux pack-only rejects an Intel executable and recovers with its declared aarch64 wheel
+  ---
+  duration_ms: 219.851139
+  type: 'test'
+  ...
+# Subtest: artifact comparisons match Windows-style absolute paths by relative path and basename
+ok 30 - artifact comparisons match Windows-style absolute paths by relative path and basename
+  ---
+  duration_ms: 0.45153
+  type: 'test'
+  ...
+# Subtest: Darwin publication rejects missing arguments with invocation status 2
+ok 31 - Darwin publication rejects missing arguments with invocation status 2
+  ---
+  duration_ms: 2.955534
+  type: 'test'
+  ...
+# Subtest: release retains every platform/artifact; Darwin proof precedes publication and Darwin and registry publication-only jobs use Linux
+ok 32 - release retains every platform/artifact; Darwin proof precedes publication and Darwin and registry publication-only jobs use Linux
+  ---
+  duration_ms: 125.531314
+  type: 'test'
+  ...
+# Subtest: Mac PR lane retains every previous Mac check sequentially in one job
+ok 33 - Mac PR lane retains every previous Mac check sequentially in one job
+  ---
+  duration_ms: 100.114757
+  type: 'test'
+  ...
+# Subtest: measurement refuses missing or stale telemetry instead of rerunning scenarios
+ok 34 - measurement refuses missing or stale telemetry instead of rerunning scenarios
+  ---
+  duration_ms: 1382.502556
+  type: 'test'
+  ...
+# Subtest: budget check wrapper exposes real SDK measurement diagnostics on stderr
+ok 35 - budget check wrapper exposes real SDK measurement diagnostics on stderr
+  ---
+  duration_ms: 1004.747063
+  type: 'test'
+  ...
+1..35
+# tests 35
+# suites 0
+# pass 35
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 8554.993118
+::endgroup::
+::group::✅ [2m> [22m[2mnx run[22m ci:test
+
+[2m> [22mcargo nextest run --locked -p crozier-ci
+
+[1m[92m   Compiling[0m crozier-ci v0.0.0 (/home/runner/work/crozier/crozier/tools/ci)
+[1m[92m    Finished[0m `test` profile [unoptimized] target(s) in 2.71s
+────────────
+[32;1m Nextest run[0m ID [1m11d6f212-7fb0-42a1-9559-237a1cbd456f[0m with nextest profile: [1mdefault[0m
+[32;1m    Starting[0m [1m80[0m tests across [1m4[0m binaries
+[32;1m        PASS[0m [   0.074s] [35;1mcrozier-ci::ci_workflow[0m [34;1mevery_bootstrapping_job_installs_each_dev_tool_prebuilt_and_proves_it_before_bootstrap[0m
+[32;1m        PASS[0m [   0.074s] [35;1mcrozier-ci::ci_workflow[0m [34;1mevery_job_that_bootstraps_installs_uv_first[0m
+[32;1m        PASS[0m [   0.078s] [35;1mcrozier-ci::ci_workflow[0m [34;1mevery_bootstrapping_job_proves_its_installed_tools_before_the_gate[0m
+[32;1m        PASS[0m [   0.025s] [35;1mcrozier-ci::ci_workflow[0m [34;1mevery_lane_routes_its_tier_through_the_ci_recipes[0m
+[32;1m        PASS[0m [   0.032s] [35;1mcrozier-ci::ci_workflow[0m [34;1mevery_lane_keys_its_results_on_the_host_and_its_pins[0m
+[32;1m        PASS[0m [   0.033s] [35;1mcrozier-ci::ci_workflow[0m [34;1mevery_lane_installs_nextest_and_its_toolchain_before_the_gate[0m
+[32;1m        PASS[0m [   0.042s] [35;1mcrozier-ci::ci_workflow[0m [34;1mno_lane_limit_rises_and_no_inventoried_verdict_is_dropped[0m
+[32;1m        PASS[0m [   0.047s] [35;1mcrozier-ci::ci_workflow[0m [34;1mmain_caches_are_written_under_the_keys_the_lanes_restore[0m
+[32;1m        PASS[0m [   0.044s] [35;1mcrozier-ci::ci_workflow[0m [34;1mmarking_a_draft_ready_does_not_rerun_ci[0m
+[32;1m        PASS[0m [   0.018s] [35;1mcrozier-ci::ci_workflow[0m [34;1monly_lint_executes_on_the_content_guarded_release_branch[0m
+[32;1m        PASS[0m [   0.030s] [35;1mcrozier-ci::ci_workflow[0m [34;1mthe_golden_reach_base_is_published_for_each_push_to_main[0m
+[32;1m        PASS[0m [   0.032s] [35;1mcrozier-ci::ci_workflow[0m [34;1mthe_expansion_counts_matrix_legs_and_refuses_what_it_cannot_resolve[0m
+[32;1m        PASS[0m [   0.040s] [35;1mcrozier-ci::ci_workflow[0m [34;1mthe_pool_maintenance_budget_runs_in_the_linux_lane_when_affected[0m
+[32;1m        PASS[0m [   0.046s] [35;1mcrozier-ci::ci_workflow[0m [34;1mthe_release_workflow_runs_no_test_sweep[0m
+[32;1m        PASS[0m [   0.055s] [35;1mcrozier-ci::ci_workflow[0m [34;1mthe_root_gallery_is_published_from_a_push_to_main[0m
+[32;1m        PASS[0m [   0.013s] [35;1mcrozier-ci::ci_workflow[0m [36myaml::tests[0m[36m::[0m[34;1ma_continuation_shallower_than_its_key_reads_as_folded[0m
+[32;1m        PASS[0m [   0.246s] [35;1mcrozier-ci::ci_workflow[0m [34;1ma_pull_request_push_runs_exactly_the_governed_lanes[0m
+[32;1m        PASS[0m [   0.019s] [35;1mcrozier-ci::ci_workflow[0m [36myaml::tests[0m[36m::[0m[34;1ma_later_unrepairable_scalar_is_the_one_refused[0m
+[32;1m        PASS[0m [   0.020s] [35;1mcrozier-ci::ci_workflow[0m [36myaml::tests[0m[36m::[0m[34;1ma_quoted_continuation_at_its_keys_column_reads_as_folded[0m
+[32;1m        PASS[0m [   0.011s] [35;1mcrozier-ci::ci_workflow[0m [36myaml::tests[0m[36m::[0m[34;1ma_valid_document_is_never_reindented[0m
+[32;1m        PASS[0m [   0.008s] [35;1mcrozier-ci::ci_workflow[0m [36myaml::tests[0m[36m::[0m[34;1mopening_quote_skips_only_separators_comments_and_properties[0m
+[32;1m        PASS[0m [   0.007s] [35;1mcrozier-ci::ci_workflow[0m [36myaml::tests[0m[36m::[0m[34;1mpad_continuations_needs_a_closed_scalar_with_a_shallow_line[0m
+[32;1m        PASS[0m [   0.011s] [35;1mcrozier-ci::ci_workflow[0m [36myaml::tests[0m[36m::[0m[34;1mreindented_pads_only_the_refused_lines_to_the_opening_quote[0m
+[32;1m        PASS[0m [   0.953s] [35;1mcrozier-ci::ci_workflow[0m [34;1mthe_tool_proof_names_a_tool_its_installer_left_off_path[0m
+[32;1m        PASS[0m [   0.022s] [35;1mcrozier-ci::ci_workflow[0m [36myaml::tests[0m[36m::[0m[34;1msingle_quoted_escaped_and_blank_continuations_read_as_folded[0m
+[32;1m        PASS[0m [   0.018s] [35;1mcrozier-ci::ci_workflow[0m [36myaml::tests[0m[36m::[0m[34;1munderindented_scalar_finds_the_opening_quote_past_properties[0m
+[32;1m        PASS[0m [   0.026s] [35;1mcrozier-ci::ci_workflow[0m [36myaml::tests[0m[36m::[0m[34;1myaml_the_lenient_reader_refuses_stays_refused[0m
+[32;1m        PASS[0m [   0.039s] [35;1mcrozier-ci::fern_goldens_workflow[0m [34;1mfern_goldens_job_graph_decides_and_publishes_past_unchecked_items_and_concludes_red_for_them[0m
+[32;1m        PASS[0m [   0.028s] [35;1mcrozier-ci::fern_goldens_workflow[0m [34;1mfern_goldens_never_pushes_to_main_and_force_pushes_only_its_own_branch_with_a_lease[0m
+[32;1m        PASS[0m [   0.041s] [35;1mcrozier-ci::fern_goldens_workflow[0m [34;1mfern_goldens_resolve_step_passes_blank_schedule_inputs_and_exact_dispatch_inputs[0m
+[32;1m        PASS[0m [   0.028s] [35;1mcrozier-ci::fern_goldens_workflow[0m [34;1mfern_goldens_workflow_runs_weekly_sharded_and_least_privilege[0m
+[32;1m        PASS[0m [   0.012s] [35;1mcrozier-ci::fern_goldens_workflow[0m [36myaml::tests[0m[36m::[0m[34;1ma_continuation_shallower_than_its_key_reads_as_folded[0m
+[32;1m        PASS[0m [  13.029s] [35;1mcrozier-ci::ci_workflow[0m [36myaml::tests[0m[36m::[0m[34;1man_alias_expansion_bomb_is_refused[0m
+[32;1m        PASS[0m [   0.006s] [35;1mcrozier-ci::fern_goldens_workflow[0m [36myaml::tests[0m[36m::[0m[34;1ma_later_unrepairable_scalar_is_the_one_refused[0m
+[32;1m        PASS[0m [   0.009s] [35;1mcrozier-ci::fern_goldens_workflow[0m [36myaml::tests[0m[36m::[0m[34;1ma_quoted_continuation_at_its_keys_column_reads_as_folded[0m
+[32;1m        PASS[0m [   0.013s] [35;1mcrozier-ci::fern_goldens_workflow[0m [36myaml::tests[0m[36m::[0m[34;1ma_valid_document_is_never_reindented[0m
+[32;1m        PASS[0m [  13.303s] [35;1mcrozier-ci::ci_workflow[0m [36myaml::tests[0m[36m::[0m[34;1mreplaying_more_events_than_the_document_has_bytes_is_refused[0m
+[32;1m        PASS[0m [   0.013s] [35;1mcrozier-ci::fern_goldens_workflow[0m [36myaml::tests[0m[36m::[0m[34;1mopening_quote_skips_only_separators_comments_and_properties[0m
+[32;1m        PASS[0m [   0.017s] [35;1mcrozier-ci::fern_goldens_workflow[0m [36myaml::tests[0m[36m::[0m[34;1mpad_continuations_needs_a_closed_scalar_with_a_shallow_line[0m
+[32;1m        PASS[0m [   0.026s] [35;1mcrozier-ci::fern_goldens_workflow[0m [36myaml::tests[0m[36m::[0m[34;1mreindented_pads_only_the_refused_lines_to_the_opening_quote[0m
+[32;1m        PASS[0m [  15.727s] [35;1mcrozier-ci::ci_workflow[0m [36myaml::tests[0m[36m::[0m[34;1ma_large_document_replaying_more_than_a_million_events_parses[0m
+[32;1m        PASS[0m [   0.019s] [35;1mcrozier-ci::fern_goldens_workflow[0m [36myaml::tests[0m[36m::[0m[34;1msingle_quoted_escaped_and_blank_continuations_read_as_folded[0m
+[32;1m        PASS[0m [   0.013s] [35;1mcrozier-ci::fern_goldens_workflow[0m [36myaml::tests[0m[36m::[0m[34;1munderindented_scalar_finds_the_opening_quote_past_properties[0m
+[32;1m        PASS[0m [   0.012s] [35;1mcrozier-ci::fern_goldens_workflow[0m [36myaml::tests[0m[36m::[0m[34;1myaml_the_lenient_reader_refuses_stays_refused[0m
+[32;1m        PASS[0m [   0.029s] [35;1mcrozier-ci::notignored_workflow[0m [34;1ma_failed_comment_does_not_fail_the_required_lane[0m
+[32;1m        PASS[0m [   0.047s] [35;1mcrozier-ci::notignored_workflow[0m [34;1mgrants_only_what_the_comment_and_gallery_need[0m
+[32;1m        PASS[0m [   0.037s] [35;1mcrozier-ci::notignored_workflow[0m [34;1mruns_as_one_step_of_the_lint_lane_alone[0m
+[32;1m        PASS[0m [   0.029s] [35;1mcrozier-ci::notignored_workflow[0m [34;1mskips_forks_and_checks_out_full_history_before_the_action[0m
+[32;1m        PASS[0m [   0.015s] [35;1mcrozier-ci::notignored_workflow[0m [36myaml::tests[0m[36m::[0m[34;1ma_continuation_shallower_than_its_key_reads_as_folded[0m
+[32;1m        PASS[0m [  18.634s] [35;1mcrozier-ci::fern_goldens_workflow[0m [36myaml::tests[0m[36m::[0m[34;1ma_large_document_replaying_more_than_a_million_events_parses[0m
+[32;1m        PASS[0m [   0.019s] [35;1mcrozier-ci::notignored_workflow[0m [36myaml::tests[0m[36m::[0m[34;1ma_later_unrepairable_scalar_is_the_one_refused[0m
+[32;1m        PASS[0m [   0.016s] [35;1mcrozier-ci::notignored_workflow[0m [36myaml::tests[0m[36m::[0m[34;1ma_quoted_continuation_at_its_keys_column_reads_as_folded[0m
+[32;1m        PASS[0m [   0.015s] [35;1mcrozier-ci::notignored_workflow[0m [36myaml::tests[0m[36m::[0m[34;1ma_valid_document_is_never_reindented[0m
+[32;1m        PASS[0m [  14.447s] [35;1mcrozier-ci::fern_goldens_workflow[0m [36myaml::tests[0m[36m::[0m[34;1man_alias_expansion_bomb_is_refused[0m
+[32;1m        PASS[0m [   0.013s] [35;1mcrozier-ci::notignored_workflow[0m [36myaml::tests[0m[36m::[0m[34;1mopening_quote_skips_only_separators_comments_and_properties[0m
+[32;1m        PASS[0m [   0.011s] [35;1mcrozier-ci::notignored_workflow[0m [36myaml::tests[0m[36m::[0m[34;1mpad_continuations_needs_a_closed_scalar_with_a_shallow_line[0m
+[32;1m        PASS[0m [   0.011s] [35;1mcrozier-ci::notignored_workflow[0m [36myaml::tests[0m[36m::[0m[34;1mreindented_pads_only_the_refused_lines_to_the_opening_quote[0m
+[32;1m        PASS[0m [  15.695s] [35;1mcrozier-ci::fern_goldens_workflow[0m [36myaml::tests[0m[36m::[0m[34;1mreplaying_more_events_than_the_document_has_bytes_is_refused[0m
+[32;1m        PASS[0m [   0.017s] [35;1mcrozier-ci::notignored_workflow[0m [36myaml::tests[0m[36m::[0m[34;1msingle_quoted_escaped_and_blank_continuations_read_as_folded[0m
+[32;1m        PASS[0m [   0.013s] [35;1mcrozier-ci::notignored_workflow[0m [36myaml::tests[0m[36m::[0m[34;1munderindented_scalar_finds_the_opening_quote_past_properties[0m
+[32;1m        PASS[0m [   0.023s] [35;1mcrozier-ci::notignored_workflow[0m [36myaml::tests[0m[36m::[0m[34;1myaml_the_lenient_reader_refuses_stays_refused[0m
+[32;1m        PASS[0m [   0.038s] [35;1mcrozier-ci::release_workflow[0m [34;1mevery_windows_release_job_enables_long_paths_before_checkout[0m
+[32;1m        PASS[0m [   0.013s] [35;1mcrozier-ci::release_workflow[0m [36mrelease::yaml::tests[0m[36m::[0m[34;1ma_continuation_shallower_than_its_key_reads_as_folded[0m
+[32;1m        PASS[0m [  17.918s] [35;1mcrozier-ci::notignored_workflow[0m [36myaml::tests[0m[36m::[0m[34;1ma_large_document_replaying_more_than_a_million_events_parses[0m
+[32;1m        PASS[0m [   0.026s] [35;1mcrozier-ci::release_workflow[0m [36mrelease::yaml::tests[0m[36m::[0m[34;1ma_later_unrepairable_scalar_is_the_one_refused[0m
+[32;1m        PASS[0m [   0.018s] [35;1mcrozier-ci::release_workflow[0m [36mrelease::yaml::tests[0m[36m::[0m[34;1ma_quoted_continuation_at_its_keys_column_reads_as_folded[0m
+[32;1m        PASS[0m [   0.017s] [35;1mcrozier-ci::release_workflow[0m [36mrelease::yaml::tests[0m[36m::[0m[34;1ma_valid_document_is_never_reindented[0m
+[32;1m        PASS[0m [  14.363s] [35;1mcrozier-ci::notignored_workflow[0m [36myaml::tests[0m[36m::[0m[34;1man_alias_expansion_bomb_is_refused[0m
+[32;1m        PASS[0m [   0.015s] [35;1mcrozier-ci::release_workflow[0m [36mrelease::yaml::tests[0m[36m::[0m[34;1mopening_quote_skips_only_separators_comments_and_properties[0m
+[32;1m        PASS[0m [   0.019s] [35;1mcrozier-ci::release_workflow[0m [36mrelease::yaml::tests[0m[36m::[0m[34;1mpad_continuations_needs_a_closed_scalar_with_a_shallow_line[0m
+[32;1m        PASS[0m [   0.022s] [35;1mcrozier-ci::release_workflow[0m [36mrelease::yaml::tests[0m[36m::[0m[34;1mreindented_pads_only_the_refused_lines_to_the_opening_quote[0m
+[32;1m        PASS[0m [  13.136s] [35;1mcrozier-ci::notignored_workflow[0m [36myaml::tests[0m[36m::[0m[34;1mreplaying_more_events_than_the_document_has_bytes_is_refused[0m
+[32;1m        PASS[0m [   0.030s] [35;1mcrozier-ci::release_workflow[0m [36mrelease::yaml::tests[0m[36m::[0m[34;1msingle_quoted_escaped_and_blank_continuations_read_as_folded[0m
+[32;1m        PASS[0m [   0.009s] [35;1mcrozier-ci::release_workflow[0m [36mrelease::yaml::tests[0m[36m::[0m[34;1munderindented_scalar_finds_the_opening_quote_past_properties[0m
+[32;1m        PASS[0m [   0.021s] [35;1mcrozier-ci::release_workflow[0m [36mrelease::yaml::tests[0m[36m::[0m[34;1myaml_the_lenient_reader_refuses_stays_refused[0m
+[32;1m        PASS[0m [   0.047s] [35;1mcrozier-ci::release_workflow[0m [34;1mthe_major_tag_job_moves_v0_only_after_every_publish_and_verify_job[0m
+[32;1m        PASS[0m [   0.032s] [35;1mcrozier-ci::release_workflow[0m [34;1mthe_release_tail_is_the_last_step_of_major_tag_and_nothing_reads_it[0m
+[32;1m        PASS[0m [  12.914s] [35;1mcrozier-ci::release_workflow[0m [36mrelease::yaml::tests[0m[36m::[0m[34;1man_alias_expansion_bomb_is_refused[0m
+[32;1m        PASS[0m [  13.168s] [35;1mcrozier-ci::release_workflow[0m [36mrelease::yaml::tests[0m[36m::[0m[34;1mreplaying_more_events_than_the_document_has_bytes_is_refused[0m
+[32;1m        PASS[0m [  18.864s] [35;1mcrozier-ci::release_workflow[0m [36mrelease::yaml::tests[0m[36m::[0m[34;1ma_large_document_replaying_more_than_a_million_events_parses[0m
+────────────
+[32;1m     Summary[0m [  48.321s] [1m80[0m tests run: [1m80[0m [32;1mpassed[0m, [1m0[0m [33;1mskipped[0m
+::endgroup::
+::endgroup::
+[2m[31m[39m[22m
+Performance Profile: /home/runner/work/crozier/crozier/.nx/logs/gate-3078.profile.json
+  Run duration:      67m 23s
+  Cache:             Skipped (--skip-nx-cache)
+  Critical path:     25m 45s (2 tasks)
+  Recoverable time:  41m 38s (62% of the run)
+
+  Recommendations:
+    - Cache: drop --skip-nx-cache to restore unchanged tasks instantly.
+    - Distribute across machines with Nx Agents → https://nx.dev/ci/features/distribute-task-execution?utm_source=nx-cli&utm_medium=cli&utm_campaign=performance-report&utm_content=nx-agents.
+
+[7m[1m[33m NX [39m[22m[27m  [33mThe following projects do not have a configuration for any of the provided targets ("test, build, coverage, budgets")[39m
+
+- crozier-test-support
+- lane-inventory
+
+
+[7m[1m[31m NX [39m[22m[27m  [31mRunning targets [1mtest[22m, [1mbuild[22m, [1mcoverage[22m, [1mbudgets[22m for 32 projects and [1m28[22m tasks they depend on failed[39m
+
+[2mTasks not run because their dependencies failed or --nx-bail=true:[22m
+
+[2m-[22m fern-goldens-git:test
+[2m-[22m python-workspace:coverage
+[2m-[22m surface-reach:test
+
+[2mFailed tasks:[22m
+
+[2m-[22m fern-goldens-git:test-certified-pair
+[2m-[22m surface-reach:test-ports
+
+
+gate: task crozier:build: 29.373s (success)
+gate: task llmlint-resolution:test: 0.633s (success)
+gate: task github-workflows:test: 8.601s (success)
+gate: task ci:test: 51.489s (success)

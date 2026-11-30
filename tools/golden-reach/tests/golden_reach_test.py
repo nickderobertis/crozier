@@ -4281,4 +4281,11 @@ class CooccurrenceProofClassTests(unittest.TestCase):
 
 
 if __name__ == "__main__":
+    # Every case's seconds, for tools/ci-profile: unittest reports them from Python 3.12.
+    if sys.version_info >= (3, 12):
+        sys.argv[1:1] = ["--verbose", "--durations", "0"]
+    else:
+        print(
+            f"unittest: per-case durations need Python 3.12 or later; this is {sys.version.split()[0]}", file=sys.stderr
+        )
     unittest.main()

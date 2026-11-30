@@ -1,0 +1,600 @@
+$ rustup toolchain install --no-self-update
+info: using existing install for 1.96.0-x86_64-unknown-linux-gnu
+info: the active toolchain `1.96.0-x86_64-unknown-linux-gnu` has been installed
+info: it's active because: overridden by '/work/crozier/rust-toolchain.toml'
+$ nx run-many --targets=test,coverage --projects=ci,gate-timing,golden-reach,repin-cost --outputStyle=static
+
+ NX   Running target test for 4 projects and 2 tasks they depend on:
+
+- ci
+- gate-timing
+- golden-reach
+- repin-cost
+
+
+
+> nx run gate-timing:test
+
+> node --test tools/ci/gate-timing/tests/gate-timing.test.mjs
+
+[32m✔ timing CLI reconciles recorded heads, all jobs, real queue, filters and help [90m(6473.596162ms)[39m[39m
+[32m✔ timing CLI refreshes later attempts while reusing completed responses [90m(8456.046383ms)[39m[39m
+[32m✔ timing CLI excludes cancelled and missing contexts from passing summary and waits for quota [90m(5102.056209ms)[39m[39m
+[32m✔ timing CLI rejects invalid invocation and failed or missing reads [90m(908.784474ms)[39m[39m
+[32m✔ timing CLI counts sibling workflows and excludes failed gates [90m(2161.094367ms)[39m[39m
+[32m✔ timing CLI refreshes jobs while an attempt is unfinished [90m(3397.763602ms)[39m[39m
+[32m✔ timing CLI retains workflows cancelled before any job was created [90m(2333.756866ms)[39m[39m
+[32m✔ timing CLI reports main CI completion separately from other workflows [90m(2356.493971ms)[39m[39m
+[32m✔ timing CLI uses gh when the onevcs host verb is unavailable [90m(2702.952114ms)[39m[39m
+[32m✔ timing CLI replays recorded crozier attempts even when timestamp order differs [90m(6955.472705ms)[39m[39m
+[32m✔ timing CLI independently verifies statistics and empty populations [90m(3375.109995ms)[39m[39m
+[32m✔ timing CLI retains unfinished and never-started required jobs [90m(3430.416992ms)[39m[39m
+[32m✔ timing CLI discovers credentials and unions protection with rulesets [90m(3255.231957ms)[39m[39m
+[32m✔ timing CLI pauses external reads until the observed quota reset [90m(3304.429233ms)[39m[39m
+[32m✔ timing CLI paginates workflow history, excludes events, and reports capped sampling [90m(4625.975253ms)[39m[39m
+[32m✔ timing CLI fetches uncached historical attempts and every job page [90m(3480.194858ms)[39m[39m
+[32m✔ timing CLI rejects malformed boundary data and mismatched cached identities [90m(6485.46822ms)[39m[39m
+[32m✔ timing CLI reports inconsistent job timestamps as unknown [90m(1921.141563ms)[39m[39m
+[32m✔ timing CLI rejects invalid invocation before making external reads [90m(652.951165ms)[39m[39m
+[32m✔ timing CLI validates job fields, timestamps and run/attempt identities [90m(4022.27493ms)[39m[39m
+[32m✔ timing CLI stops on secondary limits and reports empty history and damaged caches [90m(4827.985305ms)[39m[39m
+[32m✔ timing CLI defaults and persisted observations reconcile through the public entry point [90m(3957.644316ms)[39m[39m
+[32m✔ timing CLI rejects mistyped workflow states and unsupported job states [90m(7328.153361ms)[39m[39m
+[32m✔ timing CLI rejects invalid external JSON and an empty required-context set [90m(1500.798387ms)[39m[39m
+[32m✔ timing CLI falls back to gh when onevcs is absent from PATH [90m(2775.591151ms)[39m[39m
+[32m✔ timing CLI treats every duplicate required context as an obligation [90m(4385.59348ms)[39m[39m
+[32m✔ timing CLI accepts neutral contexts and refreshes unfinished jobs in completed workflow metadata [90m(4955.203325ms)[39m[39m
+[32m✔ public schema validation rejects mistyped reports without relying on summary mismatches [90m(1827.717593ms)[39m[39m
+[32m✔ timing CLI preserves open workflow states without inferring completion or freezing cache [90m(5325.385684ms)[39m[39m
+[32m✔ timing CLI waits for recorded main workflow metadata even when its jobs completed [90m(3333.978915ms)[39m[39m
+[34mℹ tests 30[39m
+[34mℹ suites 0[39m
+[34mℹ pass 30[39m
+[34mℹ fail 0[39m
+[34mℹ cancelled 0[39m
+[34mℹ skipped 0[39m
+[34mℹ todo 0[39m
+[34mℹ duration_ms 115892.081539[39m
+
+> nx run repin-cost:test
+
+> python3 tools/repin-cost/tests/run.py
+
+<frozen site>:101: RuntimeWarning: Unexpected value in sys.prefix, expected /work/crozier/.venv, got .venv
+<frozen site>:101: RuntimeWarning: Unexpected value in sys.exec_prefix, expected /work/crozier/.venv, got .venv
+test_committed_identifiers_are_digests (harness_test.CommittedMeasurementTest.test_committed_identifiers_are_digests) ... [32mok[0m
+test_compare_every_figure (harness_test.ComparisonTest.test_compare_every_figure) ... [32mok[0m
+test_compare_refuses_incomplete_evidence_and_shows_one_sided_kinds (harness_test.ComparisonTest.test_compare_refuses_incomplete_evidence_and_shows_one_sided_kinds) ... [32mok[0m
+test_a_branch_name_is_quoted_in_the_run_query (harness_test.HarnessTest.test_a_branch_name_is_quoted_in_the_run_query) ... [32mok[0m
+test_a_ci_log_line_naming_a_host_identifier_is_published_redacted (harness_test.HarnessTest.test_a_ci_log_line_naming_a_host_identifier_is_published_redacted) ... [32mok[0m
+test_a_ci_time_or_head_that_cannot_be_trusted_stops (harness_test.HarnessTest.test_a_ci_time_or_head_that_cannot_be_trusted_stops) ... [32mok[0m
+test_a_collection_longer_than_the_page_limit_stops (harness_test.HarnessTest.test_a_collection_longer_than_the_page_limit_stops) ... [32mok[0m
+test_a_dropped_connection_and_invalid_json_stop_and_recover (harness_test.HarnessTest.test_a_dropped_connection_and_invalid_json_stop_and_recover) ... [32mok[0m
+test_a_failed_run_with_no_jobs_stops (harness_test.HarnessTest.test_a_failed_run_with_no_jobs_stops) ... [32mok[0m
+test_a_job_completed_before_it_started_keeps_its_negative_minutes (harness_test.HarnessTest.test_a_job_completed_before_it_started_keeps_its_negative_minutes) ... [32mok[0m
+test_a_merged_change_reports_its_squash_commit_and_an_empty_sample_says_so (harness_test.HarnessTest.test_a_merged_change_reports_its_squash_commit_and_an_empty_sample_says_so) ... [32mok[0m
+test_a_missing_journal_and_a_bad_results_command_stop_and_recover (harness_test.HarnessTest.test_a_missing_journal_and_a_bad_results_command_stop_and_recover) ... [32mok[0m
+test_a_redirect_off_the_api_and_a_wrong_identifier_stop (harness_test.HarnessTest.test_a_redirect_off_the_api_and_a_wrong_identifier_stop) ... [32mok[0m
+test_a_run_named_by_digest_is_still_the_live_run_baseline (harness_test.HarnessTest.test_a_run_named_by_digest_is_still_the_live_run_baseline) ... [32mok[0m
+test_a_wrong_command_line_exits_2_and_writes_nothing (harness_test.HarnessTest.test_a_wrong_command_line_exits_2_and_writes_nothing) ... [32mok[0m
+test_an_accepted_push_with_no_head_falls_back_to_the_pull_requests_head (harness_test.HarnessTest.test_an_accepted_push_with_no_head_falls_back_to_the_pull_requests_head) ... [32mok[0m
+test_an_even_population_takes_the_mean_of_its_middle_pair (harness_test.HarnessTest.test_an_even_population_takes_the_mean_of_its_middle_pair) ... [32mok[0m
+test_an_unknown_conclusion_and_an_unreadable_base_stop (harness_test.HarnessTest.test_an_unknown_conclusion_and_an_unreadable_base_stop) ... [32mok[0m
+test_an_unnamed_census_failure_and_a_redispatch_after_a_conflict (harness_test.HarnessTest.test_an_unnamed_census_failure_and_a_redispatch_after_a_conflict) ... [32mok[0m
+test_an_unwritable_destination_stops_and_recovers (harness_test.HarnessTest.test_an_unwritable_destination_stops_and_recovers) ... [32mok[0m
+test_failures_conflicts_and_intervals (harness_test.HarnessTest.test_failures_conflicts_and_intervals) ... [32mok[0m
+test_guard_refusal_and_wait_send_no_api_request (harness_test.HarnessTest.test_guard_refusal_and_wait_send_no_api_request) ... [32mok[0m
+test_journal_and_results_failures_stop_and_a_torn_line_does_not (harness_test.HarnessTest.test_journal_and_results_failures_stop_and_a_torn_line_does_not) ... [32mok[0m
+test_journal_identity_ci_filters_and_overlapping_runs (harness_test.HarnessTest.test_journal_identity_ci_filters_and_overlapping_runs) ... [32mok[0m
+test_kinds_fixes_intervals_and_summary (harness_test.HarnessTest.test_kinds_fixes_intervals_and_summary) ... [32mok[0m
+test_log_redirect_drops_the_credential_and_later_pages_are_read (harness_test.HarnessTest.test_log_redirect_drops_the_credential_and_later_pages_are_read) ... [32mok[0m
+test_logs_jobs_fallbacks_and_conflict_shares (harness_test.HarnessTest.test_logs_jobs_fallbacks_and_conflict_shares) ... [32mok[0m
+test_malformed_github_collection_stops (harness_test.HarnessTest.test_malformed_github_collection_stops) ... [32mok[0m
+test_missing_job_log_stops (harness_test.HarnessTest.test_missing_job_log_stops) ... [32mok[0m
+test_no_file_written_carries_a_host_identifier (harness_test.HarnessTest.test_no_file_written_carries_a_host_identifier) ... [32mok[0m
+test_non_200_and_recovery (harness_test.HarnessTest.test_non_200_and_recovery) ... [32mok[0m
+test_ordinary_failure_artifact_kinds_merges_and_temporary_refs (harness_test.HarnessTest.test_ordinary_failure_artifact_kinds_merges_and_temporary_refs) ... [32mok[0m
+test_selection_and_cache (harness_test.HarnessTest.test_selection_and_cache) ... [32mok[0m
+test_unread_heads_and_main_are_named (harness_test.HarnessTest.test_unread_heads_and_main_are_named) ... [32mok[0m
+test_with_no_token_in_the_environment_gh_supplies_it (harness_test.HarnessTest.test_with_no_token_in_the_environment_gh_supplies_it) ... [32mok[0m
+
+Slowest test durations
+----------------------------------------------------------------------
+12.219s    test_journal_and_results_failures_stop_and_a_torn_line_does_not (harness_test.HarnessTest.test_journal_and_results_failures_stop_and_a_torn_line_does_not)
+6.409s     test_compare_refuses_incomplete_evidence_and_shows_one_sided_kinds (harness_test.ComparisonTest.test_compare_refuses_incomplete_evidence_and_shows_one_sided_kinds)
+4.243s     test_malformed_github_collection_stops (harness_test.HarnessTest.test_malformed_github_collection_stops)
+3.985s     test_a_wrong_command_line_exits_2_and_writes_nothing (harness_test.HarnessTest.test_a_wrong_command_line_exits_2_and_writes_nothing)
+3.831s     test_no_file_written_carries_a_host_identifier (harness_test.HarnessTest.test_no_file_written_carries_a_host_identifier)
+3.160s     test_a_merged_change_reports_its_squash_commit_and_an_empty_sample_says_so (harness_test.HarnessTest.test_a_merged_change_reports_its_squash_commit_and_an_empty_sample_says_so)
+3.022s     test_selection_and_cache (harness_test.HarnessTest.test_selection_and_cache)
+2.917s     test_a_missing_journal_and_a_bad_results_command_stop_and_recover (harness_test.HarnessTest.test_a_missing_journal_and_a_bad_results_command_stop_and_recover)
+2.572s     test_a_ci_time_or_head_that_cannot_be_trusted_stops (harness_test.HarnessTest.test_a_ci_time_or_head_that_cannot_be_trusted_stops)
+2.569s     test_kinds_fixes_intervals_and_summary (harness_test.HarnessTest.test_kinds_fixes_intervals_and_summary)
+2.563s     test_a_dropped_connection_and_invalid_json_stop_and_recover (harness_test.HarnessTest.test_a_dropped_connection_and_invalid_json_stop_and_recover)
+2.247s     test_ordinary_failure_artifact_kinds_merges_and_temporary_refs (harness_test.HarnessTest.test_ordinary_failure_artifact_kinds_merges_and_temporary_refs)
+2.112s     test_non_200_and_recovery (harness_test.HarnessTest.test_non_200_and_recovery)
+1.971s     test_unread_heads_and_main_are_named (harness_test.HarnessTest.test_unread_heads_and_main_are_named)
+1.962s     test_logs_jobs_fallbacks_and_conflict_shares (harness_test.HarnessTest.test_logs_jobs_fallbacks_and_conflict_shares)
+1.883s     test_missing_job_log_stops (harness_test.HarnessTest.test_missing_job_log_stops)
+1.851s     test_guard_refusal_and_wait_send_no_api_request (harness_test.HarnessTest.test_guard_refusal_and_wait_send_no_api_request)
+1.842s     test_a_redirect_off_the_api_and_a_wrong_identifier_stop (harness_test.HarnessTest.test_a_redirect_off_the_api_and_a_wrong_identifier_stop)
+1.777s     test_a_ci_log_line_naming_a_host_identifier_is_published_redacted (harness_test.HarnessTest.test_a_ci_log_line_naming_a_host_identifier_is_published_redacted)
+1.747s     test_log_redirect_drops_the_credential_and_later_pages_are_read (harness_test.HarnessTest.test_log_redirect_drops_the_credential_and_later_pages_are_read)
+1.675s     test_an_unknown_conclusion_and_an_unreadable_base_stop (harness_test.HarnessTest.test_an_unknown_conclusion_and_an_unreadable_base_stop)
+1.596s     test_with_no_token_in_the_environment_gh_supplies_it (harness_test.HarnessTest.test_with_no_token_in_the_environment_gh_supplies_it)
+1.591s     test_a_collection_longer_than_the_page_limit_stops (harness_test.HarnessTest.test_a_collection_longer_than_the_page_limit_stops)
+1.556s     test_an_unwritable_destination_stops_and_recovers (harness_test.HarnessTest.test_an_unwritable_destination_stops_and_recovers)
+1.505s     test_a_run_named_by_digest_is_still_the_live_run_baseline (harness_test.HarnessTest.test_a_run_named_by_digest_is_still_the_live_run_baseline)
+1.482s     test_journal_identity_ci_filters_and_overlapping_runs (harness_test.HarnessTest.test_journal_identity_ci_filters_and_overlapping_runs)
+1.419s     test_a_job_completed_before_it_started_keeps_its_negative_minutes (harness_test.HarnessTest.test_a_job_completed_before_it_started_keeps_its_negative_minutes)
+1.324s     test_failures_conflicts_and_intervals (harness_test.HarnessTest.test_failures_conflicts_and_intervals)
+1.314s     test_an_unnamed_census_failure_and_a_redispatch_after_a_conflict (harness_test.HarnessTest.test_an_unnamed_census_failure_and_a_redispatch_after_a_conflict)
+1.296s     test_a_branch_name_is_quoted_in_the_run_query (harness_test.HarnessTest.test_a_branch_name_is_quoted_in_the_run_query)
+1.220s     test_an_even_population_takes_the_mean_of_its_middle_pair (harness_test.HarnessTest.test_an_even_population_takes_the_mean_of_its_middle_pair)
+1.168s     test_a_failed_run_with_no_jobs_stops (harness_test.HarnessTest.test_a_failed_run_with_no_jobs_stops)
+1.115s     test_an_accepted_push_with_no_head_falls_back_to_the_pull_requests_head (harness_test.HarnessTest.test_an_accepted_push_with_no_head_falls_back_to_the_pull_requests_head)
+0.735s     test_compare_every_figure (harness_test.ComparisonTest.test_compare_every_figure)
+0.211s     test_committed_identifiers_are_digests (harness_test.CommittedMeasurementTest.test_committed_identifiers_are_digests)
+
+----------------------------------------------------------------------
+Ran 35 tests in 84.105s
+
+[32mOK[0m
+
+> nx run ci:test
+
+> cargo nextest run --locked -p crozier-ci
+
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+   Compiling rustversion v1.0.23
+   Compiling proc-macro2 v1.0.106
+   Compiling serde_core v1.0.228
+   Compiling quote v1.0.46
+   Compiling zmij v1.0.21
+   Compiling libc v0.2.186
+   Compiling getrandom v0.4.3
+   Compiling rustix v1.1.4
+   Compiling anstyle v1.0.14
+   Compiling num-traits v0.2.19
+   Compiling serde v1.0.228
+   Compiling serde_json v1.0.150
+   Compiling annotate-snippets v0.12.16
+   Compiling encoding_rs v0.8.42
+   Compiling syn v2.0.118
+   Compiling tempfile v3.27.0
+   Compiling serde_derive v1.0.228
+   Compiling encoding_rs_io v0.1.8
+   Compiling serde-saphyr v1.3.0
+   Compiling crozier-ci v0.0.0 (/work/crozier/tools/ci)
+    Finished `test` profile [unoptimized] target(s) in 15.42s
+────────────
+[32;1m Nextest run[0m ID [1m76104163-1f54-487d-93d8-a247f05fdf9c[0m with nextest profile: [1mdefault[0m
+[32;1m    Starting[0m [1m80[0m tests across [1m4[0m binaries
+[32;1m        PASS[0m [   0.040s] ( 1/80) [35;1mcrozier-ci::ci_workflow[0m [34;1mthe_expansion_counts_matrix_legs_and_refuses_what_it_cannot_resolve[0m
+[32;1m        PASS[0m [   0.037s] ( 2/80) [35;1mcrozier-ci::ci_workflow[0m [34;1mevery_lane_installs_nextest_and_its_toolchain_before_the_gate[0m
+[32;1m        PASS[0m [   0.045s] ( 3/80) [35;1mcrozier-ci::ci_workflow[0m [36myaml::tests[0m[36m::[0m[34;1ma_continuation_shallower_than_its_key_reads_as_folded[0m
+[32;1m        PASS[0m [   0.056s] ( 4/80) [35;1mcrozier-ci::ci_workflow[0m [34;1monly_lint_executes_on_the_content_guarded_release_branch[0m
+[32;1m        PASS[0m [   0.063s] ( 5/80) [35;1mcrozier-ci::ci_workflow[0m [36myaml::tests[0m[36m::[0m[34;1ma_later_unrepairable_scalar_is_the_one_refused[0m
+[32;1m        PASS[0m [   0.070s] ( 6/80) [35;1mcrozier-ci::ci_workflow[0m [34;1mevery_lane_keys_its_results_on_the_host_and_its_pins[0m
+[32;1m        PASS[0m [   0.033s] ( 7/80) [35;1mcrozier-ci::ci_workflow[0m [36myaml::tests[0m[36m::[0m[34;1ma_quoted_continuation_at_its_keys_column_reads_as_folded[0m
+[32;1m        PASS[0m [   0.037s] ( 8/80) [35;1mcrozier-ci::ci_workflow[0m [36myaml::tests[0m[36m::[0m[34;1ma_valid_document_is_never_reindented[0m
+[32;1m        PASS[0m [   0.082s] ( 9/80) [35;1mcrozier-ci::ci_workflow[0m [34;1mmarking_a_draft_ready_does_not_rerun_ci[0m
+[32;1m        PASS[0m [   0.090s] (10/80) [35;1mcrozier-ci::ci_workflow[0m [34;1mthe_golden_reach_base_is_published_for_each_push_to_main[0m
+[32;1m        PASS[0m [   0.090s] (11/80) [35;1mcrozier-ci::ci_workflow[0m [34;1mthe_release_workflow_runs_no_test_sweep[0m
+[32;1m        PASS[0m [   0.092s] (12/80) [35;1mcrozier-ci::ci_workflow[0m [34;1mevery_lane_routes_its_tier_through_the_ci_recipes[0m
+[32;1m        PASS[0m [   0.029s] (13/80) [35;1mcrozier-ci::ci_workflow[0m [36myaml::tests[0m[36m::[0m[34;1mpad_continuations_needs_a_closed_scalar_with_a_shallow_line[0m
+[32;1m        PASS[0m [   0.027s] (14/80) [35;1mcrozier-ci::ci_workflow[0m [36myaml::tests[0m[36m::[0m[34;1mreindented_pads_only_the_refused_lines_to_the_opening_quote[0m
+[32;1m        PASS[0m [   0.042s] (15/80) [35;1mcrozier-ci::ci_workflow[0m [36myaml::tests[0m[36m::[0m[34;1mopening_quote_skips_only_separators_comments_and_properties[0m
+[32;1m        PASS[0m [   0.018s] (16/80) [35;1mcrozier-ci::ci_workflow[0m [36myaml::tests[0m[36m::[0m[34;1myaml_the_lenient_reader_refuses_stays_refused[0m
+[32;1m        PASS[0m [   0.027s] (17/80) [35;1mcrozier-ci::ci_workflow[0m [36myaml::tests[0m[36m::[0m[34;1msingle_quoted_escaped_and_blank_continuations_read_as_folded[0m
+[32;1m        PASS[0m [   0.033s] (18/80) [35;1mcrozier-ci::ci_workflow[0m [36myaml::tests[0m[36m::[0m[34;1munderindented_scalar_finds_the_opening_quote_past_properties[0m
+[32;1m        PASS[0m [   0.083s] (19/80) [35;1mcrozier-ci::ci_workflow[0m [34;1mthe_root_gallery_is_published_from_a_push_to_main[0m
+[32;1m        PASS[0m [   0.031s] (20/80) [35;1mcrozier-ci::fern_goldens_workflow[0m [36myaml::tests[0m[36m::[0m[34;1ma_continuation_shallower_than_its_key_reads_as_folded[0m
+[32;1m        PASS[0m [   0.027s] (21/80) [35;1mcrozier-ci::fern_goldens_workflow[0m [36myaml::tests[0m[36m::[0m[34;1ma_quoted_continuation_at_its_keys_column_reads_as_folded[0m
+[32;1m        PASS[0m [   0.043s] (22/80) [35;1mcrozier-ci::fern_goldens_workflow[0m [36myaml::tests[0m[36m::[0m[34;1ma_later_unrepairable_scalar_is_the_one_refused[0m
+[32;1m        PASS[0m [   0.144s] (23/80) [35;1mcrozier-ci::ci_workflow[0m [34;1mmain_caches_are_written_under_the_keys_the_lanes_restore[0m
+[32;1m        PASS[0m [   0.155s] (24/80) [35;1mcrozier-ci::ci_workflow[0m [34;1mevery_job_that_bootstraps_installs_uv_first[0m
+[32;1m        PASS[0m [   0.066s] (25/80) [35;1mcrozier-ci::fern_goldens_workflow[0m [34;1mfern_goldens_job_graph_decides_and_publishes_past_unchecked_items_and_concludes_red_for_them[0m
+[32;1m        PASS[0m [   0.067s] (26/80) [35;1mcrozier-ci::fern_goldens_workflow[0m [34;1mfern_goldens_never_pushes_to_main_and_force_pushes_only_its_own_branch_with_a_lease[0m
+[32;1m        PASS[0m [   0.026s] (27/80) [35;1mcrozier-ci::fern_goldens_workflow[0m [36myaml::tests[0m[36m::[0m[34;1mopening_quote_skips_only_separators_comments_and_properties[0m
+[32;1m        PASS[0m [   0.053s] (28/80) [35;1mcrozier-ci::fern_goldens_workflow[0m [36myaml::tests[0m[36m::[0m[34;1ma_valid_document_is_never_reindented[0m
+[32;1m        PASS[0m [   0.027s] (29/80) [35;1mcrozier-ci::fern_goldens_workflow[0m [36myaml::tests[0m[36m::[0m[34;1mreindented_pads_only_the_refused_lines_to_the_opening_quote[0m
+[32;1m        PASS[0m [   0.028s] (30/80) [35;1mcrozier-ci::fern_goldens_workflow[0m [36myaml::tests[0m[36m::[0m[34;1mpad_continuations_needs_a_closed_scalar_with_a_shallow_line[0m
+[32;1m        PASS[0m [   0.084s] (31/80) [35;1mcrozier-ci::fern_goldens_workflow[0m [34;1mfern_goldens_workflow_runs_weekly_sharded_and_least_privilege[0m
+[32;1m        PASS[0m [   0.028s] (32/80) [35;1mcrozier-ci::fern_goldens_workflow[0m [36myaml::tests[0m[36m::[0m[34;1munderindented_scalar_finds_the_opening_quote_past_properties[0m
+[32;1m        PASS[0m [   0.035s] (33/80) [35;1mcrozier-ci::fern_goldens_workflow[0m [36myaml::tests[0m[36m::[0m[34;1msingle_quoted_escaped_and_blank_continuations_read_as_folded[0m
+[32;1m        PASS[0m [   0.107s] (34/80) [35;1mcrozier-ci::fern_goldens_workflow[0m [34;1mfern_goldens_resolve_step_passes_blank_schedule_inputs_and_exact_dispatch_inputs[0m
+[32;1m        PASS[0m [   0.051s] (35/80) [35;1mcrozier-ci::fern_goldens_workflow[0m [36myaml::tests[0m[36m::[0m[34;1myaml_the_lenient_reader_refuses_stays_refused[0m
+[32;1m        PASS[0m [   0.037s] (36/80) [35;1mcrozier-ci::notignored_workflow[0m [36myaml::tests[0m[36m::[0m[34;1ma_continuation_shallower_than_its_key_reads_as_folded[0m
+[32;1m        PASS[0m [   0.240s] (37/80) [35;1mcrozier-ci::ci_workflow[0m [34;1mevery_bootstrapping_job_installs_each_dev_tool_prebuilt_and_proves_it_before_bootstrap[0m
+[32;1m        PASS[0m [   0.247s] (38/80) [35;1mcrozier-ci::ci_workflow[0m [34;1ma_pull_request_push_runs_exactly_the_governed_lanes[0m
+[32;1m        PASS[0m [   0.048s] (39/80) [35;1mcrozier-ci::notignored_workflow[0m [36myaml::tests[0m[36m::[0m[34;1ma_later_unrepairable_scalar_is_the_one_refused[0m
+[32;1m        PASS[0m [   0.079s] (40/80) [35;1mcrozier-ci::notignored_workflow[0m [34;1mskips_forks_and_checks_out_full_history_before_the_action[0m
+[32;1m        PASS[0m [   0.037s] (41/80) [35;1mcrozier-ci::notignored_workflow[0m [36myaml::tests[0m[36m::[0m[34;1ma_quoted_continuation_at_its_keys_column_reads_as_folded[0m
+[32;1m        PASS[0m [   0.264s] (42/80) [35;1mcrozier-ci::ci_workflow[0m [34;1mevery_bootstrapping_job_proves_its_installed_tools_before_the_gate[0m
+[32;1m        PASS[0m [   0.043s] (43/80) [35;1mcrozier-ci::notignored_workflow[0m [36myaml::tests[0m[36m::[0m[34;1ma_valid_document_is_never_reindented[0m
+[32;1m        PASS[0m [   0.031s] (44/80) [35;1mcrozier-ci::notignored_workflow[0m [36myaml::tests[0m[36m::[0m[34;1mopening_quote_skips_only_separators_comments_and_properties[0m
+[32;1m        PASS[0m [   0.023s] (45/80) [35;1mcrozier-ci::notignored_workflow[0m [36myaml::tests[0m[36m::[0m[34;1mreindented_pads_only_the_refused_lines_to_the_opening_quote[0m
+[32;1m        PASS[0m [   0.102s] (46/80) [35;1mcrozier-ci::notignored_workflow[0m [34;1mruns_as_one_step_of_the_lint_lane_alone[0m
+[32;1m        PASS[0m [   0.023s] (47/80) [35;1mcrozier-ci::notignored_workflow[0m [36myaml::tests[0m[36m::[0m[34;1msingle_quoted_escaped_and_blank_continuations_read_as_folded[0m
+[32;1m        PASS[0m [   0.113s] (48/80) [35;1mcrozier-ci::notignored_workflow[0m [34;1ma_failed_comment_does_not_fail_the_required_lane[0m
+[32;1m        PASS[0m [   0.034s] (49/80) [35;1mcrozier-ci::notignored_workflow[0m [36myaml::tests[0m[36m::[0m[34;1mpad_continuations_needs_a_closed_scalar_with_a_shallow_line[0m
+[32;1m        PASS[0m [   0.025s] (50/80) [35;1mcrozier-ci::notignored_workflow[0m [36myaml::tests[0m[36m::[0m[34;1myaml_the_lenient_reader_refuses_stays_refused[0m
+[32;1m        PASS[0m [   0.308s] (51/80) [35;1mcrozier-ci::ci_workflow[0m [34;1mno_lane_limit_rises_and_no_inventoried_verdict_is_dropped[0m
+[32;1m        PASS[0m [   0.040s] (52/80) [35;1mcrozier-ci::notignored_workflow[0m [36myaml::tests[0m[36m::[0m[34;1munderindented_scalar_finds_the_opening_quote_past_properties[0m
+[32;1m        PASS[0m [   0.279s] (53/80) [35;1mcrozier-ci::ci_workflow[0m [34;1mthe_pool_maintenance_budget_runs_in_the_linux_lane_when_affected[0m
+[32;1m        PASS[0m [   0.030s] (54/80) [35;1mcrozier-ci::release_workflow[0m [36mrelease::yaml::tests[0m[36m::[0m[34;1ma_quoted_continuation_at_its_keys_column_reads_as_folded[0m
+[32;1m        PASS[0m [   0.030s] (55/80) [35;1mcrozier-ci::release_workflow[0m [36mrelease::yaml::tests[0m[36m::[0m[34;1ma_later_unrepairable_scalar_is_the_one_refused[0m
+[32;1m        PASS[0m [   0.042s] (56/80) [35;1mcrozier-ci::release_workflow[0m [36mrelease::yaml::tests[0m[36m::[0m[34;1ma_continuation_shallower_than_its_key_reads_as_folded[0m
+[32;1m        PASS[0m [   0.026s] (57/80) [35;1mcrozier-ci::release_workflow[0m [36mrelease::yaml::tests[0m[36m::[0m[34;1ma_valid_document_is_never_reindented[0m
+[32;1m        PASS[0m [   0.039s] (58/80) [35;1mcrozier-ci::release_workflow[0m [36mrelease::yaml::tests[0m[36m::[0m[34;1mopening_quote_skips_only_separators_comments_and_properties[0m
+[32;1m        PASS[0m [   0.028s] (59/80) [35;1mcrozier-ci::release_workflow[0m [36mrelease::yaml::tests[0m[36m::[0m[34;1msingle_quoted_escaped_and_blank_continuations_read_as_folded[0m
+[32;1m        PASS[0m [   0.042s] (60/80) [35;1mcrozier-ci::release_workflow[0m [36mrelease::yaml::tests[0m[36m::[0m[34;1mpad_continuations_needs_a_closed_scalar_with_a_shallow_line[0m
+[32;1m        PASS[0m [   0.034s] (61/80) [35;1mcrozier-ci::release_workflow[0m [36mrelease::yaml::tests[0m[36m::[0m[34;1munderindented_scalar_finds_the_opening_quote_past_properties[0m
+[32;1m        PASS[0m [   0.080s] (62/80) [35;1mcrozier-ci::release_workflow[0m [34;1mevery_windows_release_job_enables_long_paths_before_checkout[0m
+[32;1m        PASS[0m [   0.054s] (63/80) [35;1mcrozier-ci::release_workflow[0m [36mrelease::yaml::tests[0m[36m::[0m[34;1mreindented_pads_only_the_refused_lines_to_the_opening_quote[0m
+[32;1m        PASS[0m [   0.035s] (64/80) [35;1mcrozier-ci::release_workflow[0m [36mrelease::yaml::tests[0m[36m::[0m[34;1myaml_the_lenient_reader_refuses_stays_refused[0m
+[32;1m        PASS[0m [   0.209s] (65/80) [35;1mcrozier-ci::notignored_workflow[0m [34;1mgrants_only_what_the_comment_and_gallery_need[0m
+[32;1m        PASS[0m [   0.086s] (66/80) [35;1mcrozier-ci::release_workflow[0m [34;1mthe_major_tag_job_moves_v0_only_after_every_publish_and_verify_job[0m
+[32;1m        PASS[0m [   0.103s] (67/80) [35;1mcrozier-ci::release_workflow[0m [34;1mthe_release_tail_is_the_last_step_of_major_tag_and_nothing_reads_it[0m
+[32;1m        PASS[0m [   2.078s] (68/80) [35;1mcrozier-ci::ci_workflow[0m [34;1mthe_tool_proof_names_a_tool_its_installer_left_off_path[0m
+[32;1m        PASS[0m [  14.853s] (69/80) [35;1mcrozier-ci::fern_goldens_workflow[0m [36myaml::tests[0m[36m::[0m[34;1man_alias_expansion_bomb_is_refused[0m
+[32;1m        PASS[0m [  19.984s] (70/80) [35;1mcrozier-ci::fern_goldens_workflow[0m [36myaml::tests[0m[36m::[0m[34;1mreplaying_more_events_than_the_document_has_bytes_is_refused[0m
+[32;1m        PASS[0m [  20.818s] (71/80) [35;1mcrozier-ci::release_workflow[0m [36mrelease::yaml::tests[0m[36m::[0m[34;1man_alias_expansion_bomb_is_refused[0m
+[32;1m        PASS[0m [  22.310s] (72/80) [35;1mcrozier-ci::ci_workflow[0m [36myaml::tests[0m[36m::[0m[34;1man_alias_expansion_bomb_is_refused[0m
+[32;1m        PASS[0m [  23.843s] (73/80) [35;1mcrozier-ci::ci_workflow[0m [36myaml::tests[0m[36m::[0m[34;1mreplaying_more_events_than_the_document_has_bytes_is_refused[0m
+[32;1m        PASS[0m [  24.199s] (74/80) [35;1mcrozier-ci::notignored_workflow[0m [36myaml::tests[0m[36m::[0m[34;1man_alias_expansion_bomb_is_refused[0m
+[32;1m        PASS[0m [  24.530s] (75/80) [35;1mcrozier-ci::release_workflow[0m [36mrelease::yaml::tests[0m[36m::[0m[34;1mreplaying_more_events_than_the_document_has_bytes_is_refused[0m
+[32;1m        PASS[0m [  26.245s] (76/80) [35;1mcrozier-ci::notignored_workflow[0m [36myaml::tests[0m[36m::[0m[34;1ma_large_document_replaying_more_than_a_million_events_parses[0m
+[32;1m        PASS[0m [  26.188s] (77/80) [35;1mcrozier-ci::notignored_workflow[0m [36myaml::tests[0m[36m::[0m[34;1mreplaying_more_events_than_the_document_has_bytes_is_refused[0m
+[32;1m        PASS[0m [  27.610s] (78/80) [35;1mcrozier-ci::fern_goldens_workflow[0m [36myaml::tests[0m[36m::[0m[34;1ma_large_document_replaying_more_than_a_million_events_parses[0m
+[32;1m        PASS[0m [  28.391s] (79/80) [35;1mcrozier-ci::release_workflow[0m [36mrelease::yaml::tests[0m[36m::[0m[34;1ma_large_document_replaying_more_than_a_million_events_parses[0m
+[32;1m        PASS[0m [  33.006s] (80/80) [35;1mcrozier-ci::ci_workflow[0m [36myaml::tests[0m[36m::[0m[34;1ma_large_document_replaying_more_than_a_million_events_parses[0m
+────────────
+[32;1m     Summary[0m [  33.023s] [1m80[0m tests run: [1m80[0m [32;1mpassed[0m, [1m0[0m [33;1mskipped[0m
+
+> nx run golden-reach:test-reach
+
+> uv run --locked --all-packages coverage erase
+
+> uv run --locked --all-packages coverage run tools/golden-reach/tests/golden_reach_test.py
+
+test_a_query_records_each_phrasing_s_answer_and_censuses_what_it_fetched (__main__.ArmSearchNetworkStageTests.test_a_query_records_each_phrasing_s_answer_and_censuses_what_it_fetched) ... /home/dev/.local/share/uv/python/cpython-3.14.7-linux-x86_64-gnu/lib/python3.14/tempfile.py:484: ResourceWarning: Implicitly cleaning up <HTTPError 422: 'Unprocessable Content'>
+  _warnings.warn(self.warn_message, ResourceWarning)
+[32mok[0m
+test_a_sourcegraph_query_acquires_its_matches_censuses_them_and_files_a_refusal_unanswered (__main__.ArmSearchNetworkStageTests.test_a_sourcegraph_query_acquires_its_matches_censuses_them_and_files_a_refusal_unanswered)
+Sourcegraph's stream → the acquirer's pinned raw read → the census count → ... /home/dev/.local/share/uv/python/cpython-3.14.7-linux-x86_64-gnu/lib/python3.14/tempfile.py:484: ResourceWarning: Implicitly cleaning up <HTTPError 400: 'Bad Request'>
+  _warnings.warn(self.warn_message, ResourceWarning)
+[32mok[0m
+test_continuations_preserve_opaque_history_without_fetching (__main__.ArmSearchNetworkStageTests.test_continuations_preserve_opaque_history_without_fetching) ... [32mok[0m
+test_fetch_pins_resolves_a_local_copy_fetches_a_missing_one_and_leaves_a_wrong_blob_unresolved (__main__.ArmSearchNetworkStageTests.test_fetch_pins_resolves_a_local_copy_fetches_a_missing_one_and_leaves_a_wrong_blob_unresolved) ... /home/dev/.local/share/uv/python/cpython-3.14.7-linux-x86_64-gnu/lib/python3.14/tempfile.py:484: ResourceWarning: Implicitly cleaning up <HTTPError 404: 'Not Found'>
+  _warnings.warn(self.warn_message, ResourceWarning)
+[32mok[0m
+test_fetch_pins_skips_opaque_history_and_refuses_invalid_versions (__main__.ArmSearchNetworkStageTests.test_fetch_pins_skips_opaque_history_and_refuses_invalid_versions) ... [32mok[0m
+test_query_and_screen_skip_opaque_inputs_and_reject_unknown_versions (__main__.ArmSearchNetworkStageTests.test_query_and_screen_skip_opaque_inputs_and_reject_unknown_versions) ... [32mok[0m
+test_screen_measures_a_queried_candidate_through_the_guarded_acquirer_and_pinned_fern (__main__.ArmSearchNetworkStageTests.test_screen_measures_a_queried_candidate_through_the_guarded_acquirer_and_pinned_fern)
+The whole journey: query, then `screen` reads the bytes and the licence at the ... [32mok[0m
+test_a_moved_src_keeps_even_a_settled_search_incomplete (__main__.ArmSearchOutcomeTests.test_a_moved_src_keeps_even_a_settled_search_incomplete) ... [32mok[0m
+test_a_settled_search_on_an_unmoved_src_is_exhausted (__main__.ArmSearchOutcomeTests.test_a_settled_search_on_an_unmoved_src_is_exhausted) ... [32mok[0m
+test_every_kind_of_outstanding_declarer_keeps_the_search_incomplete (__main__.ArmSearchOutcomeTests.test_every_kind_of_outstanding_declarer_keeps_the_search_incomplete) ... [32mok[0m
+test_only_a_commit_to_compiled_src_moves_a_build (__main__.ArmSearchOutcomeTests.test_only_a_commit_to_compiled_src_moves_a_build)
+`src/`'s Nx metadata is no build input; a Rust source change is. ... [32mok[0m
+test_the_commits_since_a_build_are_read_off_git (__main__.ArmSearchOutcomeTests.test_the_commits_since_a_build_are_read_off_git) ... [32mok[0m
+test_a_cached_timeout_is_generated_again_only_when_timeouts_are_retried (__main__.ArmSearchStageTests.test_a_cached_timeout_is_generated_again_only_when_timeouts_are_retried) ... [32mok[0m
+test_a_candidate_is_read_where_its_source_pinned_it (__main__.ArmSearchStageTests.test_a_candidate_is_read_where_its_source_pinned_it) ... [32mok[0m
+test_a_document_a_full_parser_rejects_is_census_refused_and_not_outstanding (__main__.ArmSearchStageTests.test_a_document_a_full_parser_rejects_is_census_refused_and_not_outstanding)
+`refuse` files a syntax rejection with its parser; the record and the list drop it. ... [32mok[0m
+test_a_full_parser_settles_what_the_census_could_not_read (__main__.ArmSearchStageTests.test_a_full_parser_settles_what_the_census_could_not_read) ... [33mskipped[0m 'ruamel.yaml, the YAML 1.2 parser `refuse` reads YAML with, is not installed'
+test_a_historical_candidate_the_eligibility_rule_makes_a_tooling_resource_is_owed_nothing (__main__.ArmSearchStageTests.test_a_historical_candidate_the_eligibility_rule_makes_a_tooling_resource_is_owed_nothing)
+Issue #953: a query source's candidate screened before the eligibility rule ... [32mok[0m
+test_a_historical_screen_settles_nothing_and_its_candidate_is_owed_a_re_screen (__main__.ArmSearchStageTests.test_a_historical_screen_settles_nothing_and_its_candidate_is_owed_a_re_screen) ... [32mok[0m
+test_a_path_two_trees_pin_is_one_declarer_per_tree (__main__.ArmSearchStageTests.test_a_path_two_trees_pin_is_one_declarer_per_tree)
+The publisher trees pin `openapi.yaml` at the root of several repositories. ... [32mok[0m
+test_a_path_two_trees_pin_unreadable_is_refused_once_per_tree (__main__.ArmSearchStageTests.test_a_path_two_trees_pin_unreadable_is_refused_once_per_tree)
+Two trees pinning one path the census cannot read are two documents to refuse. ... [33mskipped[0m 'ruamel.yaml, the YAML 1.2 parser `refuse` reads YAML with, is not installed'
+test_a_precomputed_census_counts_only_for_the_pinned_bytes_it_affirms_it_read (__main__.ArmSearchStageTests.test_a_precomputed_census_counts_only_for_the_pinned_bytes_it_affirms_it_read)
+A row stating no affirmative check of the listing's own bytes is no reading of them. ... [32mok[0m
+test_a_probe_cache_line_that_is_no_run_is_refused_and_a_torn_one_dropped (__main__.ArmSearchStageTests.test_a_probe_cache_line_that_is_no_run_is_refused_and_a_torn_one_dropped)
+A cached run's values are used as they stand: a string `reached` would be read ... [32mok[0m
+test_a_probe_refuses_a_build_src_has_moved_from (__main__.ArmSearchStageTests.test_a_probe_refuses_a_build_src_has_moved_from) ... [32mok[0m
+test_a_reaching_test_fixture_declined_by_name_leaves_the_arm_exhausted_and_unwitnessed (__main__.ArmSearchStageTests.test_a_reaching_test_fixture_declined_by_name_leaves_the_arm_exhausted_and_unwitnessed) ... [32mok[0m
+test_a_row_a_witness_has_since_reached_is_probed_for_its_searched_arm_and_reads_witness_found (__main__.ArmSearchStageTests.test_a_row_a_witness_has_since_reached_is_probed_for_its_searched_arm_and_reads_witness_found) ... [32mok[0m
+test_a_screened_candidate_filed_as_registered_renders_as_its_disposition (__main__.ArmSearchStageTests.test_a_screened_candidate_filed_as_registered_renders_as_its_disposition) ... [32mok[0m
+test_a_screened_candidate_only_holds_a_search_open_while_this_builds_probe_reaches_the_arm (__main__.ArmSearchStageTests.test_a_screened_candidate_only_holds_a_search_open_while_this_builds_probe_reaches_the_arm) ... [32mok[0m
+test_a_walk_cuts_off_a_census_past_its_census_timeout (__main__.ArmSearchStageTests.test_a_walk_cuts_off_a_census_past_its_census_timeout)
+`walk --census-timeout` bounds each document, and names the one it cut off. ... [32mok[0m
+test_a_walk_for_another_key_keeps_the_matches_earlier_walks_recorded (__main__.ArmSearchStageTests.test_a_walk_for_another_key_keeps_the_matches_earlier_walks_recorded)
+A walk censuses only the keys it is given, and rewrites the whole enumeration. ... [32mok[0m
+test_a_walk_reads_a_precomputed_census_and_refuses_one_of_another_shape (__main__.ArmSearchStageTests.test_a_walk_reads_a_precomputed_census_and_refuses_one_of_another_shape) ... [32mok[0m
+test_a_walk_records_every_pinned_document_and_the_one_that_declares_the_row (__main__.ArmSearchStageTests.test_a_walk_records_every_pinned_document_and_the_one_that_declares_the_row) ... [32mok[0m
+test_fern_rescreen_measures_a_reaching_declarers_unmeasured_refusal_once_and_refiles_it (__main__.ArmSearchStageTests.test_fern_rescreen_measures_a_reaching_declarers_unmeasured_refusal_once_and_refiles_it) ... [32mok[0m
+test_outstanding_lists_each_item_a_record_counts_with_its_blocker (__main__.ArmSearchStageTests.test_outstanding_lists_each_item_a_record_counts_with_its_blocker) ... [32mok[0m
+test_probe_publication_preserves_opaque_history_while_replacing_current_rows (__main__.ArmSearchStageTests.test_probe_publication_preserves_opaque_history_while_replacing_current_rows) ... [32mok[0m
+test_recensus_counts_what_only_the_full_parser_reads_and_names_its_loader (__main__.ArmSearchStageTests.test_recensus_counts_what_only_the_full_parser_reads_and_names_its_loader)
+A declarer written with a YAML tag leaves the unread list once counted. ... [33mskipped[0m 'ruamel.yaml, the YAML 1.2 parser `recensus` reads with, is not installed'
+test_render_as_of_an_earlier_build_keeps_the_searched_arm_and_counts_that_builds_probes (__main__.ArmSearchStageTests.test_render_as_of_an_earlier_build_keeps_the_searched_arm_and_counts_that_builds_probes) ... [32mok[0m
+test_render_writes_one_line_per_declared_source_and_counts_what_is_outstanding (__main__.ArmSearchStageTests.test_render_writes_one_line_per_declared_source_and_counts_what_is_outstanding) ... [32mok[0m
+test_restate_moves_only_what_a_screen_filed_since_changes (__main__.ArmSearchStageTests.test_restate_moves_only_what_a_screen_filed_since_changes)
+`restate` brings a committed record up to its screens and leaves what it did not write. ... [32mok[0m
+test_restate_refuses_a_record_its_evidence_now_reads_exhausted (__main__.ArmSearchStageTests.test_restate_refuses_a_record_its_evidence_now_reads_exhausted)
+Moving a record to `exhausted` is a full reading, which `restate` leaves to `render`. ... [32mok[0m
+test_retire_marks_a_candidate_this_build_no_longer_finds_reaching_the_arm_and_keeps_its_row (__main__.ArmSearchStageTests.test_retire_marks_a_candidate_this_build_no_longer_finds_reaching_the_arm_and_keeps_its_row) ... [32mok[0m
+test_screen_refuses_a_success_claim_without_its_measured_record_naming_what_is_missing (__main__.ArmSearchStageTests.test_screen_refuses_a_success_claim_without_its_measured_record_naming_what_is_missing) ... [32mok[0m
+test_screen_refuses_an_outcome_stated_as_text (__main__.ArmSearchStageTests.test_screen_refuses_an_outcome_stated_as_text)
+`--fern passed` was once enough to file a screen; it is no measurement, so it is refused. ... [32mok[0m
+test_the_committed_census_refusals_are_unread_documents_and_none_is_outstanding (__main__.ArmSearchStageTests.test_the_committed_census_refusals_are_unread_documents_and_none_is_outstanding)
+Counted by name per source, apart from the outstanding items and the exhausted keys. ... [32mok[0m
+test_the_committed_outstanding_list_is_what_the_committed_evidence_gives (__main__.ArmSearchStageTests.test_the_committed_outstanding_list_is_what_the_committed_evidence_gives)
+`outstanding.tsv` is regenerated from the records and probes beside it, byte for byte. ... [31mFAIL[0m
+test_a_checkout_s_converted_line_endings_keep_the_committed_blob (__main__.ArmSearchTests.test_a_checkout_s_converted_line_endings_keep_the_committed_blob)
+A Windows checkout writes CRLF over a blob committed with LF; the pin names the blob. ... [32mok[0m
+test_a_parameterized_media_key_is_counted_and_a_malformed_one_is_not (__main__.ArmSearchTests.test_a_parameterized_media_key_is_counted_and_a_malformed_one_is_not)
+The `media-type-key-parameters` reading, over a real document on disk. ... [32mok[0m
+test_a_pin_s_blob_is_the_hash_git_itself_computes (__main__.ArmSearchTests.test_a_pin_s_blob_is_the_hash_git_itself_computes)
+Over the bytes as they are: `--no-filters`, so no host's line-ending setting intervenes. ... [32mok[0m
+test_a_result_path_holding_a_space_is_quoted_once (__main__.ArmSearchTests.test_a_result_path_holding_a_space_is_quoted_once) ... [32mok[0m
+test_a_row_naming_its_witness_by_fixture_is_read_with_its_predicate (__main__.ArmSearchTests.test_a_row_naming_its_witness_by_fixture_is_read_with_its_predicate) ... [32mok[0m
+test_a_swagger_2_document_declares_nothing_a_search_can_use (__main__.ArmSearchTests.test_a_swagger_2_document_declares_nothing_a_search_can_use) ... [32mok[0m
+test_filing_a_source_s_records_again_never_repeats_a_row (__main__.ArmSearchTests.test_filing_a_source_s_records_again_never_repeats_a_row)
+The records a probe files on top of a walk's, read back from disk once each. ... [32mok[0m
+test_classes_round_trip_through_the_unchanged_audit_header (__main__.CooccurrenceProofClassTests.test_classes_round_trip_through_the_unchanged_audit_header) ... [32mok[0m
+test_invalid_classes_and_search_paths_are_refused_then_recover (__main__.CooccurrenceProofClassTests.test_invalid_classes_and_search_paths_are_refused_then_recover) ... [32mok[0m
+test_a_check_refusal_quotes_its_count_and_first_issue_without_timing_or_a_semicolon (__main__.FernRescreenVerdictTests.test_a_check_refusal_quotes_its_count_and_first_issue_without_timing_or_a_semicolon) ... [32mok[0m
+test_a_run_that_timed_out_settles_nothing (__main__.FernRescreenVerdictTests.test_a_run_that_timed_out_settles_nothing) ... [32mok[0m
+test_only_a_generation_settles_a_document_fern_check_accepts (__main__.FernRescreenVerdictTests.test_only_a_generation_settles_a_document_fern_check_accepts) ... [32mok[0m
+test_the_screen_workspace_is_generate_fern_fixtures_at_the_corpus_pins (__main__.FernRescreenVerdictTests.test_the_screen_workspace_is_generate_fern_fixtures_at_the_corpus_pins)
+The pins come from the goldens' provenance; the workspace is the fixture script's own. ... [32mok[0m
+test_a_fallback_row_that_is_not_a_complete_distinct_digest_is_refused (__main__.MeasurementInputTests.test_a_fallback_row_that_is_not_a_complete_distinct_digest_is_refused) ... [32mok[0m
+test_a_golden_test_runs_alone_from_the_e2e_crates_directory (__main__.MeasurementInputTests.test_a_golden_test_runs_alone_from_the_e2e_crates_directory)
+The measured run is launched from where cargo runs the e2e binary. ... [32mok[0m
+test_a_hand_off_file_missing_a_column_is_refused_by_name (__main__.MeasurementInputTests.test_a_hand_off_file_missing_a_column_is_refused_by_name) ... [32mok[0m
+test_a_ledger_row_with_a_field_missing_or_a_count_garbled_is_refused (__main__.MeasurementInputTests.test_a_ledger_row_with_a_field_missing_or_a_count_garbled_is_refused) ... [32mok[0m
+test_a_measurement_or_census_of_another_shape_is_refused_with_the_recipe (__main__.MeasurementInputTests.test_a_measurement_or_census_of_another_shape_is_refused_with_the_recipe) ... [32mok[0m
+test_a_measurement_with_no_provenance_names_the_recipe (__main__.MeasurementInputTests.test_a_measurement_with_no_provenance_names_the_recipe) ... [32mok[0m
+test_a_probe_reads_only_a_coverage_export_of_the_reporters_shape (__main__.MeasurementInputTests.test_a_probe_reads_only_a_coverage_export_of_the_reporters_shape)
+`executed_regions` keeps the executed code regions of the named files, and ... [32mok[0m
+test_a_probe_row_of_the_wrong_shape_is_refused (__main__.MeasurementInputTests.test_a_probe_row_of_the_wrong_shape_is_refused) ... [32mok[0m
+test_a_records_file_with_another_header_is_refused (__main__.MeasurementInputTests.test_a_records_file_with_another_header_is_refused) ... [32mok[0m
+test_a_records_row_of_the_wrong_width_is_refused (__main__.MeasurementInputTests.test_a_records_row_of_the_wrong_width_is_refused) ... [32mok[0m
+test_a_tab_separated_row_the_header_does_not_describe_is_refused_by_line (__main__.MeasurementInputTests.test_a_tab_separated_row_the_header_does_not_describe_is_refused_by_line)
+A short row would hand its missing columns on as None; a long one would drop cells. ... [32mok[0m
+test_a_tests_filter_that_is_no_regex_is_refused_before_anything_builds (__main__.MeasurementInputTests.test_a_tests_filter_that_is_no_regex_is_refused_before_anything_builds) ... [32mok[0m
+test_a_tree_that_differs_from_head_is_not_measured (__main__.MeasurementInputTests.test_a_tree_that_differs_from_head_is_not_measured) ... [32mok[0m
+test_an_enumeration_of_another_shape_is_refused_by_every_reader (__main__.MeasurementInputTests.test_an_enumeration_of_another_shape_is_refused_by_every_reader) ... [32mok[0m
+test_every_committed_hand_off_is_disposed_of_in_its_arm_search_record (__main__.MeasurementInputTests.test_every_committed_hand_off_is_disposed_of_in_its_arm_search_record) ... [32mok[0m
+test_the_recipes_drive_this_script_and_write_the_census_it_reads (__main__.RecipeTests.test_the_recipes_drive_this_script_and_write_the_census_it_reads) ... [32mok[0m
+test_a_cited_witness_search_stating_no_one_verdict_for_the_key_is_refused (__main__.ReportTests.test_a_cited_witness_search_stating_no_one_verdict_for_the_key_is_refused) ... [32mok[0m
+test_a_combination_is_measured_at_its_interaction_branch_alone (__main__.ReportTests.test_a_combination_is_measured_at_its_interaction_branch_alone)
+`demo-a` runs `handles` but never its `else` arm: the arm reads unreached. ... [32mok[0m
+test_a_combination_naming_a_whole_function_or_none_is_refused_by_key (__main__.ReportTests.test_a_combination_naming_a_whole_function_or_none_is_refused_by_key) ... [32mok[0m
+test_a_combination_row_claiming_a_pending_measurement_still_needs_its_site_row (__main__.ReportTests.test_a_combination_row_claiming_a_pending_measurement_still_needs_its_site_row) ... [32mok[0m
+test_a_combination_row_whose_cell_is_not_pending_still_needs_its_site_row (__main__.ReportTests.test_a_combination_row_whose_cell_is_not_pending_still_needs_its_site_row) ... [32mok[0m
+test_a_config_gated_arm_the_gate_measures_reads_the_gate_tables_verdict (__main__.ReportTests.test_a_config_gated_arm_the_gate_measures_reads_the_gate_tables_verdict) ... [32mok[0m
+test_a_cooccurrence_combination_is_ledgered_and_celled_as_one (__main__.ReportTests.test_a_cooccurrence_combination_is_ledgered_and_celled_as_one) ... [32mok[0m
+test_a_covered_arm_with_no_arm_search_reads_the_witness_search_its_cover_cites (__main__.ReportTests.test_a_covered_arm_with_no_arm_search_reads_the_witness_search_its_cover_cites) ... [32mok[0m
+test_a_gap_combination_the_site_table_lists_stays_measured_and_keeps_its_cells (__main__.ReportTests.test_a_gap_combination_the_site_table_lists_stays_measured_and_keeps_its_cells) ... [32mok[0m
+test_a_gate_ledger_row_that_is_not_a_measured_gate_is_refused (__main__.ReportTests.test_a_gate_ledger_row_that_is_not_a_measured_gate_is_refused) ... [32mok[0m
+test_a_later_arm_of_a_gated_key_reads_its_settingless_executed_covers_verdict (__main__.ReportTests.test_a_later_arm_of_a_gated_key_reads_its_settingless_executed_covers_verdict) ... [32mok[0m
+test_a_later_arm_of_a_gated_key_without_one_measured_settingless_verdict_is_refused (__main__.ReportTests.test_a_later_arm_of_a_gated_key_without_one_measured_settingless_verdict_is_refused) ... [32mok[0m
+test_a_missing_measurement_names_the_recipe_that_takes_it (__main__.ReportTests.test_a_missing_measurement_names_the_recipe_that_takes_it) ... [32mok[0m
+test_a_row_declared_only_by_a_source_without_a_golden_says_so (__main__.ReportTests.test_a_row_declared_only_by_a_source_without_a_golden_says_so) ... [32mok[0m
+test_a_searched_row_links_its_arm_search_record_and_no_other_row_does (__main__.ReportTests.test_a_searched_row_links_its_arm_search_record_and_no_other_row_does) ... [32mok[0m
+test_a_site_table_missing_a_golden_row_is_refused (__main__.ReportTests.test_a_site_table_missing_a_golden_row_is_refused) ... [32mok[0m
+test_a_tool_is_named_without_the_windows_exe_suffix (__main__.ReportTests.test_a_tool_is_named_without_the_windows_exe_suffix)
+Windows' tool path ends `.exe`; the message names the tool as POSIX does. ... [32mok[0m
+test_an_ordinary_record_gives_its_unreached_arm_the_one_verdict_it_states (__main__.ReportTests.test_an_ordinary_record_gives_its_unreached_arm_the_one_verdict_it_states) ... [32mok[0m
+test_an_ordinary_record_stating_an_unsupported_verdict_is_refused (__main__.ReportTests.test_an_ordinary_record_stating_an_unsupported_verdict_is_refused) ... [32mok[0m
+test_an_ordinary_record_stating_conflicting_verdicts_is_refused (__main__.ReportTests.test_an_ordinary_record_stating_conflicting_verdicts_is_refused) ... [32mok[0m
+test_an_ordinary_record_stating_no_verdict_for_its_key_is_refused (__main__.ReportTests.test_an_ordinary_record_stating_no_verdict_for_its_key_is_refused) ... [32mok[0m
+test_arm_headline_counts_output_insensitive_and_refuses_changed_comparison (__main__.ReportTests.test_arm_headline_counts_output_insensitive_and_refuses_changed_comparison) ... [32mok[0m
+test_arm_headline_measured_covers_and_conflicting_verdicts (__main__.ReportTests.test_arm_headline_measured_covers_and_conflicting_verdicts) ... [32mok[0m
+test_arm_headline_refused_partition_and_overlap_or_missing_arm (__main__.ReportTests.test_arm_headline_refused_partition_and_overlap_or_missing_arm) ... [32mok[0m
+test_arm_headline_refuses_malformed_class_registry_without_writing (__main__.ReportTests.test_arm_headline_refuses_malformed_class_registry_without_writing) ... [32mok[0m
+test_arm_headline_uses_the_ledger_regions_and_registry_and_refuses_missing_inputs (__main__.ReportTests.test_arm_headline_uses_the_ledger_regions_and_registry_and_refuses_missing_inputs) ... [32mok[0m
+test_arms_refuses_a_malformed_cover_declaration (__main__.ReportTests.test_arms_refuses_a_malformed_cover_declaration) ... [32mok[0m
+test_arms_refuses_a_measurement_ledger_that_is_not_its_columns (__main__.ReportTests.test_arms_refuses_a_measurement_ledger_that_is_not_its_columns) ... [32mok[0m
+test_arms_refuses_an_index_whose_markers_are_missing_repeated_or_reversed (__main__.ReportTests.test_arms_refuses_an_index_whose_markers_are_missing_repeated_or_reversed) ... [32mok[0m
+test_arms_restates_both_sections_and_then_reports_them_unchanged (__main__.ReportTests.test_arms_restates_both_sections_and_then_reports_them_unchanged) ... [32mok[0m
+test_cooccurrence_on_a_feature_row_is_refused (__main__.ReportTests.test_cooccurrence_on_a_feature_row_is_refused) ... [32mok[0m
+test_report_is_idempotent_over_its_own_output (__main__.ReportTests.test_report_is_idempotent_over_its_own_output) ... [32mok[0m
+test_report_refuses_step_provenance_from_another_measurement_and_recovers (__main__.ReportTests.test_report_refuses_step_provenance_from_another_measurement_and_recovers) ... [32mok[0m
+test_report_restates_the_coverage_index_arm_sections_from_the_ledger_it_writes (__main__.ReportTests.test_report_restates_the_coverage_index_arm_sections_from_the_ledger_it_writes) ... [32mok[0m
+test_report_writes_the_ranked_ledger_and_every_golden_rows_reach_cell (__main__.ReportTests.test_report_writes_the_ranked_ledger_and_every_golden_rows_reach_cell) ... [32mok[0m
+test_scoped_report_inserts_at_rubric_rank_without_changing_old_measurements (__main__.ReportTests.test_scoped_report_inserts_at_rubric_rank_without_changing_old_measurements) ... [32mok[0m
+test_scoped_report_removes_a_row_that_moved_to_handwritten (__main__.ReportTests.test_scoped_report_removes_a_row_that_moved_to_handwritten) ... [32mok[0m
+test_scoped_report_replaces_only_named_rows_and_refuses_unknown_keys (__main__.ReportTests.test_scoped_report_replaces_only_named_rows_and_refuses_unknown_keys) ... [32mok[0m
+test_scoped_report_stdout_does_not_write_the_ledger_or_regions (__main__.ReportTests.test_scoped_report_stdout_does_not_write_the_ledger_or_regions) ... [32mok[0m
+test_sites_refuses_a_row_no_registered_source_declares (__main__.ReportTests.test_sites_refuses_a_row_no_registered_source_declares) ... [32mok[0m
+test_sites_resolves_every_declared_site_and_names_its_span (__main__.ReportTests.test_sites_resolves_every_declared_site_and_names_its_span) ... [32mok[0m
+test_tool_name_drops_the_directory_and_any_exe_suffix (__main__.ReportTests.test_tool_name_drops_the_directory_and_any_exe_suffix) ... [32mok[0m
+test_a_function_site_spans_its_whole_item (__main__.SiteResolutionTests.test_a_function_site_spans_its_whole_item) ... [32mok[0m
+test_a_line_only_arm_holds_regions_from_its_match_onward (__main__.SiteResolutionTests.test_a_line_only_arm_holds_regions_from_its_match_onward) ... [32mok[0m
+test_a_method_site_is_named_through_its_impl (__main__.SiteResolutionTests.test_a_method_site_is_named_through_its_impl) ... [32mok[0m
+test_a_multi_line_condition_opens_its_arm_on_a_later_line (__main__.SiteResolutionTests.test_a_multi_line_condition_opens_its_arm_on_a_later_line) ... [32mok[0m
+test_a_regex_may_hold_a_comma (__main__.SiteResolutionTests.test_a_regex_may_hold_a_comma) ... [32mok[0m
+test_an_arm_starts_at_its_brace_and_stops_before_the_next_arm (__main__.SiteResolutionTests.test_an_arm_starts_at_its_brace_and_stops_before_the_next_arm) ... [32mok[0m
+test_an_unqualified_method_or_a_missing_site_is_refused_with_its_name (__main__.SiteResolutionTests.test_an_unqualified_method_or_a_missing_site_is_refused_with_its_name) ... [32mok[0m
+test_a_census_past_the_walk_limit_is_recorded_unreadable_with_that_reason (__main__.UnreadableReasonTests.test_a_census_past_the_walk_limit_is_recorded_unreadable_with_that_reason)
+One document's census cannot hold a walk up: it is cut off and named. ... [32mok[0m
+test_a_parse_refusal_names_the_document_and_its_line_not_the_local_copy (__main__.UnreadableReasonTests.test_a_parse_refusal_names_the_document_and_its_line_not_the_local_copy) ... [32mok[0m
+test_every_script_runs_its_command_line_without_them (__main__.WithoutPosixModulesTests.test_every_script_runs_its_command_line_without_them) ... [32mok[0m
+test_the_probe_lock_admits_one_process_at_a_time_with_or_without_them (__main__.WithoutPosixModulesTests.test_the_probe_lock_admits_one_process_at_a_time_with_or_without_them) ... [32mok[0m
+test_the_shadow_makes_every_posix_only_module_unimportable (__main__.WithoutPosixModulesTests.test_the_shadow_makes_every_posix_only_module_unimportable) ... [32mok[0m
+test_each_entry_point_refuses_a_count_below_one (__main__.WorkerCountTests.test_each_entry_point_refuses_a_count_below_one) ... [32mok[0m
+
+======================================================================
+[31mFAIL[0m[1;31m: test_the_committed_outstanding_list_is_what_the_committed_evidence_gives (__main__.ArmSearchStageTests.test_the_committed_outstanding_list_is_what_the_committed_evidence_gives)
+`outstanding.tsv` is regenerated from the records and probes beside it, byte for byte.[0m
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File [35m"/work/crozier/tools/golden-reach/tests/golden_reach_test.py"[0m, line [35m2669[0m, in [35mtest_the_committed_outstanding_list_is_what_the_committed_evidence_gives[0m
+    [31mself.assertEqual[0m[1;31m([0m
+    [31m~~~~~~~~~~~~~~~~[0m[1;31m^[0m
+        [1;31mcommitted.read_bytes(),[0m
+        [1;31m^^^^^^^^^^^^^^^^^^^^^^^[0m
+        [1;31m(self.scratch / "outstanding.tsv").read_bytes(),[0m
+        [1;31m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+        [1;31m"the arm searches' outstanding list is stale; run `just census-repin`, which regenerates it",[0m
+        [1;31m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+    [1;31m)[0m
+    [1;31m^[0m
+[1;35mAssertionError[0m: [35mb'key[243 chars]3f0\te8d7195e 9adee382 82b3ea93 872a718f e818c[192532 chars]7a\n' != b'key[243 chars]3f0\tb244e600 b00385d0 5b0d595e f3728364 fecd2[160996 chars]7a\n' : the arm searches' outstanding list is stale; run `just census-repin`, which regenerates it[0m
+
+Slowest test durations
+----------------------------------------------------------------------
+826.882s   test_the_committed_outstanding_list_is_what_the_committed_evidence_gives (__main__.ArmSearchStageTests.test_the_committed_outstanding_list_is_what_the_committed_evidence_gives)
+68.331s    test_every_committed_hand_off_is_disposed_of_in_its_arm_search_record (__main__.MeasurementInputTests.test_every_committed_hand_off_is_disposed_of_in_its_arm_search_record)
+11.217s    test_fern_rescreen_measures_a_reaching_declarers_unmeasured_refusal_once_and_refiles_it (__main__.ArmSearchStageTests.test_fern_rescreen_measures_a_reaching_declarers_unmeasured_refusal_once_and_refiles_it)
+6.800s     test_arm_headline_measured_covers_and_conflicting_verdicts (__main__.ReportTests.test_arm_headline_measured_covers_and_conflicting_verdicts)
+6.469s     test_arm_headline_refuses_malformed_class_registry_without_writing (__main__.ReportTests.test_arm_headline_refuses_malformed_class_registry_without_writing)
+6.049s     test_arm_headline_counts_output_insensitive_and_refuses_changed_comparison (__main__.ReportTests.test_arm_headline_counts_output_insensitive_and_refuses_changed_comparison)
+5.545s     test_every_script_runs_its_command_line_without_them (__main__.WithoutPosixModulesTests.test_every_script_runs_its_command_line_without_them)
+5.443s     test_arm_headline_refused_partition_and_overlap_or_missing_arm (__main__.ReportTests.test_arm_headline_refused_partition_and_overlap_or_missing_arm)
+5.387s     test_arms_refuses_a_measurement_ledger_that_is_not_its_columns (__main__.ReportTests.test_arms_refuses_a_measurement_ledger_that_is_not_its_columns)
+4.375s     test_screen_measures_a_queried_candidate_through_the_guarded_acquirer_and_pinned_fern (__main__.ArmSearchNetworkStageTests.test_screen_measures_a_queried_candidate_through_the_guarded_acquirer_and_pinned_fern)
+4.353s     test_report_refuses_step_provenance_from_another_measurement_and_recovers (__main__.ReportTests.test_report_refuses_step_provenance_from_another_measurement_and_recovers)
+4.337s     test_a_gate_ledger_row_that_is_not_a_measured_gate_is_refused (__main__.ReportTests.test_a_gate_ledger_row_that_is_not_a_measured_gate_is_refused)
+4.235s     test_arms_refuses_an_index_whose_markers_are_missing_repeated_or_reversed (__main__.ReportTests.test_arms_refuses_an_index_whose_markers_are_missing_repeated_or_reversed)
+3.819s     test_arms_refuses_a_malformed_cover_declaration (__main__.ReportTests.test_arms_refuses_a_malformed_cover_declaration)
+3.778s     test_each_entry_point_refuses_a_count_below_one (__main__.WorkerCountTests.test_each_entry_point_refuses_a_count_below_one)
+3.381s     test_the_probe_lock_admits_one_process_at_a_time_with_or_without_them (__main__.WithoutPosixModulesTests.test_the_probe_lock_admits_one_process_at_a_time_with_or_without_them)
+3.369s     test_arms_restates_both_sections_and_then_reports_them_unchanged (__main__.ReportTests.test_arms_restates_both_sections_and_then_reports_them_unchanged)
+2.887s     test_a_config_gated_arm_the_gate_measures_reads_the_gate_tables_verdict (__main__.ReportTests.test_a_config_gated_arm_the_gate_measures_reads_the_gate_tables_verdict)
+2.845s     test_a_cited_witness_search_stating_no_one_verdict_for_the_key_is_refused (__main__.ReportTests.test_a_cited_witness_search_stating_no_one_verdict_for_the_key_is_refused)
+2.749s     test_the_shadow_makes_every_posix_only_module_unimportable (__main__.WithoutPosixModulesTests.test_the_shadow_makes_every_posix_only_module_unimportable)
+2.708s     test_fetch_pins_resolves_a_local_copy_fetches_a_missing_one_and_leaves_a_wrong_blob_unresolved (__main__.ArmSearchNetworkStageTests.test_fetch_pins_resolves_a_local_copy_fetches_a_missing_one_and_leaves_a_wrong_blob_unresolved)
+2.640s     test_a_sourcegraph_query_acquires_its_matches_censuses_them_and_files_a_refusal_unanswered (__main__.ArmSearchNetworkStageTests.test_a_sourcegraph_query_acquires_its_matches_censuses_them_and_files_a_refusal_unanswered)
+2.620s     test_a_later_arm_of_a_gated_key_without_one_measured_settingless_verdict_is_refused (__main__.ReportTests.test_a_later_arm_of_a_gated_key_without_one_measured_settingless_verdict_is_refused)
+2.420s     test_a_combination_naming_a_whole_function_or_none_is_refused_by_key (__main__.ReportTests.test_a_combination_naming_a_whole_function_or_none_is_refused_by_key)
+2.181s     test_scoped_report_stdout_does_not_write_the_ledger_or_regions (__main__.ReportTests.test_scoped_report_stdout_does_not_write_the_ledger_or_regions)
+2.117s     test_a_cooccurrence_combination_is_ledgered_and_celled_as_one (__main__.ReportTests.test_a_cooccurrence_combination_is_ledgered_and_celled_as_one)
+2.077s     test_report_is_idempotent_over_its_own_output (__main__.ReportTests.test_report_is_idempotent_over_its_own_output)
+2.030s     test_scoped_report_replaces_only_named_rows_and_refuses_unknown_keys (__main__.ReportTests.test_scoped_report_replaces_only_named_rows_and_refuses_unknown_keys)
+2.018s     test_arm_headline_uses_the_ledger_regions_and_registry_and_refuses_missing_inputs (__main__.ReportTests.test_arm_headline_uses_the_ledger_regions_and_registry_and_refuses_missing_inputs)
+1.646s     test_scoped_report_removes_a_row_that_moved_to_handwritten (__main__.ReportTests.test_scoped_report_removes_a_row_that_moved_to_handwritten)
+1.578s     test_a_covered_arm_with_no_arm_search_reads_the_witness_search_its_cover_cites (__main__.ReportTests.test_a_covered_arm_with_no_arm_search_reads_the_witness_search_its_cover_cites)
+1.515s     test_the_committed_census_refusals_are_unread_documents_and_none_is_outstanding (__main__.ArmSearchStageTests.test_the_committed_census_refusals_are_unread_documents_and_none_is_outstanding)
+1.508s     test_a_screened_candidate_filed_as_registered_renders_as_its_disposition (__main__.ArmSearchStageTests.test_a_screened_candidate_filed_as_registered_renders_as_its_disposition)
+1.471s     test_report_restates_the_coverage_index_arm_sections_from_the_ledger_it_writes (__main__.ReportTests.test_report_restates_the_coverage_index_arm_sections_from_the_ledger_it_writes)
+1.458s     test_screen_refuses_a_success_claim_without_its_measured_record_naming_what_is_missing (__main__.ArmSearchStageTests.test_screen_refuses_a_success_claim_without_its_measured_record_naming_what_is_missing)
+1.450s     test_a_combination_row_claiming_a_pending_measurement_still_needs_its_site_row (__main__.ReportTests.test_a_combination_row_claiming_a_pending_measurement_still_needs_its_site_row)
+1.426s     test_a_document_a_full_parser_rejects_is_census_refused_and_not_outstanding (__main__.ArmSearchStageTests.test_a_document_a_full_parser_rejects_is_census_refused_and_not_outstanding)
+1.358s     test_scoped_report_inserts_at_rubric_rank_without_changing_old_measurements (__main__.ReportTests.test_scoped_report_inserts_at_rubric_rank_without_changing_old_measurements)
+1.332s     test_a_reaching_test_fixture_declined_by_name_leaves_the_arm_exhausted_and_unwitnessed (__main__.ArmSearchStageTests.test_a_reaching_test_fixture_declined_by_name_leaves_the_arm_exhausted_and_unwitnessed)
+1.307s     test_a_later_arm_of_a_gated_key_reads_its_settingless_executed_covers_verdict (__main__.ReportTests.test_a_later_arm_of_a_gated_key_reads_its_settingless_executed_covers_verdict)
+1.267s     test_a_combination_is_measured_at_its_interaction_branch_alone (__main__.ReportTests.test_a_combination_is_measured_at_its_interaction_branch_alone)
+1.237s     test_cooccurrence_on_a_feature_row_is_refused (__main__.ReportTests.test_cooccurrence_on_a_feature_row_is_refused)
+1.161s     test_a_gap_combination_the_site_table_lists_stays_measured_and_keeps_its_cells (__main__.ReportTests.test_a_gap_combination_the_site_table_lists_stays_measured_and_keeps_its_cells)
+1.106s     test_a_walk_cuts_off_a_census_past_its_census_timeout (__main__.ArmSearchStageTests.test_a_walk_cuts_off_a_census_past_its_census_timeout)
+1.070s     test_a_combination_row_whose_cell_is_not_pending_still_needs_its_site_row (__main__.ReportTests.test_a_combination_row_whose_cell_is_not_pending_still_needs_its_site_row)
+1.011s     test_a_census_past_the_walk_limit_is_recorded_unreadable_with_that_reason (__main__.UnreadableReasonTests.test_a_census_past_the_walk_limit_is_recorded_unreadable_with_that_reason)
+0.888s     test_an_ordinary_record_stating_no_verdict_for_its_key_is_refused (__main__.ReportTests.test_an_ordinary_record_stating_no_verdict_for_its_key_is_refused)
+0.835s     test_an_ordinary_record_stating_an_unsupported_verdict_is_refused (__main__.ReportTests.test_an_ordinary_record_stating_an_unsupported_verdict_is_refused)
+0.817s     test_an_ordinary_record_gives_its_unreached_arm_the_one_verdict_it_states (__main__.ReportTests.test_an_ordinary_record_gives_its_unreached_arm_the_one_verdict_it_states)
+0.762s     test_an_ordinary_record_stating_conflicting_verdicts_is_refused (__main__.ReportTests.test_an_ordinary_record_stating_conflicting_verdicts_is_refused)
+0.749s     test_a_screened_candidate_only_holds_a_search_open_while_this_builds_probe_reaches_the_arm (__main__.ArmSearchStageTests.test_a_screened_candidate_only_holds_a_search_open_while_this_builds_probe_reaches_the_arm)
+0.740s     test_a_missing_measurement_names_the_recipe_that_takes_it (__main__.ReportTests.test_a_missing_measurement_names_the_recipe_that_takes_it)
+0.732s     test_a_query_records_each_phrasing_s_answer_and_censuses_what_it_fetched (__main__.ArmSearchNetworkStageTests.test_a_query_records_each_phrasing_s_answer_and_censuses_what_it_fetched)
+0.691s     test_a_searched_row_links_its_arm_search_record_and_no_other_row_does (__main__.ReportTests.test_a_searched_row_links_its_arm_search_record_and_no_other_row_does)
+0.673s     test_query_and_screen_skip_opaque_inputs_and_reject_unknown_versions (__main__.ArmSearchNetworkStageTests.test_query_and_screen_skip_opaque_inputs_and_reject_unknown_versions)
+0.653s     test_sites_refuses_a_row_no_registered_source_declares (__main__.ReportTests.test_sites_refuses_a_row_no_registered_source_declares)
+0.637s     test_render_writes_one_line_per_declared_source_and_counts_what_is_outstanding (__main__.ArmSearchStageTests.test_render_writes_one_line_per_declared_source_and_counts_what_is_outstanding)
+0.635s     test_a_site_table_missing_a_golden_row_is_refused (__main__.ReportTests.test_a_site_table_missing_a_golden_row_is_refused)
+0.627s     test_restate_moves_only_what_a_screen_filed_since_changes (__main__.ArmSearchStageTests.test_restate_moves_only_what_a_screen_filed_since_changes)
+0.626s     test_a_row_declared_only_by_a_source_without_a_golden_says_so (__main__.ReportTests.test_a_row_declared_only_by_a_source_without_a_golden_says_so)
+0.623s     test_a_row_a_witness_has_since_reached_is_probed_for_its_searched_arm_and_reads_witness_found (__main__.ArmSearchStageTests.test_a_row_a_witness_has_since_reached_is_probed_for_its_searched_arm_and_reads_witness_found)
+0.592s     test_a_historical_screen_settles_nothing_and_its_candidate_is_owed_a_re_screen (__main__.ArmSearchStageTests.test_a_historical_screen_settles_nothing_and_its_candidate_is_owed_a_re_screen)
+0.570s     test_report_writes_the_ranked_ledger_and_every_golden_rows_reach_cell (__main__.ReportTests.test_report_writes_the_ranked_ledger_and_every_golden_rows_reach_cell)
+0.537s     test_fetch_pins_skips_opaque_history_and_refuses_invalid_versions (__main__.ArmSearchNetworkStageTests.test_fetch_pins_skips_opaque_history_and_refuses_invalid_versions)
+0.532s     test_a_line_only_arm_holds_regions_from_its_match_onward (__main__.SiteResolutionTests.test_a_line_only_arm_holds_regions_from_its_match_onward)
+0.523s     test_continuations_preserve_opaque_history_without_fetching (__main__.ArmSearchNetworkStageTests.test_continuations_preserve_opaque_history_without_fetching)
+0.518s     test_only_a_commit_to_compiled_src_moves_a_build (__main__.ArmSearchOutcomeTests.test_only_a_commit_to_compiled_src_moves_a_build)
+0.510s     test_render_as_of_an_earlier_build_keeps_the_searched_arm_and_counts_that_builds_probes (__main__.ArmSearchStageTests.test_render_as_of_an_earlier_build_keeps_the_searched_arm_and_counts_that_builds_probes)
+0.453s     test_sites_resolves_every_declared_site_and_names_its_span (__main__.ReportTests.test_sites_resolves_every_declared_site_and_names_its_span)
+0.399s     test_a_golden_test_runs_alone_from_the_e2e_crates_directory (__main__.MeasurementInputTests.test_a_golden_test_runs_alone_from_the_e2e_crates_directory)
+0.367s     test_outstanding_lists_each_item_a_record_counts_with_its_blocker (__main__.ArmSearchStageTests.test_outstanding_lists_each_item_a_record_counts_with_its_blocker)
+0.364s     test_retire_marks_a_candidate_this_build_no_longer_finds_reaching_the_arm_and_keeps_its_row (__main__.ArmSearchStageTests.test_retire_marks_a_candidate_this_build_no_longer_finds_reaching_the_arm_and_keeps_its_row)
+0.286s     test_restate_refuses_a_record_its_evidence_now_reads_exhausted (__main__.ArmSearchStageTests.test_restate_refuses_a_record_its_evidence_now_reads_exhausted)
+0.228s     test_a_checkout_s_converted_line_endings_keep_the_committed_blob (__main__.ArmSearchTests.test_a_checkout_s_converted_line_endings_keep_the_committed_blob)
+0.225s     test_a_walk_for_another_key_keeps_the_matches_earlier_walks_recorded (__main__.ArmSearchStageTests.test_a_walk_for_another_key_keeps_the_matches_earlier_walks_recorded)
+0.189s     test_a_precomputed_census_counts_only_for_the_pinned_bytes_it_affirms_it_read (__main__.ArmSearchStageTests.test_a_precomputed_census_counts_only_for_the_pinned_bytes_it_affirms_it_read)
+0.162s     test_a_probe_refuses_a_build_src_has_moved_from (__main__.ArmSearchStageTests.test_a_probe_refuses_a_build_src_has_moved_from)
+0.160s     test_a_walk_reads_a_precomputed_census_and_refuses_one_of_another_shape (__main__.ArmSearchStageTests.test_a_walk_reads_a_precomputed_census_and_refuses_one_of_another_shape)
+0.156s     test_the_commits_since_a_build_are_read_off_git (__main__.ArmSearchOutcomeTests.test_the_commits_since_a_build_are_read_off_git)
+0.143s     test_a_path_two_trees_pin_is_one_declarer_per_tree (__main__.ArmSearchStageTests.test_a_path_two_trees_pin_is_one_declarer_per_tree)
+0.124s     test_a_path_two_trees_pin_unreadable_is_refused_once_per_tree (__main__.ArmSearchStageTests.test_a_path_two_trees_pin_unreadable_is_refused_once_per_tree)
+0.123s     test_screen_refuses_an_outcome_stated_as_text (__main__.ArmSearchStageTests.test_screen_refuses_an_outcome_stated_as_text)
+0.120s     test_a_function_site_spans_its_whole_item (__main__.SiteResolutionTests.test_a_function_site_spans_its_whole_item)
+0.117s     test_a_historical_candidate_the_eligibility_rule_makes_a_tooling_resource_is_owed_nothing (__main__.ArmSearchStageTests.test_a_historical_candidate_the_eligibility_rule_makes_a_tooling_resource_is_owed_nothing)
+0.115s     test_a_row_naming_its_witness_by_fixture_is_read_with_its_predicate (__main__.ArmSearchTests.test_a_row_naming_its_witness_by_fixture_is_read_with_its_predicate)
+0.101s     test_a_tree_that_differs_from_head_is_not_measured (__main__.MeasurementInputTests.test_a_tree_that_differs_from_head_is_not_measured)
+0.099s     test_a_parse_refusal_names_the_document_and_its_line_not_the_local_copy (__main__.UnreadableReasonTests.test_a_parse_refusal_names_the_document_and_its_line_not_the_local_copy)
+0.094s     test_a_walk_records_every_pinned_document_and_the_one_that_declares_the_row (__main__.ArmSearchStageTests.test_a_walk_records_every_pinned_document_and_the_one_that_declares_the_row)
+0.093s     test_recensus_counts_what_only_the_full_parser_reads_and_names_its_loader (__main__.ArmSearchStageTests.test_recensus_counts_what_only_the_full_parser_reads_and_names_its_loader)
+0.081s     test_a_multi_line_condition_opens_its_arm_on_a_later_line (__main__.SiteResolutionTests.test_a_multi_line_condition_opens_its_arm_on_a_later_line)
+0.076s     test_a_tool_is_named_without_the_windows_exe_suffix (__main__.ReportTests.test_a_tool_is_named_without_the_windows_exe_suffix)
+0.064s     test_a_regex_may_hold_a_comma (__main__.SiteResolutionTests.test_a_regex_may_hold_a_comma)
+0.056s     test_a_ledger_row_with_a_field_missing_or_a_count_garbled_is_refused (__main__.MeasurementInputTests.test_a_ledger_row_with_a_field_missing_or_a_count_garbled_is_refused)
+0.048s     test_a_cached_timeout_is_generated_again_only_when_timeouts_are_retried (__main__.ArmSearchStageTests.test_a_cached_timeout_is_generated_again_only_when_timeouts_are_retried)
+0.040s     test_a_fallback_row_that_is_not_a_complete_distinct_digest_is_refused (__main__.MeasurementInputTests.test_a_fallback_row_that_is_not_a_complete_distinct_digest_is_refused)
+0.039s     test_invalid_classes_and_search_paths_are_refused_then_recover (__main__.CooccurrenceProofClassTests.test_invalid_classes_and_search_paths_are_refused_then_recover)
+0.038s     test_a_candidate_is_read_where_its_source_pinned_it (__main__.ArmSearchStageTests.test_a_candidate_is_read_where_its_source_pinned_it)
+0.033s     test_probe_publication_preserves_opaque_history_while_replacing_current_rows (__main__.ArmSearchStageTests.test_probe_publication_preserves_opaque_history_while_replacing_current_rows)
+0.029s     test_a_probe_cache_line_that_is_no_run_is_refused_and_a_torn_one_dropped (__main__.ArmSearchStageTests.test_a_probe_cache_line_that_is_no_run_is_refused_and_a_torn_one_dropped)
+0.029s     test_a_pin_s_blob_is_the_hash_git_itself_computes (__main__.ArmSearchTests.test_a_pin_s_blob_is_the_hash_git_itself_computes)
+0.027s     test_a_tests_filter_that_is_no_regex_is_refused_before_anything_builds (__main__.MeasurementInputTests.test_a_tests_filter_that_is_no_regex_is_refused_before_anything_builds)
+0.026s     test_tool_name_drops_the_directory_and_any_exe_suffix (__main__.ReportTests.test_tool_name_drops_the_directory_and_any_exe_suffix)
+0.023s     test_filing_a_source_s_records_again_never_repeats_a_row (__main__.ArmSearchTests.test_filing_a_source_s_records_again_never_repeats_a_row)
+0.022s     test_a_full_parser_settles_what_the_census_could_not_read (__main__.ArmSearchStageTests.test_a_full_parser_settles_what_the_census_could_not_read)
+0.021s     test_a_probe_row_of_the_wrong_shape_is_refused (__main__.MeasurementInputTests.test_a_probe_row_of_the_wrong_shape_is_refused)
+0.020s     test_a_measurement_or_census_of_another_shape_is_refused_with_the_recipe (__main__.MeasurementInputTests.test_a_measurement_or_census_of_another_shape_is_refused_with_the_recipe)
+0.019s     test_a_probe_reads_only_a_coverage_export_of_the_reporters_shape (__main__.MeasurementInputTests.test_a_probe_reads_only_a_coverage_export_of_the_reporters_shape)
+0.016s     test_a_method_site_is_named_through_its_impl (__main__.SiteResolutionTests.test_a_method_site_is_named_through_its_impl)
+0.012s     test_classes_round_trip_through_the_unchanged_audit_header (__main__.CooccurrenceProofClassTests.test_classes_round_trip_through_the_unchanged_audit_header)
+0.011s     test_an_enumeration_of_another_shape_is_refused_by_every_reader (__main__.MeasurementInputTests.test_an_enumeration_of_another_shape_is_refused_by_every_reader)
+0.010s     test_a_parameterized_media_key_is_counted_and_a_malformed_one_is_not (__main__.ArmSearchTests.test_a_parameterized_media_key_is_counted_and_a_malformed_one_is_not)
+0.009s     test_an_unqualified_method_or_a_missing_site_is_refused_with_its_name (__main__.SiteResolutionTests.test_an_unqualified_method_or_a_missing_site_is_refused_with_its_name)
+0.008s     test_a_measurement_with_no_provenance_names_the_recipe (__main__.MeasurementInputTests.test_a_measurement_with_no_provenance_names_the_recipe)
+0.008s     test_a_records_row_of_the_wrong_width_is_refused (__main__.MeasurementInputTests.test_a_records_row_of_the_wrong_width_is_refused)
+0.007s     test_the_recipes_drive_this_script_and_write_the_census_it_reads (__main__.RecipeTests.test_the_recipes_drive_this_script_and_write_the_census_it_reads)
+0.007s     test_an_arm_starts_at_its_brace_and_stops_before_the_next_arm (__main__.SiteResolutionTests.test_an_arm_starts_at_its_brace_and_stops_before_the_next_arm)
+0.005s     test_a_result_path_holding_a_space_is_quoted_once (__main__.ArmSearchTests.test_a_result_path_holding_a_space_is_quoted_once)
+0.004s     test_a_records_file_with_another_header_is_refused (__main__.MeasurementInputTests.test_a_records_file_with_another_header_is_refused)
+0.004s     test_a_tab_separated_row_the_header_does_not_describe_is_refused_by_line (__main__.MeasurementInputTests.test_a_tab_separated_row_the_header_does_not_describe_is_refused_by_line)
+0.003s     test_a_swagger_2_document_declares_nothing_a_search_can_use (__main__.ArmSearchTests.test_a_swagger_2_document_declares_nothing_a_search_can_use)
+0.003s     test_a_hand_off_file_missing_a_column_is_refused_by_name (__main__.MeasurementInputTests.test_a_hand_off_file_missing_a_column_is_refused_by_name)
+0.001s     test_the_screen_workspace_is_generate_fern_fixtures_at_the_corpus_pins (__main__.FernRescreenVerdictTests.test_the_screen_workspace_is_generate_fern_fixtures_at_the_corpus_pins)
+0.000s     test_every_kind_of_outstanding_declarer_keeps_the_search_incomplete (__main__.ArmSearchOutcomeTests.test_every_kind_of_outstanding_declarer_keeps_the_search_incomplete)
+0.000s     test_a_check_refusal_quotes_its_count_and_first_issue_without_timing_or_a_semicolon (__main__.FernRescreenVerdictTests.test_a_check_refusal_quotes_its_count_and_first_issue_without_timing_or_a_semicolon)
+0.000s     test_a_moved_src_keeps_even_a_settled_search_incomplete (__main__.ArmSearchOutcomeTests.test_a_moved_src_keeps_even_a_settled_search_incomplete)
+0.000s     test_only_a_generation_settles_a_document_fern_check_accepts (__main__.FernRescreenVerdictTests.test_only_a_generation_settles_a_document_fern_check_accepts)
+0.000s     test_a_settled_search_on_an_unmoved_src_is_exhausted (__main__.ArmSearchOutcomeTests.test_a_settled_search_on_an_unmoved_src_is_exhausted)
+0.000s     test_a_run_that_timed_out_settles_nothing (__main__.FernRescreenVerdictTests.test_a_run_that_timed_out_settles_nothing)
+
+----------------------------------------------------------------------
+Ran 128 tests in 1045.441s
+
+[1;31mFAILED[0m ([1;31mfailures=1[0m, [33mskipped=3[0m)
+Warning: command "uv run --locked --all-packages coverage run tools/golden-reach/tests/golden_reach_test.py" exited with non-zero status code
+ NX   Running target test for 4 projects and 2 tasks they depend on failed
+
+Tasks not run because their dependencies failed or --nx-bail=true:
+
+- golden-reach:test
+
+Failed tasks:
+
+- golden-reach:test-reach
+- golden-reach:test-reach-portable
+
+
+gate: task gate-timing:test: 116.715s (success)
+gate: task repin-cost:test: 84.415s (success)
+gate: task ci:test: 90.283s (success)
+gate: task golden-reach:test-reach: 1047.583s (failure)

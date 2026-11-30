@@ -1,0 +1,266 @@
+﻿2026-11-24T16:11:20.1356580Z Current runner version: '2.338.2'
+2026-11-24T16:11:20.1379775Z ##[endgroup]
+2026-11-24T16:11:20.1382753Z ##[endgroup]
+2026-11-24T16:11:20.1387777Z ##[endgroup]
+2026-11-24T16:11:20.1392881Z ##[endgroup]
+2026-11-24T16:11:29.6316380Z ##[group]Run actions/checkout@v4
+2026-11-24T16:11:29.6322486Z ##[endgroup]
+2026-11-24T16:11:29.8840194Z ##[endgroup]
+2026-11-24T16:11:29.9087463Z ##[endgroup]
+2026-11-24T16:11:29.9115553Z ##[endgroup]
+2026-11-24T16:11:29.9943370Z ##[endgroup]
+2026-11-24T16:12:03.8022416Z ##[endgroup]
+2026-11-24T16:12:03.8023359Z ##[endgroup]
+2026-11-24T16:12:13.8538765Z ##[endgroup]
+2026-11-24T16:12:14.0434998Z ##[endgroup]
+2026-11-24T16:12:14.1462693Z ##[group]Run amannn/action-semantic-pull-request@v5
+2026-11-24T16:12:14.1467048Z ##[endgroup]
+2026-11-24T16:12:15.0951585Z ##[group]Run nickderobertis/notignored@v0
+2026-11-24T16:12:15.0955532Z ##[endgroup]
+2026-11-24T16:12:15.1543060Z ##[group]Run set -euo pipefail
+2026-11-24T16:12:15.1587412Z ##[endgroup]
+2026-11-24T16:12:16.2090077Z ##[group]Run set -euo pipefail
+2026-11-24T16:12:16.2136606Z ##[endgroup]
+2026-11-24T16:12:42.8357461Z ##[group]Run bash "$GITHUB_ACTION_PATH/scripts/action/comment.sh"
+2026-11-24T16:12:42.8381775Z ##[endgroup]
+2026-11-24T16:12:44.8924064Z ##[group]Run extractions/setup-just@v2
+2026-11-24T16:12:44.8927711Z ##[endgroup]
+2026-11-24T16:12:46.2290687Z ##[group]Run actions/setup-node@v4
+2026-11-24T16:12:46.2295654Z ##[endgroup]
+2026-11-24T16:12:46.7266568Z ##[endgroup]
+2026-11-24T16:12:46.7403502Z ##[group]Run oven-sh/setup-bun@v2
+2026-11-24T16:12:46.7407151Z ##[endgroup]
+2026-11-24T16:12:48.4240014Z ##[group]Run actions-rust-lang/setup-rust-toolchain@v1
+2026-11-24T16:12:48.4243533Z ##[endgroup]
+2026-11-24T16:12:48.4320024Z ##[group]Run : construct rustup command line
+2026-11-24T16:12:48.4348826Z ##[endgroup]
+2026-11-24T16:12:48.4517626Z ##[group]Run if [[ ! -v CARGO_INCREMENTAL ]]; then
+2026-11-24T16:12:48.4546723Z ##[endgroup]
+2026-11-24T16:12:48.4727230Z ##[group]Run if ! command -v rustup &> /dev/null ; then
+2026-11-24T16:12:48.4752333Z ##[endgroup]
+2026-11-24T16:12:48.4818360Z ##[group]Run # Check if value is set
+2026-11-24T16:12:48.4855718Z ##[endgroup]
+2026-11-24T16:13:01.5463282Z ##[group]Run echo "rustc-version=$(rustc --version)" >> $GITHUB_OUTPUT
+2026-11-24T16:13:01.5488400Z ##[endgroup]
+2026-11-24T16:13:01.7502514Z ##[group]Run # Not all versions support setting CARGO_REGISTRIES_CRATES_IO_PROTOCOL
+2026-11-24T16:13:01.7527224Z ##[endgroup]
+2026-11-24T16:13:01.7605171Z ##[group]Run Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4
+2026-11-24T16:13:01.7610113Z ##[endgroup]
+2026-11-24T16:13:08.9252005Z ##[endgroup]
+2026-11-24T16:13:10.6115499Z ##[group]Run taiki-e/install-action@v2
+2026-11-24T16:13:10.6120659Z ##[endgroup]
+2026-11-24T16:13:10.6147813Z ##[group]Run bail() {
+2026-11-24T16:13:10.6162483Z ##[endgroup]
+2026-11-24T16:13:12.1863643Z ##[group]Run astral-sh/setup-uv@v8.3.2
+2026-11-24T16:13:12.1872413Z ##[endgroup]
+2026-11-24T16:13:14.1737284Z ##[group]Run node tools/ci/require-tools.mjs just@1.58.0 node bun cargo cargo-nextest cargo-llvm-cov cargo-deny cargo-machete uv
+2026-11-24T16:13:14.1764024Z ##[endgroup]
+2026-11-24T16:13:14.3599945Z ##[group]Run just bootstrap
+2026-11-24T16:13:14.3621040Z ##[endgroup]
+2026-11-24T16:13:18.5132110Z ##[group]Run echo "key=$(node tools/ci/suite-cases/cache-key.mjs | node -e 'process.stdin.pipe(require("crypto").createHash("sha256")).on("finish",function(){console.log(this.digest("hex"))})')" >> "$GITHUB_OUTPUT"
+2026-11-24T16:13:18.5160998Z ##[endgroup]
+2026-11-24T16:13:18.8616638Z ##[group]Run actions/cache@v4
+2026-11-24T16:13:18.8625560Z ##[endgroup]
+2026-11-24T16:13:19.6333283Z ##[group]Run actions/setup-go@v5
+2026-11-24T16:13:19.6341177Z ##[endgroup]
+2026-11-24T16:13:20.5325305Z ##[endgroup]
+2026-11-24T16:13:20.5392591Z ##[group]Run go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+2026-11-24T16:13:20.5418983Z ##[endgroup]
+2026-11-24T16:13:31.2640521Z ##[group]Run just ci-lint
+2026-11-24T16:13:31.2674464Z ##[endgroup]
+2026-11-24T16:13:39.4086698Z gate: affected tier against 8655fc4bda0e (NX_BASE=8655fc4bda0ebb24fdc8bfda88d61bf0398ab952)
+2026-11-24T16:13:39.4089445Z gate: projects: census-fallback, ci, ci-journeys, corpus, corpus-fetch, corpus-licensing, corpus-match, corpus-match-selection, corpus-offline-tools, crozier, crozier-e2e, crozier-tool-journeys, fern-goldens, fern-goldens-git, fern-goldens-weekly, fern-references-check, fern-refusals, fern-refusals-strict, github-workflows, golden-reach, lane-inventory, live-e2e, nested-discriminator-golden, nested-discriminator-runtime, python-workspace, release-packaging, runtime, sdk-env, suite-cases, surface-census, surface-reach, surface-repin, witness-search, witness-search-git, workspace
+2026-11-24T16:14:07.2647572Z gate: task corpus:lint-sources: 0.004s (remote-cache)
+2026-11-24T16:14:07.2648365Z gate: task corpus:lint-remote-ref-pins: 0.004s (remote-cache)
+2026-11-24T16:14:07.2649123Z gate: task corpus:lint-licence-rescreening: 0.004s (remote-cache)
+2026-11-24T16:14:07.2649865Z gate: task corpus:lint-boundaries: 0.004s (remote-cache)
+2026-11-24T16:14:07.2650598Z gate: task corpus:lint-ruff: 0.004s (remote-cache)
+2026-11-24T16:14:07.2651421Z gate: task corpus-fetch:lint-boundaries: 0.004s (remote-cache)
+2026-11-24T16:14:07.2652223Z gate: task corpus-fetch:lint-ruff: 0.004s (remote-cache)
+2026-11-24T16:14:07.2653051Z gate: task fern-goldens:lint-boundaries: 0.004s (remote-cache)
+2026-11-24T16:14:07.2654015Z gate: task fern-goldens:lint-ruff: 0.004s (remote-cache)
+2026-11-24T16:14:07.2654906Z gate: task fern-goldens-git:lint-boundaries: 0.004s (remote-cache)
+2026-11-24T16:14:07.2655705Z gate: task fern-goldens-git:lint-ruff: 0.004s (remote-cache)
+2026-11-24T16:14:07.2656648Z gate: task fern-goldens-weekly:lint-boundaries: 0.004s (remote-cache)
+2026-11-24T16:14:07.2657527Z gate: task fern-goldens-weekly:lint-ruff: 0.004s (remote-cache)
+2026-11-24T16:14:07.2658494Z gate: task fern-references-check:lint-boundaries: 0.004s (remote-cache)
+2026-11-24T16:14:07.2659469Z gate: task fern-references-check:lint-ruff: 0.004s (remote-cache)
+2026-11-24T16:14:07.2660477Z gate: task fern-refusals:lint-boundaries: 0.004s (remote-cache)
+2026-11-24T16:14:07.2661311Z gate: task fern-refusals:lint-ruff: 0.004s (remote-cache)
+2026-11-24T16:14:07.2662125Z gate: task fern-refusals-strict:lint-boundaries: 0.004s (remote-cache)
+2026-11-24T16:14:07.2662926Z gate: task fern-refusals-strict:lint-ruff: 0.004s (remote-cache)
+2026-11-24T16:14:07.2663622Z gate: task golden-reach:lint-boundaries: 0.004s (remote-cache)
+2026-11-24T16:14:07.2666444Z gate: task golden-reach:lint-ruff: 0.004s (remote-cache)
+2026-11-24T16:14:07.2667020Z gate: task surface-census:lint-boundaries: 0.004s (remote-cache)
+2026-11-24T16:14:07.2667506Z gate: task surface-census:lint-ruff: 0.004s (remote-cache)
+2026-11-24T16:14:07.2668042Z gate: task surface-reach:lint-boundaries: 0.004s (remote-cache)
+2026-11-24T16:14:07.2668556Z gate: task surface-reach:lint-ruff: 0.004s (remote-cache)
+2026-11-24T16:14:07.2669107Z gate: task surface-repin:lint-boundaries: 0.004s (remote-cache)
+2026-11-24T16:14:07.2669883Z gate: task surface-repin:lint-ruff: 0.004s (remote-cache)
+2026-11-24T16:14:07.2670426Z gate: task witness-search:lint-boundaries: 0.004s (remote-cache)
+2026-11-24T16:14:07.2670915Z gate: task witness-search:lint-ruff: 0.004s (remote-cache)
+2026-11-24T16:14:07.2671488Z gate: task witness-search-git:lint-boundaries: 0.004s (remote-cache)
+2026-11-24T16:14:07.2672071Z gate: task witness-search-git:lint-ruff: 0.004s (remote-cache)
+2026-11-24T16:14:07.2672641Z gate: task census-fallback:lint-certified-pair: 0.004s (remote-cache)
+2026-11-24T16:14:07.2673282Z gate: task census-fallback:lint-boundaries: 0.004s (remote-cache)
+2026-11-24T16:14:07.2674136Z gate: task census-fallback:lint-ruff: 0.004s (remote-cache)
+2026-11-24T16:14:07.2674762Z gate: task corpus-licensing:lint-boundaries: 0.004s (remote-cache)
+2026-11-24T16:14:07.2675253Z gate: task corpus-licensing:lint-ruff: 0.004s (remote-cache)
+2026-11-24T16:14:07.2675820Z gate: task corpus-match:lint-certified-pair: 0.004s (remote-cache)
+2026-11-24T16:14:07.2676515Z gate: task corpus-match:lint-boundaries: 0.004s (remote-cache)
+2026-11-24T16:14:07.2677030Z gate: task corpus-match:lint-ruff: 0.004s (remote-cache)
+2026-11-24T16:14:07.2677565Z gate: task corpus-match-selection:lint-certified-pair: 0.004s (remote-cache)
+2026-11-24T16:14:07.2678189Z gate: task corpus-match-selection:lint-boundaries: 0.004s (remote-cache)
+2026-11-24T16:14:07.2678709Z gate: task corpus-match-selection:lint-ruff: 0.004s (remote-cache)
+2026-11-24T16:14:07.2679522Z gate: task corpus-offline-tools:lint-certified-pair: 0.004s (remote-cache)
+2026-11-24T16:14:07.2680425Z gate: task corpus-offline-tools:lint-boundaries: 0.004s (remote-cache)
+2026-11-24T16:14:07.2681170Z gate: task lane-inventory:lint-certified-pair: 0.004s (remote-cache)
+2026-11-24T16:14:07.2681833Z gate: task live-e2e:lint-certified-pair: 0.004s (remote-cache)
+2026-11-24T16:14:07.2682479Z gate: task live-e2e:lint-boundaries: 0.004s (remote-cache)
+2026-11-24T16:14:07.2683040Z gate: task live-e2e:lint-ruff: 0.004s (remote-cache)
+2026-11-24T16:14:07.2684297Z gate: task nested-discriminator-golden:lint-certified-pair: 0.004s (remote-cache)
+2026-11-24T16:14:07.2685146Z gate: task nested-discriminator-golden:lint-boundaries: 0.004s (remote-cache)
+2026-11-24T16:14:07.2685976Z gate: task nested-discriminator-runtime:lint-certified-pair: 0.004s (remote-cache)
+2026-11-24T16:14:07.2686766Z gate: task nested-discriminator-runtime:lint-ruff: 0.004s (remote-cache)
+2026-11-24T16:14:07.2687612Z gate: task nested-discriminator-runtime:lint-boundaries: 0.004s (remote-cache)
+2026-11-24T16:14:07.2688314Z gate: task python-workspace:lint-boundaries: 0.004s (remote-cache)
+2026-11-24T16:14:07.2688979Z gate: task python-workspace:lint-ruff: 0.004s (remote-cache)
+2026-11-24T16:14:07.2689681Z gate: task release-packaging:lint-certified-pair: 0.004s (remote-cache)
+2026-11-24T16:14:07.2690448Z gate: task runtime:lint-certified-pair: 0.004s (remote-cache)
+2026-11-24T16:14:07.2691215Z gate: task runtime:lint-boundaries: 0.004s (remote-cache)
+2026-11-24T16:14:07.2691863Z gate: task runtime:lint-ruff: 0.004s (remote-cache)
+2026-11-24T16:14:07.2692474Z gate: task sdk-env:lint-certified-pair: 0.004s (remote-cache)
+2026-11-24T16:14:07.2693132Z gate: task workspace:lint-certified-pair: 0.004s (remote-cache)
+2026-11-24T16:14:07.2693938Z gate: task crozier:format: 0.004s (remote-cache)
+2026-11-24T16:14:07.2694515Z gate: task corpus:format: 0.004s (remote-cache)
+2026-11-24T16:14:07.2695223Z gate: task corpus:typecheck: 0.004s (remote-cache)
+2026-11-24T16:14:07.2695901Z gate: task corpus-fetch:format: 0.004s (remote-cache)
+2026-11-24T16:14:07.2696644Z gate: task corpus-fetch:typecheck: 0.004s (remote-cache)
+2026-11-24T16:14:07.2697335Z gate: task fern-goldens:format: 0.004s (remote-cache)
+2026-11-24T16:14:07.2698035Z gate: task fern-goldens:typecheck: 0.004s (remote-cache)
+2026-11-24T16:14:07.2698642Z gate: task fern-goldens-git:format: 0.004s (remote-cache)
+2026-11-24T16:14:07.2699179Z gate: task fern-goldens-git:typecheck: 0.004s (remote-cache)
+2026-11-24T16:14:07.2699971Z gate: task fern-goldens-weekly:format: 0.004s (remote-cache)
+2026-11-24T16:14:07.2700771Z gate: task fern-goldens-weekly:typecheck: 0.004s (remote-cache)
+2026-11-24T16:14:07.2701525Z gate: task fern-references-check:format: 0.004s (remote-cache)
+2026-11-24T16:14:07.2702353Z gate: task fern-references-check:typecheck: 0.004s (remote-cache)
+2026-11-24T16:14:07.2703091Z gate: task fern-refusals:format: 0.004s (remote-cache)
+2026-11-24T16:14:07.2703894Z gate: task fern-refusals:typecheck: 0.004s (remote-cache)
+2026-11-24T16:14:07.2704506Z gate: task fern-refusals-strict:format: 0.004s (remote-cache)
+2026-11-24T16:14:07.2705079Z gate: task fern-refusals-strict:typecheck: 0.004s (remote-cache)
+2026-11-24T16:14:07.2705669Z gate: task golden-reach:format: 0.004s (remote-cache)
+2026-11-24T16:14:07.2706174Z gate: task golden-reach:typecheck: 0.004s (remote-cache)
+2026-11-24T16:14:07.2706985Z gate: task surface-census:format: 0.004s (remote-cache)
+2026-11-24T16:14:07.2707906Z gate: task surface-census:typecheck: 0.004s (remote-cache)
+2026-11-24T16:14:07.2708679Z gate: task surface-reach:format: 0.004s (remote-cache)
+2026-11-24T16:14:07.2709343Z gate: task surface-reach:typecheck: 0.004s (remote-cache)
+2026-11-24T16:14:07.2709898Z gate: task surface-repin:format: 0.004s (remote-cache)
+2026-11-24T16:14:07.2710379Z gate: task surface-repin:typecheck: 0.004s (remote-cache)
+2026-11-24T16:14:07.2710898Z gate: task witness-search:format: 0.004s (remote-cache)
+2026-11-24T16:14:07.2711365Z gate: task witness-search:typecheck: 0.004s (remote-cache)
+2026-11-24T16:14:07.2711892Z gate: task witness-search-git:format: 0.004s (remote-cache)
+2026-11-24T16:14:07.2712445Z gate: task witness-search-git:typecheck: 0.004s (remote-cache)
+2026-11-24T16:14:07.2712972Z gate: task census-fallback:format: 0.004s (remote-cache)
+2026-11-24T16:14:07.2713477Z gate: task census-fallback:typecheck: 0.004s (remote-cache)
+2026-11-24T16:14:07.2714927Z gate: task ci:format: 0.004s (remote-cache)
+2026-11-24T16:14:07.2715501Z gate: task ci:lint: 0.004s (remote-cache)
+2026-11-24T16:14:07.2716170Z gate: task ci-journeys:format: 0.004s (remote-cache)
+2026-11-24T16:14:07.2716844Z gate: task ci-journeys:lint: 0.004s (remote-cache)
+2026-11-24T16:14:07.2717690Z gate: task corpus-licensing:format: 0.004s (remote-cache)
+2026-11-24T16:14:07.2718491Z gate: task corpus-licensing:typecheck: 0.004s (remote-cache)
+2026-11-24T16:14:07.2719247Z gate: task corpus-match:format: 0.004s (remote-cache)
+2026-11-24T16:14:07.2719886Z gate: task corpus-match:typecheck: 0.004s (remote-cache)
+2026-11-24T16:14:07.2720626Z gate: task corpus-match-selection:format: 0.004s (remote-cache)
+2026-11-24T16:14:07.2721443Z gate: task corpus-match-selection:typecheck: 0.004s (remote-cache)
+2026-11-24T16:14:07.2722335Z gate: task crozier-tool-journeys:format: 0.004s (remote-cache)
+2026-11-24T16:14:07.2723123Z gate: task crozier-tool-journeys:lint: 0.004s (remote-cache)
+2026-11-24T16:14:07.2723611Z gate: task live-e2e:format: 0.004s (remote-cache)
+2026-11-24T16:14:07.2724313Z gate: task live-e2e:typecheck: 0.004s (remote-cache)
+2026-11-24T16:14:07.2724846Z gate: task nested-discriminator-golden:format: 0.004s (remote-cache)
+2026-11-24T16:14:07.2725457Z gate: task nested-discriminator-runtime:format: 0.004s (remote-cache)
+2026-11-24T16:14:07.2726041Z gate: task nested-discriminator-runtime:typecheck: 0.004s (remote-cache)
+2026-11-24T16:14:07.2726636Z gate: task python-workspace:format: 0.004s (remote-cache)
+2026-11-24T16:14:07.2727118Z gate: task python-workspace:typecheck: 0.004s (remote-cache)
+2026-11-24T16:14:07.2727643Z gate: task release-packaging:format: 0.004s (remote-cache)
+2026-11-24T16:14:07.2728167Z gate: task release-packaging:typecheck: 0.004s (remote-cache)
+2026-11-24T16:14:07.2728691Z gate: task runtime:format: 0.004s (remote-cache)
+2026-11-24T16:14:07.2729156Z gate: task runtime:typecheck: 0.004s (remote-cache)
+2026-11-24T16:14:07.2729680Z gate: task suite-cases:lint: 0.004s (remote-cache)
+2026-11-24T16:14:07.2730160Z gate: task workspace:doc: 0.004s (remote-cache)
+2026-11-24T16:14:07.2730856Z gate: task lane-inventory:lint: 0.000s (remote-cache)
+2026-11-24T16:14:07.2731404Z gate: task nested-discriminator-golden:lint: 0.000s (remote-cache)
+2026-11-24T16:14:07.2731955Z gate: task release-packaging:lint: 0.000s (remote-cache)
+2026-11-24T16:14:07.2732422Z gate: task sdk-env:lint: 0.000s (remote-cache)
+2026-11-24T16:14:07.2732929Z gate: task workspace:lint: 0.000s (remote-cache)
+2026-11-24T16:14:07.2733412Z gate: task crozier-e2e:format: 1.212s (success)
+2026-11-24T16:14:07.2734179Z gate: task corpus-licensing:lint-licensing: 1.360s (success)
+2026-11-24T16:14:07.2734881Z gate: task corpus:lint: 0.001s (success)
+2026-11-24T16:14:07.2735352Z gate: task corpus-fetch:lint: 0.000s (success)
+2026-11-24T16:14:07.2736009Z gate: task fern-goldens:lint: 0.001s (success)
+2026-11-24T16:14:07.2736590Z gate: task fern-goldens-git:lint: 0.000s (success)
+2026-11-24T16:14:07.2737306Z gate: task fern-goldens-weekly:lint: 0.000s (success)
+2026-11-24T16:14:07.2738041Z gate: task fern-references-check:lint: 0.000s (success)
+2026-11-24T16:14:07.2738884Z gate: task fern-refusals:lint: 0.000s (success)
+2026-11-24T16:14:07.2739536Z gate: task fern-refusals-strict:lint: 0.000s (success)
+2026-11-24T16:14:07.2740156Z gate: task golden-reach:lint: 0.000s (success)
+2026-11-24T16:14:07.2740656Z gate: task surface-census:lint: 0.000s (success)
+2026-11-24T16:14:07.2741238Z gate: task surface-reach:lint: 0.000s (success)
+2026-11-24T16:14:07.2741815Z gate: task surface-repin:lint: 0.000s (success)
+2026-11-24T16:14:07.2742435Z gate: task witness-search:lint: 0.000s (success)
+2026-11-24T16:14:07.2743088Z gate: task witness-search-git:lint: 0.000s (success)
+2026-11-24T16:14:07.2743858Z gate: task github-workflows:lint: 5.975s (success)
+2026-11-24T16:14:07.2744512Z gate: task workspace:supply-chain: 1.592s (success)
+2026-11-24T16:14:07.2744987Z gate: task census-fallback:lint: 0.000s (success)
+2026-11-24T16:14:07.2745474Z gate: task corpus-match:lint: 0.000s (success)
+2026-11-24T16:14:07.2745967Z gate: task corpus-match-selection:lint: 0.001s (success)
+2026-11-24T16:14:07.2746481Z gate: task corpus-offline-tools:lint: 0.000s (success)
+2026-11-24T16:14:07.2746898Z gate: task live-e2e:lint: 0.000s (success)
+2026-11-24T16:14:07.2747413Z gate: task nested-discriminator-runtime:lint: 0.000s (success)
+2026-11-24T16:14:07.2747919Z gate: task python-workspace:lint: 0.000s (success)
+2026-11-24T16:14:07.2748358Z gate: task runtime:lint: 0.000s (success)
+2026-11-24T16:14:07.2748808Z gate: task corpus-licensing:lint: 0.000s (success)
+2026-11-24T16:14:07.2749261Z gate: task crozier:lint: 19.721s (success)
+2026-11-24T16:14:07.2749671Z gate: task crozier-e2e:lint: 24.142s (success)
+2026-11-24T16:14:07.2750358Z gate: ok (format, lint, typecheck, supply-chain, doc; output in /home/runner/work/crozier/crozier/.nx/logs/gate-32779.log)
+2026-11-24T16:14:07.2799394Z ##[group]Run npm install -g @anthropic-ai/claude-code
+2026-11-24T16:14:07.2854955Z ##[endgroup]
+2026-11-24T16:14:11.6701560Z ##[group]Run just test-llmlint-plugins
+2026-11-24T16:14:11.6725274Z ##[endgroup]
+2026-11-24T16:15:16.1150612Z ##[group]Run just lint-llm-validate --diff-base origin/main
+2026-11-24T16:15:16.1176762Z ##[endgroup]
+2026-11-24T16:15:39.4875593Z ##[group]Run if [ -z "${CLAUDE_CODE_OAUTH_TOKEN:-}" ]; then
+2026-11-24T16:15:39.4906526Z ##[endgroup]
+2026-11-24T16:26:47.7563913Z ##[group]Run nickderobertis/screencomp@v0.4.2
+2026-11-24T16:26:47.7567724Z ##[endgroup]
+2026-11-24T16:26:47.7588254Z ##[group]Run set -euo pipefail
+2026-11-24T16:26:47.7641197Z ##[endgroup]
+2026-11-24T16:26:48.9538339Z ##[group]Run ./screenshots/capture-visual-docs.sh
+2026-11-24T16:26:48.9563114Z ##[endgroup]
+2026-11-24T16:30:25.1290636Z ##[group]Run nickderobertis/screencomp/visual-docs@v0.4.2
+2026-11-24T16:30:25.1298172Z ##[endgroup]
+2026-11-24T16:30:25.1327246Z ##[group]Run set -euo pipefail
+2026-11-24T16:30:25.1362735Z ##[endgroup]
+2026-11-24T16:30:25.1424001Z ##[group]Run set -euo pipefail
+2026-11-24T16:30:25.1443484Z ##[endgroup]
+2026-11-24T16:30:25.1843555Z ##[group]Run set -euo pipefail
+2026-11-24T16:30:25.1862738Z ##[endgroup]
+2026-11-24T16:30:25.1931210Z ##[group]Run set -uo pipefail
+2026-11-24T16:30:25.1955872Z ##[endgroup]
+2026-11-24T16:30:25.2020998Z ##[group]Run set -euo pipefail
+2026-11-24T16:30:25.2040288Z ##[endgroup]
+2026-11-24T16:30:25.2152630Z ##[group]Run peaceiris/actions-gh-pages@v4
+2026-11-24T16:30:25.2160708Z ##[endgroup]
+2026-11-24T16:30:25.3008344Z ##[endgroup]
+2026-11-24T16:30:25.3010289Z ##[endgroup]
+2026-11-24T16:30:25.8900922Z ##[endgroup]
+2026-11-24T16:30:26.0327493Z ##[endgroup]
+2026-11-24T16:30:26.0377301Z ##[endgroup]
+2026-11-24T16:30:26.5517673Z ##[endgroup]
+2026-11-24T16:30:26.5613691Z ##[group]Run set -euo pipefail
+2026-11-24T16:30:26.5641935Z ##[endgroup]
+2026-11-24T16:30:26.7397358Z ##[group]Run set -euo pipefail
+2026-11-24T16:30:26.7422572Z ##[endgroup]
+2026-11-24T16:30:27.3326549Z ##[group]Run set -euo pipefail
+2026-11-24T16:30:27.3354311Z ##[endgroup]
+2026-11-24T16:30:27.3428481Z ##[group]Run set -euo pipefail
+2026-11-24T16:30:27.3455944Z ##[endgroup]

@@ -1,0 +1,150 @@
+﻿2026-11-24T18:44:06.5688375Z Current runner version: '2.338.2'
+2026-11-24T18:44:06.5930816Z ##[endgroup]
+2026-11-24T18:44:06.5934397Z ##[endgroup]
+2026-11-24T18:44:06.5941003Z ##[endgroup]
+2026-11-24T18:44:06.5945420Z ##[endgroup]
+2026-11-24T18:44:11.0770026Z ##[group]Run git config --global core.longpaths true
+2026-11-24T18:44:11.2060951Z ##[endgroup]
+2026-11-24T18:44:14.1939360Z ##[group]Run Add-MpPreference -ExclusionPath $env:GITHUB_WORKSPACE, $env:RUNNER_TEMP, $env:TEMP
+2026-11-24T18:44:14.2010467Z ##[endgroup]
+2026-11-24T18:44:20.0836705Z ##[group]Run actions/checkout@v4
+2026-11-24T18:44:20.0846366Z ##[endgroup]
+2026-11-24T18:44:20.3406423Z ##[endgroup]
+2026-11-24T18:44:20.5445799Z ##[endgroup]
+2026-11-24T18:44:20.5897677Z ##[endgroup]
+2026-11-24T18:44:23.1744433Z ##[endgroup]
+2026-11-24T18:45:01.5462875Z ##[endgroup]
+2026-11-24T18:45:01.5464241Z ##[endgroup]
+2026-11-24T18:45:36.7907688Z ##[endgroup]
+2026-11-24T18:45:36.9109134Z ##[group]Run extractions/setup-just@v2
+2026-11-24T18:45:36.9113198Z ##[endgroup]
+2026-11-24T18:45:38.5453962Z ##[group]Run actions/setup-node@v4
+2026-11-24T18:45:38.5458668Z ##[endgroup]
+2026-11-24T18:45:43.1632753Z ##[endgroup]
+2026-11-24T18:45:43.1978136Z ##[group]Run oven-sh/setup-bun@v2
+2026-11-24T18:45:43.1982481Z ##[endgroup]
+2026-11-24T18:45:47.9026222Z ##[group]Run actions-rust-lang/setup-rust-toolchain@v1
+2026-11-24T18:45:47.9031956Z ##[endgroup]
+2026-11-24T18:45:47.9308002Z ##[group]Run : construct rustup command line
+2026-11-24T18:45:47.9325582Z ##[endgroup]
+2026-11-24T18:45:48.1261907Z ##[group]Run if [[ ! -v CARGO_INCREMENTAL ]]; then
+2026-11-24T18:45:48.1288902Z ##[endgroup]
+2026-11-24T18:45:48.1897403Z ##[group]Run if ! command -v rustup &> /dev/null ; then
+2026-11-24T18:45:48.1920314Z ##[endgroup]
+2026-11-24T18:45:48.3038639Z ##[group]Run # Check if value is set
+2026-11-24T18:45:48.3113122Z ##[endgroup]
+2026-11-24T18:46:07.7232454Z ##[group]Run echo "rustc-version=$(rustc --version)" >> $GITHUB_OUTPUT
+2026-11-24T18:46:07.7513129Z ##[endgroup]
+2026-11-24T18:46:11.9413560Z ##[group]Run # Not all versions support setting CARGO_REGISTRIES_CRATES_IO_PROTOCOL
+2026-11-24T18:46:11.9434096Z ##[endgroup]
+2026-11-24T18:46:12.0031652Z ##[group]Run Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4
+2026-11-24T18:46:12.0036782Z ##[endgroup]
+2026-11-24T18:46:32.9739892Z ##[endgroup]
+2026-11-24T18:46:38.6744305Z ##[group]Run taiki-e/install-action@v2
+2026-11-24T18:46:38.6747981Z ##[endgroup]
+2026-11-24T18:46:38.6894314Z ##[group]Run Set-StrictMode -Version Latest
+2026-11-24T18:46:38.6986199Z ##[endgroup]
+2026-11-24T18:46:45.6157283Z ##[group]Run astral-sh/setup-uv@v8.3.2
+2026-11-24T18:46:45.6166290Z ##[endgroup]
+2026-11-24T18:46:48.3018233Z ##[group]Run node tools/ci/require-tools.mjs just@1.58.0 node bun cargo cargo-nextest cargo-llvm-cov cargo-deny cargo-machete uv
+2026-11-24T18:46:48.3090555Z ##[endgroup]
+2026-11-24T18:46:49.3059984Z ##[group]Run just bootstrap
+2026-11-24T18:46:49.3138955Z ##[endgroup]
+2026-11-24T18:47:07.4895214Z ##[group]Run echo "key=$(node tools/ci/suite-cases/cache-key.mjs | node -e 'process.stdin.pipe(require("crypto").createHash("sha256")).on("finish",function(){console.log(this.digest("hex"))})')" >> "$GITHUB_OUTPUT"
+2026-11-24T18:47:07.4915048Z ##[endgroup]
+2026-11-24T18:47:08.8209710Z ##[group]Run actions/cache@v4
+2026-11-24T18:47:08.8218535Z ##[endgroup]
+2026-11-24T18:47:09.1784207Z ##[group]Run just ci-test --exclude=tag:tier:promoted
+2026-11-24T18:47:09.1866314Z ##[endgroup]
+2026-11-24T18:47:27.2314996Z gate: affected tier against 8655fc4bda0e (NX_BASE=8655fc4bda0ebb24fdc8bfda88d61bf0398ab952)
+2026-11-24T18:47:27.2318661Z gate: projects: ci, ci-journeys, corpus, corpus-fetch, corpus-licensing, crozier, crozier-e2e, crozier-tool-journeys, fern-goldens, fern-goldens-git, fern-goldens-weekly, fern-references-check, fern-refusals, fern-refusals-strict, github-workflows, golden-reach, lane-inventory, nested-discriminator-golden, suite-cases, surface-census, surface-reach, surface-repin, witness-search, witness-search-git, workspace
+2026-11-24T18:47:27.2320773Z gate: promoted, run by their own lane steps: census-fallback, corpus-match, corpus-match-selection, corpus-offline-tools, live-e2e, nested-discriminator-runtime, release-packaging, runtime, sdk-env
+2026-11-24T20:47:13.2499730Z gate: task crozier:build: 47.170s (success)
+2026-11-24T20:47:13.2502395Z gate: task corpus:test-sources: 32.403s (success)
+2026-11-24T20:47:13.2502919Z gate: task corpus:test-remote-ref-pins: 26.278s (success)
+2026-11-24T20:47:13.2505776Z gate: task corpus:test-licence-rescreening: 21.682s (success)
+2026-11-24T20:47:13.2506378Z gate: task corpus-fetch:test-sources: 2.630s (success)
+2026-11-24T20:47:13.2507038Z gate: task corpus-fetch:test-remote-ref-pins: 2.488s (success)
+2026-11-24T20:47:13.2507803Z gate: task fern-goldens-git:test-lifecycle: 2.941s (success)
+2026-11-24T20:47:13.2508441Z gate: task fern-goldens-git:test-certified-pair: 71.960s (success)
+2026-11-24T20:47:13.2509093Z gate: task crozier-e2e:build-replay: 240.464s (success)
+2026-11-24T20:47:13.2509687Z gate: task golden-reach:test-reach: 154.710s (success)
+2026-11-24T20:47:13.2510193Z gate: task golden-reach:test-reach-portable: 141.921s (success)
+2026-11-24T20:47:13.2510697Z gate: task crozier:test: 446.919s (success)
+2026-11-24T20:47:13.2511155Z gate: task surface-census:test-reuse: 23.346s (success)
+2026-11-24T20:47:13.2511679Z gate: task surface-reach:test-lock: 0.889s (success)
+2026-11-24T20:47:13.2512157Z gate: task surface-reach:test-llvm: 1.122s (success)
+2026-11-24T20:47:13.2512627Z gate: task surface-reach:test-ports: 121.242s (success)
+2026-11-24T20:47:13.2513477Z gate: task witness-search:test-redo: 24.329s (success)
+2026-11-24T20:47:13.2513978Z gate: task witness-search:test-acquisition: 513.325s (success)
+2026-11-24T20:47:13.2514551Z gate: task surface-census:test-census-verdicts: 808.429s (success)
+2026-11-24T20:47:13.2515076Z gate: task witness-search:test-screen: 4.204s (success)
+2026-11-24T20:47:13.2515695Z gate: task witness-search:test-github: 524.468s (success)
+2026-11-24T20:47:13.2516428Z gate: task surface-census:test-census: 1499.115s (success)
+2026-11-24T20:47:13.2516912Z gate: task github-workflows:install: 0.945s (success)
+2026-11-24T20:47:13.2517567Z gate: task github-workflows:test: 19.639s (success)
+2026-11-24T20:47:13.2520864Z gate: task witness-search:test-population-screen: 691.292s (success)
+2026-11-24T20:47:13.2521575Z gate: task crozier:lint-windows: 31.985s (success)
+2026-11-24T20:47:13.2522829Z gate: task crozier-e2e:lint-windows: 38.350s (success)
+2026-11-24T20:47:13.2523448Z gate: task corpus:typecheck: 2.067s (success)
+2026-11-24T20:47:13.2524022Z gate: task corpus-fetch:typecheck: 0.588s (success)
+2026-11-24T20:47:13.2524500Z gate: task fern-goldens:test: 62.650s (success)
+2026-11-24T20:47:13.2525266Z gate: task fern-goldens:typecheck: 1.508s (success)
+2026-11-24T20:47:13.2525964Z gate: task fern-goldens-git:typecheck: 0.987s (success)
+2026-11-24T20:47:13.2526577Z gate: task fern-goldens-weekly:typecheck: 0.964s (success)
+2026-11-24T20:47:13.2527179Z gate: task fern-references-check:test: 1.799s (success)
+2026-11-24T20:47:13.2527826Z gate: task fern-references-check:typecheck: 0.926s (success)
+2026-11-24T20:47:13.2528375Z gate: task fern-refusals:test: 377.727s (success)
+2026-11-24T20:47:13.2528951Z gate: task fern-refusals:typecheck: 0.951s (success)
+2026-11-24T20:47:13.2529443Z gate: task fern-refusals-strict:test: 1.541s (success)
+2026-11-24T20:47:13.2530209Z gate: task fern-refusals-strict:typecheck: 0.670s (success)
+2026-11-24T20:47:13.2530723Z gate: task golden-reach:typecheck: 0.908s (success)
+2026-11-24T20:47:13.2531356Z gate: task surface-census:typecheck: 3.950s (success)
+2026-11-24T20:47:13.2531982Z gate: task surface-reach:typecheck: 1.182s (success)
+2026-11-24T20:47:13.2532584Z gate: task surface-repin:typecheck: 0.698s (success)
+2026-11-24T20:47:13.2533475Z gate: task witness-search:typecheck: 1.660s (success)
+2026-11-24T20:47:13.2534097Z gate: task witness-search-git:test: 296.853s (success)
+2026-11-24T20:47:13.2534581Z gate: task witness-search-git:typecheck: 1.081s (success)
+2026-11-24T20:47:13.2535095Z gate: task fern-goldens-weekly:test: 3.111s (success)
+2026-11-24T20:47:13.2535601Z gate: task corpus:test: 0.001s (success)
+2026-11-24T20:47:13.2536181Z gate: task corpus-fetch:test: 0.001s (success)
+2026-11-24T20:47:13.2536928Z gate: task fern-goldens-git:test: 0.001s (success)
+2026-11-24T20:47:13.2537368Z gate: task golden-reach:test: 0.000s (success)
+2026-11-24T20:47:13.2538247Z gate: task surface-census:test: 0.001s (success)
+2026-11-24T20:47:13.2538896Z gate: task ci:test: 47.463s (success)
+2026-11-24T20:47:13.2539482Z gate: task ci:lint-windows: 1.532s (success)
+2026-11-24T20:47:13.2540357Z gate: task surface-reach:test-residual-attribution: 1284.048s (success)
+2026-11-24T20:47:13.2541017Z gate: task ci-journeys:lint-windows: 1.326s (success)
+2026-11-24T20:47:13.2541627Z gate: task corpus-licensing:test: 279.735s (success)
+2026-11-24T20:47:13.2542158Z gate: task corpus-licensing:typecheck: 0.568s (success)
+2026-11-24T20:47:13.2542695Z gate: task crozier-tool-journeys:lint-windows: 1.376s (success)
+2026-11-24T20:47:13.2543394Z gate: task suite-cases:test: 866.575s (success)
+2026-11-24T20:47:13.2543858Z gate: task workspace:test: 0.653s (success)
+2026-11-24T20:47:13.2544442Z gate: task crozier-tool-journeys:test: 14.699s (success)
+2026-11-24T20:47:13.2545188Z gate: task nested-discriminator-golden:test: 7.323s (success)
+2026-11-24T20:47:13.2545747Z gate: task workspace:coverage: 14.601s (success)
+2026-11-24T20:47:13.2546456Z gate: task github-workflows:budgets: 3.529s (success)
+2026-11-24T20:47:13.2546995Z gate: task ci-journeys:test: 1448.075s (success)
+2026-11-24T20:47:13.2547521Z gate: task crozier-e2e:test: 3379.639s (success)
+2026-11-24T20:47:13.2548234Z gate: task surface-repin:test: 123.801s (success)
+2026-11-24T20:47:13.2548860Z gate: task surface-reach:test-fixtures-coverage: 1.209s (success)
+2026-11-24T20:47:13.2549780Z gate: task surface-reach:test-handwritten-reach: 1687.220s (success)
+2026-11-24T20:47:13.2550340Z gate: task surface-reach:test: 0.000s (success)
+2026-11-24T20:47:13.2550876Z gate: task witness-search:test-rate-limit-guard: 72.535s (success)
+2026-11-24T20:47:13.2552438Z gate: task witness-search:test: 0.000s (success)
+2026-11-24T20:47:13.2553318Z gate: ok (test, build, coverage, budgets, lint-windows, typecheck; output in D:\a\crozier\crozier\.nx\logs\gate-8772.log)
+2026-11-24T20:47:13.8957581Z ##[group]Run just ci-test --projects=tag:lane:sdk-env
+2026-11-24T20:47:13.9077710Z ##[endgroup]
+2026-11-24T20:47:26.0267305Z gate: affected tier against 8655fc4bda0e (NX_BASE=8655fc4bda0ebb24fdc8bfda88d61bf0398ab952)
+2026-11-24T20:47:26.0268203Z gate: projects: nested-discriminator-runtime, runtime, sdk-env
+2026-11-24T20:50:40.2703371Z gate: task crozier:build: 0.252s (success)
+2026-11-24T20:50:40.2704509Z gate: task runtime:typecheck: 0.251s (success)
+2026-11-24T20:50:40.2709408Z gate: task nested-discriminator-runtime:typecheck: 0.568s (success)
+2026-11-24T20:50:40.2709943Z gate: task runtime:test: 16.605s (success)
+2026-11-24T20:50:40.2712453Z gate: task nested-discriminator-runtime:test: 26.819s (success)
+2026-11-24T20:50:40.2712907Z gate: task sdk-env:test: 190.491s (success)
+2026-11-24T20:50:40.2715037Z gate: ok (test, build, coverage, budgets, lint-windows, typecheck; output in D:\a\crozier\crozier\.nx\logs\gate-9624.log)
+2026-11-24T20:50:40.4385874Z ##[group]Run cargo install --path . --locked
+2026-11-24T20:50:40.4492490Z ##[endgroup]
+2026-11-24T20:56:55.9556281Z ##[group]Run crozier --version
+2026-11-24T20:56:55.9662802Z ##[endgroup]

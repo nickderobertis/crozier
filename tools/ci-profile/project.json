@@ -1,0 +1,51 @@
+{
+  "name": "ci-profile",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "library",
+  "tags": [
+    "type:tooling",
+    "lang:javascript"
+  ],
+  "namedInputs": {
+    "default": [
+      "{projectRoot}/**/*",
+      "{workspaceRoot}/tools/ci/gate-timing/core.mjs"
+    ],
+    "runnerOutput": [
+      "{workspaceRoot}/.github/workflows/ci.yml",
+      "{workspaceRoot}/tools/golden-reach/tests/golden_reach_test.py",
+      "{workspaceRoot}/tools/repin-cost/tests/run.py",
+      "{workspaceRoot}/bun.lock"
+    ]
+  },
+  "targets": {
+    "test": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node --test tools/ci-profile/tests/ci-profile.test.mjs"
+      },
+      "cache": true,
+      "inputs": [
+        "default",
+        "runnerOutput"
+      ]
+    },
+    "lint": {
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": [
+          "node --check tools/ci-profile/ci-profile.mjs",
+          "node --check tools/ci-profile/parse.mjs",
+          "node --check tools/ci-profile/tests/ci-profile.test.mjs",
+          "node scripts/check-project-boundaries.mjs ci-profile"
+        ],
+        "parallel": false
+      },
+      "cache": true,
+      "inputs": [
+        "default",
+        "boundaries"
+      ]
+    }
+  }
+}

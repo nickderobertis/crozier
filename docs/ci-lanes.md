@@ -110,6 +110,20 @@ run, and only passing results are stored. It has no Mac job, because
 release build use both. So `test-macos` starts cold on a pull request's first push (up to the
 measured 3767 s) and reuses results on its later ones.
 
+## Where a lane's time goes
+
+`just ci-profile run <run-id> [--baseline <run-id>] [--format markdown]` reports one `ci.yml`
+run's lanes side by side: each step's seconds (the jobs API), each Nx target's (the gate's
+`gate: task` lines in the job log, so any past run reads) and each test case's. The cases come
+from the `test-timings-<job>` artifact every test lane uploads, whatever it concluded: the gate
+logs, where nextest, pytest (the gate adds `--durations=0 --durations-min=0`), Node's runner and
+the unittest suites print every case's time. With `--baseline` each row carries its delta
+against the same lane's row in the other run. `just ci-profile local` reads the newest local gate
+log the same way. A case the reader cannot match to its runner's own count, or a run that kept
+no artifact, is named in the lane's `missing`. Runner processors change between runs: one run a
+side cannot resolve a change under about 20%. See
+[`tools/ci-profile/AGENTS.md`](../tools/ci-profile/AGENTS.md).
+
 ## Platform-specific lint
 
 Lint runs once on Linux. `tools/ci/lanes.json` (`platformLint`) names the only checks repeated
