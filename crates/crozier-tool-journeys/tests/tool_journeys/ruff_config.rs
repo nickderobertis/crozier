@@ -405,3 +405,113 @@ fn each_file_follows_the_configuration_its_own_per_file_call_found() {
     assert!(generated["src/acme/fleet/client.py"].contains("\n  def "));
     assert!(generated["src/acme/templates/client.py"].contains("\n    def "));
 }
+
+#[test]
+fn extended_and_user_configurations_resolve_as_the_per_file_call_resolved_them() {
+    let scratch = Scratch::new();
+    let raw = scratch.unformatted();
+
+    // A relative `extend` to a configuration above the working directory, whose
+    // `extend-exclude` the per-file call ignored: no `force-exclude` on the chain.
+    let unforced = scratch.path("unforced/work");
+    let shared = scratch.path("unforced/shared");
+    std::fs::write(
+        shared.join("base.toml"),
+        "extend-exclude = [\"templates\", \"client.py\"]\n\n[format]\nquote-style = \"single\"\n",
+    )
+    .unwrap();
+    std::fs::write(
+        unforced.join(".ruff.toml"),
+        "extend = \"../shared/base.toml\"\nindent-width = 3\n",
+    )
+    .unwrap();
+    let (generated, spawns) = scratch.generate(&unforced, &scratch.path("unforced/out"));
+    scratch.assert_per_file_parity(&unforced, &generated, spawns, &raw);
+    let templates = "src/acme/templates/client.py";
+    assert_ne!(generated[templates], raw[templates], "formatted, as before");
+    assert!(
+        generated[templates].contains("\n   def "),
+        "the extended chain applied"
+    );
+
+    // The same chain forcing its exclusions, which then held, and the working
+    // directory's `format.exclude` naming a file, which held too.
+    let forced = scratch.path("forced/work");
+    let shared = scratch.path("forced/shared");
+    std::fs::write(
+        shared.join("base.toml"),
+        "force-exclude = true\nextend-exclude = [\"templates\"]\n\n[format]\nquote-style = \
+         \"single\"\n",
+    )
+    .unwrap();
+    std::fs::write(
+        forced.join(".ruff.toml"),
+        "extend = \"../shared/base.toml\"\n\n[format]\nexclude = [\"raw_client.py\"]\n",
+    )
+    .unwrap();
+    let (generated, spawns) = scratch.generate(&forced, &scratch.path("forced/out"));
+    scratch.assert_per_file_parity(&forced, &generated, spawns, &raw);
+    assert_eq!(generated[templates], raw[templates], "excluded, as before");
+    let harbor = "src/acme/harbor/raw_client.py";
+    assert_eq!(
+        generated[harbor], raw[harbor],
+        "excluded by name, as before"
+    );
+
+    // No configuration in the working directory: the user's own settings.
+    let user = scratch.path("home/ruff");
+    std::fs::write(
+        user.join("ruff.toml"),
+        "[format]\nquote-style = \"single\"\n",
+    )
+    .unwrap();
+    let bare = scratch.path("bare");
+    let (generated, spawns) = scratch.generate(&bare, &scratch.path("bare-out"));
+    scratch.assert_per_file_parity(&bare, &generated, spawns, &raw);
+    assert!(generated["src/acme/fleet/raw_client.py"].contains("method='POST'"));
+}
+
+#[test]
+fn a_configuration_ruff_refuses_fails_the_generation_as_the_per_file_call_did() {
+    let scratch = Scratch::new();
+    let cwd = scratch.path("work");
+    std::fs::write(
+        cwd.join("pyproject.toml"),
+        "[tool.ruff]\nnot-an-option = 1\n",
+    )
+    .unwrap();
+    let out = scratch.path("out");
+    let mut command = Command::new(crozier_bin());
+    command
+        .current_dir(&cwd)
+        .args([
+            "--no-config",
+            "generate",
+            "python",
+            "--package-name",
+            "acme",
+        ])
+        .arg("--spec")
+        .arg(scratch.root.path().join("acme.yml"))
+        .arg("--output")
+        .arg(&out);
+    scratch.isolate(&mut command);
+    let output = command.output().unwrap();
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    // The base's message, file and configuration named as the per-file call named
+    // them; nothing of the staged copy shows.
+    assert_eq!(output.status.code(), Some(1), "{stderr}");
+    assert!(
+        stderr.starts_with(
+            "crozier: formatting src/acme/version.py with ruff failed: ruff exited with "
+        ),
+        "{stderr}"
+    );
+    assert!(
+        stderr.contains("Failed to parse pyproject.toml"),
+        "{stderr}"
+    );
+    assert!(stderr.contains("not-an-option"), "{stderr}");
+    assert!(!stderr.contains("crozier-ruff-"), "{stderr}");
+    assert!(!out.join("src").exists(), "nothing written");
+}

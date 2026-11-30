@@ -591,8 +591,38 @@ fn write_toml(path: &Path, doc: &toml::Table) -> std::io::Result<()> {
 
 #[cfg(test)]
 mod tests {
-    use super::{format_source, LINE_LENGTH};
+    use super::{dedot, expand, format_source, LINE_LENGTH};
     use crate::error::Error;
+    use std::path::{Path, PathBuf};
+
+    #[test]
+    fn an_extend_path_expands_variables_and_normalizes_as_ruff_does() {
+        // ruff expands `extend` with `shellexpand::full`: `$NAME` and `${NAME}`
+        // name variables, a lone `$` stays, and an unset variable is refused.
+        let path = std::env::var("PATH").unwrap();
+        assert_eq!(
+            expand("$PATH/x").as_deref(),
+            Some(format!("{path}/x").as_str())
+        );
+        assert_eq!(
+            expand("${PATH}x").as_deref(),
+            Some(format!("{path}x").as_str())
+        );
+        assert_eq!(expand("a$/b").as_deref(), Some("a$/b"));
+        assert_eq!(expand("$CROZIER_NO_SUCH_VARIABLE/x"), None);
+        assert_eq!(
+            expand("plain/../x.toml").as_deref(),
+            Some("plain/../x.toml")
+        );
+        // A `~` only at the start, followed by a separator or nothing.
+        assert!(!expand("~/x").unwrap().starts_with('~'));
+        assert_eq!(expand("~x").as_deref(), Some("~x"));
+        // `..` resolves against the path, not the filesystem.
+        assert_eq!(
+            dedot(Path::new("/a/b/./../c/ruff.toml")),
+            PathBuf::from("/a/c/ruff.toml")
+        );
+    }
 
     #[test]
     fn formats_poorly_spaced_source() {
