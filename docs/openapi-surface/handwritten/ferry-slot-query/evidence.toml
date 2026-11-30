@@ -1,6 +1,6 @@
-fern_cli_version = "5.216.0"
-fern_python_sdk_version = "5.42.0"
-digest = "420a775915fc311b028bedab95509dec5f76c7766500cfeec7920bcf6a4ae1b6"
+fern_cli_version = "5.230.4"
+fern_python_sdk_version = "5.42.5"
+digest = "94d7e47d5220a34d52303f3d4759343235a7ce17b337345b4c5e6046fb84362e"
 
 [[covers]]
 key = "query-anyof-const-member-example-as-enum-member"

@@ -1,6 +1,6 @@
-fern_cli_version = "5.216.0"
-fern_python_sdk_version = "5.42.0"
-digest = "04552f7cef0afa770dcd6d2f242aeca2d7860587c6cc1b24465c912ba2e97e66"
+fern_cli_version = "5.230.4"
+fern_python_sdk_version = "5.42.5"
+digest = "3a1e858c8ae17ddf0cc1204c0e8d624aadbf75a508bc5b6a66b9c57ef14bad95"
 
 [[covers]]
 key = "enum-value-description-extension-dropped"

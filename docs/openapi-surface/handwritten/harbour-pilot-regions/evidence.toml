@@ -1,6 +1,6 @@
-fern_cli_version = "5.216.0"
-fern_python_sdk_version = "5.42.0"
-digest = "0d333a15b6da03dd2b6cb9c5fc6302952833091dfffd218a57378543eaaffb7f"
+fern_cli_version = "5.230.4"
+fern_python_sdk_version = "5.42.5"
+digest = "914bf8a5eaf1e9406f35b6bc4fbe2e6a7012cd7e7d4eba68cb36a552e660d1c0"
 
 [[covers]]
 key = "server-default-url-templated"

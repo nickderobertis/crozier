@@ -1,6 +1,6 @@
-fern_cli_version = "5.216.0"
-fern_python_sdk_version = "5.42.0"
-digest = "999d66d9bcb06cdcde9b1769f93f90f2a380f6c0018b41ff332aa65435980f0a"
+fern_cli_version = "5.230.4"
+fern_python_sdk_version = "5.42.5"
+digest = "f2c340f6ae9c45969cd9964ca4fd7432663e4003d13e23a947961eebd30e3977"
 
 [[covers]]
 key = "group-path-ending-in-api-nested-package"

@@ -1,6 +1,6 @@
-fern_cli_version = "5.216.0"
-fern_python_sdk_version = "5.42.0"
-digest = "f1b1c33e86b1c7287a23fbff0bde68706fac2dd20de2975d22f68724b0d85d38"
+fern_cli_version = "5.230.4"
+fern_python_sdk_version = "5.42.5"
+digest = "c69512d946884b4f5f3f1953ba5b424ebe2c02e7bb5c606fb63e4ac9d37df55e"
 
 [[covers]]
 key = "readme-streaming-snippet-omits-type-import"

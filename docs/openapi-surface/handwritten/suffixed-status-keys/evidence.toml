@@ -1,6 +1,6 @@
-fern_cli_version = "5.216.0"
-fern_python_sdk_version = "5.42.0"
-digest = "2ece6decca3b34ef4bac8ea9447a4a493242e2fba3024ff6140b5c7749a8da0e"
+fern_cli_version = "5.230.4"
+fern_python_sdk_version = "5.42.5"
+digest = "ed95cbd97d52532ed7d572b12fdd495328d248fc7b2f5a7f3f2c00c2bd23a6f0"
 
 [[covers]]
 key = "response-status-space-suffixed"

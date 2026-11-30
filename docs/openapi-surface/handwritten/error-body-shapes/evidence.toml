@@ -1,6 +1,6 @@
-fern_cli_version = "5.216.0"
-fern_python_sdk_version = "5.42.0"
-digest = "d4f99666c763bda48e6a4d6325d84fe2fcd262de5582605f4988062828f850b7"
+fern_cli_version = "5.230.4"
+fern_python_sdk_version = "5.42.5"
+digest = "1d301e4b0c5a9b2fb6b764ae5da24f6bc895cfe2a1491759b371767d8fb5ca3d"
 
 [[covers]]
 key = "oneof"

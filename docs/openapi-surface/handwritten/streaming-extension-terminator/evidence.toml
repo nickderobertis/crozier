@@ -1,6 +1,6 @@
-fern_cli_version = "5.216.0"
-fern_python_sdk_version = "5.42.0"
-digest = "3439eb27bf41043fa4054a2d041a9cb142d832543fb01f64384db15b5030bdef"
+fern_cli_version = "5.230.4"
+fern_python_sdk_version = "5.42.5"
+digest = "a0506b129db841c99992c44be38a6766a363f7cc26dc64254f694ce77409fce9"
 
 [[covers]]
 key = "fern-streaming-terminator"

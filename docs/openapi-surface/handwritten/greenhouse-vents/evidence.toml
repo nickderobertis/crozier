@@ -1,6 +1,6 @@
-fern_cli_version = "5.216.0"
-fern_python_sdk_version = "5.42.0"
-digest = "61d52079ff59f43ea891494b562035e34d61794d0ee1cc6798a1504cebff74bb"
+fern_cli_version = "5.230.4"
+fern_python_sdk_version = "5.42.5"
+digest = "63b901a589cb365556ca7be233306923d40aa93a521f46a565f322fed7a3435b"
 
 [[covers]]
 key = "readme-endpoint-prefers-argless-non-get"

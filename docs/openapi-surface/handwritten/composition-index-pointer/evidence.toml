@@ -1,6 +1,6 @@
-fern_cli_version = "5.216.0"
-fern_python_sdk_version = "5.42.0"
-digest = "f752b41323231bc02c13b1f06d401e682eb432295ec043421a23abbeb500a119"
+fern_cli_version = "5.230.4"
+fern_python_sdk_version = "5.42.5"
+digest = "7b11bccd6987d69ba9ca443e0e8d20fc1281b844052311ac8dcb30f335663034"
 
 [[covers]]
 key = "ref-pointer-composition-index"

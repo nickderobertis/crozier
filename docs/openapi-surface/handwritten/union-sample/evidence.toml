@@ -1,6 +1,6 @@
-fern_cli_version = "5.216.0"
-fern_python_sdk_version = "5.42.0"
-digest = "20f9bd4689e71163bd98b256766d40ccf3dac4b53731873fe58dd8cbc82ae0ef"
+fern_cli_version = "5.230.4"
+fern_python_sdk_version = "5.42.5"
+digest = "4b928ffb0a50dda425f33ceeb3d12e3c68e29d273d2b082ea5740c19e835255a"
 
 [[covers]]
 key = "allof-extends-oneof-object-refused"

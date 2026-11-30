@@ -1,13 +1,13 @@
 # json-request-shapes: literals measurement
 
 Source: [independently authored request fixture](../../../openapi-surface/handwritten/json-request-shapes/openapi.yml).
-Pin: Fern CLI 5.216.0, `fernapi/fern-python-sdk` 5.42.0.
+Pin: Fern CLI 5.230.4, `fernapi/fern-python-sdk` 5.42.5.
 Settings: packaged preview, organization/package `fern`, project
 `default_package_name`, no audience filter; `pydantic_config.enum_type` unset.
 The python-enums counterpart uses that same source with `enum_type: python_enums`.
 Every committed file is unedited comment-stripped certified output.
 
-Canonical tree SHA-256: `b3cb5b89c40a20080bd91094d524262458591c9d395f74d96e6830de2bbe8821`.
+Canonical tree SHA-256: `e48df0877db8631f6014c725f13f106cbdcc4c8128951765edb1462ef6f0f997`.
 
 The real-binary gate compares the complete tree bidirectionally through
 `src/parity.rs`. Its scenario departure corrects only the invalid default

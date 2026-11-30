@@ -1,6 +1,6 @@
-fern_cli_version = "5.216.0"
-fern_python_sdk_version = "5.42.0"
-digest = "0c4b78d815743918aadae67d48246a5db043cd00f9169c4a37ef0215b4219101"
+fern_cli_version = "5.230.4"
+fern_python_sdk_version = "5.42.5"
+digest = "ffdcb0ac0f0b36bf7a832525766c84615c605ad6cf172b178c4cad424241a729"
 
 [[covers]]
 key = "model-property-construct"

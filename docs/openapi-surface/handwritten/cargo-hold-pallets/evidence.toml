@@ -1,6 +1,6 @@
-fern_cli_version = "5.216.0"
-fern_python_sdk_version = "5.42.0"
-digest = "84151c45fc97c54f56b6af8573f9427efc6f5b5f47206fd07b6aad66aaa8865e"
+fern_cli_version = "5.230.4"
+fern_python_sdk_version = "5.42.5"
+digest = "d77033fd204a32f7a47f73f17fe962c4f1f313d603f0d7670b95f4eb5d801b6e"
 
 [[covers]]
 key = "operation-sdk-group-name-without-method-name"

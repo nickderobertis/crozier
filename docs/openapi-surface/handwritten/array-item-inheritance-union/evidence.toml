@@ -1,6 +1,6 @@
-fern_cli_version = "5.216.0"
-fern_python_sdk_version = "5.42.0"
-digest = "8954779239f8fb37a54a9818d58eeb69c4a4a00e0db09aa4138bbf31c7160aa2"
+fern_cli_version = "5.230.4"
+fern_python_sdk_version = "5.42.5"
+digest = "577df3c9b7e8610f88cf848cb032aebe75a42a0ed550c07808491df16b16558a"
 
 [[covers]]
 key = "array-item-inheritance-union"

@@ -1,6 +1,6 @@
-fern_cli_version = "5.216.0"
-fern_python_sdk_version = "5.42.0"
-digest = "9bff1b7025f9cf89fcb8793845f5769d572a957da56f1616ad1c84d69d5ea8f5"
+fern_cli_version = "5.230.4"
+fern_python_sdk_version = "5.42.5"
+digest = "342797f6a7e375ae7e49f832b69a03958d668c6ee9193bcbcb32a401118bec62"
 
 [[covers]]
 key = "property-sole-oneof-empty-object-member"

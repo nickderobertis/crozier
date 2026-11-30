@@ -1,6 +1,6 @@
-fern_cli_version = "5.216.0"
-fern_python_sdk_version = "5.42.0"
-digest = "7dfc6319ab0b4e7382080fd32265661cd5f9766dd49ab660fa0ee7c3173a96a6"
+fern_cli_version = "5.230.4"
+fern_python_sdk_version = "5.42.5"
+digest = "e49e65d475a6818f17c18d2d77853700bc8834c5f0ed53c0f810753875a9ddd8"
 
 [[covers]]
 key = "stream-error-status-raises-typed-error"

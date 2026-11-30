@@ -1,9 +1,9 @@
 {
-  "fern_python_sdk_version": "5.42.0",
-  "fern_cli_version": "5.216.0",
+  "fern_python_sdk_version": "5.42.5",
+  "fern_cli_version": "5.230.4",
   "enum_type": "literals",
   "base": "fern-expected",
-  "digest": "d651f1c18bd5b12329c326031d922dedfe0b0cd86d6b4e67111cfe1e24cce72d",
+  "digest": "7a1fcc4c26241a5a028784740720c34b7096925928cf590d3762e0b3c6f9f7e2",
   "removed": [
     "src/fern/core/enum.py"
   ]

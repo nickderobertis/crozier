@@ -1,6 +1,6 @@
-fern_cli_version = "5.216.0"
-fern_python_sdk_version = "5.42.0"
-digest = "7682d7b603639c0076264805ffd51be806c4dc6117cc1f284e35b16060afc40d"
+fern_cli_version = "5.230.4"
+fern_python_sdk_version = "5.42.5"
+digest = "1ba0079aa980e1deae664ee6f25f09294b86a6933a8ef8970bba1a6a150a359b"
 
 [[covers]]
 key = "text-response-drops-request-example"

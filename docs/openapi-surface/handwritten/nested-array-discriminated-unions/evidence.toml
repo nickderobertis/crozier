@@ -1,6 +1,6 @@
-fern_cli_version = "5.216.0"
-fern_python_sdk_version = "5.42.0"
-digest = "062bb6e5c4acd3fbf3cd429dd1c487f04290fca3664fec9e029534f9bb50f48e"
+fern_cli_version = "5.230.4"
+fern_python_sdk_version = "5.42.5"
+digest = "624417b178104ab58efb6fc3acc0b37972a9d52a3d5a3d0f4af9bd446b320943"
 
 [[covers]]
 key = "anyof-discriminated-union"

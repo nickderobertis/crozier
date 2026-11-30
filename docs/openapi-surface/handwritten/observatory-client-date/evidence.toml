@@ -1,6 +1,6 @@
-fern_cli_version = "5.216.0"
-fern_python_sdk_version = "5.42.0"
-digest = "3066199fe5e694b217a5210e98ff9632959811a86390a8a1bd858680a7c495d8"
+fern_cli_version = "5.230.4"
+fern_python_sdk_version = "5.42.5"
+digest = "f1b731d51a3eeb4c8fc43b30a1e92e6ef497cf228dc098956b921c3480b2eb19"
 
 [[covers]]
 key = "client-header-date-format"

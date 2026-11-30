@@ -1,6 +1,6 @@
-fern_cli_version = "5.216.0"
-fern_python_sdk_version = "5.42.0"
-digest = "320bcff49c2b554c90860cdb0ff4a3d17c5431761d1f56b3a9808d4cd46c0cf5"
+fern_cli_version = "5.230.4"
+fern_python_sdk_version = "5.42.5"
+digest = "7984e96e5a236294132563eebfef326b9e97b55709722da5abc20de367d51704"
 
 [[covers]]
 key = "schema-example-outside-enum"

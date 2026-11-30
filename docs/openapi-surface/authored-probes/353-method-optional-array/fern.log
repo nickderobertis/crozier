@@ -1,4 +1,4 @@
-Fern CLI 5.216.0, python-sdk 5.42.0
+Fern CLI 5.230.4, python-sdk 5.42.5
 check exit: 0
 Warnings for generators.yml:
 ::warning::Warnings for generators.yml:
@@ -19,7 +19,7 @@ Warnings for generators.yml:
 [api]: python-sdk Started.
 [api]: python-sdk fernapi/fern-python-sdk Started.
 [api]: python-sdk ✓ All checks passed
-[api]: python-sdk fernapi/fern-python-sdk Executing generator fernapi/fern-python-sdk using container image: fernapi/fern-python-sdk:5.42.0
+[api]: python-sdk fernapi/fern-python-sdk Executing generator fernapi/fern-python-sdk using container image: fernapi/fern-python-sdk:5.42.5
 [api]: python-sdk fernapi/fern-python-sdk Generator logs here: <tmp>
 [api]: python-sdk fernapi/fern-python-sdk Wrote files to <workspace>/preview/fern-python-sdk
 [api]: python-sdk fernapi/fern-python-sdk Finished.

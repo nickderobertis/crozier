@@ -1,6 +1,6 @@
-fern_cli_version = "5.216.0"
-fern_python_sdk_version = "5.42.0"
-digest = "576df4454bb0300fe98638707ee876bf91a486ea02b8b52076b7760aa4506ed6"
+fern_cli_version = "5.230.4"
+fern_python_sdk_version = "5.42.5"
+digest = "aeae786f649351d0bdd0d540d2376b9010c698f8cf8161f88184cdbd254d7b7a"
 
 [[covers]]
 key = "operation-idempotent-with-root-headers"

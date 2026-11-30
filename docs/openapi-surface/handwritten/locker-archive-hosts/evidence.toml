@@ -1,6 +1,6 @@
-fern_cli_version = "5.216.0"
-fern_python_sdk_version = "5.42.0"
-digest = "c71aa96e66713973b50cc2d5735dfa3bb8e9a24d7513004aee42e253e59891a0"
+fern_cli_version = "5.230.4"
+fern_python_sdk_version = "5.42.5"
+digest = "9503418b5df5dca9feb064b7e60e7d56b47615caa0011d32a42d92b05eb46b71"
 
 [[covers]]
 key = "operation-servers-named"

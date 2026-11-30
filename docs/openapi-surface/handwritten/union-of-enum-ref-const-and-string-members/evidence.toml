@@ -1,6 +1,6 @@
-fern_cli_version = "5.216.0"
-fern_python_sdk_version = "5.42.0"
-digest = "71bdc51a0c640b98719cac2152975b875380ffd8a3d7985fc6a2c7f5751d3e66"
+fern_cli_version = "5.230.4"
+fern_python_sdk_version = "5.42.5"
+digest = "519ea7b18ac31c27324853e756550366bfd874d50534477975d6c88d375c372a"
 
 [[covers]]
 key = "union-of-enum-ref-const-and-string-members"

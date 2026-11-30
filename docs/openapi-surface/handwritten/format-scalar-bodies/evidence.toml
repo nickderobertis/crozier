@@ -1,6 +1,6 @@
-fern_cli_version = "5.216.0"
-fern_python_sdk_version = "5.42.0"
-digest = "84fea105ba116c4b46168634003a8214559a9380954536a8d170ab34658dc493"
+fern_cli_version = "5.230.4"
+fern_python_sdk_version = "5.42.5"
+digest = "a1eb0cee0c9e3d16f2e93b1a559c35345a3128a944da77c5af0001ffda334614"
 
 [[covers]]
 key = "format-email"

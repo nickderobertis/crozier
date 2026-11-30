@@ -417,7 +417,7 @@ fn invalid_response_examples_generate_and_reach_no_generated_file() {
     let case = "invalid-response-examples";
     let record = read(&repo_root().join(DIR).join(case).join("fern-refusal.txt"));
     assert!(
-        record.contains("generate_exit: 1") && record.contains("fern_cli_version: 5.216.0"),
+        record.contains("generate_exit: 1") && record.contains("fern_cli_version: 5.230.4"),
         "{record}"
     );
     for mode in ["python-enums", "literals"] {
@@ -453,7 +453,7 @@ fn colliding_response_components_each_keep_their_own_class() {
     let case = "normalized-component-identity-responses";
     let record = read(&repo_root().join(DIR).join(case).join("fern-refusal.txt"));
     assert!(
-        record.contains("generate_exit: 1") && record.contains("fern_cli_version: 5.216.0"),
+        record.contains("generate_exit: 1") && record.contains("fern_cli_version: 5.230.4"),
         "{record}"
     );
     for mode in ["python-enums", "literals"] {

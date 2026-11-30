@@ -1,6 +1,6 @@
-fern_cli_version = "5.216.0"
-fern_python_sdk_version = "5.42.0"
-digest = "2df1218c4e7254d01b705ed02d9b522b9c4560c1912886b64905ca16df5be3bd"
+fern_cli_version = "5.230.4"
+fern_python_sdk_version = "5.42.5"
+digest = "dd7633c669f147d68ed49105441e8b27bb767729177a0fc0cabe7a6ec4e6e71c"
 
 [[covers]]
 key = "forward-refs-omit-hoisted-variant-models"

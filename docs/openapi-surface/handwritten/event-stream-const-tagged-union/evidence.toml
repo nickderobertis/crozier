@@ -1,6 +1,6 @@
-fern_cli_version = "5.216.0"
-fern_python_sdk_version = "5.42.0"
-digest = "cb9be3ff22794a2bd76db7f4a93081db596d2c49bb75401ce7ec86e0acbd70ea"
+fern_cli_version = "5.230.4"
+fern_python_sdk_version = "5.42.5"
+digest = "21eef380c6481df26ac6accc69e2415291b61d597f8f1d53ead6bb6029beb996"
 
 [[covers]]
 key = "media-type-event-stream-inline-const-union"

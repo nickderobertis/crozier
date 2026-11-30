@@ -1,13 +1,13 @@
 # json-binary-path: literals measurement
 
 Source: [independently authored request probe](../../../openapi-surface/probes/json-binary-path.yml).
-Pin: Fern CLI 5.216.0, `fernapi/fern-python-sdk` 5.42.0.
+Pin: Fern CLI 5.230.4, `fernapi/fern-python-sdk` 5.42.5.
 Settings: packaged preview, organization/package `fern`, project
 `default_package_name`, no audience filter; `pydantic_config.enum_type` unset.
 The python-enums counterpart uses that same source with `enum_type: python_enums`.
 Every committed file is unedited comment-stripped certified output.
 
-Canonical tree SHA-256: `0ced399debecc95dd70c3ffcf0891c5b70a7d5d951afda85fbcff9cdf5bd57c6`.
+Canonical tree SHA-256: `ab0b3f8ddf950d13515c1de54e0cd354d5f93db0b9cd09c432eb919078c90554`.
 
 The real-binary gate compares the complete tree bidirectionally through
 `src/parity.rs`. Its scenario departure corrects only the invalid default

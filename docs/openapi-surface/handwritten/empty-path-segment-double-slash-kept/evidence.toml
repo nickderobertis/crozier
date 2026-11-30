@@ -1,6 +1,6 @@
-fern_cli_version = "5.216.0"
-fern_python_sdk_version = "5.42.0"
-digest = "f2817fef2bf60f05b6351a2af5f7ff5b6288ece4481126964b7fe0f90b074456"
+fern_cli_version = "5.230.4"
+fern_python_sdk_version = "5.42.5"
+digest = "5d8f136c9c655998537b994ffce2844e5a9e447b67d1d6d75679aae2376d9a8b"
 
 [[covers]]
 key = "empty-path-segment-double-slash-kept"

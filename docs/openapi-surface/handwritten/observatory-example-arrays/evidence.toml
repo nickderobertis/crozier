@@ -1,6 +1,6 @@
-fern_cli_version = "5.216.0"
-fern_python_sdk_version = "5.42.0"
-digest = "5d4bae906d0d8f9f5c63651e4708f212551d1cbabc2930588dadad0d408b9260"
+fern_cli_version = "5.230.4"
+fern_python_sdk_version = "5.42.5"
+digest = "2deacf37382edc46d333069a37ff41f249222601a781b6532d36d292fe3bfa1d"
 
 [[covers]]
 key = "schema-example-temporal-duplicate-element"

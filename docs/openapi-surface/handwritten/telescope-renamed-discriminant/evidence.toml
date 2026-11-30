@@ -1,6 +1,6 @@
-fern_cli_version = "5.216.0"
-fern_python_sdk_version = "5.42.0"
-digest = "899a1b42a422e98db6dfa79f891de4335b13d66329a76c52a9e064a0924b705f"
+fern_cli_version = "5.230.4"
+fern_python_sdk_version = "5.42.5"
+digest = "50c021776d4ac77d0d0aea1fed7276039abda55c9a8268d5046bd65d659ee463"
 
 [[covers]]
 key = "discriminator-property-name-extension"

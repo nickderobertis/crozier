@@ -1,6 +1,6 @@
-fern_cli_version = "5.216.0"
-fern_python_sdk_version = "5.42.0"
-digest = "ea95177ff02909c54370ad6871a46bb5317b822b68c573723d2c26add3e73170"
+fern_cli_version = "5.230.4"
+fern_python_sdk_version = "5.42.5"
+digest = "f14ef6638ddc0a833e511917b8aaccf640899a5f4bbf71dc3a0c3058daa439a3"
 
 [[covers]]
 key = "operation-pagination-offset"

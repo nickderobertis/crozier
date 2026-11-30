@@ -1,6 +1,6 @@
-fern_cli_version = "5.216.0"
-fern_python_sdk_version = "5.42.0"
-digest = "cfa96622b42f1cff429bae0e34654018a26b21c164bb69269dfc352c315ff646"
+fern_cli_version = "5.230.4"
+fern_python_sdk_version = "5.42.5"
+digest = "094fadc027890e0da20ae2579012f856301b2ca507506c63be7342a4e52d031e"
 
 [[covers]]
 key = "schema-type-name-component"

@@ -1,6 +1,6 @@
-fern_cli_version = "5.216.0"
-fern_python_sdk_version = "5.42.0"
-digest = "8c0b7c4f432d20e51eaba3a100b08245b77fbf7a64e8da20d4585b73d2fc6e83"
+fern_cli_version = "5.230.4"
+fern_python_sdk_version = "5.42.5"
+digest = "3014ca487803daaf44f9290601bda3b6663e29ab964f9fcfd98eaa1c89270e66"
 
 [[covers]]
 key = "readme-multipart-optional-file-params"

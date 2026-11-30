@@ -1,6 +1,6 @@
-fern_cli_version = "5.216.0"
-fern_python_sdk_version = "5.42.0"
-digest = "565ec0571d35079b79027094c35ede422c158d5b3e8c8d263551b5d939baf439"
+fern_cli_version = "5.230.4"
+fern_python_sdk_version = "5.42.5"
+digest = "dd7eeb949a7111e550ea78a36283a90a3ed194d08e0145c6517b1358c9dea236"
 
 [[covers]]
 key = "base-path-extension"

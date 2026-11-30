@@ -1,6 +1,6 @@
-fern_cli_version = "5.216.0"
-fern_python_sdk_version = "5.42.0"
-digest = "6e43ab5e8e629e649f1a06e12f279c025155319e7bfa13bb574bd2d1fce05ffb"
+fern_cli_version = "5.230.4"
+fern_python_sdk_version = "5.42.5"
+digest = "2844c870bb358a3b77d4e61cf282057adfe9a6a99987d8e69a4009c2eafcab5a"
 
 [[covers]]
 key = "multipart-optional-enum-part-plain-field"

@@ -1,6 +1,6 @@
-fern_cli_version = "5.216.0"
-fern_python_sdk_version = "5.42.0"
-digest = "c951baea929e2bb030eb2bb09019f4753d1cdf160cf02ac1da072bf34acc809d"
+fern_cli_version = "5.230.4"
+fern_python_sdk_version = "5.42.5"
+digest = "ef87c024232bd9010be89a799bb18bb6bdfaa39aa962eb36194f57bc5e859414"
 
 [[covers]]
 key = "security-scheme-header-extension-named"

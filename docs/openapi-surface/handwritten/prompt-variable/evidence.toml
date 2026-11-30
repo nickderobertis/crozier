@@ -1,6 +1,6 @@
-fern_cli_version = "5.216.0"
-fern_python_sdk_version = "5.42.0"
-digest = "d064e9ff6d1a392eb5cc9ab9e9a540a3271324fc901ec95f95f48216c000d690"
+fern_cli_version = "5.230.4"
+fern_python_sdk_version = "5.42.5"
+digest = "299979c35f07648c3f18ad730fd2f6c1badbde0ea6db15722605d85f0afc6361"
 
 [[covers]]
 key = "literal-example-dollar-escaped-in-docstring"

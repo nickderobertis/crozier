@@ -1,6 +1,6 @@
-fern_cli_version = "5.216.0"
-fern_python_sdk_version = "5.42.0"
-digest = "56d60b20d58930f482ffc0d97232e25db76260f70ad0855dfc416af6c093b30a"
+fern_cli_version = "5.230.4"
+fern_python_sdk_version = "5.42.5"
+digest = "4328b91da03f81c6ec127972b2ff0cf7ce836595c9803d4a16e184bf8f36e316"
 
 [[covers]]
 key = "required-query-array-nullable-union-items"

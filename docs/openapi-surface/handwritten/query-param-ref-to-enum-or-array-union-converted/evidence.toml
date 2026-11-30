@@ -1,6 +1,6 @@
-fern_cli_version = "5.216.0"
-fern_python_sdk_version = "5.42.0"
-digest = "6d90c14c8d44c5e5d48a5f4d61584193d1bb06b2aa844c34837ff1b851af1bb8"
+fern_cli_version = "5.230.4"
+fern_python_sdk_version = "5.42.5"
+digest = "1b3a126152a3092d4ea5a196d307d6474e8997a0a8e21b6a7c4b91eb5c0fd626"
 
 [[covers]]
 key = "query-param-ref-to-enum-or-array-union-converted"

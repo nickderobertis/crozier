@@ -1,6 +1,6 @@
-fern_cli_version = "5.216.0"
-fern_python_sdk_version = "5.42.0"
-digest = "c32eeb25e4ecb250b3f2feb74ed0be4ab5bd707d00742de088414a760af64648"
+fern_cli_version = "5.230.4"
+fern_python_sdk_version = "5.42.5"
+digest = "098c742fc2be87a5c2884bafab974e8804da463c7df69a838289896a5bad67c3"
 
 [[covers]]
 key = "schema-sdk-group-name"
