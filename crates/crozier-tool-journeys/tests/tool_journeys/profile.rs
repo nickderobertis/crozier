@@ -33,8 +33,9 @@ const GENERATE_PHASES: [&str; 7] = [
 /// `compare`'s own phases.
 const COMPARE_PHASES: [&str; 3] = ["reference", "generate", "parity"];
 
-/// What the wrapper adds to every `ruff` invocation in the delayed run.
-const DELAY: Duration = Duration::from_millis(100);
+/// What the wrapper adds to every `ruff` invocation in the delayed run: one
+/// `ruff format` per generation, so it alone must stand clear of a run's jitter.
+const DELAY: Duration = Duration::from_millis(400);
 
 fn fixture() -> PathBuf {
     repo_root().join(FIXTURE)
@@ -282,7 +283,9 @@ fn a_generation_profile_times_every_phase_and_each_ruff_spawn() {
 
     // The wrapper's own log is the count; its sleeps are the floor on every timer
     // that contains them.
-    assert!(spawned >= 1, "the document generates Python files");
+    // One `ruff format` formats the whole generation, on every platform.
+    assert_eq!(spawned, 1, "one ruff process per generation");
+    assert_eq!(slow.phase("format").1, 1, "{slow:?}");
     assert_eq!(
         fast_spawns, spawned,
         "the same document, the same ruff runs"
@@ -395,8 +398,8 @@ fn a_compare_profile_times_its_own_phases_and_counts_git_and_sh() {
             stderr.contains("init-type-checking-import-order"),
             "the moved import is the departure the isort runs decide: {stderr}"
         );
-        // crozier's own generation formats each file once; parity sorts the two
-        // moved blocks once each.
+        // crozier's own generation formats its files with one ruff process; parity
+        // sorts the two moved blocks once each.
         assert_eq!(
             profile.spawns["ruff"].0,
             profile.phase("format").1 + 2,
@@ -781,7 +784,9 @@ fn several_generators_sum_into_one_process_profile() {
         assert_eq!(profile.phase(name).1, 2, "{name}: {profile:?}");
     }
     assert_eq!(profile.phase("refusal-checks").1, 6, "{profile:?}");
-    assert_eq!(profile.phase("format").1, profile.spawns["ruff"].0);
+    // One `ruff format` per generator's generation.
+    assert_eq!(profile.phase("format").1, 2, "{profile:?}");
+    assert_eq!(profile.spawns["ruff"].0, 2, "{profile:?}");
 }
 
 #[test]

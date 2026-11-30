@@ -263,7 +263,10 @@ of the vendored assets.
 crozier delegates the wrapping to the same tool. The emitters build each
 statement on one line (a small [`Doc`](../src/wrap.rs) expression rendered flat),
 and a post-pass ([`pyfmt`](../src/pyfmt.rs)) runs `ruff format` over the generated
-`.py` files. `ruff` is therefore a **generation-time dependency**, invoked over
+`.py` files. One `ruff format` process formats a whole generation. It reads the
+caller's Ruff configuration file by file, as the per-file `--stdin-filename` call it
+replaced did (working directory and below, never above); `format_sources` says how.
+`ruff` is therefore a **generation-time dependency**, invoked over
 the CLI (not the unstable `ruff_python_formatter` library crates) and pinned in CI
 to match the certified SDK goldens (the version lives in `.ruff-version`, installed by
 `scripts/install-ruff.sh`); its formatter output is byte-identical, on the shapes

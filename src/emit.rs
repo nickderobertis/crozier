@@ -13821,7 +13821,8 @@ fn format_python_files(pkg: &str, files: &mut [GeneratedFile]) -> Result<()> {
     let default_clients = PathBuf::from(format!("src/{pkg}/_default_clients.py"));
     let generated_aiohttp_test = PathBuf::from("tests/test_aiohttp_autodetect.py");
     let generated_conftest = PathBuf::from("tests/conftest.py");
-    for file in files.iter_mut() {
+    let mut formatted = Vec::new();
+    for (index, file) in files.iter_mut().enumerate() {
         let is_py = file.path.extension().and_then(|e| e.to_str()) == Some("py");
         // The `core/` tree is vendored verbatim (already ruff-formatted) EXCEPT
         // `client_wrapper.py`, which crozier generates from the auth/global-header
@@ -13843,10 +13844,17 @@ fn format_python_files(pkg: &str, files: &mut [GeneratedFile]) -> Result<()> {
             if file.contents.contains('\t') {
                 file.contents = file.contents.replace('\t', "    ");
             }
-            let name = file.path.to_string_lossy();
-            file.contents =
-                crate::pyfmt::format_source(&name, &file.contents, crate::pyfmt::LINE_LENGTH)?;
+            formatted.push((index, file.path.to_string_lossy().into_owned()));
         }
+    }
+    // One `ruff format` process formats them all (see `crate::pyfmt`).
+    let sources: Vec<(&str, &str)> = formatted
+        .iter()
+        .map(|(index, name)| (name.as_str(), files[*index].contents.as_str()))
+        .collect();
+    let outputs = crate::pyfmt::format_sources(&sources, crate::pyfmt::LINE_LENGTH)?;
+    for ((index, _), contents) in formatted.iter().zip(outputs) {
+        files[*index].contents = contents;
     }
     Ok(())
 }
