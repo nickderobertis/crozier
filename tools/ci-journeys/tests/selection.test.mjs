@@ -31,7 +31,7 @@ const readProject = (path) => JSON.parse(readFileSync(join(REPO, path), "utf8").
 const RECORD = `node -e "const f=require('fs');f.appendFileSync(process.env.RAN_LOG,process.argv[1]+'\\n');if((process.env.FAIL_TASK||'')===process.argv[1])process.exit(7)"`;
 
 /** The real graph, with every runnable target replaced by a recorder of `project:target`. */
-function realGraph(t) {
+function realGraph(t, record = RECORD) {
   const root = mkdtempSync(join(process.env.ONEPIPELINE_NODE_SCRATCH_DIR ?? tmpdir(), "crozier-graph-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   for (const path of ["justfile", "nx.json", "package.json", "tools/ci/lane-inventory.mjs", "tools/ci/lanes.json", "tools/ci/project-files-digest.mjs", "tools/ci/gate.mjs", "tools/ci/result-cache.mjs", "tools/ci/gate-timing.mjs", "tools/ci/gate-timing/core.mjs", "tools/ci/ci-tier.mjs", "tests/corpus_match/corpus_offline_test.py"]) {
@@ -52,8 +52,8 @@ function realGraph(t) {
       const id = `${project.name}:${name}`;
       const carrier = carriers.get(id);
       const recorded = carrier
-        ? { command: `${RECORD} ${id} ${carrier.source}`, env: { [carrier.selector.env]: carrier.selector.group } }
-        : { command: `${RECORD} ${id}` };
+        ? { command: `${record} ${id} ${carrier.source}`, env: { [carrier.selector.env]: carrier.selector.group } }
+        : { command: `${record} ${id}` };
       project.targets[name] = id === "lane-inventory:lint"
         ? { command: "node tools/ci/lane-inventory.mjs", cache: false, inputs }
         : target.executor === "nx:noop"
@@ -698,4 +698,66 @@ test("a target's declared outputs come back with its carried result", (t) => {
   assert.equal(invoke().status, 0);
   assert.ok(!existsSync(log), "replayed, not rerun");
   assert.equal(readFileSync(join(root, ".coverage-data/cov/.coverage"), "utf8"), "data", "the floor would read this file");
+});
+
+// The four suites that share instrumented builds, which Nx marks parallelism: false.
+const EXCLUSIVE = ["surface-reach:test-fixtures-coverage", "surface-reach:test-handwritten-reach", "surface-repin:test", "witness-search:test-rate-limit-guard"];
+// A recorder logging `<id> <start ms> <end ms>`. It holds those four for longer than an Nx
+// start takes, so two the gate let run together would overlap in what they record.
+const INTERVAL = `node -e "const f=require('fs');const s=Date.now();Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,[${EXCLUSIVE.map((id) => `'${id}'`).join(",")}].includes(process.argv[1])?6000:100);f.appendFileSync(process.env.RAN_LOG,process.argv[1]+' '+s+' '+Date.now()+'\\n')"`;
+
+test("the Windows lane's offline step dispatches the same tasks Nx would run, never two parallelism: false tasks at once", (t) => {
+  const graph = realGraph(t, INTERVAL);
+  const ci = readFileSync(join(REPO, ".github/workflows/ci.yml"), "utf8");
+  const job = /\n  test-windows:\n[\s\S]*?(?=\n  [a-z][a-z-]*:\n)/.exec(ci)[0];
+  const step = /run: just ci-test (--exclude=tag:tier:promoted.*)$/m.exec(job)[1].split(" ");
+  assert.deepEqual(step, ["--exclude=tag:tier:promoted", "--dispatch-first=crozier-e2e"]);
+  const windowsTargets = /if os\(\) == "windows" \{ "([^"]+)" \}/.exec(readFileSync(join(REPO, "justfile"), "utf8"))[1];
+  const gate = (args, env = {}) => spawnSync(process.execPath, ["tools/ci/gate.mjs", "--sweep", "--platform=windows", ...args, "--", "nx", "run-many", `--targets=${windowsTargets}`], {
+    cwd: graph.root, encoding: "utf8", env: clean({ RAN_LOG: join(graph.root, "ran.log"), ...env }),
+  });
+
+  // The whole lane, before and after: the tasks Nx's own graph holds for the step without the
+  // flag, and the tasks the gate dispatches with it.
+  const before = gate(["--plan", ...step.filter((arg) => !arg.startsWith("--dispatch-first"))]);
+  assert.equal(before.status, 0, before.stdout + before.stderr);
+  const command = /^gate: would run: nx (.*)$/m.exec(before.stdout)[1].split(" ");
+  const tasksFile = join(graph.root, "tasks.json");
+  execFileSync(join(REPO, "node_modules/.bin", process.platform === "win32" ? "nx.cmd" : "nx"), [...command.filter((arg) => arg !== "--skipNxCache"), `--graph=${tasksFile}`], {
+    cwd: graph.root, env: clean({}), stdio: "ignore", shell: process.platform === "win32",
+  });
+  const nxTasks = JSON.parse(readFileSync(tasksFile, "utf8")).tasks;
+  const after = gate(["--plan", ...step]);
+  assert.equal(after.status, 0, after.stdout + after.stderr);
+  const dispatched = /^gate: dispatch order \(3 at once\): (.*)$/m.exec(after.stdout)[1].split(", ");
+  assert.deepEqual([...dispatched].sort(), Object.keys(nxTasks.tasks).sort());
+  assert.deepEqual(dispatched.slice(0, 3).sort(), ["crozier-e2e:build-replay", "crozier-e2e:lint-windows", "crozier-e2e:test"]);
+  assert.deepEqual(Object.keys(nxTasks.tasks).filter((id) => nxTasks.tasks[id].parallelism === false).sort(), EXCLUSIVE);
+  assert.deepEqual(/^gate: held apart from each other: (.*)$/m.exec(after.stdout)[1].split(", ").sort(), EXCLUSIVE);
+
+  // Run for real over the projects those four belong to, and the lead's: everything their
+  // graph holds runs, and no two of the four overlap.
+  const subset = ["crozier-e2e", "surface-reach", "surface-repin", "witness-search"];
+  const projects = `--projects=${subset.join(",")}`;
+  // What Nx's graph holds for them: their own tasks and every task those depend on.
+  const owed = new Set();
+  const visit = (id) => {
+    if (owed.has(id)) return;
+    owed.add(id);
+    nxTasks.dependencies[id].forEach(visit);
+  };
+  Object.keys(nxTasks.tasks).filter((id) => subset.includes(nxTasks.tasks[id].target.project)).forEach(visit);
+  const run = gate([...step, projects]);
+  assert.equal(run.status, 0, run.stdout + run.stderr);
+  const ran = new Map(readFileSync(join(graph.root, "ran.log"), "utf8").trim().split("\n").map((line) => {
+    const [id, start, end] = line.split(" ");
+    return [id, { start: Number(start), end: Number(end) }];
+  }));
+  // The two aggregates are nx:noop, which record nothing; every runnable task recorded once.
+  const noop = ["surface-reach:test", "witness-search:test"];
+  assert.deepEqual([...ran.keys()].sort(), [...owed].filter((id) => !noop.includes(id)).sort());
+  const held = EXCLUSIVE.map((id) => ran.get(id));
+  for (const [i, a] of held.entries()) {
+    for (const b of held.slice(i + 1)) assert.ok(a.end <= b.start || b.end <= a.start, `two parallelism: false tasks ran at once: ${JSON.stringify(held)}`);
+  }
 });

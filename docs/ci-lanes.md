@@ -124,6 +124,14 @@ no artifact, is named in the lane's `missing`. Runner processors change between 
 side cannot resolve a change under about 20%. See
 [`tools/ci-profile/AGENTS.md`](../tools/ci-profile/AGENTS.md).
 
+Each lane's offline step passes the gate `--dispatch-first=crozier-e2e`: the gate starts every
+task itself, at Nx's three at once, crozier-e2e's replay-then-test chain first, and holds the
+four `parallelism: false` suites (they share instrumented builds) apart from each other only.
+Left to Nx, that chain waited behind shorter tasks, and each of the four ran with nothing beside
+it: a quarter of Windows run 45840622476's step was one task running alone. A suite that must
+run truly alone, as the corpus proofs that move its caches aside do, stays out of a dispatched
+step; `ci-journeys`' real-graph journey pins the held set, so a new one fails it.
+
 ## Platform-specific lint
 
 Lint runs once on Linux. `tools/ci/lanes.json` (`platformLint`) names the only checks repeated

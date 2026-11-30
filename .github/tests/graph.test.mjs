@@ -276,7 +276,7 @@ test('the final governance declaration names the four lanes, non-strict, and eve
 test('every former platform proof is a step of the lane that owes it, each project in one step per lane', () => {
   const jobs = workflows().find(w => w.path.endsWith('/ci.yml')).value.jobs;
   const runs = id => jobs[id].steps.filter(s => s.run).map(s => s.run.trim());
-  const shared = ['just bootstrap', 'just ci-test --exclude=tag:tier:promoted', 'just ci-test --projects=tag:lane:sdk-env', 'cargo install --path . --locked', 'crozier --version'];
+  const shared = ['just bootstrap', 'just ci-test --exclude=tag:tier:promoted --dispatch-first=crozier-e2e', 'just ci-test --projects=tag:lane:sdk-env', 'cargo install --path . --locked', 'crozier --version'];
   for (const id of ['test-linux', 'test-windows', 'test-macos']) for (const command of shared) assert.ok(runs(id).includes(command), `${id}: ${command}`);
   for (const command of ['just ci-test --projects=tag:lane:live', 'just ci-test --projects=tag:lane:packaging', 'cargo publish --dry-run --locked', 'just ci-budgets-host']) {
     assert.ok(runs('test-linux').includes(command), command);

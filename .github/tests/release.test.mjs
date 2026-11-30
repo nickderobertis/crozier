@@ -48,7 +48,7 @@ test('release retains every platform/artifact; Darwin proof precedes publication
 test('Mac PR lane retains every previous Mac check sequentially in one job', () => {
   const jobs=workflows().find(w=>w.path.endsWith('/ci.yml')).value.jobs;
   const runs=jobs['test-macos'].steps.filter(s=>s.run).map(s=>s.run);
-  const required=['just bootstrap','just ci-test --exclude=tag:tier:promoted','just ci-test --projects=tag:lane:sdk-env','cargo install --path . --locked','crozier --version'];
+  const required=['just bootstrap','just ci-test --exclude=tag:tier:promoted --dispatch-first=crozier-e2e','just ci-test --projects=tag:lane:sdk-env','cargo install --path . --locked','crozier --version'];
   let position=-1;
   for (const command of required) { const next=runs.indexOf(command); assert.ok(next>position,command); position=next; }
   assert.equal(jobs['test-macos'].strategy,undefined);

@@ -416,7 +416,7 @@ fn every_lane_routes_its_tier_through_the_ci_recipes() {
                 .collect::<Vec<_>>(),
         );
     }
-    let offline = "just ci-test --exclude=tag:tier:promoted";
+    let offline = "just ci-test --exclude=tag:tier:promoted --dispatch-first=crozier-e2e";
     let sdk = "just ci-test --projects=tag:lane:sdk-env";
     assert_eq!(
         scopes,
