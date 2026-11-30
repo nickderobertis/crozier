@@ -722,11 +722,12 @@ test("the Windows lane's offline step dispatches the same tasks Nx would run, ne
   const before = gate(["--plan", ...step.filter((arg) => !arg.startsWith("--dispatch-first"))]);
   assert.equal(before.status, 0, before.stdout + before.stderr);
   const command = /^gate: would run: nx (.*)$/m.exec(before.stdout)[1].split(" ");
-  const tasksFile = join(graph.root, "tasks.json");
-  execFileSync(join(REPO, "node_modules/.bin", process.platform === "win32" ? "nx.cmd" : "nx"), [...command.filter((arg) => arg !== "--skipNxCache"), `--graph=${tasksFile}`], {
-    cwd: graph.root, env: clean({}), stdio: "ignore", shell: process.platform === "win32",
+  // Through the recipe the repository reaches Nx by, with a relative path: nothing a shell rewrites.
+  const graphed = spawnSync("just", ["nx", ...command.filter((arg) => arg !== "--skipNxCache"), "--graph=tasks.json"], {
+    cwd: graph.root, encoding: "utf8", env: clean({}), shell: process.platform === "win32",
   });
-  const nxTasks = JSON.parse(readFileSync(tasksFile, "utf8")).tasks;
+  assert.equal(graphed.status, 0, graphed.stdout + graphed.stderr);
+  const nxTasks = JSON.parse(readFileSync(join(graph.root, "tasks.json"), "utf8")).tasks;
   const after = gate(["--plan", ...step]);
   assert.equal(after.status, 0, after.stdout + after.stderr);
   const dispatched = /^gate: dispatch order \(3 at once\): (.*)$/m.exec(after.stdout)[1].split(", ");
