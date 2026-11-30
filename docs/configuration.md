@@ -242,8 +242,9 @@ The file is one JSON object, `schema_version` `1`:
   `refusal-checks` in three spans per generation). Several generators in one
   run sum into the same phases.
 - `subprocesses` — each program crozier started (`ruff`, `curl`, `git`, `sh`):
-  `spawns` how many times, `seconds` their summed time, so a generation's
-  per-file `ruff` processes show as its spawn count.
+  `spawns` how many processes started (one that could not be launched is not
+  one), `seconds` their summed time, so a generation's per-file `ruff` processes
+  show as its spawn count.
 
 | phase | command | what it times |
 |---|---|---|

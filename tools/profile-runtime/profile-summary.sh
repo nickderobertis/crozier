@@ -8,7 +8,8 @@
 # entered counts as 0 in that run, and a run that started no `ruff` adds no
 # milliseconds-per-spawn figure. A median of an even count is the mean of the two
 # middle values. Each file must be exactly the one-line `schema_version` 1 profile
-# crozier writes (src/profile.rs); any other is refused by name.
+# crozier writes (src/profile.rs): positive counts, each phase and program once.
+# Any other is refused by name.
 set -euo pipefail
 
 [ "$#" -ge 1 ] || {
@@ -35,16 +36,28 @@ awk '
   }
   BEGIN {
     num = "[0-9]+\\.[0-9]+"
-    phase = "\\{\"name\":\"[a-z-]+\",\"seconds\":" num ",\"count\":[0-9]+\\}"
-    spawn = "\\{\"program\":\"[a-z]+\",\"spawns\":[0-9]+,\"seconds\":" num "\\}"
+    phase = "\\{\"name\":\"[a-z-]+\",\"seconds\":" num ",\"count\":[1-9][0-9]*\\}"
+    spawn = "\\{\"program\":\"[a-z]+\",\"spawns\":[1-9][0-9]*,\"seconds\":" num "\\}"
     shape = "^\\{\"schema_version\":1,\"command\":\"generate\",\"total_seconds\":" num \
       ",\"phases\":\\[(" phase "(," phase ")*)?\\],\"subprocesses\":\\[(" spawn "(," spawn ")*)?\\]\\}$"
   }
   FNR == 1 { runs++ }
-  FNR > 1 || $0 !~ shape {
-    printf "profile-summary: %s is no crozier generate profile (schema_version 1, one line); pass only the files CROZIER_PROFILE wrote for crozier generate\n", FILENAME > "/dev/stderr"
+  function refuse(why) {
+    printf "profile-summary: %s is no crozier generate profile (%s); pass only the files CROZIER_PROFILE wrote for crozier generate\n", FILENAME, why > "/dev/stderr"
     bad = 1
     exit 1
+  }
+  FNR > 1 { refuse("more than one line") }
+  $0 !~ shape { refuse("not the schema_version 1 shape") }
+  {
+    split("", named)
+    rest = $0
+    while (match(rest, /"(name|program)":"[a-z-]+"/)) {
+      key = substr(rest, RSTART, RLENGTH)
+      rest = substr(rest, RSTART + RLENGTH)
+      if (key in named) refuse("names " key " twice")
+      named[key] = 1
+    }
   }
   {
     match($0, /"total_seconds":[0-9.]+/)

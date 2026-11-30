@@ -32,7 +32,7 @@ native() {
 work=$(mktemp -d 2>/dev/null) || work=$(mktemp -d -t crozier-profile-runtime) ||
   die "cannot create a temporary directory; free space in \$TMPDIR (or point TMPDIR at a writable directory) and rerun"
 # Removed on any failure; kept, for the profiles, once the table is printed.
-trap 'rm -rf "$work"' EXIT
+trap 'rm -rf "$work" || echo "profile-runtime: could not remove $work; delete it by hand" >&2' EXIT
 profiles=$work/profiles
 mkdir "$profiles" || die "cannot create $profiles; free space in \$TMPDIR and rerun"
 
@@ -64,6 +64,7 @@ files=("$profiles"/crozier-profile-*.json)
 [ "${#files[@]}" -eq "$repeat" ] ||
   die "crozier wrote ${#files[@]} profiles over $repeat runs; point CROZIER_BIN at a crozier that writes CROZIER_PROFILE profiles, or unset it to build this tree's"
 "$here/profile-summary.sh" "${files[@]}"
-rm -f "$work/run.log" "$work/build.log"
 trap - EXIT
+rm -f "$work/run.log" "$work/build.log" ||
+  echo "profile-runtime: could not remove the run logs in $work; the profiles are unaffected" >&2
 echo "profiles: $(native "$profiles")"

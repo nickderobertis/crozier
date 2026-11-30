@@ -29,7 +29,7 @@ pub const LINE_LENGTH: usize = 120;
 /// source through stdin so nothing touches disk.
 pub fn format_source(file: &str, source: &str, width: usize) -> Result<String> {
     let _format = crate::profile::phase(crate::profile::Phase::Format);
-    let _ruff = crate::profile::spawn(crate::profile::Program::Ruff);
+    let mut ruff = crate::profile::spawn(crate::profile::Program::Ruff);
     let mut child = Command::new("ruff")
         .arg("format")
         .arg("--line-length")
@@ -55,6 +55,7 @@ pub fn format_source(file: &str, source: &str, width: usize) -> Result<String> {
                 _ => format!("could not run `ruff`: {source}"),
             },
         })?;
+    ruff.started();
 
     child
         .stdin

@@ -4245,7 +4245,7 @@ fn dedent(lines: &[&str]) -> Option<String> {
 ///
 /// When `ruff` cannot be run, or rejects the input.
 pub fn ruff_isort(source: &str) -> Result<String, String> {
-    let _ruff = crate::profile::spawn(crate::profile::Program::Ruff);
+    let mut ruff = crate::profile::spawn(crate::profile::Program::Ruff);
     let mut child = Command::new("ruff")
         .args([
             "check",
@@ -4261,6 +4261,7 @@ pub fn ruff_isort(source: &str) -> Result<String, String> {
         .stderr(Stdio::piped())
         .spawn()
         .map_err(|error| format!("could not run ruff (see docs/matching.md): {error}"))?;
+    ruff.started();
     child
         .stdin
         .take()

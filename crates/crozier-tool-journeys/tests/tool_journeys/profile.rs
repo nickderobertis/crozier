@@ -855,20 +855,6 @@ fn just(args: &[&str], bin: &Path) -> Output {
         .expect("just on PATH; `just bootstrap` needs it")
 }
 
-/// `tools/profile-runtime/profile-summary.sh` over `files`, run as the recipe runs it:
-/// by its shebang, or on Windows by the Git Bash `sh` the lanes' `just` uses.
-fn summary(files: &[PathBuf]) -> Output {
-    let script = repo_root().join("tools/profile-runtime/profile-summary.sh");
-    let mut command = if cfg!(windows) {
-        let mut sh = std::process::Command::new(on_path("sh"));
-        sh.arg(&script);
-        sh
-    } else {
-        std::process::Command::new(&script)
-    };
-    command.args(files).output().expect("the summary runs")
-}
-
 /// Hold the table in `stdout` (header, phase rows, total, `ruff` line) to the
 /// statistics recomputed here from `found`.
 fn assert_table_states(stdout: &str, found: &[Profile]) {
@@ -999,9 +985,29 @@ fn the_profile_runtime_recipe_builds_the_release_crozier_without_crozier_bin() {
 }
 
 #[test]
-fn the_profile_runtime_recipe_refuses_what_it_cannot_run() {
+fn the_profile_runtime_recipe_refuses_what_it_cannot_run_and_leaves_nothing_behind() {
     let bin = crozier_bin();
     let spec = format!("{FIXTURE}/openapi.yml");
+    let root = tempfile::tempdir().unwrap();
+    // The recipe's temporary directories land here, so a failure that left one
+    // behind is seen. Forward slashes, which Git Bash's mktemp also reads.
+    let tmp = root.path().join("tmp");
+    std::fs::create_dir(&tmp).unwrap();
+    let run = |args: &[&str], bin: &Path, extra: &[(&str, &std::ffi::OsStr)]| {
+        let mut command = std::process::Command::new("just");
+        command
+            .current_dir(repo_root())
+            .args(args)
+            .env("CROZIER_BIN", bin)
+            .env("TMPDIR", tmp.to_string_lossy().replace('\\', "/"))
+            .env_remove("CROZIER_PROFILE");
+        for (name, value) in extra {
+            command.env(name, value);
+        }
+        command
+            .output()
+            .expect("just on PATH; `just bootstrap` needs it")
+    };
     let refused = |output: &Output, message: &str| {
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert!(!output.status.success(), "{stderr}");
@@ -1010,25 +1016,33 @@ fn the_profile_runtime_recipe_refuses_what_it_cannot_run() {
             !String::from_utf8_lossy(&output.stdout).contains("profiles: "),
             "a refused run names no profiles"
         );
+        assert_eq!(
+            std::fs::read_dir(&tmp).unwrap().count(),
+            0,
+            "a refused run removes its temporary directory: {stderr}"
+        );
     };
     refused(
-        &just(&["profile-runtime", "no/such/openapi.yml", "3"], &bin),
+        &run(&["profile-runtime", "no/such/openapi.yml", "3"], &bin, &[]),
         "no OpenAPI document at 'no/such/openapi.yml'",
     );
     refused(
-        &just(&["profile-runtime", &spec, "0"], &bin),
+        &run(&["profile-runtime", &spec, "0"], &bin, &[]),
         "repeat must be a positive whole number",
     );
     let nowhere = repo_root().join("no/such/crozier");
     refused(
-        &just(&["profile-runtime", &spec, "3"], &nowhere),
+        &run(&["profile-runtime", &spec, "3"], &nowhere, &[]),
         "CROZIER_BIN names no file",
     );
 
-    let root = tempfile::tempdir().unwrap();
     let broken = root.path().join("broken.yml");
     std::fs::write(&broken, "openapi: 3.0.3\ninfo: [unclosed\n").unwrap();
-    let failed = just(&["profile-runtime", broken.to_str().unwrap(), "3"], &bin);
+    let failed = run(
+        &["profile-runtime", broken.to_str().unwrap(), "3"],
+        &bin,
+        &[],
+    );
     refused(&failed, "run 1 of crozier generate failed");
     let crozier_said = crozier(root.path())
         .args(["generate", "--no-config", "--spec"])
@@ -1037,167 +1051,135 @@ fn the_profile_runtime_recipe_refuses_what_it_cannot_run() {
         .arg(root.path().join("out"))
         .output()
         .unwrap();
+    let said = String::from_utf8_lossy(&crozier_said.stderr).replace('\\', "/");
     assert!(
         String::from_utf8_lossy(&failed.stderr)
-            .contains(String::from_utf8_lossy(&crozier_said.stderr).trim()),
-        "crozier's own message is passed on"
+            .replace('\\', "/")
+            .contains(said.lines().next().unwrap()),
+        "crozier's own message is passed on: {said}"
     );
 
     // A crozier that writes no profile: the wrapper runs the real one without
     // CROZIER_PROFILE.
-    let output = std::process::Command::new("just")
-        .current_dir(repo_root())
-        .args(["profile-runtime", &spec, "2"])
-        .env("CROZIER_BIN", env!("CARGO_BIN_EXE_delay-wrapper"))
-        .env("WRAPPER_REAL", &bin)
-        .env("WRAPPER_UNSET", "CROZIER_PROFILE")
-        .env("WRAPPER_DELAY_MS", "0")
-        .env("WRAPPER_LOG", root.path().join("crozier.log"))
-        .output()
-        .unwrap();
+    let log = root.path().join("crozier.log");
+    let output = run(
+        &["profile-runtime", &spec, "2"],
+        Path::new(env!("CARGO_BIN_EXE_delay-wrapper")),
+        &[
+            ("WRAPPER_REAL", bin.as_os_str()),
+            ("WRAPPER_UNSET", "CROZIER_PROFILE".as_ref()),
+            ("WRAPPER_DELAY_MS", "0".as_ref()),
+            ("WRAPPER_LOG", log.as_os_str()),
+        ],
+    );
     refused(&output, "crozier wrote 0 profiles over 2 runs");
     assert_eq!(
-        std::fs::read_to_string(root.path().join("crozier.log"))
-            .unwrap()
-            .lines()
-            .count(),
+        std::fs::read_to_string(&log).unwrap().lines().count(),
         2,
         "both runs ran"
     );
 }
 
-/// A synthetic `generate` profile line, as crozier writes one.
-fn synthetic(total: &str, phases: &[(&str, &str)], ruff: Option<(u64, &str)>) -> String {
-    let phases: Vec<String> = phases
-        .iter()
-        .map(|(name, seconds)| format!("{{\"name\":\"{name}\",\"seconds\":{seconds},\"count\":1}}"))
-        .collect();
-    let ruff = ruff.map_or(String::new(), |(spawns, seconds)| {
-        format!("{{\"program\":\"ruff\",\"spawns\":{spawns},\"seconds\":{seconds}}}")
-    });
-    format!(
-        "{{\"schema_version\":1,\"command\":\"generate\",\"total_seconds\":{total},\"phases\":[{}],\"subprocesses\":[{ruff}]}}\n",
-        phases.join(",")
-    )
-}
-
 #[test]
-fn the_profile_summary_takes_even_medians_and_counts_what_a_run_skipped_as_zero() {
+fn every_subcommand_is_filed_under_its_own_name() {
     let root = tempfile::tempdir().unwrap();
-    let a = root.path().join("crozier-profile-1-1.json");
-    let b = root.path().join("crozier-profile-2-2.json");
-    std::fs::write(
-        &a,
-        synthetic(
-            "1.000000000",
-            &[
-                ("settings", "0.100000000"),
-                ("emit", "0.600000000"),
-                ("format", "0.500000000"),
-            ],
-            Some((10, "0.500000000")),
-        ),
-    )
-    .unwrap();
-    // The second run skipped `write`'s counterpart in the first, and started no ruff.
-    std::fs::write(
-        &b,
-        synthetic(
-            "3.000000000",
-            &[
-                ("settings", "0.300000000"),
-                ("emit", "1.200000000"),
-                ("format", "1.000000000"),
-                ("write", "0.400000000"),
-            ],
-            None,
-        ),
-    )
-    .unwrap();
-    let output = summary(&[a.clone(), b.clone()]);
-    let stdout = String::from_utf8_lossy(&output.stdout).into_owned();
-    assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
-    let rows: Vec<Vec<&str>> = stdout
-        .lines()
-        .map(|line| line.split_whitespace().collect())
-        .collect();
-    assert_eq!(rows[1], ["settings", "0.200000", "0.100000", "10.0%"]);
-    assert_eq!(rows[2], ["emit", "0.900000", "0.600000", "45.0%"]);
-    assert_eq!(rows[3], ["format", "0.750000", "0.500000", "37.5%"]);
-    assert_eq!(rows[4], ["write", "0.200000", "0.000000", "10.0%"]);
-    assert_eq!(rows[5], ["total", "2.000000", "1.000000", "100.0%"]);
-    assert_eq!(
-        stdout.lines().nth(6),
-        Some("ruff: 5 spawns per run (median), 50.00 ms per spawn (median)"),
-        "{stdout}"
-    );
-    assert_table_states(&stdout, &profiles(root.path()));
-
-    std::fs::remove_file(&a).unwrap();
-    let alone = summary(&[b]);
-    let stdout = String::from_utf8_lossy(&alone.stdout);
-    assert!(
-        stdout.ends_with("ruff: 0 spawns per run (median), no run started ruff\n"),
-        "{stdout}"
-    );
-}
-
-#[test]
-fn the_profile_summary_refuses_anything_but_a_generate_profile() {
-    let root = tempfile::tempdir().unwrap();
-    let good = root.path().join("good.json");
-    std::fs::write(
-        &good,
-        synthetic("1.0", &[("emit", "0.5")], Some((1, "0.1"))),
-    )
-    .unwrap();
-    for (name, body) in [
+    let python = root.path().join("commented.py");
+    std::fs::write(&python, "x = 1  # a comment\n").unwrap();
+    for (args, command) in [
+        (vec!["init".into()], "init"),
+        (vec!["schema".into()], "schema"),
         (
-            "compare.json",
-            synthetic("1.0", &[], None).replace("\"generate\"", "\"compare\""),
+            vec![OsString::from("internal-strip"), python.clone().into()],
+            "internal-strip",
         ),
-        (
-            "version-2.json",
-            synthetic("1.0", &[], None).replace(":1,", ":2,"),
-        ),
-        (
-            "truncated.json",
-            synthetic("1.0", &[("emit", "0.5")], None)[..60].to_string(),
-        ),
-        (
-            "not-a-number.json",
-            synthetic("1.0", &[("emit", "0.5x")], None),
-        ),
-        ("two-lines.json", synthetic("1.0", &[], None).repeat(2)),
     ] {
-        let bad = root.path().join(name);
-        std::fs::write(&bad, body).unwrap();
-        let output = summary(&[good.clone(), bad.clone()]);
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        assert_eq!(output.status.code(), Some(1), "{name}: {stderr}");
+        let dir = root.path().join(command);
+        let output = crozier(root.path())
+            .args(&args)
+            .env("CROZIER_PROFILE", &dir)
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{command}");
+        let profile = only_profile(&dir);
+        assert_eq!(profile.command, command);
         assert!(
-            stderr.contains(&format!("{} is no crozier generate profile", bad.display()))
-                || stderr.contains(&format!(
-                    "{} is no crozier generate profile",
-                    bad.to_string_lossy().replace('\\', "/")
-                )),
-            "{name}: {stderr}"
-        );
-        assert!(
-            output.stdout.is_empty(),
-            "{name}: no table from a bad profile"
+            profile.phases.is_empty() && profile.spawns.is_empty(),
+            "{profile:?}"
         );
     }
-    let empty = root.path().join("empty.json");
-    std::fs::write(&empty, "").unwrap();
-    let output = summary(&[good, empty]);
+    assert!(
+        root.path().join("crozier.yml").is_file(),
+        "init wrote its config"
+    );
+}
+
+#[test]
+fn a_ruff_that_cannot_start_is_no_spawn_and_one_that_fails_still_is() {
+    let root = tempfile::tempdir().unwrap();
+    let empty = root.path().join("empty-path");
+    std::fs::create_dir(&empty).unwrap();
+    let missing = root.path().join("missing");
+    let output = crozier(root.path())
+        .args(generate_args(&root.path().join("out")))
+        .env("CROZIER_PROFILE", &missing)
+        .env("PATH", &empty)
+        .output()
+        .unwrap();
     assert_eq!(output.status.code(), Some(1));
-    assert!(String::from_utf8_lossy(&output.stderr).contains("an empty file is among the profiles"));
-    let none = summary(&[]);
-    assert_eq!(none.status.code(), Some(1));
-    assert!(String::from_utf8_lossy(&none.stderr).contains("usage: profile-summary.sh"));
+    assert!(String::from_utf8_lossy(&output.stderr).contains("`ruff` was not found on PATH"));
+    let profile = only_profile(&missing);
+    assert!(!profile.spawns.contains_key("ruff"), "{profile:?}");
+    // The format phase was entered once, and stopped at the launch.
+    assert_eq!(profile.phase("format").1, 1, "{profile:?}");
+
+    // The stand-in starts, then cannot run its real program: ruff ran and failed.
+    let failing = root.path().join("failing");
+    let output = crozier(root.path())
+        .args(generate_args(&root.path().join("out")))
+        .env("CROZIER_PROFILE", &failing)
+        .env("PATH", install_wrapper(&root.path().join("bin")))
+        .env("WRAPPER_LOG", root.path().join("ruff.log"))
+        .env("WRAPPER_DELAY_MS", "0")
+        .env("WRAPPER_REAL", root.path().join("no-such-ruff"))
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&output.stderr).contains("ruff exited with"));
+    let profile = only_profile(&failing);
+    assert_eq!(profile.spawns["ruff"].0, 1, "{profile:?}");
+    assert!(!profile.phases.contains_key("write"), "{profile:?}");
+}
+
+#[test]
+fn a_failed_reference_command_keeps_its_phase_and_shell_and_stops_there() {
+    let root = tempfile::tempdir().unwrap();
+    for file in ["openapi.yml", "components.yml"] {
+        std::fs::copy(fixture().join(file), root.path().join(file)).unwrap();
+    }
+    std::fs::write(
+        root.path().join("crozier.yml"),
+        "spec: ./openapi.yml\ngenerators:\n  python:\n    output: ./sdk\n",
+    )
+    .unwrap();
+    let profile_dir = root.path().join("profiles");
+    let output = crozier(root.path())
+        .args(["compare", "--reference-command", "exit 3"])
+        .env("CROZIER_PROFILE", &profile_dir)
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    // A reference that cannot be checked is exit 4, on every platform.
+    assert_eq!(output.status.code(), Some(4), "{stderr}");
+    let profile = only_profile(&profile_dir);
+    assert_eq!(profile.command, "compare");
+    assert!(!profile.phases.contains_key("generate"), "{profile:?}");
+    assert!(!profile.phases.contains_key("parity"), "{profile:?}");
+    if cfg!(windows) {
+        // No `sh` there (src/cli.rs): the reference never ran.
+        assert!(!profile.phases.contains_key("reference"), "{profile:?}");
+        return;
+    }
+    assert_eq!(profile.phase("reference").1, 1, "{profile:?}");
+    assert_eq!(profile.spawns["sh"].0, 1, "{profile:?}");
+    assert!(profile.spawns["sh"].1 <= profile.seconds("reference"));
 }

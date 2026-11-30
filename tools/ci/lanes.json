@@ -489,6 +489,11 @@
       "macos",
       "windows"
     ],
+    "profile-runtime:test": [
+      "linux",
+      "macos",
+      "windows"
+    ],
     "corpus-offline-tools:test": [
       "linux"
     ],

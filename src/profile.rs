@@ -299,26 +299,40 @@ impl Drop for PhaseTimer {
     }
 }
 
-/// One running child of a program; counted, with its time, when it drops.
+/// One child of a program, timed from just before its launch until the guard
+/// drops. It is counted only once [`SpawnTimer::started`] says the process
+/// started, so a program that could not be launched is never a spawn.
 #[must_use = "a spawn is timed until the guard drops"]
 #[derive(Debug)]
 pub struct SpawnTimer {
     program: Program,
-    started: Option<Instant>,
+    clock: Option<Instant>,
+    started: bool,
 }
 
-/// Count one start of `program`, timed until the guard drops.
+/// Time one launch of `program`; call [`SpawnTimer::started`] once it runs.
 pub fn spawn(program: Program) -> SpawnTimer {
     SpawnTimer {
         program,
-        started: recorder().map(|_| Instant::now()),
+        clock: recorder().map(|_| Instant::now()),
+        started: false,
+    }
+}
+
+impl SpawnTimer {
+    /// The process started, so it counts as a spawn when the guard drops.
+    pub fn started(&mut self) {
+        self.started = true;
     }
 }
 
 impl Drop for SpawnTimer {
     fn drop(&mut self) {
-        if let (Some(recorder), Some(started)) = (recorder(), self.started) {
-            recorder.spawned(self.program, started.elapsed());
+        if !self.started {
+            return;
+        }
+        if let (Some(recorder), Some(clock)) = (recorder(), self.clock) {
+            recorder.spawned(self.program, clock.elapsed());
         }
     }
 }

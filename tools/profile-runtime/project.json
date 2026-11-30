@@ -4,14 +4,29 @@
   "projectType": "application",
   "tags": [
     "type:tooling",
-    "lang:bash"
+    "lang:bash",
+    "lang:javascript"
   ],
   "targets": {
+    "test": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node --test tools/profile-runtime/profile-summary.test.mjs"
+      },
+      "cache": true,
+      "inputs": [
+        "default"
+      ],
+      "metadata": {
+        "description": "The summary's statistics and refusals over synthetic profiles, offline. The recipe's journeys over a built crozier are crozier-tool-journeys', which reads these scripts through toolJourneyReads (nx.json)."
+      }
+    },
     "lint": {
       "executor": "nx:run-commands",
       "options": {
         "commands": [
           "shellcheck tools/profile-runtime/profile-runtime.sh tools/profile-runtime/profile-summary.sh",
+          "node --check tools/profile-runtime/profile-summary.test.mjs",
           "node scripts/check-project-boundaries.mjs profile-runtime"
         ],
         "parallel": false
@@ -20,10 +35,7 @@
       "inputs": [
         "default",
         "boundaries"
-      ],
-      "metadata": {
-        "description": "Its journeys are crozier-tool-journeys', which read these scripts through toolJourneyReads (nx.json) and drive them on every platform."
-      }
+      ]
     }
   }
 }
