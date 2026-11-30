@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { LANES } from "../ci-profile.mjs";
+import { NX_STATUSES } from "../parse.mjs";
 
 const CLI = fileURLToPath(new URL("../ci-profile.mjs", import.meta.url));
 const FIXTURES = fileURLToPath(new URL("./fixtures/", import.meta.url));
@@ -675,4 +676,44 @@ test("--help prints the usage on stdout, and an option given twice is refused", 
   assert.equal(twice.status, 2);
   assert.equal(twice.stdout, "");
   assert.match(twice.stderr, /^ci-profile: run does not take '--format' twice\nci-profile: usage:/);
+});
+
+test("a rerun's jobs from earlier attempts read as their lanes, and a job that never started fetches no log", POSIX, (t) => {
+  const root = mkdtempSync(join(tmpdir(), "ci-profile-attempts-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  // Attempt 2 reran the test lanes only: lint stays on attempt 1, and test-macos was skipped.
+  const jobs = JSON.parse(readFileSync(join(RUN_DIR, "jobs.json"), "utf8"));
+  const edited = jobs.jobs.map((j) => {
+    if (j.name === "lint") return { ...j, run_attempt: 1 };
+    if (j.name === "test-macos") return { ...j, conclusion: "skipped", started_at: j.created_at, completed_at: j.created_at, steps: [] };
+    return j;
+  });
+  writeFileSync(join(root, "jobs.json"), JSON.stringify({ ...jobs, jobs: edited }));
+  const answers = recordedRun();
+  answers.runs[RUN].jobs = join(root, "jobs.json");
+  const r = replay(t, answers);
+  const report = json(r.run(["run", RUN]));
+  assert.deepEqual(report.lanes.map((l) => l.job), LANES);
+  assert.equal(lane(report, "lint").targets.length, 151);
+  assert.deepEqual(lane(report, "test-macos"), { job: "test-macos", os: "macos", seconds: 0, steps: [], targets: [], cases: [], missing: [`per-case seconds: run ${RUN} kept no test-timings-test-macos artifact`] });
+  assert.ok(!r.fetches().some((c) => c.at(-1).endsWith(`/jobs/${JOB_IDS["test-macos"]}/logs`)), "no log read for a job that never ran");
+  // A job from an attempt the run has not reached is not this run's.
+  rmSync(r.cache, { recursive: true, force: true });
+  writeFileSync(join(root, "jobs.json"), JSON.stringify({ ...jobs, jobs: jobs.jobs.map((j) => (j.name === "lint" ? { ...j, run_attempt: 3 } : j)) }));
+  const ahead = r.run(["run", RUN]);
+  assert.equal(ahead.status, 1);
+  assert.match(ahead.stderr, /a job of attempt 3 in a run of 2/);
+});
+
+test("a gate status Nx does not report is refused, and the statuses are Nx's own", (t) => {
+  const root = mkdtempSync(join(tmpdir(), "ci-profile-status-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  writeFileSync(join(root, "gate-1.log"), readFileSync(CI_GATE_LOG, "utf8").replace("gate: task ci:test: 51.489s (success)", "gate: task ci:test: 51.489s (cached-somewhere)"));
+  const read = spawnSync(process.execPath, [CLI, "local", join(root, "gate-1.log")], { encoding: "utf8" });
+  assert.equal(read.status, 1);
+  assert.match(read.stderr, /gate-1\.log is not a log this reader knows: 'cached-somewhere' \(for ci:test\) is not a status Nx reports a task with/);
+  // The pinned Nx's own declaration of the statuses its profile records.
+  const declared = readFileSync(join(ROOT, "node_modules/nx/dist/src/tasks-runner/tasks-runner.d.ts"), "utf8");
+  const union = /export type TaskStatus = ([^;]+);/.exec(declared)[1];
+  assert.deepEqual([...union.matchAll(/'([^']+)'/g)].map((m) => m[1]).sort(), [...NX_STATUSES].sort());
 });

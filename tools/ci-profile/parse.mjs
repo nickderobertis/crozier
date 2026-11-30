@@ -18,13 +18,19 @@ function duration(text) {
 }
 
 const GATE_TASK = /^gate: task (\S+): (\d+(?:\.\d+)?)s \(([^)]+)\)$/;
+// Nx's TaskStatus (nx/dist/src/tasks-runner/tasks-runner.d.ts, held to it by the tests); the
+// gate prints it as Nx's profile records it. The cache statuses are results Nx replayed.
+export const NX_STATUSES = Object.freeze(["success", "failure", "skipped", "stopped", "local-cache-kept-existing", "local-cache", "remote-cache"]);
+const REPLAYED = new Set(["local-cache-kept-existing", "local-cache", "remote-cache"]);
 
 /** The gate's `gate: task <target>: <seconds>s (<status>)` lines, in order. */
 export function gateTasks(log) {
   const tasks = [];
   for (const raw of log.split("\n")) {
     const m = GATE_TASK.exec(clean(raw));
-    if (m) tasks.push({ target: m[1], seconds: duration(m[2]), status: m[3], cached: m[3].includes("cache") });
+    if (!m) continue;
+    if (!NX_STATUSES.includes(m[3])) throw new Error(`'${m[3]}' (for ${m[1]}) is not a status Nx reports a task with`);
+    tasks.push({ target: m[1], seconds: duration(m[2]), status: m[3], cached: REPLAYED.has(m[3]) });
   }
   return tasks;
 }

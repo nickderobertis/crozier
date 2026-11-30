@@ -442,6 +442,29 @@ test("the gate's log is what ci-profile reads: each target's seconds and every c
   assert.deepEqual(lane.missing, []);
 });
 
+test("a pytest the gate runs prints every case's seconds, which ci-profile reads and reconciles", (t) => {
+  const root = scratchWorkspace(t);
+  // pytest from this repository's own locked workspace, run where the target runs.
+  const pytest = `uv run --locked --all-packages --project ${JSON.stringify(REPO)} pytest -p no:cacheprovider a/cases_test.py`;
+  write(root, {
+    "a/cases_test.py": "import pytest\n\ndef test_passes():\n    pass\n\n@pytest.mark.parametrize('n', [1, 2])\ndef test_each(n):\n    assert n\n\n@pytest.mark.skip(reason='kept for the count')\ndef test_skipped():\n    pass\n",
+    "a/project.json": JSON.stringify({ name: "a", tags: ["type:tooling"], targets: { test: { command: pytest } } }),
+  });
+  commitChange(root, "a/src.txt", "a changed\n");
+
+  const run = just(root, ["check"], { NX_BASE: undefined, PYTEST_ADDOPTS: undefined });
+  assert.equal(run.status, 0, run.output);
+  const log = /output in (.+gate-\d+\.log)\)/.exec(run.stdout)?.[1];
+  assert.ok(log, run.output);
+  const read = spawnSync(process.execPath, [join(REPO, "tools/ci-profile/ci-profile.mjs"), "local", log], { encoding: "utf8" });
+
+  assert.equal(read.status, 0, read.stderr);
+  const lane = JSON.parse(read.stdout).lanes[0];
+  assert.deepEqual(lane.cases.map((c) => c.case).sort(), ["a/cases_test.py::test_each[1]", "a/cases_test.py::test_each[2]", "a/cases_test.py::test_passes", "a/cases_test.py::test_skipped"]);
+  assert.ok(lane.cases.every((c) => c.target === "a:test" && c.seconds >= 0), read.stdout);
+  assert.deepEqual(lane.missing, []);
+});
+
 // A rustup that records each call, and whether a target had already run by then.
 function standInRustup(root, { fail = false } = {}) {
   const bin = join(root, "stand-in-bin");

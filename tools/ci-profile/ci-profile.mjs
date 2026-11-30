@@ -116,6 +116,7 @@ function readRun(runId, dir) {
   // A rerun of some jobs leaves the others on their earlier attempt: validate each attempt's jobs as that attempt.
   try {
     const attempts = new Set(jobs.map((j) => j?.run_attempt));
+    for (const attempt of attempts) if (!(attempt <= run.run_attempt)) throw new Error(`a job of attempt ${attempt} in a run of ${run.run_attempt}`);
     for (const attempt of attempts) validateAttempt({ run: { ...run, run_attempt: attempt }, jobs: jobs.filter((j) => j?.run_attempt === attempt) });
     for (const job of jobs) if (!spanOk(job) || !Array.isArray(job.steps) || !job.steps.every(stepOk) || !labelsOk(job)) throw new Error(`job ${job.id} has a span, steps or labels that are not GitHub's`);
   } catch (error) {
@@ -154,6 +155,15 @@ const osOf = (job) => {
   return /windows/i.test(label) ? "windows" : /macos/i.test(label) ? "macos" : "linux";
 };
 
+/** A log's gate lines, or a refusal naming the log a line in it does not read as. */
+function tasksOf(text, path) {
+  try {
+    return gateTasks(text);
+  } catch (error) {
+    throw new Refusal(`${path} is not a log this reader knows: ${error.message}`, "read it by hand, or report the line if Nx or the gate changed what it prints");
+  }
+}
+
 /** Every gate-*.log under a directory, in name order. */
 function gateLogs(dir) {
   return readdirSync(dir, { recursive: true })
@@ -169,12 +179,17 @@ function laneCases(logs) {
   const missing = [];
   for (const path of logs) {
     const text = readFileSync(path, "utf8");
-    const tasks = gateTasks(text);
+    const tasks = tasksOf(text, path);
     if (tasks.length === 0) {
       missing.push(`${basename(path)}: no gate: task lines, so its per-case seconds are unattributed (the gate did not finish)`);
       continue;
     }
-    const parsed = parseGateLog(text, tasks.map((t) => t.target));
+    let parsed;
+    try {
+      parsed = parseGateLog(text, tasks.map((t) => t.target));
+    } catch (error) {
+      throw new Refusal(`${path} is not a log this reader knows: ${error.message}`, "read it by hand, or report the line if a runner changed what it prints");
+    }
     missing.push(...reconcile(parsed));
     for (const c of parsed.cases) {
       const key = `${c.target}\u0000${c.case}`;
@@ -192,8 +207,9 @@ const round = (n) => Math.round(n * 1000) / 1000;
 function runLane(runId, job, dir, artifacts) {
   const steps = job.steps.map((s) => ({ name: s.name, seconds: jobSeconds(s.started_at, s.completed_at) }));
   const ran = job.steps.some((s) => s.started_at);
-  const log = ran ? fetched(join(dir, `job-${job.id}.log`), () => readText("gh", ["api", "--allow-escape-sequences", `repos/${REPOSITORY}/actions/jobs/${job.id}/logs`])) : "";
-  const targets = mergeTargets(gateTasks(log)).sort(bySeconds);
+  const logPath = join(dir, `job-${job.id}.log`);
+  const log = ran ? fetched(logPath, () => readText("gh", ["api", "--allow-escape-sequences", `repos/${REPOSITORY}/actions/jobs/${job.id}/logs`])) : "";
+  const targets = mergeTargets(tasksOf(log, logPath)).sort(bySeconds);
   const missing = [];
   let cases = [];
   if (TEST_LANES.has(job.name)) {
@@ -278,7 +294,7 @@ export function readLocalReport(logs) {
   for (const log of logs) if (!existsSync(log) || !statSync(log).isFile()) throw new Refusal(`no gate log at ${log}`, "name a .nx/logs/gate-<pid>.log file", 2);
   const steps = logs.map((log) => ({ name: basename(log, ".log"), seconds: profileSeconds(log) }));
   const read = laneCases(logs);
-  const targets = mergeTargets(logs.flatMap((log) => gateTasks(readFileSync(log, "utf8")))).sort(bySeconds);
+  const targets = mergeTargets(logs.flatMap((log) => tasksOf(readFileSync(log, "utf8"), log))).sort(bySeconds);
   const head = spawnSync("git", ["rev-parse", "HEAD"], { cwd: ROOT, encoding: "utf8" });
   const platform = { win32: "windows", darwin: "macos" }[process.platform] ?? "linux";
   const total = steps.every((s) => s.seconds !== null) ? round(steps.reduce((sum, s) => sum + s.seconds, 0)) : null;
