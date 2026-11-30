@@ -1,6 +1,6 @@
-fern_cli_version = "5.216.0"
-fern_python_sdk_version = "5.42.0"
-digest = "64d9e90f299dfaa799663d0a33ac642f4600a2d8c7b04f3480fdfaa41ac443a3"
+fern_cli_version = "5.230.4"
+fern_python_sdk_version = "5.42.5"
+digest = "474948318c157c740ea98ecf06c7c614e98b06b94cce531f1cde753d30f7a4ab"
 
 [[covers]]
 key = "allof-child-of-cyclic-base-imports-base-deferred"

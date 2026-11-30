@@ -1,6 +1,6 @@
-fern_cli_version = "5.216.0"
-fern_python_sdk_version = "5.42.0"
-digest = "f3447077c5e2876ffb6af3546d1402c57a99132140326d0256f3a9ad8f2eec48"
+fern_cli_version = "5.230.4"
+fern_python_sdk_version = "5.42.5"
+digest = "b293a844d487e71a59606bf9e20843bf84b534d352b54259c8a792040b9a9be0"
 
 [[covers]]
 key = "operation-group-types-beside-child-group"

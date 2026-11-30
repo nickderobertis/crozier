@@ -1,6 +1,6 @@
-fern_cli_version = "5.216.0"
-fern_python_sdk_version = "5.42.0"
-digest = "c1eb1bc46289b9884f1f05d692aa55e5d931c467568233595015a8b80e52619d"
+fern_cli_version = "5.230.4"
+fern_python_sdk_version = "5.42.5"
+digest = "2442ea5401f59f9a454a1cc625b093e7f23bca560c926573db06bb8f46677bc1"
 
 [[covers]]
 key = "fern-streaming-format-over-json"

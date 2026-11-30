@@ -1,6 +1,6 @@
-fern_cli_version = "5.216.0"
-fern_python_sdk_version = "5.42.0"
-digest = "6dcf9d390d9ece028183f161f66af0dc99665d3c8ef29a8ae5266a97f6924fcc"
+fern_cli_version = "5.230.4"
+fern_python_sdk_version = "5.42.5"
+digest = "f11d2447bd8d4ce94d0b1ce58c91fce7543695bbbcc83392ae5cd45cd58d64bb"
 
 [[covers]]
 key = "operation-id-all-caps-tag-split-prefix"

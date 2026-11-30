@@ -1,6 +1,6 @@
-fern_cli_version = "5.216.0"
-fern_python_sdk_version = "5.42.0"
-digest = "32529062d1ff4d5203cef91e4341f65eba8db14172f8743c58de75ca32533a6f"
+fern_cli_version = "5.230.4"
+fern_python_sdk_version = "5.42.5"
+digest = "e7c02cdda58bf4dc33795ac13f2f0da7aff57a42781541f343ab8c77243d8b17"
 
 [[covers]]
 key = "example-nested-array-two-items"

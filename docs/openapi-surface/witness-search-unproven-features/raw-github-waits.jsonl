@@ -188,3 +188,4 @@
 {"at": "2026-10-21T16:50:54.554+00:00", "cause": "spacing", "duration_s": 1.947, "key": "schema-example-object-on-map", "subject": "TenforwardAB/go53:LICENSE"}
 {"at": "2026-10-21T16:50:56.904+00:00", "cause": "spacing", "duration_s": 1.573, "key": "schema-example-object-on-map", "subject": "formbricks/formbricks:docs/api-v2-reference/openapi.yml"}
 {"at": "2026-10-21T16:50:59.281+00:00", "cause": "spacing", "duration_s": 1.884, "key": "schema-example-object-on-map", "subject": "formbricks/formbricks:LICENSE"}
+{"at": "2026-11-30T07:04:04.869+00:00", "cause": "spacing", "duration_s": 1.986, "key": "schema-example-null", "subject": "bytedance/SandboxFusion:LICENSE"}

@@ -1,6 +1,6 @@
-fern_cli_version = "5.216.0"
-fern_python_sdk_version = "5.42.0"
-digest = "a636fbf518e7768d1d90d3691f6a38ea398cfbfc4bf0cc4c0b3b7c955540e134"
+fern_cli_version = "5.230.4"
+fern_python_sdk_version = "5.42.5"
+digest = "49af220f6c64a2dcef70b61d2e6e9145cfb0ffff0b3a54c2369324588ed957f7"
 
 [[covers]]
 key = "binary-download-with-body-has-no-example"

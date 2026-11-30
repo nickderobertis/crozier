@@ -1,6 +1,6 @@
-fern_cli_version = "5.216.0"
-fern_python_sdk_version = "5.42.0"
-digest = "29fe5097e0aa7b5de80776d229d06d4e0aec819aba065691cb130c9459322b1d"
+fern_cli_version = "5.230.4"
+fern_python_sdk_version = "5.42.5"
+digest = "aa08ba36a012d801782d59725fd9d073b959039c186a630075e715f2062dec6b"
 
 [[covers]]
 key = "multipart-part-encoding-charset-tuple"

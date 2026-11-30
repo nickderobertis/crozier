@@ -1,6 +1,6 @@
-fern_cli_version = "5.216.0"
-fern_python_sdk_version = "5.42.0"
-digest = "5c6ab156cba8c94c39f974217eefb251798a6d58f808ff1d066ea079c51cd7b9"
+fern_cli_version = "5.230.4"
+fern_python_sdk_version = "5.42.5"
+digest = "e33c3c03397067b47287f77eff40e291cb34539ec3478db786ec3cb586559bd8"
 
 [[covers]]
 key = "ref-pointer-undeclared-component-head"

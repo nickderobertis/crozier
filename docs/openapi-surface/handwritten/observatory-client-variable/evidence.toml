@@ -1,6 +1,6 @@
-fern_cli_version = "5.216.0"
-fern_python_sdk_version = "5.42.0"
-digest = "e6fbf39f60d16c35543a8fef89b3ba0f3135274591025c7281a2637586254329"
+fern_cli_version = "5.230.4"
+fern_python_sdk_version = "5.42.5"
+digest = "327ba1f036fff1902b420e220ee236d2a547435acc3ab3eba8989b78f8a25b99"
 
 [[covers]]
 key = "sdk-variables-extension"

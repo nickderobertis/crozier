@@ -1,6 +1,6 @@
-fern_cli_version = "5.216.0"
-fern_python_sdk_version = "5.42.0"
-digest = "33940a6a02a0c1b1168d218ae97f333c83226a3d6caab6a0abe36e5ea9741a2e"
+fern_cli_version = "5.230.4"
+fern_python_sdk_version = "5.42.5"
+digest = "aed3b0e9dba6da84991453a948f9e1061f172756b448b6677020cfc0d01dc2df"
 
 [[covers]]
 key = "fern-streaming-condition-union-body"

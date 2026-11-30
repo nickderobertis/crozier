@@ -1,6 +1,6 @@
-fern_cli_version = "5.216.0"
-fern_python_sdk_version = "5.42.0"
-digest = "d33cb599a150484b320bf1e474702d28bf6efbdeec97af484878dc88a5d8618f"
+fern_cli_version = "5.230.4"
+fern_python_sdk_version = "5.42.5"
+digest = "8cdac7525f8dc1f2f6dde04b870509279e5e49e0279499f79c3d5bb5e05cc7ef"
 
 [[covers]]
 key = "media-type-multipart"

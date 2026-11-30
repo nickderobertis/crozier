@@ -2,12 +2,12 @@
 
 Source: [the independently authored document](../../../openapi-surface/handwritten/multipart-json-module/openapi.yml).
 
-Fern CLI 5.216.0 and `fernapi/fern-python-sdk` 5.42.0 generated this complete
+Fern CLI 5.230.4 and `fernapi/fern-python-sdk` 5.42.5 generated this complete
 comment-stripped packaged preview tree. Settings: organization/package `fern`,
 project `default_package_name`, no audience filter and `enum_type` unset
 (crozier `--enum-type literals`). No generated file has been edited.
 
-Canonical tree SHA-256: `62b49fac492f688e0eb33066ad4362a6190ed15de73a5777fbfead4b9cdfdfc0`.
+Canonical tree SHA-256: `bacce336d265fdd57a85e9260c271a6edec58c1b54d121dae48f464eb43b6fd8`.
 
 The real-binary parity test validates the digest and compares the complete
 output bidirectionally through `src/parity.rs`. Its only scenario departure

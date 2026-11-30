@@ -1,6 +1,6 @@
-fern_cli_version = "5.216.0"
-fern_python_sdk_version = "5.42.0"
-digest = "0ef8334cd270704d7c195295d1489db046d7f6801623c851f87e56e0b082ca7b"
+fern_cli_version = "5.230.4"
+fern_python_sdk_version = "5.42.5"
+digest = "1afda9951806bb8cce1cc16f8d6840629867f99d4a584fad0b86bd9fbc58be21"
 
 [[covers]]
 key = "combo-body-property-named-as-header-param"

@@ -1,6 +1,6 @@
-fern_cli_version = "5.216.0"
-fern_python_sdk_version = "5.42.0"
-digest = "ed72207a15eb0421ad2fa7e5f85f800dd66e9a790c807c05b314bda6b6a7b472"
+fern_cli_version = "5.230.4"
+fern_python_sdk_version = "5.42.5"
+digest = "aaa87bc03a2ef80ca9de3f2202e37d1b0c1cc9524ab6f50731b8622880671e0e"
 
 [[covers]]
 key = "integer-example-beyond-double-precision"

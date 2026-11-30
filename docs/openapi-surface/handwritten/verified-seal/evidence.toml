@@ -1,6 +1,6 @@
-fern_cli_version = "5.216.0"
-fern_python_sdk_version = "5.42.0"
-digest = "1f37a33fd373d4cd33cf061bb31ccaf1a4044d7c03942dd26ed0592e19ee6085"
+fern_cli_version = "5.230.4"
+fern_python_sdk_version = "5.42.5"
+digest = "731696bbe17553fd4bbd42498867d5c313f1083dd1a44edebfcb22bb2ea1c57f"
 
 [[covers]]
 key = "literal-type-extension-ignored"

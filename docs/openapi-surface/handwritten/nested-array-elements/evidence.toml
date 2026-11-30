@@ -1,6 +1,6 @@
-fern_cli_version = "5.216.0"
-fern_python_sdk_version = "5.42.0"
-digest = "c2dd2097e4592ae184d3fe5cbbb690c98c63cbeb95b3bfbd228d0910ca24e54d"
+fern_cli_version = "5.230.4"
+fern_python_sdk_version = "5.42.5"
+digest = "01547b76b7492cf4dc6d587d4361e6bf417a2b298a8658aece05f7e099e1a763"
 
 [[covers]]
 key = "array-item-empty-object"

@@ -1,6 +1,6 @@
-fern_cli_version = "5.216.0"
-fern_python_sdk_version = "5.42.0"
-digest = "0bd685fd51945476b77967b116d069cbfa73b46fae3af388244289e8c98edcc4"
+fern_cli_version = "5.230.4"
+fern_python_sdk_version = "5.42.5"
+digest = "35d43efb955cc3f09fe5ff1276a2438364fc5898576c17e42fb0fcc70c9890c2"
 
 [[covers]]
 key = "oneof-array-variant-inline-const-item"

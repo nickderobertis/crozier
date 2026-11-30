@@ -1,6 +1,6 @@
-fern_cli_version = "5.216.0"
-fern_python_sdk_version = "5.42.0"
-digest = "ca59104f74608a31719b69f6551a5d66a3c34d6be2e16f2b0c3607d535810b14"
+fern_cli_version = "5.230.4"
+fern_python_sdk_version = "5.42.5"
+digest = "37840fa753b09bf08e5852b2e81c85d76803f77173bff15852bb6e797783e2da"
 
 [[covers]]
 key = "additional-properties-schema"

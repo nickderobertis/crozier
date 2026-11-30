@@ -1,6 +1,6 @@
-fern_cli_version = "5.216.0"
-fern_python_sdk_version = "5.42.0"
-digest = "f2eaed05a92cd4590168d3cc35a2716bd476bdfad94e8e1cf9812860a3d5f40e"
+fern_cli_version = "5.230.4"
+fern_python_sdk_version = "5.42.5"
+digest = "02cdd26120832232999dde5af6642fa658e8aeaf9aac00c991da9329b32371d0"
 
 [[covers]]
 key = "http-mutual"

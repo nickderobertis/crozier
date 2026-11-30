@@ -240,8 +240,6 @@ if typing.TYPE_CHECKING:
     from .open_api_expectation_spec_url_or_payload import OpenApiExpectationSpecUrlOrPayload
     from .open_api_expectations import OpenApiExpectations
     from .ports import Ports
-    from .positive_integer import PositiveInteger
-    from .positive_integer_default0 import PositiveIntegerDefault0
     from .preemption_status import PreemptionStatus
     from .preemption_status_mode import PreemptionStatusMode
     from .preemption_status_state import PreemptionStatusState
@@ -256,17 +254,9 @@ if typing.TYPE_CHECKING:
     from .response_modifier_cookies import ResponseModifierCookies
     from .response_modifier_headers import ResponseModifierHeaders
     from .scenario_error import ScenarioError
-    from .schema import Schema
-    from .schema_additional_items import SchemaAdditionalItems
-    from .schema_additional_properties import SchemaAdditionalProperties
-    from .schema_array import SchemaArray
-    from .schema_dependencies_value import SchemaDependenciesValue
-    from .schema_items import SchemaItems
-    from .schema_type import SchemaType
     from .service_chaos_request import ServiceChaosRequest
     from .service_unavailable_error_body import ServiceUnavailableErrorBody
     from .service_unavailable_error_body_status import ServiceUnavailableErrorBodyStatus
-    from .simple_types import SimpleTypes
     from .slo_objective import SloObjective
     from .slo_objective_comparator import SloObjectiveComparator
     from .slo_objective_result import SloObjectiveResult
@@ -277,7 +267,6 @@ if typing.TYPE_CHECKING:
     from .slo_verdict_result import SloVerdictResult
     from .socket_address import SocketAddress
     from .socket_address_scheme import SocketAddressScheme
-    from .string_array import StringArray
     from .string_or_json_schema import StringOrJsonSchema
     from .string_or_json_schema_not import StringOrJsonSchemaNot
     from .string_or_json_schema_not_parameter_style import StringOrJsonSchemaNotParameterStyle
@@ -498,8 +487,6 @@ _dynamic_imports: typing.Dict[str, str] = {
     "OpenApiExpectationSpecUrlOrPayload": ".open_api_expectation_spec_url_or_payload",
     "OpenApiExpectations": ".open_api_expectations",
     "Ports": ".ports",
-    "PositiveInteger": ".positive_integer",
-    "PositiveIntegerDefault0": ".positive_integer_default0",
     "PreemptionStatus": ".preemption_status",
     "PreemptionStatusMode": ".preemption_status_mode",
     "PreemptionStatusState": ".preemption_status_state",
@@ -514,17 +501,9 @@ _dynamic_imports: typing.Dict[str, str] = {
     "ResponseModifierCookies": ".response_modifier_cookies",
     "ResponseModifierHeaders": ".response_modifier_headers",
     "ScenarioError": ".scenario_error",
-    "Schema": ".schema",
-    "SchemaAdditionalItems": ".schema_additional_items",
-    "SchemaAdditionalProperties": ".schema_additional_properties",
-    "SchemaArray": ".schema_array",
-    "SchemaDependenciesValue": ".schema_dependencies_value",
-    "SchemaItems": ".schema_items",
-    "SchemaType": ".schema_type",
     "ServiceChaosRequest": ".service_chaos_request",
     "ServiceUnavailableErrorBody": ".service_unavailable_error_body",
     "ServiceUnavailableErrorBodyStatus": ".service_unavailable_error_body_status",
-    "SimpleTypes": ".simple_types",
     "SloObjective": ".slo_objective",
     "SloObjectiveComparator": ".slo_objective_comparator",
     "SloObjectiveResult": ".slo_objective_result",
@@ -535,7 +514,6 @@ _dynamic_imports: typing.Dict[str, str] = {
     "SloVerdictResult": ".slo_verdict_result",
     "SocketAddress": ".socket_address",
     "SocketAddressScheme": ".socket_address_scheme",
-    "StringArray": ".string_array",
     "StringOrJsonSchema": ".string_or_json_schema",
     "StringOrJsonSchemaNot": ".string_or_json_schema_not",
     "StringOrJsonSchemaNotParameterStyle": ".string_or_json_schema_not_parameter_style",
@@ -780,8 +758,6 @@ __all__ = [
     "OpenApiExpectationSpecUrlOrPayload",
     "OpenApiExpectations",
     "Ports",
-    "PositiveInteger",
-    "PositiveIntegerDefault0",
     "PreemptionStatus",
     "PreemptionStatusMode",
     "PreemptionStatusState",
@@ -796,17 +772,9 @@ __all__ = [
     "ResponseModifierCookies",
     "ResponseModifierHeaders",
     "ScenarioError",
-    "Schema",
-    "SchemaAdditionalItems",
-    "SchemaAdditionalProperties",
-    "SchemaArray",
-    "SchemaDependenciesValue",
-    "SchemaItems",
-    "SchemaType",
     "ServiceChaosRequest",
     "ServiceUnavailableErrorBody",
     "ServiceUnavailableErrorBodyStatus",
-    "SimpleTypes",
     "SloObjective",
     "SloObjectiveComparator",
     "SloObjectiveResult",
@@ -817,7 +785,6 @@ __all__ = [
     "SloVerdictResult",
     "SocketAddress",
     "SocketAddressScheme",
-    "StringArray",
     "StringOrJsonSchema",
     "StringOrJsonSchemaNot",
     "StringOrJsonSchemaNotParameterStyle",

@@ -1,0 +1,12 @@
+{
+  "cliVersion": "5.230.4",
+  "generatorName": "fernapi/fern-python-sdk",
+  "generatorVersion": "5.42.5",
+  "generatorConfig": {
+    "pydantic_config": {
+      "enum_type": "python_enums"
+    }
+  },
+  "invokedBy": "ci",
+  "ciProvider": "github"
+}

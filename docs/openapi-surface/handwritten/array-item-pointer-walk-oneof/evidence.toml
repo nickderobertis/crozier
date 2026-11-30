@@ -1,6 +1,6 @@
-fern_cli_version = "5.216.0"
-fern_python_sdk_version = "5.42.0"
-digest = "e6b6dce47826420d466084a77d56705a1c0692583fe8b33ccda76ea361e824e8"
+fern_cli_version = "5.230.4"
+fern_python_sdk_version = "5.42.5"
+digest = "ec60c0fa75cc19024a9f66a6ca6b44cc2d3ca71e0a16cfd75e9d4995038169be"
 
 [[covers]]
 key = "array-item-pointer-walk-oneof"

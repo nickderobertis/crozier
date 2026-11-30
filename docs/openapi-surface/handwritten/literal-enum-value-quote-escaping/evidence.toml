@@ -1,6 +1,6 @@
-fern_cli_version = "5.216.0"
-fern_python_sdk_version = "5.42.0"
-digest = "54d47715275984efb0e306daf0cc7703df521be0fe1ad26a65c136839ab35ca4"
+fern_cli_version = "5.230.4"
+fern_python_sdk_version = "5.42.5"
+digest = "4579d69400c7281b76ec0a6f16c500e2cd32150b49f252ea9726224113cde90d"
 
 [[covers]]
 key = "literal-enum-value-quote-escaping"

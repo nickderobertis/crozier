@@ -1,6 +1,6 @@
-fern_cli_version = "5.216.0"
-fern_python_sdk_version = "5.42.0"
-digest = "176e50c12210ed87ac2a7c642e2359e534d50270da780e0094d6570ba40fa93e"
+fern_cli_version = "5.230.4"
+fern_python_sdk_version = "5.42.5"
+digest = "dc2a7ba8a4d56fc7b3e5ee57b4e6a6208e04b2ba575cab15e32a0d2e4ac1c3cc"
 
 [[covers]]
 key = "webhook-inline-json-body-named"

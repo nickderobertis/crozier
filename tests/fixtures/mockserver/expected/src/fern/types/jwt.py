@@ -1,11 +1,9 @@
 
 
-from __future__ import annotations
-
 import typing
 
 import pydantic
-from ..core.pydantic_utilities import IS_PYDANTIC_V2, UniversalBaseModel, update_forward_refs
+from ..core.pydantic_utilities import IS_PYDANTIC_V2, UniversalBaseModel
 from .string_or_json_schema import StringOrJsonSchema
 
 
@@ -41,6 +39,3 @@ class Jwt(UniversalBaseModel):
             frozen = True
             smart_union = True
             extra = pydantic.Extra.allow
-
-
-update_forward_refs(Jwt)

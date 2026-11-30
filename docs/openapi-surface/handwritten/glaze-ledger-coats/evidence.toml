@@ -1,6 +1,6 @@
-fern_cli_version = "5.216.0"
-fern_python_sdk_version = "5.42.0"
-digest = "1ca594309de65f05fd9ee051d49073d6b3af813ca3ec1af86a4fdebede5cca1c"
+fern_cli_version = "5.230.4"
+fern_python_sdk_version = "5.42.5"
+digest = "f670f38532c3c58e60dfa8566d57e3aace7212880ef1b06e325ecb5d290e1b36"
 
 [[covers]]
 key = "annotated-ref-target-inheritance-union"

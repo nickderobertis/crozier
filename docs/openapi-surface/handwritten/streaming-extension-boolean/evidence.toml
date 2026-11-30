@@ -1,6 +1,6 @@
-fern_cli_version = "5.216.0"
-fern_python_sdk_version = "5.42.0"
-digest = "77e09b3a0b6722f3de87ce80422be1f885684f62177919b6d40f0b78295db9fd"
+fern_cli_version = "5.230.4"
+fern_python_sdk_version = "5.42.5"
+digest = "1e1ea19d6418d753d6e51f0a4e9fb505309203a47d0cde72222d4b6d6a06a593"
 
 [[covers]]
 key = "fern-streaming-boolean"

@@ -1,12 +1,10 @@
 
 
-from __future__ import annotations
-
 import typing
 
 import pydantic
 import typing_extensions
-from ..core.pydantic_utilities import IS_PYDANTIC_V2, UniversalBaseModel, update_forward_refs
+from ..core.pydantic_utilities import IS_PYDANTIC_V2, UniversalBaseModel
 from ..core.serialization import FieldMetadata
 from .delay import Delay
 from .grpc_bidi_response_rules_item import GrpcBidiResponseRulesItem
@@ -42,6 +40,3 @@ class GrpcBidiResponse(UniversalBaseModel):
             frozen = True
             smart_union = True
             extra = pydantic.Extra.allow
-
-
-update_forward_refs(GrpcBidiResponse)

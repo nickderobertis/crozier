@@ -1,6 +1,6 @@
-fern_cli_version = "5.216.0"
-fern_python_sdk_version = "5.42.0"
-digest = "6cffadf7f1abf9da886c90ac38dc3f5128c2d7668ba9f0d0f912fdaf7bfb8dda"
+fern_cli_version = "5.230.4"
+fern_python_sdk_version = "5.42.5"
+digest = "8eb0e93e1c40d16ee899e6d1c45338feaf0592dfeb17b8d792b084401aa995d3"
 
 [[covers]]
 key = "required-param-and-body-defaults-ignored"

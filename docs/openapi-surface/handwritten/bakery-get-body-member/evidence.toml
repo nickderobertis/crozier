@@ -1,6 +1,6 @@
-fern_cli_version = "5.216.0"
-fern_python_sdk_version = "5.42.0"
-digest = "17eb0ff08f5df8ae72d8d0ed69f29ee76429bcff1b01351e665da9df8e11f2f2"
+fern_cli_version = "5.230.4"
+fern_python_sdk_version = "5.42.5"
+digest = "f97f0d186688a89e8c4f000fb0c1e649f71dadc63b67a4c5844549dd891e82a7"
 
 [[covers]]
 key = "get-request-body-union-member"

@@ -1,6 +1,6 @@
-fern_cli_version = "5.216.0"
-fern_python_sdk_version = "5.42.0"
-digest = "a204a520cd1ca912a184af301447c5934d084334092b6993977c0fc120a28ca7"
+fern_cli_version = "5.230.4"
+fern_python_sdk_version = "5.42.5"
+digest = "e75d15ece75da75dbc77cd9bf7f6179cc1eab9ed72a0ece098c6d2e3dacd0f69"
 
 [[covers]]
 key = "ref-into-component-response-schema-named-by-last-segment"

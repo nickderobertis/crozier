@@ -1,6 +1,6 @@
-fern_cli_version = "5.216.0"
-fern_python_sdk_version = "5.42.0"
-digest = "298d7a2a5a5a998e7c8f518b0a6cc3809d82f1b2224ac9ff363f1add3a4c4d34"
+fern_cli_version = "5.230.4"
+fern_python_sdk_version = "5.42.5"
+digest = "74416e872cc7c73ce6ec9af49ed1ef18d2e25c41e42db27840dbfffc3408b409"
 
 [[covers]]
 key = "annotated-ref-target-string-const"

@@ -1,6 +1,6 @@
-fern_cli_version = "5.216.0"
-fern_python_sdk_version = "5.42.0"
-digest = "83346115f351390287ffbc22b96c589ed5c22f2f83913889dbc072d5ba83f177"
+fern_cli_version = "5.230.4"
+fern_python_sdk_version = "5.42.5"
+digest = "9b1de8fc3b48fe16791b53bb0867c2f0f3283cc492f6923c929328cbaee26073"
 
 [[covers]]
 key = "allof-union-branch-not-schema-overrides-property"

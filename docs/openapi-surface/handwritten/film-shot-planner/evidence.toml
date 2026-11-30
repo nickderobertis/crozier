@@ -1,6 +1,6 @@
-fern_cli_version = "5.216.0"
-fern_python_sdk_version = "5.42.0"
-digest = "98fee209e30a25e81c21d0131445af9a13501192e368ddc2b26dac940650eeab"
+fern_cli_version = "5.230.4"
+fern_python_sdk_version = "5.42.5"
+digest = "431a4b60afa03729d8d67c39a0dfca9846ada4a5cd56baa261cd33cbf425255d"
 
 [[covers]]
 key = "schema-type-name-inline-property"

@@ -1,6 +1,6 @@
-fern_cli_version = "5.216.0"
-fern_python_sdk_version = "5.42.0"
-digest = "9abfc2f1643225d9829bd11b6fb0aa5a050a9283faabcc59155279f5eceef32e"
+fern_cli_version = "5.230.4"
+fern_python_sdk_version = "5.42.5"
+digest = "7f075d09adf7c9f94a952b51f9c8959a14df55e7931d8587bd973c9b10b0e891"
 
 [[covers]]
 key = "operation-webhook-extension"

@@ -1,6 +1,6 @@
-fern_cli_version = "5.216.0"
-fern_python_sdk_version = "5.42.0"
-digest = "1cf68464420e3705c28bbf549072e6d0e14ef409906da4a78551ddbca9b01625"
+fern_cli_version = "5.230.4"
+fern_python_sdk_version = "5.42.5"
+digest = "5c66919ad98b036647094ee4c7aab1ad6eb23aee2fd0b5bfbbade9c9f9fffca9"
 
 [[covers]]
 key = "property-oneof-residual"

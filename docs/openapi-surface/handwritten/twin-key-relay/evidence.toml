@@ -1,6 +1,6 @@
-fern_cli_version = "5.216.0"
-fern_python_sdk_version = "5.42.0"
-digest = "a210a70519cf59aaba15508ace9d09ae5dccaa0ee866b5255a7d651ca3e53e11"
+fern_cli_version = "5.230.4"
+fern_python_sdk_version = "5.42.5"
+digest = "176cbae0b54fa83402189324564d5f72dab8b25bc19181971304f5f6e8a4b5f8"
 
 [[covers]]
 key = "security-schemes-duplicate-api-key-header"
