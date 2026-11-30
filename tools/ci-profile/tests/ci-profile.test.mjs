@@ -637,3 +637,42 @@ test("nextest's retries and failures and pytest's failures, expected failures an
   assert.deepEqual(p.cases.find((c) => c.case === "tests/t_test.py::test_fails").seconds, 0.21);
   assert.deepEqual(pytest("1 failed, 2 passed, 1 xfailed, 1 xpassed, 2 errors", ...ids.slice(0, 4)).missing, ["py:test: 4 pytest case(s) parsed where the runner reports 5 to 7 executed"]);
 });
+
+test("run metadata that is not a ci.yml run of that id is refused, and a fresh fetch recovers", POSIX, (t) => {
+  const root = mkdtempSync(join(tmpdir(), "ci-profile-metadata-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const run = JSON.parse(readFileSync(join(RUN_DIR, "run.json"), "utf8"));
+  writeFileSync(join(root, "malformed.json"), JSON.stringify({ ...run, head_sha: "not a sha" }));
+  writeFileSync(join(root, "other-id.json"), JSON.stringify({ ...run, id: 45434125779 }));
+  const answers = recordedRun();
+  const r = replay(t, { ...answers, runs: { [RUN]: { ...answers.runs[RUN], run: join(root, "malformed.json") } } });
+  const malformed = r.run(["run", RUN]);
+  assert.equal(malformed.status, 1);
+  assert.match(malformed.stderr, /run 45434125778's metadata is not a workflow run: missing or invalid run metadata/);
+  r.write({ ...answers, runs: { [RUN]: { ...answers.runs[RUN], run: join(root, "other-id.json") } } });
+  const other = r.run(["run", RUN]);
+  assert.equal(other.status, 1);
+  assert.match(other.stderr, /GitHub answered run 45434125779 for run 45434125778/);
+  assert.equal(existsSync(join(r.cache, RUN, "run.json")), false, "a refused answer is never cached");
+  // A bad cached copy is refused the same way; deleting it, as the message says, recovers.
+  mkdirSync(join(r.cache, RUN), { recursive: true });
+  writeFileSync(join(r.cache, RUN, "run.json"), JSON.stringify({ ...run, path: 7 }));
+  r.write(answers);
+  const cached = r.run(["run", RUN]);
+  assert.equal(cached.status, 1);
+  assert.ok(cached.stderr.includes(`delete ${join(r.cache, RUN, "run.json")} if it is cached, then rerun`), cached.stderr);
+  rmSync(join(r.cache, RUN, "run.json"));
+  assert.equal(r.run(["run", RUN]).status, 0);
+});
+
+test("--help prints the usage on stdout, and an option given twice is refused", () => {
+  const cli = (...args) => spawnSync(process.execPath, [CLI, ...args], { encoding: "utf8" });
+  const help = cli("--help");
+  assert.equal(help.status, 0);
+  assert.match(help.stdout, /^usage: node tools\/ci-profile\/ci-profile\.mjs run <run-id> \[--baseline <run-id>\] \[--cache-dir DIR\] \[--format json\|markdown\]\n {7}node tools\/ci-profile\/ci-profile\.mjs local \[<gate log>\.\.\.\] \[--format json\|markdown\]\n$/);
+  assert.equal(help.stderr, "");
+  const twice = cli("run", RUN, "--format", "json", "--format", "markdown");
+  assert.equal(twice.status, 2);
+  assert.equal(twice.stdout, "");
+  assert.match(twice.stderr, /^ci-profile: run does not take '--format' twice\nci-profile: usage:/);
+});
