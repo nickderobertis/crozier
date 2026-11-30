@@ -34,8 +34,10 @@ const path = require("path");
 const a = JSON.parse(fs.readFileSync(process.env.ANSWERS, "utf8"));
 const args = process.argv.slice(2);
 fs.appendFileSync(process.env.CALLS, JSON.stringify(args) + "\\n");
-const say = (body) => { process.stdout.write(typeof body === "string" ? body : JSON.stringify(body)); process.exit(0); };
-if (args[0] === "api" && args.includes("rate_limit")) say(a.quota);
+// The answer to this request, or undefined for one no recording answers.
+function answer() {
+const say = (body) => (typeof body === "string" ? body : JSON.stringify(body));
+if (args[0] === "api" && args.includes("rate_limit")) return say(a.quota);
 if (args[0] === "run" && args[1] === "download") {
   const failed = process.env.CALLS + ".failed";
   if (a.failDownloadOnce && !fs.existsSync(failed)) { fs.writeFileSync(failed, ""); console.error("HTTP 502: Bad Gateway"); process.exit(1); }
@@ -43,7 +45,7 @@ if (args[0] === "run" && args[1] === "download") {
   if (!files) { console.error("no valid artifacts found to download"); process.exit(1); }
   const dir = args[args.indexOf("--dir") + 1];
   for (const [name, from] of Object.entries(files)) fs.writeFileSync(path.join(dir, name), fs.readFileSync(from));
-  process.exit(0);
+  return "";
 }
 const route = args.at(-1);
 // A read that fails once: a 502 for the first request whose route holds one of these.
@@ -52,18 +54,21 @@ for (const [i, part] of (a.failOnce ?? []).entries()) {
   if (route.includes(part) && !fs.existsSync(marker)) { fs.writeFileSync(marker, ""); console.error("HTTP 502: Bad Gateway (" + part + ")"); process.exit(1); }
 }
 let m;
-if ((m = /^repos\\/nickderobertis\\/crozier\\/actions\\/runs\\/(\\d+)$/.exec(route)) && a.runs[m[1]]) say(fs.readFileSync(a.runs[m[1]].run, "utf8"));
+if ((m = /^repos\\/nickderobertis\\/crozier\\/actions\\/runs\\/(\\d+)$/.exec(route)) && a.runs[m[1]]) return say(fs.readFileSync(a.runs[m[1]].run, "utf8"));
 if ((m = /^repos\\/nickderobertis\\/crozier\\/actions\\/runs\\/(\\d+)\\/jobs\\?.*\\bpage=(\\d+)/.exec(route)) && a.runs[m[1]]) {
-  const answer = JSON.parse(fs.readFileSync(a.runs[m[1]].jobs, "utf8"));
+  const recorded = JSON.parse(fs.readFileSync(a.runs[m[1]].jobs, "utf8"));
   // GitHub's pages: per_page jobs each, the last one short.
   const size = Number(/per_page=(\\d+)/.exec(route)[1]);
-  say({ ...answer, jobs: answer.jobs.slice((m[2] - 1) * size, m[2] * size) });
+  return say({ ...recorded, jobs: recorded.jobs.slice((m[2] - 1) * size, m[2] * size) });
 }
-if ((m = /^repos\\/nickderobertis\\/crozier\\/actions\\/runs\\/(\\d+)\\/artifacts\\?/.exec(route)) && a.badArtifacts) say({ artifacts: "none" });
-if ((m = /^repos\\/nickderobertis\\/crozier\\/actions\\/runs\\/(\\d+)\\/artifacts\\?/.exec(route)) && a.runs[m[1]]) say({ total_count: a.runs[m[1]].artifacts.length, artifacts: a.runs[m[1]].artifacts });
-if ((m = /^repos\\/nickderobertis\\/crozier\\/actions\\/jobs\\/(\\d+)\\/logs$/.exec(route)) && a.logs[m[1]]) say(fs.readFileSync(a.logs[m[1]], "utf8"));
-console.error("unexpected request: " + args.join(" "));
-process.exit(1);
+if ((m = /^repos\\/nickderobertis\\/crozier\\/actions\\/runs\\/(\\d+)\\/artifacts\\?/.exec(route)) && a.badArtifacts) return say({ artifacts: "none" });
+if ((m = /^repos\\/nickderobertis\\/crozier\\/actions\\/runs\\/(\\d+)\\/artifacts\\?/.exec(route)) && a.runs[m[1]]) return say({ total_count: a.runs[m[1]].artifacts.length, artifacts: a.runs[m[1]].artifacts });
+if ((m = /^repos\\/nickderobertis\\/crozier\\/actions\\/jobs\\/(\\d+)\\/logs$/.exec(route)) && a.logs[m[1]]) return say(fs.readFileSync(a.logs[m[1]], "utf8"));
+}
+const body = answer();
+if (body === undefined) { console.error("unexpected request: " + args.join(" ")); process.exit(1); }
+// A pipe drains asynchronously on macOS: exit only once the whole answer is written.
+process.stdout.write(body, () => process.exit(0));
 `;
 
 const plenty = { resources: { core: { limit: 5000, remaining: 5000, reset: 0, used: 0 } } };
