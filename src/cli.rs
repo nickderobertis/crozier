@@ -49,7 +49,7 @@ pub struct Cli {
 }
 
 impl Cli {
-    /// The command a `CROZIER_PROFILE` profile is filed under; bare `crozier`
+    /// The command this run's [`crate::profile`] is filed under; bare `crozier`
     /// generates.
     #[must_use]
     pub fn profiled_command(&self) -> crate::profile::Command {

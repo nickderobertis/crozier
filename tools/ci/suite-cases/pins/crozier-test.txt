@@ -850,6 +850,10 @@ crozier parity::tests::repeated_callback_attempt_is_refused_by_the_comparison_en
 crozier parity::tests::stripping_a_committed_golden_again_is_a_no_op
 crozier parity::tests::symbolic_links_are_refused_not_followed
 crozier parity::tests::unified_diff_reports_only_real_changes
+crozier profile::tests::names_are_the_documented_ones
+crozier profile::tests::totals_accumulate_per_name_in_first_recorded_order
+crozier profile::tests::unset_or_empty_records_nothing
+crozier profile::tests::writes_one_named_file_and_reports_an_unwritable_directory
 crozier pyfmt::tests::formats_poorly_spaced_source
 crozier pyfmt::tests::invalid_python_is_a_format_error
 crozier pyfmt::tests::wraps_at_the_requested_width
