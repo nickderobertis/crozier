@@ -1144,7 +1144,13 @@ fn a_ruff_that_cannot_start_is_no_spawn_and_one_that_fails_still_is() {
         .output()
         .unwrap();
     assert_eq!(output.status.code(), Some(1));
-    assert!(String::from_utf8_lossy(&output.stderr).contains("ruff exited with"));
+    // It exits without reading its input, so crozier sees either the closed pipe
+    // or the exit, whichever comes first: both are a ruff that started and failed.
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        stderr.contains("ruff exited with") || stderr.contains("could not write source to ruff"),
+        "{stderr}"
+    );
     let profile = only_profile(&failing);
     assert_eq!(profile.spawns["ruff"].0, 1, "{profile:?}");
     assert!(!profile.phases.contains_key("write"), "{profile:?}");
