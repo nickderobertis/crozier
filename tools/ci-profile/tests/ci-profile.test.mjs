@@ -717,3 +717,39 @@ test("a gate status Nx does not report is refused, and the statuses are Nx's own
   const union = /export type TaskStatus = ([^;]+);/.exec(declared)[1];
   assert.deepEqual([...union.matchAll(/'([^']+)'/g)].map((m) => m[1]).sort(), [...NX_STATUSES].sort());
 });
+
+test("a target replayed in one gate run and run in another is one uncached row with both statuses", (t) => {
+  const root = mkdtempSync(join(tmpdir(), "ci-profile-merge-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const log = readFileSync(CI_GATE_LOG, "utf8");
+  writeFileSync(join(root, "gate-1.log"), log);
+  writeFileSync(join(root, "gate-2.log"), log.replace("gate: task ci:test: 51.489s (success)", "gate: task ci:test: 0.004s (remote-cache)"));
+  writeFileSync(join(root, "gate-3.log"), log.replace("gate: task ci:test: 51.489s (success)", "gate: task ci:test: 0.002s (local-cache)"));
+  const read = (...names) => json(spawnSync(process.execPath, [CLI, "local", ...names.map((n) => join(root, n))], { encoding: "utf8" })).lanes[0];
+  assert.deepEqual(target(read("gate-1.log", "gate-2.log"), "ci:test"), { target: "ci:test", seconds: 51.493, status: "success+remote-cache", cached: false });
+  assert.deepEqual(target(read("gate-2.log", "gate-3.log"), "ci:test"), { target: "ci:test", seconds: 0.006, status: "remote-cache+local-cache", cached: true });
+  // A `gate: task` line that is not one is refused, not skipped; the gate's own notice is not one.
+  writeFileSync(join(root, "gate-4.log"), log.replace("gate: task ci:test: 51.489s (success)", "gate: task ci:test: soon (success)"));
+  const torn = spawnSync(process.execPath, [CLI, "local", join(root, "gate-4.log")], { encoding: "utf8" });
+  assert.equal(torn.status, 1);
+  assert.match(torn.stderr, /gate-4\.log is not a log this reader knows: 'gate: task ci:test: soon \(success\)' is not a gate: task line/);
+  writeFileSync(join(root, "gate-5.log"), `${log}gate: task timings unavailable: ENOENT\n`);
+  assert.deepEqual(read("gate-5.log").targets, read("gate-1.log").targets);
+});
+
+test("markdown escapes a pipe or a line break in a name, so each row stays one row", POSIX, (t) => {
+  const root = mkdtempSync(join(tmpdir(), "ci-profile-markdown-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const jobs = JSON.parse(readFileSync(join(RUN_DIR, "jobs.json"), "utf8"));
+  const windows = jobs.jobs.find((j) => j.name === "test-windows");
+  windows.steps.find((s) => s.name === "Bootstrap").name = "Bootstrap | the tools\nand the venv";
+  writeFileSync(join(root, "jobs.json"), JSON.stringify(jobs));
+  writeFileSync(join(root, "gate.log"), readFileSync(CI_GATE_LOG, "utf8").replaceAll("unknown runners, calls", "unknown runners | calls"));
+  const answers = recordedRun({ "test-windows": join(root, "gate.log") });
+  answers.runs[RUN].jobs = join(root, "jobs.json");
+  const md = replay(t, answers).run(["run", RUN, "--format", "markdown"]).stdout;
+  assert.match(md, /^\| Bootstrap \\\| the tools and the venv \| {2}\| {2}\| 18\.0s \| {2}\|$/m);
+  assert.match(md, /^\| github-workflows:test \| unknown runners \\\| calls, matrices and cycles fail loudly; real matrix include\/exclude expands \| {2}\| {2}\| 0\.0s \| {2}\|$/m);
+  const rows = md.slice(md.indexOf("## Cases"), md.indexOf("## Missing")).split("\n").filter((l) => l.startsWith("|"));
+  assert.ok(rows.every((l) => l.replaceAll("\\|", "").split("|").length === 8), "every case row has its 6 cells: target, case and four lanes");
+});

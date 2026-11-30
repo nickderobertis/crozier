@@ -27,8 +27,13 @@ const REPLAYED = new Set(["local-cache-kept-existing", "local-cache", "remote-ca
 export function gateTasks(log) {
   const tasks = [];
   for (const raw of log.split("\n")) {
-    const m = GATE_TASK.exec(clean(raw));
-    if (!m) continue;
+    const line = clean(raw);
+    const m = GATE_TASK.exec(line);
+    if (!m) {
+      // Every other `gate: task` line is the gate's notice that it read no profile.
+      if (line.startsWith("gate: task ") && !line.startsWith("gate: task timings unavailable: ")) throw new Error(`'${line}' is not a gate: task line`);
+      continue;
+    }
     if (!NX_STATUSES.includes(m[3])) throw new Error(`'${m[3]}' (for ${m[1]}) is not a status Nx reports a task with`);
     tasks.push({ target: m[1], seconds: duration(m[2]), status: m[3], cached: REPLAYED.has(m[3]) });
   }
