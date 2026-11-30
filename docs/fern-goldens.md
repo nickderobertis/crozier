@@ -716,6 +716,17 @@ Its whole-suite comparison ran 1,093 tests, all passing, with the documentation
 audit and the inventory gate over every compared golden, and it reported the
 same notes.
 
+The closeout of the witness rescreen (#993), taken over the tree with the
+generator and proof-tooling changes merged, also needed three records later
+changes had moved since the bundle. The published bundle carries the earlier
+`json-binary-path-literals/evidence.md` and the earlier `example-unexpected-property`
+refusal and probe log, so in a fresh copy (`base` `5847794b05`, repointed to the
+branch's head `5a63dea650`) those three files and subsloth's two literals-overlay
+files were the tree's. `apply` re-laid all 1,441 items and regenerated the
+departures ledger and the example-values inventory, leaving the tree unchanged.
+`decide` passed all 427 gates, 0 failing and 0 not checked. Its whole-suite
+comparison ran 1,169 tests, all passing, and it reported the same notes.
+
 A refusal class whose probe the candidate pair no longer refuses as recorded is
 likewise a diff, never a failure: the class keeps its record, and the pull
 request's **Refusal classes whose Fern outcome changed** section names it with
