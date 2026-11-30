@@ -438,7 +438,7 @@ test("artifacts the run lost, a download that failed and several gate logs in on
   // A gate cut off before it finished writes no `gate: task` lines.
   writeFileSync(join(root, "unfinished.log"), readFileSync(CI_GATE_LOG, "utf8").replace(/^gate: task .*\n/gm, ""));
   const answers = recordedRun(
-    { "test-linux": { "gate-1.log": CI_GATE_LOG, "gate-2.log": LOCAL_GATE_LOG }, "test-windows": CI_GATE_LOG, "test-macos": { "gate-3.log": join(root, "unfinished.log") } },
+    { "test-linux": { "gate-1.log": CI_GATE_LOG, "gate-2.log": LOCAL_GATE_LOG }, "test-windows": CI_GATE_LOG, "test-macos": { "gate-3.log": join(root, "unfinished.log"), "notes.txt": CI_GATE_LOG } },
     { expired: ["test-windows"] },
   );
   const r = replay(t, { ...answers, failDownloadOnce: true });
@@ -752,4 +752,11 @@ test("markdown escapes a pipe or a line break in a name, so each row stays one r
   assert.match(md, /^\| github-workflows:test \| unknown runners \\\| calls, matrices and cycles fail loudly; real matrix include\/exclude expands \| {2}\| {2}\| 0\.0s \| {2}\|$/m);
   const rows = md.slice(md.indexOf("## Cases"), md.indexOf("## Missing")).split("\n").filter((l) => l.startsWith("|"));
   assert.ok(rows.every((l) => l.replaceAll("\\|", "").split("|").length === 8), "every case row has its 6 cells: target, case and four lanes");
+});
+
+test("an artifact with no gate log in it is named, not read as a lane with nothing missing", POSIX, (t) => {
+  const r = replay(t, recordedRun({ "test-linux": { "gate-1.profile.json": CI_GATE_LOG, "notes.txt": CI_GATE_LOG } }));
+  const l = lane(json(r.run(["run", RUN])), "test-linux");
+  assert.deepEqual(l.cases, []);
+  assert.deepEqual(l.missing, [`per-case seconds: run ${RUN}'s test-timings-test-linux artifact holds no gate-<pid>.log`]);
 });

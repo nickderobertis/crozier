@@ -218,7 +218,9 @@ function runLane(runId, job, dir, artifacts) {
     if (!artifact) missing.push(`per-case seconds: run ${runId} kept no ${name} artifact`);
     else if (artifact.expired && !existsSync(join(dir, "artifacts", name))) missing.push(`per-case seconds: run ${runId}'s ${name} artifact has expired`);
     else {
-      const read = laneCases(gateLogs(downloadArtifact(runId, name, dir)));
+      const logs = gateLogs(downloadArtifact(runId, name, dir));
+      if (logs.length === 0) missing.push(`per-case seconds: run ${runId}'s ${name} artifact holds no gate-<pid>.log`);
+      const read = laneCases(logs);
       cases = read.cases;
       missing.push(...read.missing);
     }
