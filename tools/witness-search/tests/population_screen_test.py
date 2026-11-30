@@ -2484,7 +2484,6 @@ class BuildTests(BuildHarness):
         ):
             with self.subTest(document=document):
                 row = rows[(key, "github", document)]
-                # Its pinned commit and byte digest are the census's, and its bytes are read and screened.
                 self.assertEqual((f"{BUILD.RAW}/{source}", hashlib.sha256(data).hexdigest()), (row.source, row.sha256))
                 self.assertFalse(row.status.startswith("unfetchable"), row)
         self.assertIn(
