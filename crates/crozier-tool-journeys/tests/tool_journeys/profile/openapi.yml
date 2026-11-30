@@ -1,0 +1,66 @@
+openapi: 3.0.3
+info:
+  title: Profiled Parcels
+  version: 1.0.0
+servers:
+  - url: https://parcels.example.com
+paths:
+  /parcels:
+    get:
+      operationId: listParcels
+      tags: [parcels]
+      responses:
+        "200":
+          description: Every parcel.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "./components.yml#/components/schemas/Parcel"
+    post:
+      operationId: createParcel
+      tags: [parcels]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "./components.yml#/components/schemas/NewParcel"
+      responses:
+        "201":
+          description: The parcel created.
+          content:
+            application/json:
+              schema:
+                $ref: "./components.yml#/components/schemas/Parcel"
+  /parcels/{parcelId}:
+    get:
+      operationId: getParcel
+      tags: [parcels]
+      parameters:
+        - name: parcelId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: One parcel.
+          content:
+            application/json:
+              schema:
+                $ref: "./components.yml#/components/schemas/Parcel"
+  /depots:
+    get:
+      operationId: listDepots
+      tags: [depots]
+      responses:
+        "200":
+          description: Every depot.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "./components.yml#/components/schemas/Depot"

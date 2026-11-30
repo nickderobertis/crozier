@@ -224,6 +224,13 @@ supply-chain:
 doc:
     @just nx run workspace:doc
 
+# Where one spec's `crozier generate` time goes: build the release crozier, generate
+# over <spec> `repeat` times with CROZIER_PROFILE set, and print per-phase median,
+# minimum and share, then ruff's spawns and cost per spawn
+# (docs/configuration.md#profiling-crozier-itself).
+profile-runtime spec repeat="5":
+    @./tools/profile-runtime/profile-runtime.sh "$@"
+
 # Upgrade dependencies, then re-run the gate over everything the update reaches.
 upgrade:
     cargo update

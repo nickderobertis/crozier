@@ -95,6 +95,7 @@ pub fn default_root(cwd: &Path) -> PathBuf {
 /// `git -C dir <args>`'s stdout when it exits 0. The directory decides, not a
 /// repository a calling hook points at, so git's location variables are dropped.
 fn git(dir: &Path, args: &[&str]) -> Option<Vec<u8>> {
+    let mut git = crate::profile::spawn(crate::profile::Program::Git);
     let output = Command::new("git")
         .arg("-C")
         .arg(dir)
@@ -106,6 +107,7 @@ fn git(dir: &Path, args: &[&str]) -> Option<Vec<u8>> {
         .stderr(Stdio::null())
         .output()
         .ok()?;
+    git.started();
     output.status.success().then_some(output.stdout)
 }
 
