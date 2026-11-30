@@ -109,6 +109,9 @@ export function parseGateLog(log, tasks) {
   let specTests;
   let unittestRan;
   const report = (kind, count, upTo = count) => {
+    if (![count, upTo].every((n) => Number.isSafeInteger(n) && n >= 0) || count > upTo) {
+      throw new Error(`${target}'s ${kind} output counts ${count === upTo ? count : `${count} to ${upTo}`} cases, which no run executes`);
+    }
     const key = `${target}\u0000${kind}`;
     const r = reported.get(key) ?? { target, kind, count: 0, upTo: 0 };
     r.count += count;

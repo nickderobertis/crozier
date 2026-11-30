@@ -760,3 +760,30 @@ test("an artifact with no gate log in it is named, not read as a lane with nothi
   assert.deepEqual(l.cases, []);
   assert.deepEqual(l.missing, [`per-case seconds: run ${RUN}'s test-timings-test-linux artifact holds no gate-<pid>.log`]);
 });
+
+test("a runner count or duration no run prints is refused, naming the log", (t) => {
+  const root = mkdtempSync(join(tmpdir(), "ci-profile-counts-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const log = readFileSync(CI_GATE_LOG, "utf8");
+  const refused = (text) => {
+    writeFileSync(join(root, "gate-1.log"), text);
+    const read = spawnSync(process.execPath, [CLI, "local", join(root, "gate-1.log")], { encoding: "utf8" });
+    assert.equal(read.status, 1, read.stdout);
+    return read.stderr;
+  };
+  assert.match(refused(log.replace(/80(\u001b\[0m tests run:)/, "9".repeat(20) + "$1")), /gate-1\.log is not a log this reader knows: ci:test's nextest output counts \d+ cases, which no run executes/);
+  // A TAP stream whose parents outnumber its tests (a torn total) leaves a negative count.
+  assert.match(refused(log.replace(/^# tests 35$/m, "# tests 0").replace("ok 6 - unknown runners", "    # Subtest: nested\n    ok 1 - nested\n      ---\n      duration_ms: 1\n      type: 'test'\n      ...\nok 6 - unknown runners")), /github-workflows:test's node output counts -1 cases/);
+  assert.match(refused(log.replace(/^0\.06s call( {5}tools\/llmlint-resolution)/m, `${"9".repeat(400)}.0s call$1`)), /is not a duration a runner prints/);
+});
+
+test("an Nx profile with no task in it leaves the gate run's seconds unknown", (t) => {
+  const root = mkdtempSync(join(tmpdir(), "ci-profile-empty-profile-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  cpSync(CI_GATE_LOG, join(root, "gate-7.log"));
+  writeFileSync(join(root, "gate-7.profile.json"), JSON.stringify([{ ph: "M", name: "process_name", pid: 1 }]));
+  const l = json(spawnSync(process.execPath, [CLI, "local", join(root, "gate-7.log")], { encoding: "utf8" })).lanes[0];
+  assert.deepEqual(l.steps, [{ name: "gate-7", seconds: null }]);
+  assert.equal(l.seconds, null);
+  assert.equal(l.cases.length, 125);
+});

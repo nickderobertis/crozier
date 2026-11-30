@@ -18,7 +18,8 @@ in the product depends on it; the repair work on slow lanes and its before/after
   a lane cut off by its time limit keeps targets (job log) but no cases.
 - Nx replays a cached task's output, durations included, from the run that produced it.
 - Only the GitHub HTTP boundary is doubled in tests (a `gh` on PATH), so those cases skip
-  on Windows; the parsing cases run everywhere. Journeys that run the real Python suites
-  live in `tools/ci-profile-journeys`, keeping host interpreters out of this suite. GitHub reads go through
+  on Windows; the parsing cases run everywhere. Journeys that run real producers (the unittest
+  suites, `cargo nextest`) live in `tools/ci-profile-journeys`, keeping host tools out of
+  this suite. GitHub reads go through
   `tools/ci/gate-timing/core.mjs` (`command`, `readText`, its validators) — extend it there
   rather than copying it.
