@@ -49,10 +49,12 @@ else
 fi
 
 spec_dir=$(cd "$(dirname "$spec")" && pwd) || die "cannot enter the directory of '$spec'; check its permissions"
-spec_path=$(native "$spec_dir/$(basename "$spec")")
+spec_path=$(native "$spec_dir/$(basename "$spec")") || die "cannot convert '$spec' to a native path; check cygpath, then rerun"
+profile_dir=$(native "$profiles") || die "cannot convert $profiles to a native path; check cygpath, then rerun"
+out_dir=$(native "$work/out") || die "cannot convert $work/out to a native path; check cygpath, then rerun"
 for ((run = 1; run <= repeat; run++)); do
-  if ! CROZIER_PROFILE=$(native "$profiles") "$bin" generate --no-config \
-    --spec "$spec_path" --output "$(native "$work/out")" >"$work/run.log" 2>&1; then
+  if ! CROZIER_PROFILE=$profile_dir "$bin" generate --no-config \
+    --spec "$spec_path" --output "$out_dir" >"$work/run.log" 2>&1; then
     cat "$work/run.log" >&2
     die "run $run of crozier generate failed (its output is above); fix the spec or crozier as it says, then rerun"
   fi
@@ -66,5 +68,5 @@ files=("$profiles"/crozier-profile-*.json)
 "$here/profile-summary.sh" "${files[@]}"
 trap - EXIT
 rm -f "$work/run.log" "$work/build.log" ||
-  echo "profile-runtime: could not remove the run logs in $work; the profiles are unaffected" >&2
-echo "profiles: $(native "$profiles")"
+  echo "profile-runtime: could not remove the run logs in $work (the profiles are unaffected); delete run.log and build.log there by hand" >&2
+echo "profiles: $profile_dir"

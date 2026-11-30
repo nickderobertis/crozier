@@ -92,6 +92,10 @@ test("anything but a crozier generate profile is refused by name, with no table"
   const empty = summary([good, file("empty.json", "")]);
   assert.equal(empty.status, 1);
   assert.match(empty.stderr, /an empty file is among the profiles/);
+  const absent = summary([good, join(tmpdir(), "no-such-profile.json")]);
+  assert.equal(absent.status, 1);
+  assert.match(absent.stderr, /cannot read .*no-such-profile\.json/);
+  assert.equal(absent.stdout, "");
   const none = summary([]);
   assert.equal(none.status, 1);
   assert.match(none.stderr, /usage: profile-summary\.sh/);

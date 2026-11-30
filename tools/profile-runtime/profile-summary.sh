@@ -17,6 +17,13 @@ set -euo pipefail
   exit 1
 }
 
+for file in "$@"; do
+  [ -f "$file" ] && [ -r "$file" ] || {
+    echo "profile-summary: cannot read $file; pass the profile files CROZIER_PROFILE wrote, readable by you" >&2
+    exit 1
+  }
+done
+
 # llmlint: ignore[tool_output_is_signal] The table is this command's deliverable, as `crozier config`'s listing is: `just profile-runtime` exists to print it, so a quieter success would be no answer at all.
 awk '
   function median(list, n,    sorted, i, j, t) {
@@ -97,4 +104,7 @@ awk '
     if (ruff_runs) printf "ruff: %g spawns per run (median), %.2f ms per spawn (median)\n", median(spawns, runs), median(per_spawn, ruff_runs)
     else print "ruff: 0 spawns per run (median), no run started ruff"
   }
-' "$@"
+' "$@" || {
+  echo "profile-summary: no table; fix or remove the profile the error above names, then rerun" >&2
+  exit 1
+}
