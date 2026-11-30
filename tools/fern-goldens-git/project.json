@@ -74,6 +74,8 @@
         "{workspaceRoot}/tests/support/**/*",
         "{workspaceRoot}/tools/ci/**/*",
         "{workspaceRoot}/tools/ci-journeys/**/*",
+        "{workspaceRoot}/tools/ci-profile/**/*",
+        "{workspaceRoot}/tools/ci-profile-journeys/**/*",
         "{workspaceRoot}/tools/corpus/**/*",
         "{workspaceRoot}/tools/corpus-fetch/**/*",
         "{workspaceRoot}/tools/corpus-licensing/**/*",
