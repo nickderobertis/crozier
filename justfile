@@ -90,6 +90,11 @@ ci-test *args:
 ci-budgets-host *args:
     @node tools/ci/ci-tier.mjs --recipe=lane-budgets-host -- "$@"
 
+# Where a lane's time goes: per step, Nx target and test case, for a ci.yml run
+# (`run <id> [--baseline <id>]`) or a local gate run (`local [<gate log>...]`).
+ci-profile *args:
+    @node tools/ci-profile/ci-profile.mjs "$@"
+
 # The lanes' gate commands; call them through `ci-lint`, `ci-test` and
 # `ci-budgets-host`, which derive the base.
 lane-lint *args:
