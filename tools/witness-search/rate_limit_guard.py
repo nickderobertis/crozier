@@ -83,9 +83,12 @@ a retry into a refusal. A wait on one lane never delays the other.
 
 Interface
 ---------
-``RateLimitGuard(host, *, evidence_dir=None)``
+``RateLimitGuard(host, *, evidence_dir=None, clock=REAL_CLOCK)``
     ``host`` is ``"github"``, ``"postman"`` or ``"sourcegraph"``. Share one
-    guard per host across a process's threads.
+    guard per host across a process's threads. ``clock`` is where the guard
+    reads time and waits: every production caller leaves it at the real
+    clock; a test injects one whose sleep advances it, to prove the schedule
+    of waits without waiting them.
 ``guard.acquire(bucket, *, cost=1)``
     Call immediately before every call. For GitHub, ``cost`` is the units the
     call spends in ``bucket`` (1 for every call this repository makes).
@@ -267,8 +270,41 @@ class SecondaryLimit(RuntimeError):
     Sourcegraph refusal the way it handles a secondary one."""
 
 
-def _now_iso() -> str:
-    return datetime.datetime.now(datetime.UTC).isoformat(timespec="milliseconds")
+class Clock(Protocol):
+    """Where a guard reads time and how it waits: the real clock unless a test injects another."""
+
+    def monotonic(self) -> float:
+        """Times every wait and deadline."""
+        ...
+
+    def wall(self) -> float:
+        """The epoch seconds a reset or a ``Retry-After`` date is compared with."""
+        ...
+
+    def sleep(self, seconds: float) -> None:
+        """Waits ``seconds``."""
+        ...
+
+
+class RealClock:
+    """The host's monotonic and wall clocks, and a real sleep."""
+
+    def monotonic(self) -> float:
+        return time.monotonic()
+
+    def wall(self) -> float:
+        return time.time()
+
+    def sleep(self, seconds: float) -> None:
+        time.sleep(seconds)
+
+
+REAL_CLOCK: Clock = RealClock()
+"""The clock every guard uses unless a test injects another."""
+
+
+def _iso(epoch: float) -> str:
+    return datetime.datetime.fromtimestamp(epoch, datetime.UTC).isoformat(timespec="milliseconds")
 
 
 def _token() -> str | None:
@@ -390,7 +426,8 @@ def _url(response: Any) -> str:
     return ""
 
 
-def _retry_after(response: Any) -> float | None:
+def _retry_after(response: Any, now: float) -> float | None:
+    """The seconds a ``Retry-After`` asks for, a date one measured from the wall clock reading ``now``."""
     value = _header(response, "Retry-After")
     if value is None:
         return None
@@ -402,7 +439,7 @@ def _retry_after(response: Any) -> float | None:
         moment = email.utils.parsedate_to_datetime(value)
     except (TypeError, ValueError):
         return None
-    return max(moment.timestamp() - time.time(), 0.0)
+    return max(moment.timestamp() - now, 0.0)
 
 
 def _is_graphql(response: Any) -> bool:
@@ -528,10 +565,13 @@ class _Backoff:
 class RateLimitGuard:
     """See the module docstring: it is the one statement of this contract."""
 
-    def __init__(self, host: str, *, evidence_dir: str | os.PathLike[str] | None = None) -> None:
+    def __init__(
+        self, host: str, *, evidence_dir: str | os.PathLike[str] | None = None, clock: Clock = REAL_CLOCK
+    ) -> None:
         if host not in HOSTS:
             raise ValueError(f"unknown host {host!r}: expected one of {', '.join(HOSTS)}")
         self.host = host
+        self.clock = clock
         self.evidence_dir = None if evidence_dir is None else Path(evidence_dir)
         if self.evidence_dir is not None:
             self.evidence_dir.mkdir(parents=True, exist_ok=True)
@@ -626,7 +666,7 @@ class RateLimitGuard:
         reading: QuotaReading = {"limit": values["limit"], "used": values["used"], "reset": values["reset"]}
         if "remaining" in values:
             reading["remaining"] = values["remaining"]
-        latest = _Reading(time.monotonic(), reading["used"], reading["reset"])
+        latest = _Reading(self.clock.monotonic(), reading["used"], reading["reset"])
         with self._meta:
             window = self._window.get(bucket)
             first = window[0] if window is not None and window[0].reset == latest.reset else latest
@@ -648,7 +688,7 @@ class RateLimitGuard:
         if latest.reset != reading["reset"] or elapsed <= 0:
             return None
         rate = max(latest.used - first.used, 0) / elapsed
-        until_reset = reading["reset"] - time.time()
+        until_reset = reading["reset"] - self.clock.wall()
         burn = Burn(round(rate, 6), round(elapsed, 3), round(until_reset, 3))
         if rate == 0:
             return burn
@@ -688,7 +728,7 @@ class RateLimitGuard:
             if admitted:
                 return reading
             waiting = True
-            duration = max(reading["reset"] - time.time(), 0.0) + RESET_MARGIN_S
+            duration = max(reading["reset"] - self.clock.wall(), 0.0) + RESET_MARGIN_S
             self._sleep(
                 duration,
                 {
@@ -702,7 +742,7 @@ class RateLimitGuard:
             )
 
     def _wait_backoff(self, bucket: str, state: _Backoff) -> None:
-        duration = state.until - time.monotonic()
+        duration = state.until - self.clock.monotonic()
         if duration > 0:
             self._sleep(
                 duration,
@@ -713,11 +753,11 @@ class RateLimitGuard:
         bucket = reservation.bucket
         state = self._state[bucket]
         status = _status(response)
-        retry_after = _retry_after(response)
+        retry_after = _retry_after(response, self.clock.wall())
         spent: dict[str, Any] = {
             "host": "github",
             "bucket": bucket,
-            "at": _now_iso(),
+            "at": _iso(self.clock.wall()),
             "status": status,
             "reserved": reservation.cost,
         }
@@ -741,7 +781,7 @@ class RateLimitGuard:
         if not refused:
             state.refusals = 0
             if retry_after:
-                state.until = max(state.until, time.monotonic() + retry_after)
+                state.until = max(state.until, self.clock.monotonic() + retry_after)
             return False
         live = self._read(bucket)
         primary = live["used"] >= live["limit"]
@@ -759,20 +799,20 @@ class RateLimitGuard:
             # The bucket really is spent (by another holder of the token): the
             # next acquire's live reading waits for its reset.
             if retry_after:
-                state.until = max(state.until, time.monotonic() + retry_after)
+                state.until = max(state.until, self.clock.monotonic() + retry_after)
             return False
         return self._refused(state, retry_after, SECONDARY_BACKOFF_BASE_S, SECONDARY_ATTEMPT_BUDGET)
 
     def _wait_lane(self, lane: str, state: _Backoff) -> None:
         pacing = PACED_LANES[lane]
-        now = time.monotonic()
+        now = self.clock.monotonic()
         if state.until > now:
             self._sleep(
                 state.until - now,
                 {"host": lane, "lane": lane, "kind": "wait", "cause": "backoff", "refusals": state.refusals},
             )
         if state.last_request is not None:
-            duration = state.last_request + pacing.spacing_s - time.monotonic()
+            duration = state.last_request + pacing.spacing_s - self.clock.monotonic()
             if duration > 0:
                 self._sleep(
                     duration,
@@ -783,21 +823,21 @@ class RateLimitGuard:
         lane = reservation.bucket
         pacing = PACED_LANES[lane]
         state = self._state[lane]
-        state.last_request = time.monotonic()
+        state.last_request = self.clock.monotonic()
         status = _status(response)
-        retry_after = _retry_after(response)
-        self._log_call({"host": lane, "lane": lane, "at": _now_iso(), "status": status})
+        retry_after = _retry_after(response, self.clock.wall())
+        self._log_call({"host": lane, "lane": lane, "at": _iso(self.clock.wall()), "status": status})
         if status not in REFUSAL_STATUSES:
             state.refusals = 0
             if retry_after:
-                state.until = max(state.until, time.monotonic() + retry_after)
+                state.until = max(state.until, self.clock.monotonic() + retry_after)
             return False
         return self._refused(state, retry_after, pacing.backoff_base_s, pacing.attempt_budget)
 
     def _refused(self, state: _Backoff, retry_after: float | None, base: float, budget: int) -> bool:
         state.refusals += 1
         backoff = max(retry_after or 0.0, base * 2 ** (state.refusals - 1))
-        state.until = time.monotonic() + backoff
+        state.until = self.clock.monotonic() + backoff
         if state.refusals >= budget:
             state.exhausted = True
         return state.exhausted
@@ -810,19 +850,19 @@ class RateLimitGuard:
         )
 
     def _sleep(self, duration: float, entry: dict[str, Any]) -> None:
-        started = time.monotonic()
-        entry = {**entry, "started_at": _now_iso(), "planned_s": round(duration, 3)}
+        started = self.clock.monotonic()
+        entry = {**entry, "started_at": _iso(self.clock.wall()), "planned_s": round(duration, 3)}
         # Every deadline is set on the monotonic clock, so the wait ends when that
         # clock reaches it: a coarse one (about 16 ms on Windows) can still read
-        # short of the deadline after `time.sleep` returns.
+        # short of the deadline after its sleep returns.
         deadline = started + duration
-        while (remaining := deadline - time.monotonic()) > 0:
-            time.sleep(remaining)
-        entry["duration_s"] = round(time.monotonic() - started, 3)
+        while (remaining := deadline - self.clock.monotonic()) > 0:
+            self.clock.sleep(remaining)
+        entry["duration_s"] = round(self.clock.monotonic() - started, 3)
         self._log_wait(entry)
 
     def _log_wait(self, entry: dict[str, Any]) -> None:
-        entry.setdefault("at", _now_iso())
+        entry.setdefault("at", _iso(self.clock.wall()))
         with self._meta:
             self._waits.append(entry)
             self._append(WAITS_FILE, entry)
