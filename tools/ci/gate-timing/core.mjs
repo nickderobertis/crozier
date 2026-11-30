@@ -240,7 +240,8 @@ export function validateReport(report) {
   return report;
 }
 
-function command(program, args) {
+/** One external read's stdout, as text; tools/ci-profile shares it for job logs. */
+export function readText(program, args) {
   const env = { ...process.env };
   if (program === 'onevcs' && !env.GH_TOKEN && !env.GITHUB_TOKEN) {
     const auth = spawnSync('gh', ['auth', 'token'], { encoding: 'utf8' });
@@ -252,7 +253,13 @@ function command(program, args) {
     error.code = result.error?.code;
     throw error;
   }
-  try { return JSON.parse(result.stdout); } catch { throw new Error(`${program} returned invalid JSON`); }
+  return result.stdout;
+}
+
+/** One external read's stdout, parsed as the JSON it must be. */
+export function command(program, args) {
+  const out = readText(program, args);
+  try { return JSON.parse(out); } catch { throw new Error(`${program} returned invalid JSON`); }
 }
 
 // Every scan observes the budget before issuing reads. Secondary-limit errors

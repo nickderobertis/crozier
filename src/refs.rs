@@ -89,6 +89,7 @@ impl RemoteFetcher for CurlFetcher {
 const CURL: &str = "curl";
 
 fn curl_fetch(program: &str, url: &str) -> std::result::Result<String, String> {
+    let mut curl = crate::profile::spawn(crate::profile::Program::Curl);
     let output = Command::new(program)
         .arg("--silent")
         .arg("--show-error")
@@ -108,6 +109,7 @@ fn curl_fetch(program: &str, url: &str) -> std::result::Result<String, String> {
                 .to_string(),
             _ => format!("could not run `curl`: {error}"),
         })?;
+    curl.started();
     if !output.status.success() {
         return Err(format!(
             "curl failed ({}): {}",

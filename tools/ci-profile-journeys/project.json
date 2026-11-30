@@ -1,0 +1,43 @@
+{
+  "name": "ci-profile-journeys",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "library",
+  "tags": [
+    "type:tooling",
+    "lang:javascript"
+  ],
+  "targets": {
+    "test": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node --test tools/ci-profile-journeys/tests/producers.test.mjs"
+      },
+      "cache": true,
+      "inputs": [
+        "default",
+        "{workspaceRoot}/tools/ci-profile/ci-profile.mjs",
+        "{workspaceRoot}/tools/ci-profile/parse.mjs",
+        "{workspaceRoot}/tools/ci/gate-timing/core.mjs",
+        "{workspaceRoot}/tools/golden-reach/tests/golden_reach_test.py",
+        "censusScripts",
+        "pythonTooling",
+        "{workspaceRoot}/tools/repin-cost/tests/**/*"
+      ]
+    },
+    "lint": {
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": [
+          "node --check tools/ci-profile-journeys/tests/producers.test.mjs",
+          "node scripts/check-project-boundaries.mjs ci-profile-journeys"
+        ],
+        "parallel": false
+      },
+      "cache": true,
+      "inputs": [
+        "default",
+        "boundaries"
+      ]
+    }
+  }
+}

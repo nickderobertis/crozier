@@ -197,7 +197,7 @@ checksum = "7f8f80099a98041a3d1622845c271458a2d73e688351bf3cb999266764b81d48"
 
 [[package]]
 name = "crozier"
-version = "0.0.176"
+version = "0.0.178"
 dependencies = [
  "clap",
  "fancy-regex",
@@ -279,6 +279,7 @@ dependencies = [
 name = "crozier-tool-journeys"
 version = "0.0.0"
 dependencies = [
+ "assert_cmd",
  "crozier",
  "serde",
  "serde-saphyr",

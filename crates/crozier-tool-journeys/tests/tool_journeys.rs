@@ -22,6 +22,10 @@ mod migration_options;
 #[path = "tool_journeys/action.rs"]
 mod action;
 
+/// `CROZIER_PROFILE` and `just profile-runtime` over the built `crozier`.
+#[path = "tool_journeys/profile.rs"]
+mod profile;
+
 /// `scripts/update-major-tag.sh`, the release's floating major tag.
 #[cfg(unix)]
 #[path = "tool_journeys/major_tag.rs"]
@@ -38,8 +42,6 @@ fn repo_root() -> &'static Path {
 /// The binary `crozier:build` leaves beside this suite's `deps/`. Cargo sets
 /// `CARGO_BIN_EXE_crozier` only for the package that owns it, so a value there is a
 /// caller's override, held to the same check: it must name a file.
-// Every caller is a `cfg(unix)` journey, so Windows compiles this with none.
-#[cfg_attr(not(unix), allow(dead_code))]
 fn crozier_bin() -> PathBuf {
     if let Some(explicit) = std::env::var_os("CARGO_BIN_EXE_crozier") {
         let binary = PathBuf::from(explicit);

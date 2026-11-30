@@ -14,6 +14,7 @@ use crozier::cli::{execute, parse_args};
 const STACK_BYTES: usize = 64 * 1024 * 1024;
 
 fn main() -> ExitCode {
+    crozier::profile::start();
     let spawned = std::thread::Builder::new()
         .name("crozier".to_owned())
         .stack_size(STACK_BYTES)
@@ -35,15 +36,28 @@ fn main() -> ExitCode {
 }
 
 fn run() -> ExitCode {
+    use crozier::profile::{finish, Command};
     match parse_args(std::env::args_os()) {
-        Ok(cli) => match execute(cli) {
-            Ok(code) => ExitCode::from(code),
-            Err(message) => {
-                eprintln!("crozier: {message}");
-                ExitCode::FAILURE
+        Ok(cli) => {
+            let command = cli.profiled_command();
+            let result = execute(cli);
+            finish(command);
+            match result {
+                Ok(code) => ExitCode::from(code),
+                Err(message) => {
+                    eprintln!("crozier: {message}");
+                    ExitCode::FAILURE
+                }
             }
-        },
+        }
         // clap already printed help/version/usage; propagate its exit code.
-        Err(e) => e.exit(),
+        Err(e) => {
+            finish(match e.kind() {
+                clap::error::ErrorKind::DisplayVersion => Command::Version,
+                clap::error::ErrorKind::DisplayHelp => Command::Help,
+                _ => Command::UsageError,
+            });
+            e.exit()
+        }
     }
 }

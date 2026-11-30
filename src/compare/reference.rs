@@ -42,6 +42,7 @@ pub struct Outcome {
 #[must_use]
 pub fn run(command: &str, cwd: &Path, env: &[(String, String)]) -> Outcome {
     let started = Instant::now();
+    let mut sh = crate::profile::spawn(crate::profile::Program::Sh);
     let output = Command::new("sh")
         .arg("-c")
         .arg(command)
@@ -49,6 +50,9 @@ pub fn run(command: &str, cwd: &Path, env: &[(String, String)]) -> Outcome {
         .envs(env.iter().map(|(k, v)| (k, v)))
         .stdin(Stdio::null())
         .output();
+    if output.is_ok() {
+        sh.started();
+    }
     let seconds = started.elapsed().as_secs_f64();
     match output {
         Ok(output) => Outcome {

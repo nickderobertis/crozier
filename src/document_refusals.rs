@@ -2430,6 +2430,7 @@ fn invalid_field_alias_literal(wire_name: &str) -> Result<bool> {
             .collect::<Vec<_>>()
             .join(",")
     };
+    let mut ruff = crate::profile::spawn(crate::profile::Program::Ruff);
     let mut command = Command::new("ruff");
     command.args([
         "check",
@@ -2455,6 +2456,7 @@ fn invalid_field_alias_literal(wire_name: &str) -> Result<bool> {
                 "could not run `ruff`: {error}; install ruff and retry"
             ))
         })?;
+    ruff.started();
     child
         .stdin
         .take()

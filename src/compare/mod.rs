@@ -327,6 +327,7 @@ impl Checker<'_> {
             &format!("{label}: reference command starting: {command}"),
         );
         let env = reference_env(&resolved, name, reference_dir.path());
+        let reference_phase = crate::profile::phase(crate::profile::Phase::Reference);
         let outcome = reference::run(&command, config_dir, &env);
         let reference_seconds = outcome.seconds;
         progress(
@@ -346,6 +347,7 @@ impl Checker<'_> {
         } else {
             Err(outcome.failure_reason())
         };
+        drop(reference_phase);
         let reference_root = match located {
             Ok(root) => root,
             Err(reason) => {
@@ -368,8 +370,10 @@ impl Checker<'_> {
         let layout = resolved.args.layout;
         let crozier_root = resolved.args.output.clone();
         let started = Instant::now();
+        let generate_phase = crate::profile::phase(crate::profile::Phase::Generate);
         let source = crate::openapi::load(&resolved.args.spec).ok();
         let generated = crate::generate(resolved.args);
+        drop(generate_phase);
         let crozier_seconds = started.elapsed().as_secs_f64();
         let timing = Some(Timing::from_measurements(
             Some(reference_seconds),
@@ -400,13 +404,16 @@ impl Checker<'_> {
         // Example departures need the schema's constraints: an SDK annotation
         // alone cannot prove an example invalid. The source-aware CLI boundary
         // is covered by tests/e2e/compare.rs::compare_validates_pattern_narrowed_examples_and_rejects_adjacent_changes.
-        let compared = match parity::compare_trees_with_document(
+        let parity_phase = crate::profile::phase(crate::profile::Phase::Parity);
+        let compared = parity::compare_trees_with_document(
             &reference_root,
             &crozier_root,
             None,
             self.diff_dir.is_some(),
             source,
-        ) {
+        );
+        drop(parity_phase);
+        let compared = match compared {
             Ok(compared) => compared,
             Err(error) => {
                 let mut result = result_with_reason(

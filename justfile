@@ -90,6 +90,13 @@ ci-test *args:
 ci-budgets-host *args:
     @node tools/ci/ci-tier.mjs --recipe=lane-budgets-host -- "$@"
 
+# llmlint: ignore-block[tool_output_is_signal] The report is this recipe's answer, as `just fixtures-gaps`'s is (docs/ci-lanes.md, "Where a lane's time goes"): it prints nothing else on success, and a failure prints its cause and the next action on stderr.
+# Where a lane's time goes: per step, Nx target and test case, for a ci.yml run
+# (`run <id> [--baseline <id>]`) or a local gate run (`local [<gate log>...]`).
+ci-profile *args:
+    @node tools/ci-profile/ci-profile.mjs "$@"
+# llmlint: ignore-end[tool_output_is_signal]
+
 # The lanes' gate commands; call them through `ci-lint`, `ci-test` and
 # `ci-budgets-host`, which derive the base.
 lane-lint *args:
@@ -216,6 +223,13 @@ supply-chain:
 # Docs must build cleanly (broken intra-doc links are errors).
 doc:
     @just nx run workspace:doc
+
+# Where one spec's `crozier generate` time goes: build the release crozier, generate
+# over <spec> `repeat` times with CROZIER_PROFILE set, and print per-phase median,
+# minimum and share, then ruff's spawns and cost per spawn
+# (docs/configuration.md#profiling-crozier-itself).
+profile-runtime spec repeat="5":
+    @./tools/profile-runtime/profile-runtime.sh "$@"
 
 # Upgrade dependencies, then re-run the gate over everything the update reaches.
 upgrade:
