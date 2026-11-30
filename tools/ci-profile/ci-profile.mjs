@@ -253,10 +253,13 @@ export function applyBaseline(report, baseline) {
 function profileSeconds(log) {
   const path = log.replace(/\.log$/, ".profile.json");
   if (!existsSync(path)) return null;
-  const events = JSON.parse(readFileSync(path, "utf8"));
-  const timed = Array.isArray(events) ? events.filter((e) => e?.ph === "X" && Number.isFinite(e.ts) && Number.isFinite(e.dur)) : [];
-  if (timed.length === 0) return null;
-  return round((Math.max(...timed.map((e) => e.ts + e.dur)) - Math.min(...timed.map((e) => e.ts))) / 1e6);
+  const events = parseJson(readFileSync(path, "utf8"), path, "Nx profile");
+  const tasks = Array.isArray(events) ? events.filter((e) => e?.ph === "X") : [];
+  if (!tasks.every((e) => Number.isFinite(e.ts) && Number.isFinite(e.dur) && e.dur >= 0)) {
+    throw new Refusal(`${path} holds a task event without a start and a non-negative duration`, "rerun the gate to write a fresh profile, or delete it to read the log alone");
+  }
+  if (tasks.length === 0) return null;
+  return round((Math.max(...tasks.map((e) => e.ts + e.dur)) - Math.min(...tasks.map((e) => e.ts))) / 1e6);
 }
 
 export function readLocalReport(logs) {
@@ -336,7 +339,7 @@ export function markdown(report) {
   return `${out.join("\n").trimEnd()}\n`;
 }
 
-const RUN_ID = /^[1-9]\d{0,15}$/;
+const isRunId = (value) => /^[1-9]\d*$/.test(value) && Number.isSafeInteger(Number(value));
 
 export function parseArgs(argv) {
   const verb = argv[0];
@@ -361,8 +364,8 @@ export function parseArgs(argv) {
   }
   if (!["json", "markdown"].includes(options.format)) throw new Refusal(`--format takes json or markdown, not '${options.format}'`, USAGE, 2);
   if (verb === "run") {
-    if (options.positional.length !== 1 || !RUN_ID.test(options.positional[0])) throw new Refusal("run takes one run id (a positive integer)", USAGE, 2);
-    if (options.baseline !== undefined && !RUN_ID.test(options.baseline)) throw new Refusal("--baseline takes a run id (a positive integer)", USAGE, 2);
+    if (options.positional.length !== 1 || !isRunId(options.positional[0])) throw new Refusal("run takes one run id (a positive integer)", USAGE, 2);
+    if (options.baseline !== undefined && !isRunId(options.baseline)) throw new Refusal("--baseline takes a run id (a positive integer)", USAGE, 2);
   }
   return options;
 }

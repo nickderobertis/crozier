@@ -111,7 +111,11 @@ export function parseGateLog(log, tasks) {
   const flushTap = () => {
     if (tap && tap.type !== "suite") {
       if (tap.parent) parents += 1;
-      else add("node", tap.name, tap.seconds ?? 0);
+      else if (tap.seconds === undefined) {
+        // Counted as run, but with no time to report: named rather than read as zero.
+        add("node", tap.name, 0);
+        notes.push({ target, note: `node case '${tap.name}' printed no duration_ms` });
+      } else add("node", tap.name, tap.seconds);
     }
     tap = undefined;
   };

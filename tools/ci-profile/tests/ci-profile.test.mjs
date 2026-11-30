@@ -3,7 +3,7 @@
 // excerpts, and serves recorded gate logs as a run's `test-timings-<job>` artifacts.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -36,6 +36,8 @@ fs.appendFileSync(process.env.CALLS, JSON.stringify(args) + "\\n");
 const say = (body) => { process.stdout.write(typeof body === "string" ? body : JSON.stringify(body)); process.exit(0); };
 if (args[0] === "api" && args.includes("rate_limit")) say(a.quota);
 if (args[0] === "run" && args[1] === "download") {
+  const failed = process.env.CALLS + ".failed";
+  if (a.failDownloadOnce && !fs.existsSync(failed)) { fs.writeFileSync(failed, ""); console.error("HTTP 502: Bad Gateway"); process.exit(1); }
   const files = a.downloads?.[args[2]]?.[args[args.indexOf("--name") + 1]];
   if (!files) { console.error("no valid artifacts found to download"); process.exit(1); }
   const dir = args[args.indexOf("--dir") + 1];
@@ -46,6 +48,7 @@ const route = args.at(-1);
 let m;
 if ((m = /^repos\\/nickderobertis\\/crozier\\/actions\\/runs\\/(\\d+)$/.exec(route)) && a.runs[m[1]]) say(fs.readFileSync(a.runs[m[1]].run, "utf8"));
 if ((m = /^repos\\/nickderobertis\\/crozier\\/actions\\/runs\\/(\\d+)\\/jobs\\?/.exec(route)) && a.runs[m[1]]) say(fs.readFileSync(a.runs[m[1]].jobs, "utf8"));
+if ((m = /^repos\\/nickderobertis\\/crozier\\/actions\\/runs\\/(\\d+)\\/artifacts\\?/.exec(route)) && a.badArtifacts) say({ artifacts: "none" });
 if ((m = /^repos\\/nickderobertis\\/crozier\\/actions\\/runs\\/(\\d+)\\/artifacts\\?/.exec(route)) && a.runs[m[1]]) say({ total_count: a.runs[m[1]].artifacts.length, artifacts: a.runs[m[1]].artifacts });
 if ((m = /^repos\\/nickderobertis\\/crozier\\/actions\\/jobs\\/(\\d+)\\/logs$/.exec(route)) && a.logs[m[1]]) say(fs.readFileSync(a.logs[m[1]], "utf8"));
 console.error("unexpected request: " + args.join(" "));
@@ -76,15 +79,27 @@ function replay(t, answers) {
   return { root, run, write, fetches, cache };
 }
 
-/** The recorded run, with its test lanes' artifacts served from `gateLogs` (job -> file). */
-function recordedRun(gateLogs = {}) {
-  const artifacts = Object.keys(gateLogs).map((job, i) => ({ id: 900 + i, name: `test-timings-${job}`, expired: false }));
+/** The recorded run, with its test lanes' artifacts served from `gateLogs` (job -> file, or name -> file). */
+function recordedRun(gateLogs = {}, { expired = [] } = {}) {
+  const artifacts = Object.keys(gateLogs).map((job, i) => ({ id: 900 + i, name: `test-timings-${job}`, expired: expired.includes(job) }));
+  const files = (logs) => (typeof logs === "string" ? { "gate-4242.log": logs } : logs);
   return {
     runs: { [RUN]: { run: join(RUN_DIR, "run.json"), jobs: join(RUN_DIR, "jobs.json"), artifacts } },
     logs: Object.fromEntries(Object.values(JOB_IDS).map((id) => [id, join(RUN_DIR, `job-${id}.log`)])),
-    downloads: { [RUN]: Object.fromEntries(Object.entries(gateLogs).map(([job, file]) => [`test-timings-${job}`, { "gate-4242.log": file }])) },
+    downloads: { [RUN]: Object.fromEntries(Object.entries(gateLogs).map(([job, logs]) => [`test-timings-${job}`, files(logs)])) },
   };
 }
+
+/** The reader over one gate log written from `text`, as `local` reads it. */
+function readLog(t, text, name = "gate-1.log") {
+  const root = mkdtempSync(join(tmpdir(), "ci-profile-log-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  writeFileSync(join(root, name), text);
+  return json(spawnSync(process.execPath, [CLI, "local", join(root, name)], { encoding: "utf8" })).lanes[0];
+}
+
+// Runs a program the way Nx's run-commands does, so Windows resolves `python3` as the lanes do.
+const runProgram = (program, args, env = process.env) => spawnSync(program, args, { cwd: ROOT, encoding: "utf8", env, shell: process.platform === "win32" });
 
 const json = (result) => {
   assert.equal(result.status, 0, result.stderr);
@@ -405,4 +420,178 @@ test("the lanes the reader reports are ci.yml's jobs, and its test lanes the one
   assert.deepEqual(jobs.map(([name]) => name), [...LANES]);
   const keeping = jobs.filter(([, at], i) => body.slice(at, jobs[i + 1]?.[1]).includes("name: test-timings-${{ github.job }}")).map(([name]) => name);
   assert.deepEqual(keeping, TEST_LANES);
+});
+
+test("artifacts the run lost, a download that failed and several gate logs in one artifact", POSIX, (t) => {
+  const root = mkdtempSync(join(tmpdir(), "ci-profile-artifacts-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  // A gate cut off before it finished writes no `gate: task` lines.
+  writeFileSync(join(root, "unfinished.log"), readFileSync(CI_GATE_LOG, "utf8").replace(/^gate: task .*\n/gm, ""));
+  const answers = recordedRun(
+    { "test-linux": { "gate-1.log": CI_GATE_LOG, "gate-2.log": LOCAL_GATE_LOG }, "test-windows": CI_GATE_LOG, "test-macos": { "gate-3.log": join(root, "unfinished.log") } },
+    { expired: ["test-windows"] },
+  );
+  const r = replay(t, { ...answers, failDownloadOnce: true });
+  const failed = r.run(["run", RUN]);
+  assert.equal(failed.status, 1);
+  assert.match(failed.stderr, /HTTP 502/);
+  assert.equal(existsSync(join(r.cache, RUN, "artifacts", "test-timings-test-linux")), false, "a failed download leaves nothing cached");
+  const report = json(r.run(["run", RUN]));
+  const linux = lane(report, "test-linux");
+  // Both of the lane's gate logs: the CI run's targets and the local run's unittest ones.
+  assert.deepEqual(new Set(linux.cases.map((c) => c.target)), new Set(["ci:test", "github-workflows:test", "llmlint-resolution:test", "gate-timing:test", "repin-cost:test", "golden-reach:test-reach"]));
+  assert.deepEqual(linux.missing, []);
+  assert.deepEqual(lane(report, "test-windows").missing, [`per-case seconds: run ${RUN}'s test-timings-test-windows artifact has expired`]);
+  assert.deepEqual(lane(report, "test-macos").missing, ["gate-3.log: no gate: task lines, so its per-case seconds are unattributed (the gate did not finish)"]);
+  assert.deepEqual(lane(report, "test-macos").cases, []);
+  // An artifact already cached is read even once GitHub has expired it.
+  cpSync(join(r.cache, RUN, "artifacts", "test-timings-test-linux"), join(r.cache, RUN, "artifacts", "test-timings-test-windows"), { recursive: true });
+  assert.deepEqual(lane(json(r.run(["run", RUN])), "test-windows").cases, linux.cases);
+});
+
+test("an artifact list that is not GitHub's is refused, naming the file to delete", POSIX, (t) => {
+  const r = replay(t, { ...recordedRun(), badArtifacts: true });
+  const result = r.run(["run", RUN]);
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /run 45434125778's artifact list is not GitHub's/);
+  assert.ok(result.stderr.includes(`delete ${join(r.cache, RUN, "artifacts.json")}`), result.stderr);
+});
+
+test("a case the baseline run lacks is named, and the rest of the lane still compares", POSIX, (t) => {
+  const BASE = "45434125772";
+  const root = mkdtempSync(join(tmpdir(), "ci-profile-baseline-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const run = JSON.parse(readFileSync(join(RUN_DIR, "run.json"), "utf8"));
+  writeFileSync(join(root, "run.json"), JSON.stringify({ ...run, id: Number(BASE) }));
+  const jobs = JSON.parse(readFileSync(join(RUN_DIR, "jobs.json"), "utf8"));
+  writeFileSync(join(root, "jobs.json"), JSON.stringify({ ...jobs, jobs: jobs.jobs.map((j) => ({ ...j, run_id: Number(BASE) })) }));
+  const dropped = "crozier-ci::ci_workflow marking_a_draft_ready_does_not_rerun_ci";
+  writeFileSync(join(root, "gate.log"), readFileSync(CI_GATE_LOG, "utf8").split("\n").filter((l) => !l.includes("marking_a_draft_ready_does_not_rerun_ci")).join("\n"));
+  const current = recordedRun({ "test-linux": CI_GATE_LOG });
+  const r = replay(t, {
+    runs: { ...current.runs, [BASE]: { run: join(root, "run.json"), jobs: join(root, "jobs.json"), artifacts: [{ id: 1, name: "test-timings-test-linux", expired: false }] } },
+    logs: current.logs,
+    downloads: { ...current.downloads, [BASE]: { "test-timings-test-linux": { "gate-1.log": join(root, "gate.log") } } },
+  });
+  const l = lane(json(r.run(["run", RUN, "--baseline", BASE])), "test-linux");
+  assert.ok(l.missing.includes(`baseline: run ${BASE} has no case ${dropped} of ci:test in test-linux`), l.missing.join("\n"));
+  assert.equal(l.cases.find((c) => c.case === dropped).delta, undefined);
+  assert.ok(l.cases.filter((c) => c.case !== dropped).every((c) => c.delta === 0));
+});
+
+test("a local run's newest gate log is the default, its Nx profile gives its seconds, and several logs read as one lane", (t) => {
+  // The tool as a checkout lays it out, so it finds that checkout's .nx/logs.
+  const root = mkdtempSync(join(tmpdir(), "ci-profile-checkout-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  for (const file of ["tools/ci-profile/ci-profile.mjs", "tools/ci-profile/parse.mjs", "tools/ci/gate-timing/core.mjs"]) {
+    mkdirSync(join(root, file, ".."), { recursive: true });
+    cpSync(join(ROOT, file), join(root, file));
+  }
+  const cli = join(root, "tools/ci-profile/ci-profile.mjs");
+  const local = (...args) => spawnSync(process.execPath, [cli, "local", ...args], { encoding: "utf8", cwd: root });
+  const none = local();
+  assert.equal(none.status, 1);
+  assert.match(none.stderr, /no gate log in .*logs/);
+  assert.match(none.stderr, /run a gate recipe \(just test, just check\) first/);
+  const logs = join(root, ".nx", "logs");
+  mkdirSync(logs, { recursive: true });
+  cpSync(CI_GATE_LOG, join(logs, "gate-1.log"));
+  cpSync(LOCAL_GATE_LOG, join(logs, "gate-2.log"));
+  utimesSync(join(logs, "gate-1.log"), new Date(2026, 0, 1), new Date(2026, 0, 1));
+  // Nx's trace: two tasks, 0-90 s and 30-120 s, so the gate ran 120 s.
+  writeFileSync(join(logs, "gate-2.profile.json"), JSON.stringify([{ ph: "X", name: "ci:test", ts: 1e6, dur: 90e6 }, { ph: "X", name: "repin-cost:test", ts: 31e6, dur: 90e6 }, { ph: "M", name: "thread_name" }]));
+  const newest = json(local()).lanes[0];
+  assert.deepEqual(newest.steps, [{ name: "gate-2", seconds: 120 }]);
+  assert.equal(newest.seconds, 120);
+  assert.ok(newest.cases.some((c) => c.target === "repin-cost:test") && !newest.cases.some((c) => c.target === "github-workflows:test"));
+  const both = json(local(join(logs, "gate-1.log"), join(logs, "gate-2.log"))).lanes[0];
+  assert.deepEqual(both.steps, [{ name: "gate-1", seconds: null }, { name: "gate-2", seconds: 120 }]);
+  assert.equal(both.seconds, null, "a gate run without its profile has no wall time to add");
+  // ci:test ran in both: one row, its seconds and each shared case's seconds summed.
+  const first = json(local(join(logs, "gate-1.log"))).lanes[0];
+  const key = (c) => `${c.target}\u0000${c.case}`;
+  assert.equal(both.targets.length, 7);
+  assert.equal(target(both, "ci:test").seconds, Math.round((target(first, "ci:test").seconds + target(newest, "ci:test").seconds) * 1000) / 1000);
+  assert.equal(both.cases.length, new Set([...first.cases, ...newest.cases].map(key)).size);
+  const shared = "crozier-ci::ci_workflow marking_a_draft_ready_does_not_rerun_ci";
+  const secs = (l) => l.cases.find((c) => c.case === shared).seconds;
+  assert.equal(secs(both), secs(first) + secs(newest));
+  writeFileSync(join(logs, "gate-2.profile.json"), JSON.stringify([{ ph: "X", name: "ci:test", ts: 1e6, dur: -5 }]));
+  const bad = local();
+  assert.equal(bad.status, 1);
+  assert.match(bad.stderr, /gate-2\.profile\.json holds a task event without a start and a non-negative duration/);
+});
+
+test("a failed task's open group, nested Nx headers and output without counts are attributed and named", (t) => {
+  const log = readFileSync(CI_GATE_LOG, "utf8");
+  const lines = log.split("\n");
+  // Nx leaves a failed task's group open; a nested Nx inside ci:test prints its own headers.
+  const end = lines.findIndex((l, i) => i > lines.findIndex((x) => x.endsWith("nx run\u001b[22m llmlint-resolution:test")) && l === "::endgroup::");
+  const nested = lines.findIndex((l) => l.includes("Starting") && l.includes("80"));
+  const reworked = [...lines.slice(0, end), ...lines.slice(end + 1)];
+  reworked.splice(nested - 1, 0, "::group::✅ \u001b[2m> \u001b[22m\u001b[2mnx run\u001b[22m crozier:build", "> nx run elsewhere:test", "::endgroup::");
+  const whole = readLog(t, log);
+  const moved = readLog(t, reworked.join("\n"));
+  assert.deepEqual(moved.cases, whole.cases);
+  assert.deepEqual(moved.missing, []);
+  // More cases than the runner counted, cases with no count, a TAP case with no time, and a
+  // test target whose output holds no runner at all.
+  const tap = log.slice(log.indexOf("# Subtest: unknown runners"), log.indexOf("# Subtest: shorthand triggers"));
+  const extra = log.replace("# Subtest: shorthand triggers", `${tap.replaceAll("unknown runners", "another runner")}# Subtest: shorthand triggers`);
+  assert.deepEqual(readLog(t, extra).missing, ["github-workflows:test: 36 node case(s) parsed where the runner reports 35 executed"]);
+  assert.deepEqual(readLog(t, log.replace(/^# tests 35$/m, "")).missing, ["github-workflows:test: node printed cases but no case count to reconcile them against"]);
+  const untimed = log.replace(/(ok 6 - unknown runners[^\n]*\n {2}---\n) {2}duration_ms: [\d.]+\n/, "$1");
+  assert.notEqual(untimed, log);
+  assert.deepEqual(readLog(t, untimed).missing, ["github-workflows:test: node case 'unknown runners, calls, matrices and cycles fail loudly; real matrix include/exclude expands' printed no duration_ms"]);
+  const scripted = log.replace("gate: task ci:test:", "gate: task docs:test: 1.000s (success)\ngate: task ci:test:").replace("::group::✅ \u001b[2m> \u001b[22m\u001b[2mnx run\u001b[22m crozier:build", "::group::✅ > nx run docs:test\n\n> bash docs/check.sh\nall documents link\n::endgroup::\n::group::✅ \u001b[2m> \u001b[22m\u001b[2mnx run\u001b[22m crozier:build");
+  assert.deepEqual(readLog(t, scripted).missing, ["docs:test: its output holds no test runner's per-case durations"]);
+});
+
+test("Node's TAP and spec reporters give the same leaf cases, suites and parents left out", (t) => {
+  const root = mkdtempSync(join(tmpdir(), "ci-profile-node-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  writeFileSync(join(root, "suite.test.mjs"), `import { describe, it, test } from "node:test";
+describe("a suite", () => { it("a leaf", () => {}); describe("an inner suite", () => { it("a deeper leaf", () => {}); }); });
+test("a parent", async (t) => { await t.test("its child", () => {}); });
+test("a plain test", () => {});
+test("a skipped test", { skip: true }, () => {});
+test("a failing test", () => { throw new Error("as it should"); });
+`);
+  // This runner's own context would turn the inner runner into its child.
+  const env = { ...process.env };
+  delete env.NODE_TEST_CONTEXT;
+  const leaves = ["a suite > a leaf", "a suite > an inner suite > a deeper leaf", "a parent > its child", "a plain test", "a skipped test", "a failing test"];
+  for (const reporter of ["tap", "spec"]) {
+    const run = spawnSync(process.execPath, ["--test", `--test-reporter=${reporter}`, "suite.test.mjs"], { cwd: root, encoding: "utf8", env });
+    assert.equal(run.status, 1, `${reporter}: the failing test fails the run`);
+    const l = readLog(t, `> nx run a:test\n\n${run.stdout}\ngate: task a:test: 1.000s (failure)\n`);
+    assert.deepEqual(new Set(l.cases.map((c) => c.case)), new Set(leaves), reporter);
+    assert.equal(l.cases.length, leaves.length, reporter);
+    assert.deepEqual(l.missing, [], reporter);
+  }
+});
+
+test("the unittest suites print every case's seconds where the reader finds them", (t) => {
+  const suites = [
+    // Each under the interpreter its target runs: the host's python3, and the workspace venv's.
+    ["repin-cost:test", ["python3", "tools/repin-cost/tests/run.py", "-k", "test_committed_identifiers_are_digests"], "harness_test.CommittedMeasurementTest.test_committed_identifiers_are_digests"],
+    ["golden-reach:test-reach", ["uv", "run", "--locked", "--all-packages", "python", "tools/golden-reach/tests/golden_reach_test.py", "ArmSearchOutcomeTests.test_a_settled_search_on_an_unmoved_src_is_exhausted"], "__main__.ArmSearchOutcomeTests.test_a_settled_search_on_an_unmoved_src_is_exhausted"],
+  ];
+  let log = "";
+  for (const [target, [program, ...args]] of suites) {
+    const run = runProgram(program, args);
+    assert.equal(run.status, 0, run.stderr);
+    log += `> nx run ${target}\n\n${run.stdout}${run.stderr}\n`;
+  }
+  log += suites.map(([target]) => `gate: task ${target}: 1.000s (success)`).join("\n");
+  const l = readLog(t, log);
+  const modern = !/per-case durations need Python 3\.12 or later/.test(log);
+  for (const [target, , id] of suites) {
+    assert.deepEqual(l.cases.filter((c) => c.target === target).map((c) => c.case), modern ? [id] : [], target);
+  }
+  if (modern) assert.deepEqual(l.missing, []);
+  else for (const [target] of suites) assert.ok(l.missing.some((m) => m.startsWith(`${target}: unittest on Python`)), l.missing.join("\n"));
+  // A suite that fails fails its target.
+  const none = runProgram("python3", ["tools/repin-cost/tests/run.py", "-k", "no_case_has_this_name"]);
+  if (modern) assert.notEqual(none.status, 0, "no case ran, which unittest reports as a failure from 3.12");
 });

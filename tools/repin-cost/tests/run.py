@@ -11,7 +11,16 @@ import unittest
 from pathlib import Path
 
 if __name__ == "__main__":
-    argv = ["python3 -m unittest", "discover", "-s", str(Path(__file__).resolve().parent), "-p", "*_test.py"]
+    # Arguments pass through to unittest (`-k pattern` selects cases).
+    argv = [
+        "python3 -m unittest",
+        "discover",
+        "-s",
+        str(Path(__file__).resolve().parent),
+        "-p",
+        "*_test.py",
+        *sys.argv[1:],
+    ]
     if sys.version_info >= (3, 12):
         argv += ["--verbose", "--durations", "0"]
     else:

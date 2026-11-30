@@ -56,6 +56,8 @@
         "cargo",
         "{workspaceRoot}/tools/ci/tests/support/release.rs",
         "{workspaceRoot}/tools/ci/gate.mjs",
+        "{workspaceRoot}/tools/ci-profile/ci-profile.mjs",
+        "{workspaceRoot}/tools/ci-profile/parse.mjs",
         "{workspaceRoot}/tools/ci/result-cache.mjs",
         "{workspaceRoot}/tools/ci/lanes.json",
         "{workspaceRoot}/tools/ci/lane-inventory.mjs",

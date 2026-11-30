@@ -1,8 +1,7 @@
 # tools/ci-profile
 
-Where CI time goes, per lane: steps, Nx targets and test cases (`just ci-profile`,
-[`docs/ci-lanes.md`](../../docs/ci-lanes.md#where-a-lanes-time-goes)). Nothing in the
-product depends on it; the repair work on slow lanes and its before/after proof do.
+Where CI time goes, per lane: steps, Nx targets and test cases (`just ci-profile`). Nothing
+in the product depends on it; the repair work on slow lanes and its before/after proof do.
 
 - The JSON (`schema_version: 1`) is an agreed contract: lanes by `job` and `os`, baseline
   figures on each lane's own rows, matched by job, target and case. Change its shape only
@@ -22,5 +21,3 @@ product depends on it; the repair work on slow lanes and its before/after proof 
   on Windows; the parsing cases run everywhere. GitHub reads go through
   `tools/ci/gate-timing/core.mjs` (`command`, `readText`, its validators) — extend it there
   rather than copying it.
-- Runner processors vary between runs (the spike saw Linux tasks move 10-25%): compare
-  one run's lanes, or repeated runs, before reading a delta under ~20% as a change.
