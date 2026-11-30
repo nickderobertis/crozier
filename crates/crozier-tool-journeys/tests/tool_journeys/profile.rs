@@ -379,39 +379,43 @@ fn a_compare_profile_times_its_own_phases_and_counts_git_and_sh() {
     // Discovery asks git for the work tree whether or not it finds one.
     assert!(profile.spawns["git"].0 >= 1, "{profile:?}");
     if cfg!(windows) {
-        // crozier runs reference commands only where `sh` does (src/cli.rs), so
-        // Windows reports the generator unchecked before any compare phase.
+        // Shipped behaviour, not a skip: docs/compare.md states that on Windows
+        // every generator is `could_not_check` because crozier runs a reference
+        // command only where `sh` exists (`shell_supported` in src/cli.rs). So
+        // the profile records exit 4, no `sh` spawn and no compare phase.
         assert_eq!(output.status.code(), Some(4), "{stderr}");
         assert!(!profile.spawns.contains_key("sh"), "{profile:?}");
-        assert!(!profile.phases.contains_key("reference"), "{profile:?}");
-        return;
+        for name in COMPARE_PHASES {
+            assert!(!profile.phases.contains_key(name), "{name}: {profile:?}");
+        }
+    } else {
+        assert_eq!(output.status.code(), Some(0), "{stderr}");
+        assert_eq!(profile.spawns["sh"].0, 1, "{profile:?}");
+        assert!(
+            stderr.contains("init-type-checking-import-order"),
+            "the moved import is the departure the isort runs decide: {stderr}"
+        );
+        // crozier's own generation formats each file once; parity sorts the two
+        // moved blocks once each.
+        assert_eq!(
+            profile.spawns["ruff"].0,
+            profile.phase("format").1 + 2,
+            "{profile:?}"
+        );
+        for name in COMPARE_PHASES {
+            let (seconds, count) = profile.phase(name);
+            assert!(seconds > 0.0 && count == 1, "{name}: {profile:?}");
+        }
+        let own: f64 = COMPARE_PHASES
+            .iter()
+            .map(|name| profile.seconds(name))
+            .sum();
+        assert!(own <= profile.total, "{profile:?}");
+        // The reference phase contains the shell it ran; crozier's generation
+        // contains its own generate phases.
+        assert!(profile.spawns["sh"].1 <= profile.seconds("reference"));
+        assert!(profile.seconds("emit") <= profile.seconds("generate"));
     }
-    assert_eq!(output.status.code(), Some(0), "{stderr}");
-    assert_eq!(profile.spawns["sh"].0, 1, "{profile:?}");
-    assert!(
-        stderr.contains("init-type-checking-import-order"),
-        "the moved import is the departure the isort runs decide: {stderr}"
-    );
-    // crozier's own generation formats each file once; parity sorts the two
-    // moved blocks once each.
-    assert_eq!(
-        profile.spawns["ruff"].0,
-        profile.phase("format").1 + 2,
-        "{profile:?}"
-    );
-    for name in COMPARE_PHASES {
-        let (seconds, count) = profile.phase(name);
-        assert!(seconds > 0.0 && count == 1, "{name}: {profile:?}");
-    }
-    let own: f64 = COMPARE_PHASES
-        .iter()
-        .map(|name| profile.seconds(name))
-        .sum();
-    assert!(own <= profile.total, "{profile:?}");
-    // The reference phase contains the shell it ran; crozier's generation
-    // contains its own generate phases.
-    assert!(profile.spawns["sh"].1 <= profile.seconds("reference"));
-    assert!(profile.seconds("emit") <= profile.seconds("generate"));
 }
 
 #[test]
@@ -1181,11 +1185,14 @@ fn a_failed_reference_command_keeps_its_phase_and_shell_and_stops_there() {
     assert!(!profile.phases.contains_key("generate"), "{profile:?}");
     assert!(!profile.phases.contains_key("parity"), "{profile:?}");
     if cfg!(windows) {
-        // No `sh` there (src/cli.rs): the reference never ran.
+        // Shipped behaviour, not a skip: docs/compare.md states that on Windows
+        // every generator is `could_not_check`, since crozier runs a reference
+        // command only where `sh` exists (`shell_supported` in src/cli.rs).
         assert!(!profile.phases.contains_key("reference"), "{profile:?}");
-        return;
+        assert!(!profile.spawns.contains_key("sh"), "{profile:?}");
+    } else {
+        assert_eq!(profile.phase("reference").1, 1, "{profile:?}");
+        assert_eq!(profile.spawns["sh"].0, 1, "{profile:?}");
+        assert!(profile.spawns["sh"].1 <= profile.seconds("reference"));
     }
-    assert_eq!(profile.phase("reference").1, 1, "{profile:?}");
-    assert_eq!(profile.spawns["sh"].0, 1, "{profile:?}");
-    assert!(profile.spawns["sh"].1 <= profile.seconds("reference"));
 }
