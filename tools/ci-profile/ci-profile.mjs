@@ -21,7 +21,7 @@ import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { command, readText, REPOSITORY, validateAttempt, validateQuota, validateRun, validTimestamp } from "../ci/gate-timing/core.mjs";
-import { gateTasks, mergeTargets, parseGateLog, reconcile } from "./parse.mjs";
+import { gateTasks, mergeTargets, parseGateLog, reconcile, sum } from "./parse.mjs";
 
 export const SCHEMA_VERSION = 1;
 const TOOL = "ci-profile";
@@ -78,7 +78,9 @@ function parseJson(text, path, what) {
 }
 const readCachedJson = (path, what) => parseJson(readFileSync(path, "utf8"), path, `cached ${what}`);
 
-const stepOk = (s) => s && typeof s.name === "string" && ["started_at", "completed_at"].every((k) => s[k] == null || validTimestamp(s[k]));
+// A span's timestamps are GitHub's, and it never ends before it starts.
+const spanOk = (s) => ["started_at", "completed_at"].every((k) => s[k] == null || validTimestamp(s[k])) && !(s.started_at && s.completed_at && Date.parse(s.completed_at) < Date.parse(s.started_at));
+const stepOk = (s) => s && typeof s.name === "string" && spanOk(s);
 const labelsOk = (j) => j.labels === undefined || (Array.isArray(j.labels) && j.labels.every((l) => typeof l === "string"));
 
 /** The run's metadata and its lane jobs, validated with gate-timing's read boundary. */
@@ -115,7 +117,7 @@ function readRun(runId, dir) {
   try {
     const attempts = new Set(jobs.map((j) => j?.run_attempt));
     for (const attempt of attempts) validateAttempt({ run: { ...run, run_attempt: attempt }, jobs: jobs.filter((j) => j?.run_attempt === attempt) });
-    for (const job of jobs) if (!Array.isArray(job.steps) || !job.steps.every(stepOk) || !labelsOk(job)) throw new Error(`job ${job.id} has steps or labels that are not GitHub's`);
+    for (const job of jobs) if (!spanOk(job) || !Array.isArray(job.steps) || !job.steps.every(stepOk) || !labelsOk(job)) throw new Error(`job ${job.id} has a span, steps or labels that are not GitHub's`);
   } catch (error) {
     throw new Refusal(`run ${runId}'s jobs are not GitHub jobs of that run: ${error.message}`, `delete ${jobsPath} and rerun`);
   }
@@ -177,7 +179,7 @@ function laneCases(logs) {
     for (const c of parsed.cases) {
       const key = `${c.target}\u0000${c.case}`;
       const row = cases.get(key);
-      if (row) row.seconds += c.seconds;
+      if (row) row.seconds = sum(row.seconds, c.seconds);
       else cases.set(key, { target: c.target, case: c.case, seconds: c.seconds });
     }
   }
@@ -254,7 +256,8 @@ function profileSeconds(log) {
   const path = log.replace(/\.log$/, ".profile.json");
   if (!existsSync(path)) return null;
   const events = parseJson(readFileSync(path, "utf8"), path, "Nx profile");
-  const tasks = Array.isArray(events) ? events.filter((e) => e?.ph === "X") : [];
+  if (!Array.isArray(events)) throw new Refusal(`${path} is not an Nx profile (a list of trace events)`, "rerun the gate to write a fresh profile, or delete it to read the log alone");
+  const tasks = events.filter((e) => e?.ph === "X");
   if (!tasks.every((e) => Number.isFinite(e.ts) && Number.isFinite(e.dur) && e.dur >= 0)) {
     throw new Refusal(`${path} holds a task event without a start and a non-negative duration`, "rerun the gate to write a fresh profile, or delete it to read the log alone");
   }

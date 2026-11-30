@@ -511,6 +511,11 @@
       "linux",
       "macos",
       "windows"
+    ],
+    "ci-profile-journeys:test": [
+      "linux",
+      "macos",
+      "windows"
     ]
   },
   "nonCheckWorkflows": {

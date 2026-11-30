@@ -69,6 +69,8 @@ const UNITTEST_RESULT = /^(?:OK|FAILED)(?: \((.*)\))?$/;
 const UNITTEST_NO_DURATIONS = /^unittest: per-case durations need Python 3\.12 or later; this is (\S+)$/;
 
 const TAP_UNESCAPE = (name) => name.replace(/\\(.)/g, "$1");
+/** Seconds added without binary-fraction noise: runners print at most nanoseconds. */
+export const sum = (a, b) => Math.round((a + b) * 1e9) / 1e9;
 
 /**
  * Every test case a gate log's Nx output records, attributed to the task whose output it
@@ -105,7 +107,7 @@ export function parseGateLog(log, tasks) {
   const add = (kind, name, seconds) => {
     const key = `${target}\u0000${name}`;
     const c = cases.get(key);
-    if (c) c.seconds += seconds;
+    if (c) c.seconds = sum(c.seconds, seconds);
     else cases.set(key, { target, case: name, seconds, kind });
   };
   const flushTap = () => {

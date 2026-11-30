@@ -14,9 +14,7 @@
     "runnerOutput": [
       "{workspaceRoot}/.github/workflows/ci.yml",
       "{workspaceRoot}/tools/golden-reach/tests/golden_reach_test.py",
-      "censusScripts",
-      "pythonTooling",
-      "{workspaceRoot}/tools/repin-cost/tests/**/*"
+      "{workspaceRoot}/tools/repin-cost/tests/run.py"
     ]
   },
   "targets": {

@@ -47,7 +47,12 @@ if (args[0] === "run" && args[1] === "download") {
 const route = args.at(-1);
 let m;
 if ((m = /^repos\\/nickderobertis\\/crozier\\/actions\\/runs\\/(\\d+)$/.exec(route)) && a.runs[m[1]]) say(fs.readFileSync(a.runs[m[1]].run, "utf8"));
-if ((m = /^repos\\/nickderobertis\\/crozier\\/actions\\/runs\\/(\\d+)\\/jobs\\?/.exec(route)) && a.runs[m[1]]) say(fs.readFileSync(a.runs[m[1]].jobs, "utf8"));
+if ((m = /^repos\\/nickderobertis\\/crozier\\/actions\\/runs\\/(\\d+)\\/jobs\\?.*\\bpage=(\\d+)/.exec(route)) && a.runs[m[1]]) {
+  const answer = JSON.parse(fs.readFileSync(a.runs[m[1]].jobs, "utf8"));
+  // GitHub's pages: per_page jobs each, the last one short.
+  const size = Number(/per_page=(\\d+)/.exec(route)[1]);
+  say({ ...answer, jobs: answer.jobs.slice((m[2] - 1) * size, m[2] * size) });
+}
 if ((m = /^repos\\/nickderobertis\\/crozier\\/actions\\/runs\\/(\\d+)\\/artifacts\\?/.exec(route)) && a.badArtifacts) say({ artifacts: "none" });
 if ((m = /^repos\\/nickderobertis\\/crozier\\/actions\\/runs\\/(\\d+)\\/artifacts\\?/.exec(route)) && a.runs[m[1]]) say({ total_count: a.runs[m[1]].artifacts.length, artifacts: a.runs[m[1]].artifacts });
 if ((m = /^repos\\/nickderobertis\\/crozier\\/actions\\/jobs\\/(\\d+)\\/logs$/.exec(route)) && a.logs[m[1]]) say(fs.readFileSync(a.logs[m[1]], "utf8"));
@@ -98,8 +103,6 @@ function readLog(t, text, name = "gate-1.log") {
   return json(spawnSync(process.execPath, [CLI, "local", join(root, name)], { encoding: "utf8" })).lanes[0];
 }
 
-// Runs a program the way Nx's run-commands does, so Windows resolves `python3` as the lanes do.
-const runProgram = (program, args, env = process.env) => spawnSync(program, args, { cwd: ROOT, encoding: "utf8", env, shell: process.platform === "win32" });
 
 const json = (result) => {
   assert.equal(result.status, 0, result.stderr);
@@ -283,7 +286,7 @@ test("a baseline's figures sit on each lane's own rows, matched by job, target a
     assert.deepEqual(l.missing, [], job);
   }
   assert.ok(target(lane(report, "lint"), "crozier:lint").delta === 0);
-  // A baseline row the baseline lacks is named, not guessed.
+  // Markdown carries each lane's delta beside its own seconds.
   const md = r.run(["run", RUN, "--baseline", BASE, "--format", "markdown"]).stdout;
   assert.match(md, /\| crozier-e2e:test \| {2}\| 794\.5s \(-100\.0s vs 894\.5s\) \| 3379\.6s \(\+250\.0s vs 3129\.6s\) \| 3352\.9s \(-40\.0s vs 3392\.9s\) \|/);
 });
@@ -367,6 +370,12 @@ test("a cached jobs answer that is not GitHub's is refused, naming the file to d
   assert.equal(result.status, 1);
   assert.match(result.stderr, /jobs are not GitHub jobs of that run/);
   assert.ok(result.stderr.includes(join(r.cache, RUN, "jobs.json")));
+  jobs.jobs[0].run_id = Number(RUN);
+  jobs.jobs[0].steps[3].completed_at = "2026-11-24T18:00:00Z";
+  writeFileSync(join(r.cache, RUN, "jobs.json"), JSON.stringify(jobs));
+  const reversed = r.run(["run", RUN]);
+  assert.equal(reversed.status, 1);
+  assert.match(reversed.stderr, /job 138689256759 has a span, steps or labels that are not GitHub's/);
   writeFileSync(join(r.cache, RUN, "jobs.json"), "{");
   const torn = r.run(["run", RUN]);
   assert.equal(torn.status, 1);
@@ -515,11 +524,15 @@ test("a local run's newest gate log is the default, its Nx profile gives its sec
   assert.equal(both.cases.length, new Set([...first.cases, ...newest.cases].map(key)).size);
   const shared = "crozier-ci::ci_workflow marking_a_draft_ready_does_not_rerun_ci";
   const secs = (l) => l.cases.find((c) => c.case === shared).seconds;
-  assert.equal(secs(both), secs(first) + secs(newest));
+  assert.equal(secs(both), Math.round((secs(first) + secs(newest)) * 1e9) / 1e9);
   writeFileSync(join(logs, "gate-2.profile.json"), JSON.stringify([{ ph: "X", name: "ci:test", ts: 1e6, dur: -5 }]));
   const bad = local();
   assert.equal(bad.status, 1);
   assert.match(bad.stderr, /gate-2\.profile\.json holds a task event without a start and a non-negative duration/);
+  writeFileSync(join(logs, "gate-2.profile.json"), JSON.stringify({ traceEvents: [] }));
+  const shape = local();
+  assert.equal(shape.status, 1);
+  assert.match(shape.stderr, /gate-2\.profile\.json is not an Nx profile \(a list of trace events\)/);
 });
 
 test("a failed task's open group, nested Nx headers and output without counts are attributed and named", (t) => {
@@ -571,27 +584,56 @@ test("a failing test", () => { throw new Error("as it should"); });
   }
 });
 
-test("the unittest suites print every case's seconds where the reader finds them", (t) => {
-  const suites = [
-    // Each under the interpreter its target runs: the host's python3, and the workspace venv's.
-    ["repin-cost:test", ["python3", "tools/repin-cost/tests/run.py", "-k", "test_committed_identifiers_are_digests"], "harness_test.CommittedMeasurementTest.test_committed_identifiers_are_digests"],
-    ["golden-reach:test-reach", ["uv", "run", "--locked", "--all-packages", "python", "tools/golden-reach/tests/golden_reach_test.py", "ArmSearchOutcomeTests.test_a_settled_search_on_an_unmoved_src_is_exhausted"], "__main__.ArmSearchOutcomeTests.test_a_settled_search_on_an_unmoved_src_is_exhausted"],
-  ];
-  let log = "";
-  for (const [target, [program, ...args]] of suites) {
-    const run = runProgram(program, args);
-    assert.equal(run.status, 0, run.stderr);
-    log += `> nx run ${target}\n\n${run.stdout}${run.stderr}\n`;
-  }
-  log += suites.map(([target]) => `gate: task ${target}: 1.000s (success)`).join("\n");
-  const l = readLog(t, log);
-  const modern = !/per-case durations need Python 3\.12 or later/.test(log);
-  for (const [target, , id] of suites) {
-    assert.deepEqual(l.cases.filter((c) => c.target === target).map((c) => c.case), modern ? [id] : [], target);
-  }
-  if (modern) assert.deepEqual(l.missing, []);
-  else for (const [target] of suites) assert.ok(l.missing.some((m) => m.startsWith(`${target}: unittest on Python`)), l.missing.join("\n"));
-  // A suite that fails fails its target.
-  const none = runProgram("python3", ["tools/repin-cost/tests/run.py", "-k", "no_case_has_this_name"]);
-  if (modern) assert.notEqual(none.status, 0, "no case ran, which unittest reports as a failure from 3.12");
+test("a run with more jobs than one page reads its lanes from every page", POSIX, (t) => {
+  const root = mkdtempSync(join(tmpdir(), "ci-profile-pages-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  // 146 other jobs ahead of the four lanes, so the lanes fall on GitHub's second page.
+  const jobs = JSON.parse(readFileSync(join(RUN_DIR, "jobs.json"), "utf8"));
+  const others = Array.from({ length: 146 }, (_, i) => ({ ...jobs.jobs[2], id: 1000 + i, name: `matrix-leg-${i}`, steps: [] }));
+  writeFileSync(join(root, "jobs.json"), JSON.stringify({ total_count: 150, jobs: [...others, ...jobs.jobs] }));
+  const answers = recordedRun();
+  answers.runs[RUN].jobs = join(root, "jobs.json");
+  const r = replay(t, answers);
+  const report = json(r.run(["run", RUN]));
+  assert.deepEqual(report.lanes.map((l) => l.job), ["lint", "test-linux", "test-windows", "test-macos"]);
+  const pages = r.fetches().filter((c) => c.at(-1).includes("/jobs?")).map((c) => /[?&]page=(\d+)/.exec(c.at(-1))[1]);
+  assert.deepEqual(pages, ["1", "2"]);
+});
+
+test("nextest's retries and failures and pytest's failures, expected failures and errors reconcile", (t) => {
+  // nextest prints each try of a retried test; one case is all its tries.
+  const nextest = [
+    "> nx run crate:test",
+    "",
+    "    Starting 3 tests across 1 binary",
+    "   TRY 1 FAIL [   0.400s] crate::suite a_flaky_case",
+    "   TRY 2 PASS [   0.250s] crate::suite a_flaky_case",
+    "        PASS [   0.010s] crate::suite a_passing_case",
+    "        SLOW [> 60.000s] crate::suite a_failing_case",
+    "        FAIL [  61.500s] crate::suite a_failing_case",
+    "------------",
+    "     Summary [  62.200s] 3 tests run: 2 passed (1 flaky), 1 failed, 0 skipped",
+    "",
+    "gate: task crate:test: 63.000s (failure)",
+  ].join("\n");
+  const n = readLog(t, nextest);
+  assert.deepEqual(n.cases.map((c) => [c.case, c.seconds]), [["crate::suite a_failing_case", 61.5], ["crate::suite a_flaky_case", 0.65], ["crate::suite a_passing_case", 0.01]]);
+  assert.deepEqual(n.missing, []);
+  assert.deepEqual(readLog(t, nextest.replace(/^.*a_passing_case\n/m, "")).missing, ["crate:test: 2 nextest case(s) parsed where the runner reports 3 executed"]);
+  // pytest counts a teardown error beside the case's own outcome, so errors widen the range.
+  const pytest = (summary, ...ids) => readLog(t, [
+    "> nx run py:test",
+    "",
+    "============================== slowest durations ===============================",
+    ...ids.flatMap((id) => [`0.20s call     tests/t_test.py::${id}`, `0.01s setup    tests/t_test.py::${id}`]),
+    `==== ${summary} in 1.10s ====`,
+    "",
+    "gate: task py:test: 2.000s (failure)",
+  ].join("\n"));
+  const ids = ["test_passes", "test_fails", "test_xfails", "test_xpasses", "test_errors_in_teardown", "test_errors_in_setup"];
+  const p = pytest("1 failed, 2 passed, 1 xfailed, 1 xpassed, 2 errors", ...ids);
+  assert.deepEqual(p.missing, []);
+  assert.equal(p.cases.length, 6);
+  assert.deepEqual(p.cases.find((c) => c.case === "tests/t_test.py::test_fails").seconds, 0.21);
+  assert.deepEqual(pytest("1 failed, 2 passed, 1 xfailed, 1 xpassed, 2 errors", ...ids.slice(0, 4)).missing, ["py:test: 4 pytest case(s) parsed where the runner reports 5 to 7 executed"]);
 });
