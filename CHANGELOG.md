@@ -6,6 +6,12 @@ Commit messages; do not edit released sections by hand.
 
 ## [Unreleased]
 
+## [0.0.177](https://github.com/nickderobertis/crozier/compare/v0.0.176...v0.0.177) - 2026-11-30
+
+### Fixed
+
+- *(witness-search)* identify downloaded witnesses by their repository path ([#993](https://github.com/nickderobertis/crozier/pull/993)) ([#1006](https://github.com/nickderobertis/crozier/pull/1006))
+
 ## [0.0.176](https://github.com/nickderobertis/crozier/compare/v0.0.175...v0.0.176) - 2026-11-29
 
 ### Fixed
