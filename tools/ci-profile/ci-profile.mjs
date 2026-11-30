@@ -128,10 +128,22 @@ function readRun(runId, dir) {
 /** The run's artifacts by name, as GitHub lists them. */
 function readArtifacts(runId, dir) {
   const path = join(dir, "artifacts.json");
-  const answer = parseJson(fetched(path, () => readText("gh", ["api", "--method", "GET", `repos/${REPOSITORY}/actions/runs/${runId}/artifacts?per_page=100`])), path, "artifact list");
+  // Every page, cached whole only once read whole: GitHub states the total on each page.
+  const answer = parseJson(fetched(path, () => {
+    const all = [];
+    for (let page = 1; ; page++) {
+      const one = command("gh", ["api", "--method", "GET", `repos/${REPOSITORY}/actions/runs/${runId}/artifacts?per_page=100&page=${page}`]);
+      if (!Array.isArray(one?.artifacts)) return JSON.stringify(one);
+      all.push(...one.artifacts);
+      if (one.artifacts.length < 100) return JSON.stringify({ total_count: one.total_count, artifacts: all });
+    }
+  }), path, "artifact list");
   const list = answer?.artifacts;
   if (!Array.isArray(list) || !list.every((a) => Number.isSafeInteger(a?.id) && typeof a.name === "string" && typeof a.expired === "boolean")) {
     throw new Refusal(`run ${runId}'s artifact list is not GitHub's`, `delete ${path} and rerun`);
+  }
+  if (answer.total_count !== list.length) {
+    throw new Refusal(`run ${runId}'s artifact list holds ${list.length} of the ${answer.total_count} artifacts GitHub counts`, `delete ${path} and rerun to read it whole`);
   }
   return new Map(list.map((a) => [a.name, a]));
 }

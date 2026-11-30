@@ -62,7 +62,10 @@ if ((m = /^repos\\/nickderobertis\\/crozier\\/actions\\/runs\\/(\\d+)\\/jobs\\?.
   return say({ ...recorded, jobs: recorded.jobs.slice((m[2] - 1) * size, m[2] * size) });
 }
 if ((m = /^repos\\/nickderobertis\\/crozier\\/actions\\/runs\\/(\\d+)\\/artifacts\\?/.exec(route)) && a.badArtifacts) return say({ artifacts: "none" });
-if ((m = /^repos\\/nickderobertis\\/crozier\\/actions\\/runs\\/(\\d+)\\/artifacts\\?/.exec(route)) && a.runs[m[1]]) return say({ total_count: a.runs[m[1]].artifacts.length, artifacts: a.runs[m[1]].artifacts });
+if ((m = /^repos\\/nickderobertis\\/crozier\\/actions\\/runs\\/(\\d+)\\/artifacts\\?.*[?&]page=(\\d+)/.exec(route)) && a.runs[m[1]]) {
+  const list = a.runs[m[1]].artifacts;
+  return say({ total_count: a.runs[m[1]].totalCount ?? list.length, artifacts: list.slice((m[2] - 1) * 100, m[2] * 100) });
+}
 if ((m = /^repos\\/nickderobertis\\/crozier\\/actions\\/jobs\\/(\\d+)\\/logs$/.exec(route)) && a.logs[m[1]]) return say(fs.readFileSync(a.logs[m[1]], "utf8"));
 }
 const body = answer();
@@ -838,4 +841,35 @@ test("a runner that prints its count but no per-case durations is named for that
   // unittest without --durations, as a suite that never asked for them prints it.
   const log = ["> nx run old:test", "", "test_a (suite.Tests.test_a) ... ok", "", "----------------------------------------------------------------------", "Ran 6 tests in 0.010s", "", "OK", "", "gate: task old:test: 1.000s (success)"].join("\n");
   assert.deepEqual(readLog(t, log).missing, ["old:test: unittest reports 6 executed but printed no per-case durations"]);
+});
+
+test("an artifact list read across pages is read whole, and one short of GitHub's count is refused", POSIX, (t) => {
+  // 150 other artifacts ahead of the timings, so the timings sit on the second page.
+  const answers = recordedRun({ "test-linux": CI_GATE_LOG });
+  const others = Array.from({ length: 150 }, (_, i) => ({ id: 5000 + i, name: `coverage-${i}`, expired: false }));
+  answers.runs[RUN].artifacts = [...others, ...answers.runs[RUN].artifacts];
+  const r = replay(t, answers);
+  const l = lane(json(r.run(["run", RUN])), "test-linux");
+  assert.equal(l.cases.length, 125);
+  assert.deepEqual(r.fetches().filter((c) => c.at(-1).includes("/artifacts?")).map((c) => /[?&]page=(\d+)/.exec(c.at(-1))[1]), ["1", "2"]);
+  // GitHub counting more than its pages hold is a list read short.
+  rmSync(r.cache, { recursive: true, force: true });
+  answers.runs[RUN].totalCount = 152;
+  r.write(answers);
+  const short = r.run(["run", RUN]);
+  assert.equal(short.status, 1);
+  assert.match(short.stderr, /run 45434125778's artifact list holds 151 of the 152 artifacts GitHub counts/);
+});
+
+test("a run with no test lane reports its lint lane and asks for no artifacts", POSIX, (t) => {
+  const root = mkdtempSync(join(tmpdir(), "ci-profile-lint-only-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const jobs = JSON.parse(readFileSync(join(RUN_DIR, "jobs.json"), "utf8"));
+  writeFileSync(join(root, "jobs.json"), JSON.stringify({ total_count: 1, jobs: jobs.jobs.filter((j) => j.name === "lint") }));
+  const answers = recordedRun();
+  answers.runs[RUN].jobs = join(root, "jobs.json");
+  const r = replay(t, answers);
+  const report = json(r.run(["run", RUN]));
+  assert.deepEqual(report.lanes.map((l) => [l.job, l.targets.length, l.missing]), [["lint", 151, []]]);
+  assert.ok(!r.fetches().some((c) => c.at(-1).includes("/artifacts")), "no artifact read for a run without a test lane");
 });
