@@ -222,7 +222,7 @@ doc:
 # minimum and share, then ruff's spawns and cost per spawn
 # (docs/configuration.md#profiling-crozier-itself).
 profile-runtime spec repeat="5":
-    @./scripts/profile-runtime.sh "$@"
+    @./tools/profile-runtime/profile-runtime.sh "$@"
 
 # Upgrade dependencies, then re-run the gate over everything the update reaches.
 upgrade:

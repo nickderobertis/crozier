@@ -145,7 +145,7 @@
       "{workspaceRoot}/tests/fixtures/client-class-name/**/*",
       "{workspaceRoot}/docs/configuration.md",
       "{workspaceRoot}/justfile",
-      "{workspaceRoot}/scripts/profile-runtime.sh"
+      "{workspaceRoot}/tools/profile-runtime/*.sh"
     ],
     "censusScripts": [
       "{workspaceRoot}/tools/surface-census/census-prose-counts.py",

@@ -6,6 +6,6 @@
 - Each file a journey reads is in `toolJourneyReads` (`nx.json`): an input is also the
   affected trigger, so a missing one means the suite silently stops rerunning.
 - The `CROZIER_PROFILE` and `just profile-runtime` journeys run on every platform, so
-  their `ruff` stand-in is this crate's own `ruff-delay-wrapper` binary, copied in as
-  `ruff`: Windows starts only executables for it, never a script.
+  their stand-in for `ruff` (or for the recipe's crozier) is this crate's own
+  `delay-wrapper` binary: Windows starts only executables for a bare program name.
 - Run it through its target: the binary is the one `crozier:build` leaves beside `deps/`.

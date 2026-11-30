@@ -1,7 +1,7 @@
 //! `CROZIER_PROFILE` and `just profile-runtime`, driven as a user drives them: the
 //! built `crozier` over the committed two-file document in `profile/`, with the real
 //! `ruff`, `curl`, `git` and `sh` it starts. Where a journey needs to know what `ruff`
-//! did, `ruff-delay-wrapper` (this crate's own binary) stands first on `PATH`, logs
+//! did, `delay-wrapper` (this crate's own binary) stands first on `PATH`, logs
 //! each invocation, sleeps a known delay and runs the real `ruff`, so the profile's
 //! counts and times are checked against work the test itself measured.
 
@@ -201,24 +201,22 @@ fn exe(name: &str) -> String {
     format!("{name}{}", std::env::consts::EXE_SUFFIX)
 }
 
-/// The `ruff` the wrapper hands every invocation to: the first on `PATH`.
-fn real_ruff() -> PathBuf {
+/// The first `program` on `PATH`, searched in `PATH`'s order as a shell searches it
+/// (Windows' own search tries its system directory first).
+fn on_path(program: &str) -> PathBuf {
     let path = std::env::var_os("PATH").unwrap_or_default();
     std::env::split_paths(&path)
-        .map(|dir| dir.join(exe("ruff")))
+        .map(|dir| dir.join(exe(program)))
         .find(|candidate| candidate.is_file())
-        .expect("ruff on PATH; `just bootstrap` installs it")
+        .unwrap_or_else(|| panic!("{program} on PATH; `just bootstrap` and its lanes provide it"))
 }
 
-/// `ruff-delay-wrapper`, installed as `ruff` in `dir`; returns the `PATH` that puts
+/// `delay-wrapper`, installed as `ruff` in `dir`; returns the `PATH` that puts
 /// it first.
 fn install_wrapper(dir: &Path) -> OsString {
     std::fs::create_dir_all(dir).unwrap();
-    std::fs::copy(
-        env!("CARGO_BIN_EXE_ruff-delay-wrapper"),
-        dir.join(exe("ruff")),
-    )
-    .expect("the wrapper copies in as ruff");
+    std::fs::copy(env!("CARGO_BIN_EXE_delay-wrapper"), dir.join(exe("ruff")))
+        .expect("the wrapper copies in as ruff");
     let path = std::env::var_os("PATH").unwrap_or_default();
     std::env::join_paths(std::iter::once(dir.to_path_buf()).chain(std::env::split_paths(&path)))
         .unwrap()
@@ -235,9 +233,9 @@ fn wrapped_generation(root: &Path, delay: Duration) -> (Profile, usize, f64) {
             .args(generate_args(&root.join("out")))
             .env("CROZIER_PROFILE", &profile_dir)
             .env("PATH", path)
-            .env("RUFF_WRAPPER_LOG", &log)
-            .env("RUFF_WRAPPER_DELAY_MS", delay.as_millis().to_string())
-            .env("RUFF_WRAPPER_REAL", real_ruff()),
+            .env("WRAPPER_LOG", &log)
+            .env("WRAPPER_DELAY_MS", delay.as_millis().to_string())
+            .env("WRAPPER_REAL", on_path("ruff")),
     );
     assert!(
         output.status.success(),
@@ -247,7 +245,7 @@ fn wrapped_generation(root: &Path, delay: Duration) -> (Profile, usize, f64) {
     let invocations = std::fs::read_to_string(&log)
         .unwrap()
         .lines()
-        .filter(|line| line.starts_with("ruff "))
+        .filter(|line| line.starts_with("run "))
         .count();
     (only_profile(&profile_dir), invocations, wall)
 }
@@ -357,10 +355,16 @@ fn a_compare_profile_times_its_own_phases_and_counts_git_and_sh() {
     )
     .unwrap();
     // The reference is crozier itself, with profiling off, so this directory holds
-    // the compare process's profile alone.
+    // the compare process's profile alone. It then moves one import of a
+    // subpackage's `TYPE_CHECKING` block, which parity sorts both sides of with
+    // `ruff check --select I` (the `init-type-checking-import-order` departure).
     let reference = format!(
         "CROZIER_PROFILE= '{}' generate --no-config --spec \"$CROZIER_REFERENCE_SPEC\" \
-         --output \"$CROZIER_REFERENCE_OUTPUT/sdk\"",
+         --output \"$CROZIER_REFERENCE_OUTPUT/sdk\" && \
+         init=\"$CROZIER_REFERENCE_OUTPUT/sdk/src/profiled_parcels/types/__init__.py\" && \
+         awk '/from .depot import Depot/ {{ held = $0; next }} {{ print }} \
+         /from .parcel import Parcel/ {{ print held }}' \"$init\" > \"$init.moved\" && \
+         mv \"$init.moved\" \"$init\"",
         crozier_bin().display()
     );
     let (output, wall) = timed(
@@ -384,6 +388,17 @@ fn a_compare_profile_times_its_own_phases_and_counts_git_and_sh() {
     }
     assert_eq!(output.status.code(), Some(0), "{stderr}");
     assert_eq!(profile.spawns["sh"].0, 1, "{profile:?}");
+    assert!(
+        stderr.contains("init-type-checking-import-order"),
+        "the moved import is the departure the isort runs decide: {stderr}"
+    );
+    // crozier's own generation formats each file once; parity sorts the two
+    // moved blocks once each.
+    assert_eq!(
+        profile.spawns["ruff"].0,
+        profile.phase("format").1 + 2,
+        "{profile:?}"
+    );
     for name in COMPARE_PHASES {
         let (seconds, count) = profile.phase(name);
         assert!(seconds > 0.0 && count == 1, "{name}: {profile:?}");
@@ -703,43 +718,180 @@ fn states(printed: &str, expected: f64, places: i32) -> bool {
     (value - expected).abs() <= 1.01 * 10f64.powi(-places)
 }
 
-fn just(args: &[&str]) -> Output {
+#[test]
+fn what_clap_answers_itself_is_profiled_under_its_own_name() {
+    let profile_root = tempfile::tempdir().unwrap();
+    for (args, command, code) in [
+        (&["--version"][..], "version", 0),
+        (&["generate", "--help"][..], "help", 0),
+        (&["generate", "--no-such-flag"][..], "usage-error", 2),
+    ] {
+        let dir = profile_root.path().join(command);
+        let plain = crozier(profile_root.path()).args(args).output().unwrap();
+        let (profiled, wall) = timed(
+            crozier(profile_root.path())
+                .args(args)
+                .env("CROZIER_PROFILE", &dir),
+        );
+        assert_eq!(profiled.status.code(), Some(code), "{command}");
+        assert_eq!(
+            (&profiled.status, &profiled.stdout, &profiled.stderr),
+            (&plain.status, &plain.stdout, &plain.stderr),
+            "{command}: profiling changed what clap prints"
+        );
+        let profile = only_profile(&dir);
+        assert_eq!(profile.command, command);
+        assert!(
+            profile.phases.is_empty() && profile.total <= wall,
+            "{profile:?}"
+        );
+    }
+}
+
+#[test]
+fn several_generators_sum_into_one_process_profile() {
+    let root = tempfile::tempdir().unwrap();
+    for file in ["openapi.yml", "components.yml"] {
+        std::fs::copy(fixture().join(file), root.path().join(file)).unwrap();
+    }
+    std::fs::write(
+        root.path().join("crozier.yml"),
+        "spec: ./openapi.yml\ngenerators:\n  first:\n    output: ./first\n  second:\n    output: ./second\n",
+    )
+    .unwrap();
+    let profile_dir = root.path().join("profiles");
+    let output = crozier(root.path())
+        .env("CROZIER_PROFILE", &profile_dir)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let profile = only_profile(&profile_dir);
+    assert_eq!(profile.command, "generate", "bare crozier generates");
+    // One config load, then one resolution per generator.
+    assert_eq!(profile.phase("settings").1, 3, "{profile:?}");
+    for name in ["load", "lower", "emit", "write"] {
+        assert_eq!(profile.phase(name).1, 2, "{name}: {profile:?}");
+    }
+    assert_eq!(profile.phase("refusal-checks").1, 6, "{profile:?}");
+    assert_eq!(profile.phase("format").1, profile.spawns["ruff"].0);
+}
+
+#[test]
+fn a_field_alias_check_counts_its_ruff_spawn_outside_format() {
+    let root = tempfile::tempdir().unwrap();
+    std::fs::copy(
+        fixture().join("openapi.yml"),
+        root.path().join("openapi.yml"),
+    )
+    .unwrap();
+    // A wire name with a backslash is the one whose alias literal ruff checks.
+    let components = std::fs::read_to_string(fixture().join("components.yml")).unwrap();
+    let components = components.replacen(
+        "        city:\n          type: string\n",
+        "        city:\n          type: string\n        'tab\\tname':\n          type: string\n",
+        1,
+    );
+    assert!(components.contains("tab\\tname"));
+    std::fs::write(root.path().join("components.yml"), components).unwrap();
+    let (profile, logged, checks) = {
+        let log = root.path().join("ruff.log");
+        let profile_dir = root.path().join("profiles");
+        let output = crozier(root.path())
+            .args([
+                "generate",
+                "--no-config",
+                "--spec",
+                "openapi.yml",
+                "--output",
+                "out",
+            ])
+            .env("CROZIER_PROFILE", &profile_dir)
+            .env("PATH", install_wrapper(&root.path().join("bin")))
+            .env("WRAPPER_LOG", &log)
+            .env("WRAPPER_DELAY_MS", DELAY.as_millis().to_string())
+            .env("WRAPPER_REAL", on_path("ruff"))
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let log = std::fs::read_to_string(&log).unwrap();
+        let checks = log
+            .lines()
+            .filter(|line| line.starts_with("run check "))
+            .count();
+        (only_profile(&profile_dir), log.lines().count(), checks)
+    };
+    assert_eq!(checks, 1, "one alias check");
+    let (spawns, seconds) = profile.spawns["ruff"];
+    assert_eq!(spawns, logged as u64, "{profile:?}");
+    assert_eq!(spawns, profile.phase("format").1 + 1, "{profile:?}");
+    // The check runs among the refusal checks, so its delay lands there.
+    assert!(
+        profile.seconds("refusal-checks") >= DELAY.as_secs_f64(),
+        "{profile:?}"
+    );
+    assert!(
+        seconds >= DELAY.as_secs_f64() * spawns as f64,
+        "{profile:?}"
+    );
+}
+
+/// `just profile-runtime` from the repository root, profiling `bin` (the built
+/// crozier unless a journey stands another in).
+fn just(args: &[&str], bin: &Path) -> Output {
     std::process::Command::new("just")
         .current_dir(repo_root())
         .args(args)
-        .env("CROZIER_BIN", crozier_bin())
+        .env("CROZIER_BIN", bin)
         .env_remove("CROZIER_PROFILE")
         .output()
         .expect("just on PATH; `just bootstrap` needs it")
 }
 
-#[test]
-fn the_profile_runtime_recipe_prints_the_profiles_it_keeps() {
-    let spec = format!("{FIXTURE}/openapi.yml");
-    let output = just(&["profile-runtime", &spec, "3"]);
-    let stdout = String::from_utf8_lossy(&output.stdout).into_owned();
-    assert!(
-        output.status.success(),
-        "{stdout}{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
-    let lines: Vec<&str> = stdout.lines().collect();
-    let dir = PathBuf::from(
-        lines
-            .last()
-            .and_then(|line| line.strip_prefix("profiles: "))
-            .unwrap_or_else(|| panic!("the last line names the profiles: {stdout}")),
-    );
-    let found = profiles(&dir);
-    assert_eq!(found.len(), 3, "{stdout}");
+/// `tools/profile-runtime/profile-summary.sh` over `files`, run as the recipe runs it:
+/// by its shebang, or on Windows by the Git Bash `sh` the lanes' `just` uses.
+fn summary(files: &[PathBuf]) -> Output {
+    let script = repo_root().join("tools/profile-runtime/profile-summary.sh");
+    let mut command = if cfg!(windows) {
+        let mut sh = std::process::Command::new(on_path("sh"));
+        sh.arg(&script);
+        sh
+    } else {
+        std::process::Command::new(&script)
+    };
+    command.args(files).output().expect("the summary runs")
+}
 
+/// Hold the table in `stdout` (header, phase rows, total, `ruff` line) to the
+/// statistics recomputed here from `found`.
+fn assert_table_states(stdout: &str, found: &[Profile]) {
+    let lines: Vec<&str> = stdout.lines().collect();
+    assert_eq!(
+        lines[0].split_whitespace().collect::<Vec<_>>(),
+        ["phase", "median", "s", "min", "s", "share"],
+        "{stdout}"
+    );
+    let ruff_line = lines
+        .iter()
+        .position(|line| line.starts_with("ruff: "))
+        .unwrap_or_else(|| panic!("a ruff line: {stdout}"));
     let mut rows: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
-    for line in &lines[1..lines.len() - 2] {
+    for line in &lines[1..ruff_line] {
         let cells: Vec<&str> = line.split_whitespace().collect();
         assert_eq!(cells.len(), 4, "{line}");
         rows.insert(cells[0], cells[1..].to_vec());
     }
-    let mut expected: BTreeSet<&str> = BTreeSet::from(GENERATE_PHASES);
+    let mut expected: BTreeSet<&str> = found
+        .iter()
+        .flat_map(|p| p.phases.keys().map(String::as_str))
+        .collect();
     expected.insert("total");
     assert_eq!(
         rows.keys().copied().collect::<BTreeSet<_>>(),
@@ -766,30 +918,286 @@ fn the_profile_runtime_recipe_prints_the_profiles_it_keeps() {
             "{name} share: {stdout}"
         );
     }
-    let spawns: Vec<f64> = found.iter().map(|p| p.spawns["ruff"].0 as f64).collect();
+    let spawns: Vec<f64> = found
+        .iter()
+        .map(|p| p.spawns.get("ruff").map_or(0.0, |ruff| ruff.0 as f64))
+        .collect();
     let per_spawn: Vec<f64> = found
         .iter()
-        .map(|p| p.spawns["ruff"].1 * 1000.0 / p.spawns["ruff"].0 as f64)
+        .filter_map(|p| p.spawns.get("ruff"))
+        .map(|(count, seconds)| seconds * 1000.0 / *count as f64)
         .collect();
-    let ruff = lines[lines.len() - 2];
-    let words: Vec<&str> = ruff.split_whitespace().collect();
-    assert_eq!(words[0], "ruff:", "{ruff}");
-    assert!(states(words[1], median(&spawns), 1), "{ruff}");
-    assert!(states(words[6], median(&per_spawn), 2), "{ruff}");
+    let words: Vec<&str> = lines[ruff_line].split_whitespace().collect();
+    assert!(states(words[1], median(&spawns), 1), "{stdout}");
+    if per_spawn.is_empty() {
+        assert!(
+            lines[ruff_line].ends_with("no run started ruff"),
+            "{stdout}"
+        );
+    } else {
+        assert!(states(words[6], median(&per_spawn), 2), "{stdout}");
+    }
+}
+
+#[test]
+fn the_profile_runtime_recipe_prints_the_profiles_it_keeps() {
+    let spec = format!("{FIXTURE}/openapi.yml");
+    let output = just(&["profile-runtime", &spec, "3"], &crozier_bin());
+    let stdout = String::from_utf8_lossy(&output.stdout).into_owned();
+    assert!(
+        output.status.success() && output.stderr.is_empty(),
+        "{stdout}{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let dir = PathBuf::from(
+        stdout
+            .lines()
+            .last()
+            .and_then(|line| line.strip_prefix("profiles: "))
+            .unwrap_or_else(|| panic!("the last line names the profiles: {stdout}")),
+    );
+    let found = profiles(&dir);
+    assert_eq!(found.len(), 3, "{stdout}");
+    for profile in &found {
+        assert_eq!(
+            profile
+                .phases
+                .keys()
+                .map(String::as_str)
+                .collect::<BTreeSet<_>>(),
+            BTreeSet::from(GENERATE_PHASES)
+        );
+    }
+    let table = stdout.rsplit_once("profiles: ").unwrap().0;
+    assert_table_states(table, &found);
     std::fs::remove_dir_all(dir.parent().expect("the run's work directory")).unwrap();
+}
+
+/// The release build itself is held structurally: a cold, LTO release build costs
+/// minutes on every lane for one `cargo` line, while every other line of the recipe
+/// runs in the journeys around this one through `CROZIER_BIN`.
+#[test]
+fn the_profile_runtime_recipe_builds_the_release_crozier_without_crozier_bin() {
+    let script =
+        std::fs::read_to_string(repo_root().join("tools/profile-runtime/profile-runtime.sh"))
+            .unwrap();
+    let build = script
+        .split_once("if [ -n \"${CROZIER_BIN:-}\" ]; then")
+        .and_then(|(_, rest)| rest.split_once("\nfi\n"))
+        .expect("the binary is chosen in one if/else")
+        .0;
+    assert!(
+        build.contains("cargo build --release --locked --bin crozier")
+            && build.contains("bin=$root/target/release/crozier"),
+        "{build}"
+    );
+    let manifest = std::fs::read_to_string(repo_root().join("Cargo.toml")).unwrap();
+    assert!(
+        manifest.contains("[profile.release]"),
+        "the release profile is the one users get"
+    );
 }
 
 #[test]
 fn the_profile_runtime_recipe_refuses_what_it_cannot_run() {
-    let missing = just(&["profile-runtime", "no/such/openapi.yml", "3"]);
-    assert!(!missing.status.success());
-    assert!(String::from_utf8_lossy(&missing.stderr)
-        .contains("no OpenAPI document at 'no/such/openapi.yml'"));
+    let bin = crozier_bin();
     let spec = format!("{FIXTURE}/openapi.yml");
-    let zero = just(&["profile-runtime", &spec, "0"]);
-    assert!(!zero.status.success());
-    assert!(
-        String::from_utf8_lossy(&zero.stderr).contains("repeat must be a positive whole number")
+    let refused = |output: &Output, message: &str| {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(!output.status.success(), "{stderr}");
+        assert!(stderr.contains(message), "{stderr}");
+        assert!(
+            !String::from_utf8_lossy(&output.stdout).contains("profiles: "),
+            "a refused run names no profiles"
+        );
+    };
+    refused(
+        &just(&["profile-runtime", "no/such/openapi.yml", "3"], &bin),
+        "no OpenAPI document at 'no/such/openapi.yml'",
     );
-    assert!(zero.stdout.is_empty() && missing.stdout.is_empty());
+    refused(
+        &just(&["profile-runtime", &spec, "0"], &bin),
+        "repeat must be a positive whole number",
+    );
+    let nowhere = repo_root().join("no/such/crozier");
+    refused(
+        &just(&["profile-runtime", &spec, "3"], &nowhere),
+        "CROZIER_BIN names no file",
+    );
+
+    let root = tempfile::tempdir().unwrap();
+    let broken = root.path().join("broken.yml");
+    std::fs::write(&broken, "openapi: 3.0.3\ninfo: [unclosed\n").unwrap();
+    let failed = just(&["profile-runtime", broken.to_str().unwrap(), "3"], &bin);
+    refused(&failed, "run 1 of crozier generate failed");
+    let crozier_said = crozier(root.path())
+        .args(["generate", "--no-config", "--spec"])
+        .arg(&broken)
+        .arg("--output")
+        .arg(root.path().join("out"))
+        .output()
+        .unwrap();
+    assert!(
+        String::from_utf8_lossy(&failed.stderr)
+            .contains(String::from_utf8_lossy(&crozier_said.stderr).trim()),
+        "crozier's own message is passed on"
+    );
+
+    // A crozier that writes no profile: the wrapper runs the real one without
+    // CROZIER_PROFILE.
+    let output = std::process::Command::new("just")
+        .current_dir(repo_root())
+        .args(["profile-runtime", &spec, "2"])
+        .env("CROZIER_BIN", env!("CARGO_BIN_EXE_delay-wrapper"))
+        .env("WRAPPER_REAL", &bin)
+        .env("WRAPPER_UNSET", "CROZIER_PROFILE")
+        .env("WRAPPER_DELAY_MS", "0")
+        .env("WRAPPER_LOG", root.path().join("crozier.log"))
+        .output()
+        .unwrap();
+    refused(&output, "crozier wrote 0 profiles over 2 runs");
+    assert_eq!(
+        std::fs::read_to_string(root.path().join("crozier.log"))
+            .unwrap()
+            .lines()
+            .count(),
+        2,
+        "both runs ran"
+    );
+}
+
+/// A synthetic `generate` profile line, as crozier writes one.
+fn synthetic(total: &str, phases: &[(&str, &str)], ruff: Option<(u64, &str)>) -> String {
+    let phases: Vec<String> = phases
+        .iter()
+        .map(|(name, seconds)| format!("{{\"name\":\"{name}\",\"seconds\":{seconds},\"count\":1}}"))
+        .collect();
+    let ruff = ruff.map_or(String::new(), |(spawns, seconds)| {
+        format!("{{\"program\":\"ruff\",\"spawns\":{spawns},\"seconds\":{seconds}}}")
+    });
+    format!(
+        "{{\"schema_version\":1,\"command\":\"generate\",\"total_seconds\":{total},\"phases\":[{}],\"subprocesses\":[{ruff}]}}\n",
+        phases.join(",")
+    )
+}
+
+#[test]
+fn the_profile_summary_takes_even_medians_and_counts_what_a_run_skipped_as_zero() {
+    let root = tempfile::tempdir().unwrap();
+    let a = root.path().join("crozier-profile-1-1.json");
+    let b = root.path().join("crozier-profile-2-2.json");
+    std::fs::write(
+        &a,
+        synthetic(
+            "1.000000000",
+            &[
+                ("settings", "0.100000000"),
+                ("emit", "0.600000000"),
+                ("format", "0.500000000"),
+            ],
+            Some((10, "0.500000000")),
+        ),
+    )
+    .unwrap();
+    // The second run skipped `write`'s counterpart in the first, and started no ruff.
+    std::fs::write(
+        &b,
+        synthetic(
+            "3.000000000",
+            &[
+                ("settings", "0.300000000"),
+                ("emit", "1.200000000"),
+                ("format", "1.000000000"),
+                ("write", "0.400000000"),
+            ],
+            None,
+        ),
+    )
+    .unwrap();
+    let output = summary(&[a.clone(), b.clone()]);
+    let stdout = String::from_utf8_lossy(&output.stdout).into_owned();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let rows: Vec<Vec<&str>> = stdout
+        .lines()
+        .map(|line| line.split_whitespace().collect())
+        .collect();
+    assert_eq!(rows[1], ["settings", "0.200000", "0.100000", "10.0%"]);
+    assert_eq!(rows[2], ["emit", "0.900000", "0.600000", "45.0%"]);
+    assert_eq!(rows[3], ["format", "0.750000", "0.500000", "37.5%"]);
+    assert_eq!(rows[4], ["write", "0.200000", "0.000000", "10.0%"]);
+    assert_eq!(rows[5], ["total", "2.000000", "1.000000", "100.0%"]);
+    assert_eq!(
+        stdout.lines().nth(6),
+        Some("ruff: 5 spawns per run (median), 50.00 ms per spawn (median)"),
+        "{stdout}"
+    );
+    assert_table_states(&stdout, &profiles(root.path()));
+
+    std::fs::remove_file(&a).unwrap();
+    let alone = summary(&[b]);
+    let stdout = String::from_utf8_lossy(&alone.stdout);
+    assert!(
+        stdout.ends_with("ruff: 0 spawns per run (median), no run started ruff\n"),
+        "{stdout}"
+    );
+}
+
+#[test]
+fn the_profile_summary_refuses_anything_but_a_generate_profile() {
+    let root = tempfile::tempdir().unwrap();
+    let good = root.path().join("good.json");
+    std::fs::write(
+        &good,
+        synthetic("1.0", &[("emit", "0.5")], Some((1, "0.1"))),
+    )
+    .unwrap();
+    for (name, body) in [
+        (
+            "compare.json",
+            synthetic("1.0", &[], None).replace("\"generate\"", "\"compare\""),
+        ),
+        (
+            "version-2.json",
+            synthetic("1.0", &[], None).replace(":1,", ":2,"),
+        ),
+        (
+            "truncated.json",
+            synthetic("1.0", &[("emit", "0.5")], None)[..60].to_string(),
+        ),
+        (
+            "not-a-number.json",
+            synthetic("1.0", &[("emit", "0.5x")], None),
+        ),
+        ("two-lines.json", synthetic("1.0", &[], None).repeat(2)),
+    ] {
+        let bad = root.path().join(name);
+        std::fs::write(&bad, body).unwrap();
+        let output = summary(&[good.clone(), bad.clone()]);
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert_eq!(output.status.code(), Some(1), "{name}: {stderr}");
+        assert!(
+            stderr.contains(&format!("{} is no crozier generate profile", bad.display()))
+                || stderr.contains(&format!(
+                    "{} is no crozier generate profile",
+                    bad.to_string_lossy().replace('\\', "/")
+                )),
+            "{name}: {stderr}"
+        );
+        assert!(
+            output.stdout.is_empty(),
+            "{name}: no table from a bad profile"
+        );
+    }
+    let empty = root.path().join("empty.json");
+    std::fs::write(&empty, "").unwrap();
+    let output = summary(&[good, empty]);
+    assert_eq!(output.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&output.stderr).contains("an empty file is among the profiles"));
+    let none = summary(&[]);
+    assert_eq!(none.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&none.stderr).contains("usage: profile-summary.sh"));
 }

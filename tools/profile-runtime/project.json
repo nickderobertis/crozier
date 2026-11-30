@@ -1,0 +1,29 @@
+{
+  "name": "profile-runtime",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "application",
+  "tags": [
+    "type:tooling",
+    "lang:bash"
+  ],
+  "targets": {
+    "lint": {
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": [
+          "shellcheck tools/profile-runtime/profile-runtime.sh tools/profile-runtime/profile-summary.sh",
+          "node scripts/check-project-boundaries.mjs profile-runtime"
+        ],
+        "parallel": false
+      },
+      "cache": true,
+      "inputs": [
+        "default",
+        "boundaries"
+      ],
+      "metadata": {
+        "description": "Its journeys are crozier-tool-journeys', which read these scripts through toolJourneyReads (nx.json) and drive them on every platform."
+      }
+    }
+  }
+}
