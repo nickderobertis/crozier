@@ -70,7 +70,8 @@ jobs:
         run: just bootstrap
       - name: Name the runner's processor
         shell: bash
-        run: node -e "const os=require('os');console.log('processor: '+os.cpus()[0].model+' x'+os.cpus().length)"
+        run: |
+          node -e "const os=require('os');console.log('processor: '+os.cpus()[0].model+' x'+os.cpus().length)"
       # The suites that hold the real lanes' contract read the real ci.yml, the draft's own.
       - name: Put the real ci.yml in front of the suites
         shell: bash
