@@ -89,6 +89,7 @@ impl RemoteFetcher for CurlFetcher {
 const CURL: &str = "curl";
 
 fn curl_fetch(program: &str, url: &str) -> std::result::Result<String, String> {
+    let _curl = crate::profile::spawn(crate::profile::Program::Curl);
     let output = Command::new(program)
         .arg("--silent")
         .arg("--show-error")

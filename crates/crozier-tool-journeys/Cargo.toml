@@ -11,6 +11,8 @@ repository.workspace = true
 publish = false
 
 [dev-dependencies]
+# Drives the built `crozier` in the profile journeys.
+assert_cmd = { workspace = true }
 # The pinned certified Fern pair and comparison engine the journeys hold reports to.
 crozier = { workspace = true }
 serde = { workspace = true }

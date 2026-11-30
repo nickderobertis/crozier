@@ -42,6 +42,7 @@ pub struct Outcome {
 #[must_use]
 pub fn run(command: &str, cwd: &Path, env: &[(String, String)]) -> Outcome {
     let started = Instant::now();
+    let _sh = crate::profile::spawn(crate::profile::Program::Sh);
     let output = Command::new("sh")
         .arg("-c")
         .arg(command)

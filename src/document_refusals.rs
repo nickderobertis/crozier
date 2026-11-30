@@ -2430,6 +2430,7 @@ fn invalid_field_alias_literal(wire_name: &str) -> Result<bool> {
             .collect::<Vec<_>>()
             .join(",")
     };
+    let _ruff = crate::profile::spawn(crate::profile::Program::Ruff);
     let mut command = Command::new("ruff");
     command.args([
         "check",

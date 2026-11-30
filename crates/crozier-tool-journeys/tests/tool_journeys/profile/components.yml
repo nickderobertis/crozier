@@ -1,0 +1,33 @@
+components:
+  schemas:
+    NewParcel:
+      type: object
+      required: [weight]
+      properties:
+        weight:
+          type: number
+        status:
+          $ref: "#/components/schemas/Status"
+    Parcel:
+      type: object
+      required: [id, weight]
+      properties:
+        id:
+          type: string
+        weight:
+          type: number
+        status:
+          $ref: "#/components/schemas/Status"
+        depot:
+          $ref: "#/components/schemas/Depot"
+    Status:
+      type: string
+      enum: [pending, shipped, delivered]
+    Depot:
+      type: object
+      required: [code]
+      properties:
+        code:
+          type: string
+        city:
+          type: string

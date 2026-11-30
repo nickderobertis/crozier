@@ -44,6 +44,8 @@ CLI flag  >  CROZIER_* env var  >  generators.<name>.<field>  >  top-level <fiel
   `CROZIER_EXTRA_FIELDS`, `CROZIER_ENUM_TYPE`, `CROZIER_DEFAULT_MAX_RETRIES`, `CROZIER_LAYOUT`. Empty values count as unset; a value
   outside a field's set (`CROZIER_LAYOUT=nested`) is an error naming the variable.
   These are a global override layer applied to every selected generator.
+  `CROZIER_PROFILE` sets no field: it records crozier's own run time (see
+  [Profiling crozier itself](#profiling-crozier-itself)).
 - **Config file** — a `generators.<name>` value beats the shared top-level value
   of the same field. `extra-fields`, `enum-type` and `default-max-retries` are
   **Python-generator-specific**: they live only under a generator, never at the
@@ -211,6 +213,56 @@ generator `python`
 `layout` always shows the value a run would use, `packaged` when no layer sets it.
 `reference.command` shows the command `crozier compare` would run (its
 `--reference-command` flag aside), or `(unset)`.
+
+## Profiling crozier itself
+
+`CROZIER_PROFILE=<directory>` makes every crozier process write one file,
+`crozier-profile-<pid>-<unix-nanos>.json`, into that directory (created if
+missing) as it exits, whether it succeeded or failed, so concurrent processes
+never share a file. Unset or empty, crozier writes nothing and its output,
+messages and exit codes are unchanged. A profile that cannot be written is
+reported on stderr and never changes the exit code. `just profile-runtime <spec>
+[repeat]` builds the release crozier and summarises its profiles over one spec.
+
+The file is one JSON object, `schema_version` `1`:
+
+```json
+{"schema_version":1,"command":"generate","total_seconds":0.612069645,
+ "phases":[{"name":"settings","seconds":0.004076080,"count":2}, ...],
+ "subprocesses":[{"program":"ruff","spawns":13,"seconds":0.398782306}]}
+```
+
+- `command` — the subcommand (`generate` for bare `crozier` too, `compare`,
+  `config`, `init`, `schema`), or `version`, `help` or `usage-error` when the
+  command line itself was answered or refused.
+- `total_seconds` — the process's time from start to the profile's writing.
+- `phases` — each phase the process entered, in the order it first finished:
+  `seconds` summed over every time it ran, `count` how many times that was
+  (`settings` runs once to load the config and once per generator;
+  `refusal-checks` in three spans per generation). Several generators in one
+  run sum into the same phases.
+- `subprocesses` — each program crozier started (`ruff`, `curl`, `git`, `sh`):
+  `spawns` how many times, `seconds` their summed time, so a generation's
+  per-file `ruff` processes show as its spawn count.
+
+| phase | command | what it times |
+|---|---|---|
+| `settings` | `generate` | config discovery and each generator's resolution |
+| `load` | `generate` | reading and parsing the document and resolving its references |
+| `refusal-checks` | `generate` | the document and name refusal checks |
+| `lower` | `generate` | building the IR |
+| `emit` | `generate` | rendering the files, formatting included |
+| `format` | `generate` | inside `emit`: the time in `ruff format` |
+| `write` | `generate` | cleaning the output tree, writing files and example records |
+| `reference` | `compare` | running the reference command and locating its SDK |
+| `generate` | `compare` | crozier's own generation of the compared tree |
+| `parity` | `compare` | comparing the two trees |
+
+A `generate` profile's phases never overlap but for `format`, nested in `emit`,
+so the others sum to at most `total_seconds`. A `compare` profile's `reference`,
+`generate` and `parity` never overlap either; its `generate` contains that
+generation's own phases, which the profile also lists. Phases may be added; none
+is ever renamed.
 
 ## Examples
 

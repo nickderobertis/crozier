@@ -28,6 +28,8 @@ pub const LINE_LENGTH: usize = 120;
 /// target line length. Runs `ruff format --stdin-filename <file> -`, piping the
 /// source through stdin so nothing touches disk.
 pub fn format_source(file: &str, source: &str, width: usize) -> Result<String> {
+    let _format = crate::profile::phase(crate::profile::Phase::Format);
+    let _ruff = crate::profile::spawn(crate::profile::Program::Ruff);
     let mut child = Command::new("ruff")
         .arg("format")
         .arg("--line-length")
