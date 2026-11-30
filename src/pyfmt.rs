@@ -18,7 +18,7 @@
 //! The one process must still format each file exactly as the per-file
 //! `ruff format --stdin-filename <name> -` call ([`format_source`]) did,
 //! following the caller's Ruff configuration and exclusions the same way; the
-//! staged tree it runs over is built for that (see [`stage`]).
+//! staged tree it runs over is built for that (see `src/pyfmt/stage.rs`).
 
 use std::io::Write;
 use std::process::{Command, Stdio};
@@ -106,7 +106,7 @@ fn spawn_error(file: &str, source: &std::io::Error) -> Error {
 /// `--stdin-filename`, and each text comes back as that call would return it:
 /// the sources are staged in a temporary tree built so that each resolves the
 /// Ruff configuration and exclusions its per-file call resolved (see
-/// [`stage`]), and ruff runs over that tree.
+/// `src/pyfmt/stage.rs`), and ruff runs over that tree.
 ///
 /// A missing or failing `ruff` is an [`Error::Format`] with the message
 /// [`format_source`] gives, naming the first file, or the first file ruff
