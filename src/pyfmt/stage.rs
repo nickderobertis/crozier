@@ -95,6 +95,8 @@ enum Governor {
 /// The staged tree; removed when dropped.
 pub(super) struct Stage {
     dir: tempfile::TempDir,
+    /// The directory ruff runs in and formats, spelled as ruff will see it.
+    root: PathBuf,
     /// Each source's staged path, in the sources' order.
     staged: Vec<PathBuf>,
     /// Text ruff prints for the staged tree, and what the per-file call printed
@@ -114,8 +116,18 @@ impl Stage {
             .prefix("crozier-ruff-")
             .tempdir()
             .map_err(|source| (0, format!("could not stage sources for ruff: {source}")))?;
+        // ruff anchors patterns at its working directory as the system reports
+        // it: off Windows that is the resolved path (macOS's temporary directory
+        // sits behind a symlink), so the staged patterns are built on it too.
+        let base_dir = if cfg!(windows) {
+            dir.path().to_path_buf()
+        } else {
+            std::fs::canonicalize(dir.path())
+                .map_err(|source| (0, format!("could not stage sources for ruff: {source}")))?
+        };
         let mut stage = Self {
             dir,
+            root: base_dir.join("t"),
             staged: Vec::new(),
             renames: Vec::new(),
         };
@@ -245,7 +257,7 @@ impl Stage {
 
     /// The directory ruff runs in and formats.
     pub fn root(&self) -> PathBuf {
-        self.dir.path().join("t")
+        self.root.clone()
     }
 
     /// Where source `index` was staged.
