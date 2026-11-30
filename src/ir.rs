@@ -23201,12 +23201,6 @@ fn merge_restated_parent_properties(
     })
 }
 
-/// A union member's type with the member's own `nullable` applied. A `$ref`'s
-/// sibling `nullable` is not read: Cradl's `{$ref: groundTruthList, nullable:
-/// true}` member is the bare `GroundTruthList` in Fern's union. Every other
-/// member keeps it, arrays included: Fern's IR wraps Cradl's `nullable` array
-/// member of `Prediction.predictions` in `nullable`, and the alias writes
-/// `Optional[List[PredictionPredictionsZeroItem]]`.
 /// Whether a union member declares its own nullability: 3.0's `nullable: true`,
 /// or 3.1's `type: [T, "null"]`, which spells the same thing. The
 /// `type-lowering/type-array-member-nullability` measurement's `LogState`,
@@ -23221,6 +23215,12 @@ fn member_declares_null(member: &Schema) -> bool {
         )
 }
 
+/// A union member's type with the member's own `nullable` applied. A `$ref`'s
+/// sibling `nullable` is not read: Cradl's `{$ref: groundTruthList, nullable:
+/// true}` member is the bare `GroundTruthList` in Fern's union. Every other
+/// member keeps it, arrays included: Fern's IR wraps Cradl's `nullable` array
+/// member of `Prediction.predictions` in `nullable`, and the alias writes
+/// `Optional[List[PredictionPredictionsZeroItem]]`.
 fn nullable_member(member: &Schema, ty: TypeRef) -> TypeRef {
     // Wrapped as-is: a member declaring only `nullable: true` stays
     // `Optional[Any]`, as braintrust's `PatchProjectAutomation.config` shows.
