@@ -403,6 +403,22 @@ test("the gate loads Nx's plugins in its own process, not in workers that a busy
   assert.equal(readFileSync(join(root, "isolate-plugins"), "utf8"), "false", run.output);
 });
 
+test("every pytest a target runs prints each case's durations, after the options its caller set", (t) => {
+  const root = scratchWorkspace(t);
+  write(root, {
+    "a/record.cjs": "require('fs').appendFileSync('pytest-addopts', `${process.env.PYTEST_ADDOPTS}\\n`)\n",
+    "a/project.json": JSON.stringify({ name: "a", tags: ["type:tooling"], targets: { test: { command: "node a/record.cjs", cache: false } } }),
+  });
+  commitChange(root, "a/src.txt", "a changed\n");
+
+  const bare = just(root, ["check"], { NX_BASE: undefined, PYTEST_ADDOPTS: undefined });
+  const set = just(root, ["check"], { NX_BASE: undefined, PYTEST_ADDOPTS: "-p no:cacheprovider" });
+
+  assert.equal(bare.status, 0, bare.output);
+  assert.equal(set.status, 0, set.output);
+  assert.equal(readFileSync(join(root, "pytest-addopts"), "utf8"), "--durations=0 --durations-min=0\n-p no:cacheprovider --durations=0 --durations-min=0\n");
+});
+
 // A rustup that records each call, and whether a target had already run by then.
 function standInRustup(root, { fail = false } = {}) {
   const bin = join(root, "stand-in-bin");

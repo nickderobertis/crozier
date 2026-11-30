@@ -212,6 +212,10 @@ function nxBin() {
 const NX_ENV = { ...process.env, NX_DAEMON: process.env.NX_DAEMON ?? "false", NX_ISOLATE_PLUGINS: process.env.NX_ISOLATE_PLUGINS ?? "false", NX_NO_CLOUD: "true", NX_TUI: "false" };
 delete NX_ENV.NX_BASE;
 delete NX_ENV.NX_HEAD;
+// Every pytest a target runs prints each case's setup, call and teardown seconds, all of
+// them, so the log keeps where test time went (tools/ci-profile reads it); options the
+// caller already set stay ahead of these.
+NX_ENV.PYTEST_ADDOPTS = [process.env.PYTEST_ADDOPTS, "--durations=0 --durations-min=0"].filter(Boolean).join(" ");
 
 function nx(args) {
   try {

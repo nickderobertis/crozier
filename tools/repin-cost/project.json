@@ -13,7 +13,7 @@
       },
       "executor": "nx:run-commands",
       "options": {
-        "command": "python3 -m unittest discover -s tools/repin-cost/tests -p \"*_test.py\""
+        "command": "python3 tools/repin-cost/tests/run.py"
       },
       "cache": true,
       "inputs": [

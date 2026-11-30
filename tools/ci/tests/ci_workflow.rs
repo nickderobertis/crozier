@@ -612,6 +612,62 @@ fn the_pool_maintenance_budget_runs_in_the_linux_lane_when_affected() {
     }
 }
 
+/// Each test lane keeps the gate logs it wrote, whatever it concluded, as
+/// `test-timings-<job>`: the per-test-case seconds `just ci-profile run` reads. The upload
+/// follows every step that runs a test, so it holds every gate log the lane wrote.
+#[test]
+fn every_test_lane_keeps_its_test_timings_after_its_last_test_step() {
+    let workflow: Value = crate::yaml::from_str(CI_WORKFLOW).expect("ci.yml is valid YAML");
+    for name in ["test-linux", "test-windows", "test-macos"] {
+        let steps = steps(job(&workflow, name));
+        let uploads: Vec<usize> = steps
+            .iter()
+            .enumerate()
+            .filter(|(_, step)| {
+                text(step, "uses").is_some_and(|uses| uses.starts_with("actions/upload-artifact@"))
+            })
+            .map(|(index, _)| index)
+            .collect();
+        assert_eq!(uploads.len(), 1, "{name} uploads one artifact");
+        let upload = &steps[uploads[0]];
+        assert_eq!(
+            text(upload, "uses"),
+            Some("actions/upload-artifact@v4"),
+            "{name}"
+        );
+        assert_eq!(
+            text(upload, "if"),
+            Some("always()"),
+            "{name}: kept on failure too"
+        );
+        let with = upload.get("with").expect("the upload names what it keeps");
+        assert_eq!(
+            text(with, "name"),
+            Some("test-timings-${{ github.job }}"),
+            "{name}"
+        );
+        assert_eq!(text(with, "path"), Some(".nx/logs/gate-*.log"), "{name}");
+        assert_eq!(text(with, "if-no-files-found"), Some("ignore"), "{name}");
+        assert_eq!(
+            with.get("retention-days").and_then(Value::as_u64),
+            Some(14),
+            "{name}"
+        );
+        let last_test = steps
+            .iter()
+            .rposition(|step| {
+                text(step, "run").is_some_and(|run| {
+                    run.contains("just ci-") || run.contains("crozier --version")
+                })
+            })
+            .unwrap_or_else(|| panic!("{name} runs tests"));
+        assert!(
+            uploads[0] > last_test,
+            "{name}: the timings upload must follow its last test step"
+        );
+    }
+}
+
 /// CD builds, installs and publishes what a pull request proved: no release job runs
 /// the gate again.
 #[test]
