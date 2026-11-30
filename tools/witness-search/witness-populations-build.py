@@ -466,7 +466,6 @@ def handed_off(tree: Tree) -> list[HandedOff]:
                 continue
             repository, path, commit = match.groups()
             provenance = Provenance(repository, repository_relative(repository, path, commit), commit)
-            # The public identity names the document where it lies in the repository.
             document = f"{provenance.repository}:{provenance.path}@{provenance.commit}"
             if not SCREEN.witness_screen().repository_name(
                 provenance.repository
