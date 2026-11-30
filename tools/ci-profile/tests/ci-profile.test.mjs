@@ -46,6 +46,11 @@ if (args[0] === "run" && args[1] === "download") {
   process.exit(0);
 }
 const route = args.at(-1);
+// A read that fails once: a 502 for the first request whose route holds one of these.
+for (const [i, part] of (a.failOnce ?? []).entries()) {
+  const marker = process.env.CALLS + ".failed-" + i;
+  if (route.includes(part) && !fs.existsSync(marker)) { fs.writeFileSync(marker, ""); console.error("HTTP 502: Bad Gateway (" + part + ")"); process.exit(1); }
+}
 let m;
 if ((m = /^repos\\/nickderobertis\\/crozier\\/actions\\/runs\\/(\\d+)$/.exec(route)) && a.runs[m[1]]) say(fs.readFileSync(a.runs[m[1]].run, "utf8"));
 if ((m = /^repos\\/nickderobertis\\/crozier\\/actions\\/runs\\/(\\d+)\\/jobs\\?.*\\bpage=(\\d+)/.exec(route)) && a.runs[m[1]]) {
@@ -786,4 +791,40 @@ test("an Nx profile with no task in it leaves the gate run's seconds unknown", (
   assert.deepEqual(l.steps, [{ name: "gate-7", seconds: null }]);
   assert.equal(l.seconds, null);
   assert.equal(l.cases.length, 125);
+});
+
+test("a GitHub read that fails leaves no partial cache, and the next run recovers", POSIX, (t) => {
+  const root = mkdtempSync(join(tmpdir(), "ci-profile-recover-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  // The lanes on the jobs answer's second page, so a page-2 failure strands page 1's.
+  const jobs = JSON.parse(readFileSync(join(RUN_DIR, "jobs.json"), "utf8"));
+  const others = Array.from({ length: 100 }, (_, i) => ({ ...jobs.jobs[2], id: 2000 + i, name: `matrix-leg-${i}`, steps: [] }));
+  writeFileSync(join(root, "jobs.json"), JSON.stringify({ total_count: 104, jobs: [...others, ...jobs.jobs] }));
+  const answers = recordedRun();
+  answers.runs[RUN].jobs = join(root, "jobs.json");
+  const r = replay(t, { ...answers, failOnce: [`actions/runs/${RUN}`, "&page=2", `/jobs/${JOB_IDS["test-windows"]}/logs`] });
+  const dir = join(r.cache, RUN);
+  const first = r.run(["run", RUN]);
+  assert.equal(first.status, 1);
+  assert.match(first.stderr, /HTTP 502: Bad Gateway \(actions\/runs\/45434125778\)/);
+  assert.equal(existsSync(join(dir, "run.json")), false);
+  const second = r.run(["run", RUN]);
+  assert.equal(second.status, 1);
+  assert.match(second.stderr, /HTTP 502: Bad Gateway \(&page=2\)/);
+  assert.equal(existsSync(join(dir, "jobs.json")), false, "page 1 alone is never cached as the run's jobs");
+  const third = r.run(["run", RUN]);
+  assert.equal(third.status, 1);
+  assert.match(third.stderr, /HTTP 502: Bad Gateway \(\/jobs\/138689256759\/logs\)/);
+  assert.equal(existsSync(join(dir, `job-${JOB_IDS["test-windows"]}.log`)), false);
+  const report = json(r.run(["run", RUN]));
+  assert.deepEqual(report.lanes.map((l) => [l.job, l.targets.length]), [["lint", 151], ["test-linux", 76], ["test-windows", 78], ["test-macos", 64]]);
+});
+
+test("every outcome nextest ends a case with is one case, and a slow notice is none", (t) => {
+  const outcomes = ["PASS", "FAIL", "FLAKY 2/3", "TIMEOUT", "SIGSEGV", "SIGABRT", "SIGBUS", "SIGILL", "ABORT", "LEAK", "LEAK-FAIL"];
+  const lines = outcomes.map((o, i) => `        ${o} [   ${(i + 1).toFixed(3)}s] crate::suite case_${i}`);
+  const log = ["> nx run crate:test", "", `    Starting ${outcomes.length} tests across 1 binary`, "        SLOW [> 60.000s] crate::suite case_3", ...lines, `     Summary [  66.000s] ${outcomes.length} tests run: 3 passed (1 flaky, 1 leaky), 8 failed, 0 skipped`, "", "gate: task crate:test: 70.000s (failure)"].join("\n");
+  const l = readLog(t, log);
+  assert.deepEqual(l.cases.map((c) => [c.case, c.seconds]).sort((a, b) => a[1] - b[1]), outcomes.map((_, i) => [`crate::suite case_${i}`, i + 1]));
+  assert.deepEqual(l.missing, []);
 });
