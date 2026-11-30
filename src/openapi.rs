@@ -4722,7 +4722,9 @@ fn normalize_declared_type_names(doc: &mut OpenApi) {
 /// on the document. An earlier component stays merged, as Fern merges it, where
 /// the merge loses nothing a caller sees: its schema is identical, nothing
 /// references it, or both are an alias of one primitive type
-/// ([`same_primitive_alias`]). The catalogued departure is
+/// ([`same_primitive_alias`]), or both come to one component through bare
+/// `$ref`s ([`bare_reference_target`]), the twin that is only a `$ref` then
+/// writing no type of its own. The catalogued departure is
 /// `colliding-component-own-class`.
 fn normalize_colliding_component_classes(doc: &mut OpenApi) {
     let mut groups: IndexMap<String, Vec<String>> = IndexMap::new();
@@ -4773,6 +4775,7 @@ fn normalize_colliding_component_classes(doc: &mut OpenApi) {
             if loser_schema == winner_schema
                 || !referenced.contains(loser.as_str())
                 || same_primitive_alias(loser_schema, winner_schema)
+                || bare_reference_target(doc, loser) == bare_reference_target(doc, winner)
             {
                 continue;
             }
@@ -4830,6 +4833,43 @@ fn normalize_colliding_component_classes(doc: &mut OpenApi) {
         for_each_path_item_schema(item, &mut visit);
     }
     rename_component_schemas(doc, &renames);
+}
+
+/// The component `name` comes to through components that are nothing but a
+/// `$ref` to another component: `n8n`'s `Tag`, declared as only
+/// `$ref: '#/components/schemas/tag'`, comes to `tag`, and so does `tag`
+/// itself. Two colliding components that come to one are one shape, so the
+/// certified pair's single class for them, the target's model, loses nothing:
+/// at Fern CLI 5.216.0 /
+/// fern-python-sdk 5.42.0 `shelf` beside `Shelf: {$ref: shelf}`, and `Crate:
+/// {$ref: crate}` beside `crate`, are each one model in one module
+/// (`docs/fern-measurements/naming-acceptance/referenced-colliding-components/`).
+/// A cycle of bare `$ref`s ends after as many steps as there are components.
+pub(crate) fn bare_reference_target<'a>(doc: &'a OpenApi, name: &'a str) -> &'a str {
+    let mut current = name;
+    for _ in 0..doc.components.schemas.len() {
+        let Some(schema) = doc.components.schemas.get(current) else {
+            break;
+        };
+        let bare = Schema {
+            reference: schema.reference.clone(),
+            ..Schema::default()
+        };
+        let target = schema
+            .reference
+            .as_deref()
+            .and_then(|reference| reference.strip_prefix("#/components/schemas/"))
+            .filter(|_| *schema == bare);
+        let Some((key, _)) = target.and_then(|tail| {
+            doc.components
+                .schemas
+                .get_key_value(tail.replace("~1", "/").replace("~0", "~").as_str())
+        }) else {
+            break;
+        };
+        current = key;
+    }
+    current
 }
 
 /// Whether two schemas are both a plain alias of one primitive type (no

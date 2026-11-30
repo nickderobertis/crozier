@@ -66,6 +66,16 @@ docs/fern-measurements/models-refs-literals/measurement-phase/fern-expected	src/
 docs/fern-measurements/models-refs-literals/measurement-phase/fern-expected	src/fern/client.py	155	phase	"preparation"	pattern=^(?!preparation$).*$	pattern-narrowed-enum-example	repaired
 docs/fern-measurements/models-refs-literals/measurement-phase/fern-expected	src/fern/client.py	291	phase	"preparation"	pattern=^(?!preparation$).*$	pattern-narrowed-enum-example	repaired
 docs/fern-measurements/models-refs-literals/measurement-phase/fern-expected	src/fern/client.py	329	phase	"preparation"	pattern=^(?!preparation$).*$	pattern-narrowed-enum-example	repaired
+docs/fern-measurements/type-lowering/array-composition-aliases/fern-expected	README.md	43	route	[[1.1]]	minItems=2	schema-rejected-array-length-example	repaired
+docs/fern-measurements/type-lowering/array-composition-aliases/fern-expected	README.md	44	route[0]	[1.1]	minItems=2	schema-rejected-array-length-example	repaired
+docs/fern-measurements/type-lowering/array-composition-aliases/fern-expected	README.md	78	route	[[1.1]]	minItems=2	schema-rejected-array-length-example	repaired
+docs/fern-measurements/type-lowering/array-composition-aliases/fern-expected	README.md	79	route[0]	[1.1]	minItems=2	schema-rejected-array-length-example	repaired
+docs/fern-measurements/type-lowering/array-composition-aliases/fern-expected	reference.md	23	route	[[1.1]]	minItems=2	schema-rejected-array-length-example	repaired
+docs/fern-measurements/type-lowering/array-composition-aliases/fern-expected	reference.md	24	route[0]	[1.1]	minItems=2	schema-rejected-array-length-example	repaired
+docs/fern-measurements/type-lowering/array-composition-aliases/fern-expected	src/fern/client.py	147	route	[[1.1]]	minItems=2	schema-rejected-array-length-example	repaired
+docs/fern-measurements/type-lowering/array-composition-aliases/fern-expected	src/fern/client.py	147	route[0]	[1.1]	minItems=2	schema-rejected-array-length-example	repaired
+docs/fern-measurements/type-lowering/array-composition-aliases/fern-expected	src/fern/client.py	303	route	[[1.1]]	minItems=2	schema-rejected-array-length-example	repaired
+docs/fern-measurements/type-lowering/array-composition-aliases/fern-expected	src/fern/client.py	303	route[0]	[1.1]	minItems=2	schema-rejected-array-length-example	repaired
 docs/fern-measurements/type-lowering/enum-use-site-descriptions/expected-literals/fern-expected	README.md	45	state	"drafted"	pattern=^(?!drafted$).*$	pattern-narrowed-enum-example	repaired
 docs/fern-measurements/type-lowering/enum-use-site-descriptions/expected-literals/fern-expected	README.md	66	state	"drafted"	pattern=^(?!drafted$).*$	pattern-narrowed-enum-example	repaired
 docs/fern-measurements/type-lowering/enum-use-site-descriptions/expected-literals/fern-expected	reference.md	23	state	"drafted"	pattern=^(?!drafted$).*$	pattern-narrowed-enum-example	repaired

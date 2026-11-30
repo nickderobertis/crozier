@@ -3107,8 +3107,18 @@ pub fn build(doc: &OpenApi, config: &GenerateConfig) -> Ir {
         building_types: Default::default(),
         copying_refs: Vec::new(),
     };
+    // A component that is only a `$ref` to another spelling its class
+    // (`n8n`'s `Tag: {$ref: tag}`) is that component's model under the same
+    // name and module, which the certified pair writes once. It still names its
+    // target, so a body posting the target keeps the model (`n8n`'s `pull`).
+    let mut twin_targets: Vec<String> = Vec::new();
     for (key, schema) in &doc.components.schemas {
         let class = naming::class_name(key);
+        let target = crate::openapi::bare_reference_target(doc, key);
+        if target != key && naming::class_name(target) == class {
+            twin_targets.push(class);
+            continue;
+        }
         match schema.colliding_class.as_deref() {
             Some(shared) if shared != class => builder.add_colliding_named(&class, shared, schema),
             _ => builder.add_named(&class, schema),
@@ -3221,6 +3231,7 @@ pub fn build(doc: &OpenApi, config: &GenerateConfig) -> Ir {
     // instead. Drop such a type unless it is referenced elsewhere (a response, a
     // field, a parameter, a non-inlined body, ...).
     let mut referenced = referenced_type_names(&builder.types, &endpoints);
+    referenced.extend(twin_targets);
     for tag_type in &tag_types {
         match &tag_type.decl {
             TypeDecl::Object(object) => object
@@ -15579,6 +15590,10 @@ impl Builder<'_> {
             self.push_alias(name, module, scalar, docstring);
             return;
         }
+        if let Some((array, docstring)) = self.annotated_array_all_of(schema) {
+            self.push_alias(name, module, array, docstring);
+            return;
+        }
 
         // A discriminator mapping to bare schema names, not references, is one
         // Fern cannot resolve, and the union is its unknown type: Hasura's
@@ -19913,34 +19928,7 @@ impl Builder<'_> {
     /// non-enum scalar component and every other member only annotates (no type,
     /// structure or reference of its own).
     fn annotated_scalar_all_of(&self, schema: &Schema) -> Option<TypeRef> {
-        if schema.ty.is_some() || !schema.properties.is_empty() || schema.reference.is_some() {
-            return None;
-        }
-        let members = schema.all_of.as_deref()?;
-        let mut references = members.iter().filter(|member| member.reference.is_some());
-        let reference = references.next()?.reference.as_deref()?;
-        if references.next().is_some() {
-            return None;
-        }
-        let annotates_only = |member: &Schema| {
-            member.reference.is_none()
-                && member.ty.is_none()
-                && member.properties.is_empty()
-                && member.items.is_none()
-                && member.all_of.is_none()
-                && member.one_of.is_none()
-                && member.any_of.is_none()
-                && member.enum_values.is_none()
-                && member.const_value.is_none()
-                && member.additional_properties.is_none()
-        };
-        if !members
-            .iter()
-            .filter(|member| member.reference.is_none())
-            .all(annotates_only)
-        {
-            return None;
-        }
+        let (reference, members) = annotated_sole_reference(schema)?;
         let target = resolve_ref_from_schemas(self.schemas, reference)?;
         let scalar = matches!(
             target.ty.as_ref().and_then(TypeField::primary),
@@ -19958,6 +19946,35 @@ impl Builder<'_> {
             return Some(TypeRef::Named(ref_to_class(reference)));
         }
         Some(base_type_ref(target))
+    }
+
+    /// An `allOf` of one `$ref` to an array component beside members that only
+    /// constrain or annotate it is that array, documented by the array's own
+    /// description, the schema's own dropped: at the certified pair the
+    /// `type-lowering/array-composition-aliases` measurement's `RouteLine`
+    /// (`allOf: [$ref PointArray, {minItems: 2}]`, described) is
+    /// `typing.List[Point]` under `PointArray`'s docstring, and `SketchLine`,
+    /// over an undescribed array, has none (cedardevs onestop's `lineString`).
+    fn annotated_array_all_of(&self, schema: &Schema) -> Option<(TypeRef, Option<String>)> {
+        let (reference, members) = annotated_sole_reference(schema)?;
+        let target = resolve_ref_from_schemas(self.schemas, reference)?;
+        let array = match target.ty.as_ref().and_then(TypeField::primary) {
+            Some(ty) => ty == "array",
+            None => target.items.is_some(),
+        };
+        if members.len() < 2
+            || !array
+            || target.reference.is_some()
+            || target.all_of.is_some()
+            || target.one_of.is_some()
+            || target.any_of.is_some()
+        {
+            return None;
+        }
+        Some((
+            base_type_ref(target),
+            clean_doc(target.description.as_deref()),
+        ))
     }
 
     fn push_alias(
@@ -21988,6 +22005,14 @@ fn base_type_ref(schema: &Schema) -> TypeRef {
         if dropped_null && variants.len() == 1 {
             return optional_type_ref(variants.remove(0));
         }
+        // A lone `$ref` alternative is that reference: the
+        // `type-lowering/array-composition-aliases` measurement's `Links`,
+        // `items: {oneOf: [$ref Link]}`, is the certified pair's
+        // `typing.List[Link]` (cedardevs onestop's `links`). A lone
+        // constraint-only one stays `typing.Union[typing.Any]`.
+        if let [TypeRef::Named(_)] = variants.as_slice() {
+            return variants.remove(0);
+        }
         return TypeRef::Union(variants);
     }
     // An object closed with `additionalProperties: false` that declares no
@@ -22230,6 +22255,38 @@ fn bare_sole_all_of_ref(schema: &Schema) -> Option<&str> {
         ..schema.clone()
     } == Schema::default())
     .then_some(reference)
+}
+
+/// The one `$ref` of a schema that is nothing but an `allOf` of it beside
+/// members that only constrain or annotate it (`{minItems: 2}`, `{default:
+/// 0}`, `{description}`), with all the members.
+fn annotated_sole_reference(schema: &Schema) -> Option<(&str, &[Schema])> {
+    if schema.ty.is_some() || !schema.properties.is_empty() || schema.reference.is_some() {
+        return None;
+    }
+    let members = schema.all_of.as_deref()?;
+    let mut references = members.iter().filter(|member| member.reference.is_some());
+    let reference = references.next()?.reference.as_deref()?;
+    if references.next().is_some() {
+        return None;
+    }
+    let annotates_only = |member: &Schema| {
+        member.reference.is_none()
+            && member.ty.is_none()
+            && member.properties.is_empty()
+            && member.items.is_none()
+            && member.all_of.is_none()
+            && member.one_of.is_none()
+            && member.any_of.is_none()
+            && member.enum_values.is_none()
+            && member.const_value.is_none()
+            && member.additional_properties.is_none()
+    };
+    members
+        .iter()
+        .filter(|member| member.reference.is_none())
+        .all(annotates_only)
+        .then_some((reference, members))
 }
 
 fn sole_all_of_ref(schema: &Schema) -> Option<&str> {

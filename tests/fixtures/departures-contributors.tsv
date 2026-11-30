@@ -390,6 +390,8 @@ docs/fern-measurements/naming-acceptance/path-query-same-name/expected-literals/
 docs/fern-measurements/naming-acceptance/path-query-same-name/fern-expected	crozier-e2e::e2e	naming_acceptance::naming_acceptance_documents_generate_as_the_certified_pair_does
 docs/fern-measurements/naming-acceptance/recursive-alias-dependents/expected-literals/fern-expected	crozier-e2e::e2e	naming_acceptance::naming_acceptance_repairs_match_the_certified_pair
 docs/fern-measurements/naming-acceptance/recursive-alias-dependents/fern-expected	crozier-e2e::e2e	naming_acceptance::naming_acceptance_repairs_match_the_certified_pair
+docs/fern-measurements/naming-acceptance/referenced-colliding-components/expected-literals/fern-expected	crozier-e2e::e2e	naming_acceptance::naming_acceptance_repairs_match_the_certified_pair
+docs/fern-measurements/naming-acceptance/referenced-colliding-components/fern-expected	crozier-e2e::e2e	naming_acceptance::naming_acceptance_repairs_match_the_certified_pair
 docs/fern-measurements/naming-acceptance/relative-response-ref/expected-literals/fern-expected	crozier-e2e::e2e	naming_acceptance::naming_acceptance_repairs_match_the_certified_pair
 docs/fern-measurements/naming-acceptance/relative-response-ref/fern-expected	crozier-e2e::e2e	naming_acceptance::naming_acceptance_repairs_match_the_certified_pair
 docs/fern-measurements/naming-acceptance/repeated-inherited-properties/expected-literals/fern-expected	crozier-e2e::e2e	naming_acceptance::naming_acceptance_documents_generate_as_the_certified_pair_does
@@ -495,6 +497,8 @@ docs/fern-measurements/superseded-fixtures/reservoir-ledger/fern-expected	crozie
 docs/fern-measurements/superseded-fixtures/undiscriminated-ref-oneof-sibling-properties-dropped/fern-expected	crozier-e2e::e2e	literals_mode::literals_mode_measurements_match_fern
 docs/fern-measurements/type-lowering/anyof-discriminators/expected-literals/fern-expected	crozier-e2e::e2e	type_lowering::any_of_mappings_and_lone_references_match_the_certified_pair
 docs/fern-measurements/type-lowering/anyof-discriminators/fern-expected	crozier-e2e::e2e	type_lowering::any_of_mappings_and_lone_references_match_the_certified_pair
+docs/fern-measurements/type-lowering/array-composition-aliases/expected-literals/fern-expected	crozier-e2e::e2e	type_lowering::constrained_array_references_and_lone_item_alternatives_are_the_array
+docs/fern-measurements/type-lowering/array-composition-aliases/fern-expected	crozier-e2e::e2e	type_lowering::constrained_array_references_and_lone_item_alternatives_are_the_array
 docs/fern-measurements/type-lowering/const-discriminator-tags/expected-literals/fern-expected	crozier-e2e::e2e	type_lowering::const_tags_are_stripped_and_discriminated_by_the_schema
 docs/fern-measurements/type-lowering/const-discriminator-tags/fern-expected	crozier-e2e::e2e	type_lowering::const_tags_are_stripped_and_discriminated_by_the_schema
 docs/fern-measurements/type-lowering/discriminator-tag-reach/expected-literals/fern-expected	crozier-e2e::e2e	type_lowering::discriminator_tags_reach_only_the_members_fern_resolves
@@ -581,6 +585,7 @@ docs/fern-measurements/worked-examples/alias-body-reference-order/expected-liter
 docs/fern-measurements/worked-examples/alias-body-reference-order/fern-expected	crozier-e2e::e2e	worked_examples::reference_lists_the_flattened_body_after_the_queries
 docs/fern-measurements/worked-examples/binary-body-examples/expected-literals/fern-expected	crozier-e2e::e2e	worked_examples::binary_body_examples_are_bytes_in_every_writer
 docs/fern-measurements/worked-examples/binary-body-examples/fern-expected	crozier-e2e::e2e	worked_examples::binary_body_examples_are_bytes_in_every_writer
+docs/fern-measurements/worked-examples/binary-body-examples/fern-expected	crozier-e2e::e2e	worked_examples::the_binary_body_departure_explains_only_the_declared_text_as_bytes
 docs/fern-measurements/worked-examples/composed-enum-constraints/expected-literals/fern-expected	crozier-e2e::e2e	worked_examples::narrowed_enum_examples_take_a_member_the_constraints_admit
 docs/fern-measurements/worked-examples/composed-enum-constraints/fern-expected	crozier-e2e::e2e	worked_examples::narrowed_enum_examples_take_a_member_the_constraints_admit
 docs/fern-measurements/worked-examples/composed-reference-order/expected-literals/fern-expected	crozier-e2e::e2e	worked_examples::reference_compositions_list_the_later_member_first

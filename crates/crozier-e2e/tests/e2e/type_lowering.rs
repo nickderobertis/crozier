@@ -1,7 +1,8 @@
 //! The type-lowering tickets of #965 (#438, #539, #889, #893–#902, #904–#912,
-//! #925, #949) and of #994 (#982, #984), each settled against a from-scratch
-//! document under [`DIR`] and the certified pair's complete tree for it (Fern
-//! CLI 5.216.0, fern-python-sdk 5.42.0), in both enum modes.
+//! #925, #949), of #994 (#982, #984) and of the witness rescreen's closeout,
+//! each settled against a from-scratch document under [`DIR`] and the certified
+//! pair's complete tree for it (Fern CLI 5.216.0, fern-python-sdk 5.42.0), in
+//! both enum modes.
 //!
 //! Every case runs the real binary, compares its SDK with the certified tree
 //! file for file under the departures ledger, and asserts the bytes each ticket
@@ -778,6 +779,34 @@ fn an_inheritance_base_with_a_dangling_target_is_a_union_of_wrappers() {
                 "Benchling",
                 "src/fern/types/lamp_gadget.py",
                 "    kind: typing.Optional[LampGadgetKind] = None\n",
+            ),
+        ],
+    );
+}
+/// Cedardevs onestop (witness `bbdd08a2`): an `allOf` of one array component
+/// beside a constraint is that array, documented by the array's description
+/// and not its own, where crozier subclassed the array as a model; and an
+/// array whose items are a one-member `oneOf` of a `$ref` is a list of the
+/// reference, where crozier wrote `typing.Union[Link]`.
+#[test]
+fn constrained_array_references_and_lone_item_alternatives_are_the_array() {
+    holds(
+        "array-composition-aliases",
+        &[
+            (
+                "bbdd08a2",
+                "src/fern/types/route_line.py",
+                "RouteLine = typing.List[Point]\n\"\"\"\nAn array of points\n\"\"\"\n",
+            ),
+            (
+                "bbdd08a2",
+                "src/fern/types/sketch_line.py",
+                "SketchLine = typing.List[Point]\n",
+            ),
+            (
+                "bbdd08a2",
+                "src/fern/types/links.py",
+                "Links = typing.List[Link]\n",
             ),
         ],
     );

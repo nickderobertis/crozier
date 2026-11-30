@@ -157,6 +157,7 @@ naming-acceptance/normalized-component-identity-responses	docs/fern-measurements
 naming-acceptance/nullable-enum-headers	docs/fern-measurements/naming-acceptance/nullable-enum-headers/openapi.yml	python-enums	packaged	-
 naming-acceptance/path-query-same-name	docs/fern-measurements/naming-acceptance/path-query-same-name/openapi.yml	python-enums	packaged	-
 naming-acceptance/recursive-alias-dependents	docs/fern-measurements/naming-acceptance/recursive-alias-dependents/openapi.yml	python-enums	packaged	-
+naming-acceptance/referenced-colliding-components	docs/fern-measurements/naming-acceptance/referenced-colliding-components/openapi.yml	python-enums	packaged	-
 naming-acceptance/relative-response-ref	docs/fern-measurements/naming-acceptance/relative-response-ref/openapi.yml	python-enums	packaged	-
 naming-acceptance/request-local-union-payloads	docs/fern-measurements/naming-acceptance/request-local-union-payloads/openapi.yml	python-enums	packaged	-
 naming-acceptance/root-import-order	docs/fern-measurements/naming-acceptance/root-import-order/openapi.yml	python-enums	packaged	-
@@ -173,6 +174,7 @@ naming-acceptance/normalized-component-identity-control/expected-literals	docs/f
 naming-acceptance/nullable-enum-headers/expected-literals	docs/fern-measurements/naming-acceptance/nullable-enum-headers/openapi.yml	literals	packaged	fern-expected:docs/fern-measurements/naming-acceptance/nullable-enum-headers/fern-expected
 naming-acceptance/path-query-same-name/expected-literals	docs/fern-measurements/naming-acceptance/path-query-same-name/openapi.yml	literals	packaged	fern-expected:docs/fern-measurements/naming-acceptance/path-query-same-name/fern-expected
 naming-acceptance/recursive-alias-dependents/expected-literals	docs/fern-measurements/naming-acceptance/recursive-alias-dependents/openapi.yml	literals	packaged	fern-expected:docs/fern-measurements/naming-acceptance/recursive-alias-dependents/fern-expected
+naming-acceptance/referenced-colliding-components/expected-literals	docs/fern-measurements/naming-acceptance/referenced-colliding-components/openapi.yml	literals	packaged	fern-expected:docs/fern-measurements/naming-acceptance/referenced-colliding-components/fern-expected
 naming-acceptance/relative-response-ref/expected-literals	docs/fern-measurements/naming-acceptance/relative-response-ref/openapi.yml	literals	packaged	fern-expected:docs/fern-measurements/naming-acceptance/relative-response-ref/fern-expected
 naming-acceptance/request-local-union-payloads/expected-literals	docs/fern-measurements/naming-acceptance/request-local-union-payloads/openapi.yml	literals	packaged	fern-expected:docs/fern-measurements/naming-acceptance/request-local-union-payloads/fern-expected
 naming-acceptance/root-import-order/expected-literals	docs/fern-measurements/naming-acceptance/root-import-order/openapi.yml	literals	packaged	fern-expected:docs/fern-measurements/naming-acceptance/root-import-order/fern-expected
@@ -471,6 +473,7 @@ union-inheritance/list-item-nested-union/expected-literals	docs/fern-measurement
 union-inheritance/literal-enum-docstring-quotes	docs/fern-measurements/union-inheritance/literal-enum-docstring-quotes/openapi.yml	python-enums	packaged	-
 union-inheritance/literal-enum-docstring-quotes/expected-literals	docs/fern-measurements/union-inheritance/literal-enum-docstring-quotes/openapi.yml	literals	packaged	fern-expected:docs/fern-measurements/union-inheritance/literal-enum-docstring-quotes/fern-expected
 type-lowering/anyof-discriminators	docs/fern-measurements/type-lowering/anyof-discriminators/openapi.yml	python-enums	packaged	-
+type-lowering/array-composition-aliases	docs/fern-measurements/type-lowering/array-composition-aliases/openapi.yml	python-enums	packaged	-
 type-lowering/const-discriminator-tags	docs/fern-measurements/type-lowering/const-discriminator-tags/openapi.yml	python-enums	packaged	-
 type-lowering/inferred-discriminator-tags	docs/fern-measurements/type-lowering/inferred-discriminator-tags/openapi.yml	python-enums	packaged	-
 type-lowering/inherited-discriminator-tags	docs/fern-measurements/type-lowering/inherited-discriminator-tags/openapi.yml	python-enums	packaged	-
@@ -484,6 +487,7 @@ type-lowering/reference-siblings-legacy	docs/fern-measurements/type-lowering/ref
 type-lowering/union-branch-flattening	docs/fern-measurements/type-lowering/union-branch-flattening/openapi.yml	python-enums	packaged	-
 type-lowering/union-member-lowering	docs/fern-measurements/type-lowering/union-member-lowering/openapi.yml	python-enums	packaged	-
 type-lowering/anyof-discriminators/expected-literals	docs/fern-measurements/type-lowering/anyof-discriminators/openapi.yml	literals	packaged	fern-expected:docs/fern-measurements/type-lowering/anyof-discriminators/fern-expected
+type-lowering/array-composition-aliases/expected-literals	docs/fern-measurements/type-lowering/array-composition-aliases/openapi.yml	literals	packaged	fern-expected:docs/fern-measurements/type-lowering/array-composition-aliases/fern-expected
 type-lowering/const-discriminator-tags/expected-literals	docs/fern-measurements/type-lowering/const-discriminator-tags/openapi.yml	literals	packaged	fern-expected:docs/fern-measurements/type-lowering/const-discriminator-tags/fern-expected
 type-lowering/inferred-discriminator-tags/expected-literals	docs/fern-measurements/type-lowering/inferred-discriminator-tags/openapi.yml	literals	packaged	fern-expected:docs/fern-measurements/type-lowering/inferred-discriminator-tags/fern-expected
 type-lowering/inherited-discriminator-tags/expected-literals	docs/fern-measurements/type-lowering/inherited-discriminator-tags/openapi.yml	literals	packaged	fern-expected:docs/fern-measurements/type-lowering/inherited-discriminator-tags/fern-expected
