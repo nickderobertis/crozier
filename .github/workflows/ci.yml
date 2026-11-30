@@ -296,11 +296,9 @@ jobs:
       - name: Prove the staged native archive and wheel
         run: just ci-test --projects=tag:lane:packaging
       # The offline projects this change reaches. No project runs twice on one platform:
-      # each later step below names only the projects it owns. The gate starts each task
-      # itself (tools/ci/gate.mjs, --dispatch-first): crozier-e2e's long chain first, and
-      # the parallelism: false suites held apart only from each other, not run alone.
+      # each later step below names only the projects it owns.
       - name: Test the affected projects
-        run: just ci-test --exclude=tag:tier:promoted --dispatch-first=crozier-e2e
+        run: just ci-test --exclude=tag:tier:promoted
       # The SDK environments: real PyPI installs and suites, no credential. Distinct from
       # the offline projects for what they contact, not for when they run.
       # llmlint: ignore-block[external_service_suite_stays_out_of_the_affected_tier, live_tier_compiles_and_requires_credential] The user chose external contact in the PR lanes as an explicit departure from the reference (docs/ci-lanes.md): gating merges on these suites is a stated requirement, and a separate job or schedule would stop them gating. They fetch only public PyPI packages and need no credential.
@@ -406,11 +404,9 @@ jobs:
           key: nx-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-${{ steps.host.outputs.key }}-${{ hashFiles('bun.lock', 'Cargo.lock', 'uv.lock', 'rust-toolchain.toml', '.cargo/config.toml', '.ruff-version', '.github/workflows/ci.yml') }}-${{ github.sha }}
           restore-keys: nx-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-${{ steps.host.outputs.key }}-${{ hashFiles('bun.lock', 'Cargo.lock', 'uv.lock', 'rust-toolchain.toml', '.cargo/config.toml', '.ruff-version', '.github/workflows/ci.yml') }}-
       # The offline projects this change reaches. No project runs twice on one platform:
-      # each later step below names only the projects it owns. The gate starts each task
-      # itself (tools/ci/gate.mjs, --dispatch-first): crozier-e2e's long chain first, and
-      # the parallelism: false suites held apart only from each other, not run alone.
+      # each later step below names only the projects it owns.
       - name: Test the affected projects
-        run: just ci-test --exclude=tag:tier:promoted --dispatch-first=crozier-e2e
+        run: just ci-test --exclude=tag:tier:promoted
       # The SDK environments: real PyPI installs and suites, no credential. Distinct from
       # the offline projects for what they contact, not for when they run.
       # llmlint: ignore-block[external_service_suite_stays_out_of_the_affected_tier, live_tier_compiles_and_requires_credential] The user chose external contact in the PR lanes as an explicit departure from the reference (docs/ci-lanes.md): gating merges on these suites is a stated requirement, and a separate job or schedule would stop them gating. They fetch only public PyPI packages and need no credential.
@@ -497,11 +493,9 @@ jobs:
           key: nx-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-${{ steps.host.outputs.key }}-${{ hashFiles('bun.lock', 'Cargo.lock', 'uv.lock', 'rust-toolchain.toml', '.cargo/config.toml', '.ruff-version', '.github/workflows/ci.yml') }}-${{ github.sha }}
           restore-keys: nx-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-${{ steps.host.outputs.key }}-${{ hashFiles('bun.lock', 'Cargo.lock', 'uv.lock', 'rust-toolchain.toml', '.cargo/config.toml', '.ruff-version', '.github/workflows/ci.yml') }}-
       # The offline projects this change reaches. No project runs twice on one platform:
-      # each later step below names only the projects it owns. The gate starts each task
-      # itself (tools/ci/gate.mjs, --dispatch-first): crozier-e2e's long chain first, and
-      # the parallelism: false suites held apart only from each other, not run alone.
+      # each later step below names only the projects it owns.
       - name: Test the affected projects
-        run: just ci-test --exclude=tag:tier:promoted --dispatch-first=crozier-e2e
+        run: just ci-test --exclude=tag:tier:promoted
       # The SDK environments: real PyPI installs and suites, no credential. Distinct from
       # the offline projects for what they contact, not for when they run.
       # llmlint: ignore-block[external_service_suite_stays_out_of_the_affected_tier, live_tier_compiles_and_requires_credential] The user chose external contact in the PR lanes as an explicit departure from the reference (docs/ci-lanes.md): gating merges on these suites is a stated requirement, and a separate job or schedule would stop them gating. They fetch only public PyPI packages and need no credential.
