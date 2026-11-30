@@ -615,6 +615,11 @@ fn the_pool_maintenance_budget_runs_in_the_linux_lane_when_affected() {
 /// Each test lane keeps the gate logs it wrote, whatever it concluded, as
 /// `test-timings-<job>`: the per-test-case seconds `just ci-profile run` reads. The upload
 /// follows every step that runs a test, so it holds every gate log the lane wrote.
+///
+/// Structural on purpose: only a GitHub Actions run uploads an artifact, and every pull
+/// request's own run does exactly that, read back by `just ci-profile run`; a local stand-in
+/// for `actions/upload-artifact` would prove the stand-in. What the reader makes of the
+/// artifact is proved end to end in `tools/ci-profile/tests`.
 #[test]
 fn every_test_lane_keeps_its_test_timings_after_its_last_test_step() {
     let workflow: Value = crate::yaml::from_str(CI_WORKFLOW).expect("ci.yml is valid YAML");
