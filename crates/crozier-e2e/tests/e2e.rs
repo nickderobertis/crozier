@@ -194,6 +194,14 @@ mod worked_examples;
 mod naming_acceptance;
 // llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
 
+// llmlint: ignore-block[expensive_tests_stay_behind_their_own_edge] One small crozier-authored document generated without network access; its PyPI-installing journey is `sdk_env_`-ignored into `just test-sdk-env`, on the crozier-e2e edge every other generator journey shares (the drafted follow-up "Give crozier-e2e's generator-replay journeys an Nx edge narrower than e2eReads").
+/// The certified pair's wire-serialization defects, each a catalogued
+/// departure, settled against one crozier-authored document whose generated
+/// client's requests are asserted over real HTTP.
+#[path = "e2e/wire_serialization.rs"]
+mod wire_serialization;
+// llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
+
 // llmlint: ignore-block[expensive_tests_stay_behind_their_own_edge] These nine local generator journeys and their canonical-header controls generate small SDKs without network access or SDK installation; they exercise the existing real-binary boundary and introduce no promoted-tier setup.
 #[path = "e2e/remeasure.rs"]
 mod remeasure;

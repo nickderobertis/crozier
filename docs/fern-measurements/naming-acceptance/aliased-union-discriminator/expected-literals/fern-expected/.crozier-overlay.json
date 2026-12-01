@@ -3,7 +3,7 @@
   "fern_cli_version": "5.216.0",
   "enum_type": "literals",
   "base": "fern-expected",
-  "digest": "ded5a3eae70b0822c71defcbe7f5ee4226b0ff06556a5098bae6dcdc3771fb21",
+  "digest": "6a755f0531c277992ccb28ce73a440d399242105c615f9458490952aae5d1193",
   "removed": [
     "src/fern/core/enum.py"
   ]

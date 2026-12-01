@@ -6,16 +6,18 @@ import typing
 from importlib import import_module
 
 if typing.TYPE_CHECKING:
-    from .types import GraphResult, QueryResponse, QueryResponse_Graph, QueryResponse_Table, TableResult
+    from .types import Box, GraphResult, Holder, QueryResponse, QueryResponse_Graph, QueryResponse_Table, TableResult
     from ._default_clients import DefaultAioHttpClient, DefaultAsyncHttpxClient
     from .client import AsyncFernApi, FernApi
     from .version import __version__
 _dynamic_imports: typing.Dict[str, str] = {
     "AsyncFernApi": ".client",
+    "Box": ".types",
     "DefaultAioHttpClient": "._default_clients",
     "DefaultAsyncHttpxClient": "._default_clients",
     "FernApi": ".client",
     "GraphResult": ".types",
+    "Holder": ".types",
     "QueryResponse": ".types",
     "QueryResponse_Graph": ".types",
     "QueryResponse_Table": ".types",
@@ -47,10 +49,12 @@ def __dir__():
 
 __all__ = [
     "AsyncFernApi",
+    "Box",
     "DefaultAioHttpClient",
     "DefaultAsyncHttpxClient",
     "FernApi",
     "GraphResult",
+    "Holder",
     "QueryResponse",
     "QueryResponse_Graph",
     "QueryResponse_Table",

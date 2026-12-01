@@ -196,22 +196,50 @@ def recursive_alias_dependents() -> None:
 
 def aliased_discriminator() -> None:
     """Each variant of a union tagged by a wire key needing a Python alias
-    (`schema`, field `schema_`) parses through the client into its own class."""
-    from fern import QueryResponse_Graph, QueryResponse_Table
+    (`schema`, field `schema_`) parses through the client into its own class:
+    as the response itself (#983), and nested in a model's field directly, in a
+    list, in a map, in an optional and in a nested model's field (#1025)."""
+    from fern import Holder, QueryResponse_Graph, QueryResponse_Table
 
+    table_payload = {"schema": "table", "rowCount": 3}
+    graph_payload = {"schema": "graph", "nodes": ["a", "b"]}
     server = Server(
-        {"/queries/t": {"schema": "table", "rowCount": 3}, "/queries/g": {"schema": "graph", "nodes": ["a", "b"]}}
+        {
+            "/queries/t": table_payload,
+            "/queries/g": graph_payload,
+            "/holders/h": {
+                "shape": table_payload,
+                "shapes": [graph_payload, table_payload],
+                "catalog": {"g": graph_payload},
+                "spare": table_payload,
+                "box": {"inner": graph_payload},
+            },
+        }
     )
     try:
         api = server.client()
         table = asyncio.run(api.get_query("t"))
         graph = asyncio.run(api.get_query("g"))
+        holder = asyncio.run(api.get_holder("h"))
     finally:
         server.close()
     if not isinstance(table, QueryResponse_Table) or (table.schema_, table.row_count) != ("table", 3):
         raise SystemExit(f"aliased-discriminator: get_query('t') returned {table!r}")
     if not isinstance(graph, QueryResponse_Graph) or (graph.schema_, graph.nodes) != ("graph", ["a", "b"]):
         raise SystemExit(f"aliased-discriminator: get_query('g') returned {graph!r}")
+    if not isinstance(holder, Holder):
+        raise SystemExit(f"aliased-discriminator: get_holder('h') returned {holder!r}")
+    placements = {
+        "shape": (holder.shape, QueryResponse_Table),
+        "shapes[0]": (holder.shapes[0], QueryResponse_Graph),
+        "shapes[1]": (holder.shapes[1], QueryResponse_Table),
+        "catalog['g']": (holder.catalog["g"], QueryResponse_Graph),
+        "spare": (holder.spare, QueryResponse_Table),
+        "box.inner": (holder.box.inner, QueryResponse_Graph),
+    }
+    for where, (value, variant) in placements.items():
+        if not isinstance(value, variant):
+            raise SystemExit(f"aliased-discriminator: get_holder('h').{where} is {value!r}, not {variant.__name__}")
 
 
 def import_every_source_module() -> None:

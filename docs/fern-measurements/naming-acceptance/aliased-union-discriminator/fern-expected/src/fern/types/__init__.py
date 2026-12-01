@@ -6,11 +6,15 @@ import typing
 from importlib import import_module
 
 if typing.TYPE_CHECKING:
+    from .box import Box
     from .graph_result import GraphResult
+    from .holder import Holder
     from .query_response import QueryResponse, QueryResponse_Graph, QueryResponse_Table
     from .table_result import TableResult
 _dynamic_imports: typing.Dict[str, str] = {
+    "Box": ".box",
     "GraphResult": ".graph_result",
+    "Holder": ".holder",
     "QueryResponse": ".query_response",
     "QueryResponse_Graph": ".query_response",
     "QueryResponse_Table": ".query_response",
@@ -39,4 +43,4 @@ def __dir__():
     return sorted(lazy_attrs)
 
 
-__all__ = ["GraphResult", "QueryResponse", "QueryResponse_Graph", "QueryResponse_Table", "TableResult"]
+__all__ = ["Box", "GraphResult", "Holder", "QueryResponse", "QueryResponse_Graph", "QueryResponse_Table", "TableResult"]

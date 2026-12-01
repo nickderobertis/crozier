@@ -2,6 +2,7 @@
 
 import asyncio
 import email.utils
+import json
 import re
 import socket
 import time
@@ -321,7 +322,25 @@ def _maybe_filter_none_from_multipart_data(
     """
     if data is not None and isinstance(data, typing.Mapping) and (request_files or force_multipart):
         return remove_none_from_dict(data)
+    if data is not None and isinstance(data, typing.Mapping):
+        return _explode_form_objects(data)
     return data
+
+
+def _explode_form_objects(data: typing.Mapping[str, typing.Any]) -> typing.Dict[str, typing.Any]:
+    """An `application/x-www-form-urlencoded` body's fields in OpenAPI's default
+    `form` style: an object field's properties are fields of their own, and a
+    property holding an object or a list, which that style leaves undefined, is
+    its JSON text."""
+    fields: typing.Dict[str, typing.Any] = {}
+    for key, value in data.items():
+        if isinstance(value, typing.Mapping):
+            for name, item in value.items():
+                if item is not None:
+                    fields[name] = json.dumps(item) if isinstance(item, (typing.Mapping, list)) else item
+        else:
+            fields[key] = value
+    return fields
 
 
 def remove_omit_from_dict(
@@ -403,6 +422,24 @@ def get_request_body(
         data_body = None
 
     return json_body, data_body
+
+
+def _multipart_related(
+    headers: typing.Dict[str, typing.Any],
+    content: typing.Any,
+    data: typing.Optional[typing.Any],
+    files: typing.Optional[RequestFiles],
+) -> typing.Tuple[typing.Any, typing.Optional[typing.Any], typing.Optional[RequestFiles]]:
+    """Encode a multipart body whose `Content-Type` header names `multipart/related`
+    as that type: its parts as httpx writes them, under the declared media type
+    with the boundary they are separated by, set on `headers`."""
+    content_type_key = next((key for key in headers if key.lower() == "content-type"), None)
+    if content_type_key is None or not str(headers[content_type_key]).startswith("multipart/related") or not files:
+        return content, data, files
+    encoded = httpx.Request("POST", "http://multipart.invalid", data=data or None, files=files)
+    boundary = encoded.headers["content-type"].split("boundary=", 1)[1]
+    headers[content_type_key] = f"multipart/related; boundary={boundary}"
+    return encoded.read(), None, None
 
 
 def drop_content_type_without_body(
@@ -532,6 +569,7 @@ class HttpClient:
         _request_headers = drop_content_type_without_body(
             _request_headers, json_body=json_body, data_body=data_body, optional_body=optional_body
         )
+        content, data_body, request_files = _multipart_related(_request_headers, content, data_body, request_files)
 
         if self.logger.is_debug():
             self.logger.debug(
@@ -706,6 +744,7 @@ class HttpClient:
         _request_headers = drop_content_type_without_body(
             _request_headers, json_body=json_body, data_body=data_body, optional_body=optional_body
         )
+        content, data_body, request_files = _multipart_related(_request_headers, content, data_body, request_files)
 
         if self.logger.is_debug():
             self.logger.debug(
@@ -847,6 +886,7 @@ class AsyncHttpClient:
         _request_headers = drop_content_type_without_body(
             _request_headers, json_body=json_body, data_body=data_body, optional_body=optional_body
         )
+        content, data_body, request_files = _multipart_related(_request_headers, content, data_body, request_files)
 
         if self.logger.is_debug():
             self.logger.debug(
@@ -1024,6 +1064,7 @@ class AsyncHttpClient:
         _request_headers = drop_content_type_without_body(
             _request_headers, json_body=json_body, data_body=data_body, optional_body=optional_body
         )
+        content, data_body, request_files = _multipart_related(_request_headers, content, data_body, request_files)
 
         if self.logger.is_debug():
             self.logger.debug(

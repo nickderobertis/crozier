@@ -19,8 +19,48 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/QueryResponse'
+  /holders/{id}:
+    get:
+      operationId: getHolder
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: A holder of query results, each tagged by the schema it was answered from.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Holder'
 components:
   schemas:
+    Holder:
+      type: object
+      required: [shape, shapes, catalog, box]
+      properties:
+        shape:
+          $ref: '#/components/schemas/QueryResponse'
+        shapes:
+          type: array
+          items:
+            $ref: '#/components/schemas/QueryResponse'
+        catalog:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/QueryResponse'
+        spare:
+          $ref: '#/components/schemas/QueryResponse'
+        box:
+          $ref: '#/components/schemas/Box'
+    Box:
+      type: object
+      required: [inner]
+      properties:
+        inner:
+          $ref: '#/components/schemas/QueryResponse'
     QueryResponse:
       oneOf:
         - $ref: '#/components/schemas/TableResult'

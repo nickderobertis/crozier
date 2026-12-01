@@ -22,6 +22,7 @@ use serde::Deserialize;
 mod declared_examples;
 mod declared_values;
 mod rejected_examples;
+mod wire_serialization;
 
 /// The catalog's source, as compiled into the binary.
 pub const CATALOG_SOURCE: &str = include_str!("../assets/departures.yml");
@@ -2279,12 +2280,13 @@ pub struct Rule {
 }
 
 /// Every rule's id, in catalog order — the order the engine tries them in.
-pub const RULE_IDS: [&str; 66] = [
+pub const RULE_IDS: [&str; 74] = [
     "anyof-path-param-schema-example",
     "binary-body-example",
     "binary-form-part-example",
     "binary-json-body-example",
     "body-query-parameter-value",
+    "boolean-header-wire-text",
     "bracket-query-parameter-call-keyword",
     "closed-empty-object-example",
     "collapsed-anyof-property-description",
@@ -2307,15 +2309,20 @@ pub const RULE_IDS: [&str; 66] = [
     "escaped-field-alias-literal",
     "fern-metadata-generator-config",
     "flat-reference-link-target",
+    "form-json-encoded-field",
+    "form-object-field-exploded",
     "init-type-checking-import-order",
     "int64-example-rounded-out-of-range",
     "lifted-base-path-docs-examples",
     "list-path-parameter-example",
+    "list-path-parameter-simple-style",
     "minimal-worked-call-optional-parameter",
     "multipart-object-required-file-example",
+    "multipart-related-content-type",
     "nested-discriminator-flat-wire",
     "non-string-client-header-example",
     "nullable-items-docs",
+    "object-query-parameter-form-style",
     "optional-lowered-required-query-array-example",
     "optional-raw-body-example-argument",
     "pattern-narrowed-enum-example",
@@ -2331,7 +2338,9 @@ pub const RULE_IDS: [&str; 66] = [
     "repeated-credential-example-keyword",
     "repeated-query-body-example-keyword",
     "request-alias-reference-parameters",
+    "required-null-json-body",
     "required-null-union-field-example",
+    "root-field-model-wire-object",
     "schema-rejected-array-length-example",
     "schema-rejected-declared-example",
     "schema-rejected-name-example",
@@ -2505,6 +2514,42 @@ pub fn rule(id: &str) -> Option<Rule> {
         },
         "fern-metadata-generator-config" => Rule {
             region: Some(metadata_generator_config),
+            ..none
+        },
+        "boolean-header-wire-text" => Rule {
+            line: Some(wire_serialization::boolean_header_wire_text),
+            ..none
+        },
+        "form-json-encoded-field" => Rule {
+            region: Some(wire_serialization::form_json_encoded_field),
+            added: Some(wire_serialization::form_json_encoded_field_import),
+            ..none
+        },
+        "form-object-field-exploded" => Rule {
+            region: Some(wire_serialization::form_object_field_exploded),
+            ..none
+        },
+        "list-path-parameter-simple-style" => Rule {
+            region: Some(wire_serialization::list_path_parameter_simple_style),
+            ..none
+        },
+        "multipart-related-content-type" => Rule {
+            region: Some(wire_serialization::multipart_related_runtime),
+            added_at: Some(wire_serialization::multipart_related_header),
+            ..none
+        },
+        "object-query-parameter-form-style" => Rule {
+            region: Some(wire_serialization::object_query_parameter_form_style),
+            added: Some(wire_serialization::object_query_parameter_form_style_line),
+            ..none
+        },
+        "required-null-json-body" => Rule {
+            line: Some(wire_serialization::required_null_json_body),
+            added_at: Some(wire_serialization::required_null_json_body_header),
+            ..none
+        },
+        "root-field-model-wire-object" => Rule {
+            region: Some(wire_serialization::root_field_model_wire_object),
             ..none
         },
         "discriminated-union-v1-wire-keys" => Rule {
@@ -3876,19 +3921,34 @@ fn metadata_generator_config(pair: &Pair<'_>) -> Result<Option<Region>, String> 
 
 /// The helper crozier's `core/pydantic_utilities.py` adds before `parse_obj_as`
 /// (the `discriminated-union-v1-wire-keys` departure), as the comparison reads it.
-const V1_DISCRIMINATED_UNION_HELPER: &str = "def _has_discriminated_union(type_: Any) -> bool:
-    \"\"\"Whether `type_` holds a discriminated union outside any model: Pydantic v1
-    finds a union's discriminator under its wire alias only, so such input is
-    validated as received rather than dealiased.\"\"\"
+const V1_DISCRIMINATED_UNION_HELPER: &str = "def _has_discriminated_union(type_: Any, _seen: Optional[Set[Any]] = None) -> bool:
+    \"\"\"Whether `type_` holds a discriminated union, directly or through a field of
+    a model it holds: Pydantic v1 finds a union's discriminator under its wire
+    alias only, so such input is validated as received rather than dealiased.\"\"\"
+    seen: Set[Any] = set() if _seen is None else _seen
+    if inspect.isclass(type_) and issubclass(type_, pydantic.BaseModel):
+        if type_ in seen:
+            return False
+        seen.add(type_)
+        return any(_has_discriminated_union(field.outer_type_, seen) for field in type_.__fields__.values())
     args = typing_extensions.get_args(type_)
     if typing_extensions.get_origin(type_) is typing_extensions.Annotated:
         if any(isinstance(meta, _FieldInfo) and getattr(meta, \"discriminator\", None) for meta in args[1:]):
             return True
-        return _has_discriminated_union(args[0])
-    return any(_has_discriminated_union(arg) for arg in args)
+        return _has_discriminated_union(args[0], seen)
+    return any(_has_discriminated_union(arg, seen) for arg in args)
 
 
 ";
+
+/// The certified runtime's dealiasing of a model's input to `parse_obj_as`.
+const CERTIFIED_MODEL_DEALIAS: &str = "            if has_pydantic_aliases
+            else convert_and_respect_annotation_metadata(";
+
+/// crozier's replacement: under Pydantic v1 a model holding a discriminated
+/// union keeps its wire keys.
+const V1_DISCRIMINATED_UNION_MODEL_DEALIAS: &str = "            if has_pydantic_aliases or (not IS_PYDANTIC_V2 and _has_discriminated_union(type_))
+            else convert_and_respect_annotation_metadata(";
 
 /// The certified runtime's dealiasing of every non-model input to `parse_obj_as`.
 const CERTIFIED_NON_MODEL_DEALIAS: &str = "    else:
@@ -3907,7 +3967,8 @@ const V1_DISCRIMINATED_UNION_DEALIAS: &str = "    else:
 
 /// `discriminated-union-v1-wire-keys`: crozier's `core/pydantic_utilities.py`
 /// is the certified runtime's with exactly the helper inserted before
-/// `def parse_obj_as` and the non-model dealiasing guarded by it, once each.
+/// `def parse_obj_as`, and the model and non-model dealiasing each guarded by
+/// it, once each.
 fn discriminated_union_v1_wire_keys(pair: &Pair<'_>) -> Result<Option<Region>, String> {
     if !(pair.rel == "core/pydantic_utilities.py"
         || pair.rel.ends_with("/core/pydantic_utilities.py"))
@@ -3917,12 +3978,20 @@ fn discriminated_union_v1_wire_keys(pair: &Pair<'_>) -> Result<Option<Region>, S
     let crozier = pair.crozier.join("\n");
     let helper = format!("{V1_DISCRIMINATED_UNION_HELPER}def parse_obj_as(");
     if crozier.matches(helper.as_str()).count() != 1
+        || crozier
+            .matches(V1_DISCRIMINATED_UNION_MODEL_DEALIAS)
+            .count()
+            != 1
         || crozier.matches(V1_DISCRIMINATED_UNION_DEALIAS).count() != 1
     {
         return Ok(None);
     }
     let certified = crozier
         .replace(helper.as_str(), "def parse_obj_as(")
+        .replace(
+            V1_DISCRIMINATED_UNION_MODEL_DEALIAS,
+            CERTIFIED_MODEL_DEALIAS,
+        )
         .replace(V1_DISCRIMINATED_UNION_DEALIAS, CERTIFIED_NON_MODEL_DEALIAS);
     if certified != pair.fern.join("\n") {
         return Ok(None);
@@ -10770,6 +10839,10 @@ mod tests {
         let helper = format!("{V1_DISCRIMINATED_UNION_HELPER}def parse_obj_as(");
         let certified = shipped
             .replace(helper.as_str(), "def parse_obj_as(")
+            .replace(
+                V1_DISCRIMINATED_UNION_MODEL_DEALIAS,
+                CERTIFIED_MODEL_DEALIAS,
+            )
             .replace(V1_DISCRIMINATED_UNION_DEALIAS, CERTIFIED_NON_MODEL_DEALIAS);
         assert_ne!(certified, shipped, "the shipped runtime carries the change");
         let region = |rel: &str, fern: &str, crozier: &str| {
@@ -10789,6 +10862,12 @@ mod tests {
         let unguarded =
             shipped.replace(V1_DISCRIMINATED_UNION_DEALIAS, CERTIFIED_NON_MODEL_DEALIAS);
         assert!(region(rel, &certified, &unguarded).is_none());
+        // A model's input left dealiased under Pydantic v1 is not this departure.
+        let model_unguarded = shipped.replace(
+            V1_DISCRIMINATED_UNION_MODEL_DEALIAS,
+            CERTIFIED_MODEL_DEALIAS,
+        );
+        assert!(region(rel, &certified, &model_unguarded).is_none());
         let twice = shipped.replace(
             helper.as_str(),
             &format!("{V1_DISCRIMINATED_UNION_HELPER}{helper}"),
