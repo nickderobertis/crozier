@@ -13,7 +13,11 @@ One row per gap, in six tab-separated columns: `gap_id`, `kind`, `subject`,
   equal);
 * `example-value` — each worked-example value the invalid-example inventory keeps
   unrepaired, and each schema-combination certified-screen document whose
-  recorded difference names a worked-example cause;
+  recorded difference names only worked-example causes;
+* `output` — each other certified-screen document recorded as differing from the
+  pair in generated code (manager ruling `a1`). A decisions row
+  `<kind>:<sha256[:12]>/<cause-slug>` states one measured cause, and the
+  measured rows beneath a document supersede its derived per-document row;
 * `rescreen` — each candidate the fixture-only `schemas` continuation left
   unscreened because crozier refused it with a class a later fix retired;
 * `ticket` — read from `docs/byte-match-ledger-decisions.tsv`.
@@ -442,9 +446,7 @@ def certified_screen_rows(root: Path) -> Iterator[Row]:
         if row["outcome"] not in {"attributed-residual", "open-parity-gap"}:
             continue
         owners = re.search(r"Owners?:\s*(.*)$", row["detail"])
-        causes.setdefault(row["sha256"], set()).update(
-            re.findall(r"\b[A-Z]{2,9}\b", owners.group(1)) if owners else ()
-        )
+        causes.setdefault(row["sha256"], set()).update(re.findall(r"\b[A-Z]{2,9}\b", owners.group(1)) if owners else ())
         documents[row["sha256"]] = row["document"]
     for digest, codes in sorted(causes.items()):
         kind = Kind.EXAMPLE_VALUE if codes and codes <= EXAMPLE_CAUSES else Kind.OUTPUT
@@ -506,9 +508,7 @@ def apply_decisions(rows: list[Row], decisions: Iterable[Decision]) -> tuple[lis
     superseded by the measured rows a decision states beneath it (`<gap_id>/<cause>`)."""
     decisions = list(decisions)
     stated = {decision.gap_id for decision in decisions}
-    measured = {
-        name.split("/", 1)[0] for decision in decisions if "/" in (name := decision.gap_id.split(":", 1)[1])
-    }
+    measured = {name.split("/", 1)[0] for decision in decisions if "/" in (name := decision.gap_id.split(":", 1)[1])}
     by_id = {
         row.gap_id: row
         for row in rows
