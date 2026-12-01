@@ -22,6 +22,7 @@ use serde::Deserialize;
 mod declared_examples;
 mod declared_values;
 mod enum_members;
+mod kept_types;
 mod rejected_examples;
 
 /// The catalog's source, as compiled into the binary.
@@ -2280,7 +2281,7 @@ pub struct Rule {
 }
 
 /// Every rule's id, in catalog order — the order the engine tries them in.
-pub const RULE_IDS: [&str; 67] = [
+pub const RULE_IDS: [&str; 71] = [
     "anyof-path-param-schema-example",
     "binary-body-example",
     "binary-form-part-example",
@@ -2318,6 +2319,8 @@ pub const RULE_IDS: [&str; 67] = [
     "nested-discriminator-flat-wire",
     "non-string-client-header-example",
     "nullable-items-docs",
+    "nullable-map-value-declared",
+    "nullable-path-parameter-required",
     "optional-lowered-required-query-array-example",
     "optional-raw-body-example-argument",
     "pattern-narrowed-enum-example",
@@ -2346,7 +2349,9 @@ pub const RULE_IDS: [&str; 67] = [
     "stream-reference-return-type",
     "text-response-optional-query-examples",
     "typeless-body-required-arguments",
+    "typeless-nested-map-value",
     "unquoted-timestamp-parameter-example",
+    "unrequired-typeless-object-body-optional",
     "wrapped-union-member-docs-example",
 ];
 
@@ -2416,6 +2421,23 @@ pub fn rule(id: &str) -> Option<Rule> {
         // llmlint: ignore[changed_behavior_has_e2e] The list-item-nested-union journey proves acceptance, and rejection where Fern's model defaults the field, through `crozier compare`; another field, another class, a multi-line value or a union opening with a required member each need a Fern tree Fern never writes, so the unit test feeds the rule those crafted inputs.
         "required-null-union-field-example" => Rule {
             added_at: Some(required_null_union_field_example),
+            ..none
+        },
+        "nullable-path-parameter-required" => Rule {
+            line: Some(kept_types::nullable_path_parameter_required),
+            ..none
+        },
+        "nullable-map-value-declared" => Rule {
+            line: Some(kept_types::nullable_map_value_declared),
+            ..none
+        },
+        "typeless-nested-map-value" => Rule {
+            line: Some(kept_types::typeless_nested_map_value),
+            added: Some(kept_types::typeless_nested_map_import),
+            ..none
+        },
+        "unrequired-typeless-object-body-optional" => Rule {
+            line: Some(kept_types::unrequired_typeless_object_body_optional),
             ..none
         },
         "typeless-body-required-arguments" => Rule {
@@ -6920,6 +6942,24 @@ fn collapsed_property_descriptions(source: &crate::openapi::OpenApi) -> Vec<(Str
                 .iter()
                 .filter(|member| member.ty.as_ref().and_then(|ty| ty.primary()) != Some("null"))
                 .collect();
+            // A sole `$ref` alternative carrying its own `description`
+            // sibling, on a property describing nothing itself: the
+            // description is the property's, which crozier keeps and Fern
+            // drops with the member.
+            if property.description.is_none()
+                && property.reference.is_none()
+                && alternatives.len() == 1
+                && alternatives.len() == members.len()
+                && alternatives[0].reference.is_some()
+            {
+                if let Some(description) = alternatives[0].description.as_deref() {
+                    found.push((
+                        name.clone(),
+                        description.trim_end_matches(['\r', '\n']).to_string(),
+                    ));
+                }
+                continue;
+            }
             let Some(description) = property.description.as_deref() else {
                 continue;
             };
@@ -6974,7 +7014,10 @@ fn collapsed_anyof_property_description(pair: &Pair<'_>, fern: &str, crozier: &s
         });
     }
     pair.rel.ends_with(".py")
-        && crozier.strip_suffix(" = pydantic.Field()") == Some(fern)
+        && (crozier.strip_suffix(" = pydantic.Field()") == Some(fern)
+            || crozier
+                .strip_suffix(" = pydantic.Field(default=None)")
+                .is_some_and(|head| fern.strip_suffix(" = None") == Some(head)))
         && fern.trim_start().split_once(": ").is_some_and(|(name, _)| {
             fern.starts_with("    ")
                 && properties
@@ -7005,7 +7048,8 @@ fn collapsed_anyof_property_description_line(pair: &Pair<'_>, at: usize) -> bool
     if let Some(field) = (at.saturating_sub(64)..=at).rev().find(|&index| {
         lines[index].starts_with("    ")
             && !lines[index].starts_with("     ")
-            && lines[index].ends_with(" = pydantic.Field()")
+            && (lines[index].ends_with(" = pydantic.Field()")
+                || lines[index].ends_with(" = pydantic.Field(default=None)"))
     }) {
         let open = field + 1;
         if lines.get(open) == Some(&"    \"\"\"") {
@@ -7089,6 +7133,9 @@ fn emoji_tag_reference_identifiers(pair: &Pair<'_>, fern: &str, crozier: &str) -
     let Some(source) = pair.context.source_document.as_ref() else {
         return false;
     };
+    if summary_method_reference_identifier(pair, source, fern, crozier) {
+        return true;
+    }
     let modules = crozier_modules(pair.context);
     source
         .paths
@@ -7116,6 +7163,72 @@ fn emoji_tag_reference_identifiers(pair: &Pair<'_>, fern: &str, crozier: &str) -
                 && modules.contains(&identifier)
                 && line.contains(identifier.as_str())
                 && line.replace(identifier.as_str(), &raw) == fern
+        })
+}
+
+/// `emoji-tag-reference-identifiers`, for a method: a `README.md` or
+/// `reference.md` line naming a method crozier's clients define
+/// (`get_the_ha_user_id_notify_service_mapping`), where Fern's line names it
+/// with a character no Python identifier admits kept
+/// (`get_the_ha_user_id→_notify_service_mapping`) at every occurrence. The
+/// method is named from an operation without an `operationId` whose `summary`
+/// holds each such character; dropping them (and the underscores they leave
+/// doubled) from Fern's spelling is crozier's identifier.
+fn summary_method_reference_identifier(
+    pair: &Pair<'_>,
+    source: &crate::openapi::OpenApi,
+    fern: &str,
+    crozier: &str,
+) -> bool {
+    let unanchored = reference_heading_without_anchor(pair, crozier);
+    let line = unanchored.as_deref().unwrap_or(crozier);
+    let identifier_character = |c: char| c.is_ascii_alphanumeric() || c == '_';
+    let summaries: Vec<&str> = source
+        .paths
+        .values()
+        .flat_map(|item| item.operations())
+        .filter(|(_, operation)| operation.operation_id.is_none())
+        .filter_map(|(_, operation)| operation.summary.as_deref())
+        .collect();
+    pair.context
+        .crozier_method_returns()
+        .keys()
+        .map(|(_, method)| method.as_str())
+        .filter(|method| python_identifier(method) && line.contains(*method))
+        .any(|method| {
+            let Some((head, _)) = line.split_once(method) else {
+                return false;
+            };
+            let Some(rest) = fern.strip_prefix(head) else {
+                return false;
+            };
+            // Fern's spelling: from where crozier's name starts, up to the
+            // first character after it that both lines share in place.
+            let tail = &line[head.len() + method.len()..];
+            let Some(raw) = rest
+                .strip_suffix(tail)
+                .filter(|_| tail.is_empty())
+                .or_else(|| {
+                    let next = tail.chars().next()?;
+                    rest.find(|c: char| c == next && !identifier_character(c))
+                        .map(|end| &rest[..end])
+                })
+            else {
+                return false;
+            };
+            let foreign: Vec<char> = raw.chars().filter(|c| !identifier_character(*c)).collect();
+            let mut collapsed = String::new();
+            for c in raw.chars().filter(|c| identifier_character(*c)) {
+                if !(c == '_' && collapsed.ends_with('_')) {
+                    collapsed.push(c);
+                }
+            }
+            !foreign.is_empty()
+                && collapsed == method
+                && foreign
+                    .iter()
+                    .all(|c| summaries.iter().any(|summary| summary.contains(*c)))
+                && line.replace(method, raw) == fern
         })
 }
 
@@ -13258,6 +13371,94 @@ update_forward_refs(
                 fern,
                 &crozier.replacen("api_key", "token", 1)
             ));
+        }
+    }
+
+    #[test]
+    fn emoji_tag_reference_identifiers_admit_a_summary_named_method_spelt_raw() {
+        let document = serde_json::json!({"openapi": "3.0.3", "paths": {"/notify": {"get": {
+            "summary": "Get the haUserId → notify service mapping", "responses": {}
+        }}}});
+        let client = "class OrdersClient:\n    def get_the_ha_user_id_notify_service_mapping(self) -> Mapping:\n        pass\n";
+        let modules = [("src/fern/orders/client.py", client)];
+        let context = source_context(document.clone(), &modules);
+        let rule: LineRule = emoji_tag_reference_identifiers;
+        let method = "get_the_ha_user_id_notify_service_mapping";
+        let raw = "get_the_ha_user_id→_notify_service_mapping";
+        for crozier in [
+            format!("client.orders.{method}()"),
+            format!("<details><summary><code>client.orders.<a href=\"src/fern/orders/client.py\">{method}</a>() -> Mapping</code></summary>"),
+        ] {
+            let fern = crozier.replace(method, raw);
+            assert!(line_holds(rule, "reference.md", &context, &fern, &crozier), "{crozier}");
+            assert!(!line_holds(rule, "src/fern/orders/client.py", &context, &fern, &crozier));
+            // Another spelling, a method crozier lacks, a character no summary
+            // holds, or an operation naming its own operationId: no departure.
+            let other = crozier.replace(method, "get_the_ha_user_id→_notify_mapping");
+            assert!(!line_holds(rule, "reference.md", &context, &other, &crozier));
+            let absent = source_context(document.clone(), &[("src/fern/orders/client.py", "")]);
+            assert!(!line_holds(rule, "reference.md", &absent, &fern, &crozier));
+            let arrow = crozier.replace(method, "get_the_ha_user_id⇒_notify_service_mapping");
+            assert!(!line_holds(rule, "reference.md", &context, &arrow, &crozier));
+            let mut named = document.clone();
+            named["paths"]["/notify"]["get"]["operationId"] = serde_json::json!("getMapping");
+            let named = source_context(named, &modules);
+            assert!(!line_holds(rule, "reference.md", &named, &fern, &crozier));
+        }
+    }
+
+    #[test]
+    fn collapsed_anyof_property_description_admits_a_sole_reference_members_description() {
+        let property = |member: serde_json::Value| {
+            serde_json::json!({"openapi": "3.0.3", "paths": {}, "components": {"schemas": {
+                "Filters": {"type": "object", "properties": {"key": {"type": "string"}}},
+                "SearchTool": {"type": "object", "properties": {"filters": {"anyOf": [member]}}}
+            }}})
+        };
+        let described = source_context(
+            property(
+                serde_json::json!({"$ref": "#/components/schemas/Filters", "description": "A filter to apply."}),
+            ),
+            &[],
+        );
+        let rule: LineRule = collapsed_anyof_property_description;
+        let rel = "src/fern/types/search_tool.py";
+        let fern = "    filters: typing.Optional[Filters] = None";
+        let crozier = "    filters: typing.Optional[Filters] = pydantic.Field(default=None)";
+        assert!(line_holds(rule, rel, &described, fern, crozier));
+        assert!(!line_holds(
+            rule,
+            rel,
+            &described,
+            "    filters: typing.Optional[Filters] = 1",
+            crozier
+        ));
+        let added: AddedAtRule = collapsed_anyof_property_description_line;
+        let model = "class SearchTool(UniversalBaseModel):\n    filters: typing.Optional[Filters] = pydantic.Field(default=None)\n    \"\"\"\n    A filter to apply.\n    \"\"\"\n\n    other: str";
+        assert_eq!(
+            added_at_holds(added, rel, &described, model),
+            [false, false, true, true, true, true, false]
+        );
+        assert!(!added_at_holds(
+            added,
+            rel,
+            &described,
+            &model.replace("A filter", "Another")
+        )
+        .iter()
+        .any(|holds| *holds));
+        // An undescribed member, or one beside other alternatives: no departure.
+        for document in [
+            property(serde_json::json!({"$ref": "#/components/schemas/Filters"})),
+            serde_json::json!({"openapi": "3.0.3", "paths": {}, "components": {"schemas": {
+                "SearchTool": {"type": "object", "properties": {"filters": {"anyOf": [
+                    {"$ref": "#/components/schemas/Filters", "description": "A filter to apply."},
+                    {"type": "null"}
+                ]}}}
+            }}}),
+        ] {
+            let context = source_context(document, &[]);
+            assert!(!line_holds(rule, rel, &context, fern, crozier));
         }
     }
 }
