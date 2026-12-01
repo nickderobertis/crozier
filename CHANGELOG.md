@@ -6,6 +6,12 @@ Commit messages; do not edit released sections by hand.
 
 ## [Unreleased]
 
+## [0.0.180](https://github.com/nickderobertis/crozier/compare/v0.0.179...v0.0.180) - 2026-12-01
+
+### Fixed
+
+- *(parity)* match the certified pair on described position arrays, one-member item unions and case-colliding names ([#1015](https://github.com/nickderobertis/crozier/pull/1015))
+
 ## [0.0.179](https://github.com/nickderobertis/crozier/compare/v0.0.178...v0.0.179) - 2026-12-01
 
 ### Other
