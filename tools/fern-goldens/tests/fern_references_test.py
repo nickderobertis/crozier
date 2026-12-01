@@ -958,8 +958,9 @@ class FernReferencesTests(unittest.TestCase):
         """A `$ref` naming a whole sibling file, with no `#` fragment, names it as
         surely as a pointer into it does: block YAML, flow YAML and JSON spellings
         all go into Fern's workspace beside the document (else Fern types the field
-        `Any`). With every sibling present, the tree is Fern's reading of the
-        committed document, so the store keeps it."""
+        `Any`). A folded local pointer, a `$ref` property, a word in prose and a
+        commented-out reference name no file. With every sibling present, the tree is Fern's reading of
+        the committed document, so the store keeps it."""
         document = "docs/fern-measurements/clients/foxtrot/openapi.yml"
         self.write(
             document,
@@ -970,7 +971,11 @@ class FernReferencesTests(unittest.TestCase):
             "              schema: {$ref: shared/owner.yml}\n"
             "        '202':\n          content:\n            application/json:\n"
             '              schema: {"$ref": "toy.json"}\n'
-            "        '203':\n          $ref: '#/components/responses/Local'\n",
+            "        '203':\n          $ref: '#/components/responses/Local'\n"
+            "        '204':\n          $ref: >-\n            #/components/responses/Folded\n"
+            "        # '205':\n        #   $ref: 'commented-out.yml'\n"
+            "components:\n  schemas:\n    Reference:\n      description: names `$ref: Domain` in prose\n"
+            "      properties:\n        $ref:\n          type: string\n",
         )
         for sibling in ("pet.yml", "shared/owner.yml", "toy.json"):
             self.write(f"docs/fern-measurements/clients/foxtrot/{sibling}", "type: object\n")

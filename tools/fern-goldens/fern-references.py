@@ -265,10 +265,12 @@ def fern(argv: list[str], workspace: Path, env: dict[str, str]) -> FernCommand:
     return FernCommand(str(run.returncode), run.stdout + run.stderr)
 
 
-# A `$ref` value up to its fragment: a whole-file reference (`$ref: pets.yml`) names
-# a sibling as surely as one with a `#/...` pointer does, and a value starting at
-# `#` is the document's own and captures nothing.
-RELATIVE_REF = re.compile(r"""\$ref["']?\s*:\s*["']?([^"'#\s,}\]]+)""")
+# A `$ref` value on its own line, up to its fragment: a whole-file reference
+# (`$ref: pets.yml`) names a sibling as surely as one with a `#/...` pointer does.
+# A value starting at `#` is the document's own, and a YAML block scalar (`>-`,
+# `|`) carries its pointer on the next line; neither captures anything. A file is
+# named with a directory or an extension, so a word in prose (`$ref: Domain`) is not.
+RELATIVE_REF = re.compile(r"""\$ref["']?[ \t]*:[ \t]*["']?([^"'#\s,}\]>|][^"'#\s,}\]]*)""")
 
 
 class Siblings(NamedTuple):
@@ -287,8 +289,10 @@ def copy_relative_siblings(document: Path, text: str, destination: Path) -> Sibl
     parent-directory path or an absent file is left for Fern to report, and
     named as unresolved."""
     copied, unresolved = [], []
-    for name in sorted(set(RELATIVE_REF.findall(text))):
-        if "://" in name:
+    # A YAML comment line names nothing Fern reads.
+    read = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#"))
+    for name in sorted(set(RELATIVE_REF.findall(read))):
+        if "://" in name or not ("/" in name or "." in name.lstrip(".")):
             continue
         relative = Path(name)
         source = document.parent / relative
