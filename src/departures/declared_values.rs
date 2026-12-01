@@ -343,7 +343,159 @@ pub(super) fn declared_example_regions(pair: &Pair<'_>) -> Result<Option<super::
     }) {
         return Ok(Some(region));
     }
+    if let Some(region) = kept_free_form_object_example(pair) {
+        return Ok(Some(region));
+    }
     declared_body_over_fallback(pair)
+}
+
+/// The certified pair's placeholder for a free-form object value.
+const FREE_FORM_PLACEHOLDER: &str = "{\"key\":\"value\"}";
+
+/// Every keyword argument of a worked call whose value opens a dict,
+/// `<name>={`: its name and the lines it spans, one line or an opener
+/// through the line closing its braces.
+fn dict_argument_blocks<'l>(lines: &[&'l str]) -> Vec<(&'l str, std::ops::Range<usize>)> {
+    let mut out = Vec::new();
+    let mut index = 0;
+    while index < lines.len() {
+        let Some((name, _)) = lines[index]
+            .trim_start()
+            .split_once("={")
+            .filter(|(name, _)| super::python_identifier(name))
+        else {
+            index += 1;
+            continue;
+        };
+        let mut depth = 0i32;
+        let mut end = index;
+        loop {
+            depth += bracket_depth(lines[end]);
+            if depth <= 0 || end + 1 >= lines.len() {
+                break;
+            }
+            end += 1;
+        }
+        out.push((name, index..end + 1));
+        index = end + 1;
+    }
+    out
+}
+
+/// A Python literal's text with every whitespace character outside its
+/// string literals removed, and each trailing comma before a closing bracket:
+/// one spelling for the one-line and the wrapped forms of a value.
+fn compact_literal(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut quote = None;
+    let mut escaped = false;
+    for character in text.chars() {
+        match quote {
+            Some(delimiter) => {
+                out.push(character);
+                if escaped {
+                    escaped = false;
+                } else if character == '\\' {
+                    escaped = true;
+                } else if character == delimiter {
+                    quote = None;
+                }
+            }
+            None if character.is_whitespace() => {}
+            None => {
+                if matches!(character, '}' | ']' | ')') && out.ends_with(',') {
+                    out.pop();
+                }
+                if character == '"' || character == '\'' {
+                    quote = Some(character);
+                }
+                out.push(character);
+            }
+        }
+    }
+    out
+}
+
+/// Every property whose schema is a free-form object (`type: object`, no
+/// properties, composition or additional-properties schema) declaring an
+/// OpenAPI 3.1 `examples` array: its wire name and its first example, which
+/// crozier writes where the certified pair writes `{"key": "value"}`.
+fn free_form_object_examples(source: &OpenApi) -> Vec<(String, Value)> {
+    let mut out = Vec::new();
+    visit_source_schemas(Some(source), &mut |schema| {
+        for (wire, property) in &schema.properties {
+            let free_form = property
+                .ty
+                .as_ref()
+                .and_then(crate::openapi::TypeField::primary)
+                == Some("object")
+                && property.reference.is_none()
+                && property.properties.is_empty()
+                && property.all_of.is_none()
+                && property.one_of.is_none()
+                && property.any_of.is_none()
+                && !matches!(
+                    property.additional_properties,
+                    Some(crate::openapi::AdditionalProperties::Schema(_))
+                );
+            if let Some(first) = property.examples.first().filter(|value| value.is_object()) {
+                if free_form {
+                    out.push((wire.clone(), first.clone()));
+                }
+            }
+        }
+    });
+    out
+}
+
+/// A worked call's free-form object argument (n8n's credential `data`,
+/// workflow `connections`) where Fern writes its `{"key": "value"}`
+/// placeholder and crozier the property's declared `examples[0]`, on one line
+/// or wrapped: ruling 2's declared value over a synthesized placeholder.
+fn kept_free_form_object_example(pair: &Pair<'_>) -> Option<super::Region> {
+    if !example_file(pair.rel) {
+        return None;
+    }
+    let source = pair.context.source_document.as_ref()?;
+    let fern = dict_argument_blocks(pair.fern);
+    let crozier = dict_argument_blocks(pair.crozier);
+    if fern.len() != crozier.len() {
+        return None;
+    }
+    let declared = free_form_object_examples(source);
+    if declared.is_empty() {
+        return None;
+    }
+    let value_of = |lines: &[&str], range: &std::ops::Range<usize>| {
+        let text = compact_literal(&lines[range.clone()].join("\n"));
+        let (_, value) = text.split_once('=')?;
+        Some(value.trim_end_matches(',').to_string())
+    };
+    fern.iter()
+        .zip(&crozier)
+        .find_map(|((fern_name, fern_range), (name, range))| {
+            if fern_name != name || pair.fern[fern_range.clone()] == pair.crozier[range.clone()] {
+                return None;
+            }
+            let indent = |line: &str| line.len() - line.trim_start().len();
+            if indent(pair.fern[fern_range.start]) != indent(pair.crozier[range.start])
+                || value_of(pair.fern, fern_range)? != FREE_FORM_PLACEHOLDER
+            {
+                return None;
+            }
+            let value = value_of(pair.crozier, range)?;
+            declared
+                .iter()
+                .any(|(wire, example)| {
+                    argument_names(wire, name)
+                        && crate::ir::example_literal(example)
+                            .is_some_and(|literal| compact_literal(&literal) == value)
+                })
+                .then(|| super::Region {
+                    fern: fern_range.clone(),
+                    crozier: range.clone(),
+                })
+        })
 }
 
 /// [`kept_arguments_call`] for optional timestamp examples (ruling 3).
@@ -1318,6 +1470,84 @@ mod tests {
             crozier,
             context,
         }
+    }
+
+    fn free_form_object_document() -> Context {
+        context(
+            serde_json::json!({"openapi": "3.1.0", "paths": {}, "components": {"schemas": {
+                "credential": {"type": "object", "properties": {
+                    "data": {"type": "object", "examples": [{"token": "abc"}]},
+                    "typed": {"type": "object", "properties": {"a": {"type": "string"}},
+                        "examples": [{"a": "x"}]}
+                }}
+            }}}),
+        )
+    }
+
+    fn free_form_pair<'a>(
+        fern: &'a [&'a str],
+        crozier: &'a [&'a str],
+        context: &'a Context,
+    ) -> Pair<'a> {
+        Pair {
+            rel: "src/fern/credential/client.py",
+            fern,
+            crozier,
+            context,
+        }
+    }
+
+    #[test]
+    fn a_free_form_object_argument_keeps_its_declared_example_one_line_or_wrapped() {
+        let context = free_form_object_document();
+        let fern = ["    name=\"n\",", "    data={\"key\": \"value\"},", ")"];
+        let crozier = ["    name=\"n\",", "    data={\"token\": \"abc\"},", ")"];
+        let region = kept_free_form_object_example(&free_form_pair(&fern, &crozier, &context))
+            .expect("the declared example is kept");
+        assert_eq!((region.fern, region.crozier), (1..2, 1..2));
+        let fern = ["    data={", "        \"key\": \"value\"", "    },", ")"];
+        let crozier = ["    data={", "        \"token\": \"abc\"", "    },", ")"];
+        let region = kept_free_form_object_example(&free_form_pair(&fern, &crozier, &context))
+            .expect("the wrapped declared example is kept");
+        assert_eq!((region.fern, region.crozier), (0..3, 0..3));
+        let fern = ["    data={\"key\": \"value\"},", ")"];
+        let crozier = ["    data={", "        \"token\": \"abc\"", "    },", ")"];
+        let region = kept_free_form_object_example(&free_form_pair(&fern, &crozier, &context))
+            .expect("a value only crozier wraps is kept");
+        assert_eq!((region.fern, region.crozier), (0..1, 0..3));
+    }
+
+    #[test]
+    fn a_free_form_object_argument_is_refused_any_other_value_or_shape() {
+        let context = free_form_object_document();
+        let fern = ["    data={\"key\": \"value\"},"];
+        // A value the document does not declare.
+        let crozier = ["    data={\"token\": \"other\"},"];
+        assert!(
+            kept_free_form_object_example(&free_form_pair(&fern, &crozier, &context)).is_none()
+        );
+        // Fern's side is not its placeholder.
+        let other = ["    data={\"token\": \"x\"},"];
+        let crozier = ["    data={\"token\": \"abc\"},"];
+        assert!(
+            kept_free_form_object_example(&free_form_pair(&other, &crozier, &context)).is_none()
+        );
+        // A typed object's example is not this rule's.
+        let fern = ["    typed={\"key\": \"value\"},"];
+        let crozier = ["    typed={\"a\": \"x\"},"];
+        assert!(
+            kept_free_form_object_example(&free_form_pair(&fern, &crozier, &context)).is_none()
+        );
+        // Outside a worked-example file.
+        let fern = ["    data={\"key\": \"value\"},"];
+        let crozier = ["    data={\"token\": \"abc\"},"];
+        let pair = Pair {
+            rel: "src/fern/types/credential.py",
+            fern: &fern,
+            crozier: &crozier,
+            context: &context,
+        };
+        assert!(kept_free_form_object_example(&pair).is_none());
     }
 
     fn raw_upload_document(samples: bool, required: bool) -> Context {

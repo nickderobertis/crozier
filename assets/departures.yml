@@ -267,12 +267,13 @@
     its examples map's), a query parameter declaring one on an operation whose
     success body is not JSON, a path parameter declaring one beside a path
     parameter whose schema is empty, a oneOf or anyOf property's own example, a
-    list item of an enum whose schema declares an example member, or the
-    request body example of an operation whose success body is not JSON.
+    list item of an enum whose schema declares an example member, a free-form
+    object property's declared OpenAPI 3.1 examples[0], or the request body
+    example of an operation whose success body is not JSON.
   fern: >-
     Its own placeholder: the argument's wire name (label="label",
-    survey_ref="X-Survey-Ref"), 1 for an integer, or the enum's first member
-    (AlertKind.ALL).
+    survey_ref="X-Survey-Ref"), 1 for an integer, the enum's first member
+    (AlertKind.ALL), or {"key": "value"} for a free-form object.
   crozier: >-
     The value the specification declares for the argument (label="",
     depth_metres=0, title="Lizard Point", AlertKind.BEACON_LIT), or for the

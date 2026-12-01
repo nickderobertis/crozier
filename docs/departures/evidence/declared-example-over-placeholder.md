@@ -109,3 +109,47 @@ principle (`non-json-body-property-example`, recorded `ruling-applied:falsy-prop
 `fernapi/fern-python-sdk` 5.41.3, the pair certified when it was taken; where it
 says "the certified pair" it means that pair. It has not been re-measured at
 the current certified pair, Fern CLI 5.216.0 / fern-python-sdk 5.42.0.
+
+## A free-form object property's declared `examples[0]`
+
+Measured at the certified pair, Fern CLI 5.216.0 / fern-python-sdk 5.42.0, on
+witness `60cc3990` (fieldflow's `examples/n8n_openapi.yaml`, `python-enums`).
+Its `credential.data` and `workflow.connections` are `type: object` with no
+other keyword and an OpenAPI 3.1 `examples` array:
+
+```yaml
+data:
+  type: object
+  writeOnly: true
+  examples:
+    - token: ada612vad6fa5df4adf5a5dsf4389adsf76da7s
+connections:
+  type: object
+  examples:
+    - Jira: {main: [[{node: Jira, type: main, index: 0}]]}
+```
+
+The pair writes its free-form placeholder for both, `data={"key": "value"}` and
+`connections={"key": "value"}` (`create_a_credential`; `create_a_workflow` and
+`update_a_workflow`, sync and async, and `reference.md`); crozier writes the
+declared `examples[0]`. A free-form object accepts every object, so both values
+are valid; crozier's is the one the author declared. The region rule
+`kept_free_form_object_example` pairs each `<name>={…}` argument of the two
+files, on one line or wrapped, and admits crozier's only where Fern's is
+exactly `{"key": "value"}`, the property is free-form, and crozier's value is
+the literal of that property's declared first example.
+
+```text
+$ crozier compare <dir>/crozier.yml   # reference: the pair's cached 60cc3990 tree
+  reference.md:113 declared-example-over-placeholder
+  reference.md:1185 declared-example-over-placeholder
+  reference.md:1348 declared-example-over-placeholder
+  src/fern/credential/client.py:77 declared-example-over-placeholder
+  src/fern/credential/client.py:220 declared-example-over-placeholder
+  src/fern/workflow/client.py:169 declared-example-over-placeholder
+  src/fern/workflow/client.py:300 declared-example-over-placeholder
+  src/fern/workflow/client.py:723 declared-example-over-placeholder
+  src/fern/workflow/client.py:870 declared-example-over-placeholder
+Totals: 1 matched, 0 mismatched, 0 could not check
+```
+
