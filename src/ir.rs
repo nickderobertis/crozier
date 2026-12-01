@@ -2889,6 +2889,18 @@ fn dedupe(ident: String, seen: &mut std::collections::HashMap<String, usize>) ->
     }
 }
 
+/// `name`, or the first of `name_1`, `name_2`, … no earlier member of the
+/// enum holds.
+fn unique_member_name(name: String, taken: &std::collections::HashMap<String, String>) -> String {
+    if !taken.contains_key(&name) {
+        return name;
+    }
+    (1..)
+        .map(|n| format!("{name}_{n}"))
+        .find(|candidate| !taken.contains_key(candidate))
+        .expect("an unbounded range yields a free name")
+}
+
 /// Build an [`EnumType`] from a schema's string-enum values, deriving each
 /// member's Python name and `visit` parameter from its wire value.
 fn build_enum(
@@ -2929,7 +2941,7 @@ fn build_enum(
             if !seen_names.insert(fern_enum_name_key(&value, member_casing.or(declared_name))) {
                 return None;
             }
-            let name = member_casing.map_or_else(
+            let derived = member_casing.map_or_else(
                 || {
                     declared_name.map_or_else(
                         || naming::enum_member_name(&value),
@@ -2938,8 +2950,13 @@ fn build_enum(
                 },
                 naming::sanitize_identifier,
             );
-            // A member whose Python name an earlier one already took shares its
-            // callback: NPQ's `created_at` and `-created_at` are both `CREATED_AT`.
+            // A member whose Python name an earlier one already took is
+            // suffixed, with a callback of its own: NPQ's `created_at` and
+            // `-created_at` both derive `CREATED_AT`, and the certified pair
+            // declares the name twice, which Python's `Enum` refuses at import
+            // (`colliding-enum-member-names`). crozier's second member is
+            // `CREATED_AT_1`, visited by `created_at_1`.
+            let name = unique_member_name(derived, &member_params);
             let visit_param = if let Some(param) = member_params.get(&name) {
                 param.clone()
             } else {
@@ -10401,6 +10418,15 @@ impl InlineHoister<'_> {
                     );
                     return TypeRef::Named(name);
                 }
+                // A sole plain scalar member is that scalar, as it is on a
+                // component's property: F5's AS3 templates request variants
+                // declare `gitSubDir` as `nullable` `oneOf: [{type: string}]`,
+                // and the certified pair types it `Optional[str]`.
+                if let [only] = members.as_slice() {
+                    if is_plain_scalar(only) {
+                        return base_type_ref(only);
+                    }
+                }
                 if let Some(union) = self.hoist_discriminated_union(
                     &name,
                     prop_schema,
@@ -17787,6 +17813,37 @@ impl Builder<'_> {
                 variant_targets.push(merged_name);
                 continue;
             }
+            // A mapping target that is a free-form object — `type: object`
+            // declaring no properties, composition or value schema — is the
+            // `Dict[str, Any]` alias it generates, with no fields to flatten,
+            // so the wrapper holds it whole in `value`, as the certified pair
+            // writes datamodel-code-generator's `X_A` (`value: ASchema`).
+            let free_form_target = target.ty.as_ref().and_then(TypeField::primary)
+                == Some("object")
+                && target.properties.is_empty()
+                && !target.properties.declared()
+                && target.all_of.is_none()
+                && target.one_of.is_none()
+                && target.any_of.is_none()
+                && target.enum_values.is_none()
+                && matches!(
+                    target.additional_properties,
+                    None | Some(AdditionalProperties::Bool(true))
+                );
+            if free_form_target {
+                let target_class = naming::class_name(target_key);
+                members.push(UnionMember {
+                    class_name: format!("{name}_{}", discriminant_class_name(value)),
+                    discriminant: value.clone(),
+                    fields: vec![wrapped_value_field(TypeRef::Named(target_class.clone()))],
+                    declared_discriminant: None,
+                    source: None,
+                    docstring: None,
+                    layout: UnionMemberLayout::Wrapped,
+                });
+                variant_targets.push(target_class);
+                continue;
+            }
             // A mapping target that is a union of references not all objects
             // has no fields to flatten, so the wrapper holds it whole in
             // `value` beside the `Literal` tag (Fern's `Course_Grill` was
@@ -24825,6 +24882,34 @@ mod tests {
         // The first value keeps the name; the wire value is preserved untouched.
         let values: Vec<&str> = e.members.iter().map(|m| m.value.as_str()).collect();
         assert_eq!(values, ["a-b"]);
+    }
+
+    #[test]
+    fn build_enum_suffixes_a_member_whose_python_name_is_taken() {
+        // NPQ's `created_at` and `-created_at` both derive `CREATED_AT`; a
+        // second member of one name is refused by Python's `Enum`.
+        let e = build_enum(
+            &Schema::default(),
+            "SortingOptions",
+            ["created_at", "-created_at", "updated_at", "-updated_at"]
+                .map(str::to_string)
+                .to_vec(),
+            None,
+        );
+        let members: Vec<(&str, &str, &str)> = e
+            .members
+            .iter()
+            .map(|m| (m.name.as_str(), m.visit_param.as_str(), m.value.as_str()))
+            .collect();
+        assert_eq!(
+            members,
+            [
+                ("CREATED_AT", "created_at", "created_at"),
+                ("CREATED_AT_1", "created_at_1", "-created_at"),
+                ("UPDATED_AT", "updated_at", "updated_at"),
+                ("UPDATED_AT_1", "updated_at_1", "-updated_at"),
+            ]
+        );
     }
 
     #[test]

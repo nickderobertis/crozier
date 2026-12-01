@@ -198,6 +198,28 @@
     class Fern's and give every other colliding component its own.
   evidence: docs/departures/evidence/colliding-component-own-class.md
 
+- id: colliding-enum-member-names
+  kind: fern-defect
+  trigger: >-
+    A string enum (python-enums mode) two of whose wire values derive one
+    Python member name (NPQ's `SortingOptions`: `created_at` and `-created_at`
+    are both CREATED_AT): the enum's module in types/.
+  fern: >-
+    The name declared once per value (`CREATED_AT = "created_at"`, then
+    `CREATED_AT = "-created_at"`), and `visit` branching on each with the one
+    shared callback.
+  crozier: >-
+    Each later member of a taken name is that name followed by the first of
+    `_1`, `_2`, … no earlier member holds (`CREATED_AT_1 = "-created_at"`), and
+    `visit` takes a callback of its own for it (`created_at_1`). Every other
+    member, value and line is Fern's.
+  reason: >-
+    Python's `Enum` refuses a class declaring one member name twice
+    (`TypeError: 'CREATED_AT' already defined`), so the pair's package raises
+    on import of its own entry point: an unimportable generated package, a
+    defect under the defect rule. A run of the pair's tree fails identically.
+  evidence: docs/departures/evidence/colliding-enum-member-names.md
+
 - id: constant-header-docs-arguments
   kind: fern-defect
   trigger: >-
