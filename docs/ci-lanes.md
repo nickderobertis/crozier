@@ -124,6 +124,14 @@ no artifact, is named in the lane's `missing`. Runner processors change between 
 side cannot resolve a change under about 20%. See
 [`tools/ci-profile/AGENTS.md`](../tools/ci-profile/AGENTS.md).
 
+## The Windows lane, before and after its repairs
+
+**Before.** The spike's run [45840622476](https://github.com/nickderobertis/crozier/actions/runs/45840622476)
+measured the Windows test step on a cold whole-graph change: `just lane-test --sweep
+--exclude=tag:tier:promoted`, uncached, at Nx parallelism 3, on an Intel Xeon Platinum 8573C.
+It took 7,369 s against Linux's 4,053 s on the same processor model. The target the user ruled
+for that step is about 4,600 s (about 77 minutes).
+
 ## Platform-specific lint
 
 Lint runs once on Linux. `tools/ci/lanes.json` (`platformLint`) names the only checks repeated
