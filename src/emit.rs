@@ -11835,6 +11835,17 @@ fn path_object_documented(ep: &Endpoint, types: &[TypeDecl], tag_decls: &[TagTyp
 
 /// A map whose value slot is *directly* free-form (`Dict[str, Any]`) — the shape
 /// [`ExampleBuilder::value`] renders as Fern's `{"key": "value"}` placeholder.
+/// Whether `example` is Fern's free-form `{"key": "value"}` placeholder.
+fn is_key_value_placeholder(example: &Example) -> bool {
+    matches!(example, Example::Atom(text) if text == "{\"key\": \"value\"}")
+        || matches!(
+            example,
+            Example::Dict(pairs) | Example::DocDict(pairs) | Example::ReferenceDict(pairs)
+                if matches!(pairs.as_slice(), [(key, Example::Atom(value))]
+                    if key == "key" && value == "\"value\"")
+        )
+}
+
 fn is_unknown_map(t: &TypeRef) -> bool {
     let TypeRef::Dict(_, value) = t else {
         return false;
@@ -12414,7 +12425,16 @@ fn build_example_inner(
                             ctx.value_from_example(&s.type_ref, example)
                         }
                     })
-                    .unwrap_or_else(|| ctx.value(&s.type_ref, Slot::Plain))
+                    .unwrap_or_else(|| {
+                        let placeholder = ctx.value(&s.type_ref, Slot::Plain);
+                        // A body whose schema admits only `{}` passes it where
+                        // Fern writes its free-form placeholder.
+                        if s.admits_only_empty_object && is_key_value_placeholder(&placeholder) {
+                            ctx.empty_object()
+                        } else {
+                            placeholder
+                        }
+                    })
             };
             // A free-form map body's declared example puts one entry per line in
             // the README as `reference.md` does (measured in
@@ -15927,6 +15947,8 @@ mod tests {
             content_type: true,
             content_type_override: None,
             example: None,
+            constraints: None,
+            admits_only_empty_object: false,
         }));
         let mut lines = Vec::new();
         let mut imports = Imports::default();
@@ -15988,6 +16010,8 @@ mod tests {
             content_type: true,
             content_type_override: None,
             example: None,
+            constraints: None,
+            admits_only_empty_object: false,
         }));
         let auth = Auth::None;
         let mut ctx = example_ctx(&[], &[], &auth);
@@ -16434,6 +16458,8 @@ mod tests {
             content_type: true,
             content_type_override: None,
             example: None,
+            constraints: None,
+            admits_only_empty_object: false,
         }));
 
         let ir = ir_with(vec![first_get, put_with_body]);
@@ -16508,6 +16534,8 @@ mod tests {
             content_type: true,
             content_type_override: None,
             example: None,
+            constraints: None,
+            admits_only_empty_object: false,
         }));
 
         let ir = ir_with(vec![no_arg_post, body]);
@@ -18762,6 +18790,8 @@ mod tests {
             content_type: true,
             content_type_override: Some("*/*".to_string()),
             example: Some(crate::ir::BodyExample::Literal("\"payload\"".to_string())),
+            constraints: None,
+            admits_only_empty_object: false,
         }));
         ep.response_doc = Some("Created widget.".to_string());
 
@@ -21557,7 +21587,9 @@ mod handed_off_example_value_tests {
                 "    code=\"code\",",
                 "        \"west quay\"",
                 "    level=1.1,",
-                "    request=\"string\",",
+                // Fern's `"string"` is no UUID; the body's `format: uuid`
+                // repairs it (`schema-rejected-placeholder-string-example`).
+                "    request=\"d5e9c84f-c2b2-4bf4-b4b0-7ffd7a9ffc32\",",
             ],
             &["40213", "551188", "7781", "level=\"3\"", "0b7f3a52"],
         );

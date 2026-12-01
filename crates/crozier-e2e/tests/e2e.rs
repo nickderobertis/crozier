@@ -14,6 +14,13 @@ mod yaml;
 mod residual_rule_repairs;
 // llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
 
+// llmlint: ignore-block[expensive_tests_stay_behind_their_own_edge] Each of these journeys generates one small SDK and reads it, on the crozier-e2e edge every other binary-driving journey shares; splitting that edge is the drafted follow-up "Give crozier-e2e's generator-replay journeys an Nx edge narrower than e2eReads".
+/// Journeys for the worked-example values a full request validator rejected
+/// in the registered goldens.
+#[path = "e2e/gap_ledger_examples.rs"]
+mod gap_ledger_examples;
+// llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
+
 use std::path::{Path, PathBuf};
 
 use assert_cmd::Command;

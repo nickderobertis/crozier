@@ -2262,6 +2262,14 @@ pub struct SingleBody {
     pub content_type_override: Option<String>,
     /// A request-body example used by Fern's worked snippets.
     pub example: Option<BodyExample>,
+    /// The in-scope keywords of the body's schema, which the `request`
+    /// argument's worked-example value must satisfy
+    /// ([`crate::example_values`]).
+    pub constraints: Option<Box<crate::example_values::ValueConstraints>>,
+    /// Whether the body's schema admits only the empty object, so a worked
+    /// snippet passes `{}` where Fern writes its `{"key": "value"}`
+    /// placeholder (the `closed-empty-object-example` departure).
+    pub admits_only_empty_object: bool,
 }
 
 /// A rendered body example, with the bare-schema context that changes rendering.
@@ -5125,6 +5133,22 @@ fn build_endpoint(
             _ => header_params.clear(),
         }
     }
+    // The `request` argument's worked value must satisfy the body schema's
+    // in-scope keywords: a `format: byte` or `uuid` string body.
+    if let (Some(RequestBody::Single(single)), Some(rb)) =
+        (request_body.as_mut(), op.request_body.as_ref())
+    {
+        let media = selected_json_request_media(rb)
+            .map(|(_, media)| media)
+            .filter(|media| media.schema.is_some())
+            .or_else(|| rb.content.values().find(|media| media.schema.is_some()));
+        if let Some(schema) = media.and_then(|media| media.schema.as_ref()) {
+            single.constraints =
+                crate::example_values::ValueConstraints::of(schema, &doc.components.schemas);
+            single.admits_only_empty_object =
+                admits_only_empty_object_in(schema, Some(&doc.components.schemas));
+        }
+    }
     let body_ok = matches!(http_method, "GET" | "HEAD")
         || op.request_body.is_none()
         || request_body.is_some()
@@ -6638,7 +6662,28 @@ fn declares_int64(schema: &Schema) -> bool {
 /// `anyOf` ([`Field::admits_only_empty_object`]). A `patternProperties` whose
 /// value schemas could hold the string `"value"` might admit the placeholder,
 /// so such an object keeps it; cradl's `fieldConfig` patterns hold only objects.
-fn admits_only_empty_object(schema: &Schema) -> bool {
+/// [`admits_only_empty_object_own`], following a `$ref` into `schemas`: Konfig's
+/// `initialConfig` names `LobbyInitialConfig`, closed with no properties.
+fn admits_only_empty_object_in(
+    schema: &Schema,
+    schemas: Option<&IndexMap<String, Schema>>,
+) -> bool {
+    let mut current = schema;
+    for _ in 0..8 {
+        match (&current.reference, schemas) {
+            (Some(reference), Some(schemas)) => {
+                match resolve_ref_from_schemas(schemas, reference) {
+                    Some(target) => current = target,
+                    None => return false,
+                }
+            }
+            _ => break,
+        }
+    }
+    admits_only_empty_object_own(current)
+}
+
+fn admits_only_empty_object_own(schema: &Schema) -> bool {
     let closed = |schema: &Schema| {
         is_closed_empty_object(schema)
             && schema.pattern_properties.as_ref().is_none_or(|patterns| {
@@ -9334,7 +9379,7 @@ fn hoist_inline_object(
             declaration_order: reference_order,
             markdown_order: reference_order,
             union_member_example: false,
-            admits_only_empty_object: admits_only_empty_object(prop_schema),
+            admits_only_empty_object: admits_only_empty_object_in(prop_schema, hoister.schemas),
         });
     }
     Some(fields)
@@ -10113,7 +10158,7 @@ impl InlineHoister<'_> {
                     let target = resolve_ref_from_schemas(self.schemas?, reference)?;
                     referenced_example_literal(target, self.schemas?)
                 }),
-                admits_only_empty_object: admits_only_empty_object(prop_schema),
+                admits_only_empty_object: admits_only_empty_object_in(prop_schema, self.schemas),
                 inherited_from_flattened_parent: false,
                 flattened_example_order: None,
                 union_member_example: false,
@@ -11902,7 +11947,7 @@ fn hoist_form_object(
                 declaration_order: reference_order,
                 markdown_order: reference_order,
                 union_member_example: false,
-                admits_only_empty_object: admits_only_empty_object(prop_schema),
+                admits_only_empty_object: admits_only_empty_object_in(prop_schema, hoister.schemas),
             }
         })
         .collect()
@@ -11943,6 +11988,8 @@ fn single_with_override(
         content_type,
         content_type_override,
         example: None,
+        constraints: None,
+        admits_only_empty_object: false,
     })
 }
 
@@ -15254,7 +15301,7 @@ fn append_member_fields(
                 let reference = prop_schema.reference.as_deref()?;
                 referenced_example_literal(resolve_ref_from_schemas(schemas, reference)?, schemas)
             }),
-            admits_only_empty_object: admits_only_empty_object(prop_schema),
+            admits_only_empty_object: admits_only_empty_object_in(prop_schema, Some(schemas)),
             inherited_from_flattened_parent: false,
             flattened_example_order: None,
             union_member_example: false,
@@ -17321,7 +17368,10 @@ impl Builder<'_> {
                             .and_then(|target| referenced_example_literal(target, self.schemas))?;
                         Some(format!("[{item}]"))
                     }),
-                admits_only_empty_object: admits_only_empty_object(prop_schema),
+                admits_only_empty_object: admits_only_empty_object_in(
+                    prop_schema,
+                    Some(self.schemas),
+                ),
                 inherited_from_flattened_parent: false,
                 flattened_example_order: None,
                 union_member_example: first_union_member_example(prop_schema).is_some(),
@@ -33312,7 +33362,8 @@ components:
 
     #[test]
     fn only_a_closed_object_that_rejects_the_placeholder_takes_an_empty_example() {
-        let holds = |value: serde_json::Value| super::admits_only_empty_object(&schema(value));
+        let holds =
+            |value: serde_json::Value| super::admits_only_empty_object_in(&schema(value), None);
         let closed = serde_json::json!({ "type": "object", "additionalProperties": false });
         assert!(holds(closed.clone()));
         assert!(holds(serde_json::json!({ "oneOf": [closed.clone()] })));

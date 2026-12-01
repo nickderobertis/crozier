@@ -1965,6 +1965,12 @@ pub struct Schema {
     /// [`Self::discarded_all_of`]. Not a wire field.
     #[serde(skip)]
     pub(crate) discarded_alternatives: bool,
+    /// The `oneOf` (`true`) or `anyOf` (`false`) members that same
+    /// normalization discarded from a scalar-typed node, kept so the
+    /// alternatives a worked-example value must satisfy stay readable
+    /// ([`crate::example_values::Alternatives`]). Not a wire field.
+    #[serde(skip)]
+    pub(crate) discarded_one_of_any_of: Option<(bool, Vec<Schema>)>,
     /// Whether the node declares an applicator crozier never reads — `if`, or a
     /// `$dynamicRef`/`$recursiveRef` — which can still constrain an instance.
     /// Only their presence is kept, so a correction that validates a value
@@ -3650,6 +3656,11 @@ fn normalize_empty_compositions(doc: &mut OpenApi) {
                     .into_iter()
                     .any(Option::is_some);
                 node.discarded_alternatives |= node.one_of.is_some() || node.any_of.is_some();
+                if let Some(members) = node.one_of.take() {
+                    node.discarded_one_of_any_of = Some((true, members));
+                } else if let Some(members) = node.any_of.take() {
+                    node.discarded_one_of_any_of = Some((false, members));
+                }
                 node.one_of = None;
                 node.any_of = None;
                 if let Some(members) = node.all_of.take() {

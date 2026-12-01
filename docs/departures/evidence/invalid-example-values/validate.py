@@ -17,8 +17,8 @@ file is read as the docstring renders it, its escapes applied, as `help()` shows
 it and a reader copies it; a rendered line that is no Python is rejected.
 jsonschema asserts some
 formats only with optional packages installed; for the formats crozier's
-inventory reads (`date`, `date-time`, `time`, `uuid`, `email`, `uri`, `ipv4`,
-`ipv6`, `hostname`) any it cannot assert is asserted here with the standard
+inventory reads (`date`, `date-time`, `time`, `uuid`, `email`, `uri`, `url`,
+`byte`, `duration`, `ipv4`, `ipv6`, `hostname`) any it cannot assert is asserted here with the standard
 library, by the RFC each format names.
 
 Exit 0 prints both verdicts when Fern's value is rejected and crozier's is
@@ -317,6 +317,26 @@ def is_ip(version: int):
     return check
 
 
+URL = re.compile(r"(?:https?|ftp)://(?:[^\s@/?#]*@)?[^\s:/?#]+(?::\d+)?(?:[/?#]\S*)?", re.IGNORECASE)
+BASE64 = re.compile(r"(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?")
+DURATION = re.compile(r"P(?!$)(?:(?:\d+Y)?(?:\d+M)?(?:\d+D)?(?:T(?=\d)(?:\d+H)?(?:\d+M)?(?:\d+S)?)?|\d+W)")
+
+
+def is_url(value: str) -> bool:
+    """An absolute `http`, `https` or `ftp` URL with a host."""
+    return URL.fullmatch(value) is not None
+
+
+def is_byte(value: str) -> bool:
+    """RFC 4648 base64."""
+    return BASE64.fullmatch(value) is not None
+
+
+def is_duration(value: str) -> bool:
+    """An ISO 8601 duration."""
+    return DURATION.fullmatch(value) is not None
+
+
 STANDARD_LIBRARY_FORMATS = {
     "date": is_date,
     "date-time": is_date_time,
@@ -326,6 +346,9 @@ STANDARD_LIBRARY_FORMATS = {
     "ipv4": is_ip(4),
     "ipv6": is_ip(6),
     "hostname": is_hostname,
+    "url": is_url,
+    "byte": is_byte,
+    "duration": is_duration,
 }
 
 

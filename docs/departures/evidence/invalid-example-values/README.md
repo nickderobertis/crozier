@@ -28,11 +28,19 @@ A value is rejected when it fails one of these:
 - a number's `minimum`, `maximum`, `exclusiveMinimum` (3.1's number or 3.0's
   `true`), `exclusiveMaximum` or `multipleOf`;
 - an array's `minItems` or `maxItems`;
-- `format` `date`, `date-time`, `time`, `uuid`, `email`, `uri`, `ipv4`, `ipv6`
-  or `hostname`, and the `int32` and `int64` ranges.
+- `format` `date`, `date-time`, `time`, `uuid`, `email`, `uri`, `url`
+  (an `http`, `https` or `ftp` URL), `byte` (base64), `duration` (ISO 8601),
+  `ipv4`, `ipv6` or `hostname`, and the `int32` and `int64` ranges;
+- a scalar's `oneOf` or `anyOf`, where every alternative is decidable here (no
+  nested composition, `not` or `if`, every `$ref` resolving) and one of them
+  admits the value's JSON type: the value must satisfy exactly one
+  alternative's (`oneOf`) or at least one's (`anyOf`) `type` and keywords
+  above. Its `constraint` is spelled `oneOf=<alternatives>` or
+  `anyOf=<alternatives>`, the count of members.
 
 Any other keyword or format neither rejects a value nor blocks a repair.
-`oneOf`, `anyOf` and `not` are among them. A `date` or `date-time` property
+`not` is among them, and so is a `oneOf` or `anyOf` read on a list or an
+object. A `date` or `date-time` property
 crozier types as `datetime.date` or `datetime.datetime` is a constructed
 object, not a string, and is not read.
 
@@ -57,7 +65,10 @@ sort by `golden`, `file`, `line` and `argument`:
 - `repaired`: crozier writes a value the schema accepts instead: the
   specification's own declared example for that schema, else its `default`,
   each only when the schema accepts it, else a value constructed
-  deterministically to satisfy every keyword above. A declared value the
+  deterministically to satisfy every keyword above (for a `oneOf` or `anyOf`,
+  the first value built from its alternatives in order — each one's declared
+  example or default, or a value its own keywords accept — that the whole
+  schema accepts). A declared value the
   schema rejects gives way first to Fern's own construction for its slot,
   where the schema accepts that. A list Fern writes empty takes the items the
   schema's own shape builds.

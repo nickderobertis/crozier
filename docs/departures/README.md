@@ -278,7 +278,7 @@ when the two differ.
 ### `closed-empty-object-example`
 
 - **Kind:** `fern-defect`
-- **Trigger:** A required argument whose schema is an object closed with `additionalProperties: false` that declares no `properties`, and whose `patternProperties`, if any, cannot hold a string: its usage example in `README.md`, `reference.md` and the method's docstring.
+- **Trigger:** An argument, a whole request body or a model field, required or optional, whose schema, directly or through a `$ref`, is an object closed with `additionalProperties: false` that declares no `properties`, and whose `patternProperties`, if any, cannot hold a string: its usage example in `README.md`, `reference.md` and the method's docstring.
 - **Fern writes:** The free-form placeholder `{"key": "value"}`, laid out over three lines in `README.md` and `reference.md` and on one line in a docstring.
 - **crozier writes:** `{}`, on one line, which the schema admits.
 - **Why:** An example value invalid for its own schema: such an object admits no key holding the string `"value"`, so validating `{"key": "value"}` against it fails, and a snippet sending it sends a body the API's own schema rejects.
@@ -710,7 +710,7 @@ when the two differ.
 ### `schema-rejected-name-example`
 
 - **Kind:** `fern-defect`
-- **Trigger:** A string parameter or property, in a worked example of `README.md`, `reference.md` or a generated client's docstring, whose schema declares no example Fern uses and rejects the parameter's or property's own name by a `pattern`, `minLength`, `maxLength`, `enum`, `const` or a `date`, `date-time`, `time`, `uuid`, `email`, `uri`, `ipv4`, `ipv6` or `hostname` `format`. The comparison has the parsed source document.
+- **Trigger:** A string parameter or property, in a worked example of `README.md`, `reference.md` or a generated client's docstring, whose schema declares no example Fern uses and rejects the parameter's or property's own name by a `pattern`, `minLength`, `maxLength`, `enum`, `const`, a `date`, `date-time`, `time`, `uuid`, `email`, `uri`, `url`, `byte`, `duration`, `ipv4`, `ipv6` or `hostname` `format`, or a `oneOf` or `anyOf` of alternatives of which it satisfies not exactly one or none. The comparison has the parsed source document.
 - **Fern writes:** The name as the value (discord's `guild_id="guild_id"` beneath `pattern: ^(0|[1-9][0-9]*)$`).
 - **crozier writes:** The specification's own declared example for that schema when the schema accepts it, else its declared `default` when the schema accepts it, else a value constructed deterministically to satisfy every in-scope keyword. Where no such value exists or crozier cannot decide validity, Fern's value stays. The argument, its place and every other line are unchanged.
 - **Why:** An example value invalid for its own schema is a defect under the defect rule: the API rejects the call the example shows. Validating Fern's value against its source schema rejects it; crozier's is accepted.
@@ -719,7 +719,7 @@ when the two differ.
 ### `schema-rejected-number-example`
 
 - **Kind:** `fern-defect`
-- **Trigger:** An integer or number parameter or property, in a worked example of `README.md`, `reference.md` or a generated client's docstring, whose schema rejects Fern's fixed placeholder (`1`, `1000000` or `1.1`) by an `enum`, `const`, `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`, `multipleOf` or the `int32` or `int64` range. The comparison has the parsed source document.
+- **Trigger:** An integer or number parameter or property, in a worked example of `README.md`, `reference.md` or a generated client's docstring, whose schema rejects Fern's fixed placeholder (`1`, `1000000` or `1.1`) by an `enum`, `const`, `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`, `multipleOf`, the `int32` or `int64` range, or a `oneOf` or `anyOf` of alternatives of which it satisfies not exactly one or none (discord's `privacy_level=1` beneath a `oneOf` of the one `const: 2`). The comparison has the parsed source document.
 - **Fern writes:** The fixed placeholder as the value (discord's `trigger_type=1` beneath `enum: [4]`).
 - **crozier writes:** The specification's own declared example for that schema when the schema accepts it, else its declared `default` when the schema accepts it, else a value constructed deterministically to satisfy every in-scope keyword. Where no such value exists or crozier cannot decide validity, Fern's value stays. The argument, its place and every other line are unchanged.
 - **Why:** An example value invalid for its own schema is a defect under the defect rule: the API rejects the call the example shows. Validating Fern's value against its source schema rejects it; crozier's is accepted.
