@@ -2942,7 +2942,7 @@ steps the store from the nearest saved base, regenerates every derived table, an
 resolves a merge whose conflicts are all derived content.
 
 **The carry rule.** A step re-runs a test whose base entry executed a changed
-function (a different token digest, or one added, removed or renamed) or whose own
+function (a different token digest, or one added or removed) or whose own
 inputs changed: its golden's fixture tree, its source document, or its own test
 or `Corpus` literal. A hand-written fixture re-runs when its `openapi.yml` or
 `evidence.toml` changed. Every test re-runs for a change no function can own:
@@ -2951,7 +2951,11 @@ template or embedded asset, `Cargo.toml`/`Cargo.lock` beyond a release's own
 version bump, `rust-toolchain.toml`, `build.rs`, `.cargo/config.toml`, e2e-suite
 code the golden tests reach, or another compiler. Every other entry is carried and
 keeps the commit it last executed at; nothing is carried for a test that executed
-changed code. The ledger's first line names the measured commit, the base, and
+changed code. A function renamed or moved with its tokens unchanged is not changed:
+its stored regions and digest are carried under its new key, and a caller (or a
+file's `{items}`) whose only token change is that renamed name is unchanged too. The
+pair must be unambiguous — exactly one removed function, under one rename map every
+pair agrees on — and a trait item or `#[cfg]` twin is never carried this way. The ledger's first line names the measured commit, the base, and
 the tests run and carried.
 
 **The golden-reach base** is the one storage contract, stated here once:
