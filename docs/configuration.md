@@ -243,8 +243,8 @@ The file is one JSON object, `schema_version` `1`:
   run sum into the same phases.
 - `subprocesses` — each program crozier started (`ruff`, `curl`, `git`, `sh`):
   `spawns` how many processes started (one that could not be launched is not
-  one), `seconds` their summed time, so a generation's per-file `ruff` processes
-  show as its spawn count.
+  one), `seconds` their summed time. A generation formats its Python with one
+  `ruff` process, so each generation adds one `ruff` spawn.
 
 | phase | command | what it times |
 |---|---|---|
