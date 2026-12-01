@@ -27,12 +27,62 @@ pub(crate) fn from_str<T: serde::de::DeserializeOwned>(text: &str) -> Result<T, 
         Ok(value) => Ok(value),
         // Only a document the strict read refuses is ever re-indented, so a
         // document that already parses reads exactly as it did.
-        Err(error) => match reindented(text) {
+        Err(error) => match repaired(text) {
             Some(repaired) => serde_saphyr::from_str_with_options(&repaired, options)
                 .map_err(|error| error.to_string()),
             None => Err(error.to_string()),
         },
     }
+}
+
+/// `text` with each refusal one of this module's repairs reads the way the
+/// reader Fern's users generate with does — an under-indented quoted
+/// continuation ([`reindented`]), a flow mapping value adjacent to its plain
+/// key ([`spaced_flow_value`]) — repaired, in the order the parser meets them;
+/// `None` when the first refusal is neither.
+fn repaired(text: &str) -> Option<String> {
+    let mut repaired: Option<String> = None;
+    loop {
+        let current = repaired.as_deref().unwrap_or(text);
+        let next = reindented(current).or_else(|| spaced_flow_value(current));
+        match next {
+            Some(fixed) if fixed != current => repaired = Some(fixed),
+            _ => return repaired,
+        }
+    }
+}
+
+/// `text` with a space after the first flow-mapping `:` the parser refuses
+/// for the collection opening right after it (`{title:{type: string}}`), or
+/// `None` when it raises no such refusal.
+///
+/// YAML 1.2 lets a value sit against its `:` without a space only after a
+/// quoted (JSON-like) key; F5's AS3 templates document writes plain keys that
+/// way inside a flow mapping. The YAML 1.1 reader Fern's users generate with
+/// reads `key:{…}` as the key and its mapping, exactly as `key: {…}`, and a
+/// plain scalar inside a flow collection can never hold `:{` or `:[`, so the
+/// space changes no value the strict read accepts.
+fn spaced_flow_value(text: &str) -> Option<String> {
+    use serde_saphyr::granit_parser::{ErrorKind, Parser};
+    let mut parser = Parser::new_from_str(text);
+    while let Some(next) = parser.next_event() {
+        match next {
+            Ok(_) => {}
+            Err(error) if matches!(error.kind(), ErrorKind::FlowMappingValueAdjacentCollection) => {
+                let (colon, _) = text.char_indices().nth(error.marker().index())?;
+                if !text[colon..].starts_with(':') {
+                    return None;
+                }
+                let mut spaced = String::with_capacity(text.len() + 1);
+                spaced.push_str(&text[..=colon]);
+                spaced.push(' ');
+                spaced.push_str(&text[colon + 1..]);
+                return Some(spaced);
+            }
+            Err(_) => return None,
+        }
+    }
+    None
 }
 
 /// `text` with every under-indented continuation line of a multi-line quoted
@@ -341,6 +391,42 @@ mod tests {
         assert_eq!(
             pad_continuations("é: 'a\nb'", 4).as_deref(),
             Some("é: 'a\n   b'")
+        );
+    }
+
+    #[test]
+    fn a_flow_value_against_its_plain_key_reads_as_spaced() {
+        // F5's AS3 templates document: `key:{…}` inside a flow mapping.
+        let text = "a: {b: {c: 1},d:{e: [x]},f:[1, 2]}\n";
+        let value: serde_json::Value = from_str(text).unwrap();
+        assert_eq!(
+            value["a"],
+            serde_json::json!({"b": {"c": 1}, "d": {"e": ["x"]}, "f": [1, 2]})
+        );
+        assert_eq!(
+            spaced_flow_value(text).as_deref(),
+            Some("a: {b: {c: 1},d: {e: [x]},f:[1, 2]}\n")
+        );
+    }
+
+    #[test]
+    fn a_flow_value_repair_touches_nothing_the_strict_read_accepts() {
+        for text in [
+            "a: {\"b\":{c: 1}}\n",
+            "a: b:{c}\n",
+            "a: [b:c]\n",
+            "a: {b: c}\n",
+        ] {
+            assert_eq!(spaced_flow_value(text), None, "{text:?}");
+        }
+        // A refusal of another kind is left for the parser.
+        assert_eq!(spaced_flow_value("a: {b: [}\n"), None);
+        // Both repairs, in the order the parser meets them.
+        let text = "x:\n  d: \"one\n  two\"\n  e: {f:{g: 1}}\n";
+        let value: serde_json::Value = from_str(text).unwrap();
+        assert_eq!(
+            value["x"],
+            serde_json::json!({"d": "one two", "e": {"f": {"g": 1}}})
         );
     }
 
