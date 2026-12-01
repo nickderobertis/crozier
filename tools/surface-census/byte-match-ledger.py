@@ -76,6 +76,7 @@ SEARCH_VERDICT = re.compile(r"search: ([a-z-]+)")
 
 class Kind(StrEnum):
     EXAMPLE_VALUE = "example-value"
+    OUTPUT = "output"
     COMBINATION = "combination"
     FEATURE = "feature"
     RESCREEN = "rescreen"
@@ -433,22 +434,25 @@ def inventory_rows(root: Path) -> Iterator[Row]:
 
 
 def certified_screen_rows(root: Path) -> Iterator[Row]:
-    """Screened documents whose recorded difference from the pair names a worked-example cause."""
+    """Screened documents the certified screen records as differing from the pair, one row each:
+    `example-value` where every cause it names is a worked-example cause, else `output`."""
     causes: dict[str, set[str]] = {}
     documents: dict[str, str] = {}
     for row in read_tsv(root / CERTIFIED_SCREEN):
         if row["outcome"] not in {"attributed-residual", "open-parity-gap"}:
             continue
         owners = re.search(r"Owners?:\s*(.*)$", row["detail"])
-        codes = set(re.findall(r"\b[A-Z]{2,9}\b", owners.group(1))) if owners else set()
-        if codes & EXAMPLE_CAUSES:
-            causes.setdefault(row["sha256"], set()).update(codes)
-            documents[row["sha256"]] = row["document"]
+        causes.setdefault(row["sha256"], set()).update(
+            re.findall(r"\b[A-Z]{2,9}\b", owners.group(1)) if owners else ()
+        )
+        documents[row["sha256"]] = row["document"]
     for digest, codes in sorted(causes.items()):
+        kind = Kind.EXAMPLE_VALUE if codes and codes <= EXAMPLE_CAUSES else Kind.OUTPUT
+        recorded = f"causes {', '.join(sorted(codes))}" if codes else "no cause recorded"
         yield Row(
-            f"example-value:{digest[:12]}",
-            Kind.EXAMPLE_VALUE,
-            f"{short(documents[digest], 80)}: recorded difference from the pair (causes {', '.join(sorted(codes))})",
+            f"{kind.value}:{digest[:12]}",
+            kind,
+            f"{short(documents[digest], 80)}: recorded difference from the pair ({recorded})",
             State.OPEN,
             CERTIFIED_SCREEN.as_posix(),
         )
@@ -498,7 +502,20 @@ def read_decisions(root: Path) -> list[Decision]:
 
 
 def apply_decisions(rows: list[Row], decisions: Iterable[Decision]) -> tuple[list[Row], list[str]]:
-    by_id = {row.gap_id: row for row in rows}
+    """Each decision overrides its derived row, or adds one; a derived per-document row is
+    superseded by the measured rows a decision states beneath it (`<gap_id>/<cause>`)."""
+    decisions = list(decisions)
+    stated = {decision.gap_id for decision in decisions}
+    measured = {
+        name.split("/", 1)[0] for decision in decisions if "/" in (name := decision.gap_id.split(":", 1)[1])
+    }
+    by_id = {
+        row.gap_id: row
+        for row in rows
+        if row.gap_id in stated
+        or row.kind not in (Kind.EXAMPLE_VALUE, Kind.OUTPUT)
+        or row.gap_id.split(":", 1)[1] not in measured
+    }
     failures = []
     for decision in decisions:
         derived = by_id.get(decision.gap_id)
