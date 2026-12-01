@@ -30,7 +30,7 @@ Linux, 77 to more than 90 on Windows and more than 120 on macOS; the old 90-minu
 cancelled #790 and #792, and the old 120-minute macOS limit cancelled #792, with nothing failed.
 The old 150-minute Linux limit cancelled #793 the same day: its main
 tier ran about 60 minutes and its final census-fallback, corpus-match and live-e2e step more
-than 78 before the cut-off. All three test lanes are now at 240. Windows rose from 150 by the user's ruling when run [45434125778](https://github.com/nickderobertis/crozier/actions/runs/45434125778)'s "Test the affected projects" step took 2h18m and the limit cancelled the job in "Install crozier" after every test step passed; it stands until a re-measure, as for Linux. macOS rose from 150 when the Fern 5.200.0 pair move's first stage alone took 2h04m (run [43716165831](https://github.com/nickderobertis/crozier/actions/runs/43716165831)) and the limit cancelled its sdk-env stage. Mac's stands until that lane has a warm result
+than 78 before the cut-off. All three test lanes are now at 240. Windows rose from 150 by the user's ruling when run [45434125778](https://github.com/nickderobertis/crozier/actions/runs/45434125778)'s "Test the affected projects" step took 2h18m and the limit cancelled the job in "Install crozier" after every test step passed. The re-measure after the Windows repairs is in [The Windows lane, before and after its repairs](#the-windows-lane-before-and-after-its-repairs): the step still takes 7,499 s on a cold whole-graph change, so 240 stands. macOS rose from 150 when the Fern 5.200.0 pair move's first stage alone took 2h04m (run [43716165831](https://github.com/nickderobertis/crozier/actions/runs/43716165831)) and the limit cancelled its sdk-env stage. Mac's stands until that lane has a warm result
 cache (main's cache writer serves lint, Linux and Windows only; whether Mac joins it is an open
 decision) or the follow-up on the cold Mac leg is resolved.
 
@@ -126,11 +126,145 @@ side cannot resolve a change under about 20%. See
 
 ## The Windows lane, before and after its repairs
 
-**Before.** The spike's run [45840622476](https://github.com/nickderobertis/crozier/actions/runs/45840622476)
-measured the Windows test step on a cold whole-graph change: `just lane-test --sweep
---exclude=tag:tier:promoted`, uncached, at Nx parallelism 3, on an Intel Xeon Platinum 8573C.
-It took 7,369 s against Linux's 4,053 s on the same processor model. The target the user ruled
-for that step is about 4,600 s (about 77 minutes).
+Both figures come from the same footing: the Windows test step on a cold whole-graph change,
+measured as `just lane-test --sweep --exclude=tag:tier:promoted` run uncached at Nx parallelism 3
+with `PYTEST_ADDOPTS=--durations=0 --durations-min=0`, by a throwaway two-job (Windows and Linux)
+workflow that restores the real `ci.yml` before the suites read it. Read both runs with
+`just ci-profile run <run> --baseline 45840622476`. The target the user ruled for this step is
+**about 4,600 s (about 77 minutes)**.
+
+| | Run | Windows step | Linux step | Processors (Windows / Linux) |
+| --- | --- | ---: | ---: | --- |
+| Before | [45840622476](https://github.com/nickderobertis/crozier/actions/runs/45840622476) (spike) | 7,369 s (Nx span 7,346) | 4,053 s | Intel Xeon Platinum 8573C / the same |
+| After | [46555207421](https://github.com/nickderobertis/crozier/actions/runs/46555207421) ([#1018](https://github.com/nickderobertis/crozier/pull/1018), on `c7efcaf3d1`) | 7,499 s (Nx span 7,481) | 3,121 s | AMD EPYC 7763 / AMD EPYC 9V45 |
+
+**The after figure misses the target by about 2,900 s.** All 91 Windows targets and all 68
+Linux targets ran uncached and succeeded. The 85 targets the spike measured on Windows all ran
+again, plus six new ones. Each side is one run, on different processors, and one run a side
+cannot resolve a change under about 20%. The schedule, though, explains the miss on its own (see
+"Why the after figure misses"), whatever the runner.
+
+**Per target**, in seconds. Windows and Linux before come from [45840622476](https://github.com/nickderobertis/crozier/actions/runs/45840622476), and after from
+[46555207421](https://github.com/nickderobertis/crozier/actions/runs/46555207421). macOS comes from [46422612596](https://github.com/nickderobertis/crozier/actions/runs/46422612596) (`macos-26-arm64`; its log records no
+processor). That is the most recent real `ci.yml` run whose macOS lane ran every project
+uncached: 71 targets, all succeeding, lacking only `ci-profile` and `ci-profile-journeys`, which
+landed after it. It predates both repairs. Run [45434125778](https://github.com/nickderobertis/crozier/actions/runs/45434125778)'s macOS lane replayed 31 tasks
+from cache, so it is not a cold figure. † marks a target that failed in the spike's run only
+because of the spike's own diff. Its figure is from run [45434125778](https://github.com/nickderobertis/crozier/actions/runs/45434125778) instead.
+
+| Target | Windows before | Windows after | Linux before | Linux after | macOS |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `crozier-e2e:test` | 3,523 | 3,521 | 1,391 | 950 | 3,733 |
+| `ci-journeys:test` | 1,471 | 2,141 | 390 | 396 | 885 |
+| `surface-reach:test-handwritten-reach` | 1,695 | 1,730 | 885 | 640 | 1,393 |
+| `surface-census:test-census` | 1,569 | 1,661 | 599 | 473 | 1,045 |
+| `suite-cases:test` | 819 | 1,291 | 111 | 210 | 438 |
+| `witness-search:test-population-screen` | 688 | 890 | 580 | 400 | 545 |
+| `surface-census:test-census-verdicts` | 776 | 808 | 497 | 377 | 657 |
+| `witness-search:test-github` | 506 | 520 | 465 | 349 | 570 |
+| `witness-search:test-acquisition` | 510 | 514 | 487 | 484 | 535 |
+| `fern-refusals:test` | 384 | 500 | 291 | 237 | 449 |
+| `corpus-licensing:test` | 434 | 444 | 58 | 19 | 71 |
+| `repin-cost:test` | 326 | 410 | 51 | 84 | 205 |
+| `surface-reach:test-residual-attribution` | 1,100 | 379 | 532 | 105 | 412 |
+| `witness-search-git:test` | 314 | 375 | 98 | 81 | 189 |
+| `crozier:test` | 427 | 367 | 179 | 147 | 424 |
+| `crozier-e2e:build-replay` | 241 | 274 | 154 | 129 | 341 |
+| `golden-reach:test-reach` | 155 | 136 | 74 | 56 | 126 |
+| `golden-reach:test-reach-portable` | 135 | 133 | 69 | 61 | 129 |
+| `surface-reach:test-ports` | 121† | 128 | 54† | 50 | 73 |
+| `surface-repin:test` | 124 | 123 | 71 | 61 | 100 |
+| `fern-goldens:test` | 69 | 118 | 181 | 147 | 323 |
+| `ci:test` | 49 | 89 | 51 | 31 | 75 |
+| `fern-goldens-git:test-certified-pair` | 72† | 87 | 11† | 11 | 28 |
+| `crozier:build` | 50 | 61 | 29 | 39 | 1 |
+| `crozier-tool-journeys:test` | 15 | 46 | 17 | 26 | 78 |
+| `witness-search:test-rate-limit-guard` | 72 | 40 | 60 | 26 | 102 |
+| `crozier:lint-windows` | 40 | 39 | — | — | — |
+| `corpus:test-licence-rescreening` | 20 | 36 | 5 | 4 | 8 |
+| `corpus:test-remote-ref-pins` | 25 | 30 | 3 | 3 | 6 |
+| `llmlint-tooling:test-diff` | 26 | 29 | 8 | 9 | 17 |
+| `github-action:test` | 16 | 25 | 9 | 12 | 33 |
+| `surface-census:test-reuse` | 24 | 25 | 13 | 11 | 19 |
+| `corpus:test-sources` | 28 | 25 | 3 | 3 | 6 |
+| `fern-goldens-git:test-generation-lock` | new | 24 | new | 65 | 147 |
+| `witness-search:test-redo` | 23 | 24 | 11 | 12 | 17 |
+| `github-workflows:test` | 20 | 21 | 9 | 7 | 19 |
+| `ci-profile:test` | new | 18 | new | 40 | — |
+| `screenshots:test` | 11 | 13 | 26 | 30 | 77 |
+| `fern-goldens-git:test-lifecycle` | 3 | 6 | 121 | 100 | 245 |
+| `corpus-fetch:test-sources` | 3 | 5 | 45 | 39 | 116 |
+| `corpus-fetch:test-remote-ref-pins` | 3 | 5 | 46 | 44 | 113 |
+| `llmlint-tooling:test-plugins` | 5 | 5 | 7 | 6 | 45 |
+| `witness-search:test-screen` | 4 | 4 | 168 | 159 | 277 |
+| `fern-goldens-weekly:test` | 2 | 2 | 1,220 | 878 | 2,191 |
+| `fern-refusals-strict:test` | 1 | 2 | 7 | 5 | 47 |
+| `surface-reach:test-fixtures-coverage` | 1 | 1 | 193 | 149 | 334 |
+| `gate-timing:test` | 1 | 1 | 117 | 88 | 115 |
+| `surface-reach:test-lock` | 1 | 1 | 25 | 24 | 78 |
+| 43 other targets, each under 20 s everywhere | 71 | 120 | 19 | 36 | 60 |
+
+### What the spike found, and how
+
+The spike (`nick/crozier-windows-ci-profiling/spike-windows-lane-breakdown`) ran the sweep twice,
+uncached: [45840622476](https://github.com/nickderobertis/crozier/actions/runs/45840622476) at Nx parallelism 3, with Windows and Linux on the same processor model,
+and [45863948064](https://github.com/nickderobertis/crozier/actions/runs/45863948064) at 4. Its figures were grouped four ways:
+
+- per Nx target and per test case, read from the gate logs by `ci-profile`;
+- per crozier phase, with spawn counts, from temporary `CROZIER_PROFILE` timers;
+- the cost of one process spawn on each platform, from a micro-benchmark;
+- the step under other parallelism and orders, from a replay of the measured task durations
+  through the real Nx task graph.
+
+It named these causes:
+
+- **One `ruff format` process per generated file.** `format` was 82.8% of crozier's `generate`
+  process-seconds on Windows (7,114 of 8,591 s) against 60.8% on Linux. `crozier-e2e:test` alone
+  spawned `ruff` 140,024 times, for 6,147 s on Windows against 1,294 s on Linux. A bare
+  `ruff --version` cost a median 16.0 ms on Windows against 2.6 ms on Linux, on the same
+  processor model.
+- **A serial drain.** Four targets carry `parallelism: false`:
+  `surface-reach:test-handwritten-reach`, `surface-reach:test-fixtures-coverage`,
+  `surface-repin:test` and `witness-search:test-rate-limit-guard`. They share cargo's
+  instrumented build and the host-wide measurement lock. Nx runs each with nothing beside it, so
+  one task ran alone for 3,008 s (41%) of the step. The longest chain,
+  `crozier-e2e:build-replay` → `crozier-e2e:test` (3,764 s), started its test only at 1,931 s.
+- **Real back-off sleeps** in witness-search's rate-limit guard tests.
+- **A fourth Nx slot made it worse**: 8,142 s at parallelism 4 against 7,346 s at 3, with
+  task-seconds up 45% from contention.
+- **Left unsplit**: `crozier-e2e:test`'s cases cost 3,275 s more on Windows than on Linux beyond
+  `ruff`, and crozier's `write` phase took 405 s against 12 s.
+
+The replay projected 5,873 s for batched `ruff` alone. Adding scheduling that holds the four
+exclusive targets apart only from each other and starts the longest chain first projected
+4,596 s, which is the target above.
+
+### The repairs that landed
+
+- [#1013](https://github.com/nickderobertis/crozier/pull/1013): `crozier generate` formats each generation with one `ruff format` process,
+  byte-identical, following the caller's Ruff configuration as the per-file calls did.
+- [#1011](https://github.com/nickderobertis/crozier/pull/1011): witness-search's rate-limit guard tests prove the back-off schedule against an
+  injected clock instead of really sleeping (Windows 72 → 40 s). Gate-level scheduling, starting
+  the e2e chain first and letting the exclusive targets overlap other work, was measured in run
+  [46480266206](https://github.com/nickderobertis/crozier/actions/runs/46480266206) and **reverted**. Overlap multiplied instrumented-build contention
+  (`surface-reach:test-handwritten-reach` 1,476 → 5,431 s on Windows), and the replay's
+  fixed-duration assumption did not hold.
+
+### Why the after figure misses
+
+- **The schedule did not change.** `crozier-e2e:test` started at 2,066 s and ended at 5,587 s.
+  The exclusive tail then ran alone for 1,894 s, and one task ran alone for 2,558 s of the step
+  in all. Even at [#1013](https://github.com/nickderobertis/crozier/pull/1013)'s best Windows `crozier-e2e:test` (1,832 s in run [46527670871](https://github.com/nickderobertis/crozier/actions/runs/46527670871)),
+  that shape gives about 2,066 + 1,832 + 1,894 ≈ 5,800 s.
+- **This runner was slow.** `crozier-e2e:test`'s cases summed to 13,961 s here against 7,257 s
+  for the same code in run [46527670871](https://github.com/nickderobertis/crozier/actions/runs/46527670871): about twice as long, case for case, including cases
+  that spawn no `ruff`. The batching is active: Linux `crozier-e2e:test` fell 1,391 → 950 s, and
+  Windows `surface-reach:test-residual-attribution` 1,100 → 379 s and `crozier:test` 427 → 367 s.
+- **Some targets rose**: `ci-journeys:test` +670 s, `suite-cases:test` +472 s (it has more cases)
+  and `witness-search:test-population-screen` +202 s. Six targets are new since the spike:
+  `ci-profile`, `ci-profile-journeys`, `profile-runtime`, `fern-goldens-git:test-generation-lock`,
+  and the empty aggregators `surface-reach:test` and `fern-goldens-git:test`. Windows
+  task-seconds rose from 15,887 to 17,249.
 
 ## Platform-specific lint
 
