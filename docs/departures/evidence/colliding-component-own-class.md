@@ -73,6 +73,16 @@ list repeating the name keeps it once), a line only crozier writes naming a
 renamed class or its module, and the renamed class's own module under
 `types/`. Every other difference in those files remains a difference.
 
+Two components that are one shape lose nothing to Fern's merge and stay one
+class: identical schemas, and a component that is nothing but a `$ref` to its
+twin (n8n's `Tag: {$ref: tag}`, witnesses `1cb78474` and `60cc3990`). The
+measurement
+[`referenced-colliding-components`](../../fern-measurements/naming-acceptance/referenced-colliding-components/openapi.yml)
+holds both orders, `Shelf` after `shelf` and `Crate` ahead of `crate`: Fern
+writes one model per pair in `types/shelf.py` and `types/crate.py`, the
+referenced component's fields, and crozier writes the same tree, coining no
+`Shelf2` or `Crate2`.
+
 `crates/crozier-e2e/tests/e2e/naming_acceptance.rs` holds the tree whole in
 both enum modes with the departure applied, generates the two sibling
 measurements (both colliding components as responses, and the one-component

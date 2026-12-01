@@ -1,8 +1,9 @@
 //! The naming, import and document-acceptance tickets of the naming-acceptance
 //! node (#536, #919, #920, #921, #922, #923, #924, #941, #942, #943, #944,
-//! #946, #948, #955, #956) and #981, each settled against a from-scratch document under
-//! [`DIR`] and the certified pair's complete tree for it (Fern CLI 5.216.0,
-//! fern-python-sdk 5.42.0), in both enum modes.
+//! #946, #948, #955, #956), #981 and the witness rescreen's closeout, each
+//! settled against a from-scratch document under [`DIR`] and the certified
+//! pair's complete tree for it (Fern CLI 5.216.0, fern-python-sdk 5.42.0), in
+//! both enum modes.
 //!
 //! Every measurement runs the real binary and compares its SDK with the
 //! certified tree file for file. A repaired rule is shown to fail the
@@ -101,6 +102,20 @@ const REPAIRS: &[(&str, &str, &str, &str, &str)] = &[
         "src/fern/simple_encoding/raw_client.py",
         "wrapped_nullable_enum.value if",
         "str(wrapped_nullable_enum) if",
+    ),
+    (
+        "n8n (witnesses 1cb78474, 60cc3990: `Shelf` is only a `$ref` to `shelf`)",
+        "referenced-colliding-components",
+        "src/fern/types/shelf.py",
+        "class Shelf(UniversalBaseModel):\n    id: typing.Optional[str] = None\n",
+        "Shelf = Shelf2\n",
+    ),
+    (
+        "n8n (the `$ref` twin `Crate` declared ahead of `crate`)",
+        "referenced-colliding-components",
+        "src/fern/types/crate.py",
+        "class Crate(UniversalBaseModel):\n    weight: float\n",
+        "Crate = Crate2\n",
     ),
     (
         "#948",

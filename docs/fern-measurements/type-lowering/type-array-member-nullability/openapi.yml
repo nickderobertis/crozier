@@ -1,0 +1,61 @@
+openapi: 3.1.0
+info:
+  title: Sensor Logs
+  version: 1.0.0
+servers:
+- url: https://logs.example.com
+paths:
+  /logs:
+    post:
+      operationId: createLog
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Log'
+      responses:
+        '200':
+          description: The stored log.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Log'
+components:
+  schemas:
+    Log:
+      type: object
+      required:
+      - name
+      properties:
+        name:
+          type: string
+        state:
+          anyOf:
+          - type:
+            - string
+            - 'null'
+            format: jsonString
+          - type:
+            - object
+            - 'null'
+        reading:
+          $ref: '#/components/schemas/Reading'
+        label:
+          $ref: '#/components/schemas/Label'
+    Reading:
+      anyOf:
+      - type:
+        - number
+        - 'null'
+      - type:
+        - array
+        - 'null'
+        items:
+          type: number
+    Label:
+      oneOf:
+      - type:
+        - string
+        - 'null'
+      - type: integer

@@ -188,7 +188,8 @@
     by the first ordinal from 2 no other component's class spells
     (`KilnGlazeCoat2` in `types/kiln_glaze_coat2.py`), and everything it types
     names it, with its import, lazy-import entry and `__all__` entry. Components
-    whose schemas are identical stay one class, as Fern writes them.
+    whose schemas are identical, or one of which is nothing but a `$ref` to the
+    other (n8n's `Tag: {$ref: tag}`), stay one class, as Fern writes them.
   reason: >-
     Fern's model for the earlier component is another component's: a request
     built from its documented fields sends the wrong shape, and a response of

@@ -1,0 +1,83 @@
+openapi: 3.0.3
+info:
+  title: Trail Maps
+  version: 1.0.0
+servers:
+- url: https://trails.example.com
+paths:
+  /trails:
+    post:
+      operationId: createTrail
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Trail'
+      responses:
+        '200':
+          description: The stored trail.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Trail'
+components:
+  schemas:
+    Trail:
+      type: object
+      required:
+      - route
+      properties:
+        route:
+          $ref: '#/components/schemas/routeLine'
+        boundary:
+          $ref: '#/components/schemas/boundaryRing'
+        sketch:
+          $ref: '#/components/schemas/sketchLine'
+        links:
+          $ref: '#/components/schemas/links'
+    point:
+      description: A single point, longitude then latitude.
+      type: array
+      items:
+        type: number
+      minItems: 2
+      maxItems: 2
+    pointArray:
+      description: An array of points
+      type: array
+      items:
+        $ref: '#/components/schemas/point'
+    routeLine:
+      description: An array of two or more points
+      allOf:
+      - $ref: '#/components/schemas/pointArray'
+      - minItems: 2
+    boundaryRing:
+      description: An array of four points where the first equals the last
+      allOf:
+      - $ref: '#/components/schemas/pointArray'
+      - minItems: 4
+    roughPoints:
+      type: array
+      items:
+        $ref: '#/components/schemas/point'
+    sketchLine:
+      description: A rough line over undescribed points
+      allOf:
+      - $ref: '#/components/schemas/roughPoints'
+      - minItems: 2
+    links:
+      type: array
+      items:
+        oneOf:
+        - $ref: '#/components/schemas/link'
+    link:
+      type: object
+      required:
+      - url
+      properties:
+        url:
+          type: string
+        title:
+          type: string

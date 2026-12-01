@@ -664,6 +664,12 @@
       ]
     },
     "docs/fern-measurements/naming-acceptance/recursive-alias-dependents/fern-expected": {},
+    "docs/fern-measurements/naming-acceptance/referenced-colliding-components/expected-literals/fern-expected": {
+      "excluded": [
+        ".crozier-overlay.json"
+      ]
+    },
+    "docs/fern-measurements/naming-acceptance/referenced-colliding-components/fern-expected": {},
     "docs/fern-measurements/naming-acceptance/relative-response-ref/expected-literals/fern-expected": {
       "excluded": [
         ".crozier-overlay.json"
@@ -787,6 +793,12 @@
       ]
     },
     "docs/fern-measurements/type-lowering/anyof-discriminators/fern-expected": {},
+    "docs/fern-measurements/type-lowering/array-composition-aliases/expected-literals/fern-expected": {
+      "excluded": [
+        ".crozier-overlay.json"
+      ]
+    },
+    "docs/fern-measurements/type-lowering/array-composition-aliases/fern-expected": {},
     "docs/fern-measurements/type-lowering/const-discriminator-tags/expected-literals/fern-expected": {
       "excluded": [
         ".crozier-overlay.json"
@@ -877,6 +889,12 @@
       ]
     },
     "docs/fern-measurements/type-lowering/string-member-compositions/fern-expected": {},
+    "docs/fern-measurements/type-lowering/type-array-member-nullability/expected-literals/fern-expected": {
+      "excluded": [
+        ".crozier-overlay.json"
+      ]
+    },
+    "docs/fern-measurements/type-lowering/type-array-member-nullability/fern-expected": {},
     "docs/fern-measurements/type-lowering/union-branch-flattening/expected-literals/fern-expected": {
       "excluded": [
         ".crozier-overlay.json"

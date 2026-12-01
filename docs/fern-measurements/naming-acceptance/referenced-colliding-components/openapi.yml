@@ -1,0 +1,82 @@
+openapi: 3.0.3
+info:
+  title: Shelf Stock
+  version: 1.0.0
+servers:
+- url: https://stock.example.com
+paths:
+  /shelves:
+    post:
+      operationId: createShelf
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/shelf'
+      responses:
+        '200':
+          description: The created shelf.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Shelf'
+  /shelves/{id}:
+    get:
+      operationId: getShelf
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The shelf.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/shelf'
+  /crates:
+    post:
+      operationId: createCrate
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Crate'
+      responses:
+        '200':
+          description: The created crate.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/crate'
+components:
+  schemas:
+    shelf:
+      type: object
+      required:
+      - label
+      properties:
+        id:
+          type: string
+          readOnly: true
+        label:
+          type: string
+        bays:
+          type: integer
+    Shelf:
+      $ref: '#/components/schemas/shelf'
+    Crate:
+      $ref: '#/components/schemas/crate'
+    crate:
+      type: object
+      required:
+      - weight
+      properties:
+        weight:
+          type: number
+        fragile:
+          type: boolean
