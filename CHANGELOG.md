@@ -6,6 +6,12 @@ Commit messages; do not edit released sections by hand.
 
 ## [Unreleased]
 
+## [0.0.179](https://github.com/nickderobertis/crozier/compare/v0.0.178...v0.0.179) - 2026-12-01
+
+### Other
+
+- *(generate)* cut the Windows cost of crozier's generation and golden replays ([#1013](https://github.com/nickderobertis/crozier/pull/1013))
+
 ## [0.0.178](https://github.com/nickderobertis/crozier/compare/v0.0.177...v0.0.178) - 2026-11-30
 
 ### Added
