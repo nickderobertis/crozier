@@ -27,7 +27,7 @@ tempfile = "3"
 name = "crozier"
 # Literal, not inherited: release-plz is the only version driver and bumps this
 # line; no other member is ever released.
-version = "0.0.178"
+version = "0.0.179"
 edition.workspace = true
 description = "Ultra-fast OpenAPI-to-SDK code generator that matches Fern's output, byte for byte."
 license.workspace = true
@@ -76,6 +76,8 @@ schemars = "1"
 # temporary directories, never in the searched repository.
 tempfile = { workspace = true }
 thiserror = "2"
+# Reads the Ruff configuration the batched `ruff format` mirrors (`src/pyfmt.rs`).
+toml = "1"
 fancy-regex = "0.16"
 # Reads a schema `pattern` to construct a worked-example value it matches.
 regex-syntax = "0.8"
@@ -93,7 +95,6 @@ ignored = ["libc"]
 
 [dev-dependencies]
 tempfile = { workspace = true }
-toml = "1"
 
 [profile.release]
 opt-level = 3

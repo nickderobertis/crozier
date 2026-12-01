@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import contextlib
 import dataclasses
+import datetime
 import email.utils
 import hashlib
 import http.server
@@ -50,6 +51,53 @@ GUARDED = {"/search/code": "code_search", "/search/repositories": "search", "/re
 PACED = {"/postman/_api/ws/proxy": "postman", "/sourcegraph/.api/search/stream": "sourcegraph"}
 
 
+START_WALL = 1_900_000_000.0
+"""The stepped clock's first wall reading: a whole second, so a reset epoch is exact."""
+
+START_MONOTONIC = 5_000.0
+
+
+class SteppedClock:
+    """The guard's clock in these tests: a sleep moves it on at once rather than waiting.
+
+    The guard and the stand-in server read the same clock, so a wait the guard
+    plans is the wait it takes, to the millisecond, and a reset the server
+    rolls arrives when the guard has slept through it. ``slept`` is every sleep
+    asked of it, in order."""
+
+    def __init__(self) -> None:
+        self.lock = threading.Lock()
+        self.wall_s = START_WALL
+        self.mono = START_MONOTONIC
+        self.slept: list[float] = []
+
+    def monotonic(self) -> float:
+        with self.lock:
+            return self.mono
+
+    def wall(self) -> float:
+        with self.lock:
+            return self.wall_s
+
+    def sleep(self, seconds: float) -> None:
+        with self.lock:
+            self.slept.append(seconds)
+            self.advance_locked(seconds)
+
+    def advance(self, seconds: float) -> None:
+        """Time the caller spends between calls: not a wait of the guard's."""
+        with self.lock:
+            self.advance_locked(seconds)
+
+    def advance_locked(self, seconds: float) -> None:
+        self.wall_s += seconds
+        self.mono += seconds
+
+
+def iso(epoch: float) -> str:
+    return guard_module._iso(epoch)
+
+
 @dataclasses.dataclass
 class Served:
     path: str
@@ -61,7 +109,8 @@ class Served:
 class Fixture:
     """Rate-limit state the tests author, served over a real socket."""
 
-    def __init__(self) -> None:
+    def __init__(self, clock: SteppedClock) -> None:
+        self.clock = clock
         self.lock = threading.Lock()
         self.buckets: dict[str, dict[str, int]] = {}
         self.served: list[Served] = []
@@ -76,10 +125,10 @@ class Fixture:
 
     def set(self, bucket: str, *, limit: int, used: int, reset_in: float) -> None:
         with self.lock:
-            self.buckets[bucket] = {"limit": limit, "used": used, "reset": int(time.time() + reset_in)}
+            self.buckets[bucket] = {"limit": limit, "used": used, "reset": int(self.clock.wall() + reset_in)}
 
     def roll(self) -> None:
-        now = time.time()
+        now = self.clock.wall()
         for figures in self.buckets.values():
             if now >= figures["reset"]:
                 figures["used"] = 0
@@ -102,7 +151,7 @@ class Fixture:
             handler.rfile.read(length)
         with self.lock:
             self.roll()
-            entry = Served(path, time.time(), handler.headers.get("Authorization"))
+            entry = Served(path, self.clock.wall(), handler.headers.get("Authorization"))
             self.served.append(entry)
             status, headers, body = 200, {}, b"{}"
             if path == "/rate_limit":
@@ -144,7 +193,8 @@ class Fixture:
 
 class GuardTestCase(unittest.TestCase):
     def setUp(self) -> None:
-        self.fixture = Fixture()
+        self.clock = SteppedClock()
+        self.fixture = Fixture(self.clock)
         self.admissions: list[float] = []
         fixture = self.fixture
 
@@ -181,18 +231,14 @@ class GuardTestCase(unittest.TestCase):
 
         self.addCleanup(restore_env)
 
-        # Shorter timings keep the tier fast; the rules they drive are the module's own.
+        # The module's own timings: the stepped clock waits them out at once. A
+        # test that shortens one is put back.
         saved = (
             guard_module.RESET_MARGIN_S,
             guard_module.SECONDARY_BACKOFF_BASE_S,
             guard_module.SECONDARY_ATTEMPT_BUDGET,
             dict(guard_module.PACED_LANES),
         )
-        guard_module.RESET_MARGIN_S = 0.2
-        guard_module.SECONDARY_BACKOFF_BASE_S = 0.3
-        guard_module.SECONDARY_ATTEMPT_BUDGET = 3
-        for lane in ("postman", "sourcegraph"):
-            guard_module.PACED_LANES[lane] = PacedLane(spacing_s=0.4, backoff_base_s=0.3, attempt_budget=4)
 
         def restore_timings() -> None:
             (
@@ -207,24 +253,23 @@ class GuardTestCase(unittest.TestCase):
         self.addCleanup(restore_timings)
 
     def guard(self, host: str = "github") -> RateLimitGuard:
-        return RateLimitGuard(host, evidence_dir=self.evidence)
+        return RateLimitGuard(host, evidence_dir=self.evidence, clock=self.clock)
 
     def call(
         self, guard: RateLimitGuard, bucket: str, path: str, *, cost: int = 1, hold: float = 0.0
     ) -> tuple[float, int]:
         """One guarded call exactly as a consumer makes it; returns (admitted_at, status).
 
-        `admitted_at` is the wall-clock moment the guard released the call, to
-        compare with a bucket's reset epoch. The same moment on the monotonic
-        clock the guard waits on is appended to `self.admissions`: a wait it
-        imposes is measured there, never by wall-clock stamps, which carry any
-        step the host makes to its clock (time sync moves it by a tenth of a
-        second at a time) and, server-side, the reading thread's scheduling.
+        `admitted_at` is the stepped clock's wall reading when the guard released
+        the call, to compare with a bucket's reset epoch. The same moment on its
+        monotonic reading is appended to `self.admissions`, where a wait the
+        guard imposes is measured. `hold` is time the caller spends before its
+        call, moved on without waiting.
         """
         guard.acquire(bucket, cost=cost)
-        admitted_at = time.time()
-        self.admissions.append(time.monotonic())
-        time.sleep(hold)
+        admitted_at = self.clock.wall()
+        self.admissions.append(self.clock.monotonic())
+        self.clock.advance(hold)
         request = urllib.request.Request(f"{self.url}{path}", headers={"Authorization": f"Bearer {SECRET}"})
         try:
             with urllib.request.urlopen(request, timeout=10) as response:
@@ -247,7 +292,7 @@ class GuardTestCase(unittest.TestCase):
 
 class GitHubCapTests(GuardTestCase):
     def test_waits_while_over_cap_then_proceeds_after_reset(self) -> None:
-        self.fixture.set("code_search", limit=10, used=7, reset_in=1.5)
+        self.fixture.set("code_search", limit=10, used=7, reset_in=1)
         reset = self.fixture.buckets["code_search"]["reset"]
         guard = self.guard()
 
@@ -258,13 +303,29 @@ class GitHubCapTests(GuardTestCase):
         calls = self.fixture.requests("/search/code")
         self.assertEqual(len(calls), 1)
         self.assertGreaterEqual(calls[0].at, reset)
-        waits = self.kinds(guard, "wait")
-        self.assertEqual([w["cause"] for w in waits], ["floor"])
-        self.assertEqual(waits[0]["bucket"], "code_search")
-        self.assertEqual(waits[0]["reading"]["used"], 7)
-        self.assertGreater(waits[0]["duration_s"], 0)
+        # The reset is 1 s away and the margin past it is the module's own second.
+        self.assertEqual(self.clock.slept, [2.0])
+        reading = {"limit": 10, "used": 7, "remaining": 3, "reset": reset}
+        self.assertEqual(
+            self.kinds(guard, "wait"),
+            [
+                {
+                    "host": "github",
+                    "bucket": "code_search",
+                    "kind": "wait",
+                    "cause": "floor",
+                    "reading": reading,
+                    "cost": 1,
+                    "started_at": iso(START_WALL),
+                    "planned_s": 2.0,
+                    "duration_s": 2.0,
+                    "at": iso(START_WALL + 2),
+                }
+            ],
+        )
         probes = self.kinds(guard, "probe")
         self.assertEqual([p["admitted"] for p in probes], [False, True])
+        self.assertEqual(self.evidence_lines(guard_module.WAITS_FILE), guard.waits())
 
     def test_59_of_100_admits_cost_1_at_the_40_percent_floor_and_waits_on_cost_2(self) -> None:
         self.fixture.set("search", limit=100, used=59, reset_in=3600)
@@ -276,12 +337,15 @@ class GitHubCapTests(GuardTestCase):
 
         # One unit more and 39 would remain. A fresh window holds one reading, so
         # no burn rate is measurable and the call waits for the reset.
-        self.fixture.set("search", limit=100, used=59, reset_in=1.2)
+        self.fixture.set("search", limit=100, used=59, reset_in=1)
         reset = self.fixture.buckets["search"]["reset"]
         admitted_at, _ = self.call(guard, "search", "/search/repositories", cost=2)
         self.assertGreaterEqual(admitted_at, reset)
         refusing = self.kinds(guard, "wait")[0]
-        self.assertEqual((refusing["cause"], refusing["cost"], refusing["reading"]["used"]), ("floor", 2, 59))
+        self.assertEqual(
+            (refusing["cause"], refusing["cost"], refusing["reading"]["used"], refusing["planned_s"]),
+            ("floor", 2, 59, 2.0),
+        )
         probes = self.kinds(guard, "probe")
         self.assertEqual([p["admitted"] for p in probes], [False, True])
         self.assertNotIn("burn", probes[0])
@@ -310,8 +374,10 @@ class GitHubCapTests(GuardTestCase):
         self.assertEqual(self.kinds(guard, "wait"), [])
         (probe,) = self.kinds(guard, "probe")
         self.assertEqual((probe["admitted"], probe["admitted_by"], probe["reading"]["used"]), (True, "burn-rate", 59))
-        self.assertGreater(probe["burn"]["projected_s"], probe["burn"]["until_reset_s"])
-        self.assertGreater(probe["burn"]["rate_per_s"], 0)
+        # 1 unit over the 0.5 s held: 39 left last 19.5 s against a reset 2.5 s away.
+        self.assertEqual(
+            probe["burn"], {"rate_per_s": 2.0, "elapsed_s": 0.5, "until_reset_s": 2.5, "projected_s": 19.5}
+        )
         logged = [e for e in self.evidence_lines(guard_module.WAITS_FILE) if e["kind"] == "probe"]
         self.assertEqual([e["admitted_by"] for e in logged], ["burn-rate"])
 
@@ -320,15 +386,15 @@ class GitHubCapTests(GuardTestCase):
         reset = self.fixture.buckets["core"]["reset"]
         self.fixture.charge["/repos/o/r/contents"] = 60
         guard = self.guard()
-        self.call(guard, "core", "/repos/o/r/contents")
+        self.call(guard, "core", "/repos/o/r/contents", hold=0.1)
         self.assertEqual(guard.waits(), [])
-        # 60 burned between two readings a fraction of a second apart: the 39
+        # 60 burned between two readings a tenth of a second apart: the 39
         # left after the next call would be spent long before the reset.
         del self.fixture.charge["/repos/o/r/contents"]
         admitted_at, status = self.call(guard, "core", "/repos/o/r/contents")
         self.assertEqual(status, 200)
         self.assertGreaterEqual(admitted_at, reset)
-        self.assertEqual([w["cause"] for w in self.kinds(guard, "wait")], ["floor"])
+        self.assertEqual([(w["cause"], w["planned_s"]) for w in self.kinds(guard, "wait")], [("floor", 2.9)])
         probes = self.kinds(guard, "probe")
         self.assertEqual([p["admitted"] for p in probes], [False, True])
         self.assertEqual(probes[0]["reading"]["used"], 60)
@@ -366,7 +432,7 @@ class GitHubCapTests(GuardTestCase):
         )
 
     def test_the_burn_rate_never_admits_a_call_past_the_remaining_quota(self) -> None:
-        self.fixture.set("core", limit=100, used=50, reset_in=1.5)
+        self.fixture.set("core", limit=100, used=50, reset_in=1)
         reset = self.fixture.buckets["core"]["reset"]
         self.fixture.charge["/repos/o/r/contents"] = 0
         guard = self.guard()
@@ -374,7 +440,7 @@ class GitHubCapTests(GuardTestCase):
         # Nothing is burning, but a call costing 60 would take remaining to -10.
         admitted_at, _ = self.call(guard, "core", "/repos/o/r/contents", cost=60)
         self.assertGreaterEqual(admitted_at, reset)
-        self.assertEqual([w["cause"] for w in self.kinds(guard, "wait")], ["floor"])
+        self.assertEqual([(w["cause"], w["planned_s"]) for w in self.kinds(guard, "wait")], [("floor", 1.9)])
         self.assertFalse(self.kinds(guard, "probe")[0]["admitted"])
 
     def test_concurrent_acquisitions_are_serialized_against_the_first_reservation(self) -> None:
@@ -401,16 +467,20 @@ class GitHubCapTests(GuardTestCase):
         self.assertLess(calls[0].at, reset)
         self.assertGreaterEqual(calls[1].at, reset)
         self.assertGreaterEqual(max(admitted), reset)
+        # 60 units in the first's 0.4 s hold: it waits out the 2.6 s left and the margin.
+        self.assertEqual([(w["cause"], w["planned_s"]) for w in self.kinds(guard, "wait")], [("floor", 3.6)])
+        self.assertEqual(len(self.clock.slept), 1)
         # The second decided on a reading already holding the first's spend.
         refusing = self.kinds(guard, "probe")[0]
         self.assertFalse(refusing["admitted"])
         self.assertEqual(refusing["reading"]["used"], 60)
         reads = self.fixture.requests("/rate_limit")
         second_read = next(r for r in reads if r.reading and r.reading["code_search"]["used"] == 60)
-        self.assertGreater(second_read.at, calls[0].at)
+        # Served after the first's call: on the stepped clock no time passes between them.
+        self.assertGreater(self.fixture.served.index(second_read), self.fixture.served.index(calls[0]))
 
     def test_first_reading_of_an_over_cap_bucket_is_free_and_repeated_until_reset(self) -> None:
-        self.fixture.set("core", limit=100, used=100, reset_in=1.5)
+        self.fixture.set("core", limit=100, used=100, reset_in=1)
         reset = self.fixture.buckets["core"]["reset"]
         guard = self.guard()  # fresh: no prior knowledge of the bucket
 
@@ -430,10 +500,11 @@ class GitHubCapTests(GuardTestCase):
         self.assertGreaterEqual(calls[0].at, reset)
         self.assertGreaterEqual(admitted_at, reset)
         self.assertEqual(len(self.kinds(guard, "probe")), len(reads))
+        self.assertEqual([(w["cause"], w["planned_s"]) for w in self.kinds(guard, "wait")], [("floor", 2.0)])
 
     def test_admission_uses_the_live_reading_not_an_earlier_response(self) -> None:
         guard = self.guard()
-        self.fixture.set("core", limit=100, used=10, reset_in=1.2)
+        self.fixture.set("core", limit=100, used=10, reset_in=1)
         self.call(guard, "core", "/repos/o/r/contents")
         self.assertEqual(guard.waits(), [])
         # Another holder of the token spends between that response and the next acquire.
@@ -449,9 +520,9 @@ class GitHubCapTests(GuardTestCase):
         self.fixture.set("search", limit=100, used=5, reset_in=3600)
         self.fixture.header_override["/search/repositories"] = {"x-ratelimit-used": "99", "x-ratelimit-remaining": "1"}
         self.call(guard, "search", "/search/repositories")
-        started = time.time()
+        slept = len(self.clock.slept)
         self.call(guard, "search", "/search/repositories")
-        self.assertLess(time.time() - started, 1.0)
+        self.assertEqual(self.clock.slept[slept:], [])
         self.assertEqual(guard.waits(), [])
 
     def test_graphql_is_refused_before_any_reading_or_wait(self) -> None:
@@ -561,8 +632,11 @@ class GitHubCapTests(GuardTestCase):
         del self.fixture.header_override["/search/code"]
         self.call(guard, "code_search", "/search/code")
         self.assertEqual(len(self.fixture.requests("/search/code")), 2)
-        self.assertGreaterEqual(self.admissions[1] - self.admissions[0], 1.0)
-        self.assertEqual([w["cause"] for w in self.kinds(guard, "wait")], ["backoff"])
+        self.assertEqual(self.admissions[1] - self.admissions[0], 1.0)
+        self.assertEqual(
+            [(w["cause"], w["refusals"], w["planned_s"], w["duration_s"]) for w in self.kinds(guard, "wait")],
+            [("backoff", 0, 1.0, 1.0)],
+        )
 
     def test_a_call_that_produced_no_response_still_closes_its_reservation(self) -> None:
         for host, bucket in (("github", "core"), ("postman", "postman")):
@@ -603,14 +677,18 @@ class GitHubSecondaryTests(GuardTestCase):
     def test_secondary_refusal_backs_off_then_raises_after_budget(self) -> None:
         self.fixture.set("code_search", limit=100, used=1, reset_in=3600)
         self.fixture.scripted["/search/code"] = [
-            (403, {"Retry-After": "1", "x-ratelimit-remaining": "99"}),
+            (403, {"Retry-After": "90", "x-ratelimit-remaining": "99"}),
             (429, {}),
             (403, {"Retry-After": "0"}),
+            (429, {}),
+            (429, {}),
         ]
         guard = self.guard()
+        budget = guard_module.SECONDARY_ATTEMPT_BUDGET
+        self.assertEqual(budget, 5)
 
-        self.assertEqual(self.call(guard, "code_search", "/search/code")[1], 403)
-        self.assertEqual(self.call(guard, "code_search", "/search/code")[1], 429)
+        statuses = [self.call(guard, "code_search", "/search/code")[1] for _ in range(budget - 1)]
+        self.assertEqual(statuses, [403, 429, 403, 429])
         with self.assertRaises(SecondaryLimit):
             self.call(guard, "code_search", "/search/code")
         served = len(self.fixture.served)
@@ -619,18 +697,27 @@ class GitHubSecondaryTests(GuardTestCase):
         self.assertEqual(len(self.fixture.served), served)
 
         calls = self.fixture.requests("/search/code")
-        self.assertEqual(len(calls), 3)
-        at = self.admissions
-        self.assertGreaterEqual(at[1] - at[0], 1.0)  # Retry-After over the 0.3 s base
-        self.assertGreaterEqual(at[2] - at[1], 0.6)  # base doubled
-        backoffs = [w for w in self.kinds(guard, "wait") if w["cause"] == "backoff"]
-        self.assertEqual([w["refusals"] for w in backoffs], [1, 2])
+        self.assertEqual(len(calls), budget)
+        # Retry-After over the base, then the base doubling with each refusal.
+        base = guard_module.SECONDARY_BACKOFF_BASE_S
+        self.assertEqual(base, 60.0)
+        planned = [90.0, 2 * base, 4 * base, 8 * base]
+        self.assertEqual([later - earlier for earlier, later in itertools.pairwise(self.admissions)], planned)
+        self.assertEqual(self.clock.slept, planned)
+        backoffs = self.kinds(guard, "wait")
+        self.assertEqual(
+            [(w["cause"], w["refusals"], w["planned_s"], w["duration_s"]) for w in backoffs],
+            [("backoff", n, s, s) for n, s in enumerate(planned, start=1)],
+        )
+        started = [START_WALL + sum(planned[:n]) for n in range(len(planned))]
+        self.assertEqual([w["started_at"] for w in backoffs], [iso(t) for t in started])
         self.assertTrue(all(p["classifying"] == "secondary" for p in self.kinds(guard, "probe")))
+        self.assertEqual(self.evidence_lines(guard_module.WAITS_FILE), guard.waits())
 
     def test_primary_refusal_waits_for_reset_without_counting_toward_budget(self) -> None:
         guard = self.guard()
         # Admitted on a reading with room, then another holder spends the bucket.
-        self.fixture.set("search", limit=100, used=10, reset_in=1.2)
+        self.fixture.set("search", limit=100, used=10, reset_in=1)
         reset = self.fixture.buckets["search"]["reset"]
         guard.acquire("search")
         self.fixture.buckets["search"]["used"] = 100
@@ -644,17 +731,24 @@ class GitHubSecondaryTests(GuardTestCase):
         self.assertEqual(status, 200)
         self.assertGreaterEqual(admitted_at, reset)
         self.assertEqual(self.kinds(guard, "probe")[0]["classifying"], "primary")
+        # A wait for the reset and its margin, never a backoff counted toward the budget.
+        self.assertEqual(
+            [(w["cause"], w["planned_s"], w["duration_s"]) for w in self.kinds(guard, "wait")], [("floor", 2.0, 2.0)]
+        )
 
 
 class PacedLaneTests(GuardTestCase):
     def test_each_paced_lane_spaces_waits_out_refusals_and_backs_off(self) -> None:
         for lane, path in (("postman", "/postman/_api/ws/proxy"), ("sourcegraph", "/sourcegraph/.api/search/stream")):
             with self.subTest(lane=lane):
+                pacing = guard_module.PACED_LANES[lane]
+                self.assertEqual(pacing, PacedLane(spacing_s=2.0, backoff_base_s=10.0, attempt_budget=5))
+                spacing, base = pacing.spacing_s, pacing.backoff_base_s
                 guard = self.guard(lane)
                 self.fixture.scripted[path] = [
                     (200, {}),
                     (200, {}),
-                    (429, {"Retry-After": "1"}),
+                    (429, {"Retry-After": "30"}),
                     (429, {}),
                     (429, {}),
                     (200, {}),
@@ -662,10 +756,12 @@ class PacedLaneTests(GuardTestCase):
                     (503, {}),
                     (429, {}),
                     (429, {}),
+                    (429, {}),
                 ]
                 self.admissions.clear()
-                statuses = [self.call(guard, lane, path)[1] for _ in range(9)]
-                self.assertEqual(statuses, [200, 200, 429, 429, 429, 200, 429, 503, 429])
+                slept = len(self.clock.slept)
+                statuses = [self.call(guard, lane, path)[1] for _ in range(10)]
+                self.assertEqual(statuses, [200, 200, 429, 429, 429, 200, 429, 503, 429, 429])
                 with self.assertRaises(SecondaryLimit):
                     self.call(guard, lane, path)
                 served = len(self.fixture.requests(path))
@@ -673,18 +769,32 @@ class PacedLaneTests(GuardTestCase):
                     guard.acquire(lane)
                 self.assertEqual(len(self.fixture.requests(path)), served)
 
-                at = self.admissions[:9]
-                gaps = [later - earlier for earlier, later in itertools.pairwise(at)]
-                self.assertTrue(all(gap >= 0.4 for gap in gaps), gaps)  # declared spacing
-                self.assertGreaterEqual(gaps[2], 1.0)  # Retry-After waited out, not retried into
-                self.assertGreaterEqual(gaps[3], 0.6)  # second refusal: base doubled
-                self.assertGreaterEqual(gaps[4], 1.2)  # third: doubled again
-                self.assertLess(gaps[5], 1.0)  # a success resets the backoff
-
+                # (cause, refusals so far, seconds) before each call after the first: the
+                # declared spacing; Retry-After over the base, not retried into; the base
+                # doubled with each refusal after; a success resetting it; and the fifth
+                # consecutive refusal exhausting the budget.
+                schedule = [
+                    ("spacing", None, spacing),
+                    ("spacing", None, spacing),
+                    ("backoff", 1, 30.0),
+                    ("backoff", 2, 2 * base),
+                    ("backoff", 3, 4 * base),
+                    ("spacing", None, spacing),
+                    ("backoff", 1, base),
+                    ("backoff", 2, 2 * base),
+                    ("backoff", 3, 4 * base),
+                    ("backoff", 4, 8 * base),
+                ]
+                planned = [seconds for _, _, seconds in schedule]
+                self.assertEqual([later - earlier for earlier, later in itertools.pairwise(self.admissions)], planned)
+                self.assertEqual(self.clock.slept[slept:], planned)
                 waits = self.kinds(guard, "wait")
-                self.assertEqual(sum(w["cause"] == "backoff" for w in waits), 6)
-                self.assertGreaterEqual(sum(w["cause"] == "spacing" for w in waits), 1)
+                self.assertEqual(
+                    [(w["cause"], w.get("refusals"), w["planned_s"], w["duration_s"]) for w in waits],
+                    [(cause, refusals, seconds, seconds) for cause, refusals, seconds in schedule],
+                )
                 self.assertTrue(all(w["lane"] == lane for w in waits))
+                self.assertTrue(all(w["spacing_s"] == spacing for w in waits if w["cause"] == "spacing"))
                 self.assertEqual(self.kinds(guard, "probe"), [])
                 for entry in guard.waits():
                     self.assertFalse({"limit", "used", "reset", "remaining", "reading"} & entry.keys())
@@ -693,28 +803,31 @@ class PacedLaneTests(GuardTestCase):
         guard = self.guard("sourcegraph")
         path = "/sourcegraph/.api/search/stream"
         self.fixture.scripted[path] = [
-            (429, {"Retry-After": email.utils.formatdate(time.time() + 2, usegmt=True)}),
-            (200, {"Retry-After": "1"}),
+            (429, {"Retry-After": email.utils.formatdate(START_WALL + 45, usegmt=True)}),
+            (200, {"Retry-After": "5"}),
             (200, {}),
         ]
         for _ in range(3):
             self.call(guard, "sourcegraph", path)
         at = self.admissions
-        self.assertGreaterEqual(at[1] - at[0], 0.9)  # an HTTP date has whole-second resolution
-        self.assertGreaterEqual(at[2] - at[1], 1.0)
-        self.assertEqual([w["cause"] for w in self.kinds(guard, "wait")], ["backoff", "backoff"])
+        # The date's 45 s outlast the lane's 10 s base; a success's 5 s outlast its spacing.
+        self.assertEqual([at[1] - at[0], at[2] - at[1]], [45.0, 5.0])
+        self.assertEqual(
+            [(w["cause"], w["refusals"], w["planned_s"]) for w in self.kinds(guard, "wait")],
+            [("backoff", 1, 45.0), ("backoff", 0, 5.0)],
+        )
 
     def test_a_backoff_on_one_lane_does_not_delay_the_other(self) -> None:
         postman = self.guard("postman")
         sourcegraph = self.guard("sourcegraph")
         self.fixture.scripted["/postman/_api/ws/proxy"] = [(429, {"Retry-After": "3"})]
         self.call(postman, "postman", "/postman/_api/ws/proxy")
-        started = time.time()
         self.call(sourcegraph, "sourcegraph", "/sourcegraph/.api/search/stream")
-        self.assertLess(time.time() - started, 0.5)
+        self.assertEqual(self.clock.slept, [])
         self.assertEqual(sourcegraph.waits(), [])
         self.call(postman, "postman", "/postman/_api/ws/proxy")
-        self.assertGreaterEqual(time.time() - started, 2.5)
+        # The lane's 10 s base outlasts the 3 s asked for.
+        self.assertEqual(self.clock.slept, [guard_module.PACED_LANES["postman"].backoff_base_s])
         with self.assertRaises(UnsupportedBucket):
             postman.acquire("sourcegraph")
 
@@ -730,12 +843,42 @@ class PacedLaneTests(GuardTestCase):
         self.assertEqual(len(self.fixture.requests("/postman/_api/ws/proxy")), 3)
         at = sorted(self.admissions)
         self.assertEqual(len(at), 3)
-        self.assertTrue(all(b - a >= 0.4 for a, b in itertools.pairwise(at)), at)
+        self.assertEqual([b - a for a, b in itertools.pairwise(at)], [2.0, 2.0])
+        self.assertEqual(self.clock.slept, [2.0, 2.0])
+
+
+class RealClockTests(GuardTestCase):
+    def test_a_guard_built_without_a_clock_waits_on_the_real_monotonic_clock_and_sleep(self) -> None:
+        self.assertIs(RateLimitGuard("postman").clock, guard_module.REAL_CLOCK)
+        self.assertIsInstance(guard_module.REAL_CLOCK, guard_module.RealClock)
+        # A short spacing keeps the real wait brief; the clock it is waited on is the point.
+        spacing = 0.5
+        guard_module.PACED_LANES["postman"] = PacedLane(spacing_s=spacing, backoff_base_s=10.0, attempt_budget=5)
+        guard = RateLimitGuard("postman", evidence_dir=self.evidence)
+        path = f"{self.url}/postman/_api/ws/proxy"
+        started, cpu = time.monotonic(), time.process_time()
+        for _ in range(2):
+            guard.acquire("postman")
+            with urllib.request.urlopen(path, timeout=10) as response:
+                guard.record(response)
+        self.assertGreaterEqual(time.monotonic() - started, spacing)
+        # A real sleep spends next to no CPU; a wait spun out on the monotonic clock spends all of it.
+        self.assertLess(time.process_time() - cpu, spacing / 2)
+        (wait,) = guard.waits()
+        # Planned from the real clock, so what the request itself took is already spent.
+        self.assertEqual(wait["cause"], "spacing")
+        self.assertLessEqual(wait["planned_s"], spacing)
+        self.assertGreater(wait["planned_s"], 0)
+        self.assertGreaterEqual(wait["duration_s"], wait["planned_s"])
+        self.assertLess(wait["duration_s"], 5.0)
+        # Its log is stamped by the real wall clock, and the stepped clock never moved.
+        self.assertLess(abs(datetime.datetime.fromisoformat(wait["started_at"]).timestamp() - time.time()), 60)
+        self.assertEqual(self.clock.slept, [])
 
 
 class EvidenceTests(GuardTestCase):
     def test_waits_are_all_accounted_for_on_disk_without_the_credential(self) -> None:
-        self.fixture.set("code_search", limit=10, used=7, reset_in=1.2)
+        self.fixture.set("code_search", limit=10, used=7, reset_in=1)
         github = self.guard()
         postman = self.guard("postman")
         self.call(github, "code_search", "/search/code")
@@ -751,9 +894,10 @@ class EvidenceTests(GuardTestCase):
             {(e["host"], e["kind"], e.get("cause")) for e in on_disk},
             {("github", "probe", None), ("github", "wait", "floor"), ("postman", "wait", "spacing")},
         )
-        for entry in on_disk:
-            if entry["kind"] == "wait":
-                self.assertGreater(entry["duration_s"], 0)
+        self.assertEqual(
+            [(e["host"], e["cause"], e["planned_s"], e["duration_s"]) for e in on_disk if e["kind"] == "wait"],
+            [("github", "floor", 2.0, 2.0), ("postman", "spacing", 2.0, 2.0)],
+        )
         self.assertEqual(len(self.evidence_lines(guard_module.CALLS_FILE)), 3)
         for path in self.evidence.iterdir():
             self.assertNotIn(SECRET, path.read_text(encoding="utf-8"))

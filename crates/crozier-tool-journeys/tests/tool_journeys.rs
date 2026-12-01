@@ -26,6 +26,10 @@ mod action;
 #[path = "tool_journeys/profile.rs"]
 mod profile;
 
+/// The one `ruff format` of a generation, held to the per-file call's Ruff configuration.
+#[path = "tool_journeys/ruff_config.rs"]
+mod ruff_config;
+
 /// `scripts/update-major-tag.sh`, the release's floating major tag.
 #[cfg(unix)]
 #[path = "tool_journeys/major_tag.rs"]
