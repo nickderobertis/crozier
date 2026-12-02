@@ -515,6 +515,71 @@ fn an_overlay_takes_base_rows_only_for_the_files_it_inherits() {
 
 // llmlint: ignore-block[tests_mirror_real_usage] The departure-ledger gate is code of this e2e binary, not of crozier: `load_departure_ledger`, `corpus_golden_ledger` and the tree comparisons are the entry points the golden gates themselves call, and neither the CLI nor src/ exposes one, so this test drives them directly over a scratch repository it authors.
 #[test]
+fn an_overlay_leaves_its_inherited_rows_staleness_to_the_base() {
+    let base = format!("tests/fixtures/{}/expected", OPENFIGI.api);
+    let overlay = format!("tests/fixtures/{}/expected-literals", OPENFIGI.api);
+    // The base golden records a departure on the wrapper, which the overlay
+    // inherits, and the overlay its own row on the client it carries.
+    let root = repository(&ledger_text(&format!(
+        "{}{}",
+        wrapper_row(&base),
+        format_args!("{overlay}\tclient.py\t1\tsdk-identity-header-prefix\n")
+    )));
+    golden(root.path(), &base);
+    write(root.path(), &format!("{overlay}/client.py"), CLIENT);
+    let ledger = loaded(root.path());
+    let own: BTreeSet<String> = ["client.py".to_string()].into_iter().collect();
+    let tree = || {
+        ledger.golden(&overlay, &[]).unwrap().inherit(
+            ledger.golden(&base, &[]).unwrap(),
+            own.clone(),
+            &[],
+        )
+    };
+    let client = (
+        "client.py".to_string(),
+        1,
+        "sdk-identity-header-prefix".to_string(),
+    );
+    // crozier departs on the inherited wrapper only in the base's mode: the
+    // overlay's comparison does not apply that row, and does not fail on it.
+    let failures = tree().check(std::slice::from_ref(&client), &|_| true);
+    assert!(failures.is_empty(), "{failures:#?}");
+    // A departure the overlay applies on the inherited file that no row
+    // records still fails.
+    let extra = (
+        WRAPPER.to_string(),
+        4,
+        "sdk-identity-header-prefix".to_string(),
+    );
+    let failures = tree().check(&[client.clone(), extra], &|_| true);
+    assert!(
+        failures.len() == 1
+            && failures[0].contains(&format!("{base}\t{WRAPPER}\t4"))
+            && failures[0].contains("is unrecorded"),
+        "{failures:#?}"
+    );
+    // A stale row on a file the overlay carries itself still fails.
+    let failures = tree().check(&[], &|_| true);
+    assert!(
+        failures.len() == 1
+            && failures[0].contains(&format!("{overlay}\tclient.py\t1"))
+            && failures[0].contains("is stale"),
+        "{failures:#?}"
+    );
+    // The base's own comparison still fails the row nothing applies.
+    let failures = ledger.golden(&base, &[]).unwrap().check(&[], &|_| true);
+    assert!(
+        failures.len() == 1
+            && failures[0].contains(&format!("{base}\t{WRAPPER}\t3"))
+            && failures[0].contains("is stale"),
+        "{failures:#?}"
+    );
+}
+// llmlint: ignore-end[tests_mirror_real_usage]
+
+// llmlint: ignore-block[tests_mirror_real_usage] The departure-ledger gate is code of this e2e binary, not of crozier: `load_departure_ledger`, `corpus_golden_ledger` and the tree comparisons are the entry points the golden gates themselves call, and neither the CLI nor src/ exposes one, so this test drives them directly over a scratch repository it authors.
+#[test]
 fn recorded_departures_merge_into_the_ledger_golden_by_golden() {
     let base = format!("tests/fixtures/{}/expected", OPENFIGI.api);
     let root = repository(&ledger_text(&format!(
