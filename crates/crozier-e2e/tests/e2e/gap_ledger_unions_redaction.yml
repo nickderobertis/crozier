@@ -1,0 +1,33 @@
+openapi: 3.1.0
+info: {title: Guard, version: "1"}
+paths:
+  /rules:
+    post:
+      operationId: create_rule
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/rule-redaction-config'}
+      responses:
+        '204': {description: ok}
+components:
+  schemas:
+    rule-redaction-config:
+      type: object
+      required: [redaction_type]
+      properties:
+        redaction_type:
+          type: string
+          enum: [mask, replacement, fpe]
+        redaction_value: {type: string}
+        fpe_alphabet: {type: string}
+      oneOf:
+        - properties:
+            redaction_type: {enum: [mask]}
+        - required: [redaction_value]
+          properties:
+            redaction_type: {const: replacement}
+        - required: [fpe_alphabet]
+          properties:
+            redaction_type: {const: fpe}

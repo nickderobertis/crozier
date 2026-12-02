@@ -21,6 +21,9 @@ const MAP_VALUES: &str = include_str!("gap_ledger_unions_map_values.yml");
 /// Finance, TokenHub, OpenAI, Uploadcare, izanami, CrowdStrike and HyperDX:
 /// `allOf`, `oneOf` and discriminator compositions.
 const COMPOSITIONS: &str = include_str!("gap_ledger_unions_compositions.yml");
+/// CrowdStrike's AI Guard `rule-redaction-config`: a union whose last variant
+/// and sibling `redaction_type` enum both spell one class.
+const REDACTION: &str = include_str!("gap_ledger_unions_redaction.yml");
 /// The Rebecca API's union query parameter and echopoint's flow nodes.
 const QUERY_AND_BASES: &str = include_str!("gap_ledger_unions_query_and_bases.yml");
 
@@ -298,4 +301,83 @@ fn a_required_enum_union_query_parameter_converts_and_a_shared_base_drops_the_ta
         "class BaseFlowNode(UniversalBaseModel):\n    id: str\n\n",
     );
     assert_lacks(&base, "    type:");
+}
+
+/// Run the real `crozier compare` of `spec` (python-enums) against a copy of
+/// `reference`, returning the JSON report and the exit code.
+#[cfg(unix)]
+fn compare_against(spec: &str, reference: &Path) -> (serde_json::Value, i32) {
+    let temp = tempfile::tempdir().expect("config tempdir");
+    std::fs::write(temp.path().join("openapi.yml"), spec).expect("write spec");
+    let quote = |path: &Path| format!("'{}'", path.display().to_string().replace('\'', "'\\''"));
+    std::fs::write(
+        temp.path().join("crozier.yml"),
+        format!(
+            "reference:\n  command: {}\ngenerators:\n  python:\n    spec: ./openapi.yml\n    output: ./sdk\n    enum-type: python-enums\n    package-name: fern\n",
+            serde_json::to_string(&format!("cp -R {}/. \"$CROZIER_REFERENCE_OUTPUT\"", quote(reference)))
+                .expect("quote"),
+        ),
+    )
+    .expect("write config");
+    let output = super::crozier_clean_env()
+        .current_dir(temp.path())
+        .args(["compare", "--json", "-", "crozier.yml"])
+        .output()
+        .expect("crozier compare runs");
+    let report = serde_json::from_slice(&output.stdout).unwrap_or_else(|error| {
+        panic!(
+            "no JSON report ({error}): {}",
+            String::from_utf8_lossy(&output.stderr)
+        )
+    });
+    (report, output.status.code().unwrap_or(-1))
+}
+
+/// `colliding-component-own-class` over a union variant its component's
+/// sibling enum property also names, through the real `crozier compare`: where
+/// the reference's module holds the property's enum (as the certified pair's
+/// does, losing the `fpe` variant), crozier's variant model is that departure
+/// and the SDK matches; a reference differing anywhere else is a mismatch.
+#[cfg(unix)]
+#[test]
+fn a_variant_named_as_its_sibling_enum_property_is_the_colliding_class_departure() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let out = generate(dir.path(), REDACTION, "python-enums");
+    let module = "src/fern/types/rule_redaction_config_redaction_type.py";
+    assert_has(
+        &read(&out, module),
+        "class RuleRedactionConfigRedactionType(UniversalBaseModel):",
+    );
+    let reference = dir.path().join("reference");
+    super::copy_dir(&out, &reference);
+    std::fs::write(
+        reference.join(module),
+        "import typing\n\nfrom ..core import enum\n\nT_Result = typing.TypeVar(\"T_Result\")\n\n\nclass RuleRedactionConfigRedactionType(enum.StrEnum):\n    MASK = \"mask\"\n    REPLACEMENT = \"replacement\"\n    FPE = \"fpe\"\n",
+    )
+    .expect("the reference's enum module");
+    let (report, code) = compare_against(REDACTION, &reference);
+    let result = &report["results"][0];
+    assert_eq!(result["status"], "matched", "{report:#}");
+    assert_eq!(code, 0, "{report:#}");
+    assert!(
+        result["comparison"]["departures"]
+            .as_array()
+            .expect("departures")
+            .iter()
+            .any(
+                |departure| departure["id"] == "colliding-component-own-class"
+                    && departure["file"] == module
+            ),
+        "{report:#}"
+    );
+    let union = reference.join("src/fern/types/rule_redaction_config.py");
+    let text = std::fs::read_to_string(&union).expect("union module");
+    std::fs::write(
+        &union,
+        text.replace("RuleRedactionConfigOne,", "RuleRedactionConfigTwo,"),
+    )
+    .expect("tamper");
+    let (report, code) = compare_against(REDACTION, &reference);
+    assert_eq!(report["results"][0]["status"], "mismatched", "{report:#}");
+    assert_ne!(code, 0);
 }

@@ -2461,6 +2461,7 @@ pub fn rule(id: &str) -> Option<Rule> {
             ..none
         },
         "colliding-component-own-class" => Rule {
+            region: Some(colliding_variant_own_class),
             line: Some(colliding_component_own_class),
             added: Some(colliding_component_own_class_line),
             file: Some(colliding_component_own_class_file),
@@ -7656,6 +7657,78 @@ fn colliding_component_own_class_file(context: &Context, rel: &str, side: Side) 
         })
 }
 
+/// The classes a union component's inline variant and its sibling property
+/// both name: CrowdStrike's AI Guard `rule-redaction-config` declares
+/// `redaction_type` (a six-value enum) beside a `oneOf` whose last inline
+/// member is named `RuleRedactionConfigRedactionType` too.
+fn variant_property_collisions(source: &crate::openapi::OpenApi) -> Vec<String> {
+    let mut names = Vec::new();
+    for (key, schema) in &source.components.schemas {
+        if schema.one_of.is_none() && schema.any_of.is_none() {
+            continue;
+        }
+        let class = crate::naming::class_name(key);
+        for (prop, property) in schema.properties.iter() {
+            if property
+                .enum_values
+                .as_ref()
+                .is_none_or(|values| values.len() < 2)
+            {
+                continue;
+            }
+            for name in [
+                format!("{class}{}", crate::naming::class_name(prop)),
+                crate::naming::child_class_name(&class, prop),
+            ] {
+                if !names.contains(&name) {
+                    names.push(name);
+                }
+            }
+        }
+    }
+    names
+}
+
+/// `colliding-component-own-class`: a union variant's module whose class name
+/// its component's sibling enum property also spells, where Fern's file holds
+/// that property's enum (`class …(enum.StrEnum)`, or the literals mode's
+/// `typing.Union[typing.Literal[…], typing.Any]`) and crozier's the variant's
+/// model, so the union keeps the member the document declares.
+fn colliding_variant_own_class(pair: &Pair<'_>) -> Result<Option<Region>, String> {
+    let Some(source) = pair.context.source_document.as_ref() else {
+        return Ok(None);
+    };
+    let Some(module) = pair
+        .rel
+        .strip_suffix(".py")
+        .and_then(|rel| rel.rsplit_once("/types/"))
+        .map(|(_, module)| module)
+    else {
+        return Ok(None);
+    };
+    let collides = variant_property_collisions(source).into_iter().any(|name| {
+        crate::naming::module_name(&name) == module
+            && (pair
+                .fern
+                .contains(&format!("class {name}(enum.StrEnum):").as_str())
+                || pair
+                    .fern
+                    .iter()
+                    .any(|line| line.starts_with(&format!("{name} = typing.Union[")))
+                    && pair
+                        .fern
+                        .iter()
+                        .any(|line| line.contains("typing.Literal[")))
+            && pair
+                .crozier
+                .contains(&format!("class {name}(UniversalBaseModel):").as_str())
+    });
+    Ok(collides.then_some(Region {
+        fern: 0..pair.fern.len(),
+        crozier: 0..pair.crozier.len(),
+    }))
+}
+
 /// `reference-anchor-follows-corrected-client`: a `reference.md` heading whose
 /// only difference is its link's `#L<start>-L<end>` range, where each side's
 /// range is exactly the documented method's lines in its own tree's linked
@@ -11815,6 +11888,57 @@ mod tests {
             row,
             "**skipper:** `str` — The skipper's ID."
         ));
+    }
+
+    #[test]
+    fn colliding_variant_own_class_holds_only_where_a_sibling_enum_spells_the_variant() {
+        let document = |values: serde_json::Value| {
+            serde_json::json!({"openapi": "3.1.0", "paths": {}, "components": {"schemas": {
+                "rule-redaction-config": {
+                    "type": "object",
+                    "properties": {"redaction_type": {"type": "string", "enum": values}},
+                    "oneOf": [
+                        {"properties": {"redaction_type": {"enum": ["mask"]}}},
+                        {"properties": {"redaction_type": {"const": "fpe"}}}
+                    ]
+                }
+            }}})
+        };
+        let rel = "src/fern/types/rule_redaction_config_redaction_type.py";
+        let crozier = "import typing\n\nclass RuleRedactionConfigRedactionType(UniversalBaseModel):\n    redaction_type: typing.Optional[str] = None";
+        let enums = "import typing\n\nclass RuleRedactionConfigRedactionType(enum.StrEnum):\n    MASK = \"mask\"\n    FPE = \"fpe\"";
+        let literals = "import typing\n\nRuleRedactionConfigRedactionType = typing.Union[\n    typing.Literal[\"mask\", \"fpe\"], typing.Any\n]";
+        let context = source_context(document(serde_json::json!(["mask", "fpe"])), &[]);
+        for fern in [enums, literals] {
+            assert_eq!(
+                region_of(colliding_variant_own_class, rel, fern, crozier, &context),
+                Some(Region {
+                    fern: 0..fern.split('\n').count(),
+                    crozier: 0..crozier.split('\n').count(),
+                })
+            );
+        }
+        // Another module, a one-value property, or crozier writing the enum too
+        // is not the collision.
+        assert_eq!(
+            region_of(
+                colliding_variant_own_class,
+                "src/fern/types/other.py",
+                enums,
+                crozier,
+                &context
+            ),
+            None
+        );
+        let single = source_context(document(serde_json::json!(["mask"])), &[]);
+        assert_eq!(
+            region_of(colliding_variant_own_class, rel, enums, crozier, &single),
+            None
+        );
+        assert_eq!(
+            region_of(colliding_variant_own_class, rel, enums, enums, &context),
+            None
+        );
     }
 
     #[test]
