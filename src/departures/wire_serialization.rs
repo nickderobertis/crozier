@@ -529,6 +529,9 @@ pub(super) fn form_json_encoded_field(pair: &Pair<'_>) -> Result<Option<Region>,
     let Some(declared) = urlencoded_json_fields(pair) else {
         return Ok(None);
     };
+    if let Some(region) = unused_annotation_import(pair) {
+        return Ok(Some(region));
+    }
     let (fern_blocks, crozier_blocks) = (data_blocks(pair.fern), data_blocks(pair.crozier));
     if fern_blocks.len() != crozier_blocks.len() {
         return Ok(None);
@@ -562,6 +565,34 @@ pub(super) fn form_json_encoded_field(pair: &Pair<'_>) -> Result<Option<Region>,
         }
     }
     Ok(None)
+}
+
+/// `form-json-encoded-field`'s import of the annotation converter that Fern
+/// writes and crozier, its one use now JSON text, no longer needs: Fern's
+/// `from <dots>core.serialization import convert_and_respect_annotation_metadata`
+/// line, paired with no line of crozier's at the place its neighbours meet.
+/// Tried before the `data` blocks revert, while crozier's file still encodes a
+/// form field as JSON text and names the converter nowhere.
+fn unused_annotation_import(pair: &Pair<'_>) -> Option<Region> {
+    const CONVERTER: &str = "convert_and_respect_annotation_metadata";
+    if !encodes_form_json(pair) || pair.crozier.iter().any(|line| line.contains(CONVERTER)) {
+        return None;
+    }
+    let index = pair.fern.iter().position(|line| {
+        line.strip_prefix("from ")
+            .and_then(|rest| rest.strip_suffix(&format!("core.serialization import {CONVERTER}")))
+            .is_some_and(|dots| !dots.is_empty() && dots.chars().all(|c| c == '.'))
+    })?;
+    let (before, after) = (
+        pair.fern.get(index.checked_sub(1)?)?,
+        pair.fern.get(index + 1)?,
+    );
+    let at = (1..pair.crozier.len())
+        .find(|&at| pair.crozier[at] == *after && pair.crozier[at - 1] == *before)?;
+    Some(Region {
+        fern: index..index + 1,
+        crozier: at..at,
+    })
 }
 
 /// The names a `from <dots>core.jsonable_encoder import <names>` line imports.
@@ -1003,6 +1034,35 @@ mod tests {
         ));
         let plain = form_pair(&fern, &fern);
         assert!(!form_json_encoded_field_import(&plain, "import json"));
+        // Fern's converter import, which the JSON text leaves unused, pairs with
+        // no line of crozier's between its neighbours; while crozier still
+        // names the converter, or encodes nothing as JSON, it does not.
+        let fern_imports = [
+            "from ..core.request_options import RequestOptions",
+            "from ..core.serialization import convert_and_respect_annotation_metadata",
+            "from ..errors.bad_request_error import BadRequestError",
+        ];
+        let mut with_imports = vec![fern_imports[0], fern_imports[2]];
+        with_imports.extend(ours);
+        let mut fern_with_imports = fern_imports.to_vec();
+        fern_with_imports.extend(fern);
+        assert_eq!(
+            form_json_encoded_field(&form_pair(&fern_with_imports, &with_imports)).unwrap(),
+            Some(Region {
+                fern: 1..2,
+                crozier: 1..1
+            })
+        );
+        let mut still_named = with_imports.clone();
+        still_named[3] =
+            "                \"messages\": convert_and_respect_annotation_metadata(messages),";
+        assert_ne!(
+            form_json_encoded_field(&form_pair(&fern_with_imports, &still_named)).unwrap(),
+            Some(Region {
+                fern: 1..2,
+                crozier: 1..1
+            })
+        );
     }
 
     #[test]
