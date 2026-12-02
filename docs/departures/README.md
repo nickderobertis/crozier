@@ -213,7 +213,7 @@ when the two differ.
 
 | Kind | Entries | Meaning |
 | --- | --- | --- |
-| `fern-defect` | 52 | Fern's output is wrong under the defect rule; crozier writes the correct output. |
+| `fern-defect` | 53 | Fern's output is wrong under the defect rule; crozier writes the correct output. |
 | `branding` | 1 | crozier names itself where Fern names itself. |
 | `packaging` | 1 | crozier writes the packaged SDK's publishing details from its own settings. |
 | `provenance` | 1 | crozier writes a fixed record of how the SDK was generated. |
@@ -287,7 +287,7 @@ when the two differ.
 ### `collapsed-anyof-property-description`
 
 - **Kind:** `richer-documentation`
-- **Trigger:** An object property declaring a description beside an anyOf or oneOf of two or more inline non-null scalar alternatives, the first undescribed, which both sides type as the one scalar they share: its model field, its client.py and raw_client.py docstring parameter entry, and its reference.md row.
+- **Trigger:** An object property declaring a description beside an anyOf or oneOf of two or more inline non-null scalar alternatives, the first undescribed, which both sides type as the one scalar they share, or a union variant's discriminant property redeclared as a described one-value enum beside the allOf base that discriminates on it, which both sides type as str: its model field, its client.py and raw_client.py docstring parameter entry, and its reference.md row.
 - **Fern writes:** The property undocumented: the bare model field (assistant_id: str), a docstring entry with no description, and a reference.md row with no text after its type.
 - **crozier writes:** The property's description: the model field declared with pydantic.Field() and a docstring holding it, the docstring entry's description line, and the reference.md row's em-dash description. The type, the field's requiredness and every other line are retained.
 - **Why:** Both outputs type and validate the field identically; crozier's documents the description the specification declares on the property itself, where Fern's documents nothing about it.
@@ -301,6 +301,15 @@ when the two differ.
 - **crozier writes:** The last declaration keeps Fern's class and module byte for byte; each earlier, non-identical one is a class of its own named Fern's class followed by the first ordinal from 2 no other component's class spells (`KilnGlazeCoat2` in `types/kiln_glaze_coat2.py`), and everything it types names it, with its import, lazy-import entry and `__all__` entry. Components whose schemas are identical, or one of which is nothing but a `$ref` to the other (n8n's `Tag: {$ref: tag}`), stay one class, as Fern writes them.
 - **Why:** Fern's model for the earlier component is another component's: a request built from its documented fields sends the wrong shape, and a response of its declared shape fails the merged model's validation, a runtime failure under the defect rule. Manager rulings a1 and a3 (#944) keep the surviving class Fern's and give every other colliding component its own.
 - **Evidence:** [`docs/departures/evidence/colliding-component-own-class.md`](../../docs/departures/evidence/colliding-component-own-class.md)
+
+### `colliding-enum-member-names`
+
+- **Kind:** `fern-defect`
+- **Trigger:** A string enum (python-enums mode) two of whose wire values derive one Python member name (NPQ's `SortingOptions`: `created_at` and `-created_at` are both CREATED_AT): the enum's module in types/.
+- **Fern writes:** The name declared once per value (`CREATED_AT = "created_at"`, then `CREATED_AT = "-created_at"`), and `visit` branching on each with the one shared callback.
+- **crozier writes:** Each later member of a taken name is that name followed by the first of `_1`, `_2`, … no earlier member holds (`CREATED_AT_1 = "-created_at"`), and `visit` takes a callback of its own for it (`created_at_1`). Every other member, value and line is Fern's.
+- **Why:** Python's `Enum` refuses a class declaring one member name twice (`TypeError: 'CREATED_AT' already defined`), so the pair's package raises on import of its own entry point: an unimportable generated package, a defect under the defect rule. A run of the pair's tree fails identically.
+- **Evidence:** [`docs/departures/evidence/colliding-enum-member-names.md`](../../docs/departures/evidence/colliding-enum-member-names.md)
 
 ### `constant-header-docs-arguments`
 
@@ -332,8 +341,8 @@ when the two differ.
 ### `declared-example-over-placeholder`
 
 - **Kind:** `usefulness`
-- **Trigger:** A worked example (README.md, reference.md, each client.py docstring) passing a multipart form part, a multipart object part's property or a header parameter that declares an example, a parameter's falsy example (its own or its examples map's), a query parameter declaring one on an operation whose success body is not JSON, a path parameter declaring one beside a path parameter whose schema is empty, a oneOf or anyOf property's own example, a list item of an enum whose schema declares an example member, or the request body example of an operation whose success body is not JSON.
-- **Fern writes:** Its own placeholder: the argument's wire name (label="label", survey_ref="X-Survey-Ref"), 1 for an integer, or the enum's first member (AlertKind.ALL).
+- **Trigger:** A worked example (README.md, reference.md, each client.py docstring) passing a multipart form part, a multipart object part's property or a header parameter that declares an example, a parameter's falsy example (its own or its examples map's), a query parameter declaring one on an operation whose success body is not JSON, a path parameter declaring one beside a path parameter whose schema is empty, a oneOf or anyOf property's own example, a list item of an enum whose schema declares an example member, a free-form object property's declared OpenAPI 3.1 examples[0], or the request body example of an operation whose success body is not JSON.
+- **Fern writes:** Its own placeholder: the argument's wire name (label="label", survey_ref="X-Survey-Ref"), 1 for an integer, the enum's first member (AlertKind.ALL), or {"key": "value"} for a free-form object.
 - **crozier writes:** The value the specification declares for the argument (label="", depth_metres=0, title="Lizard Point", AlertKind.BEACON_LIT), or for the body (request=[StoreLine(item_id=…, crates=4)] where Fern writes [StoreLine(), StoreLine()]), including an optional argument Fern leaves out. A declared scalar its own schema rejects is not kept: Fern's placeholder stands where the schema accepts it, else `schema-rejected-declared-example` repairs it. Every other argument and line is retained.
 - **Why:** Design-review ruling 2 (falsy-property-example, 2026-11-01) keeps the value the API's author declared where the certified pair discards it for a synthesized placeholder, and its principle extends to the enum example member (example-enum-member) and to the kept example-value-source sub-rules; synthesized placeholders never count as more useful.
 - **Evidence:** [`docs/departures/evidence/declared-example-over-placeholder.md`](../../docs/departures/evidence/declared-example-over-placeholder.md)

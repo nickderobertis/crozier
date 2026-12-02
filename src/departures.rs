@@ -6940,6 +6940,62 @@ fn collapsed_property_descriptions(source: &crate::openapi::OpenApi) -> Vec<(Str
         }
     };
     visit_source_schemas(Some(source), &mut visit);
+    found.extend(described_variant_discriminants(source));
+    found
+}
+
+/// The descriptions a union variant's own discriminant property declares,
+/// keyed by its wire name: a schema that is an `allOf` of a `$ref` to a base
+/// naming that property its `discriminator.propertyName` beside a member that
+/// redeclares the property as a described one-value `enum`. Bosch Rexroth's
+/// network manager `TaskPing` is `allOf: [$ref Task, $ref TaskPing_allOf]`,
+/// `Task` discriminating on `action` and `TaskPing_allOf.action` an `enum:
+/// [ping]` described `The ping task`; both type the field `str`, and Fern
+/// leaves the description off.
+fn described_variant_discriminants(source: &crate::openapi::OpenApi) -> Vec<(String, String)> {
+    let schemas = &source.components.schemas;
+    let resolve = |schema: &crate::openapi::Schema| -> Option<crate::openapi::Schema> {
+        match schema.reference.as_deref() {
+            Some(reference) => reference
+                .strip_prefix("#/components/schemas/")
+                .and_then(|key| schemas.get(key))
+                .cloned(),
+            None => Some(schema.clone()),
+        }
+    };
+    let mut found = Vec::new();
+    for schema in schemas.values() {
+        let Some(members) = schema.all_of.as_deref() else {
+            continue;
+        };
+        let resolved: Vec<crate::openapi::Schema> = members.iter().filter_map(resolve).collect();
+        for base in &resolved {
+            let Some(property) = base
+                .discriminator
+                .as_ref()
+                .map(|discriminator| discriminator.property_name.as_str())
+                .filter(|property| !property.is_empty())
+            else {
+                continue;
+            };
+            for member in &resolved {
+                let Some(tag) = member.properties.get(property) else {
+                    continue;
+                };
+                let (Some(description), Some(values)) =
+                    (tag.description.as_deref(), tag.enum_values.as_ref())
+                else {
+                    continue;
+                };
+                if values.len() == 1 && member.discriminator.is_none() {
+                    found.push((
+                        property.to_string(),
+                        description.trim_end_matches(['\r', '\n']).to_string(),
+                    ));
+                }
+            }
+        }
+    }
     found
 }
 
@@ -11758,6 +11814,62 @@ mod tests {
             &Context::default(),
             row,
             "**skipper:** `str` — The skipper's ID."
+        ));
+    }
+
+    #[test]
+    fn collapsed_anyof_property_description_admits_a_variant_discriminant_description() {
+        let document = |description: serde_json::Value| {
+            serde_json::json!({"openapi": "3.0.3", "paths": {}, "components": {"schemas": {
+                "Task": {"type": "object", "discriminator": {"propertyName": "action"},
+                    "properties": {"action": {"type": "string"}}},
+                "TaskPing": {"allOf": [{"$ref": "#/components/schemas/Task"},
+                    {"$ref": "#/components/schemas/TaskPingOwn"}]},
+                "TaskPingOwn": {"properties": {
+                    "action": {"type": "string", "enum": ["ping"], "description": description}
+                }}
+            }}})
+        };
+        let context = source_context(document(serde_json::json!("The ping task")), &[]);
+        let rule: LineRule = collapsed_anyof_property_description;
+        assert!(line_holds(
+            rule,
+            "src/fern/types/task_ping.py",
+            &context,
+            "    action: str",
+            "    action: str = pydantic.Field()"
+        ));
+        let added: AddedAtRule = collapsed_anyof_property_description_line;
+        let model = "class TaskPing(UniversalBaseModel):\n    action: str = pydantic.Field()\n    \"\"\"\n    The ping task\n    \"\"\"\n\n    address: str";
+        assert_eq!(
+            added_at_holds(added, "src/fern/types/task_ping.py", &context, model),
+            [false, false, true, true, true, true, false]
+        );
+        assert!(!added_at_holds(
+            added,
+            "src/fern/types/task_ping.py",
+            &context,
+            &model.replace("The ping task", "Another.")
+        )
+        .iter()
+        .any(|holds| *holds));
+        // A variant whose tag is not a described one-value enum documents
+        // nothing the rule admits.
+        let undescribed = source_context(
+            serde_json::json!({"openapi": "3.0.3", "paths": {}, "components": {"schemas": {
+                "Task": {"type": "object", "discriminator": {"propertyName": "action"},
+                    "properties": {"action": {"type": "string"}}},
+                "TaskPing": {"allOf": [{"$ref": "#/components/schemas/Task"},
+                    {"properties": {"action": {"type": "string", "description": "The ping task"}}}]}
+            }}}),
+            &[],
+        );
+        assert!(!line_holds(
+            rule,
+            "src/fern/types/task_ping.py",
+            &undescribed,
+            "    action: str",
+            "    action: str = pydantic.Field()"
         ));
     }
 
