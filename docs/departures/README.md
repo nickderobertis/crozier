@@ -213,7 +213,7 @@ when the two differ.
 
 | Kind | Entries | Meaning |
 | --- | --- | --- |
-| `fern-defect` | 53 | Fern's output is wrong under the defect rule; crozier writes the correct output. |
+| `fern-defect` | 54 | Fern's output is wrong under the defect rule; crozier writes the correct output. |
 | `branding` | 1 | crozier names itself where Fern names itself. |
 | `packaging` | 1 | crozier writes the packaged SDK's publishing details from its own settings. |
 | `provenance` | 1 | crozier writes a fixed record of how the SDK was generated. |
@@ -310,6 +310,15 @@ when the two differ.
 - **crozier writes:** Each later member of a taken name is that name followed by the first of `_1`, `_2`, … no earlier member holds (`CREATED_AT_1 = "-created_at"`), and `visit` takes a callback of its own for it (`created_at_1`). Every other member, value and line is Fern's.
 - **Why:** Python's `Enum` refuses a class declaring one member name twice (`TypeError: 'CREATED_AT' already defined`), so the pair's package raises on import of its own entry point: an unimportable generated package, a defect under the defect rule. A run of the pair's tree fails identically.
 - **Evidence:** [`docs/departures/evidence/colliding-enum-member-names.md`](../../docs/departures/evidence/colliding-enum-member-names.md)
+
+### `const-member-over-unparseable-datetime`
+
+- **Kind:** `fern-defect`
+- **Trigger:** A worked example (README.md, reference.md, each client.py docstring) passing a property whose anyOf or oneOf admits a date-time string and a constant string, where the worked value is the constant.
+- **Fern writes:** The constant passed through the date-time alternative's constructor, invalid_after=datetime.datetime.fromisoformat("now"), with its datetime import.
+- **crozier writes:** The constant itself: its enum member in python-enums mode (invalid_after=InvalidInvalidAfterOne.NOW, with that member's import) and its string in literals mode (invalid_after="now"). Every other argument and line is retained.
+- **Why:** datetime.datetime.fromisoformat("now") raises ValueError, so the documented call cannot run; the constant is the union alternative the value names, and the pair's own client.py docstrings write the member crozier writes.
+- **Evidence:** [`docs/departures/evidence/const-member-over-unparseable-datetime.md`](../../docs/departures/evidence/const-member-over-unparseable-datetime.md)
 
 ### `constant-header-docs-arguments`
 

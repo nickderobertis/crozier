@@ -19,6 +19,7 @@ use std::sync::OnceLock;
 
 use serde::Deserialize;
 
+mod datetime_const;
 mod declared_examples;
 mod declared_values;
 mod enum_members;
@@ -2392,7 +2393,7 @@ pub struct Rule {
 }
 
 /// Every rule's id, in catalog order — the order the engine tries them in.
-pub const RULE_IDS: [&str; 67] = [
+pub const RULE_IDS: [&str; 68] = [
     "anyof-path-param-schema-example",
     "binary-body-example",
     "binary-form-part-example",
@@ -2403,6 +2404,7 @@ pub const RULE_IDS: [&str; 67] = [
     "collapsed-anyof-property-description",
     "colliding-component-own-class",
     "colliding-enum-member-names",
+    "const-member-over-unparseable-datetime",
     "constant-header-docs-arguments",
     "dangling-mapping-variant-fields",
     "date-header-constructor-example",
@@ -2467,6 +2469,10 @@ pub const RULE_IDS: [&str; 67] = [
 pub fn rule(id: &str) -> Option<Rule> {
     let none = Rule::default();
     Some(match id {
+        "const-member-over-unparseable-datetime" => Rule {
+            region: Some(datetime_const::region),
+            ..none
+        },
         "anyof-path-param-schema-example" => Rule {
             region: Some(declared_examples::region),
             line: Some(declared_request_string_example),

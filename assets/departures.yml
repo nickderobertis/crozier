@@ -220,6 +220,28 @@
     defect under the defect rule. A run of the pair's tree fails identically.
   evidence: docs/departures/evidence/colliding-enum-member-names.md
 
+- id: const-member-over-unparseable-datetime
+  kind: fern-defect
+  trigger: >-
+    A worked example (README.md, reference.md, each client.py docstring)
+    passing a property whose anyOf or oneOf admits a date-time string and a
+    constant string, where the worked value is the constant.
+  fern: >-
+    The constant passed through the date-time alternative's constructor,
+    invalid_after=datetime.datetime.fromisoformat("now"), with its datetime
+    import.
+  crozier: >-
+    The constant itself: its enum member in python-enums mode
+    (invalid_after=InvalidInvalidAfterOne.NOW, with that member's import) and
+    its string in literals mode (invalid_after="now"). Every other argument
+    and line is retained.
+  reason: >-
+    datetime.datetime.fromisoformat("now") raises ValueError, so the
+    documented call cannot run; the constant is the union alternative the
+    value names, and the pair's own client.py docstrings write the member
+    crozier writes.
+  evidence: docs/departures/evidence/const-member-over-unparseable-datetime.md
+
 - id: constant-header-docs-arguments
   kind: fern-defect
   trigger: >-
