@@ -219,7 +219,7 @@ when the two differ.
 | `provenance` | 1 | crozier writes a fixed record of how the SDK was generated. |
 | `ordering` | 1 | crozier writes statements whose order has no effect in its own deterministic order. |
 | `richer-documentation` | 4 | Both outputs are valid; crozier's documents more of what the specification declares. |
-| `usefulness` | 12 | Both outputs are valid; crozier's behaves more usefully for the specification as written. |
+| `usefulness` | 13 | Both outputs are valid; crozier's behaves more usefully for the specification as written. |
 
 ### `alias-quoted-forward-names`
 
@@ -233,10 +233,10 @@ when the two differ.
 ### `anyof-path-param-schema-example`
 
 - **Kind:** `richer-documentation`
-- **Trigger:** A path parameter whose schema is an inline anyOf or oneOf composition declaring a string schema-level example, a required string query parameter with a referenced schema and its own example, or a required property with an example beside an allOf reference and description-only annotations, or a required property referencing a oneOf component whose declared example validates against exactly one supported alternative: the worked examples of README.md, reference.md and each client.py docstring.
-- **Fern writes:** The parameter's own name as its placeholder value (branch_id_or_ref="branch_id_or_ref").
+- **Trigger:** A path parameter whose schema is an inline anyOf or oneOf composition declaring a string schema-level example, a required string query parameter with a referenced schema and its own example, or a required property with an example beside an allOf reference and description-only annotations, or a required property referencing a oneOf component whose declared example validates against exactly one supported alternative, or a property typed type object beside a oneOf or anyOf that a declared example gives a value: the worked examples of README.md, reference.md and each client.py docstring.
+- **Fern writes:** The parameter's own name as its placeholder value (branch_id_or_ref="branch_id_or_ref"); for an object-typed union property, no argument at all, even where the property is required (VIDchain's payload).
 - **crozier writes:** The specification's declared example (branch_id_or_ref="abcdefghijklmnopqrst"). Every other argument and line is retained.
-- **Why:** Both calls bind and are valid strings for the parameter's str annotation; crozier's passes the value the specification itself declares, where Fern's passes a placeholder or an arbitrary first alternative. The rule rejects invalid declared union examples and abstains on unsupported assertions.
+- **Why:** Both calls bind and are valid strings for the parameter's str annotation; crozier's passes the value the specification itself declares, where Fern's passes a placeholder or an arbitrary first alternative. Where Fern drops a required object-typed union argument its call does not bind at all; crozier's passes the declared value built as the first alternative. The rule rejects invalid declared union examples and abstains on unsupported assertions.
 - **Evidence:** [`docs/departures/evidence/anyof-path-param-schema-example.md`](../../docs/departures/evidence/anyof-path-param-schema-example.md)
 
 ### `binary-body-example`
@@ -278,7 +278,7 @@ when the two differ.
 ### `bracket-query-parameter-call-keyword`
 
 - **Kind:** `fern-defect`
-- **Trigger:** A query parameter whose wire name ends in [], passed in a README or reference.md worked call; or such a query parameter or a form-encoded or multipart body property, listed in reference.md's parameter list.
+- **Trigger:** A query parameter whose wire name ends in [], passed in a README or reference.md worked call; such a multipart body property passed there with the placeholder list of its own wire name where crozier passes the body example's array; or such a query parameter or a form-encoded or multipart body property, listed in reference.md's parameter list.
 - **Fern writes:** The call passes the argument as <name>_array=, and the parameter list documents **<name>_array:**, a name the generated sync and async methods do not declare; their argument is <name>.
 - **crozier writes:** The same call with the generated method's own <name>= keyword, and the parameter list entry **<name>:**, every other byte of each line unchanged, so the worked call, the parameter list and the method signature agree.
 - **Why:** Binding the documented call to the actual certified methods raises TypeError for an unexpected keyword argument, and the parameter list names an argument no method declares. The corrected keyword binds and sends the values under the [] wire name, and every listed name is a parameter of the method it documents.
@@ -377,9 +377,9 @@ when the two differ.
 ### `declared-example-over-placeholder`
 
 - **Kind:** `usefulness`
-- **Trigger:** A worked example (README.md, reference.md, each client.py docstring) passing a multipart form part (an example, or failing one an OpenAPI 3.1 examples[0]), a multipart object part's property or a header parameter that declares an example, a parameter's falsy example (its own or its examples map's), a query parameter declaring one on an operation whose success body is not JSON, a path parameter declaring one beside a path parameter whose schema is empty, a oneOf or anyOf property's own example, a list item of an enum whose schema declares an example member, a free-form object property's (or a string or boolean map's) declared OpenAPI 3.1 examples[0], a required nullable property's declared OpenAPI 3.1 examples[0] where it declares no example, or the request body example of an operation whose success body is not JSON.
-- **Fern writes:** Its own placeholder: the argument's wire name (label="label", survey_ref="X-Survey-Ref"), 1 for an integer, the enum's first member (AlertKind.ALL), or {"key": "value"} for a free-form object ({"key": True} for a map of booleans); for a required nullable property, None in reference.md and no argument in the docstrings.
-- **crozier writes:** The value the specification declares for the argument (label="", depth_metres=0, title="Lizard Point", AlertKind.BEACON_LIT), or for the body (request=[StoreLine(item_id=…, crates=4)] where Fern writes [StoreLine(), StoreLine()]), including an optional argument Fern leaves out. A declared scalar its own schema rejects is not kept: Fern's placeholder stands where the schema accepts it, else `schema-rejected-declared-example` repairs it. Every other argument and line is retained.
+- **Trigger:** A worked example (README.md, reference.md, each client.py docstring) passing a multipart form part (an example, or failing one an OpenAPI 3.1 examples[0]), a multipart object part's property or a header parameter that declares an example, a parameter's falsy example (its own or its examples map's), a query parameter declaring one on an operation whose success body is not JSON, a path parameter declaring one beside a path parameter whose schema is empty, a oneOf or anyOf property's own example, a list item of an enum whose schema declares an example member, a free-form object property's (or a string or boolean map's) declared OpenAPI 3.1 examples[0], a required nullable property's declared OpenAPI 3.1 examples[0] where it declares no example, a multipart body property named with [] whose body example declares an array of strings, the request body example of an operation whose success body is not JSON, or the whole worked call of an operation whose declared body and parameter examples the certified pair's importer declines.
+- **Fern writes:** Its own placeholder: the argument's wire name (label="label", survey_ref="X-Survey-Ref"), 1 for an integer, the enum's first member (AlertKind.ALL), or {"key": "value"} for a free-form object ({"key": True} for a map of booleans); for a required nullable property, None in reference.md and no argument in the docstrings; for a declined operation, its fallback call (name="name", two TileInput(x=23, …) items from the schema's bounds).
+- **crozier writes:** The value the specification declares for the argument (label="", depth_metres=0, title="Lizard Point", AlertKind.BEACON_LIT), or for the body (request=[StoreLine(item_id=…, crates=4)] where Fern writes [StoreLine(), StoreLine()]), or the whole call (name="API Monitoring Dashboard", id="65f5e4a3b9e77c001a567890", with the import its classes need), including an optional argument Fern leaves out. A declared scalar its own schema rejects is not kept: Fern's placeholder stands where the schema accepts it, else `schema-rejected-declared-example` repairs it. Every other argument and line is retained.
 - **Why:** Design-review ruling 2 (falsy-property-example, 2026-11-01) keeps the value the API's author declared where the certified pair discards it for a synthesized placeholder, and its principle extends to the enum example member (example-enum-member) and to the kept example-value-source sub-rules; synthesized placeholders never count as more useful.
 - **Evidence:** [`docs/departures/evidence/declared-example-over-placeholder.md`](../../docs/departures/evidence/declared-example-over-placeholder.md)
 
@@ -670,6 +670,15 @@ when the two differ.
 - **crozier writes:** The first declared enum value valid against the complete schema it documents: the enum, the scalar member and the enclosing schema's own constraints. Where no value is valid, or a constraint cannot be decided, Fern's example stands. The enum alias, annotation, description and all other output are retained.
 - **Why:** Validating Fern's generated example value against the property's allOf schema rejects it; the replacement satisfies every constraint of it.
 - **Evidence:** [`docs/departures/evidence/pattern-narrowed-enum-example.md`](../../docs/departures/evidence/pattern-narrowed-enum-example.md)
+
+### `read-only-request-example-field`
+
+- **Kind:** `usefulness`
+- **Trigger:** A worked example (README.md, reference.md, each client.py docstring) of a request body built from a declared example that gives a readOnly property a value, where the body is an undiscriminated union of models.
+- **Fern writes:** The read-only property passed with the example's value, request=Interface(name="bridge0", link=True, kind=Kinds.BRIDGE).
+- **crozier writes:** The property left out, request=Interface(name="bridge0", kind=Kinds.BRIDGE), as in every other request example; every other argument and line is retained.
+- **Why:** A readOnly property is server-populated: a client sending it shows a request the API ignores or rejects. The pair itself leaves such a property out of a request example whose body is a model, or an array of union items, so this shape is its outlier. Kept by the certified-pair gap ledger's planner ruling that crozier-more-useful rows become catalogued departures (row readonly-property-in-declared-request-example).
+- **Evidence:** [`docs/departures/evidence/read-only-request-example-field.md`](../../docs/departures/evidence/read-only-request-example-field.md)
 
 ### `readme-abbreviated-call-arguments`
 

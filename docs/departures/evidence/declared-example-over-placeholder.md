@@ -204,3 +204,50 @@ number for a `float` field with a fraction, so the value reads `90` in
 `reference.md` and `90.0` in the `tokens/client.py` docstrings. The rule
 accepts both spellings of the declared integer and no other number. The case is
 `a_union_property_s_whole_number_example_is_kept_in_its_docstring_float_spelling`.
+
+## A declined operation's whole worked call
+
+The cached witness `8d4010ac4d90…` (gap
+`example-value:8d4010ac4d90/declared-operation-examples-vs-placeholders`,
+classified crozier-more-useful) is hyperdx's v2 API. `POST /api/v2/dashboards`
+and `PUT /api/v2/dashboards/{id}` declare request body `examples`
+(`simpleTimeSeriesDashboard`, `updateDashboard`), and the `{id}` path
+parameter declares `example: 65f5e4a3b9e77c001a567890`. The certified pair's
+`reference.md` and `dashboards/client.py` docstrings use none of them. They
+write its IR fallback instead: `name="name"`, `id="id"`, and two
+`TileInput(name="name", x=23, y=1, w=24, h=1)` items. Here `x=23` and `w=24`
+are `TileBase`'s maxima. Why the importer declines these examples cannot be
+read from the document. crozier writes the first declared body example and
+the parameter example (`name="API Monitoring Dashboard"`,
+`id="65f5e4a3b9e77c001a567890"`, its tiles, tags and filters), importing the
+classes they construct (`FilterInput_QueryExpression`).
+
+`declared_call_over_fallback` claims the whole worked call (`client.….method(`
+through the line closing it, paired by its identical opening line) under four
+conditions:
+
+- Fern's side holds only placeholders: strings that are a keyword it passes, a
+  property name or `string`/`key`/`value`, and whole numbers.
+- Every literal on crozier's side is a value or key that some operation's body
+  or parameter examples declare.
+- At least one of crozier's literals is such a declared string that is not a
+  keyword.
+- It is the last resort: no line or added rule explains the call's differing
+  lines, and no other rule's region applies anywhere in the file.
+
+Once the call is replaced, `replaced_call_imports` claims a pair of
+`from <module> import …` lines that differ only by names crozier's snippet no
+longer uses and Fern's uses. It applies only where Fern's snippet is the
+fallback: its worked calls pass placeholders alone, and at least one string.
+A pure reordering, and an import pair another rule's line recogniser
+explains, are refused.
+
+## A multipart `[]` property's declared array
+
+Uploadcare's `create_files_group` docstrings (witness `2af57889ca35…`) pass
+`files=["files[]"]`, the wire name as a placeholder. crozier passes the body
+example's `files[]` array (two file UUIDs) under the same keyword.
+`bracket_array_block` claims the block pair. Fern's block holds exactly
+`["<wire>"]`, and crozier's holds exactly the declared strings, at the same
+indent and in the same differing run. reference.md's `files_array=` spelling
+of the same call is `bracket-query-parameter-call-keyword`'s.

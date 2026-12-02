@@ -28,8 +28,10 @@ mod declared_values;
 mod enum_members;
 mod example_variant;
 mod kept_types;
+mod object_union_argument;
 mod optional_array_body;
 mod quoted_names;
+mod read_only;
 mod rejected_examples;
 
 /// The catalog's source, as compiled into the binary.
@@ -2556,7 +2558,7 @@ pub struct Rule {
 }
 
 /// Every rule's id, in catalog order — the order the engine tries them in.
-pub const RULE_IDS: [&str; 81] = [
+pub const RULE_IDS: [&str; 82] = [
     "alias-quoted-forward-names",
     "anyof-path-param-schema-example",
     "binary-body-example",
@@ -2607,6 +2609,7 @@ pub const RULE_IDS: [&str; 81] = [
     "optional-lowered-required-query-array-example",
     "optional-raw-body-example-argument",
     "pattern-narrowed-enum-example",
+    "read-only-request-example-field",
     "readme-abbreviated-call-arguments",
     "readme-client-class-casing",
     "readme-constructor-required-header",
@@ -2640,6 +2643,15 @@ pub const RULE_IDS: [&str; 81] = [
     "wrapped-union-member-docs-example",
 ];
 
+/// `anyof-path-param-schema-example`'s regions: a declared union example's
+/// rendered call, then an object-typed union argument Fern leaves out.
+fn declared_union_example_regions(pair: &Pair<'_>) -> Result<Option<Region>, String> {
+    if let Some(region) = declared_examples::region(pair)? {
+        return Ok(Some(region));
+    }
+    object_union_argument::region(pair)
+}
+
 /// The rule of the catalog entry `id`, if crozier has one.
 #[must_use]
 pub fn rule(id: &str) -> Option<Rule> {
@@ -2649,12 +2661,16 @@ pub fn rule(id: &str) -> Option<Rule> {
             region: Some(datetime_const::region),
             ..none
         },
+        "read-only-request-example-field" => Rule {
+            region: Some(read_only::region),
+            ..none
+        },
         "example-contradicted-union-variant" => Rule {
             region: Some(example_variant::region),
             ..none
         },
         "anyof-path-param-schema-example" => Rule {
-            region: Some(declared_examples::region),
+            region: Some(declared_union_example_regions),
             line: Some(declared_request_string_example),
             ..none
         },
@@ -2676,6 +2692,7 @@ pub fn rule(id: &str) -> Option<Rule> {
             ..none
         },
         "bracket-query-parameter-call-keyword" => Rule {
+            region: Some(declared_values::bracket_array_renamed),
             line: Some(bracket_query_parameter_call_keyword),
             ..none
         },

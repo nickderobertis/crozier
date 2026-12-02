@@ -353,7 +353,516 @@ pub(super) fn declared_example_regions(pair: &Pair<'_>) -> Result<Option<super::
     if let Some(region) = kept_free_form_object_example(pair) {
         return Ok(Some(region));
     }
-    declared_body_over_fallback(pair)
+    if let Some(region) = bracket_array_block(pair, false) {
+        return Ok(Some(region));
+    }
+    if let Some(region) = declared_body_over_fallback(pair)? {
+        return Ok(Some(region));
+    }
+    if let Some(region) = declared_call_over_fallback(pair) {
+        return Ok(Some(region));
+    }
+    Ok(replaced_call_imports(pair))
+}
+
+/// The names a `from <module> import a, b` line imports, and its module.
+fn imported_names(line: &str) -> Option<(&str, Vec<&str>)> {
+    let (module, names) = line.trim().strip_prefix("from ")?.split_once(" import ")?;
+    let names: Vec<&str> = names.split(',').map(str::trim).collect();
+    names
+        .iter()
+        .all(|name| super::python_identifier(name))
+        .then_some((module, names))
+}
+
+/// The lines of the snippet an import at `at` opens: up to the fence or
+/// docstring quote closing it.
+fn snippet_after<'a, 'l>(lines: &'a [&'l str], at: usize) -> &'a [&'l str] {
+    let end = (at + 1..lines.len())
+        .find(|&index| {
+            let trimmed = lines[index].trim();
+            trimmed.starts_with("```") || trimmed == "\"\"\""
+        })
+        .unwrap_or(lines.len());
+    &lines[at + 1..end]
+}
+
+/// Once [`declared_call_over_fallback`] has given crozier's snippet Fern's
+/// call, its import line still names the classes crozier's declared values
+/// built: a pair of `from <module> import …` lines whose names differ only by
+/// names crozier's snippet no longer uses and Fern's snippet does. Only in a
+/// document whose operations declare examples.
+fn replaced_call_imports(pair: &Pair<'_>) -> Option<super::Region> {
+    if !example_file(pair.rel) {
+        return None;
+    }
+    let source = pair.context.source_document.as_ref()?;
+    if operation_example_tokens(source).strings.is_empty() {
+        return None;
+    }
+    let mut properties = std::collections::BTreeSet::new();
+    visit_source_schemas(Some(source), &mut |schema| {
+        properties.extend(schema.properties.keys().cloned());
+    });
+    let used = |snippet: &[&str], name: &str| {
+        snippet.iter().any(|line| {
+            line.match_indices(name).any(|(at, _)| {
+                let before = line[..at].chars().next_back();
+                let after = line[at + name.len()..].chars().next();
+                !before.is_some_and(|c| c.is_alphanumeric() || c == '_')
+                    && !after.is_some_and(|c| c.is_alphanumeric() || c == '_')
+            })
+        })
+    };
+    let ops = crate::parity::align_lines(pair.fern, pair.crozier);
+    let mut index = 0;
+    while index < ops.len() {
+        if let crate::parity::Op::Equal(..) = ops[index] {
+            index += 1;
+            continue;
+        }
+        let (mut removed, mut added) = (Vec::new(), Vec::new());
+        while let Some(op) = ops.get(index) {
+            match *op {
+                crate::parity::Op::Delete(i) => removed.push(i),
+                crate::parity::Op::Insert(j) => added.push(j),
+                crate::parity::Op::Equal(..) => break,
+            }
+            index += 1;
+        }
+        let ([i], [j]) = (removed.as_slice(), added.as_slice()) else {
+            continue;
+        };
+        let (Some((fern_module, fern_names)), Some((module, names))) = (
+            imported_names(pair.fern[*i]),
+            imported_names(pair.crozier[*j]),
+        ) else {
+            continue;
+        };
+        // A reordering alone is no name a replaced call moved.
+        let differ = names.iter().any(|name| !fern_names.contains(name))
+            || fern_names.iter().any(|name| !names.contains(name));
+        if fern_module != module || !differ {
+            continue;
+        }
+        let (fern_snippet, snippet) = (
+            snippet_after(pair.fern, *i),
+            snippet_after(pair.crozier, *j),
+        );
+        // Fern's snippet is the fallback: its worked calls pass placeholders.
+        let calls = call_blocks(fern_snippet);
+        let fallback = calls.iter().any(|(_, block)| {
+            !literal_tokens(&fern_snippet[block.clone()].join("\n"))
+                .0
+                .is_empty()
+        }) && calls
+            .iter()
+            .all(|(_, block)| placeholders_only(&fern_snippet[block.clone()], &properties));
+        if !fallback {
+            continue;
+        }
+        let dropped = names
+            .iter()
+            .filter(|name| !fern_names.contains(name))
+            .all(|name| !used(snippet, name));
+        let missing = fern_names
+            .iter()
+            .filter(|name| !names.contains(name))
+            .all(|name| used(fern_snippet, name) && used(snippet, name));
+        // An import pair another rule's line recogniser explains is its own.
+        let other = super::RULE_IDS
+            .iter()
+            .filter_map(|id| super::rule(id).and_then(|rule| rule.line))
+            .any(|rule| rule(pair, pair.fern[*i], pair.crozier[*j]));
+        if dropped && missing && !other {
+            return Some(super::Region {
+                fern: *i..*i + 1,
+                crozier: *j..*j + 1,
+            });
+        }
+    }
+    None
+}
+
+/// Each body property whose wire name ends in `[]` and whose request body
+/// example (or first named example) gives it an array of strings: the wire
+/// name and those strings.
+fn bracket_body_examples(source: &OpenApi) -> Vec<(String, Vec<String>)> {
+    let mut out = Vec::new();
+    for (operation, _) in source_operations(source) {
+        // A body `$ref` the loader has not resolved names its component.
+        let body = operation.request_body.as_ref().map(|body| {
+            body.reference
+                .as_deref()
+                .and_then(|reference| reference.strip_prefix("#/components/requestBodies/"))
+                .and_then(|name| source.components.request_bodies.get(name))
+                .unwrap_or(body)
+        });
+        for media in body.iter().flat_map(|body| body.content.values()) {
+            let example = media.example.as_ref().or_else(|| {
+                media
+                    .examples
+                    .values()
+                    .next()
+                    .and_then(|example| example.value.as_ref())
+            });
+            let Some(Value::Object(fields)) = example else {
+                continue;
+            };
+            for (wire, value) in fields {
+                let Some(items) = value.as_array().filter(|_| wire.ends_with("[]")) else {
+                    continue;
+                };
+                let strings: Option<Vec<String>> = items
+                    .iter()
+                    .map(|item| item.as_str().map(str::to_string))
+                    .collect();
+                if let Some(strings) = strings.filter(|strings| !strings.is_empty()) {
+                    out.push((wire.clone(), strings));
+                }
+            }
+        }
+    }
+    out
+}
+
+/// Each keyword argument whose value opens a list, `<kw>=[`, through the line
+/// closing it: its keyword and range.
+fn list_argument_blocks<'l>(lines: &[&'l str]) -> Vec<(&'l str, std::ops::Range<usize>)> {
+    let mut out = Vec::new();
+    let mut index = 0;
+    while index < lines.len() {
+        let Some((keyword, value)) = lines[index].trim_start().split_once('=') else {
+            index += 1;
+            continue;
+        };
+        if !(super::python_identifier(keyword) && value.starts_with('[')) {
+            index += 1;
+            continue;
+        }
+        let mut depth = 0i32;
+        let mut end = index;
+        loop {
+            depth += bracket_depth(lines[end]);
+            if depth <= 0 || end + 1 >= lines.len() {
+                break;
+            }
+            end += 1;
+        }
+        out.push((keyword, index..end + 1));
+        index = end + 1;
+    }
+    out
+}
+
+/// A `[]`-named body property's worked argument: Fern passes its placeholder,
+/// the list of its own wire name (`files=["files[]"]`, in reference.md under
+/// the undeclared `files_array=`), where crozier passes the array the body
+/// example declares under the method's keyword (Uploadcare's
+/// `create_files_group`). `renamed` selects the calls whose Fern keyword is
+/// the `_array` spelling (`bracket-query-parameter-call-keyword`) or the
+/// method's own (`declared-example-over-placeholder`).
+fn bracket_array_block(pair: &Pair<'_>, renamed: bool) -> Option<super::Region> {
+    if !example_file(pair.rel) {
+        return None;
+    }
+    let source = pair.context.source_document.as_ref()?;
+    let declared = bracket_body_examples(source);
+    if declared.is_empty() {
+        return None;
+    }
+    let fern = list_argument_blocks(pair.fern);
+    let crozier = list_argument_blocks(pair.crozier);
+    // Which differing run of the alignment each line falls in.
+    let ops = crate::parity::align_lines(pair.fern, pair.crozier);
+    let (mut fern_run, mut crozier_run) =
+        (vec![None; pair.fern.len()], vec![None; pair.crozier.len()]);
+    let mut run = 0;
+    let mut in_run = false;
+    for op in &ops {
+        match *op {
+            crate::parity::Op::Equal(..) => in_run = false,
+            crate::parity::Op::Delete(i) => {
+                run += usize::from(!in_run);
+                in_run = true;
+                fern_run[i] = Some(run);
+            }
+            crate::parity::Op::Insert(j) => {
+                run += usize::from(!in_run);
+                in_run = true;
+                crozier_run[j] = Some(run);
+            }
+        }
+    }
+    let indent = |line: &str| line.len() - line.trim_start().len();
+    for (wire, strings) in &declared {
+        let name = crate::naming::field_name(wire.trim_end_matches("[]"));
+        let fern_keyword = if renamed {
+            format!("{name}_array")
+        } else {
+            name.clone()
+        };
+        let placeholder = (vec![wire.clone()], Vec::new());
+        let declared_items = (strings.clone(), Vec::new());
+        for (_, fern_block) in fern.iter().filter(|(keyword, block)| {
+            *keyword == fern_keyword
+                && fern_run[block.start].is_some()
+                && literal_tokens(&pair.fern[block.clone()].join("\n")) == placeholder
+        }) {
+            let found = crozier.iter().find(|(keyword, block)| {
+                *keyword == name
+                    && crozier_run[block.start] == fern_run[fern_block.start]
+                    && indent(pair.crozier[block.start]) == indent(pair.fern[fern_block.start])
+                    && literal_tokens(&pair.crozier[block.clone()].join("\n")) == declared_items
+            });
+            if let Some((_, crozier_block)) = found {
+                return Some(super::Region {
+                    fern: fern_block.clone(),
+                    crozier: crozier_block.clone(),
+                });
+            }
+        }
+    }
+    None
+}
+
+/// [`bracket_array_block`] where Fern's keyword is the `_array` spelling.
+pub(super) fn bracket_array_renamed(pair: &Pair<'_>) -> Result<Option<super::Region>, String> {
+    Ok(bracket_array_block(pair, true))
+}
+
+/// Every value an operation declares as an example: each request media type's
+/// `example` and named `examples`, and each parameter's `example` and named
+/// `examples`, as their strings (object keys included) and numbers.
+fn operation_example_tokens(source: &OpenApi) -> DeclaredTokens {
+    fn walk(value: &Value, out: &mut DeclaredTokens) {
+        match value {
+            Value::String(text) => {
+                out.strings.insert(text.clone());
+            }
+            Value::Number(number) => out.numbers.extend(number.as_f64()),
+            Value::Array(items) => items.iter().for_each(|item| walk(item, out)),
+            Value::Object(fields) => {
+                for (key, field) in fields {
+                    out.strings.insert(key.clone());
+                    walk(field, out);
+                }
+            }
+            _ => {}
+        }
+    }
+    let mut out = DeclaredTokens::default();
+    let named = |examples: &indexmap::IndexMap<String, crate::openapi::ParameterExample>| {
+        examples
+            .values()
+            .filter_map(|example| {
+                example.value.as_ref().or_else(|| {
+                    example
+                        .reference
+                        .as_deref()
+                        .and_then(|reference| reference.strip_prefix("#/components/examples/"))
+                        .and_then(|name| source.components.examples.get(name))
+                        .and_then(|example| example.value.as_ref())
+                })
+            })
+            .cloned()
+            .collect::<Vec<Value>>()
+    };
+    for (operation, parameters) in source_operations(source) {
+        for parameter in parameters {
+            parameter
+                .example
+                .iter()
+                .for_each(|value| walk(value, &mut out));
+            named(&parameter.examples)
+                .iter()
+                .for_each(|value| walk(value, &mut out));
+        }
+        for media in operation
+            .request_body
+            .iter()
+            .flat_map(|body| body.content.values())
+        {
+            media.example.iter().for_each(|value| walk(value, &mut out));
+            named(&media.examples)
+                .iter()
+                .for_each(|value| walk(value, &mut out));
+        }
+    }
+    out
+}
+
+/// Each worked call (`client.….method(` or `await client.….method(`) through
+/// the line closing it, keyed by its opening line.
+fn call_blocks<'l>(lines: &[&'l str]) -> Vec<(&'l str, std::ops::Range<usize>)> {
+    let mut out = Vec::new();
+    let mut index = 0;
+    while index < lines.len() {
+        let line = lines[index];
+        let trimmed = line.trim_start();
+        let trimmed = trimmed.strip_prefix("await ").unwrap_or(trimmed);
+        if !(trimmed.starts_with("client.") && line.ends_with('(')) {
+            index += 1;
+            continue;
+        }
+        let mut depth = 0i32;
+        let mut end = index;
+        loop {
+            depth += bracket_depth(lines[end]);
+            if depth <= 0 || end + 1 >= lines.len() {
+                break;
+            }
+            end += 1;
+        }
+        out.push((line, index..end + 1));
+        index = end + 1;
+    }
+    out
+}
+
+/// The keywords a call's lines pass.
+fn call_keywords<'l>(lines: &[&'l str]) -> std::collections::BTreeSet<&'l str> {
+    lines
+        .iter()
+        .filter_map(|line| line.trim_start().split_once('=').map(|(name, _)| name))
+        .collect()
+}
+
+/// Whether a call's literals are all the importer fallback's placeholders:
+/// strings that are a keyword it passes, a property name or
+/// `string`/`key`/`value`, and whole numbers.
+fn placeholders_only(lines: &[&str], properties: &std::collections::BTreeSet<String>) -> bool {
+    let keywords = call_keywords(lines);
+    let (strings, numbers) = literal_tokens(&lines.join("\n"));
+    strings.iter().all(|text| {
+        matches!(text.as_str(), "string" | "key" | "value")
+            || keywords.contains(text.as_str())
+            || properties.contains(text)
+    }) && numbers.iter().all(|number| number.fract() == 0.0)
+}
+
+/// Whether every line the alignment of a call leaves unpaired is one a line
+/// rule explains against its counterpart (runs of equal length pair in order)
+/// or, crozier's alone, one an added rule explains.
+fn explained(
+    fern: &[&str],
+    crozier: &[&str],
+    line: &dyn Fn(&str, &str) -> bool,
+    added: &dyn Fn(&str) -> bool,
+) -> bool {
+    let ops = crate::parity::align_lines(fern, crozier);
+    let mut index = 0;
+    while index < ops.len() {
+        if let crate::parity::Op::Equal(..) = ops[index] {
+            index += 1;
+            continue;
+        }
+        let (mut removed, mut inserted) = (Vec::new(), Vec::new());
+        while let Some(op) = ops.get(index) {
+            match *op {
+                crate::parity::Op::Delete(i) => removed.push(i),
+                crate::parity::Op::Insert(j) => inserted.push(j),
+                crate::parity::Op::Equal(..) => break,
+            }
+            index += 1;
+        }
+        let run = if removed.len() == inserted.len() {
+            removed
+                .iter()
+                .zip(&inserted)
+                .all(|(&i, &j)| line(fern[i], crozier[j]))
+        } else {
+            removed.is_empty() && inserted.iter().all(|&j| added(crozier[j]))
+        };
+        if !run {
+            return false;
+        }
+    }
+    true
+}
+
+/// An operation whose declared examples the certified pair's importer
+/// declines for no reason the document shows (hyperdx's dashboards: its
+/// fallback writes `name="name"`, `x=23` from `TileBase.x`'s maximum), where
+/// crozier writes the declared values: the whole worked call, when Fern's side
+/// holds only placeholders (strings that are a keyword it passes, a property
+/// name or `string`/`key`/`value`; whole numbers) and every value of
+/// crozier's is one some operation declares. A call whose lines pair one for
+/// one under [`declared_example_over_placeholder`] is left to that line rule.
+fn declared_call_over_fallback(pair: &Pair<'_>) -> Option<super::Region> {
+    if !example_file(pair.rel) {
+        return None;
+    }
+    let source = pair.context.source_document.as_ref()?;
+    let fern = call_blocks(pair.fern);
+    let crozier = call_blocks(pair.crozier);
+    if fern.len() != crozier.len() {
+        return None;
+    }
+    let declared = operation_example_tokens(source);
+    if declared.strings.is_empty() {
+        return None;
+    }
+    let mut properties = std::collections::BTreeSet::new();
+    visit_source_schemas(Some(source), &mut |schema| {
+        properties.extend(schema.properties.keys().cloned());
+    });
+    for ((fern_opener, fern_block), (crozier_opener, crozier_block)) in fern.iter().zip(&crozier) {
+        if fern_opener != crozier_opener {
+            return None;
+        }
+        let fern_lines = &pair.fern[fern_block.clone()];
+        let crozier_lines = &pair.crozier[crozier_block.clone()];
+        if fern_lines == crozier_lines {
+            continue;
+        }
+        // A call whose lines another rule explains one for one is that rule's.
+        let line_rules: Vec<super::LineRule> = super::RULE_IDS
+            .iter()
+            .filter_map(|id| super::rule(id).and_then(|rule| rule.line))
+            .collect();
+        let added_rules: Vec<super::AddedRule> = super::RULE_IDS
+            .iter()
+            .filter_map(|id| super::rule(id).and_then(|rule| rule.added))
+            .collect();
+        if explained(
+            fern_lines,
+            crozier_lines,
+            &|f, c| line_rules.iter().any(|rule| rule(pair, f, c)),
+            &|c| added_rules.iter().any(|rule| rule(pair, c)),
+        ) {
+            return None;
+        }
+        let crozier_text = crozier_lines.join("\n");
+        let keywords = call_keywords(fern_lines);
+        let placeholder = placeholders_only(fern_lines, &properties);
+        let (strings, numbers) = literal_tokens(&crozier_text);
+        let declared_only = strings
+            .iter()
+            .any(|text| !keywords.contains(text.as_str()) && declared.strings.contains(text))
+            && strings.iter().all(|text| declared.strings.contains(text))
+            && numbers.iter().all(|number| {
+                declared
+                    .numbers
+                    .iter()
+                    .any(|known| (known - number).abs() < 1e-9)
+            });
+        if !(placeholder && declared_only) {
+            return None;
+        }
+        // The last resort: any other rule's region in the file comes first,
+        // so a call it accounts for stays its own.
+        let others = super::RULE_IDS
+            .iter()
+            .filter(|id| **id != "declared-example-over-placeholder")
+            .filter_map(|id| super::rule(id).and_then(|rule| rule.region))
+            .any(|rule| matches!(rule(pair), Ok(Some(_))));
+        return (!others).then(|| super::Region {
+            fern: fern_block.clone(),
+            crozier: crozier_block.clone(),
+        });
+    }
+    None
 }
 
 /// The certified pair's placeholder for a free-form object value.
@@ -649,7 +1158,7 @@ fn bracket_depth(line: &str) -> i32 {
 /// and exponent. Names, keywords and operators are skipped; it reads only what
 /// [`declared_body_over_fallback`] compares against a body's declared values,
 /// never Python beyond the literals crozier and Fern write there.
-fn literal_tokens(text: &str) -> (Vec<String>, Vec<f64>) {
+pub(super) fn literal_tokens(text: &str) -> (Vec<String>, Vec<f64>) {
     let mut strings = Vec::new();
     let mut numbers = Vec::new();
     let chars: Vec<char> = text.chars().collect();
@@ -1937,6 +2446,196 @@ mod tests {
             "    language=\"language\",",
             "    language=\"fr\","
         ));
+    }
+
+    fn dashboards_document() -> Context {
+        context(
+            serde_json::json!({"openapi": "3.0.3", "info": {"title": "t", "version": "1"},
+                "paths": {"/dashboards/{id}": {"put": {
+                    "parameters": [{"name": "id", "in": "path", "required": true,
+                        "schema": {"type": "string"}, "example": "65f5e4a3"}],
+                    "requestBody": {"content": {"application/json": {
+                        "schema": {"$ref": "#/components/schemas/Dashboard"},
+                        "examples": {"one": {"value": {"name": "Ops", "tiles": [
+                            {"name": "Volume", "x": 0, "filter": {"type": "QUERY"}}]}}}}}},
+                    "responses": {"204": {"description": "ok"}}}}},
+                "components": {"schemas": {"Dashboard": {"type": "object", "properties": {
+                    "name": {"type": "string"}, "tiles": {"type": "array",
+                        "items": {"type": "object", "properties": {
+                            "name": {"type": "string"}, "x": {"type": "integer", "maximum": 23}}}}}}}}
+            }),
+        )
+    }
+
+    fn call_region(fern: &[&str], crozier: &[&str]) -> Option<super::super::Region> {
+        let context = dashboards_document();
+        declared_example_regions(&Pair {
+            rel: "reference.md",
+            fern,
+            crozier,
+            context: &context,
+        })
+        .expect("the rule runs")
+    }
+
+    #[test]
+    fn a_declined_operation_s_declared_call_is_kept_then_its_imports() {
+        let fern = [
+            "```python",
+            "from fern import FernApi, Tile",
+            "client.dashboards.update(",
+            "    id=\"id\",",
+            "    name=\"name\",",
+            "    tiles=[",
+            "        Tile(",
+            "            name=\"name\",",
+            "            x=23,",
+            "        ),",
+            "        Tile(",
+            "            name=\"name\",",
+            "            x=23,",
+            "        )",
+            "    ],",
+            ")",
+            "```",
+        ];
+        let crozier = [
+            "```python",
+            "from fern import FernApi, Tile, Filter",
+            "client.dashboards.update(",
+            "    id=\"65f5e4a3\",",
+            "    name=\"Ops\",",
+            "    tiles=[",
+            "        Tile(",
+            "            name=\"Volume\",",
+            "            x=0,",
+            "            filter=Filter(type=\"QUERY\"),",
+            "        )",
+            "    ],",
+            ")",
+            "```",
+        ];
+        assert_eq!(
+            call_region(&fern, &crozier),
+            Some(super::super::Region {
+                fern: 2..16,
+                crozier: 2..13
+            })
+        );
+        // With the call replaced, the import naming only crozier's classes.
+        let mut replaced: Vec<&str> = crozier[..2].to_vec();
+        replaced.extend_from_slice(&fern[2..]);
+        assert_eq!(
+            call_region(&fern, &replaced),
+            Some(super::super::Region {
+                fern: 1..2,
+                crozier: 1..2
+            })
+        );
+    }
+
+    #[test]
+    fn an_undeclared_value_or_a_used_import_is_refused() {
+        let fern = [
+            "client.dashboards.update(",
+            "    name=\"name\",",
+            "    tiles=[],",
+            ")",
+        ];
+        let undeclared = ["client.dashboards.update(", "    name=\"Elsewhere\",", ")"];
+        assert_eq!(call_region(&fern, &undeclared), None);
+        // Fern passing a value that is no placeholder is no fallback.
+        let real = [
+            "client.dashboards.update(",
+            "    name=\"Prod\",",
+            "    tiles=[],",
+            ")",
+        ];
+        let crozier = ["client.dashboards.update(", "    name=\"Ops\",", ")"];
+        assert_eq!(call_region(&real, &crozier), None);
+        // An import whose extra name the snippet still uses.
+        let fern = ["```python", "from fern import FernApi", "x = 1", "```"];
+        let crozier = [
+            "```python",
+            "from fern import FernApi, Tile",
+            "x = Tile()",
+            "```",
+        ];
+        assert_eq!(call_region(&fern, &crozier), None);
+    }
+
+    fn files_group_document() -> Context {
+        context(
+            serde_json::json!({"openapi": "3.0.0", "info": {"title": "t", "version": "1"},
+                "paths": {"/group/": {"post": {"operationId": "createFilesGroup",
+                    "requestBody": {"$ref": "#/components/requestBodies/createFilesGroupRequestBody"},
+                    "responses": {"200": {"description": "ok"}}}}},
+                "components": {"requestBodies": {"createFilesGroupRequestBody": {"required": true,
+                    "content": {"multipart/form-data": {
+                        "schema": {"type": "object", "required": ["files[]"], "properties": {
+                            "files[]": {"type": "array", "items": {"type": "string"}}}},
+                        "example": {"files[]": ["d6d34fa9", "b1026315/-/resize/x800/"]}}}}}}
+            }),
+        )
+    }
+
+    #[test]
+    fn a_bracket_body_array_s_declared_items_are_kept_under_the_method_s_keyword() {
+        let context = files_group_document();
+        let region = |rel: &str, fern: &[&str], crozier: &[&str], renamed: bool| {
+            bracket_array_block(
+                &Pair {
+                    rel,
+                    fern,
+                    crozier,
+                    context: &context,
+                },
+                renamed,
+            )
+        };
+        let crozier = [
+            "client.groups.create_files_group(",
+            "    files=[",
+            "        \"d6d34fa9\",",
+            "        \"b1026315/-/resize/x800/\"",
+            "    ],",
+            ")",
+        ];
+        let reference = [
+            "client.groups.create_files_group(",
+            "    files_array=[",
+            "        \"files[]\"",
+            "    ],",
+            ")",
+        ];
+        let expected = Some(super::super::Region {
+            fern: 1..4,
+            crozier: 1..5,
+        });
+        assert_eq!(region("reference.md", &reference, &crozier, true), expected);
+        assert_eq!(region("reference.md", &reference, &crozier, false), None);
+        let docstring = [
+            "client.groups.create_files_group(",
+            "    files=[\"files[]\"],",
+            ")",
+        ];
+        assert_eq!(
+            region("src/fern/groups/client.py", &docstring, &crozier, false),
+            Some(super::super::Region {
+                fern: 1..2,
+                crozier: 1..5
+            })
+        );
+        // Any other item on crozier's side is no declared array.
+        let other = [
+            "client.groups.create_files_group(",
+            "    files=[\"d6d34fa9\"],",
+            ")",
+        ];
+        assert_eq!(
+            region("src/fern/groups/client.py", &docstring, &other, false),
+            None
+        );
     }
 
     #[test]
