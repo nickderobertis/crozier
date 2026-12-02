@@ -48,6 +48,9 @@ docs/fern-measurements/handed-off/example-values/example-value-source/fern-expec
 docs/fern-measurements/handed-off/example-values/mistyped-scalar-example/fern-expected	reference.md	184	request	"string"	format=uuid	schema-rejected-placeholder-string-example	repaired
 docs/fern-measurements/handed-off/example-values/mistyped-scalar-example/fern-expected	src/fern/depots/client.py	136	request	"string"	format=uuid	schema-rejected-placeholder-string-example	repaired
 docs/fern-measurements/handed-off/example-values/mistyped-scalar-example/fern-expected	src/fern/depots/client.py	285	request	"string"	format=uuid	schema-rejected-placeholder-string-example	repaired
+docs/fern-measurements/handed-off/follow-up-tickets/694/fern-expected	reference.md	80	request	FixedSensor()	oneOf=2	-	unsatisfiable-schema
+docs/fern-measurements/handed-off/follow-up-tickets/694/fern-expected	src/fern/fleets/sensors/client.py	52	request	FixedSensor()	oneOf=2	-	unsatisfiable-schema
+docs/fern-measurements/handed-off/follow-up-tickets/694/fern-expected	src/fern/fleets/sensors/client.py	104	request	FixedSensor()	oneOf=2	-	unsatisfiable-schema
 docs/fern-measurements/models-refs-composed-narrowing/dossier-status/fern-expected	README.md	45	standing	DossierStanding.DRAFT	pattern=^(?!draft$).*$	pattern-narrowed-enum-example	unsatisfiable-schema
 docs/fern-measurements/models-refs-composed-narrowing/dossier-status/fern-expected	README.md	66	standing	DossierStanding.DRAFT	pattern=^(?!draft$).*$	pattern-narrowed-enum-example	unsatisfiable-schema
 docs/fern-measurements/models-refs-composed-narrowing/dossier-status/fern-expected	reference.md	23	standing	DossierStanding.DRAFT	pattern=^(?!draft$).*$	pattern-narrowed-enum-example	unsatisfiable-schema
