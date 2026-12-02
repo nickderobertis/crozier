@@ -213,13 +213,13 @@ when the two differ.
 
 | Kind | Entries | Meaning |
 | --- | --- | --- |
-| `fern-defect` | 59 | Fern's output is wrong under the defect rule; crozier writes the correct output. |
+| `fern-defect` | 61 | Fern's output is wrong under the defect rule; crozier writes the correct output. |
 | `branding` | 1 | crozier names itself where Fern names itself. |
 | `packaging` | 1 | crozier writes the packaged SDK's publishing details from its own settings. |
 | `provenance` | 1 | crozier writes a fixed record of how the SDK was generated. |
 | `ordering` | 1 | crozier writes statements whose order has no effect in its own deterministic order. |
 | `richer-documentation` | 4 | Both outputs are valid; crozier's documents more of what the specification declares. |
-| `usefulness` | 12 | Both outputs are valid; crozier's behaves more usefully for the specification as written. |
+| `usefulness` | 13 | Both outputs are valid; crozier's behaves more usefully for the specification as written. |
 
 ### `alias-quoted-forward-names`
 
@@ -670,6 +670,15 @@ when the two differ.
 - **crozier writes:** The first declared enum value valid against the complete schema it documents: the enum, the scalar member and the enclosing schema's own constraints. Where no value is valid, or a constraint cannot be decided, Fern's example stands. The enum alias, annotation, description and all other output are retained.
 - **Why:** Validating Fern's generated example value against the property's allOf schema rejects it; the replacement satisfies every constraint of it.
 - **Evidence:** [`docs/departures/evidence/pattern-narrowed-enum-example.md`](../../docs/departures/evidence/pattern-narrowed-enum-example.md)
+
+### `read-only-request-example-field`
+
+- **Kind:** `usefulness`
+- **Trigger:** A worked example (README.md, reference.md, each client.py docstring) of a request body built from a declared example that gives a readOnly property a value, where the body is an undiscriminated union of models.
+- **Fern writes:** The read-only property passed with the example's value, request=Interface(name="bridge0", link=True, kind=Kinds.BRIDGE).
+- **crozier writes:** The property left out, request=Interface(name="bridge0", kind=Kinds.BRIDGE), as in every other request example; every other argument and line is retained.
+- **Why:** A readOnly property is server-populated: a client sending it shows a request the API ignores or rejects. The pair itself leaves such a property out of a request example whose body is a model, or an array of union items, so this shape is its outlier. Kept by the certified-pair gap ledger's planner ruling that crozier-more-useful rows become catalogued departures (row readonly-property-in-declared-request-example).
+- **Evidence:** [`docs/departures/evidence/read-only-request-example-field.md`](../../docs/departures/evidence/read-only-request-example-field.md)
 
 ### `readme-abbreviated-call-arguments`
 

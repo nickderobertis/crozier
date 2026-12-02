@@ -1120,6 +1120,29 @@
     schema rejects it; the replacement satisfies every constraint of it.
   evidence: docs/departures/evidence/pattern-narrowed-enum-example.md
 
+- id: read-only-request-example-field
+  kind: usefulness
+  trigger: >-
+    A worked example (README.md, reference.md, each client.py docstring) of a
+    request body built from a declared example that gives a readOnly property
+    a value, where the body is an undiscriminated union of models.
+  fern: >-
+    The read-only property passed with the example's value,
+    request=Interface(name="bridge0", link=True, kind=Kinds.BRIDGE).
+  crozier: >-
+    The property left out, request=Interface(name="bridge0",
+    kind=Kinds.BRIDGE), as in every other request example; every other
+    argument and line is retained.
+  reason: >-
+    A readOnly property is server-populated: a client sending it shows a
+    request the API ignores or rejects. The pair itself leaves such a property
+    out of a request example whose body is a model, or an array of union
+    items, so this shape is its outlier.
+    Kept by the certified-pair gap ledger's planner ruling that
+    crozier-more-useful rows become catalogued departures (row
+    readonly-property-in-declared-request-example).
+  evidence: docs/departures/evidence/read-only-request-example-field.md
+
 - id: readme-abbreviated-call-arguments
   kind: fern-defect
   trigger: >-

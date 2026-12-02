@@ -19,7 +19,6 @@ use std::sync::OnceLock;
 
 use serde::Deserialize;
 
-
 mod allof_parents;
 mod client_package;
 mod cyclic_aliases;
@@ -31,6 +30,7 @@ mod example_variant;
 mod kept_types;
 mod optional_array_body;
 mod quoted_names;
+mod read_only;
 mod rejected_examples;
 
 /// The catalog's source, as compiled into the binary.
@@ -2557,7 +2557,7 @@ pub struct Rule {
 }
 
 /// Every rule's id, in catalog order — the order the engine tries them in.
-pub const RULE_IDS: [&str; 81] = [
+pub const RULE_IDS: [&str; 82] = [
     "alias-quoted-forward-names",
     "anyof-path-param-schema-example",
     "binary-body-example",
@@ -2608,6 +2608,7 @@ pub const RULE_IDS: [&str; 81] = [
     "optional-lowered-required-query-array-example",
     "optional-raw-body-example-argument",
     "pattern-narrowed-enum-example",
+    "read-only-request-example-field",
     "readme-abbreviated-call-arguments",
     "readme-client-class-casing",
     "readme-constructor-required-header",
@@ -2648,6 +2649,10 @@ pub fn rule(id: &str) -> Option<Rule> {
     Some(match id {
         "const-member-over-unparseable-datetime" => Rule {
             region: Some(datetime_const::region),
+            ..none
+        },
+        "read-only-request-example-field" => Rule {
+            region: Some(read_only::region),
             ..none
         },
         "example-contradicted-union-variant" => Rule {
