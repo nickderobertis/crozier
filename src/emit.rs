@@ -11731,25 +11731,61 @@ impl<'a> ExampleCtx<'a> {
                             .map(|own| own.example.clone())
                     })
                 };
+                // A member flattened from a component extending a base passes
+                // the base's fields first, as that component's own example
+                // does: echopoint's `RequestFlowNode` extends `BaseFlowNode`,
+                // and the certified pair works `FlowNode_Request(id=…,
+                // display_name=…, data=…)` where the member declares `data`
+                // first.
+                let source_order: Option<Vec<String>> =
+                    m.source
+                        .as_deref()
+                        .and_then(|source| match self.find(source) {
+                            Some(TypeDecl::Object(object)) if !object.bases.is_empty() => {
+                                let object = object.clone();
+                                let mut order = Vec::new();
+                                for base in &object.bases {
+                                    if let Some(TypeDecl::Object(base)) = self.find(base) {
+                                        order.extend(
+                                            self.declared_object_fields(&base.clone())
+                                                .into_iter()
+                                                .map(|field| field.wire_name),
+                                        );
+                                    }
+                                }
+                                order.extend(object.fields.iter().map(|f| f.wire_name.clone()));
+                                Some(order)
+                            }
+                            _ => None,
+                        });
+                let mut member_fields: Vec<&Field> = m.fields.iter().collect();
+                if let Some(order) = &source_order {
+                    member_fields.sort_by_key(|field| {
+                        order
+                            .iter()
+                            .position(|name| *name == field.wire_name)
+                            .unwrap_or(usize::MAX)
+                    });
+                }
                 let mut args = Vec::new();
-                for (py_name, wire_name, ty, example, empty_only, null, lengths, sourced) in m
-                    .fields
-                    .iter()
-                    .filter(|f| shown(f) || from_source(f).is_some())
-                    .map(|f| {
-                        let sourced = from_source(f);
-                        (
-                            f.py_name.clone(),
-                            f.wire_name.clone(),
-                            f.type_ref.clone(),
-                            sourced.clone().unwrap_or_else(|| f.example.clone()),
-                            f.admits_only_empty_object,
-                            f.optional && f.example.is_none() && sourced.is_none(),
-                            (f.min_length, f.max_length),
-                            sourced.is_some(),
-                        )
-                    })
-                    .collect::<Vec<_>>()
+                for (py_name, wire_name, ty, example, empty_only, null, lengths, sourced) in
+                    member_fields
+                        .into_iter()
+                        .filter(|f| shown(f) || from_source(f).is_some())
+                        .map(|f| {
+                            let sourced = from_source(f);
+                            (
+                                f.py_name.clone(),
+                                f.wire_name.clone(),
+                                f.type_ref.clone(),
+                                sourced.clone().unwrap_or_else(|| f.example.clone()),
+                                f.admits_only_empty_object,
+                                f.optional && f.example.is_none() && sourced.is_none(),
+                                (f.min_length, f.max_length),
+                                sourced.is_some(),
+                            )
+                        })
+                        .collect::<Vec<_>>()
                 {
                     let value = if null {
                         Example::Atom("None".to_string())
@@ -13497,7 +13533,14 @@ fn build_example_inner(
                 let example_name = f.py_name.clone();
                 // An optional field whose example narrows to an empty model is
                 // no argument, as a nested one is (see `example_call_args`).
-                if !f.spec_required && matches!(&v, Example::Call(_, args) if args.is_empty()) {
+                // A union member with nothing to pass is still the member the
+                // example names: epilot's `createFlowTemplate` example gives
+                // `trigger: {type: manual, entity_schema: contact}`, and the
+                // certified pair passes `trigger=Trigger_Manual()`.
+                if !f.spec_required
+                    && matches!(&v, Example::Call(_, args) if args.is_empty())
+                    && !ctx.resolves_to_discriminated_union(&f.type_ref)
+                {
                     ctx.restore_recorded(recorded);
                     continue;
                 }
@@ -13535,8 +13578,14 @@ fn build_example_inner(
                     // scan beside a required photo — while the client docstring
                     // shows an optional one only when the media example or a
                     // per-part content type reaches it.
+                    // A form body reused from `components.requestBodies` lends
+                    // its example no optional part: uploadcare's
+                    // `multipartUploadStartParameters` example gives
+                    // `UPLOADCARE_STORE: auto`, and the certified pair's
+                    // `multipart_file_upload_start` call passes no
+                    // `uploadcare_store`.
                     (f.spec_required
-                        || f.media_example
+                        || f.media_example && !ep.body_component_ref
                         || ((related || documentation) && f.is_file)
                         // A part that is a LIST of files is shown wherever the
                         // example is written, required or not: SFTPGo's optional

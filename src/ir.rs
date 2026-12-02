@@ -12693,7 +12693,22 @@ fn append_declaration_field_names(
             append_declaration_field_names(base_obj, types, seen, out);
         }
     }
-    out.extend(obj.fields.iter().map(|field| field.wire_name.clone()));
+    // A model that flattens its parents writes its worked call in the
+    // composition's declaration order, parents first, as its nested examples
+    // do (see `flattened_example_orders`): paypal's `capture_request` restates
+    // `supplementary_purchase_data`'s `invoice_id` and `note_to_payer` among
+    // its own properties, and the certified pair's `capture` docstring passes
+    // them first, where the parent declares them.
+    let mut fields: Vec<&Field> = obj.fields.iter().collect();
+    if obj.bases.is_empty() {
+        fields.sort_by_key(|field| {
+            (
+                field.flattened_example_order.is_none(),
+                field.flattened_example_order,
+            )
+        });
+    }
+    out.extend(fields.into_iter().map(|field| field.wire_name.clone()));
 }
 
 /// A composed object's field names in [`BodyField::markdown_order`]: each base

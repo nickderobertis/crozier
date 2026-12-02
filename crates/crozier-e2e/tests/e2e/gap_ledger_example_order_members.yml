@@ -1,0 +1,131 @@
+# echopoint's flow nodes, nginx's single-member credential union and
+# uploadcare's reused multipart body, each with the example the pair works.
+openapi: 3.0.3
+info: {title: Member examples, version: '1.0'}
+paths:
+  /flows/{flow_id}/nodes:
+    put:
+      operationId: put_nodes
+      tags: [flows]
+      parameters:
+        - {name: flow_id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [nodes]
+              properties:
+                nodes:
+                  type: array
+                  items: {$ref: '#/components/schemas/FlowNode'}
+      responses:
+        '204': {description: ok}
+  /clients/{client_name}:
+    put:
+      operationId: put_client
+      tags: [clients]
+      parameters:
+        - {name: client_name, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/IdentityClient'}
+            examples:
+              client:
+                $ref: '#/components/examples/IdentityClientRequest'
+      responses:
+        '204': {description: ok}
+  /uploads:
+    post:
+      operationId: start_upload
+      tags: [uploads]
+      requestBody:
+        $ref: '#/components/requestBodies/StartUpload'
+      responses:
+        '204': {description: ok}
+components:
+  examples:
+    IdentityClientRequest:
+      value:
+        metadata: {name: client-1}
+        desiredState:
+          credential: {type: API_KEY, apiKey: '<access key id>'}
+  requestBodies:
+    StartUpload:
+      content:
+        multipart/form-data:
+          schema:
+            type: object
+            required: [filename]
+            properties:
+              filename: {type: string}
+              store: {$ref: '#/components/schemas/StoreType'}
+          example:
+            filename: movie.mp4
+            store: auto
+  schemas:
+    StoreType:
+      type: string
+      enum: ['0', '1', auto]
+    FlowNode:
+      oneOf:
+        - {$ref: '#/components/schemas/RequestFlowNode'}
+        - {$ref: '#/components/schemas/DelayFlowNode'}
+      discriminator:
+        propertyName: type
+        mapping:
+          request: '#/components/schemas/RequestFlowNode'
+          delay: '#/components/schemas/DelayFlowNode'
+    BaseFlowNode:
+      type: object
+      required: [id, display_name, type]
+      properties:
+        id: {type: string, example: node-1}
+        display_name: {type: string, example: My Node}
+        type: {type: string}
+    RequestFlowNode:
+      allOf:
+        - {$ref: '#/components/schemas/BaseFlowNode'}
+        - type: object
+          required: [data]
+          properties:
+            type: {type: string, const: request}
+            data: {type: string, example: GET /users}
+    DelayFlowNode:
+      allOf:
+        - {$ref: '#/components/schemas/BaseFlowNode'}
+        - type: object
+          required: [data]
+          properties:
+            type: {type: string, const: delay}
+            data: {type: integer}
+    IdentityClient:
+      type: object
+      required: [metadata]
+      properties:
+        metadata:
+          type: object
+          required: [name]
+          properties:
+            name: {type: string}
+        desiredState: {$ref: '#/components/schemas/IdentityClientDesiredState'}
+    IdentityClientDesiredState:
+      type: object
+      properties:
+        credential: {$ref: '#/components/schemas/IdentityClientCredential'}
+    IdentityClientCredential:
+      oneOf:
+        - {$ref: '#/components/schemas/IdentityApiKey'}
+      discriminator:
+        propertyName: type
+        mapping:
+          API_KEY: '#/components/schemas/IdentityApiKey'
+    IdentityApiKey:
+      type: object
+      required: [type]
+      properties:
+        type: {type: string, enum: [API_KEY]}
+        apiKey: {type: string}
