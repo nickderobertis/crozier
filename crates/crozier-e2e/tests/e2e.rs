@@ -260,6 +260,13 @@ mod gap_ledger_output;
 mod gap_ledger_departures_c2;
 // llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
 
+// llmlint: ignore-block[expensive_tests_stay_behind_their_own_edge] Each of these journeys generates one small document through the binary, on the crozier-e2e edge every other golden comparison shares; splitting that edge is the drafted follow-up "Give crozier-e2e's generator-replay journeys an Nx edge narrower than e2eReads".
+/// The union, discriminator and composition gaps the certified-pair gap ledger
+/// measured on unregistered documents, over small documents written for them.
+#[path = "e2e/gap_ledger_unions.rs"]
+mod gap_ledger_unions;
+// llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
+
 // llmlint: ignore-block[expensive_tests_stay_behind_their_own_edge] Each of these journeys generates or refuses one small document through the binary, on the crozier-e2e edge every other golden comparison shares; splitting that edge is the drafted follow-up "Give crozier-e2e's generator-replay journeys an Nx edge narrower than e2eReads".
 /// The documents the certified pair turns into an empty SDK, refused in both
 /// modes under the user's `empty-sdk-refused` ruling, lolesports' valid shape

@@ -1,0 +1,56 @@
+openapi: 3.0.3
+info: {title: T, version: "1"}
+paths:
+  /moderate:
+    post:
+      operationId: moderate
+      tags: [classifiers]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ChatModerationRequest'}
+      responses:
+        '200': {description: ok}
+components:
+  schemas:
+    SystemMessage:
+      type: object
+      required: [content]
+      properties:
+        role: {type: string, enum: [system]}
+        content: {type: string}
+    UserMessage:
+      type: object
+      required: [content]
+      properties:
+        role: {type: string, enum: [user]}
+        content: {type: string}
+    ChatModerationRequest:
+      type: object
+      required: [input]
+      properties:
+        input:
+          anyOf:
+            - type: array
+              items:
+                oneOf:
+                  - {$ref: '#/components/schemas/SystemMessage'}
+                  - {$ref: '#/components/schemas/UserMessage'}
+                discriminator:
+                  propertyName: role
+                  mapping:
+                    system: '#/components/schemas/SystemMessage'
+                    user: '#/components/schemas/UserMessage'
+            - type: array
+              items:
+                type: array
+                items:
+                  oneOf:
+                    - {$ref: '#/components/schemas/SystemMessage'}
+                    - {$ref: '#/components/schemas/UserMessage'}
+                  discriminator:
+                    propertyName: role
+                    mapping:
+                      system: '#/components/schemas/SystemMessage'
+                      user: '#/components/schemas/UserMessage'

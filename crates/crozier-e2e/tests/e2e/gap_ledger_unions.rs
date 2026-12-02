@@ -1,0 +1,301 @@
+//! The union, discriminator and composition gaps the certified-pair gap ledger
+//! measured on unregistered documents (`spike-gap-ledger`, Fern CLI 5.216.0 /
+//! fern-python-sdk 5.42.0), each driven through the compiled binary over a
+//! small document written for its shapes. Every expected line is the one the
+//! certified pair writes for the witness shape the document reproduces.
+
+use std::path::{Path, PathBuf};
+
+use super::crozier;
+
+/// Mistral's moderation `input`: a list of role-discriminated messages or a
+/// list of lists of them.
+const NESTED_ARRAYS: &str = include_str!("gap_ledger_unions_nested_arrays.yml");
+/// infinity's embeddings, Mistral's `AudioChunk` and TokenHub's multipart image
+/// edit: binary strings among union alternatives.
+const BINARY_ALTERNATIVES: &str = include_str!("gap_ledger_unions_binary_alternatives.yml");
+/// airflow, The Blue Alliance, uptimerobot, inspect_ai, epilot, resistant.ai,
+/// Mistral and PayPal: map values, nested arrays and tags.
+const MAP_VALUES: &str = include_str!("gap_ledger_unions_map_values.yml");
+/// WhosAtMyFeeder, HCP Terraform, volt.io, Bosch Rexroth, epilot, Open
+/// Finance, TokenHub, OpenAI, Uploadcare, izanami, CrowdStrike and HyperDX:
+/// `allOf`, `oneOf` and discriminator compositions.
+const COMPOSITIONS: &str = include_str!("gap_ledger_unions_compositions.yml");
+/// The Rebecca API's union query parameter and echopoint's flow nodes.
+const QUERY_AND_BASES: &str = include_str!("gap_ledger_unions_query_and_bases.yml");
+
+/// Generate `spec` in `mode` into a fresh directory under `dir`.
+fn generate(dir: &Path, spec: &str, mode: &str) -> PathBuf {
+    std::fs::write(dir.join("openapi.yml"), spec).expect("write spec");
+    let out = dir.join(format!("out-{mode}"));
+    crozier()
+        .current_dir(dir)
+        .args(["generate", "python", "--spec", "openapi.yml", "--output"])
+        .arg(&out)
+        .args(["--package-name", "fern", "--enum-type", mode, "--no-config"])
+        .assert()
+        .success();
+    out
+}
+
+fn read(root: &Path, rel: &str) -> String {
+    std::fs::read_to_string(root.join(rel)).unwrap_or_else(|error| panic!("{rel}: {error}"))
+}
+
+fn assert_has(text: &str, needle: &str) {
+    assert!(text.contains(needle), "missing {needle:?} in:\n{text}");
+}
+
+fn assert_lacks(text: &str, needle: &str) {
+    assert!(!text.contains(needle), "unexpected {needle:?} in:\n{text}");
+}
+
+#[test]
+fn an_array_of_arrays_of_discriminated_items_keeps_its_tagged_leaf() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let out = generate(dir.path(), NESTED_ARRAYS, "python-enums");
+    let input = read(
+        &out,
+        "src/fern/classifiers/types/chat_moderation_request_input.py",
+    );
+    assert_has(
+        &input,
+        "typing.List[ChatModerationRequestInputZeroItem], typing.List[typing.List[ChatModerationRequestInputOneItemItem]]",
+    );
+    let leaf = read(
+        &out,
+        "src/fern/classifiers/types/chat_moderation_request_input_one_item_item.py",
+    );
+    assert_has(
+        &leaf,
+        "class ChatModerationRequestInputOneItemItem_System(UniversalBaseModel):",
+    );
+    assert_has(
+        &leaf,
+        "class ChatModerationRequestInputOneItemItem_User(UniversalBaseModel):",
+    );
+    assert_has(&leaf, "pydantic.Field(discriminator=\"role\")");
+    let root = read(&out, "src/fern/__init__.py");
+    assert_has(
+        &root,
+        "\"ChatModerationRequestInputOneItemItem_User\": \".classifiers\",",
+    );
+}
+
+#[test]
+fn binary_and_same_type_alternatives_convert_as_the_pair_reads_them() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let out = generate(dir.path(), BINARY_ALTERNATIVES, "python-enums");
+    let types = out.join("src/fern/types");
+    // A binary string among JSON alternatives is the `str` it is declared as.
+    assert_has(
+        &read(&types, "embedding_object_embedding.py"),
+        "EmbeddingObjectEmbedding = typing.Union[typing.List[float], str, typing.List[typing.List[float]]]",
+    );
+    assert_has(
+        &read(&types, "edit_request_image.py"),
+        "EditRequestImage = typing.Union[str, typing.List[str]]",
+    );
+    // A string-or-binary union collapses onto its last alternative, `bytes`.
+    let chunk = read(&types, "audio_chunk.py");
+    assert_has(&chunk, "    input_audio: bytes\n");
+    assert!(!types.join("audio_chunk_input_audio.py").exists());
+    // Element alternatives that all convert to `str` are `str`, nothing hoisted.
+    assert_has(
+        &read(&types, "audio_input_input.py"),
+        "AudioInputInput = typing.Union[typing.List[str], str]",
+    );
+    assert!(!types.join("audio_input_input_zero_item.py").exists());
+    // The documented call still binds: `image` is a parameter and the example a
+    // `str`, as the alias now declares.
+    let client = read(&out, "src/fern/client.py");
+    assert_has(&client, "image: EditRequestImage,");
+    assert_has(&client, "image=\"image\",");
+}
+
+#[test]
+fn map_values_beside_null_and_nested_unions_lower_as_the_pair_does() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let out = generate(dir.path(), MAP_VALUES, "python-enums");
+    let types = out.join("src/fern/types");
+    let collection = read(&types, "collection.py");
+    for line in [
+        "    expressions: typing.Optional[typing.Dict[str, typing.Optional[CollectionExpressionsValue]]] = None\n",
+        "    tagged: typing.Optional[typing.Dict[str, typing.Optional[CollectionTaggedValue]]] = None\n",
+        "    headers: typing.Optional[typing.Dict[str, typing.Optional[CollectionHeadersValue]]] = None\n",
+        "    team_data: typing.Optional[typing.Dict[str, typing.Optional[CollectionTeamDataValue]]] = None\n",
+        "    cells: typing.Optional[typing.List[typing.List[typing.Optional[CollectionCellsItemItem]]]] = None\n",
+        "    integrations: typing.Optional[typing.List[Alias]] = None\n",
+    ] {
+        assert_has(&collection, line);
+    }
+    // One composition beside `null` is that composition: no `…ValueZero`.
+    let expressions = read(&types, "collection_expressions_value.py");
+    assert_has(
+        &expressions,
+        "class CollectionExpressionsValue_Alias(UniversalBaseModel):",
+    );
+    assert!(!types.join("collection_expressions_value_zero.py").exists());
+    assert!(!types.join("collection_tagged_value_zero.py").exists());
+    assert_has(
+        &read(&types, "collection_headers_value.py"),
+        "CollectionHeadersValue = typing.Union[str, float]",
+    );
+    assert_has(
+        &read(&types, "collection_team_data_value.py"),
+        "class CollectionTeamDataValue(UniversalBaseModel):\n    wins: int\n",
+    );
+    // A map of an inline enum among union members is the enum `…Value`.
+    assert_has(
+        &read(&types, "collection_scales_value.py"),
+        "typing.Dict[str, CollectionScalesValueTwoValue]",
+    );
+    assert_has(
+        &read(&types, "collection_scales_value_two_value.py"),
+        "class CollectionScalesValueTwoValue(enum.StrEnum):",
+    );
+    // A map of arrays of an inline union names the element `…Item`.
+    assert_has(
+        &read(&types, "collection_filter.py"),
+        "typing.Dict[str, typing.List[CollectionFilterOneValueItem]]",
+    );
+    assert_has(
+        &read(&types, "collection_filter_one_value_item.py"),
+        "CollectionFilterOneValueItem = typing.Union[str, Condition]",
+    );
+    // A `$ref` with a sibling discriminator is the reference.
+    assert!(!types.join("collection_integrations_item.py").exists());
+    // A digit-leading tag keeps its digit after the union's prefix.
+    assert_has(
+        &read(&types, "details.py"),
+        "class Details_3DsCardsNotSupported(UniversalBaseModel):",
+    );
+    // A response map of a `$ref` beside `null` is that reference, optional.
+    let client = read(&out, "src/fern/event/client.py");
+    assert_has(&client, ") -> typing.Dict[str, typing.Optional[Status]]:");
+    assert!(!out.join("src/fern/event/types").exists());
+}
+
+#[test]
+fn response_and_body_compositions_lower_as_the_pair_does() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let out = generate(dir.path(), COMPOSITIONS, "python-enums");
+    let types = out.join("src/fern/types");
+    let client = read(&out, "src/fern/client.py");
+    // A `type: array` beside a composition of arrays is the declared array.
+    assert_has(&client, ") -> typing.List[GetEventsResponseItem]:");
+    assert_has(
+        &read(&types, "get_events_response_item.py"),
+        "GetEventsResponseItem = typing.Union[Cat, Dog]",
+    );
+    assert!(!types.join("get_events_response.py").exists());
+    // An `allOf` annotating one object `$ref` is a flat, documented copy.
+    assert_has(
+        &read(&types, "get_account_response.py"),
+        "class GetAccountResponse(UniversalBaseModel):\n    \"\"\"\n    The account envelope.\n    \"\"\"\n\n    data: typing.Optional[str] = None\n",
+    );
+    // An inline `allOf` composing a union lends the branches' properties.
+    let item = read(&types, "list_beneficiaries_response_item.py");
+    assert_has(&item, "    iban: typing.Optional[str] = None\n");
+    assert_has(&item, "    sort_code: typing.Optional[str] = None\n");
+    // A one-member `oneOf` of an `allOf` object is flattened into keywords, and
+    // the documented call names only parameters of the method.
+    assert_has(
+        &client,
+        "        action: str,\n        address: typing.Optional[str] = OMIT,\n",
+    );
+    assert_has(
+        &client,
+        "        client.create_task(\n            action=\"action\",\n        )\n",
+    );
+    assert_lacks(&client, "request: OneOfTask");
+    // A body extending a base keeps the models its members hoist in `types`.
+    let flows = read(&out, "src/fern/flows/client.py");
+    assert_has(
+        &flows,
+        "from ..types.create_flow_closing_reasons_item import CreateFlowClosingReasonsItem",
+    );
+    assert!(types.join("create_flow_closing_reasons_item.py").exists());
+    assert!(!out.join("src/fern/flows/types").exists());
+}
+
+#[test]
+fn component_compositions_lower_as_the_pair_does() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let out = generate(dir.path(), COMPOSITIONS, "python-enums");
+    let types = out.join("src/fern/types");
+    // An annotated string-enum `$ref` is an enum, not a subclass of one.
+    let frequency = read(&types, "application_frequency.py");
+    assert_has(
+        &frequency,
+        "class ApplicationFrequency(enum.StrEnum):\n    \"\"\"\n    How often it applies.\n    \"\"\"\n\n    DAILY = \"DAILY\"\n",
+    );
+    // A bare `const` is no tag: the union stays plain and the models keep it.
+    assert_has(
+        &read(&types, "survey_questions_item.py"),
+        "SurveyQuestionsItem = typing.Union[Choice, Score]",
+    );
+    assert_has(&read(&types, "choice.py"), "    type: ChoiceType\n");
+    assert!(types.join("score_type.py").exists());
+    // An unmapped selector over members repeating a tag is a plain union.
+    assert_has(
+        &read(&types, "item.py"),
+        "Item = typing.Union[InputMessage, OutputMessage, ToolCall]",
+    );
+    assert_has(
+        &read(&types, "output_message.py"),
+        "    type: typing.Optional[OutputMessageType] = None\n",
+    );
+    // `type: array` beside an `allOf` of objects is the array.
+    assert_has(
+        &read(&types, "upload.py"),
+        "    files: typing.Optional[typing.List[typing.Any]] = None\n",
+    );
+    assert!(!types.join("upload_files.py").exists());
+    // The branches' bases lend their properties after every `allOf` member.
+    assert_has(
+        &read(&types, "feature_with_activation.py"),
+        "    script: typing.Optional[str] = None\n    percentage: typing.Optional[int] = None\n    active: typing.Optional[bool] = None\n    id: typing.Optional[str] = None\n    enabled: typing.Optional[bool] = None\n",
+    );
+    // A union component's sibling properties declare their types.
+    assert_has(
+        &read(&types, "redaction_config_hash.py"),
+        "    hash_type: typing.Optional[RedactionConfigHashHashType] = None\n",
+    );
+    assert!(types.join("redaction_config_hash_hash_type.py").exists());
+    assert!(types.join("redaction_config_partial_masking.py").exists());
+    assert_has(
+        &read(&out, "src/fern/__init__.py"),
+        "\"RedactionConfigHash\",",
+    );
+    // A variant mapped to a nested discriminated union carries no docstring.
+    let tile = read(&types, "tile_config.py");
+    let line = &tile[tile.find("class TileConfig_Line").expect("TileConfig_Line")..];
+    assert!(
+        line.starts_with(
+            "class TileConfig_Line(UniversalBaseModel):\n    value: LineChartConfig\n"
+        ),
+        "{line}"
+    );
+}
+
+#[test]
+fn a_required_enum_union_query_parameter_converts_and_a_shared_base_drops_the_tag() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let out = generate(dir.path(), QUERY_AND_BASES, "python-enums");
+    let raw = read(&out, "src/fern/raw_client.py");
+    // A required union with a string-enum member is converted; an optional one
+    // goes raw, as speech-ai-forge's `no_cache` does in its golden.
+    assert_has(
+        &raw,
+        "                \"admin_id\": convert_and_respect_annotation_metadata(\n                    object_=admin_id, annotation=GetUsageRequestAdminId, direction=\"write\"\n                ),\n",
+    );
+    assert_has(&raw, "                \"no_cache\": no_cache,\n");
+    // The mapped union's shared base declares no discriminant of its own.
+    let base = read(&out, "src/fern/types/base_flow_node.py");
+    assert_has(
+        &base,
+        "class BaseFlowNode(UniversalBaseModel):\n    id: str\n\n",
+    );
+    assert_lacks(&base, "    type:");
+}

@@ -114,3 +114,17 @@ is `collapsed_anyof_property_description_admits_a_sole_reference_members_descrip
 the end-to-end journey is
 `gap_ledger_departures_c2::a_sole_reference_members_description_is_kept_as_a_catalogued_departure`
 in `crates/crozier-e2e/tests/e2e/gap_ledger_departures_c2.rs`.
+## A variant's described discriminant
+
+The certified pair (Fern CLI 5.216.0 / fern-python-sdk 5.42.0) leaves a second
+declared description off the same way. The ctrlX OS network manager document
+(gap ledger witnesses `898b849bffad…` and `92449b4027e9…`) declares `TaskPing`
+as `allOf: [$ref Task, $ref TaskPing_allOf]`, `Task` discriminating on
+`action` and `TaskPing_allOf.action` a one-value `enum: [ping]` described `The
+ping task`. The pair's `types/task_ping.py:17` reads a bare `action: str`;
+crozier types it `str` too and documents the description beneath it, as for
+the collapsed `anyOf`. The rule admits it when the parsed source declares such a
+variant: an `allOf` holding a `$ref` to a base whose `discriminator.propertyName`
+names the property beside a member redeclaring it as a described one-value
+`enum` (`collapsed_anyof_property_description_admits_a_variant_discriminant_description`
+in `src/departures.rs`).

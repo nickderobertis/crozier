@@ -156,9 +156,11 @@
     or more inline non-null scalar alternatives, the first undescribed, which
     both sides type as the one scalar they share; or an undescribed property
     whose anyOf or oneOf is one $ref member carrying a description sibling,
-    which both sides type as the referenced class: its model field, its
-    client.py and raw_client.py docstring parameter entry, and its reference.md
-    row.
+    which both sides type as the referenced class; or a union variant's
+    discriminant property redeclared as a described one-value enum beside the
+    allOf base that discriminates on it, which both sides type as str: its
+    model field, its client.py and raw_client.py docstring parameter entry, and
+    its reference.md row.
   fern: >-
     The property undocumented: the bare model field (assistant_id: str), a
     docstring entry with no description, and a reference.md row with no text
