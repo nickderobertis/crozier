@@ -1991,12 +1991,13 @@ pub struct Schema {
     /// ([`crate::example_values::Alternatives`]). Not a wire field.
     #[serde(skip)]
     pub(crate) discarded_one_of_any_of: Option<(bool, Vec<Schema>)>,
-    /// Whether the node declares an applicator crozier never reads — `if`, or a
-    /// `$dynamicRef`/`$recursiveRef` — which can still constrain an instance.
-    /// Only their presence is kept, so a correction that validates a value
-    /// against this node declines rather than ignore them.
-    #[serde(rename = "if", default, deserialize_with = "de_present")]
-    pub(crate) conditional: bool,
+    /// The node's `if`, an applicator crozier's validation never reads, kept
+    /// as written; with a `$dynamicRef`/`$recursiveRef` it can still
+    /// constrain an instance, so a correction that validates a value against
+    /// this node declines rather than ignore it. Only a body's demands read
+    /// it, with its `else` ([`crate::example_values::BodyDemands`]).
+    #[serde(rename = "if", default, deserialize_with = "de_kept")]
+    pub(crate) conditional: Option<Box<serde_json::Value>>,
     #[serde(rename = "$dynamicRef", default, deserialize_with = "de_present")]
     pub(crate) dynamic_ref: bool,
     #[serde(rename = "$recursiveRef", default, deserialize_with = "de_present")]
@@ -2037,6 +2038,12 @@ pub fn json_truthy(value: &serde_json::Value) -> bool {
 }
 
 /// Record only that a keyword is present, whatever its value.
+fn de_kept<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> std::result::Result<Option<Box<serde_json::Value>>, D::Error> {
+    serde_json::Value::deserialize(deserializer).map(|value| Some(Box::new(value)))
+}
+
 fn de_present<'de, D: serde::Deserializer<'de>>(
     deserializer: D,
 ) -> std::result::Result<bool, D::Error> {
@@ -2047,7 +2054,7 @@ impl Schema {
     /// Whether this node declares an applicator crozier drops at load
     /// (`if`, `$dynamicRef`, `$recursiveRef`).
     pub(crate) fn drops_applicator(&self) -> bool {
-        self.conditional || self.dynamic_ref || self.recursive_ref
+        self.conditional.is_some() || self.dynamic_ref || self.recursive_ref
     }
 
     /// Whether this component schema is marked ignored and must not be emitted. The

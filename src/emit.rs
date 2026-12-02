@@ -13429,11 +13429,15 @@ fn build_example_inner(
                 && !s.required
                 && body_example.is_none()
                 && s.example.is_none();
-            if !fallback_omits
-                && (s.required
-                    || body_example.is_some()
-                    || s.example.is_some()
-                    || !(is_any_type(&s.type_ref) || ctx.resolves_to_any(&s.type_ref)))
+            // A body the schema requires is passed though its signature is
+            // optional (`unsatisfied-body-example-arguments`): braintrust's
+            // `{nullable: true}` proxy bodies, which a bare call never sends.
+            if s.demanded_object.is_some()
+                || !fallback_omits
+                    && (s.required
+                        || body_example.is_some()
+                        || s.example.is_some()
+                        || !(is_any_type(&s.type_ref) || ctx.resolves_to_any(&s.type_ref)))
             {
                 args.push((Some("request".to_string()), v));
             }
@@ -13687,7 +13691,30 @@ fn build_example_inner(
                         {
                             sized
                         } else {
-                            ctx.value(&f.type_ref, Slot::Named(&f.wire_name))
+                            let placeholder = ctx.value(&f.type_ref, Slot::Named(&f.wire_name));
+                            // A free-form property whose schema requires
+                            // properties passes them where Fern's placeholder
+                            // holds none (`unsatisfied-body-example-arguments`).
+                            match ep
+                                .field_demanded_objects
+                                .iter()
+                                .find(|(wire, _)| *wire == f.wire_name)
+                                .filter(|_| is_key_value_placeholder(&placeholder))
+                            {
+                                Some((_, object)) => match (
+                                    documentation,
+                                    example_from_json_as(object.clone(), !documentation),
+                                ) {
+                                    (true, Example::Dict(pairs)) => Example::ReferenceDict(
+                                        pairs
+                                            .into_iter()
+                                            .map(|(key, value)| (key, Example::Atom(value.flat())))
+                                            .collect(),
+                                    ),
+                                    (_, rendered) => rendered,
+                                },
+                                None => placeholder,
+                            }
                         }
                     });
                 let synthesized_items =
@@ -17383,6 +17410,8 @@ mod tests {
             body_schema_implicit_object: false,
             body_composition: crate::ir::BodyComposition::Plain,
             body_demands: Default::default(),
+            body_rejection: None,
+            field_demanded_objects: Vec::new(),
             body_response_same_ref: false,
             body_schema_is_success_response: false,
             response,

@@ -1792,7 +1792,14 @@
     `request=[PatchRelationItemZero()]`); or Fern's free-form
     `request={"key": "value"}` placeholder for a body it types free-form
     (get-a-room's closed message body whose `anyOf` requires `text` or
-    `attachment_ids`).
+    `attachment_ids`), or for a body property it types
+    free-form (VTEX's mapper registration `properties`, which requires
+    `allowsRemap` and declares it only under `items`); or the bare call for
+    a required body Fern types `Optional[Any]` (braintrust's proxy endpoints,
+    `{nullable: true}`), which sends no body; or a body whose `else` applies
+    to the call, which lacks a name its `if` requires, and whose required
+    names the call lacks (Fergus's job, `CreateNonDraftJob` unless
+    `isDraft`).
   crozier: >-
     The same call also passing the fields the schema demands: the first
     alternative's required fields where the call meets none, then the first
@@ -1806,8 +1813,13 @@
     alternative declares with another type (`value=["msc:g0"]`, a list where
     the second takes a string); and for a free-form body, an object of the
     body's required properties and its first alternative's, each valued by
-    its own valid example or its shape. Every other argument and line is
-    retained.
+    its own valid example or its shape, and for a free-form body property
+    the same, a required name it declares nowhere valued by itself; and for
+    a required `Optional[Any]` body, `request` passed Fern's
+    `{"key": "value"}` placeholder, beside the container path parameter
+    `list-path-parameter-example` passes in the same Markdown call; and the
+    `else`'s required names where the call lacks a name the `if` requires.
+    Every other argument and line is retained.
   reason: >-
     An example the API rejects is a defect under the defect rule: Fern's call
     sends `{}` to a body that must hold a property, or no body at all where

@@ -532,3 +532,202 @@ fn a_body_fern_leaves_untyped_still_passes_the_properties_its_schema_requires() 
         "{reference}"
     );
 }
+
+#[test]
+fn a_free_form_property_whose_schema_requires_names_passes_them() {
+    // VTEX's mapper registration: the body's `properties` property is an
+    // object requiring `allowsRemap`, which it declares only under `items`,
+    // so Fern types it free-form and passes its `{"key": "value"}`
+    // placeholder. crozier passes the required name, valued by itself as its
+    // schema leaves it unconstrained; a free-form sibling requiring nothing
+    // keeps the placeholder.
+    let paths = operation(
+        "/register",
+        "registerMapper",
+        "",
+        &raw_body("{type: object, required: [name, properties, extras], properties: {name: {type: string}, properties: {type: object, required: [allowsRemap], items: {type: object, properties: {allowsRemap: {type: boolean}}}}, extras: {type: object}}}"),
+    );
+    let (_dir, out) = generate_ok(&format!("{HEADER}paths:\n{paths}"));
+    let reference = read(&out, "reference.md");
+    assert_eq!(
+        call(&reference, "register_mapper"),
+        [
+            "name=\"name\",",
+            "properties={",
+            "\"allowsRemap\": \"allowsRemap\"",
+            "},",
+            "extras={",
+            "\"key\": \"value\"",
+            "},",
+        ],
+        "{reference}"
+    );
+    let client = read(&out, "src/acme/berths/client.py");
+    assert!(
+        client.contains("properties={\"allowsRemap\": \"allowsRemap\"},"),
+        "{client}"
+    );
+}
+
+#[test]
+fn an_object_no_value_satisfies_keeps_fern_s_value_and_is_recorded_unsatisfiable() {
+    // Palo Alto's `lifetime`: a `oneOf` of open objects requiring nothing,
+    // which every natural object matches twice; AssemblyAI's transcript body:
+    // the `allOf` of a closed part declaring only `audio_url` and a closed
+    // part requiring `speech_models`, which no object satisfies. Each keeps
+    // Fern's value — `audio_url="audio_url"` is not repaired to a URL, as no
+    // body holding it is valid — and the record names the proof, once per
+    // call for the body.
+    let paths = [
+        operation(
+            "/tunnels",
+            "createTunnel",
+            "",
+            &raw_body("{type: object, required: [lifetime], properties: {lifetime: {oneOf: [{type: object, properties: {seconds: {type: integer}}}, {type: object, properties: {minutes: {type: integer}}}]}}}"),
+        ),
+        operation(
+            "/transcripts",
+            "submit",
+            "",
+            &raw_body("{$ref: '#/components/schemas/Params'}"),
+        ),
+    ]
+    .concat();
+    let spec = format!(
+        "{HEADER}paths:\n{paths}components:\n  schemas:\n    Params:\n      type: object\n      additionalProperties: false\n      allOf:\n        - {{type: object, additionalProperties: false, required: [audio_url], properties: {{audio_url: {{type: string, format: url}}}}}}\n        - $ref: '#/components/schemas/Options'\n    Options:\n      type: object\n      additionalProperties: false\n      required: [speech_models]\n      properties:\n        speech_models: {{type: array, items: {{type: string}}}}\n        punctuate: {{type: boolean}}\n"
+    );
+    let dir = tempfile::tempdir().expect("tempdir");
+    let path = dir.path().join("api.yml");
+    std::fs::write(&path, &spec).unwrap();
+    let out = dir.path().join("out");
+    let records = dir.path().join("records");
+    std::fs::create_dir(&records).unwrap();
+    super::crozier()
+        .env("CROZIER_RECORD_EXAMPLE_VALUES", &records)
+        .args(["generate", "--spec"])
+        .arg(&path)
+        .arg("--output")
+        .arg(&out)
+        .args(["--package-name", "acme"])
+        .assert()
+        .success();
+    let reference = read(&out, "reference.md");
+    assert_eq!(
+        call(&reference, "create_tunnel"),
+        ["lifetime=CreateTunnelRequestLifetimeSeconds(),"],
+        "{reference}"
+    );
+    assert_eq!(
+        call(&reference, "submit"),
+        [
+            "speech_models=[",
+            "\"speech_models\"",
+            "],",
+            "audio_url=\"audio_url\","
+        ],
+        "{reference}"
+    );
+    let rows: Vec<Vec<String>> = std::fs::read_dir(&records)
+        .unwrap()
+        .flat_map(|entry| {
+            std::fs::read_to_string(entry.unwrap().path())
+                .unwrap()
+                .lines()
+                .map(|line| line.split('\t').map(str::to_owned).collect())
+                .collect::<Vec<_>>()
+        })
+        .filter(|row: &Vec<String>| row[0] == "reference.md")
+        .collect();
+    let summary: Vec<(&str, &str, &str)> = rows
+        .iter()
+        .map(|row| (row[2].as_str(), row[5].as_str(), row[7].as_str()))
+        .collect();
+    assert_eq!(
+        summary,
+        [
+            ("lifetime", "oneOf=2", "unsatisfiable-schema"),
+            ("request.speech_models", "allOf=2", "unsatisfiable-schema"),
+        ],
+        "{rows:?}"
+    );
+}
+
+#[test]
+fn a_required_untyped_nullable_body_is_passed_its_placeholder() {
+    // braintrust's proxy endpoints: a required body of schema
+    // `{nullable: true}`, which Fern types `Optional[Any]` and works with a
+    // bare call, so the SDK sends no body the server requires. crozier passes
+    // Fern's free-form placeholder; an optional body of the same schema stays
+    // out of its call.
+    let paths = [
+        operation(
+            "/proxy/auto",
+            "proxyAuto",
+            "",
+            "      requestBody:\n        required: true\n        content:\n          application/json:\n            schema: {nullable: true}\n",
+        ),
+        operation(
+            "/proxy/maybe",
+            "proxyMaybe",
+            "",
+            "      requestBody:\n        content:\n          application/json:\n            schema: {nullable: true}\n",
+        ),
+    ]
+    .concat();
+    let (_dir, out) = generate_ok(&format!("{HEADER}paths:\n{paths}"));
+    let reference = read(&out, "reference.md");
+    assert_eq!(
+        call(&reference, "proxy_auto"),
+        ["request={", "\"key\": \"value\"", "},"],
+        "{reference}"
+    );
+    assert!(
+        reference.contains("client.berths.proxy_maybe()"),
+        "{reference}"
+    );
+    let client = read(&out, "src/acme/berths/client.py");
+    assert!(client.contains("request={\"key\": \"value\"},"), "{client}");
+}
+
+#[test]
+fn a_body_whose_else_applies_passes_its_required_names() {
+    // Fergus's job: `if: {required: [isDraft]}`, `else` a component requiring
+    // `description`, `customerId` and `siteId`. The minimal call passes no
+    // `isDraft`, so the `else` applies and Fern's call, holding only the
+    // root's required names, fails it. crozier passes the `else`'s names too;
+    // a body whose `if` requires a name the call passes is left alone.
+    let paths = [
+        operation(
+            "/jobs",
+            "postJob",
+            "",
+            &raw_body("{type: object, required: [title], properties: {isDraft: {type: boolean}, title: {type: string}, description: {type: string}, siteId: {type: number}}, if: {required: [isDraft], properties: {isDraft: {enum: [true]}}}, else: {$ref: '#/components/schemas/NonDraft'}}"),
+        ),
+        operation(
+            "/drafts",
+            "postDraft",
+            "",
+            &raw_body("{type: object, required: [title], properties: {title: {type: string}, description: {type: string}}, if: {required: [title]}, else: {$ref: '#/components/schemas/NonDraft'}}"),
+        ),
+    ]
+    .concat();
+    let spec = format!(
+        "{HEADER}paths:\n{paths}components:\n  schemas:\n    NonDraft:\n      type: object\n      required: [title, description, siteId]\n      properties: {{title: {{type: string}}, description: {{type: string}}, siteId: {{type: number}}}}\n"
+    );
+    let (_dir, out) = generate_ok(&spec);
+    let reference = read(&out, "reference.md");
+    assert_eq!(
+        call(&reference, "post_job"),
+        [
+            "title=\"title\",",
+            "description=\"description\",",
+            "site_id=1.1,"
+        ],
+        "{reference}"
+    );
+    assert_eq!(
+        call(&reference, "post_draft"),
+        ["title=\"title\","],
+        "{reference}"
+    );
+}

@@ -1955,6 +1955,14 @@ pub struct Endpoint {
     /// What the body's schema demands of a worked call beyond its required
     /// properties (the `unsatisfied-body-example-arguments` departure).
     pub body_demands: crate::example_values::BodyDemands,
+    /// The keyword by which an inline or form body's schema rejects every
+    /// object ([`crate::example_values::ValueConstraints::object_rejection`]):
+    /// each of its worked arguments keeps Fern's value, recorded unsatisfiable.
+    pub body_rejection: Option<crate::example_values::Keyword>,
+    /// The object each free-form property of an inline body demands, by
+    /// wire name ([`demanded_field_object`]), passed where Fern writes its
+    /// `{"key": "value"}` placeholder.
+    pub field_demanded_objects: Vec<(String, serde_json::Value)>,
     /// Whether the JSON request body and success response point at the same schema.
     pub body_response_same_ref: bool,
     /// Whether request and success response reference the same schema regardless
@@ -5347,6 +5355,8 @@ fn build_endpoint(
     // The `request` argument's worked value must satisfy the body schema's
     // in-scope keywords: a `format: byte` or `uuid` string body.
     let mut body_demands = crate::example_values::BodyDemands::default();
+    let mut body_rejection = None;
+    let mut field_demanded_objects = Vec::new();
     if let (Some(body @ (RequestBody::Inline(_) | RequestBody::Form(_))), Some(rb)) =
         (request_body.as_ref(), op.request_body.as_ref())
     {
@@ -5375,6 +5385,12 @@ fn build_endpoint(
                 rb.required == Some(true),
             )
             .0;
+            body_rejection =
+                crate::example_values::ValueConstraints::of(schema, &doc.components.schemas)
+                    .and_then(|constraints| constraints.object_rejection());
+            if !form {
+                field_demanded_objects = field_demanded_objects_of(schema, &doc.components.schemas);
+            }
         }
     }
     if let (Some(RequestBody::Single(single)), Some(rb)) =
@@ -5390,6 +5406,11 @@ fn build_endpoint(
             single.admits_only_empty_object =
                 admits_only_empty_object_in(schema, Some(&doc.components.schemas));
             single.demanded_object = demanded_object(schema, &doc.components.schemas);
+            // A required body Fern types `Optional[Any]` demands a body:
+            // the worked call passes Fern's free-form placeholder.
+            if rb.required == Some(true) && required_nullable_unknown_body(schema) {
+                single.demanded_object = Some(serde_json::json!({"key": "value"}));
+            }
         }
     }
     let body_ok = matches!(http_method, "GET" | "HEAD")
@@ -5962,6 +5983,8 @@ fn build_endpoint(
             .is_some_and(|schema| schema.ty.is_none() && !schema.properties.is_empty()),
         body_composition: request_body_composition(doc, op),
         body_demands,
+        body_rejection,
+        field_demanded_objects,
         body_response_same_ref: body_response_same_ref(doc, op),
         body_schema_is_success_response: request_and_response_refs_match(op),
         response,
@@ -7013,6 +7036,78 @@ pub(crate) fn demanded_object(
     schemas: &IndexMap<String, Schema>,
 ) -> Option<serde_json::Value> {
     demanded_object_at(schema, schemas, 0)
+}
+
+/// The object a free-form property `schema` of an inline body demands, as
+/// [`demanded_object`] builds a body's, save that an object declaring no
+/// property at all may still require names: each is valued by its own name,
+/// which its schema leaves unconstrained (VTEX's mapper registration
+/// `properties` requires `allowsRemap`, declared only under its `items`).
+pub(crate) fn demanded_field_object(
+    schema: &Schema,
+    schemas: &IndexMap<String, Schema>,
+) -> Option<serde_json::Value> {
+    if let Some(object) = demanded_object_at(schema, schemas, 0) {
+        return Some(object);
+    }
+    let mut resolved = schema;
+    for _ in 0..8 {
+        match resolved.reference.as_deref() {
+            Some(reference) => resolved = resolve_pointer_component(schemas, reference)?,
+            None => break,
+        }
+    }
+    let undeclared = resolved.properties.is_empty()
+        && resolved.all_of.is_none()
+        && resolved.one_of.is_none()
+        && resolved.any_of.is_none()
+        && !resolved.required.is_empty()
+        && resolved
+            .ty
+            .as_ref()
+            .and_then(crate::openapi::TypeField::primary)
+            .is_none_or(|ty| ty == "object");
+    undeclared.then(|| {
+        serde_json::Value::Object(
+            resolved
+                .required
+                .iter()
+                .map(|name| (name.clone(), serde_json::Value::String(name.clone())))
+                .collect(),
+        )
+    })
+}
+
+/// [`demanded_field_object`] of each property of the inline body `schema`
+/// declares, by wire name, its `$ref` followed into `schemas`.
+pub(crate) fn field_demanded_objects_of(
+    schema: &Schema,
+    schemas: &IndexMap<String, Schema>,
+) -> Vec<(String, serde_json::Value)> {
+    let mut resolved = schema;
+    for _ in 0..8 {
+        match resolved
+            .reference
+            .as_deref()
+            .and_then(|reference| resolve_pointer_component(schemas, reference))
+        {
+            Some(target) => resolved = target,
+            None => break,
+        }
+    }
+    resolved
+        .properties
+        .iter()
+        // A property no object satisfies keeps Fern's placeholder, recorded
+        // unsatisfiable ([`crate::example_values::ValueConstraints::object_rejection`]).
+        .filter(|(_, property)| {
+            crate::example_values::ValueConstraints::of(property, schemas)
+                .is_none_or(|constraints| constraints.object_rejection().is_none())
+        })
+        .filter_map(|(name, property)| {
+            demanded_field_object(property, schemas).map(|object| (name.clone(), object))
+        })
+        .collect()
 }
 
 fn demanded_object_at(
@@ -24895,6 +24990,13 @@ fn is_null_component(schema: &Schema) -> bool {
 /// single-member enum `string_enum_values` already lowers it to, which is how
 /// `mosip-esignet`'s type-less `grant_type: {const: authorization_code}` becomes
 /// `PostTokenRequestGrantType` rather than `typing.Any`.
+/// Whether a required body's `schema` is typeless and nullable, which Fern
+/// types `Optional[Any]` and works with no `request` at all, so the SDK
+/// sends no body (braintrust's proxy endpoints, `{nullable: true}`).
+pub(crate) fn required_nullable_unknown_body(schema: &Schema) -> bool {
+    is_unknown(schema) && schema.nullable == Some(true)
+}
+
 fn is_unknown(schema: &Schema) -> bool {
     schema.reference.is_none()
         && schema.ty.as_ref().is_none_or(|ty| ty.primary().is_none())

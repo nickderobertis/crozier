@@ -1038,17 +1038,33 @@ tests/fixtures/audiobookshelf/expected	src/fern/authors/client.py	672	id	"id"	fo
 tests/fixtures/audiobookshelf/expected	src/fern/authors/client.py	673	request	"string"	format=uri	schema-rejected-placeholder-string-example	repaired
 tests/fixtures/audiobookshelf/expected	src/fern/authors/client.py	793	id	"id"	format=uuid	schema-rejected-name-example	repaired
 tests/fixtures/benchling-api-v2-alpha/expected	reference.md	344	bins	[AssemblySpecSharedBinsItem_Constant(id="id", name="name", residues="residues")]	minItems=2	schema-rejected-array-length-example	repaired
+tests/fixtures/benchling-api-v2-alpha/expected	reference.md	360	fragments[0]	AssemblySpecSharedFragmentsItem(end=1.1, id="id", orientation=AssemblyFragmentSharedOrientation.FORWARD, polymer=AssemblyPolymerReference_AaSequence(protein_id="proteinId"), start=1.1, bin_id="bin1")	allOf=2	-	unsatisfiable-schema
 tests/fixtures/benchling-api-v2-alpha/expected	reference.md	512	bins	[AssemblySpecSharedBinsItem_Constant(id="id", name="name", residues="residues")]	minItems=2	schema-rejected-array-length-example	repaired
+tests/fixtures/benchling-api-v2-alpha/expected	reference.md	528	fragments[0]	AssemblySpecSharedFragmentsItem(end=1.1, id="id", orientation=AssemblyFragmentSharedOrientation.FORWARD, polymer=AssemblyPolymerReference_AaSequence(protein_id="proteinId"), start=1.1, bin_id="bin1")	allOf=2	-	unsatisfiable-schema
+tests/fixtures/benchling-api-v2-alpha/expected	reference.md	2452	request.folder_id	"folderId"	allOf=2	-	unsatisfiable-schema
 tests/fixtures/benchling-api-v2-alpha/expected	src/fern/assemblies/client.py	153	bins	[AssemblySpecSharedBinsItem_Constant(id="id", name="name", residues="residues")]	minItems=2	schema-rejected-array-length-example	repaired
+tests/fixtures/benchling-api-v2-alpha/expected	src/fern/assemblies/client.py	167	fragments[0]	AssemblySpecSharedFragmentsItem(end=1.1, id="id", orientation=AssemblyFragmentSharedOrientation.FORWARD, polymer=AssemblyPolymerReference_AaSequence(protein_id="proteinId"), start=1.1, bin_id="bin1")	allOf=2	-	unsatisfiable-schema
 tests/fixtures/benchling-api-v2-alpha/expected	src/fern/assemblies/client.py	260	bins	[AssemblySpecSharedBinsItem_Constant(id="id", name="name", residues="residues")]	minItems=2	schema-rejected-array-length-example	repaired
+tests/fixtures/benchling-api-v2-alpha/expected	src/fern/assemblies/client.py	274	fragments[0]	AssemblySpecSharedFragmentsItem(end=1.1, id="id", orientation=AssemblyFragmentSharedOrientation.FORWARD, polymer=AssemblyPolymerReference_AaSequence(protein_id="proteinId"), start=1.1, bin_id="bin1")	allOf=2	-	unsatisfiable-schema
 tests/fixtures/benchling-api-v2-alpha/expected	src/fern/assemblies/client.py	444	bins	[AssemblySpecSharedBinsItem_Constant(id="id", name="name", residues="residues")]	minItems=2	schema-rejected-array-length-example	repaired
+tests/fixtures/benchling-api-v2-alpha/expected	src/fern/assemblies/client.py	458	fragments[0]	AssemblySpecSharedFragmentsItem(end=1.1, id="id", orientation=AssemblyFragmentSharedOrientation.FORWARD, polymer=AssemblyPolymerReference_AaSequence(protein_id="proteinId"), start=1.1, bin_id="bin1")	allOf=2	-	unsatisfiable-schema
 tests/fixtures/benchling-api-v2-alpha/expected	src/fern/assemblies/client.py	559	bins	[AssemblySpecSharedBinsItem_Constant(id="id", name="name", residues="residues")]	minItems=2	schema-rejected-array-length-example	repaired
+tests/fixtures/benchling-api-v2-alpha/expected	src/fern/assemblies/client.py	573	fragments[0]	AssemblySpecSharedFragmentsItem(end=1.1, id="id", orientation=AssemblyFragmentSharedOrientation.FORWARD, polymer=AssemblyPolymerReference_AaSequence(protein_id="proteinId"), start=1.1, bin_id="bin1")	allOf=2	-	unsatisfiable-schema
+tests/fixtures/benchling-api-v2-alpha/expected	src/fern/entries/client.py	260	request.folder_id	"folderId"	allOf=2	-	unsatisfiable-schema
+tests/fixtures/benchling-api-v2-alpha/expected	src/fern/entries/client.py	647	request.folder_id	"folderId"	allOf=2	-	unsatisfiable-schema
 tests/fixtures/benchling-api-v2-alpha/expected-literals	reference.md	344	bins	[AssemblySpecSharedBinsItem_Constant(id="id", name="name", residues="residues")]	minItems=2	schema-rejected-array-length-example	repaired
+tests/fixtures/benchling-api-v2-alpha/expected-literals	reference.md	360	fragments[0]	AssemblySpecSharedFragmentsItem(end=1.1, id="id", orientation="FORWARD", polymer=AssemblyPolymerReference_AaSequence(protein_id="proteinId"), start=1.1, bin_id="bin1")	allOf=2	-	unsatisfiable-schema
 tests/fixtures/benchling-api-v2-alpha/expected-literals	reference.md	512	bins	[AssemblySpecSharedBinsItem_Constant(id="id", name="name", residues="residues")]	minItems=2	schema-rejected-array-length-example	repaired
+tests/fixtures/benchling-api-v2-alpha/expected-literals	reference.md	528	fragments[0]	AssemblySpecSharedFragmentsItem(end=1.1, id="id", orientation="FORWARD", polymer=AssemblyPolymerReference_AaSequence(protein_id="proteinId"), start=1.1, bin_id="bin1")	allOf=2	-	unsatisfiable-schema
+tests/fixtures/benchling-api-v2-alpha/expected-literals	reference.md	2451	request.folder_id	"folderId"	allOf=2	-	unsatisfiable-schema
 tests/fixtures/benchling-api-v2-alpha/expected-literals	src/fern/assemblies/client.py	149	bins	[AssemblySpecSharedBinsItem_Constant(id="id", name="name", residues="residues")]	minItems=2	schema-rejected-array-length-example	repaired
+tests/fixtures/benchling-api-v2-alpha/expected-literals	src/fern/assemblies/client.py	163	fragments[0]	AssemblySpecSharedFragmentsItem(end=1.1, id="id", orientation="FORWARD", polymer=AssemblyPolymerReference_AaSequence(protein_id="proteinId"), start=1.1, bin_id="bin1")	allOf=2	-	unsatisfiable-schema
 tests/fixtures/benchling-api-v2-alpha/expected-literals	src/fern/assemblies/client.py	252	bins	[AssemblySpecSharedBinsItem_Constant(id="id", name="name", residues="residues")]	minItems=2	schema-rejected-array-length-example	repaired
+tests/fixtures/benchling-api-v2-alpha/expected-literals	src/fern/assemblies/client.py	266	fragments[0]	AssemblySpecSharedFragmentsItem(end=1.1, id="id", orientation="FORWARD", polymer=AssemblyPolymerReference_AaSequence(protein_id="proteinId"), start=1.1, bin_id="bin1")	allOf=2	-	unsatisfiable-schema
 tests/fixtures/benchling-api-v2-alpha/expected-literals	src/fern/assemblies/client.py	432	bins	[AssemblySpecSharedBinsItem_Constant(id="id", name="name", residues="residues")]	minItems=2	schema-rejected-array-length-example	repaired
+tests/fixtures/benchling-api-v2-alpha/expected-literals	src/fern/assemblies/client.py	446	fragments[0]	AssemblySpecSharedFragmentsItem(end=1.1, id="id", orientation="FORWARD", polymer=AssemblyPolymerReference_AaSequence(protein_id="proteinId"), start=1.1, bin_id="bin1")	allOf=2	-	unsatisfiable-schema
 tests/fixtures/benchling-api-v2-alpha/expected-literals	src/fern/assemblies/client.py	543	bins	[AssemblySpecSharedBinsItem_Constant(id="id", name="name", residues="residues")]	minItems=2	schema-rejected-array-length-example	repaired
+tests/fixtures/benchling-api-v2-alpha/expected-literals	src/fern/assemblies/client.py	557	fragments[0]	AssemblySpecSharedFragmentsItem(end=1.1, id="id", orientation="FORWARD", polymer=AssemblyPolymerReference_AaSequence(protein_id="proteinId"), start=1.1, bin_id="bin1")	allOf=2	-	unsatisfiable-schema
 tests/fixtures/billie-entry/expected	reference.md	332	id	"id"	format=uuid	schema-rejected-name-example	repaired
 tests/fixtures/billie-entry/expected	reference.md	391	id	"id"	format=uuid	schema-rejected-name-example	repaired
 tests/fixtures/billie-entry/expected	reference.md	482	id	"id"	format=uuid	schema-rejected-name-example	repaired
@@ -4568,6 +4584,12 @@ tests/fixtures/loonfs/expected	src/fern/inodes/client.py	1114	inode_id	"inode_id
 tests/fixtures/loonfs/expected-literals	reference.md	566	operations[0].inline_content	"inline_content"	format=byte	schema-rejected-name-example	repaired
 tests/fixtures/loonfs/expected-literals	reference.md	1893	inode_id	"inode_id"	pattern=^ino_[1-9][0-9]*$	schema-rejected-name-example	repaired
 tests/fixtures/loonfs/expected-literals	reference.md	2262	inode_id	"inode_id"	pattern=^ino_[1-9][0-9]*$	schema-rejected-name-example	repaired
+tests/fixtures/maif.local-otoroshi/expected	reference.md	7544	source	InQueryParam(name="a string value", type="a string value")	oneOf=3	-	unsatisfiable-schema
+tests/fixtures/maif.local-otoroshi/expected	reference.md	7714	source	InQueryParam(name="a string value", type="a string value")	oneOf=3	-	unsatisfiable-schema
+tests/fixtures/maif.local-otoroshi/expected	src/fern/jwt_verifiers/client.py	134	source	InQueryParam(name="a string value", type="a string value")	oneOf=3	-	unsatisfiable-schema
+tests/fixtures/maif.local-otoroshi/expected	src/fern/jwt_verifiers/client.py	270	source	InQueryParam(name="a string value", type="a string value")	oneOf=3	-	unsatisfiable-schema
+tests/fixtures/maif.local-otoroshi/expected	src/fern/jwt_verifiers/client.py	504	source	InQueryParam(name="a string value", type="a string value")	oneOf=3	-	unsatisfiable-schema
+tests/fixtures/maif.local-otoroshi/expected	src/fern/jwt_verifiers/client.py	656	source	InQueryParam(name="a string value", type="a string value")	oneOf=3	-	unsatisfiable-schema
 tests/fixtures/marimo-client-class-name/expected	reference.md	2098	cell_ids_to_output.key	[]	minItems=2	schema-rejected-array-length-example	repaired
 tests/fixtures/marimo-client-class-name/expected	src/fern/client.py	1409	cell_ids_to_output.key	[]	minItems=2	schema-rejected-array-length-example	repaired
 tests/fixtures/marimo-client-class-name/expected	src/fern/client.py	5191	cell_ids_to_output.key	[]	minItems=2	schema-rejected-array-length-example	repaired
@@ -4856,7 +4878,13 @@ tests/fixtures/opencodeui/expected	src/fern/client.py	1705	message_id	"messageID
 tests/fixtures/opencodeui/expected	src/fern/client.py	2501	message_id	"messageID"	pattern=^msg.*	schema-rejected-name-example	repaired
 tests/fixtures/opencodeui/expected	src/fern/client.py	6184	message_id	"messageID"	pattern=^msg.*	schema-rejected-name-example	repaired
 tests/fixtures/opencodeui/expected	src/fern/client.py	7106	message_id	"messageID"	pattern=^msg.*	schema-rejected-name-example	repaired
+tests/fixtures/openepcis-dpp-ready/expected	reference.md	207	request	DigitalProductPassportCompressed(digital_product_passport_id="https://id.gs1.org/01/09521002005004/21/BAT2024-001", unique_product_identifier="https://id.gs1.org/01/09521002005004/21/BAT2024-001", granularity=Granularity.MODEL, dpp_schema_version="EN 18223:2026", dpp_status="active", last_updated=datetime.datetime.fromisoformat("2026-06-08T15:30:00+00:00"), economic_operator_id="https://id.gs1.org/01/09521002005004/21/BAT2024-001")	oneOf=2	-	unsatisfiable-schema
+tests/fixtures/openepcis-dpp-ready/expected	reference.md	580	request	DigitalProductPassportCompressed(digital_product_passport_id="https://id.gs1.org/01/09521002005004/21/BAT2024-001", unique_product_identifier="https://id.gs1.org/01/09521002005004/21/BAT2024-001", granularity=Granularity.MODEL, dpp_schema_version="EN 18223:2026", dpp_status="active", last_updated=datetime.datetime.fromisoformat("2026-06-08T15:30:00+00:00"), economic_operator_id="https://id.gs1.org/01/09521002005004/21/BAT2024-001")	oneOf=2	-	unsatisfiable-schema
 tests/fixtures/openepcis-dpp-ready/expected	reference.md	676	dpp_api_endpoint	"dppApiEndpoint"	format=uri	schema-rejected-name-example	repaired
+tests/fixtures/openepcis-dpp-ready/expected	src/fern/life_cycle_api/client.py	162	request	DigitalProductPassportCompressed(digital_product_passport_id="https://id.gs1.org/01/09521002005004/21/BAT2024-001", unique_product_identifier="https://id.gs1.org/01/09521002005004/21/BAT2024-001", granularity=Granularity.MODEL, dpp_schema_version="EN 18223:2026", dpp_status="active", last_updated=datetime.datetime.fromisoformat("2026-06-08 15:30:00+00:00"), economic_operator_id="https://id.gs1.org/01/09521002005004/21/BAT2024-001")	oneOf=2	-	unsatisfiable-schema
+tests/fixtures/openepcis-dpp-ready/expected	src/fern/life_cycle_api/client.py	365	request	DigitalProductPassportCompressed(digital_product_passport_id="https://id.gs1.org/01/09521002005004/21/BAT2024-001", unique_product_identifier="https://id.gs1.org/01/09521002005004/21/BAT2024-001", granularity=Granularity.MODEL, dpp_schema_version="EN 18223:2026", dpp_status="active", last_updated=datetime.datetime.fromisoformat("2026-06-08 15:30:00+00:00"), economic_operator_id="https://id.gs1.org/01/09521002005004/21/BAT2024-001")	oneOf=2	-	unsatisfiable-schema
+tests/fixtures/openepcis-dpp-ready/expected	src/fern/life_cycle_api/client.py	545	request	DigitalProductPassportCompressed(digital_product_passport_id="https://id.gs1.org/01/09521002005004/21/BAT2024-001", unique_product_identifier="https://id.gs1.org/01/09521002005004/21/BAT2024-001", granularity=Granularity.MODEL, dpp_schema_version="EN 18223:2026", dpp_status="active", last_updated=datetime.datetime.fromisoformat("2026-06-08 15:30:00+00:00"), economic_operator_id="https://id.gs1.org/01/09521002005004/21/BAT2024-001")	oneOf=2	-	unsatisfiable-schema
+tests/fixtures/openepcis-dpp-ready/expected	src/fern/life_cycle_api/client.py	778	request	DigitalProductPassportCompressed(digital_product_passport_id="https://id.gs1.org/01/09521002005004/21/BAT2024-001", unique_product_identifier="https://id.gs1.org/01/09521002005004/21/BAT2024-001", granularity=Granularity.MODEL, dpp_schema_version="EN 18223:2026", dpp_status="active", last_updated=datetime.datetime.fromisoformat("2026-06-08 15:30:00+00:00"), economic_operator_id="https://id.gs1.org/01/09521002005004/21/BAT2024-001")	oneOf=2	-	unsatisfiable-schema
 tests/fixtures/openepcis-dpp-ready/expected	src/fern/registry_api/client.py	81	dpp_api_endpoint	"dppApiEndpoint"	format=uri	schema-rejected-name-example	repaired
 tests/fixtures/openepcis-dpp-ready/expected	src/fern/registry_api/client.py	167	dpp_api_endpoint	"dppApiEndpoint"	format=uri	schema-rejected-name-example	repaired
 tests/fixtures/openparser-ocr/expected	reference.md	852	parse_job_id	"parse_job_id"	pattern=^opj_[A-Za-z0-9_-]+$	schema-rejected-name-example	repaired
@@ -5407,6 +5435,21 @@ tests/fixtures/osparc-simcore-webserver/expected	src/fern/users/client.py	1772	e
 tests/fixtures/osparc-simcore-webserver/expected	src/fern/users/client.py	1819	email	"email"	format=email	schema-rejected-name-example	repaired
 tests/fixtures/osparc-simcore-webserver/expected	src/fern/users/client.py	1857	email	"email"	format=email	schema-rejected-name-example	repaired
 tests/fixtures/osparc-simcore-webserver/expected	src/fern/users/client.py	2051	email	"email"	format=email	schema-rejected-name-example	repaired
+tests/fixtures/otoroshi/expected	reference.md	10183	request[0]	OtoroshiAuthBasicAuthModuleConfig()	oneOf=5	-	unsatisfiable-schema
+tests/fixtures/otoroshi/expected	reference.md	10245	request[0]	OtoroshiAuthBasicAuthModuleConfig()	oneOf=5	-	unsatisfiable-schema
+tests/fixtures/otoroshi/expected	reference.md	10479	request	OtoroshiAuthBasicAuthModuleConfig()	oneOf=5	-	unsatisfiable-schema
+tests/fixtures/otoroshi/expected	reference.md	10608	request	OtoroshiAuthBasicAuthModuleConfig()	oneOf=5	-	unsatisfiable-schema
+tests/fixtures/otoroshi/expected	reference.md	10726	request	OtoroshiAuthBasicAuthModuleConfig()	oneOf=5	-	unsatisfiable-schema
+tests/fixtures/otoroshi/expected	src/fern/auth_modules/client.py	202	request[0]	OtoroshiAuthBasicAuthModuleConfig()	oneOf=5	-	unsatisfiable-schema
+tests/fixtures/otoroshi/expected	src/fern/auth_modules/client.py	238	request[0]	OtoroshiAuthBasicAuthModuleConfig()	oneOf=5	-	unsatisfiable-schema
+tests/fixtures/otoroshi/expected	src/fern/auth_modules/client.py	371	request	OtoroshiAuthBasicAuthModuleConfig()	oneOf=5	-	unsatisfiable-schema
+tests/fixtures/otoroshi/expected	src/fern/auth_modules/client.py	442	request	OtoroshiAuthBasicAuthModuleConfig()	oneOf=5	-	unsatisfiable-schema
+tests/fixtures/otoroshi/expected	src/fern/auth_modules/client.py	504	request	OtoroshiAuthBasicAuthModuleConfig()	oneOf=5	-	unsatisfiable-schema
+tests/fixtures/otoroshi/expected	src/fern/auth_modules/client.py	733	request[0]	OtoroshiAuthBasicAuthModuleConfig()	oneOf=5	-	unsatisfiable-schema
+tests/fixtures/otoroshi/expected	src/fern/auth_modules/client.py	777	request[0]	OtoroshiAuthBasicAuthModuleConfig()	oneOf=5	-	unsatisfiable-schema
+tests/fixtures/otoroshi/expected	src/fern/auth_modules/client.py	944	request	OtoroshiAuthBasicAuthModuleConfig()	oneOf=5	-	unsatisfiable-schema
+tests/fixtures/otoroshi/expected	src/fern/auth_modules/client.py	1031	request	OtoroshiAuthBasicAuthModuleConfig()	oneOf=5	-	unsatisfiable-schema
+tests/fixtures/otoroshi/expected	src/fern/auth_modules/client.py	1111	request	OtoroshiAuthBasicAuthModuleConfig()	oneOf=5	-	unsatisfiable-schema
 tests/fixtures/paloalto-remote-networks/expected	reference.md	39	id	"id"	format=uuid	schema-rejected-name-example	repaired
 tests/fixtures/paloalto-remote-networks/expected	reference.md	360	id	"id"	format=uuid	schema-rejected-name-example	repaired
 tests/fixtures/paloalto-remote-networks/expected	reference.md	512	id	"id"	format=uuid	schema-rejected-name-example	repaired
@@ -5414,6 +5457,8 @@ tests/fixtures/paloalto-remote-networks/expected	reference.md	834	id	"id"	format
 tests/fixtures/paloalto-remote-networks/expected	reference.md	1168	id	"id"	format=uuid	schema-rejected-name-example	repaired
 tests/fixtures/paloalto-remote-networks/expected	reference.md	1321	id	"id"	format=uuid	schema-rejected-name-example	repaired
 tests/fixtures/paloalto-remote-networks/expected	reference.md	1475	id	"id"	format=uuid	schema-rejected-name-example	repaired
+tests/fixtures/paloalto-remote-networks/expected	reference.md	1548	lifetime	LifetimeSeconds()	oneOf=4	-	unsatisfiable-schema
+tests/fixtures/paloalto-remote-networks/expected	reference.md	1630	lifetime	LifetimeSeconds()	oneOf=4	-	unsatisfiable-schema
 tests/fixtures/paloalto-remote-networks/expected	reference.md	1793	id	"id"	format=uuid	schema-rejected-name-example	repaired
 tests/fixtures/paloalto-remote-networks/expected	reference.md	1946	id	"id"	format=uuid	schema-rejected-name-example	repaired
 tests/fixtures/paloalto-remote-networks/expected	reference.md	2115	id	"id"	format=uuid	schema-rejected-name-example	repaired
@@ -5431,8 +5476,12 @@ tests/fixtures/paloalto-remote-networks/expected	src/fern/ike_crypto_profiles/cl
 tests/fixtures/paloalto-remote-networks/expected	src/fern/ike_gateway/client.py	57	id	"id"	format=uuid	schema-rejected-name-example	repaired
 tests/fixtures/paloalto-remote-networks/expected	src/fern/ike_gateway/client.py	150	id	"id"	format=uuid	schema-rejected-name-example	repaired
 tests/fixtures/paloalto-remote-networks/expected	src/fern/ip_sec_crypto_profiles/client.py	64	id	"id"	format=uuid	schema-rejected-name-example	repaired
+tests/fixtures/paloalto-remote-networks/expected	src/fern/ip_sec_crypto_profiles/client.py	120	lifetime	LifetimeSeconds()	oneOf=4	-	unsatisfiable-schema
+tests/fixtures/paloalto-remote-networks/expected	src/fern/ip_sec_crypto_profiles/client.py	186	lifetime	LifetimeSeconds()	oneOf=4	-	unsatisfiable-schema
 tests/fixtures/paloalto-remote-networks/expected	src/fern/ip_sec_crypto_profiles/client.py	271	id	"id"	format=uuid	schema-rejected-name-example	repaired
 tests/fixtures/paloalto-remote-networks/expected	src/fern/ip_sec_crypto_profiles/client.py	367	id	"id"	format=uuid	schema-rejected-name-example	repaired
+tests/fixtures/paloalto-remote-networks/expected	src/fern/ip_sec_crypto_profiles/client.py	431	lifetime	LifetimeSeconds()	oneOf=4	-	unsatisfiable-schema
+tests/fixtures/paloalto-remote-networks/expected	src/fern/ip_sec_crypto_profiles/client.py	505	lifetime	LifetimeSeconds()	oneOf=4	-	unsatisfiable-schema
 tests/fixtures/paloalto-remote-networks/expected	src/fern/ip_sec_crypto_profiles/client.py	606	id	"id"	format=uuid	schema-rejected-name-example	repaired
 tests/fixtures/paloalto-remote-networks/expected	src/fern/location_information/client.py	58	id	"id"	format=uuid	schema-rejected-name-example	repaired
 tests/fixtures/paloalto-remote-networks/expected	src/fern/location_information/client.py	164	id	"id"	format=uuid	schema-rejected-name-example	repaired
@@ -5468,9 +5517,18 @@ tests/fixtures/parcelis-api/expected-literals	src/fern/properties/client.py	787	
 tests/fixtures/parcelis-api/expected-literals	src/fern/properties/client.py	938	object_key	"objectKey"	pattern=^organizations\/\d+\/properties\/\d+\/images\/[a-f0-9-]+\.(jpg|png|webp|gif)$	schema-rejected-name-example	repaired
 tests/fixtures/parcelis-api/expected-literals	src/fern/tenants/client.py	106	object_key	"objectKey"	pattern=^organizations\/\d+\/tenants\/\d+\/images\/[a-f0-9-]+\.(jpg|png|webp|gif)$	schema-rejected-name-example	repaired
 tests/fixtures/parcelis-api/expected-literals	src/fern/tenants/client.py	245	object_key	"objectKey"	pattern=^organizations\/\d+\/tenants\/\d+\/images\/[a-f0-9-]+\.(jpg|png|webp|gif)$	schema-rejected-name-example	repaired
+tests/fixtures/portfoliooptimizer.io/expected	reference.md	2860	request	PostPortfolioAnalysisAlphaRequestRiskFreeRate(benchmark_returns=[0.002, 0.025, 0.018, -0.011, 0.014], portfolios=[PostPortfolioAnalysisAlphaRequestRiskFreeRatePortfoliosItem(portfolio_returns=[0.003, 0.026, 0.011, -0.01, 0.015])], risk_free_rate=0.01)	oneOf=2	-	unsatisfiable-schema
+tests/fixtures/portfoliooptimizer.io/expected	reference.md	2957	request	PostPortfolioAnalysisBetaRequestRiskFreeRate(benchmark_returns=[0.002, 0.025, 0.018, -0.011, 0.014], portfolios=[PostPortfolioAnalysisBetaRequestRiskFreeRatePortfoliosItem(portfolio_returns=[0.003, 0.026, 0.011, -0.01, 0.015])], risk_free_rate=0.01)	oneOf=2	-	unsatisfiable-schema
+tests/fixtures/portfoliooptimizer.io/expected	reference.md	5341	request	PostPortfolioAnalysisSharpeRatioProbabilisticMinimumTrackRecordLengthRequestBenchmarkValues(benchmark_values=[100, 101, 98, 85, 75, 65], portfolios=[PostPortfolioAnalysisSharpeRatioProbabilisticMinimumTrackRecordLengthRequestBenchmarkValuesPortfoliosItem(portfolio_values=[100, 95, 100, 90, 85, 70])], risk_free_rate=0)	oneOf=2	-	unsatisfiable-schema
 tests/fixtures/portfoliooptimizer.io/expected	reference.md	5471	assets_weights[1]	1.1	maximum=1	schema-rejected-number-example	repaired
 tests/fixtures/portfoliooptimizer.io/expected	reference.md	5472	assets_weights[2]	1.1	maximum=1	schema-rejected-number-example	repaired
 tests/fixtures/portfoliooptimizer.io/expected	reference.md	5473	assets_weights[3]	1.1	maximum=1	schema-rejected-number-example	repaired
+tests/fixtures/portfoliooptimizer.io/expected	src/fern/portfolio_analysis/client.py	150	request	PostPortfolioAnalysisAlphaRequestRiskFreeRate(benchmark_returns=[0.002, 0.025, 0.018, -0.011, 0.014], portfolios=[PostPortfolioAnalysisAlphaRequestRiskFreeRatePortfoliosItem(portfolio_returns=[0.003, 0.026, 0.011, -0.01, 0.015])], risk_free_rate=0.01)	oneOf=2	-	unsatisfiable-schema
+tests/fixtures/portfoliooptimizer.io/expected	src/fern/portfolio_analysis/client.py	198	request	PostPortfolioAnalysisBetaRequestRiskFreeRate(benchmark_returns=[0.002, 0.025, 0.018, -0.011, 0.014], portfolios=[PostPortfolioAnalysisBetaRequestRiskFreeRatePortfoliosItem(portfolio_returns=[0.003, 0.026, 0.011, -0.01, 0.015])], risk_free_rate=0.01)	oneOf=2	-	unsatisfiable-schema
+tests/fixtures/portfoliooptimizer.io/expected	src/fern/portfolio_analysis/client.py	1309	request	PostPortfolioAnalysisAlphaRequestRiskFreeRate(benchmark_returns=[0.002, 0.025, 0.018, -0.011, 0.014], portfolios=[PostPortfolioAnalysisAlphaRequestRiskFreeRatePortfoliosItem(portfolio_returns=[0.003, 0.026, 0.011, -0.01, 0.015])], risk_free_rate=0.01)	oneOf=2	-	unsatisfiable-schema
+tests/fixtures/portfoliooptimizer.io/expected	src/fern/portfolio_analysis/client.py	1365	request	PostPortfolioAnalysisBetaRequestRiskFreeRate(benchmark_returns=[0.002, 0.025, 0.018, -0.011, 0.014], portfolios=[PostPortfolioAnalysisBetaRequestRiskFreeRatePortfoliosItem(portfolio_returns=[0.003, 0.026, 0.011, -0.01, 0.015])], risk_free_rate=0.01)	oneOf=2	-	unsatisfiable-schema
+tests/fixtures/portfoliooptimizer.io/expected	src/fern/portfolio_analysis_sharpe_ratio/client.py	328	request	PostPortfolioAnalysisSharpeRatioProbabilisticMinimumTrackRecordLengthRequestBenchmarkValues(benchmark_values=[100.0, 101.0, 98.0, 85.0, 75.0, 65.0], portfolios=[PostPortfolioAnalysisSharpeRatioProbabilisticMinimumTrackRecordLengthRequestBenchmarkValuesPortfoliosItem(portfolio_values=[100.0, 95.0, 100.0, 90.0, 85.0, 70.0])], risk_free_rate=0.0)	oneOf=2	-	unsatisfiable-schema
+tests/fixtures/portfoliooptimizer.io/expected	src/fern/portfolio_analysis_sharpe_ratio/client.py	666	request	PostPortfolioAnalysisSharpeRatioProbabilisticMinimumTrackRecordLengthRequestBenchmarkValues(benchmark_values=[100.0, 101.0, 98.0, 85.0, 75.0, 65.0], portfolios=[PostPortfolioAnalysisSharpeRatioProbabilisticMinimumTrackRecordLengthRequestBenchmarkValuesPortfoliosItem(portfolio_values=[100.0, 95.0, 100.0, 90.0, 85.0, 70.0])], risk_free_rate=0.0)	oneOf=2	-	unsatisfiable-schema
 tests/fixtures/portfoliooptimizer.io/expected	src/fern/portfolio_construction/client.py	120	assets_weights[1]	1.1	maximum=1	schema-rejected-number-example	repaired
 tests/fixtures/portfoliooptimizer.io/expected	src/fern/portfolio_construction/client.py	355	assets_weights[1]	1.1	maximum=1	schema-rejected-number-example	repaired
 tests/fixtures/qredence-fleet-rlm/expected	README.md	95	session_id	"session_id"	format=uuid	schema-rejected-name-example	repaired
@@ -5599,6 +5657,9 @@ tests/fixtures/rapidata-identity/expected-literals	src/fern/platform/client.py	1
 tests/fixtures/rapidata-identity/expected-literals	src/fern/platform/client.py	263	customer	"customer"	format=uuid	schema-rejected-name-example	repaired
 tests/fixtures/rapidata-identity/expected-literals	src/fern/platform/client.py	312	customer	"customer"	format=uuid	schema-rejected-name-example	repaired
 tests/fixtures/raybot/expected	reference.md	881	sta.ip	"192.168.1.100/24"	format=ipv4	schema-rejected-declared-example	repaired
+tests/fixtures/raybot/expected	reference.md	1959	inputs	{"key": "value"}	oneOf=11	-	unsatisfiable-schema
+tests/fixtures/raybot/expected	src/fern/commands/client.py	177	inputs	{"key": "value"}	oneOf=11	-	unsatisfiable-schema
+tests/fixtures/raybot/expected	src/fern/commands/client.py	424	inputs	{"key": "value"}	oneOf=11	-	unsatisfiable-schema
 tests/fixtures/raybot/expected	src/fern/config/client.py	421	sta.ip	"192.168.1.100/24"	format=ipv4	schema-rejected-declared-example	repaired
 tests/fixtures/raybot/expected	src/fern/config/client.py	1104	sta.ip	"192.168.1.100/24"	format=ipv4	schema-rejected-declared-example	repaired
 tests/fixtures/redhat.com-catalog_inventory/expected	README.md	46	id	"id"	pattern=^\d+$	schema-rejected-name-example	repaired
@@ -5891,20 +5952,36 @@ tests/fixtures/registered-literals-apis-guru-openapi-directory-d8d536ea/expected
 tests/fixtures/registered-literals-apis-guru-openapi-directory-d8d536ea/expected	src/fern/pacer_api/client.py	1907	ssn_or_ein	"125689545669954655"	maxLength=9	schema-rejected-declared-example	repaired
 tests/fixtures/registered-literals-apis-guru-openapi-directory-d8d536ea/expected	src/fern/pacer_api/client.py	4578	ssn_or_ein	"125689545669954655"	maxLength=9	schema-rejected-declared-example	repaired
 tests/fixtures/registered-literals-apis-guru-openapi-directory-d8d536ea/expected-literals	reference.md	16070	ssn_or_ein	"125689545669954655"	maxLength=9	schema-rejected-declared-example	repaired
-tests/fixtures/registered-literals-atacan-assemblyai-b306bf44/expected	README.md	49	audio_url	"audio_url"	format=url	schema-rejected-name-example	repaired
-tests/fixtures/registered-literals-atacan-assemblyai-b306bf44/expected	README.md	86	audio_url	"audio_url"	format=url	schema-rejected-name-example	repaired
-tests/fixtures/registered-literals-atacan-assemblyai-b306bf44/expected	reference.md	225	audio_url	"audio_url"	format=url	schema-rejected-name-example	repaired
-tests/fixtures/registered-literals-atacan-assemblyai-b306bf44/expected	src/fern/transcripts/client.py	336	audio_url	"audio_url"	format=url	schema-rejected-name-example	repaired
-tests/fixtures/registered-literals-atacan-assemblyai-b306bf44/expected	src/fern/transcripts/client.py	963	audio_url	"audio_url"	format=url	schema-rejected-name-example	repaired
-tests/fixtures/registered-literals-atacan-assemblyai-b306bf44/expected-literals	reference.md	225	audio_url	"audio_url"	format=url	schema-rejected-name-example	repaired
-tests/fixtures/registered-literals-atacan-assemblyai-b306bf44/expected-literals	src/fern/transcripts/client.py	336	audio_url	"audio_url"	format=url	schema-rejected-name-example	repaired
-tests/fixtures/registered-literals-atacan-assemblyai-b306bf44/expected-literals	src/fern/transcripts/client.py	961	audio_url	"audio_url"	format=url	schema-rejected-name-example	repaired
+tests/fixtures/registered-literals-atacan-assemblyai-10ca68af/expected	README.md	46	request.audio_end_at	280	allOf=2	-	unsatisfiable-schema
+tests/fixtures/registered-literals-atacan-assemblyai-10ca68af/expected	README.md	136	request.audio_end_at	280	allOf=2	-	unsatisfiable-schema
+tests/fixtures/registered-literals-atacan-assemblyai-10ca68af/expected	reference.md	222	request.audio_end_at	280	allOf=2	-	unsatisfiable-schema
+tests/fixtures/registered-literals-atacan-assemblyai-10ca68af/expected	src/fern/transcripts/client.py	350	request.audio_end_at	280	allOf=2	-	unsatisfiable-schema
+tests/fixtures/registered-literals-atacan-assemblyai-10ca68af/expected	src/fern/transcripts/client.py	1039	request.audio_end_at	280	allOf=2	-	unsatisfiable-schema
+tests/fixtures/registered-literals-atacan-assemblyai-10ca68af/expected-literals	README.md	46	request.audio_end_at	280	allOf=2	-	unsatisfiable-schema
+tests/fixtures/registered-literals-atacan-assemblyai-10ca68af/expected-literals	README.md	136	request.audio_end_at	280	allOf=2	-	unsatisfiable-schema
+tests/fixtures/registered-literals-atacan-assemblyai-10ca68af/expected-literals	reference.md	222	request.audio_end_at	280	allOf=2	-	unsatisfiable-schema
+tests/fixtures/registered-literals-atacan-assemblyai-10ca68af/expected-literals	src/fern/transcripts/client.py	345	request.audio_end_at	280	allOf=2	-	unsatisfiable-schema
+tests/fixtures/registered-literals-atacan-assemblyai-10ca68af/expected-literals	src/fern/transcripts/client.py	1024	request.audio_end_at	280	allOf=2	-	unsatisfiable-schema
+tests/fixtures/registered-literals-atacan-assemblyai-b306bf44/expected	README.md	45	request.speech_models	["speech_models", "speech_models"]	allOf=2	-	unsatisfiable-schema
+tests/fixtures/registered-literals-atacan-assemblyai-b306bf44/expected	README.md	82	request.speech_models	["speech_models", "speech_models"]	allOf=2	-	unsatisfiable-schema
+tests/fixtures/registered-literals-atacan-assemblyai-b306bf44/expected	reference.md	221	request.speech_models	["speech_models", "speech_models"]	allOf=2	-	unsatisfiable-schema
+tests/fixtures/registered-literals-atacan-assemblyai-b306bf44/expected	src/fern/transcripts/client.py	336	request.audio_url	"audio_url"	allOf=2	-	unsatisfiable-schema
+tests/fixtures/registered-literals-atacan-assemblyai-b306bf44/expected	src/fern/transcripts/client.py	963	request.audio_url	"audio_url"	allOf=2	-	unsatisfiable-schema
+tests/fixtures/registered-literals-atacan-assemblyai-b306bf44/expected-literals	reference.md	221	request.speech_models	["speech_models", "speech_models"]	allOf=2	-	unsatisfiable-schema
+tests/fixtures/registered-literals-atacan-assemblyai-b306bf44/expected-literals	src/fern/transcripts/client.py	336	request.audio_url	"audio_url"	allOf=2	-	unsatisfiable-schema
+tests/fixtures/registered-literals-atacan-assemblyai-b306bf44/expected-literals	src/fern/transcripts/client.py	961	request.audio_url	"audio_url"	allOf=2	-	unsatisfiable-schema
 tests/fixtures/registered-literals-ballerina-platform-openapi-connectors-97a587f5/expected	reference.md	357	content_url	"content_url"	format=url	schema-rejected-name-example	repaired
 tests/fixtures/registered-literals-ballerina-platform-openapi-connectors-97a587f5/expected	src/fern/files/client.py	242	content_url	"content_url"	format=url	schema-rejected-name-example	repaired
 tests/fixtures/registered-literals-ballerina-platform-openapi-connectors-97a587f5/expected	src/fern/files/client.py	519	content_url	"content_url"	format=url	schema-rejected-name-example	repaired
 tests/fixtures/registered-literals-ballerina-platform-openapi-connectors-97a587f5/expected-literals	reference.md	356	content_url	"content_url"	format=url	schema-rejected-name-example	repaired
 tests/fixtures/registered-literals-ballerina-platform-openapi-connectors-97a587f5/expected-literals	src/fern/files/client.py	240	content_url	"content_url"	format=url	schema-rejected-name-example	repaired
 tests/fixtures/registered-literals-ballerina-platform-openapi-connectors-97a587f5/expected-literals	src/fern/files/client.py	515	content_url	"content_url"	format=url	schema-rejected-name-example	repaired
+tests/fixtures/registered-literals-blues-notehub-js-9c5b2b63/expected	reference.md	11486	alert_routes[0]	SlackWebHookNotification()	oneOf=3	-	unsatisfiable-schema
+tests/fixtures/registered-literals-blues-notehub-js-9c5b2b63/expected	src/fern/monitor/client.py	179	alert_routes[0]	SlackWebHookNotification()	oneOf=3	-	unsatisfiable-schema
+tests/fixtures/registered-literals-blues-notehub-js-9c5b2b63/expected	src/fern/monitor/client.py	598	alert_routes[0]	SlackWebHookNotification()	oneOf=3	-	unsatisfiable-schema
+tests/fixtures/registered-literals-blues-notehub-js-9c5b2b63/expected-literals	reference.md	11477	alert_routes[0]	SlackWebHookNotification()	oneOf=3	-	unsatisfiable-schema
+tests/fixtures/registered-literals-blues-notehub-js-9c5b2b63/expected-literals	src/fern/monitor/client.py	177	alert_routes[0]	SlackWebHookNotification()	oneOf=3	-	unsatisfiable-schema
+tests/fixtures/registered-literals-blues-notehub-js-9c5b2b63/expected-literals	src/fern/monitor/client.py	594	alert_routes[0]	SlackWebHookNotification()	oneOf=3	-	unsatisfiable-schema
 tests/fixtures/registered-literals-core-ncsrd-katana-7ddfc420/expected	reference.md	128	slice_id	"slice_id"	format=uuid	schema-rejected-name-example	repaired
 tests/fixtures/registered-literals-core-ncsrd-katana-7ddfc420/expected	reference.md	186	slice_id	"slice_id"	format=uuid	schema-rejected-name-example	repaired
 tests/fixtures/registered-literals-core-ncsrd-katana-7ddfc420/expected	reference.md	252	slice_id	"slice_id"	format=uuid	schema-rejected-name-example	repaired
@@ -6767,6 +6844,16 @@ tests/fixtures/registered-literals-ihulsbus-cookbook-0ac7df49/expected-literals	
 tests/fixtures/registered-literals-ihulsbus-cookbook-0ac7df49/expected-literals	src/fern/image/client.py	399	image_id	"ImageID"	format=uuid	schema-rejected-name-example	repaired
 tests/fixtures/registered-literals-ihulsbus-cookbook-0ac7df49/expected-literals	src/fern/image/client.py	437	image_id	"ImageID"	format=uuid	schema-rejected-name-example	repaired
 tests/fixtures/registered-literals-ihulsbus-cookbook-0ac7df49/expected-literals	src/fern/image/client.py	491	entity_id	"EntityID"	format=uuid	schema-rejected-name-example	repaired
+tests/fixtures/registered-literals-jentic-jentic-public-apis-2011299d/expected	README.md	46	request.audio_end_at	280	allOf=2	-	unsatisfiable-schema
+tests/fixtures/registered-literals-jentic-jentic-public-apis-2011299d/expected	README.md	132	request.audio_end_at	280	allOf=2	-	unsatisfiable-schema
+tests/fixtures/registered-literals-jentic-jentic-public-apis-2011299d/expected	reference.md	231	request.audio_end_at	280	allOf=2	-	unsatisfiable-schema
+tests/fixtures/registered-literals-jentic-jentic-public-apis-2011299d/expected	src/fern/transcripts/client.py	372	request.audio_end_at	280	allOf=2	-	unsatisfiable-schema
+tests/fixtures/registered-literals-jentic-jentic-public-apis-2011299d/expected	src/fern/transcripts/client.py	1080	request.audio_end_at	280	allOf=2	-	unsatisfiable-schema
+tests/fixtures/registered-literals-jentic-jentic-public-apis-2011299d/expected-literals	README.md	46	request.audio_end_at	280	allOf=2	-	unsatisfiable-schema
+tests/fixtures/registered-literals-jentic-jentic-public-apis-2011299d/expected-literals	README.md	132	request.audio_end_at	280	allOf=2	-	unsatisfiable-schema
+tests/fixtures/registered-literals-jentic-jentic-public-apis-2011299d/expected-literals	reference.md	231	request.audio_end_at	280	allOf=2	-	unsatisfiable-schema
+tests/fixtures/registered-literals-jentic-jentic-public-apis-2011299d/expected-literals	src/fern/transcripts/client.py	369	request.audio_end_at	280	allOf=2	-	unsatisfiable-schema
+tests/fixtures/registered-literals-jentic-jentic-public-apis-2011299d/expected-literals	src/fern/transcripts/client.py	1069	request.audio_end_at	280	allOf=2	-	unsatisfiable-schema
 tests/fixtures/registered-literals-jhuapl-dtnma-dtnma-tools-de4dc81f/expected	reference.md	167	agent_eid	"agentEid"	pattern=^[a-zA-Z][a-zA-Z0-9+-]*:[\x21-\x7E]+[\x21-\x2D\x2F-\x7E]$	schema-rejected-name-example	repaired
 tests/fixtures/registered-literals-jhuapl-dtnma-dtnma-tools-de4dc81f/expected	reference.md	225	agent_eid	"agentEid"	pattern=^[a-zA-Z][a-zA-Z0-9+-]*:[\x21-\x7E]+[\x21-\x2D\x2F-\x7E]$	schema-rejected-name-example	repaired
 tests/fixtures/registered-literals-jhuapl-dtnma-dtnma-tools-de4dc81f/expected	reference.md	291	agent_eid	"agentEid"	pattern=^[a-zA-Z][a-zA-Z0-9+-]*:[\x21-\x7E]+[\x21-\x2D\x2F-\x7E]$	schema-rejected-name-example	repaired
@@ -8136,6 +8223,12 @@ tests/fixtures/registered-literals-truefoundry-trueforge-e259dee6/expected-liter
 tests/fixtures/registered-literals-truefoundry-trueforge-e259dee6/expected-literals	reference.md	4897	manifest.url	"url"	format=uri	schema-rejected-name-example	repaired
 tests/fixtures/registered-literals-truefoundry-trueforge-e259dee6/expected-literals	reference.md	5626	manifest.url	"url"	pattern=^https:\/\/(github\.com\/[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+|gitlab\.com\/[A-Za-z0-9._-]+(?:\/[A-Za-z0-9._-]+)+)(\/|\.git)?$	schema-rejected-name-example	repaired
 tests/fixtures/registered-literals-truefoundry-trueforge-e259dee6/expected-literals	reference.md	5703	manifest.url	"url"	pattern=^https:\/\/(github\.com\/[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+|gitlab\.com\/[A-Za-z0-9._-]+(?:\/[A-Za-z0-9._-]+)+)(\/|\.git)?$	schema-rejected-name-example	repaired
+tests/fixtures/registered-literals-tryagi-assemblyai-215ec23d/expected	reference.md	240	request.audio_end_at	280	allOf=2	-	unsatisfiable-schema
+tests/fixtures/registered-literals-tryagi-assemblyai-215ec23d/expected	src/fern/transcripts/client.py	385	request.audio_end_at	280	allOf=2	-	unsatisfiable-schema
+tests/fixtures/registered-literals-tryagi-assemblyai-215ec23d/expected	src/fern/transcripts/client.py	1105	request.audio_end_at	280	allOf=2	-	unsatisfiable-schema
+tests/fixtures/registered-literals-tryagi-assemblyai-215ec23d/expected-literals	reference.md	240	request.audio_end_at	280	allOf=2	-	unsatisfiable-schema
+tests/fixtures/registered-literals-tryagi-assemblyai-215ec23d/expected-literals	src/fern/transcripts/client.py	382	request.audio_end_at	280	allOf=2	-	unsatisfiable-schema
+tests/fixtures/registered-literals-tryagi-assemblyai-215ec23d/expected-literals	src/fern/transcripts/client.py	1094	request.audio_end_at	280	allOf=2	-	unsatisfiable-schema
 tests/fixtures/registered-literals-webr0m-teldrive-nodejs-bb74a9e2/expected	README.md	46	file_id	"fileId"	format=uuid	schema-rejected-name-example	repaired
 tests/fixtures/registered-literals-webr0m-teldrive-nodejs-bb74a9e2/expected	README.md	80	file_id	"fileId"	format=uuid	schema-rejected-name-example	repaired
 tests/fixtures/registered-literals-webr0m-teldrive-nodejs-bb74a9e2/expected	reference.md	26	file_id	"fileId"	format=uuid	schema-rejected-name-example	repaired
@@ -9433,6 +9526,8 @@ tests/fixtures/vocode-core/expected-literals	src/fern/webhooks/client.py	57	id	"
 tests/fixtures/vocode-core/expected-literals	src/fern/webhooks/client.py	183	id	"id"	format=uuid	schema-rejected-name-example	repaired
 tests/fixtures/vocode-core/expected-literals	src/fern/webhooks/client.py	234	id	"id"	format=uuid	schema-rejected-name-example	repaired
 tests/fixtures/vocode-core/expected-literals	src/fern/webhooks/client.py	384	id	"id"	format=uuid	schema-rejected-name-example	repaired
+tests/fixtures/webflow-v2/expected	src/fern/collections/items/client.py	1513	request	ItemIDs(item_ids=["643fd856d66b6528195ee2ca", "643fd856d66b6528195ee2cb", "643fd856d66b6528195ee2cc"])	oneOf=2	-	unsatisfiable-schema
+tests/fixtures/webflow-v2/expected	src/fern/collections/items/client.py	3117	request	ItemIDs(item_ids=["643fd856d66b6528195ee2ca", "643fd856d66b6528195ee2cb", "643fd856d66b6528195ee2cc"])	oneOf=2	-	unsatisfiable-schema
 tests/fixtures/worldcoin-signup-sequencer/expected	README.md	46	commitment	"commitment"	pattern=^(0x)?[a-fA-F0-9]{1,64}$	schema-rejected-name-example	repaired
 tests/fixtures/worldcoin-signup-sequencer/expected	README.md	80	commitment	"commitment"	pattern=^(0x)?[a-fA-F0-9]{1,64}$	schema-rejected-name-example	repaired
 tests/fixtures/worldcoin-signup-sequencer/expected	reference.md	43	commitment	"commitment"	pattern=^(0x)?[a-fA-F0-9]{1,64}$	schema-rejected-name-example	repaired
