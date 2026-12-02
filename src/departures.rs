@@ -1183,6 +1183,10 @@ fn example_call_arguments(call: &str) -> Option<(&str, Vec<&str>)> {
 
 /// Canonicalize eligible example calls, removing only actual required-file
 /// placeholders on the corrected side. Everything outside the calls is exact.
+/// The mark [`multipart_example_lines`] opens a compacted worked call with, so
+/// the calls can be compared apart from the module's other lines.
+const CALL_MARK: char = '\u{0}';
+
 fn multipart_example_lines<'a>(
     lines: &'a [&'a str],
     raw_rel: &str,
@@ -1273,7 +1277,7 @@ fn multipart_example_lines<'a>(
                             }
                         })
                         .collect();
-                    kept.push(format!("{prefix}({})", args.join(",")));
+                    kept.push(format!("{CALL_MARK}{prefix}({})", args.join(",")));
                     index = end + 1;
                     break;
                 }
@@ -1336,15 +1340,123 @@ fn multipart_object_required_file_example(pair: &Pair<'_>) -> Result<Option<Regi
     // A kept declared example beside the file (a text part's own example, the
     // `declared-example-over-placeholder` departure) is the one other difference
     // the call may carry.
-    let same_call = reference.len() == corrected.len()
-        && reference.iter().zip(&corrected).all(|(fern, crozier)| {
-            fern == crozier
-                || declared_values::declared_example_over_placeholder(pair, fern, crozier)
-                || kept_call_argument(pair, fern, crozier)
-        });
-    Ok((removed && same_call)
-        .then(|| differing_window(pair.fern, pair.crozier))
+    let same = |fern: &String, crozier: &String| {
+        let (fern, crozier) = (
+            fern.trim_start_matches(CALL_MARK),
+            crozier.trim_start_matches(CALL_MARK),
+        );
+        fern == crozier
+            || declared_values::declared_example_over_placeholder(pair, fern, crozier)
+            || kept_call_argument(pair, fern, crozier)
+    };
+    let same_module = reference.len() == corrected.len()
+        && reference.iter().zip(&corrected).all(|(f, c)| same(f, c));
+    if !removed {
+        return Ok(None);
+    }
+    if same_module {
+        return Ok(file_argument_run(pair.fern, pair.crozier)
+            .or_else(|| differing_window(pair.fern, pair.crozier)));
+    }
+    // Beside another difference in the module (a renamed method), the worked
+    // calls alone must agree, and only the call's own lines are claimed.
+    let calls = |lines: &[String]| -> Vec<String> {
+        lines
+            .iter()
+            .filter(|line| line.starts_with(CALL_MARK))
+            .cloned()
+            .collect()
+    };
+    let (fern_calls, crozier_calls) = (calls(&reference), calls(&corrected));
+    let same_calls = fern_calls.len() == crozier_calls.len()
+        && fern_calls
+            .iter()
+            .zip(&crozier_calls)
+            .all(|(f, c)| same(f, c));
+    Ok(same_calls
+        .then(|| file_argument_run(pair.fern, pair.crozier))
         .flatten())
+}
+
+/// The first run of lines the alignment leaves unpaired whose crozier side is
+/// Fern's worked call plus a `<file>="example_<wire>"` argument, and nothing
+/// else: the one region the departure claims, so another difference in the
+/// same file (a renamed method's lines) stays a difference of its own.
+fn file_argument_run(fern: &[&str], crozier: &[&str]) -> Option<Region> {
+    let file_argument = |argument: &str| {
+        argument.split_once('=').is_some_and(|(name, value)| {
+            let value = value
+                .strip_prefix('[')
+                .and_then(|value| value.strip_suffix(']'))
+                .unwrap_or(value);
+            python_identifier(name)
+                && value.starts_with("\"example_")
+                && value.ends_with('"')
+                && !value[1..value.len() - 1].contains('"')
+        })
+    };
+    let ops = crate::parity::align_lines(fern, crozier);
+    let mut index = 0;
+    let mut next_fern = 0;
+    while index < ops.len() {
+        if let crate::parity::Op::Equal(i, _) = ops[index] {
+            next_fern = i + 1;
+            index += 1;
+            continue;
+        }
+        let (mut removed, mut added) = (Vec::new(), Vec::new());
+        while let Some(op) = ops.get(index) {
+            match *op {
+                crate::parity::Op::Delete(i) => removed.push(i),
+                crate::parity::Op::Insert(j) => added.push(j),
+                crate::parity::Op::Equal(..) => break,
+            }
+            index += 1;
+        }
+        let Some(&crozier_start) = added.first() else {
+            continue;
+        };
+        // Only crozier's argument lines: the call breaks across lines on both
+        // sides and crozier's passes the file too.
+        let Some(&fern_start) = removed.first() else {
+            if added.iter().all(|&j| {
+                let line = compact_python(&crozier[j..=j]);
+                file_argument(line.strip_suffix(',').unwrap_or(&line))
+            }) {
+                return Some(Region {
+                    fern: next_fern..next_fern,
+                    crozier: crozier_start..added[added.len() - 1] + 1,
+                });
+            }
+            continue;
+        };
+        let fern_range = fern_start..removed[removed.len() - 1] + 1;
+        let crozier_range = crozier_start..added[added.len() - 1] + 1;
+        let fern_call = compact_python(&fern[fern_range.clone()]);
+        let crozier_call = compact_python(&crozier[crozier_range.clone()]);
+        let (Some((fern_head, fern_args)), Some((head, args))) = (
+            example_call_arguments(&fern_call),
+            example_call_arguments(&crozier_call),
+        ) else {
+            continue;
+        };
+        let present = |args: &[&str]| -> Vec<String> {
+            args.iter()
+                .filter(|argument| !argument.is_empty() && !file_argument(argument))
+                .map(|argument| (*argument).to_string())
+                .collect()
+        };
+        if fern_head == head
+            && args.iter().any(|argument| file_argument(argument))
+            && present(&fern_args) == present(&args)
+        {
+            return Some(Region {
+                fern: fern_range,
+                crozier: crozier_range,
+            });
+        }
+    }
+    None
 }
 
 /// Permit only the default string-to-bytes example correction for a method
@@ -12547,6 +12659,40 @@ mod tests {
             "            slug=\"s\",\n            bundle=\"example_bundle\",\n",
         );
         assert!(region_of(rule, "src/acme/client.py", fern, &single, &context).is_none());
+    }
+
+    #[test]
+    fn a_required_file_argument_is_claimed_beside_another_difference_in_the_module() {
+        let raw = "    def upload(\n        self,\n    ):\n        files={\n            \"file\": file,\n        }\n";
+        let context = Context::from_sources([], [("src/acme/raw_client.py", raw)]);
+        let module = |other: &str, call: &str| {
+            format!(
+                "    def {other}(self) -> None:\n        pass\n\n    def upload(\n        self,\n        *,\n        file: core.File,\n    ) -> None:\n        \"\"\"\n        Examples\n        --------\n        {call}\n        \"\"\"\n"
+            )
+        };
+        let fern = module("get_v2dummy_tool", "client.upload()");
+        let crozier = module(
+            "get_v2_dummy__tool",
+            "client.upload(\n            file=\"example_file\",\n        )",
+        );
+        let rule: RegionRule = multipart_object_required_file_example;
+        let fern_lines: Vec<&str> = fern.split('\n').collect();
+        let crozier_lines: Vec<&str> = crozier.split('\n').collect();
+        let region = region_of(rule, "src/acme/client.py", &fern, &crozier, &context)
+            .expect("the file argument is claimed");
+        // Only the call, not the renamed method's line above it.
+        assert_eq!(
+            &fern_lines[region.fern.clone()],
+            &["        client.upload()"]
+        );
+        assert_eq!(
+            &crozier_lines[region.crozier.clone()],
+            &[
+                "        client.upload(",
+                "            file=\"example_file\",",
+                "        )"
+            ]
+        );
     }
 
     /// The rejected-example rules through the comparison engine: a client
