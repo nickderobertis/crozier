@@ -16991,10 +16991,17 @@ impl Builder<'_> {
             .iter()
             .flatten()
             .any(flattens_on_nullable_annotation);
+        // The discriminant a union strips from this model is no overlap: The
+        // Blue Alliance's `InsightV2_Clubs` is `allOf: [$ref InsightV2_Base, $ref
+        // InsightV2_Clubs_Extras]`, both declaring the `InsightV2` union's
+        // `category`, and the certified pair's `InsightV2Clubs` extends both.
+        let stripped = self.strip_discriminant.get(name).cloned();
+        let shared = |field: &String| stripped.as_ref() != Some(field);
         let mut parent_properties = std::collections::HashSet::new();
         let overlapping_parents = base_refs.iter().any(|(_, base)| {
             base.properties
                 .keys()
+                .filter(|field| shared(field))
                 .any(|field| !parent_properties.insert(field))
         });
         // Which bases share a property with another: only those are inlined
@@ -17008,6 +17015,7 @@ impl Builder<'_> {
                         && base
                             .properties
                             .keys()
+                            .filter(|field| shared(field))
                             .any(|field| sibling.properties.contains_key(field))
                 })
             })
