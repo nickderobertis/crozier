@@ -392,6 +392,32 @@ fn a_variant_named_as_its_sibling_enum_property_is_the_colliding_class_departure
     assert_ne!(code, 0);
 }
 
+/// ChirpStack's `EAPTLSConfig` flattens its discriminator base, a sibling
+/// model and a last member restating the tag: the certified pair writes the
+/// required fields first, then the sibling's, and the tag at its last
+/// declaration, typed as the base declares it.
+#[test]
+fn a_restated_base_discriminant_sits_at_its_last_declaration() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let out = generate(dir.path(), INSIGHTS, "python-enums");
+    let config = read(&out, "src/fern/types/eap_tls_config.py");
+    let order: Vec<&str> = config
+        .lines()
+        .filter_map(|line| {
+            line.strip_prefix("    ")?
+                .split_once(':')
+                .map(|(name, _)| name)
+        })
+        .filter(|name| *name != "else" && name.chars().all(|c| c == '_' || c.is_ascii_lowercase()))
+        .collect();
+    assert_eq!(
+        order,
+        ["ca", "identity", "anonymous_identity", "config_type"],
+        "{config}"
+    );
+    assert_has(&config, "typing.Optional[AuthMethodTypes]");
+}
+
 /// Remove every line of the reference file `rel` that contains `needle`.
 fn drop_lines(reference: &Path, rel: &str, needle: &str) {
     let text = read(reference, rel);

@@ -17348,7 +17348,33 @@ impl Builder<'_> {
                 }
                 inlined_by_base
             };
+            // The tag a discriminator base declares, which a later inlined
+            // parent restating it moves to that parent's place, its first
+            // declaration kept: ChirpStack's `EAPTLSConfig` is `allOf: [$ref
+            // ConfigurationBase, $ref EAPAuthentication, $ref
+            // EAPTLSConfig_allOf]`, the first and last declaring `configType`,
+            // and the certified pair's flat model writes `config_type` last.
+            let base_tags: Vec<&str> = raw_bases
+                .iter()
+                .filter_map(|base| base.discriminator.as_ref())
+                .map(|discriminator| discriminator.property_name.as_str())
+                .collect();
             for mut inherited in inlined_by_base {
+                let mut moved = Vec::new();
+                for (index, field) in inherited.iter().enumerate() {
+                    if !base_tags.contains(&field.wire_name.as_str()) {
+                        continue;
+                    }
+                    if let Some(at) = fields.iter().position(|existing| {
+                        existing.wire_name == field.wire_name
+                            && existing.inherited_from_flattened_parent
+                    }) {
+                        moved.push((index, fields.remove(at)));
+                    }
+                }
+                for (index, existing) in moved {
+                    inherited[index] = existing;
+                }
                 inherited.retain(|field| {
                     if let Some(existing) = fields
                         .iter_mut()
