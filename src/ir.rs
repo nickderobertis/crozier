@@ -2529,12 +2529,22 @@ pub struct DeclaredDiscriminant {
     /// removed. The model writes the tag first, but Fern's worked example writes
     /// it back in this position.
     pub index: usize,
-    /// How the Markdown writers treat the tag. Only a union whose
-    /// mapping names a target no component answers leaves an optional tag out:
-    /// ingef/conquery's `Query_ConceptQuery` declares an optional `type`, which
-    /// its docstring example passes and Fern's `reference.md` example leaves
-    /// out. Every other union's examples pass it, as they always have.
+    /// How the worked examples treat the tag. A tag the variant requires is
+    /// passed back everywhere (the Open Integration Hub's auth clients); an
+    /// optional one the Markdown writers leave out while the docstring writer
+    /// appends it after every other argument: ingef/conquery's
+    /// `Query_ConceptQuery`, and the certified pair's Mistral
+    /// `…_Assistant(role=…)` and idun `…_BanList(banned_words=…, config_id=…)`.
     pub documentation: DiscriminantDocumentation,
+    /// Whether the docstring writer passes an optional tag typed by its one
+    /// value (no enum of its own) back, as the string the example gives it:
+    /// only where the variant inherits the tag property from a referenced base
+    /// and declares no default. ctrlX's `LoadTask` (`allOf: [$ref Task, $ref
+    /// LoadTask_allOf]`, `Task` declaring `action`) is worked
+    /// `CreateTaskRequest_LoadAsync(action="load_async")` in the certified
+    /// pair's docstring, where Sonic's `TrackPreviewedEvent`, declaring its own
+    /// `type`, is a bare `AnalyticsEvent_TrackPreviewed()`.
+    pub literal_tag_passed: bool,
 }
 
 /// Whether a variant flattens its Python fields or exposes a payload constructor.
@@ -6034,6 +6044,13 @@ fn parameter_example(doc: &OpenApi, parameter: &crate::openapi::Parameter) -> Op
     {
         return None;
     }
+    // So is a scalar an array schema declares as its own example: Better
+    // Stack's optional `customField` (`{type: array, items: string, example:
+    // environment:production}`) is left out of the certified pair's call.
+    if schema.and_then(|schema| schema.ty.as_ref()?.primary()) == Some("array") && !value.is_array()
+    {
+        return None;
+    }
     if schema.and_then(|schema| schema.ty.as_ref()?.primary()) == Some("number") {
         return example_literal(value).map(|literal| {
             if literal.parse::<i64>().is_ok() {
@@ -6071,22 +6088,36 @@ fn fern_imports_no_endpoint_example(doc: &OpenApi, op: &Operation) -> bool {
     // reads it as a download whatever JSON alternative it offers, and imports no
     // example from that alternative
     // (`docs/fern-measurements/handed-off/bodies-media/success-media-binary-before-json/`).
-    let unsupported_response = success_response_entry(op).is_some_and(|response| {
-        response.content.values().any(|body| {
-            body.schema
-                .as_ref()
-                .is_some_and(|schema| is_binary_string(doc, schema))
-        }) || !response.content.is_empty()
-            && !response.content.iter().any(|(media, body)| {
-                media == "*/*"
-                    || media == "text/event-stream"
-                        && !body
-                            .schema
-                            .as_ref()
-                            .is_some_and(|schema| is_binary_string(doc, schema))
-                    || is_json_like_media_type(media)
+    // A success body that is only vendor media types declaring no schema is no
+    // body to Fern (the method returns `None`), so it declines nothing: Modal's
+    // `step_v1steps_post` (`application/vnd.modal-computer-use.step;v=1: {}`)
+    // is worked with the importer's one `ComputerAction_Click()` item.
+    let schemaless_vendor_response = success_response_entry(op).is_some_and(|response| {
+        !response.content.is_empty()
+            && response.content.iter().all(|(media, body)| {
+                body.schema.is_none()
+                    && !is_text_response_media(media)
+                    && !is_download_media_type(media)
+                    && media != "*/*"
             })
     });
+    let unsupported_response = !schemaless_vendor_response
+        && success_response_entry(op).is_some_and(|response| {
+            response.content.values().any(|body| {
+                body.schema
+                    .as_ref()
+                    .is_some_and(|schema| is_binary_string(doc, schema))
+            }) || !response.content.is_empty()
+                && !response.content.iter().any(|(media, body)| {
+                    media == "*/*"
+                        || media == "text/event-stream"
+                            && !body
+                                .schema
+                                .as_ref()
+                                .is_some_and(|schema| is_binary_string(doc, schema))
+                        || is_json_like_media_type(media)
+                })
+        });
     // A success body naming a component the document never declares has no
     // example to build: Fern logs *Failed to generate required response example*
     // for each of Spendesk's four operations answering `$ref: ApiResponse`.
@@ -15093,26 +15124,30 @@ fn member_declared_discriminant(
     schema: &Schema,
     discriminant: &str,
     schemas: &IndexMap<String, Schema>,
-    context: DiscriminantContext,
 ) -> Option<DeclaredDiscriminant> {
     let index = member_discriminant_index(schema, discriminant, schemas)?;
-    let documentation = match context {
-        DiscriminantContext::StandardUnion => DiscriminantDocumentation::Include,
-        DiscriminantContext::RecoveredMapping => {
-            if all_properties_of(schemas, schema, 0)
-                .required
-                .iter()
-                .any(|name| name == discriminant)
-            {
-                DiscriminantDocumentation::Include
-            } else {
-                DiscriminantDocumentation::OmitOptional
-            }
-        }
+    let merged = all_properties_of(schemas, schema, 0);
+    let documentation = if merged.required.iter().any(|name| name == discriminant) {
+        DiscriminantDocumentation::Include
+    } else {
+        DiscriminantDocumentation::OmitOptional
     };
+    let own = |member: &Schema| member.properties.contains_key(discriminant);
+    let inherited = !own(schema)
+        && !schema
+            .all_of
+            .iter()
+            .flatten()
+            .any(|member| member.reference.is_none() && own(member));
+    let literal_tag_passed = inherited
+        && merged
+            .properties
+            .get(discriminant)
+            .is_some_and(|tag| tag.default.is_none());
     Some(DeclaredDiscriminant {
         index,
         documentation,
+        literal_tag_passed,
     })
 }
 
@@ -17633,7 +17668,6 @@ impl Builder<'_> {
                         target,
                         &property_name,
                         self.schemas,
-                        DiscriminantContext::StandardUnion,
                     ),
                     source: target_name.clone(),
                     docstring: docstring.clone(),
@@ -17755,7 +17789,6 @@ impl Builder<'_> {
                                     member,
                                     &property_name,
                                     self.schemas,
-                                    DiscriminantContext::RecoveredMapping,
                                 ),
                                 source: Some(class),
                                 docstring: docstring.clone(),
@@ -17902,7 +17935,6 @@ impl Builder<'_> {
                     target,
                     &property_name,
                     self.schemas,
-                    context,
                 ),
                 source: Some(naming::class_name(target_key)),
                 docstring: docstring.clone(),
@@ -18031,7 +18063,6 @@ impl Builder<'_> {
                                 &subtype,
                                 &property_name,
                                 self.schemas,
-                                DiscriminantContext::RecoveredMapping,
                             ),
                             source: Some(class),
                             docstring: docstring.clone(),
@@ -18067,7 +18098,6 @@ impl Builder<'_> {
                     &target,
                     &property_name,
                     self.schemas,
-                    DiscriminantContext::StandardUnion,
                 ),
                 source: Some(target_class.clone()),
                 docstring: docstring.clone(),
@@ -24126,7 +24156,7 @@ mod tests {
     use super::{
         branch_union_properties, dangling_mapping_wrappers, dangling_target_member,
         member_declared_discriminant, member_discriminant_index, BranchUnion, DeclaredDiscriminant,
-        DiscriminantContext, DiscriminantDocumentation, DiscriminatedUnion, UnionMemberLayout,
+        DiscriminantDocumentation, DiscriminatedUnion, UnionMemberLayout,
     };
     use crate::openapi::{OpenApi, Operation, Parameter, Schema, TypeField};
     use indexmap::IndexMap;
@@ -35401,6 +35431,12 @@ components:
             "Plain": {"type": "object", "properties": {
                 "unit": {"type": "string"}, "accuracy": {"type": "number"}
             }},
+            "Mist": {"type": "object", "properties": {
+                "kind": {"type": "string", "enum": ["MIST"], "default": "MIST"}
+            }},
+            "MistChild": {"allOf": [{"$ref": "#/components/schemas/Mist"}]},
+            "RainBase": {"type": "object", "properties": {"kind": {"type": "string"}}},
+            "RainChild": {"allOf": [{"$ref": "#/components/schemas/RainBase"}]},
             "Thermo": {"allOf": [
                 {"$ref": "#/components/schemas/Gauge"},
                 {"properties": {"kind": {"type": "string", "enum": ["THERMO"]}, "celsius": {"type": "number"}}}
@@ -35478,25 +35514,43 @@ components:
 
         // Where the tag sat, and whether the chain requires it, are read the
         // same way through the nested base.
-        let declared = |name: &str, context: DiscriminantContext| {
-            member_declared_discriminant(&schemas[name], "kind", &schemas, context)
-        };
+        let declared = |name: &str| member_declared_discriminant(&schemas[name], "kind", &schemas);
         let at = |index: usize, documentation: DiscriminantDocumentation| {
             Some(DeclaredDiscriminant {
                 index,
                 documentation,
+                literal_tag_passed: false,
             })
         };
-        use DiscriminantContext::{RecoveredMapping, StandardUnion};
         use DiscriminantDocumentation::{Include, OmitOptional};
-        assert_eq!(declared("Deep", RecoveredMapping), at(1, Include));
-        assert_eq!(declared("Wind", RecoveredMapping), at(0, Include));
-        assert_eq!(declared("Thermo", RecoveredMapping), at(0, OmitOptional));
-        // Outside a union with a dangling mapping target, the Markdown writers
-        // pass the tag back whether or not it is required.
-        assert_eq!(declared("Thermo", StandardUnion), at(0, Include));
-        assert_eq!(declared("Deep", StandardUnion), at(1, Include));
-        assert_eq!(declared("Plain", RecoveredMapping), None);
+        // `Deep` inherits its tag from `TagBase`.
+        assert_eq!(
+            declared("Deep"),
+            Some(DeclaredDiscriminant {
+                index: 1,
+                documentation: Include,
+                literal_tag_passed: true,
+            })
+        );
+        assert_eq!(declared("Wind"), at(0, Include));
+        // An optional tag is one the Markdown writers leave out, whatever the
+        // union's mapping.
+        assert_eq!(declared("Thermo"), at(0, OmitOptional));
+        // A tag the variant declares itself is not one the docstring passes
+        // as its string; one a base declares is, unless it defaults.
+        assert_eq!(
+            declared("Mist").map(|tag| (tag.documentation, tag.literal_tag_passed)),
+            Some((OmitOptional, false))
+        );
+        assert_eq!(
+            declared("MistChild").map(|tag| tag.literal_tag_passed),
+            Some(false)
+        );
+        assert_eq!(
+            declared("RainChild").map(|tag| tag.literal_tag_passed),
+            Some(true)
+        );
+        assert_eq!(declared("Plain"), None);
         assert_eq!(
             member_discriminant_index(&schemas["Loop"], "kind", &schemas),
             Some(0)
@@ -35675,7 +35729,8 @@ components:
             meteor.declared_discriminant,
             Some(DeclaredDiscriminant {
                 index: 2,
-                documentation: DiscriminantDocumentation::OmitOptional
+                documentation: DiscriminantDocumentation::OmitOptional,
+                literal_tag_passed: false,
             })
         );
         assert_eq!(meteor.docstring.as_deref(), Some("One sighting."));

@@ -9927,11 +9927,33 @@ impl<'a> ExampleCtx<'a> {
                 let chosen = matched.members.remove(index);
                 matched.members.insert(0, chosen);
             }
-            return Some(self.discriminated_union_value(
-                &matched,
-                matched.members.first(),
-                Slot::Plain,
-            ));
+            let mut value =
+                self.discriminated_union_value(&matched, matched.members.first(), Slot::Plain);
+            // An optional tag typed by its one value (no enum of its own) is
+            // passed back by the docstring writer as the string the example
+            // gives it, after every other argument, where the IR says so (see
+            // `DeclaredDiscriminant::literal_tag_passed`). The Markdown writers
+            // leave it out, as a synthesized example does.
+            let literal_tag = member.declared_discriminant.is_some_and(|declared| {
+                matches!(
+                    declared.documentation,
+                    DiscriminantDocumentation::OmitOptional
+                ) && declared.literal_tag_passed
+            }) && !self.documentation
+                && !member
+                    .source
+                    .as_deref()
+                    .map(|source| naming::child_class_name(source, &union.discriminant_property))
+                    .is_some_and(|enum_name| {
+                        matches!(self.find(&enum_name), Some(TypeDecl::Enum(_)))
+                    });
+            if let (true, Example::Call(_, args)) = (literal_tag, &mut value) {
+                args.push((
+                    Some(discriminant_field_name(union)),
+                    Example::Atom(docstring_literal_enum_value(discriminant)),
+                ));
+            }
+            return Some(value);
         }
         Some(self.member_from_values(member, values))
     }
@@ -10087,9 +10109,13 @@ impl<'a> ExampleCtx<'a> {
                     // MockServer's baseline `Expectation` gives `httpRequest`
                     // `{method, path}`, which its `RequestDefinition` union keeps
                     // as an empty `OpenAPIDefinition`, and the golden passes only
-                    // `http_response`.
+                    // `http_response`. A discriminated union's variant is the
+                    // exception: the example's tag chose it, and the certified
+                    // pair passes it bare (Sonic's
+                    // `analytics_event=AnalyticsEvent_TrackPreviewed()`).
                     if requirement == Requirement::Optional
                         && matches!(&rendered, Example::Call(_, args) if args.is_empty())
+                        && !self.resolves_to_discriminated_union(&type_ref)
                     {
                         // Nor does the model it would have constructed import.
                         self.restore_recorded(recorded);
@@ -10311,6 +10337,7 @@ impl<'a> ExampleCtx<'a> {
                     wire_name,
                     type_ref,
                     requirement,
+                    example,
                     ..
                 } in fields
                 {
@@ -10321,11 +10348,23 @@ impl<'a> ExampleCtx<'a> {
                                 self.fern_example_projection(&type_ref, field, &mut Vec::new())?;
                             kept.insert(wire_name, field);
                         }
-                        // A required property the example omits is built
-                        // with no example — a string is its own name, as
+                        // A required property the example omits takes its
+                        // own declared string example (ctrlX's deprecated
+                        // `TaskPing.address` is `"192.168.0.1"` in the
+                        // certified pair's call), else is built with no
+                        // example — a string is its own name, as
                         // MockServer's `ExpectationId(id="id")` shows.
                         None if required && self.resolves_to_string(&type_ref) => {
-                            kept.insert(wire_name.clone(), serde_json::Value::String(wire_name));
+                            let own = example
+                                .as_deref()
+                                .and_then(|example| serde_json::from_str(example).ok())
+                                .filter(|value: &serde_json::Value| {
+                                    value.as_str().is_some_and(|text| !text.is_empty())
+                                });
+                            kept.insert(
+                                wire_name.clone(),
+                                own.unwrap_or(serde_json::Value::String(wire_name)),
+                            );
                         }
                         None if required => return None,
                         None => {}
@@ -10615,6 +10654,22 @@ impl<'a> ExampleCtx<'a> {
         }
     }
 
+    /// Whether `t` resolves (through optionality and aliases) to a model one of
+    /// whose own properties declares an example.
+    fn object_declares_field_example(&self, t: &TypeRef) -> bool {
+        match t {
+            TypeRef::Optional(inner) => self.object_declares_field_example(inner),
+            TypeRef::Named(n) => match self.find(n) {
+                Some(TypeDecl::Object(object)) => {
+                    object.fields.iter().any(|field| field.example.is_some())
+                }
+                Some(TypeDecl::Alias(a)) => self.object_declares_field_example(&a.target),
+                _ => false,
+            },
+            _ => false,
+        }
+    }
+
     /// Whether a type resolves (through aliases/optionals) to an unknown value —
     /// which Fern cannot example, so a map of it renders `{}`.
     fn resolves_to_any(&self, t: &TypeRef) -> bool {
@@ -10766,6 +10821,32 @@ impl<'a> ExampleCtx<'a> {
             .then(|| Example::Atom(example.to_string()))
     }
 
+    /// The member of the enum `t` names (through optionality and aliases) that
+    /// `example` spells, as [`Self::value_from_example`] renders it; `None`
+    /// where `t` is no enum or the enum declares no such value.
+    fn declared_enum_member(&mut self, t: &TypeRef, example: &str) -> Option<Example> {
+        let mut current = t;
+        loop {
+            match current {
+                TypeRef::Optional(inner) => current = inner,
+                TypeRef::Named(name) => match self.find(name) {
+                    Some(TypeDecl::Alias(alias)) => current = &alias.target,
+                    Some(TypeDecl::Enum(decl)) => {
+                        let value: serde_json::Value = serde_json::from_str(example).ok()?;
+                        let value = value.as_str()?;
+                        if !decl.members.iter().any(|member| member.value == value) {
+                            return None;
+                        }
+                        let current = current.clone();
+                        return self.value_from_example(&current, example);
+                    }
+                    _ => return None,
+                },
+                _ => return None,
+            }
+        }
+    }
+
     /// Whether a type is a number or a boolean, through optionality and aliases.
     fn resolves_to_number_or_bool(&self, t: &TypeRef) -> bool {
         match t {
@@ -10869,9 +10950,13 @@ impl<'a> ExampleCtx<'a> {
                 // empty (`children=[]`), which also terminates the walk (issue #84).
                 // The element inherits the list's slot, so a `List[str]` field's
                 // example uses the field name (`all_field=["all_field"]`).
+                // Fern's IR fallback does build an item requiring an unknown
+                // field, passing it `{"key": "value"}`: idun's `RunAgentInput`
+                // (which requires the typeless `state`) is worked with two
+                // `Tool(…, parameters={"key": "value"})` items.
                 if self.resolves_to_building(inner)
                     || self.resolves_to_any(inner)
-                    || self.example_has_no_value(inner)
+                    || !self.field_examples_ignored && self.example_has_no_value(inner)
                     || self.documentation && self.union_item_without_markdown_value(inner)
                 {
                     if self.documentation {
@@ -10912,7 +10997,17 @@ impl<'a> ExampleCtx<'a> {
                         TypeRef::Optional(inner) if matches!(inner.as_ref(), TypeRef::Primitive(Prim::Any))
                     );
                 if directly_any {
-                    let pairs = vec![("key".to_string(), Example::Atom("\"value\"".to_string()))];
+                    // Fern's IR fallback keys a named free-form map by the
+                    // field's own name, its unknown value the
+                    // `{"key": "value"}` placeholder: idun's `ActivityMessage`
+                    // is worked `content={"content": {"key": "value"}}`.
+                    let pairs = match slot {
+                        Slot::Named(name) if self.field_examples_ignored => vec![(
+                            name.to_string(),
+                            Example::Atom("{\"key\": \"value\"}".to_string()),
+                        )],
+                        _ => vec![("key".to_string(), Example::Atom("\"value\"".to_string()))],
+                    };
                     if self.reference {
                         Example::ReferenceDict(pairs)
                     } else {
@@ -11214,14 +11309,14 @@ impl<'a> ExampleCtx<'a> {
                 }
                 // The Markdown writers leave out a tag the IR marks
                 // undocumented (see `DeclaredDiscriminant::documentation`).
-                if let Some(index) = m
-                    .declared_discriminant
-                    .filter(|declared| {
-                        !self.documentation
-                            || matches!(declared.documentation, DiscriminantDocumentation::Include)
-                    })
-                    .map(|declared| declared.index)
-                {
+                if let Some(declared) = m.declared_discriminant.filter(|declared| {
+                    !self.documentation
+                        || matches!(declared.documentation, DiscriminantDocumentation::Include)
+                }) {
+                    let optional = matches!(
+                        declared.documentation,
+                        DiscriminantDocumentation::OmitOptional
+                    );
                     let enum_name = m
                         .source
                         .as_deref()
@@ -11232,30 +11327,37 @@ impl<'a> ExampleCtx<'a> {
                         enum_name
                             .as_deref()
                             .and_then(|enum_name| match self.find(enum_name) {
-                                Some(TypeDecl::Enum(declared)) => declared
+                                Some(TypeDecl::Enum(enum_decl)) => enum_decl
                                     .members
                                     .iter()
                                     .find(|value| value.value == m.discriminant)
                                     .map(|value| {
                                         if self.enum_type == EnumType::Literals {
-                                            (literal_enum_value(&value.value), false)
+                                            (literal_enum_value(&value.value), None)
                                         } else {
-                                            (format!("{enum_name}.{}", value.name), true)
+                                            (
+                                                format!("{enum_name}.{}", value.name),
+                                                Some(enum_name.to_string()),
+                                            )
                                         }
                                     }),
                                 _ => None,
                             });
-                    if let (Some(enum_name), Some((member, imported))) = (enum_name, member) {
-                        // The Python docstring writer puts the tag back in
-                        // its schema position; the Markdown writers (README
-                        // and `reference.md`) append it after every other
-                        // argument.
-                        let at = if self.documentation {
+                    if let Some((member, imported)) = member {
+                        // The Python docstring writer puts a required tag back
+                        // in its schema position and appends an optional one
+                        // after every other argument; the Markdown writers
+                        // (README and `reference.md`) append a required one.
+                        let at = if self.documentation || optional {
                             args.len()
                         } else {
-                            m.fields.iter().take(index).filter(|f| shown(f)).count()
+                            m.fields
+                                .iter()
+                                .take(declared.index)
+                                .filter(|f| shown(f))
+                                .count()
                         };
-                        if imported {
+                        if let Some(enum_name) = imported {
                             self.record_ref(&enum_name);
                         }
                         args.insert(
@@ -11353,6 +11455,16 @@ impl<'a> ExampleCtx<'a> {
                                 Some(value) => value,
                                 None => self.value(&field.type_ref, Slot::Named(&field.wire_name)),
                             }
+                        } else if let Some(member) = example
+                            .filter(|_| field.parent_example && !self.field_examples_ignored)
+                            .and_then(|example| self.declared_enum_member(&field.type_ref, example))
+                        {
+                            // An enum the enclosing object's example names is
+                            // that member: Infobip's nullable
+                            // `WhatsappUpdateTemplateRequest` example gives
+                            // `category: utility`, which the certified pair
+                            // passes as `WhatsappTemplateCategory.UTILITY`.
+                            member
                         } else {
                             self.field_example(
                                 &field.type_ref,
@@ -11890,7 +12002,25 @@ fn example_from_json_as(value: serde_json::Value, python_repr: bool) -> Example 
             )
         }
         serde_json::Value::String(value) => Example::Atom(format!("{value:?}")),
-        serde_json::Value::Number(value) => Example::Atom(value.to_string()),
+        // An untyped value's whole number is written as JavaScript writes it,
+        // without a fraction: Open Wearables' free-form sync body spells
+        // `altitudeM: 142.0`, which the certified pair passes as `142`.
+        serde_json::Value::Number(value) => Example::Atom(
+            value
+                .as_f64()
+                .filter(|number| value.is_f64() && number.fract() == 0.0 && number.abs() < 1.0e15)
+                .map_or_else(
+                    || value.to_string(),
+                    |number| {
+                        #[allow(
+                            clippy::cast_possible_truncation,
+                            reason = "the number is integral and within f64's exact integer range"
+                        )]
+                        let whole = number as i64;
+                        whole.to_string()
+                    },
+                ),
+        ),
         serde_json::Value::Bool(value) => {
             Example::Atom(if value { "True" } else { "False" }.to_string())
         }
@@ -12551,6 +12681,28 @@ fn build_example_inner(
             let required_nullable = |f: &BodyField| {
                 f.spec_required && f.optional && (!is_any_type(&f.type_ref) || f.nullable)
             };
+            // A required nullable model is one the importer builds as it builds
+            // any model, so it is shown like a required one: EOS's
+            // `GeneticOptimizationParameters.pv_akku` (`anyOf: [$ref
+            // SolarPanelBatteryParameters, null]`) is the certified pair's
+            // `SolarPanelBatteryParameters(device_id="battery1", …)`. Only a
+            // model whose properties declare examples is: CloudPDF's
+            // `doc.pages.set_scale` requires a nullable `measure` declaring
+            // none, which the certified pair documents `measure=None`.
+            let nullable_models: BTreeSet<&str> = fields
+                .iter()
+                .filter(|f| {
+                    !fallback
+                        && reference_fields.is_none()
+                        && required_nullable(f)
+                        && f.example.is_none()
+                        && ctx.object_declares_field_example(&f.type_ref)
+                })
+                .map(|f| f.wire_name.as_str())
+                .collect();
+            let required_nullable = |f: &BodyField| {
+                required_nullable(f) && !nullable_models.contains(f.wire_name.as_str())
+            };
             let example_null = |f: &BodyField| match reference_fields {
                 Some(values) => values
                     .get(&f.wire_name)
@@ -12743,7 +12895,17 @@ fn build_example_inner(
                         }
                     }
                 }
+                // The fallback's free-form map is already keyed by its name
+                // (see `ExampleCtx::value`), and is not keyed twice: marimo's
+                // `save_app_config` passes `config={"config": {"key": "value"}}`.
+                let keyed_by_name = ctx.field_examples_ignored
+                    && matches!(
+                        &v,
+                        Example::Dict(pairs) | Example::ReferenceDict(pairs)
+                            if matches!(pairs.as_slice(), [(key, _)] if *key == f.wire_name)
+                    );
                 if (ep.text_response || ep.binary_response)
+                    && !keyed_by_name
                     && matches!(&f.type_ref, TypeRef::Dict(_, value) if is_any_type(value))
                 {
                     v = if reference {
@@ -14054,13 +14216,13 @@ mod tests {
 
     /// A variant whose own model keeps its tag (it is referenced on its own, so
     /// its tag enum is declared) passes the tag in the client docstring's example
-    /// either way. `reference.md` passes it too, unless the union maps a value to
-    /// a target no component answers and the variant leaves the tag optional:
-    /// ingef/conquery's `Query` maps `SECONDARY_ID_QUERY` to such a target,
-    /// `Query_ConceptQuery` declares an optional `type`, and Fern's
-    /// `reference.md` writes `Query_ConceptQuery()`.
+    /// either way. The Markdown writers pass it too where the variant requires
+    /// it, and leave an optional one out whatever the union's mapping names:
+    /// ingef/conquery's `Query_ConceptQuery` (beside a dangling mapping target)
+    /// and the certified pair's Mistral `…_Assistant()` (beside none) declare an
+    /// optional tag, and Fern's `reference.md` writes the variant without it.
     #[test]
-    fn markdown_examples_leave_an_optional_tag_out_only_beside_a_dangling_mapping_target() {
+    fn markdown_examples_leave_an_optional_tag_out() {
         let document = |required: serde_json::Value, dangling: bool| {
             let mut mapping = serde_json::json!({
                 "STAR": "#/components/schemas/StarReading",
@@ -14119,22 +14281,19 @@ mod tests {
                 .unwrap_or_else(|| panic!("no {name}"))
         };
         let tag = "kind=StarReadingKind.STAR";
-        // Every mapping target resolves: the tag is passed back everywhere,
-        // required or not.
-        for required in [serde_json::json!([]), serde_json::json!(["kind"])] {
-            let files = files_for(document(required, false));
-            assert!(file(&files, "src/api/client.py").contains(tag));
-            assert!(file(&files, "reference.md").contains(tag));
-            assert!(file(&files, "README.md").contains(tag));
+        // A required tag is passed back everywhere, whether or not every
+        // mapping target resolves; an optional one only in the docstring.
+        for dangling in [false, true] {
+            let required = files_for(document(serde_json::json!(["kind"]), dangling));
+            assert!(file(&required, "src/api/client.py").contains(tag));
+            assert!(file(&required, "reference.md").contains(tag));
+            assert!(file(&required, "README.md").contains(tag));
+            let optional = files_for(document(serde_json::json!([]), dangling));
+            assert!(file(&optional, "src/api/client.py").contains(tag));
+            let reference = file(&optional, "reference.md");
+            assert!(reference.contains("request=Reading_Star()"), "{reference}");
+            assert!(!reference.contains(tag), "{reference}");
         }
-        let optional = files_for(document(serde_json::json!([]), true));
-        assert!(file(&optional, "src/api/client.py").contains(tag));
-        let reference = file(&optional, "reference.md");
-        assert!(reference.contains("request=Reading_Star()"), "{reference}");
-        assert!(!reference.contains(tag), "{reference}");
-        let required = files_for(document(serde_json::json!(["kind"]), true));
-        assert!(file(&required, "src/api/client.py").contains(tag));
-        assert!(file(&required, "reference.md").contains(tag));
     }
 
     /// The raw client and docstring client of one tagged operation over `document`.
