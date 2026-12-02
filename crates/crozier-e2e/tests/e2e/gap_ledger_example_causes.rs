@@ -1030,3 +1030,46 @@ fn a_multipart_part_s_component_example_outranks_the_media_example() {
         assert!(text.contains("filename=\"other.mp4\","), "{path}: {text}");
     }
 }
+
+/// An optional query parameter typed by a nullable pair whose one scalar
+/// member declares an `examples` array (witness a4fdbfae9311's `start_date`).
+const NULLABLE_PAIR_QUERY_EXAMPLE: &str = "\
+openapi: 3.1.0
+info: {title: W, version: \"1\"}
+paths:
+  /users/{user_id}/summary:
+    get:
+      tags: [summaries]
+      operationId: get_summary
+      parameters:
+        - {name: user_id, in: path, required: true, schema: {type: string, format: uuid}}
+        - name: start_date
+          in: query
+          required: false
+          schema:
+            anyOf:
+              - {type: string, format: date-time, examples: ['2023-11-07T05:31:56Z', '2023-11-07']}
+              - {type: 'null'}
+            title: Start Date
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: {type: object, properties: {a: {type: string}}}
+";
+
+#[test]
+fn a_nullable_pair_query_parameter_passes_its_member_s_example() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let out = generate(dir.path(), NULLABLE_PAIR_QUERY_EXAMPLE, "python-enums");
+    assert_holds(
+        &read(&out, "reference.md"),
+        "    start_date=datetime.datetime.fromisoformat(\"2023-11-07T05:31:56+00:00\"),",
+    );
+    let client = read(&out, "src/fern/summaries/client.py");
+    assert!(
+        client.contains("start_date=datetime.datetime.fromisoformat("),
+        "{client}"
+    );
+}

@@ -4656,7 +4656,16 @@ fn build_endpoint(
                 // A list of scalars renders as a literal too, which is what carries
                 // an array parameter's item example into the worked call: svix's
                 // `event_types` reaches its golden as `event_types=["user.signup"]`.
+                // So does a nullable pair's one scalar member, where that member
+                // declares the example (open-wearables' `start_date`, `anyOf:
+                // [date-time string with `examples`, null]`). One the pair
+                // itself examples is left out: letta's `label` declares
+                // `examples` beside its `anyOf`, and no golden call passes it.
                 scalar(schema)
+                    || p.example.is_none()
+                        && p.examples.is_empty()
+                        && typed_schema_example(schema).is_none()
+                        && simple_nullable_member(schema).is_some_and(scalar)
                     || schema.ty.as_ref().and_then(|ty| ty.primary()) == Some("array")
                         && schema.items.as_deref().is_some_and(item_is_scalar)
             });
@@ -6153,6 +6162,18 @@ fn parameter_example_value<'a>(
                     })
                 })
                 .flatten()
+        })
+        .or_else(|| {
+            // A nullable pair's one non-null member gives its own example: the
+            // certified pair passes open-wearables' optional `start_date`
+            // (`anyOf: [{type: string, format: date-time, examples:
+            // [2023-11-07T05:31:56Z, …]}, {type: null}]`) the first entry.
+            let member = simple_nullable_member(parameter.schema.as_ref()?)?;
+            member
+                .reference
+                .as_deref()
+                .and_then(|reference| resolve_ref(doc, reference))
+                .map_or_else(|| typed_schema_example(member), typed_schema_example)
         })
 }
 
