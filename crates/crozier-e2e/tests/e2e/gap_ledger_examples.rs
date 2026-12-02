@@ -416,3 +416,45 @@ fn a_typeless_path_parameter_leaves_the_call_to_the_fallback_example() {
         "{reference}"
     );
 }
+
+#[test]
+fn a_free_form_body_whose_alternatives_require_properties_passes_one() {
+    // get-a-room's room message: a closed object whose `anyOf` arms each
+    // require a property, which Fern types free-form and passes its
+    // `{"key": "value"}` placeholder, holding neither property and one the
+    // object forbids. crozier passes the first arm's property.
+    let paths = [
+        operation(
+            "/messages",
+            "sendMessage",
+            "",
+            &raw_body("{type: object, additionalProperties: false, properties: {text: {type: string, minLength: 1}, attachment_ids: {type: array, items: {type: string}}}, anyOf: [{required: [text]}, {required: [attachment_ids]}]}"),
+        ),
+        operation(
+            "/notes",
+            "postNote",
+            "",
+            &raw_body("{type: object, additionalProperties: true}"),
+        ),
+    ]
+    .concat();
+    let spec = format!("{HEADER}paths:\n{paths}");
+    let (_dir, out) = generate_ok(&spec);
+    let reference = read(&out, "reference.md");
+    assert_eq!(
+        call(&reference, "send_message"),
+        ["request={", "\"text\": \"string\"", "},"],
+        "{reference}"
+    );
+    // A free-form body demanding nothing keeps Fern's placeholder.
+    assert_eq!(
+        call(&reference, "post_note"),
+        ["request={", "\"key\": \"value\"", "},"],
+        "{reference}"
+    );
+    let client = read(&out, "src/acme/berths/client.py");
+    assert!(
+        client.contains("request={\"text\": \"string\"},"),
+        "{client}"
+    );
+}

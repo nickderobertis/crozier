@@ -2273,6 +2273,11 @@ pub struct SingleBody {
     /// snippet passes `{}` where Fern writes its `{"key": "value"}`
     /// placeholder (the `closed-empty-object-example` departure).
     pub admits_only_empty_object: bool,
+    /// The object a worked call passes where Fern writes its free-form
+    /// `{"key": "value"}` placeholder for a body whose schema requires
+    /// properties ([`demanded_object`]; the
+    /// `unsatisfied-body-example-arguments` departure).
+    pub demanded_object: Option<serde_json::Value>,
 }
 
 /// A rendered body example, with the bare-schema context that changes rendering.
@@ -5358,6 +5363,7 @@ fn build_endpoint(
                 crate::example_values::ValueConstraints::of(schema, &doc.components.schemas);
             single.admits_only_empty_object =
                 admits_only_empty_object_in(schema, Some(&doc.components.schemas));
+            single.demanded_object = demanded_object(schema, &doc.components.schemas);
         }
     }
     let body_ok = matches!(http_method, "GET" | "HEAD")
@@ -6918,6 +6924,59 @@ fn resolved_schema_example_literal(
 /// Whether a schema bounds its integers to a signed 64-bit range.
 fn declares_int64(schema: &Schema) -> bool {
     schema.format.as_deref() == Some("int64")
+}
+
+/// The object a body `schema` demands, built from its own declarations, for
+/// a worked call Fern writes with its free-form `{"key": "value"}`
+/// placeholder: every required property, then the required properties of the
+/// first `oneOf`/`anyOf` alternative whose names it all declares (Zulip's
+/// navigation-view edit takes `is_pinned` or `name`), each valued by its own
+/// example where its keywords accept it, else by the value its shape builds
+/// ([`crate::example_values::seed_of`]). `None` where it requires nothing, or
+/// a property's value cannot be built.
+fn demanded_object(
+    schema: &Schema,
+    schemas: &IndexMap<String, Schema>,
+) -> Option<serde_json::Value> {
+    let (demands, _) = crate::example_values::BodyDemands::of(schema, schemas, false, true);
+    let mut resolved = schema;
+    for _ in 0..8 {
+        match resolved.reference.as_deref() {
+            Some(reference) => resolved = resolve_ref_from_schemas(schemas, reference)?,
+            None => break,
+        }
+    }
+    if resolved.properties.is_empty() || resolved.all_of.is_some() {
+        return None;
+    }
+    let mut names: Vec<&str> = resolved.required.iter().map(String::as_str).collect();
+    if let Some(arm) = demands.arms.iter().find(|arm| {
+        arm.iter()
+            .all(|name| resolved.properties.contains_key(name.as_str()))
+    }) {
+        for name in arm {
+            if !names.contains(&name.as_str()) {
+                names.push(name);
+            }
+        }
+    }
+    if names.is_empty() {
+        return None;
+    }
+    let mut object = serde_json::Map::new();
+    for name in names {
+        let property = resolved.properties.get(name)?;
+        let declared = typed_schema_example(property).cloned().filter(|value| {
+            crate::example_values::ValueConstraints::of(property, schemas).is_none_or(
+                |constraints| {
+                    constraints.verdict(value) == crate::example_values::Verdict::Accepted
+                },
+            )
+        });
+        let value = declared.or_else(|| crate::example_values::seed_of(property, schemas, 0))?;
+        object.insert(name.to_owned(), value);
+    }
+    Some(serde_json::Value::Object(object))
 }
 
 /// Whether a schema rejects Fern's `{"key": "value"}` placeholder while
@@ -12372,6 +12431,7 @@ fn single_with_override(
         example: None,
         constraints: None,
         admits_only_empty_object: false,
+        demanded_object: None,
     })
 }
 

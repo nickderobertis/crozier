@@ -25,6 +25,9 @@ same calls. These were rejected for the shapes this departure covers:
 | laposta | `lijst_wijzigen(list_id=…)` | Body parameter is required |
 | mnahkies e2e | `post_media_types_x_www_form_urlencoded()` | Body parameter is required |
 | malach-it boruta | `identity_consent.record_user_consent(…)` | Body parameter is required |
+| get-a-room | `rooms.send_room_message(room_id=…, request={"key": "value"})` | additional property `key`; `text` or `attachment_ids` required |
+| ecommerce-ai-skills-runtime | two run-creating calls passing `request={"key": "value"}` | additional property `key`; `workflow` and an `anyOf` arm required |
+| zulip (and its two jentic copies) | `navigation_views.edit_navigation_view(fragment=…, request={"key": "value"})` | `is_pinned` or `name` required |
 
 An SDK sends no body for a form none of whose fields is passed, so a
 required form of optional fields is refused before its schema is read.
@@ -35,11 +38,17 @@ crozier's call also passes the fields the schema demands, each written as
 that field's own worked value: the first alternative whose required names are
 all declared, where the call meets none; then the first other fields, in the
 signature's order, until `minProperties` is met; then the first field of a
-required form that would otherwise be empty. A deprecated field and a form's
+required form that would otherwise be empty. Where Fern types the body
+free-form and passes its `{"key": "value"}` placeholder, crozier passes an
+object of the body's required properties and its first alternative's instead,
+each valued by its own example where the property's keywords accept it, else
+by the value its shape builds. A deprecated field and a form's
 file part are never added. `BodyDemands` in `src/example_values.rs` reads the
 schema; the rule of the same id in `src/departures.rs` recognises only a call
 whose every added argument is a property of a source body that demands one.
 
 `a_body_schema_demanding_more_than_its_required_fields_gets_them_passed` in
 `crates/crozier-e2e/tests/e2e/gap_ledger_examples.rs` drives each shape
-beside a control body with a required property, whose call is unchanged.
+beside a control body with a required property, whose call is unchanged;
+`a_free_form_body_whose_alternatives_require_properties_passes_one` drives
+the free-form placeholder beside a free-form body demanding nothing.

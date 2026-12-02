@@ -13147,6 +13147,24 @@ fn build_example_inner(
                         // Fern writes its free-form placeholder.
                         if s.admits_only_empty_object && is_key_value_placeholder(&placeholder) {
                             ctx.empty_object()
+                        } else if let Some(object) = s
+                            .demanded_object
+                            .clone()
+                            .filter(|_| is_key_value_placeholder(&placeholder))
+                        {
+                            // A free-form body whose schema requires properties
+                            // passes them where Fern's placeholder holds none
+                            // (`unsatisfied-body-example-arguments`), spelled as a
+                            // schema example is.
+                            match (documentation, example_from_json_as(object, !documentation)) {
+                                (true, Example::Dict(pairs)) => Example::ReferenceDict(
+                                    pairs
+                                        .into_iter()
+                                        .map(|(key, value)| (key, Example::Atom(value.flat())))
+                                        .collect(),
+                                ),
+                                (_, rendered) => rendered,
+                            }
                         } else {
                             placeholder
                         }
@@ -16735,6 +16753,7 @@ mod tests {
             example: None,
             constraints: None,
             admits_only_empty_object: false,
+            demanded_object: None,
         }));
         let mut lines = Vec::new();
         let mut imports = Imports::default();
@@ -16798,6 +16817,7 @@ mod tests {
             example: None,
             constraints: None,
             admits_only_empty_object: false,
+            demanded_object: None,
         }));
         let auth = Auth::None;
         let mut ctx = example_ctx(&[], &[], &auth);
@@ -17247,6 +17267,7 @@ mod tests {
             example: None,
             constraints: None,
             admits_only_empty_object: false,
+            demanded_object: None,
         }));
 
         let ir = ir_with(vec![first_get, put_with_body]);
@@ -17323,6 +17344,7 @@ mod tests {
             example: None,
             constraints: None,
             admits_only_empty_object: false,
+            demanded_object: None,
         }));
 
         let ir = ir_with(vec![no_arg_post, body]);
@@ -19579,6 +19601,7 @@ mod tests {
             example: Some(crate::ir::BodyExample::Literal("\"payload\"".to_string())),
             constraints: None,
             admits_only_empty_object: false,
+            demanded_object: None,
         }));
         ep.response_doc = Some("Created widget.".to_string());
 
