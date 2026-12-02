@@ -6756,8 +6756,20 @@ paths:
     let deep_object = render(&spec("style: deepObject\n          explode: true"));
     let space_delimited = render(&spec("style: spaceDelimited"));
     let path = "src/acme/search/raw_client.py";
-    assert_eq!(deep_object[path], unstyled[path]);
-    assert_eq!(space_delimited[path], unstyled[path]);
+    // An unsupported style is discarded to Fern's deepObject encoding; the
+    // default `form` style adds only the `object-query-parameter-form-style`
+    // departure's entry and import to that.
+    assert_eq!(space_delimited[path], deep_object[path]);
+    let departed = deep_object[path]
+        .replace(
+            "from ..core.parse_error import ParsingError\n",
+            "from ..core.parse_error import ParsingError\nfrom ..core.query_encoder import form_object_query\n",
+        )
+        .replace(
+            "                \"value\": value,\n",
+            "                \"value\": value,\n                **form_object_query(\"value\", value),\n",
+        );
+    assert_eq!(unstyled[path], departed);
     assert!(unstyled[path].contains("value: typing.Optional[typing.Dict"));
     assert!(unstyled[path].contains("params={\n                \"value\": value,"));
 }
