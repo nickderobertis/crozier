@@ -27,7 +27,8 @@ A value is rejected when it fails one of these:
 - a string's `pattern`, `minLength`, `maxLength`, `enum` or `const`;
 - a number's `minimum`, `maximum`, `exclusiveMinimum` (3.1's number or 3.0's
   `true`), `exclusiveMaximum` or `multipleOf`;
-- an array's `minItems` or `maxItems`;
+- an array's `minItems` or `maxItems`, and `uniqueItems`, whose repeated
+  items are dropped (constraint uniqueItems=true);
 - `format` `date`, `date-time`, `time`, `uuid`, `email`, `uri`, `url`
   (an http, https or ftp URL), `byte` (base64), `duration` (ISO 8601),
   `ipv4`, `ipv6` or `hostname`, and the `int32` and `int64` ranges;

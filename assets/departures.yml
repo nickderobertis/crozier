@@ -1449,12 +1449,14 @@
     A list in a worked example of `README.md`, `reference.md` or a generated
     client's docstring that Fern writes with its fixed number of items (one, or
     two in its fallback example writer, or none where it has no item to
-    show), whose schema's `minItems` or `maxItems` rejects that count. The comparison has the parsed source
-    document.
+    show), whose schema's `minItems` or `maxItems` rejects that count, or
+    whose `uniqueItems: true` rejects its repeated items. The comparison has
+    the parsed source document.
   fern: >-
     The list with Fern's fixed number of items (discord's
     `messages=["messages"]` beneath `minItems: 2`), or none (marimo's
-    `x_bounds=[]` beneath `minItems: 2`).
+    `x_bounds=[]` beneath `minItems: 2`), or a list repeating an item beneath
+    `uniqueItems: true`.
   crozier: >-
     The specification's own declared example for that schema when the schema
     accepts it, else its declared `default` when the schema accepts it, else
@@ -1464,8 +1466,13 @@
     to copy (a tuple's `prefixItems`, a nullable item an executable docstring
     leaves out), the items the schema's own shape builds: each `prefixItems`
     member's value, or `minItems` copies of its items' (`None` for a nullable
-    item). Where no such items can be built, Fern's value stays. The argument,
-    its place and every other line are unchanged.
+    item), or, where the list's schema is an `anyOf` or `oneOf` of tuples
+    each rejecting the empty list, the first one's (rs-server's
+    `bbox=[[1.1, 1.1, 1.1, 1.1]]`). Where no such items can be built, Fern's value stays. A list
+    beneath `uniqueItems: true` whose items repeat, declared or constructed
+    (Confluent's `super_types=["superTypes", "superTypes"]`), drops each
+    repeat, where what is left meets `minItems`. The argument, its place and
+    every other line are unchanged.
   reason: >-
     An example value invalid for its own schema is a defect under the defect
     rule: the API rejects the call the example shows. Validating Fern's value

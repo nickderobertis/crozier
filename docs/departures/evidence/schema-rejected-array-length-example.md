@@ -97,3 +97,29 @@ it only where crozier's keeps every name Fern's imports and each name it adds
 is constructed in such a list (`a_seeded_list_s_model_import_is_the_array_departure_s_and_nothing_else`).
 `each_rejected_example_rule_accounts_for_its_repair_and_nothing_else` in
 `src/departures.rs` holds the negative cases.
+
+## An empty tuple beneath tuple alternatives
+
+rs-server's `SpatialExtent.bbox` is a list whose items are an `anyOf` of a
+4-number and a 6-number `prefixItems` tuple (`minItems`/`maxItems` 4 and 6),
+and Fern writes the item empty (`bbox=[[]]`), which both reject. crozier
+writes the first alternative's minimal tuple, the items its own shape builds
+(`[1.1, 1.1, 1.1, 1.1]`), where the whole item schema accepts it; its
+inventory row names the first member's rejecting keyword (`minItems=4`). The
+rule accepts it as it does any list Fern writes empty: crozier's items are
+exactly those the schema's alternatives build
+(`ValueConstraints::alternative_seeds`).
+`an_empty_tuple_beneath_tuple_alternatives_takes_the_first_s_items` drives it.
+
+## Repeated items beneath `uniqueItems`
+
+A list beneath `uniqueItems: true` whose items repeat — Confluent's
+`TagDef.example` declares `superTypes: [superTypes, superTypes]`, which
+Fern writes, as it does `entityTypes`, `subTypes`, an entity's `labels` and
+`pendingTasks` (`registered-literals-confluentinc-schema-registry-sdk-go-aa65c204`)
+— is written with each repeat dropped, in order (`["superTypes"]`), where
+what is left still meets `minItems`. The rule accepts such a list only where
+a list schema the document declares for that argument is `uniqueItems` and
+crozier's items are Fern's with the repeats dropped. Its inventory rows name
+the constraint `uniqueItems=true`.
+`a_list_beneath_unique_items_drops_its_repeated_items` drives it.

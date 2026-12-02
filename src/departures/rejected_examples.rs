@@ -45,6 +45,9 @@ pub(super) struct Index {
     /// a declared value ([`Mechanism::Declared`]), whose replacement is
     /// chosen when a line is read rather than in advance.
     by_argument: BTreeMap<Argument, Vec<Documented>>,
+    /// The keywords a list beneath `uniqueItems: true` is passed as, whose
+    /// repeated items crozier drops.
+    unique_lists: BTreeSet<String>,
 }
 
 /// One node's constraints and the names Fern's construction spells its value
@@ -324,12 +327,18 @@ pub(super) fn index(source: Option<&OpenApi>) -> Index {
                 kept.push(documented);
             }
         }
-        // An empty list's construction: the items its schema's shape builds.
-        if matches!(
+        // An empty list's construction: the items its schema's shape builds,
+        // or its first tuple alternative's.
+        let seeds = if matches!(
             constraints.list_view().verdict(&Value::Array(Vec::new())),
             Verdict::Rejected(_)
         ) {
-            if let Some(items) = constraints.seeded_items() {
+            constraints.seeded_items()
+        } else {
+            constraints.alternative_seeds().map(|(items, _)| items)
+        };
+        {
+            if let Some(items) = seeds {
                 // A map's values are passed as Fern's fixed `"key"` entry.
                 let keywords: Vec<String> = if node.names.is_empty() {
                     vec!["key".to_string()]
@@ -367,6 +376,12 @@ pub(super) fn index(source: Option<&OpenApi>) -> Index {
         }
         for number in [Value::from(1), Value::from(1_000_000), Value::from(1.1)] {
             constructions.push((Mechanism::Number, number));
+        }
+        if constraints.unique_items {
+            for name in &node.names {
+                index.unique_lists.insert(name.clone());
+                index.unique_lists.insert(crate::naming::field_name(name));
+            }
         }
         // A list's construction: Fern's one item, or two in its fallback.
         for count in [1usize, 2] {
@@ -1504,6 +1519,18 @@ fn list_holds(
     }
     if count == 0 {
         return index.seeded_holds(keyword, crozier);
+    }
+    // Beneath `uniqueItems`, Fern's items with each repeat dropped.
+    if target < count && index.unique_lists.contains(keyword) {
+        let mut distinct: Vec<&Vec<Tree<'_>>> = Vec::new();
+        for item in fern {
+            if !distinct.contains(&item) {
+                distinct.push(item);
+            }
+        }
+        if distinct.len() == target && distinct.iter().zip(crozier).all(|(f, c)| *f == c) {
+            return true;
+        }
     }
     let kept = fern
         .iter()

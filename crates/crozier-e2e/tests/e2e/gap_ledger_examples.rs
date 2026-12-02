@@ -731,3 +731,53 @@ fn a_body_whose_else_applies_passes_its_required_names() {
         "{reference}"
     );
 }
+
+#[test]
+fn a_list_beneath_unique_items_drops_its_repeated_items() {
+    // Confluent's `TagDef.example` declares `superTypes: [superTypes,
+    // superTypes]` beneath `uniqueItems: true`, which Fern writes as it is.
+    // crozier drops the repeat; a list without `uniqueItems` keeps it, and one
+    // whose `minItems` the dropped list would break stays too.
+    let paths = operation(
+        "/tags",
+        "createTag",
+        "",
+        &raw_body("{$ref: '#/components/schemas/TagDef'}"),
+    );
+    let spec = format!(
+        "{HEADER}paths:\n{paths}components:\n  schemas:\n    TagDef:\n      type: object\n      required: [superTypes, aliases, pair]\n      properties:\n        superTypes: {{type: array, uniqueItems: true, items: {{type: string}}}}\n        aliases: {{type: array, items: {{type: string}}}}\n        pair: {{type: array, uniqueItems: true, minItems: 2, items: {{type: string}}}}\n      example: {{superTypes: [superTypes, superTypes], aliases: [a, a], pair: [p, p]}}\n"
+    );
+    let (_dir, out) = generate_ok(&spec);
+    let client = read(&out, "src/acme/berths/client.py");
+    assert!(client.contains("super_types=[\"superTypes\"],"), "{client}");
+    assert!(client.contains("aliases=[\"a\", \"a\"],"), "{client}");
+    assert!(client.contains("pair=[\"p\", \"p\"],"), "{client}");
+}
+
+#[test]
+fn an_empty_tuple_beneath_tuple_alternatives_takes_the_first_s_items() {
+    // rs-server's `bbox`: a list of items each an `anyOf` of a 4- and a
+    // 6-number tuple, which Fern writes `[[]]`, an item both reject. crozier
+    // writes the first tuple's minimal items.
+    let number = "{anyOf: [{type: number}, {type: integer}]}";
+    let tuple = |n: usize| {
+        format!(
+            "{{type: array, minItems: {n}, maxItems: {n}, prefixItems: [{}]}}",
+            vec![number; n].join(", ")
+        )
+    };
+    let spec = format!(
+        "openapi: 3.1.0\ninfo: {{title: Harbor, version: '1'}}\npaths:\n{}components:\n  schemas:\n    SpatialExtent:\n      type: object\n      required: [bbox]\n      properties:\n        bbox: {{type: array, title: Bbox, items: {{anyOf: [{}, {}]}}}}\n",
+        operation(
+            "/extents",
+            "createExtent",
+            "",
+            &raw_body("{type: object, required: [spatial], properties: {spatial: {$ref: '#/components/schemas/SpatialExtent'}}}"),
+        ),
+        tuple(4),
+        tuple(6)
+    );
+    let (_dir, out) = generate_ok(&spec);
+    let client = read(&out, "src/acme/berths/client.py");
+    assert!(client.contains("bbox=[[1.1, 1.1, 1.1, 1.1]],"), "{client}");
+}

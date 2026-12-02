@@ -536,11 +536,14 @@ pub enum Keyword {
     /// must hold and another part declares
     /// ([`ValueConstraints::object_rejection`]).
     AllOf(u64),
+    /// `uniqueItems: true`: no two items of the list are equal. Read only by
+    /// the repair that drops a list's repeated items, never by a verdict.
+    UniqueItems,
 }
 
 impl Keyword {
     /// Every keyword in scope, as a schema spells it.
-    pub const NAMES: [&'static str; 16] = [
+    pub const NAMES: [&'static str; 17] = [
         "enum",
         "const",
         "pattern",
@@ -557,6 +560,7 @@ impl Keyword {
         "oneOf",
         "anyOf",
         "allOf",
+        "uniqueItems",
     ];
 
     /// The keyword a `constraint` spelling names, as [`fmt::Display`] writes
@@ -583,6 +587,7 @@ impl Keyword {
             "oneOf" => Keyword::OneOf(count()?),
             "anyOf" => Keyword::AnyOf(count()?),
             "allOf" => Keyword::AllOf(count()?),
+            "uniqueItems" if value == "true" => Keyword::UniqueItems,
             _ => return None,
         })
     }
@@ -616,6 +621,7 @@ impl fmt::Display for Keyword {
             Keyword::OneOf(n) => write!(f, "oneOf={n}"),
             Keyword::AnyOf(n) => write!(f, "anyOf={n}"),
             Keyword::AllOf(n) => write!(f, "allOf={n}"),
+            Keyword::UniqueItems => write!(f, "uniqueItems=true"),
         }
     }
 }
@@ -1241,6 +1247,7 @@ impl ValueConstraints {
         !self.keywords.is_empty()
             || !self.alternatives.is_empty()
             || self.closed_conflict()
+            || self.unique_items
             || self
                 .items
                 .as_ref()
@@ -1497,6 +1504,45 @@ impl ValueConstraints {
             }
             _ => None,
         }
+    }
+
+    /// The items of an empty list whose schema is an `anyOf` or `oneOf` of
+    /// tuples, every member of which rejects the empty list (rs-server's
+    /// `bbox` item, a 4- or 6-number `prefixItems` tuple): the first
+    /// member's minimal tuple, the items its own shape builds, where the
+    /// whole schema accepts it; with the keyword by which that member
+    /// rejects the empty list.
+    #[must_use]
+    pub fn alternative_seeds(&self) -> Option<(Vec<Value>, Keyword)> {
+        let empty = Value::Array(Vec::new());
+        self.alternatives.iter().find_map(|alternatives| {
+            let arrays: Vec<&ValueConstraints> = alternatives
+                .members
+                .iter()
+                .filter(|(types, _)| {
+                    types
+                        .as_ref()
+                        .is_some_and(|types| types.iter().all(|ty| ty == "array"))
+                })
+                .map(|(_, constraints)| constraints)
+                .collect();
+            if arrays.is_empty() || arrays.len() != alternatives.members.len() {
+                return None;
+            }
+            let rejections: Vec<Keyword> = arrays
+                .iter()
+                .filter_map(|member| match member.list_view().verdict(&empty) {
+                    Verdict::Rejected(keyword) => Some(keyword),
+                    _ => None,
+                })
+                .collect();
+            if rejections.len() != arrays.len() {
+                return None;
+            }
+            let seeds = arrays[0].seeded_items()?;
+            (self.verdict(&Value::Array(seeds.clone())) == Verdict::Accepted)
+                .then(|| (seeds, rejections[0].clone()))
+        })
     }
 
     /// A value of `fern`'s kind built to satisfy every keyword.
@@ -3292,6 +3338,7 @@ mod tests {
             Keyword::OneOf(2),
             Keyword::AnyOf(3),
             Keyword::AllOf(2),
+            Keyword::UniqueItems,
             Keyword::Format(Format::Url),
             Keyword::Format(Format::Byte),
             Keyword::Format(Format::Duration),

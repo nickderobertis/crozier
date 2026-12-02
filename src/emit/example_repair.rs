@@ -713,6 +713,53 @@ impl ExampleCtx<'_> {
                         pending,
                     );
                 }
+                // A list beneath `uniqueItems` that repeats an item — the
+                // specification's own example, or Fern's two-item fallback —
+                // drops the repeats, where what is left still meets `minItems`.
+                if sets.iter().any(|set| set.unique_items) {
+                    let min = sets
+                        .iter()
+                        .flat_map(|set| set.keywords.iter())
+                        .filter_map(|keyword| match keyword {
+                            crate::example_values::Keyword::MinItems(n) => Some(*n),
+                            _ => None,
+                        })
+                        .max()
+                        .unwrap_or(0);
+                    let mut seen: Vec<String> = Vec::new();
+                    let distinct: Vec<Example> = items
+                        .iter()
+                        .filter(|item| {
+                            let text = item.flat();
+                            let fresh = !seen.contains(&text);
+                            if fresh {
+                                seen.push(text);
+                            }
+                            fresh
+                        })
+                        .cloned()
+                        .collect();
+                    if distinct.len() < items.len() && distinct.len() as u64 >= min {
+                        let before = example.flat();
+                        if let Example::List(items)
+                        | Example::ExplicitList(items)
+                        | Example::ReferenceList(items) = &mut *example
+                        {
+                            *items = distinct;
+                        }
+                        pending.push(Pending {
+                            needles: needles.to_vec(),
+                            value: Finding {
+                                argument: path.to_string(),
+                                fern: before,
+                                crozier: example.flat(),
+                                constraint: crate::example_values::Keyword::UniqueItems,
+                                mechanism: Some(Mechanism::Array),
+                                disposition: Disposition::Repaired,
+                            },
+                        });
+                    }
+                }
                 let lists = ListSchemas {
                     list: &resolved,
                     sets: &sets,
@@ -821,6 +868,9 @@ impl ExampleCtx<'_> {
         };
         let shape = Value::Array(vec![Value::Null; items.len()]);
         let Verdict::Rejected(keyword) = lengths.verdict(&shape) else {
+            if origin == Origin::Constructed && items.is_empty() {
+                self.seed_from_alternatives(example, lists, fern, path, needles, pending);
+            }
             return;
         };
         let choice = (origin == Origin::Constructed && !items.is_empty())
@@ -906,6 +956,56 @@ impl ExampleCtx<'_> {
                 disposition,
             },
         });
+    }
+
+    /// Fill an empty list Fern writes where its schema is an `anyOf` or
+    /// `oneOf` of tuples, every one of which rejects the empty list (rs-server's
+    /// `bbox` item, a 4- or 6-number `prefixItems` tuple): the first member's
+    /// minimal tuple, the items its own shape builds, where the whole schema
+    /// accepts it.
+    fn seed_from_alternatives(
+        &mut self,
+        example: &mut Example,
+        lists: &ListSchemas<'_>,
+        fern: String,
+        path: &str,
+        needles: &[String],
+        pending: &mut Vec<Pending>,
+    ) {
+        let Some((seeds, rejection)) = merged(lists.sets).alternative_seeds() else {
+            return;
+        };
+        {
+            let nested = |items: Vec<Example>| match &*example {
+                Example::ReferenceList(_) => Example::ReferenceList(items),
+                Example::ExplicitList(_) => Example::ExplicitList(items),
+                _ => Example::List(items),
+            };
+            let built: Option<Vec<Example>> = seeds
+                .iter()
+                .map(|seed| self.seeded_item(lists.item, seed, &nested))
+                .collect();
+            let Some(built) = built else {
+                return;
+            };
+            if let Example::List(items)
+            | Example::ExplicitList(items)
+            | Example::ReferenceList(items) = example
+            {
+                *items = built;
+            }
+            pending.push(Pending {
+                needles: needles.to_vec(),
+                value: Finding {
+                    argument: path.to_string(),
+                    crozier: example.flat(),
+                    fern,
+                    constraint: rejection,
+                    mechanism: Some(Mechanism::Array),
+                    disposition: Disposition::Repaired,
+                },
+            });
+        }
     }
 
     /// One seeded item of an empty list ([`ValueConstraints::seeded_items`]) as
