@@ -183,7 +183,14 @@ fn multipart_examples<'a>(
     }
     for (wire, property) in &schema.properties {
         let property = resolve(source, property);
-        if let Some(value) = property.example.as_ref() {
+        // A part declaring an OpenAPI 3.1 `examples` array and no `example`
+        // keeps its first entry (Mistral's transcription `model`:
+        // `examples: [voxtral-mini-latest, voxtral-mini-2507]`).
+        if let Some(value) = property
+            .example
+            .as_ref()
+            .or_else(|| property.examples.first())
+        {
             out.push(Declared {
                 wire,
                 value,
@@ -417,14 +424,16 @@ fn compact_literal(text: &str) -> String {
 }
 
 /// Every property whose schema is a free-form object (`type: object`, no
-/// properties, composition or additional-properties schema) declaring an
-/// OpenAPI 3.1 `examples` array: its wire name and its first example, which
-/// crozier writes where the certified pair writes `{"key": "value"}`.
-fn free_form_object_examples(source: &OpenApi) -> Vec<(String, Value)> {
+/// properties, composition or additional-properties schema), or a map of one
+/// scalar type, declaring an OpenAPI 3.1 `examples` array whose first entry is
+/// an object (every value of the scalar type, for a map): its wire name, that
+/// entry, which crozier writes, and the placeholder the certified pair writes
+/// instead, `{"key": "value"}` (`{"key": True}` for a map of booleans).
+fn free_form_object_examples(source: &OpenApi) -> Vec<(String, Value, String)> {
     let mut out = Vec::new();
     visit_source_schemas(Some(source), &mut |schema| {
         for (wire, property) in &schema.properties {
-            let free_form = property
+            let object = property
                 .ty
                 .as_ref()
                 .and_then(crate::openapi::TypeField::primary)
@@ -433,19 +442,51 @@ fn free_form_object_examples(source: &OpenApi) -> Vec<(String, Value)> {
                 && property.properties.is_empty()
                 && property.all_of.is_none()
                 && property.one_of.is_none()
-                && property.any_of.is_none()
-                && !matches!(
-                    property.additional_properties,
-                    Some(crate::openapi::AdditionalProperties::Schema(_))
-                );
-            if let Some(first) = property.examples.first().filter(|value| value.is_object()) {
-                if free_form {
-                    out.push((wire.clone(), first.clone()));
+                && property.any_of.is_none();
+            let Some(first) = property.examples.first().and_then(Value::as_object) else {
+                continue;
+            };
+            let placeholder = match &property.additional_properties {
+                Some(crate::openapi::AdditionalProperties::Schema(values)) => {
+                    map_value_placeholder(values)
+                        .filter(|(_, admits)| first.values().all(admits))
+                        .map(|(placeholder, _)| format!("{{\"key\":{placeholder}}}"))
                 }
+                _ => Some(FREE_FORM_PLACEHOLDER.to_string()),
+            };
+            if let (true, Some(placeholder)) = (object, placeholder) {
+                out.push((wire.clone(), Value::Object(first.clone()), placeholder));
             }
         }
     });
     out
+}
+
+/// Whether a JSON value is of a map's one scalar value type.
+type ValueTest = fn(&Value) -> bool;
+
+/// The placeholder the certified pair writes for a map value of one scalar
+/// type, and whether a JSON value is of that type.
+fn map_value_placeholder(values: &Schema) -> Option<(&'static str, ValueTest)> {
+    let plain = values.reference.is_none()
+        && values.enum_values.is_none()
+        && values.const_value.is_none()
+        && values.format.is_none()
+        && values.pattern.is_none();
+    if !plain {
+        return None;
+    }
+    match values
+        .ty
+        .as_ref()
+        .and_then(crate::openapi::TypeField::primary)?
+    {
+        "boolean" => Some(("True", Value::is_boolean)),
+        "string" if values.min_length.is_none() && values.max_length.is_none() => {
+            Some(("\"value\"", Value::is_string))
+        }
+        _ => None,
+    }
 }
 
 /// A worked call's free-form object argument (n8n's credential `data`,
@@ -478,16 +519,16 @@ fn kept_free_form_object_example(pair: &Pair<'_>) -> Option<super::Region> {
                 return None;
             }
             let indent = |line: &str| line.len() - line.trim_start().len();
-            if indent(pair.fern[fern_range.start]) != indent(pair.crozier[range.start])
-                || value_of(pair.fern, fern_range)? != FREE_FORM_PLACEHOLDER
-            {
+            if indent(pair.fern[fern_range.start]) != indent(pair.crozier[range.start]) {
                 return None;
             }
+            let fern_value = value_of(pair.fern, fern_range)?;
             let value = value_of(pair.crozier, range)?;
             declared
                 .iter()
-                .any(|(wire, example)| {
+                .any(|(wire, example, placeholder)| {
                     argument_names(wire, name)
+                        && fern_value == *placeholder
                         && crate::ir::example_literal(example)
                             .is_some_and(|literal| compact_literal(&literal) == value)
                 })
@@ -1166,6 +1207,33 @@ fn date_properties(source: &OpenApi) -> Vec<(String, String)> {
             }
         }
     });
+    // A request media type's own example is read the same way: Infobip's
+    // `createStatisticsReport` writes `start_date: 2017-01-01` unquoted beside
+    // `$ref: StatisticsReportSettings`.
+    for (operation, _) in source_operations(source) {
+        let Some(body) = operation.request_body.as_ref() else {
+            continue;
+        };
+        for media in body.content.values() {
+            let (Some(example), Some(schema)) = (
+                media.example.as_ref().and_then(Value::as_object),
+                media.schema.as_ref(),
+            ) else {
+                continue;
+            };
+            for (wire, property) in &resolve(source, schema).properties {
+                let Some(value) = example.get(wire).and_then(Value::as_str) else {
+                    continue;
+                };
+                if resolve(source, property).format.as_deref() == Some("date")
+                    && unquoted.contains(value)
+                    && crate::example_values::full_date(value)
+                {
+                    out.push((wire.clone(), value.to_string()));
+                }
+            }
+        }
+    }
     out
 }
 
@@ -1518,6 +1586,55 @@ mod tests {
     }
 
     #[test]
+    fn a_boolean_map_argument_keeps_its_declared_example_over_the_pair_s_placeholder() {
+        let context = context(
+            serde_json::json!({"openapi": "3.1.0", "paths": {}, "components": {"schemas": {
+                "Settings": {"type": "object", "properties": {
+                    "providers": {"type": "object", "additionalProperties": {"type": "boolean"},
+                        "examples": [{"apple": true, "polar": false}]},
+                    "labels": {"type": "object", "additionalProperties": {"type": "boolean"},
+                        "examples": [{"apple": "yes"}]},
+                    "limits": {"type": "object", "additionalProperties": {"type": "integer"},
+                        "examples": [{"apple": 1}]}
+                }}
+            }}}),
+        );
+        let fern = ["    providers={", "        \"key\": True", "    },", ")"];
+        let crozier = [
+            "    providers={",
+            "        \"apple\": True,",
+            "        \"polar\": False",
+            "    },",
+            ")",
+        ];
+        let region = kept_free_form_object_example(&free_form_pair(&fern, &crozier, &context))
+            .expect("the declared map is kept");
+        assert_eq!((region.fern, region.crozier), (0..3, 0..4));
+        let fern = ["    providers={\"key\": True},"];
+        let crozier = ["    providers={\"apple\": True, \"polar\": False},"];
+        assert!(
+            kept_free_form_object_example(&free_form_pair(&fern, &crozier, &context)).is_some()
+        );
+        // Fern's free-form placeholder is not a boolean map's.
+        let fern = ["    providers={\"key\": \"value\"},"];
+        assert!(
+            kept_free_form_object_example(&free_form_pair(&fern, &crozier, &context)).is_none()
+        );
+        // An example whose values the map's type rejects, or a map of a type
+        // the rule does not model, is not kept.
+        let fern = ["    labels={\"key\": True},"];
+        let crozier = ["    labels={\"apple\": \"yes\"},"];
+        assert!(
+            kept_free_form_object_example(&free_form_pair(&fern, &crozier, &context)).is_none()
+        );
+        let fern = ["    limits={\"key\": 1},"];
+        let crozier = ["    limits={\"apple\": 1},"];
+        assert!(
+            kept_free_form_object_example(&free_form_pair(&fern, &crozier, &context)).is_none()
+        );
+    }
+
+    #[test]
     fn a_free_form_object_argument_is_refused_any_other_value_or_shape() {
         let context = free_form_object_document();
         let fern = ["    data={\"key\": \"value\"},"];
@@ -1709,6 +1826,46 @@ mod tests {
             },
             "    label=\"label\",",
             "    label=\"\","
+        ));
+    }
+
+    #[test]
+    fn a_multipart_part_s_examples_array_is_kept_only_where_it_declares_no_example() {
+        let context = context(
+            serde_json::json!({"openapi": "3.1.0", "paths": {"/v1/audio/transcriptions": {"post": {
+                "requestBody": {"content": {"multipart/form-data": {"schema": {"type": "object",
+                    "properties": {
+                        "model": {"type": "string",
+                            "examples": ["voxtral-mini-latest", "voxtral-mini-2507"]},
+                        "language": {"type": "string", "example": "en",
+                            "examples": ["fr"]}
+                    }}}}},
+                "responses": {}
+            }}}}),
+        );
+        let rule = declared_example_over_placeholder;
+        for rel in ["README.md", "reference.md", "src/fern/audio/client.py"] {
+            let pair = pair(rel, &[], &context);
+            assert!(
+                rule(
+                    &pair,
+                    "    model=\"model\",",
+                    "    model=\"voxtral-mini-latest\","
+                ),
+                "{rel}"
+            );
+        }
+        let pair = pair("reference.md", &[], &context);
+        // A later entry, or an entry beside the part's own `example`: no departure.
+        assert!(!rule(
+            &pair,
+            "    model=\"model\",",
+            "    model=\"voxtral-mini-2507\","
+        ));
+        assert!(!rule(
+            &pair,
+            "    language=\"language\",",
+            "    language=\"fr\","
         ));
     }
 
@@ -2107,6 +2264,56 @@ mod tests {
         ));
         let quoted = document(true);
         assert!(!rule(&pair("reference.md", &[], &quoted), fern, kept));
+    }
+
+    #[test]
+    fn a_request_media_example_s_unquoted_date_is_kept_for_its_date_property() {
+        let document = |quoted: bool| {
+            let mut source: OpenApi = serde_json::from_value(serde_json::json!({
+                "openapi": "3.0.3", "info": {"title": "t", "version": "1"},
+                "paths": {"/reports": {"post": {
+                    "requestBody": {"content": {"application/json": {
+                        "schema": {"$ref": "#/components/schemas/ReportSettings"},
+                        "example": {"start_date": "2017-01-01", "label": "2017-01-01"}}}},
+                    "responses": {}}}},
+                "components": {"schemas": {"ReportSettings": {"type": "object", "properties": {
+                    "start_date": {"type": "string", "format": "date"},
+                    "label": {"type": "string"}}}}}}))
+            .expect("a document");
+            source.yaml_unquoted_timestamps =
+                (!quoted).then(|| std::iter::once("2017-01-01".to_string()).collect());
+            with_source(source)
+        };
+        let rule = declared_timestamp_property_example;
+        let context = document(false);
+        let fern = "    start_date=datetime.date.fromisoformat(\"2023-01-15\"),";
+        let kept = "    start_date=datetime.date.fromisoformat(\"2017-01-01\"),";
+        for rel in ["README.md", "reference.md", "src/fern/statistics/client.py"] {
+            assert!(rule(&pair(rel, &[], &context), fern, kept), "{rel}");
+        }
+        let at = pair("src/fern/statistics/client.py", &[], &context);
+        assert!(rule(
+            &at,
+            "                \"2023-01-15\",",
+            "                \"2017-01-01\","
+        ));
+        // Another date, a property that is not a date, or a quoted value: no
+        // departure.
+        assert!(!rule(
+            &at,
+            fern,
+            "    start_date=datetime.date.fromisoformat(\"2017-01-02\"),"
+        ));
+        assert!(!rule(
+            &at,
+            "    label=\"label\",",
+            "    label=\"2017-01-01\","
+        ));
+        assert!(!rule(
+            &pair("reference.md", &[], &document(true)),
+            fern,
+            kept
+        ));
     }
 
     fn minimal_call_source() -> Context {

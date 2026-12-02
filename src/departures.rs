@@ -6679,7 +6679,9 @@ fn annotated_reference_property_example(
     property_example
 }
 
-/// Whether an operation's successful responses answer only `text/*` content.
+/// Whether an operation's successful responses answer only `text/*` content or
+/// a binary download (`application/octet-stream`, `application/pdf`, an
+/// image, audio or video type), for neither of which Fern builds an example.
 fn text_only_success(operation: &crate::openapi::Operation) -> bool {
     let mut media = operation
         .responses
@@ -6687,12 +6689,26 @@ fn text_only_success(operation: &crate::openapi::Operation) -> bool {
         .filter(|(status, _)| status.starts_with('2'))
         .flat_map(|(_, response)| response.content.keys())
         .peekable();
-    media.peek().is_some() && media.all(|media_type| media_type.starts_with("text/"))
+    media.peek().is_some()
+        && media.all(|media_type| {
+            let base = media_type
+                .split_once(';')
+                .map_or(media_type.as_str(), |(base, _)| base)
+                .trim()
+                .to_ascii_lowercase();
+            base.starts_with("text/")
+                || base == "application/octet-stream"
+                || base == "application/pdf"
+                || ["image/", "audio/", "video/"]
+                    .iter()
+                    .any(|family| base.starts_with(family))
+        })
 }
 
 /// `text-response-optional-query-examples`: a worked-example argument line only
 /// crozier writes, `<name>=<example>,`, passing an optional query parameter of
-/// an operation whose successful responses are all `text/*`, where the value
+/// an operation whose successful responses are all `text/*` or a binary
+/// download, where the value
 /// is one the parameter or its schema declares.
 fn text_response_optional_query_examples(pair: &Pair<'_>, crozier: &str) -> bool {
     if !example_file(pair.rel) {
@@ -11493,7 +11509,18 @@ mod tests {
             &pair_with("src/fern/docks/raw_client.py", &context),
             line
         ));
-        for (media, required) in [("application/json", false), ("text/plain", true)] {
+        // A binary download is declined alike (ctrlX's `exportConfiguration`
+        // answers `application/octet-stream`).
+        let binary = source_context(document("application/octet-stream", false), &[]);
+        assert!(text_response_optional_query_examples(
+            &pair_with("reference.md", &binary),
+            line
+        ));
+        for (media, required) in [
+            ("application/json", false),
+            ("text/plain", true),
+            ("application/vnd.kiln+json", false),
+        ] {
             let other = source_context(document(media, required), &[]);
             assert!(
                 !text_response_optional_query_examples(&pair_with("README.md", &other), line),

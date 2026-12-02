@@ -59,3 +59,18 @@ operation, or a missing source document leaves the line a difference.
 `examples_docs_cases_fail_on_an_adjacent_unexplained_byte` in
 `crates/crozier-e2e/tests/e2e/examples_docs.rs` hold the case; the line ledger
 is recorded from `src/parity.rs`, never hand-edited.
+
+## A binary download is declined alike
+
+The certified pair (Fern CLI 5.216.0 / fern-python-sdk 5.42.0) treats an
+operation whose successes are all a binary download the same way. ctrlX's
+solutions API (`exportConfiguration`, `GET
+/solutions/{solution}/configurations/{configuration}/archive`, in its v1.8.0,
+v1.9.1 and v1.10.0 descriptions) answers only `application/octet-stream`. Its
+optional query parameter `dir` declares the example `doc/chapter1`. The pair's
+`reference.md` and both `configurations/client.py` docstrings pass `solution`
+and `configuration` alone. crozier adds `dir="doc/chapter1",`, which is valid
+for `dir`'s `{"type": "string"}`, and the call still binds because `dir` is a
+keyword of `export_configuration`. The rule counts `application/octet-stream`,
+`application/pdf` and the `image/`, `audio/` and `video/` families as downloads.
+A vendor JSON type (`application/vnd.kiln+json`) is still not one.
