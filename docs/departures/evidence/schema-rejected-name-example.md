@@ -55,3 +55,22 @@ and crozier's is the value the repair chooses for that schema.
 `src/departures.rs` holds that a replacement the schema rejects, a change to a
 value the schema accepts, the same change outside a documented example, and a
 comparison without the source document all still fail.
+
+## A path parameter renamed beside a body property
+
+Some path parameters share a name with a property of the same operation's body.
+The method takes such a parameter as `<name>_path_param`, and the rule reads
+that keyword as the parameter. Two examples follow.
+
+- **Witness.** The capability-evaluations API's `POST
+  /v1/capability-evaluations/{evaluation_id}/executions` has a path
+  `evaluation_id` (`format: uuid`) beside a body `evaluation_id`.
+- **The certified pair (Fern CLI 5.216.0 / fern-python-sdk 5.42.0).** Its
+  `reference.md` and `capability_evaluations/client.py` docstrings pass
+  `evaluation_id_path_param="evaluation_id"`, which is not a UUID.
+- **crozier.** It passes the format's sample
+  `d5e9c84f-c2b2-4bf4-b4b0-7ffd7a9ffc32`, a valid UUID.
+
+The case is
+`a_renamed_path_parameter_s_rejected_name_is_repaired_under_its_new_keyword` in
+`src/departures.rs`.

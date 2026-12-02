@@ -12631,6 +12631,39 @@ mod tests {
     }
 
     #[test]
+    fn a_renamed_path_parameter_s_rejected_name_is_repaired_under_its_new_keyword() {
+        let source = serde_json::json!({
+            "openapi": "3.1.0", "info": {"title": "Api", "version": "1"},
+            "paths": {"/evaluations/{evaluation_id}/executions": {"post": {
+                "parameters": [{"name": "evaluation_id", "in": "path", "required": true,
+                    "schema": {"type": "string", "format": "uuid"}}],
+                "responses": {}}}}
+        });
+        let docstring = |value: &str| {
+            format!("        \"\"\"\n        Examples\n        --------\n        client.run(\n            evaluation_id_path_param=\"{value}\",\n        )\n        \"\"\"\n")
+        };
+        let compare = |crozier: &str| {
+            let context = Context::default()
+                .with_source_document(serde_json::from_value(source.clone()).expect("a document"));
+            crate::parity::compare_file(
+                &context,
+                "src/fern/evaluations/client.py",
+                &docstring(crozier),
+                &docstring("evaluation_id"),
+            )
+            .unwrap()
+        };
+        let held = compare("d5e9c84f-c2b2-4bf4-b4b0-7ffd7a9ffc32");
+        assert!(held.residual.is_none(), "{held:?}");
+        assert!(held
+            .departures
+            .iter()
+            .any(|found| found.id == "schema-rejected-name-example"));
+        // A value the format rejects too is no repair.
+        assert!(compare("not-a-uuid").residual.is_some());
+    }
+
+    #[test]
     fn each_rejected_example_rule_accounts_for_its_repair_and_nothing_else() {
         let cases = [
             (
