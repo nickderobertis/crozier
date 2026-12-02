@@ -8506,7 +8506,43 @@ fn resolve_request_body(
             if component.is_some() {
                 apply_body_example(&mut fields, schema_example(obj), false);
             }
+            // A multipart part naming a component that declares its own example
+            // keeps that example over the media type's: uploadcare's
+            // `UPLOADCARE_PUB_KEY` names `projectPublicKeyType` (exampled
+            // `caa9d29da887ee88ffe6`) where each body example gives
+            // `YOUR_PUBLIC_KEY`, and the certified pair passes the component's.
+            // A multipart part naming a component that declares its own example
+            // keeps that example over the media type's: uploadcare's
+            // `UPLOADCARE_PUB_KEY` names `projectPublicKeyType` (exampled
+            // `caa9d29da887ee88ffe6`) where each body example gives
+            // `YOUR_PUBLIC_KEY`, and the certified pair passes the component's.
+            let component_exampled = |field: &BodyField| {
+                multipart
+                    && obj
+                        .properties
+                        .get(&field.wire_name)
+                        .is_some_and(|property| {
+                            property
+                                .reference
+                                .as_deref()
+                                .and_then(|reference| resolve_ref(doc, reference))
+                                .is_some_and(|target| target.example.is_some())
+                        })
+            };
+            let kept: Vec<Option<String>> = fields
+                .iter()
+                .map(|field| {
+                    component_exampled(field)
+                        .then(|| field.example.clone())
+                        .flatten()
+                })
+                .collect();
             apply_body_example(&mut fields, media_example(doc, media), true);
+            for (field, kept) in fields.iter_mut().zip(kept) {
+                if kept.is_some() {
+                    field.example = kept;
+                }
+            }
             return Some(RequestBody::Form(FormBody { fields, multipart }));
         }
     }

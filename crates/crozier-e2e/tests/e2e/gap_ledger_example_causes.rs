@@ -984,3 +984,49 @@ fn a_declined_write_naming_body_examples_passes_its_slashed_path_example() {
         "        client.fields.read_field(\n            path=\"path\",\n        )",
     );
 }
+
+/// A multipart part naming a component that declares its own example, beside
+/// a media example giving the part another value (witness 2af57889ca35's
+/// `UPLOADCARE_PUB_KEY`).
+const MULTIPART_COMPONENT_EXAMPLE: &str = "\
+openapi: 3.0.3
+info: {title: Up, version: \"1\"}
+paths:
+  /start:
+    post:
+      tags: [upload]
+      operationId: start
+      requestBody: {$ref: '#/components/requestBodies/Start'}
+      responses:
+        '200': {description: ok}
+components:
+  requestBodies:
+    Start:
+      content:
+        multipart/form-data:
+          schema:
+            type: object
+            required: [PUB_KEY, filename]
+            properties:
+              PUB_KEY: {$ref: '#/components/schemas/Key'}
+              filename: {type: string, example: myfile.mp4}
+          example: {PUB_KEY: YOUR_PUBLIC_KEY, filename: other.mp4}
+  schemas:
+    Key: {type: string, example: caa9d29da887ee88ffe6}
+";
+
+#[test]
+fn a_multipart_part_s_component_example_outranks_the_media_example() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let out = generate(dir.path(), MULTIPART_COMPONENT_EXAMPLE, "python-enums");
+    for path in ["reference.md", "src/fern/upload/client.py"] {
+        let text = read(&out, path);
+        assert!(
+            text.contains("pub_key=\"caa9d29da887ee88ffe6\","),
+            "{path}: {text}"
+        );
+        assert!(!text.contains("YOUR_PUBLIC_KEY"), "{path}: {text}");
+        // The media example still gives the inline part its value.
+        assert!(text.contains("filename=\"other.mp4\","), "{path}: {text}");
+    }
+}
