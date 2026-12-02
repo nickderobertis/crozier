@@ -8745,7 +8745,22 @@ fn resolve_request_body(
         if (is_map(target) || is_closed_empty_object(target)) && target.all_of.is_none() {
             let type_ref = TypeRef::Named(class);
             let convert = is_map(target) && hoister.needs_convert(&type_ref);
-            return Some(single(type_ref, required, convert, true));
+            let mut body = single(type_ref, required, convert, true);
+            // A free-form map component's request is its media example, as an
+            // inline free-form map's is: the certified pair's call passes the
+            // entries a shared `requestBodies` entry declares beside its `$ref`
+            // to `{type: object, additionalProperties: true}`.
+            let free_form_map = is_map(target)
+                && matches!(base_type_ref(target), TypeRef::Dict(_, value)
+                    if *value == TypeRef::Primitive(Prim::Str) || *value == TypeRef::Primitive(Prim::Any));
+            if free_form_map {
+                if let RequestBody::Single(single) = &mut body {
+                    single.example = media_example(doc, media)
+                        .map(|example| index_keyed_map_example(example).to_string())
+                        .map(BodyExample::Literal);
+                }
+            }
+            return Some(body);
         }
         // A titled array component carries the JSON content-type header, as a
         // titled inline array body does: LangChain's agent server posts

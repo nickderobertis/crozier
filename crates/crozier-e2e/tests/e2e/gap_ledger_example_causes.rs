@@ -887,3 +887,46 @@ fn a_variant_s_sentinel_date_times_take_the_placeholder() {
     // The declared value beside them stays.
     assert_holds(&reference, "        value=\"10.0.0.0/8\",");
 }
+
+/// A shared `requestBodies` entry whose schema `$ref`s a free-form map
+/// component and whose media type declares the request (witness
+/// 9521065c320b's `JSON` body).
+const SHARED_FREE_FORM_BODY: &str = "\
+openapi: 3.0.3
+info: {title: Panel, version: \"1\"}
+paths:
+  /config:
+    put:
+      operationId: save_config
+      requestBody: {$ref: '#/components/requestBodies/JSON'}
+      responses:
+        '200': {description: ok}
+components:
+  requestBodies:
+    JSON:
+      required: false
+      description: Generic JSON request body.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Object'}
+          example: {name: example, status: active, settings: {}}
+  schemas:
+    Object:
+      type: object
+      additionalProperties: true
+";
+
+#[test]
+fn a_shared_free_form_body_s_declared_example_is_the_request() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let out = generate(dir.path(), SHARED_FREE_FORM_BODY, "python-enums");
+    let client = read(&out, "src/fern/client.py");
+    assert_holds(
+        &client,
+        "request={\"name\": \"example\", \"status\": \"active\", \"settings\": {}},",
+    );
+    for path in ["reference.md", "README.md", "src/fern/client.py"] {
+        let text = read(&out, path);
+        assert!(!text.contains("\"key\": \"value\""), "{path}: {text}");
+    }
+}
