@@ -329,6 +329,15 @@ when the two differ.
 - **Why:** Python's `Enum` refuses a class declaring one member name twice (`TypeError: 'CREATED_AT' already defined`), so the pair's package raises on import of its own entry point: an unimportable generated package, a defect under the defect rule. A run of the pair's tree fails identically.
 - **Evidence:** [`docs/departures/evidence/colliding-enum-member-names.md`](../../docs/departures/evidence/colliding-enum-member-names.md)
 
+### `const-member-over-unparseable-datetime`
+
+- **Kind:** `fern-defect`
+- **Trigger:** A worked example (README.md, reference.md, each client.py docstring) passing a property whose anyOf or oneOf admits a date-time string and a constant string, where the worked value is the constant.
+- **Fern writes:** The constant passed through the date-time alternative's constructor, invalid_after=datetime.datetime.fromisoformat("now"), with its datetime import.
+- **crozier writes:** The constant itself: its enum member in python-enums mode (invalid_after=InvalidInvalidAfterOne.NOW, with that member's import) and its string in literals mode (invalid_after="now"). Every other argument and line is retained.
+- **Why:** datetime.datetime.fromisoformat("now") raises ValueError, so the documented call cannot run; the constant is the union alternative the value names, and the pair's own client.py docstrings write the member crozier writes.
+- **Evidence:** [`docs/departures/evidence/const-member-over-unparseable-datetime.md`](../../docs/departures/evidence/const-member-over-unparseable-datetime.md)
+
 ### `constant-header-docs-arguments`
 
 - **Kind:** `fern-defect`
@@ -368,8 +377,8 @@ when the two differ.
 ### `declared-example-over-placeholder`
 
 - **Kind:** `usefulness`
-- **Trigger:** A worked example (README.md, reference.md, each client.py docstring) passing a multipart form part (an example, or failing one an OpenAPI 3.1 examples[0]), a multipart object part's property or a header parameter that declares an example, a parameter's falsy example (its own or its examples map's), a query parameter declaring one on an operation whose success body is not JSON, a path parameter declaring one beside a path parameter whose schema is empty, a oneOf or anyOf property's own example, a list item of an enum whose schema declares an example member, a free-form object property's (or a string or boolean map's) declared OpenAPI 3.1 examples[0], or the request body example of an operation whose success body is not JSON.
-- **Fern writes:** Its own placeholder: the argument's wire name (label="label", survey_ref="X-Survey-Ref"), 1 for an integer, the enum's first member (AlertKind.ALL), or {"key": "value"} for a free-form object ({"key": True} for a map of booleans).
+- **Trigger:** A worked example (README.md, reference.md, each client.py docstring) passing a multipart form part (an example, or failing one an OpenAPI 3.1 examples[0]), a multipart object part's property or a header parameter that declares an example, a parameter's falsy example (its own or its examples map's), a query parameter declaring one on an operation whose success body is not JSON, a path parameter declaring one beside a path parameter whose schema is empty, a oneOf or anyOf property's own example, a list item of an enum whose schema declares an example member, a free-form object property's (or a string or boolean map's) declared OpenAPI 3.1 examples[0], a required nullable property's declared OpenAPI 3.1 examples[0] where it declares no example, or the request body example of an operation whose success body is not JSON.
+- **Fern writes:** Its own placeholder: the argument's wire name (label="label", survey_ref="X-Survey-Ref"), 1 for an integer, the enum's first member (AlertKind.ALL), or {"key": "value"} for a free-form object ({"key": True} for a map of booleans); for a required nullable property, None in reference.md and no argument in the docstrings.
 - **crozier writes:** The value the specification declares for the argument (label="", depth_metres=0, title="Lizard Point", AlertKind.BEACON_LIT), or for the body (request=[StoreLine(item_id=…, crates=4)] where Fern writes [StoreLine(), StoreLine()]), including an optional argument Fern leaves out. A declared scalar its own schema rejects is not kept: Fern's placeholder stands where the schema accepts it, else `schema-rejected-declared-example` repairs it. Every other argument and line is retained.
 - **Why:** Design-review ruling 2 (falsy-property-example, 2026-11-01) keeps the value the API's author declared where the certified pair discards it for a synthesized placeholder, and its principle extends to the enum example member (example-enum-member) and to the kept example-value-source sub-rules; synthesized placeholders never count as more useful.
 - **Evidence:** [`docs/departures/evidence/declared-example-over-placeholder.md`](../../docs/departures/evidence/declared-example-over-placeholder.md)
@@ -499,6 +508,15 @@ when the two differ.
 - **crozier writes:** Both aliases are a string literal whose value is exactly the declared name, every other byte of the line unchanged.
 - **Why:** A balanced-expression alias makes the certified model fail to import, and a backslash-quote alias parses and writes the field under a name the document does not declare. The literal alias imports and carries every value under its declared wire name.
 - **Evidence:** [`docs/departures/evidence/escaped-field-alias-literal.md`](../../docs/departures/evidence/escaped-field-alias-literal.md)
+
+### `example-contradicted-union-variant`
+
+- **Kind:** `fern-defect`
+- **Trigger:** A worked example (README.md, reference.md, each client.py docstring) passing a property typed by an undiscriminated oneOf or anyOf of components (or whose array items are), where a value the document declares for that property (or one of its items) omits a property one alternative requires and holds every property another requires.
+- **Fern writes:** The alternative the declared value contradicts, with the required property the value omits invented (desired_state=ComponentTcpUdpDesiredState( component_type=ComponentTcpUdpDesiredStateComponentType.TCPUDP, ...)) and that alternative's imports; for a list item, Section(..., steps=[Step( name="name", ...)]) for an item declaring no steps.
+- **crozier writes:** The alternative the declared value satisfies (desired_state=ComponentWebDesiredState(...), or the item's Step(...)) with its own imports. Every other argument and line is retained.
+- **Why:** The declared example fails validation against the alternative the pair constructs (its required componentType is missing) and validates against the one crozier constructs, so the pair's call documents a request shape the document's own example rules out.
+- **Evidence:** [`docs/departures/evidence/example-contradicted-union-variant.md`](../../docs/departures/evidence/example-contradicted-union-variant.md)
 
 ### `fern-metadata-generator-config`
 

@@ -256,6 +256,12 @@ fn nodes(source: &OpenApi) -> Vec<Node> {
             "{}_",
             crate::naming::field_name(&parameter.name)
         )));
+        // So does one colliding with a body property of its own name, which
+        // takes `_path_param` (`evaluation_id_path_param`).
+        arguments.insert(Argument::Named(format!(
+            "{}_path_param",
+            crate::naming::field_name(&parameter.name)
+        )));
         if let Some(constraints) = ValueConstraints::of_parameter(parameter, source) {
             out.push(Node {
                 names: names.clone(),

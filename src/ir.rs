@@ -2542,7 +2542,8 @@ pub struct DeclaredDiscriminant {
     pub index: usize,
     /// How the worked examples treat the tag. A tag the variant requires is
     /// passed back everywhere (the Open Integration Hub's auth clients); an
-    /// optional one the Markdown writers leave out while the docstring writer
+    /// optional one beside a dangling mapping target, or declaring a default,
+    /// the Markdown writers leave out while the docstring writer
     /// appends it after every other argument: ingef/conquery's
     /// `Query_ConceptQuery`, and the certified pair's Mistral
     /// `…_Assistant(role=…)` and idun `…_BanList(banned_words=…, config_id=…)`.
@@ -15611,14 +15612,15 @@ fn member_declared_discriminant(
     schema: &Schema,
     discriminant: &str,
     schemas: &IndexMap<String, Schema>,
+    context: DiscriminantContext,
 ) -> Option<DeclaredDiscriminant> {
     let index = member_discriminant_index(schema, discriminant, schemas)?;
     let merged = all_properties_of(schemas, schema, 0);
-    let documentation = if merged.required.iter().any(|name| name == discriminant) {
-        DiscriminantDocumentation::Include
-    } else {
-        DiscriminantDocumentation::OmitOptional
-    };
+    let optional = !merged.required.iter().any(|name| name == discriminant);
+    let defaulted = merged
+        .properties
+        .get(discriminant)
+        .is_some_and(|tag| tag.default.is_some());
     let own = |member: &Schema| member.properties.contains_key(discriminant);
     let inherited = !own(schema)
         && !schema
@@ -15626,11 +15628,19 @@ fn member_declared_discriminant(
             .iter()
             .flatten()
             .any(|member| member.reference.is_none() && own(member));
-    let literal_tag_passed = inherited
-        && merged
-            .properties
-            .get(discriminant)
-            .is_some_and(|tag| tag.default.is_none());
+    let literal_tag_passed = inherited && !defaulted;
+    // The Markdown writers leave out an optional tag beside a dangling mapping
+    // target, one that declares a default, or one the variant inherits (which
+    // the docstring passes as its string); any other is passed back.
+    let documentation = if optional
+        && (defaulted
+            || literal_tag_passed
+            || matches!(context, DiscriminantContext::RecoveredMapping))
+    {
+        DiscriminantDocumentation::OmitOptional
+    } else {
+        DiscriminantDocumentation::Include
+    };
     Some(DeclaredDiscriminant {
         index,
         documentation,
@@ -18359,6 +18369,7 @@ impl Builder<'_> {
                         target,
                         &property_name,
                         self.schemas,
+                        DiscriminantContext::StandardUnion,
                     ),
                     source: target_name.clone(),
                     docstring: docstring.clone(),
@@ -18480,6 +18491,7 @@ impl Builder<'_> {
                                     member,
                                     &property_name,
                                     self.schemas,
+                                    DiscriminantContext::RecoveredMapping,
                                 ),
                                 source: Some(class),
                                 docstring: docstring.clone(),
@@ -18624,6 +18636,7 @@ impl Builder<'_> {
                     target,
                     &property_name,
                     self.schemas,
+                    context,
                 ),
                 source: Some(naming::class_name(target_key)),
                 docstring: docstring.clone(),
@@ -18759,6 +18772,7 @@ impl Builder<'_> {
                                 &subtype,
                                 &property_name,
                                 self.schemas,
+                                DiscriminantContext::RecoveredMapping,
                             ),
                             source: Some(class),
                             docstring: docstring.clone(),
@@ -18794,6 +18808,7 @@ impl Builder<'_> {
                     &target,
                     &property_name,
                     self.schemas,
+                    DiscriminantContext::StandardUnion,
                 ),
                 source: Some(target_class.clone()),
                 docstring: docstring.clone(),
@@ -25128,7 +25143,7 @@ mod tests {
     use super::{
         branch_union_properties, dangling_mapping_wrappers, dangling_target_member,
         member_declared_discriminant, member_discriminant_index, BranchUnion, DeclaredDiscriminant,
-        DiscriminantDocumentation, DiscriminatedUnion, UnionMemberLayout,
+        DiscriminantContext, DiscriminantDocumentation, DiscriminatedUnion, UnionMemberLayout,
     };
     use crate::openapi::{OpenApi, Operation, Parameter, Schema, TypeField};
     use indexmap::IndexMap;
@@ -36502,7 +36517,10 @@ components:
 
         // Where the tag sat, and whether the chain requires it, are read the
         // same way through the nested base.
-        let declared = |name: &str| member_declared_discriminant(&schemas[name], "kind", &schemas);
+        let declared_in = |name: &str, context: DiscriminantContext| {
+            member_declared_discriminant(&schemas[name], "kind", &schemas, context)
+        };
+        let declared = |name: &str| declared_in(name, DiscriminantContext::StandardUnion);
         let at = |index: usize, documentation: DiscriminantDocumentation| {
             Some(DeclaredDiscriminant {
                 index,
@@ -36521,11 +36539,16 @@ components:
             })
         );
         assert_eq!(declared("Wind"), at(0, Include));
-        // An optional tag is one the Markdown writers leave out, whatever the
-        // union's mapping.
-        assert_eq!(declared("Thermo"), at(0, OmitOptional));
-        // A tag the variant declares itself is not one the docstring passes
-        // as its string; one a base declares is, unless it defaults.
+        // An optional tag is one the Markdown writers leave out beside a
+        // dangling mapping target, and pass back beside none.
+        assert_eq!(
+            declared_in("Thermo", DiscriminantContext::RecoveredMapping),
+            at(0, OmitOptional)
+        );
+        assert_eq!(declared("Thermo"), at(0, Include));
+        // An optional tag that declares a default is left out either way. A
+        // tag the variant declares itself is not one the docstring passes as
+        // its string; one a base declares is, unless it defaults.
         assert_eq!(
             declared("Mist").map(|tag| (tag.documentation, tag.literal_tag_passed)),
             Some((OmitOptional, false))

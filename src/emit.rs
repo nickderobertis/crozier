@@ -12409,8 +12409,9 @@ fn path_object_documented(ep: &Endpoint, types: &[TypeDecl], tag_decls: &[TagTyp
 
 /// The value Fern's IR fallback writes for a top-level body field from its
 /// declared bounds, reading no example: a string sized by its lengths
-/// ([`crate::ir::fallback_string_sample`]) and an integer its `maximum`, else
-/// its `minimum`. EvalOps' `add_evaluation_case` requires a typeless
+/// ([`crate::ir::fallback_string_sample`]) and an integer its `maximum`. A
+/// `minimum` alone moves nothing: SeekStorm's `indices_max` (`minimum: 0`) is
+/// `1` in the pair's call. EvalOps' `add_evaluation_case` requires a typeless
 /// `input_json`, so the certified pair's call passes `case_key="x"`
 /// (`minLength: 1`) and `input_version=2147483647` (`minimum: 1, maximum:
 /// 2147483647`). `None` for any other field, or one declaring no such bound.
@@ -12431,18 +12432,13 @@ fn fallback_body_field_sample(ctx: &ExampleCtx<'_>, field: &BodyField) -> Option
             ctx.sized_fallback(&field.type_ref, (min, max))
         }
         TypeRef::Primitive(Prim::Int | Prim::Long) => {
-            let bound = |pick: fn(&Keyword) -> Option<f64>| keywords.iter().find_map(pick);
-            let value = bound(|keyword| match keyword {
-                Keyword::Maximum(bound) => Some(bound.get()),
-                _ => None,
-            })
-            .or_else(|| {
-                bound(|keyword| match keyword {
-                    Keyword::Minimum(bound) => Some(bound.get()),
+            let value = keywords
+                .iter()
+                .find_map(|keyword| match keyword {
+                    Keyword::Maximum(bound) => Some(bound.get()),
                     _ => None,
                 })
-            })
-            .filter(|value| value.fract() == 0.0 && value.abs() < 9.0e15)?;
+                .filter(|value| value.fract() == 0.0 && value.abs() < 9.0e15)?;
             #[allow(
                 clippy::cast_possible_truncation,
                 reason = "the bound is integral and within f64's exact integer range"
@@ -14802,13 +14798,18 @@ mod tests {
     /// A variant whose own model keeps its tag (it is referenced on its own, so
     /// its tag enum is declared) passes the tag in the client docstring's example
     /// either way. The Markdown writers pass it too where the variant requires
-    /// it, and leave an optional one out whatever the union's mapping names:
-    /// ingef/conquery's `Query_ConceptQuery` (beside a dangling mapping target)
-    /// and the certified pair's Mistral `…_Assistant()` (beside none) declare an
-    /// optional tag, and Fern's `reference.md` writes the variant without it.
+    /// it, and leave an optional one out beside a dangling mapping target or
+    /// where it declares a default: ingef/conquery's `Query_ConceptQuery` (beside a dangling mapping target)
+    /// and the certified pair's Mistral `…_Assistant()` (an optional tag with a
+    /// `default`, beside none) are written without it by Fern's `reference.md`.
+    /// An optional tag with no default beside no dangling target is passed back.
     #[test]
     fn markdown_examples_leave_an_optional_tag_out() {
-        let document = |required: serde_json::Value, dangling: bool| {
+        let document = |required: serde_json::Value, dangling: bool, defaulted: bool| {
+            let mut star_kind = serde_json::json!({"type": "string", "enum": ["STAR"]});
+            if defaulted {
+                star_kind["default"] = serde_json::json!("STAR");
+            }
             let mut mapping = serde_json::json!({
                 "STAR": "#/components/schemas/StarReading",
                 "COMET": "#/components/schemas/CometReading"
@@ -14845,7 +14846,7 @@ mod tests {
                         "discriminator": {"propertyName": "kind", "mapping": mapping}
                     },
                     "StarReading": {"type": "object", "required": required, "properties": {
-                        "kind": {"type": "string", "enum": ["STAR"]},
+                        "kind": star_kind,
                         "magnitude": {"type": "number"}
                     }},
                     "CometReading": {"type": "object", "properties": {
@@ -14867,17 +14868,26 @@ mod tests {
         };
         let tag = "kind=StarReadingKind.STAR";
         // A required tag is passed back everywhere, whether or not every
-        // mapping target resolves; an optional one only in the docstring.
-        for dangling in [false, true] {
-            let required = files_for(document(serde_json::json!(["kind"]), dangling));
+        // mapping target resolves.
+        for (dangling, defaulted) in [(false, false), (true, false), (false, true)] {
+            let required = files_for(document(serde_json::json!(["kind"]), dangling, defaulted));
             assert!(file(&required, "src/api/client.py").contains(tag));
             assert!(file(&required, "reference.md").contains(tag));
             assert!(file(&required, "README.md").contains(tag));
-            let optional = files_for(document(serde_json::json!([]), dangling));
+        }
+        // An optional one beside a dangling target, or with a default, only
+        // in the docstring.
+        for (dangling, defaulted) in [(true, false), (false, true)] {
+            let optional = files_for(document(serde_json::json!([]), dangling, defaulted));
             assert!(file(&optional, "src/api/client.py").contains(tag));
             let reference = file(&optional, "reference.md");
             assert!(reference.contains("request=Reading_Star()"), "{reference}");
             assert!(!reference.contains(tag), "{reference}");
+        }
+        // Beside neither, everywhere.
+        let plain = files_for(document(serde_json::json!([]), false, false));
+        for name in ["src/api/client.py", "reference.md", "README.md"] {
+            assert!(file(&plain, name).contains(tag), "{name}");
         }
     }
 

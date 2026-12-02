@@ -138,3 +138,25 @@ disjoint changed lines separately. The exact ledger rows are generated through
 the corpus gate. `rgb_example_departures_reject_an_adjacent_unexplained_value`
 exercises the public comparison and rejects a changed adjacent value in each
 of the reference and client examples.
+
+## Beside another difference in the same module
+
+The rule still applies when the module differs elsewhere. In that case it
+compares only the worked calls of the methods that take a file. It claims only
+the call's own lines, so the other difference stays unexplained and counts
+against the comparison.
+
+Example: AutoGPT's store API (`v2/client.py`). The method
+`post_v2upload_submission_media` requires `file: core.File`.
+
+- **The certified pair (Fern CLI 5.216.0 / fern-python-sdk 5.42.0).** Its sync
+  and async docstrings call it with no argument.
+- **crozier.** It passes `file="example_file"`.
+- **The other difference.** In the same module, crozier names another method
+  `get_v2_dummy__tool_response_type_export_for_codegen` where the pair has
+  `get_v2dummy_tool_response_type_export_for_codegen`. That rename is still
+  reported as a difference.
+
+The case is
+`a_required_file_argument_is_claimed_beside_another_difference_in_the_module`
+in `src/departures.rs`.

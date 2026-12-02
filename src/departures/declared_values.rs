@@ -761,7 +761,66 @@ pub(super) fn declared_example_over_placeholder(
     let Some(source) = pair.context.source_document.as_ref() else {
         return false;
     };
+    if fern_value == "None" {
+        return required_nullable_example(source, name, value);
+    }
     kept_value(source, name, fern_value, value)
+}
+
+/// Whether `value` is the OpenAPI 3.1 `examples[0]` of a required property
+/// passed as `name` whose schema admits `null` and declares no `example`
+/// (Mistral's `ChatCompletionRequest.model`, `anyOf: [string, null]`,
+/// `examples: [mistral-small-latest]`): the certified pair reads no value from
+/// that array, so `reference.md` passes `None` and the docstrings leave the
+/// argument out, where crozier passes the declared value.
+fn required_nullable_example(source: &OpenApi, name: &str, value: &str) -> bool {
+    let mut found = false;
+    visit_source_schemas(Some(source), &mut |schema| {
+        for (wire, property) in &schema.properties {
+            if found || !schema.required.iter().any(|required| required == wire) {
+                continue;
+            }
+            let property = resolve(source, property);
+            let nullable = property.nullable == Some(true)
+                || property
+                    .any_of
+                    .iter()
+                    .chain(&property.one_of)
+                    .flatten()
+                    .any(|member| {
+                        member
+                            .ty
+                            .as_ref()
+                            .and_then(crate::openapi::TypeField::primary)
+                            == Some("null")
+                    });
+            found = nullable
+                && property.example.is_none()
+                && argument_names(wire, name)
+                && property
+                    .examples
+                    .first()
+                    .and_then(crate::ir::example_literal)
+                    .as_deref()
+                    == Some(value);
+        }
+    });
+    found
+}
+
+/// A docstring argument line only crozier writes: a kept falsy optional
+/// parameter example ([`kept_falsy_optional_line`]), or a required nullable
+/// property's declared `examples[0]` ([`required_nullable_example`]), which
+/// the certified pair's docstring leaves out.
+pub(super) fn kept_added_line(pair: &Pair<'_>, crozier: &str) -> bool {
+    kept_falsy_optional_line(pair, crozier)
+        || pair.rel.ends_with("client.py")
+            && keyword_argument_line(crozier).is_some_and(|(_, name, value)| {
+                pair.context
+                    .source_document
+                    .as_ref()
+                    .is_some_and(|source| required_nullable_example(source, name, value))
+            })
 }
 
 /// Whether `value` is a kept declared value of the argument `name`, beside
@@ -770,7 +829,7 @@ fn kept_value(source: &OpenApi, name: &str, fern_value: &str, value: &str) -> bo
     let kept = |wire: &str, declared: &Value| {
         (argument_names(wire, name) || argument_names(crate::ir::header_param_stem(wire), name))
             && placeholder_for(wire, fern_value)
-            && crate::ir::example_literal(declared).as_deref() == Some(value)
+            && spells(declared, value)
     };
     kept_declared_values(source).iter().any(|declared| {
         kept(declared.wire, declared.value)
@@ -780,6 +839,17 @@ fn kept_value(source: &OpenApi, name: &str, fern_value: &str, value: &str) -> bo
     }) || union_property_examples(source)
         .iter()
         .any(|(wire, declared)| kept(wire, declared))
+}
+
+/// Whether `value` writes the declared value: its literal, or for a whole
+/// number the docstring writer's float spelling of it (Better Stack's
+/// `expiresInDays`, an `anyOf` of number enums exampled `90`, is `90` in
+/// `reference.md` and `90.0` in the `client.py` docstrings).
+fn spells(declared: &Value, value: &str) -> bool {
+    let Some(literal) = crate::ir::example_literal(declared) else {
+        return false;
+    };
+    literal == value || declared.is_i64() && format!("{literal}.0") == value
 }
 
 /// Every property whose schema is a `oneOf` or `anyOf` and declares its own
@@ -2046,6 +2116,68 @@ mod tests {
         let other_pair = pair("reference.md", &other, &context);
         assert!(!rule(&other_pair, "    match=\"match\",", "    match=["));
         assert!(!kept_wrapped_list_line(&other_pair, 1));
+    }
+
+    #[test]
+    fn a_union_property_s_whole_number_example_is_kept_in_its_docstring_float_spelling() {
+        let context = context(serde_json::json!({"openapi": "3.1.0", "paths": {},
+            "components": {"schemas": {"Token": {"type": "object", "properties": {
+                "expiresInDays": {"anyOf": [{"type": "number", "enum": [30]},
+                    {"type": "number", "enum": [90]}], "example": 90}}}}}}));
+        let rule = declared_example_over_placeholder;
+        let docstring = pair("src/fern/tokens/client.py", &[], &context);
+        let fern = "            expires_in_days=1.1,";
+        assert!(rule(&docstring, fern, "            expires_in_days=90.0,"));
+        let reference = pair("reference.md", &[], &context);
+        assert!(rule(
+            &reference,
+            "    expires_in_days=1.1,",
+            "    expires_in_days=90,"
+        ));
+        // Another number, or a fraction of the declared one, is no such value.
+        assert!(!rule(&docstring, fern, "            expires_in_days=30.0,"));
+        assert!(!rule(&docstring, fern, "            expires_in_days=90.5,"));
+    }
+
+    #[test]
+    fn a_required_nullable_property_s_examples_array_is_kept_over_none_and_omission() {
+        let context = context(serde_json::json!({"openapi": "3.1.0", "paths": {},
+        "components": {"schemas": {"ChatRequest": {"type": "object",
+            "required": ["model", "suffix"],
+            "properties": {
+                "model": {"anyOf": [{"type": "string"}, {"type": "null"}],
+                    "examples": ["mistral-small-latest"]},
+                "suffix": {"anyOf": [{"type": "string"}, {"type": "null"}],
+                    "example": "end", "examples": ["other"]},
+                "stop": {"anyOf": [{"type": "string"}, {"type": "null"}],
+                    "examples": ["halt"]}
+            }}}}}));
+        let rule = declared_example_over_placeholder;
+        let reference = pair("reference.md", &[], &context);
+        assert!(rule(
+            &reference,
+            "    model=None,",
+            "    model=\"mistral-small-latest\","
+        ));
+        let docstring = pair("src/fern/chat/client.py", &[], &context);
+        assert!(kept_added_line(
+            &docstring,
+            "            model=\"mistral-small-latest\","
+        ));
+        // Another value, a property declaring its own `example`, an optional
+        // one, or a line outside a docstring: no departure.
+        assert!(!rule(&reference, "    model=None,", "    model=\"other\","));
+        assert!(!rule(
+            &reference,
+            "    suffix=None,",
+            "    suffix=\"other\","
+        ));
+        assert!(!rule(&reference, "    stop=None,", "    stop=\"halt\","));
+        assert!(!kept_added_line(
+            &reference,
+            "    model=\"mistral-small-latest\","
+        ));
+        assert!(!kept_added_line(&docstring, "            stop=\"halt\","));
     }
 
     #[test]
