@@ -216,9 +216,11 @@ fn a_body_schema_demanding_more_than_its_required_fields_gets_them_passed() {
         ["name=\"name\","],
         "{reference}"
     );
+    // Of `RunsCancel`'s alternatives, the one naming no generated type is
+    // taken, so the call reads the same under either enum setting.
     assert_eq!(
         call(&reference, "cancel_runs"),
-        ["status=RunsCancelStatus.PENDING,"],
+        ["thread_id=\"thread_id\",", "run_ids=[", "\"run_ids\"", "],"],
         "{reference}"
     );
     assert_eq!(
@@ -236,7 +238,7 @@ fn a_body_schema_demanding_more_than_its_required_fields_gets_them_passed() {
     let client = read(&out, "src/acme/berths/client.py");
     for (method, argument) in [
         ("update_me", "name"),
-        ("cancel_runs", "status"),
+        ("cancel_runs", "thread_id"),
         ("create_reminder", "note"),
     ] {
         let at = client
@@ -372,6 +374,45 @@ fn a_string_item_of_an_object_list_and_a_nullable_unknown_take_the_pair_s_values
             "),",
             "expected=None,"
         ],
+        "{reference}"
+    );
+}
+
+#[test]
+fn a_typeless_path_parameter_leaves_the_call_to_the_fallback_example() {
+    let body = raw_body("{$ref: '#/components/schemas/Item'}");
+    let paths = [
+        operation(
+            "/items/{item_id}",
+            "patchItem",
+            "      parameters:\n        - {name: item_id, in: path, required: true, schema: {}}\n",
+            &body,
+        ),
+        operation(
+            "/items/{item_id}/copy",
+            "copyItem",
+            "      parameters:\n        - {name: item_id, in: path, required: true, schema: {type: string}}\n",
+            &body,
+        ),
+    ]
+    .concat();
+    let spec = format!(
+        "{HEADER}paths:\n{paths}components:\n  schemas:\n    Item:\n      type: object\n      required: [name]\n      properties:\n        name: {{type: string, minLength: 1}}\n        tags: {{type: array, items: {{type: object}}}}\n      example: {{name: declared, tags: ['{{}}']}}\n"
+    );
+    let (_dir, out) = generate_ok(&spec);
+    let reference = read(&out, "reference.md");
+    // A typeless path parameter samples to nothing, so Fern's importer builds
+    // no example for the operation and its IR fallback writes the required
+    // fields alone, where the schema's example and its string `tags` item
+    // would otherwise stand; the typed sibling keeps the declared name.
+    assert_eq!(
+        call(&reference, "patch_item"),
+        ["item_id=\"item_id\",", "name=\"x\","],
+        "{reference}"
+    );
+    let copied = call(&reference, "copy_item");
+    assert!(
+        copied.contains(&"name=\"declared\",".to_string()),
         "{reference}"
     );
 }

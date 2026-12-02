@@ -6367,6 +6367,30 @@ fn fern_imports_no_endpoint_example(doc: &OpenApi, op: &Operation) -> bool {
         || request_example_fails(doc, op)
         || request_declares_unlisted_required(doc, op)
         || request_requires_unexampled_unknown(doc, op)
+        || path_parameter_unexampled_unknown(op)
+}
+
+/// Whether a path parameter is typeless (`schema: {}`) and declares no
+/// example: the importer's example for an unknown yields nothing, and a path
+/// parameter yielding nothing fails the endpoint's example, so Fern's IR
+/// fallback writes the call. Yeti's `entities.patch` (`entity_id: {}`) takes
+/// the fallback's first discriminated variant with its required fields, where
+/// `entities.new`, which has no such parameter, keeps the body's
+/// schema-level example; Deep Search's `update_project_knowledge_graph_metadata`
+/// (`bag_key: {title: Bag Key}`) documents its free-form body as the
+/// fallback's `{"string": {"key": "value"}}`, where
+/// `create_project_knowledge_graph` beside it passes `{"key": "value"}`.
+fn path_parameter_unexampled_unknown(op: &Operation) -> bool {
+    op.parameters.iter().any(|parameter| {
+        parameter.location == Some(ParameterLocation::Path)
+            && parameter.example.is_none()
+            && parameter.examples.is_empty()
+            && parameter.content.is_empty()
+            && parameter
+                .schema
+                .as_ref()
+                .is_some_and(|schema| is_unknown(schema) && schema_example(schema).is_none())
+    })
 }
 
 /// Whether a parameter's composition admits `null`: through a `type: null`
