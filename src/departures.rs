@@ -311,6 +311,8 @@ pub struct Context {
     source_int64_examples: OnceLock<BTreeSet<i64>>,
     source_string_consts: OnceLock<BTreeSet<String>>,
     source_rejected_examples: OnceLock<rejected_examples::Index>,
+    source_demanded_arguments: OnceLock<BTreeSet<String>>,
+    source_empty_object_queries: OnceLock<BTreeSet<String>>,
     rejected_example_repairs: std::sync::Mutex<BTreeMap<String, rejected_examples::Repairs>>,
     roots: Option<(std::path::PathBuf, std::path::PathBuf)>,
     reference_classes: OnceLock<BTreeSet<String>>,
@@ -393,6 +395,8 @@ impl Context {
             source_int64_examples: OnceLock::new(),
             source_string_consts: OnceLock::new(),
             source_rejected_examples: OnceLock::new(),
+            source_demanded_arguments: OnceLock::new(),
+            source_empty_object_queries: OnceLock::new(),
             rejected_example_repairs: std::sync::Mutex::default(),
             roots: None,
             reference_classes: OnceLock::from(classes(reference.iter().copied())),
@@ -535,7 +539,98 @@ impl Context {
         self.source_int64_examples = OnceLock::new();
         self.source_string_consts = OnceLock::new();
         self.source_rejected_examples = OnceLock::new();
+        self.source_demanded_arguments = OnceLock::new();
+        self.source_empty_object_queries = OnceLock::new();
         self
+    }
+
+    /// The keyword arguments a worked call may pass beyond a body's required
+    /// properties because the body's schema demands them
+    /// ([`crate::example_values::BodyDemands`]): every Python spelling of
+    /// each property of every request body in the source document that
+    /// demands something. Empty without a source document.
+    fn demanded_arguments(&self) -> &BTreeSet<String> {
+        self.source_demanded_arguments.get_or_init(|| {
+            let mut out = BTreeSet::new();
+            let Some(source) = self.source_document.as_ref() else {
+                return out;
+            };
+            let bodies =
+                source
+                    .components
+                    .request_bodies
+                    .values()
+                    .chain(source.paths.values().flat_map(|item| {
+                        item.operations()
+                            .into_iter()
+                            .filter_map(|(_, op)| op.request_body.as_ref())
+                    }));
+            for body in bodies {
+                for (media_type, media) in &body.content {
+                    let Some(schema) = &media.schema else {
+                        continue;
+                    };
+                    let form = matches!(
+                        media_type.as_str(),
+                        "multipart/form-data" | "application/x-www-form-urlencoded"
+                    );
+                    let (demands, names) = crate::example_values::BodyDemands::of(
+                        schema,
+                        &source.components.schemas,
+                        form,
+                        body.required == Some(true),
+                    );
+                    if demands.is_empty() {
+                        continue;
+                    }
+                    for name in names {
+                        out.insert(crate::naming::field_name(&name));
+                        out.insert(crate::naming::request_field_name(&name));
+                        out.insert(crate::naming::model_field_name(&name));
+                    }
+                }
+            }
+            out
+        })
+    }
+
+    /// The Python names of the source document's required query parameters
+    /// whose schema is an object that requires no property, which a worked
+    /// example may pass as a model holding one field
+    /// ([`empty_object_query_example`]). Empty without a source document.
+    fn empty_object_queries(&self) -> &BTreeSet<String> {
+        self.source_empty_object_queries.get_or_init(|| {
+            let mut out = BTreeSet::new();
+            let Some(source) = self.source_document.as_ref() else {
+                return out;
+            };
+            for (_, parameters) in source_operations(source) {
+                for parameter in parameters {
+                    if !is_query(parameter) || parameter.required != Some(true) {
+                        continue;
+                    }
+                    let Some(mut schema) = parameter.schema.as_ref() else {
+                        continue;
+                    };
+                    for _ in 0..8 {
+                        match schema
+                            .reference
+                            .as_deref()
+                            .and_then(|reference| reference.strip_prefix("#/components/schemas/"))
+                            .and_then(|key| source.components.schemas.get(key))
+                        {
+                            Some(target) => schema = target,
+                            None => break,
+                        }
+                    }
+                    if !schema.properties.is_empty() && schema.required.is_empty() {
+                        out.insert(crate::naming::field_name(&parameter.name));
+                        out.insert(crate::naming::request_field_name(&parameter.name));
+                    }
+                }
+            }
+            out
+        })
     }
 
     /// Whether a schema the source document declares for `argument` — the
@@ -2337,7 +2432,7 @@ pub struct Rule {
 }
 
 /// Every rule's id, in catalog order — the order the engine tries them in.
-pub const RULE_IDS: [&str; 75] = [
+pub const RULE_IDS: [&str; 77] = [
     "alias-quoted-forward-names",
     "anyof-path-param-schema-example",
     "binary-body-example",
@@ -2364,6 +2459,7 @@ pub const RULE_IDS: [&str; 75] = [
     "docstring-literal-dollar-escape",
     "emoji-tag-reference-identifiers",
     "empty-namespace-package",
+    "empty-object-query-example",
     "empty-root-security-optional-credential",
     "escaped-discriminator-field-name",
     "escaped-field-alias-literal",
@@ -2412,6 +2508,7 @@ pub const RULE_IDS: [&str; 75] = [
     "typeless-nested-map-value",
     "unquoted-timestamp-parameter-example",
     "unrequired-typeless-object-body-optional",
+    "unsatisfied-body-example-arguments",
     "wrapped-union-member-docs-example",
 ];
 
@@ -2507,6 +2604,16 @@ pub fn rule(id: &str) -> Option<Rule> {
         },
         "typeless-body-required-arguments" => Rule {
             region: Some(typeless_body_required_arguments),
+            ..none
+        },
+        "empty-object-query-example" => Rule {
+            region: Some(empty_object_query_example),
+            ..none
+        },
+        "unsatisfied-body-example-arguments" => Rule {
+            region: Some(unsatisfied_body_example_arguments),
+            line: Some(unsatisfied_body_example_import),
+            added_at: Some(unsatisfied_body_example_import_added),
             ..none
         },
         "text-response-optional-query-examples" => Rule {
@@ -3833,13 +3940,29 @@ fn schema_rejected_declared_example_region(pair: &Pair<'_>) -> Result<Option<Reg
 }
 
 /// `schema-rejected-name-example`: see [`rejected_examples::holds`].
+///
+/// A declared `anyOf` path-parameter example crozier writes is
+/// `anyof-path-param-schema-example`'s, even where it also satisfies the
+/// scalar `anyOf` this rule validates (Supabase's `branch_id_or_ref`).
 fn schema_rejected_name_example(pair: &Pair<'_>, fern: &str, crozier: &str) -> bool {
-    rejected_examples::holds(crate::example_values::Mechanism::Name, pair, fern, crozier)
+    !declared_request_string_example(pair, fern, crozier)
+        && rejected_examples::holds(crate::example_values::Mechanism::Name, pair, fern, crozier)
 }
 
-/// `schema-rejected-name-example` beside another difference: see [`rejected_examples::region`].
+/// `schema-rejected-name-example` beside another difference: see
+/// [`rejected_examples::region`]; a one-line region
+/// `anyof-path-param-schema-example` explains is that departure's.
 fn schema_rejected_name_example_region(pair: &Pair<'_>) -> Result<Option<Region>, String> {
-    rejected_examples::region(crate::example_values::Mechanism::Name, pair)
+    let region = rejected_examples::region(crate::example_values::Mechanism::Name, pair)?;
+    Ok(region.filter(|region| {
+        !(region.fern.len() == 1
+            && region.crozier.len() == 1
+            && declared_request_string_example(
+                pair,
+                pair.fern[region.fern.start],
+                pair.crozier[region.crozier.start],
+            ))
+    }))
 }
 
 /// `schema-rejected-number-example`: see [`rejected_examples::holds`].
@@ -4991,6 +5114,262 @@ fn typeless_body_required_arguments(pair: &Pair<'_>) -> Result<Option<Region>, S
         }));
     }
     Ok(None)
+}
+
+/// The keyword-argument blocks of a call's argument lines, the call opened at
+/// `indent`: each a `<name>=` line indented four further and the deeper lines
+/// below it. `None` where a line belongs to no block.
+fn argument_blocks<'a>(lines: &[&'a str], indent: &str) -> Option<Vec<(&'a str, Vec<&'a str>)>> {
+    let own = format!("{indent}    ");
+    let mut blocks: Vec<(&'a str, Vec<&'a str>)> = Vec::new();
+    for line in lines {
+        let opens = line
+            .strip_prefix(own.as_str())
+            .filter(|rest| !rest.starts_with(' '))
+            .and_then(|rest| rest.split_once('='))
+            .map(|(name, _)| name)
+            .filter(|name| python_identifier(name));
+        match opens {
+            Some(name) => blocks.push((name, vec![*line])),
+            None if line.starts_with(own.as_str()) => blocks.last_mut()?.1.push(*line),
+            None => return None,
+        }
+    }
+    Some(blocks)
+}
+
+/// `unsatisfied-body-example-arguments`: a worked call passing, beside every
+/// argument Fern's passes, body fields the source document's schema demands
+/// (`minProperties`, a `oneOf` or `anyOf` of required-only alternatives, a
+/// required form), where Fern's passes the required ones alone or writes the
+/// bare call: zoonk's `client.account.update_current_user()` for `MeUpdate`'s
+/// `minProperties: 1`.
+fn unsatisfied_body_example_arguments(pair: &Pair<'_>) -> Result<Option<Region>, String> {
+    if !DOCS_FILES.contains(&pair.rel) && !pair.rel.ends_with(".py") {
+        return Ok(None);
+    }
+    let permitted = pair.context.demanded_arguments();
+    if permitted.is_empty() {
+        return Ok(None);
+    }
+    let lines = pair.crozier;
+    for (at, line) in lines.iter().enumerate() {
+        let call = line.trim_start();
+        let indent = &line[..line.len() - call.len()];
+        let bare = call.strip_prefix("await ").unwrap_or(call);
+        if !bare.starts_with("client.") || !bare.ends_with('(') {
+            continue;
+        }
+        let closing = format!("{indent})");
+        let Some(close) = (at + 1..lines.len()).find(|index| lines[*index] == closing) else {
+            continue;
+        };
+        let Some(blocks) = argument_blocks(&lines[at + 1..close], indent) else {
+            continue;
+        };
+        // Fern's call nearest crozier's: bare, or opened the same way.
+        let bare_call = format!("{line})");
+        let fern_calls = pair
+            .fern
+            .iter()
+            .enumerate()
+            .filter(|(_, fern)| **fern == bare_call || *fern == line);
+        let mut nearest: Vec<(usize, &&str)> = fern_calls.collect();
+        nearest.sort_by_key(|(index, _)| index.abs_diff(at));
+        for (start, fern_line) in nearest {
+            let (fern_blocks, fern_end) = if *fern_line == bare_call {
+                (Vec::new(), start + 1)
+            } else {
+                let Some(fern_close) =
+                    (start + 1..pair.fern.len()).find(|index| pair.fern[*index] == closing)
+                else {
+                    continue;
+                };
+                let Some(fern_blocks) = argument_blocks(&pair.fern[start + 1..fern_close], indent)
+                else {
+                    continue;
+                };
+                (fern_blocks, fern_close + 1)
+            };
+            // Fern's blocks, in order, are crozier's less the added ones, each
+            // a field some body's schema demands.
+            let mut kept = fern_blocks.iter().peekable();
+            let mut added = 0usize;
+            let mut holds = true;
+            for block in &blocks {
+                if kept.peek().is_some_and(|fern| *fern == block) {
+                    kept.next();
+                } else if permitted.contains(block.0) {
+                    added += 1;
+                } else {
+                    holds = false;
+                    break;
+                }
+            }
+            if holds && added > 0 && kept.next().is_none() {
+                return Ok(Some(Region {
+                    fern: start..fern_end,
+                    crozier: at..close + 1,
+                }));
+            }
+        }
+    }
+    Ok(None)
+}
+
+/// `empty-object-query-example`: Fern's one-line `<keyword>=<Model>(),` for
+/// a required query parameter whose object schema requires nothing
+/// (seldon-wrapper's `json=Feedback()`), where crozier's call passes the same
+/// model holding one field, between the same neighbours.
+fn empty_object_query_example(pair: &Pair<'_>) -> Result<Option<Region>, String> {
+    if !DOCS_FILES.contains(&pair.rel) && !pair.rel.ends_with(".py") {
+        return Ok(None);
+    }
+    let permitted = pair.context.empty_object_queries();
+    if permitted.is_empty() {
+        return Ok(None);
+    }
+    let (fern, crozier) = (pair.fern, pair.crozier);
+    for index in 1..fern.len().saturating_sub(1) {
+        let line = fern[index];
+        let text = line.trim_start();
+        let indent = &line[..line.len() - text.len()];
+        let Some((keyword, model)) = text
+            .strip_suffix("(),")
+            .and_then(|call| call.split_once('='))
+        else {
+            continue;
+        };
+        if !permitted.contains(keyword) || !python_identifier(model) {
+            continue;
+        }
+        let opening = format!("{indent}{keyword}={model}(");
+        let closing = format!("{indent}),");
+        let found = (1..crozier.len()).find_map(|at| {
+            if crozier[at] != opening || crozier[at - 1] != fern[index - 1] {
+                return None;
+            }
+            let close = (at + 1..crozier.len()).find(|&end| crozier[end] == closing)?;
+            let inner = &crozier[at + 1..close];
+            let field = inner.first()?.strip_prefix(indent)?.strip_prefix("    ")?;
+            (!inner.is_empty()
+                && !field.starts_with(' ')
+                && field
+                    .split_once('=')
+                    .is_some_and(|(name, _)| python_identifier(name))
+                && inner[1..]
+                    .iter()
+                    .all(|deeper| deeper.starts_with(&format!("{indent}        ")))
+                && crozier.get(close + 1) == fern.get(index + 1))
+            .then_some(Region {
+                fern: index..index + 1,
+                crozier: at..close + 1,
+            })
+        });
+        if found.is_some() {
+            return Ok(found);
+        }
+    }
+    Ok(None)
+}
+
+/// The module and names a one-line `from <module> import <names>` imports.
+fn from_import_names(line: &str) -> Option<(&str, Vec<&str>)> {
+    let rest = line.trim().strip_prefix("from ")?;
+    let (module, names) = rest.split_once(" import ")?;
+    let names: Vec<&str> = names.split(',').map(str::trim).collect();
+    names
+        .iter()
+        .all(|name| python_identifier(name))
+        .then_some((module, names))
+}
+
+/// Whether each of `names` is a type an argument
+/// [`unsatisfied_body_example_arguments`] adds constructs: it occurs on a
+/// `<argument>=` line of crozier's whose argument is a property of a body
+/// that demands one. (A file holds many examples, so Fern may import the
+/// same type for another.)
+fn demanded_names(pair: &Pair<'_>, names: &[&str]) -> bool {
+    let permitted = pair.context.demanded_arguments();
+    let word = |c: char| c.is_alphanumeric() || c == '_';
+    let holds = |line: &str, name: &str| {
+        line.match_indices(name).any(|(at, _)| {
+            !line[..at].chars().next_back().is_some_and(word)
+                && !line[at + name.len()..].chars().next().is_some_and(word)
+        })
+    };
+    // The keyword argument a line belongs to: its own, or that of the
+    // nearest shallower `<argument>=` line above it.
+    let argument = |at: usize| {
+        let indent = |line: &str| line.len() - line.trim_start().len();
+        let mut depth = indent(pair.crozier[at]) + 1;
+        for line in pair.crozier[..=at].iter().rev() {
+            if line.trim().is_empty() || indent(line) >= depth {
+                continue;
+            }
+            depth = indent(line);
+            if let Some((name, _)) = line.trim_start().split_once('=') {
+                if python_identifier(name) {
+                    return Some(name);
+                }
+            }
+            if depth == 0 {
+                break;
+            }
+        }
+        None
+    };
+    !names.is_empty()
+        && names.iter().all(|name| {
+            (0..pair.crozier.len()).any(|at| {
+                holds(pair.crozier[at], name)
+                    && !pair.crozier[at].trim_start().starts_with("from ")
+                    && argument(at).is_some_and(|argument| permitted.contains(argument))
+            })
+        })
+}
+
+/// `unsatisfied-body-example-arguments`' import line: crozier's imports every
+/// name Fern's does, from the same module, and adds only types the added
+/// arguments construct (langchain-agent-server's `RunsCancelStatus`).
+fn unsatisfied_body_example_import(pair: &Pair<'_>, fern: &str, crozier: &str) -> bool {
+    if !DOCS_FILES.contains(&pair.rel) && !pair.rel.ends_with(".py") {
+        return false;
+    }
+    let (Some((module, theirs)), Some((other, ours))) =
+        (from_import_names(fern), from_import_names(crozier))
+    else {
+        return false;
+    };
+    let added: Vec<&str> = ours
+        .iter()
+        .copied()
+        .filter(|name| !theirs.contains(name))
+        .collect();
+    module == other
+        && fern.len() - fern.trim_start().len() == crozier.len() - crozier.trim_start().len()
+        && theirs.iter().all(|name| ours.contains(name))
+        && demanded_names(pair, &added)
+}
+
+/// `unsatisfied-body-example-arguments`' import of a type only the added
+/// arguments construct, on a line of its own, and the blank line the
+/// formatter sets beside it to part it from the package's own import
+/// (langchain-agent-server's `from fern.thread_runs import RunsCancelStatus`).
+fn unsatisfied_body_example_import_added(pair: &Pair<'_>, at: usize) -> bool {
+    let import = |line: Option<&&str>| {
+        line.and_then(|line| from_import_names(line))
+            .is_some_and(|(_, names)| demanded_names(pair, &names))
+    };
+    if !(DOCS_FILES.contains(&pair.rel) || pair.rel.ends_with(".py")) {
+        return false;
+    }
+    match pair.crozier.get(at) {
+        Some(line) if line.trim().is_empty() => {
+            at > 0 && import(pair.crozier.get(at - 1)) || import(pair.crozier.get(at + 1))
+        }
+        line => import(line),
+    }
 }
 
 /// `list-path-parameter-example`'s regions: a container argument Fern leaves
@@ -10379,6 +10758,198 @@ mod tests {
             ..pair
         };
         assert_eq!(typeless_body_required_arguments(&pair).unwrap(), None);
+    }
+
+    #[test]
+    fn an_empty_query_model_departs_only_for_a_required_object_requiring_nothing() {
+        let source: crate::openapi::OpenApi = serde_json::from_value(serde_json::json!({
+            "openapi": "3.0.3",
+            "info": {"title": "t", "version": "1"},
+            "paths": {"/feedback": {"get": {
+                "parameters": [
+                    {"name": "json", "in": "query", "required": true,
+                     "schema": {"$ref": "#/components/schemas/Feedback"}},
+                    {"name": "other", "in": "query", "required": false,
+                     "schema": {"$ref": "#/components/schemas/Feedback"}}
+                ],
+                "responses": {}
+            }}},
+            "components": {"schemas": {"Feedback": {"type": "object",
+                "properties": {"reward": {"type": "number"}}}}}
+        }))
+        .expect("a source document");
+        let context = Context::default().with_source_document(source);
+        let fern = ["x", "    json=Feedback(),", ")"];
+        let crozier = [
+            "x",
+            "    json=Feedback(",
+            "        reward=1.1,",
+            "    ),",
+            ")",
+        ];
+        let pair = Pair {
+            rel: "reference.md",
+            fern: &fern,
+            crozier: &crozier,
+            context: &context,
+        };
+        assert_eq!(
+            empty_object_query_example(&pair).unwrap(),
+            Some(Region {
+                fern: 1..2,
+                crozier: 1..4,
+            })
+        );
+        // An optional parameter, or a different model, is a real difference.
+        let optional = ["x", "    other=Feedback(),", ")"];
+        let other = [
+            "x",
+            "    other=Feedback(",
+            "        reward=1.1,",
+            "    ),",
+            ")",
+        ];
+        let pair = Pair {
+            fern: &optional,
+            crozier: &other,
+            ..pair
+        };
+        assert_eq!(empty_object_query_example(&pair).unwrap(), None);
+        let renamed = ["x", "    json=Other(", "        reward=1.1,", "    ),", ")"];
+        let pair = Pair {
+            fern: &fern,
+            crozier: &renamed,
+            ..pair
+        };
+        assert_eq!(empty_object_query_example(&pair).unwrap(), None);
+    }
+
+    #[test]
+    fn a_call_may_add_only_the_fields_a_demanding_body_declares() {
+        let source: crate::openapi::OpenApi = serde_json::from_value(serde_json::json!({
+            "openapi": "3.0.3",
+            "info": {"title": "t", "version": "1"},
+            "paths": {"/me": {"patch": {
+                "requestBody": {"required": true, "content": {"application/json": {"schema": {
+                    "type": "object", "minProperties": 1,
+                    "properties": {"display_name": {"type": "string"}}
+                }}}},
+                "responses": {}
+            }, "post": {
+                "requestBody": {"required": true, "content": {"application/json": {"schema": {
+                    "type": "object", "properties": {"note": {"type": "string"}}
+                }}}},
+                "responses": {}
+            }}}
+        }))
+        .expect("a source document");
+        let context = Context::default().with_source_document(source);
+        let fern = ["x", "client.account.update_me()", "y"];
+        let crozier = [
+            "x",
+            "client.account.update_me(",
+            "    display_name=\"display_name\",",
+            ")",
+            "y",
+        ];
+        let pair = Pair {
+            rel: "reference.md",
+            fern: &fern,
+            crozier: &crozier,
+            context: &context,
+        };
+        assert_eq!(
+            unsatisfied_body_example_arguments(&pair).unwrap(),
+            Some(Region {
+                fern: 1..2,
+                crozier: 1..4,
+            })
+        );
+        // A field of a body demanding nothing is a real difference.
+        let other = [
+            "x",
+            "client.account.update_me(",
+            "    note=\"note\",",
+            ")",
+            "y",
+        ];
+        let pair = Pair {
+            crozier: &other,
+            ..pair
+        };
+        assert_eq!(unsatisfied_body_example_arguments(&pair).unwrap(), None);
+        // So is a call Fern writes with a different argument.
+        let called = ["x", "client.account.update_me(", "    other=1,", ")", "y"];
+        let pair = Pair {
+            fern: &called,
+            crozier: &crozier,
+            ..pair
+        };
+        assert_eq!(unsatisfied_body_example_arguments(&pair).unwrap(), None);
+        // The import of a type only an added argument constructs is the
+        // departure's; one Fern's call also uses, or another argument's, is not.
+        let fern_text = ["from fern import FernApi", "client.account.update_me()"];
+        let crozier_text = [
+            "from fern import FernApi, DisplayName",
+            "client.account.update_me(",
+            "    display_name=DisplayName.FULL,",
+            "    note=Note(),",
+            ")",
+        ];
+        let pair = Pair {
+            rel: "reference.md",
+            fern: &fern_text,
+            crozier: &crozier_text,
+            context: &context,
+        };
+        assert!(unsatisfied_body_example_import(
+            &pair,
+            fern_text[0],
+            crozier_text[0]
+        ));
+        let added = [
+            "from fern.account import DisplayName",
+            "",
+            "from fern import FernApi",
+            "",
+            "from fern.account import Note",
+            "import json",
+            "    display_name=DisplayName.FULL,",
+        ];
+        let with_added = Pair {
+            crozier: &added,
+            ..pair
+        };
+        assert!(unsatisfied_body_example_import_added(&with_added, 0));
+        assert!(unsatisfied_body_example_import_added(&with_added, 1));
+        assert!(!unsatisfied_body_example_import_added(&with_added, 3));
+        assert!(!unsatisfied_body_example_import_added(&with_added, 4));
+        assert!(!unsatisfied_body_example_import_added(&with_added, 5));
+        assert!(!unsatisfied_body_example_import(
+            &pair,
+            fern_text[0],
+            "from fern import FernApi, Note"
+        ));
+        assert!(!unsatisfied_body_example_import(
+            &pair,
+            fern_text[0],
+            "from fern.account import FernApi, DisplayName"
+        ));
+
+        let pair = Pair {
+            rel: "reference.md",
+            fern: &fern,
+            crozier: &crozier,
+            context: &context,
+        };
+        // Without the source document the rule never fires.
+        let bare = Context::default();
+        let pair = Pair {
+            fern: &fern,
+            context: &bare,
+            ..pair
+        };
+        assert_eq!(unsatisfied_body_example_arguments(&pair).unwrap(), None);
     }
 
     #[test]

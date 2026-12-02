@@ -1910,6 +1910,13 @@ pub struct Schema {
     /// `ref-pointer-walk` fixture's `ComponentsSchemasRoutePropertiesFromOneOf0`).
     #[serde(skip)]
     pub ref_origin: Option<String>,
+    /// The `required` lists of a `oneOf` that only constrained this node's own
+    /// sibling `properties`, kept when [`normalize_sibling_one_of_constraints`]
+    /// reads the node as its object: a body must still satisfy one of them,
+    /// which a worked call's arguments are checked against
+    /// ([`crate::example_values::BodyDemands`]). Not a wire field.
+    #[serde(skip)]
+    pub sibling_required_alternatives: Vec<Vec<String>>,
     /// Set when this node stood where a schema object was expected but the document
     /// carried a non-object value there (e.g. a JSON array, from a `required` list
     /// misplaced inside `properties`). Not a wire field — the `properties`
@@ -1965,6 +1972,12 @@ pub struct Schema {
     /// [`Self::discarded_all_of`]. Not a wire field.
     #[serde(skip)]
     pub(crate) discarded_alternatives: bool,
+    /// The `oneOf` (`true`) or `anyOf` (`false`) members that same
+    /// normalization discarded from a scalar-typed node, kept so the
+    /// alternatives a worked-example value must satisfy stay readable
+    /// ([`crate::example_values::Alternatives`]). Not a wire field.
+    #[serde(skip)]
+    pub(crate) discarded_one_of_any_of: Option<(bool, Vec<Schema>)>,
     /// Whether the node declares an applicator crozier never reads — `if`, or a
     /// `$dynamicRef`/`$recursiveRef` — which can still constrain an instance.
     /// Only their presence is kept, so a correction that validates a value
@@ -3651,6 +3664,11 @@ fn normalize_empty_compositions(doc: &mut OpenApi) {
                     .into_iter()
                     .any(Option::is_some);
                 node.discarded_alternatives |= node.one_of.is_some() || node.any_of.is_some();
+                if let Some(members) = node.one_of.take() {
+                    node.discarded_one_of_any_of = Some((true, members));
+                } else if let Some(members) = node.any_of.take() {
+                    node.discarded_one_of_any_of = Some((false, members));
+                }
                 node.one_of = None;
                 node.any_of = None;
                 if let Some(members) = node.all_of.take() {
@@ -3881,6 +3899,7 @@ fn normalize_sibling_one_of_constraints(doc: &mut OpenApi) {
                     node.required.push(name.clone());
                 }
             }
+            node.sibling_required_alternatives = lists;
             node.one_of = None;
         });
     });

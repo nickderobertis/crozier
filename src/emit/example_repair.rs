@@ -308,7 +308,7 @@ fn documented(ep: &Endpoint) -> Vec<(String, Documented<'_>)> {
             "request".to_string(),
             Documented {
                 type_ref: &single.type_ref,
-                constraints: None,
+                constraints: single.constraints.as_deref(),
                 names: vec!["request".to_string()],
             },
         )),
@@ -358,6 +358,7 @@ fn merged(sets: &[&ValueConstraints]) -> ValueConstraints {
         out.incomplete |= set.incomplete;
         out.unique_items |= set.unique_items;
         out.excluded.extend(set.excluded.iter().cloned());
+        out.alternatives.extend(set.alternatives.iter().cloned());
         if out.seed.is_none() {
             out.seed.clone_from(&set.seed);
         }

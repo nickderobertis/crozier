@@ -90,3 +90,24 @@ crozier keeps it there.
 `fernapi/fern-python-sdk` 5.41.3, the pair certified when it was taken; where it
 says "the certified pair" it means that pair. It has not been re-measured at
 the current certified pair, Fern CLI 5.216.0 / fern-python-sdk 5.42.0.
+
+## Whole bodies, optional arguments and referenced schemas
+
+A full request-validation run of the registered goldens against a Prism
+5.14.2 mock (2026-12-01, the pair Fern CLI 5.216.0 / fern-python-sdk 5.42.0
+writing the same calls) rejected the placeholder in four more places, each
+`additionalProperties: found 'key'`:
+
+- loonfs's `maintenance.store.probe` and standrig's `post_api_checkpoints`
+  pass it as the whole `request` body, whose schema is `{type: object,
+  additionalProperties: false}`;
+- ecommerce-ai-skills-runtime's `execute_one_queued_daily_ops_occurrence`
+  passes it as an *optional* whole body, `EmptyRequest`;
+- Konfig's `lobby_v2.create_private_lobby` passes it as `initial_config`,
+  a `$ref` to `LobbyInitialConfig`, closed with no properties.
+
+crozier writes `{}` there too: the rule reads the schema through its `$ref`
+and for a whole or optional body, and the comparison recognises each
+correction with the same rule. `a_closed_empty_object_is_passed_empty_whole_optional_or_by_reference`
+in `crates/crozier-e2e/tests/e2e/gap_ledger_examples.rs` drives all three
+shapes beside an open object, whose placeholder stays.

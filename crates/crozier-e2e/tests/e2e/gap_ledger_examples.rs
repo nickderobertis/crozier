@@ -1,0 +1,328 @@
+// llmlint: ignore-file[expensive_tests_stay_behind_their_own_edge] Each of these journeys generates one small SDK and reads it, on the crozier-e2e edge every other binary-driving journey shares; splitting that edge is the drafted follow-up "Give crozier-e2e's generator-replay journeys an Nx edge narrower than e2eReads".
+//! Journeys for the worked-example values a full request validator rejected in
+//! the registered goldens: each drives the real binary over one small document
+//! and reads the call a user would copy from `reference.md`, asserting the
+//! value it passes satisfies its whole schema, beside a control where Fern's
+//! own value is valid and so stays.
+
+use super::generate_ok;
+
+fn read(out: &std::path::Path, rel: &str) -> String {
+    std::fs::read_to_string(out.join(rel)).unwrap_or_else(|error| panic!("{rel}: {error}"))
+}
+
+/// The argument lines of the first `client.<method>(` call in `text`,
+/// trimmed, up to its closing parenthesis.
+fn call(text: &str, method: &str) -> Vec<String> {
+    let start = text
+        .find(&format!(".{method}("))
+        .unwrap_or_else(|| panic!("no call to {method} in {text}"));
+    text[start..]
+        .lines()
+        .skip(1)
+        .take_while(|line| line.trim() != ")")
+        .map(|line| line.trim().to_string())
+        .collect()
+}
+
+const HEADER: &str = "openapi: 3.0.3\ninfo: {title: Harbor, version: '1'}\n";
+
+/// One operation `operationId` at `path` (`post`), whose parameters and
+/// request body are the YAML fragments given, answering JSON.
+fn operation(path: &str, operation_id: &str, parameters: &str, body: &str) -> String {
+    format!(
+        "  {path}:\n    post:\n      operationId: {operation_id}\n      tags: [berths]\n{parameters}{body}      responses:\n        '200':\n          description: ok\n          content:\n            application/json:\n              schema: {{type: object, properties: {{ok: {{type: boolean}}}}}}\n"
+    )
+}
+
+fn raw_body(schema: &str) -> String {
+    format!(
+        "      requestBody:\n        required: true\n        content:\n          application/json:\n            schema: {schema}\n"
+    )
+}
+
+/// RFC 4648 base64, as a validator reads `format: byte`.
+fn is_base64(text: &str) -> bool {
+    text.len().is_multiple_of(4)
+        && text
+            .trim_end_matches('=')
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'+' || b == b'/')
+}
+
+#[test]
+fn a_url_byte_uuid_or_duration_value_is_one_its_format_accepts() {
+    let paths = [
+        operation(
+            "/fetch",
+            "fetchImage",
+            "      parameters:\n        - {name: url, in: query, required: true, schema: {type: string, format: url}}\n        - {name: data, in: query, required: true, schema: {type: string, format: byte}}\n",
+            "",
+        ),
+        operation("/blob", "writeBlob", "", &raw_body("{type: string, format: byte}")),
+        operation("/purge", "purgeMessage", "", &raw_body("{type: string, format: uuid}")),
+        operation("/eta", "setEta", "", &raw_body("{type: string, format: duration}")),
+    ]
+    .concat();
+    let spec = format!("{HEADER}paths:\n{paths}");
+    let (_dir, out) = generate_ok(&spec);
+    let reference = read(&out, "reference.md");
+
+    // Fern passes the name `"url"` and the `"string"` placeholder, which no
+    // URL, base64, UUID or ISO 8601 duration validator accepts.
+    let fetch = call(&reference, "fetch_image");
+    assert_eq!(
+        fetch,
+        ["url=\"https://example.com\",", "data=\"data\","],
+        "{reference}"
+    );
+    assert!(
+        is_base64("data"),
+        "Fern's four-letter name is valid base64 and stays"
+    );
+    let blob = call(&reference, "write_blob");
+    assert_eq!(blob, ["request=\"c3RyaW5n\","], "{reference}");
+    assert!(is_base64("c3RyaW5n") && !is_base64("string"));
+    assert_eq!(
+        call(&reference, "purge_message"),
+        ["request=\"d5e9c84f-c2b2-4bf4-b4b0-7ffd7a9ffc32\","],
+        "{reference}"
+    );
+    assert_eq!(
+        call(&reference, "set_eta"),
+        ["request=\"P1D\","],
+        "{reference}"
+    );
+    // The docstrings write the same values.
+    let client = read(&out, "src/acme/berths/client.py");
+    for value in [
+        "url=\"https://example.com\"",
+        "request=\"c3RyaW5n\"",
+        "request=\"P1D\"",
+    ] {
+        assert!(client.contains(value), "{value} in {client}");
+    }
+}
+
+#[test]
+fn a_closed_empty_object_is_passed_empty_whole_optional_or_by_reference() {
+    let paths = [
+        operation(
+            "/probe",
+            "probeStore",
+            "",
+            "      requestBody:\n        content:\n          application/json:\n            schema: {type: object, additionalProperties: false}\n",
+        ),
+        operation(
+            "/lobbies",
+            "createLobby",
+            "",
+            &raw_body("{$ref: '#/components/schemas/LobbyRequest'}"),
+        ),
+        operation(
+            "/open",
+            "probeOpen",
+            "",
+            &raw_body("{type: object, additionalProperties: true}"),
+        ),
+    ]
+    .concat();
+    let spec = format!(
+        "{HEADER}paths:\n{paths}components:\n  schemas:\n    LobbyRequest:\n      type: object\n      required: [initialConfig]\n      properties:\n        initialConfig: {{$ref: '#/components/schemas/InitialConfig'}}\n    InitialConfig:\n      type: object\n      additionalProperties: false\n"
+    );
+    let (_dir, out) = generate_ok(&spec);
+    let reference = read(&out, "reference.md");
+    // Only `{}` satisfies an object closed with no properties; Fern writes
+    // its `{"key": "value"}` placeholder for each.
+    assert_eq!(
+        call(&reference, "probe_store"),
+        ["request={},"],
+        "{reference}"
+    );
+    assert_eq!(
+        call(&reference, "create_lobby"),
+        ["initial_config={},"],
+        "{reference}"
+    );
+    // An open object admits Fern's placeholder, which stays.
+    assert_eq!(
+        call(&reference, "probe_open"),
+        ["request={", "\"key\": \"value\"", "},"],
+        "{reference}"
+    );
+}
+
+#[test]
+fn a_scalar_one_of_or_any_of_value_satisfies_its_alternatives() {
+    let parameters = "      parameters:\n        - {name: source, in: query, required: true, schema: {oneOf: [{type: string, format: ipv4}, {type: string, pattern: '^eli1-[0-9a-f]{32}$'}]}}\n        - {name: size, in: query, required: true, schema: {anyOf: [{type: string, pattern: '^[0-9]+[KMG]B$'}, {type: integer, minimum: 0}]}}\n        - {name: label, in: query, required: true, schema: {oneOf: [{type: string, minLength: 2}, {type: integer}]}}\n";
+    let body = "      requestBody:\n        required: true\n        content:\n          application/json:\n            schema:\n              type: object\n              required: [kind, level]\n              properties:\n                kind: {$ref: '#/components/schemas/Kind'}\n                level: {$ref: '#/components/schemas/Level'}\n";
+    let paths = operation("/record", "startRecording", parameters, body);
+    let spec = format!(
+        "{}paths:\n{paths}components:\n  schemas:\n    Kind:\n      type: string\n      oneOf:\n        - {{title: OIDC, const: OIDC}}\n        - {{title: STEAM, const: STEAM}}\n    Level:\n      type: integer\n      format: int32\n      oneOf:\n        - {{title: GUILD_ONLY, const: 2}}\n",
+        HEADER.replace("3.0.3", "3.1.0")
+    );
+    let (_dir, out) = generate_ok(&spec);
+    let reference = read(&out, "reference.md");
+    // Fern's `"source"`, `"size"`, `"kind"` and `1` satisfy no alternative.
+    // crozier's satisfy exactly one: an IPv4 address, a string matching the
+    // byte-size pattern, the first `const` of each.
+    assert_eq!(
+        call(&reference, "start_recording"),
+        [
+            "source=\"192.0.2.1\",",
+            "size=\"0GB\",",
+            "label=\"label\",",
+            "kind=\"OIDC\",",
+            "level=2,",
+        ],
+        "{reference}"
+    );
+}
+
+#[test]
+fn a_body_schema_demanding_more_than_its_required_fields_gets_them_passed() {
+    let form = "      requestBody:\n        required: true\n        content:\n          application/x-www-form-urlencoded:\n            schema:\n              type: object\n              properties:\n                note: {type: string}\n                remind_at: {type: integer}\n";
+    let paths = [
+        operation(
+            "/me",
+            "updateMe",
+            "",
+            &raw_body("{type: object, minProperties: 1, properties: {name: {type: string}, bio: {type: string}}}"),
+        ),
+        operation(
+            "/runs/cancel",
+            "cancelRuns",
+            "",
+            &raw_body("{$ref: '#/components/schemas/RunsCancel'}"),
+        ),
+        operation("/reminders", "createReminder", "", form),
+        operation(
+            "/tags",
+            "tagBerth",
+            "",
+            &raw_body("{type: object, minProperties: 1, required: [tag], properties: {tag: {type: string}, colour: {type: string}}}"),
+        ),
+    ]
+    .concat();
+    let spec = format!(
+        "{HEADER}paths:\n{paths}components:\n  schemas:\n    RunsCancel:\n      type: object\n      properties:\n        status: {{type: string, enum: [pending, all]}}\n        thread_id: {{type: string}}\n        run_ids: {{type: array, items: {{type: string}}}}\n      oneOf:\n        - required: [status]\n        - required: [thread_id, run_ids]\n"
+    );
+    let (_dir, out) = generate_ok(&spec);
+    let reference = read(&out, "reference.md");
+    // Fern writes each of the first three bare: `{}` has fewer than one
+    // property and matches no alternative, and an empty form sends no body.
+    assert_eq!(
+        call(&reference, "update_me"),
+        ["name=\"name\","],
+        "{reference}"
+    );
+    assert_eq!(
+        call(&reference, "cancel_runs"),
+        ["status=RunsCancelStatus.PENDING,"],
+        "{reference}"
+    );
+    assert_eq!(
+        call(&reference, "create_reminder"),
+        ["note=\"note\","],
+        "{reference}"
+    );
+    // A required property already meets `minProperties: 1`: Fern's call stays.
+    assert_eq!(
+        call(&reference, "tag_berth"),
+        ["tag=\"tag\","],
+        "{reference}"
+    );
+    // The docstrings pass the same arguments, each one the method takes.
+    let client = read(&out, "src/acme/berths/client.py");
+    for (method, argument) in [
+        ("update_me", "name"),
+        ("cancel_runs", "status"),
+        ("create_reminder", "note"),
+    ] {
+        let at = client
+            .find(&format!("client.berths.{method}(\n"))
+            .unwrap_or_else(|| panic!("{method} in {client}"));
+        let first = client[at..].lines().nth(1).unwrap_or_default().trim_start();
+        assert!(
+            first.starts_with(&format!("{argument}=")),
+            "{method}: {client}"
+        );
+        let start = client
+            .find(&format!("def {method}("))
+            .unwrap_or_else(|| panic!("def {method} in {client}"));
+        let signature = &client[start..start + client[start..].find("->").unwrap_or(0)];
+        assert!(signature.contains(&format!("{argument}:")), "{signature}");
+    }
+}
+
+#[test]
+fn a_nested_array_declared_for_a_list_of_message_variants_gives_way_to_a_variant() {
+    // Mistral's `messages`: a list of role-discriminated messages declaring
+    // an array of arrays as its example. The pair drops it and builds the
+    // first variant, which every message schema accepts; a nested list is no
+    // message at all.
+    let body = raw_body(
+        "{type: object, required: [messages], properties: {messages: {type: array, items: {$ref: '#/components/schemas/Message'}, example: [[{role: user, content: hi}]]}}}",
+    );
+    let paths = operation("/chat", "chat", "", &body);
+    let spec = format!(
+        "{HEADER}paths:\n{paths}components:\n  schemas:\n    Message:\n      oneOf:\n        - $ref: '#/components/schemas/AssistantMessage'\n        - $ref: '#/components/schemas/UserMessage'\n      discriminator:\n        propertyName: role\n        mapping:\n          assistant: '#/components/schemas/AssistantMessage'\n          user: '#/components/schemas/UserMessage'\n    AssistantMessage:\n      type: object\n      properties:\n        role: {{type: string, enum: [assistant]}}\n        content: {{type: string}}\n    UserMessage:\n      type: object\n      required: [content]\n      properties:\n        role: {{type: string, enum: [user]}}\n        content: {{type: string}}\n"
+    );
+    let (_dir, out) = generate_ok(&spec);
+    let client = read(&out, "src/acme/berths/client.py");
+    let lines = call(&client, "chat");
+    // `AssistantMessage` requires nothing, so `{}` with its discriminant is
+    // a message the schema accepts.
+    assert_eq!(lines, ["messages=[Message_Assistant()],"], "{client}");
+    assert!(!client.contains("[["), "{client}");
+    assert!(
+        client.contains("from acme import AcmeApi, Message_Assistant\n"),
+        "{client}"
+    );
+}
+
+#[test]
+fn a_required_object_query_parameter_passes_a_field() {
+    // seldon-wrapper's `json` query parameter: a `Feedback` requiring
+    // nothing. Fern passes `Feedback()`, which a query string sends as no
+    // pair, so the required parameter is absent; crozier passes its first
+    // scalar field. A model that requires a field already sends one.
+    let paths = [
+        operation(
+            "/feedback",
+            "sendFeedback",
+            "      parameters:\n        - {name: json, in: query, required: true, schema: {$ref: '#/components/schemas/Feedback'}}\n",
+            "",
+        ),
+        operation(
+            "/marks",
+            "placeMark",
+            "      parameters:\n        - {name: mark, in: query, required: true, schema: {$ref: '#/components/schemas/Mark'}}\n",
+            "",
+        ),
+    ]
+    .concat();
+    let spec = format!(
+        "{HEADER}paths:\n{paths}components:\n  schemas:\n    Feedback:\n      type: object\n      properties:\n        request: {{$ref: '#/components/schemas/Mark'}}\n        reward: {{type: number}}\n    Mark:\n      type: object\n      required: [label]\n      properties:\n        label: {{type: string}}\n"
+    );
+    let (_dir, out) = generate_ok(&spec);
+    let reference = read(&out, "reference.md");
+    assert_eq!(
+        call(&reference, "send_feedback"),
+        ["json=Feedback(", "reward=1.1,", "),"],
+        "{reference}"
+    );
+    assert_eq!(
+        call(&reference, "place_mark"),
+        ["mark=Mark(", "label=\"label\",", "),"],
+        "{reference}"
+    );
+    // The docstring passes the same keyword the method takes.
+    let client = read(&out, "src/acme/berths/client.py");
+    assert!(
+        client
+            .contains("            json=Feedback(\n                reward=1.1,\n            ),\n"),
+        "{client}"
+    );
+    assert!(client.contains("json: Feedback,"), "{client}");
+}

@@ -11072,6 +11072,80 @@ impl<'a> ExampleCtx<'a> {
         }
     }
 
+    /// A required object query parameter's model example with no argument
+    /// (seldon-wrapper's `json=Feedback()`) takes its first scalar field: a
+    /// query string serializes an empty object as no pair at all, so a
+    /// validating server finds the parameter absent (the
+    /// `empty-object-query-example` departure). Every other value is kept.
+    fn non_empty_query_model(&mut self, t: &TypeRef, value: Example) -> Example {
+        let (Example::Call(name, args), TypeRef::Named(type_name)) = (&value, t) else {
+            return value;
+        };
+        let Some(TypeDecl::Object(object)) = self.find(type_name) else {
+            return value;
+        };
+        if !args.is_empty() {
+            return value;
+        }
+        let fields = self.object_fields(object);
+        let scalar = |field: &&ExampleField| {
+            let inner = match &field.type_ref {
+                TypeRef::Optional(inner) => inner.as_ref(),
+                other => other,
+            };
+            !field.deprecated
+                && matches!(
+                    inner,
+                    TypeRef::Primitive(
+                        Prim::Str | Prim::Int | Prim::Long | Prim::Float | Prim::Bool
+                    )
+                )
+        };
+        let Some(field) = fields.iter().find(scalar) else {
+            return value;
+        };
+        let inner = match &field.type_ref {
+            TypeRef::Optional(inner) => inner.as_ref().clone(),
+            other => other.clone(),
+        };
+        let field_value = field
+            .example
+            .as_deref()
+            .and_then(|example| self.value_from_example(&inner, example))
+            .unwrap_or_else(|| self.value(&inner, Slot::Named(&field.wire_name)));
+        Example::Call(
+            name.clone(),
+            vec![(Some(field.py_name.clone()), field_value)],
+        )
+    }
+
+    /// Whether `example` is an array holding an array where `t` is a list of
+    /// models or discriminated unions: Mistral's `messages` declares
+    /// `[[{role: user, content: …}]]` for a list of role-discriminated
+    /// messages. The certified pair drops such an example and builds the
+    /// list's first variant, which the schema accepts; the nested array is no
+    /// item of it.
+    fn nested_array_for_model_list(&self, t: &TypeRef, example: &str) -> bool {
+        let t = match t {
+            TypeRef::Optional(inner) => inner.as_ref(),
+            other => other,
+        };
+        let (TypeRef::List(inner) | TypeRef::Set(inner)) = t else {
+            return false;
+        };
+        let TypeRef::Named(name) = inner.as_ref() else {
+            return false;
+        };
+        matches!(
+            self.find(name),
+            Some(TypeDecl::Object(_) | TypeDecl::DiscriminatedUnion(_))
+        ) && serde_json::from_str::<serde_json::Value>(example).is_ok_and(|value| {
+            value
+                .as_array()
+                .is_some_and(|items| items.iter().any(serde_json::Value::is_array))
+        })
+    }
+
     /// Whether the type is, after alias resolution, a union whose every member
     /// is unknown (`Union[typing.Any]`).
     fn resolves_to_unknown_union(&self, t: &TypeRef) -> bool {
@@ -12380,6 +12454,44 @@ fn fallback_body_field_sample(ctx: &ExampleCtx<'_>, field: &BodyField) -> Option
     }
 }
 
+/// Append to a worked call's `shown` body fields those its schema demands
+/// beyond its required ones ([`crate::example_values::BodyDemands`]): Fern's
+/// call passes only the required fields, so it sends `{}` to a body with
+/// `minProperties: 1`, or no body at all for a required form of optional
+/// fields, which the API rejects (the `unsatisfied-body-example-arguments`
+/// departure). A deprecated field is never added, nor a file of a form.
+fn demanded_fields<'f>(
+    demands: &crate::example_values::BodyDemands,
+    fields: &'f [BodyField],
+    shown: &mut Vec<&'f BodyField>,
+) {
+    if demands.is_empty() {
+        return;
+    }
+    let all: Vec<&str> = fields
+        .iter()
+        .filter(|field| !field.deprecated && !field.is_file)
+        .map(|field| field.wire_name.as_str())
+        .collect();
+    let named: Vec<&str> = shown.iter().map(|field| field.wire_name.as_str()).collect();
+    for name in demands.extra(&all, &named) {
+        if let Some(field) = fields.iter().find(|field| field.wire_name == name) {
+            shown.push(field);
+        }
+    }
+}
+
+/// Whether `example` is Fern's free-form `{"key": "value"}` placeholder.
+fn is_key_value_placeholder(example: &Example) -> bool {
+    matches!(example, Example::Atom(text) if text == "{\"key\": \"value\"}")
+        || matches!(
+            example,
+            Example::Dict(pairs) | Example::DocDict(pairs) | Example::ReferenceDict(pairs)
+                if matches!(pairs.as_slice(), [(key, Example::Atom(value))]
+                    if key == "key" && value == "\"value\"")
+        )
+}
+
 /// A map whose value slot is *directly* free-form (`Dict[str, Any]`) — the shape
 /// [`ExampleBuilder::value`] renders as Fern's `{"key": "value"}` placeholder.
 fn is_unknown_map(t: &TypeRef) -> bool {
@@ -12859,6 +12971,7 @@ fn build_example_inner(
                 }
                 ctx.value(&qp.type_ref, Slot::Named(&qp.wire_name))
             };
+            let v = ctx.non_empty_query_model(&qp.type_ref, v);
             query_args.push((Some(qp.py_name.clone()), v));
         } else {
             if qp.example.is_none() || !qp.example_is_scalar || !declared_examples {
@@ -12979,7 +13092,16 @@ fn build_example_inner(
                             ctx.value_from_example(&s.type_ref, example)
                         }
                     })
-                    .unwrap_or_else(|| ctx.value(&s.type_ref, Slot::Plain))
+                    .unwrap_or_else(|| {
+                        let placeholder = ctx.value(&s.type_ref, Slot::Plain);
+                        // A body whose schema admits only `{}` passes it where
+                        // Fern writes its free-form placeholder.
+                        if s.admits_only_empty_object && is_key_value_placeholder(&placeholder) {
+                            ctx.empty_object()
+                        } else {
+                            placeholder
+                        }
+                    })
             };
             // A free-form map body's declared example puts one entry per line in
             // the README as `reference.md` does (measured in
@@ -13242,6 +13364,7 @@ fn build_example_inner(
                     .as_ref()
                     .is_none_or(|(wire, _)| *wire != field.wire_name)
             });
+            demanded_fields(&ep.body_demands, fields, &mut example_fields);
             for f in example_fields {
                 let recorded = ctx.recorded();
                 let supplied_example = f
@@ -13264,7 +13387,8 @@ fn build_example_inner(
                     // docs/fern-measurements/handed-off/example-values/mistyped-scalar-example/).
                     .filter(|example| {
                         !(ctx.resolves_to_number_or_bool(&f.type_ref) && example.starts_with('"'))
-                    });
+                    })
+                    .filter(|example| !ctx.nested_array_for_model_list(&f.type_ref, example));
                 let supplied_example = supplied_example.map(|example| {
                         if matches!(&f.type_ref, TypeRef::List(inner) | TypeRef::Set(inner)
                             if !matches!(inner.as_ref(), TypeRef::Optional(_)) && ctx.resolves_to_string(inner))
@@ -13444,6 +13568,7 @@ fn build_example_inner(
             if !form.multipart && ep.body_composition.is_all_of() {
                 example_fields.sort_by_key(|field| field.declaration_order);
             }
+            demanded_fields(&ep.body_demands, &form.fields, &mut example_fields);
             for f in example_fields {
                 let v = if f.is_file && (documentation || form.multipart) {
                     if matches!(f.type_ref, TypeRef::List(_) | TypeRef::Set(_)) {
@@ -16547,6 +16672,8 @@ mod tests {
             content_type: true,
             content_type_override: None,
             example: None,
+            constraints: None,
+            admits_only_empty_object: false,
         }));
         let mut lines = Vec::new();
         let mut imports = Imports::default();
@@ -16608,6 +16735,8 @@ mod tests {
             content_type: true,
             content_type_override: None,
             example: None,
+            constraints: None,
+            admits_only_empty_object: false,
         }));
         let auth = Auth::None;
         let mut ctx = example_ctx(&[], &[], &auth);
@@ -16981,6 +17110,7 @@ mod tests {
             body_schema_is_open: false,
             body_schema_implicit_object: false,
             body_composition: crate::ir::BodyComposition::Plain,
+            body_demands: Default::default(),
             body_response_same_ref: false,
             body_schema_is_success_response: false,
             response,
@@ -17054,6 +17184,8 @@ mod tests {
             content_type: true,
             content_type_override: None,
             example: None,
+            constraints: None,
+            admits_only_empty_object: false,
         }));
 
         let ir = ir_with(vec![first_get, put_with_body]);
@@ -17128,6 +17260,8 @@ mod tests {
             content_type: true,
             content_type_override: None,
             example: None,
+            constraints: None,
+            admits_only_empty_object: false,
         }));
 
         let ir = ir_with(vec![no_arg_post, body]);
@@ -19382,6 +19516,8 @@ mod tests {
             content_type: true,
             content_type_override: Some("*/*".to_string()),
             example: Some(crate::ir::BodyExample::Literal("\"payload\"".to_string())),
+            constraints: None,
+            admits_only_empty_object: false,
         }));
         ep.response_doc = Some("Created widget.".to_string());
 
@@ -22177,7 +22313,9 @@ mod handed_off_example_value_tests {
                 "    code=\"code\",",
                 "        \"west quay\"",
                 "    level=1.1,",
-                "    request=\"string\",",
+                // Fern's `"string"` is no UUID; the body's `format: uuid`
+                // repairs it (`schema-rejected-placeholder-string-example`).
+                "    request=\"d5e9c84f-c2b2-4bf4-b4b0-7ffd7a9ffc32\",",
             ],
             &["40213", "551188", "7781", "level=\"3\"", "0b7f3a52"],
         );

@@ -15,8 +15,9 @@
 //! The keywords in scope are a string's `pattern`, `minLength`, `maxLength`,
 //! `enum` and `const`; a number's `minimum`, `maximum`, `exclusiveMinimum`,
 //! `exclusiveMaximum` and `multipleOf`; an array's `minItems` and `maxItems`;
-//! and the formats [`Format`] names. Any other keyword or format is out of scope:
-//! it neither rejects a value here nor blocks a repair.
+//! the formats [`Format`] names; and a scalar's decidable `oneOf` or `anyOf`
+//! ([`Alternatives`]). Any other keyword or format is out of scope: it neither
+//! rejects a value here nor blocks a repair.
 
 use std::fmt;
 
@@ -25,6 +26,156 @@ use serde_json::Value;
 use indexmap::IndexMap;
 
 use crate::openapi::{OpenApi, Schema};
+
+/// What a request body's schema demands of a worked call beyond the
+/// properties it requires, where a call passing only those sends a body the
+/// schema rejects: a `minProperties` of an object whose properties are all
+/// optional, a `oneOf` or `anyOf` whose alternatives each require properties
+/// (`RunsCancel` takes `status`, or `thread_id` and `run_ids`), or a required
+/// form body none of whose fields is required, which an SDK sends no body for
+/// when no field is passed.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct BodyDemands {
+    /// The fewest properties the body holds.
+    pub min_properties: usize,
+    /// The alternatives' required property names, one list each; a body
+    /// satisfies one of them.
+    pub arms: Vec<Vec<String>>,
+    /// Whether the body must hold some property at all: a required form.
+    pub non_empty: bool,
+}
+
+impl BodyDemands {
+    /// The demands of the body `schema` (a form's when `form`, required when
+    /// `required`), its `$ref`s resolved in `schemas`, and the names of the
+    /// properties it and its `allOf` members declare.
+    #[must_use]
+    pub fn of(
+        schema: &Schema,
+        schemas: &IndexMap<String, Schema>,
+        form: bool,
+        required: bool,
+    ) -> (Self, Vec<String>) {
+        fn resolve<'s>(
+            mut schema: &'s Schema,
+            schemas: &'s IndexMap<String, Schema>,
+        ) -> &'s Schema {
+            for _ in 0..MAX_DEPTH {
+                let target = schema
+                    .reference
+                    .as_deref()
+                    .and_then(|reference| reference.strip_prefix("#/components/schemas/"))
+                    .and_then(|key| schemas.get(key));
+                match target {
+                    Some(target) => schema = target,
+                    None => break,
+                }
+            }
+            schema
+        }
+        let root = resolve(schema, schemas);
+        let mut parts = vec![root];
+        parts.extend(
+            root.all_of
+                .iter()
+                .flatten()
+                .map(|member| resolve(member, schemas)),
+        );
+        let mut names: Vec<String> = Vec::new();
+        let mut demands = Self {
+            non_empty: form && required,
+            ..Self::default()
+        };
+        for part in &parts {
+            for name in part.properties.keys() {
+                if !names.contains(name) {
+                    names.push(name.clone());
+                }
+            }
+            if let Some(n) = part
+                .unmodeled_keywords
+                .get("minProperties")
+                .and_then(Value::as_u64)
+                .and_then(|n| usize::try_from(n).ok())
+            {
+                demands.min_properties = demands.min_properties.max(n);
+            }
+            if demands.arms.is_empty()
+                && part
+                    .sibling_required_alternatives
+                    .iter()
+                    .all(|arm| !arm.is_empty())
+            {
+                demands.arms.clone_from(&part.sibling_required_alternatives);
+            }
+            let alternatives = part.one_of.as_ref().or(part.any_of.as_ref());
+            if demands.arms.is_empty() {
+                if let Some(members) = alternatives.filter(|members| !members.is_empty()) {
+                    let arms: Vec<Vec<String>> = members
+                        .iter()
+                        .map(|member| resolve(member, schemas).required.iter().cloned().collect())
+                        .collect();
+                    if arms.iter().all(|arm| !arm.is_empty()) {
+                        demands.arms = arms;
+                    }
+                }
+            }
+        }
+        // A body that requires a property holds one in every call, which
+        // passes its required arguments.
+        if parts.iter().any(|part| !part.required.is_empty()) {
+            demands.non_empty = false;
+        }
+        (demands, names)
+    }
+
+    /// Whether the schema demands nothing beyond its required properties.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        *self == Self::default()
+    }
+
+    /// The properties of `all` (in its order) a call passing `shown` must
+    /// also pass: the first alternative's, every one of whose names is
+    /// declared, where `shown` satisfies none; then the first others until
+    /// `minProperties` is met; then the first one where a required form would
+    /// otherwise be empty.
+    #[must_use]
+    pub fn extra<'a>(&self, all: &[&'a str], shown: &[&str]) -> Vec<&'a str> {
+        let mut out: Vec<&'a str> = Vec::new();
+        let has = |out: &[&str], name: &str| shown.contains(&name) || out.contains(&name);
+        if !self.arms.is_empty()
+            && !self
+                .arms
+                .iter()
+                .any(|arm| arm.iter().all(|name| has(&out, name)))
+        {
+            if let Some(arm) = self
+                .arms
+                .iter()
+                .find(|arm| arm.iter().all(|name| all.contains(&name.as_str())))
+            {
+                for name in all {
+                    if arm.iter().any(|wanted| wanted == name) && !has(&out, name) {
+                        out.push(name);
+                    }
+                }
+            }
+        }
+        for name in all {
+            if shown.len() + out.len() >= self.min_properties {
+                break;
+            }
+            if !has(&out, name) {
+                out.push(name);
+            }
+        }
+        if self.non_empty && shown.is_empty() && out.is_empty() {
+            out.extend(all.first().copied());
+        }
+        out
+    }
+}
 
 /// A `format` whose violation rejects a value; every other format is an
 /// annotation here.
@@ -48,6 +199,12 @@ pub enum Format {
     Ipv6,
     /// RFC 1123 host name.
     Hostname,
+    /// An absolute `http`, `https` or `ftp` URL (`format: url`).
+    Url,
+    /// Base64-encoded octets (`format: byte`).
+    Byte,
+    /// An ISO 8601 duration (`format: duration`).
+    Duration,
     /// The signed 32-bit integer range.
     Int32,
     /// The signed 64-bit integer range.
@@ -56,7 +213,7 @@ pub enum Format {
 
 impl Format {
     /// Every format in scope.
-    pub const ALL: [Format; 11] = [
+    pub const ALL: [Format; 14] = [
         Format::Date,
         Format::DateTime,
         Format::Time,
@@ -66,6 +223,9 @@ impl Format {
         Format::Ipv4,
         Format::Ipv6,
         Format::Hostname,
+        Format::Url,
+        Format::Byte,
+        Format::Duration,
         Format::Int32,
         Format::Int64,
     ];
@@ -83,6 +243,9 @@ impl Format {
             Format::Ipv4 => "ipv4",
             Format::Ipv6 => "ipv6",
             Format::Hostname => "hostname",
+            Format::Url => "url",
+            Format::Byte => "byte",
+            Format::Duration => "duration",
             Format::Int32 => "int32",
             Format::Int64 => "int64",
         }
@@ -160,11 +323,17 @@ pub enum Keyword {
     MinItems(u64),
     /// `maxItems`.
     MaxItems(u64),
+    /// `oneOf` of this many alternatives, of which a value must satisfy
+    /// exactly one ([`Alternatives`]).
+    OneOf(u64),
+    /// `anyOf` of this many alternatives, of which a value must satisfy at
+    /// least one.
+    AnyOf(u64),
 }
 
 impl Keyword {
     /// Every keyword in scope, as a schema spells it.
-    pub const NAMES: [&'static str; 13] = [
+    pub const NAMES: [&'static str; 15] = [
         "enum",
         "const",
         "pattern",
@@ -178,6 +347,8 @@ impl Keyword {
         "multipleOf",
         "minItems",
         "maxItems",
+        "oneOf",
+        "anyOf",
     ];
 
     /// The keyword a `constraint` spelling names, as [`fmt::Display`] writes
@@ -201,6 +372,8 @@ impl Keyword {
             "multipleOf" => Keyword::MultipleOf(Step::new(number()?)?),
             "minItems" => Keyword::MinItems(count()?),
             "maxItems" => Keyword::MaxItems(count()?),
+            "oneOf" => Keyword::OneOf(count()?),
+            "anyOf" => Keyword::AnyOf(count()?),
             _ => return None,
         })
     }
@@ -231,6 +404,8 @@ impl fmt::Display for Keyword {
             Keyword::MultipleOf(n) => write!(f, "multipleOf={}", number(n.get())),
             Keyword::MinItems(n) => write!(f, "minItems={n}"),
             Keyword::MaxItems(n) => write!(f, "maxItems={n}"),
+            Keyword::OneOf(n) => write!(f, "oneOf={n}"),
+            Keyword::AnyOf(n) => write!(f, "anyOf={n}"),
         }
     }
 }
@@ -391,6 +566,146 @@ pub struct ValueConstraints {
     /// The value the schema's own shape builds where Fern writes none, an
     /// empty list's: see [`seed_of`].
     pub seed: Option<Value>,
+    /// Each `oneOf` or `anyOf` of scalar alternatives the value must satisfy:
+    /// see [`Alternatives`].
+    pub alternatives: Vec<Alternatives>,
+}
+
+/// A `oneOf` or `anyOf` whose every member is decidable here: a schema,
+/// through resolvable `$ref`s, that composes no further alternatives and
+/// declares no `not` or `if`; a member with no `type` admits every kind. It reads only a scalar value
+/// (a string, number, boolean or null) and only where some member's type
+/// admits that value's kind; a value of a kind no member declares is the type
+/// layer's concern, not this keyword's.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Alternatives {
+    /// Whether a value must satisfy exactly one member (`oneOf`), not at
+    /// least one (`anyOf`).
+    pub exactly_one: bool,
+    /// Each member's JSON types (`None` for any) and in-scope keywords.
+    pub members: Vec<(Option<Vec<String>>, ValueConstraints)>,
+}
+
+impl Alternatives {
+    /// The alternatives `schema` composes, where every member is decidable.
+    fn of(schema: &Schema, schemas: &IndexMap<String, Schema>, depth: usize) -> Option<Self> {
+        let (exactly_one, members) = match (
+            &schema.one_of,
+            &schema.any_of,
+            &schema.discarded_one_of_any_of,
+        ) {
+            (Some(members), None, _) => (true, members),
+            (None, Some(members), _) => (false, members),
+            (None, None, Some((exactly_one, members))) => (*exactly_one, members),
+            _ => return None,
+        };
+        if members.is_empty() {
+            return None;
+        }
+        let members = members
+            .iter()
+            .map(|member| {
+                let mut member = member;
+                for _ in 0..MAX_DEPTH {
+                    let Some(reference) = &member.reference else {
+                        break;
+                    };
+                    member = reference
+                        .strip_prefix("#/components/schemas/")
+                        .and_then(|key| schemas.get(key))?;
+                }
+                if member.reference.is_some()
+                    || member.one_of.is_some()
+                    || member.any_of.is_some()
+                    || member.discarded_one_of_any_of.is_some()
+                    || member.not_schema.is_some()
+                    || member.conditional
+                {
+                    return None;
+                }
+                let mut types: Option<Vec<String>> = match &member.ty {
+                    Some(crate::openapi::TypeField::Single(ty)) => Some(vec![ty.clone()]),
+                    Some(crate::openapi::TypeField::Multiple(types)) => Some(types.clone()),
+                    None => None,
+                };
+                if member.nullable == Some(true) {
+                    if let Some(types) = types.as_mut() {
+                        types.push("null".to_string());
+                    }
+                }
+                let mut constraints = ValueConstraints::default();
+                constraints.collect(member, schemas, depth + 1);
+                (!constraints.incomplete).then_some((types, constraints))
+            })
+            .collect::<Option<Vec<_>>>()?;
+        Some(Self {
+            exactly_one,
+            members,
+        })
+    }
+
+    /// The keyword this composition rejects `value` by, `None` where it
+    /// accepts it or does not read it, and `Err` where a member cannot decide.
+    fn read(&self, value: &Value) -> Result<Option<Keyword>, ()> {
+        if value.is_array() || value.is_object() {
+            return Ok(None);
+        }
+        let kind_admitted = |types: &Option<Vec<String>>| {
+            types
+                .as_ref()
+                .is_none_or(|types| types.iter().any(|ty| json_type_admits(ty, value)))
+        };
+        if !self.members.iter().any(|(types, _)| kind_admitted(types)) {
+            return Ok(None);
+        }
+        let mut matched = 0usize;
+        for (types, constraints) in &self.members {
+            if !kind_admitted(types) {
+                continue;
+            }
+            match constraints.verdict(value) {
+                Verdict::Accepted => matched += 1,
+                Verdict::Rejected(_) => {}
+                Verdict::Undecided(_) => return Err(()),
+            }
+        }
+        let count = self.members.len() as u64;
+        Ok(if self.exactly_one && matched != 1 {
+            Some(Keyword::OneOf(count))
+        } else if !self.exactly_one && matched == 0 {
+            Some(Keyword::AnyOf(count))
+        } else {
+            None
+        })
+    }
+
+    /// Values of `fern`'s kind built from the members, in member order: each
+    /// member's declared examples and default, its repair of `fern`, and a
+    /// `"string"`, `1` or `1.1` of its type repaired by its keywords.
+    fn candidates(&self, fern: &Value) -> Vec<Value> {
+        let mut out = Vec::new();
+        for (types, constraints) in &self.members {
+            out.extend(constraints.examples.iter().cloned());
+            out.extend(constraints.default.iter().cloned());
+            let mut seeds = vec![fern.clone()];
+            for ty in types.iter().flatten() {
+                match ty.as_str() {
+                    "string" => seeds.push(Value::from("string")),
+                    "integer" => seeds.push(Value::from(1)),
+                    "number" => seeds.push(Value::from(1.1)),
+                    _ => {}
+                }
+            }
+            for seed in seeds {
+                if constraints.verdict(&seed) == Verdict::Accepted {
+                    out.push(seed);
+                } else if let Some(built) = constraints.construct(&seed) {
+                    out.push(built);
+                }
+            }
+        }
+        out
+    }
 }
 
 /// How deep a `$ref`/`allOf` chain is followed before the rest is treated as
@@ -453,6 +768,7 @@ impl ValueConstraints {
     /// Whether any keyword applies anywhere a value reaches.
     fn has_keywords(&self) -> bool {
         !self.keywords.is_empty()
+            || !self.alternatives.is_empty()
             || self
                 .items
                 .as_ref()
@@ -489,6 +805,9 @@ impl ValueConstraints {
             self.seed = seed_of(schema, schemas, depth);
         }
         self.keywords.extend(own);
+        if let Some(alternatives) = Alternatives::of(schema, schemas, depth) {
+            self.alternatives.push(alternatives);
+        }
         self.excluded.extend(excluded_values(schema));
         self.unique_items |= schema.unique_items == Some(true);
         if let Some(items) = &schema.items {
@@ -541,6 +860,13 @@ impl ValueConstraints {
                 Reading::Admits => {}
             }
         }
+        for alternatives in &self.alternatives {
+            match alternatives.read(value) {
+                Ok(Some(keyword)) => return Verdict::Rejected(keyword),
+                Ok(None) => {}
+                Err(()) => note(None),
+            }
+        }
         let nested = match (value, &self.items, &self.values) {
             (Value::Array(values), Some(items), _) => {
                 values.iter().map(|v| (v, &**items)).collect()
@@ -578,8 +904,13 @@ impl ValueConstraints {
         if let Some(default) = self.default.as_ref().filter(|default| accepted(default)) {
             return Some(Choice::Default(default.clone()));
         }
-        self.construct(fern)
-            .filter(|value| accepted(value))
+        if let Some(built) = self.construct(fern).filter(|value| accepted(value)) {
+            return Some(Choice::Constructed(built));
+        }
+        self.alternatives
+            .iter()
+            .flat_map(|alternatives| alternatives.candidates(fern))
+            .find(|candidate| accepted(candidate))
             .map(Choice::Constructed)
     }
 
@@ -1218,6 +1549,9 @@ fn format_sample(format: Format) -> Option<&'static str> {
         Format::Ipv4 => "192.0.2.1",
         Format::Ipv6 => "2001:db8::1",
         Format::Hostname => "example.com",
+        Format::Url => "https://example.com",
+        Format::Byte => "c3RyaW5n",
+        Format::Duration => "P1D",
         Format::Int32 | Format::Int64 => return None,
     })
 }
@@ -1238,6 +1572,9 @@ pub fn format_admits(format: Format, text: &str) -> bool {
         Format::Ipv4 => ipv4(text),
         Format::Ipv6 => text.parse::<std::net::Ipv6Addr>().is_ok(),
         Format::Hostname => hostname(text),
+        Format::Url => url(text),
+        Format::Byte => base64(text),
+        Format::Duration => duration(text),
         Format::Int32 | Format::Int64 => true,
     }
 }
@@ -1353,6 +1690,80 @@ fn uri(text: &str) -> bool {
             rest.get(at + 1..at + 3)
                 .is_some_and(|hex| hex.bytes().all(|b| b.is_ascii_hexdigit()))
         })
+}
+
+/// An absolute URL as a request validator reads `format: url`: an `http`,
+/// `https` or `ftp` scheme, `://`, and a non-empty authority, with no
+/// whitespace anywhere.
+fn url(text: &str) -> bool {
+    let lower = text.to_ascii_lowercase();
+    let Some(rest) = ["http://", "https://", "ftp://"]
+        .iter()
+        .find_map(|scheme| lower.strip_prefix(scheme))
+    else {
+        return false;
+    };
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();
+    let host = authority.rsplit('@').next().unwrap_or_default();
+    let host = host.split(':').next().unwrap_or_default();
+    !host.is_empty() && !text.chars().any(char::is_whitespace)
+}
+
+/// RFC 4648 base64: groups of four alphabet characters, the last one or two
+/// of the final group `=` padding.
+fn base64(text: &str) -> bool {
+    let bytes = text.as_bytes();
+    if !bytes.len().is_multiple_of(4) {
+        return false;
+    }
+    let padding = bytes.iter().rev().take_while(|b| **b == b'=').count();
+    padding <= 2
+        && bytes[..bytes.len() - padding]
+            .iter()
+            .all(|b| b.is_ascii_alphanumeric() || *b == b'+' || *b == b'/')
+}
+
+/// An ISO 8601 duration: `P`, then years, months and days and a `T` with
+/// hours, minutes and seconds, each optional but at least one present, or
+/// weeks alone.
+fn duration(text: &str) -> bool {
+    let Some(rest) = text.strip_prefix('P') else {
+        return false;
+    };
+    if let Some(weeks) = rest.strip_suffix('W') {
+        return !weeks.is_empty() && weeks.bytes().all(|b| b.is_ascii_digit());
+    }
+    let (date, time) = match rest.split_once('T') {
+        Some((date, time)) => (date, Some(time)),
+        None => (rest, None),
+    };
+    // Each part's designators in order, each after at least one digit.
+    let units = |part: &str, order: &[u8]| -> Option<usize> {
+        let mut next = 0;
+        let mut count = 0;
+        let mut digits = 0;
+        for b in part.bytes() {
+            if b.is_ascii_digit() {
+                digits += 1;
+                continue;
+            }
+            let at = order[next..].iter().position(|unit| *unit == b)? + next;
+            if digits == 0 {
+                return None;
+            }
+            next = at + 1;
+            digits = 0;
+            count += 1;
+        }
+        (digits == 0).then_some(count)
+    };
+    let Some(date_units) = units(date, b"YMD") else {
+        return false;
+    };
+    match time {
+        None => date_units > 0,
+        Some(time) => units(time, b"HMS").is_some_and(|n| n > 0),
+    }
 }
 
 fn ipv4(text: &str) -> bool {
@@ -1806,6 +2217,7 @@ fn python_string_body(body: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
 
     fn constraints(schema: serde_json::Value) -> Box<ValueConstraints> {
         let doc: OpenApi = serde_json::from_value(serde_json::json!({
@@ -2084,6 +2496,128 @@ mod tests {
     }
 
     #[test]
+    fn a_url_byte_or_duration_format_rejects_a_placeholder_and_builds_a_valid_value() {
+        for (format, accepted, rejected) in [
+            (
+                "url",
+                &["https://example.com", "ftp://example.org/x?y#z"][..],
+                &["url", "https://", "mailto:a@b.c", "/relative"][..],
+            ),
+            (
+                "byte",
+                &["c3RyaW5n", "", "YQ==", "YWI=", "data"][..],
+                &["string", "value", "a===", "ab*c"][..],
+            ),
+            (
+                "duration",
+                &["P1D", "PT1H30M", "P2W", "P1Y2M3DT4H5M6S"][..],
+                &["P", "PT", "1D", "P1H", "PT1D", "string", "P1DT"][..],
+            ),
+        ] {
+            let c = constraints(json!({"type": "string", "format": format}));
+            for value in accepted {
+                assert_eq!(
+                    c.verdict(&json!(value)),
+                    Verdict::Accepted,
+                    "{format} {value}"
+                );
+            }
+            for value in rejected {
+                assert!(
+                    matches!(c.verdict(&json!(value)), Verdict::Rejected(_)),
+                    "{format} {value}"
+                );
+            }
+            let built = c.choose(&json!("string")).expect("a constructed value");
+            assert_eq!(c.verdict(built.value()), Verdict::Accepted, "{format}");
+        }
+    }
+
+    #[test]
+    fn a_body_s_demands_name_the_fields_a_call_must_add() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let path = dir.path().join("openapi.json");
+        std::fs::write(
+            &path,
+            r#"{"openapi": "3.0.3", "info": {"title": "t", "version": "1"}, "paths": {},
+            "components": {"schemas": {"RunsCancel": {"type": "object",
+                "properties": {"status": {"type": "string"}, "thread_id": {"type": "string"},
+                    "run_ids": {"type": "array", "items": {"type": "string"}}},
+                "oneOf": [{"required": ["status"]}, {"required": ["thread_id", "run_ids"]}]}}}}"#,
+        )
+        .expect("written");
+        let doc: OpenApi = crate::openapi::load(&path).expect("loads");
+        let body: Schema =
+            serde_json::from_value(json!({"$ref": "#/components/schemas/RunsCancel"})).unwrap();
+        let (demands, names) = BodyDemands::of(&body, &doc.components.schemas, false, true);
+        assert_eq!(names, ["status", "thread_id", "run_ids"]);
+        assert_eq!(demands.arms, [vec!["status"], vec!["thread_id", "run_ids"]]);
+        let all = ["status", "thread_id", "run_ids"];
+        assert_eq!(demands.extra(&all, &[]), ["status"]);
+        assert!(demands.extra(&all, &["thread_id", "run_ids"]).is_empty());
+        // `minProperties` adds the first fields, in order; a required form
+        // with no field shown adds its first.
+        let min = BodyDemands {
+            min_properties: 2,
+            ..BodyDemands::default()
+        };
+        assert_eq!(min.extra(&all, &["run_ids"]), ["status"]);
+        let form = BodyDemands {
+            non_empty: true,
+            ..BodyDemands::default()
+        };
+        assert_eq!(form.extra(&all, &[]), ["status"]);
+        assert!(form.extra(&all, &["run_ids"]).is_empty());
+        // A body requiring a property is never empty.
+        let required: Schema = serde_json::from_value(
+            json!({"type": "object", "required": ["a"], "properties": {"a": {"type": "string"}}}),
+        )
+        .unwrap();
+        assert!(
+            BodyDemands::of(&required, &doc.components.schemas, true, true)
+                .0
+                .is_empty()
+        );
+    }
+
+    #[test]
+    fn a_scalar_one_of_admits_exactly_one_alternative_and_an_any_of_at_least_one() {
+        // esp32-streamline-bridge's `source`: an IPv4 address or an `eli1-` id.
+        let source = constraints(json!({"oneOf": [
+            {"type": "string", "format": "ipv4"},
+            {"type": "string", "pattern": "^eli1-[0-9a-f]{32}$"}
+        ]}));
+        assert_eq!(rejected_by(&source, json!("source")), "oneOf=2");
+        let built = source.choose(&json!("source")).expect("a value");
+        assert_eq!(built.value(), &json!("192.0.2.1"));
+        // Two alternatives a value satisfies at once fail a `oneOf`.
+        let both =
+            constraints(json!({"oneOf": [{"type": "string"}, {"type": "string", "minLength": 1}]}));
+        assert_eq!(rejected_by(&both, json!("ab")), "oneOf=2");
+        // An `anyOf` takes either; one of a type no member admits is not read.
+        let size = constraints(json!({"anyOf": [
+            {"type": "string", "pattern": "^[0-9]+$"},
+            {"type": "integer", "minimum": 0}
+        ]}));
+        assert_eq!(rejected_by(&size, json!("size")), "anyOf=2");
+        assert_eq!(size.verdict(&json!(3)), Verdict::Accepted);
+        assert_eq!(size.verdict(&json!(true)), Verdict::Accepted);
+        // discord's integer `oneOf` of the one `const: 2`.
+        let level = constraints(json!({"type": "integer", "oneOf": [{"const": 2}]}));
+        assert_eq!(rejected_by(&level, json!(1)), "oneOf=1");
+        assert_eq!(level.choose(&json!(1)).expect("a value").value(), &json!(2));
+        // A member this reading cannot decide leaves the composition unread.
+        let nested = ValueConstraints::of(
+            &serde_json::from_value(
+                json!({"oneOf": [{"not": {"type": "string"}}, {"type": "string"}]}),
+            )
+            .unwrap(),
+            &indexmap::IndexMap::new(),
+        );
+        assert!(nested.is_none(), "{nested:?}");
+    }
+
+    #[test]
     fn every_keyword_reads_back_as_it_is_written() {
         let keywords = [
             Keyword::Enum(vec![Value::from("a"), Value::from(2)]),
@@ -2099,6 +2633,11 @@ mod tests {
             Keyword::MultipleOf(Step::new(0.25).unwrap()),
             Keyword::MinItems(2),
             Keyword::MaxItems(0),
+            Keyword::OneOf(2),
+            Keyword::AnyOf(3),
+            Keyword::Format(Format::Url),
+            Keyword::Format(Format::Byte),
+            Keyword::Format(Format::Duration),
         ];
         let mut named = std::collections::BTreeSet::new();
         for keyword in keywords {

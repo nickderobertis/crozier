@@ -189,7 +189,8 @@
 - id: closed-empty-object-example
   kind: fern-defect
   trigger: >-
-    A required argument whose schema is an object closed with
+    An argument, a whole request body or a model field, required or optional,
+    whose schema, directly or through a `$ref`, is an object closed with
     `additionalProperties: false` that declares no `properties`, and whose
     `patternProperties`, if any, cannot hold a string: its usage example in
     `README.md`, `reference.md` and the method's docstring.
@@ -604,6 +605,27 @@
     `from <package> import <Client>` and `client._.method()` raise
     `ImportError`.
   evidence: docs/departures/evidence/empty-namespace-package.md
+
+- id: empty-object-query-example
+  kind: fern-defect
+  trigger: >-
+    A required query parameter whose object schema requires no property, in
+    the worked calls of `README.md`, `reference.md` and each client
+    docstring. The comparison has the parsed source document.
+  fern: >-
+    The parameter's model constructed empty (seldon-wrapper's
+    `json=Feedback()`), which a query string serializes as no pair at all, so
+    a validating server finds the required parameter absent.
+  crozier: >-
+    The same model holding its first scalar field, written as that field's
+    own worked value (`json=Feedback(reward=1.1)`). Every other argument and
+    line is retained.
+  reason: >-
+    An example the API rejects is a defect under the defect rule: the call
+    sends no value for a required parameter. Manager ruling r1 (2026-12-01)
+    settles the seldon-wrapper rows as example values: a non-empty,
+    schema-valid worked call, the runtime unchanged.
+  evidence: docs/departures/evidence/empty-object-query-example.md
 
 - id: empty-root-security-optional-credential
   kind: usefulness
@@ -1337,9 +1359,11 @@
     A string parameter or property, in a worked example of `README.md`,
     `reference.md` or a generated client's docstring, whose schema declares no
     example Fern uses and rejects the parameter's or property's own name by a
-    `pattern`, `minLength`, `maxLength`, `enum`, `const` or a `date`,
-    `date-time`, `time`, `uuid`, `email`, `uri`, `ipv4`, `ipv6` or `hostname`
-    `format`. The comparison has the parsed source document.
+    `pattern`, `minLength`, `maxLength`, `enum`, `const`, a `date`,
+    `date-time`, `time`, `uuid`, `email`, `uri`, `url`, `byte`, `duration`,
+    `ipv4`, `ipv6` or `hostname` `format`, or a `oneOf` or `anyOf` of
+    alternatives of which it satisfies not exactly one or none. The
+    comparison has the parsed source document.
   fern: >-
     The name as the value (discord's `guild_id="guild_id"` beneath
     `pattern: ^(0|[1-9][0-9]*)$`).
@@ -1363,8 +1387,10 @@
     `README.md`, `reference.md` or a generated client's docstring, whose schema
     rejects Fern's fixed placeholder (`1`, `1000000` or `1.1`) by an `enum`,
     `const`, `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`,
-    `multipleOf` or the `int32` or `int64` range. The comparison has the parsed
-    source document.
+    `multipleOf`, the `int32` or `int64` range, or a `oneOf` or `anyOf` of
+    alternatives of which it satisfies not exactly one or none (discord's
+    `privacy_level=1` beneath a `oneOf` of the one `const: 2`). The comparison
+    has the parsed source document.
   fern: >-
     The fixed placeholder as the value (discord's `trigger_type=1` beneath
     `enum: [4]`).
@@ -1598,6 +1624,34 @@
     certified-pair gap ledger's planner ruling that crozier-more-useful rows
     become catalogued departures (row optional-typeless-object-body-required).
   evidence: docs/departures/evidence/unrequired-typeless-object-body-optional.md
+
+- id: unsatisfied-body-example-arguments
+  kind: fern-defect
+  trigger: >-
+    A JSON or form request body whose schema demands more of a call than its
+    required properties — a `minProperties` its required properties do not
+    meet, a `oneOf` or `anyOf` each of whose alternatives requires properties,
+    or a required form body with no required field — in the worked calls of
+    `README.md`, `reference.md` and each client docstring. The comparison has
+    the parsed source document.
+  fern: >-
+    The call passing only the body's required fields, or the bare call where
+    it has none (zoonk's `client.account.update_current_user()` for
+    `MeUpdate`'s `minProperties: 1`; Zulip's `create_message_reminder()` for
+    a required form of optional fields).
+  crozier: >-
+    The same call also passing the fields the schema demands: the first
+    alternative's required fields where the call meets none, then the first
+    other fields until `minProperties` is met, then the first field of a
+    required form that would be empty, each written as the field's own worked
+    value, with the import of any type those values construct. Every other
+    argument and line is retained.
+  reason: >-
+    An example the API rejects is a defect under the defect rule: Fern's call
+    sends `{}` to a body that must hold a property, or no body at all where
+    one is required, and a validating server refuses it. crozier's call sends
+    a body the schema accepts.
+  evidence: docs/departures/evidence/unsatisfied-body-example-arguments.md
 
 - id: wrapped-union-member-docs-example
   kind: fern-defect
