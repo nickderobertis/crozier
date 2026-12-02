@@ -240,7 +240,58 @@ pub fn observed_rows(
                     .get(line)
                     .is_some_and(|close| close.trim() == "],");
             let paired = if wrapped { line - 2 } else { line - 1 };
-            let Some(fern_line) = mapped.get(paired).copied().flatten() else {
+            // A value of an argument only crozier's call passes, because the
+            // body's schema demands it (`unsatisfied-body-example-arguments`),
+            // is no value of Fern's: every line from that departure's to it
+            // is crozier's alone, below the call the departure opens on.
+            if mapped.get(paired).copied().flatten().is_none()
+                && departures.iter().any(|(file, departure_line, id)| {
+                    file == rel
+                        && id == "unsatisfied-body-example-arguments"
+                        && *departure_line < line
+                        && (*departure_line + 1..=line)
+                            .all(|at| mapped.get(at - 1).copied().flatten().is_none())
+                })
+            {
+                continue;
+            }
+            // A seeded list that is an item of another opens on a bare `[`
+            // its siblings above it also open on, where Fern writes one `[],`
+            // each: it pairs with Fern's sibling as many lines below the
+            // first sibling's pair as it stands siblings below that sibling
+            // (short-io's `[enum-key, value]` pairs).
+            let sibling = || {
+                let opener = crozier_lines[line - 1];
+                if opener.trim() != "[" {
+                    return None;
+                }
+                let indent = opener.len() - opener.trim_start().len();
+                let mut count = 0;
+                for at in (0..line - 1).rev() {
+                    let text = crozier_lines[at];
+                    let own = text.len() - text.trim_start().len();
+                    if own < indent {
+                        return None;
+                    }
+                    if own > indent || text.trim() != "[" {
+                        continue;
+                    }
+                    count += 1;
+                    if let Some(first) = mapped.get(at).copied().flatten() {
+                        let target = first + count;
+                        let fern = fern_lines.get(target)?;
+                        return (fern.len() - fern.trim_start().len() == indent
+                            && fern.trim().starts_with('['))
+                        .then_some(target);
+                    }
+                }
+                None
+            };
+            let Some(fern_line) = mapped.get(paired).copied().flatten().or_else(|| {
+                (value.finding.mechanism == Some(Mechanism::Array))
+                    .then(sibling)
+                    .flatten()
+            }) else {
                 failures.push(format!(
                     "{rel}:{}: the comparison pairs crozier's line holding {} with no Fern line",
                     value.line, value.finding.argument
@@ -313,7 +364,7 @@ pub fn observed_rows(
             // line opening the list that holds it, where a nested list's
             // departure stands.
             let opened = if value.finding.mechanism == Some(Mechanism::Array) {
-                opening_line(&crozier_lines, line)
+                opening_line(&crozier_lines, line).min(enclosing_list(&crozier_lines, line))
             } else {
                 line
             };
@@ -322,7 +373,16 @@ pub fn observed_rows(
                     file == rel
                         && ((opened..=end).contains(departure_line)
                             || wrapped && *departure_line == line - 1)
-                        && Mechanism::parse(id).is_some()
+                        && (Mechanism::parse(id).is_some()
+                            // A path parameter's scalar `anyOf` repaired to
+                            // its declared example is that departure's (Supabase's
+                            // `branch_id_or_ref`).
+                            || id == "anyof-path-param-schema-example"
+                                && matches!(
+                                    value.finding.constraint,
+                                    crozier::example_values::Keyword::AnyOf(_)
+                                        | crozier::example_values::Keyword::OneOf(_)
+                                ))
                 })
             {
                 failures.push(format!(
@@ -419,6 +479,23 @@ fn opening_line(lines: &[&str], line: usize) -> usize {
         at -= 1;
     }
     at
+}
+
+/// The 1-based line opening the list a bare `[` at `line` is a later item
+/// of: the nearest shallower line above it ending with `[` (short-io's
+/// second `[enum-key, value]` pair, below `request=[`). `line` itself where
+/// it is no such item.
+fn enclosing_list(lines: &[&str], line: usize) -> usize {
+    let indent = |text: &str| text.len() - text.trim_start().len();
+    let Some(text) = lines.get(line - 1).filter(|text| text.trim() == "[") else {
+        return line;
+    };
+    let own = indent(text);
+    (1..line)
+        .rev()
+        .find(|&at| indent(lines[at - 1]) < own)
+        .filter(|&at| lines[at - 1].trim_end().ends_with('['))
+        .unwrap_or(line)
 }
 
 /// `text` with whitespace outside string literals and a comma before a

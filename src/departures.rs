@@ -2477,7 +2477,7 @@ pub fn rule(id: &str) -> Option<Rule> {
         "unsatisfied-body-example-arguments" => Rule {
             region: Some(unsatisfied_body_example_arguments),
             line: Some(unsatisfied_body_example_import),
-            added: Some(unsatisfied_body_example_import_added),
+            added_at: Some(unsatisfied_body_example_import_added),
             ..none
         },
         "text-response-optional-query-examples" => Rule {
@@ -3787,13 +3787,29 @@ fn schema_rejected_declared_example_region(pair: &Pair<'_>) -> Result<Option<Reg
 }
 
 /// `schema-rejected-name-example`: see [`rejected_examples::holds`].
+///
+/// A declared `anyOf` path-parameter example crozier writes is
+/// `anyof-path-param-schema-example`'s, even where it also satisfies the
+/// scalar `anyOf` this rule validates (Supabase's `branch_id_or_ref`).
 fn schema_rejected_name_example(pair: &Pair<'_>, fern: &str, crozier: &str) -> bool {
-    rejected_examples::holds(crate::example_values::Mechanism::Name, pair, fern, crozier)
+    !declared_request_string_example(pair, fern, crozier)
+        && rejected_examples::holds(crate::example_values::Mechanism::Name, pair, fern, crozier)
 }
 
-/// `schema-rejected-name-example` beside another difference: see [`rejected_examples::region`].
+/// `schema-rejected-name-example` beside another difference: see
+/// [`rejected_examples::region`]; a one-line region
+/// `anyof-path-param-schema-example` explains is that departure's.
 fn schema_rejected_name_example_region(pair: &Pair<'_>) -> Result<Option<Region>, String> {
-    rejected_examples::region(crate::example_values::Mechanism::Name, pair)
+    let region = rejected_examples::region(crate::example_values::Mechanism::Name, pair)?;
+    Ok(region.filter(|region| {
+        !(region.fern.len() == 1
+            && region.crozier.len() == 1
+            && declared_request_string_example(
+                pair,
+                pair.fern[region.fern.start],
+                pair.crozier[region.crozier.start],
+            ))
+    }))
 }
 
 /// `schema-rejected-number-example`: see [`rejected_examples::holds`].
@@ -5059,10 +5075,11 @@ fn from_import_names(line: &str) -> Option<(&str, Vec<&str>)> {
         .then_some((module, names))
 }
 
-/// Whether each of `names` is a type only an argument
-/// [`unsatisfied_body_example_arguments`] adds constructs: it occurs in no
-/// line of Fern's file, and on a `<argument>=` line of crozier's whose
-/// argument is a property of a body that demands one.
+/// Whether each of `names` is a type an argument
+/// [`unsatisfied_body_example_arguments`] adds constructs: it occurs on a
+/// `<argument>=` line of crozier's whose argument is a property of a body
+/// that demands one. (A file holds many examples, so Fern may import the
+/// same type for another.)
 fn demanded_names(pair: &Pair<'_>, names: &[&str]) -> bool {
     let permitted = pair.context.demanded_arguments();
     let word = |c: char| c.is_alphanumeric() || c == '_';
@@ -5072,15 +5089,34 @@ fn demanded_names(pair: &Pair<'_>, names: &[&str]) -> bool {
                 && !line[at + name.len()..].chars().next().is_some_and(word)
         })
     };
+    // The keyword argument a line belongs to: its own, or that of the
+    // nearest shallower `<argument>=` line above it.
+    let argument = |at: usize| {
+        let indent = |line: &str| line.len() - line.trim_start().len();
+        let mut depth = indent(pair.crozier[at]) + 1;
+        for line in pair.crozier[..=at].iter().rev() {
+            if line.trim().is_empty() || indent(line) >= depth {
+                continue;
+            }
+            depth = indent(line);
+            if let Some((name, _)) = line.trim_start().split_once('=') {
+                if python_identifier(name) {
+                    return Some(name);
+                }
+            }
+            if depth == 0 {
+                break;
+            }
+        }
+        None
+    };
     !names.is_empty()
         && names.iter().all(|name| {
-            !pair.fern.iter().any(|line| holds(line, name))
-                && pair.crozier.iter().any(|line| {
-                    line.trim_start()
-                        .split_once('=')
-                        .is_some_and(|(argument, _)| permitted.contains(argument))
-                        && holds(line, name)
-                })
+            (0..pair.crozier.len()).any(|at| {
+                holds(pair.crozier[at], name)
+                    && !pair.crozier[at].trim_start().starts_with("from ")
+                    && argument(at).is_some_and(|argument| permitted.contains(argument))
+            })
         })
 }
 
@@ -5108,10 +5144,23 @@ fn unsatisfied_body_example_import(pair: &Pair<'_>, fern: &str, crozier: &str) -
 }
 
 /// `unsatisfied-body-example-arguments`' import of a type only the added
-/// arguments construct, on a line of its own.
-fn unsatisfied_body_example_import_added(pair: &Pair<'_>, crozier: &str) -> bool {
-    (DOCS_FILES.contains(&pair.rel) || pair.rel.ends_with(".py"))
-        && from_import_names(crozier).is_some_and(|(_, names)| demanded_names(pair, &names))
+/// arguments construct, on a line of its own, and the blank line the
+/// formatter sets beside it to part it from the package's own import
+/// (langchain-agent-server's `from fern.thread_runs import RunsCancelStatus`).
+fn unsatisfied_body_example_import_added(pair: &Pair<'_>, at: usize) -> bool {
+    let import = |line: Option<&&str>| {
+        line.and_then(|line| from_import_names(line))
+            .is_some_and(|(_, names)| demanded_names(pair, &names))
+    };
+    if !(DOCS_FILES.contains(&pair.rel) || pair.rel.ends_with(".py")) {
+        return false;
+    }
+    match pair.crozier.get(at) {
+        Some(line) if line.trim().is_empty() => {
+            at > 0 && import(pair.crozier.get(at - 1)) || import(pair.crozier.get(at + 1))
+        }
+        line => import(line),
+    }
 }
 
 /// `list-path-parameter-example`'s regions: a container argument Fern leaves
@@ -10422,10 +10471,24 @@ mod tests {
             fern_text[0],
             crozier_text[0]
         ));
-        assert!(unsatisfied_body_example_import_added(
-            &pair,
-            "from fern.account import DisplayName"
-        ));
+        let added = [
+            "from fern.account import DisplayName",
+            "",
+            "from fern import FernApi",
+            "",
+            "from fern.account import Note",
+            "import json",
+            "    display_name=DisplayName.FULL,",
+        ];
+        let with_added = Pair {
+            crozier: &added,
+            ..pair
+        };
+        assert!(unsatisfied_body_example_import_added(&with_added, 0));
+        assert!(unsatisfied_body_example_import_added(&with_added, 1));
+        assert!(!unsatisfied_body_example_import_added(&with_added, 3));
+        assert!(!unsatisfied_body_example_import_added(&with_added, 4));
+        assert!(!unsatisfied_body_example_import_added(&with_added, 5));
         assert!(!unsatisfied_body_example_import(
             &pair,
             fern_text[0],
@@ -10436,10 +10499,7 @@ mod tests {
             fern_text[0],
             "from fern.account import FernApi, DisplayName"
         ));
-        assert!(!unsatisfied_body_example_import_added(
-            &pair,
-            "from fern.account import Note"
-        ));
+
         let pair = Pair {
             rel: "reference.md",
             fern: &fern,
