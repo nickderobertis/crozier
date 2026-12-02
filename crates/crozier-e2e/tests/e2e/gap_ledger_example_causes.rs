@@ -1073,3 +1073,54 @@ fn a_nullable_pair_query_parameter_passes_its_member_s_example() {
         "{client}"
     );
 }
+
+/// A field naming a property-less object component that declares its own
+/// example (witness 9bc850753fcf's `PolicyDesiredState.content`, a `$ref` to
+/// `PolicyData`).
+const FREE_FORM_COMPONENT_FIELD_EXAMPLE: &str = "\
+openapi: 3.0.3
+info: {title: Ctl, version: \"1\"}
+paths:
+  /policies:
+    post:
+      tags: [policies]
+      operationId: create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Policy'}
+      responses:
+        '200': {description: ok}
+components:
+  schemas:
+    Policy:
+      type: object
+      required: [desiredState]
+      properties:
+        desiredState: {$ref: '#/components/schemas/PolicyDesiredState'}
+    PolicyDesiredState:
+      type: object
+      required: [content]
+      properties:
+        content: {type: object, $ref: '#/components/schemas/PolicyData'}
+    PolicyData:
+      type: object
+      description: Contains the policy to upload.
+      example: {policy: {name: mynappolicy, enforcementMode: blocking}}
+";
+
+#[test]
+fn a_free_form_component_field_passes_its_declared_example() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let out = generate(
+        dir.path(),
+        FREE_FORM_COMPONENT_FIELD_EXAMPLE,
+        "python-enums",
+    );
+    for path in ["reference.md", "src/fern/policies/client.py"] {
+        let text = read(&out, path);
+        assert!(text.contains("\"mynappolicy\""), "{path}: {text}");
+        assert!(!text.contains("\"key\": \"value\""), "{path}: {text}");
+    }
+}

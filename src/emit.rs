@@ -12137,20 +12137,15 @@ impl<'a> ExampleCtx<'a> {
         example: Option<&str>,
         lengths: (Option<u64>, Option<u64>),
     ) -> Example {
-        // A field typed by a map to unknown (`Dict[str, Any]`) takes Fern's fixed
-        // `{"key": "value"}` placeholder whatever the schema declares: HelixDB's
-        // `OperationTree` is `type: object` + `additionalProperties: true` and
-        // carries two `examples`, and the golden's worked call for the `root`
-        // field that names it shows the placeholder. A value the *enclosing*
-        // object's own example spells out is a different question and reaches
-        // this map through `value_from_example`, which is why the suppression is
-        // here rather than there — `mosip-esignet`'s `Purpose.title` keeps the
-        // `{"@none": "Title"}` its request example gives it.
+        // A field typed by a map to unknown (`Dict[str, Any]`) passes the example
+        // its schema declares like any other field: nginx's
+        // `PolicyDesiredState.content` names the property-less `PolicyData`,
+        // whose own `example` the certified pair passes where crozier wrote the
+        // `{"key": "value"}` placeholder.
         // Without an importer example Fern's IR fallback reads no field's own
         // example: NPQ's `accept_an_npq_application` documents `type="type"`
         // over the `npq-application-accept` its schema declares.
-        let example =
-            example.filter(|_| !self.field_examples_ignored && !self.resolves_to_unknown_map(ty));
+        let example = example.filter(|_| !self.field_examples_ignored);
         let literal = match example {
             // A date/date-time field's declared example is used like any other:
             // EN 18222's `last_updated` is typed by the `Timestamp` alias and
