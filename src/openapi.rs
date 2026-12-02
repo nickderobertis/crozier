@@ -3310,6 +3310,7 @@ pub fn load(path: &Path) -> Result<OpenApi> {
     normalize_colliding_component_classes(&mut doc);
     normalize_slash_named_schema_refs(&mut doc);
     normalize_float_type(&mut doc);
+    normalize_format_only_string(&mut doc);
     normalize_parameter_schema_refs(&mut doc);
     normalize_webhook_operations(&mut doc);
     normalize_comment_close_descriptions(&mut doc);
@@ -4436,6 +4437,31 @@ fn normalize_float_type(doc: &mut OpenApi) {
             };
             if renamed {
                 node.format = None;
+            }
+        });
+    });
+}
+
+/// Read a schema that declares no `type` but `format: string` as the string it
+/// names: HL7 NZ's `_elements` query parameter is `{type: array, format:
+/// string, items: {format: string}}`, and the certified pair types its items
+/// `str` where an untyped schema would be unknown.
+fn normalize_format_only_string(doc: &mut OpenApi) {
+    for_each_root_schema(doc, &mut |schema| {
+        for_each_schema_in(schema, &mut |node| {
+            if node.ty.is_none()
+                && node.format.as_deref() == Some("string")
+                && node.reference.is_none()
+                && node.one_of.is_none()
+                && node.any_of.is_none()
+                && node.all_of.is_none()
+                && node.enum_values.is_none()
+                && node.const_value.is_none()
+                && node.properties.is_empty()
+                && node.additional_properties.is_none()
+                && node.items.is_none()
+            {
+                node.ty = Some(TypeField::Single("string".to_string()));
             }
         });
     });
