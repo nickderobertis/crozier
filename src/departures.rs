@@ -19,7 +19,6 @@ use std::sync::OnceLock;
 
 use serde::Deserialize;
 
-
 mod allof_parents;
 mod client_package;
 mod cyclic_aliases;
