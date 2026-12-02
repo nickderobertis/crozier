@@ -3748,36 +3748,43 @@ fn move_inline_body_enums_to_tags(
         }) else {
             continue;
         };
-        // A body extending a base moves its enums and unions, but the models
-        // its own members hoist stay where the component declared them. epilot's
-        // `CreateFlowTemplate` is `allOf: [$ref FlowTemplateBase,
-        // {closing_reasons}]`, posted once, and the certified pair declares
-        // `CreateFlowTemplateClosingReasonsItem` in the root `types` package,
-        // where echopoint's `WebhookRequestSearchRequest`, extending
-        // `SearchRequest`, moves its `…SortBy` enum to the `webhook` package
-        // and the OpenAI responses document's body its `CreateResponseInput`
-        // union to `responses`.
-        let extends = !object.bases.is_empty()
-            || doc
-                .components
-                .schemas
-                .iter()
-                .find(|(key, _)| naming::class_name(key) == *source)
-                .is_some_and(|(_, schema)| {
-                    schema
-                        .all_of
-                        .iter()
-                        .flatten()
-                        .any(|member| member.reference.is_some())
-                });
+        // A body redeclaring a property its base declares moves its enums and
+        // unions, but the models that member hoists stay where the component
+        // declared them. epilot's `CreateFlowTemplate` is `allOf: [$ref
+        // FlowTemplateBase, {closing_reasons}]`, posted once, over a base that
+        // declares `closing_reasons` too, and the certified pair declares
+        // `CreateFlowTemplateClosingReasonsItem` in the root `types` package.
+        // A property only the body declares still moves: netgsm's
+        // `RestSendRequest` extends `BaseRequest` with `messages`, and its
+        // golden declares `RestSendRequestMessagesItem` in `bulk_sms`.
+        let component = doc
+            .components
+            .schemas
+            .iter()
+            .find(|(key, _)| naming::class_name(key) == *source)
+            .map(|(_, schema)| schema);
+        let redeclared = |wire: &str| {
+            component.is_some_and(|schema| {
+                let members = schema.all_of.iter().flatten();
+                members.clone().any(|member| {
+                    member.reference.is_none() && member.properties.contains_key(wire)
+                }) && members
+                    .filter_map(|member| member.reference.as_deref())
+                    .any(|base| {
+                        resolve_ref_from_schemas(&doc.components.schemas, base)
+                            .is_some_and(|base| base.properties.contains_key(wire))
+                    })
+            })
+        };
         for field in &object.fields {
             let mut names = std::collections::HashSet::new();
             collect_named(&field.type_ref, &mut names);
+            let stays = redeclared(&field.wire_name);
             pending.extend(
                 names
                     .into_iter()
                     .filter(|name| {
-                        !extends
+                        !stays
                             || types.iter().any(|decl| {
                                 decl.name() == name && !matches!(decl, TypeDecl::Object(_))
                             })
@@ -14912,6 +14919,22 @@ fn propagate_strips_to_bases(
         .iter()
         .map(|(class, property)| (class.clone(), property.clone()))
         .collect();
+    // Whether every component extending `base` is a subject stripping the tag,
+    // so no other subtype still reads the base's declaration: the hand-written
+    // `error-body-shapes` fixture's `AuthorizationIssue` extends `JournalProblem`
+    // beside the two error variants restating `category`, and Fern keeps
+    // `JournalProblem.category`.
+    let subjects = strips.clone();
+    let every_subtype_strips = |base: &str| {
+        schemas.iter().all(|(name, schema)| {
+            !schema
+                .all_of
+                .iter()
+                .flatten()
+                .any(|member| member.reference.as_deref() == Some(base))
+                || subjects.contains_key(name)
+        })
+    };
     while let Some((class, property)) = pending.pop() {
         let Some(schema) = schemas.get(&class) else {
             continue;
@@ -14952,7 +14975,11 @@ fn propagate_strips_to_bases(
                             .const_value
                             .as_ref()
                             .is_some_and(serde_json::Value::is_string);
-                    loose || tag_only || (member_restates && declared.enum_values.is_none())
+                    loose
+                        || tag_only
+                        || (member_restates
+                            && declared.enum_values.is_none()
+                            && every_subtype_strips(base_reference))
                 })
             });
             if declares && strips.insert(base_name.clone(), property.clone()).is_none() {
@@ -17201,10 +17228,17 @@ impl Builder<'_> {
             .iter()
             .flatten()
             .any(flattens_on_nullable_annotation);
+        // The discriminant a union strips from this model is no overlap: The
+        // Blue Alliance's `InsightV2_Clubs` is `allOf: [$ref InsightV2_Base, $ref
+        // InsightV2_Clubs_Extras]`, both declaring the `InsightV2` union's
+        // `category`, and the certified pair's `InsightV2Clubs` extends both.
+        let stripped = self.strip_discriminant.get(name).cloned();
+        let shared = |field: &String| stripped.as_ref() != Some(field);
         let mut parent_properties = std::collections::HashSet::new();
         let overlapping_parents = base_refs.iter().any(|(_, base)| {
             base.properties
                 .keys()
+                .filter(|field| shared(field))
                 .any(|field| !parent_properties.insert(field))
         });
         // Which bases share a property with another: only those are inlined
@@ -17218,6 +17252,7 @@ impl Builder<'_> {
                         && base
                             .properties
                             .keys()
+                            .filter(|field| shared(field))
                             .any(|field| sibling.properties.contains_key(field))
                 })
             })
@@ -17550,7 +17585,33 @@ impl Builder<'_> {
                 }
                 inlined_by_base
             };
+            // The tag a discriminator base declares, which a later inlined
+            // parent restating it moves to that parent's place, its first
+            // declaration kept: ChirpStack's `EAPTLSConfig` is `allOf: [$ref
+            // ConfigurationBase, $ref EAPAuthentication, $ref
+            // EAPTLSConfig_allOf]`, the first and last declaring `configType`,
+            // and the certified pair's flat model writes `config_type` last.
+            let base_tags: Vec<&str> = raw_bases
+                .iter()
+                .filter_map(|base| base.discriminator.as_ref())
+                .map(|discriminator| discriminator.property_name.as_str())
+                .collect();
             for mut inherited in inlined_by_base {
+                let mut moved = Vec::new();
+                for (index, field) in inherited.iter().enumerate() {
+                    if !base_tags.contains(&field.wire_name.as_str()) {
+                        continue;
+                    }
+                    if let Some(at) = fields.iter().position(|existing| {
+                        existing.wire_name == field.wire_name
+                            && existing.inherited_from_flattened_parent
+                    }) {
+                        moved.push((index, fields.remove(at)));
+                    }
+                }
+                for (index, existing) in moved {
+                    inherited[index] = existing;
+                }
                 inherited.retain(|field| {
                     if let Some(existing) = fields
                         .iter_mut()

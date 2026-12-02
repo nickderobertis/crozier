@@ -71,6 +71,17 @@ paths:
             schema: {$ref: '#/components/schemas/CreateFlow'}
       responses:
         '204': {description: ok}
+  /sends:
+    post:
+      operationId: send
+      tags: [sends]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SendRequest'}
+      responses:
+        '204': {description: ok}
 components:
   schemas:
     Cat:
@@ -109,6 +120,24 @@ components:
       type: object
       properties:
         name: {type: string}
+        closing_reasons:
+          type: array
+          items: {type: string}
+    SendBase:
+      type: object
+      properties:
+        appname: {type: string}
+    SendRequest:
+      allOf:
+        - {$ref: '#/components/schemas/SendBase'}
+        - type: object
+          properties:
+            messages:
+              type: array
+              items:
+                type: object
+                properties:
+                  msg: {type: string}
     CreateFlow:
       allOf:
         - {$ref: '#/components/schemas/FlowBase'}

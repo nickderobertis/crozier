@@ -314,9 +314,9 @@ when the two differ.
 ### `colliding-component-own-class`
 
 - **Kind:** `fern-defect`
-- **Trigger:** Two or more component schemas whose names spell one class (`kiln/glaze-coat` and `kiln-glaze/coat` are both `KilnGlazeCoat`) and whose schemas differ: every file naming the components that are not the last declaration.
-- **Fern writes:** One class for the name, holding the last declaration's fields, so every request field, response or error typed by an earlier colliding component is typed with the last one's model (`left: typing.Optional[KilnGlazeCoat]` holding `right: int`).
-- **crozier writes:** The last declaration keeps Fern's class and module byte for byte; each earlier, non-identical one is a class of its own named Fern's class followed by the first ordinal from 2 no other component's class spells (`KilnGlazeCoat2` in `types/kiln_glaze_coat2.py`), and everything it types names it, with its import, lazy-import entry and `__all__` entry. Components whose schemas are identical, or one of which is nothing but a `$ref` to the other (n8n's `Tag: {$ref: tag}`), stay one class, as Fern writes them.
+- **Trigger:** Two or more component schemas whose names spell one class (`kiln/glaze-coat` and `kiln-glaze/coat` are both `KilnGlazeCoat`) and whose schemas differ: every file naming the components that are not the last declaration. Also a union component's inline variant whose class its sibling enum property's type also spells (CrowdStrike's `RuleRedactionConfigRedactionType`, the `rule-redaction-config` variant and its `redaction_type` enum): that variant's module.
+- **Fern writes:** One class for the name, holding the last declaration's fields, so every request field, response or error typed by an earlier colliding component is typed with the last one's model (`left: typing.Optional[KilnGlazeCoat]` holding `right: int`). For a variant, the module holds the sibling property's enum, so the union's member is that string enum and the variant's model is never written.
+- **crozier writes:** The last declaration keeps Fern's class and module byte for byte; each earlier, non-identical one is a class of its own named Fern's class followed by the first ordinal from 2 no other component's class spells (`KilnGlazeCoat2` in `types/kiln_glaze_coat2.py`), and everything it types names it, with its import, lazy-import entry and `__all__` entry. Components whose schemas are identical, or one of which is nothing but a `$ref` to the other (n8n's `Tag: {$ref: tag}`), stay one class, as Fern writes them. A colliding variant's module holds the variant's model, which the union names, and the property's enum is not declared.
 - **Why:** Fern's model for the earlier component is another component's: a request built from its documented fields sends the wrong shape, and a response of its declared shape fails the merged model's validation, a runtime failure under the defect rule. Manager rulings a1 and a3 (#944) keep the surviving class Fern's and give every other colliding component its own.
 - **Evidence:** [`docs/departures/evidence/colliding-component-own-class.md`](../../docs/departures/evidence/colliding-component-own-class.md)
 
@@ -409,6 +409,15 @@ when the two differ.
 - **crozier writes:** `_5g_mm_cause_value=0`, the parameter the method declares, with the same value. Every other byte of the line is retained.
 - **Why:** The documented call does not bind: the method takes no `f_5g_mm_cause_value` or `f_value`, so Python raises `TypeError` for the unexpected keyword.
 - **Evidence:** [`docs/departures/evidence/digit-leading-property-example-keyword.md`](../../docs/departures/evidence/digit-leading-property-example-keyword.md)
+
+### `discriminated-base-enum-kept`
+
+- **Kind:** `usefulness`
+- **Trigger:** A component's `allOf` naming a `$ref` base that declares a property as an enum of two or more values, beside another member restating it as a `const` or one-value `enum` (The Blue Alliance's `InsightV2_Clubs` restates `InsightV2_Base.category`): the base's module, the enum's own module, and the packages exporting it.
+- **Fern writes:** The base model without the property (`InsightV2Base` has no `category`), and no enum for it.
+- **crozier writes:** The base model's field as the base declares it (`category: InsightV2BaseCategory = pydantic.Field()` with its description), its enum module, and the enum's import and export entries. Every other line is Fern's.
+- **Why:** The base is a model of its own the document declares requiring the property; crozier's model carries and validates the field the specification declares, where Fern's silently lacks it (a parsed base drops the value into extras untyped). Usefulness ruling: crozier keeps the declared enum.
+- **Evidence:** [`docs/departures/evidence/discriminated-base-enum-kept.md`](../../docs/departures/evidence/discriminated-base-enum-kept.md)
 
 ### `discriminated-union-v1-wire-keys`
 
@@ -760,6 +769,15 @@ when the two differ.
 - **crozier writes:** The same constructor with the field's synthesized example (`value="value",`), a value its union admits; every other argument, the imports and the method signature are unchanged.
 - **Why:** Executing the documented construction against the generated model raises pydantic's `ValidationError` for the missing required field, so the example does not match the code. The correction passes the field and constructs a valid model.
 - **Evidence:** [`docs/departures/evidence/required-null-union-field-example.md`](../../docs/departures/evidence/required-null-union-field-example.md)
+
+### `required-selector-body-arguments`
+
+- **Kind:** `fern-defect`
+- **Trigger:** A flattened request body composing a `$ref` parent whose `oneOf` (or `anyOf`) members each only list `required` names among the parent's own properties (the multisig `MultisigAccountSelector`, requiring `multisig_account_id` or `multisig_account_alias`): each such property's keyword argument, docstring entry, passed keyword and body key in client.py and raw_client.py, and its reference.md parameter row.
+- **Fern writes:** The method without the parent's properties: no argument can send either selector, so every call's body fails the schema's `oneOf`.
+- **crozier writes:** Each selector property as an optional keyword argument (`multisig_account_id: typing.Optional[str] = OMIT`), documented and sent under its wire name. Every other argument and line is Fern's.
+- **Why:** The schema requires exactly one selector; the pair's call cannot send one, so its request is invalid against the document, a defect under the defect rule. Manager ruling g3 keeps crozier's optional arguments.
+- **Evidence:** [`docs/departures/evidence/required-selector-body-arguments.md`](../../docs/departures/evidence/required-selector-body-arguments.md)
 
 ### `schema-rejected-array-length-example`
 

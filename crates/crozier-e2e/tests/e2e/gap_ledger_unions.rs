@@ -21,8 +21,15 @@ const MAP_VALUES: &str = include_str!("gap_ledger_unions_map_values.yml");
 /// Finance, TokenHub, OpenAI, Uploadcare, izanami, CrowdStrike and HyperDX:
 /// `allOf`, `oneOf` and discriminator compositions.
 const COMPOSITIONS: &str = include_str!("gap_ledger_unions_compositions.yml");
+/// CrowdStrike's AI Guard `rule-redaction-config`: a union whose last variant
+/// and sibling `redaction_type` enum both spell one class.
+const REDACTION: &str = include_str!("gap_ledger_unions_redaction.yml");
 /// The Rebecca API's union query parameter and echopoint's flow nodes.
 const QUERY_AND_BASES: &str = include_str!("gap_ledger_unions_query_and_bases.yml");
+/// A mapped union over variants extending a base and an extras model.
+const INSIGHTS: &str = include_str!("gap_ledger_unions_insights.yml");
+/// A `oneOf` selector parent composed into two flattened bodies.
+const SELECTORS: &str = include_str!("gap_ledger_unions_selectors.yml");
 
 /// Generate `spec` in `mode` into a fresh directory under `dir`.
 fn generate(dir: &Path, spec: &str, mode: &str) -> PathBuf {
@@ -209,7 +216,9 @@ fn response_and_body_compositions_lower_as_the_pair_does() {
         "        client.create_task(\n            action=\"action\",\n        )\n",
     );
     assert_lacks(&client, "request: OneOfTask");
-    // A body extending a base keeps the models its members hoist in `types`.
+    // A body redeclaring its base's property keeps the model that member
+    // hoists in `types` (epilot); one only the body declares moves it to the
+    // tag's package (netgsm).
     let flows = read(&out, "src/fern/flows/client.py");
     assert_has(
         &flows,
@@ -217,6 +226,10 @@ fn response_and_body_compositions_lower_as_the_pair_does() {
     );
     assert!(types.join("create_flow_closing_reasons_item.py").exists());
     assert!(!out.join("src/fern/flows/types").exists());
+    assert!(out
+        .join("src/fern/sends/types/send_request_messages_item.py")
+        .exists());
+    assert!(!types.join("send_request_messages_item.py").exists());
 }
 
 #[test]
@@ -298,4 +311,247 @@ fn a_required_enum_union_query_parameter_converts_and_a_shared_base_drops_the_ta
         "class BaseFlowNode(UniversalBaseModel):\n    id: str\n\n",
     );
     assert_lacks(&base, "    type:");
+}
+
+/// Run the real `crozier compare` of `spec` (python-enums) against a copy of
+/// `reference`, returning the JSON report and the exit code.
+#[cfg(unix)]
+fn compare_against(spec: &str, reference: &Path) -> (serde_json::Value, i32) {
+    let temp = tempfile::tempdir().expect("config tempdir");
+    std::fs::write(temp.path().join("openapi.yml"), spec).expect("write spec");
+    let quote = |path: &Path| format!("'{}'", path.display().to_string().replace('\'', "'\\''"));
+    std::fs::write(
+        temp.path().join("crozier.yml"),
+        format!(
+            "reference:\n  command: {}\ngenerators:\n  python:\n    spec: ./openapi.yml\n    output: ./sdk\n    enum-type: python-enums\n    package-name: fern\n",
+            serde_json::to_string(&format!("cp -R {}/. \"$CROZIER_REFERENCE_OUTPUT\"", quote(reference)))
+                .expect("quote"),
+        ),
+    )
+    .expect("write config");
+    let output = super::crozier_clean_env()
+        .current_dir(temp.path())
+        .args(["compare", "--json", "-", "crozier.yml"])
+        .output()
+        .expect("crozier compare runs");
+    let report = serde_json::from_slice(&output.stdout).unwrap_or_else(|error| {
+        panic!(
+            "no JSON report ({error}): {}",
+            String::from_utf8_lossy(&output.stderr)
+        )
+    });
+    (report, output.status.code().unwrap_or(-1))
+}
+
+/// `colliding-component-own-class` over a union variant its component's
+/// sibling enum property also names, through the real `crozier compare`: where
+/// the reference's module holds the property's enum (as the certified pair's
+/// does, losing the `fpe` variant), crozier's variant model is that departure
+/// and the SDK matches; a reference differing anywhere else is a mismatch.
+#[cfg(unix)]
+#[test]
+fn a_variant_named_as_its_sibling_enum_property_is_the_colliding_class_departure() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let out = generate(dir.path(), REDACTION, "python-enums");
+    let module = "src/fern/types/rule_redaction_config_redaction_type.py";
+    assert_has(
+        &read(&out, module),
+        "class RuleRedactionConfigRedactionType(UniversalBaseModel):",
+    );
+    let reference = dir.path().join("reference");
+    super::copy_dir(&out, &reference);
+    std::fs::write(
+        reference.join(module),
+        "import typing\n\nfrom ..core import enum\n\nT_Result = typing.TypeVar(\"T_Result\")\n\n\nclass RuleRedactionConfigRedactionType(enum.StrEnum):\n    MASK = \"mask\"\n    REPLACEMENT = \"replacement\"\n    FPE = \"fpe\"\n",
+    )
+    .expect("the reference's enum module");
+    let (report, code) = compare_against(REDACTION, &reference);
+    let result = &report["results"][0];
+    assert_eq!(result["status"], "matched", "{report:#}");
+    assert_eq!(code, 0, "{report:#}");
+    assert!(
+        result["comparison"]["departures"]
+            .as_array()
+            .expect("departures")
+            .iter()
+            .any(
+                |departure| departure["id"] == "colliding-component-own-class"
+                    && departure["file"] == module
+            ),
+        "{report:#}"
+    );
+    let union = reference.join("src/fern/types/rule_redaction_config.py");
+    let text = std::fs::read_to_string(&union).expect("union module");
+    std::fs::write(
+        &union,
+        text.replace("RuleRedactionConfigOne,", "RuleRedactionConfigTwo,"),
+    )
+    .expect("tamper");
+    let (report, code) = compare_against(REDACTION, &reference);
+    assert_eq!(report["results"][0]["status"], "mismatched", "{report:#}");
+    assert_ne!(code, 0);
+}
+
+/// ChirpStack's `EAPTLSConfig` flattens its discriminator base, a sibling
+/// model and a last member restating the tag: the certified pair writes the
+/// required fields first, then the sibling's, and the tag at its last
+/// declaration, typed as the base declares it.
+#[test]
+fn a_restated_base_discriminant_sits_at_its_last_declaration() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let out = generate(dir.path(), INSIGHTS, "python-enums");
+    let config = read(&out, "src/fern/types/eap_tls_config.py");
+    let order: Vec<&str> = config
+        .lines()
+        .filter_map(|line| {
+            line.strip_prefix("    ")?
+                .split_once(':')
+                .map(|(name, _)| name)
+        })
+        .filter(|name| *name != "else" && name.chars().all(|c| c == '_' || c.is_ascii_lowercase()))
+        .collect();
+    assert_eq!(
+        order,
+        ["ca", "identity", "anonymous_identity", "config_type"],
+        "{config}"
+    );
+    assert_has(&config, "typing.Optional[AuthMethodTypes]");
+}
+
+/// Remove every line of the reference file `rel` that contains `needle`.
+fn drop_lines(reference: &Path, rel: &str, needle: &str) {
+    let text = read(reference, rel);
+    let kept: Vec<&str> = text
+        .split_inclusive('\n')
+        .filter(|line| !line.contains(needle))
+        .collect();
+    std::fs::write(reference.join(rel), kept.concat()).expect("rewrite reference file");
+}
+
+/// The Blue Alliance's `InsightV2_Clubs` extends both its base and its extras
+/// model, as the certified pair declares it, and keeps the base's declared
+/// `category` enum: through the real `crozier compare`, a reference without
+/// that field, its enum module or its exports (the pair's) matches under
+/// `discriminated-base-enum-kept`, and one differing elsewhere does not.
+#[cfg(unix)]
+#[test]
+fn a_variant_extending_its_base_and_extras_keeps_the_bases_declared_enum() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let out = generate(dir.path(), INSIGHTS, "python-enums");
+    assert_has(
+        &read(&out, "src/fern/types/insight_clubs.py"),
+        "class InsightClubs(InsightBase, InsightClubsExtras):",
+    );
+    let base = read(&out, "src/fern/types/insight_base.py");
+    assert_has(
+        &base,
+        "    category: InsightBaseCategory = pydantic.Field()",
+    );
+    let reference = dir.path().join("reference");
+    super::copy_dir(&out, &reference);
+    std::fs::remove_file(reference.join("src/fern/types/insight_base_category.py"))
+        .expect("drop the enum module");
+    std::fs::write(
+        reference.join("src/fern/types/insight_base.py"),
+        base.replace("from .insight_base_category import InsightBaseCategory\n", "")
+            .replace(
+                "    category: InsightBaseCategory = pydantic.Field()\n    \"\"\"\n    The insight's kind.\n    \"\"\"\n",
+                "",
+            ),
+    )
+    .expect("the pair's base");
+    for init in ["src/fern/__init__.py", "src/fern/types/__init__.py"] {
+        drop_lines(&reference, init, "InsightBaseCategory");
+    }
+    let (report, code) = compare_against(INSIGHTS, &reference);
+    let result = &report["results"][0];
+    assert_eq!(result["status"], "matched", "{report:#}");
+    assert_eq!(code, 0, "{report:#}");
+    let departures = result["comparison"]["departures"]
+        .as_array()
+        .expect("departures");
+    for file in [
+        "src/fern/types/insight_base.py",
+        "src/fern/types/insight_base_category.py",
+        "src/fern/types/__init__.py",
+    ] {
+        assert!(
+            departures.iter().any(
+                |departure| departure["id"] == "discriminated-base-enum-kept"
+                    && departure["file"] == file
+            ),
+            "{file}: {report:#}"
+        );
+    }
+    let extras = reference.join("src/fern/types/insight_clubs_extras.py");
+    let text = std::fs::read_to_string(&extras).expect("extras module");
+    std::fs::write(&extras, text.replace("data: str", "data: int")).expect("tamper");
+    let (report, code) = compare_against(INSIGHTS, &reference);
+    assert_eq!(report["results"][0]["status"], "mismatched", "{report:#}");
+    assert_ne!(code, 0);
+}
+
+/// The multisig selector's two properties stay optional keyword arguments,
+/// documented and sent, where the certified pair's methods drop them and so
+/// cannot send the selector the schema's `oneOf` requires (manager ruling
+/// g3): through the real `crozier compare`, the pair's shape — the same
+/// document with the selector's properties gone, its one-line calls included
+/// — matches under `required-selector-body-arguments`, and a reference
+/// differing elsewhere does not.
+#[cfg(unix)]
+#[test]
+fn a_required_selectors_properties_stay_arguments_as_the_selector_departure() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let out = generate(dir.path(), SELECTORS, "python-enums");
+    let client = read(&out, "src/fern/multisig/client.py");
+    assert_has(
+        &client,
+        "        multisig_account_id: typing.Optional[str] = OMIT,\n",
+    );
+    assert_has(
+        &read(&out, "src/fern/multisig/raw_client.py"),
+        "\"multisig_account_id\": multisig_account_id,",
+    );
+    // The pair's methods: the document with the selector's properties gone.
+    let pair_spec = SELECTORS.replace(
+        "      properties:\n        multisig_account_alias:\n          type: string\n          description: Stable multisig alias.\n        multisig_account_id:\n          type: string\n          description: Active concrete multisig account id.\n",
+        "",
+    );
+    assert_ne!(pair_spec, SELECTORS);
+    let pair_dir = dir.path().join("pair");
+    std::fs::create_dir(&pair_dir).expect("pair dir");
+    let reference = generate(&pair_dir, &pair_spec, "python-enums");
+    let selector = "src/fern/types/multisig_account_selector.py";
+    std::fs::write(reference.join(selector), read(&out, selector)).expect("the selector model");
+    assert_has(
+        &read(&reference, "src/fern/multisig/client.py"),
+        "instructions_hash=instructions_hash, proposal_id=proposal_id, request_options=request_options",
+    );
+    let (report, code) = compare_against(SELECTORS, &reference);
+    let result = &report["results"][0];
+    assert_eq!(result["status"], "matched", "{report:#}");
+    assert_eq!(code, 0, "{report:#}");
+    let departures = result["comparison"]["departures"]
+        .as_array()
+        .expect("departures");
+    for file in [
+        "src/fern/multisig/client.py",
+        "src/fern/multisig/raw_client.py",
+        "reference.md",
+    ] {
+        assert!(
+            departures.iter().any(|departure| departure["id"]
+                == "required-selector-body-arguments"
+                && departure["file"] == file),
+            "{file}: {report:#}"
+        );
+    }
+    drop_lines(
+        &reference,
+        "src/fern/multisig/raw_client.py",
+        "\"signature_b64\": signature_b64,",
+    );
+    let (report, code) = compare_against(SELECTORS, &reference);
+    assert_eq!(report["results"][0]["status"], "mismatched", "{report:#}");
+    assert_ne!(code, 0);
 }
