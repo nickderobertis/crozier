@@ -359,7 +359,7 @@ when the two differ.
 ### `declared-timestamp-property-example`
 
 - **Kind:** `usefulness`
-- **Trigger:** A worked example constructing a body field or model field whose schema is a date-time or date string and whose enclosing schema-level object example gives it an ISO value the YAML document writes unquoted, which YAML reads as a timestamp or date (the 2000-01-23T04:56:07 date-time sentinel excepted).
+- **Trigger:** A worked example constructing a body field or model field whose schema is a date-time or date string and whose enclosing schema-level object example or request media example gives it an ISO value the YAML document writes unquoted, which YAML reads as a timestamp or date (the 2000-01-23T04:56:07 date-time sentinel excepted).
 - **Fern writes:** Its date-time placeholder (datetime.datetime.fromisoformat("2024-01-15T09:30:00+00:00")), or its date placeholder (datetime.date.fromisoformat("2023-01-15")).
 - **crozier writes:** The declared timestamp (high_water_at=datetime.datetime.fromisoformat("2031-04-02T08:15:00+00:00")) or date (date_of_birth=datetime.date.fromisoformat("1977-03-15")), and in a wrapped docstring call its string line. Every other argument and line is retained.
 - **Why:** Design-review ruling 3 (yaml-timestamp-parameter-example, 2026-11-01) keeps the unquoted ISO timestamp the API's author declared rather than the certified pair's placeholder; its principle extends from a parameter's example to a date-time property's value in a schema-level object example, and (manager ruling a0) to a format: date property's.
@@ -818,10 +818,10 @@ when the two differ.
 ### `text-response-optional-query-examples`
 
 - **Kind:** `richer-documentation`
-- **Trigger:** An operation whose successful responses answer only text/* content, with an optional query parameter whose parameter or schema declares an example: the worked examples of README.md, reference.md and each client.py docstring.
-- **Fern writes:** The call passing only the required arguments, since Fern builds no example from the document for a text/* success body.
+- **Trigger:** An operation whose successful responses answer only text/* content or a binary download (application/octet-stream, application/pdf, an image, audio or video type), with an optional query parameter whose parameter or schema declares an example: the worked examples of README.md, reference.md and each client.py docstring.
+- **Fern writes:** The call passing only the required arguments, since Fern builds no example from the document for a text/* or binary success body.
 - **crozier writes:** The same call also passing each such optional parameter's declared example (included_schemas="public,auth", pgdelta="true"), as it and Fern both do for a JSON success body.
-- **Why:** Both calls bind; crozier's documents the values the specification declares for the operation's optional parameters, each valid for its schema, where Fern's drops them only because the success body is text.
+- **Why:** Both calls bind; crozier's documents the values the specification declares for the operation's optional parameters, each valid for its schema, where Fern's drops them only because the success body is text or a download.
 - **Evidence:** [`docs/departures/evidence/text-response-optional-query-examples.md`](../../docs/departures/evidence/text-response-optional-query-examples.md)
 
 ### `typeless-body-required-arguments`

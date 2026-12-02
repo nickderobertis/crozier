@@ -153,3 +153,26 @@ $ crozier compare <dir>/crozier.yml   # reference: the pair's cached 60cc3990 tr
 Totals: 1 matched, 0 mismatched, 0 could not check
 ```
 
+
+## A multipart part's examples array, and a scalar map's examples[0]
+
+The certified pair (Fern CLI 5.216.0 / fern-python-sdk 5.42.0) disregards two
+more kinds of declared value.
+
+- **A multipart part's `examples` array.** A part that declares an OpenAPI 3.1
+  `examples` array and no `example` gets the pair's wire-name placeholder.
+  Mistral's `AudioTranscriptionRequest.model` (`examples: [voxtral-mini-latest,
+  voxtral-mini-2507]`, in two of atacan/MistralAPI's descriptions) is written
+  `model="model"`. crozier writes `model="voxtral-mini-latest"`. The part is
+  `type: string`, so the entry is valid for it.
+- **A string or boolean map's `examples[0]`.** A map whose values are one plain
+  scalar type gets the pair's placeholder for that type. Open Wearables'
+  `BulkProviderSettingsUpdate.providers` (`additionalProperties: {type:
+  boolean}`) is written `providers={"key": True}`. crozier writes the declared
+  `{"apple": True, "garmin": True, "polar": False, "suunto": True}`.
+
+Every value in crozier's map must be of the map's type, or the rule refuses it.
+It also refuses a map of any other value type. The cases are
+`a_multipart_part_s_examples_array_is_kept_only_where_it_declares_no_example`
+and `a_boolean_map_argument_keeps_its_declared_example_over_the_pair_s_placeholder`
+in `src/departures/declared_values.rs`.
