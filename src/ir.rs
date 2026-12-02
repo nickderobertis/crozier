@@ -33178,7 +33178,8 @@ components:
             members[..4],
             [
                 ("CREATED_AT", "created_at", "created_at"),
-                ("CREATED_AT", "created_at", "-created_at"),
+                // `colliding-enum-member-names`: the repeat is suffixed.
+                ("CREATED_AT_1", "created_at_1", "-created_at"),
                 ("NAME", "name", "name"),
                 ("VIDEO", "video", "video"),
             ]

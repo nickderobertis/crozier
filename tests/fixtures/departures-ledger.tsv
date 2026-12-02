@@ -12304,6 +12304,8 @@ tests/fixtures/npq-registration/expected	src/fern/core/client_wrapper.py	40	sdk-
 tests/fixtures/npq-registration/expected	src/fern/core/pydantic_utilities.py	294	discriminated-union-v1-wire-keys
 tests/fixtures/npq-registration/expected	src/fern/npq_applications/client.py	138	schema-rejected-name-example
 tests/fixtures/npq-registration/expected	src/fern/npq_applications/client.py	367	schema-rejected-name-example
+tests/fixtures/npq-registration/expected	src/fern/types/delivery_partners_sorting_options.py	15	colliding-enum-member-names
+tests/fixtures/npq-registration/expected	src/fern/types/sorting_options.py	15	colliding-enum-member-names
 tests/fixtures/nvke-controller/expected	README.md	115	readme-environment-constructor-arguments
 tests/fixtures/nvke-controller/expected	reference.md	323	schema-rejected-name-example
 tests/fixtures/nvke-controller/expected	reference.md	399	schema-rejected-name-example
