@@ -46,6 +46,10 @@ pub struct BodyDemands {
     /// Whether [`Self::arms`] are a `oneOf`'s, so a value satisfying two of
     /// them is rejected as surely as one satisfying none.
     pub exclusive: bool,
+    /// The names the body's `if` requires, and the names its `else`
+    /// requires, which a body lacking one of the former must hold (Fergus's
+    /// job, whose `else` is `CreateNonDraftJob` unless `isDraft` is passed).
+    pub otherwise: Option<Box<(Vec<String>, Vec<String>)>>,
 }
 
 impl BodyDemands {
@@ -118,6 +122,34 @@ impl BodyDemands {
             // require nothing else (the certified pair's measurement
             // `inherited-discriminator-tags` adds a pet as `{}` to `Cat` and
             // `Dog`, which each require only `species`), so neither demands.
+            if demands.otherwise.is_none() {
+                let condition: Vec<String> = part
+                    .conditional
+                    .as_ref()
+                    .and_then(|condition| condition.get("required"))
+                    .and_then(Value::as_array)
+                    .map(|names| {
+                        names
+                            .iter()
+                            .filter_map(|name| name.as_str().map(str::to_owned))
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                let otherwise = part
+                    .unmodeled_keywords
+                    .get("else")
+                    .and_then(|schema| serde_json::from_value::<Schema>(schema.clone()).ok());
+                if let (false, Some(otherwise)) = (condition.is_empty(), otherwise) {
+                    let required: Vec<String> = resolve(&otherwise, schemas)
+                        .required
+                        .iter()
+                        .cloned()
+                        .collect();
+                    if !required.is_empty() {
+                        demands.otherwise = Some(Box::new((condition, required)));
+                    }
+                }
+            }
             let alternatives = part.one_of.as_ref().or(part.any_of.as_ref());
             if demands.arms.is_empty() && part.discriminator.is_none() {
                 if let Some(members) = alternatives.filter(|members| !members.is_empty()) {
@@ -236,6 +268,18 @@ impl BodyDemands {
             {
                 for name in all {
                     if arm.iter().any(|wanted| wanted == name) && !has(&out, name) {
+                        out.push(name);
+                    }
+                }
+            }
+        }
+        // A body lacking a name its `if` requires is held to its `else`.
+        if let Some((condition, otherwise)) = self.otherwise.as_deref() {
+            if !condition.iter().all(|name| has(&out, name))
+                && otherwise.iter().all(|name| all.contains(&name.as_str()))
+            {
+                for name in all {
+                    if otherwise.iter().any(|wanted| wanted == name) && !has(&out, name) {
                         out.push(name);
                     }
                 }
@@ -733,7 +777,7 @@ impl ObjectShape {
             || schema.one_of.is_some()
             || schema.any_of.is_some()
             || schema.not_schema.is_some()
-            || schema.conditional
+            || schema.conditional.is_some()
         {
             return None;
         }
@@ -962,7 +1006,7 @@ impl Alternatives {
                     || member.any_of.is_some()
                     || member.discarded_one_of_any_of.is_some()
                     || member.not_schema.is_some()
-                    || member.conditional
+                    || member.conditional.is_some()
                 {
                     return None;
                 }

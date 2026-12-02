@@ -688,3 +688,46 @@ fn a_required_untyped_nullable_body_is_passed_its_placeholder() {
     let client = read(&out, "src/acme/berths/client.py");
     assert!(client.contains("request={\"key\": \"value\"},"), "{client}");
 }
+
+#[test]
+fn a_body_whose_else_applies_passes_its_required_names() {
+    // Fergus's job: `if: {required: [isDraft]}`, `else` a component requiring
+    // `description`, `customerId` and `siteId`. The minimal call passes no
+    // `isDraft`, so the `else` applies and Fern's call, holding only the
+    // root's required names, fails it. crozier passes the `else`'s names too;
+    // a body whose `if` requires a name the call passes is left alone.
+    let paths = [
+        operation(
+            "/jobs",
+            "postJob",
+            "",
+            &raw_body("{type: object, required: [title], properties: {isDraft: {type: boolean}, title: {type: string}, description: {type: string}, siteId: {type: number}}, if: {required: [isDraft], properties: {isDraft: {enum: [true]}}}, else: {$ref: '#/components/schemas/NonDraft'}}"),
+        ),
+        operation(
+            "/drafts",
+            "postDraft",
+            "",
+            &raw_body("{type: object, required: [title], properties: {title: {type: string}, description: {type: string}}, if: {required: [title]}, else: {$ref: '#/components/schemas/NonDraft'}}"),
+        ),
+    ]
+    .concat();
+    let spec = format!(
+        "{HEADER}paths:\n{paths}components:\n  schemas:\n    NonDraft:\n      type: object\n      required: [title, description, siteId]\n      properties: {{title: {{type: string}}, description: {{type: string}}, siteId: {{type: number}}}}\n"
+    );
+    let (_dir, out) = generate_ok(&spec);
+    let reference = read(&out, "reference.md");
+    assert_eq!(
+        call(&reference, "post_job"),
+        [
+            "title=\"title\",",
+            "description=\"description\",",
+            "site_id=1.1,"
+        ],
+        "{reference}"
+    );
+    assert_eq!(
+        call(&reference, "post_draft"),
+        ["title=\"title\","],
+        "{reference}"
+    );
+}
