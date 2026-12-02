@@ -2637,6 +2637,10 @@ pub struct ObjectType {
     /// inherited fields' values too (#935, epilot's `EventCatalogTrigger`
     /// example sets `AutomationTrigger`'s `id`).
     pub inherited_examples: std::collections::BTreeMap<String, String>,
+    /// What the schema demands of a value beyond its required properties
+    /// (`minProperties`, a `oneOf` or `anyOf` of required-only alternatives):
+    /// a worked example's constructor passes the fields that satisfy it.
+    pub demands: crate::example_values::BodyDemands,
 }
 
 /// An XML model's element: what an object schema's `xml` declares.
@@ -9976,6 +9980,12 @@ impl InlineHoister<'_> {
             xml,
             reference_composition: None,
             inherited_examples: std::collections::BTreeMap::new(),
+            demands: self
+                .schemas
+                .map(|schemas| {
+                    crate::example_values::BodyDemands::of(schema, schemas, false, false).0
+                })
+                .unwrap_or_default(),
         }));
     }
 
@@ -17804,6 +17814,7 @@ impl Builder<'_> {
             xml,
             reference_composition: reference_composition(schema, schemas),
             inherited_examples,
+            demands: crate::example_values::BodyDemands::of(schema, schemas, false, false).0,
         }));
         self.building_types.remove(name);
     }
@@ -25347,6 +25358,7 @@ mod tests {
                 xml: None,
                 reference_composition: None,
                 inherited_examples: std::collections::BTreeMap::new(),
+                demands: crate::example_values::BodyDemands::default(),
             }),
             TypeDecl::Object(ObjectType {
                 reach_refs: Vec::new(),
@@ -25362,6 +25374,7 @@ mod tests {
                 xml: None,
                 reference_composition: None,
                 inherited_examples: std::collections::BTreeMap::new(),
+                demands: crate::example_values::BodyDemands::default(),
             }),
             TypeDecl::Object(ObjectType {
                 reach_refs: Vec::new(),
@@ -25374,6 +25387,7 @@ mod tests {
                 xml: None,
                 reference_composition: None,
                 inherited_examples: std::collections::BTreeMap::new(),
+                demands: crate::example_values::BodyDemands::default(),
             }),
         ];
 
