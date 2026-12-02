@@ -23,6 +23,11 @@ pub(crate) fn from_str<T: serde::de::DeserializeOwned>(text: &str) -> Result<T, 
     // document replays fewer events than it has bytes, while an alias bomb's
     // expansion grows exponentially in its size and is still refused.
     options.alias_limits.max_total_replayed_events = replay_bound(text);
+    if let Some(value) = merged_in_document_order(text, &options)
+        .or_else(|| merged_in_document_order(&repaired(text)?, &options))
+    {
+        return value;
+    }
     match serde_saphyr::from_str_with_options(text, options.clone()) {
         Ok(value) => Ok(value),
         // Only a document the strict read refuses is ever re-indented, so a
@@ -32,6 +37,72 @@ pub(crate) fn from_str<T: serde::de::DeserializeOwned>(text: &str) -> Result<T, 
                 .map_err(|error| error.to_string()),
             None => Err(error.to_string()),
         },
+    }
+}
+
+/// The document read with its merge keys (`<<: *anchor`) expanded in document
+/// order, or `None` when it has none (or that read fails, leaving the strict
+/// read to answer).
+///
+/// The parser's own expansion places a mapping's explicit keys before every
+/// merged one; the YAML 1.1 reader Fern's users generate with places the
+/// merged keys where `<<` stands. F5's AS3 templates document opens
+/// `FastApplication.properties` with `<<: *fastAs3AppProps` before `tenant`,
+/// and the certified pair declares the merged fields first. Keys are inserted
+/// in order of first appearance; an explicit key's value wins over a merged
+/// one wherever it stands, and an earlier merged mapping over a later one.
+fn merged_in_document_order<T: serde::de::DeserializeOwned>(
+    text: &str,
+    options: &serde_saphyr::Options,
+) -> Option<Result<T, String>> {
+    if !text.contains("<<") {
+        return None;
+    }
+    let mut ordinary = options.clone();
+    ordinary.merge_keys = serde_saphyr::MergeKeyPolicy::AsOrdinary;
+    let mut value: serde_json::Value = serde_saphyr::from_str_with_options(text, ordinary).ok()?;
+    if !expand_merge_keys(&mut value) {
+        return None;
+    }
+    Some(serde_json::from_value(value).map_err(|error| error.to_string()))
+}
+
+/// Expand every `<<` key under `value` in document order; whether any was.
+fn expand_merge_keys(value: &mut serde_json::Value) -> bool {
+    match value {
+        serde_json::Value::Array(items) => items
+            .iter_mut()
+            .fold(false, |found, item| expand_merge_keys(item) | found),
+        serde_json::Value::Object(map) => {
+            let mut found = map
+                .values_mut()
+                .fold(false, |found, child| expand_merge_keys(child) | found);
+            if !map.contains_key("<<") {
+                return found;
+            }
+            found = true;
+            let mut merged = serde_json::Map::new();
+            for (key, child) in std::mem::take(map) {
+                if key != "<<" {
+                    merged.insert(key, child);
+                    continue;
+                }
+                let sources = match child {
+                    serde_json::Value::Array(sources) => sources,
+                    single => vec![single],
+                };
+                for source in sources {
+                    if let serde_json::Value::Object(source) = source {
+                        for (merged_key, merged_value) in source {
+                            merged.entry(merged_key).or_insert(merged_value);
+                        }
+                    }
+                }
+            }
+            *map = merged;
+            found
+        }
+        _ => false,
     }
 }
 
@@ -428,6 +499,33 @@ mod tests {
             value["x"],
             serde_json::json!({"d": "one two", "e": {"f": {"g": 1}}})
         );
+    }
+
+    #[test]
+    fn merge_keys_expand_where_they_stand() {
+        // F5's shape: the merged properties open the mapping, before its own.
+        let text = "base: &base {template: {type: string}, view: {type: string}}\n\
+                    app:\n  <<: *base\n  tenant: {type: string}\n  view: {type: integer}\n";
+        let value: serde_json::Value = from_str(text).unwrap();
+        let keys: Vec<&String> = value["app"].as_object().unwrap().keys().collect();
+        assert_eq!(keys, ["template", "view", "tenant"]);
+        // An explicit key wins over a merged one wherever it stands.
+        assert_eq!(value["app"]["view"], serde_json::json!({"type": "integer"}));
+        // A document needing a repair is merged in order once repaired.
+        let text = "base: &base {a: 1, b: 2}\nc:\n  <<: *base\n  d: {e:{f: 1}}\n";
+        let value: serde_json::Value = from_str(text).unwrap();
+        let keys: Vec<&String> = value["c"].as_object().unwrap().keys().collect();
+        assert_eq!(keys, ["a", "b", "d"]);
+        // A list of merged mappings: the earlier one wins a shared key.
+        let text = "a: &a {x: 1, y: 1}\nb: &b {y: 2, z: 2}\nc:\n  w: 0\n  <<: [*a, *b]\n";
+        let value: serde_json::Value = from_str(text).unwrap();
+        assert_eq!(
+            serde_json::to_string(&value["c"]).unwrap(),
+            r#"{"w":0,"x":1,"y":1,"z":2}"#
+        );
+        // A document with no merge key reads as before.
+        let plain: serde_json::Value = from_str("a: {b: 1}\n").unwrap();
+        assert_eq!(plain, serde_json::json!({"a": {"b": 1}}));
     }
 
     #[test]

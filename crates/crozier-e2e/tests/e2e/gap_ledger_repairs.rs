@@ -81,6 +81,57 @@ fn a_flow_value_against_its_plain_key_generates_in_both_modes() {
         .failure();
 }
 
+/// F5's `FastApplication` opens its properties with a YAML merge key
+/// (`<<: *fastAs3AppProps`) before its own; the pair's reader declares the
+/// merged fields where the key stands, first.
+const MERGE_KEY_ORDER: &str = "\
+openapi: 3.0.3
+info: {title: Apps, version: \"1\"}
+paths:
+  /apps:
+    get:
+      operationId: get_app
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/App'}
+components:
+  schemas:
+    Base:
+      type: object
+      properties: &baseProps
+        template: {type: string}
+        view: {type: string, description: merged}
+    App:
+      type: object
+      properties:
+        <<: *baseProps
+        tenant: {type: string}
+        view: {type: integer, description: own}
+";
+
+#[test]
+fn merged_properties_stand_where_their_merge_key_does() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let out = generate(dir.path(), "openapi.yml", MERGE_KEY_ORDER, "python-enums");
+    let app = read(&out, "src/fern/types/app.py");
+    let fields: Vec<&str> = app
+        .lines()
+        .filter_map(|line| {
+            line.strip_prefix("    ")?
+                .split_once(": ")
+                .map(|(name, _)| name)
+        })
+        .filter(|name| ["template", "view", "tenant"].contains(name))
+        .collect();
+    // Merged keys first, where `<<` stands; the explicit `view` keeps the
+    // merged position and wins its value.
+    assert_eq!(fields, ["template", "view", "tenant"], "{app}");
+    assert!(app.contains("view: typing.Optional[int]"), "{app}");
+}
+
 /// F5's request variants declare `gitSubDir` as a `nullable` one-member
 /// `oneOf: [{type: string}]`; the pair types it `Optional[str]` there as on a
 /// component, where crozier declared a one-member `Union[str]` alias.
@@ -244,3 +295,83 @@ fn a_response_header_naming_a_header_parameter_generates() {
         .failure()
         .stderr(predicates::str::contains("unresolved-reference"));
 }
+
+/// F5's `deleteFASTApplications`: an array body the operation does not
+/// require, "all if no body is provided".
+const OPTIONAL_ARRAY_BODY: &str = "\
+openapi: 3.0.3
+info: {title: Apps, version: \"1\"}
+servers: [{url: 'https://apps.example'}]
+paths:
+  /apps:
+    delete:
+      operationId: deleteApps
+      description: Delete applications (all if no body is provided).
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {type: array, items: {type: string}}
+      responses:
+        '204': {description: Deleted}
+";
+
+/// Calls the generated client's `delete_apps` with no body and with one,
+/// through httpx's mock transport, and prints what each request carried.
+const OMIT_BODY_SCRIPT: &str = r#"
+import sys, httpx
+sys.path.insert(0, sys.argv[1])
+from fern import FernApi
+seen = []
+def handler(request):
+    seen.append((request.method, request.content))
+    return httpx.Response(204)
+client = FernApi(base_url="https://apps.example", httpx_client=httpx.Client(transport=httpx.MockTransport(handler)))
+client.delete_apps()
+client.delete_apps(request=["tenant/app"])
+print(seen)
+"#;
+
+// llmlint: ignore-block[e2e_not_mocked] httpx.MockTransport stands in only for the external server and records the requests the unmodified generated client sends; crozier and the client run as a user runs them.
+/// The generated client lets a caller omit the optional array body, the call
+/// the specification describes (`optional-array-request-body`), and sends the
+/// body when one is given.
+#[test]
+#[ignore = "SDK Python-environment tier (builds a venv from PyPI, runs mypy/pytest); run via `just test-sdk-env`"]
+fn sdk_env_an_optional_array_body_may_be_omitted() {
+    let python = super::runtime_python_env().expect("SDK runtime environment");
+    let dir = tempfile::tempdir().expect("tempdir");
+    let out = generate(
+        dir.path(),
+        "openapi.yml",
+        OPTIONAL_ARRAY_BODY,
+        "python-enums",
+    );
+    let client = read(&out, "src/fern/client.py");
+    assert!(
+        client.contains("request: typing.Optional[typing.Sequence[str]] = None,"),
+        "{client}"
+    );
+    let reference = read(&out, "reference.md");
+    assert!(
+        reference.contains("**request:** `typing.Optional[typing.List[str]]`"),
+        "{reference}"
+    );
+    let run = std::process::Command::new(&python)
+        .args(["-c", OMIT_BODY_SCRIPT])
+        .arg(out.join("src"))
+        .env("PYTHONDONTWRITEBYTECODE", "1")
+        .output()
+        .expect("python runs");
+    let stdout = String::from_utf8_lossy(&run.stdout);
+    assert!(
+        run.status.success(),
+        "{stdout}\n{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+    assert_eq!(
+        stdout.trim(),
+        r#"[('DELETE', b''), ('DELETE', b'["tenant/app"]')]"#
+    );
+}
+// llmlint: ignore-end[e2e_not_mocked]

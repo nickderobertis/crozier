@@ -791,6 +791,27 @@
     items that the signature's `Sequence[T]` rejects.
   evidence: docs/departures/evidence/nullable-items-docs.md
 
+- id: optional-array-request-body
+  kind: usefulness
+  trigger: >-
+    An operation whose JSON request body is an array schema and is not
+    required (F5's deleteFASTApplications, "all if no body is provided"): its
+    method's signature and docstring in client.py and raw_client.py, sync and
+    async, and its reference.md parameter line.
+  fern: >-
+    A required body argument, `request: typing.Sequence[str]` (documented
+    `typing.Sequence[str]`, reference.md `typing.List[str]`).
+  crozier: >-
+    The body optional, `request: typing.Optional[typing.Sequence[str]] = None`,
+    documented `typing.Optional[…]` in the docstring and reference.md. Every
+    other argument, in its order, is Fern's.
+  reason: >-
+    Manager ruling g2 (2026-12-01): the specification lets the caller omit the
+    body (`required: false`, and F5's description says all applications are
+    deleted when none is given), and the pair's required argument makes that
+    call impossible; crozier's optional body follows the specification text.
+  evidence: docs/departures/evidence/optional-array-request-body.md
+
 - id: optional-lowered-required-query-array-example
   kind: richer-documentation
   trigger: >-

@@ -22,6 +22,7 @@ use serde::Deserialize;
 mod declared_examples;
 mod declared_values;
 mod enum_members;
+mod optional_array_body;
 mod rejected_examples;
 
 /// The catalog's source, as compiled into the binary.
@@ -2280,7 +2281,7 @@ pub struct Rule {
 }
 
 /// Every rule's id, in catalog order — the order the engine tries them in.
-pub const RULE_IDS: [&str; 67] = [
+pub const RULE_IDS: [&str; 68] = [
     "anyof-path-param-schema-example",
     "binary-body-example",
     "binary-form-part-example",
@@ -2318,6 +2319,7 @@ pub const RULE_IDS: [&str; 67] = [
     "nested-discriminator-flat-wire",
     "non-string-client-header-example",
     "nullable-items-docs",
+    "optional-array-request-body",
     "optional-lowered-required-query-array-example",
     "optional-raw-body-example-argument",
     "pattern-narrowed-enum-example",
@@ -2454,6 +2456,11 @@ pub fn rule(id: &str) -> Option<Rule> {
         "closed-empty-object-example" => Rule {
             region: Some(closed_empty_object_example_region),
             line: Some(closed_empty_object_example_line),
+            ..none
+        },
+        "optional-array-request-body" => Rule {
+            region: Some(optional_array_body::optional_array_body_signature),
+            line: Some(optional_array_body::optional_array_body_doc_line),
             ..none
         },
         "colliding-enum-member-names" => Rule {

@@ -73,15 +73,24 @@ fn visit_branches(
         .1
         .rsplit_once(") -> T_Result:")?
         .0;
+    // Each parameter after `self` is `<name>: typing.Callable[[], T_Result]`,
+    // whose annotation holds a comma of its own.
+    const CALLBACK: &str = ": typing.Callable[[], T_Result]";
     let params = inner
-        .split(',')
-        .map(str::trim)
-        .filter(|part| !part.is_empty() && *part != "self")
+        .trim()
+        .strip_prefix("self,")?
+        .split(CALLBACK)
+        .map(|part| part.trim().trim_start_matches(',').trim())
+        .filter(|part| !part.is_empty())
         .map(|part| {
-            part.strip_suffix(": typing.Callable[[], T_Result]")
-                .map(str::to_string)
+            part.chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '_')
+                .then(|| part.to_string())
         })
         .collect::<Option<Vec<_>>>()?;
+    if params.len() != inner.matches(CALLBACK).count() {
+        return None;
+    }
     let prefix = format!("        if self is {class}.");
     let mut branches = Vec::new();
     let mut at = close + 1;
@@ -158,10 +167,9 @@ pub(super) fn colliding_enum_member_names(
         return Ok(None);
     };
     let names_in_order = branches.iter().map(|(name, _)| name).eq(expected.iter());
-    let mut callbacks: Vec<&String> = branches.iter().map(|(_, callback)| callback).collect();
-    callbacks.dedup();
-    let one_each =
-        callbacks.len() == params.len() && params.iter().all(|param| callbacks.contains(&param));
+    // One distinct callback per member, in the signature's order.
+    let callbacks: Vec<&String> = branches.iter().map(|(_, callback)| callback).collect();
+    let one_each = callbacks.len() == params.len() && callbacks.iter().copied().eq(params.iter());
     if !names_in_order || !one_each || visit_branches(pair.fern, fern_start, class).is_none() {
         return Ok(None);
     }

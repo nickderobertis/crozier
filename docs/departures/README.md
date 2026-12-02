@@ -213,13 +213,13 @@ when the two differ.
 
 | Kind | Entries | Meaning |
 | --- | --- | --- |
-| `fern-defect` | 52 | Fern's output is wrong under the defect rule; crozier writes the correct output. |
+| `fern-defect` | 53 | Fern's output is wrong under the defect rule; crozier writes the correct output. |
 | `branding` | 1 | crozier names itself where Fern names itself. |
 | `packaging` | 1 | crozier writes the packaged SDK's publishing details from its own settings. |
 | `provenance` | 1 | crozier writes a fixed record of how the SDK was generated. |
 | `ordering` | 1 | crozier writes statements whose order has no effect in its own deterministic order. |
 | `richer-documentation` | 4 | Both outputs are valid; crozier's documents more of what the specification declares. |
-| `usefulness` | 6 | Both outputs are valid; crozier's behaves more usefully for the specification as written. |
+| `usefulness` | 7 | Both outputs are valid; crozier's behaves more usefully for the specification as written. |
 
 ### `anyof-path-param-schema-example`
 
@@ -302,6 +302,15 @@ when the two differ.
 - **Why:** Fern's model for the earlier component is another component's: a request built from its documented fields sends the wrong shape, and a response of its declared shape fails the merged model's validation, a runtime failure under the defect rule. Manager rulings a1 and a3 (#944) keep the surviving class Fern's and give every other colliding component its own.
 - **Evidence:** [`docs/departures/evidence/colliding-component-own-class.md`](../../docs/departures/evidence/colliding-component-own-class.md)
 
+### `colliding-enum-member-names`
+
+- **Kind:** `fern-defect`
+- **Trigger:** A string enum (python-enums mode) two of whose wire values derive one Python member name (NPQ's `SortingOptions`: `created_at` and `-created_at` are both CREATED_AT): the enum's module in types/.
+- **Fern writes:** The name declared once per value (`CREATED_AT = "created_at"`, then `CREATED_AT = "-created_at"`), and `visit` branching on each with the one shared callback.
+- **crozier writes:** Each later member of a taken name is that name followed by the first of `_1`, `_2`, … no earlier member holds (`CREATED_AT_1 = "-created_at"`), and `visit` takes a callback of its own for it (`created_at_1`). Every other member, value and line is Fern's.
+- **Why:** Python's `Enum` refuses a class declaring one member name twice (`TypeError: 'CREATED_AT' already defined`), so the pair's package raises on import of its own entry point: an unimportable generated package, a defect under the defect rule. A run of the pair's tree fails identically.
+- **Evidence:** [`docs/departures/evidence/colliding-enum-member-names.md`](../../docs/departures/evidence/colliding-enum-member-names.md)
+
 ### `constant-header-docs-arguments`
 
 - **Kind:** `fern-defect`
@@ -332,8 +341,8 @@ when the two differ.
 ### `declared-example-over-placeholder`
 
 - **Kind:** `usefulness`
-- **Trigger:** A worked example (README.md, reference.md, each client.py docstring) passing a multipart form part, a multipart object part's property or a header parameter that declares an example, a parameter's falsy example (its own or its examples map's), a query parameter declaring one on an operation whose success body is not JSON, a path parameter declaring one beside a path parameter whose schema is empty, a oneOf or anyOf property's own example, a list item of an enum whose schema declares an example member, or the request body example of an operation whose success body is not JSON.
-- **Fern writes:** Its own placeholder: the argument's wire name (label="label", survey_ref="X-Survey-Ref"), 1 for an integer, or the enum's first member (AlertKind.ALL).
+- **Trigger:** A worked example (README.md, reference.md, each client.py docstring) passing a multipart form part, a multipart object part's property or a header parameter that declares an example, a parameter's falsy example (its own or its examples map's), a query parameter declaring one on an operation whose success body is not JSON, a path parameter declaring one beside a path parameter whose schema is empty, a oneOf or anyOf property's own example, a list item of an enum whose schema declares an example member, a free-form object property's declared OpenAPI 3.1 examples[0], or the request body example of an operation whose success body is not JSON.
+- **Fern writes:** Its own placeholder: the argument's wire name (label="label", survey_ref="X-Survey-Ref"), 1 for an integer, the enum's first member (AlertKind.ALL), or {"key": "value"} for a free-form object.
 - **crozier writes:** The value the specification declares for the argument (label="", depth_metres=0, title="Lizard Point", AlertKind.BEACON_LIT), or for the body (request=[StoreLine(item_id=…, crates=4)] where Fern writes [StoreLine(), StoreLine()]), including an optional argument Fern leaves out. A declared scalar its own schema rejects is not kept: Fern's placeholder stands where the schema accepts it, else `schema-rejected-declared-example` repairs it. Every other argument and line is retained.
 - **Why:** Design-review ruling 2 (falsy-property-example, 2026-11-01) keeps the value the API's author declared where the certified pair discards it for a synthesized placeholder, and its principle extends to the enum example member (example-enum-member) and to the kept example-value-source sub-rules; synthesized placeholders never count as more useful.
 - **Evidence:** [`docs/departures/evidence/declared-example-over-placeholder.md`](../../docs/departures/evidence/declared-example-over-placeholder.md)
@@ -544,6 +553,15 @@ when the two differ.
 - **crozier writes:** The signature's own type, and the element Fern's worked call passes for the same items without `nullable` (`[1]`, `["trays"]`).
 - **Why:** The docs contradict the generated code: `reference.md` documents a type the method's signature does not have, and the documented call passes `None` items that the signature's `Sequence[T]` rejects.
 - **Evidence:** [`docs/departures/evidence/nullable-items-docs.md`](../../docs/departures/evidence/nullable-items-docs.md)
+
+### `optional-array-request-body`
+
+- **Kind:** `usefulness`
+- **Trigger:** An operation whose JSON request body is an array schema and is not required (F5's deleteFASTApplications, "all if no body is provided"): its method's signature and docstring in client.py and raw_client.py, sync and async, and its reference.md parameter line.
+- **Fern writes:** A required body argument, `request: typing.Sequence[str]` (documented `typing.Sequence[str]`, reference.md `typing.List[str]`).
+- **crozier writes:** The body optional, `request: typing.Optional[typing.Sequence[str]] = None`, documented `typing.Optional[…]` in the docstring and reference.md. Every other argument, in its order, is Fern's.
+- **Why:** Manager ruling g2 (2026-12-01): the specification lets the caller omit the body (`required: false`, and F5's description says all applications are deleted when none is given), and the pair's required argument makes that call impossible; crozier's optional body follows the specification text.
+- **Evidence:** [`docs/departures/evidence/optional-array-request-body.md`](../../docs/departures/evidence/optional-array-request-body.md)
 
 ### `optional-lowered-required-query-array-example`
 
