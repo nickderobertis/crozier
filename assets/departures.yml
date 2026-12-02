@@ -1391,7 +1391,8 @@
     alternative's required fields where the call meets none, then the first
     other fields until `minProperties` is met, then the first field of a
     required form that would be empty, each written as the field's own worked
-    value. Every other argument and line is retained.
+    value, with the import of any type those values construct. Every other
+    argument and line is retained.
   reason: >-
     An example the API rejects is a defect under the defect rule: Fern's call
     sends `{}` to a body that must hold a property, or no body at all where

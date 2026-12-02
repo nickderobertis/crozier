@@ -10629,6 +10629,33 @@ impl<'a> ExampleCtx<'a> {
         }
     }
 
+    /// Whether `example` is an array holding an array where `t` is a list of
+    /// models or discriminated unions: Mistral's `messages` declares
+    /// `[[{role: user, content: …}]]` for a list of role-discriminated
+    /// messages. The certified pair drops such an example and builds the
+    /// list's first variant, which the schema accepts; the nested array is no
+    /// item of it.
+    fn nested_array_for_model_list(&self, t: &TypeRef, example: &str) -> bool {
+        let t = match t {
+            TypeRef::Optional(inner) => inner.as_ref(),
+            other => other,
+        };
+        let (TypeRef::List(inner) | TypeRef::Set(inner)) = t else {
+            return false;
+        };
+        let TypeRef::Named(name) = inner.as_ref() else {
+            return false;
+        };
+        matches!(
+            self.find(name),
+            Some(TypeDecl::Object(_) | TypeDecl::DiscriminatedUnion(_))
+        ) && serde_json::from_str::<serde_json::Value>(example).is_ok_and(|value| {
+            value
+                .as_array()
+                .is_some_and(|items| items.iter().any(serde_json::Value::is_array))
+        })
+    }
+
     /// Whether the type is, after alias resolution, a union whose every member
     /// is unknown (`Union[typing.Any]`).
     fn resolves_to_unknown_union(&self, t: &TypeRef) -> bool {
@@ -12725,7 +12752,8 @@ fn build_example_inner(
                     // docs/fern-measurements/handed-off/example-values/mistyped-scalar-example/).
                     .filter(|example| {
                         !(ctx.resolves_to_number_or_bool(&f.type_ref) && example.starts_with('"'))
-                    });
+                    })
+                    .filter(|example| !ctx.nested_array_for_model_list(&f.type_ref, example));
                 let supplied_example = supplied_example.map(|example| {
                         if matches!(&f.type_ref, TypeRef::List(inner) | TypeRef::Set(inner)
                             if !matches!(inner.as_ref(), TypeRef::Optional(_)) && ctx.resolves_to_string(inner))

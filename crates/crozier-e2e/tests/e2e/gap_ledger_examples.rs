@@ -254,3 +254,29 @@ fn a_body_schema_demanding_more_than_its_required_fields_gets_them_passed() {
         assert!(signature.contains(&format!("{argument}:")), "{signature}");
     }
 }
+
+#[test]
+fn a_nested_array_declared_for_a_list_of_message_variants_gives_way_to_a_variant() {
+    // Mistral's `messages`: a list of role-discriminated messages declaring
+    // an array of arrays as its example. The pair drops it and builds the
+    // first variant, which every message schema accepts; a nested list is no
+    // message at all.
+    let body = raw_body(
+        "{type: object, required: [messages], properties: {messages: {type: array, items: {$ref: '#/components/schemas/Message'}, example: [[{role: user, content: hi}]]}}}",
+    );
+    let paths = operation("/chat", "chat", "", &body);
+    let spec = format!(
+        "{HEADER}paths:\n{paths}components:\n  schemas:\n    Message:\n      oneOf:\n        - $ref: '#/components/schemas/AssistantMessage'\n        - $ref: '#/components/schemas/UserMessage'\n      discriminator:\n        propertyName: role\n        mapping:\n          assistant: '#/components/schemas/AssistantMessage'\n          user: '#/components/schemas/UserMessage'\n    AssistantMessage:\n      type: object\n      properties:\n        role: {{type: string, enum: [assistant]}}\n        content: {{type: string}}\n    UserMessage:\n      type: object\n      required: [content]\n      properties:\n        role: {{type: string, enum: [user]}}\n        content: {{type: string}}\n"
+    );
+    let (_dir, out) = generate_ok(&spec);
+    let client = read(&out, "src/acme/berths/client.py");
+    let lines = call(&client, "chat");
+    // `AssistantMessage` requires nothing, so `{}` with its discriminant is
+    // a message the schema accepts.
+    assert_eq!(lines, ["messages=[Message_Assistant()],"], "{client}");
+    assert!(!client.contains("[["), "{client}");
+    assert!(
+        client.contains("from acme import AcmeApi, Message_Assistant\n"),
+        "{client}"
+    );
+}

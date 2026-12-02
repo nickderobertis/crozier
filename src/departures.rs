@@ -2476,6 +2476,8 @@ pub fn rule(id: &str) -> Option<Rule> {
         },
         "unsatisfied-body-example-arguments" => Rule {
             region: Some(unsatisfied_body_example_arguments),
+            line: Some(unsatisfied_body_example_import),
+            added: Some(unsatisfied_body_example_import_added),
             ..none
         },
         "text-response-optional-query-examples" => Rule {
@@ -5044,6 +5046,72 @@ fn unsatisfied_body_example_arguments(pair: &Pair<'_>) -> Result<Option<Region>,
         }
     }
     Ok(None)
+}
+
+/// The module and names a one-line `from <module> import <names>` imports.
+fn from_import_names(line: &str) -> Option<(&str, Vec<&str>)> {
+    let rest = line.trim().strip_prefix("from ")?;
+    let (module, names) = rest.split_once(" import ")?;
+    let names: Vec<&str> = names.split(',').map(str::trim).collect();
+    names
+        .iter()
+        .all(|name| python_identifier(name))
+        .then_some((module, names))
+}
+
+/// Whether each of `names` is a type only an argument
+/// [`unsatisfied_body_example_arguments`] adds constructs: it occurs in no
+/// line of Fern's file, and on a `<argument>=` line of crozier's whose
+/// argument is a property of a body that demands one.
+fn demanded_names(pair: &Pair<'_>, names: &[&str]) -> bool {
+    let permitted = pair.context.demanded_arguments();
+    let word = |c: char| c.is_alphanumeric() || c == '_';
+    let holds = |line: &str, name: &str| {
+        line.match_indices(name).any(|(at, _)| {
+            !line[..at].chars().next_back().is_some_and(word)
+                && !line[at + name.len()..].chars().next().is_some_and(word)
+        })
+    };
+    !names.is_empty()
+        && names.iter().all(|name| {
+            !pair.fern.iter().any(|line| holds(line, name))
+                && pair.crozier.iter().any(|line| {
+                    line.trim_start()
+                        .split_once('=')
+                        .is_some_and(|(argument, _)| permitted.contains(argument))
+                        && holds(line, name)
+                })
+        })
+}
+
+/// `unsatisfied-body-example-arguments`' import line: crozier's imports every
+/// name Fern's does, from the same module, and adds only types the added
+/// arguments construct (langchain-agent-server's `RunsCancelStatus`).
+fn unsatisfied_body_example_import(pair: &Pair<'_>, fern: &str, crozier: &str) -> bool {
+    if !DOCS_FILES.contains(&pair.rel) && !pair.rel.ends_with(".py") {
+        return false;
+    }
+    let (Some((module, theirs)), Some((other, ours))) =
+        (from_import_names(fern), from_import_names(crozier))
+    else {
+        return false;
+    };
+    let added: Vec<&str> = ours
+        .iter()
+        .copied()
+        .filter(|name| !theirs.contains(name))
+        .collect();
+    module == other
+        && fern.len() - fern.trim_start().len() == crozier.len() - crozier.trim_start().len()
+        && theirs.iter().all(|name| ours.contains(name))
+        && demanded_names(pair, &added)
+}
+
+/// `unsatisfied-body-example-arguments`' import of a type only the added
+/// arguments construct, on a line of its own.
+fn unsatisfied_body_example_import_added(pair: &Pair<'_>, crozier: &str) -> bool {
+    (DOCS_FILES.contains(&pair.rel) || pair.rel.ends_with(".py"))
+        && from_import_names(crozier).is_some_and(|(_, names)| demanded_names(pair, &names))
 }
 
 /// `list-path-parameter-example`'s regions: a container argument Fern leaves
@@ -10333,6 +10401,51 @@ mod tests {
             ..pair
         };
         assert_eq!(unsatisfied_body_example_arguments(&pair).unwrap(), None);
+        // The import of a type only an added argument constructs is the
+        // departure's; one Fern's call also uses, or another argument's, is not.
+        let fern_text = ["from fern import FernApi", "client.account.update_me()"];
+        let crozier_text = [
+            "from fern import FernApi, DisplayName",
+            "client.account.update_me(",
+            "    display_name=DisplayName.FULL,",
+            "    note=Note(),",
+            ")",
+        ];
+        let pair = Pair {
+            rel: "reference.md",
+            fern: &fern_text,
+            crozier: &crozier_text,
+            context: &context,
+        };
+        assert!(unsatisfied_body_example_import(
+            &pair,
+            fern_text[0],
+            crozier_text[0]
+        ));
+        assert!(unsatisfied_body_example_import_added(
+            &pair,
+            "from fern.account import DisplayName"
+        ));
+        assert!(!unsatisfied_body_example_import(
+            &pair,
+            fern_text[0],
+            "from fern import FernApi, Note"
+        ));
+        assert!(!unsatisfied_body_example_import(
+            &pair,
+            fern_text[0],
+            "from fern.account import FernApi, DisplayName"
+        ));
+        assert!(!unsatisfied_body_example_import_added(
+            &pair,
+            "from fern.account import Note"
+        ));
+        let pair = Pair {
+            rel: "reference.md",
+            fern: &fern,
+            crozier: &crozier,
+            context: &context,
+        };
         // Without the source document the rule never fires.
         let bare = Context::default();
         let pair = Pair {
