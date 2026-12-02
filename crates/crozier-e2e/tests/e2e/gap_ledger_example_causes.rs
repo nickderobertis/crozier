@@ -1124,3 +1124,74 @@ fn a_free_form_component_field_passes_its_declared_example() {
         assert!(!text.contains("\"key\": \"value\""), "{path}: {text}");
     }
 }
+
+/// A multipart upload of a braced-name file list whose media names its parts
+/// in an object example, beside one whose example is an HTTP transcript
+/// (witness 2af57889ca35's `baseUpload`; microcks' `uploadArtifact`).
+const MULTIPART_OBJECT_EXAMPLE_UPLOAD: &str = "\
+openapi: 3.0.3
+info: {title: Up, version: \"1\"}
+paths:
+  /base:
+    post:
+      tags: [upload]
+      operationId: baseUpload
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: ['{filename}', PUB_KEY]
+              properties:
+                PUB_KEY: {type: string}
+                '{filename}':
+                  type: array
+                  items: {type: string, format: binary}
+            examples:
+              one-file:
+                value: {PUB_KEY: demo, my_file.jpg: '@my_file.jpg'}
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: {type: object, properties: {file: {type: string}}}
+  /artifact:
+    post:
+      tags: [upload]
+      operationId: uploadArtifact
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: {type: string, format: binary}
+            examples:
+              transcript:
+                value: \"POST /artifact HTTP/1.1\\nHost: example\\n\"
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: {type: object, properties: {file: {type: string}}}
+";
+
+#[test]
+fn a_multipart_object_example_keeps_its_worked_call_and_a_transcript_drops_it() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let out = generate(dir.path(), MULTIPART_OBJECT_EXAMPLE_UPLOAD, "python-enums");
+    let reference = read(&out, "reference.md");
+    assert_holds(
+        &reference,
+        "client.upload.base_upload(\n    filename=[\"example_{filename}\"],\n    pub_key=\"demo\",\n)",
+    );
+    assert!(
+        reference.contains("client.upload.artifact(...)"),
+        "{reference}"
+    );
+}

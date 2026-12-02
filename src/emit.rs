@@ -14211,8 +14211,18 @@ fn compact_documentation_values(
             // A multipart part that is a LIST of files is the one list the
             // markdown writers leave on its own line: SFTPGo documents
             // `filenames=["example_filenames"]` flat, where every other list
-            // argument of the same writers is exploded one item per line.
-            .filter(|(head, items)| *items != format!("\"example_{}\"", head.trim()))
+            // argument of the same writers is exploded one item per line. The
+            // placeholder spells the part's wire name, which need not be the
+            // keyword: uploadcare's `{filename}` part is `filename=` and passes
+            // `["example_{filename}"]` flat.
+            .filter(|(head, items)| {
+                items
+                    .strip_prefix("\"example_")
+                    .and_then(|rest| rest.strip_suffix('"'))
+                    .is_none_or(|wire| {
+                        wire.contains('"') || naming::request_field_name(wire) != head.trim()
+                    })
+            })
         {
             let indent = line.len() - line.trim_start().len();
             compact.push(format!("{}{head}=[", " ".repeat(indent)));
@@ -14366,12 +14376,15 @@ fn endpoint_has_worked_example(ep: &Endpoint) -> bool {
     // `get_guild_widget_png` documents `guild_id="guild_id"` although its
     // `SnowflakeType` is `^(0|[1-9][0-9]*)$` (measured at fern-python-sdk 5.41.3;
     // 5.20.0 dropped the whole example).
-    // A multipart upload whose media declares an example is an opaque HTTP
-    // transcript to Fern, and gets no worked example, except where the form's
-    // only part is an optional file: the certified pair works that call, the
-    // file placeholder in `reference.md` and no file in the docstring (measured
-    // in docs/fern-measurements/handed-off/snippet-rendering/example-presence/).
-    let opaque_multipart_example = ep.body_media_has_example
+    // A multipart upload whose media example is an HTTP transcript (microcks'
+    // `uploadArtifact` writes its `curl` request as a string) is opaque to
+    // Fern, and gets no worked example, except where the form's only part is
+    // an optional file: the certified pair works that call, the file
+    // placeholder in `reference.md` and no file in the docstring (measured in
+    // docs/fern-measurements/handed-off/snippet-rendering/example-presence/).
+    // An object example is worked like any other: uploadcare's `base_upload`
+    // names its parts in two named examples, and the certified pair works it.
+    let opaque_multipart_example = ep.body_media_example_opaque
         && matches!(&ep.request_body, Some(RequestBody::Form(form))
             if form.fields.iter().any(|field| field.is_file)
                 && !matches!(form.fields.as_slice(), [only] if only.is_file && only.optional));
@@ -17192,6 +17205,7 @@ mod tests {
             body_schema_is_beta: false,
             body_schema_example_covers_all_fields: false,
             body_media_has_example: false,
+            body_media_example_opaque: false,
             reference_body_example: None,
             body_schema_documented: false,
             body_schema_titled: false,

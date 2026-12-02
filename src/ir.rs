@@ -1930,6 +1930,10 @@ pub struct Endpoint {
     /// upload example is an opaque HTTP transcript to Fern and suppresses worked
     /// examples for that endpoint.
     pub body_media_has_example: bool,
+    /// Whether that example is anything but an object (an HTTP transcript
+    /// written as a string): such a multipart example gets no worked example
+    /// from Fern, where an object one is worked like any other.
+    pub body_media_example_opaque: bool,
     /// The request media example Fern selects for `reference.md`. When a media
     /// type declares multiple named examples, reference documentation uses the
     /// last one while method docstrings and README examples use the first.
@@ -5861,6 +5865,12 @@ fn build_endpoint(
             body.content
                 .values()
                 .any(|media| media.example.is_some() || !media.examples.is_empty())
+        }),
+        body_media_example_opaque: op.request_body.as_ref().is_some_and(|body| {
+            body.content
+                .values()
+                .filter_map(|media| media_example(doc, media))
+                .any(|example| !example.is_object())
         }),
         reference_body_example: op
             .request_body
