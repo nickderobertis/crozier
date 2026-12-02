@@ -4263,9 +4263,11 @@ fn build_endpoint(
         .iter()
         .filter(|p| p.location == Some(ParameterLocation::Path) && !lifted(p))
         .map(|p| {
-            let type_ref = if p.schema.is_none() && !p.content.is_empty() {
+            let type_ref = if p.schema.is_none() {
                 // Fern ignores a path parameter's content schema and exposes
-                // its value as the string interpolated into the URL.
+                // its value as the string interpolated into the URL; one that
+                // declares no schema at all is that string too (the certified
+                // pair types go-httputil's schemaless `GET /products/{id}` `str`).
                 TypeRef::Primitive(Prim::Str)
             } else {
                 p.schema
@@ -4277,7 +4279,19 @@ fn build_endpoint(
             // A path parameter that does not declare `required: true` is
             // optional to Fern's importer: AMRC's shared `cluster` parameter is
             // `typing.Optional[str]`, still positional and still interpolated.
-            let type_ref = if p.required == Some(true) || matches!(type_ref, TypeRef::Optional(_)) {
+            // A `$ref` to a nullable component is optional however the
+            // parameter is required: corax's `capability_id` names
+            // `Capability_Id` (`Optional[str]` alternatives), and the certified
+            // pair's argument is `typing.Optional[CapabilityIdOne]`.
+            let nullable_component = p
+                .schema
+                .as_ref()
+                .and_then(|schema| schema.reference.as_deref())
+                .and_then(|reference| resolve_ref(doc, reference))
+                .is_some_and(is_explicitly_nullable);
+            let type_ref = if (p.required == Some(true) && !nullable_component)
+                || matches!(type_ref, TypeRef::Optional(_))
+            {
                 type_ref
             } else {
                 TypeRef::Optional(Box::new(type_ref))
@@ -5070,8 +5084,18 @@ fn build_endpoint(
                     .get("204")
                     .is_some_and(|empty| std::ptr::eq(entry, empty))
             });
-            let empty_beside_body =
-                success_response_schema(response_op).is_some() && !typed_by_empty_status;
+            // A JSON success declaring no schema is a body too: HCP Terraform's
+            // `getPlanJSONOutputRedacted` answers `application/json: {}` beside
+            // a body-less `204`, and the certified pair returns
+            // `typing.Optional[typing.Any]`; beside only a `3xx` (lemma's
+            // `connector.oauth.callback`) it stays `typing.Any`.
+            let schemaless_json_success = response_op.responses.contains_key("204")
+                && success_response_entry(response_op).is_some_and(|entry| {
+                    fern_json_media(&entry.content).is_some_and(|(_, media)| media.schema.is_none())
+                });
+            let empty_beside_body = (success_response_schema(response_op).is_some()
+                || schemaless_json_success)
+                && !typed_by_empty_status;
             match response {
                 other if typed_by_empty_status => other,
                 // The typed success status and the bodyless one declare
@@ -7527,6 +7551,23 @@ fn hoist_error_body_types(doc: &OpenApi, builder: &mut Builder) {
                             .map(|(_, media)| media)
                     })
                     .and_then(|c| c.schema.as_ref())
+                    .or_else(|| {
+                        // A union declares the body whatever its media type:
+                        // Uploadcare's `400` and `403` answer `text/plain`
+                        // `anyOf`s of two error schemas, and the certified pair
+                        // declares `BadRequestErrorBody` and `ForbiddenErrorBody`.
+                        resp.content
+                            .values()
+                            .filter_map(|media| media.schema.as_ref())
+                            .find(|schema| {
+                                schema.reference.is_none()
+                                    && schema
+                                        .one_of
+                                        .as_ref()
+                                        .or(schema.any_of.as_ref())
+                                        .is_some_and(|members| members.len() > 1)
+                            })
+                    })
                 else {
                     continue;
                 };
@@ -8596,11 +8637,16 @@ fn resolve_request_body(
                 member.additional_properties,
                 Some(AdditionalProperties::Bool(true))
             );
+        // A nullable `anyOf: [$ref, null]` body leaves its content type to
+        // httpx unless a parameter rides beside it (which keeps the header at
+        // emit): at the certified pair pythinker's `create_session` and
+        // `reload_config` send none, its path-parameter `generate_session_title`
+        // does.
         return Some(single_with_override(
             type_ref,
             rb.required == Some(true) && !free_form,
             convert,
-            true,
+            member.reference.is_none(),
             content_type_override,
         ));
     }
@@ -8635,10 +8681,15 @@ fn resolve_request_body(
             // Identical members collapse, as in every other union: People Data
             // Labs' search bodies are a `oneOf` of two `required`-only fragments,
             // each unknown, and the golden declares `Union[typing.Any]`.
+            // A `null` alternative is the optional argument, not a member:
+            // DV-EOS's prediction import body is `anyOf: [$ref …, $ref …,
+            // {type: object}, {type: null}]`, and the certified pair's alias
+            // carries no trailing `typing.Any`.
             let target = TypeRef::Union(dedupe_union_members(
                 variants
                     .iter()
                     .enumerate()
+                    .filter(|(_, variant)| !(is_optional(schema) && is_null_variant(variant)))
                     .map(|(index, variant)| {
                         hoister.hoist_union_variant(&request_body_name, index, variant, variants)
                     })
@@ -11007,6 +11058,16 @@ impl InlineHoister<'_> {
                 self.hoist_object(&name, schema);
                 return TypeRef::Named(name);
             }
+            // An array of inline objects names its element `{Param}Item`, a
+            // model like any other: HCP Terraform's `deepObject` `filter` is
+            // the certified pair's `…RequestFilterItem`, with its two enums.
+            if let Some(item) = schema.items.as_deref().filter(|item| {
+                item.reference.is_none() && is_object_type(item) && is_inline_struct(item)
+            }) {
+                let name = format!("{}Item", request_parameter_type_name(request_ctx, param));
+                self.hoist_object(&name, item);
+                return sequence_of(schema, TypeRef::Named(name));
+            }
             if let Some(scalar) = self.described_scalar_ref(schema) {
                 return scalar;
             }
@@ -12984,7 +13045,10 @@ fn endpoint_method_name(op: &Operation, http_method: &str, url: &str) -> String 
     // `base_url_persons_person_id_chart_care_plan_goals`).
     let ends_on_template = id.ends_with('}') && !id.contains("{{");
     let url_words: String;
-    let id = if !ends_on_template && id.contains(['{', '}', '/', ':']) {
+    // Square brackets break words the same way: AutoGPT's
+    // `getV2[dummy] tool response type export for codegen` is the certified
+    // pair's `get_v2dummy_tool_response_type_export_for_codegen`.
+    let id = if !ends_on_template && id.contains(['{', '}', '/', ':', '[', ']']) {
         url_words = id
             .chars()
             .map(|c| {
@@ -13366,7 +13430,10 @@ pub(crate) fn endpoint_pascal_context(op: &Operation, http_method: &str, url: &s
         // a run of one-letter words becomes one word, so OpenAQ's
         // `…_generalized__z___x___y__pbf_get` names `…GeneralizedZxyPbfGet…`,
         // not `…ZXYPbfGet…` (the `R7` measurement).
-        naming::sanitize_identifier(&naming::to_pascal_case(&naming::to_pascal_case(id)))
+        // Square brackets break words, as in the method name: AutoGPT's
+        // `getV2[dummy] tool …` hoists `GetV2DummyTool…Response`.
+        let id = id.replace(['[', ']'], " ");
+        naming::sanitize_identifier(&naming::to_pascal_case(&naming::to_pascal_case(&id)))
     }
 }
 
@@ -13427,8 +13494,14 @@ fn endpoint_modules(doc: &OpenApi) -> Vec<String> {
 /// `Asset Management` section is `AssetManagement`. See [`module_title`] for the
 /// casing rule.
 fn endpoint_module_titles(doc: &OpenApi) -> std::collections::BTreeMap<String, String> {
-    let mut titles = std::collections::BTreeMap::new();
-    let mut titled_by_id = std::collections::HashSet::new();
+    // Each module keeps the title of its best-ranked operation, the first of
+    // that rank: one with an id whose first tag the document declares, then one
+    // with an id, then any. HCP Terraform files two operations under the
+    // undeclared `Notification Configurations` ahead of nine under the declared
+    // `notification-configurations`, and the certified pair heads the section
+    // `notification-configurations`.
+    let mut titles: std::collections::BTreeMap<String, (u8, String)> =
+        std::collections::BTreeMap::new();
     for (url, item) in &doc.paths {
         for (_, op) in item.operations() {
             let module = endpoint_module(op, url);
@@ -13436,16 +13509,19 @@ fn endpoint_module_titles(doc: &OpenApi) -> std::collections::BTreeMap<String, S
                 .operation_id
                 .as_deref()
                 .is_some_and(|id| !id.trim().is_empty());
-            if titled_by_id.contains(&module) || (titles.contains_key(&module) && !has_id) {
+            let declared_tag =
+                first_tag(op).is_some_and(|tag| doc.tags.iter().any(|t| t.name == tag));
+            let rank = u8::from(has_id) + u8::from(has_id && declared_tag);
+            if titles.get(&module).is_some_and(|(held, _)| *held >= rank) {
                 continue;
             }
-            if has_id {
-                titled_by_id.insert(module.clone());
-            }
-            titles.insert(module, module_title(doc, op, url));
+            titles.insert(module, (rank, module_title(doc, op, url)));
         }
     }
     titles
+        .into_iter()
+        .map(|(module, (_, title))| (module, title))
+        .collect()
 }
 
 /// The section title for one operation's module.
@@ -15351,10 +15427,32 @@ pub(crate) fn same_primitive_union_last(schema: &Schema) -> Option<usize> {
                 )
                 && alternative.enum_values.is_none()
                 && alternative.const_value.is_none()
-                && alternative.nullable != Some(true)
+                // Alternatives that are all nullable alike are still one
+                // primitive: corax's `Capability_Id` is `anyOf` a nullable uuid
+                // string and a nullable string, the certified pair's
+                // `CapabilityIdOne = typing.Optional[str]`.
+                && alternative.nullable == alternatives[0].nullable
                 && alternative.one_of.is_none()
                 && alternative.any_of.is_none()
                 && alternative.all_of.is_none();
+            // An alternative declaring no type at all is unknown, and so is one
+            // declaring only untyped `items`: goyeti's `Query_value` is
+            // `anyOf: [{}, {}, {items: {}}]`, the certified pair's
+            // `QueryValueTwo = typing.Any`.
+            let typeless = alternative.ty.is_none()
+                && (is_unknown(alternative)
+                    || alternative.items.as_deref().is_some_and(is_unknown)
+                        && alternative.reference.is_none()
+                        && alternative.one_of.is_none()
+                        && alternative.any_of.is_none()
+                        && alternative.all_of.is_none()
+                        && alternative.enum_values.is_none()
+                        && alternative.const_value.is_none()
+                        && alternative.properties.is_empty()
+                        && alternative.additional_properties.is_none());
+            if typeless {
+                return Some(TypeRef::Primitive(Prim::Any));
+            }
             // `format: binary` is the `str` it is declared as in a union.
             scalar.then(|| match base_type_ref(alternative) {
                 TypeRef::Primitive(Prim::Bytes) => TypeRef::Primitive(Prim::Str),
@@ -16027,15 +16125,24 @@ impl Builder<'_> {
                         TypeRef::Union(members),
                         clean_doc(value.description.as_deref()),
                     );
-                    self.push_alias(
-                        name,
-                        module,
-                        TypeRef::Dict(
-                            Box::new(TypeRef::Primitive(Prim::Str)),
-                            Box::new(TypeRef::Named(value_name)),
-                        ),
-                        docstring,
-                    );
+                    // A nullable map is optional, and so are its values, as
+                    // the certified pair types the OpenAI spec's nullable
+                    // `VectorStoreFileAttributes`:
+                    // `Optional[Dict[str, Optional[…Value]]]`.
+                    let nullable = is_explicitly_nullable(schema);
+                    let element = if nullable {
+                        optional_type_ref(TypeRef::Named(value_name))
+                    } else {
+                        TypeRef::Named(value_name)
+                    };
+                    let map =
+                        TypeRef::Dict(Box::new(TypeRef::Primitive(Prim::Str)), Box::new(element));
+                    let map = if nullable {
+                        optional_type_ref(map)
+                    } else {
+                        map
+                    };
+                    self.push_alias(name, module, map, docstring);
                     return;
                 }
             }
@@ -18796,10 +18903,16 @@ impl Builder<'_> {
                                 TypeRef::Union(variants),
                                 clean_doc(nested_items.description.as_deref()),
                             );
-                            return sequence_of(
-                                prop_schema,
-                                sequence_of(items, TypeRef::Named(name)),
-                            );
+                            // A `nullable` beside the alternatives makes the
+                            // cell optional: Resistant AI's
+                            // `DataOnlyIndicatorMetadata.data` is the certified
+                            // pair's `List[List[Optional[…DataItemItem]]]`.
+                            let element = if nested_items.nullable == Some(true) {
+                                optional_type_ref(TypeRef::Named(name))
+                            } else {
+                                TypeRef::Named(name)
+                            };
+                            return sequence_of(prop_schema, sequence_of(items, element));
                         }
                         // An inline object leaf is a model named one `Item` per
                         // level: Cradl's `value` is a list of lists of objects, and
@@ -27881,7 +27994,21 @@ mod tests {
             last(serde_json::json!({ "oneOf": [{ "type": "integer" }, { "type": "integer" }] })),
             Some(1)
         );
+        // Alternatives nullable alike (corax's `Capability_Id`) are one too.
+        assert_eq!(
+            last(serde_json::json!({ "anyOf": [
+                { "type": "string", "format": "uuid", "nullable": true },
+                { "type": "string", "nullable": true }
+            ] })),
+            Some(1)
+        );
+        // Typeless alternatives are one unknown (goyeti's `Query_value`).
+        assert_eq!(
+            last(serde_json::json!({ "anyOf": [{}, {}, { "items": {} }] })),
+            Some(2)
+        );
         for other in [
+            serde_json::json!({ "anyOf": [{}, { "type": "string" }] }),
             serde_json::json!({ "anyOf": [{ "type": "string" }] }),
             serde_json::json!({ "anyOf": [{ "type": "string" }, { "type": "string", "format": "date" }] }),
             serde_json::json!({ "anyOf": [{ "type": "string" }, { "type": "null" }] }),

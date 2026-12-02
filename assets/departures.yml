@@ -154,21 +154,26 @@
   trigger: >-
     An object property declaring a description beside an anyOf or oneOf of two
     or more inline non-null scalar alternatives, the first undescribed, which
-    both sides type as the one scalar they share: its model field, its client.py
-    and raw_client.py docstring parameter entry, and its reference.md row.
+    both sides type as the one scalar they share; or an undescribed property
+    whose anyOf or oneOf is one $ref member carrying a description sibling,
+    which both sides type as the referenced class: its model field, its
+    client.py and raw_client.py docstring parameter entry, and its reference.md
+    row.
   fern: >-
     The property undocumented: the bare model field (assistant_id: str), a
     docstring entry with no description, and a reference.md row with no text
     after its type.
   crozier: >-
     The property's description: the model field declared with pydantic.Field()
-    and a docstring holding it, the docstring entry's description line, and the
-    reference.md row's em-dash description. The type, the field's requiredness
-    and every other line are retained.
+    (pydantic.Field(default=None) for an optional field, where Fern writes =
+    None) and a docstring holding it, the docstring entry's description line,
+    and the reference.md row's em-dash description. The type, the field's
+    requiredness and every other line are retained.
   reason: >-
     Both outputs type and validate the field identically; crozier's documents
-    the description the specification declares on the property itself, where
-    Fern's documents nothing about it.
+    the description the specification declares on the property itself, or on
+    the property's sole reference member, where Fern's documents nothing about
+    it.
   evidence: docs/departures/evidence/collapsed-anyof-property-description.md
 
 - id: colliding-component-own-class
@@ -459,20 +464,30 @@
   trigger: >-
     A tag whose name holds a character no Python identifier admits, such as an
     emoji (⚠️ Not supported yet), which both sides' generated packages name by
-    an identifier-safe module (not_supported_yet): the client calls, source
-    links and imports of README.md and reference.md.
+    an identifier-safe module (not_supported_yet), or an operation without an
+    operationId whose summary holds one (Get the haUserId → notify service
+    mapping), which both sides' clients define by an identifier-safe method
+    (get_the_ha_user_id_notify_service_mapping): the client calls, source
+    links, headings and imports of README.md and reference.md.
   fern: >-
     The tag's raw spelling in each (client.⚠️_not_supported_yet.get_orders(...),
     src/fern/⚠️_not_supported_yet/client.py, from fern.⚠️_not_supported_yet
-    import ...), although its own package names the module not_supported_yet.
+    import ...), although its own package names the module not_supported_yet;
+    the method's raw spelling in each heading and call
+    (client.orders.get_the_ha_user_id→_notify_service_mapping()), its heading
+    linking the client without a line range, although the client defines the
+    identifier-safe method.
   crozier: >-
     The identifier the generated package defines (client.not_supported_yet,
     src/fern/not_supported_yet/client.py, from fern.not_supported_yet import
-    ...), with every other character of each line retained.
+    ..., client.orders.get_the_ha_user_id_notify_service_mapping()), a heading's
+    link anchored at the method's lines as every heading is, with every other
+    character of each line retained.
   reason: >-
     The examples contradict the generated code: Python rejects the documented
     call with a SyntaxError for the invalid character before anything runs, the
-    linked file does not exist, and no such module can be imported.
+    linked file does not exist, no such module can be imported, and no such
+    method is defined.
   evidence: docs/departures/evidence/emoji-tag-reference-identifiers.md
 
 - id: empty-namespace-package
@@ -790,6 +805,47 @@
     method's signature does not have, and the documented call passes `None`
     items that the signature's `Sequence[T]` rejects.
   evidence: docs/departures/evidence/nullable-items-docs.md
+
+- id: nullable-map-value-declared
+  kind: usefulness
+  trigger: >-
+    A property whose schema, directly or through its items, is an anyOf or
+    oneOf of one map (type object, additionalProperties a non-nullable value
+    schema) and a type null member: the model field typing it.
+  fern: >-
+    The map's values made optional as well as the map, typing.Dict[str,
+    typing.Optional[float]] for a map of numbers.
+  crozier: >-
+    The values as the map declares them, typing.Dict[str, float], with the map
+    itself optional as on Fern's side and every other byte of the line
+    retained.
+  reason: >-
+    The null alternative is the map's, not its values': the value schema admits
+    no null, so crozier's model rejects a null value the document forbids and
+    hands the SDK user values that are never None. Kept by the certified-pair
+    gap ledger's planner ruling that crozier-more-useful rows become catalogued
+    departures (row nullable-map-value-optional).
+  evidence: docs/departures/evidence/nullable-map-value-declared.md
+
+- id: nullable-path-parameter-required
+  kind: usefulness
+  trigger: >-
+    A required path parameter whose own inline schema declares nullable: true
+    (or a type list naming null): its argument in the client.py and
+    raw_client.py signatures and docstrings, and its reference.md row.
+  fern: >-
+    The argument annotated typing.Optional[str], positional and with no
+    default.
+  crozier: >-
+    The argument annotated str, as every other required path parameter is;
+    every other byte of each line is retained.
+  reason: >-
+    A path segment cannot be null: passing None renders the literal text None
+    into the URL, so the Optional annotation invites a call the API cannot
+    serve. Kept by the certified-pair gap ledger's planner ruling that
+    crozier-more-useful rows become catalogued departures (row
+    nullable-path-param-optional).
+  evidence: docs/departures/evidence/nullable-path-parameter-required.md
 
 - id: optional-array-request-body
   kind: usefulness
@@ -1388,6 +1444,28 @@
     code; crozier's call binds, and passes a value each annotation admits.
   evidence: docs/departures/evidence/typeless-body-required-arguments.md
 
+- id: typeless-nested-map-value
+  kind: usefulness
+  trigger: >-
+    A property declaring additionalProperties whose value declares
+    additionalProperties with a value schema, neither level declaring a type:
+    the model field typing it and the import of the innermost value's class.
+  fern: >-
+    The outer map's value untyped, typing.Dict[str, typing.Any], and no import
+    of the innermost class.
+  crozier: >-
+    The nested map the schema declares, typing.Dict[str, typing.Dict[str,
+    TagRelationshipOutput]], and the from .module import Class line it needs;
+    every other byte of the field line is retained.
+  reason: >-
+    Both sides read the outer level as a map although it declares no type;
+    crozier reads the inner level the same way and types the values the
+    document names, so the SDK user gets the declared models instead of raw
+    dictionaries. Kept by the certified-pair gap ledger's planner ruling that
+    crozier-more-useful rows become catalogued departures (row
+    untyped-nested-additional-properties).
+  evidence: docs/departures/evidence/typeless-nested-map-value.md
+
 - id: unquoted-timestamp-parameter-example
   kind: usefulness
   trigger: >-
@@ -1410,6 +1488,26 @@
     keeps the unquoted ISO timestamp the API's author declared rather than the
     certified pair's placeholder.
   evidence: docs/departures/evidence/unquoted-timestamp-parameter-example.md
+
+- id: unrequired-typeless-object-body-optional
+  kind: usefulness
+  trigger: >-
+    An operation whose requestBody declares required: false over a JSON schema
+    that is a bare type object (no properties, no additionalProperties): the
+    request argument in the client.py and raw_client.py signatures and
+    docstrings, and its reference.md row.
+  fern: >-
+    A required argument, request: typing.Dict[str, typing.Any].
+  crozier: >-
+    An optional one, request: typing.Optional[typing.Dict[str, typing.Any]] =
+    None (typing.Optional[...] in the docstring and the reference.md row); the
+    worked calls and every other byte are retained.
+  reason: >-
+    The document says the body may be left out (uptimerobot describes it as an
+    optional empty body), and crozier lets the call leave it out. Kept by the
+    certified-pair gap ledger's planner ruling that crozier-more-useful rows
+    become catalogued departures (row optional-typeless-object-body-required).
+  evidence: docs/departures/evidence/unrequired-typeless-object-body-optional.md
 
 - id: wrapped-union-member-docs-example
   kind: fern-defect

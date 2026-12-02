@@ -74,3 +74,42 @@ spelling. `examples_docs_measurements_match_fern` and
 `examples_docs_cases_fail_on_an_adjacent_unexplained_byte` in
 `crates/crozier-e2e/tests/e2e/examples_docs.rs` hold the case; the line ledger
 is recorded from `src/parity.rs`, never hand-edited.
+
+## A method named from a summary
+
+The ledger row `output:a93ff7eaeecc/non-identifier-method-name-reference`
+widened the entry. gaggiuino's local profiler document (witness
+`a93ff7eaeecc…`) declares two operations without an `operationId` summarised
+`Get the haUserId → notify service mapping` and `Update the haUserId → notify
+service mapping`. Both sides' `orders/client.py` define
+`get_the_ha_user_id_notify_service_mapping` and
+`update_the_ha_user_id_notify_service_mapping`, and the certified pair (Fern CLI 5.216.0, `fernapi/fern-python-sdk` 5.42.0)'s own docstring
+examples call them so; its `reference.md` keeps the arrow:
+
+```text
+- <details><summary><code>client.orders.<a href="src/fern/orders/client.py">get_the_ha_user_id→_notify_service_mapping</a>() -> NotifyMappingView</code></summary>
++ <details><summary><code>client.orders.<a href="src/fern/orders/client.py#L784-L808">get_the_ha_user_id_notify_service_mapping</a>() -> NotifyMappingView</code></summary>
+- client.orders.get_the_ha_user_id→_notify_service_mapping()
++ client.orders.get_the_ha_user_id_notify_service_mapping()
+```
+
+The documented call is not valid Python and names no method the client
+defines, so the heading's link finds no lines to anchor. Measured with `crozier
+compare` against the pair's cached `python-enums` tree, the four lines are
+reported as `emoji-tag-reference-identifiers` (`reference.md:6163`, `:6184`,
+`:6212`, `:6247`); the comparison's remaining difference is another ledger row
+(the streaming docstring's wrap): `Totals: 0 matched, 1 mismatched, 0 could not
+check`.
+
+The rule accepts such a line when crozier's names a method its clients define
+(a heading's range taken out when it is exactly the method's lines), Fern's is
+crozier's with every occurrence of that name replaced by a spelling holding
+characters no identifier admits, those characters each appear in the
+`summary` of an operation without an `operationId`, and dropping them (with
+the doubled `_` they leave) from Fern's spelling gives crozier's name. Its
+unit test is
+`emoji_tag_reference_identifiers_admit_a_summary_named_method_spelt_raw`; the
+end-to-end journey is
+`gap_ledger_departures_c2::a_summary_named_methods_identifier_is_kept_in_the_reference_as_a_catalogued_departure`,
+which also checks the client defines the method crozier's documented call
+names.

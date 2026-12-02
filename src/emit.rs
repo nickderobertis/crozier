@@ -628,6 +628,12 @@ impl Imports {
         if matches!(&self.loc, RefLoc::Client(module) if module == RUNTIME_PACKAGE) {
             return String::new();
         }
+        // Its hoisted types sit in the runtime's own `types/` and reach it one
+        // level up: Rebecca's `core/types/resolve_access_operators_response.py`
+        // imports `from ..pydantic_utilities import …`.
+        if matches!(&self.loc, RefLoc::TagTypes(module) if module == RUNTIME_PACKAGE) {
+            return ".".to_string();
+        }
         format!("{}core", self.root_prefix())
     }
 
@@ -1968,25 +1974,39 @@ fn generate_files(ir: &Ir) -> Result<Vec<GeneratedFile>> {
                 })
                 .collect()
         };
-        if let Some(decls) = tag_type_modules.get(module.as_str()) {
+        let init = if let Some(decls) = tag_type_modules.get(module.as_str()) {
             let names = children.get(module.as_str()).cloned().unwrap_or_default();
-            files.push(tag_pkg_init_file(
+            Some(tag_pkg_init_file(
                 &env,
                 pkg,
                 module,
                 decls,
                 &names,
                 &child_types(&names),
-            )?);
+            )?)
         } else if let Some(names) = children.get(module.as_str()) {
             let child_types = child_types(names);
-            files.push(module_pkg_init_file(
+            Some(module_pkg_init_file(
                 &env,
                 pkg,
                 module,
                 names,
                 &child_types,
-            )?);
+            )?)
+        } else {
+            None
+        };
+        if let Some(init) = init {
+            // A group named `core` shares its directory with the runtime, and
+            // the certified pair merges the two lazy loaders: Rebecca's `Core`
+            // tag's `core/__init__.py` exports its hoisted type beside every
+            // runtime name, so `fern.core.ApiError` still resolves.
+            match files.iter_mut().find(|f| f.path == init.path) {
+                Some(runtime) if module == RUNTIME_PACKAGE => {
+                    runtime.contents = merge_lazy_loaders(&env, &init.contents, &runtime.contents)?;
+                }
+                _ => files.push(init),
+            }
         } else if module != RUNTIME_PACKAGE {
             files.push(GeneratedFile {
                 path: PathBuf::from(format!("src/{pkg}/{module}/__init__.py")),
@@ -2689,6 +2709,81 @@ fn tag_pkg_init_file(
         path: PathBuf::from(format!("src/{pkg}/{module}/__init__.py")),
         contents: render_lazy_loader(env, &type_checking, &pairs, &names)?,
     })
+}
+
+/// One lazy loader exporting both `first`'s names and `second`'s: the
+/// `TYPE_CHECKING` imports in that order, the lazy map and `__all__` merged and
+/// sorted. Both are lazy loaders this module renders (or the vendored runtime
+/// one, which has the same shape).
+fn merge_lazy_loaders(env: &Environment<'static>, first: &str, second: &str) -> Result<String> {
+    let mut type_checking = String::new();
+    let mut pairs = Vec::new();
+    let mut names = Vec::new();
+    for loader in [first, second] {
+        let (tc, map, all) = lazy_loader_parts(loader);
+        type_checking.push_str(tc);
+        pairs.extend(map);
+        names.extend(all);
+    }
+    // The runtime package is not run through `ruff format`, so its two long
+    // literals are wrapped here as ruff wraps them: one entry per line.
+    let rendered = render_lazy_loader(env, &type_checking, &pairs, &names)?;
+    Ok(rendered
+        .lines()
+        .map(|line| {
+            let open = ["_dynamic_imports: typing.Dict[str, str] = {", "__all__ = ["]
+                .into_iter()
+                .find(|open| line.starts_with(open));
+            match open {
+                Some(open) if line.len() > 120 => {
+                    let close = &line[line.len() - 1..];
+                    let body = &line[open.len()..line.len() - 1];
+                    let entries: String = body
+                        .split(", ")
+                        .map(|entry| format!("    {entry},\n"))
+                        .collect();
+                    format!("{open}\n{entries}{close}\n")
+                }
+                _ => format!("{line}\n"),
+            }
+        })
+        .collect())
+}
+
+/// A lazy loader's `TYPE_CHECKING` imports (each line with its newline), its
+/// `_dynamic_imports` pairs and its `__all__` names, whether flat or wrapped.
+fn lazy_loader_parts(loader: &str) -> (&str, Vec<(String, String)>, Vec<String>) {
+    const GUARD: &str = "if typing.TYPE_CHECKING:\n";
+    const MAP: &str = "_dynamic_imports: typing.Dict[str, str] = {";
+    const ALL: &str = "__all__ = [";
+    let quoted = |text: &str| -> Vec<String> {
+        text.split('"')
+            .skip(1)
+            .step_by(2)
+            .map(str::to_string)
+            .collect()
+    };
+    let tc_start = loader.find(GUARD).map_or(0, |at| at + GUARD.len());
+    let map_start = loader.find(MAP).unwrap_or(loader.len());
+    let type_checking = &loader[tc_start.min(map_start)..map_start];
+    let map_body = loader[map_start..]
+        .split_once('}')
+        .map_or("", |(body, _)| body);
+    let strings = quoted(map_body);
+    let pairs = strings
+        .chunks(2)
+        .filter_map(|pair| match pair {
+            [name, module] => Some((name.clone(), module.clone())),
+            _ => None,
+        })
+        .collect();
+    let names = loader
+        .find(ALL)
+        .map(|at| &loader[at..])
+        .and_then(|rest| rest.split_once(']'))
+        .map(|(body, _)| quoted(body))
+        .unwrap_or_default();
+    (type_checking, pairs, names)
 }
 
 /// The package-root `__init__.py` lazy loader, re-exporting the type layer, the
@@ -12950,8 +13045,12 @@ fn build_example_inner(
             // assignment's right-hand side when `response = <call>(` overflows
             // and the call's opening line fits once indented a level deeper.
             let head = rendered.lines().next().unwrap_or_default();
+            // A call with no arguments to split is parenthesized however long
+            // it stays: gaggiuino's 96-character SSE method is the certified
+            // pair's `response = (\n    client.system.…735736()\n)`.
+            let unsplittable = !rendered.contains('\n') && head.ends_with("()");
             let assigned = if pad.len() + "response = ".len() + head.len() > 80
-                && pad.len() + 4 + head.len() <= 80
+                && (pad.len() + 4 + head.len() <= 80 || unsplittable)
             {
                 format!("(\n{pad}    {}\n{pad})", example.render(call_indent + 4))
             } else {
