@@ -17,9 +17,12 @@ fn member(line: &str) -> Option<(&str, &str)> {
     (identifier && value.starts_with('"') && value.ends_with('"')).then_some((name, value))
 }
 
+/// Each member line's index, Python name and quoted value.
+type MemberLines<'l> = Vec<(usize, &'l str, &'l str)>;
+
 /// The enum class of a file: its name, and the index of its every member line,
 /// read up to its `visit` method.
-fn enum_members<'l>(lines: &[&'l str]) -> Option<(&'l str, Vec<(usize, &'l str, &'l str)>)> {
+fn enum_members<'l>(lines: &[&'l str]) -> Option<(&'l str, MemberLines<'l>)> {
     let opener = lines
         .iter()
         .position(|line| line.starts_with("class ") && line.ends_with("(enum.StrEnum):"))?;
@@ -57,14 +60,13 @@ fn suffixed(names: &[&str]) -> Vec<String> {
         .collect()
 }
 
+/// A `visit` method's callback parameters, and each branch's member and callback.
+type VisitBranches = (Vec<String>, Vec<(String, String)>);
+
 /// crozier's `visit` method from `start`: the callback parameters its
 /// signature declares, and each `if self is Class.MEMBER:` branch with the
 /// callback it returns.
-fn visit_branches(
-    lines: &[&str],
-    start: usize,
-    class: &str,
-) -> Option<(Vec<String>, Vec<(String, String)>)> {
+fn visit_branches(lines: &[&str], start: usize, class: &str) -> Option<VisitBranches> {
     let opener = (start..lines.len()).find(|&at| lines[at].starts_with("    def visit("))?;
     let close = (opener..lines.len()).find(|&at| lines[at].ends_with(") -> T_Result:"))?;
     let signature: String = lines[opener..=close].concat();
