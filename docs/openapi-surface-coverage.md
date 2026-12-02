@@ -48,8 +48,8 @@ split five ways:
   found no registrable proof, and
   crozier byte-matches the tree Fern generated from a document written for the
   purpose. Of the `handwritten` rows,
-  90 have a search record that reads `exhausted`: every candidate is decided and
-  none is registrable. 19 read `search-incomplete`. Exhaustion refers to each
+  94 have a search record that reads `exhausted`: every candidate is decided and
+  none is registrable. 15 read `search-incomplete`. Exhaustion refers to each
   record's assigned populations; a continuation does not complete earlier
   truncated search windows. Of those,
   six read `search-incomplete`
@@ -171,7 +171,7 @@ provenance and records scoped updates beside their rows.
   golden test executes the site; file-level residuals remain recorded separately.
 - **81 are reached only by a hand-written fixture.** Each arm-level
   cover executes the site and byte-matches the certified tree. Thus each of the 81 is still one of the 84 [unreached arms](#every-unreached-arm-and-its-search-verdict).
-  The cited records of 61 read `exhausted`, 20 read `search-incomplete` and 0 read `config-gated`.
+  The cited records of 63 read `exhausted`, 18 read `search-incomplete` and 0 read `config-gated`.
 - **3 are reachable only by a document Fern refuses**, leaving no
   successful complete tree to byte-match. Their refused documents and controls
   are recorded in [the limitations ledger](fern-limitations.md#arms-only-a-refused-document-reaches).

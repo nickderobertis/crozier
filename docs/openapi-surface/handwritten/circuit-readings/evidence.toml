@@ -5,5 +5,4 @@ digest = "4c9c200c23c50d4e28fe82b2d1e6d00df3b5777405c36dd527e534a27a240071"
 [[covers]]
 key = "allof-base-in-cycle-imported-after-class"
 search = "docs/openapi-surface/witness-search-fixture-only-schemas-continuation/README.md#target-5-allof-base-in-cycle-imported-after-class"
-verdict = "search-incomplete"
-renewed = "docs/openapi-surface/witness-search-fixture-only-schemas-continuation/README.md"
+verdict = "exhausted"
