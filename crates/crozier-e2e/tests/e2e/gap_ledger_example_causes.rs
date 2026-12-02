@@ -930,3 +930,57 @@ fn a_shared_free_form_body_s_declared_example_is_the_request() {
         assert!(!text.contains("\"key\": \"value\""), "{path}: {text}");
     }
 }
+
+/// A path-item parameter whose example holds a `/`, shared by a body-less
+/// read and a `text/plain` write naming its body's examples (witness
+/// 04fd537b9e81's `/fs/{path}`).
+const SLASHED_PATH_EXAMPLE: &str = "\
+openapi: 3.0.3
+info: {title: Sim, version: \"1\"}
+paths:
+  /fs/{path}:
+    parameters:
+      - name: path
+        in: path
+        required: true
+        schema: {type: string}
+        example: vessels/active/altitude/radar
+    get:
+      tags: [fields]
+      operationId: readField
+      responses:
+        '200':
+          description: The value.
+          content:
+            text/plain:
+              schema: {type: string}
+    post:
+      tags: [fields]
+      operationId: writeField
+      requestBody:
+        required: true
+        content:
+          text/plain:
+            schema: {type: string}
+            examples:
+              fraction: {summary: A fraction, value: '0.8'}
+              flag: {summary: A flag, value: '1'}
+      responses:
+        '200': {description: Written.}
+";
+
+#[test]
+fn a_declined_write_naming_body_examples_passes_its_slashed_path_example() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let out = generate(dir.path(), SLASHED_PATH_EXAMPLE, "python-enums");
+    let client = read(&out, "src/fern/fields/client.py");
+    assert_holds(
+        &client,
+        "        client.fields.write_field(\n            path=\"vessels/active/altitude/radar\",\n        )",
+    );
+    // The body-less read on the same parameter still takes the name.
+    assert_holds(
+        &client,
+        "        client.fields.read_field(\n            path=\"path\",\n        )",
+    );
+}

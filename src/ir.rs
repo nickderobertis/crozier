@@ -4391,9 +4391,11 @@ fn build_endpoint(
                 // (`app:2606f411-…`, beside a `text/plain` body) and guardian's
                 // `topicId` (`0.0.00000001`, beside a binary body) are passed,
                 // where Zulip's `fragment` (`narrow/is/alerted`) takes its name
-                // (measured in docs/fern-measurements/handed-off/example-values/example-value-source/).
+                // (measured in docs/fern-measurements/handed-off/example-values/example-value-source/)
+                // — unless the request declares an example (see
+                // [`own_path_parameter_example`]).
                 example: if fern_imports_no_endpoint_example(doc, op) {
-                    own_path_parameter_example(doc, p)
+                    own_path_parameter_example(doc, p, request_declares_example(doc, op))
                         .or_else(|| schema_level_parameter_example(p))
                         .or_else(|| referenced_date_parameter_example(doc, p))
                         // A string path parameter is not sized by its lengths
@@ -6607,11 +6609,26 @@ fn request_example_fails(doc: &OpenApi, op: &Operation) -> bool {
             .is_some_and(|members| members.iter().all(is_unknown))
 }
 
+/// Whether any of the operation's request media types declares an example
+/// (its `example`, or a resolvable entry of its `examples` map).
+fn request_declares_example(doc: &OpenApi, op: &Operation) -> bool {
+    op.request_body.as_ref().is_some_and(|body| {
+        body.content
+            .values()
+            .any(|media| media_example(doc, media).is_some())
+    })
+}
+
 /// A `type: string` parameter's own `example`, else the first value of its
-/// `examples` map, where it holds no `/`.
+/// `examples` map, where it holds no `/` — unless the request declares an
+/// example of its own. gatOS's `writeField` sends a `text/plain` body naming
+/// three examples, and the certified pair passes its path-item `path`
+/// parameter's `vessels/active/altitude/radar`, where its body-less
+/// `readField` on the same parameter (as Zulip's `fragment`) takes the name.
 fn own_path_parameter_example(
     doc: &OpenApi,
     parameter: &crate::openapi::Parameter,
+    request_example: bool,
 ) -> Option<String> {
     let declared_string = parameter
         .schema
@@ -6633,7 +6650,7 @@ fn own_path_parameter_example(
     })?;
     value
         .as_str()
-        .filter(|text| declared_string && !text.contains('/'))
+        .filter(|text| declared_string && (request_example || !text.contains('/')))
         .and_then(|_| example_literal(value))
 }
 
