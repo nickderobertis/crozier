@@ -3727,36 +3727,43 @@ fn move_inline_body_enums_to_tags(
         }) else {
             continue;
         };
-        // A body extending a base moves its enums and unions, but the models
-        // its own members hoist stay where the component declared them. epilot's
-        // `CreateFlowTemplate` is `allOf: [$ref FlowTemplateBase,
-        // {closing_reasons}]`, posted once, and the certified pair declares
-        // `CreateFlowTemplateClosingReasonsItem` in the root `types` package,
-        // where echopoint's `WebhookRequestSearchRequest`, extending
-        // `SearchRequest`, moves its `…SortBy` enum to the `webhook` package
-        // and the OpenAI responses document's body its `CreateResponseInput`
-        // union to `responses`.
-        let extends = !object.bases.is_empty()
-            || doc
-                .components
-                .schemas
-                .iter()
-                .find(|(key, _)| naming::class_name(key) == *source)
-                .is_some_and(|(_, schema)| {
-                    schema
-                        .all_of
-                        .iter()
-                        .flatten()
-                        .any(|member| member.reference.is_some())
-                });
+        // A body redeclaring a property its base declares moves its enums and
+        // unions, but the models that member hoists stay where the component
+        // declared them. epilot's `CreateFlowTemplate` is `allOf: [$ref
+        // FlowTemplateBase, {closing_reasons}]`, posted once, over a base that
+        // declares `closing_reasons` too, and the certified pair declares
+        // `CreateFlowTemplateClosingReasonsItem` in the root `types` package.
+        // A property only the body declares still moves: netgsm's
+        // `RestSendRequest` extends `BaseRequest` with `messages`, and its
+        // golden declares `RestSendRequestMessagesItem` in `bulk_sms`.
+        let component = doc
+            .components
+            .schemas
+            .iter()
+            .find(|(key, _)| naming::class_name(key) == *source)
+            .map(|(_, schema)| schema);
+        let redeclared = |wire: &str| {
+            component.is_some_and(|schema| {
+                let members = schema.all_of.iter().flatten();
+                members.clone().any(|member| {
+                    member.reference.is_none() && member.properties.contains_key(wire)
+                }) && members
+                    .filter_map(|member| member.reference.as_deref())
+                    .any(|base| {
+                        resolve_ref_from_schemas(&doc.components.schemas, base)
+                            .is_some_and(|base| base.properties.contains_key(wire))
+                    })
+            })
+        };
         for field in &object.fields {
             let mut names = std::collections::HashSet::new();
             collect_named(&field.type_ref, &mut names);
+            let stays = redeclared(&field.wire_name);
             pending.extend(
                 names
                     .into_iter()
                     .filter(|name| {
-                        !extends
+                        !stays
                             || types.iter().any(|decl| {
                                 decl.name() == name && !matches!(decl, TypeDecl::Object(_))
                             })
@@ -14710,6 +14717,22 @@ fn propagate_strips_to_bases(
         .iter()
         .map(|(class, property)| (class.clone(), property.clone()))
         .collect();
+    // Whether every component extending `base` is a subject stripping the tag,
+    // so no other subtype still reads the base's declaration: the hand-written
+    // `error-body-shapes` fixture's `AuthorizationIssue` extends `JournalProblem`
+    // beside the two error variants restating `category`, and Fern keeps
+    // `JournalProblem.category`.
+    let subjects = strips.clone();
+    let every_subtype_strips = |base: &str| {
+        schemas.iter().all(|(name, schema)| {
+            !schema
+                .all_of
+                .iter()
+                .flatten()
+                .any(|member| member.reference.as_deref() == Some(base))
+                || subjects.contains_key(name)
+        })
+    };
     while let Some((class, property)) = pending.pop() {
         let Some(schema) = schemas.get(&class) else {
             continue;
@@ -14750,7 +14773,11 @@ fn propagate_strips_to_bases(
                             .const_value
                             .as_ref()
                             .is_some_and(serde_json::Value::is_string);
-                    loose || tag_only || (member_restates && declared.enum_values.is_none())
+                    loose
+                        || tag_only
+                        || (member_restates
+                            && declared.enum_values.is_none()
+                            && every_subtype_strips(base_reference))
                 })
             });
             if declares && strips.insert(base_name.clone(), property.clone()).is_none() {

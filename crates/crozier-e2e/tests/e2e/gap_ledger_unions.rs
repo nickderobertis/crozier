@@ -212,7 +212,9 @@ fn response_and_body_compositions_lower_as_the_pair_does() {
         "        client.create_task(\n            action=\"action\",\n        )\n",
     );
     assert_lacks(&client, "request: OneOfTask");
-    // A body extending a base keeps the models its members hoist in `types`.
+    // A body redeclaring its base's property keeps the model that member
+    // hoists in `types` (epilot); one only the body declares moves it to the
+    // tag's package (netgsm).
     let flows = read(&out, "src/fern/flows/client.py");
     assert_has(
         &flows,
@@ -220,6 +222,10 @@ fn response_and_body_compositions_lower_as_the_pair_does() {
     );
     assert!(types.join("create_flow_closing_reasons_item.py").exists());
     assert!(!out.join("src/fern/flows/types").exists());
+    assert!(out
+        .join("src/fern/sends/types/send_request_messages_item.py")
+        .exists());
+    assert!(!types.join("send_request_messages_item.py").exists());
 }
 
 #[test]
