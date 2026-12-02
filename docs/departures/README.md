@@ -213,7 +213,7 @@ when the two differ.
 
 | Kind | Entries | Meaning |
 | --- | --- | --- |
-| `fern-defect` | 54 | Fern's output is wrong under the defect rule; crozier writes the correct output. |
+| `fern-defect` | 55 | Fern's output is wrong under the defect rule; crozier writes the correct output. |
 | `branding` | 1 | crozier names itself where Fern names itself. |
 | `packaging` | 1 | crozier writes the packaged SDK's publishing details from its own settings. |
 | `provenance` | 1 | crozier writes a fixed record of how the SDK was generated. |
@@ -463,6 +463,15 @@ when the two differ.
 - **crozier writes:** Both aliases are a string literal whose value is exactly the declared name, every other byte of the line unchanged.
 - **Why:** A balanced-expression alias makes the certified model fail to import, and a backslash-quote alias parses and writes the field under a name the document does not declare. The literal alias imports and carries every value under its declared wire name.
 - **Evidence:** [`docs/departures/evidence/escaped-field-alias-literal.md`](../../docs/departures/evidence/escaped-field-alias-literal.md)
+
+### `example-contradicted-union-variant`
+
+- **Kind:** `fern-defect`
+- **Trigger:** A worked example (README.md, reference.md, each client.py docstring) passing a property typed by an undiscriminated oneOf or anyOf of components, where a value the document declares for that property omits a property one alternative requires and holds every property another requires.
+- **Fern writes:** The alternative the declared value contradicts, with the required property the value omits invented (desired_state=ComponentTcpUdpDesiredState( component_type=ComponentTcpUdpDesiredStateComponentType.TCPUDP, ...)) and that alternative's imports.
+- **crozier writes:** The alternative the declared value satisfies (desired_state=ComponentWebDesiredState(...)) with its own imports. Every other argument and line is retained.
+- **Why:** The declared example fails validation against the alternative the pair constructs (its required componentType is missing) and validates against the one crozier constructs, so the pair's call documents a request shape the document's own example rules out.
+- **Evidence:** [`docs/departures/evidence/example-contradicted-union-variant.md`](../../docs/departures/evidence/example-contradicted-union-variant.md)
 
 ### `fern-metadata-generator-config`
 

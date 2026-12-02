@@ -592,6 +592,30 @@
     its declared wire name.
   evidence: docs/departures/evidence/escaped-field-alias-literal.md
 
+- id: example-contradicted-union-variant
+  kind: fern-defect
+  trigger: >-
+    A worked example (README.md, reference.md, each client.py docstring)
+    passing a property typed by an undiscriminated oneOf or anyOf of
+    components, where a value the document declares for that property omits a
+    property one alternative requires and holds every property another
+    requires.
+  fern: >-
+    The alternative the declared value contradicts, with the required property
+    the value omits invented (desired_state=ComponentTcpUdpDesiredState(
+    component_type=ComponentTcpUdpDesiredStateComponentType.TCPUDP, ...)) and
+    that alternative's imports.
+  crozier: >-
+    The alternative the declared value satisfies
+    (desired_state=ComponentWebDesiredState(...)) with its own imports. Every
+    other argument and line is retained.
+  reason: >-
+    The declared example fails validation against the alternative the pair
+    constructs (its required componentType is missing) and validates against
+    the one crozier constructs, so the pair's call documents a request shape
+    the document's own example rules out.
+  evidence: docs/departures/evidence/example-contradicted-union-variant.md
+
 - id: fern-metadata-generator-config
   kind: provenance
   trigger: >-

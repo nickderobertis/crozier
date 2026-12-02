@@ -23,6 +23,7 @@ mod datetime_const;
 mod declared_examples;
 mod declared_values;
 mod enum_members;
+mod example_variant;
 mod rejected_examples;
 
 /// The catalog's source, as compiled into the binary.
@@ -2393,7 +2394,7 @@ pub struct Rule {
 }
 
 /// Every rule's id, in catalog order — the order the engine tries them in.
-pub const RULE_IDS: [&str; 68] = [
+pub const RULE_IDS: [&str; 69] = [
     "anyof-path-param-schema-example",
     "binary-body-example",
     "binary-form-part-example",
@@ -2421,6 +2422,7 @@ pub const RULE_IDS: [&str; 68] = [
     "empty-root-security-optional-credential",
     "escaped-discriminator-field-name",
     "escaped-field-alias-literal",
+    "example-contradicted-union-variant",
     "fern-metadata-generator-config",
     "flat-reference-link-target",
     "init-type-checking-import-order",
@@ -2471,6 +2473,10 @@ pub fn rule(id: &str) -> Option<Rule> {
     Some(match id {
         "const-member-over-unparseable-datetime" => Rule {
             region: Some(datetime_const::region),
+            ..none
+        },
+        "example-contradicted-union-variant" => Rule {
+            region: Some(example_variant::region),
             ..none
         },
         "anyof-path-param-schema-example" => Rule {
