@@ -33,6 +33,7 @@ mod optional_array_body;
 mod quoted_names;
 mod read_only;
 mod rejected_examples;
+mod sibling_bound;
 mod unlisted_variant;
 
 /// The catalog's source, as compiled into the binary.
@@ -2673,7 +2674,7 @@ pub struct Rule {
 }
 
 /// Every rule's id, in catalog order — the order the engine tries them in.
-pub const RULE_IDS: [&str; 83] = [
+pub const RULE_IDS: [&str; 84] = [
     "alias-quoted-forward-names",
     "anyof-path-param-schema-example",
     "binary-body-example",
@@ -2748,6 +2749,7 @@ pub const RULE_IDS: [&str; 83] = [
     "sdk-identity-header-prefix",
     "sdk-name-version-headers",
     "sdk-variable-docs-examples",
+    "sibling-bound-variant-value",
     "stream-reference-return-type",
     "text-response-optional-query-examples",
     "typeless-body-required-arguments",
@@ -3091,6 +3093,10 @@ pub fn rule(id: &str) -> Option<Rule> {
         },
         "repeated-query-body-example-keyword" => Rule {
             region: Some(repeated_query_body_example_keyword),
+            ..none
+        },
+        "sibling-bound-variant-value" => Rule {
+            line: Some(sibling_bound::line),
             ..none
         },
         "stream-reference-return-type" => Rule {

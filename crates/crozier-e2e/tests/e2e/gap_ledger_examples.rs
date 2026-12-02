@@ -881,3 +881,40 @@ fn a_discriminated_union_example_takes_the_first_variant_its_one_of_lists_once()
         "{reference}"
     );
 }
+
+#[test]
+fn a_typeless_restated_property_passes_a_value_its_sibling_declaration_accepts() {
+    // qredence-fleet-rlm's `SettingsPolicyPatchRequest`: a `oneOf` arm restates
+    // `scope` and `path` as `{not: {type: null}}` beside sibling declarations
+    // `anyOf [string pattern, null]`. Fern types the fields unknown and
+    // passes `{"key": "value"}`, which the declarations reject. crozier keeps
+    // the unknown type and passes the wire name where the pattern accepts it;
+    // `code`, whose pattern rejects its name, keeps the placeholder.
+    let paths = operation(
+        "/policy",
+        "updatePolicy",
+        "",
+        &raw_body("{$ref: '#/components/schemas/PolicyPatch'}"),
+    );
+    let spec = format!(
+        "{}paths:\n{paths}components:\n  schemas:\n    PolicyPatch:\n      type: object\n      additionalProperties: false\n      oneOf:\n        - properties: {{scope: {{not: {{type: 'null'}}}}, path: {{not: {{type: 'null'}}}}, code: {{not: {{type: 'null'}}}}}}\n          required: [scope, path, code]\n        - properties: {{profile: {{not: {{type: 'null'}}}}}}\n          required: [profile]\n      properties:\n        scope: {{anyOf: [{{type: string, minLength: 1, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{{0,127}}$'}}, {{type: 'null'}}]}}\n        path: {{anyOf: [{{type: string, pattern: '^[a-z][a-z0-9_.]*$'}}, {{type: 'null'}}]}}\n        code: {{anyOf: [{{type: string, pattern: '^[0-9]+$'}}, {{type: 'null'}}]}}\n        profile: {{anyOf: [{{type: string}}, {{type: 'null'}}]}}\n",
+        HEADER.replace("3.0.3", "3.1.0")
+    );
+    let (_dir, out) = generate_ok(&spec);
+    let reference = read(&out, "reference.md");
+    let args = call(&reference, "update_policy");
+    for expected in [
+        "scope=\"scope\",",
+        "path=\"path\",",
+        "code={\"key\": \"value\"},",
+    ] {
+        assert!(
+            args.contains(&expected.to_string()),
+            "{expected} in {reference}"
+        );
+    }
+    let client = read(&out, "src/acme/berths/client.py");
+    assert!(client.contains("scope=\"scope\","), "{client}");
+    let model = read(&out, "src/acme/types/policy_patch_code.py");
+    assert!(model.contains("    scope: typing.Any\n"), "{model}");
+}

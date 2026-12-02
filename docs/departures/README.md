@@ -213,7 +213,7 @@ when the two differ.
 
 | Kind | Entries | Meaning |
 | --- | --- | --- |
-| `fern-defect` | 62 | Fern's output is wrong under the defect rule; crozier writes the correct output. |
+| `fern-defect` | 63 | Fern's output is wrong under the defect rule; crozier writes the correct output. |
 | `branding` | 1 | crozier names itself where Fern names itself. |
 | `packaging` | 1 | crozier writes the packaged SDK's publishing details from its own settings. |
 | `provenance` | 1 | crozier writes a fixed record of how the SDK was generated. |
@@ -886,6 +886,15 @@ when the two differ.
 - **crozier writes:** Constructors pass the lifted field by keyword and method documentation follows the generated signature.
 - **Why:** Constructor examples fail to bind because their required field is missing; method examples pass an argument the generated method does not accept.
 - **Evidence:** [`docs/departures/evidence/sdk-variable-docs-examples.md`](../../docs/departures/evidence/sdk-variable-docs-examples.md)
+
+### `sibling-bound-variant-value`
+
+- **Kind:** `fern-defect`
+- **Trigger:** A worked example (README.md, reference.md, each client.py docstring) constructing an inline oneOf or anyOf alternative that restates, with no type, reference or example, a property the union's sibling properties declare as a scalar (qredence-fleet-rlm's SettingsPolicyPatchRequest restates scope and path as {not: {type: null}} beside scope: anyOf [string pattern, null]).
+- **Fern writes:** The free-form placeholder {"key": "value"} for the unknown-typed field, which the sibling declaration rejects.
+- **crozier writes:** The field stays typing.Any; its argument passes the wire name for a string declaration (scope="scope"), 1 for an integer, 1.1 for a number or True for a boolean, only where the declaration accepts that value (else the placeholder stays). Every other argument and line is retained.
+- **Why:** A request validator checks the body against the sibling declaration as well as the alternative, so the pair's object fails it and the server rejects the documented call; the scalar the declaration accepts does not.
+- **Evidence:** [`docs/departures/evidence/sibling-bound-variant-value.md`](../../docs/departures/evidence/sibling-bound-variant-value.md)
 
 ### `stream-reference-return-type`
 

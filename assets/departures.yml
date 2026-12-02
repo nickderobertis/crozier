@@ -1653,6 +1653,29 @@
     method examples pass an argument the generated method does not accept.
   evidence: docs/departures/evidence/sdk-variable-docs-examples.md
 
+- id: sibling-bound-variant-value
+  kind: fern-defect
+  trigger: >-
+    A worked example (README.md, reference.md, each client.py docstring)
+    constructing an inline oneOf or anyOf alternative that restates, with no
+    type, reference or example, a property the union's sibling properties
+    declare as a scalar (qredence-fleet-rlm's SettingsPolicyPatchRequest
+    restates scope and path as {not: {type: null}} beside scope: anyOf
+    [string pattern, null]).
+  fern: >-
+    The free-form placeholder {"key": "value"} for the unknown-typed field,
+    which the sibling declaration rejects.
+  crozier: >-
+    The field stays typing.Any; its argument passes the wire name for a string
+    declaration (scope="scope"), 1 for an integer, 1.1 for a number or True
+    for a boolean, only where the declaration accepts that value (else the
+    placeholder stays). Every other argument and line is retained.
+  reason: >-
+    A request validator checks the body against the sibling declaration as
+    well as the alternative, so the pair's object fails it and the server
+    rejects the documented call; the scalar the declaration accepts does not.
+  evidence: docs/departures/evidence/sibling-bound-variant-value.md
+
 - id: stream-reference-return-type
   kind: fern-defect
   trigger: >-

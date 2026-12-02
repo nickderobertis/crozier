@@ -14236,6 +14236,8 @@ tests/fixtures/qredence-fleet-rlm/expected	reference.md	784	schema-rejected-name
 tests/fixtures/qredence-fleet-rlm/expected	reference.md	841	schema-rejected-name-example
 tests/fixtures/qredence-fleet-rlm/expected	reference.md	954	schema-rejected-name-example
 tests/fixtures/qredence-fleet-rlm/expected	reference.md	1026	schema-rejected-name-example
+tests/fixtures/qredence-fleet-rlm/expected	reference.md	1132	sibling-bound-variant-value
+tests/fixtures/qredence-fleet-rlm/expected	reference.md	1133	sibling-bound-variant-value
 tests/fixtures/qredence-fleet-rlm/expected	src/fern/artifacts/client.py	50	schema-rejected-name-example
 tests/fixtures/qredence-fleet-rlm/expected	src/fern/artifacts/client.py	77	schema-rejected-name-example
 tests/fixtures/qredence-fleet-rlm/expected	src/fern/artifacts/client.py	128	schema-rejected-name-example
@@ -14259,6 +14261,10 @@ tests/fixtures/qredence-fleet-rlm/expected	src/fern/sessions/client.py	324	schem
 tests/fixtures/qredence-fleet-rlm/expected	src/fern/sessions/client.py	462	schema-rejected-name-example
 tests/fixtures/qredence-fleet-rlm/expected	src/fern/sessions/client.py	521	schema-rejected-name-example
 tests/fixtures/qredence-fleet-rlm/expected	src/fern/sessions/client.py	561	schema-rejected-name-example
+tests/fixtures/qredence-fleet-rlm/expected	src/fern/settings/client.py	79	sibling-bound-variant-value
+tests/fixtures/qredence-fleet-rlm/expected	src/fern/settings/client.py	80	sibling-bound-variant-value
+tests/fixtures/qredence-fleet-rlm/expected	src/fern/settings/client.py	168	sibling-bound-variant-value
+tests/fixtures/qredence-fleet-rlm/expected	src/fern/settings/client.py	169	sibling-bound-variant-value
 tests/fixtures/qredence-fleet-rlm/expected	src/fern/skills/client.py	77	schema-rejected-name-example
 tests/fixtures/qredence-fleet-rlm/expected	src/fern/skills/client.py	165	schema-rejected-name-example
 tests/fixtures/qredence-fleet-rlm/expected	src/fern/traces/client.py	67	schema-rejected-name-example

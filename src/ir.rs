@@ -16928,6 +16928,8 @@ impl Builder<'_> {
                         self.field_type_ref(name, prop, prop_schema);
                     }
                 }
+                let bound = sibling_bound_variants(schema, variants);
+                let variants = bound.as_deref().unwrap_or(variants);
                 let members: Vec<TypeRef> = variants
                     .iter()
                     .enumerate()
@@ -18511,7 +18513,8 @@ impl Builder<'_> {
                         .flatten(),
                 ),
                 doc_tail_blank_lines: doc_tail_blank_lines(prop_schema),
-                example: first_union_member_example(prop_schema)
+                example: sibling_bound_placeholder(prop, prop_schema)
+                    .or_else(|| first_union_member_example(prop_schema))
                     .or_else(|| resolved_schema_example_literal(prop_schema, Some(self.schemas)))
                     .or_else(|| {
                         prop_schema
@@ -18551,7 +18554,8 @@ impl Builder<'_> {
                 inherited_from_flattened_parent: false,
                 flattened_example_order: None,
                 union_member_example: first_union_member_example(prop_schema).is_some(),
-                parent_declared_example: parent_declared_example(prop_schema),
+                parent_declared_example: parent_declared_example(prop_schema)
+                    || sibling_bound_placeholder(prop, prop_schema).is_some(),
                 min_length: string_lengths(prop_schema).0,
                 max_length: string_lengths(prop_schema).1,
             });
@@ -24855,6 +24859,94 @@ fn merge_restated_parent_properties(
         schema.all_of = Some(merged);
         schema
     })
+}
+
+/// `variants` with each typeless property an inline object alternative
+/// restates bound, for its worked value only, by the declaration the union's
+/// sibling `properties` give it; `None` when no alternative restates one.
+/// The alternative's model keeps the field unknown, as the certified pair
+/// types it, but a request validator checks the body against both, so
+/// qredence-fleet-rlm's `SettingsPolicyPatchRequest` (`scope: {not: {type:
+/// null}}` in its first `oneOf` arm, `scope: anyOf [string pattern, null]`
+/// beside it) rejects the pair's `scope={"key": "value"}`. The declaration
+/// rides on `discarded_all_of`, which only the example constraints read.
+fn sibling_bound_variants(schema: &Schema, variants: &[Schema]) -> Option<Vec<Schema>> {
+    if schema.properties.is_empty() {
+        return None;
+    }
+    let mut changed = false;
+    let bound = variants
+        .iter()
+        .map(|variant| {
+            let mut variant = variant.clone();
+            if variant.reference.is_some() {
+                return variant;
+            }
+            for (key, restated) in variant.properties.iter_mut() {
+                let Some(declared) = schema.properties.get(key) else {
+                    continue;
+                };
+                if restated.reference.is_none()
+                    && restated.ty.is_none()
+                    && restated.discarded_all_of.is_none()
+                    && is_unknown(restated)
+                    && !is_unknown(declared)
+                {
+                    restated.discarded_all_of = Some(vec![declared.clone()]);
+                    changed = true;
+                }
+            }
+            variant
+        })
+        .collect();
+    changed.then_some(bound)
+}
+
+/// The value a typeless restated property `wire` passes where
+/// [`sibling_bound_variants`] bound it to a scalar sibling declaration: the
+/// wire name for a string (as the pair names a string field), `1` for an
+/// integer, `1.1` for a number and `true` for a boolean, as JSON, where the
+/// declaration's own keywords accept it. `None` for any other property, or a
+/// value the declaration rejects.
+fn sibling_bound_placeholder(wire: &str, property: &Schema) -> Option<String> {
+    if property.example.is_some() || !property.examples.is_empty() || !is_unknown(property) {
+        return None;
+    }
+    let declared = property.discarded_all_of.as_deref()?;
+    let [declared] = declared else {
+        return None;
+    };
+    let scalar = |schema: &Schema| {
+        schema
+            .ty
+            .as_ref()
+            .and_then(TypeField::primary)
+            .map(str::to_owned)
+    };
+    let kind = scalar(declared).filter(|kind| kind != "null").or_else(|| {
+        declared
+            .any_of
+            .iter()
+            .chain(&declared.one_of)
+            .flatten()
+            .filter(|member| member.reference.is_none())
+            .filter_map(scalar)
+            .find(|kind| kind != "null")
+    })?;
+    let value = match kind.as_str() {
+        "string" => serde_json::Value::from(wire),
+        "integer" => serde_json::Value::from(1),
+        "number" => serde_json::Value::from(1.1),
+        "boolean" => serde_json::Value::from(true),
+        _ => return None,
+    };
+    // Only a value the declaration accepts: one it rejects stays the pair's
+    // placeholder rather than another rejected value.
+    let accepted = crate::example_values::ValueConstraints::of(declared, &IndexMap::new())
+        .is_none_or(|constraints| {
+            constraints.verdict(&value) == crate::example_values::Verdict::Accepted
+        });
+    accepted.then(|| value.to_string())
 }
 
 /// Whether `property` is a typeless restatement carrying the scalar example
