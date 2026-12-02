@@ -9676,6 +9676,17 @@ impl<'a> ExampleCtx<'a> {
                     if enum_item && value.is_string() {
                         return Some(self.value(inner, Slot::Plain));
                     }
+                    // A scalar is no item of a list of objects: yeti's
+                    // `context` (`items: {type: object}`) is exampled `["{}",
+                    // "{}"]`, and the certified pair passes its object
+                    // placeholder for each item, which the schema accepts.
+                    let object_item = match inner.as_ref() {
+                        TypeRef::Optional(item) => matches!(item.as_ref(), TypeRef::Dict(..)),
+                        item => matches!(item, TypeRef::Dict(..)),
+                    };
+                    if object_item && !(value.is_object() || value.is_array()) {
+                        return Some(self.value(inner, Slot::Plain));
+                    }
                     Some(example_from_json_as(value, !self.documentation))
                 })
                 .collect();

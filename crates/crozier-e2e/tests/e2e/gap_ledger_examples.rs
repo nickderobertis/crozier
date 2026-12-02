@@ -326,3 +326,52 @@ fn a_required_object_query_parameter_passes_a_field() {
     );
     assert!(client.contains("json: Feedback,"), "{client}");
 }
+
+#[test]
+fn a_string_item_of_an_object_list_and_a_nullable_unknown_take_the_pair_s_values() {
+    // yeti's `context` is a list of objects its body example fills with the
+    // strings `"{}"`; the pair passes its object placeholder for each item.
+    // PowerContext's commit requires `expected: {nullable: true}`: the pair
+    // keeps the importer's example, passing `None` (valid: null is allowed)
+    // and each nested string its name, where the IR fallback would leave the
+    // required key out.
+    let paths = [
+        operation(
+            "/notes",
+            "addNote",
+            "",
+            &raw_body("{type: object, required: [context], properties: {context: {type: array, items: {type: object}}}, example: {context: ['{}', '{}']}}"),
+        ),
+        operation(
+            "/commits",
+            "commitCheckpoint",
+            "",
+            &raw_body("{$ref: '#/components/schemas/Commit'}"),
+        ),
+    ]
+    .concat();
+    let spec = format!(
+        "{HEADER}paths:\n{paths}components:\n  schemas:\n    Commit:\n      type: object\n      additionalProperties: false\n      required: [binding, expected]\n      properties:\n        binding: {{$ref: '#/components/schemas/Binding'}}\n        expected: {{nullable: true}}\n    Binding:\n      type: object\n      additionalProperties: false\n      required: [scope_id]\n      properties:\n        scope_id: {{type: string, minLength: 1, pattern: '.*\\S.*'}}\n"
+    );
+    let (_dir, out) = generate_ok(&spec);
+    let reference = read(&out, "reference.md");
+    let note = call(&reference, "add_note");
+    assert!(!reference.contains("\"{}\""), "{reference}");
+    assert!(
+        note.iter()
+            .filter(|line| *line == "\"key\": \"value\"")
+            .count()
+            == 2,
+        "{reference}"
+    );
+    assert_eq!(
+        call(&reference, "commit_checkpoint"),
+        [
+            "binding=Binding(",
+            "scope_id=\"scope_id\",",
+            "),",
+            "expected=None,"
+        ],
+        "{reference}"
+    );
+}
