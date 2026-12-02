@@ -19,9 +19,12 @@ use std::sync::OnceLock;
 
 use serde::Deserialize;
 
+mod client_package;
+mod cyclic_aliases;
 mod declared_examples;
 mod declared_values;
 mod enum_members;
+mod quoted_names;
 mod rejected_examples;
 
 /// The catalog's source, as compiled into the binary.
@@ -320,6 +323,8 @@ pub struct Context {
     empty_namespace: OnceLock<EmptyNamespace>,
     crozier_paths: OnceLock<BTreeSet<String>>,
     client_modules: OnceLock<ClientModules>,
+    client_packages: OnceLock<Vec<client_package::MovedPackage>>,
+    reference_python: OnceLock<BTreeMap<String, String>>,
 }
 
 /// One of the two trees a file pair belongs to.
@@ -415,6 +420,38 @@ impl Context {
                 reference: client_modules(reference.iter().copied()),
                 crozier: client_modules(crozier.iter().copied()),
             }),
+            client_packages: OnceLock::from(client_package::moved_packages(
+                &reference
+                    .iter()
+                    .map(|(path, _)| (*path).to_string())
+                    .collect(),
+                &crozier
+                    .iter()
+                    .map(|(path, _)| (*path).to_string())
+                    .collect(),
+            )),
+            reference_python: OnceLock::from(
+                reference
+                    .iter()
+                    .filter(|(path, _)| path.ends_with(".py"))
+                    .map(|(path, text)| ((*path).to_string(), (*text).to_string()))
+                    .collect::<BTreeMap<String, String>>(),
+            ),
+        }
+    }
+
+    /// The reference's module at `rel`, its comments stripped: read from the
+    /// reference root, or from the sources the context was given.
+    fn reference_module(&self, rel: &str) -> Option<String> {
+        match self.roots.as_ref() {
+            Some((reference, _)) => std::fs::read_to_string(reference.join(rel))
+                .ok()
+                .map(|text| crate::strip_python_comments(&text)),
+            None => self
+                .reference_python
+                .get()?
+                .get(rel)
+                .map(|text| crate::strip_python_comments(text)),
         }
     }
 
@@ -443,6 +480,24 @@ impl Context {
                 reference: read(reference),
                 crozier: read(crozier),
             }
+        })
+    }
+
+    /// The client packages crozier writes under an escaped directory where
+    /// Fern's shadows a module (`client-package-module-shadow`), read from the
+    /// roots on first use.
+    fn client_packages(&self) -> &[client_package::MovedPackage] {
+        self.client_packages.get_or_init(|| {
+            let Some((reference, crozier)) = self.roots.as_ref() else {
+                return Vec::new();
+            };
+            let files = |root: &std::path::Path| -> BTreeSet<String> {
+                crate::parity::walk_files(root)
+                    .unwrap_or_default()
+                    .into_iter()
+                    .collect()
+            };
+            client_package::moved_packages(&files(reference), &files(crozier))
         })
     }
 
@@ -2280,18 +2335,21 @@ pub struct Rule {
 }
 
 /// Every rule's id, in catalog order — the order the engine tries them in.
-pub const RULE_IDS: [&str; 67] = [
+pub const RULE_IDS: [&str; 70] = [
+    "alias-quoted-forward-names",
     "anyof-path-param-schema-example",
     "binary-body-example",
     "binary-form-part-example",
     "binary-json-body-example",
     "body-query-parameter-value",
     "bracket-query-parameter-call-keyword",
+    "client-package-module-shadow",
     "closed-empty-object-example",
     "collapsed-anyof-property-description",
     "colliding-component-own-class",
     "colliding-enum-member-names",
     "constant-header-docs-arguments",
+    "cyclic-alias-forward-ref",
     "dangling-mapping-variant-fields",
     "date-header-constructor-example",
     "declared-example-over-placeholder",
@@ -2358,6 +2416,11 @@ pub fn rule(id: &str) -> Option<Rule> {
         "anyof-path-param-schema-example" => Rule {
             region: Some(declared_examples::region),
             line: Some(declared_request_string_example),
+            ..none
+        },
+        "client-package-module-shadow" => Rule {
+            region: Some(client_package::client_package_module_shadow),
+            file: Some(client_package::client_package_module_shadow_file),
             ..none
         },
         "dangling-mapping-variant-fields" => Rule {
@@ -2454,6 +2517,14 @@ pub fn rule(id: &str) -> Option<Rule> {
         "closed-empty-object-example" => Rule {
             region: Some(closed_empty_object_example_region),
             line: Some(closed_empty_object_example_line),
+            ..none
+        },
+        "alias-quoted-forward-names" => Rule {
+            region: Some(quoted_names::alias_quoted_forward_names),
+            ..none
+        },
+        "cyclic-alias-forward-ref" => Rule {
+            region: Some(cyclic_aliases::cyclic_alias_forward_ref),
             ..none
         },
         "colliding-enum-member-names" => Rule {

@@ -22,7 +22,7 @@ class {{ class_name }}:
     @property
     def {{ c.attr }}(self):
         if self._{{ c.attr }} is None:
-            from .{{ c.attr }}.client import {{ c.cls }}
+            from .{{ c.package }}.client import {{ c.cls }}
 
             self._{{ c.attr }} = {{ c.cls }}(client_wrapper=self._client_wrapper)
         return self._{{ c.attr }}

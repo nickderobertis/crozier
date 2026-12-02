@@ -213,13 +213,22 @@ when the two differ.
 
 | Kind | Entries | Meaning |
 | --- | --- | --- |
-| `fern-defect` | 52 | Fern's output is wrong under the defect rule; crozier writes the correct output. |
+| `fern-defect` | 56 | Fern's output is wrong under the defect rule; crozier writes the correct output. |
 | `branding` | 1 | crozier names itself where Fern names itself. |
 | `packaging` | 1 | crozier writes the packaged SDK's publishing details from its own settings. |
 | `provenance` | 1 | crozier writes a fixed record of how the SDK was generated. |
 | `ordering` | 1 | crozier writes statements whose order has no effect in its own deterministic order. |
 | `richer-documentation` | 4 | Both outputs are valid; crozier's documents more of what the specification declares. |
 | `usefulness` | 6 | Both outputs are valid; crozier's behaves more usefully for the specification as written. |
+
+### `alias-quoted-forward-names`
+
+- **Kind:** `fern-defect`
+- **Trigger:** A model or union wrapper whose field names, through other aliases, an alias that writes a name of its cycle as a string (cradl's `DocumentGroundTruthItem` reaching `GroundTruthList = typing.Union[typing.List["GroundTruthListZeroItem"], …]`, helixdb's `QueryRequest_Read` reaching the self-recursive `QueryParameterValue`): the trailer of the model's module.
+- **Fern writes:** The model's `update_forward_refs` call without those names (`update_forward_refs(DocumentGroundTruthItem)`), and no import of them.
+- **crozier writes:** Each such name imported at the bottom of the module (`from .ground_truth_list_zero_item import GroundTruthListZeroItem`) and passed to the call (`GroundTruthListZeroItem=GroundTruthListZeroItem`). Every other import, keyword and line is Fern's.
+- **Why:** Pydantic resolves the alias's strings in the namespace of the model whose field names the alias, where Fern defines none of them, so the model is never fully defined: under Pydantic 2.14, `parse_obj_as(Documents, …)` and `QueryRequest_Read.model_validate(…)` raise PydanticUserError, a runtime failure of the generated models under the defect rule. A run of the pair's tree fails identically.
+- **Evidence:** [`docs/departures/evidence/alias-quoted-forward-names.md`](../../docs/departures/evidence/alias-quoted-forward-names.md)
 
 ### `anyof-path-param-schema-example`
 
@@ -275,6 +284,15 @@ when the two differ.
 - **Why:** Binding the documented call to the actual certified methods raises TypeError for an unexpected keyword argument, and the parameter list names an argument no method declares. The corrected keyword binds and sends the values under the [] wire name, and every listed name is a parameter of the method it documents.
 - **Evidence:** [`docs/departures/evidence/bracket-query-parameter-call-keyword.md`](../../docs/departures/evidence/bracket-query-parameter-call-keyword.md)
 
+### `client-package-module-shadow`
+
+- **Kind:** `fern-defect`
+- **Trigger:** A client package named `client` (rapidata-identity's `client` tag) in a directory that also holds the `client.py` module: the package's files, the parent's `__init__.py` and `client.py`, and the reference.md links into the package.
+- **Fern writes:** The package at `client/` beside `client.py`, imported as `.client` (`from .client.client import ClientClient`, `"client": ".client"`), the root client and the package's re-exported types from one `from .client import AsyncFernApi, FernApi, GetClientsRequestLogic, …`, and reference.md linking `src/fern/client/client.py`.
+- **crozier writes:** The package's directory escaped as `client_/`, its files otherwise Fern's; every import of it and every link into it names `client_`, and the parent's one statement is two, `from .client import AsyncFernApi, FernApi` and `from .client_ import GetClientsRequestLogic, …`, the same names. The client attribute (`client.client`), the class names and every other byte are Fern's.
+- **Why:** A package and a module of one name in one directory resolve to the package, so the pair's `from .client import AsyncFernApi, FernApi` reads the `client/` package, which defines neither: `from fern import FernApi` raises ImportError, the generated package's own entry point cannot be imported, a defect under the defect rule. A run of the pair's tree fails identically.
+- **Evidence:** [`docs/departures/evidence/client-package-module-shadow.md`](../../docs/departures/evidence/client-package-module-shadow.md)
+
 ### `closed-empty-object-example`
 
 - **Kind:** `fern-defect`
@@ -302,6 +320,15 @@ when the two differ.
 - **Why:** Fern's model for the earlier component is another component's: a request built from its documented fields sends the wrong shape, and a response of its declared shape fails the merged model's validation, a runtime failure under the defect rule. Manager rulings a1 and a3 (#944) keep the surviving class Fern's and give every other colliding component its own.
 - **Evidence:** [`docs/departures/evidence/colliding-component-own-class.md`](../../docs/departures/evidence/colliding-component-own-class.md)
 
+### `colliding-enum-member-names`
+
+- **Kind:** `fern-defect`
+- **Trigger:** A string enum (python-enums mode) two of whose wire values derive one Python member name (NPQ's `SortingOptions`: `created_at` and `-created_at` are both CREATED_AT): the enum's module in types/.
+- **Fern writes:** The name declared once per value (`CREATED_AT = "created_at"`, then `CREATED_AT = "-created_at"`), and `visit` branching on each with the one shared callback.
+- **crozier writes:** Each later member of a taken name is that name followed by the first of `_1`, `_2`, … no earlier member holds (`CREATED_AT_1 = "-created_at"`), and `visit` takes a callback of its own for it (`created_at_1`). Every other member, value and line is Fern's.
+- **Why:** Python's `Enum` refuses a class declaring one member name twice (`TypeError: 'CREATED_AT' already defined`), so the pair's package raises on import of its own entry point: an unimportable generated package, a defect under the defect rule. A run of the pair's tree fails identically.
+- **Evidence:** [`docs/departures/evidence/colliding-enum-member-names.md`](../../docs/departures/evidence/colliding-enum-member-names.md)
+
 ### `constant-header-docs-arguments`
 
 - **Kind:** `fern-defect`
@@ -310,6 +337,15 @@ when the two differ.
 - **crozier writes:** The method's parameter list without it.
 - **Why:** The docs contradict the generated code: `reference.md` documents an argument the method does not have, and passing it as documented raises `TypeError` for an unexpected keyword argument.
 - **Evidence:** [`docs/departures/evidence/constant-header-docs-arguments.md`](../../docs/departures/evidence/constant-header-docs-arguments.md)
+
+### `cyclic-alias-forward-ref`
+
+- **Kind:** `fern-defect`
+- **Trigger:** A model or union whose forward references name a type alias of its own import cycle, the alias's module importing the model's at its top (apideck accounting's `ProfitAndLossRecords`, nussknacker's `MapTypingResult`, ere-ps-app's `XhtmlNodeList`, hasura's `RemoteFields`, komga's `SearchOperatorIsFalse`, mockserver's `SchemaArray`): the trailer of the model's module.
+- **Fern writes:** The alias imported at the bottom of the model's module (`from .map_typing_result import MapTypingResult`) and passed by name (`update_forward_refs(Dict, MapTypingResult=MapTypingResult, …)`).
+- **crozier writes:** That one import left out and the keyword passing the alias's own definition, as its module writes it (`MapTypingResult=typing.Dict[str, TypingResult]`). Every other import, keyword and line is Fern's.
+- **Why:** Importing the alias first runs its module, which imports the model's module, whose bottom import asks the still half-initialised alias module for the alias: `from fern.types import MapTypingResult` raises ImportError (a circular import), so a public name of the generated package cannot be imported, a defect under the defect rule. A run of the pair's tree fails identically.
+- **Evidence:** [`docs/departures/evidence/cyclic-alias-forward-ref.md`](../../docs/departures/evidence/cyclic-alias-forward-ref.md)
 
 ### `dangling-mapping-variant-fields`
 
@@ -332,8 +368,8 @@ when the two differ.
 ### `declared-example-over-placeholder`
 
 - **Kind:** `usefulness`
-- **Trigger:** A worked example (README.md, reference.md, each client.py docstring) passing a multipart form part, a multipart object part's property or a header parameter that declares an example, a parameter's falsy example (its own or its examples map's), a query parameter declaring one on an operation whose success body is not JSON, a path parameter declaring one beside a path parameter whose schema is empty, a oneOf or anyOf property's own example, a list item of an enum whose schema declares an example member, or the request body example of an operation whose success body is not JSON.
-- **Fern writes:** Its own placeholder: the argument's wire name (label="label", survey_ref="X-Survey-Ref"), 1 for an integer, or the enum's first member (AlertKind.ALL).
+- **Trigger:** A worked example (README.md, reference.md, each client.py docstring) passing a multipart form part, a multipart object part's property or a header parameter that declares an example, a parameter's falsy example (its own or its examples map's), a query parameter declaring one on an operation whose success body is not JSON, a path parameter declaring one beside a path parameter whose schema is empty, a oneOf or anyOf property's own example, a list item of an enum whose schema declares an example member, a free-form object property's declared OpenAPI 3.1 examples[0], or the request body example of an operation whose success body is not JSON.
+- **Fern writes:** Its own placeholder: the argument's wire name (label="label", survey_ref="X-Survey-Ref"), 1 for an integer, the enum's first member (AlertKind.ALL), or {"key": "value"} for a free-form object.
 - **crozier writes:** The value the specification declares for the argument (label="", depth_metres=0, title="Lizard Point", AlertKind.BEACON_LIT), or for the body (request=[StoreLine(item_id=…, crates=4)] where Fern writes [StoreLine(), StoreLine()]), including an optional argument Fern leaves out. A declared scalar its own schema rejects is not kept: Fern's placeholder stands where the schema accepts it, else `schema-rejected-declared-example` repairs it. Every other argument and line is retained.
 - **Why:** Design-review ruling 2 (falsy-property-example, 2026-11-01) keeps the value the API's author declared where the certified pair discards it for a synthesized placeholder, and its principle extends to the enum example member (example-enum-member) and to the kept example-value-source sub-rules; synthesized placeholders never count as more useful.
 - **Evidence:** [`docs/departures/evidence/declared-example-over-placeholder.md`](../../docs/departures/evidence/declared-example-over-placeholder.md)
