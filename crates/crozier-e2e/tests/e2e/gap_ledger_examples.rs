@@ -781,3 +781,32 @@ fn an_empty_tuple_beneath_tuple_alternatives_takes_the_first_s_items() {
     let client = read(&out, "src/acme/berths/client.py");
     assert!(client.contains("bbox=[[1.1, 1.1, 1.1, 1.1]],"), "{client}");
 }
+
+#[test]
+fn a_uuid_string_beside_a_discriminated_union_of_objects_is_written_a_uuid() {
+    // vocode's `AgentParams.voice`: `anyOf` a `format: uuid` string and a
+    // discriminated `oneOf` of voice configs. Fern writes the name
+    // placeholder `voice="voice"`, which neither branch accepts; crozier
+    // writes the string branch's UUID.
+    let paths = operation(
+        "/agents",
+        "createAgent",
+        "",
+        &raw_body("{type: object, required: [voice], properties: {voice: {anyOf: [{type: string, format: uuid}, {oneOf: [{$ref: '#/components/schemas/Azure'}, {$ref: '#/components/schemas/Eleven'}], discriminator: {propertyName: type, mapping: {voice_azure: '#/components/schemas/Azure', voice_eleven: '#/components/schemas/Eleven'}}}]}}}"),
+    );
+    let spec = format!(
+        "{HEADER}paths:\n{paths}components:\n  schemas:\n    Azure:\n      type: object\n      required: [type]\n      properties: {{type: {{type: string, enum: [voice_azure]}}, rate: {{type: integer}}}}\n    Eleven:\n      type: object\n      required: [type]\n      properties: {{type: {{type: string, enum: [voice_eleven]}}, voice_id: {{type: string}}}}\n"
+    );
+    let (_dir, out) = generate_ok(&spec);
+    let reference = read(&out, "reference.md");
+    let voice = call(&reference, "create_agent");
+    assert_eq!(voice.len(), 1, "{reference}");
+    let value = voice[0]
+        .strip_prefix("voice=\"")
+        .and_then(|rest| rest.strip_suffix("\","))
+        .unwrap_or_else(|| panic!("{reference}"));
+    assert!(
+        value.len() == 36 && value.chars().filter(|c| *c == '-').count() == 4,
+        "{reference}"
+    );
+}

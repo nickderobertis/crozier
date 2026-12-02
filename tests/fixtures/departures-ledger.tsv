@@ -22426,6 +22426,7 @@ tests/fixtures/vocode-core/expected	reference.md	970	schema-rejected-name-exampl
 tests/fixtures/vocode-core/expected	reference.md	1173	schema-rejected-name-example
 tests/fixtures/vocode-core/expected	reference.md	1242	schema-rejected-name-example
 tests/fixtures/vocode-core/expected	reference.md	1382	schema-rejected-name-example
+tests/fixtures/vocode-core/expected	reference.md	1383	schema-rejected-name-example
 tests/fixtures/vocode-core/expected	reference.md	1442	schema-rejected-name-example
 tests/fixtures/vocode-core/expected	reference.md	1510	schema-rejected-name-example
 tests/fixtures/vocode-core/expected	reference.md	1711	schema-rejected-name-example
@@ -22453,9 +22454,11 @@ tests/fixtures/vocode-core/expected	src/fern/actions/client.py	218	schema-reject
 tests/fixtures/vocode-core/expected	src/fern/actions/client.py	354	schema-rejected-name-example
 tests/fixtures/vocode-core/expected	src/fern/agents/client.py	86	schema-rejected-name-example
 tests/fixtures/vocode-core/expected	src/fern/agents/client.py	227	schema-rejected-name-example
+tests/fixtures/vocode-core/expected	src/fern/agents/client.py	228	schema-rejected-name-example
 tests/fixtures/vocode-core/expected	src/fern/agents/client.py	352	schema-rejected-name-example
 tests/fixtures/vocode-core/expected	src/fern/agents/client.py	426	schema-rejected-name-example
 tests/fixtures/vocode-core/expected	src/fern/agents/client.py	583	schema-rejected-name-example
+tests/fixtures/vocode-core/expected	src/fern/agents/client.py	584	schema-rejected-name-example
 tests/fixtures/vocode-core/expected	src/fern/agents/client.py	716	schema-rejected-name-example
 tests/fixtures/vocode-core/expected	src/fern/calls/client.py	96	schema-rejected-name-example
 tests/fixtures/vocode-core/expected	src/fern/calls/client.py	124	schema-rejected-name-example
@@ -22499,6 +22502,7 @@ tests/fixtures/vocode-core/expected-literals	reference.md	970	schema-rejected-na
 tests/fixtures/vocode-core/expected-literals	reference.md	1173	schema-rejected-name-example
 tests/fixtures/vocode-core/expected-literals	reference.md	1242	schema-rejected-name-example
 tests/fixtures/vocode-core/expected-literals	reference.md	1382	schema-rejected-name-example
+tests/fixtures/vocode-core/expected-literals	reference.md	1383	schema-rejected-name-example
 tests/fixtures/vocode-core/expected-literals	reference.md	1442	schema-rejected-name-example
 tests/fixtures/vocode-core/expected-literals	reference.md	1510	schema-rejected-name-example
 tests/fixtures/vocode-core/expected-literals	reference.md	1711	schema-rejected-name-example

@@ -33,7 +33,9 @@ A value is rejected when it fails one of these:
   (an http, https or ftp URL), `byte` (base64), `duration` (ISO 8601),
   `ipv4`, `ipv6` or `hostname`, and the `int32` and `int64` ranges;
 - a scalar's `oneOf` or `anyOf`, where every alternative is decidable here (no
-  nested composition, no not or if keyword, every reference resolving) and
+  nested composition but one of objects alone, which admits no scalar —
+  vocode's uuid voice beside a discriminated union of voice configs — no not
+  or if keyword, every reference resolving) and
   one of them admits the value's JSON type: the value must satisfy exactly
   one alternative's (`oneOf`) or at least one's (`anyOf`) type and keywords
   above. Its constraint column holds the keyword, an equals sign and the

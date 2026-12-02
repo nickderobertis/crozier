@@ -1056,6 +1056,26 @@ pub fn object_keys(text: &str) -> Option<Vec<String>> {
     Some(keys)
 }
 
+/// Whether `schema` is a `oneOf` or `anyOf` every member of which is, through
+/// `$ref`s into `schemas`, an object: `type: object`, or untyped and
+/// declaring properties or an `allOf`.
+fn composes_only_objects(schema: &Schema, schemas: &IndexMap<String, Schema>) -> bool {
+    let Some(members) = schema.one_of.as_ref().or(schema.any_of.as_ref()) else {
+        return false;
+    };
+    !members.is_empty()
+        && schema
+            .ty
+            .as_ref()
+            .is_none_or(|ty| ty.primary() == Some("object"))
+        && members.iter().all(|member| {
+            resolved_schema(member, schemas).is_some_and(|member| match &member.ty {
+                Some(ty) => ty.primary() == Some("object"),
+                None => member.properties.declared() || member.all_of.is_some(),
+            })
+        })
+}
+
 impl Alternatives {
     /// The alternatives `schema` composes, where every member is decidable.
     fn of(schema: &Schema, schemas: &IndexMap<String, Schema>, depth: usize) -> Option<Self> {
@@ -1084,6 +1104,15 @@ impl Alternatives {
                     member = reference
                         .strip_prefix("#/components/schemas/")
                         .and_then(|key| schemas.get(key))?;
+                }
+                // A member composing only objects (vocode's `voice`, a uuid
+                // string beside a discriminated `oneOf` of voice configs)
+                // admits no scalar, which is all this composition reads.
+                if member.reference.is_none() && composes_only_objects(member, schemas) {
+                    return Some((
+                        Some(vec!["object".to_string()]),
+                        ValueConstraints::default(),
+                    ));
                 }
                 if member.reference.is_some()
                     || member.one_of.is_some()
