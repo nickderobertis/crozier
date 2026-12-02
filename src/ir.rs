@@ -6469,7 +6469,14 @@ fn requires_unexampled_unknown(doc: &OpenApi, schema: &Schema, depth: usize) -> 
             .as_deref()
             .and_then(|reference| resolve_ref(doc, reference))
             .unwrap_or(property);
-        is_unknown(target) && schema_example(target).is_none()
+        // A nullable unknown is exampled `null`, which the object takes:
+        // PowerContext's `commit_connector_checkpoint` requires `expected:
+        // {nullable: true}`, and the certified pair passes `expected=None` with
+        // the importer's example.
+        is_unknown(target)
+            && schema_example(target).is_none()
+            && target.nullable != Some(true)
+            && property.nullable != Some(true)
             || !target.properties.is_empty()
                 && requires_unexampled_unknown(doc, property, depth + 1)
     })

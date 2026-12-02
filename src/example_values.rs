@@ -108,14 +108,30 @@ impl BodyDemands {
             {
                 demands.arms.clone_from(&part.sibling_required_alternatives);
             }
+            // A discriminated union is a union type whose members the call
+            // constructs, not alternatives it fills; and a `oneOf` two of whose
+            // members require the same names admits no body at all when both
+            // require nothing else (the certified pair's measurement
+            // `inherited-discriminator-tags` adds a pet as `{}` to `Cat` and
+            // `Dog`, which each require only `species`), so neither demands.
             let alternatives = part.one_of.as_ref().or(part.any_of.as_ref());
-            if demands.arms.is_empty() {
+            if demands.arms.is_empty() && part.discriminator.is_none() {
                 if let Some(members) = alternatives.filter(|members| !members.is_empty()) {
                     let arms: Vec<Vec<String>> = members
                         .iter()
                         .map(|member| resolve(member, schemas).required.iter().cloned().collect())
                         .collect();
-                    if arms.iter().all(|arm| !arm.is_empty()) {
+                    let distinct = part.one_of.is_none()
+                        || arms.iter().enumerate().all(|(index, arm)| {
+                            arms[index + 1..].iter().all(|other| {
+                                let mut left = arm.clone();
+                                let mut right = other.clone();
+                                left.sort();
+                                right.sort();
+                                left != right
+                            })
+                        });
+                    if distinct && arms.iter().all(|arm| !arm.is_empty()) {
                         demands.arms = arms;
                     }
                 }
@@ -139,9 +155,24 @@ impl BodyDemands {
     /// also pass: the first alternative's, every one of whose names is
     /// declared, where `shown` satisfies none; then the first others until
     /// `minProperties` is met; then the first one where a required form would
-    /// otherwise be empty.
+    /// otherwise be empty. Each choice takes the `plain` names first — those
+    /// whose value names no generated type — so the call reads the same under
+    /// every enum setting: Fern's file holding it is one file under both, and
+    /// so is the ledger that accounts for crozier's (`RunsCancel` takes
+    /// `thread_id` and `run_ids` over the enum `status`).
     #[must_use]
-    pub fn extra<'a>(&self, all: &[&'a str], shown: &[&str]) -> Vec<&'a str> {
+    pub fn extra<'a>(
+        &self,
+        all: &[&'a str],
+        shown: &[&str],
+        plain: &dyn Fn(&str) -> bool,
+    ) -> Vec<&'a str> {
+        let ordered: Vec<&'a str> = all
+            .iter()
+            .copied()
+            .filter(|name| plain(name))
+            .chain(all.iter().copied().filter(|name| !plain(name)))
+            .collect();
         let mut out: Vec<&'a str> = Vec::new();
         let has = |out: &[&str], name: &str| shown.contains(&name) || out.contains(&name);
         if !self.arms.is_empty()
@@ -150,10 +181,13 @@ impl BodyDemands {
                 .iter()
                 .any(|arm| arm.iter().all(|name| has(&out, name)))
         {
+            let declared = |arm: &&Vec<String>| arm.iter().all(|name| all.contains(&name.as_str()));
             if let Some(arm) = self
                 .arms
                 .iter()
-                .find(|arm| arm.iter().all(|name| all.contains(&name.as_str())))
+                .filter(declared)
+                .find(|arm| arm.iter().all(|name| plain(name)))
+                .or_else(|| self.arms.iter().find(declared))
             {
                 for name in all {
                     if arm.iter().any(|wanted| wanted == name) && !has(&out, name) {
@@ -162,7 +196,7 @@ impl BodyDemands {
                 }
             }
         }
-        for name in all {
+        for name in &ordered {
             if shown.len() + out.len() >= self.min_properties {
                 break;
             }
@@ -171,7 +205,7 @@ impl BodyDemands {
             }
         }
         if self.non_empty && shown.is_empty() && out.is_empty() {
-            out.extend(all.first().copied());
+            out.extend(ordered.first().copied());
         }
         out
     }
@@ -2553,21 +2587,33 @@ mod tests {
         assert_eq!(names, ["status", "thread_id", "run_ids"]);
         assert_eq!(demands.arms, [vec!["status"], vec!["thread_id", "run_ids"]]);
         let all = ["status", "thread_id", "run_ids"];
-        assert_eq!(demands.extra(&all, &[]), ["status"]);
-        assert!(demands.extra(&all, &["thread_id", "run_ids"]).is_empty());
+        let every = |_: &str| true;
+        assert_eq!(demands.extra(&all, &[], &every), ["status"]);
+        assert!(demands
+            .extra(&all, &["thread_id", "run_ids"], &every)
+            .is_empty());
+        // An alternative naming no generated type goes first, so the call
+        // reads the same under every enum setting.
+        let unless_status = |name: &str| name != "status";
+        assert_eq!(
+            demands.extra(&all, &[], &unless_status),
+            ["thread_id", "run_ids"]
+        );
         // `minProperties` adds the first fields, in order; a required form
         // with no field shown adds its first.
         let min = BodyDemands {
             min_properties: 2,
             ..BodyDemands::default()
         };
-        assert_eq!(min.extra(&all, &["run_ids"]), ["status"]);
+        assert_eq!(min.extra(&all, &["run_ids"], &every), ["status"]);
+        assert_eq!(min.extra(&all, &["run_ids"], &unless_status), ["thread_id"]);
         let form = BodyDemands {
             non_empty: true,
             ..BodyDemands::default()
         };
-        assert_eq!(form.extra(&all, &[]), ["status"]);
-        assert!(form.extra(&all, &["run_ids"]).is_empty());
+        assert_eq!(form.extra(&all, &[], &every), ["status"]);
+        assert_eq!(form.extra(&all, &[], &unless_status), ["thread_id"]);
+        assert!(form.extra(&all, &["run_ids"], &every).is_empty());
         // A body requiring a property is never empty.
         let required: Schema = serde_json::from_value(
             json!({"type": "object", "required": ["a"], "properties": {"a": {"type": "string"}}}),

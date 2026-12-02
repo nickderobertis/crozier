@@ -10064,6 +10064,17 @@ impl<'a> ExampleCtx<'a> {
                     if enum_item && value.is_string() {
                         return Some(self.value(inner, Slot::Plain));
                     }
+                    // A scalar is no item of a list of objects: yeti's
+                    // `context` (`items: {type: object}`) is exampled `["{}",
+                    // "{}"]`, and the certified pair passes its object
+                    // placeholder for each item, which the schema accepts.
+                    let object_item = match inner.as_ref() {
+                        TypeRef::Optional(item) => matches!(item.as_ref(), TypeRef::Dict(..)),
+                        item => matches!(item, TypeRef::Dict(..)),
+                    };
+                    if object_item && !(value.is_object() || value.is_array()) {
+                        return Some(self.value(inner, Slot::Plain));
+                    }
                     Some(example_from_json_as(value, !self.documentation))
                 })
                 .collect();
@@ -12506,7 +12517,24 @@ fn demanded_fields<'f>(
         .map(|field| field.wire_name.as_str())
         .collect();
     let named: Vec<&str> = shown.iter().map(|field| field.wire_name.as_str()).collect();
-    for name in demands.extra(&all, &named) {
+    fn names_no_type(t: &TypeRef) -> bool {
+        match t {
+            TypeRef::Named(_) => false,
+            TypeRef::Optional(inner) | TypeRef::List(inner) | TypeRef::Set(inner) => {
+                names_no_type(inner)
+            }
+            TypeRef::Dict(key, value) => names_no_type(key) && names_no_type(value),
+            TypeRef::Union(members) => members.iter().all(names_no_type),
+            TypeRef::Primitive(_) | TypeRef::Literal(_) => true,
+        }
+    }
+    let plain = |name: &str| {
+        fields
+            .iter()
+            .find(|field| field.wire_name == name)
+            .is_some_and(|field| names_no_type(&field.type_ref))
+    };
+    for name in demands.extra(&all, &named, &plain) {
         if let Some(field) = fields.iter().find(|field| field.wire_name == name) {
             shown.push(field);
         }
