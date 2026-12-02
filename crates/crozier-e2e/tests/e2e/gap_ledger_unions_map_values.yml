@@ -1,0 +1,139 @@
+openapi: 3.1.0
+info: {title: T, version: "1"}
+paths:
+  /collection:
+    get:
+      operationId: collection
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Collection'}
+  /statuses:
+    get:
+      operationId: statuses
+      tags: [event]
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties:
+                  oneOf:
+                    - {$ref: '#/components/schemas/Status'}
+                    - {type: 'null'}
+components:
+  schemas:
+    Status:
+      type: object
+      properties:
+        rank: {type: integer}
+    Alias:
+      type: object
+      required: [type]
+      properties:
+        type: {type: string, enum: [alias]}
+        name: {type: string}
+    Ref:
+      type: object
+      required: [type]
+      properties:
+        type: {type: string, enum: [ref]}
+        uri: {type: string}
+    Condition:
+      type: object
+      properties:
+        equals: {type: string}
+    Collection:
+      type: object
+      properties:
+        expressions:
+          anyOf:
+            - type: object
+              additionalProperties:
+                anyOf:
+                  - oneOf:
+                      - {$ref: '#/components/schemas/Alias'}
+                      - {$ref: '#/components/schemas/Ref'}
+                  - {type: 'null'}
+            - {type: 'null'}
+        tagged:
+          type: object
+          additionalProperties:
+            anyOf:
+              - oneOf:
+                  - {$ref: '#/components/schemas/Alias'}
+                  - {$ref: '#/components/schemas/Ref'}
+                discriminator:
+                  propertyName: type
+                  mapping:
+                    alias: '#/components/schemas/Alias'
+                    ref: '#/components/schemas/Ref'
+              - {type: 'null'}
+        headers:
+          type: [object, 'null']
+          additionalProperties:
+            oneOf:
+              - {type: string}
+              - {type: number}
+        team_data:
+          oneOf:
+            - type: object
+              additionalProperties:
+                type: object
+                required: [wins]
+                properties:
+                  wins: {type: integer}
+            - {type: 'null'}
+        scales:
+          anyOf:
+            - type: object
+              additionalProperties:
+                anyOf:
+                  - {type: string, enum: [red, blue]}
+                  - {$ref: '#/components/schemas/Status'}
+                  - type: object
+                    additionalProperties: {type: string, enum: [good, bad]}
+            - {type: 'null'}
+        cells:
+          type: array
+          items:
+            type: array
+            items:
+              anyOf:
+                - {type: string}
+                - {type: integer}
+              nullable: true
+        filter:
+          anyOf:
+            - {$ref: '#/components/schemas/Condition'}
+            - type: object
+              additionalProperties:
+                type: array
+                items:
+                  oneOf:
+                    - {type: string}
+                    - {$ref: '#/components/schemas/Condition'}
+        integrations:
+          type: array
+          items:
+            $ref: '#/components/schemas/Alias'
+            discriminator:
+              propertyName: type
+              mapping:
+                alias: '#/components/schemas/Alias'
+    Details:
+      anyOf:
+        - {$ref: '#/components/schemas/ThreeDs'}
+        - {$ref: '#/components/schemas/Other'}
+    ThreeDs:
+      type: object
+      properties:
+        issue: {type: string, enum: [3DS_CARDS_NOT_SUPPORTED]}
+    Other:
+      type: object
+      properties:
+        issue: {type: string, enum: [OTHER_ISSUE]}

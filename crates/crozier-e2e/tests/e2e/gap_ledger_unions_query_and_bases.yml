@@ -1,0 +1,59 @@
+openapi: 3.0.3
+info: {title: T, version: "1"}
+paths:
+  /usage:
+    get:
+      operationId: get_usage
+      parameters:
+        - name: admin_id
+          in: query
+          required: true
+          schema:
+            oneOf:
+              - {type: integer, format: int64}
+              - {type: string, enum: ["null"]}
+        - name: no_cache
+          in: query
+          schema:
+            anyOf:
+              - {type: boolean}
+              - {type: string, enum: ["on", "off"]}
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FlowNode'}
+components:
+  schemas:
+    BaseFlowNode:
+      type: object
+      required: [id, type]
+      properties:
+        id: {type: string}
+        type: {type: string, description: Type of node}
+    RequestFlowNode:
+      allOf:
+        - {$ref: '#/components/schemas/BaseFlowNode'}
+        - type: object
+          required: [url]
+          properties:
+            type: {type: string, const: request}
+            url: {type: string}
+    DelayFlowNode:
+      allOf:
+        - {$ref: '#/components/schemas/BaseFlowNode'}
+        - type: object
+          required: [seconds]
+          properties:
+            type: {type: string, const: delay}
+            seconds: {type: integer}
+    FlowNode:
+      oneOf:
+        - {$ref: '#/components/schemas/RequestFlowNode'}
+        - {$ref: '#/components/schemas/DelayFlowNode'}
+      discriminator:
+        propertyName: type
+        mapping:
+          request: '#/components/schemas/RequestFlowNode'
+          delay: '#/components/schemas/DelayFlowNode'

@@ -1,0 +1,81 @@
+openapi: 3.0.3
+info: {title: T, version: "1"}
+paths:
+  /embed:
+    get:
+      operationId: embed
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/EmbeddingObject'}
+  /chunk:
+    get:
+      operationId: chunk
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AudioChunk'}
+  /input:
+    get:
+      operationId: input
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AudioInput'}
+  /edit:
+    post:
+      operationId: edit
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: {$ref: '#/components/schemas/ImageEditRequest'}
+      responses:
+        '200': {description: ok}
+components:
+  schemas:
+    EmbeddingObject:
+      type: object
+      required: [embedding]
+      properties:
+        embedding:
+          anyOf:
+            - {type: array, items: {type: number}}
+            - {type: string, format: binary}
+            - {type: array, items: {type: array, items: {type: number}}}
+    AudioChunk:
+      type: object
+      required: [input_audio]
+      properties:
+        input_audio:
+          anyOf:
+            - {type: string}
+            - {type: string, format: binary}
+    AudioInput:
+      type: object
+      required: [input]
+      properties:
+        input:
+          anyOf:
+            - type: array
+              items:
+                anyOf:
+                  - {type: string, pattern: '^data:'}
+                  - {type: string, format: uri, maxLength: 2083}
+            - {type: string, pattern: '^data:'}
+            - {type: string, format: uri, maxLength: 2083}
+    ImageEditRequest:
+      type: object
+      required: [image, prompt]
+      properties:
+        prompt: {type: string}
+        image:
+          oneOf:
+            - {type: string, format: binary}
+            - {type: array, items: {type: string, format: binary}}

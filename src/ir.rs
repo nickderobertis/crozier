@@ -3727,10 +3727,42 @@ fn move_inline_body_enums_to_tags(
         }) else {
             continue;
         };
+        // A body extending a base moves its enums and unions, but the models
+        // its own members hoist stay where the component declared them. epilot's
+        // `CreateFlowTemplate` is `allOf: [$ref FlowTemplateBase,
+        // {closing_reasons}]`, posted once, and the certified pair declares
+        // `CreateFlowTemplateClosingReasonsItem` in the root `types` package,
+        // where echopoint's `WebhookRequestSearchRequest`, extending
+        // `SearchRequest`, moves its `…SortBy` enum to the `webhook` package
+        // and the OpenAI responses document's body its `CreateResponseInput`
+        // union to `responses`.
+        let extends = !object.bases.is_empty()
+            || doc
+                .components
+                .schemas
+                .iter()
+                .find(|(key, _)| naming::class_name(key) == *source)
+                .is_some_and(|(_, schema)| {
+                    schema
+                        .all_of
+                        .iter()
+                        .flatten()
+                        .any(|member| member.reference.is_some())
+                });
         for field in &object.fields {
             let mut names = std::collections::HashSet::new();
             collect_named(&field.type_ref, &mut names);
-            pending.extend(names.into_iter().map(|name| (module.clone(), name)));
+            pending.extend(
+                names
+                    .into_iter()
+                    .filter(|name| {
+                        !extends
+                            || types.iter().any(|decl| {
+                                decl.name() == name && !matches!(decl, TypeDecl::Object(_))
+                            })
+                    })
+                    .map(|name| (module.clone(), name)),
+            );
         }
     }
 
@@ -4434,10 +4466,17 @@ fn build_endpoint(
             // parameter and converted as a body field).
             // A union with a `date` or `date-time` member is converted all the
             // same: its value may be one Pydantic serializes.
+            // So is a required one with a string-enum member: the Rebecca API's
+            // `GET /api/v2/services/{service_id}/usage/admin-timeseries`
+            // requires `admin_id: {oneOf: [int64, {enum: [null]}]}`, and the
+            // certified pair converts it, where speech-ai-forge's optional
+            // `no_cache` (`anyOf: [boolean, {enum: [on, off]}]`) and short.io's
+            // optional `urlOnly` go raw in their goldens.
+            let required = p.required == Some(true);
             let convert = hoister.needs_convert(&type_ref)
                 && (!hoister.reaches_url_as_scalars(&type_ref)
-                    || hoister.has_temporal_member(&type_ref));
-            let required = p.required == Some(true);
+                    || hoister.has_temporal_member(&type_ref)
+                    || (required && hoister.has_enum_member(&type_ref)));
             // The parameter's declared example, where Fern keeps it at all.
             let without_declared_example =
                 parameter_example_value(doc, p).is_none() && array_item_example(doc, p).is_none();
@@ -4834,9 +4873,15 @@ fn build_endpoint(
         Some(schema) if sole_reference_member(schema).is_some() => {
             sole_reference_member(schema).map(|reference| TypeRef::Named(ref_to_class(reference)))
         }
+        // A `type: array` declaring its `items` beside a composition of arrays
+        // is that array: WhosAtMyFeeder's `GET /api/events` answers `type:
+        // array, items: anyOf [two $refs]` beside `anyOf: [array of one, array
+        // of the other]`, and the certified pair returns
+        // `List[GetEventsApiEventsGetResponseItem]` over the element union.
         Some(schema)
             if schema.reference.is_none()
-                && (schema.one_of.is_some() || schema.any_of.is_some()) =>
+                && (schema.one_of.is_some() || schema.any_of.is_some())
+                && !typed_array_beside_composition(schema) =>
         {
             let name = format!("{pascal_ctx}Response");
             // A nullable wrapper does not add a variant name around its one
@@ -4939,6 +4984,49 @@ fn build_endpoint(
                 }
             })
         }
+        // An `allOf` that only annotates one object `$ref` is a copy of that
+        // object under the response's name, documented by the annotation, as a
+        // component that does so is: HCP Terraform's `GET /account/details`
+        // answers `allOf: [$ref users-envelope, {description}]`, and the
+        // certified pair declares a flat `GetAccountDetailsResponse` with the
+        // envelope's `data` field under that description.
+        // A member tightening `required` is no annotation: that body keeps
+        // its own arm below.
+        Some(schema)
+            if schema.reference.is_none()
+                && schema
+                    .all_of
+                    .iter()
+                    .flatten()
+                    .all(|member| member.required.is_empty())
+                && described_all_of_ref(schema)
+                    .and_then(|(reference, _)| resolve_ref(doc, reference))
+                    .is_some_and(|target| {
+                        target.reference.is_none()
+                            && !is_map(target)
+                            && target.one_of.is_none()
+                            && target.any_of.is_none()
+                            && string_enum_values(target).is_none()
+                            && (!target.properties.is_empty() || target.all_of.is_some())
+                    }) =>
+        {
+            let (reference, description) =
+                described_all_of_ref(schema).expect("guard checked the annotated reference");
+            let target = resolve_ref(doc, reference)
+                .expect("guard resolved the reference")
+                .clone();
+            let name = format!("{pascal_ctx}Response");
+            hoister
+                .hoist_annotated_copy(&name, &target, description)
+                .map(|named| {
+                    if is_optional(schema) {
+                        optional_type_ref(named)
+                    } else {
+                        named
+                    }
+                })
+                .or_else(|| success_response(response_op))
+        }
         // A nullable inline object (an OpenAPI 3.0 `nullable: true` on it)
         // returns its hoisted model optionally.
         Some(schema) if is_inline_struct(schema) => {
@@ -4960,10 +5048,27 @@ fn build_endpoint(
                 let nullable_scalar = simple_nullable_member(value).filter(|member| {
                     member.reference.is_none() && !is_inline_struct(member) && !is_map(member)
                 });
+                // …and so is a `$ref` beside `null`: The Blue Alliance's
+                // `get_event_teams_statuses` answers a map of `oneOf: [$ref
+                // Team_Event_Status, {type: null}]`, and the certified pair
+                // returns `Dict[str, Optional[TeamEventStatus]]`.
+                let nullable_reference = simple_nullable_member(value)
+                    .and_then(|member| member.reference.as_deref())
+                    .filter(|reference| {
+                        reference.starts_with("#/components/schemas/")
+                            && !pointer_has_unnamed_segment(reference)
+                    });
                 if let Some(member) = nullable_scalar {
                     Some(TypeRef::Dict(
                         Box::new(TypeRef::Primitive(Prim::Str)),
                         Box::new(TypeRef::Optional(Box::new(base_type_ref(member)))),
+                    ))
+                } else if let Some(reference) = nullable_reference {
+                    Some(TypeRef::Dict(
+                        Box::new(TypeRef::Primitive(Prim::Str)),
+                        Box::new(TypeRef::Optional(Box::new(TypeRef::Named(ref_to_class(
+                            reference,
+                        ))))),
                     ))
                 } else if let Some(variants) = value.one_of.as_ref().or(value.any_of.as_ref()) {
                     let name = format!("{pascal_ctx}ResponseValue");
@@ -9597,8 +9702,15 @@ impl InlineHoister<'_> {
         // response restates `JsonSuccessBase`'s `result` and `msg` untyped, and
         // Fern flattens each into a plain model.
         if let Some(schemas) = self.schemas {
+            // So does an `allOf` composing a union, whose branches lend their
+            // properties as they do in a component (see
+            // [`branch_union_properties`]): volt.io's payout beneficiaries
+            // answer items of `allOf: [$ref payout_beneficiary, oneOf [four
+            // payout schemes]]`, and the certified pair's item model carries
+            // `account_number`, `sort_code`, `iban` and `swift_bic`.
             if restates_a_base_property(schemas, schema)
                 || promote_required_parent_properties(schemas, schema).is_some()
+                || composes_a_union_member(schemas, schema)
             {
                 let mut builder = Builder {
                     types: Vec::new(),
@@ -9837,6 +9949,19 @@ impl InlineHoister<'_> {
                         return list;
                     }
                 }
+                // An array of arrays names its leaf one `Item` per level, as a
+                // component union's member does (`Builder::variant_ref`): Mistral's
+                // moderation `input` offers a list of lists of role-discriminated
+                // messages, and the certified pair declares the tagged union
+                // `ChatModerationRequestInputOneItemItem` for the leaf.
+                if item.reference.is_none()
+                    && item.ty.as_ref().and_then(TypeField::primary) == Some("array")
+                {
+                    let variant_name = self.variant_name(parent, index, variant, siblings);
+                    if let Some(list) = self.hoist_array_item_type(&variant_name, variant) {
+                        return list;
+                    }
+                }
                 if let Some(members) = item.one_of.as_ref().or(item.any_of.as_ref()) {
                     let variant_name = self.variant_name(parent, index, variant, siblings);
                     let item_name = format!("{variant_name}Item");
@@ -10055,10 +10180,14 @@ impl InlineHoister<'_> {
         // builder's does: Short.io's `POST /links` `ttl` is `anyOf: [{type:
         // string, nullable: true}, {type: integer, nullable: true}]`, and Fern's
         // `PostLinksRequestTtl` is `Union[Optional[str], Optional[int]]`.
+        // `format: binary` is the `string` it is declared as in a union, as in
+        // a component's (`Builder::variant_ref`): TokenHub's multipart
+        // `ImageEditRequest.image` offers a binary string or a list of them,
+        // and the certified pair's alias is `Union[str, List[str]]`.
         if is_plain_scalar(variant) && variant.nullable == Some(true) {
-            return optional_type_ref(base_type_ref(variant));
+            return optional_type_ref(contained_binary_as_str(base_type_ref(variant)));
         }
-        base_type_ref(variant)
+        contained_binary_as_str(base_type_ref(variant))
     }
 
     fn hoist_object_fields(
@@ -11082,6 +11211,54 @@ impl InlineHoister<'_> {
     /// `date-time` string.
     fn has_temporal_member(&self, t: &TypeRef) -> bool {
         union_has_temporal_member(t, &[self.root_types, &self.out], false, &mut Vec::new())
+    }
+
+    /// Whether `t` is, or names, a union one of whose members names a string
+    /// enum beside a non-string scalar.
+    fn has_enum_member(&self, t: &TypeRef) -> bool {
+        union_has_enum_member(t, &[self.root_types, &self.out], false, &mut Vec::new())
+    }
+}
+
+/// Whether `t` reaches a union (through optionality and named aliases) one of
+/// whose members names an enum beside a non-string scalar member (`anyOf:
+/// [string, $ref Weave]` goes raw); `in_union` says a union encloses `t`
+/// already.
+fn union_has_enum_member<'a>(
+    t: &'a TypeRef,
+    types: &[&'a [TypeDecl]],
+    in_union: bool,
+    seen: &mut Vec<&'a str>,
+) -> bool {
+    match t {
+        TypeRef::Optional(inner) => union_has_enum_member(inner, types, in_union, seen),
+        // Beside a non-string scalar: a `str` member already holds an enum's
+        // value as text, and that union goes raw.
+        TypeRef::Union(variants) => {
+            variants
+                .iter()
+                .any(|variant| matches!(variant, TypeRef::Primitive(prim) if *prim != Prim::Str))
+                && variants
+                    .iter()
+                    .any(|variant| union_has_enum_member(variant, types, true, seen))
+        }
+        TypeRef::Named(name) if !seen.contains(&name.as_str()) => {
+            seen.push(name.as_str());
+            let found = types
+                .iter()
+                .flat_map(|types| types.iter())
+                .any(|decl| match decl {
+                    TypeDecl::Enum(e) => in_union && e.name == *name,
+                    TypeDecl::Alias(alias) => {
+                        alias.name == *name
+                            && union_has_enum_member(&alias.target, types, in_union, seen)
+                    }
+                    _ => false,
+                });
+            seen.pop();
+            found
+        }
+        _ => false,
     }
 }
 
@@ -13872,7 +14049,21 @@ fn reference_path_class_name(reference: &str) -> String {
 
 /// A wire discriminant can be prose; punctuation separates its class-name words.
 fn discriminant_class_name(value: &str) -> String {
-    naming::class_name(&value.replace(|c: char| !c.is_ascii_alphanumeric(), " "))
+    let words = value.replace(|c: char| !c.is_ascii_alphanumeric(), " ");
+    // A leading digit stays a digit: the class already opens `{Union}_`, so
+    // nothing needs spelling. PayPal's subscriptions document tags a variant
+    // `3DS_CARDS_NOT_SUPPORTED`, and the certified pair declares
+    // `Subscriptionscreate422Details_3DsCardsNotSupported`, where a schema
+    // *named* so is spelled (`ThreeDscardsnotsupportedDescription`).
+    if words.starts_with(|c: char| c.is_ascii_digit()) {
+        let named = naming::class_name(&format!("x {words}"));
+        if let Some(rest) = named.strip_prefix('X') {
+            if rest.starts_with(|c: char| c.is_ascii_digit()) {
+                return rest.to_string();
+            }
+        }
+    }
+    naming::class_name(&words)
 }
 
 fn discriminant_value(schema: &Schema) -> Option<String> {
@@ -14005,15 +14196,22 @@ pub(crate) fn inferred_discriminant_property(
                             // `Jacket` unrequired, and the certified pair writes
                             // `StoreItemWearable_TShirt` | `…_Jacket` (#912).
                             "type" => {
-                                schema_example(field)
-                                    .and_then(serde_json::Value::as_str)
-                                    .is_some()
+                                field.const_value.is_none()
+                                    && schema_example(field)
+                                        .and_then(serde_json::Value::as_str)
+                                        .is_some()
+                                    // A bare `const` (no `type: string`) is no tag
+                                    // even where the member requires it: TokenHub's
+                                    // `SystemOneRequest.questions` maps to a `oneOf`
+                                    // of three `$ref`s each requiring `type: {const:
+                                    // choice}` (`noul`, `score`), and the certified
+                                    // pair keeps the plain `Union` and each model's
+                                    // `SystemOne…Type` enum.
                                     || field
                                         .const_value
                                         .as_ref()
                                         .is_some_and(serde_json::Value::is_string)
-                                        && (variant.required.contains(property)
-                                            || !untyped_const_tag(field))
+                                        && !untyped_const_tag(field)
                             }
                             // OpenCodeUI's `ToolState` is an `anyOf` of four `$ref`s
                             // each requiring a `const` `status`, and Fern's golden is
@@ -14069,6 +14267,34 @@ fn untyped_enum_tag(tag: &Schema) -> bool {
 /// their own rules.
 fn untyped_const_tag(tag: &Schema) -> bool {
     tag.const_value.is_some() && tag.enum_values.is_none() && !is_string_type(tag)
+}
+
+/// Whether two members of a union tag themselves on `property` with the same
+/// single value, which no selector without a mapping can tell apart.
+fn repeated_member_tags(
+    variants: &[Schema],
+    property: &str,
+    schemas: &IndexMap<String, Schema>,
+) -> bool {
+    let mut seen = std::collections::HashSet::new();
+    variants.iter().any(|variant| {
+        let target = variant
+            .reference
+            .as_deref()
+            .and_then(|reference| resolve_ref_from_schemas(schemas, reference))
+            .unwrap_or(variant);
+        last_composed_variant(target)
+            .properties
+            .get(property)
+            .map(|tag| {
+                tag.reference
+                    .as_deref()
+                    .and_then(|reference| resolve_ref_from_schemas(schemas, reference))
+                    .unwrap_or(tag)
+            })
+            .and_then(discriminant_value)
+            .is_some_and(|value| !seen.insert(value))
+    })
 }
 
 /// Whether every member of a union is a `$ref` whose target tags itself on
@@ -14129,7 +14355,6 @@ fn inferred_union_discriminant_property(
     }
     inferred_discriminant_property(schema, schemas).or_else(|| {
         let variants = schema.one_of.as_ref().or(schema.any_of.as_ref())?;
-        let inline_only = variants.iter().all(|variant| variant.reference.is_none());
         let values: Option<Vec<String>> = variants
             .iter()
             .map(|variant| {
@@ -14146,9 +14371,11 @@ fn inferred_union_discriminant_property(
                     .flatten()
                     // The `anyOf` rule of `inferred_discriminant_property`:
                     // Marimo's `changes` items tag an `anyOf` with a bare `enum`.
-                    .filter(|tag| {
-                        !(untyped_enum_tag(tag) || (inline_only && untyped_const_tag(tag)))
-                    })
+                    // A bare `const` is no tag over `$ref` members either:
+                    // TokenHub's `SystemOneRequest.questions` maps to three
+                    // `$ref`s each requiring `type: {const: …}`, and the
+                    // certified pair keeps the plain `Union`.
+                    .filter(|tag| !(untyped_enum_tag(tag) || untyped_const_tag(tag)))
                     .and_then(discriminant_value)
             })
             .collect();
@@ -14212,14 +14439,23 @@ fn inferred_strip_discriminant_property(
                             .any(|required| required == property)
                             .then(|| target.properties.get(*property))
                             .flatten()?;
+                        // A bare `const` (no `type: string`) is no tag, required
+                        // or not: TokenHub's `SystemOneChoiceQuestion` requires
+                        // `type: {const: choice}`, and the certified pair's model
+                        // keeps `type: SystemOneChoiceQuestionType`.
                         field
                             .const_value
                             .as_ref()
+                            .filter(|_| !untyped_const_tag(field))
                             .and_then(serde_json::Value::as_str)
                             .map(str::to_string)
                             .or_else(|| {
                                 string_enum_values(field)
-                                    .filter(|values| values.len() == 1 && !untyped_enum_tag(field))
+                                    .filter(|values| {
+                                        values.len() == 1
+                                            && !untyped_enum_tag(field)
+                                            && !untyped_const_tag(field)
+                                    })
                                     .map(|values| values[0].clone())
                             })
                     })
@@ -14367,6 +14603,20 @@ fn strips_members(schema: &Schema, schemas: &IndexMap<String, Schema>) -> bool {
     if lone_unmapped_reference(schema).is_some() {
         return false;
     }
+    // Nor does a selector mapping nothing over members that repeat a tag: the
+    // OpenAI responses document's `Item` is that plain union of its models
+    // (see `repeated_member_tags`), and the certified pair's `OutputMessage`
+    // and `ComputerToolCall` keep their `type` enums.
+    if let (Some(discriminator), Some(variants)) = (
+        schema.discriminator.as_ref(),
+        schema.one_of.as_deref().or(schema.any_of.as_deref()),
+    ) {
+        if discriminator.mapping.is_empty()
+            && repeated_member_tags(variants, &discriminator.property_name, schemas)
+        {
+            return false;
+        }
+    }
     schema.discriminator.as_ref().is_some_and(|discriminator| {
         !discriminator.property_name.is_empty()
             && (schema.one_of.is_some() || schema.any_of.is_none())
@@ -14447,7 +14697,11 @@ pub(crate) fn document_discriminant_strips(
 /// same shape with a required `enum: [reqRespPair, unidirEvent]` on its
 /// `AbstractExchange` base, and Fern *keeps* it, hoisting `AbstractExchangeType`
 /// for it. The base loses the property only when its own declaration says nothing
-/// the tag does not already say.
+/// the tag does not already say, required or not: HyperDX's
+/// `RawSqlChartConfigBase` requires a one-value `configType` enum, and
+/// echopoint's `BaseFlowNode` a bare `type: string` each variant restates as a
+/// `const` in its own `allOf` member, each the base of a mapped union's
+/// variants, and the certified pair declares neither field on the base.
 fn propagate_strips_to_bases(
     schemas: &IndexMap<String, Schema>,
     strips: &mut std::collections::HashMap<String, String>,
@@ -14467,11 +14721,36 @@ fn propagate_strips_to_bases(
             .filter_map(|member| member.reference.as_deref())
         {
             let base_name = ref_to_class(base_reference);
+            // A tag the subtype restates in another `allOf` member, rather than
+            // beside the composition, is one the base's own declaration defers
+            // to: ingef's `SemanticsEventDate` restates `type` beside `allOf:
+            // [$ref SemanticsBase]`, and Fern keeps `SemanticsBase.type`.
+            let member_restates = schema.all_of.iter().flatten().any(|member| {
+                member.reference.as_deref() != Some(base_reference)
+                    && member
+                        .reference
+                        .as_deref()
+                        .and_then(|reference| resolve_ref_from_schemas(schemas, reference))
+                        .unwrap_or(member)
+                        .properties
+                        .get(&property)
+                        .is_some_and(|tag| tag.const_value.is_some() || tag.enum_values.is_some())
+            });
             let declares = resolve_ref_from_schemas(schemas, base_reference).is_some_and(|base| {
                 base.properties.get(&property).is_some_and(|declared| {
-                    declared.enum_values.is_none()
+                    let loose = declared.enum_values.is_none()
                         && declared.const_value.is_none()
-                        && !base.required.contains(&property)
+                        && !base.required.contains(&property);
+                    // A one-value enum is the tag itself, restated or not.
+                    let tag_only = declared
+                        .enum_values
+                        .as_ref()
+                        .is_some_and(|values| values.len() == 1 && values[0].is_string())
+                        || declared
+                            .const_value
+                            .as_ref()
+                            .is_some_and(serde_json::Value::is_string);
+                    loose || tag_only || (member_restates && declared.enum_values.is_none())
                 })
             });
             if declares && strips.insert(base_name.clone(), property.clone()).is_none() {
@@ -14544,7 +14823,17 @@ fn collect_discriminant_strips(
         // A union beside `additionalProperties` is the map it also is, and
         // consumes no member's tag: azion's `OutputPolymorphic` members keep
         // `type: str` in the certified pair.
-        .filter(|_| !prefer_map_to_union(schema));
+        .filter(|_| !prefer_map_to_union(schema))
+        // Nor does a selector mapping nothing over members that repeat a tag,
+        // which `Builder::discriminated_union` leaves a plain union.
+        .filter(|property| {
+            discriminator.is_some_and(|discriminator| !discriminator.mapping.is_empty())
+                || !schema
+                    .one_of
+                    .as_deref()
+                    .or(schema.any_of.as_deref())
+                    .is_some_and(|variants| repeated_member_tags(variants, property, schemas))
+        });
     if let Some(property) = property {
         // A `discriminator` that maps nothing strips like an inferred one when
         // every variant's own tag names it: Tally's `Block` declares only
@@ -15378,6 +15667,31 @@ fn simple_nullable_primitive_member(schema: &Schema) -> Option<&Schema> {
     .then_some(member)
 }
 
+/// The one inline composition a map's value offers beside `null`, which Fern
+/// reads as the value itself, made optional: airflow's
+/// `PartitionedDagRunCollectionResponse.asset_expressions` maps to `anyOf:
+/// [oneOf [five $refs], null]`, and the certified pair's value alias holds the
+/// five, where a `…ValueZero` beneath it would hold them.
+fn sole_composition_beside_null(value: &Schema) -> Option<&Schema> {
+    if value.reference.is_some() || !value.properties.is_empty() || value.all_of.is_some() {
+        return None;
+    }
+    let members = value.any_of.as_ref().or(value.one_of.as_ref())?;
+    let non_null: Vec<&Schema> = members
+        .iter()
+        .filter(|member| !is_null_variant(member))
+        .collect();
+    let [only] = non_null.as_slice() else {
+        return None;
+    };
+    (non_null.len() != members.len()
+        && only.reference.is_none()
+        && only.all_of.is_none()
+        && only.properties.is_empty()
+        && (only.one_of.is_some() || only.any_of.is_some()))
+    .then_some(*only)
+}
+
 fn simple_nullable_member(schema: &Schema) -> Option<&Schema> {
     let members = schema.any_of.as_ref().or(schema.one_of.as_ref())?;
     let non_null: Vec<&Schema> = members
@@ -15511,6 +15825,26 @@ impl Builder<'_> {
     fn add_named(&mut self, name: &str, schema: &Schema) {
         let before = self.types.len();
         self.add_named_shape(name, schema);
+        // A component that is another component under its own name declares
+        // nothing else: CrowdStrike's AI Guard `pangea-validation-errors` is
+        // `$ref pangea-response` beside an inline `result`, which Fern reads as
+        // `= PangeaResponse`, and the certified pair declares no
+        // `PangeaValidationErrorsResult` for the `result` it never reads.
+        let reference_alias = self.types[before..].iter().any(|decl| match decl {
+            TypeDecl::Alias(alias) => {
+                alias.name == name && matches!(alias.target, TypeRef::Named(_))
+            }
+            TypeDecl::Object(object) => {
+                object.name == name && object.fields.is_empty() && object.bases.len() == 1
+            }
+            _ => false,
+        });
+        if reference_alias {
+            let produced = self.types.split_off(before);
+            self.types
+                .extend(produced.into_iter().filter(|decl| decl.name() == name));
+        }
+        self.add_union_sibling_property_types(name, schema, before);
         // A string component is an alias keeping its lengths for Fern's IR
         // fallback example: nexmo-messages' `ToNumber` (`minLength: 7`).
         let (min_length, max_length) = string_lengths(schema);
@@ -15535,6 +15869,64 @@ impl Builder<'_> {
                     }
                 }
             }
+        }
+    }
+
+    /// The types a union component's sibling `properties` would hoist, declared
+    /// though the union's variants never use them: CrowdStrike's AI Guard
+    /// `rule-redaction-config` declares `partial_masking`, `hash` and
+    /// `fpe_alphabet` beside a `oneOf` of five redaction types, and the certified
+    /// pair declares and exports `RuleRedactionConfigPartialMasking`,
+    /// `RuleRedactionConfigHash` (with `…HashHashType`) and
+    /// `RuleRedactionConfigFpeAlphabet`. A name the union already declares —
+    /// there, a variant named as the `redaction_type` enum would be — keeps its
+    /// declaration.
+    fn add_union_sibling_property_types(&mut self, name: &str, schema: &Schema, before: usize) {
+        if schema.reference.is_some()
+            || schema.properties.is_empty()
+            || (schema.one_of.is_none() && schema.any_of.is_none())
+        {
+            return;
+        }
+        let union_declared = self.types[before..]
+            .iter()
+            .any(|decl| decl.name() == name && !matches!(decl, TypeDecl::Object(_)));
+        if !union_declared {
+            return;
+        }
+        // The discriminant is the union's own: its declared type is never
+        // written (see `Builder::discriminated_union`).
+        let discriminants: Vec<&str> = schema
+            .discriminator
+            .iter()
+            .map(|discriminator| discriminator.property_name.as_str())
+            .chain(self.types[before..].iter().filter_map(|decl| match decl {
+                TypeDecl::DiscriminatedUnion(union) if union.name == name => {
+                    Some(union.discriminant_property.as_str())
+                }
+                _ => None,
+            }))
+            .collect();
+        let discriminants: Vec<String> = discriminants.into_iter().map(str::to_string).collect();
+        for (prop, prop_schema) in &schema.properties {
+            if discriminants
+                .iter()
+                .any(|discriminant| discriminant == prop)
+            {
+                continue;
+            }
+            let hoisted = [
+                format!("{name}{}", naming::class_name(prop)),
+                naming::child_class_name(name, prop),
+            ];
+            if self.types.iter().any(|decl| {
+                hoisted
+                    .iter()
+                    .any(|hoisted| decl.name() == hoisted.as_str())
+            }) {
+                continue;
+            }
+            self.field_type_ref(name, prop, prop_schema);
         }
     }
 
@@ -16153,6 +16545,21 @@ impl Builder<'_> {
         // declares a flat model with `Alarm`'s fields and the annotation's docs.
         if let Some((reference, description)) = described_all_of_ref(schema) {
             if let Some(target) = resolve_ref_from_schemas(self.schemas, reference).cloned() {
+                // A string enum target is an enum of its own, its values copied
+                // and documented by the annotation, never a model subclassing
+                // the enum (which Python refuses at import): the Open Finance
+                // `AEProductApplicationFrequency` is `allOf: [{description},
+                // $ref AEProductRateFrequencyCodes]`, and the certified pair
+                // declares the `AeProductApplicationFrequency` enum.
+                if let Some(values) = string_enum_values(&target) {
+                    self.types.push(TypeDecl::Enum(build_enum(
+                        &target,
+                        name,
+                        values,
+                        clean_doc(description),
+                    )));
+                    return;
+                }
                 // A union target is copied the same way: Zulip's
                 // `CanAdministerChannelGroup` annotates the `GroupSettingValue`
                 // `oneOf`, and Fern declares a union of its own.
@@ -16526,7 +16933,23 @@ impl Builder<'_> {
             .flatten()
             .filter_map(|member| {
                 let reference = member.reference.as_deref()?;
-                let base = resolve_ref_from_schemas(schemas, reference)?;
+                let mut base = resolve_ref_from_schemas(schemas, reference)?;
+                // A base that is itself a 3.1 `$ref` beside siblings is that
+                // reference, its siblings unread (see `Builder::add_named_shape`):
+                // CrowdStrike's AI Guard `400` bodies extend
+                // `pangea-validation-errors`, `$ref pangea-response` beside an
+                // inline `result`, and the certified pair declares nothing for
+                // that `result`.
+                for _ in 0..8 {
+                    match base
+                        .reference
+                        .as_deref()
+                        .and_then(|inner| resolve_ref_from_schemas(schemas, inner))
+                    {
+                        Some(target) => base = target,
+                        None => break,
+                    }
+                }
                 let alias = base.one_of.is_some() || base.any_of.is_some();
                 (!alias && !is_inheritance_union_base(base))
                     .then(|| (ref_to_class(reference), all_properties_of(schemas, base, 0)))
@@ -17525,6 +17948,13 @@ impl Builder<'_> {
         {
             return None;
         }
+        // Members an unmapped selector cannot tell apart leave the union plain:
+        // the OpenAI responses document's `Item` names `type` over nine `$ref`s,
+        // `InputMessage` and `OutputMessage` both tagging themselves `message`,
+        // and the certified pair's `Item` is the plain `Union` of the models.
+        if mapping.is_none() && repeated_member_tags(variants, &property_name, self.schemas) {
+            return None;
+        }
         if mapping.is_none() {
             let mut members = Vec::new();
             let mut variant_targets = Vec::new();
@@ -17614,12 +18044,7 @@ impl Builder<'_> {
                     }
                 }
                 members.push(UnionMember {
-                    class_name: format!(
-                        "{name}_{}",
-                        naming::class_name(
-                            &value.replace(|c: char| !c.is_ascii_alphanumeric(), " ")
-                        )
-                    ),
+                    class_name: format!("{name}_{}", discriminant_class_name(&value)),
                     discriminant: value,
                     fields: lowered_fields.unwrap_or_else(|| {
                         member_fields(
@@ -17869,13 +18294,11 @@ impl Builder<'_> {
                     // its payload in `value` (the hand-written
                     // `tidepool-survey-log` fixture's `SurveyEntry_Level`), while
                     // the flattened `SurveyEntry_Sighting` beside it carries it.
-                    // A nested discriminator keeps it: no measured tree shows
-                    // Fern dropping it there.
-                    docstring: target
-                        .discriminator
-                        .is_some()
-                        .then(|| docstring.clone())
-                        .flatten(),
+                    // A nested discriminator changes nothing: HyperDX's described
+                    // `TileConfig` maps `line` to `LineChartConfig`, a `oneOf`
+                    // discriminated on `configType`, and the certified pair's
+                    // `TileConfig_Line` has no docstring.
+                    docstring: None,
                     layout: target.discriminator.as_ref().map_or(
                         UnionMemberLayout::Wrapped,
                         |discriminator| UnionMemberLayout::NestedDiscriminator {
@@ -17944,6 +18367,13 @@ impl Builder<'_> {
         schema: &Schema,
         docstring: Option<String>,
     ) -> Option<DiscriminatedUnion> {
+        // A `discriminator` written beside a `$ref` is no base of its own: the
+        // reference is the schema. Mistral's `JobIn.integrations` items are
+        // `{$ref WandbIntegration, discriminator: {mapping: {wandb: …}}}`, and
+        // the certified pair's element is `WandbIntegration`.
+        if schema.reference.is_some() {
+            return None;
+        }
         let discriminator = schema.discriminator.as_ref()?;
         let property_name =
             Some(discriminator.property_name.clone()).filter(|property| !property.is_empty())?;
@@ -18246,6 +18676,22 @@ impl Builder<'_> {
         if another_document_mapped_union(prop_schema) {
             return TypeRef::Primitive(Prim::Any);
         }
+        // A `type: array` beside an `allOf` of objects is the array it declares,
+        // the composition unread: Uploadcare's `groupInfo.files` is a nullable
+        // `array` with no `items` beside `allOf: [{properties}, $ref
+        // fileUploadInfo]`, and the certified pair types it
+        // `Optional[List[Any]]` with no model hoisted.
+        if prop_schema.reference.is_none()
+            && prop_schema.all_of.is_some()
+            && prop_schema.properties.is_empty()
+            && prop_schema.ty.as_ref().and_then(TypeField::primary) == Some("array")
+        {
+            let array = Schema {
+                all_of: None,
+                ..prop_schema.clone()
+            };
+            return self.field_type_ref(owner, prop, &array);
+        }
         // A component property's `oneOf` of bare `const`s is a union of its
         // members, as a component's is (see [`Builder::add_named_shape`]): the
         // `type-lowering/union-member-lowering` measurement's `Session.shutter`
@@ -18322,7 +18768,8 @@ impl Builder<'_> {
                             Box::new(TypeRef::Optional(Box::new(inner))),
                         )
                     };
-                    if value.one_of.is_some() || value.any_of.is_some() {
+                    let value: &Schema = sole_composition_beside_null(value).unwrap_or(value);
+                    if let Some(members) = value.one_of.as_ref().or(value.any_of.as_ref()) {
                         if let Some(decl) = self.discriminated_union(
                             &value_name,
                             &module,
@@ -18330,6 +18777,48 @@ impl Builder<'_> {
                             clean_doc(value.description.as_deref()),
                         ) {
                             self.types.push(TypeDecl::DiscriminatedUnion(decl));
+                            return optional_map(TypeRef::Named(value_name));
+                        }
+                        // An inline union value is the alias `{Owner}{Prop}Value`
+                        // here as on a map that admits no null: uptimerobot's
+                        // nullable `MonitorDto.customHttpHeaders` maps to `oneOf:
+                        // [string, number]`, and the certified pair declares
+                        // `MonitorDtoCustomHttpHeadersValue = Union[str, float]`
+                        // under `Dict[str, Optional[…Value]]`.
+                        if members
+                            .iter()
+                            .filter(|member| !is_null_variant(member))
+                            .count()
+                            > 1
+                        {
+                            let hoisted = self.types.len();
+                            let variants = dedupe_union_members(
+                                members
+                                    .iter()
+                                    .enumerate()
+                                    .filter(|(_, member)| !is_null_variant(member))
+                                    .map(|(index, member)| {
+                                        self.variant_ref(&value_name, index, member, members)
+                                    })
+                                    .collect(),
+                            );
+                            let non_null: Vec<Schema> = members
+                                .iter()
+                                .filter(|member| !is_null_variant(member))
+                                .cloned()
+                                .collect();
+                            if let Some(only) = collapsed_union(&non_null, &variants)
+                                .filter(|only| !matches!(only, TypeRef::Named(_)))
+                            {
+                                self.types.truncate(hoisted);
+                                return optional_map(only);
+                            }
+                            self.push_alias(
+                                &value_name,
+                                module,
+                                TypeRef::Union(variants),
+                                clean_doc(value.description.as_deref()),
+                            );
                             return optional_map(TypeRef::Named(value_name));
                         }
                     }
@@ -18404,6 +18893,15 @@ impl Builder<'_> {
                     Some(value)
                 };
                 if let Some(value) = inline_value.filter(|value| value.reference.is_none()) {
+                    // One inline composition beside `null` is that composition,
+                    // its values optional: airflow's `asset_expressions` maps to
+                    // `anyOf: [oneOf [five $refs], null]`, and the certified pair
+                    // declares `…AssetExpressionsValue` as the union of the five
+                    // under `Dict[str, Optional[…Value]]`, with no `…ValueZero`.
+                    let (value, sole_nullable) = match sole_composition_beside_null(value) {
+                        Some(inner) => (inner, true),
+                        None => (&**value, false),
+                    };
                     let value_name = format!("{owner_prop}Value");
                     // One member beside `null` is that member made optional, with
                     // no alias: Sim's `CreateTableImportRequest.mapping` is
@@ -18430,15 +18928,21 @@ impl Builder<'_> {
                                 clean_doc(value.description.as_deref()),
                             ) {
                                 self.types.push(TypeDecl::DiscriminatedUnion(decl));
+                                let named = TypeRef::Named(value_name);
                                 return TypeRef::Dict(
                                     Box::new(TypeRef::Primitive(Prim::Str)),
-                                    Box::new(TypeRef::Named(value_name)),
+                                    Box::new(if sole_nullable {
+                                        optional_type_ref(named)
+                                    } else {
+                                        named
+                                    }),
                                 );
                             }
                         }
-                        let nullable = members.iter().any(|member| {
-                            member.ty.as_ref().and_then(TypeField::primary) == Some("null")
-                        });
+                        let nullable = sole_nullable
+                            || members.iter().any(|member| {
+                                member.ty.as_ref().and_then(TypeField::primary) == Some("null")
+                            });
                         let hoisted = self.types.len();
                         let variants: Vec<TypeRef> = members
                             .iter()
@@ -18752,6 +19256,19 @@ impl Builder<'_> {
                                 );
                             }
                             let name = format!("{owner}{}ItemItem", naming::class_name(prop));
+                            // A leaf union's own 3.0 `nullable: true` makes the
+                            // element optional: resistant.ai's
+                            // `DataOnlyIndicatorMetadata.data` nests a nullable
+                            // `anyOf` of five alternatives two arrays deep, and
+                            // the certified pair types it
+                            // `List[List[Optional[…DataItemItem]]]`.
+                            let leaf = |element: TypeRef| {
+                                if nested_items.nullable == Some(true) {
+                                    optional_type_ref(element)
+                                } else {
+                                    element
+                                }
+                            };
                             // A discriminated leaf stays discriminated: the
                             // `type-lowering/union-member-lowering` measurement's
                             // `Session.readingBatches` is the certified
@@ -18767,7 +19284,7 @@ impl Builder<'_> {
                                 self.types.push(TypeDecl::DiscriminatedUnion(decl));
                                 return sequence_of(
                                     prop_schema,
-                                    sequence_of(items, TypeRef::Named(name)),
+                                    sequence_of(items, leaf(TypeRef::Named(name))),
                                 );
                             }
                             let hoisted = self.types.len();
@@ -18788,7 +19305,7 @@ impl Builder<'_> {
                                     .filter(|only| !matches!(only, TypeRef::Named(_)))
                             {
                                 self.types.truncate(hoisted);
-                                return sequence_of(prop_schema, sequence_of(items, only));
+                                return sequence_of(prop_schema, sequence_of(items, leaf(only)));
                             }
                             self.push_alias(
                                 &name,
@@ -18798,7 +19315,7 @@ impl Builder<'_> {
                             );
                             return sequence_of(
                                 prop_schema,
-                                sequence_of(items, TypeRef::Named(name)),
+                                sequence_of(items, leaf(TypeRef::Named(name))),
                             );
                         }
                         // An inline object leaf is a model named one `Item` per
@@ -19266,6 +19783,8 @@ impl Builder<'_> {
                             if let Some(AdditionalProperties::Schema(value)) =
                                 &member.additional_properties
                             {
+                                let value: &Schema =
+                                    sole_composition_beside_null(value).unwrap_or(value);
                                 if let (None, Some(value_members)) = (
                                     value.reference.as_ref(),
                                     value.one_of.as_ref().or(value.any_of.as_ref()),
@@ -19310,6 +19829,30 @@ impl Builder<'_> {
                                         &value_name,
                                         naming::module_name(&value_name),
                                         TypeRef::Union(dedupe_union_members(variants)),
+                                        clean_doc(value.description.as_deref()),
+                                    );
+                                    return TypeRef::Dict(
+                                        Box::new(TypeRef::Primitive(Prim::Str)),
+                                        Box::new(TypeRef::Optional(Box::new(TypeRef::Named(
+                                            value_name,
+                                        )))),
+                                    );
+                                }
+                                // …and an inline object value is the model
+                                // `{Owner}{Prop}Value`, as on a map without the
+                                // `null` beside it: The Blue Alliance's
+                                // `District_Insight.team_data` is `oneOf: [map of
+                                // an object of thirteen fields, null]`, and the
+                                // certified pair declares
+                                // `DistrictInsightTeamDataValue` under
+                                // `Dict[str, Optional[…Value]]`.
+                                if value.reference.is_none() && is_inline_struct(value) {
+                                    let value_name =
+                                        format!("{owner}{}Value", naming::class_name(prop));
+                                    self.add_object(
+                                        &value_name,
+                                        naming::module_name(&value_name),
+                                        value,
                                         clean_doc(value.description.as_deref()),
                                     );
                                     return TypeRef::Dict(
@@ -19444,6 +19987,23 @@ impl Builder<'_> {
                                     );
                                 }
                             }
+                            // …and so is an array of arrays, its leaf named one
+                            // `Item` per level: Mistral's moderation `input`
+                            // offers, second, a list of lists of role-tagged
+                            // messages, and the certified pair declares the
+                            // tagged union `ChatModerationRequestInputOneItemItem`.
+                            if m.ty.as_ref().and_then(|ty| ty.primary()) == Some("array")
+                                && m.items.as_deref().is_some_and(|items| {
+                                    items.reference.is_none()
+                                        && items.ty.as_ref().and_then(TypeField::primary)
+                                            == Some("array")
+                                })
+                            {
+                                let context = format!("{name}{}", ordinal_word(index));
+                                if let Some(element) = self.nested_array_element(&context, m) {
+                                    return nullable_member(m, element);
+                                }
+                            }
                             if m.ty.as_ref().and_then(|ty| ty.primary()) == Some("array") {
                                 if let Some(item_members) = m.items.as_deref().and_then(|items| {
                                     items.any_of.as_ref().or(items.one_of.as_ref())
@@ -19495,7 +20055,8 @@ impl Builder<'_> {
                                             TypeRef::List(Box::new(TypeRef::Named(item_name))),
                                         );
                                     }
-                                    let item_variants = item_members
+                                    let hoisted = self.types.len();
+                                    let item_variants: Vec<TypeRef> = item_members
                                         .iter()
                                         .enumerate()
                                         .map(|(item_index, variant)| {
@@ -19507,6 +20068,21 @@ impl Builder<'_> {
                                             )
                                         })
                                         .collect();
+                                    // Element alternatives that all convert to one
+                                    // type are that type, with nothing hoisted:
+                                    // infinity's `AudioEmbeddingInput.input`
+                                    // offers a list of a data-URI pattern string
+                                    // or a URI, and the certified pair's alias is
+                                    // `Union[List[str], str]`.
+                                    if let Some(only) = collapsed_union(
+                                        item_members,
+                                        &dedupe_union_members(item_variants.clone()),
+                                    )
+                                    .filter(|only| !matches!(only, TypeRef::Named(_)))
+                                    {
+                                        self.types.truncate(hoisted);
+                                        return nullable_member(m, TypeRef::List(Box::new(only)));
+                                    }
                                     self.push_alias(
                                         &item_name,
                                         naming::module_name(&item_name),
@@ -19533,7 +20109,12 @@ impl Builder<'_> {
                                     Box::new(TypeRef::Primitive(Prim::Any)),
                                 )
                             } else {
-                                base_type_ref(m)
+                                // A binary string is the `string` it is declared
+                                // as among alternatives (see `variant_ref`):
+                                // infinity's `_EmbeddingObject.embedding` offers
+                                // floats, a binary string or nested floats, and
+                                // the certified pair's alias holds `str`.
+                                contained_binary_as_str(base_type_ref(m))
                             };
                             // A `$ref`'s sibling `nullable` is not read: Cradl's
                             // `{$ref: groundTruthList, nullable: true}` member is
@@ -19886,6 +20467,19 @@ impl Builder<'_> {
         let map_of = |value: TypeRef| {
             TypeRef::Dict(Box::new(TypeRef::Primitive(Prim::Str)), Box::new(value))
         };
+        // An inline string enum value is the enum `{Variant}Value`, as a
+        // property's map of one is: inspect_ai's `SamplesView.score_color_scales`
+        // offers, third, a map to `enum: [good, bad, warn, info, muted]`, and the
+        // certified pair declares `SamplesViewScoreColorScalesValueTwoValue`.
+        if let Some(values) = string_enum_values(value) {
+            self.types.push(TypeDecl::Enum(build_enum(
+                value,
+                &value_name,
+                values,
+                clean_doc(value.description.as_deref()),
+            )));
+            return Some(map_of(TypeRef::Named(value_name)));
+        }
         if let Some(member) = simple_nullable_member(value) {
             if member.reference.is_none() && is_map(member) {
                 let inner = self.map_member_type(&value_name, member)?;
@@ -19927,6 +20521,16 @@ impl Builder<'_> {
         if is_inline_struct(value) {
             self.add_object(&value_name, value_module, value, docstring);
             return Some(map_of(TypeRef::Named(value_name)));
+        }
+        // A map of arrays whose element is an inline union names that element
+        // `{Value}Item`, as an array member's is: epilot's
+        // `FilterConditionOnEvent` offers a map of lists of a `oneOf` of a
+        // string and seven conditions, and the certified pair declares
+        // `FilterConditionOnEventOneValueItem` for the element.
+        if is_array_of_inline_union(value) {
+            if let Some(element) = self.nested_array_element(&value_name, value) {
+                return Some(map_of(element));
+            }
         }
         None
     }
@@ -20066,6 +20670,23 @@ fn collapsed_union(members: &[Schema], variants: &[TypeRef]) -> Option<TypeRef> 
         .windows(2)
         .all(|pair| format!("{:?}", pair[0]) == format!("{:?}", pair[1]));
     let written_twice = members.len() > 1 && identical && !matches!(only, TypeRef::Named(_));
+    // A binary string reads as `str` among alternatives, but a union that
+    // collapses onto one is that last alternative itself: Mistral's
+    // `AudioChunk.input_audio` is `anyOf: [string, {string, format: binary}]`
+    // and the certified pair's field is `bytes`.
+    let last_binary = members
+        .iter()
+        .rev()
+        .find(|member| !is_null_variant(member))
+        .is_some_and(|member| {
+            member.reference.is_none()
+                && is_plain_scalar(member)
+                && member.ty.as_ref().and_then(TypeField::primary) == Some("string")
+                && member.format.as_deref() == Some("binary")
+        });
+    if last_binary && *only == TypeRef::Primitive(Prim::Str) {
+        return Some(TypeRef::Primitive(Prim::Bytes));
+    }
     (written_twice || *only != TypeRef::Primitive(Prim::Any)).then(|| only.clone())
 }
 
@@ -20319,8 +20940,21 @@ fn is_map_of_inline_structure(schema: &Schema) -> bool {
             &schema.additional_properties,
             Some(AdditionalProperties::Schema(value))
                 if value.reference.is_none()
-                    && (value.one_of.is_some() || value.any_of.is_some() || is_inline_struct(value))
+                    && (value.one_of.is_some()
+                        || value.any_of.is_some()
+                        || is_inline_struct(value)
+                        || is_array_of_inline_union(value))
         )
+}
+
+/// An array whose element is an inline `oneOf`/`anyOf`, which a map's value
+/// names `{Value}Item` (see `Builder::map_member_type`).
+fn is_array_of_inline_union(schema: &Schema) -> bool {
+    schema.reference.is_none()
+        && schema.ty.as_ref().and_then(TypeField::primary) == Some("array")
+        && schema.items.as_deref().is_some_and(|items| {
+            items.reference.is_none() && (items.one_of.is_some() || items.any_of.is_some())
+        })
 }
 
 /// An object with `additionalProperties` but no declared properties — a map.
@@ -20918,6 +21552,24 @@ fn inline_all_of_properties(schema: &Schema) -> Schema {
     merged
 }
 
+/// Whether an `allOf` holds a member that is a union, inline or a `$ref` to a
+/// union component declaring nothing else: the component builder lends such a
+/// member's branch properties to the model ([`branch_union_properties`],
+/// [`inline_referenced_union_members`]).
+fn composes_a_union_member(schemas: &IndexMap<String, Schema>, schema: &Schema) -> bool {
+    schema.all_of.iter().flatten().any(|member| {
+        let target = member
+            .reference
+            .as_deref()
+            .and_then(|reference| resolve_ref_from_schemas(schemas, reference))
+            .unwrap_or(member);
+        (target.one_of.is_some() || target.any_of.is_some())
+            && target.discriminator.is_none()
+            && !target.properties.declared()
+            && target.all_of.is_none()
+    })
+}
+
 /// `schema` with each `allOf` member that is a `$ref` to an undiscriminated
 /// union component (a `oneOf`/`anyOf` declaring nothing else) written as that
 /// union inline, so it lends its branches' properties as an inline union
@@ -20939,7 +21591,18 @@ fn inline_referenced_union_members(
     }
     let members = schema.all_of.as_ref()?;
     let mut changed = false;
-    let rewritten: Vec<Schema> = members
+    // The bases the branches extend lend their properties last, after every
+    // member of the `allOf`: izanami's `LegacyFeatureWithActivation` is `allOf:
+    // [$ref LegacyFeature, {active}]`, each `LegacyFeature` branch an `allOf` of
+    // `$ref LegacyFeatureBase` and its own fields, and the certified model
+    // carries the branches' `activationStrategy` and `parameters`, then
+    // `active`, then the base's `id`, `enabled`, `name`, `tags` and
+    // `description`.
+    let mut trailing = Schema {
+        ty: Some(TypeField::Single("object".to_string())),
+        ..Schema::default()
+    };
+    let mut rewritten: Vec<Schema> = members
         .iter()
         .map(|member| {
             let target = member
@@ -20979,11 +21642,32 @@ fn inline_referenced_union_members(
                         merged.properties.insert(key.clone(), property.clone());
                     }
                 }
+                for base in branch
+                    .all_of
+                    .iter()
+                    .flatten()
+                    .filter_map(|member| member.reference.as_deref())
+                    .filter_map(|reference| resolve_ref_from_schemas(schemas, reference))
+                {
+                    for (key, property) in &base.properties {
+                        if !property.negative_only() && !trailing.properties.contains_key(key) {
+                            trailing.properties.insert(key.clone(), property.clone());
+                        }
+                    }
+                }
             }
             changed = true;
             merged
         })
         .collect();
+    let declared: std::collections::HashSet<String> = rewritten
+        .iter()
+        .flat_map(|member| member.properties.keys().cloned())
+        .collect();
+    trailing.properties.retain(|key, _| !declared.contains(key));
+    if changed && !trailing.properties.is_empty() {
+        rewritten.push(trailing);
+    }
     changed.then(|| Schema {
         all_of: Some(rewritten),
         ..schema.clone()
@@ -22940,6 +23624,24 @@ fn short_circuit_description(
         .and_then(|description| clean_doc(Some(description)))
 }
 
+/// A schema declaring `type: array` and its `items` beside a `oneOf`/`anyOf`
+/// whose members are all arrays: the certified pair reads the declared array.
+fn typed_array_beside_composition(schema: &Schema) -> bool {
+    schema.ty.as_ref().and_then(TypeField::primary) == Some("array")
+        && schema.items.is_some()
+        && schema
+            .one_of
+            .as_deref()
+            .or(schema.any_of.as_deref())
+            .is_some_and(|members| {
+                !members.is_empty()
+                    && members.iter().all(|member| {
+                        member.reference.is_none()
+                            && member.ty.as_ref().and_then(TypeField::primary) == Some("array")
+                    })
+            })
+}
+
 /// The member a non-nullable, one-member `oneOf`/`anyOf` component wraps, when
 /// that member is a `$ref` to an object declaring properties: the body Fern
 /// spreads into keyword arguments.
@@ -22962,7 +23664,11 @@ fn sole_object_member_ref<'a>(doc: &OpenApi, target: &'a Schema) -> Option<&'a s
         && object.one_of.is_none()
         && object.any_of.is_none()
         && !is_optional(object)
-        && !object.properties.is_empty())
+        // An `allOf` member composes an object as surely as declared properties
+        // do: Bosch Rexroth's network manager `OneOfTask` is `oneOf: [$ref
+        // TaskPing]`, `TaskPing` an `allOf` of `Task` and its own fields, and the
+        // certified pair flattens the `create_task` body into keyword arguments.
+        && (!object.properties.is_empty() || object.all_of.is_some()))
     .then_some(reference)
 }
 
@@ -28106,8 +28812,9 @@ mod tests {
             super::inferred_union_discriminant_property(&typed, &schemas).as_deref(),
             Some("type")
         );
-        // A `$ref`-only union keeps its own rule: a bare string `const` on a
-        // required `type` still discriminates there.
+        // Nor over `$ref`s, required or not: TokenHub's `SystemOneRequest`
+        // maps `questions` to three `$ref`s each requiring `type: {const: …}`,
+        // and the certified pair keeps the plain `Union`.
         let mut referenced = indexmap::IndexMap::new();
         for (name, tag) in [("PageParent", "page_id"), ("WorkspaceParent", "workspace")] {
             referenced.insert(
@@ -28120,8 +28827,8 @@ mod tests {
             { "$ref": "#/components/schemas/WorkspaceParent" }
         ] }));
         assert_eq!(
-            super::inferred_union_discriminant_property(&by_reference, &referenced).as_deref(),
-            Some("type")
+            super::inferred_union_discriminant_property(&by_reference, &referenced),
+            None
         );
     }
 
@@ -35002,8 +35709,10 @@ components:
             union.members[1].docstring.as_deref(),
             Some("One thing a volunteer recorded.")
         );
-        // The same target with a discriminator of its own nests it instead, and
-        // keeps the description as before.
+        // The same target with a discriminator of its own nests it instead,
+        // undocumented too: HyperDX's described `TileConfig` maps `line` to a
+        // `oneOf` discriminated on `configType`, and the certified pair's
+        // `TileConfig_Line` has no docstring.
         let nested = build_document(document(serde_json::json!({
             "oneOf": [
                 {"$ref": "#/components/schemas/DepthCentimetres"},
@@ -35016,10 +35725,7 @@ components:
             nested.members[0].layout,
             crate::ir::UnionMemberLayout::NestedDiscriminator { .. }
         ));
-        assert_eq!(
-            nested.members[0].docstring.as_deref(),
-            Some("One thing a volunteer recorded.")
-        );
+        assert_eq!(nested.members[0].docstring, None);
     }
 
     #[test]
