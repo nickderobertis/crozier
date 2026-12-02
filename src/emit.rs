@@ -5837,6 +5837,7 @@ fn render_discriminated_union(
                 inherited_from_flattened_parent: false,
                 flattened_example_order: None,
                 union_member_example: false,
+                parent_declared_example: false,
                 min_length: None,
                 max_length: None,
             },
@@ -10420,6 +10421,7 @@ impl<'a> ExampleCtx<'a> {
                 },
                 example: field.example.clone(),
                 parent_example: false,
+                parent_declared_example: field.parent_declared_example,
                 deprecated: field.deprecated,
                 lengths: (field.min_length, field.max_length),
             })
@@ -12013,6 +12015,17 @@ impl<'a> ExampleCtx<'a> {
                         });
                         let value = if nullable_shown(&field) && field.example.is_none() {
                             Example::Atom("None".to_string())
+                        } else if let Some(value) = example
+                            .filter(|_| field.parent_declared_example)
+                            .and_then(|example| serde_json::from_str(example).ok())
+                            .map(|value| example_from_json_as(value, !self.documentation))
+                        {
+                            // The scalar an `allOf` parent declares for a
+                            // property its child restates without a type: the
+                            // wire checks the value against that declaration,
+                            // which rejects the pair's `{"key": "value"}`
+                            // (nexmo-messages' `text`).
+                            value
                         } else if field.parent_example
                             && self.resolves_to_unknown_map(&field.type_ref)
                             && example.is_some_and(|value| value != "{}")
@@ -12079,9 +12092,11 @@ impl<'a> ExampleCtx<'a> {
                     None => Example::Atom("None".to_string()),
                 }
             }
-            Some(TypeDecl::DiscriminatedUnion(u)) => {
-                self.discriminated_union_value(u, u.members.first(), slot)
-            }
+            Some(TypeDecl::DiscriminatedUnion(u)) => self.discriminated_union_value(
+                u,
+                u.members.get(u.example_member).or(u.members.first()),
+                slot,
+            ),
             None => Example::Dict(vec![(
                 "key".to_string(),
                 Example::Atom("\"value\"".to_string()),
@@ -12339,6 +12354,7 @@ impl<'a> ExampleCtx<'a> {
                 },
                 example: f.example.clone(),
                 parent_example: obj.example_fields.contains(&f.wire_name),
+                parent_declared_example: f.parent_declared_example,
                 deprecated: f.deprecated,
                 lengths: (f.min_length, f.max_length),
             });
@@ -12387,6 +12403,8 @@ struct ExampleField {
     example: Option<String>,
     /// Whether the model's schema-level example names the field.
     parent_example: bool,
+    /// [`crate::ir::Field::parent_declared_example`].
+    parent_declared_example: bool,
     /// [`crate::ir::Field::deprecated`].
     deprecated: bool,
     /// [`crate::ir::Field::min_length`] and [`crate::ir::Field::max_length`].
@@ -18373,6 +18391,7 @@ mod tests {
             inherited_from_flattened_parent: false,
             flattened_example_order: None,
             union_member_example: false,
+            parent_declared_example: false,
             min_length: None,
             max_length: None,
         }
@@ -18505,6 +18524,7 @@ mod tests {
             decl: TypeDecl::DiscriminatedUnion(DiscriminatedUnion {
                 base_fields: Vec::new(),
                 discriminant_name: None,
+                example_member: 0,
                 name: "ModifyMessageRequestBody".to_string(),
                 module: "modify_message_request_body".to_string(),
                 discriminant_property: "message_type".to_string(),
@@ -19044,6 +19064,7 @@ mod tests {
             TypeDecl::DiscriminatedUnion(DiscriminatedUnion {
                 base_fields: Vec::new(),
                 discriminant_name: None,
+                example_member: 0,
                 name: "Shape".to_string(),
                 module: "shape".to_string(),
                 discriminant_property: "kind".to_string(),
@@ -19607,6 +19628,7 @@ mod tests {
         let types = vec![TypeDecl::DiscriminatedUnion(DiscriminatedUnion {
             base_fields: Vec::new(),
             discriminant_name: None,
+            example_member: 0,
             name: "Cargo".to_string(),
             module: "cargo".to_string(),
             discriminant_property: "kind".to_string(),
@@ -19685,6 +19707,7 @@ mod tests {
         let union = TypeDecl::DiscriminatedUnion(DiscriminatedUnion {
             base_fields: Vec::new(),
             discriminant_name: None,
+            example_member: 0,
             name: "Shape".to_string(),
             module: "shape".to_string(),
             discriminant_property: "kind".to_string(),
@@ -19706,6 +19729,7 @@ mod tests {
         let empty_union = TypeDecl::DiscriminatedUnion(DiscriminatedUnion {
             base_fields: Vec::new(),
             discriminant_name: None,
+            example_member: 0,
             name: "Nothing".to_string(),
             module: "nothing".to_string(),
             discriminant_property: "kind".to_string(),
@@ -20497,6 +20521,7 @@ mod tests {
         let singleton = TypeDecl::DiscriminatedUnion(DiscriminatedUnion {
             base_fields: Vec::new(),
             discriminant_name: None,
+            example_member: 0,
             name: "Content".to_string(),
             module: "content".to_string(),
             discriminant_property: "type".to_string(),

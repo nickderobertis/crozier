@@ -810,3 +810,74 @@ fn a_uuid_string_beside_a_discriminated_union_of_objects_is_written_a_uuid() {
         "{reference}"
     );
 }
+
+#[test]
+fn a_typeless_restatement_passes_the_scalar_its_all_of_parent_declares() {
+    // nexmo-messages' SMS body: `allOf` of `Text`, which declares `text: {type:
+    // string, example: …}` inside its own `allOf`, and an inline member
+    // restating `text` with a description alone. Fern types the field unknown
+    // and writes `text={"key": "value"}`, which `Text`'s string rejects.
+    // crozier keeps the unknown type and passes the declared string; a
+    // restatement whose parent declares an object keeps the placeholder.
+    let paths = operation(
+        "/messages",
+        "sendMessage",
+        "",
+        &raw_body("{oneOf: [{allOf: [{$ref: '#/components/schemas/Text'}, {properties: {text: {description: The SMS text.}, note: {description: A restated note.}}}]}, {$ref: '#/components/schemas/Other'}]}"),
+    );
+    let spec = format!(
+        "{HEADER}paths:\n{paths}components:\n  schemas:\n    Base:\n      type: object\n      required: [to]\n      properties: {{to: {{type: string}}}}\n    Text:\n      allOf:\n        - $ref: '#/components/schemas/Base'\n        - properties:\n            text: {{type: string, example: 'Your code is 12345.'}}\n            note: {{type: object, properties: {{x: {{type: string}}}}}}\n          required: [text, note]\n    Other:\n      type: object\n      required: [z]\n      properties: {{z: {{type: string}}}}\n"
+    );
+    let (_dir, out) = generate_ok(&spec);
+    let reference = read(&out, "reference.md");
+    let args = call(&reference, "send_message");
+    assert!(
+        args.contains(&"text=\"Your code is 12345.\",".to_string()),
+        "{reference}"
+    );
+    assert!(
+        args.contains(&"note={\"key\": \"value\"},".to_string()),
+        "{reference}"
+    );
+    let client = read(&out, "src/acme/berths/client.py");
+    assert!(client.contains("text=\"Your code is 12345.\","), "{client}");
+    let model = read(&out, "src/acme/berths/types/send_message_request_zero.py");
+    assert!(model.contains("    text: typing.Any\n"), "{model}");
+}
+
+#[test]
+fn a_discriminated_union_example_takes_the_first_variant_its_one_of_lists_once() {
+    // ingef-conquery's `FilterValue`: the mapping's first target,
+    // `IntegerRange`, is not among the `oneOf` arms, and `NumberRange`, whose
+    // `type` enum admits `INTEGER_RANGE` too, is listed twice. Fern constructs
+    // `FilterValue_IntegerRange()`, which matches both identical arms and so
+    // fails the `oneOf`. crozier constructs the first variant listed once; a
+    // union whose first mapped target is listed once keeps it.
+    let filters = operation(
+        "/filters",
+        "resolveFilters",
+        "",
+        &raw_body("{type: array, items: {$ref: '#/components/schemas/FilterValue'}}"),
+    );
+    let plain = operation(
+        "/plain",
+        "resolvePlain",
+        "",
+        &raw_body("{type: array, items: {$ref: '#/components/schemas/Plain'}}"),
+    );
+    let spec = format!(
+        "{HEADER}paths:\n{filters}{plain}components:\n  schemas:\n    FilterValue:\n      oneOf:\n        - $ref: '#/components/schemas/NumberRange'\n        - $ref: '#/components/schemas/NumberRange'\n        - $ref: '#/components/schemas/Whole'\n      discriminator:\n        propertyName: type\n        mapping:\n          INTEGER_RANGE: '#/components/schemas/IntegerRange'\n          REAL_RANGE: '#/components/schemas/NumberRange'\n          MONEY_RANGE: '#/components/schemas/NumberRange'\n          INTEGER: '#/components/schemas/Whole'\n    Plain:\n      oneOf:\n        - $ref: '#/components/schemas/IntegerRange'\n        - $ref: '#/components/schemas/Whole'\n      discriminator:\n        propertyName: type\n        mapping:\n          INTEGER_RANGE: '#/components/schemas/IntegerRange'\n          INTEGER: '#/components/schemas/Whole'\n    IntegerRange:\n      type: object\n      required: [type]\n      properties: {{type: {{type: string, enum: [INTEGER_RANGE]}}, min: {{type: integer}}}}\n    NumberRange:\n      type: object\n      required: [type]\n      properties: {{type: {{type: string, enum: [INTEGER_RANGE, REAL_RANGE, MONEY_RANGE]}}, min: {{type: number}}}}\n    Whole:\n      type: object\n      required: [type]\n      properties: {{type: {{type: string, enum: [INTEGER]}}, value: {{type: integer}}}}\n"
+    );
+    let (_dir, out) = generate_ok(&spec);
+    let reference = read(&out, "reference.md");
+    assert_eq!(
+        call(&reference, "resolve_filters"),
+        ["request=[", "FilterValue_Integer()", "],"],
+        "{reference}"
+    );
+    assert_eq!(
+        call(&reference, "resolve_plain"),
+        ["request=[", "Plain_IntegerRange()", "],"],
+        "{reference}"
+    );
+}

@@ -2511,6 +2511,13 @@ pub struct DiscriminatedUnion {
     /// declares one (`x-crozier-property-name` / `x-fern-property-name`); the
     /// wire key stays [`Self::discriminant_property`].
     pub discriminant_name: Option<String>,
+    /// The index into [`Self::members`] of the variant a worked example
+    /// constructs: the first whose mapped schema the `oneOf` lists exactly
+    /// once, where the first is listed otherwise. ingef-conquery's
+    /// `FilterValue` lists `FilterValueNumberRange` four times and never its
+    /// first mapped `FilterValueIntegerRange`, so a `*_RANGE` value matches
+    /// four arms or none and fails the `oneOf`; its example is `INTEGER`'s.
+    pub example_member: usize,
     /// Optional docstring.
     pub docstring: Option<String>,
 }
@@ -2762,6 +2769,13 @@ pub struct Field {
     /// Whether [`Field::example`] is an inline union's first member's own scalar
     /// example (see `first_union_member_example`).
     pub union_member_example: bool,
+    /// Whether [`Field::example`] is the scalar example an `allOf` parent
+    /// declares for a property its child restates without a type (see
+    /// `merge_restated_parent_properties`). The field stays unknown, as the
+    /// certified pair types it, but the parent's declaration binds the value on
+    /// the wire, so a worked example passes that example where Fern writes its
+    /// `{"key": "value"}` placeholder (`declared-example-over-placeholder`).
+    pub parent_declared_example: bool,
     /// A string property's declared `minLength`. Fern's IR fallback example
     /// (written where its importer builds none) samples a string this long
     /// instead of passing the property's name: nexmo-messages' `to`, typed by
@@ -10848,6 +10862,7 @@ impl InlineHoister<'_> {
                 inherited_from_flattened_parent: false,
                 flattened_example_order: None,
                 union_member_example: false,
+                parent_declared_example: false,
                 min_length: string_lengths(prop_schema).0,
                 max_length: string_lengths(prop_schema).1,
             });
@@ -14676,7 +14691,7 @@ fn reference_path_class_name(reference: &str) -> String {
 }
 
 /// A wire discriminant can be prose; punctuation separates its class-name words.
-fn discriminant_class_name(value: &str) -> String {
+pub(crate) fn discriminant_class_name(value: &str) -> String {
     let words = value.replace(|c: char| !c.is_ascii_alphanumeric(), " ");
     // A leading digit stays a digit: the class already opens `{Union}_`, so
     // nothing needs spelling. PayPal's subscriptions document tags a variant
@@ -16234,6 +16249,7 @@ fn append_member_fields(
             inherited_from_flattened_parent: false,
             flattened_example_order: None,
             union_member_example: false,
+            parent_declared_example: false,
             min_length: string_lengths(prop_schema).0,
             max_length: string_lengths(prop_schema).1,
         });
@@ -16419,6 +16435,36 @@ fn untagged_inline_discriminator(schema: &Schema) -> bool {
     false
 }
 
+/// [`DiscriminatedUnion::example_member`] for `union`, built from the
+/// `oneOf` and explicit `discriminator.mapping` of `schema`: the first member
+/// whose mapped `$ref` the `oneOf` lists exactly once, where the first member's
+/// is listed otherwise; `0` without such a mapping, or where none is.
+fn once_listed_member(union: &DiscriminatedUnion, schema: &Schema) -> usize {
+    let (Some(members), Some(discriminator)) = (&schema.one_of, &schema.discriminator) else {
+        return 0;
+    };
+    let listed = |discriminant: &str| {
+        discriminator.mapping.get(discriminant).map(|target| {
+            members
+                .iter()
+                .filter(|member| member.reference.as_deref() == Some(target.as_str()))
+                .count()
+        })
+    };
+    match union
+        .members
+        .first()
+        .and_then(|first| listed(&first.discriminant))
+    {
+        Some(1) | None => 0,
+        Some(_) => union
+            .members
+            .iter()
+            .position(|member| listed(&member.discriminant) == Some(1))
+            .unwrap_or(0),
+    }
+}
+
 /// The discriminant's declared Python name, when the schema's `discriminator`
 /// declares one.
 fn declared_discriminant_name(schema: &Schema) -> Option<String> {
@@ -16452,6 +16498,7 @@ fn wrapped_value_field(type_ref: TypeRef) -> Field {
         inherited_from_flattened_parent: false,
         flattened_example_order: None,
         union_member_example: false,
+        parent_declared_example: false,
         min_length: None,
         max_length: None,
     }
@@ -18504,6 +18551,7 @@ impl Builder<'_> {
                 inherited_from_flattened_parent: false,
                 flattened_example_order: None,
                 union_member_example: first_union_member_example(prop_schema).is_some(),
+                parent_declared_example: parent_declared_example(prop_schema),
                 min_length: string_lengths(prop_schema).0,
                 max_length: string_lengths(prop_schema).1,
             });
@@ -18595,6 +18643,18 @@ impl Builder<'_> {
     /// entry `value → $ref` becomes a `{Name}_{Variant}` wrapper carrying the
     /// discriminant literal plus the referenced model's (stripped) fields.
     fn discriminated_union(
+        &mut self,
+        name: &str,
+        module: &str,
+        schema: &Schema,
+        docstring: Option<String>,
+    ) -> Option<DiscriminatedUnion> {
+        let mut union = self.discriminated_union_of(name, module, schema, docstring)?;
+        union.example_member = once_listed_member(&union, schema);
+        Some(union)
+    }
+
+    fn discriminated_union_of(
         &mut self,
         name: &str,
         module: &str,
@@ -18822,6 +18882,7 @@ impl Builder<'_> {
                 variant_targets,
                 base_fields,
                 discriminant_name: declared_discriminant_name(schema),
+                example_member: 0,
                 docstring,
             });
         }
@@ -18865,6 +18926,7 @@ impl Builder<'_> {
                 variant_targets,
                 base_fields: Vec::new(),
                 discriminant_name: declared_discriminant_name(schema),
+                example_member: 0,
                 docstring,
             });
         }
@@ -19071,6 +19133,7 @@ impl Builder<'_> {
             variant_targets,
             base_fields: Vec::new(),
             discriminant_name: declared_discriminant_name(schema),
+            example_member: 0,
             docstring,
         })
     }
@@ -19149,6 +19212,7 @@ impl Builder<'_> {
                         inherited_from_flattened_parent: false,
                         flattened_example_order: None,
                         union_member_example: false,
+                        parent_declared_example: false,
                         min_length: None,
                         max_length: None,
                     }],
@@ -19243,6 +19307,7 @@ impl Builder<'_> {
             variant_targets,
             base_fields,
             discriminant_name: declared_discriminant_name(schema),
+            example_member: 0,
             docstring,
         })
     }
@@ -24716,6 +24781,26 @@ fn merge_restated_parent_properties(
                         .get(key)
                         .filter(|base| base.reference.is_none())
                 }) else {
+                    // A parent declaring the property inside its own `allOf`
+                    // lends a typeless restatement no type — the field stays
+                    // unknown, as the certified pair types it — but that
+                    // declaration still binds the value on the wire, so the
+                    // worked example is checked against it: nexmo's `Text`
+                    // declares `text: {type: string, example: …}` and the body
+                    // restates `text` with a description alone, where the pair
+                    // passes a `{"key": "value"}` the string rejects.
+                    if is_unknown(restated) && restated.discarded_all_of.is_none() {
+                        let declared: Vec<Schema> = parents
+                            .iter()
+                            .filter_map(|parent| nested_scalar_property(parent, key))
+                            .cloned()
+                            .collect();
+                        if !declared.is_empty() {
+                            restated.example = declared.iter().find_map(|d| d.example.clone());
+                            restated.discarded_all_of = Some(declared);
+                            changed = true;
+                        }
+                    }
                     continue;
                 };
                 if restated.required.is_empty() && !base.required.is_empty() {
@@ -24769,6 +24854,31 @@ fn merge_restated_parent_properties(
         let mut schema = schema.clone();
         schema.all_of = Some(merged);
         schema
+    })
+}
+
+/// Whether `property` is a typeless restatement carrying the scalar example
+/// its `allOf` parent declares for it (see [`Field::parent_declared_example`]).
+fn parent_declared_example(property: &Schema) -> bool {
+    property.example.is_some()
+        && is_unknown(property)
+        && property
+            .discarded_all_of
+            .iter()
+            .flatten()
+            .any(|declared| declared.example == property.example)
+}
+
+/// The property `key` where `parent` declares it inline in one of its own
+/// `allOf` members as a scalar (`string`, `number`, `integer` or `boolean`).
+fn nested_scalar_property<'s>(parent: &'s Schema, key: &str) -> Option<&'s Schema> {
+    parent.all_of.iter().flatten().find_map(|member| {
+        let property = member.properties.get(key)?;
+        let scalar = matches!(
+            property.ty.as_ref().and_then(TypeField::primary),
+            Some("string" | "number" | "integer" | "boolean")
+        );
+        (property.reference.is_none() && scalar).then_some(property)
     })
 }
 
@@ -25673,6 +25783,7 @@ mod tests {
             inherited_from_flattened_parent: false,
             flattened_example_order: None,
             union_member_example: false,
+            parent_declared_example: false,
             min_length: None,
             max_length: None,
         }

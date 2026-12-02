@@ -251,3 +251,25 @@ example's `files[]` array (two file UUIDs) under the same keyword.
 `["<wire>"]`, and crozier's holds exactly the declared strings, at the same
 indent and in the same differing run. reference.md's `files_array=` spelling
 of the same call is `bracket-query-parameter-call-keyword`'s.
+
+## A typeless restatement of a parent's scalar property
+
+nexmo-messages' `send_message` body is a `oneOf` whose SMS arm is an `allOf`
+of `$ref: Text` and an inline member restating `text` with a description
+alone. `Text` declares `text: {type: string, example: "Nexmo Verification
+code: 12345.<br />Valid for 10 minutes."}` inside its own `allOf`, beside
+`$ref: baseMessageType`. The certified pair types the restated field
+`typing.Any` and its worked call passes `text={"key": "value"}`. A request
+validator checks the body against every `allOf` member, so `Text`'s string
+rejects that object. crozier keeps the field `typing.Any`, as the pair types
+it, and passes the declared string in `README.md`, `reference.md` and the
+`client.py` docstrings.
+
+The rule claims the argument line only when Fern's value is the free-form
+placeholder and crozier's is the scalar example a referenced parent declares
+for that property inside its own `allOf`, and the restating member gives the
+property no type, reference or example of its own. A parent declaring an
+object there keeps the placeholder. The cases are
+`a_typeless_restatement_keeps_the_scalar_its_all_of_parent_declares` in
+`src/departures/declared_values.rs` and the journey
+`gap_ledger_examples::a_typeless_restatement_passes_the_scalar_its_all_of_parent_declares`.

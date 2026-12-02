@@ -33,6 +33,7 @@ mod optional_array_body;
 mod quoted_names;
 mod read_only;
 mod rejected_examples;
+mod unlisted_variant;
 
 /// The catalog's source, as compiled into the binary.
 pub const CATALOG_SOURCE: &str = include_str!("../assets/departures.yml");
@@ -2672,7 +2673,7 @@ pub struct Rule {
 }
 
 /// Every rule's id, in catalog order — the order the engine tries them in.
-pub const RULE_IDS: [&str; 82] = [
+pub const RULE_IDS: [&str; 83] = [
     "alias-quoted-forward-names",
     "anyof-path-param-schema-example",
     "binary-body-example",
@@ -2751,6 +2752,7 @@ pub const RULE_IDS: [&str; 82] = [
     "text-response-optional-query-examples",
     "typeless-body-required-arguments",
     "typeless-nested-map-value",
+    "unlisted-union-variant-example",
     "unquoted-timestamp-parameter-example",
     "unrequired-typeless-object-body-optional",
     "unsatisfied-body-example-arguments",
@@ -2781,6 +2783,10 @@ pub fn rule(id: &str) -> Option<Rule> {
         },
         "example-contradicted-union-variant" => Rule {
             region: Some(example_variant::region),
+            ..none
+        },
+        "unlisted-union-variant-example" => Rule {
+            line: Some(unlisted_variant::line),
             ..none
         },
         "anyof-path-param-schema-example" => Rule {

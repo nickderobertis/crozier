@@ -422,7 +422,9 @@
     list item of an enum whose schema declares an example member, a free-form
     object property's (or a string or boolean map's) declared OpenAPI 3.1
     examples[0], a required nullable property's declared OpenAPI 3.1
-    examples[0] where it declares no example, a multipart body property
+    examples[0] where it declares no example, a property an allOf member
+    restates without a type whose referenced parent declares it, inside its
+    own allOf, as a scalar with an example, a multipart body property
     named with [] whose body example declares an array of strings, the request body
     example of an operation whose success body is not JSON, or the whole
     worked call of an operation whose declared body and parameter examples the
@@ -430,8 +432,8 @@
   fern: >-
     Its own placeholder: the argument's wire name (label="label",
     survey_ref="X-Survey-Ref"), 1 for an integer, the enum's first member
-    (AlertKind.ALL), or {"key": "value"} for a free-form object ({"key": True}
-    for a map of booleans); for a required nullable property, None in
+    (AlertKind.ALL), or {"key": "value"} for a free-form object or an
+    unknown-typed restatement ({"key": True} for a map of booleans); for a required nullable property, None in
     reference.md and no argument in the docstrings; for a declined
     operation, its fallback call (name="name", two TileInput(x=23, …) items
     from the schema's bounds).
@@ -1731,6 +1733,28 @@
     crozier-more-useful rows become catalogued departures (row
     untyped-nested-additional-properties).
   evidence: docs/departures/evidence/typeless-nested-map-value.md
+
+- id: unlisted-union-variant-example
+  kind: fern-defect
+  trigger: >-
+    A worked example (README.md, reference.md, each client.py docstring)
+    constructing a discriminated union whose oneOf lists the schema its first
+    mapped variant targets other than exactly once (ingef-conquery's
+    FilterValue maps INTEGER_RANGE to FilterValueIntegerRange, which its oneOf
+    never lists, beside FilterValueNumberRange listed four times).
+  fern: >-
+    The first mapped variant, on its constructor line and in the import that
+    names it (FilterValue_IntegerRange()).
+  crozier: >-
+    The first variant whose target schema the oneOf lists exactly once
+    (FilterValue_Integer()), on the same lines. Every other argument and line
+    is retained.
+  reason: >-
+    A value tagged with the pair's variant matches none of the oneOf's arms,
+    or several identical ones, so it fails the oneOf and the server rejects
+    the documented call; the value of a once-listed variant matches exactly
+    one arm.
+  evidence: docs/departures/evidence/unlisted-union-variant-example.md
 
 - id: unquoted-timestamp-parameter-example
   kind: usefulness

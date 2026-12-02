@@ -1273,7 +1273,46 @@ pub(super) fn declared_example_over_placeholder(
     if fern_value == "None" {
         return required_nullable_example(source, name, value);
     }
+    if fern_value == "{\"key\": \"value\"}" && restated_parent_example(source, name, value) {
+        return true;
+    }
     kept_value(source, name, fern_value, value)
+}
+
+/// Whether `value` is the scalar example an `allOf` parent declares, inside
+/// its own `allOf`, for a property passed as `name` that a sibling inline
+/// member restates without a type (nexmo-messages' SMS body restates `Text`'s
+/// `text: {type: string, example: …}` with a description alone): the certified
+/// pair types the field unknown and writes `{"key": "value"}`, which the
+/// parent's string rejects, where crozier passes the declared string.
+fn restated_parent_example(source: &OpenApi, name: &str, value: &str) -> bool {
+    let mut found = false;
+    visit_source_schemas(Some(source), &mut |schema| {
+        let Some(members) = schema.all_of.as_deref() else {
+            return;
+        };
+        for member in members.iter().filter(|member| member.reference.is_none()) {
+            for (wire, restated) in &member.properties {
+                if found
+                    || !argument_names(wire, name)
+                    || restated.ty.is_some()
+                    || restated.reference.is_some()
+                    || restated.example.is_some()
+                {
+                    continue;
+                }
+                found = members
+                    .iter()
+                    .filter(|parent| parent.reference.is_some())
+                    .map(|parent| resolve(source, parent))
+                    .flat_map(|parent| parent.all_of.iter().flatten())
+                    .filter_map(|nested| nested.properties.get(wire))
+                    .filter_map(|declared| declared.example.as_ref())
+                    .any(|declared| spells(declared, value));
+            }
+        }
+    });
+    found
 }
 
 /// Whether `value` is the OpenAPI 3.1 `examples[0]` of a required property
@@ -2142,6 +2181,51 @@ mod tests {
             crozier,
             context,
         }
+    }
+
+    #[test]
+    fn a_typeless_restatement_keeps_the_scalar_its_all_of_parent_declares() {
+        let context = context(
+            serde_json::json!({"openapi": "3.0.3", "paths": {}, "components": {"schemas": {
+                "Text": {"allOf": [{"properties": {
+                    "text": {"type": "string", "example": "Your code is 12345."},
+                    "note": {"type": "string"}
+                }}]},
+                "Sms": {"allOf": [
+                    {"$ref": "#/components/schemas/Text"},
+                    {"properties": {"text": {"description": "restated"}, "note": {"description": "restated"}}}
+                ]}
+            }}}),
+        );
+        let rel = "src/fern/client.py";
+        let fern = "        text={\"key\": \"value\"},";
+        let kept = "        text=\"Your code is 12345.\",";
+        let lines = [kept];
+        assert!(declared_example_over_placeholder(
+            &pair(rel, &lines, &context),
+            fern,
+            kept
+        ));
+        // Another value, another placeholder, or a parent declaring no example.
+        let other = "        text=\"other\",";
+        assert!(!declared_example_over_placeholder(
+            &pair(rel, &lines, &context),
+            fern,
+            other
+        ));
+        let name = "        text=\"text\",";
+        assert!(!declared_example_over_placeholder(
+            &pair(rel, &lines, &context),
+            name,
+            kept
+        ));
+        let note = "        note=\"Your code is 12345.\",";
+        let placeholder = "        note={\"key\": \"value\"},";
+        assert!(!declared_example_over_placeholder(
+            &pair(rel, &lines, &context),
+            placeholder,
+            note
+        ));
     }
 
     #[test]

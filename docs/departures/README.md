@@ -213,7 +213,7 @@ when the two differ.
 
 | Kind | Entries | Meaning |
 | --- | --- | --- |
-| `fern-defect` | 61 | Fern's output is wrong under the defect rule; crozier writes the correct output. |
+| `fern-defect` | 62 | Fern's output is wrong under the defect rule; crozier writes the correct output. |
 | `branding` | 1 | crozier names itself where Fern names itself. |
 | `packaging` | 1 | crozier writes the packaged SDK's publishing details from its own settings. |
 | `provenance` | 1 | crozier writes a fixed record of how the SDK was generated. |
@@ -377,8 +377,8 @@ when the two differ.
 ### `declared-example-over-placeholder`
 
 - **Kind:** `usefulness`
-- **Trigger:** A worked example (README.md, reference.md, each client.py docstring) passing a multipart form part (an example, or failing one an OpenAPI 3.1 examples[0]), a multipart object part's property or a header parameter that declares an example, a parameter's falsy example (its own or its examples map's), a query parameter declaring one on an operation whose success body is not JSON, a path parameter declaring one beside a path parameter whose schema is empty, a oneOf or anyOf property's own example, a list item of an enum whose schema declares an example member, a free-form object property's (or a string or boolean map's) declared OpenAPI 3.1 examples[0], a required nullable property's declared OpenAPI 3.1 examples[0] where it declares no example, a multipart body property named with [] whose body example declares an array of strings, the request body example of an operation whose success body is not JSON, or the whole worked call of an operation whose declared body and parameter examples the certified pair's importer declines.
-- **Fern writes:** Its own placeholder: the argument's wire name (label="label", survey_ref="X-Survey-Ref"), 1 for an integer, the enum's first member (AlertKind.ALL), or {"key": "value"} for a free-form object ({"key": True} for a map of booleans); for a required nullable property, None in reference.md and no argument in the docstrings; for a declined operation, its fallback call (name="name", two TileInput(x=23, …) items from the schema's bounds).
+- **Trigger:** A worked example (README.md, reference.md, each client.py docstring) passing a multipart form part (an example, or failing one an OpenAPI 3.1 examples[0]), a multipart object part's property or a header parameter that declares an example, a parameter's falsy example (its own or its examples map's), a query parameter declaring one on an operation whose success body is not JSON, a path parameter declaring one beside a path parameter whose schema is empty, a oneOf or anyOf property's own example, a list item of an enum whose schema declares an example member, a free-form object property's (or a string or boolean map's) declared OpenAPI 3.1 examples[0], a required nullable property's declared OpenAPI 3.1 examples[0] where it declares no example, a property an allOf member restates without a type whose referenced parent declares it, inside its own allOf, as a scalar with an example, a multipart body property named with [] whose body example declares an array of strings, the request body example of an operation whose success body is not JSON, or the whole worked call of an operation whose declared body and parameter examples the certified pair's importer declines.
+- **Fern writes:** Its own placeholder: the argument's wire name (label="label", survey_ref="X-Survey-Ref"), 1 for an integer, the enum's first member (AlertKind.ALL), or {"key": "value"} for a free-form object or an unknown-typed restatement ({"key": True} for a map of booleans); for a required nullable property, None in reference.md and no argument in the docstrings; for a declined operation, its fallback call (name="name", two TileInput(x=23, …) items from the schema's bounds).
 - **crozier writes:** The value the specification declares for the argument (label="", depth_metres=0, title="Lizard Point", AlertKind.BEACON_LIT), or for the body (request=[StoreLine(item_id=…, crates=4)] where Fern writes [StoreLine(), StoreLine()]), or the whole call (name="API Monitoring Dashboard", id="65f5e4a3b9e77c001a567890", with the import its classes need), including an optional argument Fern leaves out. A declared scalar its own schema rejects is not kept: Fern's placeholder stands where the schema accepts it, else `schema-rejected-declared-example` repairs it. Every other argument and line is retained.
 - **Why:** Design-review ruling 2 (falsy-property-example, 2026-11-01) keeps the value the API's author declared where the certified pair discards it for a synthesized placeholder, and its principle extends to the enum example member (example-enum-member) and to the kept example-value-source sub-rules; synthesized placeholders never count as more useful.
 - **Evidence:** [`docs/departures/evidence/declared-example-over-placeholder.md`](../../docs/departures/evidence/declared-example-over-placeholder.md)
@@ -922,6 +922,15 @@ when the two differ.
 - **crozier writes:** The nested map the schema declares, typing.Dict[str, typing.Dict[str, TagRelationshipOutput]], and the from .module import Class line it needs; every other byte of the field line is retained.
 - **Why:** Both sides read the outer level as a map although it declares no type; crozier reads the inner level the same way and types the values the document names, so the SDK user gets the declared models instead of raw dictionaries. Kept by the certified-pair gap ledger's planner ruling that crozier-more-useful rows become catalogued departures (row untyped-nested-additional-properties).
 - **Evidence:** [`docs/departures/evidence/typeless-nested-map-value.md`](../../docs/departures/evidence/typeless-nested-map-value.md)
+
+### `unlisted-union-variant-example`
+
+- **Kind:** `fern-defect`
+- **Trigger:** A worked example (README.md, reference.md, each client.py docstring) constructing a discriminated union whose oneOf lists the schema its first mapped variant targets other than exactly once (ingef-conquery's FilterValue maps INTEGER_RANGE to FilterValueIntegerRange, which its oneOf never lists, beside FilterValueNumberRange listed four times).
+- **Fern writes:** The first mapped variant, on its constructor line and in the import that names it (FilterValue_IntegerRange()).
+- **crozier writes:** The first variant whose target schema the oneOf lists exactly once (FilterValue_Integer()), on the same lines. Every other argument and line is retained.
+- **Why:** A value tagged with the pair's variant matches none of the oneOf's arms, or several identical ones, so it fails the oneOf and the server rejects the documented call; the value of a once-listed variant matches exactly one arm.
+- **Evidence:** [`docs/departures/evidence/unlisted-union-variant-example.md`](../../docs/departures/evidence/unlisted-union-variant-example.md)
 
 ### `unquoted-timestamp-parameter-example`
 
