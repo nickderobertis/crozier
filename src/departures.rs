@@ -305,6 +305,7 @@ pub struct Context {
     source_int64_examples: OnceLock<BTreeSet<i64>>,
     source_string_consts: OnceLock<BTreeSet<String>>,
     source_rejected_examples: OnceLock<rejected_examples::Index>,
+    source_demanded_arguments: OnceLock<BTreeSet<String>>,
     rejected_example_repairs: std::sync::Mutex<BTreeMap<String, rejected_examples::Repairs>>,
     roots: Option<(std::path::PathBuf, std::path::PathBuf)>,
     reference_classes: OnceLock<BTreeSet<String>>,
@@ -385,6 +386,7 @@ impl Context {
             source_int64_examples: OnceLock::new(),
             source_string_consts: OnceLock::new(),
             source_rejected_examples: OnceLock::new(),
+            source_demanded_arguments: OnceLock::new(),
             rejected_example_repairs: std::sync::Mutex::default(),
             roots: None,
             reference_classes: OnceLock::from(classes(reference.iter().copied())),
@@ -477,7 +479,58 @@ impl Context {
         self.source_int64_examples = OnceLock::new();
         self.source_string_consts = OnceLock::new();
         self.source_rejected_examples = OnceLock::new();
+        self.source_demanded_arguments = OnceLock::new();
         self
+    }
+
+    /// The keyword arguments a worked call may pass beyond a body's required
+    /// properties because the body's schema demands them
+    /// ([`crate::example_values::BodyDemands`]): every Python spelling of
+    /// each property of every request body in the source document that
+    /// demands something. Empty without a source document.
+    fn demanded_arguments(&self) -> &BTreeSet<String> {
+        self.source_demanded_arguments.get_or_init(|| {
+            let mut out = BTreeSet::new();
+            let Some(source) = self.source_document.as_ref() else {
+                return out;
+            };
+            let bodies =
+                source
+                    .components
+                    .request_bodies
+                    .values()
+                    .chain(source.paths.values().flat_map(|item| {
+                        item.operations()
+                            .into_iter()
+                            .filter_map(|(_, op)| op.request_body.as_ref())
+                    }));
+            for body in bodies {
+                for (media_type, media) in &body.content {
+                    let Some(schema) = &media.schema else {
+                        continue;
+                    };
+                    let form = matches!(
+                        media_type.as_str(),
+                        "multipart/form-data" | "application/x-www-form-urlencoded"
+                    );
+                    let (demands, names) = crate::example_values::BodyDemands::of(
+                        schema,
+                        &source.components.schemas,
+                        form,
+                        body.required == Some(true),
+                    );
+                    if demands.is_empty() {
+                        continue;
+                    }
+                    for name in names {
+                        out.insert(crate::naming::field_name(&name));
+                        out.insert(crate::naming::request_field_name(&name));
+                        out.insert(crate::naming::model_field_name(&name));
+                    }
+                }
+            }
+            out
+        })
     }
 
     /// Whether a schema the source document declares for `argument` — the
@@ -2279,7 +2332,7 @@ pub struct Rule {
 }
 
 /// Every rule's id, in catalog order — the order the engine tries them in.
-pub const RULE_IDS: [&str; 66] = [
+pub const RULE_IDS: [&str; 67] = [
     "anyof-path-param-schema-example",
     "binary-body-example",
     "binary-form-part-example",
@@ -2345,6 +2398,7 @@ pub const RULE_IDS: [&str; 66] = [
     "text-response-optional-query-examples",
     "typeless-body-required-arguments",
     "unquoted-timestamp-parameter-example",
+    "unsatisfied-body-example-arguments",
     "wrapped-union-member-docs-example",
 ];
 
@@ -2418,6 +2472,10 @@ pub fn rule(id: &str) -> Option<Rule> {
         },
         "typeless-body-required-arguments" => Rule {
             region: Some(typeless_body_required_arguments),
+            ..none
+        },
+        "unsatisfied-body-example-arguments" => Rule {
+            region: Some(unsatisfied_body_example_arguments),
             ..none
         },
         "text-response-optional-query-examples" => Rule {
@@ -4883,6 +4941,107 @@ fn typeless_body_required_arguments(pair: &Pair<'_>) -> Result<Option<Region>, S
             fern: fern..fern + 1,
             crozier: at..close + 1,
         }));
+    }
+    Ok(None)
+}
+
+/// The keyword-argument blocks of a call's argument lines, the call opened at
+/// `indent`: each a `<name>=` line indented four further and the deeper lines
+/// below it. `None` where a line belongs to no block.
+fn argument_blocks<'a>(lines: &[&'a str], indent: &str) -> Option<Vec<(&'a str, Vec<&'a str>)>> {
+    let own = format!("{indent}    ");
+    let mut blocks: Vec<(&'a str, Vec<&'a str>)> = Vec::new();
+    for line in lines {
+        let opens = line
+            .strip_prefix(own.as_str())
+            .filter(|rest| !rest.starts_with(' '))
+            .and_then(|rest| rest.split_once('='))
+            .map(|(name, _)| name)
+            .filter(|name| python_identifier(name));
+        match opens {
+            Some(name) => blocks.push((name, vec![*line])),
+            None if line.starts_with(own.as_str()) => blocks.last_mut()?.1.push(*line),
+            None => return None,
+        }
+    }
+    Some(blocks)
+}
+
+/// `unsatisfied-body-example-arguments`: a worked call passing, beside every
+/// argument Fern's passes, body fields the source document's schema demands
+/// (`minProperties`, a `oneOf` or `anyOf` of required-only alternatives, a
+/// required form), where Fern's passes the required ones alone or writes the
+/// bare call: zoonk's `client.account.update_current_user()` for `MeUpdate`'s
+/// `minProperties: 1`.
+fn unsatisfied_body_example_arguments(pair: &Pair<'_>) -> Result<Option<Region>, String> {
+    if !DOCS_FILES.contains(&pair.rel) && !pair.rel.ends_with(".py") {
+        return Ok(None);
+    }
+    let permitted = pair.context.demanded_arguments();
+    if permitted.is_empty() {
+        return Ok(None);
+    }
+    let lines = pair.crozier;
+    for (at, line) in lines.iter().enumerate() {
+        let call = line.trim_start();
+        let indent = &line[..line.len() - call.len()];
+        let bare = call.strip_prefix("await ").unwrap_or(call);
+        if !bare.starts_with("client.") || !bare.ends_with('(') {
+            continue;
+        }
+        let closing = format!("{indent})");
+        let Some(close) = (at + 1..lines.len()).find(|index| lines[*index] == closing) else {
+            continue;
+        };
+        let Some(blocks) = argument_blocks(&lines[at + 1..close], indent) else {
+            continue;
+        };
+        // Fern's call nearest crozier's: bare, or opened the same way.
+        let bare_call = format!("{line})");
+        let fern_calls = pair
+            .fern
+            .iter()
+            .enumerate()
+            .filter(|(_, fern)| **fern == bare_call || *fern == line);
+        let mut nearest: Vec<(usize, &&str)> = fern_calls.collect();
+        nearest.sort_by_key(|(index, _)| index.abs_diff(at));
+        for (start, fern_line) in nearest {
+            let (fern_blocks, fern_end) = if *fern_line == bare_call {
+                (Vec::new(), start + 1)
+            } else {
+                let Some(fern_close) =
+                    (start + 1..pair.fern.len()).find(|index| pair.fern[*index] == closing)
+                else {
+                    continue;
+                };
+                let Some(fern_blocks) = argument_blocks(&pair.fern[start + 1..fern_close], indent)
+                else {
+                    continue;
+                };
+                (fern_blocks, fern_close + 1)
+            };
+            // Fern's blocks, in order, are crozier's less the added ones, each
+            // a field some body's schema demands.
+            let mut kept = fern_blocks.iter().peekable();
+            let mut added = 0usize;
+            let mut holds = true;
+            for block in &blocks {
+                if kept.peek().is_some_and(|fern| *fern == block) {
+                    kept.next();
+                } else if permitted.contains(block.0) {
+                    added += 1;
+                } else {
+                    holds = false;
+                    break;
+                }
+            }
+            if holds && added > 0 && kept.next().is_none() {
+                return Ok(Some(Region {
+                    fern: start..fern_end,
+                    crozier: at..close + 1,
+                }));
+            }
+        }
     }
     Ok(None)
 }
@@ -10110,6 +10269,78 @@ mod tests {
             ..pair
         };
         assert_eq!(typeless_body_required_arguments(&pair).unwrap(), None);
+    }
+
+    #[test]
+    fn a_call_may_add_only_the_fields_a_demanding_body_declares() {
+        let source: crate::openapi::OpenApi = serde_json::from_value(serde_json::json!({
+            "openapi": "3.0.3",
+            "info": {"title": "t", "version": "1"},
+            "paths": {"/me": {"patch": {
+                "requestBody": {"required": true, "content": {"application/json": {"schema": {
+                    "type": "object", "minProperties": 1,
+                    "properties": {"display_name": {"type": "string"}}
+                }}}},
+                "responses": {}
+            }, "post": {
+                "requestBody": {"required": true, "content": {"application/json": {"schema": {
+                    "type": "object", "properties": {"note": {"type": "string"}}
+                }}}},
+                "responses": {}
+            }}}
+        }))
+        .expect("a source document");
+        let context = Context::default().with_source_document(source);
+        let fern = ["x", "client.account.update_me()", "y"];
+        let crozier = [
+            "x",
+            "client.account.update_me(",
+            "    display_name=\"display_name\",",
+            ")",
+            "y",
+        ];
+        let pair = Pair {
+            rel: "reference.md",
+            fern: &fern,
+            crozier: &crozier,
+            context: &context,
+        };
+        assert_eq!(
+            unsatisfied_body_example_arguments(&pair).unwrap(),
+            Some(Region {
+                fern: 1..2,
+                crozier: 1..4,
+            })
+        );
+        // A field of a body demanding nothing is a real difference.
+        let other = [
+            "x",
+            "client.account.update_me(",
+            "    note=\"note\",",
+            ")",
+            "y",
+        ];
+        let pair = Pair {
+            crozier: &other,
+            ..pair
+        };
+        assert_eq!(unsatisfied_body_example_arguments(&pair).unwrap(), None);
+        // So is a call Fern writes with a different argument.
+        let called = ["x", "client.account.update_me(", "    other=1,", ")", "y"];
+        let pair = Pair {
+            fern: &called,
+            crozier: &crozier,
+            ..pair
+        };
+        assert_eq!(unsatisfied_body_example_arguments(&pair).unwrap(), None);
+        // Without the source document the rule never fires.
+        let bare = Context::default();
+        let pair = Pair {
+            fern: &fern,
+            context: &bare,
+            ..pair
+        };
+        assert_eq!(unsatisfied_body_example_arguments(&pair).unwrap(), None);
     }
 
     #[test]

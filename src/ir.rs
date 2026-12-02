@@ -1948,6 +1948,9 @@ pub struct Endpoint {
     /// Whether a referenced request schema is composed with `allOf`, and whether
     /// it is itself an `allOf` parent.
     pub body_composition: BodyComposition,
+    /// What the body's schema demands of a worked call beyond its required
+    /// properties (the `unsatisfied-body-example-arguments` departure).
+    pub body_demands: crate::example_values::BodyDemands,
     /// Whether the JSON request body and success response point at the same schema.
     pub body_response_same_ref: bool,
     /// Whether request and success response reference the same schema regardless
@@ -5135,6 +5138,37 @@ fn build_endpoint(
     }
     // The `request` argument's worked value must satisfy the body schema's
     // in-scope keywords: a `format: byte` or `uuid` string body.
+    let mut body_demands = crate::example_values::BodyDemands::default();
+    if let (Some(body @ (RequestBody::Inline(_) | RequestBody::Form(_))), Some(rb)) =
+        (request_body.as_ref(), op.request_body.as_ref())
+    {
+        let form = matches!(body, RequestBody::Form(_));
+        let media = selected_json_request_media(rb)
+            .map(|(_, media)| media)
+            .filter(|media| media.schema.is_some() && !form)
+            .or_else(|| {
+                rb.content
+                    .iter()
+                    .find(|(media_type, media)| {
+                        media.schema.is_some()
+                            && (!form
+                                || matches!(
+                                    media_type.as_str(),
+                                    "multipart/form-data" | "application/x-www-form-urlencoded"
+                                ))
+                    })
+                    .map(|(_, media)| media)
+            });
+        if let Some(schema) = media.and_then(|media| media.schema.as_ref()) {
+            body_demands = crate::example_values::BodyDemands::of(
+                schema,
+                &doc.components.schemas,
+                form,
+                rb.required == Some(true),
+            )
+            .0;
+        }
+    }
     if let (Some(RequestBody::Single(single)), Some(rb)) =
         (request_body.as_mut(), op.request_body.as_ref())
     {
@@ -5712,6 +5746,7 @@ fn build_endpoint(
             })
             .is_some_and(|schema| schema.ty.is_none() && !schema.properties.is_empty()),
         body_composition: request_body_composition(doc, op),
+        body_demands,
         body_response_same_ref: body_response_same_ref(doc, op),
         body_schema_is_success_response: request_and_response_refs_match(op),
         response,

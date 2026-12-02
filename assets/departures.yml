@@ -1372,6 +1372,33 @@
     certified pair's placeholder.
   evidence: docs/departures/evidence/unquoted-timestamp-parameter-example.md
 
+- id: unsatisfied-body-example-arguments
+  kind: fern-defect
+  trigger: >-
+    A JSON or form request body whose schema demands more of a call than its
+    required properties — a `minProperties` its required properties do not
+    meet, a `oneOf` or `anyOf` each of whose alternatives requires properties,
+    or a required form body with no required field — in the worked calls of
+    `README.md`, `reference.md` and each client docstring. The comparison has
+    the parsed source document.
+  fern: >-
+    The call passing only the body's required fields, or the bare call where
+    it has none (zoonk's `client.account.update_current_user()` for
+    `MeUpdate`'s `minProperties: 1`; Zulip's `create_message_reminder()` for
+    a required form of optional fields).
+  crozier: >-
+    The same call also passing the fields the schema demands: the first
+    alternative's required fields where the call meets none, then the first
+    other fields until `minProperties` is met, then the first field of a
+    required form that would be empty, each written as the field's own worked
+    value. Every other argument and line is retained.
+  reason: >-
+    An example the API rejects is a defect under the defect rule: Fern's call
+    sends `{}` to a body that must hold a property, or no body at all where
+    one is required, and a validating server refuses it. crozier's call sends
+    a body the schema accepts.
+  evidence: docs/departures/evidence/unsatisfied-body-example-arguments.md
+
 - id: wrapped-union-member-docs-example
   kind: fern-defect
   trigger: >-

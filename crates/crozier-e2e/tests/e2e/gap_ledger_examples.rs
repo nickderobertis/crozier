@@ -178,3 +178,79 @@ fn a_scalar_one_of_or_any_of_value_satisfies_its_alternatives() {
         "{reference}"
     );
 }
+
+#[test]
+fn a_body_schema_demanding_more_than_its_required_fields_gets_them_passed() {
+    let form = "      requestBody:\n        required: true\n        content:\n          application/x-www-form-urlencoded:\n            schema:\n              type: object\n              properties:\n                note: {type: string}\n                remind_at: {type: integer}\n";
+    let paths = [
+        operation(
+            "/me",
+            "updateMe",
+            "",
+            &raw_body("{type: object, minProperties: 1, properties: {name: {type: string}, bio: {type: string}}}"),
+        ),
+        operation(
+            "/runs/cancel",
+            "cancelRuns",
+            "",
+            &raw_body("{$ref: '#/components/schemas/RunsCancel'}"),
+        ),
+        operation("/reminders", "createReminder", "", form),
+        operation(
+            "/tags",
+            "tagBerth",
+            "",
+            &raw_body("{type: object, minProperties: 1, required: [tag], properties: {tag: {type: string}, colour: {type: string}}}"),
+        ),
+    ]
+    .concat();
+    let spec = format!(
+        "{HEADER}paths:\n{paths}components:\n  schemas:\n    RunsCancel:\n      type: object\n      properties:\n        status: {{type: string, enum: [pending, all]}}\n        thread_id: {{type: string}}\n        run_ids: {{type: array, items: {{type: string}}}}\n      oneOf:\n        - required: [status]\n        - required: [thread_id, run_ids]\n"
+    );
+    let (_dir, out) = generate_ok(&spec);
+    let reference = read(&out, "reference.md");
+    // Fern writes each of the first three bare: `{}` has fewer than one
+    // property and matches no alternative, and an empty form sends no body.
+    assert_eq!(
+        call(&reference, "update_me"),
+        ["name=\"name\","],
+        "{reference}"
+    );
+    assert_eq!(
+        call(&reference, "cancel_runs"),
+        ["status=RunsCancelStatus.PENDING,"],
+        "{reference}"
+    );
+    assert_eq!(
+        call(&reference, "create_reminder"),
+        ["note=\"note\","],
+        "{reference}"
+    );
+    // A required property already meets `minProperties: 1`: Fern's call stays.
+    assert_eq!(
+        call(&reference, "tag_berth"),
+        ["tag=\"tag\","],
+        "{reference}"
+    );
+    // The docstrings pass the same arguments, each one the method takes.
+    let client = read(&out, "src/acme/berths/client.py");
+    for (method, argument) in [
+        ("update_me", "name"),
+        ("cancel_runs", "status"),
+        ("create_reminder", "note"),
+    ] {
+        let at = client
+            .find(&format!("client.berths.{method}(\n"))
+            .unwrap_or_else(|| panic!("{method} in {client}"));
+        let first = client[at..].lines().nth(1).unwrap_or_default().trim_start();
+        assert!(
+            first.starts_with(&format!("{argument}=")),
+            "{method}: {client}"
+        );
+        let start = client
+            .find(&format!("def {method}("))
+            .unwrap_or_else(|| panic!("def {method} in {client}"));
+        let signature = &client[start..start + client[start..].find("->").unwrap_or(0)];
+        assert!(signature.contains(&format!("{argument}:")), "{signature}");
+    }
+}

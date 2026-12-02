@@ -213,7 +213,7 @@ when the two differ.
 
 | Kind | Entries | Meaning |
 | --- | --- | --- |
-| `fern-defect` | 52 | Fern's output is wrong under the defect rule; crozier writes the correct output. |
+| `fern-defect` | 53 | Fern's output is wrong under the defect rule; crozier writes the correct output. |
 | `branding` | 1 | crozier names itself where Fern names itself. |
 | `packaging` | 1 | crozier writes the packaged SDK's publishing details from its own settings. |
 | `provenance` | 1 | crozier writes a fixed record of how the SDK was generated. |
@@ -805,6 +805,15 @@ when the two differ.
 - **crozier writes:** The declared timestamp, as the call's datetime (datetime.datetime.fromisoformat("2031-04-02T08:15:00+00:00")) or string ("2031-04-01T06:00:00Z"), including an optional parameter's, with the import datetime it needs. Every other argument and line is retained.
 - **Why:** Design-review ruling 3 (yaml-timestamp-parameter-example, 2026-11-01) keeps the unquoted ISO timestamp the API's author declared rather than the certified pair's placeholder.
 - **Evidence:** [`docs/departures/evidence/unquoted-timestamp-parameter-example.md`](../../docs/departures/evidence/unquoted-timestamp-parameter-example.md)
+
+### `unsatisfied-body-example-arguments`
+
+- **Kind:** `fern-defect`
+- **Trigger:** A JSON or form request body whose schema demands more of a call than its required properties — a `minProperties` its required properties do not meet, a `oneOf` or `anyOf` each of whose alternatives requires properties, or a required form body with no required field — in the worked calls of `README.md`, `reference.md` and each client docstring. The comparison has the parsed source document.
+- **Fern writes:** The call passing only the body's required fields, or the bare call where it has none (zoonk's `client.account.update_current_user()` for `MeUpdate`'s `minProperties: 1`; Zulip's `create_message_reminder()` for a required form of optional fields).
+- **crozier writes:** The same call also passing the fields the schema demands: the first alternative's required fields where the call meets none, then the first other fields until `minProperties` is met, then the first field of a required form that would be empty, each written as the field's own worked value. Every other argument and line is retained.
+- **Why:** An example the API rejects is a defect under the defect rule: Fern's call sends `{}` to a body that must hold a property, or no body at all where one is required, and a validating server refuses it. crozier's call sends a body the schema accepts.
+- **Evidence:** [`docs/departures/evidence/unsatisfied-body-example-arguments.md`](../../docs/departures/evidence/unsatisfied-body-example-arguments.md)
 
 ### `wrapped-union-member-docs-example`
 

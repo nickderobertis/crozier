@@ -27,6 +27,156 @@ use indexmap::IndexMap;
 
 use crate::openapi::{OpenApi, Schema};
 
+/// What a request body's schema demands of a worked call beyond the
+/// properties it requires, where a call passing only those sends a body the
+/// schema rejects: a `minProperties` of an object whose properties are all
+/// optional, a `oneOf` or `anyOf` whose alternatives each require properties
+/// (`RunsCancel` takes `status`, or `thread_id` and `run_ids`), or a required
+/// form body none of whose fields is required, which an SDK sends no body for
+/// when no field is passed.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct BodyDemands {
+    /// The fewest properties the body holds.
+    pub min_properties: usize,
+    /// The alternatives' required property names, one list each; a body
+    /// satisfies one of them.
+    pub arms: Vec<Vec<String>>,
+    /// Whether the body must hold some property at all: a required form.
+    pub non_empty: bool,
+}
+
+impl BodyDemands {
+    /// The demands of the body `schema` (a form's when `form`, required when
+    /// `required`), its `$ref`s resolved in `schemas`, and the names of the
+    /// properties it and its `allOf` members declare.
+    #[must_use]
+    pub fn of(
+        schema: &Schema,
+        schemas: &IndexMap<String, Schema>,
+        form: bool,
+        required: bool,
+    ) -> (Self, Vec<String>) {
+        fn resolve<'s>(
+            mut schema: &'s Schema,
+            schemas: &'s IndexMap<String, Schema>,
+        ) -> &'s Schema {
+            for _ in 0..MAX_DEPTH {
+                let target = schema
+                    .reference
+                    .as_deref()
+                    .and_then(|reference| reference.strip_prefix("#/components/schemas/"))
+                    .and_then(|key| schemas.get(key));
+                match target {
+                    Some(target) => schema = target,
+                    None => break,
+                }
+            }
+            schema
+        }
+        let root = resolve(schema, schemas);
+        let mut parts = vec![root];
+        parts.extend(
+            root.all_of
+                .iter()
+                .flatten()
+                .map(|member| resolve(member, schemas)),
+        );
+        let mut names: Vec<String> = Vec::new();
+        let mut demands = Self {
+            non_empty: form && required,
+            ..Self::default()
+        };
+        for part in &parts {
+            for name in part.properties.keys() {
+                if !names.contains(name) {
+                    names.push(name.clone());
+                }
+            }
+            if let Some(n) = part
+                .unmodeled_keywords
+                .get("minProperties")
+                .and_then(Value::as_u64)
+                .and_then(|n| usize::try_from(n).ok())
+            {
+                demands.min_properties = demands.min_properties.max(n);
+            }
+            if demands.arms.is_empty()
+                && part
+                    .sibling_required_alternatives
+                    .iter()
+                    .all(|arm| !arm.is_empty())
+            {
+                demands.arms.clone_from(&part.sibling_required_alternatives);
+            }
+            let alternatives = part.one_of.as_ref().or(part.any_of.as_ref());
+            if demands.arms.is_empty() {
+                if let Some(members) = alternatives.filter(|members| !members.is_empty()) {
+                    let arms: Vec<Vec<String>> = members
+                        .iter()
+                        .map(|member| resolve(member, schemas).required.iter().cloned().collect())
+                        .collect();
+                    if arms.iter().all(|arm| !arm.is_empty()) {
+                        demands.arms = arms;
+                    }
+                }
+            }
+        }
+        // A body that requires a property holds one in every call, which
+        // passes its required arguments.
+        if parts.iter().any(|part| !part.required.is_empty()) {
+            demands.non_empty = false;
+        }
+        (demands, names)
+    }
+
+    /// Whether the schema demands nothing beyond its required properties.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        *self == Self::default()
+    }
+
+    /// The properties of `all` (in its order) a call passing `shown` must
+    /// also pass: the first alternative's, every one of whose names is
+    /// declared, where `shown` satisfies none; then the first others until
+    /// `minProperties` is met; then the first one where a required form would
+    /// otherwise be empty.
+    #[must_use]
+    pub fn extra<'a>(&self, all: &[&'a str], shown: &[&str]) -> Vec<&'a str> {
+        let mut out: Vec<&'a str> = Vec::new();
+        let has = |out: &[&str], name: &str| shown.contains(&name) || out.contains(&name);
+        if !self.arms.is_empty()
+            && !self
+                .arms
+                .iter()
+                .any(|arm| arm.iter().all(|name| has(&out, name)))
+        {
+            if let Some(arm) = self
+                .arms
+                .iter()
+                .find(|arm| arm.iter().all(|name| all.contains(&name.as_str())))
+            {
+                for name in all {
+                    if arm.iter().any(|wanted| wanted == name) && !has(&out, name) {
+                        out.push(name);
+                    }
+                }
+            }
+        }
+        for name in all {
+            if shown.len() + out.len() >= self.min_properties {
+                break;
+            }
+            if !has(&out, name) {
+                out.push(name);
+            }
+        }
+        if self.non_empty && shown.is_empty() && out.is_empty() {
+            out.extend(all.first().copied());
+        }
+        out
+    }
+}
+
 /// A `format` whose violation rejects a value; every other format is an
 /// annotation here.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -2381,6 +2531,53 @@ mod tests {
             let built = c.choose(&json!("string")).expect("a constructed value");
             assert_eq!(c.verdict(built.value()), Verdict::Accepted, "{format}");
         }
+    }
+
+    #[test]
+    fn a_body_s_demands_name_the_fields_a_call_must_add() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let path = dir.path().join("openapi.json");
+        std::fs::write(
+            &path,
+            r#"{"openapi": "3.0.3", "info": {"title": "t", "version": "1"}, "paths": {},
+            "components": {"schemas": {"RunsCancel": {"type": "object",
+                "properties": {"status": {"type": "string"}, "thread_id": {"type": "string"},
+                    "run_ids": {"type": "array", "items": {"type": "string"}}},
+                "oneOf": [{"required": ["status"]}, {"required": ["thread_id", "run_ids"]}]}}}}"#,
+        )
+        .expect("written");
+        let doc: OpenApi = crate::openapi::load(&path).expect("loads");
+        let body: Schema =
+            serde_json::from_value(json!({"$ref": "#/components/schemas/RunsCancel"})).unwrap();
+        let (demands, names) = BodyDemands::of(&body, &doc.components.schemas, false, true);
+        assert_eq!(names, ["status", "thread_id", "run_ids"]);
+        assert_eq!(demands.arms, [vec!["status"], vec!["thread_id", "run_ids"]]);
+        let all = ["status", "thread_id", "run_ids"];
+        assert_eq!(demands.extra(&all, &[]), ["status"]);
+        assert!(demands.extra(&all, &["thread_id", "run_ids"]).is_empty());
+        // `minProperties` adds the first fields, in order; a required form
+        // with no field shown adds its first.
+        let min = BodyDemands {
+            min_properties: 2,
+            ..BodyDemands::default()
+        };
+        assert_eq!(min.extra(&all, &["run_ids"]), ["status"]);
+        let form = BodyDemands {
+            non_empty: true,
+            ..BodyDemands::default()
+        };
+        assert_eq!(form.extra(&all, &[]), ["status"]);
+        assert!(form.extra(&all, &["run_ids"]).is_empty());
+        // A body requiring a property is never empty.
+        let required: Schema = serde_json::from_value(
+            json!({"type": "object", "required": ["a"], "properties": {"a": {"type": "string"}}}),
+        )
+        .unwrap();
+        assert!(
+            BodyDemands::of(&required, &doc.components.schemas, true, true)
+                .0
+                .is_empty()
+        );
     }
 
     #[test]

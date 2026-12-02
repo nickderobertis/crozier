@@ -11833,8 +11833,33 @@ fn path_object_documented(ep: &Endpoint, types: &[TypeDecl], tag_decls: &[TagTyp
     })
 }
 
-/// A map whose value slot is *directly* free-form (`Dict[str, Any]`) — the shape
-/// [`ExampleBuilder::value`] renders as Fern's `{"key": "value"}` placeholder.
+/// Append to a worked call's `shown` body fields those its schema demands
+/// beyond its required ones ([`crate::example_values::BodyDemands`]): Fern's
+/// call passes only the required fields, so it sends `{}` to a body with
+/// `minProperties: 1`, or no body at all for a required form of optional
+/// fields, which the API rejects (the `unsatisfied-body-example-arguments`
+/// departure). A deprecated field is never added, nor a file of a form.
+fn demanded_fields<'f>(
+    demands: &crate::example_values::BodyDemands,
+    fields: &'f [BodyField],
+    shown: &mut Vec<&'f BodyField>,
+) {
+    if demands.is_empty() {
+        return;
+    }
+    let all: Vec<&str> = fields
+        .iter()
+        .filter(|field| !field.deprecated && !field.is_file)
+        .map(|field| field.wire_name.as_str())
+        .collect();
+    let named: Vec<&str> = shown.iter().map(|field| field.wire_name.as_str()).collect();
+    for name in demands.extra(&all, &named) {
+        if let Some(field) = fields.iter().find(|field| field.wire_name == name) {
+            shown.push(field);
+        }
+    }
+}
+
 /// Whether `example` is Fern's free-form `{"key": "value"}` placeholder.
 fn is_key_value_placeholder(example: &Example) -> bool {
     matches!(example, Example::Atom(text) if text == "{\"key\": \"value\"}")
@@ -11846,6 +11871,8 @@ fn is_key_value_placeholder(example: &Example) -> bool {
         )
 }
 
+/// A map whose value slot is *directly* free-form (`Dict[str, Any]`) — the shape
+/// [`ExampleBuilder::value`] renders as Fern's `{"key": "value"}` placeholder.
 fn is_unknown_map(t: &TypeRef) -> bool {
     let TypeRef::Dict(_, value) = t else {
         return false;
@@ -12675,6 +12702,7 @@ fn build_example_inner(
                     .as_ref()
                     .is_none_or(|(wire, _)| *wire != field.wire_name)
             });
+            demanded_fields(&ep.body_demands, fields, &mut example_fields);
             for f in example_fields {
                 let recorded = ctx.recorded();
                 let supplied_example = f
@@ -12846,6 +12874,7 @@ fn build_example_inner(
             if !form.multipart && ep.body_composition.is_all_of() {
                 example_fields.sort_by_key(|field| field.declaration_order);
             }
+            demanded_fields(&ep.body_demands, &form.fields, &mut example_fields);
             for f in example_fields {
                 let v = if f.is_file && (documentation || form.multipart) {
                     if matches!(f.type_ref, TypeRef::List(_) | TypeRef::Set(_)) {
@@ -16385,6 +16414,7 @@ mod tests {
             body_schema_is_open: false,
             body_schema_implicit_object: false,
             body_composition: crate::ir::BodyComposition::Plain,
+            body_demands: Default::default(),
             body_response_same_ref: false,
             body_schema_is_success_response: false,
             response,
