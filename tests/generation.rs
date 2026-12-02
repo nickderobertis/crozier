@@ -12467,8 +12467,10 @@ paths:
 /// Fragments of marimo's `frontend/plugins.openapi.yaml` (corpus row 221), each
 /// assertion a line of its fern-python-sdk 5.41.3 golden:
 /// - a `type: "null"` component is `Optional[Any]`; reading it returns it
-///   optionally, and writing it takes an optional request with no example argument
-///   and no `content-type`, documented optional in `reference.md`;
+///   optionally, and writing it takes an optional request with no example argument,
+///   documented optional in `reference.md`; crozier sends the required body as
+///   the JSON `null` it must be, where the golden sends none (the
+///   `required-null-json-body` departure);
 /// - a `$ref` to a `{}` component is one required request, and a 3.1 response
 ///   naming it guards the empty body;
 /// - a propertyless model that is the operation's only input is documented as
@@ -12618,7 +12620,12 @@ components:
         "{output}"
     );
     let raw_output = &files["src/acme/rpc_output/raw_client.py"];
-    assert!(!raw_output.contains("\"content-type\""), "{raw_output}");
+    assert!(
+        raw_output.contains(
+            "            method=\"PUT\",\n            content=b\"null\",\n            headers={\n                \"content-type\": \"application/json\",\n            },"
+        ),
+        "{raw_output}"
+    );
     assert!(
         raw_output.contains(
             "            if _response is None or not _response.text.strip():\n                return HttpResponse(response=_response, data=None)\n            if 200 <= _response.status_code < 300:\n                _data = typing.cast(\n                    SendOutput,"

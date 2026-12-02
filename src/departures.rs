@@ -346,12 +346,21 @@ impl ClientModules {
     }
 }
 
+/// Whether `rel` is one of the package's client modules (`client.py`,
+/// `raw_client.py`, at any level): not the vendored runtime's
+/// `core/http_client.py`, whose helpers declare no API method.
+fn is_client_module(rel: &str) -> bool {
+    rel.ends_with("client.py")
+        && rel != "core/http_client.py"
+        && !rel.ends_with("/core/http_client.py")
+}
+
 fn client_modules<'a>(
     files: impl IntoIterator<Item = (&'a str, &'a str)>,
 ) -> BTreeMap<String, String> {
     files
         .into_iter()
-        .filter(|(path, _)| path.ends_with("client.py"))
+        .filter(|(path, _)| is_client_module(path))
         .map(|(path, text)| (path.to_string(), text.to_string()))
         .collect()
 }
@@ -428,7 +437,7 @@ impl Context {
                 let files: Vec<(String, String)> = crate::parity::walk_files(root)
                     .unwrap_or_default()
                     .into_iter()
-                    .filter(|rel| rel.ends_with("client.py"))
+                    .filter(|rel| is_client_module(rel))
                     .filter_map(|rel| {
                         Some((rel.clone(), std::fs::read_to_string(root.join(&rel)).ok()?))
                     })
@@ -10192,9 +10201,15 @@ mod tests {
             [
                 ("src/fern/things/client.py", client),
                 ("src/fern/types/aliases.py", aliases),
+                // The vendored runtime's helpers are no API method.
+                (
+                    "src/fern/core/http_client.py",
+                    "def _explode_form_objects(data: typing.Mapping[str, typing.Any]) -> None:\n    pass\n",
+                ),
             ],
         );
         let lists = container_path_parameters(&context);
+        assert!(!lists.contains_key("data"));
         assert_eq!(
             lists.get("string_list").map(String::as_str),
             Some("typing.List[str]")
