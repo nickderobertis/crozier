@@ -458,3 +458,77 @@ fn a_free_form_body_whose_alternatives_require_properties_passes_one() {
         "{client}"
     );
 }
+
+#[test]
+fn a_body_fern_leaves_untyped_still_passes_the_properties_its_schema_requires() {
+    // Fern types each of these bodies free-form and passes its
+    // `{"key": "value"}` placeholder, which lacks every required property:
+    // a percent-encoded `$ref` it leaves unresolved (Milvus's `Role%26User`,
+    // nextgen's `%7B%7BbaseUrl%7D%7D~1…Request`), a component the document
+    // ignores (FAI's `CreateCodeRecordRequest`), and a `oneOf` of objects
+    // (ai-riksarkivet's lineage event). crozier passes the properties of the
+    // component, or of the first member, each valued by its own example or
+    // its shape.
+    let paths = [
+        operation(
+            "/roles/grant",
+            "grantRole",
+            "",
+            &raw_body("{$ref: '#/components/schemas/Role%26User'}"),
+        ),
+        operation(
+            "/a/{id}/notes",
+            "postNote",
+            "      parameters:\n        - {name: id, in: path, required: true, schema: {type: string}}\n",
+            &raw_body("{$ref: '#/components/schemas/%7B%7BbaseUrl%7D%7D~1a~1%3Aid~1notesRequest'}"),
+        ),
+        operation(
+            "/code",
+            "createCode",
+            "",
+            &raw_body("{$ref: '#/components/schemas/CreateCode'}"),
+        ),
+        operation(
+            "/lineage",
+            "ingestEvent",
+            "",
+            &raw_body("{additionalProperties: true, oneOf: [{additionalProperties: true, required: [eventType, run], properties: {eventType: {type: string, enum: [START, COMPLETE]}, run: {type: object, required: [runId], properties: {runId: {type: string}}}}}, {additionalProperties: true, required: [dataset], properties: {dataset: {type: string}}}]}"),
+        ),
+    ]
+    .concat();
+    let spec = format!(
+        "{HEADER}paths:\n{paths}components:\n  schemas:\n    Role&User:\n      type: object\n      required: [roleName, userName]\n      properties: {{roleName: {{type: string, example: admin}}, userName: {{type: string}}}}\n    '{{{{baseUrl}}}}/a/:id/notesRequest':\n      type: object\n      required: [note]\n      properties: {{note: {{type: string}}}}\n    CreateCode:\n      type: object\n      x-fern-ignore: true\n      required: [document]\n      properties: {{document: {{type: string}}}}\n"
+    );
+    let (_dir, out) = generate_ok(&spec);
+    let reference = read(&out, "reference.md");
+    assert_eq!(
+        call(&reference, "grant_role"),
+        [
+            "request={",
+            "\"roleName\": \"admin\",",
+            "\"userName\": \"string\"",
+            "},"
+        ],
+        "{reference}"
+    );
+    assert_eq!(
+        call(&reference, "post_note"),
+        ["id=\"id\",", "request={", "\"note\": \"string\"", "},"],
+        "{reference}"
+    );
+    assert_eq!(
+        call(&reference, "create_code"),
+        ["request={", "\"document\": \"string\"", "},"],
+        "{reference}"
+    );
+    assert_eq!(
+        call(&reference, "ingest_event"),
+        [
+            "request={",
+            "\"eventType\": \"START\",",
+            "\"run\": {\"runId\": \"string\"}",
+            "},"
+        ],
+        "{reference}"
+    );
+}

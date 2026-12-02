@@ -583,12 +583,18 @@ impl Context {
                         form,
                         body.required == Some(true),
                     );
+                    // A free-form body's demanded object is keyed by the wire
+                    // names themselves, whatever union member or encoded
+                    // `$ref` it was built from.
+                    if let Some(serde_json::Value::Object(object)) =
+                        crate::ir::demanded_object(schema, &source.components.schemas)
+                    {
+                        out.extend(object.keys().cloned());
+                    }
                     if demands.is_empty() {
                         continue;
                     }
                     for name in names {
-                        // A free-form body's demanded object is keyed by the
-                        // wire names themselves.
                         out.insert(name.clone());
                         out.insert(crate::naming::field_name(&name));
                         out.insert(crate::naming::request_field_name(&name));
@@ -5386,10 +5392,12 @@ fn demanded_object_block(
     permitted: &BTreeSet<String>,
 ) -> bool {
     let own = format!("{indent}    ");
-    let [placeholder] = fern.1.as_slice() else {
-        return false;
-    };
-    if fern.0 != block.0 || *placeholder != format!("{own}{}={{\"key\": \"value\"}},", fern.0) {
+    // Fern's placeholder on one line, or wrapped as `reference.md` wraps it.
+    let placeholder: String = fern.1.iter().map(|line| line.trim()).collect();
+    if fern.0 != block.0
+        || !fern.1.first().is_some_and(|line| line.starts_with(&own))
+        || placeholder != format!("{}={{\"key\": \"value\"}},", fern.0)
+    {
         return false;
     }
     let joined: String = block.1.iter().map(|line| line.trim()).collect();

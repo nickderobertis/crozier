@@ -6932,23 +6932,78 @@ fn declares_int64(schema: &Schema) -> bool {
 /// first `oneOf`/`anyOf` alternative whose names it all declares (Zulip's
 /// navigation-view edit takes `is_pinned` or `name`), each valued by its own
 /// example where its keywords accept it, else by the value its shape builds
-/// ([`crate::example_values::seed_of`]). `None` where it requires nothing, or
-/// a property's value cannot be built.
-fn demanded_object(
+/// ([`crate::example_values::seed_of`]). A union of objects takes the first
+/// member that builds one (ai-riksarkivet's lineage `RunEvent`). A `$ref`
+/// is followed as a JSON pointer, percent-encoded or not, which Fern leaves
+/// unresolved when encoded (Milvus's `Role%26User`), and whatever the
+/// component's `x-fern-ignore`. `None` where it requires nothing, or a
+/// property's value cannot be built.
+pub(crate) fn demanded_object(
     schema: &Schema,
     schemas: &IndexMap<String, Schema>,
 ) -> Option<serde_json::Value> {
-    let (demands, _) = crate::example_values::BodyDemands::of(schema, schemas, false, true);
-    let mut resolved = schema;
-    for _ in 0..8 {
-        match resolved.reference.as_deref() {
-            Some(reference) => resolved = resolve_ref_from_schemas(schemas, reference)?,
-            None => break,
-        }
-    }
-    if resolved.properties.is_empty() || resolved.all_of.is_some() {
+    demanded_object_at(schema, schemas, 0)
+}
+
+fn demanded_object_at(
+    schema: &Schema,
+    schemas: &IndexMap<String, Schema>,
+    depth: usize,
+) -> Option<serde_json::Value> {
+    if depth > 4 {
         return None;
     }
+    let mut resolved = schema;
+    for _ in 0..8 {
+        match resolved
+            .reference
+            .as_deref()
+            .or(resolved.unresolved_text.as_deref())
+        {
+            Some(reference) => resolved = resolve_pointer_component(schemas, reference)?,
+            None => match resolved.ignored_component.as_deref() {
+                Some(component) => resolved = component,
+                None => break,
+            },
+        }
+    }
+    if resolved.properties.is_empty() {
+        if resolved.all_of.is_some() {
+            return None;
+        }
+        // A `oneOf` member's object must not also hold every name another
+        // member requires, or it would match both.
+        let members = resolved.one_of.as_deref().or(resolved.any_of.as_deref())?;
+        let required_of = |member: &Schema| -> Vec<String> {
+            let mut member = member;
+            for _ in 0..8 {
+                match member.reference.as_deref() {
+                    Some(reference) => match resolve_pointer_component(schemas, reference) {
+                        Some(target) => member = target,
+                        None => break,
+                    },
+                    None => break,
+                }
+            }
+            member.required.iter().cloned().collect()
+        };
+        return members.iter().enumerate().find_map(|(index, member)| {
+            let object = demanded_object_at(member, schemas, depth + 1)?;
+            let keys = object.as_object()?;
+            let ambiguous = resolved.one_of.is_some()
+                && members.iter().enumerate().any(|(other, sibling)| {
+                    other != index && {
+                        let required = required_of(sibling);
+                        !required.is_empty() && required.iter().all(|name| keys.contains_key(name))
+                    }
+                });
+            (!ambiguous).then_some(object)
+        });
+    }
+    if resolved.all_of.is_some() {
+        return None;
+    }
+    let (demands, _) = crate::example_values::BodyDemands::of(resolved, schemas, false, true);
     let mut names: Vec<&str> = resolved.required.iter().map(String::as_str).collect();
     if let Some(arm) = demands.arms.iter().find(|arm| {
         arm.iter()
@@ -6977,6 +7032,41 @@ fn demanded_object(
         object.insert(name.to_owned(), value);
     }
     Some(serde_json::Value::Object(object))
+}
+
+/// The component a `#/components/schemas/<name>` pointer names, its token
+/// percent-decoded and then JSON-pointer-unescaped (`~1` is `/`, `~0` is
+/// `~`): nextgen's `%7B%7BbaseUrl%7D%7D~1persons~1…Request` names
+/// `{{baseUrl}}/persons/…Request`, which the loader keys with `-` for `/`.
+fn resolve_pointer_component<'a>(
+    schemas: &'a IndexMap<String, Schema>,
+    reference: &str,
+) -> Option<&'a Schema> {
+    let token = reference.strip_prefix("#/components/schemas/")?;
+    if let Some(schema) = schemas.get(token) {
+        return Some(schema);
+    }
+    let bytes = token.as_bytes();
+    let mut decoded = Vec::with_capacity(bytes.len());
+    let mut index = 0;
+    while index < bytes.len() {
+        if bytes[index] == b'%' {
+            let hex = token.get(index + 1..index + 3)?;
+            decoded.push(u8::from_str_radix(hex, 16).ok()?);
+            index += 3;
+        } else {
+            decoded.push(bytes[index]);
+            index += 1;
+        }
+    }
+    let name = String::from_utf8(decoded)
+        .ok()?
+        .replace("~1", "/")
+        .replace("~0", "~");
+    // The loader keys a component named with a `/` by the name with `-`.
+    schemas
+        .get(&name)
+        .or_else(|| schemas.get(&name.replace('/', "-")))
 }
 
 /// Whether a schema rejects Fern's `{"key": "value"}` placeholder while

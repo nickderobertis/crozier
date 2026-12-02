@@ -1947,6 +1947,18 @@ pub struct Schema {
     /// [`Self::unresolved_pointer`].
     #[serde(skip)]
     pub unresolved: Option<Unresolved>,
+    /// The `$ref` an [`Self::unresolved`] node carried before it was degraded:
+    /// a percent-encoded pointer (Milvus's `#/components/schemas/Role%26User`)
+    /// names a declared component Fern leaves unresolved, which a worked
+    /// example can still read the demanded properties of. Not a wire field.
+    #[serde(skip)]
+    pub unresolved_text: Option<String>,
+    /// The `x-fern-ignore` component a request body named, which leaves the
+    /// body untyped (FAI's `CreateCodeRecordRequest`) though the API still
+    /// requires its properties, which a worked example reads. Not a wire
+    /// field.
+    #[serde(skip)]
+    pub ignored_component: Option<Box<Schema>>,
     /// Set on the copy `normalize_schema_pointer_refs` writes where a bare `$ref`
     /// pointed inside a component. Not a wire field. Fern names a union member
     /// written so by its ordinal, as it names any reference, where an inline
@@ -5348,7 +5360,7 @@ fn normalize_unresolvable_schema_refs(doc: &mut OpenApi) {
                         .strip_prefix("#/components/schemas/")
                         .is_some_and(|pointer| pointer.contains('/'))
                 });
-                node.reference = None;
+                node.unresolved_text = node.reference.take();
                 node.unresolved = Some(if tailed {
                     Unresolved::Pointer
                 } else {
@@ -5419,7 +5431,7 @@ fn degrade_unresolved_pointers(
             .as_ref()
             .is_some_and(|reference| unresolved.contains(reference))
     {
-        schema.reference = None;
+        schema.unresolved_text = schema.reference.take();
         schema.unresolved = Some(Unresolved::Pointer);
     }
     for property in schema.properties.values_mut() {
@@ -5974,8 +5986,11 @@ pub fn filter_ignored(doc: &mut OpenApi) {
         .filter(|(_, schema)| schema.ignored())
         .map(|(key, _)| key.clone())
         .collect();
+    let mut ignored_components = IndexMap::new();
     for key in &ignored_schemas {
-        doc.components.schemas.shift_remove(key);
+        if let Some(schema) = doc.components.schemas.shift_remove(key) {
+            ignored_components.insert(key.clone(), schema);
+        }
     }
     // A request body naming an ignored component keeps its operation, typed
     // by nothing: Fern's FAI `create_code_record` takes `request: typing.Any`
@@ -5992,13 +6007,16 @@ pub fn filter_ignored(doc: &mut OpenApi) {
                         continue;
                     };
                     for_each_schema_in(schema, &mut |node| {
-                        if node
+                        if let Some(component) = node
                             .reference
                             .as_deref()
                             .and_then(referenced_component_schema)
-                            .is_some_and(|key| ignored_schemas.iter().any(|ignored| ignored == key))
+                            .and_then(|key| ignored_components.get(key))
                         {
-                            *node = Schema::default();
+                            *node = Schema {
+                                ignored_component: Some(Box::new(component.clone())),
+                                ..Schema::default()
+                            };
                         }
                     });
                 }
