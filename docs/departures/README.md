@@ -467,9 +467,9 @@ when the two differ.
 ### `example-contradicted-union-variant`
 
 - **Kind:** `fern-defect`
-- **Trigger:** A worked example (README.md, reference.md, each client.py docstring) passing a property typed by an undiscriminated oneOf or anyOf of components, where a value the document declares for that property omits a property one alternative requires and holds every property another requires.
-- **Fern writes:** The alternative the declared value contradicts, with the required property the value omits invented (desired_state=ComponentTcpUdpDesiredState( component_type=ComponentTcpUdpDesiredStateComponentType.TCPUDP, ...)) and that alternative's imports.
-- **crozier writes:** The alternative the declared value satisfies (desired_state=ComponentWebDesiredState(...)) with its own imports. Every other argument and line is retained.
+- **Trigger:** A worked example (README.md, reference.md, each client.py docstring) passing a property typed by an undiscriminated oneOf or anyOf of components (or whose array items are), where a value the document declares for that property (or one of its items) omits a property one alternative requires and holds every property another requires.
+- **Fern writes:** The alternative the declared value contradicts, with the required property the value omits invented (desired_state=ComponentTcpUdpDesiredState( component_type=ComponentTcpUdpDesiredStateComponentType.TCPUDP, ...)) and that alternative's imports; for a list item, Section(..., steps=[Step( name="name", ...)]) for an item declaring no steps.
+- **crozier writes:** The alternative the declared value satisfies (desired_state=ComponentWebDesiredState(...), or the item's Step(...)) with its own imports. Every other argument and line is retained.
 - **Why:** The declared example fails validation against the alternative the pair constructs (its required componentType is missing) and validates against the one crozier constructs, so the pair's call documents a request shape the document's own example rules out.
 - **Evidence:** [`docs/departures/evidence/example-contradicted-union-variant.md`](../../docs/departures/evidence/example-contradicted-union-variant.md)
 

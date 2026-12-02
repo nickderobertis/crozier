@@ -17,6 +17,8 @@ use super::{Pair, Region};
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 struct Switch {
     wire: String,
+    /// Whether the union types the property's array items, not the property.
+    item: bool,
     contradicted: String,
     fitted: String,
 }
@@ -86,46 +88,74 @@ fn example_objects(source: &OpenApi) -> Vec<&serde_json::Map<String, serde_json:
     out
 }
 
+/// A union's component alternatives, each with its merged required names.
+fn alternatives(source: &OpenApi, union: &Schema) -> Vec<(String, BTreeSet<String>)> {
+    if union.discriminator.is_some() {
+        return Vec::new();
+    }
+    union
+        .one_of
+        .iter()
+        .chain(&union.any_of)
+        .flatten()
+        .filter_map(|member| {
+            let name = member
+                .reference
+                .as_deref()?
+                .strip_prefix("#/components/schemas/")?;
+            let mut names = BTreeSet::new();
+            required(source, member, 0, &mut names);
+            Some((crate::naming::class_name(name), names))
+        })
+        .collect()
+}
+
 fn switches(source: &OpenApi) -> BTreeSet<Switch> {
     let examples = example_objects(source);
     let mut out = BTreeSet::new();
     super::visit_source_schemas(Some(source), &mut |schema| {
         for (wire, property) in &schema.properties {
             let property = resolve(source, property);
-            if property.discriminator.is_some() {
-                continue;
-            }
-            let members: Vec<(String, BTreeSet<String>)> = property
-                .one_of
-                .iter()
-                .chain(&property.any_of)
-                .flatten()
-                .filter_map(|member| {
-                    let name = member
-                        .reference
-                        .as_deref()?
-                        .strip_prefix("#/components/schemas/")?;
-                    let mut names = BTreeSet::new();
-                    required(source, member, 0, &mut names);
-                    Some((crate::naming::class_name(name), names))
-                })
-                .collect();
-            for value in examples
-                .iter()
-                .filter_map(|object| object.get(wire)?.as_object())
-            {
-                let fits = |names: &BTreeSet<String>| names.iter().all(|n| value.contains_key(n));
-                for (contradicted, names) in &members {
-                    if fits(names) {
-                        continue;
-                    }
-                    for (fitted, other) in &members {
-                        if fitted != contradicted && fits(other) {
-                            out.insert(Switch {
-                                wire: wire.clone(),
-                                contradicted: contradicted.clone(),
-                                fitted: fitted.clone(),
-                            });
+            let items = property
+                .items
+                .as_deref()
+                .map(|items| resolve(source, items));
+            for (item, members) in [
+                (false, alternatives(source, property)),
+                (
+                    true,
+                    items.map_or_else(Vec::new, |items| alternatives(source, items)),
+                ),
+            ] {
+                if members.is_empty() {
+                    continue;
+                }
+                let values = examples.iter().filter_map(|object| object.get(wire));
+                let values: Vec<&serde_json::Map<String, serde_json::Value>> = if item {
+                    values
+                        .filter_map(serde_json::Value::as_array)
+                        .flatten()
+                        .filter_map(serde_json::Value::as_object)
+                        .collect()
+                } else {
+                    values.filter_map(serde_json::Value::as_object).collect()
+                };
+                for value in values {
+                    let fits =
+                        |names: &BTreeSet<String>| names.iter().all(|n| value.contains_key(n));
+                    for (contradicted, names) in &members {
+                        if fits(names) {
+                            continue;
+                        }
+                        for (fitted, other) in &members {
+                            if fitted != contradicted && fits(other) {
+                                out.insert(Switch {
+                                    wire: wire.clone(),
+                                    item,
+                                    contradicted: contradicted.clone(),
+                                    fitted: fitted.clone(),
+                                });
+                            }
                         }
                     }
                 }
@@ -135,14 +165,26 @@ fn switches(source: &OpenApi) -> BTreeSet<Switch> {
     out
 }
 
-/// The `kw=Class(` argument line opening a constructor, as its indent, keyword
-/// and class.
-fn opener(line: &str) -> Option<(&str, &str, &str)> {
+/// A line opening a constructor, as its indent, the keyword it binds and
+/// whether it is a list item, and its class. A list item (`Class(`) binds the
+/// keyword of the `kw=[` line that encloses it.
+fn opener<'l>(lines: &[&'l str], index: usize) -> Option<(&'l str, &'l str, bool, &'l str)> {
+    let line = lines[index];
     let trimmed = line.trim_start();
     let indent = &line[..line.len() - trimmed.len()];
-    let (keyword, class) = trimmed.strip_suffix('(')?.split_once('=')?;
-    (super::python_identifier(keyword) && super::python_identifier(class))
-        .then_some((indent, keyword, class))
+    let call = trimmed.strip_suffix('(')?;
+    if let Some((keyword, class)) = call.split_once('=') {
+        return (super::python_identifier(keyword) && super::python_identifier(class))
+            .then_some((indent, keyword, false, class));
+    }
+    if !(super::python_identifier(call) && call.starts_with(char::is_uppercase)) {
+        return None;
+    }
+    let keyword = lines[..index].iter().rev().find_map(|above| {
+        let rest = above.trim_start();
+        (above.len() - rest.len() < indent.len()).then(|| rest.strip_suffix("=[").unwrap_or(""))
+    })?;
+    super::python_identifier(keyword).then_some((indent, keyword, true, call))
 }
 
 /// The line closing a constructor opened at `indent`, from `start`.
@@ -178,63 +220,16 @@ pub(super) fn region(pair: &Pair<'_>) -> Result<Option<Region>, String> {
     if switches.is_empty() {
         return Ok(None);
     }
-    let matches = |keyword: &str, fern: &str, crozier: &str| {
+    let names = |keyword: &str, item: bool, class: &str, fitted: Option<&str>| {
         switches.iter().any(|switch| {
-            super::argument_names(&switch.wire, keyword)
-                && switch.contradicted == fern
-                && switch.fitted == crozier
+            switch.item == item
+                && super::argument_names(&switch.wire, keyword)
+                && switch.contradicted == class
+                && fitted.is_none_or(|fitted| switch.fitted == fitted)
         })
     };
-    let fern_openers: Vec<usize> = (0..pair.fern.len())
-        .filter(|&i| opener(pair.fern[i]).is_some())
-        .collect();
-    let crozier_openers: Vec<usize> = (0..pair.crozier.len())
-        .filter(|&j| opener(pair.crozier[j]).is_some())
-        .collect();
-    // Openers pair in order where both sides open the same keyword at the
-    // same indent.
-    let (mut a, mut b) = (0, 0);
-    while a < fern_openers.len() && b < crozier_openers.len() {
-        let (i, j) = (fern_openers[a], crozier_openers[b]);
-        let (Some((fi, fk, fc)), Some((ci, ck, cc))) =
-            (opener(pair.fern[i]), opener(pair.crozier[j]))
-        else {
-            break;
-        };
-        if fi != ci || fk != ck {
-            if i <= j {
-                a += 1;
-            } else {
-                b += 1;
-            }
-            continue;
-        }
-        if fc != cc && matches(fk, fc, cc) {
-            let (Some(fe), Some(ce)) = (closer(pair.fern, i, fi), closer(pair.crozier, j, ci))
-            else {
-                return Ok(None);
-            };
-            return Ok(Some(Region {
-                fern: i..fe + 1,
-                crozier: j..ce + 1,
-            }));
-        }
-        a += 1;
-        b += 1;
-    }
-    // Every switched argument is accounted for: the imports it moved remain,
-    // in a file whose Fern side constructs a contradicted alternative.
-    let contradicted = pair.fern.iter().any(|line| {
-        opener(line).is_some_and(|(_, keyword, class)| {
-            switches.iter().any(|switch| {
-                super::argument_names(&switch.wire, keyword) && switch.contradicted == class
-            })
-        })
-    });
-    if !contradicted {
-        return Ok(None);
-    }
     let ops = crate::parity::align_lines(pair.fern, pair.crozier);
+    let mut runs = Vec::new();
     let mut index = 0;
     let (mut next_fern, mut next_crozier) = (0, 0);
     while index < ops.len() {
@@ -252,6 +247,52 @@ pub(super) fn region(pair: &Pair<'_>) -> Result<Option<Region>, String> {
             }
             index += 1;
         }
+        runs.push((removed, added, next_fern, next_crozier));
+    }
+    // A run constructing the contradicted alternative on Fern's side and the
+    // fitted one on crozier's, at the same indent for the same keyword: the
+    // two constructors, each with its whole value.
+    for (removed, added, _, _) in &runs {
+        for &i in removed {
+            let Some((indent, keyword, item, class)) = opener(pair.fern, i) else {
+                continue;
+            };
+            if !names(keyword, item, class, None) {
+                continue;
+            }
+            let fitted = added.iter().copied().find(|&j| {
+                opener(pair.crozier, j).is_some_and(|(ci, ck, citem, cc)| {
+                    ci == indent
+                        && ck == keyword
+                        && citem == item
+                        && names(keyword, item, class, Some(cc))
+                })
+            });
+            let Some(j) = fitted else {
+                continue;
+            };
+            let (Some(fe), Some(ce)) = (
+                closer(pair.fern, i, indent),
+                closer(pair.crozier, j, indent),
+            ) else {
+                return Ok(None);
+            };
+            return Ok(Some(Region {
+                fern: i..fe + 1,
+                crozier: j..ce + 1,
+            }));
+        }
+    }
+    // Every switched constructor is accounted for: the imports it moved
+    // remain, in a file whose Fern side constructs a contradicted alternative.
+    let contradicted = (0..pair.fern.len()).any(|i| {
+        opener(pair.fern, i)
+            .is_some_and(|(_, keyword, item, class)| names(keyword, item, class, None))
+    });
+    if !contradicted {
+        return Ok(None);
+    }
+    for (removed, added, next_fern, next_crozier) in runs {
         if removed.iter().all(|&i| import_line(pair.fern[i]))
             && added.iter().all(|&j| import_line(pair.crozier[j]))
         {
@@ -376,5 +417,84 @@ mod tests {
             region_of(&["from fern import A", "x"], &["from fern import B", "x"]),
             None
         );
+    }
+
+    #[test]
+    fn a_list_item_s_fitted_alternative_is_claimed_only_under_its_own_keyword() {
+        let context = Context::default().with_source_document(
+            serde_json::from_value(serde_json::json!({
+                "openapi": "3.0.3", "info": {"title": "t", "version": "1"},
+                "paths": {"/definitions": {"post": {"requestBody": {"content": {
+                    "application/json": {
+                        "schema": {"$ref": "#/components/schemas/Definition"},
+                        "example": {"flow": [
+                            {"name": "a", "steps": []},
+                            {"name": "b", "assignedTo": ["1"]}]}}}},
+                    "responses": {}}}},
+                "components": {"schemas": {
+                    "Definition": {"type": "object", "properties": {"flow": {
+                        "type": "array", "items": {"anyOf": [
+                            {"$ref": "#/components/schemas/Section"},
+                            {"$ref": "#/components/schemas/Step"}]}}}},
+                    "Section": {"type": "object", "required": ["name", "steps"]},
+                    "Step": {"type": "object", "required": ["name"]}
+                }}
+            }))
+            .expect("a document"),
+        );
+        let fern = [
+            "client.create(",
+            "    flow=[",
+            "        Section(",
+            "            name=\"b\",",
+            "            steps=[",
+            "                Step(",
+            "                    name=\"name\",",
+            "                )",
+            "            ],",
+            "        )",
+            "    ],",
+            ")",
+        ];
+        let crozier = [
+            "client.create(",
+            "    flow=[",
+            "        Step(",
+            "            name=\"b\",",
+            "            assigned_to=[\"1\"],",
+            "        )",
+            "    ],",
+            ")",
+        ];
+        let run = |fern: &[&str], crozier: &[&str]| {
+            region(&Pair {
+                rel: "README.md",
+                fern,
+                crozier,
+                context: &context,
+            })
+            .expect("the rule runs")
+        };
+        assert_eq!(
+            run(&fern, &crozier),
+            Some(Region {
+                fern: 2..10,
+                crozier: 2..6
+            })
+        );
+        // The same switch under another list's keyword is no such defect.
+        let rename = |lines: &[&'static str]| -> Vec<&'static str> {
+            lines
+                .iter()
+                .map(|line| {
+                    if *line == "    flow=[" {
+                        "    stages=["
+                    } else {
+                        line
+                    }
+                })
+                .collect()
+        };
+        assert_eq!(run(&rename(&fern), &rename(&crozier)), None);
     }
 }
