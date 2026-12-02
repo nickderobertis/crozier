@@ -3381,6 +3381,7 @@ fn readme_example_parts(ir: &Ir, ep: &Endpoint, pkg: &str) -> Option<(String, St
         reference: false,
         field_examples_ignored: false,
         untyped_arguments: BTreeSet::new(),
+        separating: None,
         sdk_first_party: true,
     };
     let lines = build_documentation_example(
@@ -3609,6 +3610,7 @@ fn readme_file(ir: &Ir) -> Option<GeneratedFile> {
             reference: false,
             field_examples_ignored: false,
             untyped_arguments: BTreeSet::new(),
+            separating: None,
             sdk_first_party: true,
         };
         build_documentation_example(
@@ -3646,6 +3648,7 @@ fn readme_file(ir: &Ir) -> Option<GeneratedFile> {
             reference: false,
             field_examples_ignored: false,
             untyped_arguments: BTreeSet::new(),
+            separating: None,
             sdk_first_party: true,
         };
         build_documentation_example(
@@ -3926,6 +3929,7 @@ fn reference_entry(
         reference: false,
         field_examples_ignored: false,
         untyped_arguments: BTreeSet::new(),
+        separating: None,
         sdk_first_party: true,
     };
     let example = (!root_binary_download_undocumented(ep))
@@ -9144,6 +9148,7 @@ fn client_stream_docstring(
         reference: false,
         field_examples_ignored: false,
         untyped_arguments: BTreeSet::new(),
+        separating: None,
         sdk_first_party: cx.sdk_first_party,
     };
     if let Some(ex_lines) = build_example(ep, is_async, cx.module, cx.pkg, cx.client_name, &mut ctx)
@@ -9262,6 +9267,7 @@ fn client_binary_stream_docstring(
         reference: false,
         field_examples_ignored: false,
         untyped_arguments: BTreeSet::new(),
+        separating: None,
         sdk_first_party: cx.sdk_first_party,
     };
     if let Some(ex_lines) = (!root_binary_download_undocumented(ep))
@@ -9352,6 +9358,7 @@ fn client_docstring(cx: &ClientCtx, ep: &Endpoint, mp: &MethodParams, is_async: 
         reference: false,
         field_examples_ignored: false,
         untyped_arguments: BTreeSet::new(),
+        separating: None,
         sdk_first_party: cx.sdk_first_party,
     };
     // With an example, one blank line separates the `Returns` block from
@@ -9763,6 +9770,11 @@ struct ExampleCtx<'a> {
     /// The keyword arguments whose value is the placeholder of an *unknown*
     /// (`typing.Any`) field, which the Markdown writers leave on one line.
     untyped_arguments: BTreeSet<String>,
+    /// The model [`Self::union_value`] is about to construct as the first of
+    /// a union's open, all-optional alternatives, and the field it passes
+    /// beside Fern's so that no other alternative accepts the value
+    /// ([`separating_field`]).
+    separating: Option<(String, String)>,
     /// Whether Fern's isort pass files the SDK's own imports as first-party,
     /// which it does when ruff can find the package: always in the packaged tree
     /// (`src/<pkg>/`), and in the flat tree only for a package named `fern`,
@@ -9817,6 +9829,7 @@ pub(crate) fn declared_example_substitution(
         reference: matches!(mode, DeclaredExampleMode::Reference),
         field_examples_ignored: false,
         untyped_arguments: BTreeSet::new(),
+        separating: None,
         sdk_first_party: true,
     };
     let fallback = ctx.value(type_ref, Slot::Plain).flat();
@@ -11627,7 +11640,14 @@ impl<'a> ExampleCtx<'a> {
         match variants.first() {
             Some(first) => {
                 let first = first.clone();
-                self.value(&first, slot)
+                if let (TypeRef::Named(name), Some(wire)) =
+                    (&first, separating_field(self.types, variants))
+                {
+                    self.separating = Some((name.clone(), wire));
+                }
+                let value = self.value(&first, slot);
+                self.separating = None;
+                value
             }
             None => Example::Dict(vec![(
                 "key".to_string(),
@@ -11958,8 +11978,13 @@ impl<'a> ExampleCtx<'a> {
                         || nullable_shown(field)
                         || field.parent_example && !field.deprecated && !recursion_cut(ctx, field)
                 };
-                let wanted =
-                    demanded_model_fields(&obj.demands, &fields, &|field| picked(self, field));
+                let separating = self
+                    .separating
+                    .take_if(|(model, _)| model == name)
+                    .map(|(_, wire)| wire);
+                let wanted = demanded_model_fields(&obj.demands, &fields, &|field| {
+                    picked(self, field) || separating.as_ref() == Some(&field.wire_name)
+                });
                 let shown: Vec<ExampleField> = fields
                     .into_iter()
                     .filter(|field| wanted.contains(&field.wire_name))
@@ -12567,6 +12592,68 @@ fn demanded_fields<'f>(
             shown.push(field);
         }
     }
+}
+
+/// The field the first of a union's `variants` passes so that no later one
+/// accepts the value, where every variant is a model whose fields are all
+/// optional: `{}` satisfies them all, which a `oneOf` rejects (rd-alliance's
+/// `PatchRelationItemZero()`). It is the first field of the first variant that
+/// every other variant declares with a value of another kind — a list where
+/// they take a string — so only the first accepts it; `None` where no field
+/// does, or where the source schema is no `oneOf` (`ObjectType::demands`'s
+/// `separating`, an `anyOf` accepting `{}`). The
+/// `unsatisfied-body-example-arguments` departure.
+fn separating_field(types: &[TypeDecl], variants: &[TypeRef]) -> Option<String> {
+    fn kind(t: &TypeRef) -> Option<u8> {
+        match t {
+            TypeRef::Optional(inner) => kind(inner),
+            TypeRef::List(_) | TypeRef::Set(_) => Some(0),
+            TypeRef::Dict(..) => Some(1),
+            TypeRef::Primitive(Prim::Str) => Some(2),
+            TypeRef::Primitive(Prim::Bool) => Some(3),
+            TypeRef::Primitive(Prim::Int | Prim::Long | Prim::Float) => Some(4),
+            _ => None,
+        }
+    }
+    let object = |variant: &TypeRef| match variant {
+        TypeRef::Named(name) => types.iter().find_map(|decl| match decl {
+            TypeDecl::Object(object)
+                if object.name == *name
+                    && object.bases.is_empty()
+                    && !object.fields.is_empty()
+                    && object
+                        .fields
+                        .iter()
+                        .all(|field| !field.spec_required && !field.read_only) =>
+            {
+                Some(object)
+            }
+            _ => None,
+        }),
+        _ => None,
+    };
+    let objects: Vec<&ObjectType> = variants.iter().map(object).collect::<Option<_>>()?;
+    let (first, others) = objects.split_first()?;
+    let marked = first.demands.separating.as_ref()?;
+    if others.is_empty() {
+        return None;
+    }
+    first
+        .fields
+        .iter()
+        .filter(|field| field.wire_name == *marked)
+        .find_map(|field| {
+            let own = kind(&field.type_ref)?;
+            others
+                .iter()
+                .all(|other| {
+                    other.fields.iter().any(|theirs| {
+                        theirs.wire_name == field.wire_name
+                            && kind(&theirs.type_ref).is_some_and(|theirs| theirs != own)
+                    })
+                })
+                .then(|| field.wire_name.clone())
+        })
 }
 
 /// The wire names of the `fields` a worked model constructor passes: those
@@ -18227,6 +18314,7 @@ mod tests {
             reference: false,
             field_examples_ignored: false,
             untyped_arguments: std::collections::BTreeSet::new(),
+            separating: None,
             sdk_first_party: true,
         }
     }

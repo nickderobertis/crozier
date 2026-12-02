@@ -3563,6 +3563,12 @@ pub fn build(doc: &OpenApi, config: &GenerateConfig) -> Ir {
     }
 
     align_flattened_member_types(&mut types, &mut tag_types);
+    mark_separating_members(
+        doc,
+        types
+            .iter_mut()
+            .chain(tag_types.iter_mut().map(|tagged| &mut tagged.decl)),
+    );
 
     // A literal enum is a plain string at runtime: Fern serializes an enum
     // header with `str(..)` rather than `.value`, and examples an enum value as
@@ -21412,6 +21418,84 @@ fn annotated_ref_copy<'a>(
             std::borrow::Cow::Owned(copy)
         }
         _ => std::borrow::Cow::Borrowed(member),
+    }
+}
+
+/// Record on the model of the first alternative of each `oneOf` of open
+/// objects requiring nothing the property its worked value passes so that no
+/// other alternative accepts it ([`crate::example_values::separating_property`]):
+/// rd-alliance's `PatchRelationItemZero`, whose `value` is a list where the
+/// second alternative's is a string. The model is the one whose fields are
+/// that alternative's properties, all optional.
+fn mark_separating_members<'d>(doc: &OpenApi, decls: impl Iterator<Item = &'d mut TypeDecl>) {
+    fn walk<'s>(schema: &'s Schema, visit: &mut dyn FnMut(&'s Schema)) {
+        visit(schema);
+        for property in schema.properties.values() {
+            walk(property, visit);
+        }
+        if let Some(items) = &schema.items {
+            walk(items, visit);
+        }
+        if let Some(AdditionalProperties::Schema(value)) = &schema.additional_properties {
+            walk(value, visit);
+        }
+        for members in [&schema.one_of, &schema.any_of, &schema.all_of] {
+            for member in members.iter().flatten() {
+                walk(member, visit);
+            }
+        }
+    }
+    let schemas = &doc.components.schemas;
+    let mut marks: Vec<(Vec<String>, String)> = Vec::new();
+    let bodies = doc
+        .components
+        .request_bodies
+        .values()
+        .chain(doc.paths.values().flat_map(|item| {
+            item.operations()
+                .into_iter()
+                .filter_map(|(_, op)| op.request_body.as_ref())
+        }))
+        .flat_map(|body| body.content.values())
+        .filter_map(|media| media.schema.as_ref());
+    for root in schemas.values().chain(bodies) {
+        walk(root, &mut |node| {
+            let Some(property) = crate::example_values::separating_property(node, schemas) else {
+                return;
+            };
+            let Some(first) = node.one_of.as_ref().and_then(|members| members.first()) else {
+                return;
+            };
+            let first = first
+                .reference
+                .as_deref()
+                .and_then(|reference| reference.strip_prefix("#/components/schemas/"))
+                .and_then(|key| schemas.get(key))
+                .unwrap_or(first);
+            let mut keys: Vec<String> = first.properties.keys().cloned().collect();
+            keys.sort();
+            marks.push((keys, property));
+        });
+    }
+    if marks.is_empty() {
+        return;
+    }
+    for decl in decls {
+        let TypeDecl::Object(object) = decl else {
+            continue;
+        };
+        if object.fields.iter().any(|field| field.spec_required) {
+            continue;
+        }
+        let mut wires: Vec<String> = object
+            .fields
+            .iter()
+            .map(|field| field.wire_name.clone())
+            .collect();
+        wires.sort();
+        if let Some((_, property)) = marks.iter().find(|(keys, _)| *keys == wires) {
+            object.demands.separating = Some(property.clone());
+        }
     }
 }
 
