@@ -90,3 +90,21 @@ The tests in `crates/crozier-e2e/tests/e2e/gap_ledger_golden_values.rs`
 drive each nested shape, and
 `nested_demanded_arguments_are_claimed_and_only_those` in
 `src/departures.rs` holds the rule to them.
+
+## A `oneOf` of open objects
+
+rd-alliance's metadata catalog (c5da87bb) types the `rel` and `invrel` patch
+bodies as lists whose items are a `oneOf` of two objects that require nothing
+and allow other properties: the first declares `value` as a list of
+`^msc:(m|g)\d+$` strings, the second as one such string. The certified pair
+writes `request=[PatchRelationItemZero()]`, whose `{}` satisfies both, and
+Prism refused it (`request.body.0 must match exactly one schema in oneOf`).
+
+crozier's item passes the first property every other alternative declares
+with another `type` (`separating_property` in `src/example_values.rs`),
+built to the first alternative's keywords: `PatchRelationItemZero(value=["msc:g0"])`
+matches the first alternative and not the second, whose `value` must be a
+string. Where no such property exists, or the alternatives are an `anyOf`
+(which `{}` satisfies), Fern's empty item stays.
+`a_one_of_of_open_objects_passes_the_field_only_the_first_accepts` in
+`crates/crozier-e2e/tests/e2e/gap_ledger_golden_values.rs` drives both.
