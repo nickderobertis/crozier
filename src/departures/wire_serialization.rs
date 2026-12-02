@@ -319,6 +319,53 @@ pub(super) fn boolean_header_wire_text(pair: &Pair<'_>, fern: &str, crozier: &st
     })
 }
 
+/// `boolean-header-wire-text` where ruff wraps crozier's longer header entry
+/// over three lines (`"<header>": str(<name>).lower()`, `if <name> is not
+/// None`, `else None,`): the region pairs them with Fern's one line, the n-th
+/// such line of Fern's file for the n-th of crozier's, counting the lines
+/// already reverted to Fern's.
+pub(super) fn boolean_header_wrapped(pair: &Pair<'_>) -> Result<Option<Region>, String> {
+    if !is_raw_client(pair.rel) {
+        return Ok(None);
+    }
+    for start in 0..pair.crozier.len().saturating_sub(2) {
+        let [head, guard, otherwise] = [0, 1, 2].map(|offset| pair.crozier[start + offset]);
+        let Some(entry) = head.strip_suffix(").lower()") else {
+            continue;
+        };
+        let indent = &head[..head.len() - head.trim_start().len()];
+        let Some((_, name)) = entry.rsplit_once("str(") else {
+            continue;
+        };
+        if !is_python_name(name)
+            || guard != format!("{indent}if {name} is not None")
+            || otherwise != format!("{indent}else None,")
+        {
+            continue;
+        }
+        let fern_line = format!("{entry}) if {name} is not None else None,");
+        let reverted = pair.crozier[..start]
+            .iter()
+            .filter(|line| **line == fern_line)
+            .count();
+        let Some(index) = pair
+            .fern
+            .iter()
+            .enumerate()
+            .filter(|(_, line)| **line == fern_line)
+            .map(|(index, _)| index)
+            .nth(reverted)
+        else {
+            continue;
+        };
+        return Ok(Some(Region {
+            fern: index..index + 1,
+            crozier: start..start + 3,
+        }));
+    }
+    Ok(None)
+}
+
 /// A `params` entry crozier adds for an object query parameter in the `form`
 /// style: `**form_object_query("<wire>", <name>)`, with `explode=False` where
 /// the parameter declares it.
@@ -402,12 +449,22 @@ fn data_entries(body: &[&str]) -> Option<Vec<(String, String)>> {
             entries.push((key.to_string(), value.to_string()));
         } else {
             let continuation = line.strip_prefix("                ")?;
-            entries.last_mut()?.1.push_str(continuation.trim_start());
+            let value = &mut entries.last_mut()?.1;
+            value.push(' ');
+            value.push_str(continuation.trim_start());
         }
     }
+    // A value ruff wrapped reads as written on one line: no space inside its
+    // brackets, nor a trailing comma before a closing one.
     entries
         .into_iter()
-        .map(|(key, value)| Some((key, value.strip_suffix(',')?.to_string())))
+        .map(|(key, value)| {
+            let value = value
+                .replace("( ", "(")
+                .replace(", )", ")")
+                .replace(" )", ")");
+            Some((key, value.strip_suffix(',')?.to_string()))
+        })
         .collect()
 }
 
@@ -423,6 +480,43 @@ fn passes_argument(fern: &str, name: &str) -> bool {
             .is_some_and(|annotation| !annotation.contains("object_="))
 }
 
+/// The `application/x-www-form-urlencoded` body properties of the source
+/// document whose `encoding` declares a JSON content type, by wire name; `None`
+/// where the comparison has no source document.
+fn urlencoded_json_fields(pair: &Pair<'_>) -> Option<std::collections::BTreeSet<String>> {
+    let source = pair.context.source_document.as_ref()?;
+    Some(
+        source
+            .paths
+            .values()
+            .flat_map(|item| item.operations())
+            .filter_map(|(_, operation)| operation.request_body.as_ref())
+            .filter_map(|body| body.content.get("application/x-www-form-urlencoded"))
+            .flat_map(|media| media.encoding.iter())
+            .filter(|(_, encoding)| {
+                encoding
+                    .content_type
+                    .as_deref()
+                    .is_some_and(crate::ir::is_json_like_media_type)
+            })
+            .map(|(name, _)| name.clone())
+            .collect(),
+    )
+}
+
+/// Whether the request call's `headers` following the block ending before
+/// `end` declare the urlencoded content type: the block is a urlencoded body's,
+/// not a multipart one's.
+fn urlencoded_after(lines: &[&str], end: usize) -> bool {
+    lines.get(end..end + 2)
+        == Some(
+            &[
+                "            headers={",
+                "                \"content-type\": \"application/x-www-form-urlencoded\",",
+            ][..],
+        )
+}
+
 /// `form-json-encoded-field`: a request call's `data={...}` block, paired with
 /// Fern's by its place among the file's blocks, whose entries are Fern's except
 /// that one or more passes its argument as JSON text
@@ -432,6 +526,9 @@ pub(super) fn form_json_encoded_field(pair: &Pair<'_>) -> Result<Option<Region>,
     if !is_raw_client(pair.rel) {
         return Ok(None);
     }
+    let Some(declared) = urlencoded_json_fields(pair) else {
+        return Ok(None);
+    };
     let (fern_blocks, crozier_blocks) = (data_blocks(pair.fern), data_blocks(pair.crozier));
     if fern_blocks.len() != crozier_blocks.len() {
         return Ok(None);
@@ -440,6 +537,9 @@ pub(super) fn form_json_encoded_field(pair: &Pair<'_>) -> Result<Option<Region>,
         let (fern_lines, crozier_lines) =
             (&pair.fern[fern.clone()], &pair.crozier[crozier.clone()]);
         if fern_lines == crozier_lines {
+            continue;
+        }
+        if !urlencoded_after(pair.crozier, crozier.end) {
             continue;
         }
         let inner = |lines: &[&str]| data_entries(&lines[1..lines.len() - 1]);
@@ -452,8 +552,9 @@ pub(super) fn form_json_encoded_field(pair: &Pair<'_>) -> Result<Option<Region>,
                 |((fern_key, fern_value), (key, value))| {
                     fern_key == key
                         && (fern_value == value
-                            || form_json_value(value)
-                                .is_some_and(|name| passes_argument(fern_value, name)))
+                            || declared.contains(key.as_str())
+                                && form_json_value(value)
+                                    .is_some_and(|name| passes_argument(fern_value, name)))
                 },
             );
         if holds {
@@ -461,6 +562,51 @@ pub(super) fn form_json_encoded_field(pair: &Pair<'_>) -> Result<Option<Region>,
         }
     }
     Ok(None)
+}
+
+/// The names a `from <dots>core.jsonable_encoder import <names>` line imports.
+fn jsonable_encoder_import(line: &str) -> Option<Vec<&str>> {
+    let (dots, names) = line
+        .strip_prefix("from ")?
+        .split_once("core.jsonable_encoder import ")?;
+    (!dots.is_empty() && dots.chars().all(|c| c == '.')).then(|| names.split(", ").collect())
+}
+
+/// Whether one of crozier's lines in the file encodes a form field as JSON text.
+fn encodes_form_json(pair: &Pair<'_>) -> bool {
+    pair.crozier.iter().any(|line| {
+        line.trim_start()
+            .strip_prefix('"')
+            .and_then(|rest| rest.split_once("\": "))
+            .is_some_and(|(_, value)| {
+                value.starts_with("json.dumps(jsonable_encoder(")
+                    || value.starts_with("_json.dumps(jsonable_encoder(")
+            })
+    })
+}
+
+/// `form-json-encoded-field`'s import of `jsonable_encoder` beside a name Fern
+/// already imports from the module: crozier's line is Fern's with it added.
+pub(super) fn form_json_encoded_field_import_line(
+    pair: &Pair<'_>,
+    fern: &str,
+    crozier: &str,
+) -> bool {
+    let (Some(fern_names), Some(crozier_names)) = (
+        jsonable_encoder_import(fern),
+        jsonable_encoder_import(crozier),
+    ) else {
+        return false;
+    };
+    let mut expected = fern_names.clone();
+    expected.push("jsonable_encoder");
+    expected.sort_unstable();
+    is_raw_client(pair.rel)
+        && !fern_names.contains(&"jsonable_encoder")
+        && crozier_names == expected
+        && fern.split_once(" import ").map(|(module, _)| module)
+            == crozier.split_once(" import ").map(|(module, _)| module)
+        && encodes_form_json(pair)
 }
 
 /// `form-json-encoded-field`'s import lines only crozier writes: `json` (or
@@ -473,15 +619,7 @@ pub(super) fn form_json_encoded_field_import(pair: &Pair<'_>, crozier: &str) -> 
             .strip_prefix("from ")
             .and_then(|rest| rest.strip_suffix("core.jsonable_encoder import jsonable_encoder"))
             .is_some_and(|dots| !dots.is_empty() && dots.chars().all(|c| c == '.'));
-    import
-        && is_raw_client(pair.rel)
-        && pair.crozier.iter().any(|line| {
-            line.trim_start()
-                .strip_prefix('"')
-                .and_then(|rest| rest.split_once("\": "))
-                .and_then(|(_, value)| value.strip_suffix(','))
-                .is_some_and(|value| form_json_value(value).is_some())
-        })
+    import && is_raw_client(pair.rel) && encodes_form_json(pair)
 }
 
 /// The `headers` lines a request call adds for one content type, `content`, at
@@ -514,7 +652,9 @@ fn added_content_type_header(
                     .is_some_and(|before| before == "            headers={")
         }
         Some("            headers={") => opens(index),
-        Some("            },") => index.checked_sub(2).is_some_and(opens),
+        // The aligner may take either of the two `},` lines, the body's or the
+        // added dict's, as the one Fern lacks.
+        Some("            },") => index.checked_sub(2).is_some_and(opens) || opens(index + 1),
         _ => false,
     }
 }
@@ -739,14 +879,50 @@ mod tests {
         ));
     }
 
+    /// A source document whose urlencoded `setFlags` body declares `messages`
+    /// and `settings` JSON, beside an undeclared `op`.
+    fn form_json_context() -> &'static Context {
+        static CONTEXT: std::sync::OnceLock<Context> = std::sync::OnceLock::new();
+        CONTEXT.get_or_init(|| {
+            let source: crate::openapi::OpenApi = serde_json::from_value(serde_json::json!({
+                "openapi": "3.0.3",
+                "info": {"title": "Flags", "version": "1"},
+                "paths": {"/flags": {"post": {
+                    "operationId": "setFlags",
+                    "requestBody": {"content": {"application/x-www-form-urlencoded": {
+                        "schema": {"type": "object", "properties": {
+                            "messages": {"type": "array", "items": {"type": "integer"}},
+                            "settings": {"type": "object"},
+                            "op": {"type": "string"}
+                        }},
+                        "encoding": {
+                            "messages": {"contentType": "application/json"},
+                            "settings": {"contentType": "application/json"}
+                        }
+                    }}},
+                    "responses": {"204": {"description": "Set."}}
+                }}}
+            }))
+            .expect("a source document");
+            Context::default().with_source_document(source)
+        })
+    }
+
+    fn form_pair<'a>(fern: &'a [&'a str], crozier: &'a [&'a str]) -> Pair<'a> {
+        Pair {
+            rel: "src/fern/raw_client.py",
+            fern,
+            crozier,
+            context: form_json_context(),
+        }
+    }
+
     #[test]
-    fn the_form_json_rule_takes_only_json_text_of_the_same_entry() {
-        let crozier = [
-            "import json",
-            "from ..core.jsonable_encoder import jsonable_encoder",
-            "                \"messages\": json.dumps(jsonable_encoder(messages)),",
+    fn the_form_json_rule_takes_only_declared_json_text_of_a_urlencoded_entry() {
+        const HEADERS: [&str; 2] = [
+            "            headers={",
+            "                \"content-type\": \"application/x-www-form-urlencoded\",",
         ];
-        let raw = pair("src/fern/raw_client.py", &[], &crozier);
         let fern = [
             "            data={",
             "                \"messages\": messages,",
@@ -755,48 +931,125 @@ mod tests {
             "                ),",
             "                \"op\": op,",
             "            },",
+            HEADERS[0],
+            HEADERS[1],
         ];
         let ours = [
             "            data={",
             "                \"messages\": json.dumps(jsonable_encoder(messages)),",
-            "                \"settings\": json.dumps(jsonable_encoder(settings)) if settings is not OMIT else OMIT,",
+            "                \"settings\": json.dumps(jsonable_encoder(settings))",
+            "                if settings is not OMIT",
+            "                else OMIT,",
             "                \"op\": op,",
             "            },",
+            HEADERS[0],
+            HEADERS[1],
         ];
         let region = |fern: &[&str], crozier: &[&str]| {
-            form_json_encoded_field(&pair("src/fern/raw_client.py", fern, crozier)).unwrap()
+            form_json_encoded_field(&form_pair(fern, crozier)).unwrap()
         };
         assert_eq!(
             region(&fern, &ours),
             Some(Region {
                 fern: 0..7,
-                crozier: 0..5
+                crozier: 0..7
             })
         );
-        // Another key, another argument, or another value is not this departure.
+        // Another key, another argument, an undeclared field or another value is
+        // not this departure.
         for (index, line) in [
-            (1, "                \"other\": json.dumps(jsonable_encoder(messages)),"),
-            (1, "                \"messages\": json.dumps(jsonable_encoder(other)),"),
-            (3, "                \"op\": other,"),
-            (2, "                \"settings\": json.dumps(jsonable_encoder(settings)) if other is not OMIT else OMIT,"),
+            (
+                1,
+                "                \"other\": json.dumps(jsonable_encoder(messages)),",
+            ),
+            (
+                1,
+                "                \"messages\": json.dumps(jsonable_encoder(other)),",
+            ),
+            (
+                5,
+                "                \"op\": json.dumps(jsonable_encoder(op)),",
+            ),
+            (3, "                if other is not OMIT"),
         ] {
             let mut tampered = ours;
             tampered[index] = line;
             assert!(region(&fern, &tampered).is_none(), "{line}");
         }
         assert!(region(&fern, &fern).is_none());
+        // A multipart body's `data` block, which `files` follows, is not either.
+        let mut multipart = ours;
+        multipart[7] = "            files={},";
+        assert!(region(&fern, &multipart).is_none());
+        // Without the source document nothing is declared.
+        let bare = pair("src/fern/raw_client.py", &fern, &ours);
+        assert!(form_json_encoded_field(&bare).unwrap().is_none());
+        // The imports the JSON text needs.
+        let raw = form_pair(&fern, &ours);
+        assert!(form_json_encoded_field_import(&raw, "import json"));
+        assert!(form_json_encoded_field_import(
+            &raw,
+            "from ..core.jsonable_encoder import jsonable_encoder"
+        ));
+        assert!(form_json_encoded_field_import_line(
+            &raw,
+            "from ..core.jsonable_encoder import encode_path_param",
+            "from ..core.jsonable_encoder import encode_path_param, jsonable_encoder",
+        ));
+        assert!(!form_json_encoded_field_import_line(
+            &raw,
+            "from ..core.jsonable_encoder import encode_path_param",
+            "from ..core.jsonable_encoder import encode_path_param, other",
+        ));
+        let plain = form_pair(&fern, &fern);
+        assert!(!form_json_encoded_field_import(&plain, "import json"));
+    }
+
+    #[test]
+    fn the_wrapped_boolean_header_rule_pairs_the_nth_fern_line() {
+        let fern_line =
+            "                \"X-Second\": str(second) if second is not None else None,";
+        let fern = [
+            "            headers={",
+            fern_line,
+            "            },",
+            fern_line,
+        ];
+        let wrapped = [
+            "                \"X-Second\": str(second).lower()",
+            "                if second is not None",
+            "                else None,",
+        ];
+        let crozier = [
+            "            headers={",
+            fern_line,
+            "            },",
+            wrapped[0],
+            wrapped[1],
+            wrapped[2],
+        ];
+        let region =
+            boolean_header_wrapped(&pair("src/fern/raw_client.py", &fern, &crozier)).unwrap();
+        assert_eq!(
+            region,
+            Some(Region {
+                fern: 3..4,
+                crozier: 3..6
+            })
+        );
+        let mut tampered = crozier;
+        tampered[4] = "                if other is not None";
         assert!(
-            form_json_encoded_field(&pair("src/fern/client.py", &fern, &ours))
+            boolean_header_wrapped(&pair("src/fern/raw_client.py", &fern, &tampered))
                 .unwrap()
                 .is_none()
         );
-        assert!(form_json_encoded_field_import(&raw, crozier[0]));
-        assert!(form_json_encoded_field_import(&raw, crozier[1]));
-        let plain = ["import json", "                \"messages\": messages,"];
-        assert!(!form_json_encoded_field_import(
-            &pair("src/fern/raw_client.py", &[], &plain),
-            plain[0]
-        ));
+        let only_one = ["            headers={", fern_line, "            },"];
+        assert!(
+            boolean_header_wrapped(&pair("src/fern/raw_client.py", &only_one, &crozier))
+                .unwrap()
+                .is_none()
+        );
     }
 
     #[test]
@@ -813,7 +1066,10 @@ mod tests {
             assert!(multipart_related_header(&raw, index), "{index}");
             assert!(!required_null_json_body_header(&raw, index), "{index}");
         }
-        assert!(!multipart_related_header(&raw, 0));
+        assert!(
+            multipart_related_header(&raw, 0),
+            "the body's closing line, which the aligner may take"
+        );
         assert!(!multipart_related_header(&raw, 4));
         let null = [
             "            content=b\"null\",",

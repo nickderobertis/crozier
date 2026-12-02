@@ -2517,11 +2517,13 @@ pub fn rule(id: &str) -> Option<Rule> {
             ..none
         },
         "boolean-header-wire-text" => Rule {
+            region: Some(wire_serialization::boolean_header_wrapped),
             line: Some(wire_serialization::boolean_header_wire_text),
             ..none
         },
         "form-json-encoded-field" => Rule {
             region: Some(wire_serialization::form_json_encoded_field),
+            line: Some(wire_serialization::form_json_encoded_field_import_line),
             added: Some(wire_serialization::form_json_encoded_field_import),
             ..none
         },
