@@ -55,5 +55,5 @@ the same on both sides, and crozier's `visit` branches on each member in order
 through one callback per member, each one its signature declares. Its unit
 tests refuse a changed value, a suffix other than the first free one, a repeat
 sharing Fern's callback, and an enum with no repeated name. The crozier-e2e
-journey `gap_ledger_repairs::colliding_enum_members_import_and_round_trip`
+journey `gap_ledger_runtime::sdk_env_colliding_enum_members_import_and_round_trip`
 imports and round-trips the generated enum.

@@ -207,12 +207,33 @@ def method(cls: ast.ClassDef, name: str) -> ast.FunctionDef | ast.AsyncFunctionD
     )
 
 
+def group_directory(parent: Path, group: str) -> str:
+    """The package directory the client in `parent` reads its `group` attribute
+    from: the `.<dir>.client` its `group` property imports lazily, or `group`
+    itself. crozier escapes a `client` group's directory as `client_`, beside
+    the `client.py` module a `client/` package would shadow."""
+    module = parse(parent / "client.py")
+    for node in ast.walk(module) if module else ():
+        if isinstance(node, ast.FunctionDef) and node.name == group:
+            for inner in ast.walk(node):
+                if isinstance(inner, ast.ImportFrom) and inner.level == 1 and inner.module:
+                    directory, _, leaf = inner.module.rpartition(".")
+                    if leaf == "client" and directory and "." not in directory:
+                        return directory
+    return group
+
+
 def resolve_call(package: Package, chain: list[str], awaited: bool) -> MissingModule | MissingMethod | Resolved:
     """The method `client.a.b.method` calls: `method` of the client class in
-    `a/b/client.py`. A module's first client class is the sync one and its next
-    the async one (a group may itself be named `Async…`, as `asyncapi` is)."""
+    `a/b/client.py`, each directory the one its parent client imports the
+    attribute's client from. A module's first client class is the sync one and
+    its next the async one (a group may itself be named `Async…`, as `asyncapi`
+    is)."""
     *groups, name = chain[1:]
-    path = package.modules.joinpath(*groups, "client.py")
+    directory = package.modules
+    for group in groups:
+        directory = directory / group_directory(directory, group)
+    path = directory / "client.py"
     found = [c for c in classes(path).values() if "Raw" not in c.name] if path.is_file() else []
     if not found:
         return MissingModule(path)

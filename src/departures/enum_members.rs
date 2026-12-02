@@ -7,6 +7,14 @@
 
 use super::Pair;
 
+/// An enum class's name and its members: each member line's index, name and
+/// value.
+type EnumMembers<'l> = (&'l str, Vec<(usize, &'l str, &'l str)>);
+
+/// A `visit` method's callback parameters and its `(member, callback)`
+/// branches.
+type VisitBranches = (Vec<String>, Vec<(String, String)>);
+
 /// One `NAME = "value"` member line of an enum class.
 fn member(line: &str) -> Option<(&str, &str)> {
     let (name, value) = line.strip_prefix("    ")?.split_once(" = ")?;
@@ -17,12 +25,9 @@ fn member(line: &str) -> Option<(&str, &str)> {
     (identifier && value.starts_with('"') && value.ends_with('"')).then_some((name, value))
 }
 
-/// Each member line's index, Python name and quoted value.
-type MemberLines<'l> = Vec<(usize, &'l str, &'l str)>;
-
 /// The enum class of a file: its name, and the index of its every member line,
 /// read up to its `visit` method.
-fn enum_members<'l>(lines: &[&'l str]) -> Option<(&'l str, MemberLines<'l>)> {
+fn enum_members<'l>(lines: &[&'l str]) -> Option<EnumMembers<'l>> {
     let opener = lines
         .iter()
         .position(|line| line.starts_with("class ") && line.ends_with("(enum.StrEnum):"))?;
@@ -60,9 +65,6 @@ fn suffixed(names: &[&str]) -> Vec<String> {
         .collect()
 }
 
-/// A `visit` method's callback parameters, and each branch's member and callback.
-type VisitBranches = (Vec<String>, Vec<(String, String)>);
-
 /// crozier's `visit` method from `start`: the callback parameters its
 /// signature declares, and each `if self is Class.MEMBER:` branch with the
 /// callback it returns.
@@ -75,24 +77,31 @@ fn visit_branches(lines: &[&str], start: usize, class: &str) -> Option<VisitBran
         .1
         .rsplit_once(") -> T_Result:")?
         .0;
-    // Each parameter after `self` is `<name>: typing.Callable[[], T_Result]`,
-    // whose annotation holds a comma of its own.
-    const CALLBACK: &str = ": typing.Callable[[], T_Result]";
-    let params = inner
-        .trim()
-        .strip_prefix("self,")?
-        .split(CALLBACK)
-        .map(|part| part.trim().trim_start_matches(',').trim())
-        .filter(|part| !part.is_empty())
+    // Split at the commas between parameters, not those inside a
+    // parameter's own `typing.Callable[[], T_Result]`.
+    let mut parts = Vec::new();
+    let (mut depth, mut from) = (0usize, 0);
+    for (at, c) in inner.char_indices() {
+        match c {
+            '[' => depth += 1,
+            ']' => depth = depth.saturating_sub(1),
+            ',' if depth == 0 => {
+                parts.push(&inner[from..at]);
+                from = at + 1;
+            }
+            _ => {}
+        }
+    }
+    parts.push(&inner[from..]);
+    let params = parts
+        .into_iter()
+        .map(str::trim)
+        .filter(|part| !part.is_empty() && *part != "self")
         .map(|part| {
-            part.chars()
-                .all(|c| c.is_ascii_alphanumeric() || c == '_')
-                .then(|| part.to_string())
+            part.strip_suffix(": typing.Callable[[], T_Result]")
+                .map(str::to_string)
         })
         .collect::<Option<Vec<_>>>()?;
-    if params.len() != inner.matches(CALLBACK).count() {
-        return None;
-    }
     let prefix = format!("        if self is {class}.");
     let mut branches = Vec::new();
     let mut at = close + 1;
@@ -169,9 +178,11 @@ pub(super) fn colliding_enum_member_names(
         return Ok(None);
     };
     let names_in_order = branches.iter().map(|(name, _)| name).eq(expected.iter());
-    // One distinct callback per member, in the signature's order.
     let callbacks: Vec<&String> = branches.iter().map(|(_, callback)| callback).collect();
-    let one_each = callbacks.len() == params.len() && callbacks.iter().copied().eq(params.iter());
+    let distinct: std::collections::BTreeSet<&String> = callbacks.iter().copied().collect();
+    let one_each = distinct.len() == callbacks.len()
+        && callbacks.len() == params.len()
+        && params.iter().all(|param| callbacks.contains(&param));
     if !names_in_order || !one_each || visit_branches(pair.fern, fern_start, class).is_none() {
         return Ok(None);
     }

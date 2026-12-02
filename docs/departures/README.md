@@ -213,13 +213,22 @@ when the two differ.
 
 | Kind | Entries | Meaning |
 | --- | --- | --- |
-| `fern-defect` | 53 | Fern's output is wrong under the defect rule; crozier writes the correct output. |
+| `fern-defect` | 56 | Fern's output is wrong under the defect rule; crozier writes the correct output. |
 | `branding` | 1 | crozier names itself where Fern names itself. |
 | `packaging` | 1 | crozier writes the packaged SDK's publishing details from its own settings. |
 | `provenance` | 1 | crozier writes a fixed record of how the SDK was generated. |
 | `ordering` | 1 | crozier writes statements whose order has no effect in its own deterministic order. |
 | `richer-documentation` | 4 | Both outputs are valid; crozier's documents more of what the specification declares. |
 | `usefulness` | 11 | Both outputs are valid; crozier's behaves more usefully for the specification as written. |
+
+### `alias-quoted-forward-names`
+
+- **Kind:** `fern-defect`
+- **Trigger:** A model or union wrapper whose field names, through other aliases, an alias that writes a name of its cycle as a string (cradl's `DocumentGroundTruthItem` reaching `GroundTruthList = typing.Union[typing.List["GroundTruthListZeroItem"], …]`, helixdb's `QueryRequest_Read` reaching the self-recursive `QueryParameterValue`): the trailer of the model's module.
+- **Fern writes:** The model's `update_forward_refs` call without those names (`update_forward_refs(DocumentGroundTruthItem)`), and no import of them.
+- **crozier writes:** Each such name imported at the bottom of the module (`from .ground_truth_list_zero_item import GroundTruthListZeroItem`) and passed to the call (`GroundTruthListZeroItem=GroundTruthListZeroItem`). Every other import, keyword and line is Fern's.
+- **Why:** Pydantic resolves the alias's strings in the namespace of the model whose field names the alias, where Fern defines none of them, so the model is never fully defined: under Pydantic 2.14, `parse_obj_as(Documents, …)` and `QueryRequest_Read.model_validate(…)` raise PydanticUserError, a runtime failure of the generated models under the defect rule. A run of the pair's tree fails identically.
+- **Evidence:** [`docs/departures/evidence/alias-quoted-forward-names.md`](../../docs/departures/evidence/alias-quoted-forward-names.md)
 
 ### `anyof-path-param-schema-example`
 
@@ -275,6 +284,15 @@ when the two differ.
 - **Why:** Binding the documented call to the actual certified methods raises TypeError for an unexpected keyword argument, and the parameter list names an argument no method declares. The corrected keyword binds and sends the values under the [] wire name, and every listed name is a parameter of the method it documents.
 - **Evidence:** [`docs/departures/evidence/bracket-query-parameter-call-keyword.md`](../../docs/departures/evidence/bracket-query-parameter-call-keyword.md)
 
+### `client-package-module-shadow`
+
+- **Kind:** `fern-defect`
+- **Trigger:** A client package named `client` (rapidata-identity's `client` tag) in a directory that also holds the `client.py` module: the package's files, the parent's `__init__.py` and `client.py`, and the reference.md links into the package.
+- **Fern writes:** The package at `client/` beside `client.py`, imported as `.client` (`from .client.client import ClientClient`, `"client": ".client"`), the root client and the package's re-exported types from one `from .client import AsyncFernApi, FernApi, GetClientsRequestLogic, …`, and reference.md linking `src/fern/client/client.py`.
+- **crozier writes:** The package's directory escaped as `client_/`, its files otherwise Fern's; every import of it and every link into it names `client_`, and the parent's one statement is two, `from .client import AsyncFernApi, FernApi` and `from .client_ import GetClientsRequestLogic, …`, the same names. The client attribute (`client.client`), the class names and every other byte are Fern's.
+- **Why:** A package and a module of one name in one directory resolve to the package, so the pair's `from .client import AsyncFernApi, FernApi` reads the `client/` package, which defines neither: `from fern import FernApi` raises ImportError, the generated package's own entry point cannot be imported, a defect under the defect rule. A run of the pair's tree fails identically.
+- **Evidence:** [`docs/departures/evidence/client-package-module-shadow.md`](../../docs/departures/evidence/client-package-module-shadow.md)
+
 ### `closed-empty-object-example`
 
 - **Kind:** `fern-defect`
@@ -319,6 +337,15 @@ when the two differ.
 - **crozier writes:** The method's parameter list without it.
 - **Why:** The docs contradict the generated code: `reference.md` documents an argument the method does not have, and passing it as documented raises `TypeError` for an unexpected keyword argument.
 - **Evidence:** [`docs/departures/evidence/constant-header-docs-arguments.md`](../../docs/departures/evidence/constant-header-docs-arguments.md)
+
+### `cyclic-alias-forward-ref`
+
+- **Kind:** `fern-defect`
+- **Trigger:** A model or union whose forward references name a type alias of its own import cycle, the alias's module importing the model's at its top (apideck accounting's `ProfitAndLossRecords`, nussknacker's `MapTypingResult`, ere-ps-app's `XhtmlNodeList`, hasura's `RemoteFields`, komga's `SearchOperatorIsFalse`, mockserver's `SchemaArray`): the trailer of the model's module.
+- **Fern writes:** The alias imported at the bottom of the model's module (`from .map_typing_result import MapTypingResult`) and passed by name (`update_forward_refs(Dict, MapTypingResult=MapTypingResult, …)`).
+- **crozier writes:** That one import left out and the keyword passing the alias's own definition, as its module writes it (`MapTypingResult=typing.Dict[str, TypingResult]`). Every other import, keyword and line is Fern's.
+- **Why:** Importing the alias first runs its module, which imports the model's module, whose bottom import asks the still half-initialised alias module for the alias: `from fern.types import MapTypingResult` raises ImportError (a circular import), so a public name of the generated package cannot be imported, a defect under the defect rule. A run of the pair's tree fails identically.
+- **Evidence:** [`docs/departures/evidence/cyclic-alias-forward-ref.md`](../../docs/departures/evidence/cyclic-alias-forward-ref.md)
 
 ### `dangling-mapping-variant-fields`
 

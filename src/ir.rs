@@ -34049,8 +34049,7 @@ components:
             members[..4],
             [
                 ("CREATED_AT", "created_at", "created_at"),
-                // The pair repeats CREATED_AT, which fails on import;
-                // `colliding-enum-member-names` suffixes the later member.
+                // `colliding-enum-member-names`: the repeat is suffixed.
                 ("CREATED_AT_1", "created_at_1", "-created_at"),
                 ("NAME", "name", "name"),
                 ("VIDEO", "video", "video"),

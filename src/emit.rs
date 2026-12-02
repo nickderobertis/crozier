@@ -146,6 +146,39 @@ fn module_path(module: &str) -> String {
     module.replace('/', ".")
 }
 
+/// The directory a client package segment is written to. A package named
+/// `client` beside its parent's `client.py` module shadows that module on
+/// import (rapidata-identity's `client` tag: `from fern import FernApi` raises
+/// `ImportError` in the certified pair's tree), so its directory is escaped
+/// with a trailing `_` the way a reserved name is; the client attribute
+/// (`client.client`), its class names and every document keep the tag's own
+/// spelling (the `client-package-module-shadow` departure).
+fn package_segment(segment: &str) -> &str {
+    if segment == "client" {
+        "client_"
+    } else {
+        segment
+    }
+}
+
+/// A client module's directory under the package root, each segment written
+/// by [`package_segment`] (`client` -> `client_`, `catalogs/mcp_servers`
+/// unchanged).
+fn module_dir(module: &str) -> String {
+    module
+        .split('/')
+        .map(package_segment)
+        .collect::<Vec<_>>()
+        .join("/")
+}
+
+/// A client module's dotted import path: [`module_dir`] with `.` separators.
+/// [`module_path`] is the attribute chain a call reads, which keeps the
+/// unescaped spelling.
+fn module_import_path(module: &str) -> String {
+    module_dir(module).replace('/', ".")
+}
+
 /// The last directory segment of a client module — the one its class names are
 /// built from. Fern names a nested client after its own segment
 /// (`catalogs/mcp_servers` -> `McpServersClient`), not after the whole path.
@@ -514,7 +547,7 @@ impl Imports {
     fn package_module_path(&self, class: &str) -> String {
         let m = naming::module_name(class);
         match self.tag_types.get(class) {
-            Some(tag) if !tag.is_empty() => format!("{}.types.{m}", module_path(tag)),
+            Some(tag) if !tag.is_empty() => format!("{}.types.{m}", module_import_path(tag)),
             _ => format!("types.{m}"),
         }
     }
@@ -535,7 +568,7 @@ impl Imports {
             Some(tag) => match &self.loc {
                 RefLoc::TagTypes(cur) if cur == tag => format!(".{m}"),
                 RefLoc::Client(cur) if cur == tag => format!(".types.{m}"),
-                _ => format!("{root}{}.types.{m}", module_path(tag)),
+                _ => format!("{root}{}.types.{m}", module_import_path(tag)),
             },
             // A package-root type lives at `{pkg}.types.{m}`.
             None => match &self.loc {
@@ -1316,6 +1349,10 @@ struct ForwardRepair {
     /// Fern gives the subclass `from __future__ import annotations` but no
     /// `update_forward_refs` call — the base's own module already repaired it.
     own_reach: bool,
+    /// The cyclic aliases this declaration's `update_forward_refs` calls pass
+    /// by their own definition rather than by a deferred import, each mapped to
+    /// its type expression (see [`inline_cyclic_aliases`]).
+    inline: BTreeMap<String, String>,
 }
 
 /// Each node of the type-reference graph mapped to the id of its strongly
@@ -1486,6 +1523,202 @@ fn alias_cycle_members(
         .flatten()
         .map(str::to_string)
         .collect()
+}
+
+/// Give each repaired model or union wrapper the names the aliases it reaches
+/// quote (`cyclic-alias-quoted-names`): an alias of a cycle writes the names of
+/// that cycle as strings (`typing.List["GroundTruthListZeroItem"]`,
+/// `typing.Optional["QueryParameterValue"]`), and Pydantic resolves those
+/// strings in the namespace of the model that annotates a field with the alias,
+/// not the alias's own module. The certified pair passes a model only the
+/// cycles its own annotations name, so a model reaching such an alias through
+/// other aliases (cradl's `DocumentsDocumentsItemGroundTruthItem` through
+/// `DocumentsDocumentsItemGroundTruthItemValue`, helixdb's `QueryRequest_Read`
+/// through `QueryParameters`) never completes: its first validation raises
+/// `PydanticUserError` (not fully defined). Each such name is imported at the
+/// bottom of the model's module and passed to its `update_forward_refs` call.
+fn resolve_alias_forward_names(
+    types: &[TypeDecl],
+    tag_types: &[crate::ir::TagTypeDecl],
+    forward_map: &std::collections::HashMap<String, std::collections::HashSet<String>>,
+    repair_map: &mut std::collections::HashMap<String, ForwardRepair>,
+) {
+    use std::collections::{HashMap, HashSet};
+    let decls: Vec<&TypeDecl> = types
+        .iter()
+        .chain(tag_types.iter().map(|tag| &tag.decl))
+        .collect();
+    let by_name: HashMap<&str, &TypeDecl> = decls.iter().map(|decl| (decl.name(), *decl)).collect();
+    // The names quoted by the aliases `starts` reaches through aliases alone; a
+    // model or union is a leaf, repaired in its own module.
+    let quoted = |starts: &[String]| -> BTreeSet<String> {
+        let mut found = BTreeSet::new();
+        let mut stack: Vec<&str> = starts.iter().map(String::as_str).collect();
+        let mut seen: HashSet<&str> = HashSet::new();
+        while let Some(name) = stack.pop() {
+            if !seen.insert(name) {
+                continue;
+            }
+            let Some(decl @ TypeDecl::Alias(_)) = by_name.get(name).copied() else {
+                continue;
+            };
+            if let Some(names) = forward_map.get(name) {
+                found.extend(names.iter().cloned());
+            }
+            stack.extend(
+                decl_refs(decl)
+                    .iter()
+                    .filter_map(|next| by_name.get_key_value(next.as_str()).map(|(key, _)| *key)),
+            );
+        }
+        found
+    };
+    for decl in decls {
+        let Some(repair) = repair_map.get_mut(decl.name()) else {
+            continue;
+        };
+        let mut added: BTreeSet<String> = BTreeSet::new();
+        match decl {
+            TypeDecl::Object(object) => {
+                let quotes_own = forward_map
+                    .get(decl.name())
+                    .is_some_and(|names| !names.is_empty());
+                if !repair.own_reach && !quotes_own {
+                    continue;
+                }
+                let own = decl_own_refs(decl);
+                added = quoted(&own);
+                added.retain(|name| {
+                    *name != object.name && !own.contains(name) && !repair.names.contains(name)
+                });
+            }
+            TypeDecl::DiscriminatedUnion(union) => {
+                for member in &union.members {
+                    let Some(names) = repair.member_names.get_mut(&member.class_name) else {
+                        continue;
+                    };
+                    let mut refs = Vec::new();
+                    for field in &member.fields {
+                        collect_named_refs(&field.type_ref, &mut refs);
+                    }
+                    let mut more = quoted(&refs);
+                    more.retain(|name| !refs.contains(name) && !names.contains(name));
+                    if more.is_empty() {
+                        continue;
+                    }
+                    names.extend(more.iter().cloned());
+                    names.sort_by(|left, right| natural_cmp(left, right));
+                    added.extend(more);
+                }
+                added.retain(|name| !repair.names.contains(name));
+            }
+            _ => {}
+        }
+        for name in added {
+            repair.names.insert(name.clone());
+            repair.import_order.push(name);
+        }
+    }
+}
+
+/// Give each model or union the cyclic aliases its `update_forward_refs` calls
+/// pass by definition: an alias of the cycle whose module imports its types
+/// eagerly (`NodeList = typing.List[Node]`, `ProfitAndLossRecords =
+/// typing.Optional[typing.List[ProfitAndLossRecordsItem]]`), where every name
+/// its expression uses is one the model's module defines or imports before the
+/// call. The pair imports such an alias at the bottom of each module of the
+/// cycle; imported first, the alias's module starts, imports a module of the
+/// cycle, and that module's bottom import finds the alias not yet defined: a
+/// circular-import `ImportError` (the `circular-alias-forward-ref` departure).
+/// Passing the alias's own type expression (`update_forward_refs(Node,
+/// NodeList=typing.List[Node])`) needs no import of it, so any module of the
+/// cycle may be imported first.
+fn inline_cyclic_aliases(
+    types: &[TypeDecl],
+    tag_types: &[crate::ir::TagTypeDecl],
+    tag_map: &BTreeMap<String, String>,
+    forward_map: &std::collections::HashMap<String, std::collections::HashSet<String>>,
+    alias_cycles: &std::collections::HashSet<String>,
+    repair_map: &mut std::collections::HashMap<String, ForwardRepair>,
+) {
+    // Each declaration with its location: the root `types/` package or its
+    // tag's.
+    let located: Vec<(RefLoc, &TypeDecl)> = types
+        .iter()
+        .map(|decl| (RefLoc::RootTypes, decl))
+        .chain(
+            tag_types
+                .iter()
+                .map(|tag| (RefLoc::TagTypes(tag.module.clone()), &tag.decl)),
+        )
+        .collect();
+    // Every alias whose module imports eagerly, with its type expression.
+    let mut eager: BTreeMap<&str, String> = BTreeMap::new();
+    for (location, decl) in &located {
+        let TypeDecl::Alias(alias) = decl else {
+            continue;
+        };
+        let forward = forward_map
+            .get(&alias.name)
+            .is_some_and(|forward| !forward.is_empty());
+        if forward || alias_cycles.contains(&alias.name) {
+            continue;
+        }
+        let mut imports = Imports::at(location.clone(), tag_map);
+        imports.cur_module = alias.module.clone();
+        eager.insert(
+            alias.name.as_str(),
+            render_type(&alias.target, &mut imports).flat(),
+        );
+    }
+    for (_, decl) in &located {
+        let own: BTreeSet<&str> = match decl {
+            TypeDecl::Object(object) => [object.name.as_str()].into(),
+            TypeDecl::DiscriminatedUnion(union) => std::iter::once(union.name.as_str())
+                .chain(
+                    union
+                        .members
+                        .iter()
+                        .map(|member| member.class_name.as_str()),
+                )
+                .collect(),
+            _ => continue,
+        };
+        let Some(repair) = repair_map.get_mut(decl.name()) else {
+            continue;
+        };
+        // What the module binds before its calls: its own names and every
+        // repair name it still imports.
+        let bound: BTreeSet<&str> = own
+            .iter()
+            .copied()
+            .chain(
+                repair
+                    .names
+                    .iter()
+                    .map(String::as_str)
+                    .filter(|name| !eager.contains_key(name)),
+            )
+            .collect();
+        let mut inline = BTreeMap::new();
+        for name in &repair.names {
+            let Some(expression) = eager.get(name.as_str()) else {
+                continue;
+            };
+            let plain = expression
+                .split(|c: char| !(c.is_alphanumeric() || c == '_' || c == '.'))
+                .filter(|token| !token.is_empty())
+                .all(|token| {
+                    token.starts_with("typing.")
+                        || bound.contains(token)
+                        || matches!(token, "str" | "int" | "float" | "bool" | "bytes" | "None")
+                });
+            if plain {
+                inline.insert(name.clone(), expression.clone());
+            }
+        }
+        repair.inline = inline;
+    }
 }
 
 fn forward_repair_map(
@@ -1754,6 +1987,7 @@ fn forward_repair_map(
                     import_order,
                     deferred_order,
                     own_reach,
+                    inline: BTreeMap::new(),
                 },
             );
         }
@@ -1810,7 +2044,7 @@ fn generate_files(ir: &Ir) -> Result<Vec<GeneratedFile>> {
     // Recursive types: per type, the references that must render as string forward
     // references (issue #84). Empty for the common acyclic case.
     let forward_map = forward_ref_map(&ir.types, &ir.tag_types);
-    let repair_map = forward_repair_map(&ir.types, &ir.tag_types);
+    let mut repair_map = forward_repair_map(&ir.types, &ir.tag_types);
     let empty_forward = std::collections::HashSet::new();
 
     // version.py and the py.typed marker are packaging: Fern's flat module tree
@@ -1848,6 +2082,15 @@ fn generate_files(ir: &Ir) -> Result<Vec<GeneratedFile>> {
 
     // One file per generated type.
     let alias_cycles = alias_cycle_members(&ir.types, &ir.tag_types);
+    resolve_alias_forward_names(&ir.types, &ir.tag_types, &forward_map, &mut repair_map);
+    inline_cyclic_aliases(
+        &ir.types,
+        &ir.tag_types,
+        &tag_map,
+        &forward_map,
+        &alias_cycles,
+        &mut repair_map,
+    );
     let decl_settings = DeclSettings {
         extra: ir.extra_fields,
         enum_type: ir.enum_type,
@@ -1901,7 +2144,11 @@ fn generate_files(ir: &Ir) -> Result<Vec<GeneratedFile>> {
                 repair,
             )?;
             files.push(GeneratedFile {
-                path: PathBuf::from(format!("src/{pkg}/{module}/types/{}.py", decl.module())),
+                path: PathBuf::from(format!(
+                    "src/{pkg}/{}/types/{}.py",
+                    module_dir(module),
+                    decl.module()
+                )),
                 contents: file,
             });
         }
@@ -1970,7 +2217,7 @@ fn generate_files(ir: &Ir) -> Result<Vec<GeneratedFile>> {
                         .flat_map(|decl| decl.exported_names().into_iter().map(str::to_string))
                         .collect();
                     exported.sort();
-                    Some((module_stem(child).to_string(), exported))
+                    Some((package_segment(module_stem(child)).to_string(), exported))
                 })
                 .collect()
         };
@@ -2009,7 +2256,7 @@ fn generate_files(ir: &Ir) -> Result<Vec<GeneratedFile>> {
             }
         } else if module != RUNTIME_PACKAGE {
             files.push(GeneratedFile {
-                path: PathBuf::from(format!("src/{pkg}/{module}/__init__.py")),
+                path: PathBuf::from(format!("src/{pkg}/{}/__init__.py", module_dir(module))),
                 contents: "\n\n\n\n".to_string(),
             });
         }
@@ -2618,7 +2865,10 @@ fn tag_types_init_file(
         .collect();
     let names: Vec<String> = named.iter().map(|(n, _)| n.clone()).collect();
     Ok(GeneratedFile {
-        path: PathBuf::from(format!("src/{pkg}/{module}/types/__init__.py")),
+        path: PathBuf::from(format!(
+            "src/{pkg}/{}/types/__init__.py",
+            module_dir(module)
+        )),
         contents: render_lazy_loader(env, &type_checking, &pairs, &names)?,
     })
 }
@@ -2635,7 +2885,7 @@ fn module_pkg_init_file(
 ) -> Result<GeneratedFile> {
     let mut names: Vec<String> = children
         .iter()
-        .map(|child| module_stem(child).to_string())
+        .map(|child| package_segment(module_stem(child)).to_string())
         .collect();
     let mut type_checking = from_import_block(".", &names, 4);
     let mut pairs: Vec<(String, String)> = names
@@ -2653,7 +2903,7 @@ fn module_pkg_init_file(
         }
     }
     Ok(GeneratedFile {
-        path: PathBuf::from(format!("src/{pkg}/{module}/__init__.py")),
+        path: PathBuf::from(format!("src/{pkg}/{}/__init__.py", module_dir(module))),
         contents: render_lazy_loader(env, &type_checking, &pairs, &names)?,
     })
 }
@@ -2691,7 +2941,7 @@ fn tag_pkg_init_file(
     // `.types` it hoisted), and re-exports the child's hoisted types.
     let child_names: Vec<String> = children
         .iter()
-        .map(|child| module_stem(child).to_string())
+        .map(|child| package_segment(module_stem(child)).to_string())
         .collect();
     type_checking.push_str(&from_import_block(".", &child_names, 4));
     for name in &child_names {
@@ -2706,7 +2956,7 @@ fn tag_pkg_init_file(
         }
     }
     Ok(GeneratedFile {
-        path: PathBuf::from(format!("src/{pkg}/{module}/__init__.py")),
+        path: PathBuf::from(format!("src/{pkg}/{}/__init__.py", module_dir(module))),
         contents: render_lazy_loader(env, &type_checking, &pairs, &names)?,
     })
 }
@@ -2827,7 +3077,10 @@ fn root_init_file(
     let environment = ir.environment.as_ref();
     let mut error_names: Vec<String> = ir.errors.iter().map(|e| e.class_name.clone()).collect();
     error_names.sort();
-    let mut module_names: Vec<String> = modules.iter().map(|m| (*m).clone()).collect();
+    let mut module_names: Vec<String> = modules
+        .iter()
+        .map(|m| package_segment(m).to_string())
+        .collect();
     module_names.sort();
 
     // Grouped TYPE_CHECKING block (each group alphabetical, ruff-wrapped at 120).
@@ -2858,7 +3111,7 @@ fn root_init_file(
         sourced.push((".environment".to_string(), vec![e.enum_name.clone()]));
     }
     for (tag, names) in &hoisted_by_tag {
-        sourced.push((format!(".{}", module_path(tag)), names.clone()));
+        sourced.push((format!(".{}", module_import_path(tag)), names.clone()));
     }
     // `__version__` reads the installed distribution's metadata, so only the
     // packaged form exports it; Fern's flat tree has no `version.py`.
@@ -2867,10 +3120,11 @@ fn root_init_file(
         sourced.push((".version".to_string(), vec!["__version__".to_string()]));
     }
     sourced.sort_by(|a, b| a.0.cmp(&b.0));
-    // A tag package named like a root module (`client`) shares its statement:
-    // rapidata-identity's root client and its `client` tag's hoisted request
-    // enums are one `from .client import AsyncFernApi, FernApi,
-    // GetClientsRequestLogic, …`, the names sorted.
+    // A tag package named like a root module shares its statement, the names
+    // sorted. A `client` tag no longer does: its package is `client_` (see
+    // `package_segment`), where the pair's one `from .client import
+    // AsyncFernApi, FernApi, GetClientsRequestLogic, …` names a package that
+    // shadows the root client.
     let mut merged: Vec<(String, Vec<String>)> = Vec::new();
     for (module, names) in sourced {
         match merged.last_mut() {
@@ -2912,7 +3166,7 @@ fn root_init_file(
     }
     for (tag, names) in &hoisted_by_tag {
         for n in names {
-            pairs.push((n.clone(), format!(".{}", module_path(tag))));
+            pairs.push((n.clone(), format!(".{}", module_import_path(tag))));
         }
     }
     if packaged {
@@ -3905,7 +4159,10 @@ fn reference_entry(
             if module.is_empty() {
                 format!("{root}client.py{REFERENCE_RANGE_MARKER}")
             } else {
-                format!("{root}{module}/client.py{REFERENCE_RANGE_MARKER}")
+                format!(
+                    "{root}{}/client.py{REFERENCE_RANGE_MARKER}",
+                    module_dir(module)
+                )
             }
         },
         pkg: pkg.to_string(),
@@ -5014,8 +5271,29 @@ fn update_forward_refs_call(target: &str, repair: &ForwardRepair) -> String {
     let mut names: Vec<&str> = repair.names.iter().map(String::as_str).collect();
     names.sort_by(|left, right| natural_cmp(left, right));
     let mut arguments = vec![target.to_string()];
-    arguments.extend(names.into_iter().map(|name| format!("{name}={name}")));
+    arguments.extend(
+        names
+            .into_iter()
+            .map(|name| forward_ref_argument(name, repair)),
+    );
     format!("update_forward_refs({})", arguments.join(", "))
+}
+
+/// One `NAME=VALUE` keyword of an `update_forward_refs` call: the name itself,
+/// or the type expression of an alias passed by definition.
+fn forward_ref_argument(name: &str, repair: &ForwardRepair) -> String {
+    let value = repair.inline.get(name).map_or(name, String::as_str);
+    format!("{name}={value}")
+}
+
+/// Drop the deferred imports of the aliases `repair` passes by definition.
+fn drop_inlined_imports(imports: &mut Imports, repair: &ForwardRepair) {
+    let inlined = |line: &String| {
+        line.rsplit_once(" import ")
+            .is_some_and(|(_, name)| repair.inline.contains_key(name))
+    };
+    imports.deferred.retain(|line| !inlined(line));
+    imports.deferred_order.retain(|line| !inlined(line));
 }
 
 /// The generator settings a declaration's rendered shape reads, bundled to keep
@@ -5145,6 +5423,7 @@ fn render_type_decl(
                 }
                 // Two blank lines, then any deferred cross-module forward-ref
                 // imports (a blank line after them), then the forward-ref repair.
+                drop_inlined_imports(&mut imports, repair);
                 file.push_str("\n\n\n");
                 if !imports.deferred.is_empty() {
                     // Fern's per-field order (`ForwardRepair::deferred_order`); a
@@ -5625,7 +5904,7 @@ fn render_discriminated_union(
         imports.add_core("pydantic_utilities", "update_forward_refs");
         for (class_name, names) in &repair_calls {
             let mut arguments = vec![(*class_name).to_string()];
-            arguments.extend(names.iter().map(|name| format!("{name}={name}")));
+            arguments.extend(names.iter().map(|name| forward_ref_argument(name, repair)));
             trailer.push('\n');
             trailer.push_str(&format!("update_forward_refs({})", arguments.join(", ")));
         }
@@ -5636,6 +5915,7 @@ fn render_discriminated_union(
     // `data_element.py` imports `MultiValuedDataElementValueItem` (named by the
     // first call) ahead of `MultiValuedDataElement` (named only by the second),
     // which no sort of the three puts in that order.
+    drop_inlined_imports(&mut imports, repair);
     let deferred = if imports.deferred_order.is_empty() {
         String::new()
     } else {
@@ -7883,14 +8163,17 @@ fn root_client_file(
             // one `from … import X as alias` statement per name.
             for name in &names {
                 type_checking.push_str(&format!(
-                    "    from .{m}.client import {}\n",
+                    "    from .{}.client import {}\n",
+                    package_segment(m),
                     root_sub_client_import(m, name, client_name)
                 ));
             }
         } else {
             type_checking.push_str(&format!(
-                "    from .{m}.client import {}, {}\n",
-                names[0], names[1]
+                "    from .{}.client import {}, {}\n",
+                package_segment(m),
+                names[0],
+                names[1]
             ));
         }
     }
@@ -8234,10 +8517,12 @@ fn root_client_class(
             // same call itself — ruff will not split a single-name import for it. The
             // boundary is exact: corpus row 123 wraps at 107 and the corpus's widest
             // flat import is 106.
+            let package = package_segment(m).to_string();
             let wrap =
-                12 + "from .".len() + m.len() + ".client import ".len() + import.len() >= 107;
+                12 + "from .".len() + package.len() + ".client import ".len() + import.len() >= 107;
             RootModuleView {
                 attr: (*m).clone(),
+                package,
                 cls,
                 import,
                 wrap,
@@ -8324,6 +8609,9 @@ fn root_client_class(
 #[derive(Serialize)]
 struct RootModuleView {
     attr: String,
+    /// The sub-client's package directory: `attr`, escaped by
+    /// [`package_segment`].
+    package: String,
     /// The name the sub-client class is bound to in the root `client.py`: its own
     /// name, or the alias [`root_sub_client_alias`] gives it.
     cls: String,
@@ -8598,11 +8886,11 @@ fn client_file(
         let mut sorted: Vec<&String> = cx.children.iter().collect();
         sorted.sort();
         for child in sorted {
-            let attr = module_stem(child);
+            let package = package_segment(module_stem(child));
             let mut names = [tag_client_name(child, true), tag_client_name(child, false)];
             names.sort_by_key(|name| name.to_lowercase());
             type_checking.push_str(&format!(
-                "\n    from .{attr}.client import {}, {}",
+                "\n    from .{package}.client import {}, {}",
                 names[0], names[1]
             ));
         }
@@ -8630,7 +8918,11 @@ fn client_file(
         contents = contents.replacen("\n\n\nOMIT = ", "\n\nOMIT = ", 1);
     }
     Ok(GeneratedFile {
-        path: PathBuf::from(format!("src/{}/{}/client.py", cx.pkg, cx.module)),
+        path: PathBuf::from(format!(
+            "src/{}/{}/client.py",
+            cx.pkg,
+            module_dir(cx.module)
+        )),
         contents,
     })
 }
@@ -8672,6 +8964,7 @@ fn client_class(
             let attr = module_stem(child);
             context! {
                 attr => attr,
+                package => package_segment(attr),
                 cls => tag_client_name(child, is_async),
             }
         })
@@ -13385,7 +13678,7 @@ fn build_example_inner(
         for (module, tag_names) in by_module {
             // A nested client module imports by its dotted path (CloudPDF's
             // `from fern.doc.signatures import …`).
-            let module = module_path(module);
+            let module = module_import_path(module);
             let flat = format!("from {pkg}.{module} import {}", tag_names.join(", "));
             let import_width = if documentation { usize::MAX } else { 80 };
             if flat.len() > import_width {
@@ -14041,7 +14334,7 @@ fn raw_client_file(
         path: if module.is_empty() {
             PathBuf::from(format!("src/{pkg}/raw_client.py"))
         } else {
-            PathBuf::from(format!("src/{pkg}/{module}/raw_client.py"))
+            PathBuf::from(format!("src/{pkg}/{}/raw_client.py", module_dir(module)))
         },
         contents,
     })
@@ -16075,6 +16368,7 @@ mod tests {
             root_methods: Vec::new(),
             modules: vec![RootModuleView {
                 attr: "dispatch_bays".to_string(),
+                package: "dispatch_bays".to_string(),
                 cls: "DispatchBaysClient".to_string(),
                 import: "DispatchBaysClient".to_string(),
                 wrap: false,
