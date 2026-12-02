@@ -131,7 +131,6 @@ fn narrowed_enum_defaults_respect_the_pattern_without_changing_the_type() {
         ("enclosing", "maxLength: 9", "RECORDING"),
         ("enclosing", "maxLength: 8", "PREPARATION"),
         ("enclosing", "pattern: ^prep", "PREPARATION"),
-        ("enclosing", "type: array", "PREPARATION"),
         (
             "enclosing",
             "$ref: '#/components/schemas/Phase'",
@@ -148,6 +147,15 @@ fn narrowed_enum_defaults_respect_the_pattern_without_changing_the_type() {
             "{site} {constraint}: expected {expected}"
         );
     }
+    // A `type: array` beside the `allOf` is the array, as the certified pair
+    // types it, so no enum member is chosen at all: the call passes a list.
+    let array = render(&constrained("enclosing", "type: array"));
+    assert!(
+        array["src/acme/client.py"].contains("phase: typing.Sequence[typing.Any],")
+            && array["README.md"].contains("phase=[],"),
+        "{}",
+        array["README.md"]
+    );
     // A composition on the enum is discarded at load; its constraints still
     // bind the value. A discarded `allOf` is read member by member (#541): one
     // `recording` satisfies keeps the correction, one it fails leaves no valid
@@ -12893,7 +12901,7 @@ components:
 /// only `required` fragments is read for its own `properties` — an inlined
 /// request of optional fields (`company_search`'s `query` and `sql`), not the
 /// `Union[typing.Any]` alias fern-python-sdk 5.20.0 emitted; and the README's
-/// example of it passes no arguments.
+/// example of it passes the one field a `oneOf` fragment requires.
 #[test]
 fn peopledatalabs_tabs_optional_request_fields_and_an_argument_free_readme_call() {
     let files = render(
@@ -12920,11 +12928,12 @@ fn peopledatalabs_tabs_optional_request_fields_and_an_argument_free_readme_call(
         )),
         "{client}"
     );
-    // With every field optional, the README's example passes nothing, as the
-    // golden's `client.person_endpoints.person_search()` does.
+    // Every field is optional, but `{}` satisfies neither `oneOf` fragment, so
+    // where the golden's README passes nothing crozier passes the first
+    // fragment's field (`unsatisfied-body-example-arguments`).
     let readme = &files["README.md"];
     assert!(
-        readme.contains("client.company_endpoints.company_search()\n")
+        readme.contains("client.company_endpoints.company_search(\n    query=\"query\",\n)\n")
             && !readme.contains("request={"),
         "{readme}"
     );
