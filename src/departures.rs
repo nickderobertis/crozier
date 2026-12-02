@@ -615,6 +615,9 @@ impl Context {
                 }
             }
             let mut visit = |node: &crate::openapi::Schema| {
+                if let Some(name) = crate::example_values::separating_property(node, schemas) {
+                    model.extend(spellings(&name));
+                }
                 let (demands, names) =
                     crate::example_values::BodyDemands::of(node, schemas, false, false);
                 if demands.is_empty() {
@@ -5525,6 +5528,9 @@ fn demanded_model_arguments(pair: &Pair<'_>) -> Option<Region> {
     if demanded.model.is_empty() {
         return None;
     }
+    if let Some(region) = demanded_list_item(pair, demanded) {
+        return Some(region);
+    }
     let lines = pair.crozier;
     let mut fern_lines: std::collections::HashMap<&str, Vec<usize>> =
         std::collections::HashMap::new();
@@ -5636,6 +5642,60 @@ fn demanded_model_arguments(pair: &Pair<'_>) -> Option<Region> {
                 // Fern's constructor, keyword for keyword: nothing to add.
                 break;
             }
+        }
+    }
+    None
+}
+
+/// [`demanded_model_arguments`]' one-item list: Fern's one-line
+/// `<keyword>=[<Model>()],` (rd-alliance's `request=[PatchRelationItemZero()],`)
+/// where crozier's list spreads over lines because its item passes fields the
+/// schema demands, and passes nothing else.
+fn demanded_list_item(pair: &Pair<'_>, demanded: &DemandedArguments) -> Option<Region> {
+    let lines = pair.crozier;
+    for (at, line) in lines.iter().enumerate() {
+        let Some(opening) = line.strip_suffix('[') else {
+            continue;
+        };
+        let indent = &line[..line.len() - line.trim_start().len()];
+        let Some(item) = lines.get(at + 1) else {
+            continue;
+        };
+        let item_indent = format!("{indent}    ");
+        let Some(model) = item
+            .strip_prefix(item_indent.as_str())
+            .and_then(|rest| rest.strip_suffix('('))
+            .filter(|model| python_identifier(model))
+        else {
+            continue;
+        };
+        let item_close = format!("{item_indent})");
+        let Some(close) = (at + 2..lines.len()).find(|index| lines[*index] == item_close) else {
+            continue;
+        };
+        let Some(end) = lines.get(close + 1).and_then(|end| {
+            end.strip_prefix(indent)?
+                .strip_prefix(']')
+                .filter(|rest| matches!(*rest, "" | ","))
+        }) else {
+            continue;
+        };
+        let Some(blocks) = argument_blocks(&lines[at + 2..close], &item_indent) else {
+            continue;
+        };
+        if blocks.is_empty() || !blocks.iter().all(|block| demanded.model.contains(block.0)) {
+            continue;
+        }
+        let fern_line = format!("{opening}[{model}()]{end}");
+        let mut nearest: Vec<usize> = (0..pair.fern.len())
+            .filter(|index| pair.fern[*index] == fern_line)
+            .collect();
+        nearest.sort_by_key(|index| index.abs_diff(at));
+        if let Some(start) = nearest.first() {
+            return Some(Region {
+                fern: *start..*start + 1,
+                crozier: at..close + 2,
+            });
         }
     }
     None
@@ -14318,7 +14378,8 @@ mod tests {
              anyOf:\n        - {required: [email], properties: {email: {minLength: 1}}}\n        - {required: [phone], properties: {phone: {minLength: 1}}}\n    \
              Node:\n      type: object\n      required: [plmn]\n      properties: {plmn: {type: string}, iwf: {type: string}, gnb: {$ref: '#/components/schemas/Gnb'}}\n      \
              oneOf:\n        - {required: [iwf]}\n        - {required: [gnb]}\n    \
-             Gnb:\n      type: object\n      properties: {bits: {type: integer}}\n",
+             Gnb:\n      type: object\n      properties: {bits: {type: integer}}\n    \
+             Patch:\n      type: array\n      items:\n        oneOf:\n          - {properties: {op: {type: string}, value: {type: array, items: {type: string}}}}\n          - {properties: {op: {type: string}, value: {type: string}}}\n",
         )
         .expect("write the source");
         let context =
@@ -14365,6 +14426,28 @@ mod tests {
             &module("from api import Api, Gnb, Node", every),
         );
         assert!(claimed(&result), "{result:?}");
+        // A one-item list of a `oneOf`'s open first alternative passing the
+        // property only it accepts as a list, against Fern's empty item; the
+        // other property separates nothing.
+        let spread = "            request=[\n                PatchItemZero(\n                    value=[\"v\"],\n                )\n            ],\n";
+        let result = compare(
+            &module("from api import Api, PatchItemZero", spread),
+            &module(
+                "from api import Api, PatchItemZero",
+                "            request=[PatchItemZero()],\n",
+            ),
+        );
+        assert!(claimed(&result), "{result:?}");
+        let op = spread.replace("value=[\"v\"]", "op=\"op\"");
+        assert!(compare(
+            &module("from api import Api, PatchItemZero", &op),
+            &module(
+                "from api import Api, PatchItemZero",
+                "            request=[PatchItemZero()],\n"
+            ),
+        )
+        .residual
+        .is_some());
         // Leaving out the required `plmn` is no such argument.
         let unplmn = "            node=Node(\n                iwf=\"iwf\",\n                gnb=Gnb(\n                    bits=24,\n                ),\n            ),\n";
         assert!(compare(
@@ -14487,6 +14570,42 @@ mod tests {
             .any(|found| found.id == "schema-rejected-name-example"));
         // A value the format rejects too is no repair.
         assert!(compare("not-a-uuid").residual.is_some());
+    }
+
+    #[test]
+    fn a_rejected_name_crozier_moves_within_its_constructor_is_repaired_across_the_move() {
+        let source = serde_json::json!({
+            "openapi": "3.1.0", "info": {"title": "Api", "version": "1"},
+            "paths": {"/transfers": {"post": {"requestBody": {"content": {"application/json": {
+                "schema": {"$ref": "#/components/schemas/Destination"}}}}, "responses": {}}}},
+            "components": {"schemas": {"Destination": {"type": "object",
+                "required": ["amount", "address"], "properties": {
+                    "amount": {"type": "string", "pattern": "^\\d+(\\.\\d+)?$"},
+                    "address": {"type": "string"}}}}}
+        });
+        let docstring = |order: [&str; 2]| {
+            format!("        \"\"\"\n        Examples\n        --------\n        client.transfer(\n            destination=Destination(\n                {},\n                {},\n            ),\n        )\n        \"\"\"\n", order[0], order[1])
+        };
+        let compare = |amount: &str| {
+            let context = Context::default()
+                .with_source_document(serde_json::from_value(source.clone()).expect("a document"));
+            crate::parity::compare_file(
+                &context,
+                "src/fern/transfers/client.py",
+                &docstring(["address=\"address\"", amount]),
+                &docstring(["amount=\"amount\"", "address=\"address\""]),
+            )
+            .unwrap()
+        };
+        let held = compare("amount=\"0\"");
+        assert!(held.residual.is_none(), "{held:?}");
+        assert!(!held.departures.is_empty(), "{held:?}");
+        assert!(held
+            .departures
+            .iter()
+            .all(|found| found.id == "schema-rejected-name-example"));
+        // A moved value the pattern rejects too is no repair.
+        assert!(compare("amount=\"abc\"").residual.is_some());
     }
 
     #[test]

@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 
 use super::crozier;
 
-/// The four nested shapes, one operation each.
+/// The nested shapes, one operation each, and an `anyOf` control.
 const SPEC: &str = include_str!("gap_ledger_golden_values.yml");
 
 fn generate(dir: &Path) -> PathBuf {
@@ -111,4 +111,42 @@ fn a_nested_one_of_object_passes_its_first_alternative() {
         &client,
         "        client.nodes.register_node(\n            node=RanNodeId(\n                plmn=\"plmn\",\n                n3iwf_id=\"n3IwfId\",\n            ),\n        )\n",
     );
+}
+
+/// A `oneOf` of open objects requiring nothing (rd-alliance's `PatchRelation`
+/// items) accepts no `{}`: both alternatives do, so Fern's
+/// `PatchRelationItemZero()` is rejected. crozier's passes the first
+/// alternative's `value` as a list, which the second's string `value` refuses,
+/// built to its items' pattern; `{"value": ["msc:g0"]}` matches the first
+/// alternative alone. The same shape under `anyOf` accepts `{}` and keeps
+/// Fern's empty constructor.
+#[test]
+fn a_one_of_of_open_objects_passes_the_field_only_the_first_accepts() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let out = generate(dir.path());
+    let relations = read(&out, "src/fern/relations/client.py");
+    assert_has(
+        &relations,
+        "        client.relations.patch_relations(\n            request=[\n                PatchRelationItemZero(\n                    value=[\"msc:g0\"],\n                )\n            ],\n        )\n",
+    );
+    assert_lacks(&relations, "PatchRelationItemZero()");
+    let routes = read(&out, "src/fern/routes/client.py");
+    assert_has(
+        &routes,
+        "        client.routes.patch_routes(\n            request=[RoutePatchItemZero()],\n        )\n",
+    );
+}
+
+/// free5gc-pdu-session's `pgwS8cFteid` (`format: byte`) is declared as the
+/// string `pgwS8cFteid`, which is no base64 (eleven characters); the
+/// certified pair passes it as it stands. crozier's is `"c3RyaW5n"`, the
+/// base64 of `string`, which a validator reading `format: byte` accepts
+/// (`schema-rejected-name-example`).
+#[test]
+fn a_declared_byte_body_field_is_base64() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let out = generate(dir.path());
+    let client = read(&out, "src/fern/sessions/client.py");
+    assert_has(&client, "            pgw_s8c_fteid=\"c3RyaW5n\",\n");
+    assert_lacks(&client, "pgw_s8c_fteid=\"pgwS8cFteid\"");
 }

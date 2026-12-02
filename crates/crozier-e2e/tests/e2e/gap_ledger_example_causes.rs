@@ -811,3 +811,427 @@ fn a_typeless_property_takes_its_body_schema_example_value() {
         &declared_names(&client[client.find("def new_user").expect("def")..]),
     );
 }
+
+/// A discriminated union's variant built from its schema-level example, which
+/// gives a date-time field and a map of date-times the OpenAPI-generator
+/// sentinel `2000-01-23T04:56:07` (a ThreatQ-style observable): the certified
+/// pair writes its date-time placeholder for each, as it does for an object
+/// body's field.
+const SENTINEL_VARIANT: &str = "\
+openapi: 3.1.0
+info: {title: Observables, version: \"1\"}
+paths:
+  /observables:
+    post:
+      operationId: new_observable
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/NewObservable'}
+      responses:
+        '204': {description: ok}
+components:
+  schemas:
+    NewObservable:
+      type: object
+      required: [observable]
+      properties:
+        observable:
+          oneOf:
+            - $ref: '#/components/schemas/Cidr'
+            - $ref: '#/components/schemas/Url'
+          discriminator:
+            propertyName: type
+            mapping:
+              cidr: '#/components/schemas/Cidr'
+              url: '#/components/schemas/Url'
+    Cidr:
+      type: object
+      required: [type, value, created]
+      properties:
+        type: {type: string, enum: [cidr]}
+        value: {type: string}
+        created: {type: string, format: date-time}
+        last_analysis:
+          type: object
+          additionalProperties: {type: string, format: date-time}
+      example:
+        type: cidr
+        value: 10.0.0.0/8
+        created: 2000-01-23T04:56:07.000+00:00
+        last_analysis:
+          key: 2000-01-23T04:56:07.000+00:00
+    Url:
+      type: object
+      required: [type, value]
+      properties:
+        type: {type: string, enum: [url]}
+        value: {type: string}
+";
+
+#[test]
+fn a_variant_s_sentinel_date_times_take_the_placeholder() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let out = generate(dir.path(), SENTINEL_VARIANT, "python-enums");
+    for path in ["reference.md", "src/fern/client.py"] {
+        let text = read(&out, path);
+        assert!(!text.contains("2000-01-23"), "{path}: {text}");
+        assert!(text.contains("2024-01-15"), "{path}: {text}");
+    }
+    let reference = read(&out, "reference.md");
+    assert_holds(
+        &reference,
+        "        last_analysis={\n            \"key\": datetime.datetime.fromisoformat(\"2024-01-15T09:30:00+00:00\")\n        },",
+    );
+    // The declared value beside them stays.
+    assert_holds(&reference, "        value=\"10.0.0.0/8\",");
+}
+
+/// A shared `requestBodies` entry whose schema `$ref`s a free-form map
+/// component and whose media type declares the request (witness
+/// 9521065c320b's `JSON` body).
+const SHARED_FREE_FORM_BODY: &str = "\
+openapi: 3.0.3
+info: {title: Panel, version: \"1\"}
+paths:
+  /config:
+    put:
+      operationId: save_config
+      requestBody: {$ref: '#/components/requestBodies/JSON'}
+      responses:
+        '200': {description: ok}
+components:
+  requestBodies:
+    JSON:
+      required: false
+      description: Generic JSON request body.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Object'}
+          example: {name: example, status: active, settings: {}}
+  schemas:
+    Object:
+      type: object
+      additionalProperties: true
+";
+
+#[test]
+fn a_shared_free_form_body_s_declared_example_is_the_request() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let out = generate(dir.path(), SHARED_FREE_FORM_BODY, "python-enums");
+    let client = read(&out, "src/fern/client.py");
+    assert_holds(
+        &client,
+        "request={\"name\": \"example\", \"status\": \"active\", \"settings\": {}},",
+    );
+    for path in ["reference.md", "README.md", "src/fern/client.py"] {
+        let text = read(&out, path);
+        assert!(!text.contains("\"key\": \"value\""), "{path}: {text}");
+    }
+}
+
+/// A path-item parameter whose example holds a `/`, shared by a body-less
+/// read and a `text/plain` write naming its body's examples (witness
+/// 04fd537b9e81's `/fs/{path}`).
+const SLASHED_PATH_EXAMPLE: &str = "\
+openapi: 3.0.3
+info: {title: Sim, version: \"1\"}
+paths:
+  /fs/{path}:
+    parameters:
+      - name: path
+        in: path
+        required: true
+        schema: {type: string}
+        example: vessels/active/altitude/radar
+    get:
+      tags: [fields]
+      operationId: readField
+      responses:
+        '200':
+          description: The value.
+          content:
+            text/plain:
+              schema: {type: string}
+    post:
+      tags: [fields]
+      operationId: writeField
+      requestBody:
+        required: true
+        content:
+          text/plain:
+            schema: {type: string}
+            examples:
+              fraction: {summary: A fraction, value: '0.8'}
+              flag: {summary: A flag, value: '1'}
+      responses:
+        '200': {description: Written.}
+";
+
+#[test]
+fn a_declined_write_naming_body_examples_passes_its_slashed_path_example() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let out = generate(dir.path(), SLASHED_PATH_EXAMPLE, "python-enums");
+    let client = read(&out, "src/fern/fields/client.py");
+    assert_holds(
+        &client,
+        "        client.fields.write_field(\n            path=\"vessels/active/altitude/radar\",\n        )",
+    );
+    // The body-less read on the same parameter still takes the name.
+    assert_holds(
+        &client,
+        "        client.fields.read_field(\n            path=\"path\",\n        )",
+    );
+}
+
+/// A multipart part naming a component that declares its own example, beside
+/// a media example giving the part another value (witness 2af57889ca35's
+/// `UPLOADCARE_PUB_KEY`).
+const MULTIPART_COMPONENT_EXAMPLE: &str = "\
+openapi: 3.0.3
+info: {title: Up, version: \"1\"}
+paths:
+  /start:
+    post:
+      tags: [upload]
+      operationId: start
+      requestBody: {$ref: '#/components/requestBodies/Start'}
+      responses:
+        '200': {description: ok}
+components:
+  requestBodies:
+    Start:
+      content:
+        multipart/form-data:
+          schema:
+            type: object
+            required: [PUB_KEY, filename]
+            properties:
+              PUB_KEY: {$ref: '#/components/schemas/Key'}
+              filename: {type: string, example: myfile.mp4}
+          example: {PUB_KEY: YOUR_PUBLIC_KEY, filename: other.mp4}
+  schemas:
+    Key: {type: string, example: caa9d29da887ee88ffe6}
+";
+
+#[test]
+fn a_multipart_part_s_component_example_outranks_the_media_example() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let out = generate(dir.path(), MULTIPART_COMPONENT_EXAMPLE, "python-enums");
+    for path in ["reference.md", "src/fern/upload/client.py"] {
+        let text = read(&out, path);
+        assert!(
+            text.contains("pub_key=\"caa9d29da887ee88ffe6\","),
+            "{path}: {text}"
+        );
+        assert!(!text.contains("YOUR_PUBLIC_KEY"), "{path}: {text}");
+        // The media example still gives the inline part its value.
+        assert!(text.contains("filename=\"other.mp4\","), "{path}: {text}");
+    }
+}
+
+/// An optional query parameter typed by a nullable pair whose one scalar
+/// member declares an `examples` array (witness a4fdbfae9311's `start_date`).
+const NULLABLE_PAIR_QUERY_EXAMPLE: &str = "\
+openapi: 3.1.0
+info: {title: W, version: \"1\"}
+paths:
+  /users/{user_id}/summary:
+    get:
+      tags: [summaries]
+      operationId: get_summary
+      parameters:
+        - {name: user_id, in: path, required: true, schema: {type: string, format: uuid}}
+        - name: start_date
+          in: query
+          required: false
+          schema:
+            anyOf:
+              - {type: string, format: date-time, examples: ['2023-11-07T05:31:56Z', '2023-11-07']}
+              - {type: 'null'}
+            title: Start Date
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: {type: object, properties: {a: {type: string}}}
+";
+
+#[test]
+fn a_nullable_pair_query_parameter_passes_its_member_s_example() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let out = generate(dir.path(), NULLABLE_PAIR_QUERY_EXAMPLE, "python-enums");
+    assert_holds(
+        &read(&out, "reference.md"),
+        "    start_date=datetime.datetime.fromisoformat(\"2023-11-07T05:31:56+00:00\"),",
+    );
+    let client = read(&out, "src/fern/summaries/client.py");
+    assert!(
+        client.contains("start_date=datetime.datetime.fromisoformat("),
+        "{client}"
+    );
+}
+
+/// A field naming a property-less object component that declares its own
+/// example (witness 9bc850753fcf's `PolicyDesiredState.content`, a `$ref` to
+/// `PolicyData`).
+const FREE_FORM_COMPONENT_FIELD_EXAMPLE: &str = "\
+openapi: 3.0.3
+info: {title: Ctl, version: \"1\"}
+paths:
+  /policies:
+    post:
+      tags: [policies]
+      operationId: create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Policy'}
+      responses:
+        '200': {description: ok}
+components:
+  schemas:
+    Policy:
+      type: object
+      required: [desiredState]
+      properties:
+        desiredState: {$ref: '#/components/schemas/PolicyDesiredState'}
+    PolicyDesiredState:
+      type: object
+      required: [content]
+      properties:
+        content: {type: object, $ref: '#/components/schemas/PolicyData'}
+    PolicyData:
+      type: object
+      description: Contains the policy to upload.
+      example: {policy: {name: mynappolicy, enforcementMode: blocking}}
+";
+
+#[test]
+fn a_free_form_component_field_passes_its_declared_example() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let out = generate(
+        dir.path(),
+        FREE_FORM_COMPONENT_FIELD_EXAMPLE,
+        "python-enums",
+    );
+    for path in ["reference.md", "src/fern/policies/client.py"] {
+        let text = read(&out, path);
+        assert!(text.contains("\"mynappolicy\""), "{path}: {text}");
+        assert!(!text.contains("\"key\": \"value\""), "{path}: {text}");
+    }
+}
+
+/// A multipart upload of a braced-name file list whose media names its parts
+/// in an object example, beside one whose example is an HTTP transcript
+/// (witness 2af57889ca35's `baseUpload`; microcks' `uploadArtifact`).
+const MULTIPART_OBJECT_EXAMPLE_UPLOAD: &str = "\
+openapi: 3.0.3
+info: {title: Up, version: \"1\"}
+paths:
+  /base:
+    post:
+      tags: [upload]
+      operationId: baseUpload
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: ['{filename}', PUB_KEY]
+              properties:
+                PUB_KEY: {type: string}
+                '{filename}':
+                  type: array
+                  items: {type: string, format: binary}
+            examples:
+              one-file:
+                value: {PUB_KEY: demo, my_file.jpg: '@my_file.jpg'}
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: {type: object, properties: {file: {type: string}}}
+  /artifact:
+    post:
+      tags: [upload]
+      operationId: uploadArtifact
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: {type: string, format: binary}
+            examples:
+              transcript:
+                value: \"POST /artifact HTTP/1.1\\nHost: example\\n\"
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: {type: object, properties: {file: {type: string}}}
+";
+
+#[test]
+fn a_multipart_object_example_keeps_its_worked_call_and_a_transcript_drops_it() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let out = generate(dir.path(), MULTIPART_OBJECT_EXAMPLE_UPLOAD, "python-enums");
+    let reference = read(&out, "reference.md");
+    assert_holds(
+        &reference,
+        "client.upload.base_upload(\n    filename=[\"example_{filename}\"],\n    pub_key=\"demo\",\n)",
+    );
+    assert!(
+        reference.contains("client.upload.artifact(...)"),
+        "{reference}"
+    );
+}
+
+/// A body typed by a map of free-form objects (witness 72b30bc63c9e's
+/// `SignalKMetadataMap`).
+const MAP_OF_FREE_FORM_OBJECTS: &str = "\
+openapi: 3.0.3
+info: {title: Sk, version: \"1\"}
+paths:
+  /meta:
+    post:
+      operationId: registerMeta
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MetaMap'}
+      responses:
+        '200': {description: ok}
+components:
+  schemas:
+    MetaMap:
+      type: object
+      additionalProperties:
+        type: object
+        additionalProperties: true
+";
+
+#[test]
+fn the_readme_spreads_a_map_s_free_form_value_as_the_reference_does() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let out = generate(dir.path(), MAP_OF_FREE_FORM_OBJECTS, "python-enums");
+    let spread =
+        "    request={\n        \"key\": {\n            \"key\": \"value\"\n        }\n    },";
+    assert_holds(&read(&out, "README.md"), spread);
+    assert_holds(&read(&out, "reference.md"), spread);
+    // The docstrings keep it on one line.
+    assert_holds(
+        &read(&out, "src/fern/client.py"),
+        "            request={\"key\": {\"key\": \"value\"}},",
+    );
+}

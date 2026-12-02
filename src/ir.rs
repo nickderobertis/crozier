@@ -1930,6 +1930,10 @@ pub struct Endpoint {
     /// upload example is an opaque HTTP transcript to Fern and suppresses worked
     /// examples for that endpoint.
     pub body_media_has_example: bool,
+    /// Whether that example is anything but an object (an HTTP transcript
+    /// written as a string): such a multipart example gets no worked example
+    /// from Fern, where an object one is worked like any other.
+    pub body_media_example_opaque: bool,
     /// The request media example Fern selects for `reference.md`. When a media
     /// type declares multiple named examples, reference documentation uses the
     /// last one while method docstrings and README examples use the first.
@@ -3567,6 +3571,12 @@ pub fn build(doc: &OpenApi, config: &GenerateConfig) -> Ir {
     }
 
     align_flattened_member_types(&mut types, &mut tag_types);
+    mark_separating_members(
+        doc,
+        types
+            .iter_mut()
+            .chain(tag_types.iter_mut().map(|tagged| &mut tagged.decl)),
+    );
 
     // A literal enum is a plain string at runtime: Fern serializes an enum
     // header with `str(..)` rather than `.value`, and examples an enum value as
@@ -4408,9 +4418,12 @@ fn build_endpoint(
                 // (`app:2606f411-…`, beside a `text/plain` body) and guardian's
                 // `topicId` (`0.0.00000001`, beside a binary body) are passed,
                 // where Zulip's `fragment` (`narrow/is/alerted`) takes its name
-                // (measured in docs/fern-measurements/handed-off/example-values/example-value-source/).
+                // (measured in docs/fern-measurements/handed-off/example-values/example-value-source/)
+                // — unless the request declares an example, or a typeless
+                // sibling is why the operation is declined (see
+                // [`slashed_path_example_kept`]).
                 example: if fern_imports_no_endpoint_example(doc, op) {
-                    own_path_parameter_example(doc, p)
+                    own_path_parameter_example(doc, p, slashed_path_example_kept(doc, op))
                         .or_else(|| schema_level_parameter_example(p))
                         .or_else(|| referenced_date_parameter_example(doc, p))
                         // A string path parameter is not sized by its lengths
@@ -4671,7 +4684,16 @@ fn build_endpoint(
                 // A list of scalars renders as a literal too, which is what carries
                 // an array parameter's item example into the worked call: svix's
                 // `event_types` reaches its golden as `event_types=["user.signup"]`.
+                // So does a nullable pair's one scalar member, where that member
+                // declares the example (open-wearables' `start_date`, `anyOf:
+                // [date-time string with `examples`, null]`). One the pair
+                // itself examples is left out: letta's `label` declares
+                // `examples` beside its `anyOf`, and no golden call passes it.
                 scalar(schema)
+                    || p.example.is_none()
+                        && p.examples.is_empty()
+                        && typed_schema_example(schema).is_none()
+                        && simple_nullable_member(schema).is_some_and(scalar)
                     || schema.ty.as_ref().and_then(|ty| ty.primary()) == Some("array")
                         && schema.items.as_deref().is_some_and(item_is_scalar)
             });
@@ -5882,6 +5904,12 @@ fn build_endpoint(
                 .values()
                 .any(|media| media.example.is_some() || !media.examples.is_empty())
         }),
+        body_media_example_opaque: op.request_body.as_ref().is_some_and(|body| {
+            body.content
+                .values()
+                .filter_map(|media| media_example(doc, media))
+                .any(|example| !example.is_object())
+        }),
         reference_body_example: op
             .request_body
             .as_ref()
@@ -6184,6 +6212,18 @@ fn parameter_example_value<'a>(
                     })
                 })
                 .flatten()
+        })
+        .or_else(|| {
+            // A nullable pair's one non-null member gives its own example: the
+            // certified pair passes open-wearables' optional `start_date`
+            // (`anyOf: [{type: string, format: date-time, examples:
+            // [2023-11-07T05:31:56Z, …]}, {type: null}]`) the first entry.
+            let member = simple_nullable_member(parameter.schema.as_ref()?)?;
+            member
+                .reference
+                .as_deref()
+                .and_then(|reference| resolve_ref(doc, reference))
+                .map_or_else(|| typed_schema_example(member), typed_schema_example)
         })
 }
 
@@ -6664,11 +6704,37 @@ fn request_example_fails(doc: &OpenApi, op: &Operation) -> bool {
             .is_some_and(|members| members.iter().all(is_unknown))
 }
 
+/// Whether a declined operation's path parameter keeps its own example even
+/// where it holds a `/`: the request declares an example (gatOS's
+/// `writeField`, below), or the operation is declined for a typeless sibling
+/// path parameter. Fern passes `harbour_slug="harbourSlug"` beside
+/// `berthRef: {}`, and the design review kept crozier's declared
+/// `cornwall/porthleven` there (`declared-example-over-placeholder`;
+/// docs/fern-measurements/handed-off/example-values.tsv).
+fn slashed_path_example_kept(doc: &OpenApi, op: &Operation) -> bool {
+    request_declares_example(doc, op) || path_parameter_unexampled_unknown(op)
+}
+
+/// Whether any of the operation's request media types declares an example
+/// (its `example`, or a resolvable entry of its `examples` map).
+fn request_declares_example(doc: &OpenApi, op: &Operation) -> bool {
+    op.request_body.as_ref().is_some_and(|body| {
+        body.content
+            .values()
+            .any(|media| media_example(doc, media).is_some())
+    })
+}
+
 /// A `type: string` parameter's own `example`, else the first value of its
-/// `examples` map, where it holds no `/`.
+/// `examples` map, where it holds no `/` — unless the request declares an
+/// example of its own. gatOS's `writeField` sends a `text/plain` body naming
+/// three examples, and the certified pair passes its path-item `path`
+/// parameter's `vessels/active/altitude/radar`, where its body-less
+/// `readField` on the same parameter (as Zulip's `fragment`) takes the name.
 fn own_path_parameter_example(
     doc: &OpenApi,
     parameter: &crate::openapi::Parameter,
+    request_example: bool,
 ) -> Option<String> {
     let declared_string = parameter
         .schema
@@ -6690,7 +6756,7 @@ fn own_path_parameter_example(
     })?;
     value
         .as_str()
-        .filter(|text| declared_string && !text.contains('/'))
+        .filter(|text| declared_string && (request_example || !text.contains('/')))
         .and_then(|_| example_literal(value))
 }
 
@@ -8761,7 +8827,43 @@ fn resolve_request_body(
             if component.is_some() {
                 apply_body_example(&mut fields, schema_example(obj), false);
             }
+            // A multipart part naming a component that declares its own example
+            // keeps that example over the media type's: uploadcare's
+            // `UPLOADCARE_PUB_KEY` names `projectPublicKeyType` (exampled
+            // `caa9d29da887ee88ffe6`) where each body example gives
+            // `YOUR_PUBLIC_KEY`, and the certified pair passes the component's.
+            // A multipart part naming a component that declares its own example
+            // keeps that example over the media type's: uploadcare's
+            // `UPLOADCARE_PUB_KEY` names `projectPublicKeyType` (exampled
+            // `caa9d29da887ee88ffe6`) where each body example gives
+            // `YOUR_PUBLIC_KEY`, and the certified pair passes the component's.
+            let component_exampled = |field: &BodyField| {
+                multipart
+                    && obj
+                        .properties
+                        .get(&field.wire_name)
+                        .is_some_and(|property| {
+                            property
+                                .reference
+                                .as_deref()
+                                .and_then(|reference| resolve_ref(doc, reference))
+                                .is_some_and(|target| target.example.is_some())
+                        })
+            };
+            let kept: Vec<Option<String>> = fields
+                .iter()
+                .map(|field| {
+                    component_exampled(field)
+                        .then(|| field.example.clone())
+                        .flatten()
+                })
+                .collect();
             apply_body_example(&mut fields, media_example(doc, media), true);
+            for (field, kept) in fields.iter_mut().zip(kept) {
+                if kept.is_some() {
+                    field.example = kept;
+                }
+            }
             return Some(RequestBody::Form(FormBody { fields, multipart }));
         }
     }
@@ -9017,7 +9119,22 @@ fn resolve_request_body(
         if (is_map(target) || is_closed_empty_object(target)) && target.all_of.is_none() {
             let type_ref = TypeRef::Named(class);
             let convert = is_map(target) && hoister.needs_convert(&type_ref);
-            return Some(single(type_ref, required, convert, true));
+            let mut body = single(type_ref, required, convert, true);
+            // A free-form map component's request is its media example, as an
+            // inline free-form map's is: the certified pair's call passes the
+            // entries a shared `requestBodies` entry declares beside its `$ref`
+            // to `{type: object, additionalProperties: true}`.
+            let free_form_map = is_map(target)
+                && matches!(base_type_ref(target), TypeRef::Dict(_, value)
+                    if *value == TypeRef::Primitive(Prim::Str) || *value == TypeRef::Primitive(Prim::Any));
+            if free_form_map {
+                if let RequestBody::Single(single) = &mut body {
+                    single.example = media_example(doc, media)
+                        .map(|example| index_keyed_map_example(example).to_string())
+                        .map(BodyExample::Literal);
+                }
+            }
+            return Some(body);
         }
         // A titled array component carries the JSON content-type header, as a
         // titled inline array body does: LangChain's agent server posts
@@ -21408,6 +21525,84 @@ fn annotated_ref_copy<'a>(
             std::borrow::Cow::Owned(copy)
         }
         _ => std::borrow::Cow::Borrowed(member),
+    }
+}
+
+/// Record on the model of the first alternative of each `oneOf` of open
+/// objects requiring nothing the property its worked value passes so that no
+/// other alternative accepts it ([`crate::example_values::separating_property`]):
+/// rd-alliance's `PatchRelationItemZero`, whose `value` is a list where the
+/// second alternative's is a string. The model is the one whose fields are
+/// that alternative's properties, all optional.
+fn mark_separating_members<'d>(doc: &OpenApi, decls: impl Iterator<Item = &'d mut TypeDecl>) {
+    fn walk<'s>(schema: &'s Schema, visit: &mut dyn FnMut(&'s Schema)) {
+        visit(schema);
+        for property in schema.properties.values() {
+            walk(property, visit);
+        }
+        if let Some(items) = &schema.items {
+            walk(items, visit);
+        }
+        if let Some(AdditionalProperties::Schema(value)) = &schema.additional_properties {
+            walk(value, visit);
+        }
+        for members in [&schema.one_of, &schema.any_of, &schema.all_of] {
+            for member in members.iter().flatten() {
+                walk(member, visit);
+            }
+        }
+    }
+    let schemas = &doc.components.schemas;
+    let mut marks: Vec<(Vec<String>, String)> = Vec::new();
+    let bodies = doc
+        .components
+        .request_bodies
+        .values()
+        .chain(doc.paths.values().flat_map(|item| {
+            item.operations()
+                .into_iter()
+                .filter_map(|(_, op)| op.request_body.as_ref())
+        }))
+        .flat_map(|body| body.content.values())
+        .filter_map(|media| media.schema.as_ref());
+    for root in schemas.values().chain(bodies) {
+        walk(root, &mut |node| {
+            let Some(property) = crate::example_values::separating_property(node, schemas) else {
+                return;
+            };
+            let Some(first) = node.one_of.as_ref().and_then(|members| members.first()) else {
+                return;
+            };
+            let first = first
+                .reference
+                .as_deref()
+                .and_then(|reference| reference.strip_prefix("#/components/schemas/"))
+                .and_then(|key| schemas.get(key))
+                .unwrap_or(first);
+            let mut keys: Vec<String> = first.properties.keys().cloned().collect();
+            keys.sort();
+            marks.push((keys, property));
+        });
+    }
+    if marks.is_empty() {
+        return;
+    }
+    for decl in decls {
+        let TypeDecl::Object(object) = decl else {
+            continue;
+        };
+        if object.fields.iter().any(|field| field.spec_required) {
+            continue;
+        }
+        let mut wires: Vec<String> = object
+            .fields
+            .iter()
+            .map(|field| field.wire_name.clone())
+            .collect();
+        wires.sort();
+        if let Some((_, property)) = marks.iter().find(|(keys, _)| *keys == wires) {
+            object.demands.separating = Some(property.clone());
+        }
     }
 }
 

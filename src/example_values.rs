@@ -50,6 +50,10 @@ pub struct BodyDemands {
     /// requires, which a body lacking one of the former must hold (Fergus's
     /// job, whose `else` is `CreateNonDraftJob` unless `isDraft` is passed).
     pub otherwise: Option<Box<(Vec<String>, Vec<String>)>>,
+    /// Where the object is the first alternative of a `oneOf` of open objects
+    /// requiring nothing, the property that keeps every other alternative
+    /// from accepting its value ([`separating_property`]).
+    pub separating: Option<String>,
 }
 
 impl BodyDemands {
@@ -298,6 +302,80 @@ impl BodyDemands {
         }
         out
     }
+}
+
+/// The property the first alternative of `schema`'s `oneOf` takes so that no
+/// other accepts the value, where every alternative is an open object
+/// requiring nothing, which `{}` satisfies all at once (rd-alliance's
+/// `PatchRelation` items): the first property of the first alternative that
+/// every other declares with another `type` (`value`, a list there and a
+/// string in the second). `None` where a discriminator chooses, or no
+/// property separates them.
+#[must_use]
+pub fn separating_property(schema: &Schema, schemas: &IndexMap<String, Schema>) -> Option<String> {
+    fn resolve<'s>(mut schema: &'s Schema, schemas: &'s IndexMap<String, Schema>) -> &'s Schema {
+        for _ in 0..MAX_DEPTH {
+            match schema
+                .reference
+                .as_deref()
+                .and_then(|reference| reference.strip_prefix("#/components/schemas/"))
+                .and_then(|key| schemas.get(key))
+            {
+                Some(target) => schema = target,
+                None => break,
+            }
+        }
+        schema
+    }
+    fn single_type(schema: &Schema) -> Option<&str> {
+        match schema.ty.as_ref()? {
+            crate::openapi::TypeField::Single(ty) => Some(ty.as_str()),
+            crate::openapi::TypeField::Multiple(_) => None,
+        }
+    }
+    if schema.discriminator.is_some() {
+        return None;
+    }
+    let members: Vec<&Schema> = schema
+        .one_of
+        .as_ref()?
+        .iter()
+        .map(|member| resolve(member, schemas))
+        .collect();
+    let open = |member: &&Schema| {
+        !member.properties.is_empty()
+            && member.required.is_empty()
+            && member.all_of.is_none()
+            && member.one_of.is_none()
+            && member.any_of.is_none()
+            && !matches!(
+                member.additional_properties,
+                Some(crate::openapi::AdditionalProperties::Bool(false))
+            )
+    };
+    let (first, others) = members.split_first()?;
+    if others.is_empty() || !members.iter().all(open) {
+        return None;
+    }
+    first.properties.iter().find_map(|(name, property)| {
+        let own = single_type(resolve(property, schemas))?;
+        others
+            .iter()
+            .all(|other| {
+                other
+                    .properties
+                    .get(name)
+                    .and_then(|theirs| single_type(resolve(theirs, schemas)))
+                    .is_some_and(|theirs| {
+                        theirs != own
+                            && !matches!(
+                                (own, theirs),
+                                ("integer", "number") | ("number", "integer")
+                            )
+                    })
+            })
+            .then(|| name.clone())
+    })
 }
 
 /// A `format` whose violation rejects a value; every other format is an

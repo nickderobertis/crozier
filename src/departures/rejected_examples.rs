@@ -1049,7 +1049,97 @@ pub(super) fn region(id: Mechanism, pair: &Pair<'_>) -> Result<Option<Region>, S
             Some(_) => {}
         }
     }
-    Ok(wrapped_single_item_region(id, pair))
+    Ok(wrapped_single_item_region(id, pair).or_else(|| moved_line_region(id, pair)))
+}
+
+/// A repaired keyword argument crozier writes at another place in the same
+/// constructor than Fern (a keyword order the certified pair's own writer
+/// chooses, ruled a residual of its own): the repair is judged across the
+/// move. First Fern's line is put back where Fern writes it (a region empty
+/// on crozier's side, after the line paired with Fern's line above it); then
+/// crozier's repaired line, now beside an exact copy of Fern's in the same
+/// constructor, is dropped (a region empty on Fern's side).
+fn moved_line_region(id: Mechanism, pair: &Pair<'_>) -> Option<Region> {
+    let (fern, crozier) = (pair.fern, pair.crozier);
+    let ops = crate::parity::align_lines(fern, crozier);
+    let mut to_crozier = vec![None; fern.len()];
+    let mut to_fern = vec![None; crozier.len()];
+    let (mut deleted, mut inserted) = (Vec::new(), Vec::new());
+    for op in &ops {
+        match *op {
+            crate::parity::Op::Equal(i, j) => {
+                to_crozier[i] = Some(j);
+                to_fern[j] = Some(i);
+            }
+            crate::parity::Op::Delete(i) => deleted.push(i),
+            crate::parity::Op::Insert(j) => inserted.push(j),
+        }
+    }
+    let indent = |line: &str| line.len() - line.trim_start().len();
+    // The line opening the constructor that holds `at`: the nearest line
+    // above it indented less.
+    let opener = |lines: &[&str], at: usize| {
+        (0..at)
+            .rev()
+            .find(|&index| indent(lines[index]) < indent(lines[at]))
+    };
+    fn keyword(line: &str) -> Option<&str> {
+        super::keyword_argument_line(line).map(|(_, keyword, _)| keyword)
+    }
+    let same_constructor = |i: usize, j: usize| {
+        let (Some(fo), Some(co)) = (opener(fern, i), opener(crozier, j)) else {
+            return false;
+        };
+        to_crozier[fo] == Some(co)
+    };
+    // Step one: Fern's line goes back in Fern's place.
+    for &i in &deleted {
+        let Some(name) = keyword(fern[i]) else {
+            continue;
+        };
+        let Some(after) = i.checked_sub(1).and_then(|above| to_crozier[above]) else {
+            continue;
+        };
+        let moved = inserted.iter().copied().find(|&j| {
+            j != after + 1
+                && indent(crozier[j]) == indent(fern[i])
+                && keyword(crozier[j]) == Some(name)
+                && same_constructor(i, j)
+                && holds(id, pair, fern[i], crozier[j])
+        });
+        if moved.is_some() {
+            return Some(Region {
+                fern: i..i + 1,
+                crozier: after + 1..after + 1,
+            });
+        }
+    }
+    // Step two: crozier's repaired copy goes.
+    for &j in &inserted {
+        let Some(name) = keyword(crozier[j]) else {
+            continue;
+        };
+        let copy = (0..crozier.len()).find(|&k| {
+            k != j
+                && to_fern[k].is_some()
+                && indent(crozier[k]) == indent(crozier[j])
+                && keyword(crozier[k]) == Some(name)
+                && opener(crozier, k) == opener(crozier, j)
+        });
+        let Some(i) = copy.and_then(|k| to_fern[k]) else {
+            continue;
+        };
+        let Some(at) = j.checked_sub(1).and_then(|above| to_fern[above]) else {
+            continue;
+        };
+        if holds(id, pair, fern[i], crozier[j]) {
+            return Some(Region {
+                fern: at + 1..at + 1,
+                crozier: j..j + 1,
+            });
+        }
+    }
+    None
 }
 
 /// A one-item list whose repaired value is too long for one line: Fern's

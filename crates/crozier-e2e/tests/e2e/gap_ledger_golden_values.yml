@@ -75,8 +75,91 @@ paths:
       responses:
         "204":
           description: Registered.
+  /relations:
+    patch:
+      operationId: patchRelations
+      tags: [relations]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PatchRelation"
+      responses:
+        "204":
+          description: Patched.
+  /routes:
+    patch:
+      operationId: patchRoutes
+      tags: [routes]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RoutePatch"
+      responses:
+        "204":
+          description: Patched.
+  /sessions:
+    post:
+      operationId: createSession
+      tags: [sessions]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [supi]
+              properties:
+                supi:
+                  type: string
+                pgwS8cFteid:
+                  type: string
+                  format: byte
+              example:
+                supi: imsi-001010000000001
+                pgwS8cFteid: pgwS8cFteid
+      responses:
+        "204":
+          description: Created.
 components:
   schemas:
+    PatchRelation:
+      type: array
+      items:
+        type: object
+        oneOf:
+          - properties:
+              op:
+                type: string
+                enum: [add, remove]
+              value:
+                type: array
+                items:
+                  type: string
+                  pattern: "^msc:(m|g)\\d+$"
+          - properties:
+              op:
+                type: string
+                enum: [add, remove]
+              value:
+                type: string
+                pattern: "^msc:(m|g)\\d+$"
+    RoutePatch:
+      type: array
+      items:
+        type: object
+        anyOf:
+          - properties:
+              value:
+                type: array
+                items:
+                  type: string
+          - properties:
+              value:
+                type: string
     Contact:
       type: object
       allOf:

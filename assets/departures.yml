@@ -1777,9 +1777,10 @@
     `oneOf` or `anyOf` each of whose alternatives requires properties, a
     required form body with no required field, or a body Fern types free-form
     that requires properties — or an object whose worked value satisfies
-    several alternatives of such a `oneOf`, in the worked calls of
-    `README.md`, `reference.md` and each client docstring. The comparison has
-    the parsed source document.
+    several alternatives of such a `oneOf`, or the first alternative of a
+    `oneOf` of open objects requiring nothing, which `{}` satisfies all at
+    once, in the worked calls of `README.md`, `reference.md` and each client
+    docstring. The comparison has the parsed source document.
   fern: >-
     The call passing only the body's required fields, or the bare call where
     it has none (zoonk's `client.account.update_current_user()` for
@@ -1787,9 +1788,11 @@
     a required form of optional fields); a nested model constructed the same
     way (craftgo's `Contact()`), or with every field its declared example sets
     (free5gc's `GlobalRanNodeId` passing all three ids its `oneOf` chooses
-    between); or Fern's free-form `request={"key": "value"}` placeholder for a
-    body it types free-form (get-a-room's closed message body whose `anyOf`
-    requires `text` or `attachment_ids`), or for a body property it types
+    between), or empty where every alternative accepts that (rd-alliance's
+    `request=[PatchRelationItemZero()]`); or Fern's free-form
+    `request={"key": "value"}` placeholder for a body it types free-form
+    (get-a-room's closed message body whose `anyOf` requires `text` or
+    `attachment_ids`), or for a body property it types
     free-form (VTEX's mapper registration `properties`, which requires
     `allowsRemap` and declares it only under `items`); or the bare call for
     a required body Fern types `Optional[Any]` (braintrust's proxy endpoints,
@@ -1805,11 +1808,14 @@
     value, with the import of any type those values construct; a model whose
     fields satisfy several alternatives of a `oneOf` keeping the first
     satisfied one's, without each field only a later one requires and the
-    import of a type only that field constructed; and for a free-form body, an
-    object of the body's required properties and its first alternative's, each
-    valued by its own valid example or its shape, and for a free-form body
-    property the same, a required name it declares nowhere valued by itself;
-    and for a required `Optional[Any]` body, `request` passed Fern's
+    import of a type only that field constructed; the first alternative of a
+    `oneOf` of open objects passing the first property every other
+    alternative declares with another type (`value=["msc:g0"]`, a list where
+    the second takes a string); and for a free-form body, an object of the
+    body's required properties and its first alternative's, each valued by
+    its own valid example or its shape, and for a free-form body property
+    the same, a required name it declares nowhere valued by itself; and for
+    a required `Optional[Any]` body, `request` passed Fern's
     `{"key": "value"}` placeholder, beside the container path parameter
     `list-path-parameter-example` passes in the same Markdown call; and the
     `else`'s required names where the call lacks a name the `if` requires.
