@@ -233,6 +233,12 @@ are recorded in [`verification.txt`](verification.txt).
 |---|---|---|
 | `security-scheme-header-extension-named` | `none-registrable` | Eight pinned Persona versions in candidates.tsv need their unacquired relative-reference trees; the authorized population contains only the named root documents. |
 
+The certified-pair pass of 2026-12-01 records this key among the four whose search
+cannot settle inside the default bounded pool (the byte-match gap ledger's
+measurement), and searched no further: its bound is the eight Persona versions'
+unacquired relative-reference trees, which the pool does not hold. The search stays
+`search-incomplete`, with those eight versions in candidates.tsv outstanding.
+
 ## Late recovery of nullable-array candidates
 
 An intermediate `exhausted` verdict for `nullable-query-array-items` incorrectly
@@ -254,11 +260,23 @@ refusal is not substituted for a new certified-pair screen.
 |---|---|---|
 | `nullable-query-array-items` | `none-registrable` | The recovered candidate table below names the selected document and each remaining document beyond the three-document bound; the handed-off Unicourt residual stays outside this search. |
 
+The certified-pair pass of 2026-12-01 screened the five documents left beyond the
+bound, inside the default pool (all five are retained on the host). crozier main
+(`99b13e932e`) refuses the three Cloudflare bundles, whose own `info.license`
+(BSD-3-Clause) admits them, for `list-default-not-array`, so none is a witness. The
+other two (probely, gcore) declare no `info.license`; their only grant is the jentic
+aggregation's CC0, which no candidate is admitted on while that licence question is
+open (manager ruling a5). The search therefore stays `search-incomplete`, bounded by
+that open question, with exactly those two candidates outstanding:
+`6bcb5d3a66421190f4cb701cd5ddd04eaff6426e5a1c0cd2794ec8724ea34ed4` and
+`e9e3e8c2e24db88e950ae00c1faf5cb82e43bd7853ac70d16757ac91dfd7bf45`. No Fern generation
+was spent on it.
+
 | source SHA-256 | bytes | immutable locator | current-pair decision |
 |---|---:|---|---|
 | `5ce68565710ca03a17792aaccccb4949d135632e69898d665aa349dbf710385a` | 1882714 | https://raw.githubusercontent.com/jentic/jentic-public-apis/eb9d12a2684b0fbcb5aecf51e8ae54dba0929743/apis/openapi/probely.com/main/1.2.0/meta/import/input-bundled.json | selected in the third slot; certified CLI refuses it (two enum-name errors) |
-| `6bcb5d3a66421190f4cb701cd5ddd04eaff6426e5a1c0cd2794ec8724ea34ed4` | 1883132 | https://raw.githubusercontent.com/jentic/jentic-public-apis/eb9d12a2684b0fbcb5aecf51e8ae54dba0929743/apis/openapi/probely.com/main/1.2.0/meta/import/input-entry.json | search-incomplete: beyond the three-document target bound |
-| `e9e3e8c2e24db88e950ae00c1faf5cb82e43bd7853ac70d16757ac91dfd7bf45` | 5647749 | https://raw.githubusercontent.com/jentic/jentic-public-apis/eb9d12a2684b0fbcb5aecf51e8ae54dba0929743/apis/openapi/gcore.com/main/1.0.0/meta/import/input-bundle.json | search-incomplete: beyond the three-document target bound |
-| `b8a3425257222511aa6b955b982cf481dad1b77f03614ea3b768b6aa2a770b31` | 18238873 | https://raw.githubusercontent.com/jentic/jentic-public-apis/eb9d12a2684b0fbcb5aecf51e8ae54dba0929743/apis/openapi/cloudflare.com/main/4.0.0/meta/import/input-entry.json | search-incomplete: beyond the three-document target bound |
-| `007fc39ac57873d75305243cee61e5d358c12b975bfbbee6ba0894126e820b0e` | 18238942 | https://raw.githubusercontent.com/jentic/jentic-public-apis/eb9d12a2684b0fbcb5aecf51e8ae54dba0929743/apis/openapi/cloudflare.com/main/4.0.0/openapi.json | search-incomplete: beyond the three-document target bound |
-| `38b1209900e52de20213b0f486937f022f51b9ed814ae19bbdf661e89454a1b7` | 18238953 | https://raw.githubusercontent.com/jentic/jentic-public-apis/eb9d12a2684b0fbcb5aecf51e8ae54dba0929743/apis/openapi/cloudflare.com/main/4.0.0/meta/import/input-bundle.json | search-incomplete: beyond the three-document target bound |
+| `6bcb5d3a66421190f4cb701cd5ddd04eaff6426e5a1c0cd2794ec8724ea34ed4` | 1883132 | https://raw.githubusercontent.com/jentic/jentic-public-apis/eb9d12a2684b0fbcb5aecf51e8ae54dba0929743/apis/openapi/probely.com/main/1.2.0/meta/import/input-entry.json | search-incomplete: its only licence grant is the jentic aggregation's CC0 (no `info.license`), which is not admitted while the aggregation-grant question is open (manager ruling a5); witness-search pass 2026-12-01 |
+| `e9e3e8c2e24db88e950ae00c1faf5cb82e43bd7853ac70d16757ac91dfd7bf45` | 5647749 | https://raw.githubusercontent.com/jentic/jentic-public-apis/eb9d12a2684b0fbcb5aecf51e8ae54dba0929743/apis/openapi/gcore.com/main/1.0.0/meta/import/input-bundle.json | search-incomplete: its only licence grant is the jentic aggregation's CC0 (no `info.license`), which is not admitted while the aggregation-grant question is open (manager ruling a5); witness-search pass 2026-12-01 |
+| `b8a3425257222511aa6b955b982cf481dad1b77f03614ea3b768b6aa2a770b31` | 18238873 | https://raw.githubusercontent.com/jentic/jentic-public-apis/eb9d12a2684b0fbcb5aecf51e8ae54dba0929743/apis/openapi/cloudflare.com/main/4.0.0/meta/import/input-entry.json | rejected: crozier main 99b13e932e refuses the document (`list-default-not-array`); witness-search pass 2026-12-01 |
+| `007fc39ac57873d75305243cee61e5d358c12b975bfbbee6ba0894126e820b0e` | 18238942 | https://raw.githubusercontent.com/jentic/jentic-public-apis/eb9d12a2684b0fbcb5aecf51e8ae54dba0929743/apis/openapi/cloudflare.com/main/4.0.0/openapi.json | rejected: crozier main 99b13e932e refuses the document (`list-default-not-array`); witness-search pass 2026-12-01 |
+| `38b1209900e52de20213b0f486937f022f51b9ed814ae19bbdf661e89454a1b7` | 18238953 | https://raw.githubusercontent.com/jentic/jentic-public-apis/eb9d12a2684b0fbcb5aecf51e8ae54dba0929743/apis/openapi/cloudflare.com/main/4.0.0/meta/import/input-bundle.json | rejected: crozier main 99b13e932e refuses the document (`list-default-not-array`); witness-search pass 2026-12-01 |
