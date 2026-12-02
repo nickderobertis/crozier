@@ -19,6 +19,7 @@ use std::sync::OnceLock;
 
 use serde::Deserialize;
 
+mod allof_parents;
 mod declared_examples;
 mod declared_values;
 mod enum_members;
@@ -2280,7 +2281,7 @@ pub struct Rule {
 }
 
 /// Every rule's id, in catalog order — the order the engine tries them in.
-pub const RULE_IDS: [&str; 67] = [
+pub const RULE_IDS: [&str; 69] = [
     "anyof-path-param-schema-example",
     "binary-body-example",
     "binary-form-part-example",
@@ -2299,6 +2300,7 @@ pub const RULE_IDS: [&str; 67] = [
     "declared-timestamp-property-example",
     "digit-leading-method-reference-identifiers",
     "digit-leading-property-example-keyword",
+    "discriminated-base-enum-kept",
     "discriminated-union-v1-wire-keys",
     "docstring-example-escapes",
     "docstring-literal-dollar-escape",
@@ -2334,6 +2336,7 @@ pub const RULE_IDS: [&str; 67] = [
     "repeated-query-body-example-keyword",
     "request-alias-reference-parameters",
     "required-null-union-field-example",
+    "required-selector-body-arguments",
     "schema-rejected-array-length-example",
     "schema-rejected-declared-example",
     "schema-rejected-name-example",
@@ -2458,6 +2461,17 @@ pub fn rule(id: &str) -> Option<Rule> {
         },
         "colliding-enum-member-names" => Rule {
             region: Some(enum_members::colliding_enum_member_names),
+            ..none
+        },
+        "discriminated-base-enum-kept" => Rule {
+            added: Some(allof_parents::discriminated_base_enum_kept_added),
+            added_at: Some(allof_parents::discriminated_base_enum_kept_line),
+            file: Some(allof_parents::discriminated_base_enum_kept_file),
+            ..none
+        },
+        "required-selector-body-arguments" => Rule {
+            line: Some(allof_parents::required_selector_joined_call),
+            added_at: Some(allof_parents::required_selector_body_arguments_line),
             ..none
         },
         "colliding-component-own-class" => Rule {

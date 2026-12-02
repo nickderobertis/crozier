@@ -1,0 +1,59 @@
+# The multisig document's selector: a parent whose oneOf members only require
+# one of its own properties, composed into flattened request bodies.
+openapi: 3.1.0
+info: {title: Multisig, version: '1.0'}
+paths:
+  /multisig/approve:
+    post:
+      operationId: approve_proposal
+      tags: [multisig]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MultisigApproveRequest'}
+      responses:
+        '204': {description: ok}
+  /multisig/proposal:
+    post:
+      operationId: fetch_proposal
+      tags: [multisig]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MultisigProposalRequest'}
+      responses:
+        '204': {description: ok}
+components:
+  schemas:
+    MultisigAccountSelector:
+      type: object
+      additionalProperties: false
+      properties:
+        multisig_account_alias:
+          type: string
+          description: Stable multisig alias.
+        multisig_account_id:
+          type: string
+          description: Active concrete multisig account id.
+      oneOf:
+        - required: [multisig_account_id]
+        - required: [multisig_account_alias]
+    MultisigApproveRequest:
+      allOf:
+        - {$ref: '#/components/schemas/MultisigAccountSelector'}
+        - type: object
+          additionalProperties: false
+          required: [signer_account_id]
+          properties:
+            signer_account_id: {type: string}
+            signature_b64: {type: string}
+    MultisigProposalRequest:
+      allOf:
+        - {$ref: '#/components/schemas/MultisigAccountSelector'}
+        - type: object
+          additionalProperties: false
+          properties:
+            instructions_hash: {type: string}
+            proposal_id: {type: string}

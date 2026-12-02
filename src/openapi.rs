@@ -1965,6 +1965,12 @@ pub struct Schema {
     /// [`Self::discarded_all_of`]. Not a wire field.
     #[serde(skip)]
     pub(crate) discarded_alternatives: bool,
+    /// The `required` lists of a `oneOf` whose branches only constrained this
+    /// object's own properties, which `normalize_sibling_one_of_constraints`
+    /// folds away: the departure catalogue still reads the selector they
+    /// declared (`required-selector-body-arguments`). Not a wire field.
+    #[serde(skip)]
+    pub(crate) sibling_one_of_required: Option<Vec<Vec<String>>>,
     /// Whether the node declares an applicator crozier never reads — `if`, or a
     /// `$dynamicRef`/`$recursiveRef` — which can still constrain an instance.
     /// Only their presence is kept, so a correction that validates a value
@@ -3880,6 +3886,7 @@ fn normalize_sibling_one_of_constraints(doc: &mut OpenApi) {
                     node.required.push(name.clone());
                 }
             }
+            node.sibling_one_of_required = Some(lists);
             node.one_of = None;
         });
     });
