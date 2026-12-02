@@ -13336,11 +13336,15 @@ fn build_example_inner(
                 && !s.required
                 && body_example.is_none()
                 && s.example.is_none();
-            if !fallback_omits
-                && (s.required
-                    || body_example.is_some()
-                    || s.example.is_some()
-                    || !(is_any_type(&s.type_ref) || ctx.resolves_to_any(&s.type_ref)))
+            // A body the schema requires is passed though its signature is
+            // optional (`unsatisfied-body-example-arguments`): braintrust's
+            // `{nullable: true}` proxy bodies, which a bare call never sends.
+            if s.demanded_object.is_some()
+                || !fallback_omits
+                    && (s.required
+                        || body_example.is_some()
+                        || s.example.is_some()
+                        || !(is_any_type(&s.type_ref) || ctx.resolves_to_any(&s.type_ref)))
             {
                 args.push((Some("request".to_string()), v));
             }

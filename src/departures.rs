@@ -670,6 +670,13 @@ impl Context {
                         form,
                         body.required == Some(true),
                     );
+                    // A required body typed `Optional[Any]` is itself demanded.
+                    if !form
+                        && body.required == Some(true)
+                        && crate::ir::required_nullable_unknown_body(schema)
+                    {
+                        out.insert("request".to_owned());
+                    }
                     // A free-form body's demanded object is keyed by the wire
                     // names themselves, whatever union member or encoded
                     // `$ref` it was built from.
@@ -5422,10 +5429,17 @@ fn unsatisfied_body_example_arguments(pair: &Pair<'_>) -> Result<Option<Region>,
     if let Some(region) = demanded_import_region(pair).or_else(|| demanded_model_arguments(pair)) {
         return Ok(Some(region));
     }
-    let permitted = pair.context.demanded_arguments();
+    let mut permitted = pair.context.demanded_arguments().clone();
     if permitted.is_empty() {
         return Ok(None);
     }
+    // A demanded `request` body may stand beside the container path parameter
+    // the Markdown's `list-path-parameter-example` passes in the same call
+    // (braintrust's `client.proxy.path(path=…, request=…)`).
+    if DOCS_FILES.contains(&pair.rel) && permitted.contains("request") {
+        permitted.extend(container_path_parameters(pair.context).into_keys());
+    }
+    let permitted = &permitted;
     let lines = pair.crozier;
     for (at, line) in lines.iter().enumerate() {
         let call = line.trim_start();

@@ -48,7 +48,10 @@ way passes the object its own schema demands (VTEX's mapper registration
 `items`, passes `{"allowsRemap": "allowsRemap"}`: a name declared nowhere is
 valued by itself, which nothing constrains); a property no object satisfies
 keeps the placeholder, recorded unsatisfiable in the invalid-example
-inventory. A deprecated field and a form's
+inventory. A required body Fern types `Optional[Any]` (braintrust's proxy
+endpoints declare `{nullable: true}`), whose call Fern leaves bare so the SDK
+sends no body, passes Fern's own free-form placeholder as `request`. A
+deprecated field and a form's
 file part are never added. `BodyDemands` in `src/example_values.rs` reads the
 schema; the rule of the same id in `src/departures.rs` recognises only a call
 whose every added argument is a property of a source body that demands one.
@@ -59,7 +62,9 @@ beside a control body with a required property, whose call is unchanged;
 `a_free_form_body_whose_alternatives_require_properties_passes_one` drives
 the free-form placeholder beside a free-form body demanding nothing, and
 `a_free_form_property_whose_schema_requires_names_passes_them` the free-form
-property beside a free-form sibling demanding nothing.
+property beside a free-form sibling demanding nothing, and
+`a_required_untyped_nullable_body_is_passed_its_placeholder` the required
+`Optional[Any]` body beside an optional one, whose call stays bare.
 
 ## Objects nested in a body
 

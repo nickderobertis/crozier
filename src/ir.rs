@@ -5384,6 +5384,11 @@ fn build_endpoint(
             single.admits_only_empty_object =
                 admits_only_empty_object_in(schema, Some(&doc.components.schemas));
             single.demanded_object = demanded_object(schema, &doc.components.schemas);
+            // A required body Fern types `Optional[Any]` demands a body:
+            // the worked call passes Fern's free-form placeholder.
+            if rb.required == Some(true) && required_nullable_unknown_body(schema) {
+                single.demanded_object = Some(serde_json::json!({"key": "value"}));
+            }
         }
     }
     let body_ok = matches!(http_method, "GET" | "HEAD")
@@ -24790,6 +24795,13 @@ fn is_null_component(schema: &Schema) -> bool {
 /// single-member enum `string_enum_values` already lowers it to, which is how
 /// `mosip-esignet`'s type-less `grant_type: {const: authorization_code}` becomes
 /// `PostTokenRequestGrantType` rather than `typing.Any`.
+/// Whether a required body's `schema` is typeless and nullable, which Fern
+/// types `Optional[Any]` and works with no `request` at all, so the SDK
+/// sends no body (braintrust's proxy endpoints, `{nullable: true}`).
+pub(crate) fn required_nullable_unknown_body(schema: &Schema) -> bool {
+    is_unknown(schema) && schema.nullable == Some(true)
+}
+
 fn is_unknown(schema: &Schema) -> bool {
     schema.reference.is_none()
         && schema.ty.as_ref().is_none_or(|ty| ty.primary().is_none())

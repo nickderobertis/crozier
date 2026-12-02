@@ -651,3 +651,40 @@ fn an_object_no_value_satisfies_keeps_fern_s_value_and_is_recorded_unsatisfiable
         "{rows:?}"
     );
 }
+
+#[test]
+fn a_required_untyped_nullable_body_is_passed_its_placeholder() {
+    // braintrust's proxy endpoints: a required body of schema
+    // `{nullable: true}`, which Fern types `Optional[Any]` and works with a
+    // bare call, so the SDK sends no body the server requires. crozier passes
+    // Fern's free-form placeholder; an optional body of the same schema stays
+    // out of its call.
+    let paths = [
+        operation(
+            "/proxy/auto",
+            "proxyAuto",
+            "",
+            "      requestBody:\n        required: true\n        content:\n          application/json:\n            schema: {nullable: true}\n",
+        ),
+        operation(
+            "/proxy/maybe",
+            "proxyMaybe",
+            "",
+            "      requestBody:\n        content:\n          application/json:\n            schema: {nullable: true}\n",
+        ),
+    ]
+    .concat();
+    let (_dir, out) = generate_ok(&format!("{HEADER}paths:\n{paths}"));
+    let reference = read(&out, "reference.md");
+    assert_eq!(
+        call(&reference, "proxy_auto"),
+        ["request={", "\"key\": \"value\"", "},"],
+        "{reference}"
+    );
+    assert!(
+        reference.contains("client.berths.proxy_maybe()"),
+        "{reference}"
+    );
+    let client = read(&out, "src/acme/berths/client.py");
+    assert!(client.contains("request={\"key\": \"value\"},"), "{client}");
+}
