@@ -811,3 +811,79 @@ fn a_typeless_property_takes_its_body_schema_example_value() {
         &declared_names(&client[client.find("def new_user").expect("def")..]),
     );
 }
+
+/// A discriminated union's variant built from its schema-level example, which
+/// gives a date-time field and a map of date-times the OpenAPI-generator
+/// sentinel `2000-01-23T04:56:07` (a ThreatQ-style observable): the certified
+/// pair writes its date-time placeholder for each, as it does for an object
+/// body's field.
+const SENTINEL_VARIANT: &str = "\
+openapi: 3.1.0
+info: {title: Observables, version: \"1\"}
+paths:
+  /observables:
+    post:
+      operationId: new_observable
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/NewObservable'}
+      responses:
+        '204': {description: ok}
+components:
+  schemas:
+    NewObservable:
+      type: object
+      required: [observable]
+      properties:
+        observable:
+          oneOf:
+            - $ref: '#/components/schemas/Cidr'
+            - $ref: '#/components/schemas/Url'
+          discriminator:
+            propertyName: type
+            mapping:
+              cidr: '#/components/schemas/Cidr'
+              url: '#/components/schemas/Url'
+    Cidr:
+      type: object
+      required: [type, value, created]
+      properties:
+        type: {type: string, enum: [cidr]}
+        value: {type: string}
+        created: {type: string, format: date-time}
+        last_analysis:
+          type: object
+          additionalProperties: {type: string, format: date-time}
+      example:
+        type: cidr
+        value: 10.0.0.0/8
+        created: 2000-01-23T04:56:07.000+00:00
+        last_analysis:
+          key: 2000-01-23T04:56:07.000+00:00
+    Url:
+      type: object
+      required: [type, value]
+      properties:
+        type: {type: string, enum: [url]}
+        value: {type: string}
+";
+
+#[test]
+fn a_variant_s_sentinel_date_times_take_the_placeholder() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let out = generate(dir.path(), SENTINEL_VARIANT, "python-enums");
+    for path in ["reference.md", "src/fern/client.py"] {
+        let text = read(&out, path);
+        assert!(!text.contains("2000-01-23"), "{path}: {text}");
+        assert!(text.contains("2024-01-15"), "{path}: {text}");
+    }
+    let reference = read(&out, "reference.md");
+    assert_holds(
+        &reference,
+        "        last_analysis={\n            \"key\": datetime.datetime.fromisoformat(\"2024-01-15T09:30:00+00:00\")\n        },",
+    );
+    // The declared value beside them stays.
+    assert_holds(&reference, "        value=\"10.0.0.0/8\",");
+}

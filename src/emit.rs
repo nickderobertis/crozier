@@ -9916,6 +9916,13 @@ impl<'a> ExampleCtx<'a> {
         if let TypeRef::Optional(inner) = t {
             return self.value_from_example(inner, example);
         }
+        // The OpenAPI-generator sentinel is no example to Fern wherever an
+        // example gives it to a date or date-time: a union variant's field or a
+        // map's value takes the placeholder (ThreatQ-style observables' `created`
+        // and `last_analysis` values, witness ba135ab633f3).
+        if self.example_is_temporal(t) && example.starts_with("\"2000-01-23T04:56:07") {
+            return Some(self.value(t, Slot::Plain));
+        }
         if let TypeRef::Named(name) = t {
             if let Some(TypeDecl::Alias(alias)) = self.find(name) {
                 let expanding = (name.clone(), example.to_string());
