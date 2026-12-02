@@ -308,9 +308,21 @@ pub fn observed_rows(
             // Fern writes its own valid construction (the apifox lab's empty
             // `bucket`), gives way to that construction: crozier's validated
             // line is Fern's, so Fern wrote no invalid value there.
+            // So is any repaired value whose line Fern's tree already holds
+            // byte for byte without the value crozier replaced (a
+            // hand-written fixture's tree crozier wrote, whose raw
+            // `format: email` body crozier repairs): no Fern value stands
+            // there to inventory. A list crozier lengthens keeps its opening
+            // line, Fern's short value and all, so it stays inventoried.
+            let held = |fern: &str| {
+                fern_lines[fern_line].contains(fern)
+                    || compact(&fern_lines[fern_line..=list_end(&fern_lines, fern_line)].join("\n"))
+                        .contains(&compact(fern))
+            };
             if value.finding.disposition == Disposition::Repaired
-                && value.finding.mechanism == Some(Mechanism::Declared)
                 && fern_lines[fern_line] == crozier_lines[line - 1]
+                && (value.finding.mechanism == Some(Mechanism::Declared)
+                    || !held(&value.finding.fern))
             {
                 continue;
             }
