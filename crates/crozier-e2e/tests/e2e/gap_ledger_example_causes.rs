@@ -1195,3 +1195,43 @@ fn a_multipart_object_example_keeps_its_worked_call_and_a_transcript_drops_it() 
         "{reference}"
     );
 }
+
+/// A body typed by a map of free-form objects (witness 72b30bc63c9e's
+/// `SignalKMetadataMap`).
+const MAP_OF_FREE_FORM_OBJECTS: &str = "\
+openapi: 3.0.3
+info: {title: Sk, version: \"1\"}
+paths:
+  /meta:
+    post:
+      operationId: registerMeta
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MetaMap'}
+      responses:
+        '200': {description: ok}
+components:
+  schemas:
+    MetaMap:
+      type: object
+      additionalProperties:
+        type: object
+        additionalProperties: true
+";
+
+#[test]
+fn the_readme_spreads_a_map_s_free_form_value_as_the_reference_does() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let out = generate(dir.path(), MAP_OF_FREE_FORM_OBJECTS, "python-enums");
+    let spread =
+        "    request={\n        \"key\": {\n            \"key\": \"value\"\n        }\n    },";
+    assert_holds(&read(&out, "README.md"), spread);
+    assert_holds(&read(&out, "reference.md"), spread);
+    // The docstrings keep it on one line.
+    assert_holds(
+        &read(&out, "src/fern/client.py"),
+        "            request={\"key\": {\"key\": \"value\"}},",
+    );
+}

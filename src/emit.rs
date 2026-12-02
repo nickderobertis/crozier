@@ -11526,7 +11526,11 @@ impl<'a> ExampleCtx<'a> {
                         )],
                         _ => vec![("key".to_string(), Example::Atom("\"value\"".to_string()))],
                     };
-                    if self.reference {
+                    // The README spreads one nested as a map's value, as
+                    // `reference.md` does: SignalK's `SignalKMetadataMap`
+                    // (a map of free-form objects) is worked
+                    // `request={"key": {"key": "value"}}` one pair per line.
+                    if self.reference || self.documentation && matches!(slot, Slot::Map) {
                         Example::ReferenceDict(pairs)
                     } else {
                         Example::Dict(pairs)
