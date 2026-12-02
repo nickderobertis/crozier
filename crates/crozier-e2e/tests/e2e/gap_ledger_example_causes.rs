@@ -715,3 +715,99 @@ fn a_free_form_example_s_whole_number_is_written_without_a_fraction() {
     // The body is `Dict[str, typing.Any]`, which any JSON object satisfies.
     assert_holds(&client, "request: typing.Dict[str, typing.Any]");
 }
+
+/// A body requiring a typeless property leaves Fern's importer no example, and
+/// its IR fallback writes the call (EvalOps' `add_evaluation_case`): each
+/// top-level string the body bounds is sized by its lengths, each bounded
+/// integer is its `maximum`, and a string path parameter keeps its name.
+const FALLBACK_BOUNDED_FIELDS: &str = r##"{"openapi": "3.1.0", "info": {"title": "Evals", "version": "1"},
+ "paths": {"/datasets/{dataset_id}/cases": {"post": {"operationId": "add_case",
+   "parameters": [{"name": "dataset_id", "in": "path", "required": true,
+     "schema": {"type": "string", "minLength": 1, "maxLength": 64}}],
+   "requestBody": {"required": true, "content": {"application/json": {
+     "schema": {"$ref": "#/components/schemas/CaseCreate"}}}},
+   "responses": {"204": {"description": "ok"}}}}},
+ "components": {"schemas": {"CaseCreate": {"type": "object",
+   "required": ["case_key", "evaluator_key", "input_version", "input_json"],
+   "properties": {
+     "case_key": {"type": "string", "minLength": 1, "maxLength": 128, "examples": ["place_1"]},
+     "evaluator_key": {"type": "string", "minLength": 4, "maxLength": 128},
+     "input_version": {"type": "integer", "minimum": 1, "maximum": 2147483647},
+     "input_json": {"title": "Input"}}}}}}
+"##;
+
+#[test]
+fn the_fallback_sizes_bounded_body_fields_and_names_a_string_path_parameter() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let out = generate(dir.path(), FALLBACK_BOUNDED_FIELDS, "python-enums");
+    let client = read(&out, "src/fern/client.py");
+    let reference = read(&out, "reference.md");
+    for (text, indent) in [(&client, 12), (&reference, 4)] {
+        let pad = " ".repeat(indent);
+        for line in [
+            "dataset_id=\"dataset_id\",",
+            "case_key=\"x\",",
+            "evaluator_key=\"buzz\",",
+            "input_version=2147483647,",
+        ] {
+            assert_holds(text, &format!("{pad}{line}\n"));
+        }
+    }
+    // Each value meets its bounds: "x" and "buzz" are within 1..=128 and
+    // 4..=128 code points, 2147483647 within 1..=2147483647, and "dataset_id"
+    // within 1..=64; every keyword is a parameter of `add_case`.
+    let call = &client[client.find("        client.add_case(").expect("call")..];
+    let call = &call[..call.find("\n        )\n").expect("the call closes")];
+    assert_keywords_bind(
+        call,
+        12,
+        &declared_names(&client[client.find("def add_case").expect("def")..]),
+    );
+}
+
+/// A typeless property of a body whose schema declares an object example takes
+/// the value that example gives it (yeti's `NewUserRequest`), where it used to
+/// take the `{"key": "value"}` placeholder.
+const TYPELESS_SCHEMA_EXAMPLE: &str = r##"{"openapi": "3.1.0", "info": {"title": "Users", "version": "1"},
+ "paths": {"/users": {"post": {"operationId": "new_user",
+   "requestBody": {"required": true, "content": {"application/json": {
+     "schema": {"$ref": "#/components/schemas/NewUserRequest"}}}},
+   "responses": {"204": {"description": "ok"}}}}},
+ "components": {"schemas": {"NewUserRequest": {"additionalProperties": {},
+   "example": {"password": "password", "admin": true, "username": "username", "page": 6},
+   "properties": {"username": {"title": "Username"}, "password": {"title": "Password"},
+     "admin": {"title": "Admin"}, "page": {"default": 0, "title": "Page"}},
+   "required": ["admin", "password", "username"]}}}}
+"##;
+
+#[test]
+fn a_typeless_property_takes_its_body_schema_example_value() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let out = generate(dir.path(), TYPELESS_SCHEMA_EXAMPLE, "python-enums");
+    let client = read(&out, "src/fern/client.py");
+    let reference = read(&out, "reference.md");
+    for (text, pad) in [(&client, "            "), (&reference, "    ")] {
+        for line in [
+            "username=\"username\",",
+            "password=\"password\",",
+            "admin=True,",
+            "page=6,",
+        ] {
+            assert_holds(text, &format!("{pad}{line}\n"));
+        }
+        assert!(!text.contains("{\"key\": \"value\"}"), "{text}");
+    }
+    // Each property is `typing.Any`, which admits the example's values.
+    assert_holds(&client, "        username: typing.Any,\n");
+    assert_holds(
+        &client,
+        "        page: typing.Optional[typing.Any] = OMIT,\n",
+    );
+    let call = &client[client.find("        client.new_user(").expect("call")..];
+    let call = &call[..call.find("\n        )\n").expect("the call closes")];
+    assert_keywords_bind(
+        call,
+        12,
+        &declared_names(&client[client.find("def new_user").expect("def")..]),
+    );
+}

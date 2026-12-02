@@ -11945,6 +11945,53 @@ fn path_object_documented(ep: &Endpoint, types: &[TypeDecl], tag_decls: &[TagTyp
     })
 }
 
+/// The value Fern's IR fallback writes for a top-level body field from its
+/// declared bounds, reading no example: a string sized by its lengths
+/// ([`crate::ir::fallback_string_sample`]) and an integer its `maximum`, else
+/// its `minimum`. EvalOps' `add_evaluation_case` requires a typeless
+/// `input_json`, so the certified pair's call passes `case_key="x"`
+/// (`minLength: 1`) and `input_version=2147483647` (`minimum: 1, maximum:
+/// 2147483647`). `None` for any other field, or one declaring no such bound.
+fn fallback_body_field_sample(ctx: &ExampleCtx<'_>, field: &BodyField) -> Option<Example> {
+    use crate::example_values::Keyword;
+    let keywords = &field.constraints.as_ref()?.keywords;
+    let declared = |pick: fn(&Keyword) -> Option<u64>| keywords.iter().find_map(pick);
+    match &field.type_ref {
+        TypeRef::Primitive(Prim::Str) => {
+            let min = declared(|keyword| match keyword {
+                Keyword::MinLength(n) => Some(*n),
+                _ => None,
+            });
+            let max = declared(|keyword| match keyword {
+                Keyword::MaxLength(n) => Some(*n),
+                _ => None,
+            });
+            ctx.sized_fallback(&field.type_ref, (min, max))
+        }
+        TypeRef::Primitive(Prim::Int | Prim::Long) => {
+            let bound = |pick: fn(&Keyword) -> Option<f64>| keywords.iter().find_map(pick);
+            let value = bound(|keyword| match keyword {
+                Keyword::Maximum(bound) => Some(bound.get()),
+                _ => None,
+            })
+            .or_else(|| {
+                bound(|keyword| match keyword {
+                    Keyword::Minimum(bound) => Some(bound.get()),
+                    _ => None,
+                })
+            })
+            .filter(|value| value.fract() == 0.0 && value.abs() < 9.0e15)?;
+            #[allow(
+                clippy::cast_possible_truncation,
+                reason = "the bound is integral and within f64's exact integer range"
+            )]
+            let whole = value as i64;
+            Some(Example::Atom(whole.to_string()))
+        }
+        _ => None,
+    }
+}
+
 /// A map whose value slot is *directly* free-form (`Dict[str, Any]`) — the shape
 /// [`ExampleBuilder::value`] renders as Fern's `{"key": "value"}` placeholder.
 fn is_unknown_map(t: &TypeRef) -> bool {
@@ -12854,6 +12901,22 @@ fn build_example_inner(
                         {
                             return None;
                         }
+                        // A typeless field takes the value its body schema's
+                        // own example gives it: yeti's `NewUserRequest`
+                        // (`username: {title: Username}`) is worked
+                        // `username="username"`, as its example spells.
+                        if f.schema_body_example
+                            && is_any_type(&f.type_ref)
+                            && !example.starts_with('{')
+                        {
+                            let value: serde_json::Value = serde_json::from_str(example).ok()?;
+                            let rendered = example_from_json_as(value, !documentation);
+                            return Some(if reference {
+                                Example::Atom(rendered.flat())
+                            } else {
+                                rendered
+                            });
+                        }
                         if reference_fields.is_some()
                             || ep.body_schema_is_beta && !ep.body_schema_example_wrapped
                             || f.media_example
@@ -12877,6 +12940,11 @@ fn build_example_inner(
                             Example::Atom("None".to_string())
                         } else if f.admits_only_empty_object {
                             ctx.empty_object()
+                        } else if let Some(sized) = fallback
+                            .then(|| fallback_body_field_sample(ctx, f))
+                            .flatten()
+                        {
+                            sized
                         } else {
                             ctx.value(&f.type_ref, Slot::Named(&f.wire_name))
                         }

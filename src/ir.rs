@@ -4331,7 +4331,20 @@ fn build_endpoint(
                     own_path_parameter_example(doc, p)
                         .or_else(|| schema_level_parameter_example(p))
                         .or_else(|| referenced_date_parameter_example(doc, p))
-                        .or_else(|| ir_fallback_parameter_example(p))
+                        // A string path parameter is not sized by its lengths
+                        // there, as a query parameter is: EvalOps'
+                        // `dataset_id` (`minLength: 1`) is passed
+                        // `dataset_id="dataset_id"` where the body's sized
+                        // strings are `"x"`.
+                        .or_else(|| {
+                            ir_fallback_parameter_example(p).filter(|_| {
+                                p.schema.as_ref().is_none_or(|schema| {
+                                    schema.ty.as_ref().and_then(TypeField::primary)
+                                        != Some("string")
+                                        || schema.default.is_some()
+                                })
+                            })
+                        })
                 } else {
                     parameter_example(doc, p)
                 },
