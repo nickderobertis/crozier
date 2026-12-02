@@ -323,6 +323,8 @@ mod tests {
     use super::*;
     use crate::departures::Context;
 
+    // `payload` stays optional: a required one Fern omits is
+    // `unsatisfied-body-example-arguments`' to claim, and this rule defers.
     fn region_of(fern: &[&str], crozier: &[&str]) -> Option<Region> {
         let context = Context::default().with_source_document(
             serde_json::from_value(serde_json::json!({
@@ -334,7 +336,7 @@ mod tests {
                             "id": "urn:1", "issuanceDate": "2019-12-31T23:59:60Z"}}}}},
                     "responses": {}}}},
                 "components": {"schemas": {
-                    "SignatureInput": {"type": "object", "required": ["issuer", "payload"],
+                    "SignatureInput": {"type": "object", "required": ["issuer"],
                         "properties": {"issuer": {"type": "string"}, "payload": {
                             "type": "object", "oneOf": [
                                 {"$ref": "#/components/schemas/credential"}]}}},
