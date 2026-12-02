@@ -42,7 +42,13 @@ required form that would otherwise be empty. Where Fern types the body
 free-form and passes its `{"key": "value"}` placeholder, crozier passes an
 object of the body's required properties and its first alternative's instead,
 each valued by its own example where the property's keywords accept it, else
-by the value its shape builds. A deprecated field and a form's
+by the value its shape builds. A body property Fern types free-form the same
+way passes the object its own schema demands (VTEX's mapper registration
+`properties`, an object requiring `allowsRemap` that it declares only under
+`items`, passes `{"allowsRemap": "allowsRemap"}`: a name declared nowhere is
+valued by itself, which nothing constrains); a property no object satisfies
+keeps the placeholder, recorded unsatisfiable in the invalid-example
+inventory. A deprecated field and a form's
 file part are never added. `BodyDemands` in `src/example_values.rs` reads the
 schema; the rule of the same id in `src/departures.rs` recognises only a call
 whose every added argument is a property of a source body that demands one.
@@ -51,7 +57,9 @@ whose every added argument is a property of a source body that demands one.
 `crates/crozier-e2e/tests/e2e/gap_ledger_examples.rs` drives each shape
 beside a control body with a required property, whose call is unchanged;
 `a_free_form_body_whose_alternatives_require_properties_passes_one` drives
-the free-form placeholder beside a free-form body demanding nothing.
+the free-form placeholder beside a free-form body demanding nothing, and
+`a_free_form_property_whose_schema_requires_names_passes_them` the free-form
+property beside a free-form sibling demanding nothing.
 
 ## Objects nested in a body
 

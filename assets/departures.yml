@@ -1789,7 +1789,9 @@
     (free5gc's `GlobalRanNodeId` passing all three ids its `oneOf` chooses
     between); or Fern's free-form `request={"key": "value"}` placeholder for a
     body it types free-form (get-a-room's closed message body whose `anyOf`
-    requires `text` or `attachment_ids`).
+    requires `text` or `attachment_ids`), or for a body property it types
+    free-form (VTEX's mapper registration `properties`, which requires
+    `allowsRemap` and declares it only under `items`).
   crozier: >-
     The same call also passing the fields the schema demands: the first
     alternative's required fields where the call meets none, then the first
@@ -1800,8 +1802,9 @@
     satisfied one's, without each field only a later one requires and the
     import of a type only that field constructed; and for a free-form body, an
     object of the body's required properties and its first alternative's, each
-    valued by its own valid example or its shape. Every other argument and
-    line is retained.
+    valued by its own valid example or its shape, and for a free-form body
+    property the same, a required name it declares nowhere valued by itself.
+    Every other argument and line is retained.
   reason: >-
     An example the API rejects is a defect under the defect rule: Fern's call
     sends `{}` to a body that must hold a property, or no body at all where

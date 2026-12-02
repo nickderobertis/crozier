@@ -201,6 +201,18 @@ pub(super) fn locate(files: &[GeneratedFile]) -> Vec<ExampleValue> {
                                 })
                             })?
                         })
+                        .or_else(|| {
+                            // So is an object, by its `Name(` or `{`.
+                            let head = object_head(&pending.value.crozier)?;
+                            let opened = format!("{own}{head}");
+                            wanted[from..].iter().position(|line| {
+                                if own.is_empty() {
+                                    *line == head
+                                } else {
+                                    line.ends_with(head) && holds_at_boundary(line, &opened)
+                                }
+                            })
+                        })
                         .map(|found| from + found)
                     else {
                         continue;
@@ -221,6 +233,21 @@ pub(super) fn locate(files: &[GeneratedFile]) -> Vec<ExampleValue> {
     });
     out.dedup_by(|a, b| a.render() == b.render());
     out
+}
+
+/// The opening an object value is spread from: a construction's `Name(`,
+/// or a dict's `{`.
+fn object_head(value: &str) -> Option<&str> {
+    if value.starts_with('{') {
+        return Some("{");
+    }
+    let open = value.find('(')?;
+    (open > 0
+        && value.ends_with(')')
+        && value[..open]
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.'))
+    .then(|| &value[..=open])
 }
 
 /// Where a list example's items came from, which decides whether it may be
@@ -259,6 +286,8 @@ struct Documented<'e> {
     type_ref: &'e TypeRef,
     constraints: Option<&'e ValueConstraints>,
     names: Vec<String>,
+    /// Whether the argument is a property of an inline or form body.
+    body: bool,
 }
 
 /// The parameter or field each keyword argument of `ep`'s example documents.
@@ -271,6 +300,7 @@ fn documented(ep: &Endpoint) -> Vec<(String, Documented<'_>)> {
                 type_ref: &pp.type_ref,
                 constraints: pp.constraints.as_deref(),
                 names: vec![pp.wire_name.clone()],
+                body: false,
             },
         ));
     }
@@ -281,6 +311,7 @@ fn documented(ep: &Endpoint) -> Vec<(String, Documented<'_>)> {
                 type_ref: &qp.type_ref,
                 constraints: qp.constraints.as_deref(),
                 names: vec![qp.wire_name.clone()],
+                body: false,
             },
         ));
     }
@@ -300,6 +331,7 @@ fn documented(ep: &Endpoint) -> Vec<(String, Documented<'_>)> {
                 type_ref: &hp.type_ref,
                 constraints: hp.constraints.as_deref(),
                 names: vec![hp.wire_name.clone(), camel],
+                body: false,
             },
         ));
     }
@@ -310,6 +342,7 @@ fn documented(ep: &Endpoint) -> Vec<(String, Documented<'_>)> {
                 type_ref: &single.type_ref,
                 constraints: single.constraints.as_deref(),
                 names: vec!["request".to_string()],
+                body: false,
             },
         )),
         Some(RequestBody::Inline(fields)) => {
@@ -324,6 +357,7 @@ fn documented(ep: &Endpoint) -> Vec<(String, Documented<'_>)> {
                             type_ref: &f.type_ref,
                             constraints: f.constraints.as_deref(),
                             names: vec![f.wire_name.clone()],
+                            body: true,
                         },
                     ));
                 }
@@ -337,6 +371,7 @@ fn documented(ep: &Endpoint) -> Vec<(String, Documented<'_>)> {
                         type_ref: &f.type_ref,
                         constraints: f.constraints.as_deref(),
                         names: vec![f.wire_name.clone()],
+                        body: true,
                     },
                 ));
             }
@@ -359,6 +394,9 @@ fn merged(sets: &[&ValueConstraints]) -> ValueConstraints {
         out.unique_items |= set.unique_items;
         out.excluded.extend(set.excluded.iter().cloned());
         out.alternatives.extend(set.alternatives.iter().cloned());
+        out.required.extend(set.required.iter().cloned());
+        out.closed_parts.extend(set.closed_parts.iter().cloned());
+        out.declared.extend(set.declared.iter().cloned());
         if out.seed.is_none() {
             out.seed.clone_from(&set.seed);
         }
@@ -382,6 +420,7 @@ impl ExampleCtx<'_> {
     ) -> Vec<Pending> {
         let documented = documented(ep);
         let mut pending = Vec::new();
+        let mut body_recorded = false;
         for (keyword, value) in args.iter_mut() {
             let Some(keyword) = keyword.clone() else {
                 continue;
@@ -389,6 +428,27 @@ impl ExampleCtx<'_> {
             let Some((_, doc)) = documented.iter().find(|(name, _)| *name == keyword) else {
                 continue;
             };
+            // A body no object satisfies keeps each of Fern's values: the
+            // specification's contradiction is recorded once, at the call's
+            // first body argument, and never contrived around.
+            if let (true, Some(rejection)) = (doc.body, ep.body_rejection.as_ref()) {
+                if std::mem::replace(&mut body_recorded, true) {
+                    continue;
+                }
+                let fern = value.flat();
+                pending.push(Pending {
+                    needles: vec![format!("{keyword}=")],
+                    value: Finding {
+                        argument: format!("request.{keyword}"),
+                        crozier: fern.clone(),
+                        fern,
+                        constraint: rejection.clone(),
+                        mechanism: None,
+                        disposition: Disposition::UnsatisfiableSchema,
+                    },
+                });
+                continue;
+            }
             let own: Vec<&ValueConstraints> = doc.constraints.into_iter().collect();
             self.repair_value(
                 value,
@@ -472,6 +532,41 @@ impl ExampleCtx<'_> {
                         pending,
                     );
                 }
+                return;
+            }
+        }
+        // An object no value of which the schema accepts — a closed `allOf`
+        // part missing a required name, or a `oneOf` several of whose open
+        // objects accept the value — keeps Fern's construction: recorded as
+        // the specification's contradiction, it is never contrived around.
+        if !sets.is_empty() {
+            let keys = match &*example {
+                Example::Call(_, call_args) => Some(
+                    call_args
+                        .iter()
+                        .filter_map(|(keyword, _)| keyword.clone())
+                        .collect::<Vec<_>>(),
+                ),
+                Example::Dict(pairs) | Example::DocDict(pairs) | Example::ReferenceDict(pairs)
+                    if !matches!(resolved, TypeRef::Dict(..)) =>
+                {
+                    Some(pairs.iter().map(|(key, _)| key.clone()).collect())
+                }
+                _ => None,
+            };
+            if let Some(keyword) = keys.and_then(|_| merged(&sets).object_rejection()) {
+                let fern = example.flat();
+                pending.push(Pending {
+                    needles: needles.to_vec(),
+                    value: Finding {
+                        argument: path.to_string(),
+                        crozier: fern.clone(),
+                        fern,
+                        constraint: keyword,
+                        mechanism: None,
+                        disposition: Disposition::UnsatisfiableSchema,
+                    },
+                });
                 return;
             }
         }

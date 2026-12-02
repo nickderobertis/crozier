@@ -678,6 +678,16 @@ impl Context {
                     {
                         out.extend(object.keys().cloned());
                     }
+                    // So is a free-form property's, by its own keys.
+                    if !form {
+                        for (_, object) in
+                            crate::ir::field_demanded_objects_of(schema, &source.components.schemas)
+                        {
+                            if let serde_json::Value::Object(object) = object {
+                                out.extend(object.keys().cloned());
+                            }
+                        }
+                    }
                     if demands.is_empty() {
                         continue;
                     }

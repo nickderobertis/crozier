@@ -15951,23 +15951,15 @@ tests/fixtures/registered-literals-atacan-assemblyai-10ca68af/expected	src/fern/
 tests/fixtures/registered-literals-atacan-assemblyai-10ca68af/expected	src/fern/transcripts/types/transcript_language_code.py	7	recursive-alias-named-type
 tests/fixtures/registered-literals-atacan-assemblyai-10ca68af/expected-literals	.fern/metadata.json	5	fern-metadata-generator-config
 tests/fixtures/registered-literals-atacan-assemblyai-10ca68af/expected-literals	README.md	115	readme-environment-constructor-arguments
-tests/fixtures/registered-literals-atacan-assemblyai-b306bf44/expected	README.md	49	schema-rejected-name-example
 tests/fixtures/registered-literals-atacan-assemblyai-b306bf44/expected	README.md	62	readme-environment-constructor-arguments
-tests/fixtures/registered-literals-atacan-assemblyai-b306bf44/expected	README.md	87	schema-rejected-name-example
-tests/fixtures/registered-literals-atacan-assemblyai-b306bf44/expected	reference.md	225	schema-rejected-name-example
 tests/fixtures/registered-literals-atacan-assemblyai-b306bf44/expected	src/fern/core/client_wrapper.py	36	sdk-identity-header-prefix
 tests/fixtures/registered-literals-atacan-assemblyai-b306bf44/expected	src/fern/core/client_wrapper.py	37	sdk-identity-header-prefix
 tests/fixtures/registered-literals-atacan-assemblyai-b306bf44/expected	src/fern/core/client_wrapper.py	38	sdk-identity-header-prefix
 tests/fixtures/registered-literals-atacan-assemblyai-b306bf44/expected	src/fern/core/client_wrapper.py	39	sdk-identity-header-prefix
 tests/fixtures/registered-literals-atacan-assemblyai-b306bf44/expected	src/fern/core/client_wrapper.py	40	sdk-identity-header-prefix
 tests/fixtures/registered-literals-atacan-assemblyai-b306bf44/expected	src/fern/core/pydantic_utilities.py	294	discriminated-union-v1-wire-keys
-tests/fixtures/registered-literals-atacan-assemblyai-b306bf44/expected	src/fern/transcripts/client.py	336	schema-rejected-name-example
-tests/fixtures/registered-literals-atacan-assemblyai-b306bf44/expected	src/fern/transcripts/client.py	963	schema-rejected-name-example
 tests/fixtures/registered-literals-atacan-assemblyai-b306bf44/expected	src/fern/transcripts/types/transcript_language_code.py	7	recursive-alias-named-type
 tests/fixtures/registered-literals-atacan-assemblyai-b306bf44/expected-literals	.fern/metadata.json	5	fern-metadata-generator-config
-tests/fixtures/registered-literals-atacan-assemblyai-b306bf44/expected-literals	reference.md	225	schema-rejected-name-example
-tests/fixtures/registered-literals-atacan-assemblyai-b306bf44/expected-literals	src/fern/transcripts/client.py	336	schema-rejected-name-example
-tests/fixtures/registered-literals-atacan-assemblyai-b306bf44/expected-literals	src/fern/transcripts/client.py	961	schema-rejected-name-example
 tests/fixtures/registered-literals-azure-samples-digitization-4f917fb1/expected	reference.md	64	reference-anchor-follows-corrected-client
 tests/fixtures/registered-literals-azure-samples-digitization-4f917fb1/expected	reference.md	158	reference-anchor-follows-corrected-client
 tests/fixtures/registered-literals-azure-samples-digitization-4f917fb1/expected	reference.md	257	reference-anchor-follows-corrected-client
@@ -22330,6 +22322,7 @@ tests/fixtures/volview-backend-contract/expected	src/fern/core/client_wrapper.py
 tests/fixtures/volview-backend-contract/expected	src/fern/core/client_wrapper.py	38	sdk-identity-header-prefix
 tests/fixtures/volview-backend-contract/expected	src/fern/core/pydantic_utilities.py	294	discriminated-union-v1-wire-keys
 tests/fixtures/vtex-marketplace-protocol/expected	README.md	59	readme-environment-constructor-arguments
+tests/fixtures/vtex-marketplace-protocol/expected	reference.md	297	unsatisfied-body-example-arguments
 tests/fixtures/vtex-marketplace-protocol/expected	src/fern/client.py	67	non-string-client-header-example
 tests/fixtures/vtex-marketplace-protocol/expected	src/fern/client.py	197	non-string-client-header-example
 tests/fixtures/vtex-marketplace-protocol/expected	src/fern/core/client_wrapper.py	40	sdk-identity-header-prefix
@@ -22341,6 +22334,7 @@ tests/fixtures/vtex-marketplace-protocol/expected	src/fern/core/pydantic_utiliti
 tests/fixtures/vtex-marketplace-protocol/expected	src/fern/external_marketplace/client.py	119	non-string-client-header-example
 tests/fixtures/vtex-marketplace-protocol/expected	src/fern/external_marketplace/client.py	185	non-string-client-header-example
 tests/fixtures/vtex-marketplace-protocol/expected	src/fern/external_marketplace/client.py	253	non-string-client-header-example
+tests/fixtures/vtex-marketplace-protocol/expected	src/fern/external_marketplace/client.py	257	unsatisfied-body-example-arguments
 tests/fixtures/vtex-marketplace-protocol/expected	src/fern/external_marketplace/client.py	388	non-string-client-header-example
 tests/fixtures/vtex-marketplace-protocol/expected	src/fern/external_marketplace/client.py	557	non-string-client-header-example
 tests/fixtures/vtex-marketplace-protocol/expected	src/fern/external_marketplace/client.py	670	non-string-client-header-example
@@ -22348,6 +22342,7 @@ tests/fixtures/vtex-marketplace-protocol/expected	src/fern/external_marketplace/
 tests/fixtures/vtex-marketplace-protocol/expected	src/fern/external_marketplace/client.py	877	non-string-client-header-example
 tests/fixtures/vtex-marketplace-protocol/expected	src/fern/external_marketplace/client.py	951	non-string-client-header-example
 tests/fixtures/vtex-marketplace-protocol/expected	src/fern/external_marketplace/client.py	1027	non-string-client-header-example
+tests/fixtures/vtex-marketplace-protocol/expected	src/fern/external_marketplace/client.py	1034	unsatisfied-body-example-arguments
 tests/fixtures/vtex-marketplace-protocol/expected	src/fern/external_marketplace/client.py	1170	non-string-client-header-example
 tests/fixtures/vtex-marketplace-protocol/expected	src/fern/external_marketplace/client.py	1347	non-string-client-header-example
 tests/fixtures/vtex-marketplace-protocol/expected	src/fern/external_marketplace/client.py	1468	non-string-client-header-example

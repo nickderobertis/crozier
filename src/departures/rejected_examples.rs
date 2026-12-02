@@ -708,8 +708,39 @@ impl Index {
 impl Index {
     /// See [`super::Context::admits_nothing`].
     pub(super) fn admits_nothing(&self, argument: &str, value: &str) -> bool {
+        // A body property, where the body's schema rejects every object.
+        if argument.starts_with("request.")
+            && self
+                .by_argument
+                .get(&Argument::Named("request".to_owned()))
+                .is_some_and(|nodes| {
+                    nodes
+                        .iter()
+                        .any(|node| node.constraints.object_rejection().is_some())
+                })
+        {
+            return true;
+        }
         let leaf = argument.rsplit('.').next().unwrap_or(argument);
         let leaf = leaf.split('[').next().unwrap_or(leaf);
+        // An object is proved again from the source: a schema documented as
+        // the argument, or as its items, rejects every object
+        // ([`ValueConstraints::object_rejection`]).
+        if crate::example_values::object_keys(value).is_some() {
+            return self
+                .by_argument
+                .get(&Argument::Named(leaf.to_owned()))
+                .is_some_and(|nodes| {
+                    nodes.iter().any(|node| {
+                        node.constraints.object_rejection().is_some()
+                            || node
+                                .constraints
+                                .items
+                                .as_deref()
+                                .is_some_and(|items| items.object_rejection().is_some())
+                    })
+                });
+        }
         let kind = python_value(value).unwrap_or_else(|| Value::String(value.to_owned()));
         self.by_argument
             .get(&Argument::Named(leaf.to_owned()))
