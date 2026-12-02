@@ -353,6 +353,9 @@ pub(super) fn declared_example_regions(pair: &Pair<'_>) -> Result<Option<super::
     if let Some(region) = kept_free_form_object_example(pair) {
         return Ok(Some(region));
     }
+    if let Some(region) = bracket_array_block(pair, false) {
+        return Ok(Some(region));
+    }
     if let Some(region) = declared_body_over_fallback(pair)? {
         return Ok(Some(region));
     }
@@ -479,6 +482,153 @@ fn replaced_call_imports(pair: &Pair<'_>) -> Option<super::Region> {
         }
     }
     None
+}
+
+/// Each body property whose wire name ends in `[]` and whose request body
+/// example (or first named example) gives it an array of strings: the wire
+/// name and those strings.
+fn bracket_body_examples(source: &OpenApi) -> Vec<(String, Vec<String>)> {
+    let mut out = Vec::new();
+    for (operation, _) in source_operations(source) {
+        // A body `$ref` the loader has not resolved names its component.
+        let body = operation.request_body.as_ref().map(|body| {
+            body.reference
+                .as_deref()
+                .and_then(|reference| reference.strip_prefix("#/components/requestBodies/"))
+                .and_then(|name| source.components.request_bodies.get(name))
+                .unwrap_or(body)
+        });
+        for media in body.iter().flat_map(|body| body.content.values()) {
+            let example = media.example.as_ref().or_else(|| {
+                media
+                    .examples
+                    .values()
+                    .next()
+                    .and_then(|example| example.value.as_ref())
+            });
+            let Some(Value::Object(fields)) = example else {
+                continue;
+            };
+            for (wire, value) in fields {
+                let Some(items) = value.as_array().filter(|_| wire.ends_with("[]")) else {
+                    continue;
+                };
+                let strings: Option<Vec<String>> = items
+                    .iter()
+                    .map(|item| item.as_str().map(str::to_string))
+                    .collect();
+                if let Some(strings) = strings.filter(|strings| !strings.is_empty()) {
+                    out.push((wire.clone(), strings));
+                }
+            }
+        }
+    }
+    out
+}
+
+/// Each keyword argument whose value opens a list, `<kw>=[`, through the line
+/// closing it: its keyword and range.
+fn list_argument_blocks<'l>(lines: &[&'l str]) -> Vec<(&'l str, std::ops::Range<usize>)> {
+    let mut out = Vec::new();
+    let mut index = 0;
+    while index < lines.len() {
+        let Some((keyword, value)) = lines[index].trim_start().split_once('=') else {
+            index += 1;
+            continue;
+        };
+        if !(super::python_identifier(keyword) && value.starts_with('[')) {
+            index += 1;
+            continue;
+        }
+        let mut depth = 0i32;
+        let mut end = index;
+        loop {
+            depth += bracket_depth(lines[end]);
+            if depth <= 0 || end + 1 >= lines.len() {
+                break;
+            }
+            end += 1;
+        }
+        out.push((keyword, index..end + 1));
+        index = end + 1;
+    }
+    out
+}
+
+/// A `[]`-named body property's worked argument: Fern passes its placeholder,
+/// the list of its own wire name (`files=["files[]"]`, in reference.md under
+/// the undeclared `files_array=`), where crozier passes the array the body
+/// example declares under the method's keyword (Uploadcare's
+/// `create_files_group`). `renamed` selects the calls whose Fern keyword is
+/// the `_array` spelling (`bracket-query-parameter-call-keyword`) or the
+/// method's own (`declared-example-over-placeholder`).
+fn bracket_array_block(pair: &Pair<'_>, renamed: bool) -> Option<super::Region> {
+    if !example_file(pair.rel) {
+        return None;
+    }
+    let source = pair.context.source_document.as_ref()?;
+    let declared = bracket_body_examples(source);
+    if declared.is_empty() {
+        return None;
+    }
+    let fern = list_argument_blocks(pair.fern);
+    let crozier = list_argument_blocks(pair.crozier);
+    // Which differing run of the alignment each line falls in.
+    let ops = crate::parity::align_lines(pair.fern, pair.crozier);
+    let (mut fern_run, mut crozier_run) =
+        (vec![None; pair.fern.len()], vec![None; pair.crozier.len()]);
+    let mut run = 0;
+    let mut in_run = false;
+    for op in &ops {
+        match *op {
+            crate::parity::Op::Equal(..) => in_run = false,
+            crate::parity::Op::Delete(i) => {
+                run += usize::from(!in_run);
+                in_run = true;
+                fern_run[i] = Some(run);
+            }
+            crate::parity::Op::Insert(j) => {
+                run += usize::from(!in_run);
+                in_run = true;
+                crozier_run[j] = Some(run);
+            }
+        }
+    }
+    let indent = |line: &str| line.len() - line.trim_start().len();
+    for (wire, strings) in &declared {
+        let name = crate::naming::field_name(wire.trim_end_matches("[]"));
+        let fern_keyword = if renamed {
+            format!("{name}_array")
+        } else {
+            name.clone()
+        };
+        let placeholder = (vec![wire.clone()], Vec::new());
+        let declared_items = (strings.clone(), Vec::new());
+        for (_, fern_block) in fern.iter().filter(|(keyword, block)| {
+            *keyword == fern_keyword
+                && fern_run[block.start].is_some()
+                && literal_tokens(&pair.fern[block.clone()].join("\n")) == placeholder
+        }) {
+            let found = crozier.iter().find(|(keyword, block)| {
+                *keyword == name
+                    && crozier_run[block.start] == fern_run[fern_block.start]
+                    && indent(pair.crozier[block.start]) == indent(pair.fern[fern_block.start])
+                    && literal_tokens(&pair.crozier[block.clone()].join("\n")) == declared_items
+            });
+            if let Some((_, crozier_block)) = found {
+                return Some(super::Region {
+                    fern: fern_block.clone(),
+                    crozier: crozier_block.clone(),
+                });
+            }
+        }
+    }
+    None
+}
+
+/// [`bracket_array_block`] where Fern's keyword is the `_array` spelling.
+pub(super) fn bracket_array_renamed(pair: &Pair<'_>) -> Result<Option<super::Region>, String> {
+    Ok(bracket_array_block(pair, true))
 }
 
 /// Every value an operation declares as an example: each request media type's
@@ -2412,6 +2562,80 @@ mod tests {
             "```",
         ];
         assert_eq!(call_region(&fern, &crozier), None);
+    }
+
+    fn files_group_document() -> Context {
+        context(
+            serde_json::json!({"openapi": "3.0.0", "info": {"title": "t", "version": "1"},
+                "paths": {"/group/": {"post": {"operationId": "createFilesGroup",
+                    "requestBody": {"$ref": "#/components/requestBodies/createFilesGroupRequestBody"},
+                    "responses": {"200": {"description": "ok"}}}}},
+                "components": {"requestBodies": {"createFilesGroupRequestBody": {"required": true,
+                    "content": {"multipart/form-data": {
+                        "schema": {"type": "object", "required": ["files[]"], "properties": {
+                            "files[]": {"type": "array", "items": {"type": "string"}}}},
+                        "example": {"files[]": ["d6d34fa9", "b1026315/-/resize/x800/"]}}}}}}
+            }),
+        )
+    }
+
+    #[test]
+    fn a_bracket_body_array_s_declared_items_are_kept_under_the_method_s_keyword() {
+        let context = files_group_document();
+        let region = |rel: &str, fern: &[&str], crozier: &[&str], renamed: bool| {
+            bracket_array_block(
+                &Pair {
+                    rel,
+                    fern,
+                    crozier,
+                    context: &context,
+                },
+                renamed,
+            )
+        };
+        let crozier = [
+            "client.groups.create_files_group(",
+            "    files=[",
+            "        \"d6d34fa9\",",
+            "        \"b1026315/-/resize/x800/\"",
+            "    ],",
+            ")",
+        ];
+        let reference = [
+            "client.groups.create_files_group(",
+            "    files_array=[",
+            "        \"files[]\"",
+            "    ],",
+            ")",
+        ];
+        let expected = Some(super::super::Region {
+            fern: 1..4,
+            crozier: 1..5,
+        });
+        assert_eq!(region("reference.md", &reference, &crozier, true), expected);
+        assert_eq!(region("reference.md", &reference, &crozier, false), None);
+        let docstring = [
+            "client.groups.create_files_group(",
+            "    files=[\"files[]\"],",
+            ")",
+        ];
+        assert_eq!(
+            region("src/fern/groups/client.py", &docstring, &crozier, false),
+            Some(super::super::Region {
+                fern: 1..2,
+                crozier: 1..5
+            })
+        );
+        // Any other item on crozier's side is no declared array.
+        let other = [
+            "client.groups.create_files_group(",
+            "    files=[\"d6d34fa9\"],",
+            ")",
+        ];
+        assert_eq!(
+            region("src/fern/groups/client.py", &docstring, &other, false),
+            None
+        );
     }
 
     #[test]

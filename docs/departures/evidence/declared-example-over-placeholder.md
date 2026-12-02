@@ -241,3 +241,13 @@ longer uses and Fern's uses. It applies only where Fern's snippet is the
 fallback: its worked calls pass placeholders alone, and at least one string.
 A pure reordering, and an import pair another rule's line recogniser
 explains, are refused.
+
+## A multipart `[]` property's declared array
+
+Uploadcare's `create_files_group` docstrings (witness `2af57889ca35…`) pass
+`files=["files[]"]`, the wire name as a placeholder. crozier passes the body
+example's `files[]` array (two file UUIDs) under the same keyword.
+`bracket_array_block` claims the block pair. Fern's block holds exactly
+`["<wire>"]`, and crozier's holds exactly the declared strings, at the same
+indent and in the same differing run. reference.md's `files_array=` spelling
+of the same call is `bracket-query-parameter-call-keyword`'s.

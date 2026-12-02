@@ -2682,6 +2682,7 @@ pub fn rule(id: &str) -> Option<Rule> {
             ..none
         },
         "bracket-query-parameter-call-keyword" => Rule {
+            region: Some(declared_values::bracket_array_renamed),
             line: Some(bracket_query_parameter_call_keyword),
             ..none
         },

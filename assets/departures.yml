@@ -139,7 +139,9 @@
   kind: fern-defect
   trigger: >-
     A query parameter whose wire name ends in [], passed in a README or
-    reference.md worked call; or such a query parameter or a form-encoded or
+    reference.md worked call; such a multipart body property passed there
+    with the placeholder list of its own wire name where crozier passes the
+    body example's array; or such a query parameter or a form-encoded or
     multipart body property, listed in reference.md's parameter list.
   fern: >-
     The call passes the argument as <name>_array=, and the parameter list
@@ -413,7 +415,8 @@
     list item of an enum whose schema declares an example member, a free-form
     object property's (or a string or boolean map's) declared OpenAPI 3.1
     examples[0], a required nullable property's declared OpenAPI 3.1
-    examples[0] where it declares no example, the request body
+    examples[0] where it declares no example, a multipart body property
+    named with [] whose body example declares an array of strings, the request body
     example of an operation whose success body is not JSON, or the whole
     worked call of an operation whose declared body and parameter examples the
     certified pair's importer declines.

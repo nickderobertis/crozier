@@ -78,3 +78,19 @@ still fail. The unit tests
 `bracket_parameter_list_entries_admit_only_a_declared_query_parameter_or_form_property`
 hold those cases; the measurement's crozier-e2e journey compares the whole tree
 with this departure applied and fails an unexplained byte beside it.
+
+## A multipart `[]` property's placeholder list
+
+The cached witness `2af57889ca35…` (gap
+`example-value:2af57889ca35/files-group-bracket-array-example`) is Uploadcare's
+API. Its `createFilesGroupRequestBody` is multipart, with an array property
+`files[]` (no property example). The body example declares two file UUIDs:
+`files[]: [d6d34fa9-…, b1026315-…/-/resize/x800/]`. The pair's
+`reference.md` passes `files_array=["files[]"]`, which is both the undeclared
+`_array` keyword and its own wire name as a placeholder. crozier passes
+`files=[…]` with the declared items. `bracket_array_renamed`
+(`src/departures/declared_values.rs`) claims that block pair. Fern's block
+must be `<name>_array=` holding exactly `["<wire>"]`, and crozier's must be
+`<name>=` at the same indent, in the same differing run, holding exactly the
+declared strings. The docstring's same-keyword case is
+`declared-example-over-placeholder`'s.
