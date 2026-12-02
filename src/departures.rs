@@ -1357,11 +1357,20 @@ fn multipart_object_required_file_example(pair: &Pair<'_>) -> Result<Option<Regi
         return Ok(None);
     }
     if same_module {
-        return Ok(file_argument_run(pair.fern, pair.crozier)
-            .or_else(|| differing_window(pair.fern, pair.crozier)));
+        return Ok(differing_window(pair.fern, pair.crozier));
     }
-    // Beside another difference in the module (a renamed method), the worked
-    // calls alone must agree, and only the call's own lines are claimed.
+    // Beside a renamed method (a `def` line Fern writes and crozier does not),
+    // the worked calls alone must agree, and only the call's own lines are
+    // claimed. Any other difference is left to the rules that account for
+    // it, after which the module compares whole.
+    let renamed_method = pair.fern.iter().any(|line| {
+        let trimmed = line.trim_start();
+        (trimmed.starts_with("def ") || trimmed.starts_with("async def "))
+            && !pair.crozier.contains(line)
+    });
+    if !renamed_method {
+        return Ok(None);
+    }
     let calls = |lines: &[String]| -> Vec<String> {
         lines
             .iter()
@@ -12705,6 +12714,11 @@ mod tests {
                 "        )"
             ]
         );
+        // Beside any other difference, the call waits for the rules that
+        // account for it, and is then claimed with the module whole.
+        let other = crozier.replace("        pass\n", "        return None\n");
+        let fern = module("get_v2_dummy__tool", "client.upload()");
+        assert!(region_of(rule, "src/acme/client.py", &fern, &other, &context).is_none());
     }
 
     /// The rejected-example rules through the comparison engine: a client
