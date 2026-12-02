@@ -2429,7 +2429,7 @@ pub fn rule(id: &str) -> Option<Rule> {
         "declared-example-over-placeholder" => Rule {
             region: Some(declared_values::declared_example_regions),
             line: Some(declared_values::declared_example_over_placeholder),
-            added: Some(declared_values::kept_falsy_optional_line),
+            added: Some(declared_values::kept_added_line),
             added_at: Some(declared_values::kept_wrapped_list_line),
             ..none
         },

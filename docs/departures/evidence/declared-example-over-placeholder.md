@@ -176,3 +176,31 @@ It also refuses a map of any other value type. The cases are
 `a_multipart_part_s_examples_array_is_kept_only_where_it_declares_no_example`
 and `a_boolean_map_argument_keeps_its_declared_example_over_the_pair_s_placeholder`
 in `src/departures/declared_values.rs`.
+
+## A required nullable property's examples array
+
+The certified pair (Fern CLI 5.216.0 / fern-python-sdk 5.42.0) reads no value
+from an OpenAPI 3.1 `examples` array on a required property that admits null.
+Mistral's `ChatCompletionRequest.model` (`anyOf: [string, null]`, `examples:
+[mistral-small-latest]`) and `FIMCompletionRequest.model` (`examples:
+[codestral-2405]`) show this. The pair's `reference.md` passes `model=None`, and
+its `chat/client.py` and `fim/client.py` docstrings leave the argument out.
+crozier passes the declared string in every writer. That string is valid for
+the property's string member, and `model` is a keyword of both methods.
+
+A property that declares its own `example` is not covered, because the pair
+reads that value itself. An optional property is not covered either, and the
+rule never applies outside a docstring or `reference.md`. The case is
+`a_required_nullable_property_s_examples_array_is_kept_over_none_and_omission`
+in `src/departures/declared_values.rs`.
+
+## A union property's whole-number example in its docstring spelling
+
+Better Stack's `CreateAutomationTokenRequest.expiresInDays` is an `anyOf` of
+one-value number enums (`[30]`, `[90]`, `[180]`, `[365]`) exampled `90`. The
+certified pair passes its number placeholder `1.1`, which no alternative
+admits. crozier passes the declared `90`. The docstring writer spells a whole
+number for a `float` field with a fraction, so the value reads `90` in
+`reference.md` and `90.0` in the `tokens/client.py` docstrings. The rule
+accepts both spellings of the declared integer and no other number. The case is
+`a_union_property_s_whole_number_example_is_kept_in_its_docstring_float_spelling`.

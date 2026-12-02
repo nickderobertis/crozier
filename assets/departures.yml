@@ -292,13 +292,15 @@
     parameter whose schema is empty, a oneOf or anyOf property's own example, a
     list item of an enum whose schema declares an example member, a free-form
     object property's (or a string or boolean map's) declared OpenAPI 3.1
-    examples[0], or the request body
+    examples[0], a required nullable property's declared OpenAPI 3.1
+    examples[0] where it declares no example, or the request body
     example of an operation whose success body is not JSON.
   fern: >-
     Its own placeholder: the argument's wire name (label="label",
     survey_ref="X-Survey-Ref"), 1 for an integer, the enum's first member
     (AlertKind.ALL), or {"key": "value"} for a free-form object ({"key": True}
-    for a map of booleans).
+    for a map of booleans); for a required nullable property, None in
+    reference.md and no argument in the docstrings.
   crozier: >-
     The value the specification declares for the argument (label="",
     depth_metres=0, title="Lizard Point", AlertKind.BEACON_LIT), or for the
