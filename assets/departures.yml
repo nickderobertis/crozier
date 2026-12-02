@@ -1774,11 +1774,12 @@
     A JSON or form request body, or an object a body's worked value
     constructs, whose schema demands more of a call than its required
     properties — a `minProperties` its required properties do not meet, a
-    `oneOf` or `anyOf` each of whose alternatives requires properties, or a
-    required form body with no required field — or an object whose worked
-    value satisfies several alternatives of such a `oneOf`, in the worked calls
-    of `README.md`, `reference.md` and each client docstring. The comparison
-    has the parsed source document.
+    `oneOf` or `anyOf` each of whose alternatives requires properties, a
+    required form body with no required field, or a body Fern types free-form
+    that requires properties — or an object whose worked value satisfies
+    several alternatives of such a `oneOf`, in the worked calls of
+    `README.md`, `reference.md` and each client docstring. The comparison has
+    the parsed source document.
   fern: >-
     The call passing only the body's required fields, or the bare call where
     it has none (zoonk's `client.account.update_current_user()` for
@@ -1786,16 +1787,20 @@
     a required form of optional fields); a nested model constructed the same
     way (craftgo's `Contact()`), or with every field its declared example sets
     (free5gc's `GlobalRanNodeId` passing all three ids its `oneOf` chooses
-    between).
+    between); or Fern's free-form `request={"key": "value"}` placeholder for a
+    body it types free-form (get-a-room's closed message body whose `anyOf`
+    requires `text` or `attachment_ids`).
   crozier: >-
     The same call also passing the fields the schema demands: the first
     alternative's required fields where the call meets none, then the first
     other fields until `minProperties` is met, then the first field of a
     required form that would be empty, each written as the field's own worked
-    value, with the import of any type those values construct; and a model
-    whose fields satisfy several alternatives of a `oneOf` keeping the first
+    value, with the import of any type those values construct; a model whose
+    fields satisfy several alternatives of a `oneOf` keeping the first
     satisfied one's, without each field only a later one requires and the
-    import of a type only that field constructed. Every other argument and
+    import of a type only that field constructed; and for a free-form body, an
+    object of the body's required properties and its first alternative's, each
+    valued by its own valid example or its shape. Every other argument and
     line is retained.
   reason: >-
     An example the API rejects is a defect under the defect rule: Fern's call

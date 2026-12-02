@@ -670,10 +670,19 @@ impl Context {
                         form,
                         body.required == Some(true),
                     );
+                    // A free-form body's demanded object is keyed by the wire
+                    // names themselves, whatever union member or encoded
+                    // `$ref` it was built from.
+                    if let Some(serde_json::Value::Object(object)) =
+                        crate::ir::demanded_object(schema, &source.components.schemas)
+                    {
+                        out.extend(object.keys().cloned());
+                    }
                     if demands.is_empty() {
                         continue;
                     }
                     out.extend(names.iter().flat_map(|name| spellings(name)));
+                    out.extend(names.iter().cloned());
                 }
             }
             DemandedArguments {
@@ -5454,6 +5463,12 @@ fn unsatisfied_body_example_arguments(pair: &Pair<'_>) -> Result<Option<Region>,
             for block in &blocks {
                 if kept.peek().is_some_and(|fern| *fern == block) {
                     kept.next();
+                } else if kept
+                    .peek()
+                    .is_some_and(|fern| demanded_object_block(fern, block, indent, permitted))
+                {
+                    kept.next();
+                    added += 1;
                 } else if permitted.contains(block.0) {
                     added += 1;
                 } else {
@@ -5695,6 +5710,76 @@ fn import_names_changed(pair: &Pair<'_>, theirs: &[&str], ours: &[&str]) -> bool
     (!added.is_empty() || !removed.is_empty())
         && (added.is_empty() || demanded_names(pair, &added))
         && (removed.is_empty() || exclusive_names(pair, &removed))
+}
+
+/// Whether crozier's argument `block` passes, where Fern's `fern` passes its
+/// free-form `{"key": "value"}` placeholder, an object of properties a body's
+/// schema demands, on one line or wrapped: every top-level key one of
+/// `permitted` (Zulip's `request={"is_pinned": True}` for a navigation view's
+/// `anyOf` of required `is_pinned` or `name`).
+fn demanded_object_block(
+    fern: &(&str, Vec<&str>),
+    block: &(&str, Vec<&str>),
+    indent: &str,
+    permitted: &BTreeSet<String>,
+) -> bool {
+    let own = format!("{indent}    ");
+    // Fern's placeholder on one line, or wrapped as `reference.md` wraps it.
+    let placeholder: String = fern.1.iter().map(|line| line.trim()).collect();
+    if fern.0 != block.0
+        || !fern.1.first().is_some_and(|line| line.starts_with(&own))
+        || placeholder != format!("{}={{\"key\": \"value\"}},", fern.0)
+    {
+        return false;
+    }
+    let joined: String = block.1.iter().map(|line| line.trim()).collect();
+    let Some(object) = joined
+        .strip_prefix(&format!("{}=", block.0))
+        .and_then(|rest| rest.strip_suffix(','))
+    else {
+        return false;
+    };
+    top_level_keys(object)
+        .is_some_and(|keys| !keys.is_empty() && keys.iter().all(|key| permitted.contains(*key)))
+}
+
+/// The keys of a one-level Python dict literal `{"a": …, "b": …}`, read at its
+/// top level past nested brackets and strings; `None` where `text` is no such
+/// literal.
+fn top_level_keys(text: &str) -> Option<Vec<&str>> {
+    let inner = text.strip_prefix('{')?.strip_suffix('}')?;
+    let bytes = inner.as_bytes();
+    let mut keys = Vec::new();
+    let mut depth = 0usize;
+    let mut expecting_key = true;
+    let mut index = 0;
+    while index < bytes.len() {
+        match bytes[index] {
+            b'"' => {
+                let start = index + 1;
+                let mut end = start;
+                while end < bytes.len() && bytes[end] != b'"' {
+                    end += if bytes[end] == b'\\' { 2 } else { 1 };
+                }
+                if end >= bytes.len() {
+                    return None;
+                }
+                if depth == 0 && expecting_key {
+                    keys.push(&inner[start..end]);
+                    expecting_key = false;
+                }
+                index = end;
+            }
+            b'{' | b'[' | b'(' => depth += 1,
+            b'}' | b']' | b')' => depth = depth.checked_sub(1)?,
+            b',' if depth == 0 => expecting_key = true,
+            b' ' => {}
+            _ if depth == 0 && expecting_key => return None,
+            _ => {}
+        }
+        index += 1;
+    }
+    (depth == 0).then_some(keys)
 }
 
 /// `empty-object-query-example`: Fern's one-line `<keyword>=<Model>(),` for
@@ -11412,6 +11497,96 @@ mod tests {
             ..pair
         };
         assert_eq!(empty_object_query_example(&pair).unwrap(), None);
+    }
+
+    #[test]
+    fn a_demanded_object_may_stand_for_the_free_form_placeholder() {
+        let source: crate::openapi::OpenApi = serde_json::from_value(serde_json::json!({
+            "openapi": "3.0.3",
+            "info": {"title": "t", "version": "1"},
+            "paths": {"/m": {"post": {
+                "requestBody": {"required": true, "content": {"application/json": {"schema": {
+                    "type": "object", "additionalProperties": false,
+                    "properties": {"text": {"type": "string"}, "ids": {"type": "array"}},
+                    "anyOf": [{"required": ["text"]}, {"required": ["ids"]}]
+                }}}},
+                "responses": {}
+            }}}
+        }))
+        .expect("a source document");
+        let context = Context::default().with_source_document(source);
+        let fern = [
+            "x",
+            "client.rooms.send(",
+            "    room_id=\"r\",",
+            "    request={\"key\": \"value\"},",
+            ")",
+            "y",
+        ];
+        let one_line = [
+            "x",
+            "client.rooms.send(",
+            "    room_id=\"r\",",
+            "    request={\"text\": \"string\", \"ids\": [\"a, b\"]},",
+            ")",
+            "y",
+        ];
+        let pair = Pair {
+            rel: "src/fern/rooms/client.py",
+            fern: &fern,
+            crozier: &one_line,
+            context: &context,
+        };
+        assert_eq!(
+            unsatisfied_body_example_arguments(&pair).unwrap(),
+            Some(Region {
+                fern: 1..5,
+                crozier: 1..5,
+            })
+        );
+        let wrapped = [
+            "x",
+            "client.rooms.send(",
+            "    room_id=\"r\",",
+            "    request={",
+            "        \"text\": \"string\",",
+            "        \"ids\": [",
+            "            \"a\",",
+            "        ],",
+            "    },",
+            ")",
+            "y",
+        ];
+        let pair = Pair {
+            crozier: &wrapped,
+            ..pair
+        };
+        assert_eq!(
+            unsatisfied_body_example_arguments(&pair).unwrap(),
+            Some(Region {
+                fern: 1..5,
+                crozier: 1..10,
+            })
+        );
+        // A key the body does not declare is a real difference.
+        let undeclared = [
+            "x",
+            "client.rooms.send(",
+            "    room_id=\"r\",",
+            "    request={\"other\": 1},",
+            ")",
+            "y",
+        ];
+        let pair = Pair {
+            crozier: &undeclared,
+            ..pair
+        };
+        assert_eq!(unsatisfied_body_example_arguments(&pair).unwrap(), None);
+        assert_eq!(
+            top_level_keys("{\"a\": {\"b\": 1}, \"c\": [\"d\"]}"),
+            Some(vec!["a", "c"])
+        );
+        assert_eq!(top_level_keys("{1: 2}"), None);
     }
 
     #[test]

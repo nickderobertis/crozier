@@ -2273,6 +2273,11 @@ pub struct SingleBody {
     /// snippet passes `{}` where Fern writes its `{"key": "value"}`
     /// placeholder (the `closed-empty-object-example` departure).
     pub admits_only_empty_object: bool,
+    /// The object a worked call passes where Fern writes its free-form
+    /// `{"key": "value"}` placeholder for a body whose schema requires
+    /// properties ([`demanded_object`]; the
+    /// `unsatisfied-body-example-arguments` departure).
+    pub demanded_object: Option<serde_json::Value>,
 }
 
 /// A rendered body example, with the bare-schema context that changes rendering.
@@ -5362,6 +5367,7 @@ fn build_endpoint(
                 crate::example_values::ValueConstraints::of(schema, &doc.components.schemas);
             single.admits_only_empty_object =
                 admits_only_empty_object_in(schema, Some(&doc.components.schemas));
+            single.demanded_object = demanded_object(schema, &doc.components.schemas);
         }
     }
     let body_ok = matches!(http_method, "GET" | "HEAD")
@@ -6371,6 +6377,30 @@ fn fern_imports_no_endpoint_example(doc: &OpenApi, op: &Operation) -> bool {
         || request_example_fails(doc, op)
         || request_declares_unlisted_required(doc, op)
         || request_requires_unexampled_unknown(doc, op)
+        || path_parameter_unexampled_unknown(op)
+}
+
+/// Whether a path parameter is typeless (`schema: {}`) and declares no
+/// example: the importer's example for an unknown yields nothing, and a path
+/// parameter yielding nothing fails the endpoint's example, so Fern's IR
+/// fallback writes the call. Yeti's `entities.patch` (`entity_id: {}`) takes
+/// the fallback's first discriminated variant with its required fields, where
+/// `entities.new`, which has no such parameter, keeps the body's
+/// schema-level example; Deep Search's `update_project_knowledge_graph_metadata`
+/// (`bag_key: {title: Bag Key}`) documents its free-form body as the
+/// fallback's `{"string": {"key": "value"}}`, where
+/// `create_project_knowledge_graph` beside it passes `{"key": "value"}`.
+fn path_parameter_unexampled_unknown(op: &Operation) -> bool {
+    op.parameters.iter().any(|parameter| {
+        parameter.location == Some(ParameterLocation::Path)
+            && parameter.example.is_none()
+            && parameter.examples.is_empty()
+            && parameter.content.is_empty()
+            && parameter
+                .schema
+                .as_ref()
+                .is_some_and(|schema| is_unknown(schema) && schema_example(schema).is_none())
+    })
 }
 
 /// Whether a parameter's composition admits `null`: through a `type: null`
@@ -6898,6 +6928,149 @@ fn resolved_schema_example_literal(
 /// Whether a schema bounds its integers to a signed 64-bit range.
 fn declares_int64(schema: &Schema) -> bool {
     schema.format.as_deref() == Some("int64")
+}
+
+/// The object a body `schema` demands, built from its own declarations, for
+/// a worked call Fern writes with its free-form `{"key": "value"}`
+/// placeholder: every required property, then the required properties of the
+/// first `oneOf`/`anyOf` alternative whose names it all declares (Zulip's
+/// navigation-view edit takes `is_pinned` or `name`), each valued by its own
+/// example where its keywords accept it, else by the value its shape builds
+/// ([`crate::example_values::seed_of`]). A union of objects takes the first
+/// member that builds one (ai-riksarkivet's lineage `RunEvent`). A `$ref`
+/// is followed as a JSON pointer, percent-encoded or not, which Fern leaves
+/// unresolved when encoded (Milvus's `Role%26User`), and whatever the
+/// component's `x-fern-ignore`. `None` where it requires nothing, or a
+/// property's value cannot be built.
+pub(crate) fn demanded_object(
+    schema: &Schema,
+    schemas: &IndexMap<String, Schema>,
+) -> Option<serde_json::Value> {
+    demanded_object_at(schema, schemas, 0)
+}
+
+fn demanded_object_at(
+    schema: &Schema,
+    schemas: &IndexMap<String, Schema>,
+    depth: usize,
+) -> Option<serde_json::Value> {
+    if depth > 4 {
+        return None;
+    }
+    let mut resolved = schema;
+    for _ in 0..8 {
+        match resolved
+            .reference
+            .as_deref()
+            .or(resolved.unresolved_text.as_deref())
+        {
+            Some(reference) => resolved = resolve_pointer_component(schemas, reference)?,
+            None => match resolved.ignored_component.as_deref() {
+                Some(component) => resolved = component,
+                None => break,
+            },
+        }
+    }
+    if resolved.properties.is_empty() {
+        if resolved.all_of.is_some() {
+            return None;
+        }
+        // A `oneOf` member's object must not also hold every name another
+        // member requires, or it would match both.
+        let members = resolved.one_of.as_deref().or(resolved.any_of.as_deref())?;
+        let required_of = |member: &Schema| -> Vec<String> {
+            let mut member = member;
+            for _ in 0..8 {
+                match member.reference.as_deref() {
+                    Some(reference) => match resolve_pointer_component(schemas, reference) {
+                        Some(target) => member = target,
+                        None => break,
+                    },
+                    None => break,
+                }
+            }
+            member.required.iter().cloned().collect()
+        };
+        return members.iter().enumerate().find_map(|(index, member)| {
+            let object = demanded_object_at(member, schemas, depth + 1)?;
+            let keys = object.as_object()?;
+            let ambiguous = resolved.one_of.is_some()
+                && members.iter().enumerate().any(|(other, sibling)| {
+                    other != index && {
+                        let required = required_of(sibling);
+                        !required.is_empty() && required.iter().all(|name| keys.contains_key(name))
+                    }
+                });
+            (!ambiguous).then_some(object)
+        });
+    }
+    if resolved.all_of.is_some() {
+        return None;
+    }
+    let (demands, _) = crate::example_values::BodyDemands::of(resolved, schemas, false, true);
+    let mut names: Vec<&str> = resolved.required.iter().map(String::as_str).collect();
+    if let Some(arm) = demands.arms.iter().find(|arm| {
+        arm.iter()
+            .all(|name| resolved.properties.contains_key(name.as_str()))
+    }) {
+        for name in arm {
+            if !names.contains(&name.as_str()) {
+                names.push(name);
+            }
+        }
+    }
+    if names.is_empty() {
+        return None;
+    }
+    let mut object = serde_json::Map::new();
+    for name in names {
+        let property = resolved.properties.get(name)?;
+        let declared = typed_schema_example(property).cloned().filter(|value| {
+            crate::example_values::ValueConstraints::of(property, schemas).is_none_or(
+                |constraints| {
+                    constraints.verdict(value) == crate::example_values::Verdict::Accepted
+                },
+            )
+        });
+        let value = declared.or_else(|| crate::example_values::seed_of(property, schemas, 0))?;
+        object.insert(name.to_owned(), value);
+    }
+    Some(serde_json::Value::Object(object))
+}
+
+/// The component a `#/components/schemas/<name>` pointer names, its token
+/// percent-decoded and then JSON-pointer-unescaped (`~1` is `/`, `~0` is
+/// `~`): nextgen's `%7B%7BbaseUrl%7D%7D~1persons~1…Request` names
+/// `{{baseUrl}}/persons/…Request`, which the loader keys with `-` for `/`.
+fn resolve_pointer_component<'a>(
+    schemas: &'a IndexMap<String, Schema>,
+    reference: &str,
+) -> Option<&'a Schema> {
+    let token = reference.strip_prefix("#/components/schemas/")?;
+    if let Some(schema) = schemas.get(token) {
+        return Some(schema);
+    }
+    let bytes = token.as_bytes();
+    let mut decoded = Vec::with_capacity(bytes.len());
+    let mut index = 0;
+    while index < bytes.len() {
+        if bytes[index] == b'%' {
+            let hex = token.get(index + 1..index + 3)?;
+            decoded.push(u8::from_str_radix(hex, 16).ok()?);
+            index += 3;
+        } else {
+            decoded.push(bytes[index]);
+            index += 1;
+        }
+    }
+    let name = String::from_utf8(decoded)
+        .ok()?
+        .replace("~1", "/")
+        .replace("~0", "~");
+    // The loader keys a component named with a `/` by the name with `-`.
+    schemas
+        .get(&name)
+        .or_else(|| schemas.get(&name.replace('/', "-")))
 }
 
 /// Whether a schema rejects Fern's `{"key": "value"}` placeholder while
@@ -12358,6 +12531,7 @@ fn single_with_override(
         example: None,
         constraints: None,
         admits_only_empty_object: false,
+        demanded_object: None,
     })
 }
 

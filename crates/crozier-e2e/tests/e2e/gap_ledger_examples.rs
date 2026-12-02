@@ -216,9 +216,11 @@ fn a_body_schema_demanding_more_than_its_required_fields_gets_them_passed() {
         ["name=\"name\","],
         "{reference}"
     );
+    // Of `RunsCancel`'s alternatives, the one naming no generated type is
+    // taken, so the call reads the same under either enum setting.
     assert_eq!(
         call(&reference, "cancel_runs"),
-        ["status=RunsCancelStatus.PENDING,"],
+        ["thread_id=\"thread_id\",", "run_ids=[", "\"run_ids\"", "],"],
         "{reference}"
     );
     assert_eq!(
@@ -236,7 +238,7 @@ fn a_body_schema_demanding_more_than_its_required_fields_gets_them_passed() {
     let client = read(&out, "src/acme/berths/client.py");
     for (method, argument) in [
         ("update_me", "name"),
-        ("cancel_runs", "status"),
+        ("cancel_runs", "thread_id"),
         ("create_reminder", "note"),
     ] {
         let at = client
@@ -371,6 +373,161 @@ fn a_string_item_of_an_object_list_and_a_nullable_unknown_take_the_pair_s_values
             "scope_id=\"scope_id\",",
             "),",
             "expected=None,"
+        ],
+        "{reference}"
+    );
+}
+
+#[test]
+fn a_typeless_path_parameter_leaves_the_call_to_the_fallback_example() {
+    let body = raw_body("{$ref: '#/components/schemas/Item'}");
+    let paths = [
+        operation(
+            "/items/{item_id}",
+            "patchItem",
+            "      parameters:\n        - {name: item_id, in: path, required: true, schema: {}}\n",
+            &body,
+        ),
+        operation(
+            "/items/{item_id}/copy",
+            "copyItem",
+            "      parameters:\n        - {name: item_id, in: path, required: true, schema: {type: string}}\n",
+            &body,
+        ),
+    ]
+    .concat();
+    let spec = format!(
+        "{HEADER}paths:\n{paths}components:\n  schemas:\n    Item:\n      type: object\n      required: [name]\n      properties:\n        name: {{type: string, minLength: 1}}\n        tags: {{type: array, items: {{type: object}}}}\n      example: {{name: declared, tags: ['{{}}']}}\n"
+    );
+    let (_dir, out) = generate_ok(&spec);
+    let reference = read(&out, "reference.md");
+    // A typeless path parameter samples to nothing, so Fern's importer builds
+    // no example for the operation and its IR fallback writes the required
+    // fields alone, where the schema's example and its string `tags` item
+    // would otherwise stand; the typed sibling keeps the declared name.
+    assert_eq!(
+        call(&reference, "patch_item"),
+        ["item_id=\"item_id\",", "name=\"x\","],
+        "{reference}"
+    );
+    let copied = call(&reference, "copy_item");
+    assert!(
+        copied.contains(&"name=\"declared\",".to_string()),
+        "{reference}"
+    );
+}
+
+#[test]
+fn a_free_form_body_whose_alternatives_require_properties_passes_one() {
+    // get-a-room's room message: a closed object whose `anyOf` arms each
+    // require a property, which Fern types free-form and passes its
+    // `{"key": "value"}` placeholder, holding neither property and one the
+    // object forbids. crozier passes the first arm's property.
+    let paths = [
+        operation(
+            "/messages",
+            "sendMessage",
+            "",
+            &raw_body("{type: object, additionalProperties: false, properties: {text: {type: string, minLength: 1}, attachment_ids: {type: array, items: {type: string}}}, anyOf: [{required: [text]}, {required: [attachment_ids]}]}"),
+        ),
+        operation(
+            "/notes",
+            "postNote",
+            "",
+            &raw_body("{type: object, additionalProperties: true}"),
+        ),
+    ]
+    .concat();
+    let spec = format!("{HEADER}paths:\n{paths}");
+    let (_dir, out) = generate_ok(&spec);
+    let reference = read(&out, "reference.md");
+    assert_eq!(
+        call(&reference, "send_message"),
+        ["request={", "\"text\": \"string\"", "},"],
+        "{reference}"
+    );
+    // A free-form body demanding nothing keeps Fern's placeholder.
+    assert_eq!(
+        call(&reference, "post_note"),
+        ["request={", "\"key\": \"value\"", "},"],
+        "{reference}"
+    );
+    let client = read(&out, "src/acme/berths/client.py");
+    assert!(
+        client.contains("request={\"text\": \"string\"},"),
+        "{client}"
+    );
+}
+
+#[test]
+fn a_body_fern_leaves_untyped_still_passes_the_properties_its_schema_requires() {
+    // Fern types each of these bodies free-form and passes its
+    // `{"key": "value"}` placeholder, which lacks every required property:
+    // a percent-encoded `$ref` it leaves unresolved (Milvus's `Role%26User`,
+    // nextgen's `%7B%7BbaseUrl%7D%7D~1…Request`), a component the document
+    // ignores (FAI's `CreateCodeRecordRequest`), and a `oneOf` of objects
+    // (ai-riksarkivet's lineage event). crozier passes the properties of the
+    // component, or of the first member, each valued by its own example or
+    // its shape.
+    let paths = [
+        operation(
+            "/roles/grant",
+            "grantRole",
+            "",
+            &raw_body("{$ref: '#/components/schemas/Role%26User'}"),
+        ),
+        operation(
+            "/a/{id}/notes",
+            "postNote",
+            "      parameters:\n        - {name: id, in: path, required: true, schema: {type: string}}\n",
+            &raw_body("{$ref: '#/components/schemas/%7B%7BbaseUrl%7D%7D~1a~1%3Aid~1notesRequest'}"),
+        ),
+        operation(
+            "/code",
+            "createCode",
+            "",
+            &raw_body("{$ref: '#/components/schemas/CreateCode'}"),
+        ),
+        operation(
+            "/lineage",
+            "ingestEvent",
+            "",
+            &raw_body("{additionalProperties: true, oneOf: [{additionalProperties: true, required: [eventType, run], properties: {eventType: {type: string, enum: [START, COMPLETE]}, run: {type: object, required: [runId], properties: {runId: {type: string}}}}}, {additionalProperties: true, required: [dataset], properties: {dataset: {type: string}}}]}"),
+        ),
+    ]
+    .concat();
+    let spec = format!(
+        "{HEADER}paths:\n{paths}components:\n  schemas:\n    Role&User:\n      type: object\n      required: [roleName, userName]\n      properties: {{roleName: {{type: string, example: admin}}, userName: {{type: string}}}}\n    '{{{{baseUrl}}}}/a/:id/notesRequest':\n      type: object\n      required: [note]\n      properties: {{note: {{type: string}}}}\n    CreateCode:\n      type: object\n      x-fern-ignore: true\n      required: [document]\n      properties: {{document: {{type: string}}}}\n"
+    );
+    let (_dir, out) = generate_ok(&spec);
+    let reference = read(&out, "reference.md");
+    assert_eq!(
+        call(&reference, "grant_role"),
+        [
+            "request={",
+            "\"roleName\": \"admin\",",
+            "\"userName\": \"string\"",
+            "},"
+        ],
+        "{reference}"
+    );
+    assert_eq!(
+        call(&reference, "post_note"),
+        ["id=\"id\",", "request={", "\"note\": \"string\"", "},"],
+        "{reference}"
+    );
+    assert_eq!(
+        call(&reference, "create_code"),
+        ["request={", "\"document\": \"string\"", "},"],
+        "{reference}"
+    );
+    assert_eq!(
+        call(&reference, "ingest_event"),
+        [
+            "request={",
+            "\"eventType\": \"START\",",
+            "\"run\": {\"runId\": \"string\"}",
+            "},"
         ],
         "{reference}"
     );

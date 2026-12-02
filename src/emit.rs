@@ -12869,18 +12869,6 @@ fn build_example_inner(
     // A `format: binary` download under any other media keeps its examples.
     let declared_examples =
         !(ep.wildcard_binary_response || (ep.binary_response && !ep.binary_schema_response));
-    // A path parameter whose schema declares no type is one Fern's example
-    // generator cannot sample, and the endpoint is then exampled by its other
-    // writer: the parameter by its own name, and a free-form map body as one
-    // `"string"` entry of an unknown value. Measured on the one golden that
-    // declares such a parameter: Deep Search's `update_project_knowledge_graph_metadata`
-    // documents `bag_key="bag_key", request={"string": {"key": "value"}}`, while
-    // `create_project_knowledge_graph` posts the same `{type: object}` body beside
-    // a typed path parameter and documents `request={"key": "value"}`.
-    let untyped_path_parameter = ep
-        .path_params
-        .iter()
-        .any(|param| matches!(param.type_ref, TypeRef::Primitive(Prim::Any)));
     // The example call's keyword arguments, in signature order: path params,
     // required query/header params, then the request body (a single `request`, or
     // each required inlined field).
@@ -12951,7 +12939,8 @@ fn build_example_inner(
         ) {
             // Fern's path placeholder stays a string even for the unusual array
             // path parameters accepted by its OpenAPI importer, and for an
-            // untyped one (see `untyped_path_parameter` above).
+            // untyped one (whose endpoint Fern's IR fallback examples: see
+            // `path_parameter_unexampled_unknown` in `ir.rs`).
             Example::Atom(format!("{:?}", pp.wire_name))
         } else if path_object_decl(&pp.type_ref, ctx.types, ctx.tag_decls).is_some() {
             // An object-typed path parameter is documented two different ways
@@ -13242,6 +13231,24 @@ fn build_example_inner(
                         // Fern writes its free-form placeholder.
                         if s.admits_only_empty_object && is_key_value_placeholder(&placeholder) {
                             ctx.empty_object()
+                        } else if let Some(object) = s
+                            .demanded_object
+                            .clone()
+                            .filter(|_| is_key_value_placeholder(&placeholder))
+                        {
+                            // A free-form body whose schema requires properties
+                            // passes them where Fern's placeholder holds none
+                            // (`unsatisfied-body-example-arguments`), spelled as a
+                            // schema example is.
+                            match (documentation, example_from_json_as(object, !documentation)) {
+                                (true, Example::Dict(pairs)) => Example::ReferenceDict(
+                                    pairs
+                                        .into_iter()
+                                        .map(|(key, value)| (key, Example::Atom(value.flat())))
+                                        .collect(),
+                                ),
+                                (_, rendered) => rendered,
+                            }
                         } else {
                             placeholder
                         }
@@ -13273,21 +13280,6 @@ fn build_example_inner(
                         v = Example::Atom(bytes);
                     }
                 }
-            }
-            if untyped_path_parameter
-                && body_example.is_none()
-                && s.example.is_none()
-                && is_unknown_map(&s.type_ref)
-            {
-                let pairs = vec![(
-                    "string".to_string(),
-                    ctx.value(&TypeRef::Primitive(Prim::Any), Slot::Map),
-                )];
-                v = if reference {
-                    Example::ReferenceDict(pairs)
-                } else {
-                    Example::Dict(pairs)
-                };
             }
             // A binary download's array body is exampled with TWO synthesized
             // elements where every other endpoint's takes one. SFTPGo's
@@ -16845,6 +16837,7 @@ mod tests {
             example: None,
             constraints: None,
             admits_only_empty_object: false,
+            demanded_object: None,
         }));
         let mut lines = Vec::new();
         let mut imports = Imports::default();
@@ -16908,6 +16901,7 @@ mod tests {
             example: None,
             constraints: None,
             admits_only_empty_object: false,
+            demanded_object: None,
         }));
         let auth = Auth::None;
         let mut ctx = example_ctx(&[], &[], &auth);
@@ -17357,6 +17351,7 @@ mod tests {
             example: None,
             constraints: None,
             admits_only_empty_object: false,
+            demanded_object: None,
         }));
 
         let ir = ir_with(vec![first_get, put_with_body]);
@@ -17433,6 +17428,7 @@ mod tests {
             example: None,
             constraints: None,
             admits_only_empty_object: false,
+            demanded_object: None,
         }));
 
         let ir = ir_with(vec![no_arg_post, body]);
@@ -19703,6 +19699,7 @@ mod tests {
             example: Some(crate::ir::BodyExample::Literal("\"payload\"".to_string())),
             constraints: None,
             admits_only_empty_object: false,
+            demanded_object: None,
         }));
         ep.response_doc = Some("Created widget.".to_string());
 
