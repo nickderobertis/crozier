@@ -1158,7 +1158,7 @@ fn bracket_depth(line: &str) -> i32 {
 /// and exponent. Names, keywords and operators are skipped; it reads only what
 /// [`declared_body_over_fallback`] compares against a body's declared values,
 /// never Python beyond the literals crozier and Fern write there.
-fn literal_tokens(text: &str) -> (Vec<String>, Vec<f64>) {
+pub(super) fn literal_tokens(text: &str) -> (Vec<String>, Vec<f64>) {
     let mut strings = Vec::new();
     let mut numbers = Vec::new();
     let chars: Vec<char> = text.chars().collect();
