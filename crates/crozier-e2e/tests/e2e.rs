@@ -16169,18 +16169,20 @@ fn golden_differences_carving(
         file_filter.is_none_or(|filter| rel.contains(filter))
     });
     // A whole-tree comparison holds the inventory of rejected example values
-    // too, as the ledger.
+    // too, as the ledger, in the files it compares: a carved file's rows are
+    // never recorded, as in the corpus gate ([`assert_generated_tree_matches`]).
     if let (None, Some(spec)) = (file_filter, source) {
         let context = Context::from_trees(expected_root, out).with_source_document(load(spec)?);
+        let compared = |rel: &str| !carved.contains(&rel);
         match example_values_inventory::observed_rows(
             &ledger,
             &context,
             expected_root,
             out,
             &observed,
-            &|_| true,
+            &compared,
         ) {
-            Ok(rows) => failures.extend(example_values_inventory::check(&ledger, &rows, &|_| true)),
+            Ok(rows) => failures.extend(example_values_inventory::check(&ledger, &rows, &compared)),
             Err(found) => failures.extend(found),
         }
         failures.extend(documentation_audit::failures(out));
