@@ -4411,10 +4411,11 @@ fn build_endpoint(
                 // `topicId` (`0.0.00000001`, beside a binary body) are passed,
                 // where Zulip's `fragment` (`narrow/is/alerted`) takes its name
                 // (measured in docs/fern-measurements/handed-off/example-values/example-value-source/)
-                // — unless the request declares an example (see
-                // [`own_path_parameter_example`]).
+                // — unless the request declares an example, or a typeless
+                // sibling is why the operation is declined (see
+                // [`slashed_path_example_kept`]).
                 example: if fern_imports_no_endpoint_example(doc, op) {
-                    own_path_parameter_example(doc, p, request_declares_example(doc, op))
+                    own_path_parameter_example(doc, p, slashed_path_example_kept(doc, op))
                         .or_else(|| schema_level_parameter_example(p))
                         .or_else(|| referenced_date_parameter_example(doc, p))
                         // A string path parameter is not sized by its lengths
@@ -6678,6 +6679,17 @@ fn request_example_fails(doc: &OpenApi, op: &Operation) -> bool {
             .as_ref()
             .or(schema.any_of.as_ref())
             .is_some_and(|members| members.iter().all(is_unknown))
+}
+
+/// Whether a declined operation's path parameter keeps its own example even
+/// where it holds a `/`: the request declares an example (gatOS's
+/// `writeField`, below), or the operation is declined for a typeless sibling
+/// path parameter. Fern passes `harbour_slug="harbourSlug"` beside
+/// `berthRef: {}`, and the design review kept crozier's declared
+/// `cornwall/porthleven` there (`declared-example-over-placeholder`;
+/// docs/fern-measurements/handed-off/example-values.tsv).
+fn slashed_path_example_kept(doc: &OpenApi, op: &Operation) -> bool {
+    request_declares_example(doc, op) || path_parameter_unexampled_unknown(op)
 }
 
 /// Whether any of the operation's request media types declares an example
