@@ -74,3 +74,22 @@ that keyword as the parameter. Two examples follow.
 The case is
 `a_renamed_path_parameter_s_rejected_name_is_repaired_under_its_new_keyword` in
 `src/departures.rs`.
+
+## A repaired argument crozier writes elsewhere in the constructor
+
+In the cached witness `68028386d898…` (gap
+`example-value:68028386d898/pattern-rejected-amount-placeholder-in-reordered-call`),
+`PositiveAmount` (`type: string`, `pattern: ^\d+(\.\d+)?`) types the
+`amount` of `PublicBlockchainTransactionDestination`,
+`IbanTransferDestination` and `PeerAccountTransferDestination`. In
+`reference.md` the pair writes `amount="amount"` first in each constructor.
+crozier writes its repair, `amount="0"`, last in the constructor, in a keyword
+order that ruling g4 keeps as a residual of its own. The line rule never sees
+the two lines paired. `rejected_examples::moved_line_region` judges the same
+repair across the move, in two steps. First it puts Fern's line back in Fern's
+place, after the line paired with Fern's line above it. Then it drops
+crozier's repaired copy, which now stands in the same constructor beside an
+exact copy of Fern's line. Each step requires that both lines pass the same
+keyword at the same indent, within the constructor opened by a paired line,
+and that `holds` accepts the pair. A moved value the schema also rejects is
+refused.

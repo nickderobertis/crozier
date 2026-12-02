@@ -13865,6 +13865,42 @@ mod tests {
     }
 
     #[test]
+    fn a_rejected_name_crozier_moves_within_its_constructor_is_repaired_across_the_move() {
+        let source = serde_json::json!({
+            "openapi": "3.1.0", "info": {"title": "Api", "version": "1"},
+            "paths": {"/transfers": {"post": {"requestBody": {"content": {"application/json": {
+                "schema": {"$ref": "#/components/schemas/Destination"}}}}, "responses": {}}}},
+            "components": {"schemas": {"Destination": {"type": "object",
+                "required": ["amount", "address"], "properties": {
+                    "amount": {"type": "string", "pattern": "^\\d+(\\.\\d+)?$"},
+                    "address": {"type": "string"}}}}}
+        });
+        let docstring = |order: [&str; 2]| {
+            format!("        \"\"\"\n        Examples\n        --------\n        client.transfer(\n            destination=Destination(\n                {},\n                {},\n            ),\n        )\n        \"\"\"\n", order[0], order[1])
+        };
+        let compare = |amount: &str| {
+            let context = Context::default()
+                .with_source_document(serde_json::from_value(source.clone()).expect("a document"));
+            crate::parity::compare_file(
+                &context,
+                "src/fern/transfers/client.py",
+                &docstring(["address=\"address\"", amount]),
+                &docstring(["amount=\"amount\"", "address=\"address\""]),
+            )
+            .unwrap()
+        };
+        let held = compare("amount=\"0\"");
+        assert!(held.residual.is_none(), "{held:?}");
+        assert!(!held.departures.is_empty(), "{held:?}");
+        assert!(held
+            .departures
+            .iter()
+            .all(|found| found.id == "schema-rejected-name-example"));
+        // A moved value the pattern rejects too is no repair.
+        assert!(compare("amount=\"abc\"").residual.is_some());
+    }
+
+    #[test]
     fn each_rejected_example_rule_accounts_for_its_repair_and_nothing_else() {
         let cases = [
             (
