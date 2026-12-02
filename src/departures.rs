@@ -302,6 +302,23 @@ pub fn render_reference(entries: &[Departure]) -> String {
     out
 }
 
+/// The keyword arguments the source document's schemas let a worked example
+/// add to Fern's, or leave out of it
+/// ([`crate::example_values::BodyDemands`]), each in every Python spelling.
+#[derive(Debug, Default)]
+struct DemandedArguments {
+    /// The properties of every request body that demands something: a call
+    /// may add them.
+    body: BTreeSet<String>,
+    /// The properties of every object schema that demands something: a model
+    /// constructor may add them.
+    model: BTreeSet<String>,
+    /// The names a later alternative of an object schema's `oneOf` requires:
+    /// a model constructor satisfying the first may leave them out
+    /// ([`crate::example_values::BodyDemands::surplus`]).
+    exclusive: BTreeSet<String>,
+}
+
 /// What a rule may consult about the two trees a file pair belongs to: the
 /// top-level class names each tree's Python modules define, the base-path
 /// parameters crozier's routes read from the client, and the distribution name
@@ -314,7 +331,7 @@ pub struct Context {
     source_int64_examples: OnceLock<BTreeSet<i64>>,
     source_string_consts: OnceLock<BTreeSet<String>>,
     source_rejected_examples: OnceLock<rejected_examples::Index>,
-    source_demanded_arguments: OnceLock<BTreeSet<String>>,
+    source_demanded_arguments: OnceLock<DemandedArguments>,
     source_empty_object_queries: OnceLock<BTreeSet<String>>,
     rejected_example_repairs: std::sync::Mutex<BTreeMap<String, rejected_examples::Repairs>>,
     roots: Option<(std::path::PathBuf, std::path::PathBuf)>,
@@ -553,11 +570,79 @@ impl Context {
     /// each property of every request body in the source document that
     /// demands something. Empty without a source document.
     fn demanded_arguments(&self) -> &BTreeSet<String> {
+        &self.demanded().body
+    }
+
+    /// The source document's demanded arguments: see [`DemandedArguments`].
+    fn demanded(&self) -> &DemandedArguments {
         self.source_demanded_arguments.get_or_init(|| {
+            let spellings = |name: &str| {
+                [
+                    crate::naming::field_name(name),
+                    crate::naming::request_field_name(name),
+                    crate::naming::model_field_name(name),
+                ]
+            };
+            let mut exclusive = BTreeSet::new();
+            let mut model = BTreeSet::new();
             let mut out = BTreeSet::new();
             let Some(source) = self.source_document.as_ref() else {
-                return out;
+                return DemandedArguments::default();
             };
+            let schemas = &source.components.schemas;
+            fn walk(
+                schema: &crate::openapi::Schema,
+                visit: &mut dyn FnMut(&crate::openapi::Schema),
+            ) {
+                visit(schema);
+                for property in schema.properties.values() {
+                    walk(property, visit);
+                }
+                if let Some(items) = &schema.items {
+                    walk(items, visit);
+                }
+                if let Some(crate::openapi::AdditionalProperties::Schema(value)) =
+                    &schema.additional_properties
+                {
+                    walk(value, visit);
+                }
+                for members in [&schema.one_of, &schema.any_of, &schema.all_of] {
+                    for member in members.iter().flatten() {
+                        walk(member, visit);
+                    }
+                }
+            }
+            let mut visit = |node: &crate::openapi::Schema| {
+                let (demands, names) =
+                    crate::example_values::BodyDemands::of(node, schemas, false, false);
+                if demands.is_empty() {
+                    return;
+                }
+                model.extend(names.iter().flat_map(|name| spellings(name)));
+                if demands.exclusive {
+                    exclusive.extend(
+                        demands
+                            .arms
+                            .iter()
+                            .flatten()
+                            .flat_map(|name| spellings(name)),
+                    );
+                }
+            };
+            let body_schemas = source
+                .components
+                .request_bodies
+                .values()
+                .chain(source.paths.values().flat_map(|item| {
+                    item.operations()
+                        .into_iter()
+                        .filter_map(|(_, op)| op.request_body.as_ref())
+                }))
+                .flat_map(|body| body.content.values())
+                .filter_map(|media| media.schema.as_ref());
+            for root in schemas.values().chain(body_schemas) {
+                walk(root, &mut visit);
+            }
             let bodies =
                 source
                     .components
@@ -586,14 +671,14 @@ impl Context {
                     if demands.is_empty() {
                         continue;
                     }
-                    for name in names {
-                        out.insert(crate::naming::field_name(&name));
-                        out.insert(crate::naming::request_field_name(&name));
-                        out.insert(crate::naming::model_field_name(&name));
-                    }
+                    out.extend(names.iter().flat_map(|name| spellings(name)));
                 }
             }
-            out
+            DemandedArguments {
+                body: out,
+                model,
+                exclusive,
+            }
         })
     }
 
@@ -5296,6 +5381,11 @@ fn unsatisfied_body_example_arguments(pair: &Pair<'_>) -> Result<Option<Region>,
     if !DOCS_FILES.contains(&pair.rel) && !pair.rel.ends_with(".py") {
         return Ok(None);
     }
+    // The imports first, while crozier's lines still construct each type an
+    // added argument imports.
+    if let Some(region) = demanded_import_region(pair).or_else(|| demanded_model_arguments(pair)) {
+        return Ok(Some(region));
+    }
     let permitted = pair.context.demanded_arguments();
     if permitted.is_empty() {
         return Ok(None);
@@ -5363,6 +5453,231 @@ fn unsatisfied_body_example_arguments(pair: &Pair<'_>) -> Result<Option<Region>,
         }
     }
     Ok(None)
+}
+
+/// `unsatisfied-body-example-arguments` inside a worked value: a model
+/// constructor (`<keyword>=<Model>(` or a list's `<Model>(`) whose arguments
+/// are Fern's, by keyword and in order, plus fields its schema demands
+/// (craftgo's `contact=Contact(email=...)` where Fern's is `Contact()`) or less
+/// the ones only a later alternative of its schema's `oneOf` requires
+/// (free5gc's `GlobalRanNodeId` passing `n3iwf_id` alone). The region is the
+/// first added or left-out argument block alone, or the whole constructor
+/// where Fern's is the one-line empty one, so the arguments both pass keep
+/// their own lines for the other rules.
+fn demanded_model_arguments(pair: &Pair<'_>) -> Option<Region> {
+    let demanded = pair.context.demanded();
+    if demanded.model.is_empty() {
+        return None;
+    }
+    let lines = pair.crozier;
+    let mut fern_lines: std::collections::HashMap<&str, Vec<usize>> =
+        std::collections::HashMap::new();
+    for (index, line) in pair.fern.iter().enumerate() {
+        if line.ends_with('(') || line.ends_with("()") || line.ends_with("(),") {
+            fern_lines.entry(*line).or_default().push(index);
+        }
+    }
+    for (at, line) in lines.iter().enumerate() {
+        let text = line.trim_start();
+        let indent = &line[..line.len() - text.len()];
+        let Some(callee) = text.strip_suffix('(') else {
+            continue;
+        };
+        let model = callee.split_once('=').map_or(callee, |(keyword, model)| {
+            if python_identifier(keyword) {
+                model
+            } else {
+                ""
+            }
+        });
+        if !python_identifier(model) || !model.starts_with(|c: char| c.is_ascii_uppercase()) {
+            continue;
+        }
+        if !fern_lines.contains_key(line)
+            && !fern_lines.contains_key(format!("{line})").as_str())
+            && !fern_lines.contains_key(format!("{line}),").as_str())
+        {
+            continue;
+        }
+        let Some((close, suffix)) = (at + 1..lines.len()).find_map(|index| {
+            let rest = lines[index].strip_prefix(indent)?.strip_prefix(')')?;
+            matches!(rest, "" | ",").then_some((index, rest))
+        }) else {
+            continue;
+        };
+        let Some(blocks) = argument_blocks(&lines[at + 1..close], indent) else {
+            continue;
+        };
+        let closing = format!("{indent}){suffix}");
+        let empty = format!("{line}){suffix}");
+        let mut nearest: Vec<usize> = [*line, empty.as_str()]
+            .iter()
+            .filter_map(|wanted| fern_lines.get(wanted))
+            .flatten()
+            .copied()
+            .collect();
+        if nearest.is_empty() {
+            continue;
+        }
+        nearest.sort_by_key(|index| index.abs_diff(at));
+        for start in nearest {
+            if pair.fern[start] == empty {
+                if !blocks.is_empty() && blocks.iter().all(|block| demanded.model.contains(block.0))
+                {
+                    return Some(Region {
+                        fern: start..start + 1,
+                        crozier: at..close + 1,
+                    });
+                }
+                continue;
+            }
+            let Some(fern_close) =
+                (start + 1..pair.fern.len()).find(|index| pair.fern[*index] == closing)
+            else {
+                continue;
+            };
+            let Some(fern_blocks) = argument_blocks(&pair.fern[start + 1..fern_close], indent)
+            else {
+                continue;
+            };
+            // Walk both argument lists by keyword: the first block crozier
+            // adds or leaves out is the region.
+            let (mut ours, mut theirs) = (at + 1, start + 1);
+            let (mut i, mut j) = (0, 0);
+            while i < blocks.len() || j < fern_blocks.len() {
+                let mine = blocks.get(i);
+                let fern = fern_blocks.get(j);
+                if let (Some(mine), Some(fern)) = (mine, fern) {
+                    if mine.0 == fern.0 {
+                        ours += mine.1.len();
+                        theirs += fern.1.len();
+                        i += 1;
+                        j += 1;
+                        continue;
+                    }
+                }
+                if let Some(mine) = mine.filter(|mine| {
+                    demanded.model.contains(mine.0)
+                        && !fern_blocks[j..].iter().any(|fern| fern.0 == mine.0)
+                }) {
+                    return Some(Region {
+                        fern: theirs..theirs,
+                        crozier: ours..ours + mine.1.len(),
+                    });
+                }
+                if let Some(fern) = fern.filter(|fern| {
+                    demanded.exclusive.contains(fern.0)
+                        && !blocks[i..].iter().any(|mine| mine.0 == fern.0)
+                }) {
+                    return Some(Region {
+                        fern: theirs..theirs + fern.1.len(),
+                        crozier: ours..ours,
+                    });
+                }
+                break;
+            }
+            if i == blocks.len() && j == fern_blocks.len() {
+                // Fern's constructor, keyword for keyword: nothing to add.
+                break;
+            }
+        }
+    }
+    None
+}
+
+/// A `from <module> import` statement starting at `lines[at]`, one line or
+/// parenthesized over several: its module, its names, and the index past it.
+fn import_statement<'a>(lines: &[&'a str], at: usize) -> Option<(&'a str, Vec<&'a str>, usize)> {
+    let line = lines.get(at)?;
+    if let Some((module, names)) = from_import_names(line) {
+        return Some((module, names, at + 1));
+    }
+    let rest = line.trim_start().strip_prefix("from ")?;
+    let module = rest.strip_suffix(" import (")?;
+    let mut names = Vec::new();
+    for (index, line) in lines.iter().enumerate().skip(at + 1) {
+        let text = line.trim();
+        if text == ")" {
+            return Some((module, names, index + 1));
+        }
+        let name = text.strip_suffix(',').unwrap_or(text);
+        if !python_identifier(name) {
+            return None;
+        }
+        names.push(name);
+    }
+    None
+}
+
+/// `unsatisfied-body-example-arguments`' import statement where either side
+/// spans several lines: crozier's imports Fern's names from the same module,
+/// plus types only added arguments construct ([`demanded_names`]) and less
+/// those only left-out ones did ([`exclusive_names`]), the formatter wrapping
+/// the line where it grows past its width (apis-guru's
+/// `TrackJourneyEventRequestIdentificationAccount`) and dropping a wrapped
+/// line where it shrinks (free5gc's `GNbId`).
+fn demanded_import_region(pair: &Pair<'_>) -> Option<Region> {
+    let demanded = pair.context.demanded();
+    if demanded.model.is_empty() && demanded.body.is_empty() {
+        return None;
+    }
+    let indent = |line: &str| line.len() - line.trim_start().len();
+    let statements: Vec<(usize, &str, Vec<&str>, usize)> = (0..pair.fern.len())
+        .filter_map(|start| {
+            let (module, names, end) = import_statement(pair.fern, start)?;
+            Some((start, module, names, end))
+        })
+        .collect();
+    let spelled: BTreeSet<(&str, &[&str])> = statements
+        .iter()
+        .map(|(_, module, names, _)| (*module, names.as_slice()))
+        .collect();
+    for at in 0..pair.crozier.len() {
+        let Some((module, ours, end)) = import_statement(pair.crozier, at) else {
+            continue;
+        };
+        if spelled.contains(&(module, ours.as_slice())) {
+            continue;
+        }
+        let mut nearest: Vec<&(usize, &str, Vec<&str>, usize)> = statements
+            .iter()
+            .filter(|(start, theirs_module, _, fern_end)| {
+                *theirs_module == module
+                    && indent(pair.fern[*start]) == indent(pair.crozier[at])
+                    // Two one-line statements are the line rule's.
+                    && (end > at + 1 || *fern_end > start + 1)
+            })
+            .collect();
+        nearest.sort_by_key(|(start, ..)| start.abs_diff(at));
+        if let Some((start, _, _, fern_end)) = nearest
+            .into_iter()
+            .find(|(_, _, theirs, _)| import_names_changed(pair, theirs, &ours))
+        {
+            return Some(Region {
+                fern: *start..*fern_end,
+                crozier: at..end,
+            });
+        }
+    }
+    None
+}
+
+/// Whether `ours` is `theirs` with names added that added arguments construct
+/// and names removed that only left-out ones did, and differs from it.
+fn import_names_changed(pair: &Pair<'_>, theirs: &[&str], ours: &[&str]) -> bool {
+    let added: Vec<&str> = ours
+        .iter()
+        .copied()
+        .filter(|name| !theirs.contains(name))
+        .collect();
+    let removed: Vec<&str> = theirs
+        .iter()
+        .copied()
+        .filter(|name| !ours.contains(name))
+        .collect();
+    (!added.is_empty() || !removed.is_empty())
+        && (added.is_empty() || demanded_names(pair, &added))
+        && (removed.is_empty() || exclusive_names(pair, &removed))
 }
 
 /// `empty-object-query-example`: Fern's one-line `<keyword>=<Model>(),` for
@@ -5438,7 +5753,9 @@ fn from_import_names(line: &str) -> Option<(&str, Vec<&str>)> {
 /// that demands one. (A file holds many examples, so Fern may import the
 /// same type for another.)
 fn demanded_names(pair: &Pair<'_>, names: &[&str]) -> bool {
-    let permitted = pair.context.demanded_arguments();
+    let demanded = pair.context.demanded();
+    let permitted =
+        |argument: &str| demanded.body.contains(argument) || demanded.model.contains(argument);
     let word = |c: char| c.is_alphanumeric() || c == '_';
     let holds = |line: &str, name: &str| {
         line.match_indices(name).any(|(at, _)| {
@@ -5472,7 +5789,7 @@ fn demanded_names(pair: &Pair<'_>, names: &[&str]) -> bool {
             (0..pair.crozier.len()).any(|at| {
                 holds(pair.crozier[at], name)
                     && !pair.crozier[at].trim_start().starts_with("from ")
-                    && argument(at).is_some_and(|argument| permitted.contains(argument))
+                    && argument(at).is_some_and(permitted)
             })
         })
 }
@@ -5489,15 +5806,51 @@ fn unsatisfied_body_example_import(pair: &Pair<'_>, fern: &str, crozier: &str) -
     else {
         return false;
     };
-    let added: Vec<&str> = ours
-        .iter()
-        .copied()
-        .filter(|name| !theirs.contains(name))
-        .collect();
     module == other
         && fern.len() - fern.trim_start().len() == crozier.len() - crozier.trim_start().len()
-        && theirs.iter().all(|name| ours.contains(name))
-        && demanded_names(pair, &added)
+        && import_names_changed(pair, &theirs, &ours)
+}
+
+/// Whether each of `names` is a type only arguments
+/// [`demanded_model_arguments`] leaves out construct: Fern's file names it,
+/// beyond its imports, only on lines of an argument some object schema's
+/// later `oneOf` alternative requires (free5gc's `GNbId`, under
+/// `GlobalRanNodeId`'s `g_nb_id`).
+fn exclusive_names(pair: &Pair<'_>, names: &[&str]) -> bool {
+    let exclusive = &pair.context.demanded().exclusive;
+    let word = |c: char| c.is_alphanumeric() || c == '_';
+    let holds = |line: &str, name: &str| {
+        line.match_indices(name).any(|(at, _)| {
+            !line[..at].chars().next_back().is_some_and(word)
+                && !line[at + name.len()..].chars().next().is_some_and(word)
+        })
+    };
+    let mut imports = BTreeSet::new();
+    let mut at = 0;
+    while at < pair.fern.len() {
+        match import_statement(pair.fern, at) {
+            Some((_, _, end)) => {
+                imports.extend(at..end);
+                at = end;
+            }
+            None => at += 1,
+        }
+    }
+    let under_exclusive = |line: &str, name: &str| {
+        line.trim_start()
+            .split_once('=')
+            .is_some_and(|(argument, value)| exclusive.contains(argument) && holds(value, name))
+    };
+    names.iter().all(|name| {
+        let mut naming = pair
+            .fern
+            .iter()
+            .enumerate()
+            .filter(|(at, line)| holds(line, name) && !imports.contains(at))
+            .map(|(_, line)| line)
+            .peekable();
+        naming.peek().is_some() && naming.all(|line| under_exclusive(line, name))
+    })
 }
 
 /// `unsatisfied-body-example-arguments`' import of a type only the added
@@ -13731,6 +14084,79 @@ mod tests {
         let other = crozier.replace("        pass\n", "        return None\n");
         let fern = module("get_v2_dummy__tool", "client.upload()");
         assert!(region_of(rule, "src/acme/client.py", &fern, &other, &context).is_none());
+    }
+
+    /// `unsatisfied-body-example-arguments` inside a worked value: a nested
+    /// model passing a field its `anyOf` demands where Fern's is empty, and one
+    /// leaving out the ids only later alternatives of its `oneOf` require, with
+    /// the import of the model only a left-out argument constructed. Neither
+    /// holds for a field no schema demands.
+    #[test]
+    fn nested_demanded_arguments_are_claimed_and_only_those() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let spec = dir.path().join("openapi.yml");
+        std::fs::write(
+            &spec,
+            "openapi: 3.0.3\ninfo: {title: Api, version: '1'}\npaths: {}\ncomponents:\n  schemas:\n    \
+             Contact:\n      type: object\n      properties: {email: {type: string}, phone: {type: string}, note: {type: string}}\n      \
+             anyOf:\n        - {required: [email], properties: {email: {minLength: 1}}}\n        - {required: [phone], properties: {phone: {minLength: 1}}}\n    \
+             Node:\n      type: object\n      required: [plmn]\n      properties: {plmn: {type: string}, iwf: {type: string}, gnb: {$ref: '#/components/schemas/Gnb'}}\n      \
+             oneOf:\n        - {required: [iwf]}\n        - {required: [gnb]}\n    \
+             Gnb:\n      type: object\n      properties: {bits: {type: integer}}\n",
+        )
+        .expect("write the source");
+        let context =
+            Context::default().with_source_document(crate::openapi::load(&spec).expect("a source"));
+        let module = |imports: &str, call: &str| {
+            format!(
+                "class Client:\n    def read(self) -> None:\n        \"\"\"\n        Examples\n        \
+                 --------\n        {imports}\n\n        client = Api()\n        client.read(\n{call}        )\n        \"\"\"\n"
+            )
+        };
+        let compare = |crozier: &str, fern: &str| {
+            crate::parity::compare_file(&context, "src/api/client.py", crozier, fern)
+                .expect("the comparison runs")
+        };
+        let claimed = |result: &crate::parity::FileComparison| {
+            result.residual.is_none()
+                && result
+                    .departures
+                    .iter()
+                    .all(|found| found.id == "unsatisfied-body-example-arguments")
+                && !result.departures.is_empty()
+        };
+        let empty = "            contact=Contact(),\n";
+        let filled =
+            "            contact=Contact(\n                email=\"email\",\n            ),\n";
+        let result = compare(
+            &module("from api import Api, Contact", filled),
+            &module("from api import Api, Contact", empty),
+        );
+        assert!(claimed(&result), "{result:?}");
+        // A field of a model whose schema demands nothing is no such argument.
+        let bare = "            gnb=Gnb(),\n";
+        let bits = "            gnb=Gnb(\n                bits=24,\n            ),\n";
+        assert!(compare(
+            &module("from api import Api, Gnb", bits),
+            &module("from api import Api, Gnb", bare)
+        )
+        .residual
+        .is_some());
+        let every = "            node=Node(\n                plmn=\"plmn\",\n                iwf=\"iwf\",\n                gnb=Gnb(\n                    bits=24,\n                ),\n            ),\n";
+        let first = "            node=Node(\n                plmn=\"plmn\",\n                iwf=\"iwf\",\n            ),\n";
+        let result = compare(
+            &module("from api import Api, Node", first),
+            &module("from api import Api, Gnb, Node", every),
+        );
+        assert!(claimed(&result), "{result:?}");
+        // Leaving out the required `plmn` is no such argument.
+        let unplmn = "            node=Node(\n                iwf=\"iwf\",\n                gnb=Gnb(\n                    bits=24,\n                ),\n            ),\n";
+        assert!(compare(
+            &module("from api import Api, Gnb, Node", unplmn),
+            &module("from api import Api, Gnb, Node", every)
+        )
+        .residual
+        .is_some());
     }
 
     /// The rejected-example rules through the comparison engine: a client

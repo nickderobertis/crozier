@@ -43,6 +43,9 @@ pub struct BodyDemands {
     pub arms: Vec<Vec<String>>,
     /// Whether the body must hold some property at all: a required form.
     pub non_empty: bool,
+    /// Whether [`Self::arms`] are a `oneOf`'s, so a value satisfying two of
+    /// them is rejected as surely as one satisfying none.
+    pub exclusive: bool,
 }
 
 impl BodyDemands {
@@ -107,6 +110,7 @@ impl BodyDemands {
                     .all(|arm| !arm.is_empty())
             {
                 demands.arms.clone_from(&part.sibling_required_alternatives);
+                demands.exclusive = !demands.arms.is_empty();
             }
             // A discriminated union is a union type whose members the call
             // constructs, not alternatives it fills; and a `oneOf` two of whose
@@ -133,6 +137,7 @@ impl BodyDemands {
                         });
                     if distinct && arms.iter().all(|arm| !arm.is_empty()) {
                         demands.arms = arms;
+                        demands.exclusive = part.one_of.is_some();
                     }
                 }
             }
@@ -143,6 +148,46 @@ impl BodyDemands {
             demands.non_empty = false;
         }
         (demands, names)
+    }
+
+    /// The names of `shown` a value must leave out to satisfy exactly one of
+    /// a `oneOf`'s alternatives where it satisfies several: every name another
+    /// satisfied alternative requires and the first satisfied one does not,
+    /// none of them `kept`. Empty where at most one is satisfied, the
+    /// alternatives are an `anyOf`'s, or no such choice exists (one satisfied
+    /// alternative's names all belong to the first's, or a name to leave out
+    /// is `kept`).
+    #[must_use]
+    pub fn surplus<'a>(&self, shown: &[&'a str], kept: &dyn Fn(&str) -> bool) -> Vec<&'a str> {
+        let satisfied: Vec<&Vec<String>> = self
+            .arms
+            .iter()
+            .filter(|arm| arm.iter().all(|name| shown.contains(&name.as_str())))
+            .collect();
+        let Some((first, others)) = satisfied.split_first() else {
+            return Vec::new();
+        };
+        if !self.exclusive || others.is_empty() {
+            return Vec::new();
+        }
+        let out: Vec<&'a str> = shown
+            .iter()
+            .copied()
+            .filter(|name| {
+                !first.iter().any(|wanted| wanted == name)
+                    && others
+                        .iter()
+                        .any(|arm| arm.iter().any(|other| other == name))
+            })
+            .collect();
+        let separates = others
+            .iter()
+            .all(|arm| arm.iter().any(|name| out.contains(&name.as_str())));
+        if separates && !out.iter().any(|name| kept(name)) {
+            out
+        } else {
+            Vec::new()
+        }
     }
 
     /// Whether the schema demands nothing beyond its required properties.

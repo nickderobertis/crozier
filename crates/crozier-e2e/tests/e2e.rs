@@ -279,6 +279,11 @@ mod gap_ledger_unions;
 /// measured on unregistered documents, over small documents written for them.
 #[path = "e2e/gap_ledger_example_order.rs"]
 mod gap_ledger_example_order;
+/// Worked values nested in a body that its schema demands beyond the certified
+/// pair's: a `minProperties` or `anyOf` object's first property, and the
+/// first of a `oneOf`'s satisfied alternatives.
+#[path = "e2e/gap_ledger_golden_values.rs"]
+mod gap_ledger_golden_values;
 // llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
 
 // llmlint: ignore-block[expensive_tests_stay_behind_their_own_edge] Each of these journeys generates one small document through the binary, on the crozier-e2e edge every other golden comparison shares; splitting that edge is the drafted follow-up "Give crozier-e2e's generator-replay journeys an Nx edge narrower than e2eReads".

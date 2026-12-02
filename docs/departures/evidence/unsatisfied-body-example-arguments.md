@@ -43,3 +43,41 @@ whose every added argument is a property of a source body that demands one.
 `a_body_schema_demanding_more_than_its_required_fields_gets_them_passed` in
 `crates/crozier-e2e/tests/e2e/gap_ledger_examples.rs` drives each shape
 beside a control body with a required property, whose call is unchanged.
+
+## Objects nested in a body
+
+The same measurement rejected these calls for an object a body field
+constructs, whose schema demands more than its required properties. The
+certified pair constructs the model with its required fields alone, or with
+every field its declared example sets:
+
+| Golden | Call | Prism's verdict |
+| --- | --- | --- |
+| APIs.guru 9031af6a (9 calls) | `accounts.delete_account(identification=DeleteAccountRequestIdentification())` and the `track` and `events` calls | `identification` must NOT have fewer than 1 properties |
+| craftgo d6e4a55a | `customers.create_customer(contact=Contact(), …)` | `contact` must have required property `email` (an `anyOf` of `email` or `phone`) |
+| free5gc-namf-communication | `non_ue_n2info_subscribe(global_ran_node_list=[GlobalRanNodeId(n3iwf_id=…, g_nb_id=…, nge_nb_id=…)], …)` | the item matches all three alternatives of `GlobalRanNodeId`'s `oneOf` |
+| free5gc-pdu-session (5 calls) | `update_sm_context(ue_location=UserLocation(…GlobalRanNodeId(…)))` and its siblings | the same `oneOf` |
+
+`GlobalRanNodeId` declares `plmnId` with the three ids beside `oneOf:
+[{required: [n3IwfId]}, {required: [gNbId]}, {required: [ngeNbId]}]`, and the
+document's declared example sets every id, so the value satisfies all three.
+
+crozier's constructor passes the fields the object's schema demands, chosen
+as a body's are, and where the fields it passes satisfy several alternatives
+of a `oneOf` of required-only alternatives it keeps the first satisfied one's
+and leaves out each field only a later one requires (`BodyDemands::surplus`):
+free5gc's item passes `plmn_id` and `n3iwf_id`, which match only the first
+alternative. A required field is never left out. `ObjectType::demands` carries
+the schema's demands into `demanded_model_fields` in `src/emit.rs`, which both
+the schema-built and the example-built constructor read. The rule recognises
+the constructor whose arguments are Fern's, by keyword and in order, less a
+field some later `oneOf` alternative requires or plus a property of an object
+schema that demands one, and the import statement that gains the type an added
+argument constructs (`TrackJourneyEventRequestIdentificationAccount`, which the
+formatter wraps onto lines of its own) or loses the one only a left-out
+argument did (free5gc's `GNbId`).
+
+The tests in `crates/crozier-e2e/tests/e2e/gap_ledger_golden_values.rs`
+drive each nested shape, and
+`nested_demanded_arguments_are_claimed_and_only_those` in
+`src/departures.rs` holds the rule to them.

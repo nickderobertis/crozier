@@ -10131,7 +10131,29 @@ impl<'a> ExampleCtx<'a> {
                 let values = parse_example_value(example)?;
                 let values = values.as_object()?;
                 self.record_ref(name);
-                let args = self.example_call_args(fields, values);
+                // The fields the example sets, with those the model's schema
+                // demands beyond them added and those only a later `oneOf`
+                // alternative requires left out (`demanded_model_fields`):
+                // free5gc's declared `GlobalRanNodeId` sets all three ids.
+                let set = |field: &ExampleField| {
+                    field.requirement != Requirement::Optional
+                        || values.get(&field.wire_name).is_some_and(|value| {
+                            !value.is_null()
+                                && !value.as_object().is_some_and(serde_json::Map::is_empty)
+                        })
+                };
+                let wanted = demanded_model_fields(&object.demands, &fields, &set);
+                let mut values = values.clone();
+                for field in fields.iter().filter(|field| set(field)) {
+                    if !wanted.contains(&field.wire_name) {
+                        values.remove(&field.wire_name);
+                    }
+                }
+                let forced: Vec<String> = wanted
+                    .into_iter()
+                    .filter(|wire| !values.contains_key(wire))
+                    .collect();
+                let args = self.example_call_args(fields, &values, &forced);
                 return Some(Example::Call(name.clone(), args));
             }
         }
@@ -10383,17 +10405,19 @@ impl<'a> ExampleCtx<'a> {
             })
             .collect();
         self.record_ref(&member.class_name);
-        let args = self.example_call_args(fields, values);
+        let args = self.example_call_args(fields, values, &[]);
         Example::Call(member.class_name.clone(), args)
     }
 
     /// The keyword arguments of a model constructor built from an example's
     /// `values`, one per field Fern's example writers pass: a required field
-    /// whatever the example holds, and an optional one the example gives a value.
+    /// whatever the example holds, an optional one the example gives a value,
+    /// and each `forced` one its schema demands (`demanded_model_fields`).
     fn example_call_args(
         &mut self,
         fields: Vec<ExampleField>,
         values: &serde_json::Map<String, serde_json::Value>,
+        forced: &[String],
     ) -> Vec<(Option<String>, Example)> {
         let documentation = self.documentation;
         let unknown_maps: Vec<String> = fields
@@ -10416,6 +10440,7 @@ impl<'a> ExampleCtx<'a> {
             .filter(|field| {
                 let value = values.get(&field.wire_name);
                 field.requirement == Requirement::Required
+                    || forced.contains(&field.wire_name)
                     || field.requirement == Requirement::RequiredNullable
                         && documentation
                         && value.is_some_and(serde_json::Value::is_null)
@@ -11921,15 +11946,16 @@ impl<'a> ExampleCtx<'a> {
                                 if ctx.resolves_to_building(inner)
                         )
                 };
+                let picked = |ctx: &Self, field: &ExampleField| {
+                    field.requirement == Requirement::Required
+                        || nullable_shown(field)
+                        || field.parent_example && !field.deprecated && !recursion_cut(ctx, field)
+                };
+                let wanted =
+                    demanded_model_fields(&obj.demands, &fields, &|field| picked(self, field));
                 let shown: Vec<ExampleField> = fields
                     .into_iter()
-                    .filter(|field| {
-                        field.requirement == Requirement::Required
-                            || nullable_shown(field)
-                            || field.parent_example
-                                && !field.deprecated
-                                && !recursion_cut(self, field)
-                    })
+                    .filter(|field| wanted.contains(&field.wire_name))
                     .collect();
                 let args = shown
                     .into_iter()
@@ -12539,6 +12565,64 @@ fn demanded_fields<'f>(
             shown.push(field);
         }
     }
+}
+
+/// The wire names of the `fields` a worked model constructor passes: those
+/// `picked` (its required fields and the ones its schema-level example names),
+/// with the fields the model's schema demands beyond them
+/// ([`crate::example_values::BodyDemands`]) added, and, where those satisfy
+/// several of a `oneOf`'s alternatives, the fields only the later ones require
+/// left out. Fern's constructor passes the picked fields alone, so it sends
+/// `{}` to an object with `minProperties: 1` (`DeleteAccountRequestIdentification()`)
+/// or an `anyOf` of required alternatives (craftgo's `Contact()`), and every
+/// optional id of free5gc's `GlobalRanNodeId`, which satisfies all three of its
+/// `oneOf`'s alternatives: the `unsatisfied-body-example-arguments` departure.
+/// A deprecated field is never added.
+fn demanded_model_fields(
+    demands: &crate::example_values::BodyDemands,
+    fields: &[ExampleField],
+    picked: &dyn Fn(&ExampleField) -> bool,
+) -> Vec<String> {
+    let mut wanted: Vec<&str> = fields
+        .iter()
+        .filter(|field| picked(field))
+        .map(|field| field.wire_name.as_str())
+        .collect();
+    if demands.is_empty() {
+        return wanted.into_iter().map(str::to_string).collect();
+    }
+    fn names_no_type(t: &TypeRef) -> bool {
+        match t {
+            TypeRef::Named(_) => false,
+            TypeRef::Optional(inner) | TypeRef::List(inner) | TypeRef::Set(inner) => {
+                names_no_type(inner)
+            }
+            TypeRef::Dict(key, value) => names_no_type(key) && names_no_type(value),
+            TypeRef::Union(members) => members.iter().all(names_no_type),
+            TypeRef::Primitive(_) | TypeRef::Literal(_) => true,
+        }
+    }
+    let all: Vec<&str> = fields
+        .iter()
+        .filter(|field| !field.deprecated)
+        .map(|field| field.wire_name.as_str())
+        .collect();
+    let plain = |name: &str| {
+        fields
+            .iter()
+            .find(|field| field.wire_name == name)
+            .is_some_and(|field| names_no_type(&field.type_ref))
+    };
+    let added = demands.extra(&all, &wanted, &plain);
+    wanted.extend(added);
+    let required = |name: &str| {
+        fields
+            .iter()
+            .any(|field| field.wire_name == name && field.requirement != Requirement::Optional)
+    };
+    let surplus = demands.surplus(&wanted, &required);
+    wanted.retain(|name| !surplus.contains(name));
+    wanted.into_iter().map(str::to_string).collect()
 }
 
 /// Whether `example` is Fern's free-form `{"key": "value"}` placeholder.
@@ -18176,6 +18260,7 @@ mod tests {
             xml: None,
             reference_composition: None,
             inherited_examples: std::collections::BTreeMap::new(),
+            demands: crate::example_values::BodyDemands::default(),
         })
     }
 
@@ -18758,6 +18843,7 @@ mod tests {
             xml: None,
             reference_composition: None,
             inherited_examples: std::collections::BTreeMap::new(),
+            demands: crate::example_values::BodyDemands::default(),
         });
         let types = vec![
             payload,
@@ -18775,6 +18861,7 @@ mod tests {
                 xml: None,
                 reference_composition: None,
                 inherited_examples: std::collections::BTreeMap::new(),
+                demands: crate::example_values::BodyDemands::default(),
             }),
             TypeDecl::Alias(AliasType {
                 constraints: None,
@@ -19100,6 +19187,7 @@ mod tests {
             xml: None,
             reference_composition: None,
             inherited_examples: std::collections::BTreeMap::new(),
+            demands: crate::example_values::BodyDemands::default(),
         });
         let kind = TypeDecl::Enum(EnumType {
             name: "Kind".to_string(),
@@ -19134,6 +19222,7 @@ mod tests {
             xml: None,
             reference_composition: None,
             inherited_examples: std::collections::BTreeMap::new(),
+            demands: crate::example_values::BodyDemands::default(),
         });
         let probe = TypeDecl::Object(ObjectType {
             reach_refs: Vec::new(),
@@ -19165,6 +19254,7 @@ mod tests {
             xml: None,
             reference_composition: None,
             inherited_examples: std::collections::BTreeMap::new(),
+            demands: crate::example_values::BodyDemands::default(),
         });
         let types = vec![inner, kind, alias, base, probe];
         let auth = Auth::None;
@@ -19197,6 +19287,7 @@ mod tests {
             xml: None,
             reference_composition: None,
             inherited_examples: std::collections::BTreeMap::new(),
+            demands: crate::example_values::BodyDemands::default(),
         });
         let mut with_nested = types.clone();
         with_nested.push(nested);
@@ -19235,6 +19326,7 @@ mod tests {
             xml: None,
             reference_composition: None,
             inherited_examples: std::collections::BTreeMap::new(),
+            demands: crate::example_values::BodyDemands::default(),
         });
         let renderable = TypeDecl::Object(ObjectType {
             reach_refs: Vec::new(),
@@ -19247,6 +19339,7 @@ mod tests {
             xml: None,
             reference_composition: None,
             inherited_examples: std::collections::BTreeMap::new(),
+            demands: crate::example_values::BodyDemands::default(),
         });
         let unrenderable = TypeDecl::Object(ObjectType {
             reach_refs: Vec::new(),
@@ -19263,6 +19356,7 @@ mod tests {
             xml: None,
             reference_composition: None,
             inherited_examples: std::collections::BTreeMap::new(),
+            demands: crate::example_values::BodyDemands::default(),
         });
         let types = vec![inner, renderable, unrenderable];
         let path_param = |type_ref: TypeRef| PathParam {
@@ -19315,6 +19409,7 @@ mod tests {
             xml: None,
             reference_composition: None,
             inherited_examples: std::collections::BTreeMap::new(),
+            demands: crate::example_values::BodyDemands::default(),
         });
         let types = vec![probe];
         let auth = Auth::None;
@@ -19350,6 +19445,7 @@ mod tests {
             xml: None,
             reference_composition: None,
             inherited_examples: std::collections::BTreeMap::new(),
+            demands: crate::example_values::BodyDemands::default(),
         })];
         let item = TypeRef::Named("Parcel".to_string());
         let list = TypeRef::List(Box::new(item));
@@ -19419,6 +19515,7 @@ mod tests {
             xml: None,
             reference_composition: None,
             inherited_examples: std::collections::BTreeMap::new(),
+            demands: crate::example_values::BodyDemands::default(),
         });
         let mut metadata = model_field("metadata", TypeRef::Primitive(Prim::Any), true);
         metadata.example = Some(r#"{"active":true}"#.to_string());
@@ -19441,6 +19538,7 @@ mod tests {
             xml: None,
             reference_composition: None,
             inherited_examples: std::collections::BTreeMap::new(),
+            demands: crate::example_values::BodyDemands::default(),
         });
         let empty_enum = TypeDecl::Enum(EnumType {
             name: "EmptyEnum".to_string(),
