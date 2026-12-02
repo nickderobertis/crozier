@@ -480,6 +480,27 @@
     `ImportError`.
   evidence: docs/departures/evidence/empty-namespace-package.md
 
+- id: empty-object-query-example
+  kind: fern-defect
+  trigger: >-
+    A required query parameter whose object schema requires no property, in
+    the worked calls of `README.md`, `reference.md` and each client
+    docstring. The comparison has the parsed source document.
+  fern: >-
+    The parameter's model constructed empty (seldon-wrapper's
+    `json=Feedback()`), which a query string serializes as no pair at all, so
+    a validating server finds the required parameter absent.
+  crozier: >-
+    The same model holding its first scalar field, written as that field's
+    own worked value (`json=Feedback(reward=1.1)`). Every other argument and
+    line is retained.
+  reason: >-
+    An example the API rejects is a defect under the defect rule: the call
+    sends no value for a required parameter. Manager ruling r1 (2026-12-01)
+    settles the seldon-wrapper rows as example values: a non-empty,
+    schema-valid worked call, the runtime unchanged.
+  evidence: docs/departures/evidence/empty-object-query-example.md
+
 - id: empty-root-security-optional-credential
   kind: usefulness
   trigger: >-

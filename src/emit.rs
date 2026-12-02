@@ -10629,6 +10629,53 @@ impl<'a> ExampleCtx<'a> {
         }
     }
 
+    /// A required object query parameter's model example with no argument
+    /// (seldon-wrapper's `json=Feedback()`) takes its first scalar field: a
+    /// query string serializes an empty object as no pair at all, so a
+    /// validating server finds the parameter absent (the
+    /// `empty-object-query-example` departure). Every other value is kept.
+    fn non_empty_query_model(&mut self, t: &TypeRef, value: Example) -> Example {
+        let (Example::Call(name, args), TypeRef::Named(type_name)) = (&value, t) else {
+            return value;
+        };
+        let Some(TypeDecl::Object(object)) = self.find(type_name) else {
+            return value;
+        };
+        if !args.is_empty() {
+            return value;
+        }
+        let fields = self.object_fields(object);
+        let scalar = |field: &&ExampleField| {
+            let inner = match &field.type_ref {
+                TypeRef::Optional(inner) => inner.as_ref(),
+                other => other,
+            };
+            !field.deprecated
+                && matches!(
+                    inner,
+                    TypeRef::Primitive(
+                        Prim::Str | Prim::Int | Prim::Long | Prim::Float | Prim::Bool
+                    )
+                )
+        };
+        let Some(field) = fields.iter().find(scalar) else {
+            return value;
+        };
+        let inner = match &field.type_ref {
+            TypeRef::Optional(inner) => inner.as_ref().clone(),
+            other => other.clone(),
+        };
+        let field_value = field
+            .example
+            .as_deref()
+            .and_then(|example| self.value_from_example(&inner, example))
+            .unwrap_or_else(|| self.value(&inner, Slot::Named(&field.wire_name)));
+        Example::Call(
+            name.clone(),
+            vec![(Some(field.py_name.clone()), field_value)],
+        )
+    }
+
     /// Whether `example` is an array holding an array where `t` is a list of
     /// models or discriminated unions: Mistral's `messages` declares
     /// `[[{role: user, content: …}]]` for a list of role-discriminated
@@ -12359,6 +12406,7 @@ fn build_example_inner(
                 }
                 ctx.value(&qp.type_ref, Slot::Named(&qp.wire_name))
             };
+            let v = ctx.non_empty_query_model(&qp.type_ref, v);
             query_args.push((Some(qp.py_name.clone()), v));
         } else {
             if qp.example.is_none() || !qp.example_is_scalar || !declared_examples {

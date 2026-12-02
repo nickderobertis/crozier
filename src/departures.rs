@@ -306,6 +306,7 @@ pub struct Context {
     source_string_consts: OnceLock<BTreeSet<String>>,
     source_rejected_examples: OnceLock<rejected_examples::Index>,
     source_demanded_arguments: OnceLock<BTreeSet<String>>,
+    source_empty_object_queries: OnceLock<BTreeSet<String>>,
     rejected_example_repairs: std::sync::Mutex<BTreeMap<String, rejected_examples::Repairs>>,
     roots: Option<(std::path::PathBuf, std::path::PathBuf)>,
     reference_classes: OnceLock<BTreeSet<String>>,
@@ -387,6 +388,7 @@ impl Context {
             source_string_consts: OnceLock::new(),
             source_rejected_examples: OnceLock::new(),
             source_demanded_arguments: OnceLock::new(),
+            source_empty_object_queries: OnceLock::new(),
             rejected_example_repairs: std::sync::Mutex::default(),
             roots: None,
             reference_classes: OnceLock::from(classes(reference.iter().copied())),
@@ -480,6 +482,7 @@ impl Context {
         self.source_string_consts = OnceLock::new();
         self.source_rejected_examples = OnceLock::new();
         self.source_demanded_arguments = OnceLock::new();
+        self.source_empty_object_queries = OnceLock::new();
         self
     }
 
@@ -526,6 +529,45 @@ impl Context {
                         out.insert(crate::naming::field_name(&name));
                         out.insert(crate::naming::request_field_name(&name));
                         out.insert(crate::naming::model_field_name(&name));
+                    }
+                }
+            }
+            out
+        })
+    }
+
+    /// The Python names of the source document's required query parameters
+    /// whose schema is an object that requires no property, which a worked
+    /// example may pass as a model holding one field
+    /// ([`empty_object_query_example`]). Empty without a source document.
+    fn empty_object_queries(&self) -> &BTreeSet<String> {
+        self.source_empty_object_queries.get_or_init(|| {
+            let mut out = BTreeSet::new();
+            let Some(source) = self.source_document.as_ref() else {
+                return out;
+            };
+            for (_, parameters) in source_operations(source) {
+                for parameter in parameters {
+                    if !is_query(parameter) || parameter.required != Some(true) {
+                        continue;
+                    }
+                    let Some(mut schema) = parameter.schema.as_ref() else {
+                        continue;
+                    };
+                    for _ in 0..8 {
+                        match schema
+                            .reference
+                            .as_deref()
+                            .and_then(|reference| reference.strip_prefix("#/components/schemas/"))
+                            .and_then(|key| source.components.schemas.get(key))
+                        {
+                            Some(target) => schema = target,
+                            None => break,
+                        }
+                    }
+                    if !schema.properties.is_empty() && schema.required.is_empty() {
+                        out.insert(crate::naming::field_name(&parameter.name));
+                        out.insert(crate::naming::request_field_name(&parameter.name));
                     }
                 }
             }
@@ -2332,7 +2374,7 @@ pub struct Rule {
 }
 
 /// Every rule's id, in catalog order — the order the engine tries them in.
-pub const RULE_IDS: [&str; 67] = [
+pub const RULE_IDS: [&str; 68] = [
     "anyof-path-param-schema-example",
     "binary-body-example",
     "binary-form-part-example",
@@ -2355,6 +2397,7 @@ pub const RULE_IDS: [&str; 67] = [
     "docstring-literal-dollar-escape",
     "emoji-tag-reference-identifiers",
     "empty-namespace-package",
+    "empty-object-query-example",
     "empty-root-security-optional-credential",
     "escaped-discriminator-field-name",
     "escaped-field-alias-literal",
@@ -2472,6 +2515,10 @@ pub fn rule(id: &str) -> Option<Rule> {
         },
         "typeless-body-required-arguments" => Rule {
             region: Some(typeless_body_required_arguments),
+            ..none
+        },
+        "empty-object-query-example" => Rule {
+            region: Some(empty_object_query_example),
             ..none
         },
         "unsatisfied-body-example-arguments" => Rule {
@@ -5059,6 +5106,62 @@ fn unsatisfied_body_example_arguments(pair: &Pair<'_>) -> Result<Option<Region>,
                     crozier: at..close + 1,
                 }));
             }
+        }
+    }
+    Ok(None)
+}
+
+/// `empty-object-query-example`: Fern's one-line `<keyword>=<Model>(),` for
+/// a required query parameter whose object schema requires nothing
+/// (seldon-wrapper's `json=Feedback()`), where crozier's call passes the same
+/// model holding one field, between the same neighbours.
+fn empty_object_query_example(pair: &Pair<'_>) -> Result<Option<Region>, String> {
+    if !DOCS_FILES.contains(&pair.rel) && !pair.rel.ends_with(".py") {
+        return Ok(None);
+    }
+    let permitted = pair.context.empty_object_queries();
+    if permitted.is_empty() {
+        return Ok(None);
+    }
+    let (fern, crozier) = (pair.fern, pair.crozier);
+    for index in 1..fern.len().saturating_sub(1) {
+        let line = fern[index];
+        let text = line.trim_start();
+        let indent = &line[..line.len() - text.len()];
+        let Some((keyword, model)) = text
+            .strip_suffix("(),")
+            .and_then(|call| call.split_once('='))
+        else {
+            continue;
+        };
+        if !permitted.contains(keyword) || !python_identifier(model) {
+            continue;
+        }
+        let opening = format!("{indent}{keyword}={model}(");
+        let closing = format!("{indent}),");
+        let found = (1..crozier.len()).find_map(|at| {
+            if crozier[at] != opening || crozier[at - 1] != fern[index - 1] {
+                return None;
+            }
+            let close = (at + 1..crozier.len()).find(|&end| crozier[end] == closing)?;
+            let inner = &crozier[at + 1..close];
+            let field = inner.first()?.strip_prefix(indent)?.strip_prefix("    ")?;
+            (!inner.is_empty()
+                && !field.starts_with(' ')
+                && field
+                    .split_once('=')
+                    .is_some_and(|(name, _)| python_identifier(name))
+                && inner[1..]
+                    .iter()
+                    .all(|deeper| deeper.starts_with(&format!("{indent}        ")))
+                && crozier.get(close + 1) == fern.get(index + 1))
+            .then_some(Region {
+                fern: index..index + 1,
+                crozier: at..close + 1,
+            })
+        });
+        if found.is_some() {
+            return Ok(found);
         }
     }
     Ok(None)
@@ -10386,6 +10489,70 @@ mod tests {
             ..pair
         };
         assert_eq!(typeless_body_required_arguments(&pair).unwrap(), None);
+    }
+
+    #[test]
+    fn an_empty_query_model_departs_only_for_a_required_object_requiring_nothing() {
+        let source: crate::openapi::OpenApi = serde_json::from_value(serde_json::json!({
+            "openapi": "3.0.3",
+            "info": {"title": "t", "version": "1"},
+            "paths": {"/feedback": {"get": {
+                "parameters": [
+                    {"name": "json", "in": "query", "required": true,
+                     "schema": {"$ref": "#/components/schemas/Feedback"}},
+                    {"name": "other", "in": "query", "required": false,
+                     "schema": {"$ref": "#/components/schemas/Feedback"}}
+                ],
+                "responses": {}
+            }}},
+            "components": {"schemas": {"Feedback": {"type": "object",
+                "properties": {"reward": {"type": "number"}}}}}
+        }))
+        .expect("a source document");
+        let context = Context::default().with_source_document(source);
+        let fern = ["x", "    json=Feedback(),", ")"];
+        let crozier = [
+            "x",
+            "    json=Feedback(",
+            "        reward=1.1,",
+            "    ),",
+            ")",
+        ];
+        let pair = Pair {
+            rel: "reference.md",
+            fern: &fern,
+            crozier: &crozier,
+            context: &context,
+        };
+        assert_eq!(
+            empty_object_query_example(&pair).unwrap(),
+            Some(Region {
+                fern: 1..2,
+                crozier: 1..4,
+            })
+        );
+        // An optional parameter, or a different model, is a real difference.
+        let optional = ["x", "    other=Feedback(),", ")"];
+        let other = [
+            "x",
+            "    other=Feedback(",
+            "        reward=1.1,",
+            "    ),",
+            ")",
+        ];
+        let pair = Pair {
+            fern: &optional,
+            crozier: &other,
+            ..pair
+        };
+        assert_eq!(empty_object_query_example(&pair).unwrap(), None);
+        let renamed = ["x", "    json=Other(", "        reward=1.1,", "    ),", ")"];
+        let pair = Pair {
+            fern: &fern,
+            crozier: &renamed,
+            ..pair
+        };
+        assert_eq!(empty_object_query_example(&pair).unwrap(), None);
     }
 
     #[test]

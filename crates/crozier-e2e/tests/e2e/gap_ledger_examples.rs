@@ -280,3 +280,49 @@ fn a_nested_array_declared_for_a_list_of_message_variants_gives_way_to_a_variant
         "{client}"
     );
 }
+
+#[test]
+fn a_required_object_query_parameter_passes_a_field() {
+    // seldon-wrapper's `json` query parameter: a `Feedback` requiring
+    // nothing. Fern passes `Feedback()`, which a query string sends as no
+    // pair, so the required parameter is absent; crozier passes its first
+    // scalar field. A model that requires a field already sends one.
+    let paths = [
+        operation(
+            "/feedback",
+            "sendFeedback",
+            "      parameters:\n        - {name: json, in: query, required: true, schema: {$ref: '#/components/schemas/Feedback'}}\n",
+            "",
+        ),
+        operation(
+            "/marks",
+            "placeMark",
+            "      parameters:\n        - {name: mark, in: query, required: true, schema: {$ref: '#/components/schemas/Mark'}}\n",
+            "",
+        ),
+    ]
+    .concat();
+    let spec = format!(
+        "{HEADER}paths:\n{paths}components:\n  schemas:\n    Feedback:\n      type: object\n      properties:\n        request: {{$ref: '#/components/schemas/Mark'}}\n        reward: {{type: number}}\n    Mark:\n      type: object\n      required: [label]\n      properties:\n        label: {{type: string}}\n"
+    );
+    let (_dir, out) = generate_ok(&spec);
+    let reference = read(&out, "reference.md");
+    assert_eq!(
+        call(&reference, "send_feedback"),
+        ["json=Feedback(", "reward=1.1,", "),"],
+        "{reference}"
+    );
+    assert_eq!(
+        call(&reference, "place_mark"),
+        ["mark=Mark(", "label=\"label\",", "),"],
+        "{reference}"
+    );
+    // The docstring passes the same keyword the method takes.
+    let client = read(&out, "src/acme/berths/client.py");
+    assert!(
+        client
+            .contains("            json=Feedback(\n                reward=1.1,\n            ),\n"),
+        "{client}"
+    );
+    assert!(client.contains("json: Feedback,"), "{client}");
+}

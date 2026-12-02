@@ -166,7 +166,7 @@ document; a path parameter's scalar `oneOf` or `anyOf` repaired to its
 declared example may stand under `anyof-path-param-schema-example` instead
 (Supabase's `branch_id_or_ref`). A value of an argument only crozier's call
 passes, because the body's schema demands it
-(`unsatisfied-body-example-arguments`), is no value Fern wrote and has no
-row.
+(`unsatisfied-body-example-arguments`), or of a field only crozier's model
+holds (`empty-object-query-example`), is no value Fern wrote and has no row.
 `the_inventory_holds_to_its_format_and_names_only_compared_goldens` holds the
 file to this format.

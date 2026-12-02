@@ -242,12 +242,18 @@ pub fn observed_rows(
             let paired = if wrapped { line - 2 } else { line - 1 };
             // A value of an argument only crozier's call passes, because the
             // body's schema demands it (`unsatisfied-body-example-arguments`),
-            // is no value of Fern's: every line from that departure's to it
-            // is crozier's alone, below the call the departure opens on.
+            // or of a field only crozier's model holds, because an empty one
+            // sends a required query parameter as nothing
+            // (`empty-object-query-example`), is no value of Fern's: every
+            // line from that departure's to it is crozier's alone, below the
+            // line the departure opens on.
             if mapped.get(paired).copied().flatten().is_none()
                 && departures.iter().any(|(file, departure_line, id)| {
                     file == rel
-                        && id == "unsatisfied-body-example-arguments"
+                        && matches!(
+                            id.as_str(),
+                            "unsatisfied-body-example-arguments" | "empty-object-query-example"
+                        )
                         && *departure_line < line
                         && (*departure_line + 1..=line)
                             .all(|at| mapped.get(at - 1).copied().flatten().is_none())

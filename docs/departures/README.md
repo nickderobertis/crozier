@@ -213,7 +213,7 @@ when the two differ.
 
 | Kind | Entries | Meaning |
 | --- | --- | --- |
-| `fern-defect` | 53 | Fern's output is wrong under the defect rule; crozier writes the correct output. |
+| `fern-defect` | 54 | Fern's output is wrong under the defect rule; crozier writes the correct output. |
 | `branding` | 1 | crozier names itself where Fern names itself. |
 | `packaging` | 1 | crozier writes the packaged SDK's publishing details from its own settings. |
 | `provenance` | 1 | crozier writes a fixed record of how the SDK was generated. |
@@ -418,6 +418,15 @@ when the two differ.
 - **crozier writes:** The same `_` package under `_/` (its `client.py` but for its examples, `raw_client.py`, `__init__.py` and `types/` files Fern's root copies), the root `client.py` and `__init__.py` the root client and package exporting it with a `_` property, and examples calling `client._.method()`; `reference.md`'s links into `_/client.py`, which only crozier's tree holds, carry the `#L<start>-L<end>` range of each documented method there.
 - **Why:** The tree cannot be imported: the root package exports no client and its `client.py` imports from above the top-level package, so the documented `from <package> import <Client>` and `client._.method()` raise `ImportError`.
 - **Evidence:** [`docs/departures/evidence/empty-namespace-package.md`](../../docs/departures/evidence/empty-namespace-package.md)
+
+### `empty-object-query-example`
+
+- **Kind:** `fern-defect`
+- **Trigger:** A required query parameter whose object schema requires no property, in the worked calls of `README.md`, `reference.md` and each client docstring. The comparison has the parsed source document.
+- **Fern writes:** The parameter's model constructed empty (seldon-wrapper's `json=Feedback()`), which a query string serializes as no pair at all, so a validating server finds the required parameter absent.
+- **crozier writes:** The same model holding its first scalar field, written as that field's own worked value (`json=Feedback(reward=1.1)`). Every other argument and line is retained.
+- **Why:** An example the API rejects is a defect under the defect rule: the call sends no value for a required parameter. Manager ruling r1 (2026-12-01) settles the seldon-wrapper rows as example values: a non-empty, schema-valid worked call, the runtime unchanged.
+- **Evidence:** [`docs/departures/evidence/empty-object-query-example.md`](../../docs/departures/evidence/empty-object-query-example.md)
 
 ### `empty-root-security-optional-credential`
 
