@@ -12304,6 +12304,8 @@ tests/fixtures/npq-registration/expected	src/fern/core/client_wrapper.py	40	sdk-
 tests/fixtures/npq-registration/expected	src/fern/core/pydantic_utilities.py	294	discriminated-union-v1-wire-keys
 tests/fixtures/npq-registration/expected	src/fern/npq_applications/client.py	138	schema-rejected-name-example
 tests/fixtures/npq-registration/expected	src/fern/npq_applications/client.py	367	schema-rejected-name-example
+tests/fixtures/npq-registration/expected	src/fern/types/delivery_partners_sorting_options.py	15	colliding-enum-member-names
+tests/fixtures/npq-registration/expected	src/fern/types/sorting_options.py	15	colliding-enum-member-names
 tests/fixtures/nvke-controller/expected	README.md	115	readme-environment-constructor-arguments
 tests/fixtures/nvke-controller/expected	reference.md	323	schema-rejected-name-example
 tests/fixtures/nvke-controller/expected	reference.md	399	schema-rejected-name-example
@@ -13519,6 +13521,7 @@ tests/fixtures/rapidata-identity/expected	src/fern/bidder/client.py	263	schema-r
 tests/fixtures/rapidata-identity/expected	src/fern/bidder/client.py	312	schema-rejected-name-example
 tests/fixtures/rapidata-identity/expected	src/fern/capabilities/client.py	106	schema-rejected-name-example
 tests/fixtures/rapidata-identity/expected	src/fern/capabilities/client.py	330	schema-rejected-name-example
+tests/fixtures/rapidata-identity/expected	src/fern/client/types/get_clients_request_sort_item.py	11	colliding-enum-member-names
 tests/fixtures/rapidata-identity/expected	src/fern/core/client_wrapper.py	36	sdk-identity-header-prefix
 tests/fixtures/rapidata-identity/expected	src/fern/core/client_wrapper.py	37	sdk-identity-header-prefix
 tests/fixtures/rapidata-identity/expected	src/fern/core/client_wrapper.py	38	sdk-identity-header-prefix
@@ -13527,6 +13530,7 @@ tests/fixtures/rapidata-identity/expected	src/fern/core/client_wrapper.py	40	sdk
 tests/fixtures/rapidata-identity/expected	src/fern/core/pydantic_utilities.py	294	discriminated-union-v1-wire-keys
 tests/fixtures/rapidata-identity/expected	src/fern/customer/client.py	64	schema-rejected-name-example
 tests/fixtures/rapidata-identity/expected	src/fern/customer/client.py	199	schema-rejected-name-example
+tests/fixtures/rapidata-identity/expected	src/fern/customer/types/get_customers_request_sort_item.py	11	colliding-enum-member-names
 tests/fixtures/rapidata-identity/expected	src/fern/external_apps/client.py	121	schema-rejected-name-example
 tests/fixtures/rapidata-identity/expected	src/fern/external_apps/client.py	166	schema-rejected-name-example
 tests/fixtures/rapidata-identity/expected	src/fern/external_apps/client.py	293	schema-rejected-name-example
@@ -13535,6 +13539,7 @@ tests/fixtures/rapidata-identity/expected	src/fern/organization/client.py	161	sc
 tests/fixtures/rapidata-identity/expected	src/fern/organization/client.py	674	schema-rejected-name-example
 tests/fixtures/rapidata-identity/expected	src/fern/organization/client.py	946	schema-rejected-name-example
 tests/fixtures/rapidata-identity/expected	src/fern/organization/client.py	1555	schema-rejected-name-example
+tests/fixtures/rapidata-identity/expected	src/fern/organization/types/get_organizations_all_request_sort_item.py	11	colliding-enum-member-names
 tests/fixtures/rapidata-identity/expected	src/fern/platform/client.py	108	schema-rejected-name-example
 tests/fixtures/rapidata-identity/expected	src/fern/platform/client.py	149	schema-rejected-name-example
 tests/fixtures/rapidata-identity/expected	src/fern/platform/client.py	263	schema-rejected-name-example
