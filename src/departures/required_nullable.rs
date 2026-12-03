@@ -111,12 +111,17 @@ pub(super) fn region(pair: &Pair<'_>) -> Result<Option<Region>, String> {
                     continue;
                 }
                 let window = &lines[start..end];
-                let kept: String = window
+                let kept: Vec<&str> = window
                     .iter()
                     .filter(|line| !none_argument(line, names))
                     .copied()
                     .collect();
-                let wanted = flattened(&kept);
+                // One kept line is no reflow: the None argument was only
+                // added beside it, which `added` explains on its own.
+                if kept.len() < 2 {
+                    continue;
+                }
+                let wanted = flattened(&kept.concat());
                 let indent = &window[0][..window[0].len() - window[0].trim_start().len()];
                 let Some(fern) = pair
                     .fern
@@ -221,6 +226,29 @@ mod tests {
         let mut more = crozier;
         more[4] = "                    note=\"x\",";
         assert_eq!(region(&more), None);
+        // A None argument added after a line Fern also writes is no
+        // exploded constructor: no region, the line is `added`'s alone.
+        let fern = [
+            "        client.commits.create(",
+            "            items=[],",
+            "        )",
+        ];
+        let added = [
+            "        client.commits.create(",
+            "            items=[],",
+            "            expected=None,",
+            "        )",
+        ];
+        assert_eq!(
+            super::region(&Pair {
+                rel: "src/fern/commits/client.py",
+                fern: &fern,
+                crozier: &added,
+                context: &context,
+            })
+            .expect("the rule reads the pair"),
+            None
+        );
     }
 
     #[test]
