@@ -4339,6 +4339,7 @@ fn following() { let other = 42; }
             121: "one-hundred-and-twenty-one",
             125: "one-hundred-and-twenty-five",
             129: "one-hundred-and-twenty-nine",
+            133: "one-hundred-and-thirty-three",
         }
         rows_of = [cells for rows in self.case_rows().values() for cells in rows]
         selectors = [c for c in rows_of if re.fullmatch(r"`(.+)`", c[2])]
@@ -17571,8 +17572,9 @@ class NamingAndExampleBranchDiscriminationTests(unittest.TestCase):
         """Inline members tagging a required `type` with a bare `const` form no
         discriminated union, under `oneOf` and `anyOf` alike (the Notion API's
         move-page parent, measured against Fern 5.41.3); the same tags declaring
-        `type: string` form one, and a union naming a component keeps the
-        referenced members' rule, whether every member or only one is a `$ref`."""
+        `type: string` form one, and a bare `const` is no tag over `$ref`ed
+        members either, whether every member or only one is a `$ref` (TokenHub's
+        `SystemOneRequest.questions`, measured at the certified pair)."""
 
         def member(value: str, typed: bool) -> dict:
             tag: dict = {"const": value, **({"type": "string"} if typed else {})}
@@ -17614,11 +17616,7 @@ class NamingAndExampleBranchDiscriminationTests(unittest.TestCase):
             )
         self.assertEqual(0, completed.returncode, completed.stderr)
         self.assertEqual(
-            {
-                ("schema.oneOf:discriminated-union", "typed-one-of"): 1,
-                ("schema.oneOf:discriminated-union", "referenced-one-of"): 1,
-                ("schema.oneOf:discriminated-union", "mixed-one-of"): 1,
-            },
+            {("schema.oneOf:discriminated-union", "typed-one-of"): 1},
             rows(completed),
         )
 
@@ -19098,8 +19096,8 @@ class ShapePredicateSelectorControls(unittest.TestCase):
         A union of one member names no discriminant; a tag written as a `$ref` to a
         one-member enum is that enum, and a dangling one is no tag; an inline
         member's unrequired one-member `enum` tags it beside `$ref`ed members; and
-        an unrequired bare `const` on `$ref`-only members is no tag where a typed
-        one is, the `type` name included, where a required bare one is.
+        a bare `const` on `$ref`-only members is no tag where a typed one is, the
+        `type` name included, whether the member requires it or not.
         """
 
         def tagged(prop: str, tag: dict, *, required: bool = True) -> dict:
@@ -19145,8 +19143,8 @@ class ShapePredicateSelectorControls(unittest.TestCase):
                 Sailboat=tagged("hull", {"type": "string", "const": "sail"}, required=False),
                 Barge=tagged("hull", {"type": "string", "const": "barge"}, required=False),
             ),
-            # The `type` name's own rule: a bare `const` the member leaves
-            # unrequired is no tag, where a required one and a typed one are.
+            # The `type` name's own rule: a bare `const` is no tag, required or
+            # not (TokenHub at the certified pair), where a typed one is.
             "unrequired-bare-type-const": _root_document(
                 {"oneOf": [ref("Note"), ref("Reminder")]},
                 Note=tagged("type", {"const": "note"}, required=False),
@@ -19183,7 +19181,6 @@ class ShapePredicateSelectorControls(unittest.TestCase):
                 ("schema.oneOf:discriminated-union", "referenced-tag"): 1,
                 ("schema.anyOf:discriminated-union", "inline-unrequired-tag"): 1,
                 ("schema.anyOf:discriminated-union", "typed-const-tag"): 1,
-                ("schema.oneOf:discriminated-union", "required-bare-type-const"): 1,
                 ("schema.oneOf:discriminated-union", "unrequired-typed-type-const"): 1,
             },
             rows(completed),

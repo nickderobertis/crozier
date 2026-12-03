@@ -1472,8 +1472,8 @@ can express. Three conventions that derivation applies, stated once:
   would count a variant declaring `type: object` beside a scalar example, an empty
   `examples`, or an object whose values are themselves schema declarations, and
   `hoist_union_variant` sent all three to `base_type_ref` while it still hoisted
-  a bare object with a concrete example. One-hundred-and-twenty-one of the
-  one-hundred-and-twenty-nine cases below survive this test; the other eight name the
+  a bare object with a concrete example. One-hundred-and-twenty-five of the
+  one-hundred-and-thirty-three cases below survive this test; the other eight name the
   extension that would close them.
 
   What the test does **not** rule out is a node whose own declaration contradicts
@@ -4986,6 +4986,8 @@ composition, so the gate below fires — which is the chain overlap
 | 3f | inline string `enum` array item hoisted as `{Variant}Item`; `anyOf` head | `schema.anyOf>schema.type:primary=array&schema.items>!schema.$ref&schema.enum:string-valued` |
 | 3g | inline string `const` array item hoisted as `{Variant}Item`; `oneOf` head | `schema.oneOf>schema.type:primary=array&schema.items>!schema.$ref&schema.const:string-valued` |
 | 3h | inline string `const` array item hoisted as `{Variant}Item`; `anyOf` head | `schema.anyOf>schema.type:primary=array&schema.items>!schema.$ref&schema.const:string-valued` |
+| 3i | an inline `array` item, `hoist_array_item_type(&variant_name, variant)` returning `Some` — an array of arrays names its leaf one `Item` per level, as a component union's member does (Mistral's moderation `input`, the certified pair's `ChatModerationRequestInputOneItemItem`); `oneOf` head | `schema.oneOf>schema.type:primary=array&schema.items>!schema.$ref&schema.type:primary=array` |
+| 3j | 3i's item, `anyOf` head | `schema.anyOf>schema.type:primary=array&schema.items>!schema.$ref&schema.type:primary=array` |
 | 4a | an array variant whose item composes, `hoist_discriminated_union(&item_name, item, …)` returning `Some`; the item's `oneOf` spelling, `oneOf` head. The arm's gate already requires the item to declare a composition, so `discriminated_union`'s inheritance delegation is unreachable from here and the head splits two ways rather than three | `schema.oneOf>schema.type:primary=array&schema.items>schema.oneOf:discriminated-union` |
 | 4b | the item's `anyOf` spelling, `oneOf` head | `schema.oneOf>schema.type:primary=array&schema.items>schema.anyOf:discriminated-union` |
 | 4c | the item's `oneOf` spelling, `anyOf` head | `schema.anyOf>schema.type:primary=array&schema.items>schema.oneOf:discriminated-union` |
@@ -5104,6 +5106,8 @@ both count it and the earlier arm runs — the chain overlap
 | 12f | the same, `anyOf` spelling | `schema.properties>schema.anyOf:sole-member&schema.anyOf>!schema.type:primary-scalar&schema.allOf` |
 | 12g | the same on a member writing an explicitly empty `properties: {}` beside no `additionalProperties`; `oneOf` spelling | `schema.properties>schema.oneOf:sole-member&schema.oneOf>!schema.additionalProperties&!schema.properties:non-empty&schema.properties&schema.type:primary=object` |
 | 12h | the same, `anyOf` spelling | `schema.properties>schema.anyOf:sole-member&schema.anyOf>!schema.additionalProperties&!schema.properties:non-empty&schema.properties&schema.type:primary=object` |
+| 12i | inside it, `if let [only] = members.as_slice()` with `is_plain_scalar(only)` — a sole plain scalar member is that scalar, as on a component's property (F5's AS3 templates' `nullable` `oneOf: [{type: string}]` `gitSubDir`, the certified pair's `Optional[str]`); `oneOf` spelling | `schema.properties>schema.oneOf:sole-member&schema.oneOf>!schema.$ref&!schema.allOf&!schema.anyOf&!schema.const&!schema.enum&!schema.oneOf&schema.type:primary-scalar` |
+| 12j | the same, `anyOf` spelling | `schema.properties>schema.anyOf:sole-member&schema.anyOf>!schema.$ref&!schema.allOf&!schema.anyOf&!schema.const&!schema.enum&!schema.oneOf&schema.type:primary-scalar` |
 | 13a | inside it, `if let Some(union) = self.hoist_discriminated_union(&name, prop_schema, …)`; the property's `oneOf` spelling. The composition gate above it is what puts the arm inside, so this counts no node cases 9 and 10 do not | `schema.properties>schema.oneOf:discriminated-union` |
 | 13b | the same arm, the property's `anyOf` spelling, which only the inferred reading reaches for the reason case 2b states | `schema.properties>schema.anyOf:discriminated-union` |
 | 13c | inside the composition gate, after the all-boolean collapse, `collapsed_union(&members, &variants)` over two or more members none of which declares `items`, returning a type that is no model — alternatives that all convert to one primitive are that primitive, with nothing hoisted; it reads each member against its siblings, which no selector compares, and the nodes it claims are counted by cases 14a and 14b | **H-sibling-identity** |
