@@ -82,6 +82,7 @@ import zlib
 from collections.abc import Generator, Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
+from types import MappingProxyType
 from typing import IO, Any, NamedTuple, NoReturn, NotRequired, TypedDict
 
 SCHEMA = 1
@@ -1064,6 +1065,172 @@ def stale_functions(tree: Tree, functions: Mapping[str, FunctionRecord]) -> list
     return sorted(key for key in here.keys() | there.keys() if here.get(key) != there.get(key))
 
 
+def _name(key: str) -> str:
+    """The identifier a function key's definition spells: its last path segment."""
+    return key.rsplit("::", 1)[1]
+
+
+def _renamable(key: str) -> bool:
+    """A key a rename or move can carry: a plain or nested `fn`, never a twin, trait item or `{items}`."""
+    name = _name(key)
+    return name != ITEMS and "#" not in name and " as " not in key
+
+
+def _spelled_as(function: Function, names: Mapping[str, str]) -> str:
+    """`function`'s digest with every identifier `names` renamed spelled as it was before the rename."""
+    tokens = function.file.tokens
+    return _digest(names.get(tokens[k].text, tokens[k].text) for k in function.indices)
+
+
+def renames(tree: Tree, functions: Mapping[str, FunctionRecord]) -> dict[str, str]:
+    """The functions `tree` renamed or moved from `functions`, content unchanged: `{new key: old key}`.
+
+    A removed key and an added key pair when the added function, with the renamed
+    identifiers spelled as before (its own name among them), digests to the
+    removed key's stored digest, and neither key pairs with any other. Every
+    pair holds under ONE substitution, the map from each pair's new name to its
+    old one, so a function calling another renamed function pairs too, and a
+    name two pairs would map two ways is no pair at all. A trait item, a
+    `#2` twin and `{items}` never pair: they stay changed.
+    """
+    removed = sorted(k for k in functions.keys() - tree.functions.keys() if _renamable(k))
+    added = sorted(
+        k for k in tree.functions.keys() - functions.keys() if _renamable(k) and not tree.functions[k].trait_ctx
+    )
+    if not removed or not added:
+        return {}
+    by_digest: dict[str, list[str]] = {}
+    for key in removed:
+        by_digest.setdefault(functions[key]["digest"], []).append(key)
+    old_names = sorted({_name(key) for key in removed})
+    pairs: dict[str, str] = {}
+    names: dict[str, str] = {}
+    found = True
+    while found:
+        found = False
+        for new in added:
+            if new in pairs:
+                continue
+            own = _name(new)
+            hits = set()
+            for old_name in old_names:
+                if names.get(own, old_name) != old_name:
+                    continue
+                trial = {**names, own: old_name} if own != old_name else names
+                digest = _spelled_as(tree.functions[new], trial)
+                hits |= {k for k in by_digest.get(digest, ()) if _name(k) == old_name}
+            hits -= set(pairs.values())
+            if len(hits) == 1:
+                old = hits.pop()
+                pairs[new] = old
+                if own != _name(old):
+                    names[own] = _name(old)
+                found = True
+    while True:
+        # Hold every pair to the one substitution the surviving pairs make.
+        conflicted = _conflicted(pairs)
+        names = _rename_map(pairs) or {}
+        broken = [
+            new
+            for new, old in pairs.items()
+            if _name(new) in conflicted or _spelled_as(tree.functions[new], names) != functions[old]["digest"]
+        ]
+        if not broken:
+            return dict(sorted(pairs.items()))
+        for new in broken:
+            del pairs[new]
+
+
+def _conflicted(pairs: Mapping[str, str]) -> set[str]:
+    seen: dict[str, set[str]] = {}
+    for new, old in pairs.items():
+        seen.setdefault(_name(new), set()).add(_name(old))
+    return {name for name, olds in seen.items() if len(olds) > 1}
+
+
+def _rename_map(pairs: Mapping[str, str]) -> dict[str, str] | None:
+    """The substitution `pairs` make, new name -> old name; None when one name maps two ways."""
+    if _conflicted(pairs):
+        return None
+    return {_name(new): _name(old) for new, old in pairs.items() if _name(new) != _name(old)}
+
+
+def carried_functions(tree: Tree, functions: Mapping[str, FunctionRecord], pairs: Mapping[str, str]) -> set[str]:
+    """The keys of both sides whose digest differs only by the identifiers `pairs` renamed.
+
+    A caller's digest covers the tokens of the name it calls, so a rename changes
+    it; spelled as before the rename, it is the stored digest again. `{items}`
+    (a `use` of the renamed name) carries the same way.
+    """
+    names = _rename_map(pairs) or {}
+    if not names:
+        return set()
+    return {
+        key
+        for key, function in tree.functions.items()
+        if key in functions
+        and function.digest != functions[key]["digest"]
+        and _spelled_as(function, names) == functions[key]["digest"]
+    }
+
+
+def rekey(base: Store, tree: Tree, pairs: Mapping[str, str]) -> Store:
+    """`base` with each renamed or moved function's record and executed regions under its new key.
+
+    A record keeps its stored digest and counter regions, and takes its new file
+    and lines. A region boundary measured from the end of a renamed identifier
+    (in a carried caller) moves by the identifier's change in length, so it
+    still lands just past it. Nothing else changes.
+    """
+    if not pairs:
+        return base
+    names = _rename_map(pairs) or {}
+    forward = {old: new for new, old in pairs.items()}
+    functions: dict[str, FunctionRecord] = {}
+    for key, record in base["functions"].items():
+        new = forward.get(key, key)
+        function = tree.functions.get(new)
+        moved: FunctionRecord = {**record, "regions": [list(r) for r in record["regions"]]}
+        if new != key and function is not None:
+            moved.update(file=function.file.path, start=function.start, end=function.end)
+        if function is not None and names and function.digest != record["digest"]:
+            moved["regions"] = [_shifted(function, region, names) for region in record["regions"]]
+        functions[new] = moved
+
+    return validate(
+        {
+            **base,
+            "functions": dict(sorted(functions.items())),
+            "tests": _rekeyed(base["tests"], forward),
+            "fixtures": _rekeyed(base["fixtures"], forward),
+        },
+        "the base carried across renames",
+    )
+
+
+def _rekeyed(entries: Mapping[str, Entry], forward: Mapping[str, str]) -> dict[str, Entry]:
+    out: dict[str, Entry] = {}
+    for name, entry in entries.items():
+        carried: Entry = {
+            "commit": entry["commit"],
+            "regions": {forward.get(k, k): v for k, v in entry["regions"].items()},
+        }
+        if "control" in entry:
+            carried["control"] = {forward.get(k, k): v for k, v in entry["control"].items()}
+        out[name] = carried
+    return out
+
+
+def _shifted(function: Function, region: list[int], names: Mapping[str, str]) -> list[int]:
+    out = list(region)
+    for at in (0, 2):
+        if 0 <= out[at] < len(function.indices) and out[at + 1]:
+            text = function.file.tokens[function.indices[out[at]]].text
+            if text in names and out[at + 1] >= len(names[text]):
+                out[at + 1] += len(text) - len(names[text])
+    return out
+
+
 # Paths whose change no function digest can attribute: every test re-runs.
 NON_ATTRIBUTABLE = (
     re.compile(r"templates/.*"),
@@ -1097,6 +1264,9 @@ class Plan(NamedTuple):
     fixtures: frozenset[str]
     changed: tuple[str, ...]
     reasons: Mapping[str, str]
+    # The functions renamed or moved with their content unchanged, `{new key: old key}`:
+    # carried, not changed. `rekey` moves the base's evidence onto the new keys.
+    renamed: Mapping[str, str] = MappingProxyType({})
 
 
 def git(root: Path, *args: str, check: bool = True) -> str:
@@ -1464,7 +1634,9 @@ def plan(
         for test in attributed:
             rerun.setdefault(test, "its own e2e test or Corpus literal changed")
     functions = base["functions"]
-    changed = stale_functions(tree, functions)
+    renamed = renames(tree, functions)
+    carried = set(renamed) | set(renamed.values()) | carried_functions(tree, functions, renamed)
+    changed = [key for key in stale_functions(tree, functions) if key not in carried]
     old_functions: dict[str, Function] = {}
     old_files: set[str] = set()
     for key in changed:
@@ -1487,7 +1659,7 @@ def plan(
             return full(f"`{key}` was added to or removed from a trait or trait impl")
     changed_set = set(changed)
     try:
-        for key, record in functions.items():
+        for key, record in rekey(base, tree, renamed)["functions"].items():
             if key not in changed_set:
                 for region in record["regions"]:
                     tree.decode(key, region)
@@ -1511,7 +1683,7 @@ def plan(
         if name not in base["fixtures"]:
             rerun_fixtures.setdefault(name, "it has no base entry")
     reasons = {**{f"test {k}": v for k, v in rerun.items()}, **{f"fixture {k}": v for k, v in rerun_fixtures.items()}}
-    return Plan(None, frozenset(rerun), frozenset(rerun_fixtures), tuple(changed), reasons)
+    return Plan(None, frozenset(rerun), frozenset(rerun_fixtures), tuple(changed), reasons, renamed)
 
 
 def cache_root() -> Path:

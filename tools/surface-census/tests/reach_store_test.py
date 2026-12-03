@@ -767,3 +767,95 @@ def test_a_base_with_regions_escaping_their_function_measures_fully(repo: Path) 
     planned = step(repo, {"CHANGELOG.md": "notes\n"}, base)
     assert planned.full is not None and "outside its function" in planned.full
     assert set(planned.tests) == set(TESTS) and set(planned.fixtures) == {"fx"}
+
+
+RENAMED = "src/lib.rs::Model::build"
+
+
+def _renamed(root: Path, *also: tuple[str, str]) -> dict[str, str]:
+    """`Model::new` renamed `Model::build` at its definition and its one caller, plus `also`'s edits."""
+    text = (root / "src/lib.rs").read_text(encoding="utf-8")
+    for old, new in (("pub fn new(", "pub fn build("), ("Model::new(n)", "Model::build(n)"), *also):
+        assert old in text, old
+        text = text.replace(old, new, 1)
+    return {"src/lib.rs": text}
+
+
+def test_a_rename_with_its_callers_carries_its_evidence_and_re_runs_nothing(repo: Path) -> None:
+    """#1026: a body-unchanged rename moved the definition AND every caller's digest, re-running everything."""
+    base = base_of(repo)
+    plan = step(repo, _renamed(repo), base)
+    assert (plan.full, set(plan.tests), set(plan.fixtures)) == (None, set(), set()), plan.reasons
+    assert plan.changed == (), "the caller `render`, whose only token change is the renamed name, is unchanged"
+    assert dict(plan.renamed) == {RENAMED: "src/lib.rs::Model::new"}
+
+    carried = RS.rekey(base, RS.read_tree(repo), plan.renamed)
+    stored = base["functions"]["src/lib.rs::Model::new"]
+    assert "src/lib.rs::Model::new" not in carried["functions"]
+    record = carried["functions"][RENAMED]
+    assert (record["digest"], record["regions"]) == (stored["digest"], stored["regions"])
+    assert carried["tests"]["alpha_matches_fern_output"]["regions"] == {"src/lib.rs::render": [0], RENAMED: [0]}
+
+
+def test_a_function_moved_to_another_file_carries_its_evidence(repo: Path) -> None:
+    lib = (repo / "src/lib.rs").read_text(encoding="utf-8")
+    step(
+        repo,
+        {
+            "src/lib.rs": lib.replace("use std::fmt;", "use std::fmt;\n\nmod extra;"),
+            "src/extra.rs": "pub const ONE: u8 = 1;\n",
+        },
+    )
+    base = base_of(repo)
+    moved = "pub fn untouched(x: u8) -> u8 {\n    if x > 1 { x * 2 } else { x }\n}\n"
+    edits = {
+        "src/lib.rs": (repo / "src/lib.rs").read_text(encoding="utf-8").replace(moved, ""),
+        "src/extra.rs": "pub const ONE: u8 = 1;\n" + moved,
+    }
+    plan = step(repo, edits, base)
+    assert (plan.full, set(plan.tests), plan.changed) == (None, set(), ()), plan.reasons
+    assert dict(plan.renamed) == {"src/extra.rs::untouched": "src/lib.rs::untouched"}
+    record = RS.rekey(base, RS.read_tree(repo), plan.renamed)["functions"]["src/extra.rs::untouched"]
+    assert record["file"] == "src/extra.rs" and record["digest"] == base["functions"]["src/lib.rs::untouched"]["digest"]
+
+
+@pytest.mark.parametrize(
+    ("edit_", "changed"),
+    [
+        (("name.to_string()", "name.to_owned()"), {"src/lib.rs::Model::new", RENAMED, "src/lib.rs::render"}),
+        (('shown.join(",")', 'shown.join(";")'), {"src/lib.rs::render"}),
+    ],
+    ids=["the renamed function's body", "a caller beyond the renamed name"],
+)
+def test_a_rename_that_also_changes_content_is_still_stale(repo: Path, edit_: tuple[str, str], changed: set) -> None:
+    plan = step(repo, _renamed(repo, edit_))
+    assert plan.full is None
+    assert set(plan.changed) == changed
+    assert {name.split("_", 1)[0] for name in plan.tests} == {"alpha"}
+
+
+def test_a_carried_callers_region_ending_at_the_renamed_name_still_ends_just_past_it(repo: Path) -> None:
+    lib = (repo / "src/lib.rs").read_text(encoding="utf-8")
+    base = base_of(repo)
+    placed = RS.read_tree(repo).encode("src/lib.rs", _span_of(lib, "Model::new"))
+    assert placed is not None and placed[0] == "src/lib.rs::render"
+    base["functions"]["src/lib.rs::render"]["regions"] = [placed[1]]
+    plan = step(repo, _renamed(repo), base)
+    assert (plan.full, plan.changed) == (None, ())
+    tree = RS.read_tree(repo)
+    region = RS.rekey(base, tree, plan.renamed)["functions"]["src/lib.rs::render"]["regions"][0]
+    _file, decoded = tree.decode("src/lib.rs::render", region)
+    assert _text((repo / "src/lib.rs").read_text(encoding="utf-8"), decoded) == "Model::build"
+
+
+def test_an_ambiguous_rename_carries_nothing(repo: Path) -> None:
+    """Two bodies equal but for their names: each renamed one matches both, so neither is carried."""
+    twin = "pub fn untouched_too(x: u8) -> u8 {\n    if x > 1 { x * 2 } else { x }\n}\n"
+    step(repo, {"src/lib.rs": (repo / "src/lib.rs").read_text(encoding="utf-8") + twin})
+    base = base_of(repo)
+    text = (repo / "src/lib.rs").read_text(encoding="utf-8")
+    renamed = text.replace("pub fn untouched(", "pub fn kept(").replace("pub fn untouched_too(", "pub fn kept_too(")
+    plan = step(repo, {"src/lib.rs": renamed}, base)
+    assert dict(plan.renamed) == {}
+    assert "src/lib.rs::untouched" in plan.changed
+    assert {name.split("_", 1)[0] for name in plan.tests} == {"beta"}
