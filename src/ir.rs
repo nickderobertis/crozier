@@ -8846,11 +8846,6 @@ fn resolve_request_body(
             // `UPLOADCARE_PUB_KEY` names `projectPublicKeyType` (exampled
             // `caa9d29da887ee88ffe6`) where each body example gives
             // `YOUR_PUBLIC_KEY`, and the certified pair passes the component's.
-            // A multipart part naming a component that declares its own example
-            // keeps that example over the media type's: uploadcare's
-            // `UPLOADCARE_PUB_KEY` names `projectPublicKeyType` (exampled
-            // `caa9d29da887ee88ffe6`) where each body example gives
-            // `YOUR_PUBLIC_KEY`, and the certified pair passes the component's.
             let component_exampled = |field: &BodyField| {
                 multipart
                     && obj

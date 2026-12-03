@@ -7882,10 +7882,11 @@ fn annotated_reference_property_example(
     property_example
 }
 
-/// Whether an operation's successful responses answer only `text/*` content or
-/// a binary download (`application/octet-stream`, `application/pdf`, an
-/// image, audio or video type), for neither of which Fern builds an example.
-fn text_only_success(operation: &crate::openapi::Operation) -> bool {
+/// Whether every successful response of an operation answers a media type Fern
+/// builds no example for: `text/*` content or a binary download
+/// (`application/octet-stream`, `application/pdf`, an image, audio or video
+/// type).
+fn success_never_exampled(operation: &crate::openapi::Operation) -> bool {
     let mut media = operation
         .responses
         .iter()
@@ -7924,7 +7925,7 @@ fn text_response_optional_query_examples(pair: &Pair<'_>, crozier: &str) -> bool
         return false;
     };
     source_operations(source)
-        .filter(|(operation, _)| text_only_success(operation))
+        .filter(|(operation, _)| success_never_exampled(operation))
         .any(|(_, parameters)| {
             parameters.iter().any(|parameter| {
                 is_query(parameter)
