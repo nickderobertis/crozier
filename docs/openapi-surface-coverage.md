@@ -1505,7 +1505,7 @@ which count members with or without `properties`. Cases 12c and 12d use the
 stricter selectors requiring that field; the historical search counts do not
 measure those stricter cases.
 
-The conjunctions are themselves a closed list of 218, declared in
+The conjunctions are themselves a closed list of 222, declared in
 `tools/surface-census/openapi-surface-census.py` beside the predicate table and restated here,
 with a drift gate over the pair. Its closing entries are the feature combinations
 [`combinations.md`](openapi-surface/combinations.md) selects, declared in the
@@ -1815,6 +1815,22 @@ script's `COMBINATIONS` with their keys and regions:
   one per Schema Object one of whose `anyOf` members is an `object` declaring
   no properties whose `additionalProperties` schema is no `$ref`, declares no
   `oneOf` and holds an `anyOf` of two or more non-`null` members.
+- `schema.oneOf>schema.type:primary=array&schema.items>!schema.$ref&schema.type:primary=array` —
+  one per Schema Object one of whose `oneOf` members declares `array` as its
+  primary type over inline `items` that declare `array` as their primary type
+  too.
+- `schema.anyOf>schema.type:primary=array&schema.items>!schema.$ref&schema.type:primary=array` —
+  one per Schema Object one of whose `anyOf` members declares `array` as its
+  primary type over inline `items` that declare `array` as their primary type
+  too.
+- `schema.properties>schema.oneOf:sole-member&schema.oneOf>!schema.$ref&!schema.allOf&!schema.anyOf&!schema.const&!schema.enum&!schema.oneOf&schema.type:primary-scalar` —
+  one per Schema Object one of whose properties declares a one-member `oneOf`
+  whose member is a plain scalar: a scalar primary `type` with no `$ref`,
+  `enum`, `const` or composition.
+- `schema.properties>schema.anyOf:sole-member&schema.anyOf>!schema.$ref&!schema.allOf&!schema.anyOf&!schema.const&!schema.enum&!schema.oneOf&schema.type:primary-scalar` —
+  one per Schema Object one of whose properties declares a one-member `anyOf`
+  whose member is a plain scalar: a scalar primary `type` with no `$ref`,
+  `enum`, `const` or composition.
 - `schema.properties>!schema.properties:non-empty&schema.type:primary=object&schema.additionalProperties>!schema.$ref&schema.enum:string-valued` —
   one per Schema Object one of whose properties is an `object` declaring no
   properties whose `additionalProperties` schema is no `$ref` and holds a

@@ -18648,493 +18648,494 @@ impl Builder<'_> {
         schema: &Schema,
         docstring: Option<String>,
     ) -> Option<DiscriminatedUnion> {
-        let mut union = self.discriminated_union_of(name, module, schema, docstring)?;
-        union.example_member = once_listed_member(&union, schema);
-        Some(union)
-    }
-
-    fn discriminated_union_of(
-        &mut self,
-        name: &str,
-        module: &str,
-        schema: &Schema,
-        docstring: Option<String>,
-    ) -> Option<DiscriminatedUnion> {
-        if schema.one_of.is_none() && schema.any_of.is_none() {
-            return self.inheritance_discriminated_union(name, module, schema, docstring);
-        }
-        // Fern applies an explicit OpenAPI discriminator to `oneOf` alone. An
-        // `anyOf` beside one is discriminated exactly as it would be without it,
-        // by the tags its members declare: Marimo's `KnownUnions` properties,
-        // whose FastAPI-emitted discriminator sits over untyped `enum` tags, stay
-        // ordinary unions, and the hand-written `nested-array-discriminated-unions`
-        // fixture's `Pet`, over `type: string` tags, is `Pet_Cat` | `Pet_Dog`.
-        // A mapping over `$ref` members whose tags all declare `type: string` is
-        // honoured, though: the `type-lowering/anyof-discriminators`
-        // measurement's `Lock.sensor` maps three values onto two members whose
-        // typed tag one leaves unrequired, and the certified pair writes
-        // `LockSensor_LevelUpstream`, `…_LevelDownstream` and `…_Flow` (#899),
-        // where its `Lock.paddle`, mapped over untyped `enum` tags, stays the
-        // plain `Union`.
-        if schema.discriminator.is_some()
-            && schema.one_of.is_none()
-            && !typed_any_of_mapping(schema, self.schemas)
-        {
-            let undiscriminated = Schema {
-                discriminator: None,
-                ..schema.clone()
-            };
-            return self.discriminated_union(name, module, &undiscriminated, docstring);
-        }
-        let variants = schema.one_of.as_ref().or(schema.any_of.as_ref())?;
-        // A lone inline member is the schema's own shape, not a union to infer a
-        // tag over: TrueForge's `WebSearchProviderManifest` is `oneOf` one object
-        // tagged `type: {enum: [parallel]}`, and Fern declares a plain model with a
-        // `WebSearchProviderManifestType` enum field. A `discriminator` written
-        // beside it changes nothing: Fern declares the same plain model for a
-        // lone tagged member with and without one.
-        if variants.len() == 1 && is_inline_object(&variants[0]) {
-            return None;
-        }
-        // …nor is a lone `$ref` under no `discriminator` or one mapping
-        // nothing: the `inline-union-hoisting` measurement's `Toolbox.tools`
-        // items are `oneOf: [$ref ChiselTool]`, `ChiselTool` tagging itself
-        // `kind: [chisel]`, and Fern's field is `List[ChiselTool]`; its `Kit`
-        // writes `discriminator: {propertyName: kind}` beside the lone `$ref` and
-        // Fern's `Kit` is `= ChiselTool`. A mapping still makes the lone member a
-        // variant: loonfs' `ObjectTransferAccess` maps `presigned_url` to its one
-        // `$ref`, and its golden is `ObjectTransferAccess_PresignedUrl`.
-        if variants.len() == 1
-            && variants[0].reference.is_some()
-            && schema
+        // The arms build the union; the member a worked example constructs is
+        // chosen once over the union they built.
+        let mut union = (|| -> Option<DiscriminatedUnion> {
+            if schema.one_of.is_none() && schema.any_of.is_none() {
+                return self.inheritance_discriminated_union(name, module, schema, docstring);
+            }
+            // Fern applies an explicit OpenAPI discriminator to `oneOf` alone. An
+            // `anyOf` beside one is discriminated exactly as it would be without it,
+            // by the tags its members declare: Marimo's `KnownUnions` properties,
+            // whose FastAPI-emitted discriminator sits over untyped `enum` tags, stay
+            // ordinary unions, and the hand-written `nested-array-discriminated-unions`
+            // fixture's `Pet`, over `type: string` tags, is `Pet_Cat` | `Pet_Dog`.
+            // A mapping over `$ref` members whose tags all declare `type: string` is
+            // honoured, though: the `type-lowering/anyof-discriminators`
+            // measurement's `Lock.sensor` maps three values onto two members whose
+            // typed tag one leaves unrequired, and the certified pair writes
+            // `LockSensor_LevelUpstream`, `…_LevelDownstream` and `…_Flow` (#899),
+            // where its `Lock.paddle`, mapped over untyped `enum` tags, stays the
+            // plain `Union`.
+            if schema.discriminator.is_some()
+                && schema.one_of.is_none()
+                && !typed_any_of_mapping(schema, self.schemas)
+            {
+                let undiscriminated = Schema {
+                    discriminator: None,
+                    ..schema.clone()
+                };
+                return self.discriminated_union(name, module, &undiscriminated, docstring);
+            }
+            let variants = schema.one_of.as_ref().or(schema.any_of.as_ref())?;
+            // A lone inline member is the schema's own shape, not a union to infer a
+            // tag over: TrueForge's `WebSearchProviderManifest` is `oneOf` one object
+            // tagged `type: {enum: [parallel]}`, and Fern declares a plain model with a
+            // `WebSearchProviderManifestType` enum field. A `discriminator` written
+            // beside it changes nothing: Fern declares the same plain model for a
+            // lone tagged member with and without one.
+            if variants.len() == 1 && is_inline_object(&variants[0]) {
+                return None;
+            }
+            // …nor is a lone `$ref` under no `discriminator` or one mapping
+            // nothing: the `inline-union-hoisting` measurement's `Toolbox.tools`
+            // items are `oneOf: [$ref ChiselTool]`, `ChiselTool` tagging itself
+            // `kind: [chisel]`, and Fern's field is `List[ChiselTool]`; its `Kit`
+            // writes `discriminator: {propertyName: kind}` beside the lone `$ref` and
+            // Fern's `Kit` is `= ChiselTool`. A mapping still makes the lone member a
+            // variant: loonfs' `ObjectTransferAccess` maps `presigned_url` to its one
+            // `$ref`, and its golden is `ObjectTransferAccess_PresignedUrl`.
+            if variants.len() == 1
+                && variants[0].reference.is_some()
+                && schema
+                    .discriminator
+                    .as_ref()
+                    .is_none_or(|discriminator| discriminator.mapping.is_empty())
+            {
+                return None;
+            }
+            let property_name = schema
                 .discriminator
                 .as_ref()
-                .is_none_or(|discriminator| discriminator.mapping.is_empty())
-        {
-            return None;
-        }
-        let property_name = schema
-            .discriminator
-            .as_ref()
-            .map(|disc| disc.property_name.as_str())
-            .filter(|property| !property.is_empty())
-            .map(str::to_string)
-            .or_else(|| inferred_union_discriminant_property(schema, self.schemas))?;
-        let mapping = schema
-            .discriminator
-            .as_ref()
-            .map(|disc| &disc.mapping)
-            .filter(|mapping| !mapping.is_empty());
-        // A written discriminator mapping nothing over `$ref` members tagged by a
-        // bare `const` (no `type: string`) is no discriminated union: the
-        // `type-lowering/const-discriminator-tags` measurement's `Event` is the
-        // certified pair's plain `Union[EventVesselArrived, …]`, each model
-        // keeping its `…Type` enum (#911), where its `Signal`, over typed
-        // one-value enums as Tally's `Block` is, is `Signal_Flag` | `Signal_Lamp`.
-        if mapping.is_none()
-            && schema.discriminator.is_some()
-            && untyped_const_tagged_references(variants, &property_name, self.schemas)
-        {
-            return None;
-        }
-        // Members an unmapped selector cannot tell apart leave the union plain:
-        // the OpenAI responses document's `Item` names `type` over nine `$ref`s,
-        // `InputMessage` and `OutputMessage` both tagging themselves `message`,
-        // and the certified pair's `Item` is the plain `Union` of the models.
-        if mapping.is_none() && repeated_member_tags(variants, &property_name, self.schemas) {
-            return None;
-        }
-        if mapping.is_none() {
-            let mut members = Vec::new();
-            let mut variant_targets = Vec::new();
-            for variant in variants {
-                let (target, target_name) = if let Some(reference) = &variant.reference {
-                    (
-                        resolve_ref_from_schemas(self.schemas, reference)?,
-                        Some(ref_to_class(reference)),
-                    )
-                } else {
-                    (variant, None)
-                };
-                let value = last_composed_variant(target)
-                    .properties
-                    .get(&property_name)
-                    .map(|tag| {
-                        // A `$ref`'d one-member enum tag is read through its
-                        // reference (see `inferred_discriminant_property`).
-                        tag.reference
-                            .as_deref()
-                            .and_then(|reference| resolve_ref_from_schemas(self.schemas, reference))
-                            .unwrap_or(tag)
-                    })
-                    .and_then(discriminant_value)?;
-                // A variant the loader copied from a reference naming `properties`
-                // is declared under that reference, tag and all, as Fern converts
-                // a reference variant with the reference as its breadcrumbs: the
-                // hand-written `ref-pointer-walk` fixture's `Route.to` members are
-                // `ComponentsSchemasRoutePropertiesFromOneOf0` and on.
-                let origin_name = variant.ref_origin.as_deref().map(reference_path_class_name);
-                let variant_name = origin_name
-                    .clone()
-                    .unwrap_or_else(|| format!("{name}{}", discriminant_class_name(&value)));
-                if is_composed_member(target) {
-                    // The nested declaration keeps its alternatives. The public
-                    // outer class carries that declaration in its `value` field.
-                    self.add_named(&variant_name, target);
-                    variant_targets.push(variant_name.clone());
+                .map(|disc| disc.property_name.as_str())
+                .filter(|property| !property.is_empty())
+                .map(str::to_string)
+                .or_else(|| inferred_union_discriminant_property(schema, self.schemas))?;
+            let mapping = schema
+                .discriminator
+                .as_ref()
+                .map(|disc| &disc.mapping)
+                .filter(|mapping| !mapping.is_empty());
+            // A written discriminator mapping nothing over `$ref` members tagged by a
+            // bare `const` (no `type: string`) is no discriminated union: the
+            // `type-lowering/const-discriminator-tags` measurement's `Event` is the
+            // certified pair's plain `Union[EventVesselArrived, …]`, each model
+            // keeping its `…Type` enum (#911), where its `Signal`, over typed
+            // one-value enums as Tally's `Block` is, is `Signal_Flag` | `Signal_Lamp`.
+            if mapping.is_none()
+                && schema.discriminator.is_some()
+                && untyped_const_tagged_references(variants, &property_name, self.schemas)
+            {
+                return None;
+            }
+            // Members an unmapped selector cannot tell apart leave the union plain:
+            // the OpenAI responses document's `Item` names `type` over nine `$ref`s,
+            // `InputMessage` and `OutputMessage` both tagging themselves `message`,
+            // and the certified pair's `Item` is the plain `Union` of the models.
+            if mapping.is_none() && repeated_member_tags(variants, &property_name, self.schemas) {
+                return None;
+            }
+            if mapping.is_none() {
+                let mut members = Vec::new();
+                let mut variant_targets = Vec::new();
+                for variant in variants {
+                    let (target, target_name) = if let Some(reference) = &variant.reference {
+                        (
+                            resolve_ref_from_schemas(self.schemas, reference)?,
+                            Some(ref_to_class(reference)),
+                        )
+                    } else {
+                        (variant, None)
+                    };
+                    let value = last_composed_variant(target)
+                        .properties
+                        .get(&property_name)
+                        .map(|tag| {
+                            // A `$ref`'d one-member enum tag is read through its
+                            // reference (see `inferred_discriminant_property`).
+                            tag.reference
+                                .as_deref()
+                                .and_then(|reference| {
+                                    resolve_ref_from_schemas(self.schemas, reference)
+                                })
+                                .unwrap_or(tag)
+                        })
+                        .and_then(discriminant_value)?;
+                    // A variant the loader copied from a reference naming `properties`
+                    // is declared under that reference, tag and all, as Fern converts
+                    // a reference variant with the reference as its breadcrumbs: the
+                    // hand-written `ref-pointer-walk` fixture's `Route.to` members are
+                    // `ComponentsSchemasRoutePropertiesFromOneOf0` and on.
+                    let origin_name = variant.ref_origin.as_deref().map(reference_path_class_name);
+                    let variant_name = origin_name
+                        .clone()
+                        .unwrap_or_else(|| format!("{name}{}", discriminant_class_name(&value)));
+                    if is_composed_member(target) {
+                        // The nested declaration keeps its alternatives. The public
+                        // outer class carries that declaration in its `value` field.
+                        self.add_named(&variant_name, target);
+                        variant_targets.push(variant_name.clone());
+                        members.push(UnionMember {
+                            class_name: format!("{name}_{}", discriminant_class_name(&value)),
+                            discriminant: value,
+                            fields: vec![wrapped_value_field(TypeRef::Named(variant_name))],
+                            declared_discriminant: None,
+                            source: None,
+                            docstring: docstring.clone(),
+                            layout: UnionMemberLayout::Wrapped,
+                        });
+                        continue;
+                    }
+                    let mut lowered_fields = None;
+                    if let Some(target_name) = &target_name {
+                        variant_targets.push(target_name.clone());
+                    } else {
+                        variant_targets.push(variant_name.clone());
+                        let mut standalone = variant.clone();
+                        if origin_name.is_none() {
+                            standalone.properties.shift_remove(&property_name);
+                        }
+                        self.add_object(
+                            &variant_name,
+                            naming::module_name(&variant_name),
+                            &standalone,
+                            clean_doc(variant.description.as_deref()),
+                        );
+                        // An inline variant's fields are the ones the model lowering
+                        // just gave it, nested hoists and all: CloudPDF's `Ink`
+                        // annotation's `inkList` is a list of lists of an inline
+                        // point, and Fern's variant field is
+                        // `List[List[…InkInkListItemItem]]`.
+                        if variant.all_of.is_none() {
+                            lowered_fields = self.types.iter().rev().find_map(|decl| match decl {
+                                // …undocumented, as every union member's fields are.
+                                TypeDecl::Object(object) if object.name == variant_name => Some(
+                                    object
+                                        .fields
+                                        .iter()
+                                        .filter(|field| field.wire_name != property_name)
+                                        .cloned()
+                                        .map(|field| Field {
+                                            docstring: None,
+                                            ..field
+                                        })
+                                        .collect(),
+                                ),
+                                _ => None,
+                            });
+                        }
+                    }
                     members.push(UnionMember {
                         class_name: format!("{name}_{}", discriminant_class_name(&value)),
                         discriminant: value,
-                        fields: vec![wrapped_value_field(TypeRef::Named(variant_name))],
-                        declared_discriminant: None,
-                        source: None,
-                        docstring: docstring.clone(),
-                        layout: UnionMemberLayout::Wrapped,
-                    });
-                    continue;
-                }
-                let mut lowered_fields = None;
-                if let Some(target_name) = &target_name {
-                    variant_targets.push(target_name.clone());
-                } else {
-                    variant_targets.push(variant_name.clone());
-                    let mut standalone = variant.clone();
-                    if origin_name.is_none() {
-                        standalone.properties.shift_remove(&property_name);
-                    }
-                    self.add_object(
-                        &variant_name,
-                        naming::module_name(&variant_name),
-                        &standalone,
-                        clean_doc(variant.description.as_deref()),
-                    );
-                    // An inline variant's fields are the ones the model lowering
-                    // just gave it, nested hoists and all: CloudPDF's `Ink`
-                    // annotation's `inkList` is a list of lists of an inline
-                    // point, and Fern's variant field is
-                    // `List[List[…InkInkListItemItem]]`.
-                    if variant.all_of.is_none() {
-                        lowered_fields = self.types.iter().rev().find_map(|decl| match decl {
-                            // …undocumented, as every union member's fields are.
-                            TypeDecl::Object(object) if object.name == variant_name => Some(
-                                object
-                                    .fields
-                                    .iter()
-                                    .filter(|field| field.wire_name != property_name)
-                                    .cloned()
-                                    .map(|field| Field {
-                                        docstring: None,
-                                        ..field
-                                    })
-                                    .collect(),
-                            ),
-                            _ => None,
-                        });
-                    }
-                }
-                members.push(UnionMember {
-                    class_name: format!("{name}_{}", discriminant_class_name(&value)),
-                    discriminant: value,
-                    fields: lowered_fields.unwrap_or_else(|| {
-                        member_fields(
+                        fields: lowered_fields.unwrap_or_else(|| {
+                            member_fields(
+                                target,
+                                &property_name,
+                                self.schemas,
+                                target_name.as_deref().or(Some(variant_name.as_str())),
+                            )
+                        }),
+                        declared_discriminant: member_declared_discriminant(
                             target,
                             &property_name,
                             self.schemas,
-                            target_name.as_deref().or(Some(variant_name.as_str())),
-                        )
-                    }),
-                    declared_discriminant: member_declared_discriminant(
-                        target,
-                        &property_name,
-                        self.schemas,
-                        DiscriminantContext::StandardUnion,
-                    ),
-                    source: target_name.clone(),
-                    docstring: docstring.clone(),
-                    layout: crate::ir::UnionMemberLayout::Flattened,
+                            DiscriminantContext::StandardUnion,
+                        ),
+                        source: target_name.clone(),
+                        docstring: docstring.clone(),
+                        layout: crate::ir::UnionMemberLayout::Flattened,
+                    });
+                }
+                // Properties written beside inline members are the `Base` every
+                // wrapper extends: the hand-written `library-union-shared-fields`
+                // fixture's `Loan` declares `patron_id` and `due` next to two tagged
+                // objects, and Fern's `Loan_Book(Base)` inherits them.
+                // The discriminant itself is no shared field, and its declared type
+                // is never written: mautrix's `LoginStep` declares `type` beside its
+                // members, and Vercel's `CreateRecordRequestBody` declares nothing
+                // else, so it gets no `Base` at all.
+                let mut base_fields = Vec::new();
+                if !schema.properties.is_empty()
+                    && variants.iter().all(|variant| variant.reference.is_none())
+                {
+                    let mut shared = schema.clone();
+                    shared.properties.shift_remove(&property_name);
+                    if !shared.properties.is_empty() {
+                        let required: Vec<&str> =
+                            schema.required.iter().map(String::as_str).collect();
+                        self.collect_fields(name, &shared, &required, &mut base_fields);
+                    }
+                }
+                return Some(DiscriminatedUnion {
+                    name: name.to_string(),
+                    module: module.to_string(),
+                    discriminant_property: property_name,
+                    members,
+                    variant_targets,
+                    base_fields,
+                    discriminant_name: declared_discriminant_name(schema),
+                    example_member: 0,
+                    docstring,
                 });
             }
-            // Properties written beside inline members are the `Base` every
-            // wrapper extends: the hand-written `library-union-shared-fields`
-            // fixture's `Loan` declares `patron_id` and `due` next to two tagged
-            // objects, and Fern's `Loan_Book(Base)` inherits them.
-            // The discriminant itself is no shared field, and its declared type
-            // is never written: mautrix's `LoginStep` declares `type` beside its
-            // members, and Vercel's `CreateRecordRequestBody` declares nothing
-            // else, so it gets no `Base` at all.
-            let mut base_fields = Vec::new();
-            if !schema.properties.is_empty()
-                && variants.iter().all(|variant| variant.reference.is_none())
-            {
-                let mut shared = schema.clone();
-                shared.properties.shift_remove(&property_name);
-                if !shared.properties.is_empty() {
-                    let required: Vec<&str> = schema.required.iter().map(String::as_str).collect();
-                    self.collect_fields(name, &shared, &required, &mut base_fields);
-                }
-            }
-            return Some(DiscriminatedUnion {
-                name: name.to_string(),
-                module: module.to_string(),
-                discriminant_property: property_name,
-                members,
-                variant_targets,
-                base_fields,
-                discriminant_name: declared_discriminant_name(schema),
-                example_member: 0,
-                docstring,
-            });
-        }
-        let mut members = Vec::new();
-        let mut variant_targets = Vec::new();
-        let mapping = mapping?;
-        // A mapping none of whose targets is a component schema, over members
-        // that resolve to none either, still names the variants, each holding an
-        // unknown `value`: the hand-written
-        // `ferry-mapping-outside-schemas` fixture's `Berth` maps three values to
-        // schemas declared beside `components.schemas` rather than in it, and
-        // Fern's `Berth_Vehicle` is `value: typing.Any` beside the `Literal` tag.
-        let dangling = |reference: &str| {
-            reference
-                .strip_prefix("#/components/schemas/")
-                .is_some_and(|key| !key.contains('/') && !self.schemas.contains_key(key))
-        };
-        let all_dangling = variants.len() > 1
-            && variants.iter().all(|variant| {
-                variant.unresolved_reference()
-                    || variant.reference.as_deref().is_some_and(&dangling)
-            })
-            && mapping.values().all(|reference| dangling(reference));
-        if all_dangling {
-            return Some(DiscriminatedUnion {
-                name: name.to_string(),
-                module: module.to_string(),
-                discriminant_property: property_name,
-                members: mapping
-                    .keys()
-                    .map(|value| UnionMember {
-                        class_name: format!("{name}_{}", discriminant_class_name(value)),
-                        discriminant: value.clone(),
-                        fields: vec![wrapped_value_field(TypeRef::Primitive(Prim::Any))],
-                        declared_discriminant: None,
-                        source: None,
-                        docstring: docstring.clone(),
-                        layout: crate::ir::UnionMemberLayout::Wrapped,
-                    })
-                    .collect(),
-                variant_targets,
-                base_fields: Vec::new(),
-                discriminant_name: declared_discriminant_name(schema),
-                example_member: 0,
-                docstring,
-            });
-        }
-        let context = if mapping.values().any(|reference| dangling(reference))
-            && reads_dangling_targets(variants, mapping, self.schemas)
-        {
-            DiscriminantContext::RecoveredMapping
-        } else {
-            DiscriminantContext::StandardUnion
-        };
-        for (value, reference) in mapping {
-            let target_key = reference.rsplit('/').next().unwrap_or(reference);
-            // A mapping target naming no component, beside targets that do, still
-            // names a variant: ingef/conquery's `Query` maps `SECONDARY_ID_QUERY`
-            // to `secondary-Id-query` where the component is `SecondaryIdQuery`,
-            // and Fern writes `Query_SecondaryIdQuery` among the other wrappers.
-            // Fern's wrapper holds `value: typing.Any`, which no payload of the
-            // variant parses into; crozier's carries the fields of the `oneOf`
-            // member the mapping leaves out whose own tag is that value (the
-            // `dangling-mapping-variant-fields` departure), and only a value no
-            // such member tags keeps Fern's `value`.
-            if matches!(context, DiscriminantContext::RecoveredMapping) && dangling(reference) {
-                members.push(
-                    match dangling_target_member(
-                        variants,
-                        mapping,
-                        &property_name,
-                        value,
-                        self.schemas,
-                    ) {
-                        Some((class, member)) => {
-                            variant_targets.push(class.clone());
-                            UnionMember {
-                                class_name: format!("{name}_{}", discriminant_class_name(value)),
-                                discriminant: value.clone(),
-                                fields: member_fields(
-                                    member,
-                                    &property_name,
-                                    self.schemas,
-                                    Some(&class),
-                                ),
-                                declared_discriminant: member_declared_discriminant(
-                                    member,
-                                    &property_name,
-                                    self.schemas,
-                                    DiscriminantContext::RecoveredMapping,
-                                ),
-                                source: Some(class),
-                                docstring: docstring.clone(),
-                                layout: UnionMemberLayout::Flattened,
-                            }
-                        }
-                        // Fern writes the union's description on no wrapper
-                        // holding `value`: the observatory measurement's
-                        // `Reading_Meteor` has none.
-                        None => UnionMember {
+            let mut members = Vec::new();
+            let mut variant_targets = Vec::new();
+            let mapping = mapping?;
+            // A mapping none of whose targets is a component schema, over members
+            // that resolve to none either, still names the variants, each holding an
+            // unknown `value`: the hand-written
+            // `ferry-mapping-outside-schemas` fixture's `Berth` maps three values to
+            // schemas declared beside `components.schemas` rather than in it, and
+            // Fern's `Berth_Vehicle` is `value: typing.Any` beside the `Literal` tag.
+            let dangling = |reference: &str| {
+                reference
+                    .strip_prefix("#/components/schemas/")
+                    .is_some_and(|key| !key.contains('/') && !self.schemas.contains_key(key))
+            };
+            let all_dangling = variants.len() > 1
+                && variants.iter().all(|variant| {
+                    variant.unresolved_reference()
+                        || variant.reference.as_deref().is_some_and(&dangling)
+                })
+                && mapping.values().all(|reference| dangling(reference));
+            if all_dangling {
+                return Some(DiscriminatedUnion {
+                    name: name.to_string(),
+                    module: module.to_string(),
+                    discriminant_property: property_name,
+                    members: mapping
+                        .keys()
+                        .map(|value| UnionMember {
                             class_name: format!("{name}_{}", discriminant_class_name(value)),
                             discriminant: value.clone(),
                             fields: vec![wrapped_value_field(TypeRef::Primitive(Prim::Any))],
                             declared_discriminant: None,
                             source: None,
-                            docstring: None,
-                            layout: UnionMemberLayout::Wrapped,
-                        },
-                    },
-                );
-                continue;
+                            docstring: docstring.clone(),
+                            layout: crate::ir::UnionMemberLayout::Wrapped,
+                        })
+                        .collect(),
+                    variant_targets,
+                    base_fields: Vec::new(),
+                    discriminant_name: declared_discriminant_name(schema),
+                    example_member: 0,
+                    docstring,
+                });
             }
-            let target = self.schemas.get(target_key)?;
-            // A mapping target that is itself a union of objects is their merge:
-            // Fern's importer (measured at CLI 5.163.1) declares one object,
-            // named after the union and the mapping value, holding every
-            // branch's properties but the discriminant, required where every
-            // branch requires them, and the wrapper flattens it. The hand-written
-            // `kitchen-nested-mapping-target` fixture's `Course` maps `grill` to
-            // `GrillCourse`, a `oneOf` of `SteakOrder` and `SkewerOrder`, and
-            // Fern declares `CourseGrill` with optional `doneness` and `count`,
-            // which `Course_Grill` carries beside its `Literal` tag.
-            if let Some(merged) = merged_mapping_union(target, &property_name, self.schemas) {
-                let merged_name = format!("{name}{}", naming::class_name(value));
-                self.add_object(
-                    &merged_name,
-                    naming::module_name(&merged_name),
-                    &merged,
-                    None,
-                );
+            let context = if mapping.values().any(|reference| dangling(reference))
+                && reads_dangling_targets(variants, mapping, self.schemas)
+            {
+                DiscriminantContext::RecoveredMapping
+            } else {
+                DiscriminantContext::StandardUnion
+            };
+            for (value, reference) in mapping {
+                let target_key = reference.rsplit('/').next().unwrap_or(reference);
+                // A mapping target naming no component, beside targets that do, still
+                // names a variant: ingef/conquery's `Query` maps `SECONDARY_ID_QUERY`
+                // to `secondary-Id-query` where the component is `SecondaryIdQuery`,
+                // and Fern writes `Query_SecondaryIdQuery` among the other wrappers.
+                // Fern's wrapper holds `value: typing.Any`, which no payload of the
+                // variant parses into; crozier's carries the fields of the `oneOf`
+                // member the mapping leaves out whose own tag is that value (the
+                // `dangling-mapping-variant-fields` departure), and only a value no
+                // such member tags keeps Fern's `value`.
+                if matches!(context, DiscriminantContext::RecoveredMapping) && dangling(reference) {
+                    members.push(
+                        match dangling_target_member(
+                            variants,
+                            mapping,
+                            &property_name,
+                            value,
+                            self.schemas,
+                        ) {
+                            Some((class, member)) => {
+                                variant_targets.push(class.clone());
+                                UnionMember {
+                                    class_name: format!(
+                                        "{name}_{}",
+                                        discriminant_class_name(value)
+                                    ),
+                                    discriminant: value.clone(),
+                                    fields: member_fields(
+                                        member,
+                                        &property_name,
+                                        self.schemas,
+                                        Some(&class),
+                                    ),
+                                    declared_discriminant: member_declared_discriminant(
+                                        member,
+                                        &property_name,
+                                        self.schemas,
+                                        DiscriminantContext::RecoveredMapping,
+                                    ),
+                                    source: Some(class),
+                                    docstring: docstring.clone(),
+                                    layout: UnionMemberLayout::Flattened,
+                                }
+                            }
+                            // Fern writes the union's description on no wrapper
+                            // holding `value`: the observatory measurement's
+                            // `Reading_Meteor` has none.
+                            None => UnionMember {
+                                class_name: format!("{name}_{}", discriminant_class_name(value)),
+                                discriminant: value.clone(),
+                                fields: vec![wrapped_value_field(TypeRef::Primitive(Prim::Any))],
+                                declared_discriminant: None,
+                                source: None,
+                                docstring: None,
+                                layout: UnionMemberLayout::Wrapped,
+                            },
+                        },
+                    );
+                    continue;
+                }
+                let target = self.schemas.get(target_key)?;
+                // A mapping target that is itself a union of objects is their merge:
+                // Fern's importer (measured at CLI 5.163.1) declares one object,
+                // named after the union and the mapping value, holding every
+                // branch's properties but the discriminant, required where every
+                // branch requires them, and the wrapper flattens it. The hand-written
+                // `kitchen-nested-mapping-target` fixture's `Course` maps `grill` to
+                // `GrillCourse`, a `oneOf` of `SteakOrder` and `SkewerOrder`, and
+                // Fern declares `CourseGrill` with optional `doneness` and `count`,
+                // which `Course_Grill` carries beside its `Literal` tag.
+                if let Some(merged) = merged_mapping_union(target, &property_name, self.schemas) {
+                    let merged_name = format!("{name}{}", naming::class_name(value));
+                    self.add_object(
+                        &merged_name,
+                        naming::module_name(&merged_name),
+                        &merged,
+                        None,
+                    );
+                    members.push(UnionMember {
+                        class_name: format!("{name}_{}", discriminant_class_name(value)),
+                        discriminant: value.clone(),
+                        fields: member_fields(
+                            &merged,
+                            &property_name,
+                            self.schemas,
+                            Some(&merged_name),
+                        ),
+                        declared_discriminant: None,
+                        source: Some(merged_name.clone()),
+                        docstring: docstring.clone(),
+                        layout: crate::ir::UnionMemberLayout::Flattened,
+                    });
+                    variant_targets.push(merged_name);
+                    continue;
+                }
+                // A mapping target that is a free-form object — `type: object`
+                // declaring no properties, composition or value schema — is the
+                // `Dict[str, Any]` alias it generates, with no fields to flatten,
+                // so the wrapper holds it whole in `value`, as the certified pair
+                // writes datamodel-code-generator's `X_A` (`value: ASchema`).
+                let free_form_target = target.ty.as_ref().and_then(TypeField::primary)
+                    == Some("object")
+                    && target.properties.is_empty()
+                    && !target.properties.declared()
+                    && target.all_of.is_none()
+                    && target.one_of.is_none()
+                    && target.any_of.is_none()
+                    && target.enum_values.is_none()
+                    && matches!(
+                        target.additional_properties,
+                        None | Some(AdditionalProperties::Bool(true))
+                    );
+                if free_form_target {
+                    let target_class = naming::class_name(target_key);
+                    members.push(UnionMember {
+                        class_name: format!("{name}_{}", discriminant_class_name(value)),
+                        discriminant: value.clone(),
+                        fields: vec![wrapped_value_field(TypeRef::Named(target_class.clone()))],
+                        declared_discriminant: None,
+                        source: None,
+                        docstring: None,
+                        layout: UnionMemberLayout::Wrapped,
+                    });
+                    variant_targets.push(target_class);
+                    continue;
+                }
+                // A mapping target that is a union of references not all objects
+                // has no fields to flatten, so the wrapper holds it whole in
+                // `value` beside the `Literal` tag (Fern's `Course_Grill` was
+                // `value: GrillCourse` this way for every such union until CLI
+                // 5.163.1 began merging a union of objects, above).
+                let union_target = target.properties.is_empty()
+                    && target
+                        .one_of
+                        .as_ref()
+                        .or(target.any_of.as_ref())
+                        .is_some_and(|members| {
+                            members.len() > 1
+                                && members.iter().all(|member| member.reference.is_some())
+                        });
+                if union_target {
+                    let target_class = naming::class_name(target_key);
+                    members.push(UnionMember {
+                        class_name: format!("{name}_{}", discriminant_class_name(value)),
+                        discriminant: value.clone(),
+                        fields: vec![wrapped_value_field(TypeRef::Named(target_class.clone()))],
+                        declared_discriminant: None,
+                        source: None,
+                        // Fern leaves the union's description off a wrapper holding
+                        // its payload in `value` (the hand-written
+                        // `tidepool-survey-log` fixture's `SurveyEntry_Level`), while
+                        // the flattened `SurveyEntry_Sighting` beside it carries it.
+                        // A nested discriminator changes nothing: HyperDX's described
+                        // `TileConfig` maps `line` to `LineChartConfig`, a `oneOf`
+                        // discriminated on `configType`, and the certified pair's
+                        // `TileConfig_Line` has no docstring.
+                        docstring: None,
+                        layout: target.discriminator.as_ref().map_or(
+                            UnionMemberLayout::Wrapped,
+                            |discriminator| UnionMemberLayout::NestedDiscriminator {
+                                property: discriminator.property_name.clone(),
+                            },
+                        ),
+                    });
+                    variant_targets.push(target_class);
+                    continue;
+                }
                 members.push(UnionMember {
+                    // Fern names the wrapper after the discriminant *value*
+                    // (`Node_And`), not the referenced schema (`AndNode`) — the two
+                    // coincide only when the mapping key equals the schema name.
                     class_name: format!("{name}_{}", discriminant_class_name(value)),
                     discriminant: value.clone(),
                     fields: member_fields(
-                        &merged,
+                        target,
                         &property_name,
                         self.schemas,
-                        Some(&merged_name),
+                        Some(&naming::class_name(target_key)),
                     ),
-                    declared_discriminant: None,
-                    source: Some(merged_name.clone()),
+                    declared_discriminant: member_declared_discriminant(
+                        target,
+                        &property_name,
+                        self.schemas,
+                        context,
+                    ),
+                    source: Some(naming::class_name(target_key)),
                     docstring: docstring.clone(),
                     layout: crate::ir::UnionMemberLayout::Flattened,
                 });
-                variant_targets.push(merged_name);
-                continue;
+                variant_targets.push(naming::class_name(target_key));
             }
-            // A mapping target that is a free-form object — `type: object`
-            // declaring no properties, composition or value schema — is the
-            // `Dict[str, Any]` alias it generates, with no fields to flatten,
-            // so the wrapper holds it whole in `value`, as the certified pair
-            // writes datamodel-code-generator's `X_A` (`value: ASchema`).
-            let free_form_target = target.ty.as_ref().and_then(TypeField::primary)
-                == Some("object")
-                && target.properties.is_empty()
-                && !target.properties.declared()
-                && target.all_of.is_none()
-                && target.one_of.is_none()
-                && target.any_of.is_none()
-                && target.enum_values.is_none()
-                && matches!(
-                    target.additional_properties,
-                    None | Some(AdditionalProperties::Bool(true))
-                );
-            if free_form_target {
-                let target_class = naming::class_name(target_key);
-                members.push(UnionMember {
-                    class_name: format!("{name}_{}", discriminant_class_name(value)),
-                    discriminant: value.clone(),
-                    fields: vec![wrapped_value_field(TypeRef::Named(target_class.clone()))],
-                    declared_discriminant: None,
-                    source: None,
-                    docstring: None,
-                    layout: UnionMemberLayout::Wrapped,
-                });
-                variant_targets.push(target_class);
-                continue;
-            }
-            // A mapping target that is a union of references not all objects
-            // has no fields to flatten, so the wrapper holds it whole in
-            // `value` beside the `Literal` tag (Fern's `Course_Grill` was
-            // `value: GrillCourse` this way for every such union until CLI
-            // 5.163.1 began merging a union of objects, above).
-            let union_target = target.properties.is_empty()
-                && target
-                    .one_of
-                    .as_ref()
-                    .or(target.any_of.as_ref())
-                    .is_some_and(|members| {
-                        members.len() > 1 && members.iter().all(|member| member.reference.is_some())
-                    });
-            if union_target {
-                let target_class = naming::class_name(target_key);
-                members.push(UnionMember {
-                    class_name: format!("{name}_{}", discriminant_class_name(value)),
-                    discriminant: value.clone(),
-                    fields: vec![wrapped_value_field(TypeRef::Named(target_class.clone()))],
-                    declared_discriminant: None,
-                    source: None,
-                    // Fern leaves the union's description off a wrapper holding
-                    // its payload in `value` (the hand-written
-                    // `tidepool-survey-log` fixture's `SurveyEntry_Level`), while
-                    // the flattened `SurveyEntry_Sighting` beside it carries it.
-                    // A nested discriminator changes nothing: HyperDX's described
-                    // `TileConfig` maps `line` to `LineChartConfig`, a `oneOf`
-                    // discriminated on `configType`, and the certified pair's
-                    // `TileConfig_Line` has no docstring.
-                    docstring: None,
-                    layout: target.discriminator.as_ref().map_or(
-                        UnionMemberLayout::Wrapped,
-                        |discriminator| UnionMemberLayout::NestedDiscriminator {
-                            property: discriminator.property_name.clone(),
-                        },
-                    ),
-                });
-                variant_targets.push(target_class);
-                continue;
-            }
-            members.push(UnionMember {
-                // Fern names the wrapper after the discriminant *value*
-                // (`Node_And`), not the referenced schema (`AndNode`) — the two
-                // coincide only when the mapping key equals the schema name.
-                class_name: format!("{name}_{}", discriminant_class_name(value)),
-                discriminant: value.clone(),
-                fields: member_fields(
-                    target,
-                    &property_name,
-                    self.schemas,
-                    Some(&naming::class_name(target_key)),
-                ),
-                declared_discriminant: member_declared_discriminant(
-                    target,
-                    &property_name,
-                    self.schemas,
-                    context,
-                ),
-                source: Some(naming::class_name(target_key)),
-                docstring: docstring.clone(),
-                layout: crate::ir::UnionMemberLayout::Flattened,
-            });
-            variant_targets.push(naming::class_name(target_key));
-        }
-        Some(DiscriminatedUnion {
-            name: name.to_string(),
-            module: module.to_string(),
-            discriminant_property: property_name,
-            members,
-            variant_targets,
-            base_fields: Vec::new(),
-            discriminant_name: declared_discriminant_name(schema),
-            example_member: 0,
-            docstring,
-        })
+            Some(DiscriminatedUnion {
+                name: name.to_string(),
+                module: module.to_string(),
+                discriminant_property: property_name,
+                members,
+                variant_targets,
+                base_fields: Vec::new(),
+                discriminant_name: declared_discriminant_name(schema),
+                example_member: 0,
+                docstring,
+            })
+        })()?;
+        union.example_member = once_listed_member(&union, schema);
+        Some(union)
     }
 
     /// The inheritance-style discriminated union: a base object schema whose
@@ -19563,7 +19564,7 @@ impl Builder<'_> {
                         )
                     };
                     let value: &Schema = sole_composition_beside_null(value).unwrap_or(value);
-                    if let Some(members) = value.one_of.as_ref().or(value.any_of.as_ref()) {
+                    if let Some(alternatives) = value.one_of.as_ref().or(value.any_of.as_ref()) {
                         if let Some(decl) = self.discriminated_union(
                             &value_name,
                             &module,
@@ -19579,7 +19580,7 @@ impl Builder<'_> {
                         // [string, number]`, and the certified pair declares
                         // `MonitorDtoCustomHttpHeadersValue = Union[str, float]`
                         // under `Dict[str, Optional[…Value]]`.
-                        if members
+                        if alternatives
                             .iter()
                             .filter(|member| !is_null_variant(member))
                             .count()
@@ -19587,16 +19588,16 @@ impl Builder<'_> {
                         {
                             let hoisted = self.types.len();
                             let variants = dedupe_union_members(
-                                members
+                                alternatives
                                     .iter()
                                     .enumerate()
                                     .filter(|(_, member)| !is_null_variant(member))
                                     .map(|(index, member)| {
-                                        self.variant_ref(&value_name, index, member, members)
+                                        self.variant_ref(&value_name, index, member, alternatives)
                                     })
                                     .collect(),
                             );
-                            let non_null: Vec<Schema> = members
+                            let non_null: Vec<Schema> = alternatives
                                 .iter()
                                 .filter(|member| !is_null_variant(member))
                                 .cloned()

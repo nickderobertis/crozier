@@ -4689,6 +4689,10 @@ class ConjunctionCensusTests(unittest.TestCase):
         "schema.items>schema.properties:non-empty": {"groupe-psa": 4, "inline-array-request": 1, "nexmo-messages": 3},
         "schema.items>schema.additionalProperties=false": {},
         "schema.oneOf>schema.type:primary=array&schema.items>schema.oneOf:sole-non-null-member": {},
+        "schema.oneOf>schema.type:primary=array&schema.items>!schema.$ref&schema.type:primary=array": {},
+        "schema.anyOf>schema.type:primary=array&schema.items>!schema.$ref&schema.type:primary=array": {},
+        "schema.properties>schema.oneOf:sole-member&schema.oneOf>!schema.$ref&!schema.allOf&!schema.anyOf&!schema.const&!schema.enum&!schema.oneOf&schema.type:primary-scalar": {},
+        "schema.properties>schema.anyOf:sole-member&schema.anyOf>!schema.$ref&!schema.allOf&!schema.anyOf&!schema.const&!schema.enum&!schema.oneOf&schema.type:primary-scalar": {},
         "schema.oneOf>schema.type:primary=array&schema.items>schema.anyOf:sole-non-null-member": {},
         "schema.anyOf>schema.type:primary=array&schema.items>schema.oneOf:sole-non-null-member": {},
         "schema.anyOf>schema.type:primary=array&schema.items>schema.anyOf:sole-non-null-member": {},
@@ -6067,6 +6071,42 @@ class NodeLocalSelectorDiscriminationTests(unittest.TestCase):
             overlap_selector="schema.anyOf>schema.type:primary=array&schema.items>schema.anyOf:sole-non-null-member",
         ),
         DiscriminationCase(
+            selector="schema.oneOf>schema.type:primary=array&schema.items>!schema.$ref&schema.type:primary=array",
+            slug="huv-3i",
+            branch="hoist_union_variant case 3i",
+            select=SchemaDocument({"oneOf": [array_of(array_of({"type": "string"})), {"type": "string"}]}),
+            near=SchemaDocument(
+                {"oneOf": [array_of(array_of({"type": "string"}) | {"type": "object"}), {"type": "string"}]}
+            ),
+            overlap=SchemaDocument(
+                {
+                    "oneOf": [
+                        array_of(array_of({"type": "string"}) | {"anyOf": [{"type": "null"}, {"type": "string"}]}),
+                        {"type": "string"},
+                    ]
+                },
+            ),
+            overlap_selector="schema.oneOf>schema.type:primary=array&schema.items>schema.anyOf:sole-non-null-member",
+        ),
+        DiscriminationCase(
+            selector="schema.anyOf>schema.type:primary=array&schema.items>!schema.$ref&schema.type:primary=array",
+            slug="huv-3j",
+            branch="hoist_union_variant case 3j",
+            select=SchemaDocument({"anyOf": [array_of(array_of({"type": "string"})), {"type": "string"}]}),
+            near=SchemaDocument(
+                {"anyOf": [array_of(array_of({"type": "string"}) | {"type": "object"}), {"type": "string"}]}
+            ),
+            overlap=SchemaDocument(
+                {
+                    "anyOf": [
+                        array_of(array_of({"type": "string"}) | {"anyOf": [{"type": "null"}, {"type": "string"}]}),
+                        {"type": "string"},
+                    ]
+                },
+            ),
+            overlap_selector="schema.anyOf>schema.type:primary=array&schema.items>schema.anyOf:sole-non-null-member",
+        ),
+        DiscriminationCase(
             selector="schema.oneOf>schema.type:primary=array&schema.items>schema.oneOf",
             slug="huv-5a",
             branch="hoist_union_variant case 5a",
@@ -6331,6 +6371,28 @@ class NodeLocalSelectorDiscriminationTests(unittest.TestCase):
             near=SchemaDocument({"properties": {"wrapper": {"anyOf": [CLOSED_OBJECT]}}}),
             overlap=SchemaDocument({"properties": {"wrapper": {"anyOf": [{**STRUCT, "additionalProperties": False}]}}}),
             overlap_selector="schema.properties>schema.anyOf:sole-member&schema.anyOf>schema.properties:non-empty",
+        ),
+        DiscriminationCase(
+            selector="schema.properties>schema.oneOf:sole-member&schema.oneOf>!schema.$ref&!schema.allOf&!schema.anyOf&!schema.const&!schema.enum&!schema.oneOf&schema.type:primary-scalar",
+            slug="ptr-12i",
+            branch="prop_type_ref case 12i",
+            select=SchemaDocument({"properties": {"wrapper": {"nullable": True, "oneOf": [{"type": "string"}]}}}),
+            near=SchemaDocument(
+                {"properties": {"wrapper": {"nullable": True, "oneOf": [{"type": "string", "enum": ["a"]}]}}}
+            ),
+            overlap=SchemaDocument({"properties": {"wrapper": {"oneOf": [{"type": "string"}], **STRUCT}}}),
+            overlap_selector="schema.properties>schema.properties:non-empty",
+        ),
+        DiscriminationCase(
+            selector="schema.properties>schema.anyOf:sole-member&schema.anyOf>!schema.$ref&!schema.allOf&!schema.anyOf&!schema.const&!schema.enum&!schema.oneOf&schema.type:primary-scalar",
+            slug="ptr-12j",
+            branch="prop_type_ref case 12j",
+            select=SchemaDocument({"properties": {"wrapper": {"nullable": True, "anyOf": [{"type": "string"}]}}}),
+            near=SchemaDocument(
+                {"properties": {"wrapper": {"nullable": True, "anyOf": [{"type": "string", "enum": ["a"]}]}}}
+            ),
+            overlap=SchemaDocument({"properties": {"wrapper": {"anyOf": [{"type": "string"}], **STRUCT}}}),
+            overlap_selector="schema.properties>schema.properties:non-empty",
         ),
         DiscriminationCase(
             selector="schema.properties>schema.oneOf:sole-member&schema.oneOf>schema.additionalProperties=false",
