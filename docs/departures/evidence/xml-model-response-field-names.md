@@ -30,7 +30,7 @@ that one region of `core/pydantic_utilities.py`. It sits after the
 ## The run
 
 `crates/crozier-e2e/tests/e2e/wire_serialization_runtime.py SDK_SRC` calls
-`get_cargo(7)` through the generated sync client, over real HTTP to a server it
+`get_cargo(7)` through the generated async client, over real HTTP to a server it
 runs on a free local port. The server answers
 `{"name": "tide", "hold": {"deck": 3}, "crateIds": ["c1", "c2"]}`. The script
 runs under `uv run --no-project --python 3.11 --with pydantic==<v> --with

@@ -15,7 +15,7 @@ The pair's request call sends the parts with `files={...}` and `force_multipart=
 ## The run
 
 `crates/crozier-e2e/tests/e2e/wire_serialization_runtime.py SDK_SRC` calls every
-operation of the document once through the generated sync client, over real
+operation of the document once through the generated async client, over real
 HTTP to a server it runs on a free local port, and checks the request it
 receives, under `uv run --no-project --python 3.11 --with pydantic==<v> --with
 httpx==0.28.1 --with typing_extensions==4.16.0`. Against the pair's tree, under

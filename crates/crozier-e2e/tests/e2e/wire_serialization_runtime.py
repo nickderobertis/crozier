@@ -4,7 +4,7 @@ declared serialization require, and that a response it receives parses.
 Usage: wire_serialization_runtime.py SDK_SRC
 
 SDK_SRC is the `src/` directory of the SDK crozier generated from `wire_serialization.yml`. Each operation is
-called once through the generated sync client over real HTTP, against a server this script runs on a free local
+called once through the generated async client over real HTTP, against a server this script runs on a free local
 port, and the request it receives is checked byte for byte where the serialization fixes them:
 
 - a boolean header, on the client and on one operation, is `true`, not Python's `True`;
@@ -25,6 +25,7 @@ Exit status: 0 when every check holds, printing one line; 1 naming each failing 
 
 from __future__ import annotations
 
+import asyncio
 import email.parser
 import email.policy
 import http.server
@@ -32,6 +33,7 @@ import json
 import sys
 import threading
 import urllib.parse
+from collections.abc import Callable
 from pathlib import Path
 from typing import NamedTuple
 
@@ -117,11 +119,132 @@ def multipart_parts(content_type: str, body: bytes) -> dict[str, tuple[str, byte
     return parts
 
 
+async def calls(server: Server, check: Callable[[str, bool, object], None]) -> None:
+    """Call each operation once through the generated async client, checking the request each one sends."""
+    from fern import AsyncFernApi, Cargo, Crew, CrewQuarters, Manifest, Position, SetFlagsRequestSettings, Window
+
+    client = AsyncFernApi(base_url=server.base_url, harbour_request=True, max_retries=0)
+
+    await client.find_berths(
+        near=Position(latitude=1.5, longitude=2.5),
+        window=Window(name="ada", age=36.5, active=True),
+        dry_run=False,
+        range=Window(name="bo", age=7.5, active=False),
+        within=Position(latitude=3.5, longitude=4.5),
+    )
+    sent = server.last()
+    check("client boolean header", sent.headers.get("x-harbour-request") == "true", sent.headers)
+    check("operation boolean header", sent.headers.get("x-dry-run") == "false", sent.headers)
+    check(
+        "form-style object query parameters",
+        sorted(sent.query)
+        == sorted(
+            [
+                ("latitude", "1.5"),
+                ("longitude", "2.5"),
+                ("name", "ada"),
+                ("age", "36.5"),
+                ("active", "true"),
+                ("range", "name,bo,age,7.5,active,false"),
+                ("within[latitude]", "3.5"),
+                ("within[longitude]", "4.5"),
+            ]
+        ),
+        sent.query,
+    )
+
+    await client.get_berths([4, 8, 15])
+    sent = server.last()
+    check("list path parameter", sent.path == "/berths/4,8,15", sent.path)
+
+    await client.register_fleet(manifests=[Manifest(root="east", tonnage=9)])
+    sent = server.last()
+    check(
+        "model with a root field",
+        json.loads(sent.body) == {"manifests": [{"root": "east", "tonnage": 9}]},
+        sent.body,
+    )
+
+    await client.set_flags(messages=[4, 8, 15], op="add", settings=SetFlagsRequestSettings(mute=True))
+    sent = server.last()
+    fields = form_fields(sent.body)
+    check(
+        "JSON-encoded form fields",
+        {name: values for name, values in fields.items() if name != "op"}.keys() == {"messages", "settings"}
+        and json.loads(fields["messages"][0]) == [4, 8, 15]
+        and json.loads(fields["settings"][0]) == {"mute": True}
+        and fields["op"] == ["add"],
+        fields,
+    )
+
+    await client.start_campaign(
+        name="spring",
+        crew=Crew(captain="ada", roster=["bo", "cy"], quarters=CrewQuarters(deck=3)),
+    )
+    sent = server.last()
+    fields = form_fields(sent.body)
+    check(
+        "object form field",
+        fields.keys() == {"name", "captain", "roster", "quarters"}
+        and fields["name"] == ["spring"]
+        and fields["captain"] == ["ada"]
+        and json.loads(fields["roster"][0]) == ["bo", "cy"]
+        and json.loads(fields["quarters"][0]) == {"deck": 3},
+        fields,
+    )
+
+    await client.create_context(json_data=Position(latitude=1.5, longitude=2.5), binary_data=b"\x01\x02")
+    sent = server.last()
+    content_type = sent.headers.get("content-type", "")
+    parts = multipart_parts(content_type, sent.body) if content_type.startswith("multipart/") else {}
+    check(
+        "multipart/related body",
+        content_type.startswith("multipart/related; boundary=")
+        and parts.get("binaryData") == ("application/octet-stream", b"\x01\x02")
+        and parts.get("jsonData", ("", b""))[0] == "application/json"
+        and json.loads(parts["jsonData"][1]) == {"latitude": 1.5, "longitude": 2.5},
+        (content_type, parts),
+    )
+
+    await client.upload_log(log=b"\x03\x04", note="tide")
+    sent = server.last()
+    content_type = sent.headers.get("content-type", "")
+    parts = multipart_parts(content_type, sent.body) if content_type.startswith("multipart/") else {}
+    check(
+        "multipart/form-data body",
+        content_type.startswith("multipart/form-data; boundary=")
+        and parts.get("log", ("", b""))[1] == b"\x03\x04"
+        and parts.get("note", ("", b""))[1] == b"tide",
+        (content_type, parts),
+    )
+
+    await client.cancel_signal()
+    sent = server.last()
+    check(
+        "required null JSON body",
+        sent.body == b"null" and sent.headers.get("content-type") == "application/json",
+        (sent.headers.get("content-type"), sent.body),
+    )
+
+    try:
+        cargo: object = await client.get_cargo(7)
+    except Exception as error:
+        cargo = (error, error.__cause__ or error.__context__)
+    check(
+        "XML model JSON response",
+        isinstance(cargo, Cargo)
+        and server.last().path == "/cargo/7"
+        and cargo.name == "tide"
+        and cargo.crate_ids == ["c1", "c2"]
+        and cargo.hold is not None
+        and cargo.hold.deck == 3,
+        cargo,
+    )
+
+
 def journey(sdk_src: Path) -> list[str]:
     """Every failing check of one pass over the SDK's operations."""
     sys.path.insert(0, str(sdk_src))
-    from fern import Cargo, Crew, CrewQuarters, FernApi, Manifest, Position, SetFlagsRequestSettings, Window
-
     failures: list[str] = []
 
     def check(name: str, holds: bool, detail: object) -> None:
@@ -130,123 +253,7 @@ def journey(sdk_src: Path) -> list[str]:
 
     server = Server()
     try:
-        client = FernApi(base_url=server.base_url, harbour_request=True, max_retries=0)
-
-        client.find_berths(
-            near=Position(latitude=1.5, longitude=2.5),
-            window=Window(name="ada", age=36.5, active=True),
-            dry_run=False,
-            range=Window(name="bo", age=7.5, active=False),
-            within=Position(latitude=3.5, longitude=4.5),
-        )
-        sent = server.last()
-        check("client boolean header", sent.headers.get("x-harbour-request") == "true", sent.headers)
-        check("operation boolean header", sent.headers.get("x-dry-run") == "false", sent.headers)
-        check(
-            "form-style object query parameters",
-            sorted(sent.query)
-            == sorted(
-                [
-                    ("latitude", "1.5"),
-                    ("longitude", "2.5"),
-                    ("name", "ada"),
-                    ("age", "36.5"),
-                    ("active", "true"),
-                    ("range", "name,bo,age,7.5,active,false"),
-                    ("within[latitude]", "3.5"),
-                    ("within[longitude]", "4.5"),
-                ]
-            ),
-            sent.query,
-        )
-
-        client.get_berths([4, 8, 15])
-        sent = server.last()
-        check("list path parameter", sent.path == "/berths/4,8,15", sent.path)
-
-        client.register_fleet(manifests=[Manifest(root="east", tonnage=9)])
-        sent = server.last()
-        check(
-            "model with a root field",
-            json.loads(sent.body) == {"manifests": [{"root": "east", "tonnage": 9}]},
-            sent.body,
-        )
-
-        client.set_flags(messages=[4, 8, 15], op="add", settings=SetFlagsRequestSettings(mute=True))
-        sent = server.last()
-        fields = form_fields(sent.body)
-        check(
-            "JSON-encoded form fields",
-            {name: values for name, values in fields.items() if name != "op"}.keys() == {"messages", "settings"}
-            and json.loads(fields["messages"][0]) == [4, 8, 15]
-            and json.loads(fields["settings"][0]) == {"mute": True}
-            and fields["op"] == ["add"],
-            fields,
-        )
-
-        client.start_campaign(
-            name="spring",
-            crew=Crew(captain="ada", roster=["bo", "cy"], quarters=CrewQuarters(deck=3)),
-        )
-        sent = server.last()
-        fields = form_fields(sent.body)
-        check(
-            "object form field",
-            fields.keys() == {"name", "captain", "roster", "quarters"}
-            and fields["name"] == ["spring"]
-            and fields["captain"] == ["ada"]
-            and json.loads(fields["roster"][0]) == ["bo", "cy"]
-            and json.loads(fields["quarters"][0]) == {"deck": 3},
-            fields,
-        )
-
-        client.create_context(json_data=Position(latitude=1.5, longitude=2.5), binary_data=b"\x01\x02")
-        sent = server.last()
-        content_type = sent.headers.get("content-type", "")
-        parts = multipart_parts(content_type, sent.body) if content_type.startswith("multipart/") else {}
-        check(
-            "multipart/related body",
-            content_type.startswith("multipart/related; boundary=")
-            and parts.get("binaryData") == ("application/octet-stream", b"\x01\x02")
-            and parts.get("jsonData", ("", b""))[0] == "application/json"
-            and json.loads(parts["jsonData"][1]) == {"latitude": 1.5, "longitude": 2.5},
-            (content_type, parts),
-        )
-
-        client.upload_log(log=b"\x03\x04", note="tide")
-        sent = server.last()
-        content_type = sent.headers.get("content-type", "")
-        parts = multipart_parts(content_type, sent.body) if content_type.startswith("multipart/") else {}
-        check(
-            "multipart/form-data body",
-            content_type.startswith("multipart/form-data; boundary=")
-            and parts.get("log", ("", b""))[1] == b"\x03\x04"
-            and parts.get("note", ("", b""))[1] == b"tide",
-            (content_type, parts),
-        )
-
-        client.cancel_signal()
-        sent = server.last()
-        check(
-            "required null JSON body",
-            sent.body == b"null" and sent.headers.get("content-type") == "application/json",
-            (sent.headers.get("content-type"), sent.body),
-        )
-
-        try:
-            cargo: object = client.get_cargo(7)
-        except Exception as error:
-            cargo = (error, error.__cause__ or error.__context__)
-        check(
-            "XML model JSON response",
-            isinstance(cargo, Cargo)
-            and server.last().path == "/cargo/7"
-            and cargo.name == "tide"
-            and cargo.crate_ids == ["c1", "c2"]
-            and cargo.hold is not None
-            and cargo.hold.deck == 3,
-            cargo,
-        )
+        asyncio.run(calls(server, check))
     finally:
         server.close()
     return failures
