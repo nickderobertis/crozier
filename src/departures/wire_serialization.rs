@@ -754,10 +754,13 @@ mod tests {
     #[test]
     fn each_runtime_rule_takes_exactly_its_hunks_of_the_shipped_runtime() {
         type Rule = fn(&Pair<'_>) -> Result<Option<Region>, String>;
+        /// A runtime file's name and shipped text, the rule under test, its own
+        /// hunks, and another departure's hunks in the same file.
+        type Case<'a> = (&'a str, &'a str, Rule, &'a [Hunk], &'a [Hunk]);
         let jsonable = include_str!("../../assets/core/jsonable_encoder.py");
         let query = include_str!("../../assets/core/query_encoder.py");
         let http = include_str!("../../assets/core/http_client.py");
-        let cases: [(&str, &str, Rule, &[Hunk], &[Hunk]); 5] = [
+        let cases: [Case<'_>; 5] = [
             (
                 "jsonable_encoder.py",
                 jsonable,
