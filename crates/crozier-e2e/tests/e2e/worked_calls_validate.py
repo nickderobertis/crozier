@@ -181,7 +181,7 @@ class Document:
             read_only = {
                 name
                 for name, schema in properties.items()
-                if isinstance(schema, dict) and self.deref_prepared(schema).get("readOnly") is True
+                if isinstance(schema, dict) and self.deref_raw(schema).get("readOnly") is True
             }
             node["required"] = [name for name in node["required"] if name not in read_only]
         if not self.v31 and node.get("nullable") is True:
@@ -194,7 +194,7 @@ class Document:
                 return {"anyOf": [node, {"type": "null"}]}
         return node
 
-    def deref_prepared(self, schema: dict) -> dict:
+    def deref_raw(self, schema: dict) -> dict:
         """Follow `schema`'s local `$ref`s in the raw document (cycle-safe)."""
         seen = set()
         while isinstance(schema, dict) and isinstance(schema.get("$ref"), str) and schema["$ref"] not in seen:
@@ -248,7 +248,7 @@ class Document:
 
     def schema_type(self, schema: object) -> str | None:
         """The single `type` `schema` declares, its `$ref`s followed."""
-        kind = self.deref_prepared(schema).get("type") if isinstance(schema, dict) else None
+        kind = self.deref_raw(schema).get("type") if isinstance(schema, dict) else None
         return kind if isinstance(kind, str) else None
 
     def operations(self) -> list[Operation]:
@@ -538,9 +538,10 @@ class Recorder:
             recorder.sent.append(request)
             return httpx.Response(200, json={}, request=request)
 
-        # llmlint: ignore[e2e_not_mocked] The generated SDK, its models and its serialization are real; only the outbound socket is replaced, because a worked example names a placeholder host, and the recorded request is the exact one a request-validating server would read, which is what this harness validates.
         self.saved = (httpx.HTTPTransport.handle_request, httpx.AsyncHTTPTransport.handle_async_request)
+        # llmlint: ignore[e2e_not_mocked] The generated SDK, its models and its serialization are real; only the outbound socket is replaced, because a worked example names a placeholder host, and the recorded request is the exact one a request-validating server would read, which is what this harness validates.
         httpx.HTTPTransport.handle_request = handle  # type: ignore[method-assign]  # the transports are replaced for one example and restored after it
+        # llmlint: ignore[e2e_not_mocked] The generated SDK, its models and its serialization are real; only the outbound socket is replaced, because a worked example names a placeholder host, and the recorded request is the exact one a request-validating server would read, which is what this harness validates.
         httpx.AsyncHTTPTransport.handle_async_request = handle_async  # type: ignore[method-assign]  # the transports are replaced for one example and restored after it
         return self
 
