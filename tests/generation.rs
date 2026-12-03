@@ -15189,9 +15189,12 @@ fn worked_example_goldens_match_in_process() {
 /// A request example's `null`, as Fern's example writers read it (measured on
 /// Fern CLI 5.67.1 with `fernapi/fern-python-sdk` 5.20.0; not re-measured at
 /// the certified pair): a required nullable member's `null` is `None` in
-/// `reference.md` and the README, at the top level and nested, and absent from
-/// the docstring; a required member that is not nullable takes its synthesized
-/// value, as if the example had not named it, at either depth.
+/// `reference.md` and the README, at the top level and nested; Fern leaves it
+/// out of the docstring, whose call then lacks a property the schema
+/// requires, and crozier passes it as `None` there too
+/// (`docstring-required-nullable-none`); a required member that is not
+/// nullable takes its synthesized value, as if the example had not named it,
+/// at either depth.
 #[test]
 fn request_example_nulls_follow_fern_per_writer() {
     let files = render(
@@ -15246,7 +15249,7 @@ components:
         "{docstring}"
     );
     assert!(
-        !docstring.contains("caught=") && !docstring.contains("note="),
+        docstring.contains("caught=None,") && docstring.contains("note=None,"),
         "{docstring}"
     );
     assert!(!client.contains("=null") && !reference.contains("=null"));
