@@ -41,8 +41,34 @@ Fern writes `messages=[AgentsCompletionRequestMessagesItem_User()],` and
 crozier writes `messages=[`, `AgentsCompletionRequestMessagesItem_User(`,
 `content=None,`, `)`, `],`. Those lines, without `content=None,`, read as
 Fern's line once whitespace and trailing commas are set aside. The rule
-claims that block as one region: `src/fern/agents/client.py` (2 calls),
-`src/fern/chat/client.py` (2) and `src/fern/ocr/client.py` (2).
+claims that block, from the line opening the bracket to the line closing it,
+as one region.
+
+Across the 73 cause witnesses (both enum modes, 142 of 144 compares
+matched; the other two are 68028386d898's `reference.md` field order, a
+residual this departure does not touch), the departure is applied in these
+files, each in both modes, with the count of lines it claims per mode:
+
+| Witness | File | Lines |
+|---|---|---|
+| 062746a4d99e | `src/fern/ocr/client.py` | 2 |
+| 2d86ea520482 | `src/fern/v2/client.py` | 2 |
+| 362dc67a9918 | `src/fern/workspaces/client.py` | 2 |
+| 37659aafcad6 | `src/fern/agents/client.py` | 2 |
+| 37659aafcad6 | `src/fern/chat/client.py` | 2 |
+| 37659aafcad6 | `src/fern/ocr/client.py` | 2 |
+| 430e7085ab70 | `src/fern/ocr/client.py` | 2 |
+| 7924e56fa847 | `src/fern/flows/client.py` | 4 |
+| 817aa4025119 | `src/fern/agents/client.py` | 2 |
+| 817aa4025119 | `src/fern/chat/client.py` | 2 |
+| 817aa4025119 | `src/fern/ocr/client.py` | 2 |
+| 9b98fc3c14e6 | `src/fern/skill/client.py` | 10 |
+| 9b98fc3c14e6 | `src/fern/source_ingestion/client.py` | 4 |
+| b345018ddbe5 | `src/fern/deployments/client.py` | 2 |
+| b345018ddbe5 | `src/fern/projects/client.py` | 8 |
+| f08478d34372 | `src/fern/agents/client.py` | 2 |
+| f08478d34372 | `src/fern/chat/client.py` | 2 |
+| f08478d34372 | `src/fern/ocr/client.py` | 2 |
 
 The rule's cases are `a_required_nullable_property_is_passed_none_in_the_docstring`
 and `a_none_argument_exploding_its_constructor_is_the_departure_too`
