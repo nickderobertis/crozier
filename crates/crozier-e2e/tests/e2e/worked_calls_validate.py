@@ -53,7 +53,7 @@ import sys
 import traceback
 import urllib.parse
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 import httpx
 import jsonschema
@@ -89,6 +89,22 @@ METHODS = ("get", "put", "post", "delete", "options", "head", "patch", "trace")
 
 def escape(token: str) -> str:
     return token.replace("~", "~0").replace("/", "~1")
+
+
+class Operation(NamedTuple):
+    """One operation of the document."""
+
+    method: str
+    template: str
+    pointer: str
+    item_pointer: str
+
+
+class Matched(NamedTuple):
+    """The operation a request reached, and the path parameters it sent."""
+
+    operation: Operation
+    path_values: dict[str, str]
 
 
 class Document:
@@ -186,14 +202,19 @@ class Document:
         where = "".join(f"[{part!r}]" for part in error.absolute_path)
         return f"{where or 'value'}: {error.message}"
 
-    def operations(self) -> list[tuple[str, str, str, str]]:
-        """Each `(METHOD, path template, operation pointer, path item pointer)`."""
+    def schema_type(self, schema: object) -> str | None:
+        """The single `type` `schema` declares, its `$ref`s followed."""
+        kind = self.deref_prepared(schema).get("type") if isinstance(schema, dict) else None
+        return kind if isinstance(kind, str) else None
+
+    def operations(self) -> list[Operation]:
+        """Every operation the document declares."""
         found = []
         for path in self.raw.get("paths") or {}:
             item_pointer, item = self.resolve(f"/paths/{escape(path)}")
             for method in METHODS:
                 if isinstance(item, dict) and isinstance(item.get(method), dict):
-                    found.append((method.upper(), path, f"{item_pointer}/{method}", item_pointer))
+                    found.append(Operation(method.upper(), path, f"{item_pointer}/{method}", item_pointer))
         return found
 
 
@@ -282,10 +303,11 @@ def template_pattern(template: str) -> re.Pattern[str]:
     return re.compile(f"^(?P<base>.*?){regex}$")
 
 
-def match_operation(document: Document, request: httpx.Request) -> tuple[str, str, str, dict[str, str]] | None:
+def match_operation(document: Document, request: httpx.Request) -> Matched | None:
     raw_path = request.url.raw_path.split(b"?", 1)[0].decode("ascii")
     best = None
-    for method, template, pointer, item_pointer in document.operations():
+    for operation in document.operations():
+        method, template = operation.method, operation.template
         if method != request.method:
             continue
         found = template_pattern(template).match(raw_path)
@@ -297,7 +319,7 @@ def match_operation(document: Document, request: httpx.Request) -> tuple[str, st
         rank = (len(found["base"]) == 0 or found["base"].startswith("/"), literal, -len(names))
         params = {name: urllib.parse.unquote(value) for name, value in zip(names, groups, strict=True)}
         if best is None or rank > best[0]:
-            best = (rank, (template, pointer, item_pointer, params))
+            best = (rank, Matched(operation, params))
     return None if best is None else best[1]
 
 
@@ -361,15 +383,6 @@ def body_value(document: Document, schema: dict, request: httpx.Request, content
     return coerce(document, schema, text)
 
 
-def schema_type(self: Document, schema: object) -> str | None:
-    schema = self.deref_prepared(schema) if isinstance(schema, dict) else {}
-    kind = schema.get("type")
-    return kind if isinstance(kind, str) else None
-
-
-Document.schema_type = schema_type  # type: ignore[attr-defined]
-
-
 def normalized(name: str) -> str:
     return re.sub(r"[^a-z0-9]", "", name.lower())
 
@@ -389,7 +402,7 @@ def validate_request(
     if matched is None:
         rejections.add(where, f"{request.method} {request.url} matches no operation of the document")
         return "?"
-    template, pointer, item_pointer, path_values = matched
+    (_, template, pointer, item_pointer), path_values = matched
     label = f"{request.method} {template}"
     items = list(request.url.params.multi_items())
     for at, parameter in parameters(document, pointer, item_pointer):
@@ -463,12 +476,12 @@ class Recorder:
             return httpx.Response(200, json={}, request=request)
 
         self.saved = (httpx.HTTPTransport.handle_request, httpx.AsyncHTTPTransport.handle_async_request)
-        httpx.HTTPTransport.handle_request = handle  # type: ignore[method-assign]
-        httpx.AsyncHTTPTransport.handle_async_request = handle_async  # type: ignore[method-assign]
+        httpx.HTTPTransport.handle_request = handle  # type: ignore[method-assign]  # the transports are replaced for one example and restored after it
+        httpx.AsyncHTTPTransport.handle_async_request = handle_async  # type: ignore[method-assign]  # the transports are replaced for one example and restored after it
         return self
 
     def __exit__(self, *_: object) -> None:
-        httpx.HTTPTransport.handle_request, httpx.AsyncHTTPTransport.handle_async_request = self.saved  # type: ignore[method-assign]
+        httpx.HTTPTransport.handle_request, httpx.AsyncHTTPTransport.handle_async_request = self.saved  # type: ignore[method-assign]  # the transports are replaced for one example and restored after it
 
 
 def module_level_yield(tree: ast.Module) -> bool:
