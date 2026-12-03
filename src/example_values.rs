@@ -831,13 +831,26 @@ pub struct Member {
     pub shape: Option<ObjectShape>,
 }
 
+/// A scalar JSON type a property's natural value has.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ScalarKind {
+    /// `string`.
+    String,
+    /// `number`.
+    Number,
+    /// `integer`.
+    Integer,
+    /// `boolean`.
+    Boolean,
+}
+
 /// What a property's natural value is: a scalar's JSON type, or else its
 /// whole declaration (an object's, an array's, a `$ref`), which a value
 /// natural to one declaration need not satisfy unless the other is the same.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Natural {
-    /// A `string`, `number`, `integer` or `boolean`, by that type name.
-    Scalar(String),
+    /// A scalar, by its JSON type.
+    Scalar(ScalarKind),
     /// Any other declaration, as debug-rendered.
     Declaration(String),
 }
@@ -931,9 +944,10 @@ impl ObjectShape {
                 .as_ref()
                 .and_then(crate::openapi::TypeField::primary)
             {
-                Some(ty @ ("string" | "number" | "integer" | "boolean")) => {
-                    Natural::Scalar(ty.to_owned())
-                }
+                Some("string") => Natural::Scalar(ScalarKind::String),
+                Some("number") => Natural::Scalar(ScalarKind::Number),
+                Some("integer") => Natural::Scalar(ScalarKind::Integer),
+                Some("boolean") => Natural::Scalar(ScalarKind::Boolean),
                 _ => Natural::Declaration(format!("{declared:?}")),
             };
             self.types.push((name.clone(), natural));
