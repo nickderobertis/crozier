@@ -53,7 +53,7 @@ import sys
 import traceback
 import urllib.parse
 from pathlib import Path
-from typing import Any, NamedTuple
+from typing import Any, NamedTuple, TypeAlias
 
 import httpx
 import jsonschema
@@ -84,6 +84,9 @@ TextLoader.yaml_implicit_resolvers = {
     for first, resolvers in yaml.SafeLoader.yaml_implicit_resolvers.items()
 }
 
+#: A JSON pointer into the source document (`/paths/~1pets/get`).
+Pointer: TypeAlias = str
+
 METHODS = ("get", "put", "post", "delete", "options", "head", "patch", "trace")
 
 
@@ -96,8 +99,8 @@ class Operation(NamedTuple):
 
     method: str
     template: str
-    pointer: str
-    item_pointer: str
+    pointer: Pointer
+    item_pointer: Pointer
 
 
 class Matched(NamedTuple):
@@ -107,12 +110,50 @@ class Matched(NamedTuple):
     path_values: dict[str, str]
 
 
+class Resolved(NamedTuple):
+    """A node reached through its local `$ref`s, and the pointer it stands at."""
+
+    pointer: Pointer
+    node: Any
+
+
+class Located(NamedTuple):
+    """One parameter of an operation, and the pointer it stands at."""
+
+    pointer: Pointer
+    parameter: dict
+
+    @property
+    def name(self) -> object:
+        return self.parameter.get("name")
+
+    @property
+    def location(self) -> object:
+        return self.parameter.get("in")
+
+
+class Rank(NamedTuple):
+    """How closely a path template matches a request path, compared in field
+    order: a match anchored at a path segment, then more literal characters,
+    then fewer parameters."""
+
+    anchored: bool
+    literal: int
+    fewer_parameters: int
+
+
 class Document:
     """The source document, read for request validation."""
 
     def __init__(self, path: Path) -> None:
-        self.raw = yaml.load(path.read_text(encoding="utf-8"), Loader=TextLoader)  # noqa: S506 - a safe loader
-        self.v31 = str(self.raw.get("openapi", "")).startswith("3.1")
+        raw = yaml.load(path.read_text(encoding="utf-8"), Loader=TextLoader)  # noqa: S506 - a safe loader
+        if not isinstance(raw, dict):
+            raise SystemExit(f"{path}: not an OpenAPI document (its root is no mapping)")
+        version = str(raw.get("openapi", ""))
+        if not version.startswith(("3.0", "3.1")):
+            raise SystemExit(f"{path}: OpenAPI {version or '(no version)'} is not 3.0 or 3.1, which this validates")
+        self.raw: dict = raw
+        self.v31 = version.startswith("3.1")
         self.prepared = self.prepare(json.loads(json.dumps(self.raw)))
         specification = referencing.jsonschema.DRAFT202012 if self.v31 else referencing.jsonschema.DRAFT4
         resource = referencing.Resource.from_contents(self.prepared, default_specification=specification)
@@ -123,10 +164,13 @@ class Document:
     def prepare(self, node: object) -> object:
         """`node` with 3.0's `nullable` read as a `null` alternative and every
         `readOnly` property left out of its object's `required`."""
-        if isinstance(node, list):
-            return [self.prepare(item) for item in node]
-        if not isinstance(node, dict):
-            return node
+        match node:
+            case list():
+                return [self.prepare(item) for item in node]
+            case dict():
+                pass
+            case _:
+                return node
         node = {
             key: self.prepare(value)
             for key, value in node.items()
@@ -159,7 +203,7 @@ class Document:
         return schema if isinstance(schema, dict) else {}
 
     @staticmethod
-    def at(pointer: str, node: object) -> Any:
+    def at(pointer: Pointer, node: object) -> Any:
         """The node the JSON pointer `pointer` (percent-encoded, as a `$ref`
         fragment may be) names under `node`."""
         for part in urllib.parse.unquote(pointer).split("/")[1:] if pointer else []:
@@ -167,7 +211,7 @@ class Document:
             node = node[int(key)] if isinstance(node, list) else node[key]
         return node
 
-    def resolve(self, pointer: str) -> tuple[str, Any]:
+    def resolve(self, pointer: Pointer) -> Resolved:
         """The pointer `pointer`'s node reaches through its local `$ref`s, and the node."""
         node = self.at(pointer, self.raw)
         seen = set()
@@ -177,9 +221,9 @@ class Document:
             seen.add(node["$ref"])
             pointer = node["$ref"][1:]
             node = self.at(pointer, self.raw)
-        return pointer, node
+        return Resolved(pointer, node)
 
-    def schema(self, pointer: str) -> dict:
+    def schema(self, pointer: Pointer) -> dict:
         """The prepared schema at `pointer`, its `$ref`s followed, for coercion."""
         node = self.at(pointer, self.prepared)
         seen = set()
@@ -193,7 +237,7 @@ class Document:
     def validator(self, schema: dict) -> jsonschema.protocols.Validator:
         return self.validator_class(schema, registry=self.registry, format_checker=self.checker)
 
-    def errors(self, pointer: str, value: object) -> str | None:
+    def errors(self, pointer: Pointer, value: object) -> str | None:
         """Why the schema at `pointer` rejects `value`, or `None`."""
         validator = self.validator({"$ref": "urn:source#" + urllib.parse.quote(pointer, safe="/~")})
         error = jsonschema.exceptions.best_match(validator.iter_errors(value))
@@ -239,33 +283,39 @@ def coerce(document: Document, pointer_schema: dict, raw: object, depth: int = 0
             types = ["object"]
         elif "items" in schema:
             types = ["array"]
-    if isinstance(raw, list):
-        if "array" in types:
+    match raw:
+        case list() if "array" in types:
             return [coerce(document, schema.get("items") or {}, item, depth + 1) for item in raw]
-        return coerce(document, schema, raw[0], depth + 1) if len(raw) == 1 else raw
-    if isinstance(raw, dict):
-        properties = schema.get("properties") or {}
-        extra = schema.get("additionalProperties")
-        return {
-            key: coerce(document, properties.get(key, extra if isinstance(extra, dict) else {}), value, depth + 1)
-            for key, value in raw.items()
-        }
-    if not isinstance(raw, str):
-        return raw
+        case [only]:
+            return coerce(document, schema, only, depth + 1)
+        case list():
+            return raw
+        case dict():
+            properties = schema.get("properties") or {}
+            extra = schema.get("additionalProperties")
+            return {
+                key: coerce(document, properties.get(key, extra if isinstance(extra, dict) else {}), value, depth + 1)
+                for key, value in raw.items()
+            }
+        case str():
+            pass
+        case _:
+            return raw
     for kind in types:
-        if kind == "integer" and re.fullmatch(r"-?\d+", raw):
-            return int(raw)
-        if kind == "number" and re.fullmatch(r"-?\d+(\.\d+)?([eE][-+]?\d+)?", raw):
-            return float(raw) if re.search(r"[.eE]", raw) else int(raw)
-        if kind == "boolean" and raw in ("true", "false"):
-            return raw == "true"
-        if kind == "null" and raw in ("", "null"):
-            return None
-        if kind == "array":
-            return [coerce(document, schema.get("items") or {}, raw, depth + 1)]
-        if kind == "object":
-            with contextlib.suppress(json.JSONDecodeError):
-                return json.loads(raw)
+        match kind:
+            case "integer" if re.fullmatch(r"-?\d+", raw):
+                return int(raw)
+            case "number" if re.fullmatch(r"-?\d+(\.\d+)?([eE][-+]?\d+)?", raw):
+                return float(raw) if re.search(r"[.eE]", raw) else int(raw)
+            case "boolean" if raw in ("true", "false"):
+                return raw == "true"
+            case "null" if raw in ("", "null"):
+                return None
+            case "array":
+                return [coerce(document, schema.get("items") or {}, raw, depth + 1)]
+            case "object":
+                with contextlib.suppress(json.JSONDecodeError):
+                    return json.loads(raw)
     return raw
 
 
@@ -305,7 +355,7 @@ def template_pattern(template: str) -> re.Pattern[str]:
 
 def match_operation(document: Document, request: httpx.Request) -> Matched | None:
     raw_path = request.url.raw_path.split(b"?", 1)[0].decode("ascii")
-    best = None
+    best: tuple[Rank, Matched] | None = None
     for operation in document.operations():
         method, template = operation.method, operation.template
         if method != request.method:
@@ -316,26 +366,30 @@ def match_operation(document: Document, request: httpx.Request) -> Matched | Non
         names = re.findall(r"\{([^}]+)\}", template)
         groups = [value for key, value in found.groupdict().items() if key != "base"]
         literal = len(re.sub(r"\{[^}]+\}", "", template))
-        rank = (len(found["base"]) == 0 or found["base"].startswith("/"), literal, -len(names))
+        rank = Rank(len(found["base"]) == 0 or found["base"].startswith("/"), literal, -len(names))
         params = {name: urllib.parse.unquote(value) for name, value in zip(names, groups, strict=True)}
         if best is None or rank > best[0]:
             best = (rank, Matched(operation, params))
-    return None if best is None else best[1]
+    if best is None:
+        return None
+    _, matched = best
+    return matched
 
 
-def parameters(document: Document, pointer: str, item_pointer: str) -> list[tuple[str, dict]]:
-    """Each parameter of the operation `(pointer, parameter)`, the operation's
-    overriding the path item's by name and location."""
-    found: dict[tuple[str, str], tuple[str, dict]] = {}
+def parameters(document: Document, pointer: Pointer, item_pointer: Pointer) -> list[Located]:
+    """Each parameter of the operation, the operation's overriding the path
+    item's by name and location."""
+    found: dict[tuple[object, object], Located] = {}
     for owner in (item_pointer, pointer):
         listed = document.at(owner, document.raw).get("parameters") or []
         for index in range(len(listed)):
             at, parameter = document.resolve(f"{owner}/parameters/{index}")
-            found[(parameter.get("name"), parameter.get("in"))] = (at, parameter)
+            located = Located(at, parameter)
+            found[(located.name, located.location)] = located
     return list(found.values())
 
 
-def media_pointer(document: Document, body_pointer: str, content_type: str) -> str | None:
+def media_pointer(document: Document, body_pointer: Pointer, content_type: str) -> Pointer | None:
     content = document.at(body_pointer, document.raw).get("content") or {}
     keys = list(content)
     for wanted in (
@@ -352,35 +406,42 @@ def media_pointer(document: Document, body_pointer: str, content_type: str) -> s
 
 def body_value(document: Document, schema: dict, request: httpx.Request, content_type: str) -> object:
     content = request.content
-    if "json" in content_type:
-        return json.loads(content)
-    if content_type == "application/x-www-form-urlencoded":
-        fields: dict[str, list[str]] = urllib.parse.parse_qs(content.decode(), keep_blank_values=True)
-        return coerce(
-            document, schema, {key: values if len(values) > 1 else values[0] for key, values in fields.items()}
-        )
-    if content_type == "multipart/form-data":
-        message = email.parser.BytesParser().parsebytes(
-            b"Content-Type: " + request.headers["content-type"].encode() + b"\r\n\r\n" + content
-        )
-        fields: dict[str, list[object]] = {}
-        properties = schema.get("properties") or {}
-        for part in message.get_payload() or []:
-            name = part.get_param("name", header="content-disposition")
-            payload = part.get_payload(decode=True) or b""
-            if part.get_param("filename", header="content-disposition") is not None:
-                value: object = payload.decode("latin-1")
-            elif part.get_content_type() == "application/json":
-                value = json.loads(payload)
-            else:
-                value = coerce(document, properties.get(name, {}), payload.decode())
-            fields.setdefault(name, []).append(value)
-        return {
-            key: values if len(values) > 1 or document.schema_type(properties.get(key)) == "array" else values[0]
-            for key, values in fields.items()
-        }
-    text = content.decode("latin-1")
-    return coerce(document, schema, text)
+    match content_type:
+        case json_type if "json" in json_type:
+            return json.loads(content)
+        case "application/x-www-form-urlencoded":
+            form: dict[str, list[str]] = urllib.parse.parse_qs(content.decode(), keep_blank_values=True)
+            return coerce(
+                document, schema, {key: values if len(values) > 1 else values[0] for key, values in form.items()}
+            )
+        case "multipart/form-data":
+            return multipart_value(document, schema, request)
+        case _:
+            return coerce(document, schema, content.decode("latin-1"))
+
+
+def multipart_value(document: Document, schema: dict, request: httpx.Request) -> object:
+    """A multipart body read field by field, each field as `schema` types it."""
+    content = request.content
+    message = email.parser.BytesParser().parsebytes(
+        b"Content-Type: " + request.headers["content-type"].encode() + b"\r\n\r\n" + content
+    )
+    fields: dict[str, list[object]] = {}
+    properties = schema.get("properties") or {}
+    for part in message.get_payload() or []:
+        name = part.get_param("name", header="content-disposition")
+        payload = part.get_payload(decode=True) or b""
+        if part.get_param("filename", header="content-disposition") is not None:
+            value: object = payload.decode("latin-1")
+        elif part.get_content_type() == "application/json":
+            value = json.loads(payload)
+        else:
+            value = coerce(document, properties.get(name, {}), payload.decode())
+        fields.setdefault(name, []).append(value)
+    return {
+        key: values if len(values) > 1 or document.schema_type(properties.get(key)) == "array" else values[0]
+        for key, values in fields.items()
+    }
 
 
 def normalized(name: str) -> str:
@@ -407,14 +468,16 @@ def validate_request(
     items = list(request.url.params.multi_items())
     for at, parameter in parameters(document, pointer, item_pointer):
         name, location = parameter.get("name"), parameter.get("in")
-        if location == "path":
-            raw: object | None = path_values.get(name)
-        elif location == "query":
-            raw = bracketed(name, items)
-        elif location == "header":
-            raw = request.headers.get(name)
-        else:
-            raw = request.headers.get("cookie") and None
+        raw: object | None
+        match location:
+            case "path":
+                raw = path_values.get(name)
+            case "query":
+                raw = bracketed(name, items)
+            case "header":
+                raw = request.headers.get(name)
+            case _:
+                raw = request.headers.get("cookie") and None
         if raw is None:
             if parameter.get("required") or location == "path":
                 rejections.add(f"{where} {label}", f"required {location} parameter {name!r} is not sent")
@@ -475,6 +538,7 @@ class Recorder:
             recorder.sent.append(request)
             return httpx.Response(200, json={}, request=request)
 
+        # llmlint: ignore[e2e_not_mocked] The generated SDK, its models and its serialization are real; only the outbound socket is replaced, because a worked example names a placeholder host, and the recorded request is the exact one a request-validating server would read, which is what this harness validates.
         self.saved = (httpx.HTTPTransport.handle_request, httpx.AsyncHTTPTransport.handle_async_request)
         httpx.HTTPTransport.handle_request = handle  # type: ignore[method-assign]  # the transports are replaced for one example and restored after it
         httpx.AsyncHTTPTransport.handle_async_request = handle_async  # type: ignore[method-assign]  # the transports are replaced for one example and restored after it
