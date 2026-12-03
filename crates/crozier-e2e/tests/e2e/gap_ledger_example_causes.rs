@@ -812,6 +812,54 @@ fn a_typeless_property_takes_its_body_schema_example_value() {
     );
 }
 
+/// Yeti's `NewObservableRequest` and `GraphSearchRequest`: typeless list
+/// properties (`items: {}`, no `type`) and properties typed by an alias of
+/// typeless members (`Hops`: `anyOf: [{}, {}]`), each worked from the body
+/// schema's example. The certified pair passes the example's values, and its
+/// Markdown keeps each typeless list on one line where it spreads a typed
+/// list's items.
+const TYPELESS_LISTS_AND_ALIASES: &str = r##"{"openapi": "3.1.0", "info": {"title": "Observables", "version": "1"},
+ "paths": {"/observables": {"post": {"operationId": "new_observable",
+   "requestBody": {"required": true, "content": {"application/json": {
+     "schema": {"$ref": "#/components/schemas/NewObservableRequest"}}}},
+   "responses": {"204": {"description": "ok"}}}}},
+ "components": {"schemas": {"NewObservableRequest": {"additionalProperties": {},
+   "example": {"value": "value", "tags": ["tags", "tags", "tags"], "sorting": [["", ""], ["", ""]],
+     "hops": 0, "name": "Name", "labels": ["a", "b"]},
+   "properties": {"tags": {"default": [], "items": {}, "maxItems": 50, "title": "Tags"},
+     "value": {"title": "Value"},
+     "sorting": {"default": [], "items": {"items": {}, "maxItems": 2, "minItems": 2}, "title": "Sorting"},
+     "hops": {"$ref": "#/components/schemas/Hops"}, "name": {"$ref": "#/components/schemas/Name"},
+     "labels": {"type": "array", "items": {"type": "string"}}},
+   "required": ["value"]},
+  "Hops": {"anyOf": [{}, {}], "title": "Hops"},
+  "Name": {"anyOf": [{}, {}], "title": "Name"}}}}
+"##;
+
+#[test]
+fn typeless_lists_and_typeless_aliases_take_the_body_example_and_stay_flat() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let out = generate(dir.path(), TYPELESS_LISTS_AND_ALIASES, "python-enums");
+    let client = read(&out, "src/fern/client.py");
+    let reference = read(&out, "reference.md");
+    for (text, pad) in [(&client, "            "), (&reference, "    ")] {
+        for line in [
+            "tags=[\"tags\", \"tags\", \"tags\"],",
+            "sorting=[[\"\", \"\"], [\"\", \"\"]],",
+            "hops=0,",
+            "name=\"Name\",",
+        ] {
+            assert_holds(text, &format!("{pad}{line}\n"));
+        }
+        assert!(!text.contains("{\"key\": \"value\"}"), "{text}");
+    }
+    // A typed list's items are still spread one per line in the Markdown.
+    assert_holds(
+        &reference,
+        "    labels=[\n        \"a\",\n        \"b\"\n    ],\n",
+    );
+}
+
 /// A discriminated union's variant built from its schema-level example, which
 /// gives a date-time field and a map of date-times the OpenAPI-generator
 /// sentinel `2000-01-23T04:56:07` (a ThreatQ-style observable): the certified

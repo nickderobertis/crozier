@@ -13667,9 +13667,12 @@ fn build_example_inner(
                         // A typeless field takes the value its body schema's
                         // own example gives it: yeti's `NewUserRequest`
                         // (`username: {title: Username}`) is worked
-                        // `username="username"`, as its example spells.
+                        // `username="username"`, as its example spells. So
+                        // does one typed by an alias of nothing but typeless
+                        // members: yeti's `hops` (`$ref Hops`, `anyOf: [{},
+                        // {}]`) is worked `hops=0`.
                         if f.schema_body_example
-                            && is_any_type(&f.type_ref)
+                            && ctx.resolves_to_any(&f.type_ref)
                             && !example.starts_with('{')
                         {
                             let value: serde_json::Value = serde_json::from_str(example).ok()?;
@@ -14435,6 +14438,10 @@ fn compact_documentation_values(
                         wire.contains('"') || naming::request_field_name(wire) != head.trim()
                     })
             })
+            // A typeless argument's list stays on its line, as its placeholder
+            // does: yeti's `tags` (`items: {}`, no `type`) is exampled `["tags",
+            // …]`, and the certified pair's Markdown passes it flat.
+            .filter(|(head, _)| !untyped_arguments.contains(head.trim()))
         {
             let indent = line.len() - line.trim_start().len();
             compact.push(format!("{}{head}=[", " ".repeat(indent)));
