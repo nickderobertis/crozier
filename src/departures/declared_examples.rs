@@ -4,6 +4,7 @@ use crate::emit::DeclaredExampleMode;
 use crate::openapi::example_validation::matches;
 use crate::openapi::{OpenApi, Schema};
 use serde_json::Value;
+use std::sync::OnceLock;
 
 #[derive(Clone, PartialEq, Eq)]
 struct PythonIdentifier(String);
@@ -48,6 +49,28 @@ enum ExampleSelection {
 struct Substitution {
     keyword: PythonIdentifier,
     values: crate::emit::DeclaredExampleSubstitution,
+}
+
+/// The source document's substitutions, built once per rendering: building
+/// them generates the whole document, and every example file asks for them.
+#[derive(Default)]
+pub(super) struct Substitutions([OnceLock<Vec<Substitution>>; 3]);
+
+impl std::fmt::Debug for Substitutions {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Substitutions")
+    }
+}
+
+impl Substitutions {
+    fn of(&self, source: &OpenApi, rendering: DeclaredExampleMode) -> &[Substitution] {
+        let slot = match rendering {
+            DeclaredExampleMode::Docstring => 0,
+            DeclaredExampleMode::Readme => 1,
+            DeclaredExampleMode::Reference => 2,
+        };
+        self.0[slot].get_or_init(|| substitutions(source, rendering))
+    }
 }
 
 // The richer-content rule cannot justify values synthesized by the renderer.
@@ -336,19 +359,22 @@ pub(super) fn region(pair: &super::Pair<'_>) -> Result<Option<super::Region>, St
     } else {
         DeclaredExampleMode::Readme
     };
-    let candidates = substitutions(source, rendering);
     let before = example_blocks(pair.fern);
     let after = example_blocks(pair.crozier);
     if before.len() != after.len() {
         return Ok(None);
     }
+    let candidates = pair
+        .context
+        .declared_example_substitutions
+        .of(source, rendering);
     for (fern, crozier) in before.into_iter().zip(after) {
         let a = &pair.fern[fern.clone()];
         let b = &pair.crozier[crozier.clone()];
         if a == b {
             continue;
         }
-        for candidate in &candidates {
+        for candidate in candidates {
             let module = import_module(a, &candidate.values.fallback_imports)
                 .or_else(|| import_module(b, &candidate.values.declared_imports));
             let Some(module) = module else {

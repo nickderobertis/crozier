@@ -338,6 +338,7 @@ pub struct Context {
     source_rejected_examples: OnceLock<rejected_examples::Index>,
     source_demanded_arguments: OnceLock<DemandedArguments>,
     source_empty_object_queries: OnceLock<BTreeSet<String>>,
+    declared_example_substitutions: declared_examples::Substitutions,
     rejected_example_repairs: std::sync::Mutex<BTreeMap<String, rejected_examples::Repairs>>,
     roots: Option<(std::path::PathBuf, std::path::PathBuf)>,
     reference_classes: OnceLock<BTreeSet<String>>,
@@ -352,6 +353,8 @@ pub struct Context {
     empty_namespace: OnceLock<EmptyNamespace>,
     crozier_paths: OnceLock<BTreeSet<String>>,
     client_modules: OnceLock<ClientModules>,
+    container_path_parameters: OnceLock<BTreeMap<String, String>>,
+    union_path_parameters: OnceLock<BTreeMap<String, String>>,
     client_packages: OnceLock<Vec<client_package::MovedPackage>>,
     reference_python: OnceLock<BTreeMap<String, String>>,
 }
@@ -422,6 +425,7 @@ impl Context {
             source_rejected_examples: OnceLock::new(),
             source_demanded_arguments: OnceLock::new(),
             source_empty_object_queries: OnceLock::new(),
+            declared_example_substitutions: declared_examples::Substitutions::default(),
             rejected_example_repairs: std::sync::Mutex::default(),
             roots: None,
             reference_classes: OnceLock::from(classes(reference.iter().copied())),
@@ -451,6 +455,8 @@ impl Context {
                 reference: client_modules(reference.iter().copied()),
                 crozier: client_modules(crozier.iter().copied()),
             }),
+            container_path_parameters: OnceLock::new(),
+            union_path_parameters: OnceLock::new(),
             client_packages: OnceLock::from(client_package::moved_packages(
                 &reference
                     .iter()
@@ -566,6 +572,7 @@ impl Context {
         self.source_rejected_examples = OnceLock::new();
         self.source_demanded_arguments = OnceLock::new();
         self.source_empty_object_queries = OnceLock::new();
+        self.declared_example_substitutions = declared_examples::Substitutions::default();
         self
     }
 
@@ -5079,20 +5086,24 @@ const CONTAINER_ANNOTATIONS: [&str; 5] = [
 /// that are typed as containers (`id: typing.Sequence[int]`, `values:
 /// typing.Dict[str, str]`, or an alias of one): its container-typed path
 /// parameters, each with its resolved annotation.
-fn container_path_parameters(context: &Context) -> BTreeMap<String, String> {
-    positional_parameters(context, |annotation| {
-        CONTAINER_ANNOTATIONS
-            .iter()
-            .any(|list| annotation.starts_with(list))
+fn container_path_parameters(context: &Context) -> &BTreeMap<String, String> {
+    context.container_path_parameters.get_or_init(|| {
+        positional_parameters(context, |annotation| {
+            CONTAINER_ANNOTATIONS
+                .iter()
+                .any(|list| annotation.starts_with(list))
+        })
     })
 }
 
 /// The positional (path) parameters whose annotation resolves to a union
 /// (`dynamic_value: DynamicCompositeValue`, `DynamicCompositeValue =
 /// typing.Union[EntityType, FlexibleValue, CompositeEntity]`), each with it.
-fn union_path_parameters(context: &Context) -> BTreeMap<String, String> {
-    positional_parameters(context, |annotation| {
-        annotation.starts_with("typing.Union[")
+fn union_path_parameters(context: &Context) -> &BTreeMap<String, String> {
+    context.union_path_parameters.get_or_init(|| {
+        positional_parameters(context, |annotation| {
+            annotation.starts_with("typing.Union[")
+        })
     })
 }
 
@@ -5465,7 +5476,7 @@ fn unsatisfied_body_example_arguments(pair: &Pair<'_>) -> Result<Option<Region>,
     // the Markdown's `list-path-parameter-example` passes in the same call
     // (braintrust's `client.proxy.path(path=…, request=…)`).
     if DOCS_FILES.contains(&pair.rel) && permitted.contains("request") {
-        permitted.extend(container_path_parameters(pair.context).into_keys());
+        permitted.extend(container_path_parameters(pair.context).keys().cloned());
     }
     let permitted = &permitted;
     let mut nullable = None;
