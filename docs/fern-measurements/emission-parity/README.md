@@ -150,7 +150,10 @@ input as received under Pydantic v1; it was re-recorded the same way. Its
 widening to models (#1025) and the wire-serialization departures moved four
 digests per mode, the vendored runtime's `core/http_client.py`,
 `core/jsonable_encoder.py`, `core/pydantic_utilities.py` and
-`core/query_encoder.py`; they were re-recorded the same way.
+`core/query_encoder.py`; they were re-recorded the same way. The
+`xml-model-response-field-names` departure moved one digest per mode,
+`core/pydantic_utilities.py`'s, which now dealiases the input of a model with
+its own `__init__`; it was re-recorded the same way.
 
 `crates/crozier-e2e/tests/e2e/emission_parity.rs` holds each tree whole
 through the parity engine and the departures ledger. Each test then induces a

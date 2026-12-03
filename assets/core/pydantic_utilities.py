@@ -331,6 +331,12 @@ def parse_obj_as(type_: Type[T], object_: Any) -> T:
             if not IS_PYDANTIC_V2 and _has_discriminated_union(type_)
             else convert_and_respect_annotation_metadata(object_=object_, annotation=type_, direction="read")
         )
+    if (
+        inspect.isclass(type_)
+        and issubclass(type_, pydantic.BaseModel)
+        and type_.__init__ is not pydantic.BaseModel.__init__
+    ):
+        dealiased_object = convert_and_respect_annotation_metadata(object_=object_, annotation=type_, direction="read")
     if IS_PYDANTIC_V2:
         adapter = _get_type_adapter(type_)
         return adapter.validate_python(dealiased_object)  # type: ignore[no-any-return]

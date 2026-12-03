@@ -4,10 +4,11 @@
 //! always sent deepObject-style, a list path parameter sent as `[4, 8, 15]`, a
 //! model with a `root` field unwrapped to that field, a JSON-encoded or object
 //! urlencoded field sent as Python text, a `multipart/related` body sent as
-//! `multipart/form-data`, and a required `type: null` body not sent. Each is a
-//! catalogued departure; all are settled against one crozier-authored document,
-//! [`SPEC`], whose generated client's requests [`RUNTIME`] asserts over real
-//! HTTP.
+//! `multipart/form-data`, and a required `type: null` body not sent; and, on the
+//! way back, a JSON response of an XML-serialized model rejected by the model's
+//! own `__init__`. Each is a catalogued departure; all are settled against one
+//! crozier-authored document, [`SPEC`], whose generated client's requests and
+//! response [`RUNTIME`] asserts over real HTTP.
 
 use std::path::Path;
 
@@ -82,8 +83,9 @@ fn request_calls_carry_their_declared_serialization() {
 
 /// Under both Pydantic majors the generated SDK's request for each operation
 /// reaches a real local server as the document's schemas and declared
-/// serialization require; on the certified pair's tree, and on crozier's
-/// before these departures, every check fails. A missing SDK is a usage error
+/// serialization require, and the server's JSON cargo parses to its XML model;
+/// on the certified pair's tree, and on crozier's before these departures,
+/// every check fails. A missing SDK is a usage error
 /// naming the directory.
 #[test]
 #[ignore = "SDK Python-environment tier (builds Pydantic 1 and 2 environments from PyPI with uv); run via `just test-sdk-env`"]

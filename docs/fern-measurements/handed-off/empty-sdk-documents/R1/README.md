@@ -76,7 +76,8 @@ section) had moved. It was re-recorded again after checking that only the
 vendored runtime's `core/http_client.py`, `core/jsonable_encoder.py`,
 `core/pydantic_utilities.py` and `core/query_encoder.py` had moved, under the
 wire-serialization departures and the widened
-`discriminated-union-v1-wire-keys` (#1025).
+`discriminated-union-v1-wire-keys` (#1025), and again after checking that only
+`core/pydantic_utilities.py` had moved, under `xml-model-response-field-names`.
 `crates/crozier-e2e/tests/e2e/empty_sdk_documents.rs` holds the tree to that manifest, the pair's empty SDK to its log and file
 count, and the control to its generation.
 

@@ -1,5 +1,5 @@
 """Assert the requests a generated SDK sends for `wire_serialization.yml` carry each value as its schema and
-declared serialization require.
+declared serialization require, and that a response it receives parses.
 
 Usage: wire_serialization_runtime.py SDK_SRC
 
@@ -16,7 +16,9 @@ port, and the request it receives is checked byte for byte where the serializati
   is flattened into its properties (`form`, exploded), a nested object or list among them as JSON text;
 - a `multipart/related` body is sent under that media type and its boundary, with each part intact, while a
   `multipart/form-data` body stays `multipart/form-data`;
-- a required `type: null` JSON body is the JSON text `null`.
+- a required `type: null` JSON body is the JSON text `null`;
+- a JSON response of an XML-serialized model, whose generated `__init__` takes Python field names, parses to the
+  model with its aliased field (`crateIds`) set.
 
 Exit status: 0 when every check holds, printing one line; 1 naming each failing check; 2 on a usage error.
 """
@@ -44,8 +46,13 @@ class Received(NamedTuple):
     body: bytes
 
 
+#: The JSON body the server answers `GET /cargo/{cargoId}` with; every other request is answered `204`.
+CARGO = b'{"name": "tide", "hold": {"deck": 3}, "crateIds": ["c1", "c2"]}'
+
+
 class Server:
-    """A real HTTP server on a free local port answering every request `204`, recording each one."""
+    """A real HTTP server on a free local port answering every request `204` (but [`CARGO`] for a cargo),
+    recording each one."""
 
     def __init__(self) -> None:
         self.received: list[Received] = []
@@ -64,6 +71,13 @@ class Server:
                         body=self.rfile.read(length),
                     )
                 )
+                if self.command == "GET" and target.path.startswith("/cargo/"):
+                    self.send_response(200)
+                    self.send_header("content-type", "application/json")
+                    self.send_header("content-length", str(len(CARGO)))
+                    self.end_headers()
+                    self.wfile.write(CARGO)
+                    return
                 self.send_response(204)
                 self.end_headers()
 
@@ -106,7 +120,7 @@ def multipart_parts(content_type: str, body: bytes) -> dict[str, tuple[str, byte
 def journey(sdk_src: Path) -> list[str]:
     """Every failing check of one pass over the SDK's operations."""
     sys.path.insert(0, str(sdk_src))
-    from fern import Crew, CrewQuarters, FernApi, Manifest, Position, SetFlagsRequestSettings, Window
+    from fern import Cargo, Crew, CrewQuarters, FernApi, Manifest, Position, SetFlagsRequestSettings, Window
 
     failures: list[str] = []
 
@@ -217,6 +231,21 @@ def journey(sdk_src: Path) -> list[str]:
             "required null JSON body",
             sent.body == b"null" and sent.headers.get("content-type") == "application/json",
             (sent.headers.get("content-type"), sent.body),
+        )
+
+        try:
+            cargo: object = client.get_cargo(7)
+        except Exception as error:
+            cargo = (error, error.__cause__ or error.__context__)
+        check(
+            "XML model JSON response",
+            isinstance(cargo, Cargo)
+            and server.last().path == "/cargo/7"
+            and cargo.name == "tide"
+            and cargo.crate_ids == ["c1", "c2"]
+            and cargo.hold is not None
+            and cargo.hold.deck == 3,
+            cargo,
         )
     finally:
         server.close()

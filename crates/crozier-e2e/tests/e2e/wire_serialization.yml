@@ -182,6 +182,26 @@ paths:
       responses:
         '204':
           description: The signal is cancelled.
+  /cargo/{cargoId}:
+    get:
+      operationId: getCargo
+      parameters:
+        - $ref: '#/components/parameters/HarbourRequest'
+        - name: cargoId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: The cargo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Cargo'
+            application/xml:
+              schema:
+                $ref: '#/components/schemas/Cargo'
 components:
   parameters:
     HarbourRequest:
@@ -242,3 +262,28 @@ components:
               type: integer
     Nothing:
       type: 'null'
+    Cargo:
+      type: object
+      required: [name, crateIds]
+      properties:
+        name:
+          type: string
+        hold:
+          $ref: '#/components/schemas/Hold'
+        crateIds:
+          type: array
+          xml:
+            wrapped: true
+          items:
+            type: string
+            xml:
+              name: crateId
+      xml:
+        name: cargo
+    Hold:
+      type: object
+      properties:
+        deck:
+          type: integer
+      xml:
+        name: hold

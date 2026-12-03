@@ -213,7 +213,7 @@ when the two differ.
 
 | Kind | Entries | Meaning |
 | --- | --- | --- |
-| `fern-defect` | 60 | Fern's output is wrong under the defect rule; crozier writes the correct output. |
+| `fern-defect` | 61 | Fern's output is wrong under the defect rule; crozier writes the correct output. |
 | `branding` | 1 | crozier names itself where Fern names itself. |
 | `packaging` | 1 | crozier writes the packaged SDK's publishing details from its own settings. |
 | `provenance` | 1 | crozier writes a fixed record of how the SDK was generated. |
@@ -886,5 +886,14 @@ when the two differ.
 - **crozier writes:** The constructor its own client.py docstrings write, passing the union's example as value (SurveyEntry_Level(value=1.1)).
 - **Why:** Fern's example is not Python: the argument has no value, and the keyword is not a field of the constructor, which rejects it. Its own docstrings construct the same request through value.
 - **Evidence:** [`docs/departures/evidence/wrapped-union-member-docs-example.md`](../../docs/departures/evidence/wrapped-union-member-docs-example.md)
+
+### `xml-model-response-field-names`
+
+- **Kind:** `fern-defect`
+- **Trigger:** Every SDK: `core/pydantic_utilities.py`'s `parse_obj_as`, for a response parsed into a model that defines its own `__init__` (an XML-serialized model with text or an inline child element, such as the swagger-petstore `Pet` with its `category`) and declares a field under a wire alias.
+- **Fern writes:** The model's input validated with its wire keys, as for any model declaring an alias, so Pydantic passes `photoUrls=[...]` to the model's own `__init__`, which takes Python field names: the alias lands among its extra XML attributes and the required `photo_urls` is reported missing.
+- **crozier writes:** The same function, except that a model whose `__init__` is its own, not Pydantic's, has its input dealiased to Python field names first, under both Pydantic majors. Every other input is unchanged.
+- **Why:** Through the certified SDK's own client a valid JSON response of such a model raises before it reaches the caller, under Pydantic 1.10 (`ParsingError`, from "Cargo.__init__() missing 1 required keyword-only argument: 'crate_ids'") and 2.14 (`TypeError`) alike, a runtime failure under the defect rule; the swagger-petstore golden's `get_pet_by_id` fails this way on a response Prism serves with HTTP 200. crozier's parser constructs the model under both majors.
+- **Evidence:** [`docs/departures/evidence/xml-model-response-field-names.md`](../../docs/departures/evidence/xml-model-response-field-names.md)
 
 <!-- END GENERATED CATALOG -->

@@ -43,8 +43,11 @@ discriminated union (the union itself, a list, map or optional of one, or a
 model one of whose fields holds one, at any depth) validated as received. A
 model's input already is where the model declares Pydantic aliases, and
 Pydantic v2's path is unchanged. The rule
-`discriminated_union_v1_wire_keys` in `src/departures.rs` accepts exactly that
-region, so a golden's only row for it is the helper's first line.
+`discriminated_union_v1_wire_keys` in `src/departures/wire_serialization.rs`
+accepts exactly that region's three hunks, the first opening on the line
+before the helper, so a golden's only row for it is that line. The
+`xml-model-response-field-names` change after the region, in the same
+function, is left to its own rule.
 
 ## The run
 

@@ -1,13 +1,15 @@
 //! The rules of the departures where crozier sends a value as its schema and
 //! declared serialization require, where the certified pair's request carries
 //! it wrongly (the spike's `wire-serialization` rows of the golden request
-//! validation):
+//! validation), and where crozier parses a valid response the certified pair's
+//! client rejects:
 //!
 //! - in the vendored runtime, each a region of one `core/` file: the certified
 //!   file's hunks and the ones crozier ships in their place
 //!   (`list-path-parameter-simple-style`, `root-field-model-wire-object`,
 //!   `object-query-parameter-form-style`, `form-object-field-exploded`,
-//!   `multipart-related-content-type`);
+//!   `multipart-related-content-type`, `discriminated-union-v1-wire-keys`,
+//!   `xml-model-response-field-names`);
 //! - at a generated request's call site, each a line pair or a line only
 //!   crozier writes (`boolean-header-wire-text`,
 //!   `object-query-parameter-form-style`, `form-json-encoded-field`,
@@ -208,6 +210,79 @@ const MULTIPART_RELATED: &[Hunk] = &[
     (&CONTENT_TYPE_DROP, &MULTIPART_RELATED_CALL),
 ];
 
+/// `discriminated-union-v1-wire-keys`, in `core/pydantic_utilities.py`: the
+/// helper before `parse_obj_as`, then its guard on the model and the non-model
+/// dealiasing.
+const V1_DISCRIMINATED_UNION: &[Hunk] = &[
+    (
+        &["    return {key: value for key, value in data.items() if key not in colliding}"],
+        &[
+            "    return {key: value for key, value in data.items() if key not in colliding}",
+            "",
+            "",
+            "def _has_discriminated_union(type_: Any, _seen: Optional[Set[Any]] = None) -> bool:",
+            "    \"\"\"Whether `type_` holds a discriminated union, directly or through a field of",
+            "    a model it holds: Pydantic v1 finds a union's discriminator under its wire",
+            "    alias only, so such input is validated as received rather than dealiased.\"\"\"",
+            "    seen: Set[Any] = set() if _seen is None else _seen",
+            "    if inspect.isclass(type_) and issubclass(type_, pydantic.BaseModel):",
+            "        if type_ in seen:",
+            "            return False",
+            "        seen.add(type_)",
+            "        return any(_has_discriminated_union(field.outer_type_, seen) for field in type_.__fields__.values())",
+            "    args = typing_extensions.get_args(type_)",
+            "    if typing_extensions.get_origin(type_) is typing_extensions.Annotated:",
+            "        if any(isinstance(meta, _FieldInfo) and getattr(meta, \"discriminator\", None) for meta in args[1:]):",
+            "            return True",
+            "        return _has_discriminated_union(args[0], seen)",
+            "    return any(_has_discriminated_union(arg, seen) for arg in args)",
+        ],
+    ),
+    (
+        &[
+            "            object_",
+            "            if has_pydantic_aliases",
+            "            else convert_and_respect_annotation_metadata(object_=object_, annotation=type_, direction=\"read\")",
+        ],
+        &[
+            "            object_",
+            "            if has_pydantic_aliases or (not IS_PYDANTIC_V2 and _has_discriminated_union(type_))",
+            "            else convert_and_respect_annotation_metadata(object_=object_, annotation=type_, direction=\"read\")",
+        ],
+    ),
+    (
+        &[
+            "    else:",
+            "        dealiased_object = convert_and_respect_annotation_metadata(object_=object_, annotation=type_, direction=\"read\")",
+        ],
+        &[
+            "    else:",
+            "        dealiased_object = (",
+            "            object_",
+            "            if not IS_PYDANTIC_V2 and _has_discriminated_union(type_)",
+            "            else convert_and_respect_annotation_metadata(object_=object_, annotation=type_, direction=\"read\")",
+            "        )",
+        ],
+    ),
+];
+
+/// `xml-model-response-field-names`, in `core/pydantic_utilities.py`: the
+/// dealiasing of a model whose own `__init__` takes Python field names, located
+/// by the dispatch it precedes (the line before it is the non-model dealiasing,
+/// which `discriminated-union-v1-wire-keys` changes).
+const XML_MODEL_FIELD_NAMES: &[Hunk] = &[(
+    &["    if IS_PYDANTIC_V2:"],
+    &[
+        "    if (",
+        "        inspect.isclass(type_)",
+        "        and issubclass(type_, pydantic.BaseModel)",
+        "        and type_.__init__ is not pydantic.BaseModel.__init__",
+        "    ):",
+        "        dealiased_object = convert_and_respect_annotation_metadata(object_=object_, annotation=type_, direction=\"read\")",
+        "    if IS_PYDANTIC_V2:",
+    ],
+)];
+
 /// Whether `rel` is the runtime's `core/<file>`.
 fn is_core_file(rel: &str, file: &str) -> bool {
     rel.strip_suffix(file)
@@ -284,6 +359,24 @@ pub(super) fn form_object_field_exploded(pair: &Pair<'_>) -> Result<Option<Regio
 /// `multipart-related-content-type`'s runtime region.
 pub(super) fn multipart_related_runtime(pair: &Pair<'_>) -> Result<Option<Region>, String> {
     Ok(runtime_region(pair, "http_client.py", MULTIPART_RELATED))
+}
+
+/// `discriminated-union-v1-wire-keys`'s runtime region.
+pub(super) fn discriminated_union_v1_wire_keys(pair: &Pair<'_>) -> Result<Option<Region>, String> {
+    Ok(runtime_region(
+        pair,
+        "pydantic_utilities.py",
+        V1_DISCRIMINATED_UNION,
+    ))
+}
+
+/// `xml-model-response-field-names`'s runtime region.
+pub(super) fn xml_model_response_field_names(pair: &Pair<'_>) -> Result<Option<Region>, String> {
+    Ok(runtime_region(
+        pair,
+        "pydantic_utilities.py",
+        XML_MODEL_FIELD_NAMES,
+    ))
 }
 
 /// Whether `rel` is a generated client module making requests.
@@ -760,7 +853,8 @@ mod tests {
         let jsonable = include_str!("../../assets/core/jsonable_encoder.py");
         let query = include_str!("../../assets/core/query_encoder.py");
         let http = include_str!("../../assets/core/http_client.py");
-        let cases: [Case<'_>; 5] = [
+        let pydantic = include_str!("../../assets/core/pydantic_utilities.py");
+        let cases: [Case<'_>; 7] = [
             (
                 "jsonable_encoder.py",
                 jsonable,
@@ -795,6 +889,20 @@ mod tests {
                 multipart_related_runtime,
                 MULTIPART_RELATED,
                 FORM_OBJECT_FIELD,
+            ),
+            (
+                "pydantic_utilities.py",
+                pydantic,
+                discriminated_union_v1_wire_keys,
+                V1_DISCRIMINATED_UNION,
+                XML_MODEL_FIELD_NAMES,
+            ),
+            (
+                "pydantic_utilities.py",
+                pydantic,
+                xml_model_response_field_names,
+                XML_MODEL_FIELD_NAMES,
+                V1_DISCRIMINATED_UNION,
             ),
         ];
         for (file, shipped, rule, own, other) in cases {
