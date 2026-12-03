@@ -894,6 +894,8 @@ def measure_step(
         plan = RS.Plan(full_reason or "no base", frozenset(population), frozenset(fixtures), (), {})
     else:
         plan = RS.plan(repo_root, base, tree, population, fixtures, golden_constants(repo_root), versions)
+        # A renamed or moved function's evidence is carried under its new key.
+        base = RS.rekey(base, tree, plan.renamed)
     carry = base is not None and plan.full is None
     run_tests = (set(plan.tests) if include_tests else set()) | (forced_tests & set(population))
     run_fixtures = (set(plan.fixtures) if include_fixtures else set()) | (forced_fixtures & set(fixtures))
