@@ -41,8 +41,12 @@ writes `types/complex_.py`.
 The certified-pair pass of 2026-12-01 records this key among the four whose search
 cannot settle inside the default bounded pool (the byte-match gap ledger's
 measurement), and searched no further: its bound is the declared sources never
-asked, which the pool does not cover. The search stays `search-incomplete`. It has
-no named outstanding candidate.
+asked, which the pool does not cover. The search stays `search-incomplete`. No
+candidate document is outstanding, because no document either walk read declares the
+shape. What is still owed is the five declared sources besides `apis.guru` that were
+never asked for this key: `jentic`, `github-code-search`, `github-publisher-trees`,
+`sourcegraph` and `vendor-portals` (Contract B's
+[declared sources](../../openapi-surface-coverage.md#what-makes-a-search-exhaustive)).
 
 ## Untagged list or set operation
 
