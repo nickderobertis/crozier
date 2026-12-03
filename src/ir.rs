@@ -1960,7 +1960,7 @@ pub struct Endpoint {
     /// each of its worked arguments keeps Fern's value, recorded unsatisfiable.
     pub body_rejection: Option<crate::example_values::Keyword>,
     /// The object each free-form property of an inline body demands, by
-    /// wire name ([`demanded_field_object`]), passed where Fern writes its
+    /// wire name (`demanded_field_object`), passed where Fern writes its
     /// `{"key": "value"}` placeholder.
     pub field_demanded_objects: Vec<(String, serde_json::Value)>,
     /// Whether the JSON request body and success response point at the same schema.
@@ -2287,7 +2287,7 @@ pub struct SingleBody {
     pub admits_only_empty_object: bool,
     /// The object a worked call passes where Fern writes its free-form
     /// `{"key": "value"}` placeholder for a body whose schema requires
-    /// properties ([`demanded_object`]; the
+    /// properties (`demanded_object`; the
     /// `unsatisfied-body-example-arguments` departure).
     pub demanded_object: Option<serde_json::Value>,
 }

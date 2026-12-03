@@ -1911,7 +1911,7 @@ pub struct Schema {
     #[serde(skip)]
     pub ref_origin: Option<String>,
     /// The `required` lists of a `oneOf` that only constrained this node's own
-    /// sibling `properties`, kept when [`normalize_sibling_one_of_constraints`]
+    /// sibling `properties`, kept when `normalize_sibling_one_of_constraints`
     /// reads the node as its object: a body must still satisfy one of them,
     /// which a worked call's arguments are checked against
     /// ([`crate::example_values::BodyDemands`]), and the
