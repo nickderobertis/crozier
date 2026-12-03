@@ -26,6 +26,7 @@ fn generate(dir: &Path, spec: &str) -> PathBuf {
         .args(["--package-name", "fern", "--no-config"])
         .assert()
         .success();
+    crate::full_schema::check(&dir.join("openapi.yml"), &out);
     out
 }
 
@@ -183,3 +184,11 @@ fn a_reused_form_body_lends_its_example_no_optional_part() {
         assert_lacks(&read(&out, doc), "store=StoreType");
     }
 }
+
+sdk_env_full_schema!("gap_ledger_example_order.rs";
+    a_flattened_body_passes_a_restated_property_where_its_parent_declares_it,
+    an_optional_union_field_keeps_the_member_its_example_names,
+    a_union_member_extending_a_base_passes_the_bases_fields_first,
+    a_single_member_union_the_example_names_keeps_its_optional_parent,
+    a_reused_form_body_lends_its_example_no_optional_part,
+);

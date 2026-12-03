@@ -5,7 +5,13 @@
 //! value it passes satisfies its whole schema, beside a control where Fern's
 //! own value is valid and so stays.
 
-use super::generate_ok;
+/// Generate `spec` as `super::generate_ok` does; under the journey's
+/// full-schema twin, validate every worked call it documents.
+fn generate_ok(spec: &str) -> (tempfile::TempDir, std::path::PathBuf) {
+    let (dir, out) = super::generate_ok(spec);
+    crate::full_schema::check(&dir.path().join("api.yml"), &out);
+    (dir, out)
+}
 
 fn read(out: &std::path::Path, rel: &str) -> String {
     std::fs::read_to_string(out.join(rel)).unwrap_or_else(|error| panic!("{rel}: {error}"))
@@ -336,7 +342,8 @@ fn a_string_item_of_an_object_list_and_a_nullable_unknown_take_the_pair_s_values
     // PowerContext's commit requires `expected: {nullable: true}`: the pair
     // keeps the importer's example, passing `None` (valid: null is allowed)
     // and each nested string its name, where the IR fallback would leave the
-    // required key out.
+    // required key out. The pair's docstring leaves it out all the same;
+    // crozier's passes `None` there too (`docstring-required-nullable-none`).
     let paths = [
         operation(
             "/notes",
@@ -375,6 +382,13 @@ fn a_string_item_of_an_object_list_and_a_nullable_unknown_take_the_pair_s_values
             "expected=None,"
         ],
         "{reference}"
+    );
+    let client = read(&out, "src/acme/berths/client.py");
+    assert!(
+        client.contains(
+            "            binding=Binding(\n                scope_id=\"scope_id\",\n            ),\n            expected=None,\n"
+        ),
+        "{client}"
     );
 }
 
@@ -611,6 +625,10 @@ fn an_object_no_value_satisfies_keeps_fern_s_value_and_is_recorded_unsatisfiable
         .args(["--package-name", "acme"])
         .assert()
         .success();
+    // Neither body admits any value, so the full-schema twin must see both
+    // requests rejected.
+    crate::full_schema::unsatisfiable(&["POST /tunnels", "POST /transcripts"]);
+    crate::full_schema::check(&path, &out);
     let reference = read(&out, "reference.md");
     assert_eq!(
         call(&reference, "create_tunnel"),
@@ -737,7 +755,8 @@ fn a_list_beneath_unique_items_drops_its_repeated_items() {
     // Confluent's `TagDef.example` declares `superTypes: [superTypes,
     // superTypes]` beneath `uniqueItems: true`, which Fern writes as it is.
     // crozier drops the repeat; a list without `uniqueItems` keeps it, and one
-    // whose `minItems` the dropped list would break stays too.
+    // whose `minItems` the dropped list would break is padded back with a
+    // distinct item, as `["p", "p"]` satisfies no `uniqueItems` schema.
     let paths = operation(
         "/tags",
         "createTag",
@@ -751,7 +770,7 @@ fn a_list_beneath_unique_items_drops_its_repeated_items() {
     let client = read(&out, "src/acme/berths/client.py");
     assert!(client.contains("super_types=[\"superTypes\"],"), "{client}");
     assert!(client.contains("aliases=[\"a\", \"a\"],"), "{client}");
-    assert!(client.contains("pair=[\"p\", \"p\"],"), "{client}");
+    assert!(client.contains("pair=[\"p\", \"p2\"],"), "{client}");
 }
 
 #[test]
@@ -889,7 +908,7 @@ fn a_typeless_restated_property_passes_a_value_its_sibling_declaration_accepts()
     // `anyOf [string pattern, null]`. Fern types the fields unknown and
     // passes `{"key": "value"}`, which the declarations reject. crozier keeps
     // the unknown type and passes the wire name where the pattern accepts it;
-    // `code`, whose pattern rejects its name, keeps the placeholder.
+    // `code`, whose pattern rejects its name, the value the pattern accepts.
     let paths = operation(
         "/policy",
         "updatePolicy",
@@ -903,11 +922,7 @@ fn a_typeless_restated_property_passes_a_value_its_sibling_declaration_accepts()
     let (_dir, out) = generate_ok(&spec);
     let reference = read(&out, "reference.md");
     let args = call(&reference, "update_policy");
-    for expected in [
-        "scope=\"scope\",",
-        "path=\"path\",",
-        "code={\"key\": \"value\"},",
-    ] {
+    for expected in ["scope=\"scope\",", "path=\"path\",", "code=\"0\","] {
         assert!(
             args.contains(&expected.to_string()),
             "{expected} in {reference}"
@@ -918,3 +933,26 @@ fn a_typeless_restated_property_passes_a_value_its_sibling_declaration_accepts()
     let model = read(&out, "src/acme/types/policy_patch_code.py");
     assert!(model.contains("    scope: typing.Any\n"), "{model}");
 }
+
+sdk_env_full_schema!("gap_ledger_examples.rs";
+    a_url_byte_uuid_or_duration_value_is_one_its_format_accepts,
+    a_closed_empty_object_is_passed_empty_whole_optional_or_by_reference,
+    a_scalar_one_of_or_any_of_value_satisfies_its_alternatives,
+    a_body_schema_demanding_more_than_its_required_fields_gets_them_passed,
+    a_nested_array_declared_for_a_list_of_message_variants_gives_way_to_a_variant,
+    a_required_object_query_parameter_passes_a_field,
+    a_string_item_of_an_object_list_and_a_nullable_unknown_take_the_pair_s_values,
+    a_typeless_path_parameter_leaves_the_call_to_the_fallback_example,
+    a_free_form_body_whose_alternatives_require_properties_passes_one,
+    a_body_fern_leaves_untyped_still_passes_the_properties_its_schema_requires,
+    a_free_form_property_whose_schema_requires_names_passes_them,
+    an_object_no_value_satisfies_keeps_fern_s_value_and_is_recorded_unsatisfiable,
+    a_required_untyped_nullable_body_is_passed_its_placeholder,
+    a_body_whose_else_applies_passes_its_required_names,
+    a_list_beneath_unique_items_drops_its_repeated_items,
+    an_empty_tuple_beneath_tuple_alternatives_takes_the_first_s_items,
+    a_uuid_string_beside_a_discriminated_union_of_objects_is_written_a_uuid,
+    a_typeless_restatement_passes_the_scalar_its_all_of_parent_declares,
+    a_discriminated_union_example_takes_the_first_variant_its_one_of_lists_once,
+    a_typeless_restated_property_passes_a_value_its_sibling_declaration_accepts,
+);

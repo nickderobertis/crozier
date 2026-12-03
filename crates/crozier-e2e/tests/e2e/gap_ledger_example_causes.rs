@@ -21,6 +21,7 @@ fn generate(dir: &Path, spec: &str, mode: &str) -> std::path::PathBuf {
         .args(["--package-name", "fern", "--enum-type", mode, "--no-config"])
         .assert()
         .success();
+    crate::full_schema::check(&dir.join("openapi.yml"), &out);
     out
 }
 
@@ -1283,3 +1284,25 @@ fn the_readme_spreads_a_map_s_free_form_value_as_the_reference_does() {
         "            request={\"key\": {\"key\": \"value\"}},",
     );
 }
+
+sdk_env_full_schema!("gap_ledger_example_causes.rs";
+    an_optional_enum_tag_trails_the_docstring_call_and_is_left_out_of_the_reference,
+    an_inherited_literal_tag_is_passed_in_the_docstring_only,
+    the_fallback_builds_untyped_items_and_keys_a_free_form_map_by_its_name,
+    a_required_property_the_example_omits_takes_its_own_declared_example,
+    a_nullable_body_model_passes_the_enum_member_its_example_names,
+    imported_examples_build_a_nullable_model_drop_a_scalar_array_example_and_keep_one_item,
+    an_example_variant_with_no_fields_left_is_still_passed,
+    a_free_form_example_s_whole_number_is_written_without_a_fraction,
+    the_fallback_sizes_bounded_body_fields_and_names_a_string_path_parameter,
+    a_typeless_property_takes_its_body_schema_example_value,
+    typeless_lists_and_typeless_aliases_take_the_body_example_and_stay_flat,
+    a_variant_s_sentinel_date_times_take_the_placeholder,
+    a_shared_free_form_body_s_declared_example_is_the_request,
+    a_declined_write_naming_body_examples_passes_its_slashed_path_example,
+    a_multipart_part_s_component_example_outranks_the_media_example,
+    a_nullable_pair_query_parameter_passes_its_member_s_example,
+    a_free_form_component_field_passes_its_declared_example,
+    a_multipart_object_example_keeps_its_worked_call_and_a_transcript_drops_it,
+    the_readme_spreads_a_map_s_free_form_value_as_the_reference_does,
+);

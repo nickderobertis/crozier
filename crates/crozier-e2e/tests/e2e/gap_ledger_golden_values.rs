@@ -27,6 +27,7 @@ fn generate(dir: &Path) -> PathBuf {
         .args(["--package-name", "fern", "--no-config"])
         .assert()
         .success();
+    crate::full_schema::check(&dir.join("openapi.yml"), &out);
     out
 }
 
@@ -150,3 +151,12 @@ fn a_declared_byte_body_field_is_base64() {
     assert_has(&client, "            pgw_s8c_fteid=\"c3RyaW5n\",\n");
     assert_lacks(&client, "pgw_s8c_fteid=\"pgwS8cFteid\"");
 }
+
+sdk_env_full_schema!("gap_ledger_golden_values.rs";
+    a_nested_min_properties_object_passes_its_first_property,
+    a_nested_any_of_object_passes_its_first_alternative,
+    a_declared_example_satisfying_several_one_of_alternatives_keeps_the_first,
+    a_nested_one_of_object_passes_its_first_alternative,
+    a_one_of_of_open_objects_passes_the_field_only_the_first_accepts,
+    a_declared_byte_body_field_is_base64,
+);
