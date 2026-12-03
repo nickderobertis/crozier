@@ -705,6 +705,12 @@ impl Context {
                     }
                     out.extend(names.iter().flat_map(|name| spellings(name)));
                     out.extend(names.iter().cloned());
+                    // So are the names an alternative requires where only it
+                    // declares them: fireblocks' `QuoteRequest` is `allOf:
+                    // [{fromAsset, toAsset}, oneOf [{fromAmount}, {toAmount}]]`.
+                    let arms = demands.arms.iter().flatten();
+                    out.extend(arms.clone().flat_map(|name| spellings(name)));
+                    out.extend(arms.cloned());
                 }
             }
             DemandedArguments {
@@ -11683,6 +11689,70 @@ mod tests {
             Some(vec!["a", "c"])
         );
         assert_eq!(top_level_keys("{1: 2}"), None);
+    }
+
+    #[test]
+    fn a_call_may_add_the_field_only_a_demanded_alternative_declares() {
+        // fireblocks' `QuoteRequest`: required assets beside a `oneOf` of
+        // `{fromAmount}` and `{toAmount}`, which only the alternatives declare.
+        let source: crate::openapi::OpenApi = serde_json::from_value(serde_json::json!({
+            "openapi": "3.0.3",
+            "info": {"title": "t", "version": "1"},
+            "paths": {"/quotes": {"post": {
+                "requestBody": {"content": {"application/json": {"schema": {
+                    "$ref": "#/components/schemas/QuoteRequest"
+                }}}},
+                "responses": {}
+            }}},
+            "components": {"schemas": {"QuoteRequest": {"type": "object", "allOf": [
+                {"type": "object", "required": ["fromAsset"],
+                 "properties": {"fromAsset": {"type": "string"}}},
+                {"oneOf": [
+                    {"type": "object", "required": ["fromAmount"],
+                     "properties": {"fromAmount": {"type": "string"}}},
+                    {"type": "object", "required": ["toAmount"],
+                     "properties": {"toAmount": {"type": "string"}}}
+                ]}
+            ]}}}
+        }))
+        .expect("a source document");
+        let context = Context::default().with_source_document(source);
+        let fern = [
+            "x",
+            "client.create_quote(",
+            "    from_asset=\"from_asset\",",
+            ")",
+            "y",
+        ];
+        let crozier = [
+            "x",
+            "client.create_quote(",
+            "    from_asset=\"from_asset\",",
+            "    from_amount=\"0\",",
+            ")",
+            "y",
+        ];
+        let pair = Pair {
+            rel: "reference.md",
+            fern: &fern,
+            crozier: &crozier,
+            context: &context,
+        };
+        assert!(unsatisfied_body_example_arguments(&pair).unwrap().is_some());
+        // A name no alternative requires is still a real difference.
+        let other = [
+            "x",
+            "client.create_quote(",
+            "    from_asset=\"from_asset\",",
+            "    note=\"0\",",
+            ")",
+            "y",
+        ];
+        let pair = Pair {
+            crozier: &other,
+            ..pair
+        };
+        assert_eq!(unsatisfied_body_example_arguments(&pair).unwrap(), None);
     }
 
     #[test]
