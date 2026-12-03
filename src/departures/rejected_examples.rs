@@ -302,6 +302,25 @@ fn nodes(source: &OpenApi) -> Vec<Node> {
                 &mut out,
                 0,
             );
+            // A body that is a `$ref` holds its target's items and properties
+            // as the request's: corpus ecbf8491bee6's `patch_inline_simple_object`
+            // body is `$ref ListType`, an array of `format: byte` strings,
+            // whose items are passed as `request=["…"]`.
+            if let Some(target) = schema
+                .reference
+                .as_deref()
+                .and_then(|reference| reference.strip_prefix("#/components/schemas/"))
+                .and_then(|key| schemas.get(key))
+            {
+                walk_inside(
+                    target,
+                    &["request".to_string()],
+                    &request,
+                    schemas,
+                    &mut out,
+                    1,
+                );
+            }
         }
     }
     out
@@ -1825,6 +1844,31 @@ mod tests {
                 }
             })
             .collect()
+    }
+
+    #[test]
+    fn a_referenced_body_list_s_items_are_indexed_as_the_request_s() {
+        // Corpus ecbf8491bee6: the body is `$ref ListType`, an array of
+        // `format: byte` strings, worked `request=["string"]` by Fern.
+        let source: OpenApi = serde_json::from_value(serde_json::json!({
+            "openapi": "3.0.3", "info": {"title": "t", "version": "1"},
+            "paths": {"/inline": {"patch": {
+                "requestBody": {"content": {"application/json": {"schema": {
+                    "$ref": "#/components/schemas/ListType"}}}},
+                "responses": {}}}},
+            "components": {"schemas": {"ListType": {
+                "type": "array", "items": {"type": "string", "format": "byte"}}}}
+        }))
+        .expect("a source document");
+        let index = index(Some(&source));
+        let request = [Argument::Named("request".to_owned())];
+        assert!(index.scalar(
+            Mechanism::Placeholder,
+            &request,
+            "\"string\"",
+            "\"c3RyaW5n\""
+        ));
+        assert!(!index.scalar(Mechanism::Placeholder, &request, "\"string\"", "\"other\""));
     }
 
     #[test]
