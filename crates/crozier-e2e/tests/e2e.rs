@@ -31451,6 +31451,9 @@ fn sdk_env_rejected_example_validator_asserts_formats_and_refuses_bad_input() {
         ("ipv4", "\"256.1.1.1\"", "\"192.0.2.1\""),
         ("ipv6", "\"ip\"", "\"2001:db8::1\""),
         ("hostname", "\"host_name\"", "\"example.com\""),
+        ("url", "\"example.com/a\"", "\"https://example.com/a?b#c\""),
+        ("byte", "\"aGVsbG8\"", "\"aGVsbG8=\""),
+        ("duration", "\"P1H\"", "\"P1DT2H\""),
     ];
     let schemas: serde_json::Map<String, serde_json::Value> = formats
         .iter()
@@ -31487,6 +31490,8 @@ fn sdk_env_rejected_example_validator_asserts_formats_and_refuses_bad_input() {
     text.push_str("    value=2,\n");
     std::fs::write(&lines, text).unwrap();
     let at = |line: usize| format!("{}:{line}", lines.display());
+    // The lines after the formats' value pairs.
+    let tail = 2 * formats.len();
     let run = |python: &Path, source: &Path, pointer: &str, fern: &str, crozier: &str| {
         Command::new(python)
             .arg(repo_root().join(SCRIPT))
@@ -31538,9 +31543,14 @@ fn sdk_env_rejected_example_validator_asserts_formats_and_refuses_bad_input() {
             "is not a JSON pointer",
         ),
         (&document, pointer, at(999), "is past the end"),
-        (&document, pointer, at(19), "no literal value"),
-        (&document, pointer, at(20), "holds no keyword argument"),
-        (&document, pointer, at(21), "passes no value="),
+        (&document, pointer, at(tail + 1), "no literal value"),
+        (
+            &document,
+            pointer,
+            at(tail + 2),
+            "holds no keyword argument",
+        ),
+        (&document, pointer, at(tail + 3), "passes no value="),
         (
             &document,
             pointer,
@@ -31575,8 +31585,8 @@ fn sdk_env_rejected_example_validator_asserts_formats_and_refuses_bad_input() {
         &bare,
         &document,
         "/components/schemas/listed/anyOf/0",
-        &at(22),
-        &at(23),
+        &at(tail + 4),
+        &at(tail + 5),
     )
     .success();
     // An OpenAPI 3.0 document is read under Draft 4, whose boolean
@@ -31594,8 +31604,8 @@ fn sdk_env_rejected_example_validator_asserts_formats_and_refuses_bad_input() {
         &bare,
         &draft_four,
         "/components/schemas/count",
-        &at(22),
-        &at(23),
+        &at(tail + 4),
+        &at(tail + 5),
     )
     .success()
     .stdout(predicate::str::contains("fern value=1: rejected"));
@@ -31611,8 +31621,8 @@ fn sdk_env_rejected_example_validator_asserts_formats_and_refuses_bad_input() {
         &bare,
         &unknown,
         "/components/schemas/count",
-        &at(22),
-        &at(23),
+        &at(tail + 4),
+        &at(tail + 5),
     )
     .code(2)
     .stderr(predicate::str::contains(
