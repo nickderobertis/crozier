@@ -276,7 +276,6 @@ pub(super) fn required_selector_body_arguments_line(pair: &Pair<'_>, at: usize) 
         return false;
     }
     let lines = pair.crozier;
-    // The line at `index` is one of a selector's own lines.
     let is_selector_line = |index: usize| {
         let trimmed = lines[index].trim_start();
         selectors.iter().any(|(wire, description)| {

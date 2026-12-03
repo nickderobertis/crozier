@@ -24,9 +24,9 @@ fn own_kind(schema: &Schema) -> Option<&str> {
         .filter(|kind| *kind != "null")
 }
 
-/// The scalar type `schema` declares, directly or as its first non-null
+/// The non-null type `schema` declares, directly or as its first non-null
 /// inline alternative.
-fn scalar_kind(schema: &Schema) -> Option<&str> {
+fn declared_kind(schema: &Schema) -> Option<&str> {
     own_kind(schema).or_else(|| {
         schema
             .any_of
@@ -52,7 +52,7 @@ fn bound_properties(source: &OpenApi) -> Vec<(String, String, Schema)> {
                 let Some(declared) = schema.properties.get(wire) else {
                     continue;
                 };
-                let Some(kind) = scalar_kind(declared) else {
+                let Some(kind) = declared_kind(declared) else {
                     continue;
                 };
                 if restated.ty.is_none()

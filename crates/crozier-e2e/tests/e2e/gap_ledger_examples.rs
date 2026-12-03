@@ -584,7 +584,7 @@ fn a_free_form_property_whose_schema_requires_names_passes_them() {
 }
 
 #[test]
-fn an_object_no_value_satisfies_keeps_fern_s_value_and_is_recorded_unsatisfiable() {
+fn an_object_no_natural_value_satisfies_keeps_fern_s_value_and_is_recorded_unsatisfiable() {
     // Palo Alto's `lifetime`: a `oneOf` of open objects requiring nothing,
     // which every natural object matches twice; AssemblyAI's transcript body:
     // the `allOf` of a closed part declaring only `audio_url` and a closed
@@ -946,7 +946,7 @@ sdk_env_full_schema!("gap_ledger_examples.rs";
     a_free_form_body_whose_alternatives_require_properties_passes_one,
     a_body_fern_leaves_untyped_still_passes_the_properties_its_schema_requires,
     a_free_form_property_whose_schema_requires_names_passes_them,
-    an_object_no_value_satisfies_keeps_fern_s_value_and_is_recorded_unsatisfiable,
+    an_object_no_natural_value_satisfies_keeps_fern_s_value_and_is_recorded_unsatisfiable,
     a_required_untyped_nullable_body_is_passed_its_placeholder,
     a_body_whose_else_applies_passes_its_required_names,
     a_list_beneath_unique_items_drops_its_repeated_items,
