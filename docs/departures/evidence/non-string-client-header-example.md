@@ -51,8 +51,8 @@ validator: all three non-string placeholders are rejected. It then constructs
 the client exactly as documented and calls it over a socket to a local HTTP
 server: the placeholders arrive as the headers' values. Run the same way over
 crozier's generated tree with `--expected valid`, `strict_mode=True`,
-`shift_number=1` and `tide_metres=1.1` validate and arrive as `True`, `1` and
-`1.1`.
+`shift_number=1` and `tide_metres=1.1` validate and arrive as `true`, `1` and
+`1.1` (the boolean as JSON text, the `boolean-header-wire-text` departure).
 
 ## The rule
 
