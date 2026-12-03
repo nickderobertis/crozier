@@ -627,7 +627,7 @@ impl Context {
                     return;
                 }
                 model.extend(names.iter().flat_map(|name| spellings(name)));
-                if demands.exclusive {
+                if demands.arms_composition == crate::openapi::Composition::OneOf {
                     exclusive.extend(
                         demands
                             .arms

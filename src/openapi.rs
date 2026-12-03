@@ -1673,6 +1673,17 @@ pub enum Unresolved {
     Pointer,
 }
 
+/// The keyword composing a list of alternatives: `oneOf`, which a value
+/// satisfies by matching exactly one, or `anyOf`, by matching at least one.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Composition {
+    /// `oneOf`: exactly one alternative.
+    OneOf,
+    /// `anyOf`: at least one alternative.
+    #[default]
+    AnyOf,
+}
+
 /// A JSON-Schema-ish node. A node is either a `$ref` (when [`Schema::reference`]
 /// is set) or an inline schema described by the remaining fields.
 #[derive(Debug, Default, Clone, PartialEq, Deserialize)]
@@ -1985,12 +1996,12 @@ pub struct Schema {
     /// [`Self::discarded_all_of`]. Not a wire field.
     #[serde(skip)]
     pub(crate) discarded_alternatives: bool,
-    /// The `oneOf` (`true`) or `anyOf` (`false`) members that same
-    /// normalization discarded from a scalar-typed node, kept so the
+    /// The `oneOf` or `anyOf` members that same normalization discarded from
+    /// a scalar-typed node, with the keyword that composed them, kept so the
     /// alternatives a worked-example value must satisfy stay readable
     /// ([`crate::example_values::Alternatives`]). Not a wire field.
     #[serde(skip)]
-    pub(crate) discarded_one_of_any_of: Option<(bool, Vec<Schema>)>,
+    pub(crate) discarded_one_of_any_of: Option<(Composition, Vec<Schema>)>,
     /// The node's `if`, an applicator crozier's validation never reads, kept
     /// as written; with a `$dynamicRef`/`$recursiveRef` it can still
     /// constrain an instance, so a correction that validates a value against
@@ -3685,9 +3696,9 @@ fn normalize_empty_compositions(doc: &mut OpenApi) {
                     .any(Option::is_some);
                 node.discarded_alternatives |= node.one_of.is_some() || node.any_of.is_some();
                 if let Some(members) = node.one_of.take() {
-                    node.discarded_one_of_any_of = Some((true, members));
+                    node.discarded_one_of_any_of = Some((Composition::OneOf, members));
                 } else if let Some(members) = node.any_of.take() {
-                    node.discarded_one_of_any_of = Some((false, members));
+                    node.discarded_one_of_any_of = Some((Composition::AnyOf, members));
                 }
                 node.one_of = None;
                 node.any_of = None;

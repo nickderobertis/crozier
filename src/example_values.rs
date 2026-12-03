@@ -25,7 +25,7 @@ use serde_json::Value;
 
 use indexmap::IndexMap;
 
-use crate::openapi::{OpenApi, Schema};
+use crate::openapi::{Composition, OpenApi, Schema};
 
 /// What a request body's schema demands of a worked call beyond the
 /// properties it requires, where a call passing only those sends a body the
@@ -43,9 +43,9 @@ pub struct BodyDemands {
     pub arms: Vec<Vec<String>>,
     /// Whether the body must hold some property at all: a required form.
     pub non_empty: bool,
-    /// Whether [`Self::arms`] are a `oneOf`'s, so a value satisfying two of
-    /// them is rejected as surely as one satisfying none.
-    pub exclusive: bool,
+    /// The keyword composing [`Self::arms`]: under a `oneOf`, a value
+    /// satisfying two of them is rejected as surely as one satisfying none.
+    pub arms_composition: Composition,
     /// The names the body's `if` requires, and the names its `else`
     /// requires, which a body lacking one of the former must hold (Fergus's
     /// job, whose `else` is `CreateNonDraftJob` unless `isDraft` is passed).
@@ -118,7 +118,9 @@ impl BodyDemands {
                     .all(|arm| !arm.is_empty())
             {
                 demands.arms.clone_from(&part.sibling_required_alternatives);
-                demands.exclusive = !demands.arms.is_empty();
+                if !demands.arms.is_empty() {
+                    demands.arms_composition = Composition::OneOf;
+                }
             }
             // A discriminated union is a union type whose members the call
             // constructs, not alternatives it fills; and a `oneOf` two of whose
@@ -173,7 +175,11 @@ impl BodyDemands {
                         });
                     if distinct && arms.iter().all(|arm| !arm.is_empty()) {
                         demands.arms = arms;
-                        demands.exclusive = part.one_of.is_some();
+                        demands.arms_composition = if part.one_of.is_some() {
+                            Composition::OneOf
+                        } else {
+                            Composition::AnyOf
+                        };
                     }
                 }
             }
@@ -203,7 +209,7 @@ impl BodyDemands {
         let Some((first, others)) = satisfied.split_first() else {
             return Vec::new();
         };
-        if !self.exclusive || others.is_empty() {
+        if self.arms_composition == Composition::AnyOf || others.is_empty() {
             return Vec::new();
         }
         let out: Vec<&'a str> = shown
@@ -805,15 +811,35 @@ pub struct ValueConstraints {
 /// layer's concern, not this keyword's.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Alternatives {
-    /// Whether a value must satisfy exactly one member (`oneOf`), not at
-    /// least one (`anyOf`).
-    pub exactly_one: bool,
-    /// Each member's JSON types (`None` for any) and in-scope keywords.
-    pub members: Vec<(Option<Vec<String>>, ValueConstraints)>,
-    /// Each member's object shape, in member order, where it is an object.
-    pub shapes: Vec<Option<ObjectShape>>,
+    /// Whether a value must satisfy exactly one member (`oneOf`) or at least
+    /// one (`anyOf`).
+    pub composition: Composition,
+    /// The members, in order.
+    pub members: Vec<Member>,
     /// Whether a `discriminator` names the member a value is.
     pub discriminated: bool,
+}
+
+/// One member of an [`Alternatives`].
+#[derive(Debug, Clone, PartialEq)]
+pub struct Member {
+    /// Its JSON types (`None` for any).
+    pub types: Option<Vec<String>>,
+    /// Its in-scope keywords.
+    pub constraints: ValueConstraints,
+    /// Its object shape, where it is an object.
+    pub shape: Option<ObjectShape>,
+}
+
+/// What a property's natural value is: a scalar's JSON type, or else its
+/// whole declaration (an object's, an array's, a `$ref`), which a value
+/// natural to one declaration need not satisfy unless the other is the same.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Natural {
+    /// A `string`, `number`, `integer` or `boolean`, by that type name.
+    Scalar(String),
+    /// Any other declaration, as debug-rendered.
+    Declaration(String),
 }
 
 /// What an object schema demands of the names an object holds: the
@@ -829,11 +855,8 @@ pub struct ObjectShape {
     pub closed: bool,
     /// The values a property's own `enum` or `const` allows it, by name.
     pub tags: Vec<(String, Vec<Value>)>,
-    /// What a property's natural value is, by name: its JSON type where it
-    /// is a scalar, else its whole declaration (an object's, an array's, a
-    /// `$ref`), which a value natural to one declaration need not satisfy
-    /// unless the other is the same.
-    pub types: Vec<(String, String)>,
+    /// What a property's natural value is, by name.
+    pub types: Vec<(String, Natural)>,
 }
 
 /// Whether `key`, as a worked example spells it (the wire name, or a Python
@@ -908,8 +931,10 @@ impl ObjectShape {
                 .as_ref()
                 .and_then(crate::openapi::TypeField::primary)
             {
-                Some(ty @ ("string" | "number" | "integer" | "boolean")) => ty.to_owned(),
-                _ => format!("{declared:?}"),
+                Some(ty @ ("string" | "number" | "integer" | "boolean")) => {
+                    Natural::Scalar(ty.to_owned())
+                }
+                _ => Natural::Declaration(format!("{declared:?}")),
             };
             self.types.push((name.clone(), natural));
         }
@@ -1079,24 +1104,24 @@ fn composes_only_objects(schema: &Schema, schemas: &IndexMap<String, Schema>) ->
 impl Alternatives {
     /// The alternatives `schema` composes, where every member is decidable.
     fn of(schema: &Schema, schemas: &IndexMap<String, Schema>, depth: usize) -> Option<Self> {
-        let (exactly_one, members) = match (
+        let (composition, members) = match (
             &schema.one_of,
             &schema.any_of,
             &schema.discarded_one_of_any_of,
         ) {
-            (Some(members), None, _) => (true, members),
-            (None, Some(members), _) => (false, members),
-            (None, None, Some((exactly_one, members))) => (*exactly_one, members),
+            (Some(members), None, _) => (Composition::OneOf, members),
+            (None, Some(members), _) => (Composition::AnyOf, members),
+            (None, None, Some((composition, members))) => (*composition, members),
             _ => return None,
         };
         if members.is_empty() {
             return None;
         }
-        let raw_members = members;
         let members = members
             .iter()
-            .map(|member| {
-                let mut member = member;
+            .map(|raw| {
+                let shape = ObjectShape::of(raw, schemas);
+                let mut member = raw;
                 for _ in 0..MAX_DEPTH {
                     let Some(reference) = &member.reference else {
                         break;
@@ -1109,10 +1134,11 @@ impl Alternatives {
                 // string beside a discriminated `oneOf` of voice configs)
                 // admits no scalar, which is all this composition reads.
                 if member.reference.is_none() && composes_only_objects(member, schemas) {
-                    return Some((
-                        Some(vec!["object".to_string()]),
-                        ValueConstraints::default(),
-                    ));
+                    return Some(Member {
+                        types: Some(vec!["object".to_string()]),
+                        constraints: ValueConstraints::default(),
+                        shape,
+                    });
                 }
                 if member.reference.is_some()
                     || member.one_of.is_some()
@@ -1135,17 +1161,16 @@ impl Alternatives {
                 }
                 let mut constraints = ValueConstraints::default();
                 constraints.collect(member, schemas, depth + 1);
-                (!constraints.incomplete).then_some((types, constraints))
+                (!constraints.incomplete).then_some(Member {
+                    types,
+                    constraints,
+                    shape,
+                })
             })
             .collect::<Option<Vec<_>>>()?;
-        let shapes = raw_members
-            .iter()
-            .map(|member| ObjectShape::of(member, schemas))
-            .collect();
         Some(Self {
-            exactly_one,
+            composition,
             members,
-            shapes,
             discriminated: schema.discriminator.is_some(),
         })
     }
@@ -1161,27 +1186,29 @@ impl Alternatives {
                 .as_ref()
                 .is_none_or(|types| types.iter().any(|ty| json_type_admits(ty, value)))
         };
-        if !self.members.iter().any(|(types, _)| kind_admitted(types)) {
+        if !self
+            .members
+            .iter()
+            .any(|member| kind_admitted(&member.types))
+        {
             return Ok(None);
         }
         let mut matched = 0usize;
-        for (types, constraints) in &self.members {
-            if !kind_admitted(types) {
+        for member in &self.members {
+            if !kind_admitted(&member.types) {
                 continue;
             }
-            match constraints.verdict(value) {
+            match member.constraints.verdict(value) {
                 Verdict::Accepted => matched += 1,
                 Verdict::Rejected(_) => {}
                 Verdict::Undecided(_) => return Err(()),
             }
         }
         let count = self.members.len() as u64;
-        Ok(if self.exactly_one && matched != 1 {
-            Some(Keyword::OneOf(count))
-        } else if !self.exactly_one && matched == 0 {
-            Some(Keyword::AnyOf(count))
-        } else {
-            None
+        Ok(match self.composition {
+            Composition::OneOf if matched != 1 => Some(Keyword::OneOf(count)),
+            Composition::AnyOf if matched == 0 => Some(Keyword::AnyOf(count)),
+            _ => None,
         })
     }
 
@@ -1190,7 +1217,10 @@ impl Alternatives {
     /// `"string"`, `1` or `1.1` of its type repaired by its keywords.
     fn candidates(&self, fern: &Value) -> Vec<Value> {
         let mut out = Vec::new();
-        for (types, constraints) in &self.members {
+        for Member {
+            types, constraints, ..
+        } in &self.members
+        {
             out.extend(constraints.examples.iter().cloned());
             out.extend(constraints.default.iter().cloned());
             let mut seeds = vec![fern.clone()];
@@ -1406,18 +1436,22 @@ impl ValueConstraints {
             return Some(Keyword::AllOf(self.declaring_closed_parts().count() as u64));
         }
         self.alternatives.iter().find_map(|alternatives| {
-            let shapes: Vec<&ObjectShape> = alternatives.shapes.iter().flatten().collect();
-            (alternatives.exactly_one
+            let shapes: Vec<&ObjectShape> = alternatives
+                .members
+                .iter()
+                .filter_map(|member| member.shape.as_ref())
+                .collect();
+            (alternatives.composition == Composition::OneOf
                 && !alternatives.discriminated
                 && shapes.len() > 1
-                && shapes.len() == alternatives.shapes.len()
+                && shapes.len() == alternatives.members.len()
                 && shapes.iter().enumerate().all(|(index, shape)| {
                     shapes
                         .iter()
                         .enumerate()
                         .any(|(other, sibling)| other != index && shape.subsumed_by(sibling))
                 }))
-            .then(|| Keyword::OneOf(alternatives.shapes.len() as u64))
+            .then(|| Keyword::OneOf(alternatives.members.len() as u64))
         })
     }
 
@@ -1548,12 +1582,13 @@ impl ValueConstraints {
             let arrays: Vec<&ValueConstraints> = alternatives
                 .members
                 .iter()
-                .filter(|(types, _)| {
-                    types
+                .filter(|member| {
+                    member
+                        .types
                         .as_ref()
                         .is_some_and(|types| types.iter().all(|ty| ty == "array"))
                 })
-                .map(|(_, constraints)| constraints)
+                .map(|member| &member.constraints)
                 .collect();
             if arrays.is_empty() || arrays.len() != alternatives.members.len() {
                 return None;
