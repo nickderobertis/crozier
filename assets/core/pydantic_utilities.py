@@ -300,7 +300,9 @@ def _has_discriminated_union(type_: Any, _seen: Optional[Set[Any]] = None) -> bo
         if type_ in seen:
             return False
         seen.add(type_)
-        return any(_has_discriminated_union(field.outer_type_, seen) for field in type_.__fields__.values())
+        return any(
+            _has_discriminated_union(field.outer_type_, seen) for field in getattr(type_, "__fields__", {}).values()
+        )
     args = typing_extensions.get_args(type_)
     if typing_extensions.get_origin(type_) is typing_extensions.Annotated:
         if any(isinstance(meta, _FieldInfo) and getattr(meta, "discriminator", None) for meta in args[1:]):
