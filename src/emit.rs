@@ -10441,7 +10441,6 @@ impl<'a> ExampleCtx<'a> {
         values: &serde_json::Map<String, serde_json::Value>,
         forced: &[String],
     ) -> Vec<(Option<String>, Example)> {
-        let documentation = self.documentation;
         let unknown_maps: Vec<String> = fields
             .iter()
             .filter(|field| self.resolves_to_unknown_map(&field.type_ref))
@@ -10455,8 +10454,10 @@ impl<'a> ExampleCtx<'a> {
             // unknown values is the exception: there `{}` is Fern's
             // `{"key": "value"}` placeholder (ADME seismic's
             // `ExtensionProperties: {}`).
-            // Nor does `null`, but in the Markdown writers, which write a
-            // required nullable field's `null` as `None`; and an optional
+            // Nor does `null`, but for a required nullable field, which every
+            // writer passes as `None` (`docstring-required-nullable-none`: the
+            // pair's docstring leaves it out, sending a body without a
+            // property the schema requires); and an optional
             // field whose schema is deprecated is left out even where the
             // example names it.
             .filter(|field| {
@@ -10464,7 +10465,6 @@ impl<'a> ExampleCtx<'a> {
                 field.requirement == Requirement::Required
                     || forced.contains(&field.wire_name)
                     || field.requirement == Requirement::RequiredNullable
-                        && documentation
                         && value.is_some_and(serde_json::Value::is_null)
                     || !field.deprecated
                         && value.is_some_and(|value| {
@@ -10486,8 +10486,7 @@ impl<'a> ExampleCtx<'a> {
                     let recorded = self.recorded();
                     let rendered = match values.get(&wire_name) {
                         Some(serde_json::Value::Null)
-                            if self.documentation
-                                && requirement == Requirement::RequiredNullable =>
+                            if requirement == Requirement::RequiredNullable =>
                         {
                             Example::Atom("None".to_string())
                         }
@@ -11754,17 +11753,14 @@ impl<'a> ExampleCtx<'a> {
                 // model moved the tag out of.
                 // A required-but-nullable field is shown as a top-level body
                 // field is (see `build_example_inner`): by its declared
-                // example, else as `None` in the Markdown writers alone —
+                // example, else as `None` —
                 // osparc-simcore-webserver's `RegisterFunctionRequest_Project`
-                // passes `default_inputs=None` in `reference.md` only.
-                let documentation = self.documentation;
+                // passes `default_inputs=None` in `reference.md`, and crozier's
+                // docstring too where the pair's leaves it out
+                // (`docstring-required-nullable-none`).
                 let fallback = self.field_examples_ignored;
                 let shown = |f: &Field| {
-                    f.spec_required
-                        && (!f.optional
-                            || !fallback
-                                && !is_any_type(&f.type_ref)
-                                && (f.example.is_some() || documentation))
+                    f.spec_required && (!f.optional || !fallback && !is_any_type(&f.type_ref))
                 };
                 // A member flattened from a component whose schema declares an
                 // `example` is built from that example, every field it names
@@ -11952,16 +11948,14 @@ impl<'a> ExampleCtx<'a> {
                 let fields = self.object_fields(obj);
                 // A required-but-nullable field is shown as a top-level body
                 // field is (see `build_example_inner`): by its declared example,
-                // else as `None` in the Markdown writers alone. An unknown-typed
-                // one too: marimo-plugins' chat message item documents
-                // `content=None` and `metadata=None` (`anyOf: [{}, null]`) in
-                // `reference.md`, and neither in the docstring.
-                let documentation = self.documentation;
+                // else as `None`. An unknown-typed one too: marimo-plugins' chat
+                // message item documents `content=None` and `metadata=None`
+                // (`anyOf: [{}, null]`) in `reference.md`; the pair's docstring
+                // leaves both out, and crozier's passes them
+                // (`docstring-required-nullable-none`).
                 let fallback = self.field_examples_ignored;
                 let nullable_shown = |field: &ExampleField| {
-                    field.requirement == Requirement::RequiredNullable
-                        && !fallback
-                        && (field.example.is_some() || documentation)
+                    field.requirement == Requirement::RequiredNullable && !fallback
                 };
                 // An optional list of a model already being built is cut to `[]`
                 // by the recursion break; the certified pair leaves such a field
@@ -13538,11 +13532,13 @@ fn build_example_inner(
             // A required field is shown whatever its marks; an optional one whose
             // schema is deprecated is left out even where the example names it.
             let selected = |f: &&BodyField| {
+                // A required field the example gives `null` is passed in every
+                // writer: a required nullable one as `None` in the docstring
+                // too (`docstring-required-nullable-none`), where the pair's
+                // docstring leaves it out and the body it sends then lacks a
+                // property its schema requires.
                 if example_null(f) {
-                    return f.spec_required
-                        && (!f.optional
-                            || is_any_type(&f.type_ref) && !f.nullable
-                            || documentation);
+                    return f.spec_required;
                 }
                 f.spec_required
                     && !(required_nullable(f) && (fallback || reference_fields.is_some()))
@@ -13698,7 +13694,7 @@ fn build_example_inner(
                         }
                     })
                     .unwrap_or_else(|| {
-                        if documentation
+                        if (documentation || f.spec_required)
                             && f.optional
                             && (!is_any_type(&f.type_ref) || f.nullable)
                             && example_null(f)
@@ -19765,7 +19761,7 @@ mod tests {
         assert_eq!(
             ctx.value(&TypeRef::Named("Shape".to_string()), Slot::Plain)
                 .flat(),
-            "Shape_Circle(radius=1.1)"
+            "Shape_Circle(radius=1.1, server_url=None)"
         );
         assert_eq!(
             ctx.value(&TypeRef::Named("EmptyEnum".to_string()), Slot::Plain)
@@ -20746,7 +20742,7 @@ mod tests {
     }
 
     #[test]
-    fn a_required_nullable_body_field_is_shown_by_its_example_or_as_none_in_markdown() {
+    fn a_required_nullable_body_field_is_shown_by_its_example_or_as_none() {
         let files = files_for(lead_document(serde_json::json!({
             "type": "object",
             "required": ["name", "company_name", "phone"],
@@ -20764,7 +20760,7 @@ mod tests {
         );
         assert!(
             client.contains(
-                "client.leads.add(\n            name=\"Elon Musk\",\n            company_name=\"Spacex\",\n        )"
+                "client.leads.add(\n            name=\"Elon Musk\",\n            company_name=\"Spacex\",\n            phone=None,\n        )"
             ),
             "{client}"
         );
@@ -20778,7 +20774,7 @@ mod tests {
     }
 
     #[test]
-    fn a_union_variants_required_nullable_field_is_none_in_markdown_only() {
+    fn a_union_variants_required_nullable_field_is_none_in_every_writer() {
         let files = files_for({
             let mut document = lead_document(serde_json::json!({
                 "oneOf": [{"$ref": "#/components/schemas/Project"},
@@ -20812,7 +20808,10 @@ mod tests {
             docstring_call.contains("project_id=\"projectId\""),
             "{docstring_call}"
         );
-        assert!(!docstring_call.contains("defaults"), "{docstring_call}");
+        assert!(
+            docstring_call.contains("defaults=None,"),
+            "{docstring_call}"
+        );
         let reference = file(&files, "reference.md");
         assert!(
             reference.contains("        defaults=None,\n"),
@@ -21114,7 +21113,7 @@ mod tests {
     }
 
     #[test]
-    fn a_nested_required_unknown_nullable_field_is_none_in_markdown_only() {
+    fn a_nested_required_unknown_nullable_field_is_none_in_every_writer() {
         let mut document = lead_document(serde_json::json!({
             "type": "object",
             "required": ["messages"],
@@ -21132,7 +21131,7 @@ mod tests {
         let files = files_for(document);
         let client = file(&files, "leads/client.py");
         assert!(client.contains("Message(\n"), "{client}");
-        assert!(!client.contains("metadata="), "{client}");
+        assert!(client.contains("metadata=None,"), "{client}");
         let reference = file(&files, "reference.md");
         assert!(reference.contains("metadata=None,"), "{reference}");
     }

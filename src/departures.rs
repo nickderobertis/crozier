@@ -33,6 +33,7 @@ mod optional_array_body;
 mod quoted_names;
 mod read_only;
 mod rejected_examples;
+mod required_nullable;
 mod sibling_bound;
 mod unlisted_variant;
 
@@ -2680,7 +2681,7 @@ pub struct Rule {
 }
 
 /// Every rule's id, in catalog order — the order the engine tries them in.
-pub const RULE_IDS: [&str; 84] = [
+pub const RULE_IDS: [&str; 85] = [
     "alias-quoted-forward-names",
     "anyof-path-param-schema-example",
     "binary-body-example",
@@ -2707,6 +2708,7 @@ pub const RULE_IDS: [&str; 84] = [
     "discriminated-union-v1-wire-keys",
     "docstring-example-escapes",
     "docstring-literal-dollar-escape",
+    "docstring-required-nullable-none",
     "emoji-tag-reference-identifiers",
     "empty-namespace-package",
     "empty-object-query-example",
@@ -3099,6 +3101,10 @@ pub fn rule(id: &str) -> Option<Rule> {
         },
         "repeated-query-body-example-keyword" => Rule {
             region: Some(repeated_query_body_example_keyword),
+            ..none
+        },
+        "docstring-required-nullable-none" => Rule {
+            added: Some(required_nullable::added),
             ..none
         },
         "sibling-bound-variant-value" => Rule {
@@ -14959,6 +14965,53 @@ mod tests {
         let dup = compare(&["\"0\"", "\"0\""]);
         assert!(!dup.matches(), "{:?}", dup.departures);
         assert!(!compare(&["\"0\"", "\"x\""]).matches());
+    }
+
+    /// A `uniqueItems` list whose repeats, dropped, would break its
+    /// `minItems` is padded back with the distinct items its item schema
+    /// builds: Fern's `["p", "p"]` is crozier's `["p", "p2"]`, and no other
+    /// padding is the departure.
+    #[test]
+    fn a_unique_list_short_of_min_items_is_padded_with_distinct_items() {
+        let source = serde_json::json!({
+            "openapi": "3.0.3",
+            "info": {"title": "Api", "version": "1"},
+            "paths": {},
+            "components": {"schemas": {"TagDef": {"type": "object", "properties": {
+                "pair": {"type": "array", "minItems": 2, "uniqueItems": true,
+                    "items": {"type": "string"}}
+            }}}}
+        });
+        let page = |value: &str| {
+            [
+                "```python",
+                "client.create_tag(",
+                &format!("    pair={value},"),
+                ")",
+                "```",
+                "",
+            ]
+            .join("\n")
+        };
+        let context = Context::default()
+            .with_source_document(serde_json::from_value(source).expect("a source"));
+        let compare = |crozier: &str| {
+            crate::parity::compare_file(
+                &context,
+                "reference.md",
+                &page(crozier),
+                &page("[\"p\", \"p\"]"),
+            )
+            .expect("the comparison runs")
+        };
+        let padded = compare("[\"p\", \"p2\"]");
+        assert!(padded.matches(), "{:?}", padded.diff());
+        assert!(padded
+            .departures
+            .iter()
+            .all(|found| found.id == "schema-rejected-array-length-example"));
+        assert!(!compare("[\"p\", \"q\"]").matches());
+        assert!(!compare("[\"p\"]").matches());
     }
 
     /// A repair the source indexes for one argument excuses the same change at

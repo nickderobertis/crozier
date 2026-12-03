@@ -46,8 +46,9 @@ pub(super) struct Index {
     /// chosen when a line is read rather than in advance.
     by_argument: BTreeMap<Argument, Vec<Documented>>,
     /// The keywords a list beneath `uniqueItems: true` is passed as, whose
-    /// repeated items crozier drops.
-    unique_lists: BTreeSet<String>,
+    /// repeated items crozier drops, each with the item schema the distinct
+    /// items it pads a too-short list back with satisfy.
+    unique_lists: BTreeMap<String, Vec<ValueConstraints>>,
 }
 
 /// One node's constraints and the names Fern's construction spells its value
@@ -397,9 +398,15 @@ pub(super) fn index(source: Option<&OpenApi>) -> Index {
             constructions.push((Mechanism::Number, number));
         }
         if constraints.unique_items {
+            let items = constraints.items.as_deref().cloned().unwrap_or_default();
             for name in &node.names {
-                index.unique_lists.insert(name.clone());
-                index.unique_lists.insert(crate::naming::field_name(name));
+                for keyword in [name.clone(), crate::naming::field_name(name)] {
+                    index
+                        .unique_lists
+                        .entry(keyword)
+                        .or_default()
+                        .push(items.clone());
+                }
             }
         }
         // A list's construction: Fern's one item, or two in its fallback.
@@ -1493,6 +1500,11 @@ fn trees_hold(index: &Index, passed: &str, fern: &[Tree<'_>], crozier: &[Tree<'_
                         left.iter()
                             .zip(right)
                             .all(|(l, r)| trees_hold(index, &keyword, l, r))
+                            || *open == Bracket::Square
+                                && index
+                                    .unique_lists
+                                    .get(&keyword)
+                                    .is_some_and(|items| unique_padded(items, left, right))
                     } else {
                         *open == Bracket::Square && list_holds(index, &keyword, left, right)
                     }
@@ -1533,6 +1545,11 @@ fn list_holds(
     crozier: &[Vec<Tree<'_>>],
 ) -> bool {
     let (count, target) = (fern.len(), crozier.len());
+    if let Some(items) = index.unique_lists.get(keyword) {
+        if unique_padded(items, fern, crozier) {
+            return true;
+        }
+    }
     if count == target {
         return false;
     }
@@ -1540,7 +1557,7 @@ fn list_holds(
         return index.seeded_holds(keyword, crozier);
     }
     // Beneath `uniqueItems`, Fern's items with each repeat dropped.
-    if target < count && index.unique_lists.contains(keyword) {
+    if target < count && index.unique_lists.contains_key(keyword) {
         let mut distinct: Vec<&Vec<Tree<'_>>> = Vec::new();
         for item in fern {
             if !distinct.contains(&item) {
@@ -1590,6 +1607,47 @@ fn list_holds(
         })
     };
     kept && (copies || distinct())
+}
+
+/// Whether crozier's items are Fern's beneath `uniqueItems` with each repeat
+/// dropped and, where that leaves fewer than crozier writes (its `minItems`),
+/// padded with exactly the distinct items an item schema of `items` builds.
+fn unique_padded(
+    items: &[ValueConstraints],
+    fern: &[Vec<Tree<'_>>],
+    crozier: &[Vec<Tree<'_>>],
+) -> bool {
+    let mut distinct: Vec<&Vec<Tree<'_>>> = Vec::new();
+    for item in fern {
+        if !distinct.contains(&item) {
+            distinct.push(item);
+        }
+    }
+    let kept = distinct.len();
+    if kept == fern.len()
+        || kept >= crozier.len()
+        || !distinct.iter().zip(crozier).all(|(f, c)| *f == c)
+    {
+        return false;
+    }
+    let values: Option<Vec<Value>> = crozier
+        .iter()
+        .map(|item| match item.as_slice() {
+            [Tree::Token(Token::Literal(literal))] => python_value(literal),
+            _ => None,
+        })
+        .collect();
+    let Some(values) = values else {
+        return false;
+    };
+    items.iter().any(|schema| {
+        schema
+            .distinct_items(&values[..kept], crozier.len())
+            .is_some_and(|built| {
+                built.iter().map(ValueKey::of).collect::<Vec<_>>()
+                    == values.iter().map(ValueKey::of).collect::<Vec<_>>()
+            })
+    })
 }
 
 /// The list arguments `schema-rejected-array-length-example` accounts for:
@@ -1646,6 +1704,12 @@ fn array_regions(pair: &Pair<'_>, counterpart: &[Option<usize>]) -> Vec<Region> 
                     .iter()
                     .zip(&crozier_items)
                     .all(|(f, c)| trees_hold(index, &ours.keyword, f, c))
+                // Or a `uniqueItems` list whose repeats, dropped, were padded
+                // back to its `minItems`: `["p", "p"]` beside `["p", "p2"]`.
+                || index
+                    .unique_lists
+                    .get(&ours.keyword)
+                    .is_some_and(|items| unique_padded(items, &fern_items, &crozier_items))
         } else {
             list_holds(index, &ours.keyword, &fern_items, &crozier_items)
         };

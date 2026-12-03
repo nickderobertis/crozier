@@ -715,7 +715,9 @@ impl ExampleCtx<'_> {
                 }
                 // A list beneath `uniqueItems` that repeats an item — the
                 // specification's own example, or Fern's two-item fallback —
-                // drops the repeats, where what is left still meets `minItems`.
+                // drops the repeats, and where what is left breaks `minItems`
+                // is padded back to it with distinct items the item schema
+                // accepts.
                 if sets.iter().any(|set| set.unique_items) {
                     let min = sets
                         .iter()
@@ -739,7 +741,22 @@ impl ExampleCtx<'_> {
                         })
                         .cloned()
                         .collect();
-                    if distinct.len() < items.len() && distinct.len() as u64 >= min {
+                    let replacement = if distinct.len() == items.len() {
+                        None
+                    } else if distinct.len() as u64 >= min {
+                        Some(distinct)
+                    } else {
+                        let lists = ListSchemas {
+                            list: &resolved,
+                            sets: &sets,
+                            item: &item_type,
+                            items: &item_sets,
+                        };
+                        let target = usize::try_from(min).unwrap_or(usize::MAX);
+                        self.distinct_items(&distinct, &lists, target)
+                            .map(|padding| [distinct, padding].concat())
+                    };
+                    if let Some(distinct) = replacement {
                         let before = example.flat();
                         if let Example::List(items)
                         | Example::ExplicitList(items)

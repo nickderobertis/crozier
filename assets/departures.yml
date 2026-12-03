@@ -622,6 +622,26 @@
     correction passes the only value the schema admits.
   evidence: docs/departures/evidence/docstring-literal-dollar-escape.md
 
+- id: docstring-required-nullable-none
+  kind: fern-defect
+  trigger: >-
+    A request body property its schema both requires and makes nullable
+    (nullable, a type list naming null, or a null alternative), which the
+    generated signature types optional and the worked example gives no value:
+    each client.py docstring call of its operation.
+  fern: >-
+    The docstring call leaves the argument out, so the body it sends lacks a
+    property the schema requires, while its own reference.md passes it as
+    None.
+  crozier: >-
+    The docstring call passes the argument as None, as reference.md does.
+    Every other argument and line is retained.
+  reason: >-
+    A request validator rejects the body the pair's docstring call sends for
+    the missing required property; the call passing None sends the null the
+    schema admits, and the docstring agrees with reference.md.
+  evidence: docs/departures/evidence/docstring-required-nullable-none.md
+
 - id: emoji-tag-reference-identifiers
   kind: fern-defect
   trigger: >-
@@ -1473,7 +1493,9 @@
     `bbox=[[1.1, 1.1, 1.1, 1.1]]`). Where no such items can be built, Fern's value stays. A list
     beneath `uniqueItems: true` whose items repeat, declared or constructed
     (Confluent's `super_types=["superTypes", "superTypes"]`), drops each
-    repeat, where what is left meets `minItems`. The argument, its place and
+    repeat, and where what is left falls short of `minItems` is padded back
+    with pairwise-distinct items the item schema accepts (`["p", "p"]` beneath
+    `minItems: 2` is `["p", "p2"]`). The argument, its place and
     every other line are unchanged.
   reason: >-
     An example value invalid for its own schema is a defect under the defect
@@ -1668,8 +1690,9 @@
   crozier: >-
     The field stays typing.Any; its argument passes the wire name for a string
     declaration (scope="scope"), 1 for an integer, 1.1 for a number or True
-    for a boolean, only where the declaration accepts that value (else the
-    placeholder stays). Every other argument and line is retained.
+    for a boolean, where the declaration accepts that value, and otherwise
+    the value its keywords are satisfied by (code="0" beside a pattern of
+    digits). Every other argument and line is retained.
   reason: >-
     A request validator checks the body against the sibling declaration as
     well as the alternative, so the pair's object fails it and the server

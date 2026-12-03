@@ -41,7 +41,7 @@ fn scalar_kind(schema: &Schema) -> Option<&str> {
 /// The scalar kind of each property an inline union alternative restates
 /// without a type, reference or example where the union's sibling
 /// `properties` declare it a scalar, keyed by wire name.
-fn bound_properties(source: &OpenApi) -> Vec<(String, String)> {
+fn bound_properties(source: &OpenApi) -> Vec<(String, String, Schema)> {
     let mut out = Vec::new();
     visit_source_schemas(Some(source), &mut |schema| {
         for alternative in schema.one_of.iter().chain(&schema.any_of).flatten() {
@@ -49,7 +49,10 @@ fn bound_properties(source: &OpenApi) -> Vec<(String, String)> {
                 continue;
             }
             for (wire, restated) in &alternative.properties {
-                let Some(kind) = schema.properties.get(wire).and_then(scalar_kind) else {
+                let Some(declared) = schema.properties.get(wire) else {
+                    continue;
+                };
+                let Some(kind) = scalar_kind(declared) else {
                     continue;
                 };
                 if restated.ty.is_none()
@@ -57,7 +60,7 @@ fn bound_properties(source: &OpenApi) -> Vec<(String, String)> {
                     && restated.example.is_none()
                     && restated.examples.is_empty()
                 {
-                    out.push((wire.clone(), kind.to_string()));
+                    out.push((wire.clone(), kind.to_string(), declared.clone()));
                 }
             }
         }
@@ -74,6 +77,30 @@ fn bound_value(wire: &str, kind: &str) -> Option<String> {
         "boolean" => Some("True".to_string()),
         _ => None,
     }
+}
+
+/// Whether `value` (a Python literal) is the value crozier constructs where
+/// the declaration's own keywords reject the wire name or the kind's scalar
+/// (a `pattern` of digits): the one [`ValueConstraints::choose`] picks.
+///
+/// [`ValueConstraints::choose`]: crate::example_values::ValueConstraints::choose
+fn constructed(declared: &Schema, wire: &str, kind: &str, value: &str, source: &OpenApi) -> bool {
+    let base = match kind {
+        "string" => serde_json::Value::from(wire),
+        "integer" => serde_json::Value::from(1),
+        "number" => serde_json::Value::from(1.1),
+        "boolean" => serde_json::Value::from(true),
+        _ => return false,
+    };
+    let Some(parsed) = crate::example_values::python_value(value) else {
+        return false;
+    };
+    crate::example_values::ValueConstraints::of(declared, &source.components.schemas)
+        .filter(|constraints| {
+            constraints.verdict(&base) != crate::example_values::Verdict::Accepted
+        })
+        .and_then(|constraints| constraints.choose(&base))
+        .is_some_and(|choice| *choice.value() == parsed)
 }
 
 /// `sibling-bound-variant-value`: an argument line where Fern passes its
@@ -93,9 +120,13 @@ pub(super) fn line(pair: &Pair<'_>, fern: &str, crozier: &str) -> bool {
     let Some(source) = pair.context.source_document.as_ref() else {
         return false;
     };
-    bound_properties(source).iter().any(|(wire, kind)| {
-        argument_names(wire, name) && bound_value(wire, kind).as_deref() == Some(value)
-    })
+    bound_properties(source)
+        .iter()
+        .any(|(wire, kind, declared)| {
+            argument_names(wire, name)
+                && (bound_value(wire, kind).as_deref() == Some(value)
+                    || constructed(declared, wire, kind, value, source))
+        })
 }
 
 #[cfg(test)]
@@ -109,12 +140,14 @@ mod tests {
                 "type": "object",
                 "oneOf": [
                     {"properties": {"scope": {"not": {"type": "null"}}, "count": {"not": {"type": "null"}},
-                        "note": {"not": {"type": "null"}}}, "required": ["scope", "count", "note"]},
+                        "note": {"not": {"type": "null"}}, "code": {"not": {"type": "null"}}},
+                        "required": ["scope", "count", "note", "code"]},
                     {"properties": {"profile": {"not": {"type": "null"}}}, "required": ["profile"]}
                 ],
                 "properties": {
                     "scope": {"anyOf": [{"type": "string", "pattern": "^[a-z]+$"}, {"type": "null"}]},
                     "count": {"type": "integer"},
+                    "code": {"anyOf": [{"type": "string", "pattern": "^[0-9]+$"}, {"type": "null"}]},
                     "note": {"type": "object"}
                 }
             }}}
@@ -148,6 +181,20 @@ mod tests {
             "reference.md",
             "    count={\"key\": \"value\"},",
             "    count=1,"
+        ));
+        // Where the declaration's pattern rejects the wire name, the value
+        // its keywords are satisfied by, and no other.
+        assert!(claims(
+            &context,
+            rel,
+            "        code={\"key\": \"value\"},",
+            "        code=\"0\","
+        ));
+        assert!(!claims(
+            &context,
+            rel,
+            "        code={\"key\": \"value\"},",
+            "        code=\"7\","
         ));
         // Another value, another placeholder, an object declaration, or a
         // file that is no worked example.

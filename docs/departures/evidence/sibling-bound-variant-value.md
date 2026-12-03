@@ -50,7 +50,9 @@ sl-violations: [{"location":["request","body","scope"],"code":"type","message":"
 
 The same `typing.Any` fields, with `scope="scope", path="path"`: the wire
 name, as the pair names a string field, written only where the declaration's
-own keywords accept it. Where they reject it, the placeholder stays. Against
+own keywords accept it. Where they reject it (`code: anyOf [{type: string,
+pattern: '^[0-9]+$'}, null]`), the value those keywords are satisfied by
+(`code="0"`), never the placeholder they also reject. Against
 the same mock, crozier's values with `revision` added return `200 OK`.
 
 `revision` itself is a requirement the variant does not declare. That is the
@@ -58,4 +60,6 @@ known Fern bug user ruling u1 matches, so crozier does not add it.
 
 The cases are `a_restated_property_passes_the_value_its_sibling_declaration_takes`
 in `src/departures/sibling_bound.rs` and the journey
-`gap_ledger_examples::a_typeless_restated_property_passes_a_value_its_sibling_declaration_accepts`.
+`gap_ledger_examples::a_typeless_restated_property_passes_a_value_its_sibling_declaration_accepts`,
+whose full-schema twin sends each worked call through the generated SDK and
+validates the request against the whole schema.

@@ -24954,13 +24954,18 @@ fn sibling_bound_placeholder(wire: &str, property: &Schema) -> Option<String> {
         "boolean" => serde_json::Value::from(true),
         _ => return None,
     };
-    // Only a value the declaration accepts: one it rejects stays the pair's
-    // placeholder rather than another rejected value.
-    let accepted = crate::example_values::ValueConstraints::of(declared, &IndexMap::new())
-        .is_none_or(|constraints| {
-            constraints.verdict(&value) == crate::example_values::Verdict::Accepted
-        });
-    accepted.then(|| value.to_string())
+    // Only a value the declaration accepts: where its keywords reject the
+    // wire name (a `pattern` of digits), the value they are satisfied by.
+    let Some(constraints) = crate::example_values::ValueConstraints::of(declared, &IndexMap::new())
+    else {
+        return Some(value.to_string());
+    };
+    if constraints.verdict(&value) == crate::example_values::Verdict::Accepted {
+        return Some(value.to_string());
+    }
+    constraints
+        .choose(&value)
+        .map(|choice| choice.value().to_string())
 }
 
 /// Whether `property` is a typeless restatement carrying the scalar example

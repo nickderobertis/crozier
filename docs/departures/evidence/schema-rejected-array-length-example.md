@@ -117,9 +117,12 @@ A list beneath `uniqueItems: true` whose items repeat — Confluent's
 `TagDef.example` declares `superTypes: [superTypes, superTypes]`, which
 Fern writes, as it does `entityTypes`, `subTypes`, an entity's `labels` and
 `pendingTasks` (`registered-literals-confluentinc-schema-registry-sdk-go-aa65c204`)
-— is written with each repeat dropped, in order (`["superTypes"]`), where
-what is left still meets `minItems`. The rule accepts such a list only where
-a list schema the document declares for that argument is `uniqueItems` and
-crozier's items are Fern's with the repeats dropped. Its inventory rows name
+— is written with each repeat dropped, in order (`["superTypes"]`). Where
+what is left breaks `minItems`, the list is padded back to it with the
+pairwise-distinct items the item schema builds (`pair: [p, p]` beneath
+`minItems: 2` is `["p", "p2"]`): no list repeating an item satisfies the
+schema. The rule accepts such a list only where a list schema the document
+declares for that argument is `uniqueItems` and crozier's items are Fern's
+with the repeats dropped, followed by exactly that padding. Its inventory rows name
 the constraint `uniqueItems=true`.
 `a_list_beneath_unique_items_drops_its_repeated_items` drives it.

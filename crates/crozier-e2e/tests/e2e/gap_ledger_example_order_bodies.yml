@@ -62,7 +62,7 @@ components:
           items: {type: string}
         closing_reasons:
           type: array
-          items: {type: string}
+          items: {type: object}
     CreateFlow:
       allOf:
         - {$ref: '#/components/schemas/FlowBase'}

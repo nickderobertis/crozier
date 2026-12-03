@@ -213,7 +213,7 @@ when the two differ.
 
 | Kind | Entries | Meaning |
 | --- | --- | --- |
-| `fern-defect` | 63 | Fern's output is wrong under the defect rule; crozier writes the correct output. |
+| `fern-defect` | 64 | Fern's output is wrong under the defect rule; crozier writes the correct output. |
 | `branding` | 1 | crozier names itself where Fern names itself. |
 | `packaging` | 1 | crozier writes the packaged SDK's publishing details from its own settings. |
 | `provenance` | 1 | crozier writes a fixed record of how the SDK was generated. |
@@ -454,6 +454,15 @@ when the two differ.
 - **crozier writes:** The const's own value, `"$PS1"`, as Fern's README and reference.md write it. Every other docstring line, the annotation and the request are retained.
 - **Why:** Evaluating the documented example yields `\$PS1`, a value the const does not admit, and the docstring contradicts Fern's own Markdown examples. The correction passes the only value the schema admits.
 - **Evidence:** [`docs/departures/evidence/docstring-literal-dollar-escape.md`](../../docs/departures/evidence/docstring-literal-dollar-escape.md)
+
+### `docstring-required-nullable-none`
+
+- **Kind:** `fern-defect`
+- **Trigger:** A request body property its schema both requires and makes nullable (nullable, a type list naming null, or a null alternative), which the generated signature types optional and the worked example gives no value: each client.py docstring call of its operation.
+- **Fern writes:** The docstring call leaves the argument out, so the body it sends lacks a property the schema requires, while its own reference.md passes it as None.
+- **crozier writes:** The docstring call passes the argument as None, as reference.md does. Every other argument and line is retained.
+- **Why:** A request validator rejects the body the pair's docstring call sends for the missing required property; the call passing None sends the null the schema admits, and the docstring agrees with reference.md.
+- **Evidence:** [`docs/departures/evidence/docstring-required-nullable-none.md`](../../docs/departures/evidence/docstring-required-nullable-none.md)
 
 ### `emoji-tag-reference-identifiers`
 
@@ -811,7 +820,7 @@ when the two differ.
 - **Kind:** `fern-defect`
 - **Trigger:** A list in a worked example of `README.md`, `reference.md` or a generated client's docstring that Fern writes with its fixed number of items (one, or two in its fallback example writer, or none where it has no item to show), whose schema's `minItems` or `maxItems` rejects that count, or whose `uniqueItems: true` rejects its repeated items. The comparison has the parsed source document.
 - **Fern writes:** The list with Fern's fixed number of items (discord's `messages=["messages"]` beneath `minItems: 2`), or none (marimo's `x_bounds=[]` beneath `minItems: 2`), or a list repeating an item beneath `uniqueItems: true`.
-- **crozier writes:** The specification's own declared example for that schema when the schema accepts it, else its declared `default` when the schema accepts it, else Fern's items cut to `maxItems` or padded to `minItems` with copies of the first item, or, beneath `uniqueItems: true`, with pairwise-distinct items the item schema accepts. Where Fern writes the list empty, with no item to copy (a tuple's `prefixItems`, a nullable item an executable docstring leaves out), the items the schema's own shape builds: each `prefixItems` member's value, or `minItems` copies of its items' (`None` for a nullable item), or, where the list's schema is an `anyOf` or `oneOf` of tuples each rejecting the empty list, the first one's (rs-server's `bbox=[[1.1, 1.1, 1.1, 1.1]]`). Where no such items can be built, Fern's value stays. A list beneath `uniqueItems: true` whose items repeat, declared or constructed (Confluent's `super_types=["superTypes", "superTypes"]`), drops each repeat, where what is left meets `minItems`. The argument, its place and every other line are unchanged.
+- **crozier writes:** The specification's own declared example for that schema when the schema accepts it, else its declared `default` when the schema accepts it, else Fern's items cut to `maxItems` or padded to `minItems` with copies of the first item, or, beneath `uniqueItems: true`, with pairwise-distinct items the item schema accepts. Where Fern writes the list empty, with no item to copy (a tuple's `prefixItems`, a nullable item an executable docstring leaves out), the items the schema's own shape builds: each `prefixItems` member's value, or `minItems` copies of its items' (`None` for a nullable item), or, where the list's schema is an `anyOf` or `oneOf` of tuples each rejecting the empty list, the first one's (rs-server's `bbox=[[1.1, 1.1, 1.1, 1.1]]`). Where no such items can be built, Fern's value stays. A list beneath `uniqueItems: true` whose items repeat, declared or constructed (Confluent's `super_types=["superTypes", "superTypes"]`), drops each repeat, and where what is left falls short of `minItems` is padded back with pairwise-distinct items the item schema accepts (`["p", "p"]` beneath `minItems: 2` is `["p", "p2"]`). The argument, its place and every other line are unchanged.
 - **Why:** An example value invalid for its own schema is a defect under the defect rule: the API rejects the call the example shows. Validating Fern's value against its source schema rejects it; crozier's is accepted.
 - **Evidence:** [`docs/departures/evidence/schema-rejected-array-length-example.md`](../../docs/departures/evidence/schema-rejected-array-length-example.md)
 
@@ -892,7 +901,7 @@ when the two differ.
 - **Kind:** `fern-defect`
 - **Trigger:** A worked example (README.md, reference.md, each client.py docstring) constructing an inline oneOf or anyOf alternative that restates, with no type, reference or example, a property the union's sibling properties declare as a scalar (qredence-fleet-rlm's SettingsPolicyPatchRequest restates scope and path as {not: {type: null}} beside scope: anyOf [string pattern, null]).
 - **Fern writes:** The free-form placeholder {"key": "value"} for the unknown-typed field, which the sibling declaration rejects.
-- **crozier writes:** The field stays typing.Any; its argument passes the wire name for a string declaration (scope="scope"), 1 for an integer, 1.1 for a number or True for a boolean, only where the declaration accepts that value (else the placeholder stays). Every other argument and line is retained.
+- **crozier writes:** The field stays typing.Any; its argument passes the wire name for a string declaration (scope="scope"), 1 for an integer, 1.1 for a number or True for a boolean, where the declaration accepts that value, and otherwise the value its keywords are satisfied by (code="0" beside a pattern of digits). Every other argument and line is retained.
 - **Why:** A request validator checks the body against the sibling declaration as well as the alternative, so the pair's object fails it and the server rejects the documented call; the scalar the declaration accepts does not.
 - **Evidence:** [`docs/departures/evidence/sibling-bound-variant-value.md`](../../docs/departures/evidence/sibling-bound-variant-value.md)
 
