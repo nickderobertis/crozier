@@ -4583,12 +4583,12 @@ fn build_endpoint(
                         && !schema.explicitly_nullable()
                 });
             let form_object = (p.style.as_deref().is_none_or(|style| style == "form")
-                && schema.is_some_and(|schema| {
-                    let schema = schema
+                && schema.is_some_and(|declared| {
+                    let schema = declared
                         .reference
                         .as_deref()
                         .and_then(|reference| resolve_ref(doc, reference))
-                        .unwrap_or(schema);
+                        .unwrap_or(declared);
                     schema.ty.as_ref().and_then(TypeField::primary) == Some("object")
                 }))
             .then_some(if p.explode == Some(false) {
