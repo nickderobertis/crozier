@@ -377,8 +377,10 @@ fn reference_lists_the_flattened_body_after_the_queries() {
 }
 
 /// #936: typeless body values keep every argument the signature requires (the
-/// `typeless-body-required-arguments` departure), and a required nullable
-/// typeless field is left out of the docstring's call.
+/// `typeless-body-required-arguments` departure), and the docstring's call
+/// passes each required nullable field, typeless or not, as `None`, as the
+/// pair's own `reference.md` does (the `docstring-required-nullable-none`
+/// departure).
 #[test]
 fn typeless_body_values_keep_required_arguments() {
     holds(
@@ -392,7 +394,7 @@ fn typeless_body_values_keep_required_arguments() {
             (
                 "#936",
                 "src/fern/locker/client.py",
-                "        client.locker.create_workspace(\n            kind=\"kind\",\n        )",
+                "        client.locker.create_workspace(\n            kind=\"kind\",\n            branch=None,\n            extra=None,\n        )",
             ),
         ],
     );

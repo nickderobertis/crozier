@@ -78,15 +78,55 @@ fn flattened(text: &str) -> String {
     out
 }
 
-/// How far around a `None` argument a constructor ruff explodes for it may
-/// reach: the argument's own call and the list or call holding it.
-const REACH: usize = 6;
+/// The net brackets `line` opens, outside its string literals.
+fn depth(line: &str) -> isize {
+    let mut quote = None;
+    let mut escaped = false;
+    let mut net = 0;
+    for c in line.chars() {
+        match quote {
+            Some(open) => {
+                if escaped {
+                    escaped = false;
+                } else if c == '\\' {
+                    escaped = true;
+                } else if c == open {
+                    quote = None;
+                }
+            }
+            None => match c {
+                '"' | '\'' => quote = Some(c),
+                '(' | '[' | '{' => net += 1,
+                ')' | ']' | '}' => net -= 1,
+                _ => {}
+            },
+        }
+    }
+    net
+}
+
+/// The index of the line closing the bracket `lines[start]` leaves open.
+fn closing(lines: &[&str], start: usize) -> Option<usize> {
+    let mut open = 0;
+    for (index, line) in lines.iter().enumerate().skip(start) {
+        open += depth(line);
+        if open <= 0 {
+            return (index > start).then_some(index);
+        }
+    }
+    None
+}
+
+/// How many lines above a `None` argument the call ruff exploded for it may
+/// open: past this, the enclosing call is no single line Fern writes.
+const REACH: usize = 60;
 
 /// `docstring-required-nullable-none` where the added argument explodes its
 /// call: Fern's one line `messages=[UserMessage()],` is crozier's
 /// `messages=[` … `UserMessage(` `content=None,` `)` `],`, ruff keeping the
 /// call exploded for its trailing comma. The region is the exploded lines,
-/// which, without their `None` arguments, flatten to Fern's line.
+/// from a line opening a bracket to the line closing it, which without their
+/// `None` arguments flatten to Fern's line.
 pub(super) fn region(pair: &Pair<'_>) -> Result<Option<Region>, String> {
     if !high_level_client(pair.rel) {
         return Ok(None);
@@ -104,44 +144,51 @@ pub(super) fn region(pair: &Pair<'_>) -> Result<Option<Region>, String> {
         if !none_argument(line, names) {
             continue;
         }
-        for span in 2..=2 * REACH {
-            for start in at.saturating_sub(REACH)..=at {
-                let end = start + span;
-                if end <= at || end > lines.len() {
-                    continue;
-                }
-                let window = &lines[start..end];
-                let kept: Vec<&str> = window
-                    .iter()
-                    .filter(|line| !none_argument(line, names))
-                    .copied()
-                    .collect();
-                // One kept line is no reflow: the None argument was only
-                // added beside it, which `added` explains on its own.
-                if kept.len() < 2 {
-                    continue;
-                }
-                let wanted = flattened(&kept.concat());
-                let indent = &window[0][..window[0].len() - window[0].trim_start().len()];
-                let Some(fern) = pair
-                    .fern
-                    .iter()
-                    .enumerate()
-                    .filter(|(_, fern)| {
-                        fern.starts_with(indent)
-                            && !fern[indent.len()..].starts_with(' ')
-                            && flattened(fern) == wanted
-                    })
-                    .map(|(index, _)| index)
-                    .min_by_key(|index| index.abs_diff(start))
-                else {
-                    continue;
-                };
-                return Ok(Some(Region {
-                    fern: fern..fern + 1,
-                    crozier: start..end,
-                }));
+        for start in (at.saturating_sub(REACH)..at).rev() {
+            if depth(lines[start]) <= 0 {
+                continue;
             }
+            let Some(last) = closing(lines, start) else {
+                continue;
+            };
+            if last < at {
+                continue;
+            }
+            let window = &lines[start..=last];
+            if window.iter().any(|line| line.trim().is_empty()) {
+                break;
+            }
+            let end = last + 1;
+            let kept: Vec<&str> = window
+                .iter()
+                .filter(|line| !none_argument(line, names))
+                .copied()
+                .collect();
+            // One kept line is no reflow: the None argument was only
+            // added beside it, which `added` explains on its own.
+            if kept.len() < 2 {
+                continue;
+            }
+            let wanted = flattened(&kept.concat());
+            let indent = &window[0][..window[0].len() - window[0].trim_start().len()];
+            let Some(fern) = pair
+                .fern
+                .iter()
+                .enumerate()
+                .filter(|(_, fern)| {
+                    fern.starts_with(indent)
+                        && !fern[indent.len()..].starts_with(' ')
+                        && flattened(fern) == wanted
+                })
+                .map(|(index, _)| index)
+                .min_by_key(|index| index.abs_diff(start))
+            else {
+                continue;
+            };
+            return Ok(Some(Region {
+                fern: fern..fern + 1,
+                crozier: start..end,
+            }));
         }
     }
     Ok(None)
@@ -226,6 +273,62 @@ mod tests {
         let mut more = crozier;
         more[4] = "                    note=\"x\",";
         assert_eq!(region(&more), None);
+        // A constructor inside a map, exploded over more None arguments
+        // than a few lines hold, is the same departure.
+        let fern = [
+            "        client.commits.create(",
+            "            stats={\"key\": Stats()},",
+            "        )",
+        ];
+        let mut mapped = vec![
+            "        client.commits.create(",
+            "            stats={",
+            "                \"key\": Stats(",
+        ];
+        mapped.extend(["                    expected=None,"; 12]);
+        mapped.extend(["                )", "            },", "        )"]);
+        assert_eq!(
+            super::region(&Pair {
+                rel: "src/fern/commits/client.py",
+                fern: &fern,
+                crozier: &mapped,
+                context: &context,
+            })
+            .expect("the rule reads the pair"),
+            Some(Region {
+                fern: 1..2,
+                crozier: 1..17
+            })
+        );
+        // Nor is a run of None arguments closing a call Fern writes
+        // exploded too, beside a `)` Fern writes elsewhere at that depth.
+        let fern = [
+            "        client.commits.create(",
+            "            id=\"id\",",
+            "        )",
+            "",
+            "            x(",
+            "            )",
+        ];
+        let trailing = [
+            "        client.commits.create(",
+            "            id=\"id\",",
+            "            expected=None,",
+            "        )",
+            "",
+            "            x(",
+            "            )",
+        ];
+        assert_eq!(
+            super::region(&Pair {
+                rel: "src/fern/commits/client.py",
+                fern: &fern,
+                crozier: &trailing,
+                context: &context,
+            })
+            .expect("the rule reads the pair"),
+            None
+        );
         // A None argument added after a line Fern also writes is no
         // exploded constructor: no region, the line is `added`'s alone.
         let fern = [
