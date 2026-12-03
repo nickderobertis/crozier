@@ -555,3 +555,84 @@ fn a_required_selectors_properties_stay_arguments_as_the_selector_departure() {
     assert_eq!(report["results"][0]["status"], "mismatched", "{report:#}");
     assert_ne!(code, 0);
 }
+
+/// A property composing `allOf: [$ref Union, {extra}]` lends every branch's
+/// own properties, and its branches' `$ref` bases only a property each of them
+/// declares. izanami's `LegacyFeature` branches all extend `LegacyFeatureBase`,
+/// whose `id` the certified model carries last; fireblocks'
+/// `FiatPaymentInstruction` branches extend each their own capability (`asset`,
+/// `transferMethod`) or none, and its `OnRampPaymentInstructions` carries
+/// neither.
+const BRANCH_BASES: &str = "\
+openapi: 3.1.0
+info: {title: Ramps, version: '1'}
+paths:
+  /ramps:
+    get:
+      operationId: get_ramp
+      tags: [ramps]
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Ramp'}
+components:
+  schemas:
+    Ramp:
+      type: object
+      properties:
+        paymentInstructions:
+          allOf:
+            - {$ref: '#/components/schemas/FiatPaymentInstruction'}
+            - {type: object, properties: {referenceId: {type: string}}}
+        feature:
+          allOf:
+            - {$ref: '#/components/schemas/Feature'}
+            - {type: object, properties: {active: {type: boolean}}}
+    FiatPaymentInstruction:
+      oneOf:
+        - {$ref: '#/components/schemas/IbanAddress'}
+        - {$ref: '#/components/schemas/PixAddress'}
+    IbanAddress:
+      allOf:
+        - {$ref: '#/components/schemas/IbanCapability'}
+        - {type: object, properties: {iban: {type: string}}}
+    IbanCapability:
+      type: object
+      required: [asset]
+      properties:
+        asset: {type: string}
+    PixAddress:
+      type: object
+      properties:
+        pixKey: {type: string}
+    Feature:
+      oneOf:
+        - {$ref: '#/components/schemas/PercentageFeature'}
+        - {$ref: '#/components/schemas/ScriptFeature'}
+    FeatureBase:
+      type: object
+      properties:
+        id: {type: string}
+    PercentageFeature:
+      allOf:
+        - {$ref: '#/components/schemas/FeatureBase'}
+        - {type: object, properties: {percentage: {type: number}}}
+    ScriptFeature:
+      allOf:
+        - {$ref: '#/components/schemas/FeatureBase'}
+        - {type: object, properties: {script: {type: string}}}
+";
+
+#[test]
+fn a_composed_union_lends_only_the_base_properties_every_branch_extends() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let out = generate(dir.path(), BRANCH_BASES, "python-enums");
+    let instructions = read(&out, "src/fern/types/ramp_payment_instructions.py");
+    assert_has(&instructions, "    iban: typing.Optional[str] = None\n");
+    assert_has(&instructions, "    pix_key: typing_extensions.Annotated[");
+    assert_lacks(&instructions, "asset");
+    let feature = read(&out, "src/fern/types/ramp_feature.py");
+    assert_has(&feature, "    id: typing.Optional[str] = None\n");
+}

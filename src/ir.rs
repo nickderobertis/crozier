@@ -22474,11 +22474,15 @@ fn inline_referenced_union_members(
     // `$ref LegacyFeatureBase` and its own fields, and the certified model
     // carries the branches' `activationStrategy` and `parameters`, then
     // `active`, then the base's `id`, `enabled`, `name`, `tags` and
-    // `description`.
+    // `description`. Only a property every branch's bases declare does:
+    // fireblocks' `FiatPaymentInstruction` branches each extend their own
+    // capability (`asset`, `transferMethod`), Pix's and mobile money's none,
+    // and the certified `OnRampPaymentInstructions` carries neither.
     let mut trailing = Schema {
         ty: Some(TypeField::Single("object".to_string())),
         ..Schema::default()
     };
+    let mut common: Option<std::collections::HashSet<String>> = None;
     let mut rewritten: Vec<Schema> = members
         .iter()
         .map(|member| {
@@ -22519,6 +22523,7 @@ fn inline_referenced_union_members(
                         merged.properties.insert(key.clone(), property.clone());
                     }
                 }
+                let mut lent = std::collections::HashSet::new();
                 for base in branch
                     .all_of
                     .iter()
@@ -22527,11 +22532,18 @@ fn inline_referenced_union_members(
                     .filter_map(|reference| resolve_ref_from_schemas(schemas, reference))
                 {
                     for (key, property) in &base.properties {
-                        if !property.negative_only() && !trailing.properties.contains_key(key) {
-                            trailing.properties.insert(key.clone(), property.clone());
+                        if !property.negative_only() {
+                            lent.insert(key.clone());
+                            if !trailing.properties.contains_key(key) {
+                                trailing.properties.insert(key.clone(), property.clone());
+                            }
                         }
                     }
                 }
+                common = Some(match common.take() {
+                    Some(common) => common.intersection(&lent).cloned().collect(),
+                    None => lent,
+                });
             }
             changed = true;
             merged
@@ -22541,7 +22553,9 @@ fn inline_referenced_union_members(
         .iter()
         .flat_map(|member| member.properties.keys().cloned())
         .collect();
-    trailing.properties.retain(|key, _| !declared.contains(key));
+    trailing.properties.retain(|key, _| {
+        !declared.contains(key) && common.as_ref().is_some_and(|common| common.contains(key))
+    });
     if changed && !trailing.properties.is_empty() {
         rewritten.push(trailing);
     }
