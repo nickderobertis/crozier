@@ -61,26 +61,34 @@ fn merged_in_document_order<T: serde::de::DeserializeOwned>(
     let mut ordinary = options.clone();
     ordinary.merge_keys = serde_saphyr::MergeKeyPolicy::AsOrdinary;
     let mut value: serde_json::Value = serde_saphyr::from_str_with_options(text, ordinary).ok()?;
-    if !expand_merge_keys(&mut value) {
-        return None;
+    match expand_merge_keys(&mut value) {
+        Ok(true) => {}
+        Ok(false) => return None,
+        Err(error) => return Some(Err(error)),
     }
     Some(serde_json::from_value(value).map_err(|error| error.to_string()))
 }
 
-/// Expand every `<<` key under `value` in document order; whether any was.
-fn expand_merge_keys(value: &mut serde_json::Value) -> bool {
+/// Expand every `<<` key under `value` in document order; whether any was,
+/// or an error naming a merge source that is neither a mapping nor a list of
+/// mappings, which YAML's merge key does not define.
+fn expand_merge_keys(value: &mut serde_json::Value) -> Result<bool, String> {
     match value {
-        serde_json::Value::Array(items) => items
-            .iter_mut()
-            .fold(false, |found, item| expand_merge_keys(item) | found),
-        serde_json::Value::Object(map) => {
-            let mut found = map
-                .values_mut()
-                .fold(false, |found, child| expand_merge_keys(child) | found);
-            if !map.contains_key("<<") {
-                return found;
+        serde_json::Value::Array(items) => {
+            let mut found = false;
+            for item in items {
+                found |= expand_merge_keys(item)?;
             }
-            found = true;
+            Ok(found)
+        }
+        serde_json::Value::Object(map) => {
+            let mut found = false;
+            for child in map.values_mut() {
+                found |= expand_merge_keys(child)?;
+            }
+            if !map.contains_key("<<") {
+                return Ok(found);
+            }
             let mut merged = serde_json::Map::new();
             for (key, child) in std::mem::take(map) {
                 if key != "<<" {
@@ -92,17 +100,22 @@ fn expand_merge_keys(value: &mut serde_json::Value) -> bool {
                     single => vec![single],
                 };
                 for source in sources {
-                    if let serde_json::Value::Object(source) = source {
-                        for (merged_key, merged_value) in source {
-                            merged.entry(merged_key).or_insert(merged_value);
-                        }
+                    let serde_json::Value::Object(source) = source else {
+                        return Err(format!(
+                            "a YAML merge key (`<<`) names {source}, not a mapping or a list of \
+                             mappings: merge only anchored mappings (`<<: *anchor` or \
+                             `<<: [*first, *second]`)"
+                        ));
+                    };
+                    for (merged_key, merged_value) in source {
+                        merged.entry(merged_key).or_insert(merged_value);
                     }
                 }
             }
             *map = merged;
-            found
+            Ok(true)
         }
-        _ => false,
+        _ => Ok(false),
     }
 }
 
@@ -523,6 +536,12 @@ mod tests {
             serde_json::to_string(&value["c"]).unwrap(),
             r#"{"w":0,"x":1,"y":1,"z":2}"#
         );
+        // A merge source that is no mapping is refused, not dropped.
+        for source in ["7", "[*a, 7]"] {
+            let text = format!("a: &a {{x: 1}}\nc:\n  <<: {source}\n  w: 0\n");
+            let error = from_str::<serde_json::Value>(&text).unwrap_err();
+            assert!(error.contains("merge key (`<<`) names 7"), "{error}");
+        }
         // A document with no merge key reads as before.
         let plain: serde_json::Value = from_str("a: {b: 1}\n").unwrap();
         assert_eq!(plain, serde_json::json!({"a": {"b": 1}}));

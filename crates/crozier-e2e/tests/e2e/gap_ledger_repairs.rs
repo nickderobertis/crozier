@@ -132,6 +132,54 @@ fn merged_properties_stand_where_their_merge_key_does() {
     assert!(app.contains("view: typing.Optional[int]"), "{app}");
 }
 
+#[test]
+fn a_list_of_merged_mappings_gives_the_earlier_its_shared_key_and_a_scalar_source_fails() {
+    // `<<: [*a, *b]`: each source's keys stand where `<<` does, in source
+    // order, and the earlier source wins a key both name.
+    let spec = MERGE_KEY_ORDER.replace(
+        "    App:\n",
+        "    Extra:\n      type: object\n      properties: &extraProps\n        view: {type: boolean}\n        region: {type: string}\n    App:\n",
+    )
+    .replace("<<: *baseProps", "<<: [*baseProps, *extraProps]")
+    .replace("        view: {type: integer, description: own}\n", "");
+    let dir = tempfile::tempdir().expect("tempdir");
+    let out = generate(dir.path(), "openapi.yml", &spec, "python-enums");
+    let app = read(&out, "src/fern/types/app.py");
+    let fields: Vec<&str> = app
+        .lines()
+        .filter_map(|line| {
+            line.strip_prefix("    ")?
+                .split_once(": ")
+                .map(|(name, _)| name)
+        })
+        .filter(|name| ["template", "view", "region", "tenant"].contains(name))
+        .collect();
+    assert_eq!(fields, ["template", "view", "region", "tenant"], "{app}");
+    assert!(app.contains("view: typing.Optional[str]"), "{app}");
+    // A merge source that is no mapping is refused with the fix, not dropped.
+    std::fs::write(
+        dir.path().join("scalar.yml"),
+        MERGE_KEY_ORDER.replace("<<: *baseProps", "<<: 7"),
+    )
+    .expect("write");
+    crozier()
+        .current_dir(dir.path())
+        .args([
+            "generate",
+            "python",
+            "--spec",
+            "scalar.yml",
+            "--output",
+            "x",
+        ])
+        .args(["--no-config"])
+        .assert()
+        .failure()
+        .stderr(predicates::str::contains(
+            "a YAML merge key (`<<`) names 7, not a mapping or a list of mappings",
+        ));
+}
+
 /// F5's request variants declare `gitSubDir` as a `nullable` one-member
 /// `oneOf: [{type: string}]`; the pair types it `Optional[str]` there as on a
 /// component, where crozier declared a one-member `Union[str]` alias.
