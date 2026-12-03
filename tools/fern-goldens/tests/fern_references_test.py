@@ -954,6 +954,42 @@ class FernReferencesTests(unittest.TestCase):
         self.assertTrue((self.root / "docs/fern-measurements/clients/echo/fern-expected/src/fern/client.py").is_file())
         self.assert_store_holds_nothing()
 
+    def test_a_whole_file_sibling_reference_reaches_fern_and_its_tree_is_kept(self) -> None:
+        """A `$ref` naming a whole sibling file, with no `#` fragment, names it as
+        surely as a pointer into it does: block YAML, flow YAML and JSON spellings
+        all go into Fern's workspace beside the document (else Fern types the field
+        `Any`). A folded local pointer, a `$ref` property, a word in prose and a
+        commented-out reference name no file. With every sibling present, the tree is Fern's reading of
+        the committed document, so the store keeps it."""
+        document = "docs/fern-measurements/clients/foxtrot/openapi.yml"
+        self.write(
+            document,
+            "openapi: 3.0.3\npaths:\n  /n:\n    get:\n      responses:\n"
+            "        '200':\n          content:\n            application/json:\n"
+            "              schema:\n                $ref: ./pet.yml\n"
+            "        '201':\n          content:\n            application/json:\n"
+            "              schema: {$ref: shared/owner.yml}\n"
+            "        '202':\n          content:\n            application/json:\n"
+            '              schema: {"$ref": "toy.json"}\n'
+            "        '203':\n          $ref: '#/components/responses/Local'\n"
+            "        '204':\n          $ref: >-\n            #/components/responses/Folded\n"
+            "        # '205':\n        #   $ref: 'commented-out.yml'\n"
+            "components:\n  schemas:\n    Reference:\n      description: names `$ref: Domain` in prose\n"
+            "      properties:\n        $ref:\n          type: string\n",
+        )
+        for sibling in ("pet.yml", "shared/owner.yml", "toy.json"):
+            self.write(f"docs/fern-measurements/clients/foxtrot/{sibling}", "type: object\n")
+        self.write(
+            "docs/fern-measurements/cases.tsv",
+            f"case\tdocument\tenum_type\tlayout\toverlay\nclients/foxtrot\t{document}\tpython-enums\tpackaged\t-\n",
+        )
+        result = self.run_tool("generate", "measurements", "clients/foxtrot")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        (call,) = self.calls()
+        self.assertEqual(call["openapi"], ["openapi.yml", "pet.yml", "shared/owner.yml", "toy.json"])
+        self.assertEqual(self.find_entry(document, "python-enums").returncode, 0)
+        self.assertTrue((self.store_entry(document, "python_enums") / "tree/src/fern/client.py").is_file())
+
     def test_a_flat_measurement_runs_tokenless_into_the_module_tree(self) -> None:
         self.write("docs/fern-measurements/clients/delta/openapi.yml", "openapi: 3.0.3\n")
         self.write(

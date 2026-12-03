@@ -26,6 +26,19 @@ screened on licence, immutable reference and pinned Fern (CLI 5.67.1,
 |---|---|---|---|---|---|
 | `component-same-primitive-union` | `none-registrable` | `"anyOf" "pattern" "components" filename:openapi.json` → 5024; `"anyOf:" "pattern:" "components:" filename:openapi.yaml` → 2508 | 693 (675 read, 18 unreadable) | 35 | every declarer fails one: the 32 OpenAPI Generator petstore samples, `jstz-dev/jstz` and `quay/clair` on Fern's check, `weather-gov/api` on licence |
 
+The certified-pair pass of 2026-12-01 records `component-same-primitive-union` among
+the four keys whose search cannot settle inside the default bounded pool (the
+byte-match gap ledger's measurement), and searched no further. Its bound is the six
+declared sources none of which has been walked for it (`schemas.md`'s exhaustive
+search line), which the pool does not cover. The search stays `search-incomplete`.
+Every declarer the renewed search read is decided above. Its outstanding
+candidates are the 18 documents the census could not parse, so whether they
+declare the shape is unknown. Each is named in [`census.tsv`](census.tsv) with the
+parser's reason. Also still owed are the six declared sources, each named in
+[`schemas.md`'s outcome row](../schemas.md#witness-search-exhaustive): `apis.guru`,
+`jentic`, `github-code-search`, `github-publisher-trees`, `sourcegraph` and
+`vendor-portals`.
+
 The petstore samples are a code generator's own test document, and their
 `OneOfString` is referenced nowhere, so even a sample Fern accepted would not show
 the name reaching a use site.

@@ -1,0 +1,31 @@
+Warnings for generators.yml:
+::warning::Warnings for generators.yml:
+	Using "api.path" is deprecated. Please use "api.specs[].openapi" or "api.specs[].asyncapi" instead.
+::warning::	Using "api.path" is deprecated. Please use "api.specs[].openapi" or "api.specs[].asyncapi" instead.
+[api]: Writing preview to <workspace>/preview
+[api]: python-sdk Started.
+[api]: python-sdk fernapi/fern-python-sdk Started.
+[api]: python-sdk openapi/openapi.yml -> paths -> /anything/flattening/conflictingParams/{str} -> get
+                  openapi/openapi.yml
+                  [error] Parameters path parameter 'str', query parameter 'str' all normalize to 'str' in generated SDKs. This causes broken code (duplicate keyword arguments in Python, duplicate properties in TypeScript). Rename one of the parameters to avoid the collision.
+                  
+::error title=[api]%3A python-sdk::openapi/openapi.yml -> paths -> /anything/flattening/conflictingParams/{str} -> get%0Aopenapi/openapi.yml%0A[error] Parameters path parameter 'str', query parameter 'str' all normalize to 'str' in generated SDKs. This causes broken code (duplicate keyword arguments in Python, duplicate properties in TypeScript). Rename one of the parameters to avoid the collision.
+[api]: python-sdk generation.yml -> service -> endpoints -> ignoresPost
+                  generation.yml
+                  [error] Multiple request properties resolve to the same generated name testParam after camelCase normalization. This causes broken generated code. Use the "name" property (or "x-fern-parameter-name" in OpenAPI) to disambiguate.
+                    - Query Parameter "testParam" (name: "testParam")
+                    - Query Parameter "test_param" (name: "test_param")
+                  [error] Multiple request properties resolve to the same generated name testProp after camelCase normalization. This causes broken generated code. Use the "name" property (or "x-fern-parameter-name" in OpenAPI) to disambiguate.
+                    - Body property: <Request Body> -> testProp (name: "testProp")
+                    - Body property: <Request Body> -> test_prop (name: "test_prop")
+                  
+::error title=[api]%3A python-sdk::generation.yml -> service -> endpoints -> ignoresPost%0Ageneration.yml%0A[error] Multiple request properties resolve to the same generated name testParam after camelCase normalization. This causes broken generated code. Use the "name" property (or "x-fern-parameter-name" in OpenAPI) to disambiguate.%0A  - Query Parameter "testParam" (name: "testParam")%0A  - Query Parameter "test_param" (name: "test_param")%0A[error] Multiple request properties resolve to the same generated name testProp after camelCase normalization. This causes broken generated code. Use the "name" property (or "x-fern-parameter-name" in OpenAPI) to disambiguate.%0A  - Body property: <Request Body> -> testProp (name: "testProp")%0A  - Body property: <Request Body> -> test_prop (name: "test_prop")
+[api]: python-sdk requestBodies.yml -> types -> DefaultsAndConstsConstBigIntStr
+                  requestBodies.yml
+                  [error] Enum value 9223372036854775807 is not suitable for code generation. Add a "name" property that starts with a letter and contains only letters, numbers, and underscores. If your API is defined using OpenAPI, you can use the x-fern-enum extension to specify a valid name: https://buildwithfern.com/learn/api-definitions/openapi/extensions/enum-descriptions-and-names
+                  
+::error title=[api]%3A python-sdk::requestBodies.yml -> types -> DefaultsAndConstsConstBigIntStr%0ArequestBodies.yml%0A[error] Enum value 9223372036854775807 is not suitable for code generation. Add a "name" property that starts with a letter and contains only letters, numbers, and underscores. If your API is defined using OpenAPI, you can use the x-fern-enum extension to specify a valid name: https://buildwithfern.com/learn/api-definitions/openapi/extensions/enum-descriptions-and-names
+[api]: python-sdk Found 4 errors and 29 warnings in 2.025 seconds. Run fern check --warnings to print out the warnings not shown.
+::error title=[api]%3A python-sdk::Found 4 errors and 29 warnings in 2.025 seconds. Run fern check --warnings to print out the warnings not shown.
+[api]: python-sdk Failed.
+[api]: python-sdk fernapi/fern-python-sdk Failed.

@@ -38,6 +38,16 @@ writes `types/complex_.py`.
 |---|---|---|
 | `schema-name-builtin-complex` | `search-incomplete` | The APIs.guru walk found 0 declarers among 1,970 OpenAPI 3 documents; the registered corpus declares it in 0 of 243 sources. The other declared sources were not asked. |
 
+The certified-pair pass of 2026-12-01 records this key among the four whose search
+cannot settle inside the default bounded pool (the byte-match gap ledger's
+measurement), and searched no further: its bound is the declared sources never
+asked, which the pool does not cover. The search stays `search-incomplete`. No
+candidate document is outstanding, because no document either walk read declares the
+shape. What is still owed is the five declared sources besides `apis.guru` that were
+never asked for this key: `jentic`, `github-code-search`, `github-publisher-trees`,
+`sourcegraph` and `vendor-portals` (Contract B's
+[declared sources](../../openapi-surface-coverage.md#what-makes-a-search-exhaustive)).
+
 ## Untagged list or set operation
 
 The shape: an untagged operation whose `operationId` is exactly `list` or `set`

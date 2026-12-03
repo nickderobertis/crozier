@@ -265,26 +265,44 @@ def fern(argv: list[str], workspace: Path, env: dict[str, str]) -> FernCommand:
     return FernCommand(str(run.returncode), run.stdout + run.stderr)
 
 
-RELATIVE_REF = re.compile(r"""\$ref["']?\s*:\s*["']?([^"'#\s]+)#""")
+# A `$ref` value on its own line, up to its fragment: a whole-file reference
+# (`$ref: pets.yml`) names a sibling as surely as one with a `#/...` pointer does.
+# A value starting at `#` is the document's own, and a YAML block scalar (`>-`,
+# `|`) carries its pointer on the next line; neither captures anything. A file is
+# named with a directory or an extension, so a word in prose (`$ref: Domain`) is not.
+RELATIVE_REF = re.compile(r"""\$ref["']?[ \t]*:[ \t]*["']?([^"'#\s,}\]>|][^"'#\s,}\]]*)""")
 
 
-def copy_relative_siblings(document: Path, text: str, destination: Path) -> list[str]:
+class Siblings(NamedTuple):
+    """The files a document's relative `$ref`s name: those copied beside its copy,
+    and those left unresolved (absent, absolute or outside its directory)."""
+
+    copied: list[str]
+    unresolved: list[str]
+
+
+def copy_relative_siblings(document: Path, text: str, destination: Path) -> Siblings:
     """Copy each file a relative `$ref` in `text` names, beside the document,
     into Fern's workspace beside its copy, so Fern resolves the reference from
     the document's own directory as a reader of the committed document would.
-    Returns the copied names; a URL, a parent-directory path or an absent file
-    is left for Fern to report."""
-    copied = []
-    for name in sorted(set(RELATIVE_REF.findall(text))):
-        relative = Path(name)
-        if "://" in name or relative.is_absolute() or ".." in relative.parts:
+    A URL and the document itself are Fern's own to read; an absolute path, a
+    parent-directory path or an absent file is left for Fern to report, and
+    named as unresolved."""
+    copied, unresolved = [], []
+    # A YAML comment line names nothing Fern reads.
+    read = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#"))
+    for name in sorted(set(RELATIVE_REF.findall(read))):
+        if "://" in name or not ("/" in name or "." in name.lstrip(".")):
             continue
+        relative = Path(name)
         source = document.parent / relative
-        if source.is_file() and source.resolve() != document.resolve():
+        if relative.is_absolute() or ".." in relative.parts or not source.is_file():
+            unresolved.append(name)
+        elif source.resolve() != document.resolve():
             (destination / relative).parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(source, destination / relative)
             copied.append(relative.as_posix())
-    return copied
+    return Siblings(copied, unresolved)
 
 
 @contextlib.contextmanager
@@ -350,7 +368,8 @@ def run_fern(
         # Only a generation the store's key describes completely is kept: the
         # packaged layout under the `fern` organization, no audiences, client
         # class name or extra fields, and a document Fern read as committed (no
-        # scratch-port remote refs).
+        # scratch-port remote refs, and every relative sibling it names beside
+        # it: a tree generated without one is Fern's reading of another input).
         if (
             produced is not None
             and generate_exit == "0"
@@ -360,7 +379,7 @@ def run_fern(
             and client_class_name is None
             and extra_fields is None
             and not url
-            and not siblings
+            and not siblings.unresolved
         ):
             publish_untouched(document, produced, enum_type, scrub(generate_log, base))
         yield FernRun(

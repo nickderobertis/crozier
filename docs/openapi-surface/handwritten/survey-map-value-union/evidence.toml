@@ -13,8 +13,7 @@ renewed = "docs/openapi-surface/witness-search-fixture-only-schemas-continuation
 key = "oneof-map-variant-oneof-value"
 arm = 'src/ir.rs::InlineHoister::hoist_union_variant[if let Some\(members\) = union_value \{]'
 search = "docs/openapi-surface/witness-search-fixture-only-schemas-continuation/README.md#target-86-oneof-map-variant-oneof-value"
-verdict = "search-incomplete"
-renewed = "docs/openapi-surface/witness-search-fixture-only-schemas-continuation/README.md"
+verdict = "exhausted"
 
 [[covers]]
 key = "oneof-map-variant-anyof-value"
@@ -25,8 +24,7 @@ verdict = "exhausted"
 key = "anyof-map-variant-oneof-value"
 arm = 'src/ir.rs::InlineHoister::hoist_union_variant[if let Some\(members\) = union_value \{]'
 search = "docs/openapi-surface/witness-search-fixture-only-schemas-continuation/README.md#target-24-anyof-map-variant-oneof-value"
-verdict = "search-incomplete"
-renewed = "docs/openapi-surface/witness-search-fixture-only-schemas-continuation/README.md"
+verdict = "exhausted"
 
 [[covers]]
 key = "anyof-map-variant-anyof-value"
