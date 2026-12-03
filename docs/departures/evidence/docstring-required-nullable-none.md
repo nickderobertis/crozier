@@ -34,7 +34,18 @@ The docstring call passes `phone=None`, as `reference.md` does. The same holds
 for a typeless property the schema makes nullable (`expected: {nullable:
 true}`).
 
+Where the argument belongs to a constructor Fern writes on one line, the
+added `content=None,` keeps ruff's magic trailing comma, so crozier writes
+the constructor exploded. In the witness 37659aafcad6 (both enum modes),
+Fern writes `messages=[AgentsCompletionRequestMessagesItem_User()],` and
+crozier writes `messages=[`, `AgentsCompletionRequestMessagesItem_User(`,
+`content=None,`, `)`, `],`. Those lines, without `content=None,`, read as
+Fern's line once whitespace and trailing commas are set aside. The rule
+claims that block as one region: `src/fern/agents/client.py` (2 calls),
+`src/fern/chat/client.py` (2) and `src/fern/ocr/client.py` (2).
+
 The rule's cases are `a_required_nullable_property_is_passed_none_in_the_docstring`
+and `a_none_argument_exploding_its_constructor_is_the_departure_too`
 in `src/departures/required_nullable.rs`. The journey
 `gap_ledger_examples::a_string_item_of_an_object_list_and_a_nullable_unknown_take_the_pair_s_values`
 asserts the docstring line. Its full-schema twin sends every worked call

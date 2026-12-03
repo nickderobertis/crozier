@@ -635,7 +635,10 @@
     None.
   crozier: >-
     The docstring call passes the argument as None, as reference.md does.
-    Every other argument and line is retained.
+    Where that argument sits in a constructor Fern writes on one line, the
+    added trailing comma keeps the constructor exploded over several lines,
+    which without the None argument read as Fern's line. Every other argument
+    and line is retained.
   reason: >-
     A request validator rejects the body the pair's docstring call sends for
     the missing required property; the call passing None sends the null the

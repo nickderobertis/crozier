@@ -8,7 +8,9 @@
 
 use crate::openapi::{OpenApi, Schema};
 
-use super::{argument_names, high_level_client, keyword_argument_line, visit_source_schemas, Pair};
+use super::{
+    argument_names, high_level_client, keyword_argument_line, visit_source_schemas, Pair, Region,
+};
 
 /// Whether `property` admits `null`: its own `nullable`, a 3.1 `type` list
 /// naming `null`, a `null` alternative, or the same of the component it
@@ -58,6 +60,88 @@ pub(super) fn added(pair: &Pair<'_>, crozier: &str) -> bool {
         .any(|wire| argument_names(wire, name))
 }
 
+/// Whether `line` passes a required nullable property of `names` as `None`.
+fn none_argument(line: &str, names: &[String]) -> bool {
+    keyword_argument_line(line).is_some_and(|(_, name, value)| {
+        value == "None" && names.iter().any(|wire| argument_names(wire, name))
+    })
+}
+
+/// `text` with its whitespace removed and each trailing comma before a
+/// closing bracket dropped: one call spelled on one line or exploded over
+/// several reads the same.
+fn flattened(text: &str) -> String {
+    let mut out: String = text.chars().filter(|c| !c.is_whitespace()).collect();
+    for close in [")", "]", "}"] {
+        out = out.replace(&format!(",{close}"), close);
+    }
+    out
+}
+
+/// How far around a `None` argument a constructor ruff explodes for it may
+/// reach: the argument's own call and the list or call holding it.
+const REACH: usize = 6;
+
+/// `docstring-required-nullable-none` where the added argument explodes its
+/// call: Fern's one line `messages=[UserMessage()],` is crozier's
+/// `messages=[` … `UserMessage(` `content=None,` `)` `],`, ruff keeping the
+/// call exploded for its trailing comma. The region is the exploded lines,
+/// which, without their `None` arguments, flatten to Fern's line.
+pub(super) fn region(pair: &Pair<'_>) -> Result<Option<Region>, String> {
+    if !high_level_client(pair.rel) {
+        return Ok(None);
+    }
+    let Some(source) = pair.context.source_document.as_ref() else {
+        return Ok(None);
+    };
+    let lines = pair.crozier;
+    let mut names = None;
+    for (at, line) in lines.iter().enumerate() {
+        if !line.trim_end().ends_with("=None,") {
+            continue;
+        }
+        let names = names.get_or_insert_with(|| required_nullable(source));
+        if !none_argument(line, names) {
+            continue;
+        }
+        for span in 2..=2 * REACH {
+            for start in at.saturating_sub(REACH)..=at {
+                let end = start + span;
+                if end <= at || end > lines.len() {
+                    continue;
+                }
+                let window = &lines[start..end];
+                let kept: String = window
+                    .iter()
+                    .filter(|line| !none_argument(line, names))
+                    .copied()
+                    .collect();
+                let wanted = flattened(&kept);
+                let indent = &window[0][..window[0].len() - window[0].trim_start().len()];
+                let Some(fern) = pair
+                    .fern
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, fern)| {
+                        fern.starts_with(indent)
+                            && !fern[indent.len()..].starts_with(' ')
+                            && flattened(fern) == wanted
+                    })
+                    .map(|(index, _)| index)
+                    .min_by_key(|index| index.abs_diff(start))
+                else {
+                    continue;
+                };
+                return Ok(Some(Region {
+                    fern: fern..fern + 1,
+                    crozier: start..end,
+                }));
+            }
+        }
+    }
+    Ok(None)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -94,6 +178,49 @@ mod tests {
             },
             crozier,
         )
+    }
+
+    #[test]
+    fn a_none_argument_exploding_its_constructor_is_the_departure_too() {
+        let context = context();
+        let fern = [
+            "        client.commits.create(",
+            "            items=[Item()],",
+            "        )",
+        ];
+        let crozier = [
+            "        client.commits.create(",
+            "            items=[",
+            "                Item(",
+            "                    expected=None,",
+            "                )",
+            "            ],",
+            "        )",
+        ];
+        let region = |crozier: &[&str]| {
+            super::region(&Pair {
+                rel: "src/fern/commits/client.py",
+                fern: &fern,
+                crozier,
+                context: &context,
+            })
+            .expect("the rule reads the pair")
+        };
+        assert_eq!(
+            region(&crozier),
+            Some(Region {
+                fern: 1..2,
+                crozier: 1..6
+            })
+        );
+        // A None for a property that is not required and nullable, or an
+        // exploded call holding anything more, is not the departure.
+        let mut other = crozier;
+        other[3] = "                    binding=None,";
+        assert_eq!(region(&other), None);
+        let mut more = crozier;
+        more[4] = "                    note=\"x\",";
+        assert_eq!(region(&more), None);
     }
 
     #[test]

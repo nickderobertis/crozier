@@ -460,7 +460,7 @@ when the two differ.
 - **Kind:** `fern-defect`
 - **Trigger:** A request body property its schema both requires and makes nullable (nullable, a type list naming null, or a null alternative), which the generated signature types optional and the worked example gives no value: each client.py docstring call of its operation.
 - **Fern writes:** The docstring call leaves the argument out, so the body it sends lacks a property the schema requires, while its own reference.md passes it as None.
-- **crozier writes:** The docstring call passes the argument as None, as reference.md does. Every other argument and line is retained.
+- **crozier writes:** The docstring call passes the argument as None, as reference.md does. Where that argument sits in a constructor Fern writes on one line, the added trailing comma keeps the constructor exploded over several lines, which without the None argument read as Fern's line. Every other argument and line is retained.
 - **Why:** A request validator rejects the body the pair's docstring call sends for the missing required property; the call passing None sends the null the schema admits, and the docstring agrees with reference.md.
 - **Evidence:** [`docs/departures/evidence/docstring-required-nullable-none.md`](../../docs/departures/evidence/docstring-required-nullable-none.md)
 

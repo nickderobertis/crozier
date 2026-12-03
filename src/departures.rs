@@ -3104,6 +3104,7 @@ pub fn rule(id: &str) -> Option<Rule> {
             ..none
         },
         "docstring-required-nullable-none" => Rule {
+            region: Some(required_nullable::region),
             added: Some(required_nullable::added),
             ..none
         },
