@@ -27,7 +27,7 @@ fn nullable(property: &Schema, source: &OpenApi) -> bool {
 
 /// The wire name of every property some schema of `source` requires and makes
 /// nullable.
-fn required_nullable(source: &OpenApi) -> Vec<String> {
+pub(super) fn names(source: &OpenApi) -> Vec<String> {
     let mut out = Vec::new();
     visit_source_schemas(Some(source), &mut |schema| {
         for name in &schema.required {
@@ -55,13 +55,11 @@ pub(super) fn added(pair: &Pair<'_>, crozier: &str) -> bool {
     let Some(source) = pair.context.source_document.as_ref() else {
         return false;
     };
-    required_nullable(source)
-        .iter()
-        .any(|wire| argument_names(wire, name))
+    names(source).iter().any(|wire| argument_names(wire, name))
 }
 
 /// Whether `line` passes a required nullable property of `names` as `None`.
-fn none_argument(line: &str, names: &[String]) -> bool {
+pub(super) fn none_argument(line: &str, names: &[String]) -> bool {
     keyword_argument_line(line).is_some_and(|(_, name, value)| {
         value == "None" && names.iter().any(|wire| argument_names(wire, name))
     })
@@ -140,7 +138,7 @@ pub(super) fn region(pair: &Pair<'_>) -> Result<Option<Region>, String> {
         if !line.trim_end().ends_with("=None,") {
             continue;
         }
-        let names = names.get_or_insert_with(|| required_nullable(source));
+        let names = names.get_or_insert_with(|| self::names(source));
         if !none_argument(line, names) {
             continue;
         }

@@ -5468,6 +5468,7 @@ fn unsatisfied_body_example_arguments(pair: &Pair<'_>) -> Result<Option<Region>,
         permitted.extend(container_path_parameters(pair.context).into_keys());
     }
     let permitted = &permitted;
+    let mut nullable = None;
     let lines = pair.crozier;
     for (at, line) in lines.iter().enumerate() {
         let call = line.trim_start();
@@ -5515,6 +5516,17 @@ fn unsatisfied_body_example_arguments(pair: &Pair<'_>) -> Result<Option<Region>,
             for block in &blocks {
                 if kept.peek().is_some_and(|fern| *fern == block) {
                     kept.next();
+                } else if block.1.len() == 1
+                    && pair.context.source_document.as_ref().is_some_and(|source| {
+                        required_nullable::none_argument(
+                            block.1[0],
+                            nullable.get_or_insert_with(|| required_nullable::names(source)),
+                        )
+                    })
+                {
+                    // A required nullable field passed `None` is
+                    // `docstring-required-nullable-none`'s, not a demand of
+                    // this departure: it neither adds nor breaks the call.
                 } else if kept
                     .peek()
                     .is_some_and(|fern| demanded_object_block(fern, block, indent, permitted))
@@ -11760,6 +11772,78 @@ mod tests {
             ..pair
         };
         assert_eq!(unsatisfied_body_example_arguments(&pair).unwrap(), None);
+    }
+
+    #[test]
+    fn a_required_nullable_none_is_left_to_its_own_departure() {
+        // marimo's `marimo-checkbox.data` requires a nullable `label`, a name
+        // another body's `oneOf` demands: the docstring's added `label=None`
+        // is `docstring-required-nullable-none`'s, not this departure's.
+        let source: crate::openapi::OpenApi = serde_json::from_value(serde_json::json!({
+            "openapi": "3.1.0",
+            "info": {"title": "t", "version": "1"},
+            "paths": {
+                "/checkbox": {"post": {
+                    "requestBody": {"content": {"application/json": {"schema": {
+                        "type": "object", "required": ["initialValue", "label"],
+                        "properties": {
+                            "initialValue": {"type": "boolean"},
+                            "label": {"type": ["string", "null"]}
+                        }
+                    }}}},
+                    "responses": {}
+                }},
+                "/button": {"post": {
+                    "requestBody": {"content": {"application/json": {"schema": {
+                        "oneOf": [
+                            {"type": "object", "required": ["label"],
+                             "properties": {"label": {"type": "string"}}},
+                            {"type": "object", "required": ["kind"],
+                             "properties": {"kind": {"type": "string"}}}
+                        ]
+                    }}}},
+                    "responses": {}
+                }}
+            }
+        }))
+        .expect("a source document");
+        let context = Context::default().with_source_document(source);
+        let fern = [
+            "x",
+            "client.write_checkbox(",
+            "    initial_value=True,",
+            ")",
+            "y",
+        ];
+        let crozier = [
+            "x",
+            "client.write_checkbox(",
+            "    initial_value=True,",
+            "    label=None,",
+            ")",
+            "y",
+        ];
+        let pair = Pair {
+            rel: "src/fern/checkbox/client.py",
+            fern: &fern,
+            crozier: &crozier,
+            context: &context,
+        };
+        assert_eq!(unsatisfied_body_example_arguments(&pair).unwrap(), None);
+        // A demanded value for the same name is still this departure's.
+        let valued = [
+            "x",
+            "client.write_checkbox(",
+            "    initial_value=True,",
+            "    label=\"label\",",
+            ")",
+            "y",
+        ];
+        let pair = Pair {
+            crozier: &valued,
+            ..pair
+        };
+        assert!(unsatisfied_body_example_arguments(&pair).unwrap().is_some());
     }
 
     #[test]
