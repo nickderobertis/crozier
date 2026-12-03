@@ -213,7 +213,7 @@ when the two differ.
 
 | Kind | Entries | Meaning |
 | --- | --- | --- |
-| `fern-defect` | 52 | Fern's output is wrong under the defect rule; crozier writes the correct output. |
+| `fern-defect` | 61 | Fern's output is wrong under the defect rule; crozier writes the correct output. |
 | `branding` | 1 | crozier names itself where Fern names itself. |
 | `packaging` | 1 | crozier writes the packaged SDK's publishing details from its own settings. |
 | `provenance` | 1 | crozier writes a fixed record of how the SDK was generated. |
@@ -265,6 +265,15 @@ when the two differ.
 - **crozier writes:** The renamed body argument as the JSON property's value, retaining the signature, query or header mapping, converter annotation and every other statement.
 - **Why:** The method accepts a distinct body argument but sends the query or header argument instead, so the caller's body value never reaches its documented body key.
 - **Evidence:** [`docs/departures/evidence/body-query-parameter-value.md`](../../docs/departures/evidence/body-query-parameter-value.md)
+
+### `boolean-header-wire-text`
+
+- **Kind:** `fern-defect`
+- **Trigger:** A header parameter whose schema is `type: boolean`, promoted to the client constructor (`core/client_wrapper.py`'s `get_headers`) or taken by one operation (its request call in `raw_client.py`).
+- **Fern writes:** The header's value as `str(<value>)`, which Python spells `True` or `False`.
+- **crozier writes:** `str(<value>).lower()`, the JSON boolean text `true` or `false` the schema admits. Every other byte of the line is unchanged.
+- **Why:** Through the certified SDK's own client a valid boolean reaches the server as `True`, which the header's schema rejects: a validating server answers 422 (Prism 5.14.2, `x-flag must be boolean`), a runtime failure under the defect rule. crozier's header is the boolean the schema declares.
+- **Evidence:** [`docs/departures/evidence/boolean-header-wire-text.md`](../../docs/departures/evidence/boolean-header-wire-text.md)
 
 ### `bracket-query-parameter-call-keyword`
 
@@ -378,9 +387,9 @@ when the two differ.
 
 - **Kind:** `fern-defect`
 - **Trigger:** Every SDK: `core/pydantic_utilities.py`'s `parse_obj_as`, the entry point every generated client parses a response through.
-- **Fern writes:** Every input that is not a model class is dealiased to Python field names before validation, so under Pydantic v1 a discriminated union whose tag property needs an alias (a wire key `schema` declared as field `schema_`) loses the key Pydantic v1 looks its discriminator up by.
-- **crozier writes:** The same function, except that under Pydantic v1 an input whose type holds a discriminated union outside any model (the union itself, or a list, map or optional of one) is validated as received, through a `_has_discriminated_union` helper defined just before it. Pydantic v2's path and every other input are unchanged.
-- **Why:** The generated package declares `pydantic >= 1.9.2`, and through the certified SDK's own client a valid response of such a union raises a validation error under Pydantic 1.10 ("Discriminator 'schema_' is missing in value") although Pydantic validates the same payload directly. crozier's parser constructs the variant under both Pydantic majors.
+- **Fern writes:** Every input that is not a model class, and every model's input where the model declares no Pydantic alias, is dealiased to Python field names before validation, so under Pydantic v1 a discriminated union whose tag property needs an alias (a wire key `schema` declared as field `schema_`) loses the key Pydantic v1 looks its discriminator up by: as the response itself and nested in a model's field.
+- **crozier writes:** The same function, except that under Pydantic v1 an input whose type holds a discriminated union (the union itself, a list, map or optional of one, or a model one of whose fields holds one, at any depth) is validated as received, through a `_has_discriminated_union` helper defined just before it. Pydantic v2's path and every other input are unchanged.
+- **Why:** The generated package declares `pydantic >= 1.9.2`, and through the certified SDK's own client a valid response of such a union, or of a model nesting one directly, in a list, in a map or in an optional, raises a validation error under Pydantic 1.10 ("Discriminator 'schema_' is missing in value") although Pydantic validates the same payload directly. crozier's parser constructs the variant under both Pydantic majors.
 - **Evidence:** [`docs/departures/evidence/discriminated-union-v1-wire-keys.md`](../../docs/departures/evidence/discriminated-union-v1-wire-keys.md)
 
 ### `docstring-example-escapes`
@@ -464,6 +473,24 @@ when the two differ.
 - **Why:** A link to a file the SDK does not contain documents nothing: following it from the generated tree's own `reference.md` finds no file, so the heading cannot lead to the method it documents.
 - **Evidence:** [`docs/departures/evidence/flat-reference-link-target.md`](../../docs/departures/evidence/flat-reference-link-target.md)
 
+### `form-json-encoded-field`
+
+- **Kind:** `fern-defect`
+- **Trigger:** An `application/x-www-form-urlencoded` request body property whose `encoding` declares a JSON `contentType` (`application/json`): its entry in the request call's `data={...}` in `raw_client.py`, and the `json` and `jsonable_encoder` imports it needs.
+- **Fern writes:** The value handed to httpx as it is (`"messages": messages`): a list goes onto the wire as the field repeated per item, an object as its Python repr.
+- **crozier writes:** The value's JSON text (`"messages": json.dumps(jsonable_encoder(messages))`, guarded by `OMIT` for an optional field), as a JSON-encoded multipart part already is. Every other field and line is unchanged.
+- **Why:** The encoding object declares the field's content as JSON, and neither repeated keys nor a Python repr is JSON: through the certified SDK's own client, `messages=[4, 8, 15]` reaches the server as `messages=4&messages=8&messages=15`, which a server reading the declared JSON cannot parse, a runtime failure under the defect rule. Prism 5.14.2 decodes no urlencoded property by its content type, so it rejects the corrected request too; that is Prism's limitation, recorded in the evidence (manager ruling a2).
+- **Evidence:** [`docs/departures/evidence/form-json-encoded-field.md`](../../docs/departures/evidence/form-json-encoded-field.md)
+
+### `form-object-field-exploded`
+
+- **Kind:** `fern-defect`
+- **Trigger:** Every SDK: `core/http_client.py`, for an object value among an `application/x-www-form-urlencoded` body's fields (one whose `encoding` declares no content type).
+- **Fern writes:** httpx writes the object's Python repr as the field's value (`crew={'captain': 'ada', 'roster': ['bo', 'cy']}`).
+- **crozier writes:** OpenAPI's default for a form field, style `form` with `explode`: each of the object's properties is a field of its own (`captain=ada`), and a property holding an object or a list, which that style leaves undefined, is its JSON text (`roster=["bo", "cy"]`). A multipart body and every other field are unchanged.
+- **Why:** A Python repr is text no server can parse, so through the certified SDK's own client a valid object never reaches the server, a runtime failure under the defect rule. The form/explode flattening is the encoding OpenAPI defines for a field declaring none, chosen by manager ruling a2 over deepObject or JSON text; Prism 5.14.2 deserializes no style-less object property, so it rejects every encoding of one, which the evidence records as Prism's limitation.
+- **Evidence:** [`docs/departures/evidence/form-object-field-exploded.md`](../../docs/departures/evidence/form-object-field-exploded.md)
+
 ### `init-type-checking-import-order`
 
 - **Kind:** `ordering`
@@ -500,6 +527,15 @@ when the two differ.
 - **Why:** The Markdown calls do not bind, the required argument missing (`TypeError`) or passed as an `Ellipsis`, and the docstring's string is not a value a list of non-strings, a `typing.List` or a map admits.
 - **Evidence:** [`docs/departures/evidence/list-path-parameter-example.md`](../../docs/departures/evidence/list-path-parameter-example.md)
 
+### `list-path-parameter-simple-style`
+
+- **Kind:** `fern-defect`
+- **Trigger:** Every SDK: `core/jsonable_encoder.py`'s `encode_path_param` and `quote_path_param`, through which every path parameter reaches the URL, for a list value.
+- **Fern writes:** The `str()` of the list's JSON form, so `ids=[4, 8, 15]` requests `/berths/[4, 8, 15]`.
+- **crozier writes:** OpenAPI's default `simple` style for a path array: the items joined by commas (`/berths/4,8,15`), each item percent-encoded where `quote_path_param` encodes the value. Every other value is unchanged.
+- **Why:** A path parameter typed as an array of integers reaches the server as `[1]`, which its schema rejects (Prism 5.14.2: `path id.0 must be integer`), a runtime failure of the certified SDK's own client under the defect rule. crozier's path is the parameter's declared serialization.
+- **Evidence:** [`docs/departures/evidence/list-path-parameter-simple-style.md`](../../docs/departures/evidence/list-path-parameter-simple-style.md)
+
 ### `minimal-worked-call-optional-parameter`
 
 - **Kind:** `usefulness`
@@ -517,6 +553,15 @@ when the two differ.
 - **crozier writes:** The same example with that required file's placeholder in the form Fern's README uses (`image="example_image"`), preserving every other argument, the method signature, imports and request encoding.
 - **Why:** Binding the documented call to the actual generated sync or async method raises TypeError for a missing required argument. The correction makes the example bind without changing valid generated SDK behavior.
 - **Evidence:** [`docs/departures/evidence/multipart-object-required-file-example.md`](../../docs/departures/evidence/multipart-object-required-file-example.md)
+
+### `multipart-related-content-type`
+
+- **Kind:** `fern-defect`
+- **Trigger:** A request body declared as `multipart/related` with no JSON alternative: the request call in `raw_client.py`, and `core/http_client.py`, which every SDK carries.
+- **Fern writes:** The parts sent as `multipart/form-data`, the only multipart type the runtime writes.
+- **crozier writes:** The request call names `multipart/related` in its `headers`, and the runtime encodes the same parts under `multipart/related; boundary=<boundary>`, the boundary they are separated by. A `multipart/form-data` body is unchanged.
+- **Why:** The operation accepts only `multipart/related`, so a server checking the media type rejects the certified SDK's request (Prism 5.14.2 answers 415 `Supported content types: multipart/related`), a runtime failure under the defect rule. Prism parses no `multipart/related` body, so it rejects the corrected request with a 422 instead; the evidence records that as Prism's limitation (manager ruling a2).
+- **Evidence:** [`docs/departures/evidence/multipart-related-content-type.md`](../../docs/departures/evidence/multipart-related-content-type.md)
 
 ### `nested-discriminator-flat-wire`
 
@@ -544,6 +589,15 @@ when the two differ.
 - **crozier writes:** The signature's own type, and the element Fern's worked call passes for the same items without `nullable` (`[1]`, `["trays"]`).
 - **Why:** The docs contradict the generated code: `reference.md` documents a type the method's signature does not have, and the documented call passes `None` items that the signature's `Sequence[T]` rejects.
 - **Evidence:** [`docs/departures/evidence/nullable-items-docs.md`](../../docs/departures/evidence/nullable-items-docs.md)
+
+### `object-query-parameter-form-style`
+
+- **Kind:** `fern-defect`
+- **Trigger:** A query parameter whose schema is an object, in the `form` style it declares or takes as a query parameter's default (not `deepObject`): its `params` entry in `raw_client.py`, the helper's import, and `core/query_encoder.py`, which every SDK carries.
+- **Fern writes:** The object deepObject-style, whatever style the document declares (`near[latitude]=1.5&near[longitude]=2.5`).
+- **crozier writes:** Fern's entry followed by `**form_object_query("near", near)`, which clears the parameter's own entry and puts each property onto the URL (`latitude=1.5&longitude=2.5`), or, where the parameter declares `explode: false`, one value joining each property's name and value (`range=name,bo,age,7.5`). A `deepObject` parameter keeps Fern's encoding.
+- **Why:** Through the certified SDK's own client a valid object reaches the server in a style the document does not declare, so a server reading the declared style finds the parameter missing (Prism 5.14.2: `query coordinates must have 'latitude'`), a runtime failure under the defect rule. crozier's query is the parameter's declared serialization.
+- **Evidence:** [`docs/departures/evidence/object-query-parameter-form-style.md`](../../docs/departures/evidence/object-query-parameter-form-style.md)
 
 ### `optional-lowered-required-query-array-example`
 
@@ -680,6 +734,15 @@ when the two differ.
 - **Why:** Binding the advertised request argument to the actual generated signature raises an unexpected-keyword error. The correction documents the arguments the method accepts.
 - **Evidence:** [`docs/departures/evidence/request-alias-reference-parameters.md`](../../docs/departures/evidence/request-alias-reference-parameters.md)
 
+### `required-null-json-body`
+
+- **Kind:** `fern-defect`
+- **Trigger:** A required JSON request body whose schema is `type: null`: its request call in `raw_client.py`.
+- **Fern writes:** `json=request`, whose argument defaults to `None`, so the request carries no body and no content type.
+- **crozier writes:** `content=b"null"` with the content type `application/json` in the call's `headers`: the one value the schema admits. The method's signature is unchanged.
+- **Why:** The body is required and only the JSON text `null` satisfies its schema, but through the certified SDK's own client the request carries no body at all, which a validating server rejects (Prism 5.14.2: `Body parameter is required`), a runtime failure under the defect rule. Prism reads a `null` body as absent, so it rejects the corrected request with the same message; the evidence records that as Prism's limitation (manager ruling a2).
+- **Evidence:** [`docs/departures/evidence/required-null-json-body.md`](../../docs/departures/evidence/required-null-json-body.md)
+
 ### `required-null-union-field-example`
 
 - **Kind:** `fern-defect`
@@ -688,6 +751,15 @@ when the two differ.
 - **crozier writes:** The same constructor with the field's synthesized example (`value="value",`), a value its union admits; every other argument, the imports and the method signature are unchanged.
 - **Why:** Executing the documented construction against the generated model raises pydantic's `ValidationError` for the missing required field, so the example does not match the code. The correction passes the field and constructs a valid model.
 - **Evidence:** [`docs/departures/evidence/required-null-union-field-example.md`](../../docs/departures/evidence/required-null-union-field-example.md)
+
+### `root-field-model-wire-object`
+
+- **Kind:** `fern-defect`
+- **Trigger:** Every SDK: `core/jsonable_encoder.py`, for a model, not a root model, one of whose fields is named `root`.
+- **Fern writes:** The model encoded as that one field's value, as if it were a root model: `Manifest(root="east", tonnage=9)` goes onto the wire as `"east"`.
+- **crozier writes:** The model encoded as every field it holds (`{"root": "east", "tonnage": 9}`). A Pydantic v1 custom-root model still unwraps its `__root__`, and a Pydantic v2 `RootModel`'s `dict()` already is its root.
+- **Why:** Through the certified SDK's own client a valid object whose schema declares a `root` property is replaced by that property's value, which the schema rejects (Prism 5.14.2: `serviceDescriptors.0 must be object`), a runtime failure under the defect rule, under both Pydantic majors.
+- **Evidence:** [`docs/departures/evidence/root-field-model-wire-object.md`](../../docs/departures/evidence/root-field-model-wire-object.md)
 
 ### `schema-rejected-array-length-example`
 
@@ -814,5 +886,14 @@ when the two differ.
 - **crozier writes:** The constructor its own client.py docstrings write, passing the union's example as value (SurveyEntry_Level(value=1.1)).
 - **Why:** Fern's example is not Python: the argument has no value, and the keyword is not a field of the constructor, which rejects it. Its own docstrings construct the same request through value.
 - **Evidence:** [`docs/departures/evidence/wrapped-union-member-docs-example.md`](../../docs/departures/evidence/wrapped-union-member-docs-example.md)
+
+### `xml-model-response-field-names`
+
+- **Kind:** `fern-defect`
+- **Trigger:** Every SDK: `core/pydantic_utilities.py`'s `parse_obj_as`, for a response parsed into a model that defines its own `__init__` (an XML-serialized model with text or an inline child element, such as the swagger-petstore `Pet` with its `category`) and declares a field under a wire alias.
+- **Fern writes:** The model's input validated with its wire keys, as for any model declaring an alias, so Pydantic passes `photoUrls=[...]` to the model's own `__init__`, which takes Python field names: the alias lands among its extra XML attributes and the required `photo_urls` is reported missing.
+- **crozier writes:** The same function, except that a model whose `__init__` is its own, not Pydantic's, has its input dealiased to Python field names first, under both Pydantic majors. Every other input is unchanged.
+- **Why:** Through the certified SDK's own client a valid JSON response of such a model raises before it reaches the caller, under Pydantic 1.10 (`ParsingError`, from "Cargo.__init__() missing 1 required keyword-only argument: 'crate_ids'") and 2.14 (`TypeError`) alike, a runtime failure under the defect rule; the swagger-petstore golden's `get_pet_by_id` fails this way on a response Prism serves with HTTP 200. crozier's parser constructs the model under both majors.
+- **Evidence:** [`docs/departures/evidence/xml-model-response-field-names.md`](../../docs/departures/evidence/xml-model-response-field-names.md)
 
 <!-- END GENERATED CATALOG -->

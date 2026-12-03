@@ -22,6 +22,7 @@ use serde::Deserialize;
 mod declared_examples;
 mod declared_values;
 mod rejected_examples;
+mod wire_serialization;
 
 /// The catalog's source, as compiled into the binary.
 pub const CATALOG_SOURCE: &str = include_str!("../assets/departures.yml");
@@ -345,12 +346,21 @@ impl ClientModules {
     }
 }
 
+/// Whether `rel` is one of the package's client modules (`client.py`,
+/// `raw_client.py`, at any level): not the vendored runtime's
+/// `core/http_client.py`, whose helpers declare no API method.
+fn is_client_module(rel: &str) -> bool {
+    rel.ends_with("client.py")
+        && rel != "core/http_client.py"
+        && !rel.ends_with("/core/http_client.py")
+}
+
 fn client_modules<'a>(
     files: impl IntoIterator<Item = (&'a str, &'a str)>,
 ) -> BTreeMap<String, String> {
     files
         .into_iter()
-        .filter(|(path, _)| path.ends_with("client.py"))
+        .filter(|(path, _)| is_client_module(path))
         .map(|(path, text)| (path.to_string(), text.to_string()))
         .collect()
 }
@@ -427,7 +437,7 @@ impl Context {
                 let files: Vec<(String, String)> = crate::parity::walk_files(root)
                     .unwrap_or_default()
                     .into_iter()
-                    .filter(|rel| rel.ends_with("client.py"))
+                    .filter(|rel| is_client_module(rel))
                     .filter_map(|rel| {
                         Some((rel.clone(), std::fs::read_to_string(root.join(&rel)).ok()?))
                     })
@@ -2279,12 +2289,13 @@ pub struct Rule {
 }
 
 /// Every rule's id, in catalog order — the order the engine tries them in.
-pub const RULE_IDS: [&str; 66] = [
+pub const RULE_IDS: [&str; 75] = [
     "anyof-path-param-schema-example",
     "binary-body-example",
     "binary-form-part-example",
     "binary-json-body-example",
     "body-query-parameter-value",
+    "boolean-header-wire-text",
     "bracket-query-parameter-call-keyword",
     "closed-empty-object-example",
     "collapsed-anyof-property-description",
@@ -2307,15 +2318,20 @@ pub const RULE_IDS: [&str; 66] = [
     "escaped-field-alias-literal",
     "fern-metadata-generator-config",
     "flat-reference-link-target",
+    "form-json-encoded-field",
+    "form-object-field-exploded",
     "init-type-checking-import-order",
     "int64-example-rounded-out-of-range",
     "lifted-base-path-docs-examples",
     "list-path-parameter-example",
+    "list-path-parameter-simple-style",
     "minimal-worked-call-optional-parameter",
     "multipart-object-required-file-example",
+    "multipart-related-content-type",
     "nested-discriminator-flat-wire",
     "non-string-client-header-example",
     "nullable-items-docs",
+    "object-query-parameter-form-style",
     "optional-lowered-required-query-array-example",
     "optional-raw-body-example-argument",
     "pattern-narrowed-enum-example",
@@ -2331,7 +2347,9 @@ pub const RULE_IDS: [&str; 66] = [
     "repeated-credential-example-keyword",
     "repeated-query-body-example-keyword",
     "request-alias-reference-parameters",
+    "required-null-json-body",
     "required-null-union-field-example",
+    "root-field-model-wire-object",
     "schema-rejected-array-length-example",
     "schema-rejected-declared-example",
     "schema-rejected-name-example",
@@ -2346,6 +2364,7 @@ pub const RULE_IDS: [&str; 66] = [
     "typeless-body-required-arguments",
     "unquoted-timestamp-parameter-example",
     "wrapped-union-member-docs-example",
+    "xml-model-response-field-names",
 ];
 
 /// The rule of the catalog entry `id`, if crozier has one.
@@ -2507,8 +2526,50 @@ pub fn rule(id: &str) -> Option<Rule> {
             region: Some(metadata_generator_config),
             ..none
         },
+        "boolean-header-wire-text" => Rule {
+            region: Some(wire_serialization::boolean_header_wrapped),
+            line: Some(wire_serialization::boolean_header_wire_text),
+            ..none
+        },
+        "form-json-encoded-field" => Rule {
+            region: Some(wire_serialization::form_json_encoded_field),
+            line: Some(wire_serialization::form_json_encoded_field_import_line),
+            added: Some(wire_serialization::form_json_encoded_field_import),
+            ..none
+        },
+        "form-object-field-exploded" => Rule {
+            region: Some(wire_serialization::form_object_field_exploded),
+            ..none
+        },
+        "list-path-parameter-simple-style" => Rule {
+            region: Some(wire_serialization::list_path_parameter_simple_style),
+            ..none
+        },
+        "multipart-related-content-type" => Rule {
+            region: Some(wire_serialization::multipart_related_runtime),
+            added_at: Some(wire_serialization::multipart_related_header),
+            ..none
+        },
+        "object-query-parameter-form-style" => Rule {
+            region: Some(wire_serialization::object_query_parameter_form_style),
+            added: Some(wire_serialization::object_query_parameter_form_style_line),
+            ..none
+        },
+        "required-null-json-body" => Rule {
+            line: Some(wire_serialization::required_null_json_body),
+            added_at: Some(wire_serialization::required_null_json_body_header),
+            ..none
+        },
+        "root-field-model-wire-object" => Rule {
+            region: Some(wire_serialization::root_field_model_wire_object),
+            ..none
+        },
         "discriminated-union-v1-wire-keys" => Rule {
-            region: Some(discriminated_union_v1_wire_keys),
+            region: Some(wire_serialization::discriminated_union_v1_wire_keys),
+            ..none
+        },
+        "xml-model-response-field-names" => Rule {
+            region: Some(wire_serialization::xml_model_response_field_names),
             ..none
         },
         "renamed-request-options-docs" => Rule {
@@ -3872,62 +3933,6 @@ fn metadata_generator_config(pair: &Pair<'_>) -> Result<Option<Region>, String> 
         Member::Shared => false,
     };
     Ok(holds.then_some(window))
-}
-
-/// The helper crozier's `core/pydantic_utilities.py` adds before `parse_obj_as`
-/// (the `discriminated-union-v1-wire-keys` departure), as the comparison reads it.
-const V1_DISCRIMINATED_UNION_HELPER: &str = "def _has_discriminated_union(type_: Any) -> bool:
-    \"\"\"Whether `type_` holds a discriminated union outside any model: Pydantic v1
-    finds a union's discriminator under its wire alias only, so such input is
-    validated as received rather than dealiased.\"\"\"
-    args = typing_extensions.get_args(type_)
-    if typing_extensions.get_origin(type_) is typing_extensions.Annotated:
-        if any(isinstance(meta, _FieldInfo) and getattr(meta, \"discriminator\", None) for meta in args[1:]):
-            return True
-        return _has_discriminated_union(args[0])
-    return any(_has_discriminated_union(arg) for arg in args)
-
-
-";
-
-/// The certified runtime's dealiasing of every non-model input to `parse_obj_as`.
-const CERTIFIED_NON_MODEL_DEALIAS: &str = "    else:
-        dealiased_object = convert_and_respect_annotation_metadata(object_=object_, annotation=type_, direction=\"read\")
-    if IS_PYDANTIC_V2:";
-
-/// crozier's replacement: under Pydantic v1 a discriminated union's input keeps
-/// its wire keys.
-const V1_DISCRIMINATED_UNION_DEALIAS: &str = "    else:
-        dealiased_object = (
-            object_
-            if not IS_PYDANTIC_V2 and _has_discriminated_union(type_)
-            else convert_and_respect_annotation_metadata(object_=object_, annotation=type_, direction=\"read\")
-        )
-    if IS_PYDANTIC_V2:";
-
-/// `discriminated-union-v1-wire-keys`: crozier's `core/pydantic_utilities.py`
-/// is the certified runtime's with exactly the helper inserted before
-/// `def parse_obj_as` and the non-model dealiasing guarded by it, once each.
-fn discriminated_union_v1_wire_keys(pair: &Pair<'_>) -> Result<Option<Region>, String> {
-    if !(pair.rel == "core/pydantic_utilities.py"
-        || pair.rel.ends_with("/core/pydantic_utilities.py"))
-    {
-        return Ok(None);
-    }
-    let crozier = pair.crozier.join("\n");
-    let helper = format!("{V1_DISCRIMINATED_UNION_HELPER}def parse_obj_as(");
-    if crozier.matches(helper.as_str()).count() != 1
-        || crozier.matches(V1_DISCRIMINATED_UNION_DEALIAS).count() != 1
-    {
-        return Ok(None);
-    }
-    let certified = crozier
-        .replace(helper.as_str(), "def parse_obj_as(")
-        .replace(V1_DISCRIMINATED_UNION_DEALIAS, CERTIFIED_NON_MODEL_DEALIAS);
-    if certified != pair.fern.join("\n") {
-        return Ok(None);
-    }
-    Ok(differing_window(pair.fern, pair.crozier))
 }
 
 /// Where a JSON document's top-level `generatorConfig` member sits.
@@ -10121,9 +10126,15 @@ mod tests {
             [
                 ("src/fern/things/client.py", client),
                 ("src/fern/types/aliases.py", aliases),
+                // The vendored runtime's helpers are no API method.
+                (
+                    "src/fern/core/http_client.py",
+                    "def _explode_form_objects(data: typing.Mapping[str, typing.Any]) -> None:\n    pass\n",
+                ),
             ],
         );
         let lists = container_path_parameters(&context);
+        assert!(!lists.contains_key("data"));
         assert_eq!(
             lists.get("string_list").map(String::as_str),
             Some("typing.List[str]")
@@ -10760,41 +10771,6 @@ mod tests {
     fn metadata_region(fern: &str, crozier: &str, rel: &str) -> Option<Region> {
         let (fern, crozier) = (lines(fern), lines(crozier));
         metadata_generator_config(&pair(rel, &fern, &crozier)).unwrap()
-    }
-
-    /// The shipped runtime is the certified one with exactly the
-    /// `discriminated-union-v1-wire-keys` change, and the rule takes nothing else.
-    #[test]
-    fn the_v1_wire_key_rule_takes_only_the_shipped_parse_change() {
-        let shipped = include_str!("../assets/core/pydantic_utilities.py");
-        let helper = format!("{V1_DISCRIMINATED_UNION_HELPER}def parse_obj_as(");
-        let certified = shipped
-            .replace(helper.as_str(), "def parse_obj_as(")
-            .replace(V1_DISCRIMINATED_UNION_DEALIAS, CERTIFIED_NON_MODEL_DEALIAS);
-        assert_ne!(certified, shipped, "the shipped runtime carries the change");
-        let region = |rel: &str, fern: &str, crozier: &str| {
-            let (fern, crozier) = (lines(fern), lines(crozier));
-            discriminated_union_v1_wire_keys(&pair(rel, &fern, &crozier)).unwrap()
-        };
-        let rel = "src/fern/core/pydantic_utilities.py";
-        let found = region(rel, &certified, shipped).expect("the shipped change");
-        let crozier = lines(shipped);
-        assert!(crozier[found.crozier.start].starts_with("def _has_discriminated_union("));
-        assert_eq!(crozier[found.crozier.end - 1], "        )");
-        assert!(region("core/pydantic_utilities.py", &certified, shipped).is_some());
-        assert!(region("src/fern/core/serialization.py", &certified, shipped).is_none());
-        // Any other difference, on either side, is not this departure.
-        let other = certified.replace("def parse_sse_obj(", "def parse_sse_object(");
-        assert!(region(rel, &other, shipped).is_none());
-        let unguarded =
-            shipped.replace(V1_DISCRIMINATED_UNION_DEALIAS, CERTIFIED_NON_MODEL_DEALIAS);
-        assert!(region(rel, &certified, &unguarded).is_none());
-        let twice = shipped.replace(
-            helper.as_str(),
-            &format!("{V1_DISCRIMINATED_UNION_HELPER}{helper}"),
-        );
-        assert!(region(rel, &certified, &twice).is_none());
-        assert!(region(rel, &certified, &certified).is_none());
     }
 
     #[test]

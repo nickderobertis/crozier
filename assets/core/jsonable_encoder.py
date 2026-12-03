@@ -77,8 +77,6 @@ def jsonable_encoder(obj: Any, custom_encoder: Optional[Dict[Any, Callable[[Any]
         obj_dict = obj.dict(by_alias=True)
         if "__root__" in obj_dict:
             obj_dict = obj_dict["__root__"]
-        if "root" in obj_dict:
-            obj_dict = obj_dict["root"]
         return jsonable_encoder(obj_dict, custom_encoder=encoder)
     if dataclasses.is_dataclass(obj):
         obj_dict = dataclasses.asdict(obj)  # type: ignore
@@ -143,7 +141,8 @@ def encode_path_param(obj: Any) -> str:
     """
     if isinstance(obj, bool):
         return "true" if obj else "false"
-    value = str(jsonable_encoder(obj))
+    items = _simple_style_items(obj)
+    value = ",".join(items) if items is not None else str(jsonable_encoder(obj))
 
     for segment in unquote(value).split("/"):
         _reject_dot_segment(segment)
@@ -159,9 +158,26 @@ def quote_path_param(obj: Any) -> str:
     """
     if isinstance(obj, bool):
         return "true" if obj else "false"
+    items = _simple_style_items(obj)
+    if items is not None:
+        for item in items:
+            _reject_dot_segment(item)
+        return ",".join(quote(item, safe="") for item in items)
     value = str(jsonable_encoder(obj))
     _reject_dot_segment(value)
     return quote(value, safe="")
+
+
+def _simple_style_items(obj: Any) -> Optional[List[str]]:
+    """A list path parameter's items as OpenAPI's default `simple` style writes
+    them, to be joined by commas (a boolean as `true`/`false`), or None where
+    `obj` is not a list."""
+    if not isinstance(obj, (list, tuple, set, frozenset)):
+        return None
+    return [
+        ("true" if item else "false") if isinstance(item, bool) else str(item)
+        for item in jsonable_encoder(list(obj))
+    ]
 
 
 def _reject_dot_segment(value: str) -> None:

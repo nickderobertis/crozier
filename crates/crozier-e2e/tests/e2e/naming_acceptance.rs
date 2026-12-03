@@ -496,7 +496,7 @@ fn colliding_response_components_each_keep_their_own_class() {
 /// the case's SDK under every Pydantic major the generated `pyproject.toml`
 /// admits.
 const RUNTIME: &str = "crates/crozier-e2e/tests/e2e/naming_acceptance_runtime.py";
-const PYDANTIC_MAJORS: [&str; 2] = ["1.10.26", "2.14.1"];
+pub(crate) const PYDANTIC_MAJORS: [&str; 2] = ["1.10.26", "2.14.1"];
 
 /// Run `journey` over `case`'s SDK (generated in `mode`) under each Pydantic
 /// major, through `uv`'s pinned Python 3.11 environments.
@@ -582,12 +582,14 @@ fn sdk_env_recursive_alias_dependents_import_and_construct() {
     );
 }
 
-/// #983: a response of a discriminated union whose tag's wire key `schema`
-/// is the aliased field `schema_` parses through the generated client into
-/// its variant under both Pydantic majors and both enum modes. The certified
-/// runtime dealiases the union's input, and Pydantic 1.10 then reports the
-/// discriminator missing: crozier's `discriminated-union-v1-wire-keys`
-/// departure keeps the wire keys there.
+/// #983 and #1025: a response of a discriminated union whose tag's wire key
+/// `schema` is the aliased field `schema_` parses through the generated client
+/// into its variant under both Pydantic majors and both enum modes, as the
+/// response itself and nested in a model's field directly, in a list, in a map,
+/// in an optional and in a nested model's field. The certified runtime
+/// dealiases the input, and Pydantic 1.10 then reports the discriminator
+/// missing: crozier's `discriminated-union-v1-wire-keys` departure keeps the
+/// wire keys there.
 #[test]
 #[ignore = "SDK Python-environment tier (builds Pydantic 1 and 2 environments from PyPI with uv); run via `just test-sdk-env`"]
 fn sdk_env_aliased_discriminated_unions_parse_under_both_pydantic_majors() {

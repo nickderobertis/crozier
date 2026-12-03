@@ -146,7 +146,16 @@ from crozier's output after checking that no other path moved. Moving it to Fern
 list); they were re-recorded the same way. The
 `discriminated-union-v1-wire-keys` repair (#983) moved one digest per mode,
 `core/pydantic_utilities.py`'s, which now validates a discriminated union's
-input as received under Pydantic v1; it was re-recorded the same way.
+input as received under Pydantic v1; it was re-recorded the same way. Its
+widening to models (#1025) and the wire-serialization departures moved four
+digests per mode, the vendored runtime's `core/http_client.py`,
+`core/jsonable_encoder.py`, `core/pydantic_utilities.py` and
+`core/query_encoder.py`; they were re-recorded the same way. The
+`xml-model-response-field-names` departure moved one digest per mode,
+`core/pydantic_utilities.py`'s, which now dealiases the input of a model with
+its own `__init__`; it was re-recorded the same way. Reading a v1 model's fields
+through `getattr`, so the generated SDK type-checks under Pydantic v2, moved
+that digest again; it was re-recorded the same way.
 
 `crates/crozier-e2e/tests/e2e/emission_parity.rs` holds each tree whole
 through the parity engine and the departures ledger. Each test then induces a
