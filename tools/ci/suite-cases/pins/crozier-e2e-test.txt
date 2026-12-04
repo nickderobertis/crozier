@@ -443,6 +443,7 @@ crozier-e2e::e2e fractional_integer_event_stream_refusal_recovers_with_integral_
 crozier-e2e::e2e frankfurter_matches_fern_output
 crozier-e2e::e2e free5gc_namf_communication_matches_fern_output
 crozier-e2e::e2e free5gc_pdu_session_matches_fern_output
+crozier-e2e::e2e full_schema::sdk_env_full_schema_validator_reads_form_style_object_query_parameters
 crozier-e2e::e2e full_schema::sdk_env_full_schema_validator_rejects_a_value_its_schema_does
 crozier-e2e::e2e g4brym_download_manager_matches_fern_output
 crozier-e2e::e2e gambitcomm_mimic_matches_fern_output

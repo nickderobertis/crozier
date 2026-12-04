@@ -501,9 +501,12 @@ def validate_request(
             case "path":
                 raw = path_values.get(name)
             case "query":
+                # A joined object's one `name=key,value,...` pair is read as
+                # the object it spells; an exploded one's properties only
+                # where neither `name=` nor `name[key]=` was sent.
                 raw = bracketed(name, items)
-                if raw is None:
-                    raw = form_object(document, parameter, items, query_names - {name})
+                if raw is None or parameter.get("explode", True) is False:
+                    raw = form_object(document, parameter, items, query_names - {name}) or raw
             case "header":
                 raw = request.headers.get(name)
             case _:

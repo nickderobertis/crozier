@@ -205,3 +205,90 @@ paths:
     std::fs::write(&reference, &valid).expect("restore the call");
     assert!(validate(&spec, &out, &[]).status.success());
 }
+
+/// The validator over object query parameters in the `form` style the
+/// runtime sends them: exploded, each property is its own pair
+/// (`label=label`); joined (`explode: false`), one `filter=label,label`
+/// pair. Every generated call validates; an object sending no pair is a
+/// required parameter not sent, and one missing a required property or
+/// holding a value of the wrong type is rejected by its schema.
+#[test]
+#[ignore = "SDK Python-environment tier (builds a venv from PyPI); run via `just test-sdk-env`"]
+fn sdk_env_full_schema_validator_reads_form_style_object_query_parameters() {
+    let operation = |path: &str, id: &str, parameter: &str| {
+        format!(
+            "  {path}:\n    post:\n      operationId: {id}\n      tags: [berths]\n      parameters:\n        - {parameter}\n      responses:\n        '204': {{description: ok}}\n"
+        )
+    };
+    let spec = format!(
+        "openapi: 3.0.3\ninfo: {{title: Harbor, version: '1'}}\npaths:\n{}{}{}components:\n  schemas:\n    Mark:\n      type: object\n      required: [label]\n      properties:\n        label: {{type: string}}\n        rank: {{type: integer}}\n    Feedback:\n      type: object\n      properties:\n        reward: {{type: number}}\n",
+        operation(
+            "/marks",
+            "placeMark",
+            "{name: mark, in: query, required: true, schema: {$ref: '#/components/schemas/Mark'}}"
+        ),
+        operation(
+            "/feedback",
+            "sendFeedback",
+            "{name: json, in: query, required: true, schema: {$ref: '#/components/schemas/Feedback'}}"
+        ),
+        operation(
+            "/filters",
+            "applyFilter",
+            "{name: filter, in: query, required: true, explode: false, schema: {$ref: '#/components/schemas/Mark'}}"
+        ),
+    );
+    let (dir, out) = super::generate_ok(&spec);
+    let spec = dir.path().join("api.yml");
+    let run = validate(&spec, &out, &[]);
+    let stdout = String::from_utf8_lossy(&run.stdout).into_owned();
+    assert!(
+        run.status.success(),
+        "{stdout}{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+    assert!(stdout.contains("worked-call requests validate"), "{stdout}");
+    let reference = out.join("reference.md");
+    let valid = std::fs::read_to_string(&reference).expect("reference.md");
+    let mark = "mark=Mark(\n        label=\"label\",\n    ),";
+    let filter = "filter=Mark(\n        label=\"label\",\n    ),";
+    for (from, to, says) in [
+        (
+            "json=Feedback(\n        reward=1.1,\n    ),",
+            "json=Feedback(),",
+            "POST /feedback: required query parameter 'json' is not sent",
+        ),
+        (
+            mark,
+            "mark={\"rank\": 2},",
+            "POST /marks: query parameter 'mark'={'rank': 2}: value: 'label' is a required property",
+        ),
+        (
+            mark,
+            "mark={\"label\": \"label\", \"rank\": \"high\"},",
+            "POST /marks: query parameter 'mark'={'label': 'label', 'rank': 'high'}: ['rank']: 'high' is not of type 'integer'",
+        ),
+        (
+            filter,
+            "filter={\"rank\": 2},",
+            "POST /filters: query parameter 'filter'={'rank': 2}: value: 'label' is a required property",
+        ),
+        (
+            filter,
+            "filter={\"label\": \"label\", \"rank\": \"high\"},",
+            "POST /filters: query parameter 'filter'={'label': 'label', 'rank': 'high'}: ['rank']: 'high' is not of type 'integer'",
+        ),
+    ] {
+        assert!(valid.contains(from), "{from} in {valid}");
+        std::fs::write(&reference, valid.replacen(from, to, 1)).expect("break the call");
+        let run = validate(&spec, &out, &[]);
+        let stderr = String::from_utf8_lossy(&run.stderr);
+        assert_eq!(run.status.code(), Some(1), "{to}: {stderr}");
+        assert!(
+            stderr.contains("reference_") && stderr.contains(says),
+            "{to}: {stderr}"
+        );
+    }
+    std::fs::write(&reference, &valid).expect("restore the call");
+    assert!(validate(&spec, &out, &[]).status.success());
+}
