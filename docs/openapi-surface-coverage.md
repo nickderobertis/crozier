@@ -162,15 +162,15 @@ these totals: each names its root cause and owner, under manager ruling a13
 ([record](openapi-surface/witness-search-combinations-schemas/README.md#what-the-attributed-rows-are-and-who-owns-them)).
 
 `golden` is still not `golden`-exhausted, so the handling sites are split the
-same way. The 628 `golden` rows declare 1127 handling sites in
+same way. The 632 `golden` rows declare 1131 handling sites in
 [the site table](openapi-surface/golden-reach-sites.tsv). The
 [ledger](openapi-surface/golden-reach.tsv) retains the base measurement's
 provenance and records scoped updates beside their rows.
 
-- **1043 are reached by a registered real specification.** Its scoped
+- **1044 are reached by a registered real specification.** Its scoped
   golden test executes the site; file-level residuals remain recorded separately.
 - **81 are reached only by a hand-written fixture.** Each arm-level
-  cover executes the site and byte-matches the certified tree. Thus each of the 81 is still one of the 84 [unreached arms](#every-unreached-arm-and-its-search-verdict).
+  cover executes the site and byte-matches the certified tree. Thus each of the 81 is still one of the 87 [unreached arms](#every-unreached-arm-and-its-search-verdict).
   The cited records of 63 read `exhausted`, 18 read `search-incomplete` and 0 read `config-gated`.
 - **3 are reachable only by a document Fern refuses**, leaving no
   successful complete tree to byte-match. Their refused documents and controls
@@ -178,9 +178,10 @@ provenance and records scoped updates beside their rows.
   The keys are `enum-empty-identifier-member`, `enum-leading-digit-identifier`, `enum-leading-zero-member`.
 - **0 are decided output-insensitive**, with identical complete
   before/after trees in both generators recorded in [the shared table](openapi-surface/output-insensitive.tsv).
-- **0 are named gaps**, whose outstanding evidence is in [Unproven arms, named](#unproven-arms-named).
+- **3 are named gaps**, whose outstanding evidence is in [Unproven arms, named](#unproven-arms-named):
+  three arms this branch added that no arm search has yet been run for.
 
-1043 + 81 + 3 + 0 + 0 = 1127. The `format-binary` arm in `build_example_inner` left the fixture-only count when the `binary-body-example` repair (#987) let real specifications reach it, and its `json-binary-path` fixture was retired. `combo-allof-with-required` replaced `co-occurrence` with its promotion arm `promote_parent_property`, which `groupe-psa` reaches, and `combo-property-anyof-composed-sibling` and the two `combo-unrequired-tag-*-reference` rows became `golden` on the dedicated arms their registered declarers reach ([their record](openapi-surface/witness-search-combinations-schemas/README.md#keys)). Nine sites replaced `co-occurrence` with the body and response
+1044 + 81 + 3 + 0 + 3 = 1131. The `format-binary` arm in `build_example_inner` left the fixture-only count when the `binary-body-example` repair (#987) let real specifications reach it, and its `json-binary-path` fixture was retired. `combo-allof-with-required` replaced `co-occurrence` with its promotion arm `promote_parent_property`, which `groupe-psa` reaches, and `combo-property-anyof-composed-sibling` and the two `combo-unrequired-tag-*-reference` rows became `golden` on the dedicated arms their registered declarers reach ([their record](openapi-surface/witness-search-combinations-schemas/README.md#keys)). Nine sites replaced `co-occurrence` with the body and response
 interaction arms [their search record](openapi-surface/witness-search-combinations-bodies-responses/README.md#dedicated-regions)
 names, `combo-allof-schema-example` replaced it with its interaction branch in `Builder::add_object`, and the two `combo-oas31-*` rows left `golden` once decided output-insensitive. Twelve more
 replaced `co-occurrence` with the parameter, security and name-collision arms
@@ -235,9 +236,10 @@ real-specification match.
   ([the attribution](#golden-rows-resting-only-on-residual-goldens)).
   `format-idn-hostname`'s `reference.md`, listed here until then, left when
   `short-io` came to byte-match whole.
-- **Arms no proof covers (0):** every unreached arm has an arm-level
-  hand-written cover or a refused-document record, so
-  [Unproven arms, named](#unproven-arms-named) names none.
+- **Arms no proof covers (3):** every other unreached arm has an arm-level
+  hand-written cover or a refused-document record;
+  [Unproven arms, named](#unproven-arms-named) names these three as `not
+  searched` gaps.
 - **Generator residuals the earlier blocked-witness stream still shows:** none.
   Every witness in that stream is registered with a byte-matching golden, so
   [`residuals.tsv`](fern-measurements/blocked-witnesses/residuals.tsv) holds no
