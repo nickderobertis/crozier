@@ -148,6 +148,11 @@ docs/fern-measurements/worked-examples/inline-enum-constraints/fern-expected	src
 docs/fern-measurements/worked-examples/inline-enum-constraints/fern-expected	src/fern/client.py	366	pilot	PassagePilot.HARBOUR	format=email	pattern-narrowed-enum-example	unsatisfiable-schema
 docs/fern-measurements/worked-examples/inline-enum-constraints/fern-expected	src/fern/client.py	367	window	PassageWindow.SLACK	pattern=^(?!slack$).*$	pattern-narrowed-enum-example	repaired
 docs/fern-measurements/worked-examples/inline-enum-constraints/fern-expected	src/fern/client.py	409	tide	BookMooringRequestTide.SLACK	pattern=^(?!slack$).*$	pattern-narrowed-enum-example	repaired
+docs/fern-measurements/worked-examples/required-selector-arguments/fern-expected	README.md	43	request.signer_id	"signer_id"	allOf=2	-	unsatisfiable-schema
+docs/fern-measurements/worked-examples/required-selector-arguments/fern-expected	README.md	74	request.signer_id	"signer_id"	allOf=2	-	unsatisfiable-schema
+docs/fern-measurements/worked-examples/required-selector-arguments/fern-expected	reference.md	24	request.signer_id	"signer_id"	allOf=2	-	unsatisfiable-schema
+docs/fern-measurements/worked-examples/required-selector-arguments/fern-expected	src/fern/ballots/client.py	56	request.signer_id	"signer_id"	allOf=2	-	unsatisfiable-schema
+docs/fern-measurements/worked-examples/required-selector-arguments/fern-expected	src/fern/ballots/client.py	113	request.signer_id	"signer_id"	allOf=2	-	unsatisfiable-schema
 docs/openapi-surface/handwritten/composition-index-pointer/fern-expected	README.md	44	company_id	"companyId"	format=uuid	schema-rejected-name-example	repaired
 docs/openapi-surface/handwritten/composition-index-pointer/fern-expected	README.md	64	company_id	"companyId"	format=uuid	schema-rejected-name-example	repaired
 docs/openapi-surface/handwritten/composition-index-pointer/fern-expected	reference.md	23	company_id	"companyId"	format=uuid	schema-rejected-name-example	repaired

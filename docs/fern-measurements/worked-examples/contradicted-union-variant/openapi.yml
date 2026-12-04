@@ -1,0 +1,92 @@
+openapi: 3.0.0
+info:
+  title: Relay Routes
+  version: 1.0.0
+servers:
+  - url: https://relay.example.com
+paths:
+  /routes:
+    post:
+      operationId: createRoute
+      tags: [routes]
+      summary: Create a route whose declared example omits the first state's required routeType.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Route'
+            examples:
+              RouteRequest:
+                $ref: '#/components/examples/RouteRequest'
+      responses:
+        '200':
+          description: Created.
+          content:
+            application/json:
+              schema:
+                type: boolean
+components:
+  examples:
+    RouteRequest:
+      value:
+        name: lanes
+        desiredState:
+          ingress:
+            path: /api/lanes/
+          backend:
+            pool: first
+  schemas:
+    Route:
+      type: object
+      required: [name, desiredState]
+      properties:
+        name:
+          type: string
+        desiredState:
+          $ref: '#/components/schemas/RouteState'
+    RouteState:
+      oneOf:
+        - $ref: '#/components/schemas/StreamRouteState'
+        - $ref: '#/components/schemas/WebRouteState'
+    RouteStateCommon:
+      type: object
+      properties:
+        notes:
+          type: string
+    StreamRouteState:
+      allOf:
+        - $ref: '#/components/schemas/RouteStateCommon'
+        - type: object
+          required: [routeType, ingress, backend]
+          properties:
+            routeType:
+              type: string
+              enum: [STREAM]
+            ingress:
+              $ref: '#/components/schemas/Ingress'
+            backend:
+              $ref: '#/components/schemas/Backend'
+    WebRouteState:
+      allOf:
+        - $ref: '#/components/schemas/RouteStateCommon'
+        - type: object
+          required: [ingress, backend]
+          properties:
+            routeType:
+              type: string
+              enum: [WEB]
+            ingress:
+              $ref: '#/components/schemas/Ingress'
+            backend:
+              $ref: '#/components/schemas/Backend'
+    Ingress:
+      type: object
+      properties:
+        path:
+          type: string
+    Backend:
+      type: object
+      properties:
+        pool:
+          type: string

@@ -594,6 +594,9 @@ docs/fern-measurements/worked-examples/composed-reference-order/expected-literal
 docs/fern-measurements/worked-examples/composed-reference-order/fern-expected	crozier-e2e::e2e	worked_examples::reference_compositions_list_the_later_member_first
 docs/fern-measurements/worked-examples/composite-path-parameters/expected-literals/fern-expected	crozier-e2e::e2e	worked_examples::composite_path_parameters_keep_valid_worked_values
 docs/fern-measurements/worked-examples/composite-path-parameters/fern-expected	crozier-e2e::e2e	worked_examples::composite_path_parameters_keep_valid_worked_values
+docs/fern-measurements/worked-examples/contradicted-union-variant/expected-literals/fern-expected	crozier-e2e::e2e	worked_examples::declared_examples_construct_the_alternative_they_satisfy
+docs/fern-measurements/worked-examples/contradicted-union-variant/fern-expected	crozier-e2e::e2e	worked_examples::declared_examples_construct_the_alternative_they_satisfy
+docs/fern-measurements/worked-examples/datetime-const-union/fern-expected	crozier-e2e::e2e	worked_examples::datetime_or_constant_unions_are_worked_from_the_constant
 docs/fern-measurements/worked-examples/declared-date-examples/expected-literals/fern-expected	crozier-e2e::e2e	worked_examples::declared_dates_are_the_worked_values
 docs/fern-measurements/worked-examples/declared-date-examples/fern-expected	crozier-e2e::e2e	worked_examples::declared_dates_are_the_worked_values
 docs/fern-measurements/worked-examples/docstring-example-escapes/expected-literals/fern-expected	crozier-e2e::e2e	worked_examples::docstring_examples_keep_their_string_escapes
@@ -614,6 +617,8 @@ docs/fern-measurements/worked-examples/optional-enum-query-arrays/expected-liter
 docs/fern-measurements/worked-examples/optional-enum-query-arrays/fern-expected	crozier-e2e::e2e	worked_examples::optional_enum_query_arrays_are_left_out_of_worked_calls
 docs/fern-measurements/worked-examples/readme-list-map-items/expected-literals/fern-expected	crozier-e2e::e2e	worked_examples::readme_list_map_items_spread_as_the_reference_does
 docs/fern-measurements/worked-examples/readme-list-map-items/fern-expected	crozier-e2e::e2e	worked_examples::readme_list_map_items_spread_as_the_reference_does
+docs/fern-measurements/worked-examples/required-selector-arguments/expected-literals/fern-expected	crozier-e2e::e2e	worked_examples::required_selector_properties_stay_arguments
+docs/fern-measurements/worked-examples/required-selector-arguments/fern-expected	crozier-e2e::e2e	worked_examples::required_selector_properties_stay_arguments
 docs/fern-measurements/worked-examples/restated-reference-descriptions/expected-literals/fern-expected	crozier-e2e::e2e	worked_examples::restated_and_typeless_fields_use_their_own_descriptions
 docs/fern-measurements/worked-examples/restated-reference-descriptions/fern-expected	crozier-e2e::e2e	worked_examples::restated_and_typeless_fields_use_their_own_descriptions
 docs/fern-measurements/worked-examples/typeless-body-values/expected-literals/fern-expected	crozier-e2e::e2e	worked_examples::typeless_body_values_keep_required_arguments

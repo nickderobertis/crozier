@@ -1,0 +1,42 @@
+openapi: 3.1.0
+info:
+  title: Kiln Cache
+  version: 1.0.0
+servers:
+  - url: https://kiln.example.com
+paths:
+  /batches/{batchId}/expire:
+    post:
+      operationId: expireBatch
+      tags: [batches]
+      summary: Set when a cached batch stops being served.
+      parameters:
+        - name: batchId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Expiry'
+      responses:
+        '200':
+          description: Updated.
+          content:
+            application/json:
+              schema:
+                type: boolean
+components:
+  schemas:
+    Expiry:
+      type: object
+      required: [expireAfter]
+      properties:
+        expireAfter:
+          anyOf:
+            - type: string
+              format: date-time
+            - const: now

@@ -2166,7 +2166,7 @@ table, with this header and this column order:
 
 ## Parity repair proof index
 
-These 83 rows are the generator categories and the scenarios later
+These 86 rows are the generator categories and the scenarios later
 parity repairs closed: the base-path and string-map example gaps, the
 parameter fix's additional scenarios, and every scenario whose correction is a
 Fern defect. Other
@@ -2269,6 +2269,9 @@ corrections the shared comparison engine applies. All other bytes must match.
 | unsatisfied-body-example-arguments | A body whose schema demands more than its required properties (`minProperties`, a required-only `oneOf`/`anyOf`, a required form): the call passes the fields it demands | Fern defect | `generator` | tests/fixtures/nextgen/expected; tests/fixtures/free5gc-pdu-session/expected | `nextgen_matches_fern_output; free5gc_pdu_session_matches_fern_output` | `unsatisfied-body-example-arguments` |
 | sibling-bound-variant-value | An inline alternative restating a typeless property its sibling declaration types: the worked value is one that declaration accepts | Fern defect | `generator` | tests/fixtures/qredence-fleet-rlm/expected | `qredence_fleet_rlm_matches_fern_output` | `sibling-bound-variant-value` |
 | client-package-module-shadow | A client package named `client` beside the `client.py` module: the package directory is escaped as `client_` | Fern defect | `generator` | tests/fixtures/rapidata-identity/expected; tests/fixtures/rapidata-identity/expected-literals | `rapidata_identity_matches_fern_output` | `client-package-module-shadow` |
+| datetime-or-constant-union-example | Required union of a date-time string and a constant worked from the constant's member, where the pair parses the constant as a date-time | Fern defect | `generator` | docs/fern-measurements/worked-examples/datetime-const-union/fern-expected | `worked_examples::datetime_or_constant_unions_are_worked_from_the_constant` | `const-member-over-unparseable-datetime` |
+| declared-example-contradicted-variant | Undiscriminated union worked from the alternative its declared example satisfies, where the pair constructs one the example omits a required property of | Fern defect | `generator` | docs/fern-measurements/worked-examples/contradicted-union-variant/fern-expected | `worked_examples::declared_examples_construct_the_alternative_they_satisfy` | `example-contradicted-union-variant` |
+| required-selector-body-arguments | Flattened body whose `$ref` parent's `oneOf` requires one of its own properties: each kept as an optional argument, where the pair's method takes none | Fern defect | `generator` | docs/fern-measurements/worked-examples/required-selector-arguments/fern-expected | `worked_examples::required_selector_properties_stay_arguments` | `required-selector-body-arguments` |
 
 Additional boundaries of these rows are held by the same gate: the
 `empty-body-guard` row also uses

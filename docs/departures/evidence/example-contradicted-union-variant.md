@@ -91,8 +91,9 @@ It then claims, in an example file:
   same indent, where `<kw>` names the property; for a list item, the bare
   `<Contradicted>(` and `<Fitted>(` inside the property's `<kw>=[` list; then
 - once no such argument differs, a run of differing lines made only of import
-  lines (`from … import …`, or a parenthesised list's `Name,`), and only in a
-  file whose Fern side still constructs a contradicted alternative.
+  lines (`from … import …`, or a parenthesised list's `Name,`, or the lone `)`
+  closing a `from … import (` the same run opens), and only in a file whose
+  Fern side still constructs a contradicted alternative.
 
 It refuses the reverse switch, any other class, the same item switch under
 another list's keyword, and an import difference in a file with no

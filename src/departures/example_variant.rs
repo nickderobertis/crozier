@@ -206,6 +206,16 @@ fn import_line(line: &str) -> bool {
         })
 }
 
+/// A run of differing lines made only of import lines, where a lone `)` closes
+/// a parenthesised `from … import (` list the same run opens.
+fn import_run(lines: &[&str], run: &[usize]) -> bool {
+    let opens = run
+        .iter()
+        .any(|&i| import_line(lines[i]) && lines[i].trim_end().ends_with(" import ("));
+    run.iter()
+        .all(|&i| import_line(lines[i]) || (opens && lines[i].trim() == ")"))
+}
+
 /// The region rule: each argument constructing a contradicted alternative on
 /// Fern's side and the fitted one on crozier's, with its whole value; then the
 /// imports the switch moves, in a file holding such an argument.
@@ -293,9 +303,7 @@ pub(super) fn region(pair: &Pair<'_>) -> Result<Option<Region>, String> {
         return Ok(None);
     }
     for (removed, added, next_fern, next_crozier) in runs {
-        if removed.iter().all(|&i| import_line(pair.fern[i]))
-            && added.iter().all(|&j| import_line(pair.crozier[j]))
-        {
+        if import_run(pair.fern, &removed) && import_run(pair.crozier, &added) {
             return Ok(Some(Region {
                 fern: removed
                     .first()
@@ -388,6 +396,46 @@ mod tests {
                 crozier: 0..1
             })
         );
+    }
+
+    #[test]
+    fn a_parenthesised_import_list_s_closer_is_claimed_with_its_opener_only() {
+        let fern = [
+            "from fern import (",
+            "    Backend,",
+            "    FernApi,",
+            "    TcpState,",
+            "    TcpStateComponentType,",
+            ")",
+            "client.create(",
+            "    desired_state=TcpState(",
+            "    ),",
+            ")",
+        ];
+        let crozier = [
+            "from fern import Backend, FernApi, WebState",
+            "client.create(",
+            "    desired_state=TcpState(",
+            "    ),",
+            ")",
+        ];
+        assert_eq!(
+            region_of(&fern, &crozier),
+            Some(Region {
+                fern: 0..6,
+                crozier: 0..1
+            })
+        );
+        // A lone `)` with no parenthesised opener in its run is no import.
+        let unopened = [
+            "from fern import Backend, FernApi, TcpState",
+            ")",
+            "client.create(",
+            "    desired_state=TcpState(",
+            "    ),",
+            ")",
+        ];
+        assert_eq!(region_of(&unopened, &crozier), None);
     }
 
     #[test]

@@ -46,6 +46,9 @@ witness is the specification its issue names.
 | `alias-body-reference-order` | #934 | the `request-alias-reference-parameters` departure where a shared body's duplicate operation collapses: `reference.md` lists the flattened arguments in signature order where the pair lists `request` ahead of the queries |
 | `typeless-body-values` | #936 | the `typeless-body-required-arguments` departure: operations declaring `x-codeSamples`, whose calls the pair writes bare, keep every required argument; a required nullable typeless field is left out of the docstring call |
 | `composite-path-parameters` | #945, #947 | the `list-path-parameter-example` departure over list, map and union path parameters; the README anchors on the first operation the pair can work |
+| `datetime-const-union` | gap ledger | the `const-member-over-unparseable-datetime` departure: a required union of a date-time string and the constant `now` worked from the constant's member, where the pair passes `datetime.datetime.fromisoformat("now")` |
+| `contradicted-union-variant` | gap ledger | the `example-contradicted-union-variant` departure: a declared example omitting the first alternative's required `routeType` constructs the second, which it satisfies, where the pair constructs the first |
+| `required-selector-arguments` | gap ledger | the `required-selector-body-arguments` departure: a flattened body's `$ref` parent whose `oneOf` requires one of its own properties keeps them as optional arguments, where the pair's method takes neither |
 
 ## What the documents isolate, and what they rule out
 

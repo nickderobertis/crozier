@@ -25,6 +25,11 @@ type Check = (&'static str, &'static str, &'static str);
 /// Generate `case` in both enum modes, hold each SDK whole to its certified
 /// tree, and assert every check's bytes in the python-enums SDK.
 fn holds(case: &str, checks: &[Check]) {
+    holds_in(case, checks, true);
+}
+
+/// [`holds`], comparing the literals SDK with its overlay only where `literals`.
+fn holds_in(case: &str, checks: &[Check], literals: bool) {
     let temp = tempfile::tempdir().expect("output tempdir");
     let out = temp.path().join("sdk");
     generate_in(DIR, case, "python-enums", &out);
@@ -38,9 +43,11 @@ fn holds(case: &str, checks: &[Check]) {
             ));
         }
     }
-    let literals = temp.path().join("literals");
-    generate_in(DIR, case, "literals", &literals);
-    failures.extend(literals_failures_in(DIR, case, &literals));
+    if literals {
+        let overlay = temp.path().join("literals");
+        generate_in(DIR, case, "literals", &overlay);
+        failures.extend(literals_failures_in(DIR, case, &overlay));
+    }
     assert!(failures.is_empty(), "{}", failures.join("\n\n"));
 }
 
@@ -395,6 +402,83 @@ fn typeless_body_values_keep_required_arguments() {
                 "#936",
                 "src/fern/locker/client.py",
                 "        client.locker.create_workspace(\n            kind=\"kind\",\n            branch=None,\n            extra=None,\n        )",
+            ),
+        ],
+    );
+}
+
+/// The `const-member-over-unparseable-datetime` departure: a required union of
+/// a date-time string and the constant `now` is worked from the constant's
+/// member in every writer, where the pair's `reference.md` passes
+/// `datetime.datetime.fromisoformat("now")`, which raises before any request.
+/// Held in python-enums mode alone: the literals overlay inherits the base's
+/// README, whose literals alignment the ledger cannot hold to the base's rows.
+#[test]
+fn datetime_or_constant_unions_are_worked_from_the_constant() {
+    holds_in(
+        "datetime-const-union",
+        &[
+            (
+                "const-member-over-unparseable-datetime",
+                "reference.md",
+                "from fern.batches import ExpiryExpireAfterOne\n",
+            ),
+            (
+                "const-member-over-unparseable-datetime",
+                "reference.md",
+                "    expire_after=ExpiryExpireAfterOne.NOW,\n",
+            ),
+            (
+                "const-member-over-unparseable-datetime",
+                "src/fern/batches/client.py",
+                "            expire_after=ExpiryExpireAfterOne.NOW,\n",
+            ),
+        ],
+        false,
+    );
+}
+
+/// The `example-contradicted-union-variant` departure: a declared example that
+/// omits the first alternative's required `routeType` and satisfies the second
+/// is worked as the second, where the pair constructs the first and invents the
+/// discriminating value the example leaves out.
+#[test]
+fn declared_examples_construct_the_alternative_they_satisfy() {
+    holds(
+        "contradicted-union-variant",
+        &[
+            (
+                "example-contradicted-union-variant",
+                "reference.md",
+                "    desired_state=WebRouteState(\n        ingress=Ingress(\n            path=\"/api/lanes/\",\n        ),\n",
+            ),
+            (
+                "example-contradicted-union-variant",
+                "src/fern/routes/client.py",
+                "            desired_state=WebRouteState(\n",
+            ),
+        ],
+    );
+}
+
+/// The `required-selector-body-arguments` departure: a flattened body whose
+/// `$ref` parent's `oneOf` requires one of its own properties keeps each as an
+/// optional argument sent under its wire name, where the pair's method takes
+/// neither, so none of its calls satisfies the schema.
+#[test]
+fn required_selector_properties_stay_arguments() {
+    holds(
+        "required-selector-arguments",
+        &[
+            (
+                "required-selector-body-arguments",
+                "src/fern/ballots/client.py",
+                "        vault_id: typing.Optional[str] = OMIT,\n        vault_alias: typing.Optional[str] = OMIT,\n",
+            ),
+            (
+                "required-selector-body-arguments",
+                "src/fern/ballots/raw_client.py",
+                "\"vault_id\": vault_id,",
             ),
         ],
     );
