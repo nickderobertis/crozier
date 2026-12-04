@@ -1192,6 +1192,7 @@ tests/fixtures/error-responses/expected	crozier-e2e::e2e	error_responses_matches
 tests/fixtures/esp32-streamline-bridge/expected	crozier-e2e::e2e	esp32_streamline_bridge_matches_fern_output
 tests/fixtures/etsi.local-mec010-2_apppkgmgmt/expected	crozier-e2e::e2e	etsi_mec010_2_matches_fern_output
 tests/fixtures/exa-gate/expected	crozier-e2e::e2e	exa_gate_matches_fern_output
+tests/fixtures/f5-appsvcs-templates/expected	crozier-e2e::e2e	f5_appsvcs_templates_matches_fern_output
 tests/fixtures/farmvibes-ai/expected	crozier-e2e::e2e	farmvibes_ai_matches_fern_output
 tests/fixtures/farmvibes-ai/expected	crozier-e2e::e2e	overlay_goldens::overlay_goldens_match_fern_output
 tests/fixtures/farmvibes-ai/expected-literals	crozier-e2e::e2e	overlay_goldens::overlay_goldens_match_fern_output

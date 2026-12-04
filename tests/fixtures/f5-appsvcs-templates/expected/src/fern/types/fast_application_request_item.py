@@ -1,0 +1,8 @@
+
+
+import typing
+
+from .fast_application_definition import FastApplicationDefinition
+from .fast_application_definition_list import FastApplicationDefinitionList
+
+FastApplicationRequestItem = typing.Union[FastApplicationDefinition, FastApplicationDefinitionList]

@@ -10745,6 +10745,7 @@ const CORPORA: &[&Corpus] = &[
     &OPENAPI_CODE_GENERATOR_E2E,
     &KRATOS_BLOG,
     &BENCHLING_V2_ALPHA,
+    &F5_APPSVCS_TEMPLATES,
     &LITERALS_HASHGRAPH_63BA2735,
     &LITERALS_SAMEPAGE_BEA1554A,
     &LITERALS_EASA_FC03FD3C,
@@ -33940,5 +33941,24 @@ const BENCHLING_V2_ALPHA: Corpus = Corpus {
 fn benchling_api_v2_alpha_matches_fern_output() {
     assert_committed_corpus_matches(&BENCHLING_V2_ALPHA);
     overlay_goldens::assert_literals_match(&BENCHLING_V2_ALPHA);
+}
+
+/// `f5-appsvcs-templates`: corpus row 7001, F5's FAST templates API, whose
+/// request variants declare `gitSubDir` as a `nullable` sole plain-scalar
+/// `oneOf` member: the registered witness of `property-sole-oneof-scalar-member`.
+const F5_APPSVCS_TEMPLATES: Corpus = Corpus {
+    api: "f5-appsvcs-templates",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn f5_appsvcs_templates_matches_fern_output() {
+    assert_committed_corpus_matches(&F5_APPSVCS_TEMPLATES);
 }
 // llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]

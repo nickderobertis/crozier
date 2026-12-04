@@ -1,0 +1,11 @@
+
+
+import typing
+
+from .put_fast_template_sets_request_git_hub_repo import PutFastTemplateSetsRequestGitHubRepo
+from .put_fast_template_sets_request_git_lab_repo import PutFastTemplateSetsRequestGitLabRepo
+from .put_fast_template_sets_request_zero import PutFastTemplateSetsRequestZero
+
+PutFastTemplateSetsRequest = typing.Union[
+    PutFastTemplateSetsRequestZero, PutFastTemplateSetsRequestGitHubRepo, PutFastTemplateSetsRequestGitLabRepo
+]

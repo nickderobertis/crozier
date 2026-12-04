@@ -1730,6 +1730,7 @@
     "tests/fixtures/esp32-streamline-bridge/expected": {},
     "tests/fixtures/etsi.local-mec010-2_apppkgmgmt/expected": {},
     "tests/fixtures/exa-gate/expected": {},
+    "tests/fixtures/f5-appsvcs-templates/expected": {},
     "tests/fixtures/farmvibes-ai/expected": {},
     "tests/fixtures/farmvibes-ai/expected-literals": {
       "excluded": [

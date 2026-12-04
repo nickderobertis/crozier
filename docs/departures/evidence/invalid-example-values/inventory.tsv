@@ -3253,6 +3253,9 @@ tests/fixtures/etsi.local-mec010-2_apppkgmgmt/expected	src/fern/app_pkgm/client.
 tests/fixtures/etsi.local-mec010-2_apppkgmgmt/expected	src/fern/app_pkgm/client.py	1241	callback_uri	"callbackUri"	format=uri	schema-rejected-name-example	repaired
 tests/fixtures/etsi.local-mec010-2_apppkgmgmt/expected	src/fern/app_pkgm_notifications/client.py	93	links.subscription.href	"href"	format=uri	schema-rejected-name-example	repaired
 tests/fixtures/etsi.local-mec010-2_apppkgmgmt/expected	src/fern/app_pkgm_notifications/client.py	199	links.subscription.href	"href"	format=uri	schema-rejected-name-example	repaired
+tests/fixtures/f5-appsvcs-templates/expected	reference.md	1303	task_id	"taskId"	pattern=^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$	schema-rejected-name-example	repaired
+tests/fixtures/f5-appsvcs-templates/expected	src/fern/task_tracking/client.py	75	task_id	"taskId"	pattern=^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$	schema-rejected-name-example	repaired
+tests/fixtures/f5-appsvcs-templates/expected	src/fern/task_tracking/client.py	159	task_id	"taskId"	pattern=^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$	schema-rejected-name-example	repaired
 tests/fixtures/farmvibes-ai/expected	reference.md	508	run_id	"run_id"	format=uuid	schema-rejected-name-example	repaired
 tests/fixtures/farmvibes-ai/expected	reference.md	583	run_id	"run_id"	format=uuid	schema-rejected-name-example	repaired
 tests/fixtures/farmvibes-ai/expected	reference.md	655	run_id	"run_id"	format=uuid	schema-rejected-name-example	repaired
