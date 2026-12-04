@@ -6,6 +6,9 @@ under `docs/departures/evidence/`, whose requests go over a socket to a local HT
 The two `bracket-query-parameter-call-keyword` runs were taken again on 2026-11-17
 (Python 3.14.7, HTTPX 0.28.1, Pydantic 2.13.5), when the script began checking each
 parameter-list name against the methods' signatures (`undeclared`).
+The crozier `non-string-client-header-example` run was taken again on 2026-12-03,
+when the boolean header began reaching the wire as `true` rather than `True`
+(the `boolean-header-wire-text` departure; the certified pair still sends `str(True)`).
 
 ## bracket-query-parameter-call-keyword: certified pair (fern-expected/src)
 
@@ -28,5 +31,5 @@ exit 0
 ## non-string-client-header-example: crozier
 
 $ python non-string-client-header-example.py sdk/src --expected valid
-{"constructions": {"AsyncFernApi shift_number": "1 has its declared type", "AsyncFernApi strict_mode": "True has its declared type", "AsyncFernApi tide_metres": "1.1 has its declared type", "BerthsClient.list_berths shift_number": "1 has its declared type", "BerthsClient.list_berths strict_mode": "True has its declared type", "BerthsClient.list_berths tide_metres": "1.1 has its declared type", "FernApi shift_number": "1 has its declared type", "FernApi strict_mode": "True has its declared type", "FernApi tide_metres": "1.1 has its declared type"}, "sent_headers": [{"X-Shift-Number": "1", "X-Strict-Mode": "True", "X-Tenant-Code": "YOUR_TENANT_CODE", "X-Tide-Metres": "1.1"}]}
+{"constructions": {"AsyncFernApi shift_number": "1 has its declared type", "AsyncFernApi strict_mode": "True has its declared type", "AsyncFernApi tide_metres": "1.1 has its declared type", "BerthsClient.list_berths shift_number": "1 has its declared type", "BerthsClient.list_berths strict_mode": "True has its declared type", "BerthsClient.list_berths tide_metres": "1.1 has its declared type", "FernApi shift_number": "1 has its declared type", "FernApi strict_mode": "True has its declared type", "FernApi tide_metres": "1.1 has its declared type"}, "sent_headers": [{"X-Shift-Number": "1", "X-Strict-Mode": "true", "X-Tenant-Code": "YOUR_TENANT_CODE", "X-Tide-Metres": "1.1"}]}
 exit 0

@@ -1,0 +1,96 @@
+Warnings for generators.yml:
+::warning::Warnings for generators.yml:
+	Using "api.path" is deprecated. Please use "api.specs[].openapi" or "api.specs[].asyncapi" instead.
+::warning::	Using "api.path" is deprecated. Please use "api.specs[].openapi" or "api.specs[].asyncapi" instead.
+[api]: Writing preview to <workspace>/preview
+[api]: python-sdk Started.
+[api]: python-sdk fernapi/fern-python-sdk Started.
+[api]: python-sdk runs.yml -> types -> ListEnvelopeObject
+                  runs.yml
+                  [error] ListEnvelopeObject is already declared in agents.yml
+                  [error] ListEnvelopeObject is already declared in tables.yml
+                  [error] ListEnvelopeObject is already declared in workspace.yml
+                  [error] ListEnvelopeObject is already declared in sequences.yml
+                  [error] ListEnvelopeObject is already declared in campaigns.yml
+                  [error] ListEnvelopeObject is already declared in scheduledAgents.yml
+                  [error] ListEnvelopeObject is already declared in projects.yml
+                  [error] ListEnvelopeObject is already declared in senders.yml
+                  [error] ListEnvelopeObject is already declared in __package__.yml
+                  [error] ListEnvelopeObject is already declared in agents.yml
+                  [error] ListEnvelopeObject is already declared in runs.yml
+                  [error] ListEnvelopeObject is already declared in workspace.yml
+                  [error] ListEnvelopeObject is already declared in sequences.yml
+                  [error] ListEnvelopeObject is already declared in campaigns.yml
+                  [error] ListEnvelopeObject is already declared in scheduledAgents.yml
+                  [error] ListEnvelopeObject is already declared in projects.yml
+                  [error] ListEnvelopeObject is already declared in senders.yml
+                  [error] ListEnvelopeObject is already declared in __package__.yml
+                  [error] ListEnvelopeObject is already declared in agents.yml
+                  [error] ListEnvelopeObject is already declared in runs.yml
+                  [error] ListEnvelopeObject is already declared in tables.yml
+                  [error] ListEnvelopeObject is already declared in sequences.yml
+                  [error] ListEnvelopeObject is already declared in campaigns.yml
+                  [error] ListEnvelopeObject is already declared in scheduledAgents.yml
+                  [error] ListEnvelopeObject is already declared in projects.yml
+                  [error] ListEnvelopeObject is already declared in senders.yml
+                  [error] ListEnvelopeObject is already declared in __package__.yml
+                  [error] ListEnvelopeObject is already declared in agents.yml
+                  [error] ListEnvelopeObject is already declared in runs.yml
+                  [error] ListEnvelopeObject is already declared in tables.yml
+                  [error] ListEnvelopeObject is already declared in workspace.yml
+                  [error] ListEnvelopeObject is already declared in campaigns.yml
+                  [error] ListEnvelopeObject is already declared in scheduledAgents.yml
+                  [error] ListEnvelopeObject is already declared in projects.yml
+                  [error] ListEnvelopeObject is already declared in senders.yml
+                  [error] ListEnvelopeObject is already declared in __package__.yml
+                  [error] ListEnvelopeObject is already declared in agents.yml
+                  [error] ListEnvelopeObject is already declared in runs.yml
+                  [error] ListEnvelopeObject is already declared in tables.yml
+                  [error] ListEnvelopeObject is already declared in workspace.yml
+                  [error] ListEnvelopeObject is already declared in sequences.yml
+                  [error] ListEnvelopeObject is already declared in scheduledAgents.yml
+                  [error] ListEnvelopeObject is already declared in projects.yml
+                  [error] ListEnvelopeObject is already declared in senders.yml
+                  [error] ListEnvelopeObject is already declared in __package__.yml
+                  [error] ListEnvelopeObject is already declared in agents.yml
+                  [error] ListEnvelopeObject is already declared in runs.yml
+                  [error] ListEnvelopeObject is already declared in tables.yml
+                  [error] ListEnvelopeObject is already declared in workspace.yml
+                  [error] ListEnvelopeObject is already declared in sequences.yml
+                  [error] ListEnvelopeObject is already declared in campaigns.yml
+                  [error] ListEnvelopeObject is already declared in projects.yml
+                  [error] ListEnvelopeObject is already declared in senders.yml
+                  [error] ListEnvelopeObject is already declared in __package__.yml
+                  [error] ListEnvelopeObject is already declared in agents.yml
+                  [error] ListEnvelopeObject is already declared in runs.yml
+                  [error] ListEnvelopeObject is already declared in tables.yml
+                  [error] ListEnvelopeObject is already declared in workspace.yml
+                  [error] ListEnvelopeObject is already declared in sequences.yml
+                  [error] ListEnvelopeObject is already declared in campaigns.yml
+                  [error] ListEnvelopeObject is already declared in scheduledAgents.yml
+                  [error] ListEnvelopeObject is already declared in senders.yml
+                  [error] ListEnvelopeObject is already declared in __package__.yml
+                  [error] ListEnvelopeObject is already declared in agents.yml
+                  [error] ListEnvelopeObject is already declared in runs.yml
+                  [error] ListEnvelopeObject is already declared in tables.yml
+                  [error] ListEnvelopeObject is already declared in workspace.yml
+                  [error] ListEnvelopeObject is already declared in sequences.yml
+                  [error] ListEnvelopeObject is already declared in campaigns.yml
+                  [error] ListEnvelopeObject is already declared in scheduledAgents.yml
+                  [error] ListEnvelopeObject is already declared in projects.yml
+                  [error] ListEnvelopeObject is already declared in __package__.yml
+                  [error] ListEnvelopeObject is already declared in agents.yml
+                  [error] ListEnvelopeObject is already declared in runs.yml
+                  [error] ListEnvelopeObject is already declared in tables.yml
+                  [error] ListEnvelopeObject is already declared in workspace.yml
+                  [error] ListEnvelopeObject is already declared in sequences.yml
+                  [error] ListEnvelopeObject is already declared in campaigns.yml
+                  [error] ListEnvelopeObject is already declared in scheduledAgents.yml
+                  [error] ListEnvelopeObject is already declared in projects.yml
+                  [error] ListEnvelopeObject is already declared in senders.yml
+                  
+::error title=[api]%3A python-sdk::runs.yml -> types -> ListEnvelopeObject%0Aruns.yml%0A[error] ListEnvelopeObject is already declared in agents.yml%0A[error] ListEnvelopeObject is already declared in tables.yml%0A[error] ListEnvelopeObject is already declared in workspace.yml%0A[error] ListEnvelopeObject is already declared in sequences.yml%0A[error] ListEnvelopeObject is already declared in campaigns.yml%0A[error] ListEnvelopeObject is already declared in scheduledAgents.yml%0A[error] ListEnvelopeObject is already declared in projects.yml%0A[error] ListEnvelopeObject is already declared in senders.yml%0A[error] ListEnvelopeObject is already declared in __package__.yml%0A[error] ListEnvelopeObject is already declared in agents.yml%0A[error] ListEnvelopeObject is already declared in runs.yml%0A[error] ListEnvelopeObject is already declared in workspace.yml%0A[error] ListEnvelopeObject is already declared in sequences.yml%0A[error] ListEnvelopeObject is already declared in campaigns.yml%0A[error] ListEnvelopeObject is already declared in scheduledAgents.yml%0A[error] ListEnvelopeObject is already declared in projects.yml%0A[error] ListEnvelopeObject is already declared in senders.yml%0A[error] ListEnvelopeObject is already declared in __package__.yml%0A[error] ListEnvelopeObject is already declared in agents.yml%0A[error] ListEnvelopeObject is already declared in runs.yml%0A[error] ListEnvelopeObject is already declared in tables.yml%0A[error] ListEnvelopeObject is already declared in sequences.yml%0A[error] ListEnvelopeObject is already declared in campaigns.yml%0A[error] ListEnvelopeObject is already declared in scheduledAgents.yml%0A[error] ListEnvelopeObject is already declared in projects.yml%0A[error] ListEnvelopeObject is already declared in senders.yml%0A[error] ListEnvelopeObject is already declared in __package__.yml%0A[error] ListEnvelopeObject is already declared in agents.yml%0A[error] ListEnvelopeObject is already declared in runs.yml%0A[error] ListEnvelopeObject is already declared in tables.yml%0A[error] ListEnvelopeObject is already declared in workspace.yml%0A[error] ListEnvelopeObject is already declared in campaigns.yml%0A[error] ListEnvelopeObject is already declared in scheduledAgents.yml%0A[error] ListEnvelopeObject is already declared in projects.yml%0A[error] ListEnvelopeObject is already declared in senders.yml%0A[error] ListEnvelopeObject is already declared in __package__.yml%0A[error] ListEnvelopeObject is already declared in agents.yml%0A[error] ListEnvelopeObject is already declared in runs.yml%0A[error] ListEnvelopeObject is already declared in tables.yml%0A[error] ListEnvelopeObject is already declared in workspace.yml%0A[error] ListEnvelopeObject is already declared in sequences.yml%0A[error] ListEnvelopeObject is already declared in scheduledAgents.yml%0A[error] ListEnvelopeObject is already declared in projects.yml%0A[error] ListEnvelopeObject is already declared in senders.yml%0A[error] ListEnvelopeObject is already declared in __package__.yml%0A[error] ListEnvelopeObject is already declared in agents.yml%0A[error] ListEnvelopeObject is already declared in runs.yml%0A[error] ListEnvelopeObject is already declared in tables.yml%0A[error] ListEnvelopeObject is already declared in workspace.yml%0A[error] ListEnvelopeObject is already declared in sequences.yml%0A[error] ListEnvelopeObject is already declared in campaigns.yml%0A[error] ListEnvelopeObject is already declared in projects.yml%0A[error] ListEnvelopeObject is already declared in senders.yml%0A[error] ListEnvelopeObject is already declared in __package__.yml%0A[error] ListEnvelopeObject is already declared in agents.yml%0A[error] ListEnvelopeObject is already declared in runs.yml%0A[error] ListEnvelopeObject is already declared in tables.yml%0A[error] ListEnvelopeObject is already declared in workspace.yml%0A[error] ListEnvelopeObject is already declared in sequences.yml%0A[error] ListEnvelopeObject is already declared in campaigns.yml%0A[error] ListEnvelopeObject is already declared in scheduledAgents.yml%0A[error] ListEnvelopeObject is already declared in senders.yml%0A[error] ListEnvelopeObject is already declared in __package__.yml%0A[error] ListEnvelopeObject is already declared in agents.yml%0A[error] ListEnvelopeObject is already declared in runs.yml%0A[error] ListEnvelopeObject is already declared in tables.yml%0A[error] ListEnvelopeObject is already declared in workspace.yml%0A[error] ListEnvelopeObject is already declared in sequences.yml%0A[error] ListEnvelopeObject is already declared in campaigns.yml%0A[error] ListEnvelopeObject is already declared in scheduledAgents.yml%0A[error] ListEnvelopeObject is already declared in projects.yml%0A[error] ListEnvelopeObject is already declared in __package__.yml%0A[error] ListEnvelopeObject is already declared in agents.yml%0A[error] ListEnvelopeObject is already declared in runs.yml%0A[error] ListEnvelopeObject is already declared in tables.yml%0A[error] ListEnvelopeObject is already declared in workspace.yml%0A[error] ListEnvelopeObject is already declared in sequences.yml%0A[error] ListEnvelopeObject is already declared in campaigns.yml%0A[error] ListEnvelopeObject is already declared in scheduledAgents.yml%0A[error] ListEnvelopeObject is already declared in projects.yml%0A[error] ListEnvelopeObject is already declared in senders.yml
+[api]: python-sdk Found 81 errors and 0 warnings in 4.441 seconds.
+::error title=[api]%3A python-sdk::Found 81 errors and 0 warnings in 4.441 seconds.
+[api]: python-sdk Failed.
+[api]: python-sdk fernapi/fern-python-sdk Failed.

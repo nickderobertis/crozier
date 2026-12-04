@@ -1330,6 +1330,8 @@ crozier-e2e::e2e webhook_marks_read_crozier_spelling_over_fern
 crozier-e2e::e2e webhook_payload_references_follow_a_declared_type_name
 crozier-e2e::e2e wiim_httpapi_matches_fern_output
 crozier-e2e::e2e wildcard_binary_requests_with_path_params_omit_json_content_type
+crozier-e2e::e2e wire_serialization::request_calls_carry_their_declared_serialization
+crozier-e2e::e2e wire_serialization::sdk_env_requests_reach_the_wire_as_their_schemas_declare
 crozier-e2e::e2e withsecure_gdpr_subject_rights_matches_fern_output
 crozier-e2e::e2e witness_supply_probes_match_fern_measurements
 crozier-e2e::e2e worked_date_time_examples_always_parse

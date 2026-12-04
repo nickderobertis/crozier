@@ -5,8 +5,7 @@ digest = "ed72207a15eb0421ad2fa7e5f85f800dd66e9a790c807c05b314bda6b6a7b472"
 [[covers]]
 key = "integer-example-beyond-double-precision"
 search = "docs/openapi-surface/witness-search-fixture-only-schemas-continuation/README.md#target-63-integer-example-beyond-double-precision"
-verdict = "search-incomplete"
-renewed = "docs/openapi-surface/witness-search-fixture-only-schemas-continuation/README.md"
+verdict = "exhausted"
 
 [[covers]]
 key = "format-int64"

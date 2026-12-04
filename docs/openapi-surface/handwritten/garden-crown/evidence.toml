@@ -5,5 +5,4 @@ digest = "64d9e90f299dfaa799663d0a33ac642f4600a2d8c7b04f3480fdfaa41ac443a3"
 [[covers]]
 key = "allof-child-of-cyclic-base-imports-base-deferred"
 search = "docs/openapi-surface/witness-search-fixture-only-schemas-continuation/README.md#target-6-allof-child-of-cyclic-base-imports-base-deferred"
-verdict = "search-incomplete"
-renewed = "docs/openapi-surface/witness-search-fixture-only-schemas-continuation/README.md"
+verdict = "exhausted"

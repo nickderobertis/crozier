@@ -21,8 +21,8 @@ use crate::error::{Error, Result};
 use crate::ir::{
     is_json_like_media_type, Auth, BodyExample, BodyField, BodySchemaShape, ClientPathParameter,
     Credential, DiscriminantDocumentation, Endpoint, EndpointPagination, ErrorClass, Field,
-    GlobalHeader, HeaderItem, HeaderType, Ir, ObjectType, PageAdvance, Prim, QueryParam,
-    RequestBody, StreamProtocol, TagTypeDecl, TypeDecl, TypeRef,
+    FormObject, GlobalHeader, HeaderItem, HeaderType, Ir, ObjectType, PageAdvance, Prim,
+    QueryParam, RequestBody, StreamProtocol, TagTypeDecl, TypeDecl, TypeRef,
 };
 use crate::naming;
 use crate::settings::{EnumType, ExtraFields, Layout};
@@ -4998,11 +4998,13 @@ fn client_wrapper_file(
         .map(|name| format!("        self._{name} = {name}\n"))
         .collect();
     let header_line = |h: &GlobalHeader| {
-        // A non-string header is written as its `str()`, as Fern's is.
-        let value = if h.py_type() == HeaderType::Str {
-            format!("self._{}", h.py_name)
-        } else {
-            format!("str(self._{})", h.py_name)
+        // A non-string header is written as its `str()`, as Fern's is, except
+        // that a boolean is lowered to the JSON text `true`/`false` its schema
+        // admits (the `boolean-header-wire-text` departure).
+        let value = match h.py_type() {
+            HeaderType::Str => format!("self._{}", h.py_name),
+            HeaderType::Bool => format!("str(self._{}).lower()", h.py_name),
+            _ => format!("str(self._{})", h.py_name),
         };
         if let Some(default) = h.default() {
             format!(
@@ -6993,6 +6995,20 @@ fn append_request_call_args(lines: &mut Vec<String>, ep: &Endpoint, imports: &mu
                     qp.wire_name, qp.py_name
                 ));
             }
+            // An object parameter in the `form` style replaces its own entry
+            // with its properties, or their joined text, where Fern's runtime
+            // writes it deepObject-style (`object-query-parameter-form-style`).
+            if let Some(form_object) = qp.form_object {
+                imports.add_core("query_encoder", "form_object_query");
+                let explode = match form_object {
+                    FormObject::Exploded => "",
+                    FormObject::Joined => ", explode=False",
+                };
+                lines.push(format!(
+                    "                **form_object_query(\"{}\", {}{explode}),",
+                    qp.wire_name, qp.py_name
+                ));
+            }
         }
         lines.push("            },".to_string());
     }
@@ -7002,6 +7018,11 @@ fn append_request_call_args(lines: &mut Vec<String>, ep: &Endpoint, imports: &mu
     // itself convert-wrapped when the field carries aliases).
     match &ep.request_body {
         None => {}
+        // A required `type: null` body admits only the JSON text `null`, which
+        // `json=None` would leave unsent (`required-null-json-body`).
+        Some(RequestBody::Single(_)) if ep.request_body_json_null => {
+            lines.push("            content=b\"null\",".to_string());
+        }
         Some(RequestBody::Single(s)) if s.convert => {
             imports.add_core("serialization", "convert_and_respect_annotation_metadata");
             let annotation_type = if s.required {
@@ -7133,7 +7154,11 @@ fn append_request_call_args(lines: &mut Vec<String>, ep: &Endpoint, imports: &mu
                 }
                 let repeated =
                     form.multipart && !f.is_file && !f.form_json && is_list_type(&f.type_ref);
-                let value = if f.form_json {
+                // A urlencoded field whose `encoding` declares a JSON content type
+                // goes into the form as JSON text, where Fern's passes the value
+                // to httpx as is (`form-json-encoded-field`).
+                let urlencoded_json = f.urlencoded_json && !form.multipart;
+                let value = if f.form_json || urlencoded_json {
                     let module = imports.json_module(json_shadowed);
                     imports.add_core("jsonable_encoder", "jsonable_encoder");
                     let encoded = format!("{module}.dumps(jsonable_encoder({}))", f.py_name);
@@ -7166,6 +7191,7 @@ fn append_request_call_args(lines: &mut Vec<String>, ep: &Endpoint, imports: &mu
                 let entry = if f.convert
                     && !f.is_file
                     && !f.form_json
+                    && !urlencoded_json
                     && !repeated
                     && !form.multipart
                 {
@@ -7511,6 +7537,21 @@ fn append_request_call_args(lines: &mut Vec<String>, ep: &Endpoint, imports: &mu
         }
         _ => None,
     };
+    // A required `type: null` JSON body is sent as `content=b"null"`, which httpx
+    // gives no media type, and a `multipart/related` body declares its own: each
+    // names its content type where Fern's names none
+    // (`required-null-json-body`, `multipart-related-content-type`).
+    let content_type = content_type.or_else(|| match &ep.request_body {
+        Some(RequestBody::Single(_)) if ep.request_body_json_null => {
+            Some("application/json".to_string())
+        }
+        Some(RequestBody::Form(form))
+            if form.multipart && ep.request_body_has_multipart_related =>
+        {
+            Some("multipart/related".to_string())
+        }
+        _ => None,
+    });
     if content_type.is_some()
         || !ep.header_params.is_empty()
         || !ep.constant_headers.is_empty()
@@ -7536,6 +7577,10 @@ fn append_request_call_args(lines: &mut Vec<String>, ep: &Endpoint, imports: &mu
         for header_param in &ep.header_params {
             let value = if header_param.enum_value {
                 format!("{}.value", header_param.py_name)
+            } else if matches!(header_param.type_ref, TypeRef::Primitive(Prim::Bool)) {
+                // `true`/`false`, not Python's `True`/`False` (the
+                // `boolean-header-wire-text` departure).
+                format!("str({}).lower()", header_param.py_name)
             } else {
                 format!("str({})", header_param.py_name)
             };
@@ -17015,6 +17060,7 @@ mod tests {
             is_file: false,
             form_json: false,
             form_content_type: None,
+            urlencoded_json: false,
             collision_prefix: None,
             inline_object: false,
             example: None,
@@ -17313,6 +17359,7 @@ mod tests {
             nullable: false,
             convert: false,
             comma_separated: false,
+            form_object: None,
             allow_multiple: false,
             one_or_many: false,
             example: None,
@@ -17402,6 +17449,7 @@ mod tests {
             request_body_required: false,
             raw_body_has_code_samples: false,
             request_body_has_multipart_related: false,
+            request_body_json_null: false,
             reference_body_type: None,
             request_body_doc: None,
             request_body_schema_doc: None,
@@ -17870,6 +17918,7 @@ mod tests {
                 is_file: false,
                 form_json: false,
                 form_content_type: None,
+                urlencoded_json: false,
                 collision_prefix: None,
                 inline_object: false,
                 example: None,
@@ -17896,6 +17945,7 @@ mod tests {
                 is_file: false,
                 form_json: false,
                 form_content_type: None,
+                urlencoded_json: false,
                 collision_prefix: None,
                 inline_object: false,
                 example: None,
@@ -17923,6 +17973,7 @@ mod tests {
                 is_file: false,
                 form_json: false,
                 form_content_type: None,
+                urlencoded_json: false,
                 collision_prefix: None,
                 inline_object: false,
                 example: None,
@@ -18004,6 +18055,7 @@ mod tests {
             is_file: false,
             form_json: false,
             form_content_type: None,
+            urlencoded_json: false,
             collision_prefix: None,
             inline_object: false,
             example: None,
@@ -18046,6 +18098,7 @@ mod tests {
                 is_file: false,
                 form_json: false,
                 form_content_type: None,
+                urlencoded_json: false,
                 collision_prefix: None,
                 inline_object: false,
                 example: None,
@@ -18071,6 +18124,7 @@ mod tests {
                 is_file: false,
                 form_json: false,
                 form_content_type: None,
+                urlencoded_json: false,
                 collision_prefix: None,
                 inline_object: false,
                 example: None,
@@ -18259,6 +18313,7 @@ mod tests {
             default: None,
             convert: false,
             comma_separated: true,
+            form_object: None,
             allow_multiple: true,
             one_or_many: false,
             example: None,
@@ -18307,6 +18362,7 @@ mod tests {
             default: None,
             convert: false,
             comma_separated: false,
+            form_object: None,
             allow_multiple: false,
             one_or_many: false,
             example: None,
@@ -19819,6 +19875,7 @@ mod tests {
                 default: None,
                 convert: false,
                 comma_separated: false,
+                form_object: None,
                 allow_multiple: false,
                 one_or_many: false,
                 example: None,
@@ -19836,6 +19893,7 @@ mod tests {
                 default: None,
                 convert: false,
                 comma_separated: false,
+                form_object: None,
                 allow_multiple: false,
                 one_or_many: false,
                 example: Some("3".to_string()),
@@ -19923,6 +19981,7 @@ mod tests {
                 is_file: false,
                 form_json: false,
                 form_content_type: None,
+                urlencoded_json: false,
                 collision_prefix: None,
                 inline_object: false,
                 example: Some("\"2024-01-15T09:30:00Z\"".to_string()),
@@ -19948,6 +20007,7 @@ mod tests {
                 is_file: false,
                 form_json: false,
                 form_content_type: None,
+                urlencoded_json: false,
                 collision_prefix: None,
                 inline_object: false,
                 example: Some(r#"{"source":"test"}"#.to_string()),
@@ -20013,6 +20073,7 @@ mod tests {
                 is_file: false,
                 form_json: false,
                 form_content_type: None,
+                urlencoded_json: false,
                 collision_prefix: None,
                 inline_object: false,
                 example: None,
@@ -20109,6 +20170,7 @@ mod tests {
                 is_file: false,
                 form_json: false,
                 form_content_type: None,
+                urlencoded_json: false,
                 collision_prefix: None,
                 inline_object: false,
                 example: Some("[null,null]".to_string()),
@@ -20134,6 +20196,7 @@ mod tests {
                 is_file: false,
                 form_json: false,
                 form_content_type: None,
+                urlencoded_json: false,
                 collision_prefix: None,
                 inline_object: false,
                 example: Some("0".to_string()),
@@ -20194,6 +20257,7 @@ mod tests {
                 is_file: true,
                 form_json: false,
                 form_content_type: Some("application/vnd.3gpp.5gnas".to_string()),
+                urlencoded_json: false,
                 collision_prefix: None,
                 inline_object: false,
                 example: None,
@@ -20238,6 +20302,7 @@ mod tests {
             default: None,
             convert: false,
             comma_separated: false,
+            form_object: None,
             allow_multiple: false,
             one_or_many: false,
             example: Some("\"active\"".to_string()),
@@ -20308,6 +20373,7 @@ mod tests {
                 default: None,
                 convert: false,
                 comma_separated: false,
+                form_object: None,
                 allow_multiple: false,
                 one_or_many: false,
                 example: Some("\"active\"".to_string()),
@@ -20325,6 +20391,7 @@ mod tests {
                 default: None,
                 convert: false,
                 comma_separated: false,
+                form_object: None,
                 allow_multiple: false,
                 one_or_many: false,
                 example: Some("\"name\"".to_string()),
@@ -20342,6 +20409,7 @@ mod tests {
                 default: None,
                 convert: false,
                 comma_separated: false,
+                form_object: None,
                 allow_multiple: false,
                 one_or_many: false,
                 example: Some("1".to_string()),
@@ -20395,6 +20463,7 @@ mod tests {
             default: None,
             convert: false,
             comma_separated: false,
+            form_object: None,
             allow_multiple: false,
             one_or_many: false,
             example: None,
@@ -20426,6 +20495,7 @@ mod tests {
                 is_file: false,
                 form_json: false,
                 form_content_type: None,
+                urlencoded_json: false,
                 collision_prefix: None,
                 inline_object: false,
                 example: Some("\"open\"".to_string()),

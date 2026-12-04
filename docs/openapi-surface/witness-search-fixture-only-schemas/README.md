@@ -177,6 +177,12 @@ Declarer counts are `(population, digest)` pairs in [`census.tsv`](census.tsv), 
 | `undiscriminated-ref-oneof-sibling-properties-dropped` | `search-incomplete` | 1 apis.guru, 11 github-code-search, 26 github-code-search (this search), 29 sourcegraph | manager's screening bound: 60 admissible declarers unscreened, each named in [`census.tsv`](census.tsv); handed-off differences: 1 [`const-tag-variants-undiscriminated`](#const-tag-variants-undiscriminated), 1 [`crozier-invalid-duplicate-parameter`](#crozier-invalid-duplicate-parameter); the certified pair refuses 2 |
 | `union-of-enum-ref-const-and-string-members` | `search-incomplete` | 0 | quota-bounded: 1400 code-search results past the pages read ([queries](code-search.tsv)) |
 
+This table is the search's historical reading. Since then,
+`undiscriminated-ref-oneof-sibling-properties-dropped` has been registered as
+corpus row 5515 (`registered-literals-openapitools-openapi-generator-98d94419`),
+with 0 entries outstanding. Its current verdict is
+[the continuation's target 123](../witness-search-fixture-only-schemas-continuation/README.md#target-123-undiscriminated-ref-oneof-sibling-properties-dropped).
+
 ## Arm verdicts
 
 `declarers probed` counts the base's instrumented run over the registered and APIs.guru declarers and this pass's over the admissible code-search and Sourcegraph ones; `executing declarers` are those whose run executes the arm, with their screen. An arm is detected by the instrumented run, not by a text query, so an arm's live-search population is its feature's code-search and Sourcegraph declarers; a declarer whose run completed without executing the arm is decided, and each admissible one whose run gave no reading is an outstanding candidate under the manager's screening bound, named in [`arm-unread.tsv`](arm-unread.tsv). A document the base's run gave no reading for whose own licence grants nothing is refused by the corpus rules instead.

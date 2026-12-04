@@ -1851,6 +1851,10 @@ pub struct Endpoint {
     pub raw_body_has_code_samples: bool,
     /// Whether the operation also offers a `multipart/related` request encoding.
     pub request_body_has_multipart_related: bool,
+    /// Whether the operation requires a JSON request body whose schema is
+    /// `type: null`, which only the JSON text `null` satisfies (the
+    /// `required-null-json-body` departure).
+    pub request_body_json_null: bool,
     /// The component type named by the request schema for reference docs. Fern
     /// documents that model as one `request` parameter when the type remains
     /// public, even though executable methods flatten object fields.
@@ -2092,6 +2096,17 @@ pub struct PathParam {
     pub constraints: Option<Box<crate::example_values::ValueConstraints>>,
 }
 
+/// How an object-valued query parameter in the `form` style goes onto the URL.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FormObject {
+    /// `explode: true`, the default: each property its own parameter
+    /// (`latitude=1.1&longitude=2.2`).
+    Exploded,
+    /// `explode: false`: one parameter holding each property's name and value,
+    /// joined by commas (`filter=name,ada,age,36`).
+    Joined,
+}
+
 /// A resolved query parameter, rendered as a keyword-only method argument and a
 /// `params={...}` entry.
 #[derive(Debug)]
@@ -2117,6 +2132,12 @@ pub struct QueryParam {
     pub convert: bool,
     /// Whether an array value is serialized as one comma-separated query value.
     pub comma_separated: bool,
+    /// The `form` style an object-valued parameter declares, or takes as a query
+    /// parameter's default: its properties go onto the URL as their own
+    /// parameters, or as one joined value where it declares `explode: false`
+    /// (the `object-query-parameter-form-style` departure). `None` for every
+    /// other parameter, which Fern's runtime encodes deepObject-style.
+    pub form_object: Option<FormObject>,
     /// Whether Fern accepts a scalar item as shorthand for an array parameter.
     /// Direct array schemas do; a nullable array does not, in either spelling —
     /// a 3.1 union with a `null` member, or a 3.0 `nullable: true`.
@@ -2369,6 +2390,10 @@ pub struct BodyField {
     pub form_json: bool,
     /// Explicit MIME type for a multipart part.
     pub form_content_type: Option<String>,
+    /// Whether an `application/x-www-form-urlencoded` field's `encoding`
+    /// declares a JSON `contentType`, so its value goes into the form as JSON
+    /// text (the `form-json-encoded-field` departure).
+    pub urlencoded_json: bool,
     /// Prefix Fern applies when this field's argument name collides with another
     /// method parameter (e.g. query `tags` plus DAG body `tags` -> `dag_tags`).
     pub collision_prefix: Option<String>,
@@ -4722,6 +4747,20 @@ fn build_endpoint(
                     schema.ty.as_ref().and_then(|ty| ty.primary()) == Some("array")
                         && !schema.explicitly_nullable()
                 });
+            let form_object = (p.style.as_deref().is_none_or(|style| style == "form")
+                && schema.is_some_and(|declared| {
+                    let schema = declared
+                        .reference
+                        .as_deref()
+                        .and_then(|reference| resolve_ref(doc, reference))
+                        .unwrap_or(declared);
+                    schema.ty.as_ref().and_then(TypeField::primary) == Some("object")
+                }))
+            .then_some(if p.explode == Some(false) {
+                FormObject::Joined
+            } else {
+                FormObject::Exploded
+            });
             let allow_multiple = schema.is_some_and(|schema| {
                 let schema = schema
                     .reference
@@ -4775,6 +4814,7 @@ fn build_endpoint(
                 default: p.sdk_default().and_then(example_literal),
                 convert,
                 comma_separated,
+                form_object,
                 allow_multiple,
                 one_or_many,
                 example,
@@ -5727,6 +5767,19 @@ fn build_endpoint(
             .request_body
             .as_ref()
             .is_some_and(|body| body.content.contains_key("multipart/related")),
+        request_body_json_null: op.request_body.as_ref().is_some_and(|body| {
+            body.required == Some(true)
+                && selected_json_request_media(body).is_some_and(|(_, media)| {
+                    media.schema.as_ref().is_some_and(|schema| {
+                        let schema = schema
+                            .reference
+                            .as_deref()
+                            .and_then(|reference| resolve_ref(doc, reference))
+                            .unwrap_or(schema);
+                        matches!(&schema.ty, Some(TypeField::Single(ty)) if ty == "null")
+                    })
+                })
+        }),
         // A body offering any binary media type is sent as bytes, and its
         // reference documents the bytes it takes rather than a JSON
         // alternative's model (measured in
@@ -10037,6 +10090,7 @@ fn hoist_inline_object(
             is_file: false,
             form_json: false,
             form_content_type: None,
+            urlencoded_json: false,
             collision_prefix: Some(naming::field_name(ctx)),
             inline_object: true,
             reference_order,
@@ -12679,6 +12733,12 @@ fn hoist_form_object(
                     .filter(|_| multipart)
                     .and_then(|part| part.content_type.as_deref())
                     .map(|content_type| file_part_content_type(content_type, is_file)),
+                urlencoded_json: !multipart
+                    && !is_file
+                    && encoding
+                        .get(prop)
+                        .and_then(|part| part.content_type.as_deref())
+                        .is_some_and(is_json_like_media_type),
                 collision_prefix: None,
                 inline_object: false,
                 // A field's worked value is its own example, else an annotated
@@ -13213,6 +13273,7 @@ fn append_request_fields(
             is_file: false,
             form_json: false,
             form_content_type: None,
+            urlencoded_json: false,
             collision_prefix: Some(naming::field_name(request_class)),
             inline_object: false,
             example: match (&f.example_source, component_examples) {

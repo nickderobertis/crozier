@@ -6,6 +6,12 @@ Commit messages; do not edit released sections by hand.
 
 ## [Unreleased]
 
+## [0.0.181](https://github.com/nickderobertis/crozier/compare/v0.0.180...v0.0.181) - 2026-12-03
+
+### Fixed
+
+- *(parity)* parse nested aliased unions on Pydantic 1.x and send schema-valid wire values from the SDK runtime ([#1038](https://github.com/nickderobertis/crozier/pull/1038))
+
 ## [0.0.180](https://github.com/nickderobertis/crozier/compare/v0.0.179...v0.0.180) - 2026-12-01
 
 ### Fixed

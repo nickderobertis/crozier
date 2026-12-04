@@ -213,37 +213,37 @@ separate from candidates awaiting their first certified screen.
 
 | key | kind | arm | verdict | result | outstanding entries |
 |---|---|---|---|---|---:|
-| `additional-properties-schema` | arm | `src/ir.rs::InlineHoister::hoist_union_variant[if let Some\(members\) = union_value \{]` | `search-incomplete` | `none-registrable` | 1301 |
+| `additional-properties-schema` | arm | `src/ir.rs::InlineHoister::hoist_union_variant[if let Some\(members\) = union_value \{]` | `search-incomplete` | `none-registrable` | 381 |
 
 ### Target 2: allof
 
 | key | kind | arm | verdict | result | outstanding entries |
 |---|---|---|---|---|---:|
-| `allof` | arm | `src/ir.rs::Builder::add_object[if let Some\(branches\) = &parent\.one_of \{]` | `search-incomplete` | `none-registrable` | 1144 |
+| `allof` | arm | `src/ir.rs::Builder::add_object[if let Some\(branches\) = &parent\.one_of \{]` | `search-incomplete` | `none-registrable` | 325 |
 
 ### Target 3: allof
 
 | key | kind | arm | verdict | result | outstanding entries |
 |---|---|---|---|---|---:|
-| `allof` | arm | `src/ir.rs::Builder::field_type_ref[if let Some\(declaration\) = scalar_narrowed_enum_type\(]` | `search-incomplete` | `none-registrable` | 1144 |
+| `allof` | arm | `src/ir.rs::Builder::field_type_ref[if let Some\(declaration\) = scalar_narrowed_enum_type\(]` | `search-incomplete` | `none-registrable` | 325 |
 
 ### Target 4: allof
 
 | key | kind | arm | verdict | result | outstanding entries |
 |---|---|---|---|---|---:|
-| `allof` | arm | `src/ir.rs::InlineHoister::prop_type_ref[=^ {12}return TypeRef::Named\(ref_to_class\(reference\)\);]` | `search-incomplete` | `none-registrable` | 1165 |
+| `allof` | arm | `src/ir.rs::InlineHoister::prop_type_ref[=^ {12}return TypeRef::Named\(ref_to_class\(reference\)\);]` | `search-incomplete` | `none-registrable` | 346 |
 
 ### Target 5: allof-base-in-cycle-imported-after-class
 
 | key | kind | arm | verdict | result | outstanding entries |
 |---|---|---|---|---|---:|
-| `allof-base-in-cycle-imported-after-class` | feature | `-` | `search-incomplete` | `none-registrable` | 5 |
+| `allof-base-in-cycle-imported-after-class` | feature | `-` | `exhausted` | `none-registrable` | 0 |
 
 ### Target 6: allof-child-of-cyclic-base-imports-base-deferred
 
 | key | kind | arm | verdict | result | outstanding entries |
 |---|---|---|---|---|---:|
-| `allof-child-of-cyclic-base-imports-base-deferred` | feature | `-` | `search-incomplete` | `none-registrable` | 4 |
+| `allof-child-of-cyclic-base-imports-base-deferred` | feature | `-` | `exhausted` | `none-registrable` | 0 |
 
 ### Target 7: allof-enum-ref-narrowed-by-scalar-member
 
@@ -255,7 +255,7 @@ separate from candidates awaiting their first certified screen.
 
 | key | kind | arm | verdict | result | outstanding entries |
 |---|---|---|---|---|---:|
-| `allof-extends-oneof-object-refused` | feature | `-` | `search-incomplete` | `none-registrable` | 2 |
+| `allof-extends-oneof-object-refused` | feature | `-` | `search-incomplete` | `none-registrable` | 1 |
 
 ### Target 9: allof-overlapping-ref-parents-flattened
 
@@ -267,7 +267,7 @@ separate from candidates awaiting their first certified screen.
 
 | key | kind | arm | verdict | result | outstanding entries |
 |---|---|---|---|---|---:|
-| `allof-union-branch-not-schema-overrides-property` | feature | `-` | `search-incomplete` | `none-registrable` | 1 |
+| `allof-union-branch-not-schema-overrides-property` | feature | `-` | `exhausted` | `none-registrable` | 0 |
 
 ### Target 11: annotated-ref-shape
 
@@ -329,6 +329,13 @@ separate from candidates awaiting their first certified screen.
 |---|---|---|---|---|---:|
 | `anyof-array-variant-inline-enum-item` | arm | `src/ir.rs::InlineHoister::hoist_union_variant[if let Some\(list\) = self\.hoist_array_item_enum\(&variant_name, variant\) \{]` | `search-incomplete` | `none-registrable` | 1 |
 
+The certified-pair pass of 2026-12-01 records this target among the four whose
+search cannot settle inside the default bounded pool, and searched no further: its
+one outstanding candidate (`amandoka14-alt/daily_stock_analysis`
+`docs/architecture/api_spec.json`,
+`d2fe1b7fcee2fe6afecff886f1ae5ee8e6dd3d251de0ab1e02835f11c627d936`) has no bytes in
+the pool, so the bound is the unretained document.
+
 ### Target 21: anyof-array-variant-oneof-nullable-item
 
 | key | kind | arm | verdict | result | outstanding entries |
@@ -345,13 +352,13 @@ separate from candidates awaiting their first certified screen.
 
 | key | kind | arm | verdict | result | outstanding entries |
 |---|---|---|---|---|---:|
-| `anyof-map-variant-anyof-value` | arm | `src/ir.rs::InlineHoister::hoist_union_variant[if let Some\(members\) = union_value \{]` | `search-incomplete` | `none-registrable` | 9 |
+| `anyof-map-variant-anyof-value` | arm | `src/ir.rs::InlineHoister::hoist_union_variant[if let Some\(members\) = union_value \{]` | `search-incomplete` | `none-registrable` | 7 |
 
 ### Target 24: anyof-map-variant-oneof-value
 
 | key | kind | arm | verdict | result | outstanding entries |
 |---|---|---|---|---|---:|
-| `anyof-map-variant-oneof-value` | arm | `src/ir.rs::InlineHoister::hoist_union_variant[if let Some\(members\) = union_value \{]` | `search-incomplete` | `none-registrable` | 2 |
+| `anyof-map-variant-oneof-value` | arm | `src/ir.rs::InlineHoister::hoist_union_variant[if let Some\(members\) = union_value \{]` | `exhausted` | `none-registrable` | 0 |
 
 ### Target 25: anyof-oneof-variant
 
@@ -447,7 +454,7 @@ separate from candidates awaiting their first certified screen.
 
 | key | kind | arm | verdict | result | outstanding entries |
 |---|---|---|---|---|---:|
-| `discriminator-mapping` | arm | `src/ir.rs::Builder::discriminated_union[if let Some\(merged\) = merged_mapping_union\(target\x2c &property_name\x2c self\.schemas\) \{]` | `search-incomplete` | `none-registrable` | 179 |
+| `discriminator-mapping` | arm | `src/ir.rs::Builder::discriminated_union[if let Some\(merged\) = merged_mapping_union\(target\x2c &property_name\x2c self\.schemas\) \{]` | `search-incomplete` | `none-registrable` | 31 |
 
 ### Target 41: discriminator-mapping
 
@@ -459,13 +466,13 @@ separate from candidates awaiting their first certified screen.
 
 | key | kind | arm | verdict | result | outstanding entries |
 |---|---|---|---|---|---:|
-| `enum` | arm | `src/ir.rs::EnumType::example_member[if let Some\(index\) = self\.members\.example \{]` | `search-incomplete` | `none-registrable` | 1848 |
+| `enum` | arm | `src/ir.rs::EnumType::example_member[if let Some\(index\) = self\.members\.example \{]` | `search-incomplete` | `none-registrable` | 607 |
 
 ### Target 43: enum-value-description-extension-dropped
 
 | key | kind | arm | verdict | result | outstanding entries |
 |---|---|---|---|---|---:|
-| `enum-value-description-extension-dropped` | feature | `-` | `search-incomplete` | `none-registrable` | 2 |
+| `enum-value-description-extension-dropped` | feature | `-` | `search-incomplete` | `none-registrable` | 1 |
 
 ### Target 44: format-binary
 
@@ -507,7 +514,7 @@ separate from candidates awaiting their first certified screen.
 
 | key | kind | arm | verdict | result | outstanding entries |
 |---|---|---|---|---|---:|
-| `format-int64` | arm | `src/ir.rs::bounded_example_literal[=^ {16}exact$]` | `search-incomplete` | `none-registrable` | 624 |
+| `format-int64` | arm | `src/ir.rs::bounded_example_literal[=^ {16}exact$]` | `search-incomplete` | `none-registrable` | 182 |
 
 ### Target 51: format-ipv4
 
@@ -585,13 +592,13 @@ separate from candidates awaiting their first certified screen.
 
 | key | kind | arm | verdict | result | outstanding entries |
 |---|---|---|---|---|---:|
-| `integer-example-beyond-double-precision` | feature | `-` | `search-incomplete` | `none-registrable` | 23 |
+| `integer-example-beyond-double-precision` | feature | `-` | `exhausted` | `none-registrable` | 0 |
 
 ### Target 64: literal-enum-value-quote-escaping
 
 | key | kind | arm | verdict | result | outstanding entries |
 |---|---|---|---|---|---:|
-| `literal-enum-value-quote-escaping` | feature | `-` | `search-incomplete` | `none-registrable` | 48 |
+| `literal-enum-value-quote-escaping` | feature | `-` | `search-incomplete` | `none-registrable` | 24 |
 
 Corpus row 5300, `eqivo-apostrophe-enums`, byte-matches but is apostrophe-only, so it
 is no witness here. Still required: a registered real specification with a double-quote,
@@ -631,19 +638,19 @@ backslash or non-ASCII enum value; the 48 entries in [`census.tsv`](census.tsv) 
 
 | key | kind | arm | verdict | result | outstanding entries |
 |---|---|---|---|---|---:|
-| `oneof` | arm | `src/ir.rs::build_endpoint[Some\(if dropped_null \{]` | `search-incomplete` | `none-registrable` | 803 |
+| `oneof` | arm | `src/ir.rs::build_endpoint[Some\(if dropped_null \{]` | `search-incomplete` | `none-registrable` | 307 |
 
 ### Target 71: oneof
 
 | key | kind | arm | verdict | result | outstanding entries |
 |---|---|---|---|---|---:|
-| `oneof` | arm | `src/ir.rs::hoist_error_body_types[if schema\.discriminator\.is_some\(\)]` | `search-incomplete` | `none-registrable` | 803 |
+| `oneof` | arm | `src/ir.rs::hoist_error_body_types[if schema\.discriminator\.is_some\(\)]` | `search-incomplete` | `none-registrable` | 307 |
 
 ### Target 72: oneof-anyof-variant
 
 | key | kind | arm | verdict | result | outstanding entries |
 |---|---|---|---|---|---:|
-| `oneof-anyof-variant` | arm | `src/ir.rs::Builder::field_type_ref[=(?<=\.map\(\x7cvalues\x7c )\(items\x2c values\)]` | `search-incomplete` | `none-registrable` | 18 |
+| `oneof-anyof-variant` | arm | `src/ir.rs::Builder::field_type_ref[=(?<=\.map\(\x7cvalues\x7c )\(items\x2c values\)]` | `search-incomplete` | `none-registrable` | 14 |
 
 ### Target 73: oneof-anyof-variant
 
@@ -655,7 +662,7 @@ backslash or non-ASCII enum value; the 48 entries in [`census.tsv`](census.tsv) 
 
 | key | kind | arm | verdict | result | outstanding entries |
 |---|---|---|---|---|---:|
-| `oneof-anyof-variant` | arm | `src/ir.rs::InlineHoister::prop_type_ref[=return self.prop_type_ref\(parent\x2c prop\x2c &union\);]` | `search-incomplete` | `none-registrable` | 18 |
+| `oneof-anyof-variant` | arm | `src/ir.rs::InlineHoister::prop_type_ref[=return self.prop_type_ref\(parent\x2c prop\x2c &union\);]` | `search-incomplete` | `none-registrable` | 14 |
 
 ### Target 75: oneof-array-variant-annotated-ref-item
 
@@ -709,13 +716,13 @@ backslash or non-ASCII enum value; the 48 entries in [`census.tsv`](census.tsv) 
 
 | key | kind | arm | verdict | result | outstanding entries |
 |---|---|---|---|---|---:|
-| `oneof-discriminated-union` | arm | `src/ir.rs::Builder::discriminated_union[if !schema\.properties\.is_empty\(\)]` | `search-incomplete` | `none-registrable` | 275 |
+| `oneof-discriminated-union` | arm | `src/ir.rs::Builder::discriminated_union[if !schema\.properties\.is_empty\(\)]` | `search-incomplete` | `none-registrable` | 65 |
 
 ### Target 84: oneof-discriminated-union
 
 | key | kind | arm | verdict | result | outstanding entries |
 |---|---|---|---|---|---:|
-| `oneof-discriminated-union` | arm | `src/ir.rs::Builder::nested_array_element[^\s*\) \{$]` | `search-incomplete` | `none-registrable` | 266 |
+| `oneof-discriminated-union` | arm | `src/ir.rs::Builder::nested_array_element[^\s*\) \{$]` | `search-incomplete` | `none-registrable` | 56 |
 
 ### Target 85: oneof-map-variant-anyof-value
 
@@ -727,7 +734,7 @@ backslash or non-ASCII enum value; the 48 entries in [`census.tsv`](census.tsv) 
 
 | key | kind | arm | verdict | result | outstanding entries |
 |---|---|---|---|---|---:|
-| `oneof-map-variant-oneof-value` | arm | `src/ir.rs::InlineHoister::hoist_union_variant[if let Some\(members\) = union_value \{]` | `search-incomplete` | `none-registrable` | 1 |
+| `oneof-map-variant-oneof-value` | arm | `src/ir.rs::InlineHoister::hoist_union_variant[if let Some\(members\) = union_value \{]` | `exhausted` | `none-registrable` | 0 |
 
 ### Target 87: property-anyof-sole-string-enum-member
 
@@ -745,13 +752,13 @@ backslash or non-ASCII enum value; the 48 entries in [`census.tsv`](census.tsv) 
 
 | key | kind | arm | verdict | result | outstanding entries |
 |---|---|---|---|---|---:|
-| `property-oneof-residual` | arm | `src/ir.rs::untagged_inline_discriminator[if untagged \{]` | `search-incomplete` | `none-registrable` | 358 |
+| `property-oneof-residual` | arm | `src/ir.rs::untagged_inline_discriminator[if untagged \{]` | `search-incomplete` | `none-registrable` | 97 |
 
 ### Target 90: property-oneof-sole-string-enum-member
 
 | key | kind | arm | verdict | result | outstanding entries |
 |---|---|---|---|---|---:|
-| `property-oneof-sole-string-enum-member` | feature | `-` | `search-incomplete` | `none-registrable` | 2 |
+| `property-oneof-sole-string-enum-member` | feature | `-` | `search-incomplete` | `none-registrable` | 0 |
 
 ### Target 91: property-ref-to-nullable-component-annotation
 
@@ -799,7 +806,7 @@ backslash or non-ASCII enum value; the 48 entries in [`census.tsv`](census.tsv) 
 
 | key | kind | arm | verdict | result | outstanding entries |
 |---|---|---|---|---|---:|
-| `ref-into-component-response-schema-named-by-last-segment` | feature | `-` | `search-incomplete` | `none-registrable` | 7 |
+| `ref-into-component-response-schema-named-by-last-segment` | feature | `-` | `search-incomplete` | `none-registrable` | 0 |
 
 ### Target 99: ref-pointer-composition-index
 
@@ -853,19 +860,19 @@ backslash or non-ASCII enum value; the 48 entries in [`census.tsv`](census.tsv) 
 
 | key | kind | arm | verdict | result | outstanding entries |
 |---|---|---|---|---|---:|
-| `ref-pointer-undeclared-component-head` | arm | `src/ir.rs::Builder::discriminated_union[if all_dangling \{]` | `search-incomplete` | `none-registrable` | 24 |
+| `ref-pointer-undeclared-component-head` | arm | `src/ir.rs::Builder::discriminated_union[if all_dangling \{]` | `search-incomplete` | `none-registrable` | 17 |
 
 ### Target 108: ref-pointer-undeclared-component-head
 
 | key | kind | arm | verdict | result | outstanding entries |
 |---|---|---|---|---|---:|
-| `ref-pointer-undeclared-component-head` | arm | `src/ir.rs::resolve_schema_pointer[=(?<=schemas\.get\(parts\.next\(\)\?\))\?;$]` | `search-incomplete` | `none-registrable` | 24 |
+| `ref-pointer-undeclared-component-head` | arm | `src/ir.rs::resolve_schema_pointer[=(?<=schemas\.get\(parts\.next\(\)\?\))\?;$]` | `search-incomplete` | `none-registrable` | 17 |
 
 ### Target 109: ref-with-nullable-sibling-made-optional
 
 | key | kind | arm | verdict | result | outstanding entries |
 |---|---|---|---|---|---:|
-| `ref-with-nullable-sibling-made-optional` | feature | `-` | `search-incomplete` | `none-registrable` | 23 |
+| `ref-with-nullable-sibling-made-optional` | feature | `-` | `search-incomplete` | `none-registrable` | 1 |
 
 ### Target 110: reference-literal-single-quote-escaped
 
@@ -877,31 +884,31 @@ backslash or non-ASCII enum value; the 48 entries in [`census.tsv`](census.tsv) 
 
 | key | kind | arm | verdict | result | outstanding entries |
 |---|---|---|---|---|---:|
-| `remote-document-local-pointer-resolved-against-root` | feature | `-` | `search-incomplete` | `none-registrable` | 379 |
+| `remote-document-local-pointer-resolved-against-root` | feature | `-` | `search-incomplete` | `none-registrable` | 316 |
 
 ### Target 112: remote-ref-at-use-site-inlined
 
 | key | kind | arm | verdict | result | outstanding entries |
 |---|---|---|---|---|---:|
-| `remote-ref-at-use-site-inlined` | feature | `-` | `search-incomplete` | `none-registrable` | 379 |
+| `remote-ref-at-use-site-inlined` | feature | `-` | `search-incomplete` | `none-registrable` | 316 |
 
 ### Target 113: schema-example-array-null-element
 
 | key | kind | arm | verdict | result | outstanding entries |
 |---|---|---|---|---|---:|
-| `schema-example-array-null-element` | feature | `-` | `search-incomplete` | `none-registrable` | 30 |
+| `schema-example-array-null-element` | feature | `-` | `search-incomplete` | `none-registrable` | 13 |
 
 ### Target 114: schema-example-null
 
 | key | kind | arm | verdict | result | outstanding entries |
 |---|---|---|---|---|---:|
-| `schema-example-null` | feature | `-` | `search-incomplete` | `none-registrable` | 12 |
+| `schema-example-null` | feature | `-` | `search-incomplete` | `none-registrable` | 1 |
 
 ### Target 115: schema-example-outside-enum
 
 | key | kind | arm | verdict | result | outstanding entries |
 |---|---|---|---|---|---:|
-| `schema-example-outside-enum` | arm | `src/emit.rs::ExampleCtx::example_matches_type_through[=Some\(TypeDecl::Enum\(decl\)\) => value]` | `search-incomplete` | `none-registrable` | 46 |
+| `schema-example-outside-enum` | arm | `src/emit.rs::ExampleCtx::example_matches_type_through[=Some\(TypeDecl::Enum\(decl\)\) => value]` | `search-incomplete` | `none-registrable` | 13 |
 
 ### Target 116: schema-example-temporal-duplicate-element
 
@@ -919,7 +926,7 @@ backslash or non-ASCII enum value; the 48 entries in [`census.tsv`](census.tsv) 
 
 | key | kind | arm | verdict | result | outstanding entries |
 |---|---|---|---|---|---:|
-| `schema-sdk-group-name` | feature | `-` | `search-incomplete` | `none-registrable` | 2 |
+| `schema-sdk-group-name` | feature | `-` | `search-incomplete` | `none-registrable` | 1 |
 
 ### Target 119: schema-type-name-component
 
@@ -943,7 +950,7 @@ backslash or non-ASCII enum value; the 48 entries in [`census.tsv`](census.tsv) 
 
 | key | kind | arm | verdict | result | outstanding entries |
 |---|---|---|---|---|---:|
-| `type-single` | arm | `src/ir.rs::base_type_ref[if let Some\(value\) = schema\.bool_literal\(\) \{]` | `search-incomplete` | `none-registrable` | 2095 |
+| `type-single` | arm | `src/ir.rs::base_type_ref[if let Some\(value\) = schema\.bool_literal\(\) \{]` | `search-incomplete` | `none-registrable` | 762 |
 
 ### Target 123: undiscriminated-ref-oneof-sibling-properties-dropped
 
@@ -956,6 +963,112 @@ backslash or non-ASCII enum value; the 48 entries in [`census.tsv`](census.tsv) 
 | key | kind | arm | verdict | result | outstanding entries |
 |---|---|---|---|---|---:|
 | `union-of-enum-ref-const-and-string-members` | feature | `-` | `exhausted` | `none-registrable` | 0 |
+
+## Certified-pair pass (2026-12-01)
+
+This pass settles, at crozier main `99b13e932e` and the certified pair Fern CLI
+5.216.0 / fern-python-sdk 5.42.0, what the byte-match gap ledger assigned to this
+search inside the default bounded pool: the 107 rescreen documents whose recorded
+stop was a refusal class #985 or #991 retired, the in-pool features and the two
+`hoist_union_variant` arms of `anyof-map-variant-oneof-value` and
+`oneof-map-variant-oneof-value`, and the 25 targets of the 20 keys that can still
+find a witness but cannot exhaust in the pool. Every candidate is the exact bytes
+held in `${XDG_CACHE_HOME:-$HOME/.cache}/crozier/witness-populations/<sha256>`; no
+candidate is admitted on an aggregation's grant alone (manager rulings a4 and a5),
+and no search went past the pool. Each settled census row now leads with its outcome
+and the marker `witness-search pass 2026-12-01`, and keeps its earlier screening
+after `earlier:`.
+
+How each row was decided, in order:
+
+1. A document naming a relative `$ref` sibling the pool does not hold (read as
+   `tools/fern-goldens/fern-references.py` reads it) and with no whole pair tree is
+   `unsettled`: no run at either side reads it whole. Its bound is that unretained
+   sibling.
+2. The two remote-document features take `corpus-refused-mutable-remote-ref` where
+   an absolute `$ref` names a mutable revision; any other candidate of theirs is a
+   relative remote document, outstanding at the bound above.
+3. crozier main's release build refusing the document is a
+   `document-boundary-refusal`, naming the class.
+4. An arm target needs crozier main's instrumented run to reach the arm's site;
+   one that does not is `rejected-trigger`.
+5. Otherwise the document went to Fern at the certified pair through
+   `fern-references.py`'s `run_fern` under the host generation lock, one run at a
+   time, bounded at 900 s. A tree is kept in the certified-tree store
+   (`${XDG_CACHE_HOME:-$HOME/.cache}/crozier/certified-trees/fern-5.216.0_python-5.42.0/<sha256>/`)
+   and the row reads `certified-screen-pending`: its comparison against the combined
+   generator is the closeout node's. A refusal reads `certified-pair-refusal`, with
+   Fern's log in `screens/<sha256>/fern.log`. [`screens.tsv`](screens.tsv) gains a row
+   for each document taken to the pair.
+
+The arm targets' bound is ruling a4's: the 3 smallest held admissible executors per
+target, smallest first. It was run by group testing, which the manager accepted
+(ruling a5). Each of the 1,660 held admissible candidates of the 25 targets ran once
+through the release build, and every one that generated with an arm target listing
+it ran once through the instrumented build, keeping its profile. Coverage counts
+add across merged profiles, so each 48-document chunk, smallest first, was exported
+once: a chunk whose merged profile leaves a site unreached holds no executor of it,
+and a reached chunk would be bisected down to its documents. All 21 arm sites stayed
+unreached over every profiled candidate (7 exports), so no arm target found an
+executor inside the pool. The four feature targets took their 3 smallest generating
+candidates.
+
+Rows settled: 7,836 `document-boundary-refusal`, 1,176 `rejected-trigger`, 25
+`certified-pair-refusal`, 56 `corpus-refused-mutable-remote-ref`, 30
+`certified-screen-pending` and 1,915 `unsettled` (11,038 in all). All 107 rescreen
+documents now carry one of these outcomes on every row. Of the 107, crozier main
+still refuses 86 with their recorded class and 3 with another class
+(`document-boundary-refusal`), and generates 18. None of the 18 reaches an arm site
+its rows name, so every arm row of theirs reads `rejected-trigger`; Fern at the pair
+refuses 8 of them and keeps a tree for the other 10. `c2e0800c8a18` is also
+`certified-screen-pending` for `property-oneof-sole-string-enum-member`, and
+`35875428c4f4`'s remote-document rows read `corpus-refused-mutable-remote-ref`.
+
+| key | kind | verdict | outstanding entries | certified-screen-pending candidates |
+|---|---|---|---:|---|
+| `additional-properties-schema` (`src/ir.rs::InlineHoister::hoist_union_variant`) | arm | `search-incomplete` | 381 | - |
+| `allof` (`src/ir.rs::Builder::add_object`) | arm | `search-incomplete` | 325 | - |
+| `allof` (`src/ir.rs::Builder::field_type_ref`) | arm | `search-incomplete` | 325 | - |
+| `allof` (`src/ir.rs::InlineHoister::prop_type_ref`) | arm | `search-incomplete` | 346 | - |
+| `allof-base-in-cycle-imported-after-class` | feature | `exhausted` | 0 | - |
+| `allof-child-of-cyclic-base-imports-base-deferred` | feature | `exhausted` | 0 | - |
+| `allof-extends-oneof-object-refused` | feature | `search-incomplete` | 1 | - |
+| `allof-union-branch-not-schema-overrides-property` | feature | `exhausted` | 0 | - |
+| `anyof-map-variant-anyof-value` (`src/ir.rs::InlineHoister::hoist_union_variant`) | arm | `search-incomplete` | 7 | - |
+| `anyof-map-variant-oneof-value` (`src/ir.rs::InlineHoister::hoist_union_variant`) | arm | `exhausted` | 0 | - |
+| `discriminator-mapping` (`src/ir.rs::Builder::discriminated_union`) | arm | `search-incomplete` | 31 | - |
+| `enum` (`src/ir.rs::EnumType::example_member`) | arm | `search-incomplete` | 607 | - |
+| `enum-value-description-extension-dropped` | feature | `search-incomplete` | 1 | `6e65bf743faf` |
+| `format-int64` (`src/ir.rs::bounded_example_literal`) | arm | `search-incomplete` | 182 | - |
+| `integer-example-beyond-double-precision` | feature | `exhausted` | 0 | - |
+| `literal-enum-value-quote-escaping` | feature | `search-incomplete` | 24 | `01ffc16f4ce5`, `0a1a19774d37`, `3a77d217bb1a`, `e2fdd64d6a56`, `e69dca9a046e` |
+| `oneof` (`src/ir.rs::build_endpoint`) | arm | `search-incomplete` | 307 | - |
+| `oneof` (`src/ir.rs::hoist_error_body_types`) | arm | `search-incomplete` | 307 | - |
+| `oneof-anyof-variant` (`src/ir.rs::Builder::field_type_ref`) | arm | `search-incomplete` | 14 | - |
+| `oneof-anyof-variant` (`src/ir.rs::InlineHoister::prop_type_ref`) | arm | `search-incomplete` | 14 | - |
+| `oneof-discriminated-union` (`src/ir.rs::Builder::discriminated_union`) | arm | `search-incomplete` | 65 | - |
+| `oneof-discriminated-union` (`src/ir.rs::Builder::nested_array_element`) | arm | `search-incomplete` | 56 | - |
+| `oneof-map-variant-oneof-value` (`src/ir.rs::InlineHoister::hoist_union_variant`) | arm | `exhausted` | 0 | - |
+| `property-oneof-residual` (`src/ir.rs::untagged_inline_discriminator`) | arm | `search-incomplete` | 97 | - |
+| `property-oneof-sole-string-enum-member` | feature | `search-incomplete` | 0 | `c2e0800c8a18` |
+| `ref-into-component-response-schema-named-by-last-segment` | feature | `search-incomplete` | 0 | `00b032d337c1`, `301922b1fee9`, `40c6c8e6bc7e`, `8b3c73af653b`, `c2e1df379faf` |
+| `ref-pointer-undeclared-component-head` (`src/ir.rs::Builder::discriminated_union`) | arm | `search-incomplete` | 17 | - |
+| `ref-pointer-undeclared-component-head` (`src/ir.rs::resolve_schema_pointer`) | arm | `search-incomplete` | 17 | - |
+| `ref-with-nullable-sibling-made-optional` | feature | `search-incomplete` | 1 | `8b192e3c8762`, `8c9bf4700384`, `9aa05adffa32`, `9b98fc3c14e6`, `bddbfed903ec`, `cc324fc96615`, `ce1a891079fe`, `d27889ac89b5`, `d4160960180c` |
+| `remote-document-local-pointer-resolved-against-root` | feature | `search-incomplete` | 316 | - |
+| `remote-ref-at-use-site-inlined` | feature | `search-incomplete` | 316 | - |
+| `schema-example-array-null-element` | feature | `search-incomplete` | 13 | `0820399fc8dd`, `13674fa8b33c` |
+| `schema-example-null` | feature | `search-incomplete` | 1 | `4e828cf153c4`, `54c441966594`, `671230cab236`, `f15750dc42ad` |
+| `schema-example-outside-enum` (`src/emit.rs::ExampleCtx::example_matches_type_through`) | arm | `search-incomplete` | 13 | - |
+| `schema-sdk-group-name` | feature | `search-incomplete` | 1 | `6e65bf743faf` |
+| `type-single` (`src/ir.rs::base_type_ref`) | arm | `search-incomplete` | 762 | - |
+
+A target still `search-incomplete` keeps that verdict for one of these bounds, which
+its census rows name: candidates whose bytes are not retained (ruling 278); the
+aggregation-grant licence question; relative `$ref` siblings outside the pool; the
+3-executor bound for features; or `certified-screen-pending` candidates awaiting the
+closeout comparison. Its outstanding candidates are its rows still reading
+`search-incomplete` or `unsettled`.
 
 ## Handed-off differences
 

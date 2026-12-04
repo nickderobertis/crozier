@@ -1,0 +1,289 @@
+openapi: 3.1.0
+info:
+  title: Harbour Wire
+  version: 1.0.0
+paths:
+  /berths:
+    get:
+      operationId: findBerths
+      parameters:
+        - $ref: '#/components/parameters/HarbourRequest'
+        - name: X-Dry-Run
+          in: header
+          required: true
+          schema:
+            type: boolean
+        - name: near
+          in: query
+          required: true
+          style: form
+          explode: true
+          schema:
+            $ref: '#/components/schemas/Position'
+        - name: window
+          in: query
+          required: true
+          schema:
+            $ref: '#/components/schemas/Window'
+        - name: range
+          in: query
+          required: false
+          style: form
+          explode: false
+          schema:
+            $ref: '#/components/schemas/Window'
+        - name: within
+          in: query
+          required: false
+          style: deepObject
+          explode: true
+          schema:
+            $ref: '#/components/schemas/Position'
+      responses:
+        '204':
+          description: The berths were found.
+  /berths/{ids}:
+    get:
+      operationId: getBerths
+      parameters:
+        - $ref: '#/components/parameters/HarbourRequest'
+        - name: ids
+          in: path
+          required: true
+          schema:
+            type: array
+            items:
+              type: integer
+      responses:
+        '204':
+          description: The berths exist.
+  /fleets:
+    post:
+      operationId: registerFleet
+      parameters:
+        - $ref: '#/components/parameters/HarbourRequest'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Fleet'
+      responses:
+        '204':
+          description: The fleet is registered.
+  /flags:
+    post:
+      operationId: setFlags
+      parameters:
+        - $ref: '#/components/parameters/HarbourRequest'
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [messages, op]
+              properties:
+                messages:
+                  type: array
+                  items:
+                    type: integer
+                op:
+                  type: string
+                settings:
+                  type: object
+                  properties:
+                    mute:
+                      type: boolean
+            encoding:
+              messages:
+                contentType: application/json
+              settings:
+                contentType: application/json
+      responses:
+        '204':
+          description: The flags are set.
+  /campaigns:
+    post:
+      operationId: startCampaign
+      parameters:
+        - $ref: '#/components/parameters/HarbourRequest'
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [name, crew]
+              properties:
+                name:
+                  type: string
+                crew:
+                  $ref: '#/components/schemas/Crew'
+      responses:
+        '204':
+          description: The campaign started.
+  /contexts:
+    post:
+      operationId: createContext
+      parameters:
+        - $ref: '#/components/parameters/HarbourRequest'
+      requestBody:
+        required: true
+        content:
+          multipart/related:
+            schema:
+              type: object
+              properties:
+                jsonData:
+                  $ref: '#/components/schemas/Position'
+                binaryData:
+                  type: string
+                  format: binary
+            encoding:
+              jsonData:
+                contentType: application/json
+              binaryData:
+                contentType: application/octet-stream
+      responses:
+        '204':
+          description: The context is created.
+  /uploads:
+    post:
+      operationId: uploadLog
+      parameters:
+        - $ref: '#/components/parameters/HarbourRequest'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                log:
+                  type: string
+                  format: binary
+                note:
+                  type: string
+      responses:
+        '204':
+          description: The log is uploaded.
+  /signals/cancel:
+    put:
+      operationId: cancelSignal
+      parameters:
+        - $ref: '#/components/parameters/HarbourRequest'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Nothing'
+      responses:
+        '204':
+          description: The signal is cancelled.
+  /cargo/{cargoId}:
+    get:
+      operationId: getCargo
+      parameters:
+        - $ref: '#/components/parameters/HarbourRequest'
+        - name: cargoId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: The cargo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Cargo'
+            application/xml:
+              schema:
+                $ref: '#/components/schemas/Cargo'
+components:
+  parameters:
+    HarbourRequest:
+      name: X-Harbour-Request
+      in: header
+      required: true
+      schema:
+        type: boolean
+  schemas:
+    Position:
+      type: object
+      required: [latitude, longitude]
+      properties:
+        latitude:
+          type: number
+        longitude:
+          type: number
+    Window:
+      type: object
+      required: [name, age, active]
+      properties:
+        name:
+          type: string
+        age:
+          type: number
+        active:
+          type: boolean
+    Fleet:
+      type: object
+      required: [manifests]
+      properties:
+        manifests:
+          type: array
+          items:
+            $ref: '#/components/schemas/Manifest'
+    Manifest:
+      type: object
+      required: [root, tonnage]
+      properties:
+        root:
+          type: string
+        tonnage:
+          type: integer
+    Crew:
+      type: object
+      required: [captain]
+      properties:
+        captain:
+          type: string
+        roster:
+          type: array
+          items:
+            type: string
+        quarters:
+          type: object
+          properties:
+            deck:
+              type: integer
+    Nothing:
+      type: 'null'
+    Cargo:
+      type: object
+      required: [name, crateIds]
+      properties:
+        name:
+          type: string
+        hold:
+          $ref: '#/components/schemas/Hold'
+        crateIds:
+          type: array
+          xml:
+            wrapped: true
+          items:
+            type: string
+            xml:
+              name: crateId
+      xml:
+        name: cargo
+    Hold:
+      type: object
+      properties:
+        deck:
+          type: integer
+      xml:
+        name: hold

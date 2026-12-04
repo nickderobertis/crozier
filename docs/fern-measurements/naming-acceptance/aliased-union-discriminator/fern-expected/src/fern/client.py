@@ -7,6 +7,7 @@ from .core.client_wrapper import AsyncClientWrapper, SyncClientWrapper
 from .core.logging import LogConfig, Logger
 from .core.request_options import RequestOptions
 from .raw_client import AsyncRawFernApi, RawFernApi
+from .types.holder import Holder
 from .types.query_response import QueryResponse
 
 
@@ -120,6 +121,34 @@ class FernApi:
         )
         """
         _response = self._raw_client.get_query(id, request_options=request_options)
+        return _response.data
+
+    def get_holder(self, id: str, *, request_options: typing.Optional[RequestOptions] = None) -> Holder:
+        """
+        Parameters
+        ----------
+        id : str
+
+        request_options : typing.Optional[RequestOptions]
+            Request-specific configuration.
+
+        Returns
+        -------
+        Holder
+            A holder of query results, each tagged by the schema it was answered from.
+
+        Examples
+        --------
+        from fern import FernApi
+
+        client = FernApi(
+            base_url="https://yourhost.com/path/to/api",
+        )
+        client.get_holder(
+            id="id",
+        )
+        """
+        _response = self._raw_client.get_holder(id, request_options=request_options)
         return _response.data
 
 
@@ -257,4 +286,40 @@ class AsyncFernApi:
         asyncio.run(main())
         """
         _response = await self._raw_client.get_query(id, request_options=request_options)
+        return _response.data
+
+    async def get_holder(self, id: str, *, request_options: typing.Optional[RequestOptions] = None) -> Holder:
+        """
+        Parameters
+        ----------
+        id : str
+
+        request_options : typing.Optional[RequestOptions]
+            Request-specific configuration.
+
+        Returns
+        -------
+        Holder
+            A holder of query results, each tagged by the schema it was answered from.
+
+        Examples
+        --------
+        import asyncio
+
+        from fern import AsyncFernApi
+
+        client = AsyncFernApi(
+            base_url="https://yourhost.com/path/to/api",
+        )
+
+
+        async def main() -> None:
+            await client.get_holder(
+                id="id",
+            )
+
+
+        asyncio.run(main())
+        """
+        _response = await self._raw_client.get_holder(id, request_options=request_options)
         return _response.data

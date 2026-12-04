@@ -72,7 +72,14 @@ name, the vendored runtime, `.fern/metadata.json` and `reference.md`'s link
 ranges).
 At Fern CLI 5.216.0 / fern-python-sdk 5.42.0 it was re-recorded after checking
 that only `.fern/metadata.json` (the pair) and `README.md` (its Retries
-section) had moved.
+section) had moved. It was re-recorded again after checking that only the
+vendored runtime's `core/http_client.py`, `core/jsonable_encoder.py`,
+`core/pydantic_utilities.py` and `core/query_encoder.py` had moved, under the
+wire-serialization departures and the widened
+`discriminated-union-v1-wire-keys` (#1025), and again after checking that only
+`core/pydantic_utilities.py` had moved, under `xml-model-response-field-names`,
+and again after checking that only that module had moved, under
+`discriminated-union-v1-wire-keys` reading a v1 model's fields through `getattr`.
 `crates/crozier-e2e/tests/e2e/empty_sdk_documents.rs` holds the tree to that manifest, the pair's empty SDK to its log and file
 count, and the control to its generation.
 

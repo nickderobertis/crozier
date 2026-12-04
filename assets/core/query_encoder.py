@@ -4,6 +4,8 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import pydantic
 
+from .jsonable_encoder import jsonable_encoder
+
 
 
 def traverse_query_dict(dict_flat: Dict[str, Any], key_prefix: Optional[str] = None) -> List[Tuple[str, Any]]:
@@ -56,3 +58,26 @@ def encode_query(query: Optional[Dict[str, Any]]) -> Optional[List[Tuple[str, An
     for k, v in query.items():
         encoded_query.extend(single_query_encoder(k, v))
     return encoded_query
+
+
+def form_object_query(key: str, value: Any, explode: bool = True) -> Dict[str, Any]:
+    """The query entries of an object parameter in the `form` style, which a
+    query parameter takes unless it declares another: with `explode`, each
+    property is its own parameter (`latitude=1.1&longitude=2.2`); without, one
+    parameter holds each property's name and value, joined by commas
+    (`filter=name,ada,age,36`). The parameter's own `key` is cleared, so these
+    entries replace it; a value that is not an object leaves it as it is."""
+    encoded = jsonable_encoder(value)
+    if not isinstance(encoded, dict):
+        return {}
+    properties = {name: item for name, item in encoded.items() if item is not None}
+    if explode:
+        return {key: None, **properties}
+    return {key: ",".join(f"{name},{_form_text(item)}" for name, item in properties.items())}
+
+
+def _form_text(value: Any) -> str:
+    """A property value's text in a joined `form` parameter."""
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    return str(value)
