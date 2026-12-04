@@ -340,6 +340,32 @@ def bracketed(name: str, items: list[tuple[str, str]]) -> object | None:
     return plain or None
 
 
+def form_object(document: Document, parameter: dict, items: list[tuple[str, str]], claimed: set[str]) -> object | None:
+    """An object query parameter's value in the `form` style it takes unless it
+    declares another: exploded, its properties are parameters of their own
+    (`label=x&rank=2`), never named by a key in `claimed` (another declared
+    parameter's name); unexploded, one `name=key,value,...` pair. `None` where
+    the parameter is no object or sends nothing."""
+    if parameter.get("style", "form") != "form" or "schema" not in parameter:
+        return None
+    schema = document.deref_raw(parameter["schema"])
+    if schema.get("type", "object" if "properties" in schema else None) != "object":
+        return None
+    if not parameter.get("explode", True):
+        joined = [value for key, value in items if key == parameter.get("name")]
+        parts = joined[0].split(",") if len(joined) == 1 else []
+        return dict(zip(parts[::2], parts[1::2], strict=False)) if parts and len(parts) % 2 == 0 else None
+    properties = schema.get("properties") or {}
+    open_ended = schema.get("additionalProperties", True) is not False and not properties
+    found: dict = {}
+    for key, value in items:
+        if key in claimed or not (key in properties or open_ended):
+            continue
+        existing = found.get(key)
+        found[key] = value if existing is None else [*([existing] if isinstance(existing, str) else existing), value]
+    return found or None
+
+
 class Rejections(list):
     def add(self, where: str, reason: str) -> None:
         self.append(f"{where}: {reason}")
@@ -466,7 +492,9 @@ def validate_request(
     (_, template, pointer, item_pointer), path_values = matched
     label = f"{request.method} {template}"
     items = list(request.url.params.multi_items())
-    for at, parameter in parameters(document, pointer, item_pointer):
+    declared = parameters(document, pointer, item_pointer)
+    query_names = {located.name for located in declared if located.location == "query"}
+    for at, parameter in declared:
         name, location = parameter.get("name"), parameter.get("in")
         raw: object | None
         match location:
@@ -474,6 +502,8 @@ def validate_request(
                 raw = path_values.get(name)
             case "query":
                 raw = bracketed(name, items)
+                if raw is None:
+                    raw = form_object(document, parameter, items, query_names - {name})
             case "header":
                 raw = request.headers.get(name)
             case _:
