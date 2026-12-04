@@ -7,7 +7,9 @@ pins. That reading is only as good as its agreement with the loader it stands
 in for, so this suite holds it to two things over a committed sample:
 
 * on every registered-corpus YAML source the stdlib loader reads, the census's
-  object-model walk counts exactly the same selectors over both readings;
+  object-model walk counts exactly the same selectors over both readings, save
+  the pinned few outside YAML 1.2 that the full parser refuses
+  (`PINNED_PARSER_REFUSES`);
 * on one real document of each form only ruamel.yaml reads —
   `tools/surface-census/tests/data/census-fallback-sample.tsv`, pinned by commit, digest and licence,
   each committed under `tools/surface-census/tests/data/census-fallback-sample/` — the
@@ -83,6 +85,15 @@ def sample_document(url: str, sha256: str) -> Path:
 # stdlib loader refusing them.
 STDLIB_READS = {"flow-collection", "explicit-key", "indentation"}
 
+# Registered sources the census's stdlib loader reads but the pinned YAML 1.2
+# parser refuses, because they leave its grammar. Both loaders cannot count
+# them, and the fallback never reads one: it only stands in where the stdlib
+# loader refuses. Pinned here so a new refusal fails rather than going unread.
+# F5's templates write `pendingTasksMaxNumber:{...}` inside a flow mapping, and
+# YAML 1.2 admits a value adjacent to its `:` only after a quoted (JSON-like)
+# key, so ruamel.yaml stops at the `{`.
+PINNED_PARSER_REFUSES = {"tests/fixtures/corpus-sources/f5-appsvcs-templates/openapi.yml"}
+
 
 class FallbackAgreementTests(unittest.TestCase):
     def test_both_loaders_count_the_same_selectors_wherever_both_read(self) -> None:
@@ -90,9 +101,15 @@ class FallbackAgreementTests(unittest.TestCase):
         self.assertTrue(sources, "no registered YAML source to compare the loaders on")
         if os.environ.get("CROZIER_REQUIRE_CORPUS") and not (REPO / "tests" / "fixtures" / "corpus-sources").is_dir():
             self.fail("the committed corpus sources are missing; run just lint-corpus-sources")
+        relative = {str(path.relative_to(REPO)) for path in sources}
+        self.assertLessEqual(PINNED_PARSER_REFUSES, relative, "a pinned refusal is no longer a registered source")
         for path in sources:
             with self.subTest(source=str(path.relative_to(REPO))):
                 stdlib = search.CENSUS.load_document(path)
+                if str(path.relative_to(REPO)) in PINNED_PARSER_REFUSES:
+                    with self.assertRaises(search._ruamel_yaml().YAMLError):
+                        search.yaml_stream(path.read_bytes())
+                    continue
                 stream = search.yaml_stream(path.read_bytes())
                 self.assertEqual(1, len(stream), "a registered source is one YAML document")
                 self.assertEqual(
