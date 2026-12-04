@@ -201,33 +201,24 @@
         [
           "src/ir.rs::Builder::collect_fields",
           [
-            99,
+            100,
             33,
-            99,
+            100,
             34
           ]
         ],
         [
           "src/ir.rs::Builder::collect_fields",
           [
-            100,
-            25,
             101,
+            25,
+            102,
             39
           ]
         ],
         [
           "src/ir.rs::Builder::collect_fields",
           [
-            102,
-            30,
-            102,
-            38
-          ]
-        ],
-        [
-          "src/ir.rs::Builder::collect_fields",
-          [
             103,
             30,
             103,
@@ -256,50 +247,50 @@
           "src/ir.rs::Builder::collect_fields",
           [
             106,
+            30,
+            106,
+            38
+          ]
+        ],
+        [
+          "src/ir.rs::Builder::collect_fields",
+          [
+            107,
             21,
-            106,
+            107,
             22
           ]
         ],
         [
           "src/ir.rs::Builder::collect_fields",
           [
-            107,
+            108,
             33,
-            107,
+            108,
             34
           ]
         ],
         [
           "src/ir.rs::Builder::collect_fields",
           [
-            108,
+            109,
             25,
-            108,
+            109,
             40
           ]
         ],
         [
           "src/ir.rs::Builder::collect_fields",
           [
-            108,
+            109,
             41,
-            108,
+            109,
             52
           ]
         ],
         [
           "src/ir.rs::Builder::collect_fields",
           [
-            109,
-            30,
-            109,
-            38
-          ]
-        ],
-        [
-          "src/ir.rs::Builder::collect_fields",
-          [
             110,
             30,
             110,
@@ -310,41 +301,41 @@
           "src/ir.rs::Builder::collect_fields",
           [
             111,
+            30,
+            111,
+            38
+          ]
+        ],
+        [
+          "src/ir.rs::Builder::collect_fields",
+          [
+            112,
             21,
-            111,
+            112,
             22
           ]
         ],
         [
           "src/ir.rs::Builder::collect_fields",
           [
-            112,
+            113,
             33,
-            112,
+            113,
             34
           ]
         ],
         [
           "src/ir.rs::Builder::collect_fields",
           [
-            117,
-            36,
             118,
+            36,
+            119,
             35
           ]
         ],
         [
           "src/ir.rs::Builder::collect_fields",
           [
-            119,
-            30,
-            119,
-            38
-          ]
-        ],
-        [
-          "src/ir.rs::Builder::collect_fields",
-          [
             120,
             30,
             120,
@@ -354,9 +345,9 @@
         [
           "src/ir.rs::Builder::collect_fields",
           [
-            126,
+            121,
             30,
-            126,
+            121,
             38
           ]
         ],
@@ -372,18 +363,27 @@
         [
           "src/ir.rs::Builder::collect_fields",
           [
-            127,
+            128,
+            30,
+            128,
+            38
+          ]
+        ],
+        [
+          "src/ir.rs::Builder::collect_fields",
+          [
+            128,
             97,
-            127,
+            128,
             98
           ]
         ],
         [
           "src/ir.rs::Builder::collect_fields",
           [
-            129,
+            130,
             21,
-            129,
+            130,
             22
           ]
         ],
