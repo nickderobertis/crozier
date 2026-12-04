@@ -23,12 +23,14 @@ const MAP_VALUES: &str = include_str!("gap_ledger_unions_map_values.yml");
 const COMPOSITIONS: &str = include_str!("gap_ledger_unions_compositions.yml");
 /// CrowdStrike's AI Guard `rule-redaction-config`: a union whose last variant
 /// and sibling `redaction_type` enum both spell one class.
+#[cfg(unix)]
 const REDACTION: &str = include_str!("gap_ledger_unions_redaction.yml");
 /// The Rebecca API's union query parameter and echopoint's flow nodes.
 const QUERY_AND_BASES: &str = include_str!("gap_ledger_unions_query_and_bases.yml");
 /// A mapped union over variants extending a base and an extras model.
 const INSIGHTS: &str = include_str!("gap_ledger_unions_insights.yml");
 /// A `oneOf` selector parent composed into two flattened bodies.
+#[cfg(unix)]
 const SELECTORS: &str = include_str!("gap_ledger_unions_selectors.yml");
 
 /// Generate `spec` in `mode` into a fresh directory under `dir`.
@@ -419,6 +421,7 @@ fn a_restated_base_discriminant_sits_at_its_last_declaration() {
 }
 
 /// Remove every line of the reference file `rel` that contains `needle`.
+#[cfg(unix)]
 fn drop_lines(reference: &Path, rel: &str, needle: &str) {
     let text = read(reference, rel);
     let kept: Vec<&str> = text
