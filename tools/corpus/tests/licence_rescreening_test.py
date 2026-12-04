@@ -95,6 +95,17 @@ def record_line(
     return "| " + " | ".join(cells) + " |"
 
 
+def schemas_row_number(prefix: str) -> int:
+    """The 1-based line of the one `schemas.md` row whose first cell starts with `prefix`.
+
+    Found by content, so an edit above the row moves it without breaking the test.
+    """
+    lines = (REPO / "docs/openapi-surface/schemas.md").read_text(encoding="utf-8").split("\n")
+    matches = [number for number, line in enumerate(lines, 1) if line.startswith(f"| {prefix}")]
+    assert len(matches) == 1, f"expected one schemas.md row starting {prefix!r}, found {matches}"
+    return matches[0]
+
+
 def load_gate():
     spec = importlib.util.spec_from_file_location("licence_rescreening_check", SCRIPT)
     assert spec is not None and spec.loader is not None
@@ -151,13 +162,15 @@ class TheAuthoritativeSetComesFromTheRegionLedgers(unittest.TestCase):
             "curedao/curedao-monorepo",
         ):
             self.assertIn(expected, documents, f"{expected} fell out of the set")
-        for expected in ("security.md:515", "parameters.md:438", "schemas.md:1303"):
+        mparticle = f"schemas.md:{schemas_row_number('`api-evangelist/mparticle`')}"
+        for expected in ("security.md:515", "parameters.md:438", mparticle):
             self.assertIn(expected, rows, f"{expected} fell out of the in-scope rows")
 
     def test_a_pooled_region_row_splits_into_its_members(self) -> None:
         """The ten SwaggerHub documents of one `schemas.md` row are ten."""
         gate = load_gate()
-        row = (REPO / "docs/openapi-surface/schemas.md").read_text(encoding="utf-8").split("\n")[1309]
+        lines = (REPO / "docs/openapi-surface/schemas.md").read_text(encoding="utf-8").split("\n")
+        row = lines[schemas_row_number("SwaggerHub `frank-kilcommins/") - 1]
         candidate = row.strip().strip("|").split(" | ")[0]
         self.assertEqual(len(gate.documents_in(candidate)), 10)
 
