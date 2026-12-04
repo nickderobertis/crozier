@@ -3513,11 +3513,16 @@ ledger re-measured over corpus row 308, `yourbrand-ticketing`, reaches it.
 `discriminator-mapping`'s `union_target` and wrapped-example arms, the last two
 rows, left it when their [bounded search](openapi-surface/witness-search-unproven-features/README.md#discriminator-mapping-arm-probe)
 was finished: no declarer the certified pair generates from executes either arm,
-so the hand-written `tidepool-survey-log` fixture covers both. No arm stands here
-today.
+so the hand-written `tidepool-survey-log` fixture covers both. Three arms the
+generator added at the certified pair stand here today, each left until its arm
+search runs and, if it finds no registrable witness, a Fern-measured hand-written
+cover takes its place.
 
 | key | unreached arm | why it is unproven |
 |---|---|---|
+| `anyof-array-variant-array-item` | `src/ir.rs::InlineHoister::hoist_union_variant[if let Some\(list\) = self\.hoist_array_item_type\(&variant_name, variant\) \{]` | `not searched` — no arm search has been run. The known candidate is Mistral's moderation request `input`, a list of lists of role-discriminated messages (a gap-ledger witness, not registered); F5Networks' `f5-appsvcs-templates` `docs/openapi.yml` (`69d12c15`), the registered witness of `property-sole-oneof-scalar-member`, does not reach it |
+| `oneof-array-variant-array-item` | `src/ir.rs::InlineHoister::hoist_union_variant[if let Some\(list\) = self\.hoist_array_item_type\(&variant_name, variant\) \{]` | `not searched` — no arm search has been run. The known candidate is Mistral's moderation request `input`, a list of lists of role-discriminated messages (a gap-ledger witness, not registered); F5Networks' `f5-appsvcs-templates` `docs/openapi.yml` (`69d12c15`), the registered witness of `property-sole-oneof-scalar-member`, does not reach it |
+| `property-sole-anyof-scalar-member` | `src/ir.rs::InlineHoister::prop_type_ref[if is_plain_scalar\(only\) \{]` | `not searched` — no arm search has been run. F5Networks' `f5-appsvcs-templates` `docs/openapi.yml` (`69d12c15`), the registered witness of `property-sole-oneof-scalar-member`, reaches the arm only through `oneOf` (it declares no `anyOf`), so the `anyOf` spelling has no known witness |
 
 
 #### Unproven features, named
