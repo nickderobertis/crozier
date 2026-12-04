@@ -85,6 +85,7 @@ crozier departures::declared_values::tests::literal_tokens_reads_signed_and_expo
 crozier departures::enum_members::tests::a_repeated_member_name_is_suffixed_with_a_callback_of_its_own
 crozier departures::enum_members::tests::any_other_rewrite_of_the_enum_is_refused
 crozier departures::example_variant::tests::a_list_item_s_fitted_alternative_is_claimed_only_under_its_own_keyword
+crozier departures::example_variant::tests::a_parenthesised_import_list_s_closer_is_claimed_with_its_opener_only
 crozier departures::example_variant::tests::the_fitted_alternative_s_argument_then_its_imports_are_claimed
 crozier departures::example_variant::tests::the_reverse_switch_or_an_unrelated_class_is_refused
 crozier departures::kept_types::tests::nullable_map_value_declared_admits_only_the_optional_value

@@ -1337,7 +1337,9 @@ crozier-e2e::e2e witness_supply_probes_match_fern_measurements
 crozier-e2e::e2e worked_date_time_examples_always_parse
 crozier-e2e::e2e worked_examples::binary_body_examples_are_bytes_in_every_writer
 crozier-e2e::e2e worked_examples::composite_path_parameters_keep_valid_worked_values
+crozier-e2e::e2e worked_examples::datetime_or_constant_unions_are_worked_from_the_constant
 crozier-e2e::e2e worked_examples::declared_dates_are_the_worked_values
+crozier-e2e::e2e worked_examples::declared_examples_construct_the_alternative_they_satisfy
 crozier-e2e::e2e worked_examples::docstring_examples_keep_their_string_escapes
 crozier-e2e::e2e worked_examples::documentation_maps_spread_every_pair
 crozier-e2e::e2e worked_examples::fenced_docstrings_leave_blank_lines_empty_unless_a_line_continues
@@ -1348,6 +1350,7 @@ crozier-e2e::e2e worked_examples::optional_enum_query_arrays_are_left_out_of_wor
 crozier-e2e::e2e worked_examples::readme_list_map_items_spread_as_the_reference_does
 crozier-e2e::e2e worked_examples::reference_compositions_list_the_later_member_first
 crozier-e2e::e2e worked_examples::reference_lists_the_flattened_body_after_the_queries
+crozier-e2e::e2e worked_examples::required_selector_properties_stay_arguments
 crozier-e2e::e2e worked_examples::restated_and_typeless_fields_use_their_own_descriptions
 crozier-e2e::e2e worked_examples::sdk_env_worked_examples_bind_and_their_repaired_values_validate
 crozier-e2e::e2e worked_examples::the_binary_body_departure_explains_only_the_declared_text_as_bytes
