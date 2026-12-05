@@ -27,7 +27,7 @@ fn generate(dir: &Path, name: &str, spec: &str, mode: &str) -> PathBuf {
 }
 
 /// Run `code` in a fresh interpreter over the generated package at `out`,
-/// requiring it to succeed and print exactly `expected`.
+/// requiring it to succeed and print exactly `expected` (line endings aside).
 fn assert_python(python: &Path, out: &Path, code: &str, expected: &str) {
     let output = std::process::Command::new(python)
         .args(["-c", code])
@@ -43,6 +43,8 @@ fn assert_python(python: &Path, out: &Path, code: &str, expected: &str) {
         "{code}\nfailed in {}:\n{stderr}",
         out.display()
     );
+    // Windows' `print` ends each line with `\r\n`; compare the lines alone.
+    let stdout = stdout.replace("\r\n", "\n");
     assert_eq!(stdout.trim_end(), expected, "{code}\n{stderr}");
 }
 
