@@ -805,7 +805,7 @@ components:
       enum: ["00000000-0000-0000-0000-000000000000"]
     Unit:
       type: string
-      enum: [kW, kWh, W]
+      enum: [kW, kWh, W, 4-20 mA]
     Result:
       oneOf:
         - - $ref: '#/components/schemas/Unit'
@@ -851,7 +851,8 @@ fn a_sequence_composition_member_is_any() {
 }
 
 /// Row `case-boundary-single-letter-enum-member` (Akkudoktor EOS): `kW` keeps
-/// its case boundary as `kWh` does, where punctuated letters (`u.s.`) join.
+/// its case boundary as `kWh` does, but once the value has a separator the
+/// letters join again (haas-seventilation's `4-20 mA` is the pair's `FOUR20MA`).
 #[test]
 fn single_letters_split_by_case_stay_apart_in_enum_members() {
     let dir = tempfile::tempdir().expect("tempdir");
@@ -861,6 +862,7 @@ fn single_letters_split_by_case_stay_apart_in_enum_members() {
         "    K_W = \"kW\"",
         "    K_WH = \"kWh\"",
         "            return k_w()",
+        "    FOUR20MA = \"4-20 mA\"",
     ] {
         assert!(members.contains(line), "{line:?} in\n{members}");
     }

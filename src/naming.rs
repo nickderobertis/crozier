@@ -558,14 +558,17 @@ fn enum_words(value: &str) -> String {
     // `upperFirst(camelCase(value))` (`WJe`) and the IR re-splits that name with
     // lodash's `words`, which reads a run of capitals as one word — People Data
     // Labs' `u.s. virgin islands` is `USVirginIslands`, so `US_VIRGIN_ISLANDS`,
-    // as `P+N+E` and `E/F` already were. Letters split only by their case stay
-    // apart: Akkudoktor EOS's unit `kW` is the pair's `K_W`, as `kWh` is `K_WH`.
+    // as `P+N+E` and `E/F` already were. A value with no separator at all keeps
+    // letters split only by their case apart: Akkudoktor EOS's unit `kW` is the
+    // pair's `K_W`, as `kWh` is `K_WH`. Once the value has a separator they join
+    // again, as camelCase joins them: haas-seventilation's `4-20 mA` is `FOUR20MA`.
+    let unseparated = !spaced.contains(' ');
     let mut merged_words: Vec<String> = Vec::with_capacity(words.len());
     let mut single_letter_run = false;
     for (word, opens_chunk) in words.into_iter().zip(opens_chunk) {
         let is_single_letter =
             word.len() == 1 && word.bytes().all(|byte| byte.is_ascii_alphabetic());
-        if is_single_letter && single_letter_run && opens_chunk {
+        if is_single_letter && single_letter_run && (opens_chunk || !unseparated) {
             merged_words
                 .last_mut()
                 .expect("a single-letter run has a previous word")
