@@ -517,7 +517,7 @@ def combination_reasons(root: Path) -> dict[str, tuple[str, str | None]]:
     reasons: dict[str, tuple[str, str | None]] = {}
     for line in (root / base).read_text(encoding="utf-8").splitlines():
         cells = [cell.strip() for cell in re.split(r"(?<!\\)\|", line)[1:-1]]
-        if len(cells) == 6 and cells[0].startswith("`combo-"):
+        if len(cells) >= 6 and cells[0].startswith("`combo-"):
             reasons[cells[0].strip("`")] = (cells[1].strip("`"), first_link(base, cells[5]))
     return reasons
 
