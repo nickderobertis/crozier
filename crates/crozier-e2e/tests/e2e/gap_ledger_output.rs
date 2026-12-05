@@ -868,7 +868,7 @@ fn single_letters_split_by_case_stay_apart_in_enum_members() {
     }
 }
 
-/// A multipart upload with a date-time part (immich), an octet-stream JSON body
+/// A multipart upload with a date-time and a date part (immich), an octet-stream JSON body
 /// written with 3.1's `contentMediaType` and two tags whose clients both export
 /// `AsyncMessagesClient` (private-gpt).
 const BODY_SHAPES: &str = r#"openapi: 3.1.0
@@ -884,10 +884,11 @@ paths:
           multipart/form-data:
             schema:
               type: object
-              required: [assetData, fileCreatedAt]
+              required: [assetData, fileCreatedAt, takenOn]
               properties:
                 assetData: {type: string, format: binary}
                 fileCreatedAt: {type: string, format: date-time}
+                takenOn: {type: string, format: date}
                 deviceId: {type: string}
       responses:
         '204': {description: ok}
@@ -921,8 +922,8 @@ paths:
         '204': {description: ok}
 "#;
 
-/// Row `multipart-datetime-part-encoding` (immich): a date-time part is
-/// JSON-encoded into `data=`, which httpx can send, rather than passed raw.
+/// Row `multipart-datetime-part-encoding` (immich): a date-time or date part
+/// is JSON-encoded into `data=`, which httpx can send, rather than passed raw.
 #[test]
 fn a_multipart_datetime_part_is_json_encoded() {
     let dir = tempfile::tempdir().expect("tempdir");
@@ -932,6 +933,10 @@ fn a_multipart_datetime_part_is_json_encoded() {
         raw.contains(
             "                \"fileCreatedAt\": json.dumps(jsonable_encoder(file_created_at)),\n"
         ),
+        "{raw}"
+    );
+    assert!(
+        raw.contains("                \"takenOn\": json.dumps(jsonable_encoder(taken_on)),\n"),
         "{raw}"
     );
     assert!(
