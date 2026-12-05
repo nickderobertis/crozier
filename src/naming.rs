@@ -1529,6 +1529,12 @@ mod tests {
         assert_eq!(enum_member_name(""), "EMPTY");
         assert_eq!(enum_visit_param(""), "empty");
         assert_eq!(enum_visit_param("1: InActive"), "one_in_active");
+        // With no separator in the value, single letters split only by their case
+        // stay apart (Akkudoktor EOS's `kW`); with one, they join again.
+        assert_eq!(enum_member_name("kW"), "K_W");
+        assert_eq!(enum_member_name("kWh"), "K_WH");
+        assert_eq!(enum_visit_param("kW"), "k_w");
+        assert_eq!(enum_member_name("4-20 mA"), "FOUR20MA");
     }
 
     #[test]
