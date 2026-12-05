@@ -8871,6 +8871,24 @@ mod document_acceptance_tests {
         );
     }
 
+    /// A sequence written as a `oneOf`/`anyOf` member is an unconstrained one,
+    /// as a boolean member is (Grace Server's `GraceResult`), and not the
+    /// malformed stand-in a sequence elsewhere reads as.
+    #[test]
+    fn sequence_composition_members_read_as_unconstrained() {
+        let doc = parse(
+            "openapi: 3.1.0\ninfo: {title: t, version: '1'}\npaths: {}\ncomponents:\n  schemas:\n    Item: {type: string}\n    Result: {oneOf: [[{$ref: '#/components/schemas/Item'}], {type: integer}]}\n    Either: {anyOf: [{type: string}, [{type: integer}]]}\n",
+        );
+        let schemas = &doc.components.schemas;
+        let result = schemas["Result"].one_of.as_deref().unwrap();
+        assert_eq!(result[0], Schema::default());
+        assert!(!result[0].malformed);
+        assert_eq!(result[1].ty, Some(TypeField::Single("integer".into())));
+        let either = schemas["Either"].any_of.as_deref().unwrap();
+        assert_eq!(either[0].ty, Some(TypeField::Single("string".into())));
+        assert_eq!(either[1], Schema::default());
+    }
+
     /// A non-string `type` list entry is kept as its JSON spelling, a type
     /// name crozier does not know, so the list stays a two-member union.
     #[test]
