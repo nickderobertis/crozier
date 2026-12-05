@@ -1,0 +1,221 @@
+openapi: 3.0.3
+info:
+  title: Golden worked values
+  version: "1.0"
+paths:
+  /accounts:
+    delete:
+      operationId: deleteAccount
+      tags: [accounts]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [identification]
+              properties:
+                identification:
+                  type: object
+                  minProperties: 1
+                  properties:
+                    accountId:
+                      type: string
+                    domain:
+                      type: string
+      responses:
+        "204":
+          description: Deleted.
+  /customers:
+    post:
+      operationId: createCustomer
+      tags: [customers]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, contact]
+              properties:
+                name:
+                  type: string
+                contact:
+                  $ref: "#/components/schemas/Contact"
+      responses:
+        "204":
+          description: Created.
+  /subscriptions:
+    post:
+      operationId: subscribe
+      tags: [subscriptions]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Subscription"
+      responses:
+        "204":
+          description: Subscribed.
+  /nodes:
+    post:
+      operationId: registerNode
+      tags: [nodes]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [node]
+              properties:
+                node:
+                  $ref: "#/components/schemas/RanNodeId"
+      responses:
+        "204":
+          description: Registered.
+  /relations:
+    patch:
+      operationId: patchRelations
+      tags: [relations]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PatchRelation"
+      responses:
+        "204":
+          description: Patched.
+  /routes:
+    patch:
+      operationId: patchRoutes
+      tags: [routes]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RoutePatch"
+      responses:
+        "204":
+          description: Patched.
+  /sessions:
+    post:
+      operationId: createSession
+      tags: [sessions]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [supi]
+              properties:
+                supi:
+                  type: string
+                pgwS8cFteid:
+                  type: string
+                  format: byte
+              example:
+                supi: imsi-001010000000001
+                pgwS8cFteid: pgwS8cFteid
+      responses:
+        "204":
+          description: Created.
+components:
+  schemas:
+    PatchRelation:
+      type: array
+      items:
+        type: object
+        oneOf:
+          - properties:
+              op:
+                type: string
+                enum: [add, remove]
+              value:
+                type: array
+                items:
+                  type: string
+                  pattern: "^msc:(m|g)\\d+$"
+          - properties:
+              op:
+                type: string
+                enum: [add, remove]
+              value:
+                type: string
+                pattern: "^msc:(m|g)\\d+$"
+    RoutePatch:
+      type: array
+      items:
+        type: object
+        anyOf:
+          - properties:
+              value:
+                type: array
+                items:
+                  type: string
+          - properties:
+              value:
+                type: string
+    Contact:
+      type: object
+      allOf:
+        - type: object
+          properties:
+            email:
+              type: string
+            phone:
+              type: string
+        - anyOf:
+            - required: [email]
+              properties:
+                email:
+                  not:
+                    type: string
+                    maxLength: 0
+            - required: [phone]
+              properties:
+                phone:
+                  not:
+                    type: string
+                    maxLength: 0
+    RanNodeId:
+      type: object
+      required: [plmn]
+      properties:
+        plmn:
+          type: string
+        n3IwfId:
+          type: string
+        gNb:
+          $ref: "#/components/schemas/GNb"
+        ngeNbId:
+          type: string
+      oneOf:
+        - required: [n3IwfId]
+        - required: [gNb]
+        - required: [ngeNbId]
+    GNb:
+      type: object
+      required: [bitLength]
+      properties:
+        bitLength:
+          type: integer
+    Subscription:
+      type: object
+      required: [nodes]
+      properties:
+        nodes:
+          type: array
+          items:
+            $ref: "#/components/schemas/RanNodeId"
+      example:
+        nodes:
+          - plmn: "00101"
+            n3IwfId: iwf-1
+            gNb:
+              bitLength: 24
+            ngeNbId: nge-1

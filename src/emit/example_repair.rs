@@ -201,6 +201,18 @@ pub(super) fn locate(files: &[GeneratedFile]) -> Vec<ExampleValue> {
                                 })
                             })?
                         })
+                        .or_else(|| {
+                            // So is an object, by its `Name(` or `{`.
+                            let head = object_head(&pending.value.crozier)?;
+                            let opened = format!("{own}{head}");
+                            wanted[from..].iter().position(|line| {
+                                if own.is_empty() {
+                                    *line == head
+                                } else {
+                                    line.ends_with(head) && holds_at_boundary(line, &opened)
+                                }
+                            })
+                        })
                         .map(|found| from + found)
                     else {
                         continue;
@@ -221,6 +233,21 @@ pub(super) fn locate(files: &[GeneratedFile]) -> Vec<ExampleValue> {
     });
     out.dedup_by(|a, b| a.render() == b.render());
     out
+}
+
+/// The opening an object value is spread from: a construction's `Name(`,
+/// or a dict's `{`.
+fn object_head(value: &str) -> Option<&str> {
+    if value.starts_with('{') {
+        return Some("{");
+    }
+    let open = value.find('(')?;
+    (open > 0
+        && value.ends_with(')')
+        && value[..open]
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.'))
+    .then(|| &value[..=open])
 }
 
 /// Where a list example's items came from, which decides whether it may be
@@ -259,6 +286,8 @@ struct Documented<'e> {
     type_ref: &'e TypeRef,
     constraints: Option<&'e ValueConstraints>,
     names: Vec<String>,
+    /// Whether the argument is a property of an inline or form body.
+    body: bool,
 }
 
 /// The parameter or field each keyword argument of `ep`'s example documents.
@@ -271,6 +300,7 @@ fn documented(ep: &Endpoint) -> Vec<(String, Documented<'_>)> {
                 type_ref: &pp.type_ref,
                 constraints: pp.constraints.as_deref(),
                 names: vec![pp.wire_name.clone()],
+                body: false,
             },
         ));
     }
@@ -281,6 +311,7 @@ fn documented(ep: &Endpoint) -> Vec<(String, Documented<'_>)> {
                 type_ref: &qp.type_ref,
                 constraints: qp.constraints.as_deref(),
                 names: vec![qp.wire_name.clone()],
+                body: false,
             },
         ));
     }
@@ -300,6 +331,7 @@ fn documented(ep: &Endpoint) -> Vec<(String, Documented<'_>)> {
                 type_ref: &hp.type_ref,
                 constraints: hp.constraints.as_deref(),
                 names: vec![hp.wire_name.clone(), camel],
+                body: false,
             },
         ));
     }
@@ -308,8 +340,9 @@ fn documented(ep: &Endpoint) -> Vec<(String, Documented<'_>)> {
             "request".to_string(),
             Documented {
                 type_ref: &single.type_ref,
-                constraints: None,
+                constraints: single.constraints.as_deref(),
                 names: vec!["request".to_string()],
+                body: false,
             },
         )),
         Some(RequestBody::Inline(fields)) => {
@@ -324,6 +357,7 @@ fn documented(ep: &Endpoint) -> Vec<(String, Documented<'_>)> {
                             type_ref: &f.type_ref,
                             constraints: f.constraints.as_deref(),
                             names: vec![f.wire_name.clone()],
+                            body: true,
                         },
                     ));
                 }
@@ -337,6 +371,7 @@ fn documented(ep: &Endpoint) -> Vec<(String, Documented<'_>)> {
                         type_ref: &f.type_ref,
                         constraints: f.constraints.as_deref(),
                         names: vec![f.wire_name.clone()],
+                        body: true,
                     },
                 ));
             }
@@ -358,6 +393,10 @@ fn merged(sets: &[&ValueConstraints]) -> ValueConstraints {
         out.incomplete |= set.incomplete;
         out.unique_items |= set.unique_items;
         out.excluded.extend(set.excluded.iter().cloned());
+        out.alternatives.extend(set.alternatives.iter().cloned());
+        out.required.extend(set.required.iter().cloned());
+        out.closed_parts.extend(set.closed_parts.iter().cloned());
+        out.declared.extend(set.declared.iter().cloned());
         if out.seed.is_none() {
             out.seed.clone_from(&set.seed);
         }
@@ -381,6 +420,7 @@ impl ExampleCtx<'_> {
     ) -> Vec<Pending> {
         let documented = documented(ep);
         let mut pending = Vec::new();
+        let mut body_recorded = false;
         for (keyword, value) in args.iter_mut() {
             let Some(keyword) = keyword.clone() else {
                 continue;
@@ -388,6 +428,27 @@ impl ExampleCtx<'_> {
             let Some((_, doc)) = documented.iter().find(|(name, _)| *name == keyword) else {
                 continue;
             };
+            // A body no object satisfies keeps each of Fern's values: the
+            // specification's contradiction is recorded once, at the call's
+            // first body argument, and never contrived around.
+            if let (true, Some(rejection)) = (doc.body, ep.body_rejection.as_ref()) {
+                if std::mem::replace(&mut body_recorded, true) {
+                    continue;
+                }
+                let fern = value.flat();
+                pending.push(Pending {
+                    needles: vec![format!("{keyword}=")],
+                    value: Finding {
+                        argument: format!("request.{keyword}"),
+                        crozier: fern.clone(),
+                        fern,
+                        constraint: rejection.clone(),
+                        mechanism: None,
+                        disposition: Disposition::UnsatisfiableSchema,
+                    },
+                });
+                continue;
+            }
             let own: Vec<&ValueConstraints> = doc.constraints.into_iter().collect();
             self.repair_value(
                 value,
@@ -471,6 +532,41 @@ impl ExampleCtx<'_> {
                         pending,
                     );
                 }
+                return;
+            }
+        }
+        // An object no value of which the schema accepts — a closed `allOf`
+        // part missing a required name, or a `oneOf` several of whose open
+        // objects accept the value — keeps Fern's construction: recorded as
+        // the specification's contradiction, it is never contrived around.
+        if !sets.is_empty() {
+            let keys = match &*example {
+                Example::Call(_, call_args) => Some(
+                    call_args
+                        .iter()
+                        .filter_map(|(keyword, _)| keyword.clone())
+                        .collect::<Vec<_>>(),
+                ),
+                Example::Dict(pairs) | Example::DocDict(pairs) | Example::ReferenceDict(pairs)
+                    if !matches!(resolved, TypeRef::Dict(..)) =>
+                {
+                    Some(pairs.iter().map(|(key, _)| key.clone()).collect())
+                }
+                _ => None,
+            };
+            if let Some(keyword) = keys.and_then(|_| merged(&sets).object_rejection()) {
+                let fern = example.flat();
+                pending.push(Pending {
+                    needles: needles.to_vec(),
+                    value: Finding {
+                        argument: path.to_string(),
+                        crozier: fern.clone(),
+                        fern,
+                        constraint: keyword,
+                        mechanism: None,
+                        disposition: Disposition::UnsatisfiableSchema,
+                    },
+                });
                 return;
             }
         }
@@ -617,6 +713,70 @@ impl ExampleCtx<'_> {
                         pending,
                     );
                 }
+                // A list beneath `uniqueItems` that repeats an item — the
+                // specification's own example, or Fern's two-item fallback —
+                // drops the repeats, and where what is left breaks `minItems`
+                // is padded back to it with distinct items the item schema
+                // accepts.
+                if sets.iter().any(|set| set.unique_items) {
+                    let min = sets
+                        .iter()
+                        .flat_map(|set| set.keywords.iter())
+                        .filter_map(|keyword| match keyword {
+                            crate::example_values::Keyword::MinItems(n) => Some(*n),
+                            _ => None,
+                        })
+                        .max()
+                        .unwrap_or(0);
+                    let mut seen: Vec<String> = Vec::new();
+                    let distinct: Vec<Example> = items
+                        .iter()
+                        .filter(|item| {
+                            let text = item.flat();
+                            let fresh = !seen.contains(&text);
+                            if fresh {
+                                seen.push(text);
+                            }
+                            fresh
+                        })
+                        .cloned()
+                        .collect();
+                    let replacement = if distinct.len() == items.len() {
+                        None
+                    } else if distinct.len() as u64 >= min {
+                        Some(distinct)
+                    } else {
+                        let lists = ListSchemas {
+                            list: &resolved,
+                            sets: &sets,
+                            item: &item_type,
+                            items: &item_sets,
+                        };
+                        let target = usize::try_from(min).unwrap_or(usize::MAX);
+                        self.distinct_items(&distinct, &lists, target)
+                            .map(|padding| [distinct, padding].concat())
+                    };
+                    if let Some(distinct) = replacement {
+                        let before = example.flat();
+                        if let Example::List(items)
+                        | Example::ExplicitList(items)
+                        | Example::ReferenceList(items) = &mut *example
+                        {
+                            *items = distinct;
+                        }
+                        pending.push(Pending {
+                            needles: needles.to_vec(),
+                            value: Finding {
+                                argument: path.to_string(),
+                                fern: before,
+                                crozier: example.flat(),
+                                constraint: crate::example_values::Keyword::UniqueItems,
+                                mechanism: Some(Mechanism::Array),
+                                disposition: Disposition::Repaired,
+                            },
+                        });
+                    }
+                }
                 let lists = ListSchemas {
                     list: &resolved,
                     sets: &sets,
@@ -725,6 +885,9 @@ impl ExampleCtx<'_> {
         };
         let shape = Value::Array(vec![Value::Null; items.len()]);
         let Verdict::Rejected(keyword) = lengths.verdict(&shape) else {
+            if origin == Origin::Constructed && items.is_empty() {
+                self.seed_from_alternatives(example, lists, fern, path, needles, pending);
+            }
             return;
         };
         let choice = (origin == Origin::Constructed && !items.is_empty())
@@ -810,6 +973,56 @@ impl ExampleCtx<'_> {
                 disposition,
             },
         });
+    }
+
+    /// Fill an empty list Fern writes where its schema is an `anyOf` or
+    /// `oneOf` of tuples, every one of which rejects the empty list (rs-server's
+    /// `bbox` item, a 4- or 6-number `prefixItems` tuple): the first member's
+    /// minimal tuple, the items its own shape builds, where the whole schema
+    /// accepts it.
+    fn seed_from_alternatives(
+        &mut self,
+        example: &mut Example,
+        lists: &ListSchemas<'_>,
+        fern: String,
+        path: &str,
+        needles: &[String],
+        pending: &mut Vec<Pending>,
+    ) {
+        let Some((seeds, rejection)) = merged(lists.sets).alternative_seeds() else {
+            return;
+        };
+        {
+            let nested = |items: Vec<Example>| match &*example {
+                Example::ReferenceList(_) => Example::ReferenceList(items),
+                Example::ExplicitList(_) => Example::ExplicitList(items),
+                _ => Example::List(items),
+            };
+            let built: Option<Vec<Example>> = seeds
+                .iter()
+                .map(|seed| self.seeded_item(lists.item, seed, &nested))
+                .collect();
+            let Some(built) = built else {
+                return;
+            };
+            if let Example::List(items)
+            | Example::ExplicitList(items)
+            | Example::ReferenceList(items) = example
+            {
+                *items = built;
+            }
+            pending.push(Pending {
+                needles: needles.to_vec(),
+                value: Finding {
+                    argument: path.to_string(),
+                    crozier: example.flat(),
+                    fern,
+                    constraint: rejection,
+                    mechanism: Some(Mechanism::Array),
+                    disposition: Disposition::Repaired,
+                },
+            });
+        }
     }
 
     /// One seeded item of an empty list ([`ValueConstraints::seeded_items`]) as

@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "f5-appsvcs-templates",
+  "corpus_spec_ref": "e10544fe21f66a8f6519ba7885c3a829d8b6282f",
+  "corpus_spec_url": "https://raw.githubusercontent.com/F5Networks/f5-appsvcs-templates/e10544fe21f66a8f6519ba7885c3a829d8b6282f/docs/openapi.yml"
+}

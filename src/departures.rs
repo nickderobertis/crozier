@@ -19,9 +19,23 @@ use std::sync::OnceLock;
 
 use serde::Deserialize;
 
+mod allof_parents;
+mod client_package;
+mod cyclic_aliases;
+mod datetime_const;
 mod declared_examples;
 mod declared_values;
+mod enum_members;
+mod example_variant;
+mod kept_types;
+mod object_union_argument;
+mod optional_array_body;
+mod quoted_names;
+mod read_only;
 mod rejected_examples;
+mod required_nullable;
+mod sibling_bound;
+mod unlisted_variant;
 mod wire_serialization;
 
 /// The catalog's source, as compiled into the binary.
@@ -294,6 +308,23 @@ pub fn render_reference(entries: &[Departure]) -> String {
     out
 }
 
+/// The keyword arguments the source document's schemas let a worked example
+/// add to Fern's, or leave out of it
+/// ([`crate::example_values::BodyDemands`]), each in every Python spelling.
+#[derive(Debug, Default)]
+struct DemandedArguments {
+    /// The properties of every request body that demands something: a call
+    /// may add them.
+    body: BTreeSet<String>,
+    /// The properties of every object schema that demands something: a model
+    /// constructor may add them.
+    model: BTreeSet<String>,
+    /// The names a later alternative of an object schema's `oneOf` requires:
+    /// a model constructor satisfying the first may leave them out
+    /// ([`crate::example_values::BodyDemands::surplus`]).
+    exclusive: BTreeSet<String>,
+}
+
 /// What a rule may consult about the two trees a file pair belongs to: the
 /// top-level class names each tree's Python modules define, the base-path
 /// parameters crozier's routes read from the client, and the distribution name
@@ -306,6 +337,9 @@ pub struct Context {
     source_int64_examples: OnceLock<BTreeSet<i64>>,
     source_string_consts: OnceLock<BTreeSet<String>>,
     source_rejected_examples: OnceLock<rejected_examples::Index>,
+    source_demanded_arguments: OnceLock<DemandedArguments>,
+    source_empty_object_queries: OnceLock<BTreeSet<String>>,
+    declared_example_substitutions: declared_examples::Substitutions,
     rejected_example_repairs: std::sync::Mutex<BTreeMap<String, rejected_examples::Repairs>>,
     roots: Option<(std::path::PathBuf, std::path::PathBuf)>,
     reference_classes: OnceLock<BTreeSet<String>>,
@@ -320,6 +354,10 @@ pub struct Context {
     empty_namespace: OnceLock<EmptyNamespace>,
     crozier_paths: OnceLock<BTreeSet<String>>,
     client_modules: OnceLock<ClientModules>,
+    container_path_parameters: OnceLock<BTreeMap<String, String>>,
+    union_path_parameters: OnceLock<BTreeMap<String, String>>,
+    client_packages: OnceLock<Vec<client_package::MovedPackage>>,
+    reference_python: OnceLock<BTreeMap<String, String>>,
 }
 
 /// One of the two trees a file pair belongs to.
@@ -395,6 +433,9 @@ impl Context {
             source_int64_examples: OnceLock::new(),
             source_string_consts: OnceLock::new(),
             source_rejected_examples: OnceLock::new(),
+            source_demanded_arguments: OnceLock::new(),
+            source_empty_object_queries: OnceLock::new(),
+            declared_example_substitutions: declared_examples::Substitutions::default(),
             rejected_example_repairs: std::sync::Mutex::default(),
             roots: None,
             reference_classes: OnceLock::from(classes(reference.iter().copied())),
@@ -424,6 +465,40 @@ impl Context {
                 reference: client_modules(reference.iter().copied()),
                 crozier: client_modules(crozier.iter().copied()),
             }),
+            container_path_parameters: OnceLock::new(),
+            union_path_parameters: OnceLock::new(),
+            client_packages: OnceLock::from(client_package::moved_packages(
+                &reference
+                    .iter()
+                    .map(|(path, _)| (*path).to_string())
+                    .collect(),
+                &crozier
+                    .iter()
+                    .map(|(path, _)| (*path).to_string())
+                    .collect(),
+            )),
+            reference_python: OnceLock::from(
+                reference
+                    .iter()
+                    .filter(|(path, _)| path.ends_with(".py"))
+                    .map(|(path, text)| ((*path).to_string(), (*text).to_string()))
+                    .collect::<BTreeMap<String, String>>(),
+            ),
+        }
+    }
+
+    /// The reference's module at `rel`, its comments stripped: read from the
+    /// reference root, or from the sources the context was given.
+    fn reference_module(&self, rel: &str) -> Option<String> {
+        match self.roots.as_ref() {
+            Some((reference, _)) => std::fs::read_to_string(reference.join(rel))
+                .ok()
+                .map(|text| crate::strip_python_comments(&text)),
+            None => self
+                .reference_python
+                .get()?
+                .get(rel)
+                .map(|text| crate::strip_python_comments(text)),
         }
     }
 
@@ -452,6 +527,24 @@ impl Context {
                 reference: read(reference),
                 crozier: read(crozier),
             }
+        })
+    }
+
+    /// The client packages crozier writes under an escaped directory where
+    /// Fern's shadows a module (`client-package-module-shadow`), read from the
+    /// roots on first use.
+    fn client_packages(&self) -> &[client_package::MovedPackage] {
+        self.client_packages.get_or_init(|| {
+            let Some((reference, crozier)) = self.roots.as_ref() else {
+                return Vec::new();
+            };
+            let files = |root: &std::path::Path| -> BTreeSet<String> {
+                crate::parity::walk_files(root)
+                    .unwrap_or_default()
+                    .into_iter()
+                    .collect()
+            };
+            client_package::moved_packages(&files(reference), &files(crozier))
         })
     }
 
@@ -487,7 +580,202 @@ impl Context {
         self.source_int64_examples = OnceLock::new();
         self.source_string_consts = OnceLock::new();
         self.source_rejected_examples = OnceLock::new();
+        self.source_demanded_arguments = OnceLock::new();
+        self.source_empty_object_queries = OnceLock::new();
+        self.declared_example_substitutions = declared_examples::Substitutions::default();
         self
+    }
+
+    /// The keyword arguments a worked call may pass beyond a body's required
+    /// properties because the body's schema demands them
+    /// ([`crate::example_values::BodyDemands`]): every Python spelling of
+    /// each property of every request body in the source document that
+    /// demands something. Empty without a source document.
+    fn demanded_arguments(&self) -> &BTreeSet<String> {
+        &self.demanded().body
+    }
+
+    /// The source document's demanded arguments: see [`DemandedArguments`].
+    fn demanded(&self) -> &DemandedArguments {
+        self.source_demanded_arguments.get_or_init(|| {
+            let spellings = |name: &str| {
+                [
+                    crate::naming::field_name(name),
+                    crate::naming::request_field_name(name),
+                    crate::naming::model_field_name(name),
+                ]
+            };
+            let mut exclusive = BTreeSet::new();
+            let mut model = BTreeSet::new();
+            let mut out = BTreeSet::new();
+            let Some(source) = self.source_document.as_ref() else {
+                return DemandedArguments::default();
+            };
+            let schemas = &source.components.schemas;
+            fn walk(
+                schema: &crate::openapi::Schema,
+                visit: &mut dyn FnMut(&crate::openapi::Schema),
+            ) {
+                visit(schema);
+                for property in schema.properties.values() {
+                    walk(property, visit);
+                }
+                if let Some(items) = &schema.items {
+                    walk(items, visit);
+                }
+                if let Some(crate::openapi::AdditionalProperties::Schema(value)) =
+                    &schema.additional_properties
+                {
+                    walk(value, visit);
+                }
+                for members in [&schema.one_of, &schema.any_of, &schema.all_of] {
+                    for member in members.iter().flatten() {
+                        walk(member, visit);
+                    }
+                }
+            }
+            let mut visit = |node: &crate::openapi::Schema| {
+                if let Some(name) = crate::example_values::separating_property(node, schemas) {
+                    model.extend(spellings(&name));
+                }
+                let (demands, names) =
+                    crate::example_values::BodyDemands::of(node, schemas, false, false);
+                if demands.is_empty() {
+                    return;
+                }
+                model.extend(names.iter().flat_map(|name| spellings(name)));
+                if demands.arms_composition == crate::openapi::Composition::OneOf {
+                    exclusive.extend(
+                        demands
+                            .arms
+                            .iter()
+                            .flatten()
+                            .flat_map(|name| spellings(name)),
+                    );
+                }
+            };
+            let body_schemas = source
+                .components
+                .request_bodies
+                .values()
+                .chain(source.paths.values().flat_map(|item| {
+                    item.operations()
+                        .into_iter()
+                        .filter_map(|(_, op)| op.request_body.as_ref())
+                }))
+                .flat_map(|body| body.content.values())
+                .filter_map(|media| media.schema.as_ref());
+            for root in schemas.values().chain(body_schemas) {
+                walk(root, &mut visit);
+            }
+            let bodies =
+                source
+                    .components
+                    .request_bodies
+                    .values()
+                    .chain(source.paths.values().flat_map(|item| {
+                        item.operations()
+                            .into_iter()
+                            .filter_map(|(_, op)| op.request_body.as_ref())
+                    }));
+            for body in bodies {
+                for (media_type, media) in &body.content {
+                    let Some(schema) = &media.schema else {
+                        continue;
+                    };
+                    let form = matches!(
+                        media_type.as_str(),
+                        "multipart/form-data" | "application/x-www-form-urlencoded"
+                    );
+                    let (demands, names) = crate::example_values::BodyDemands::of(
+                        schema,
+                        &source.components.schemas,
+                        form,
+                        body.required == Some(true),
+                    );
+                    // A required body typed `Optional[Any]` is itself demanded.
+                    if !form
+                        && body.required == Some(true)
+                        && crate::ir::required_nullable_unknown_body(schema)
+                    {
+                        out.insert("request".to_owned());
+                    }
+                    // A free-form body's demanded object is keyed by the wire
+                    // names themselves, whatever union member or encoded
+                    // `$ref` it was built from.
+                    if let Some(serde_json::Value::Object(object)) =
+                        crate::ir::demanded_object(schema, &source.components.schemas)
+                    {
+                        out.extend(object.keys().cloned());
+                    }
+                    // So is a free-form property's, by its own keys.
+                    if !form {
+                        for (_, object) in
+                            crate::ir::field_demanded_objects_of(schema, &source.components.schemas)
+                        {
+                            if let serde_json::Value::Object(object) = object {
+                                out.extend(object.keys().cloned());
+                            }
+                        }
+                    }
+                    if demands.is_empty() {
+                        continue;
+                    }
+                    out.extend(names.iter().flat_map(|name| spellings(name)));
+                    out.extend(names.iter().cloned());
+                    // So are the names an alternative requires where only it
+                    // declares them: fireblocks' `QuoteRequest` is `allOf:
+                    // [{fromAsset, toAsset}, oneOf [{fromAmount}, {toAmount}]]`.
+                    let arms = demands.arms.iter().flatten();
+                    out.extend(arms.clone().flat_map(|name| spellings(name)));
+                    out.extend(arms.cloned());
+                }
+            }
+            DemandedArguments {
+                body: out,
+                model,
+                exclusive,
+            }
+        })
+    }
+
+    /// The Python names of the source document's required query parameters
+    /// whose schema is an object that requires no property, which a worked
+    /// example may pass as a model holding one field
+    /// ([`empty_object_query_example`]). Empty without a source document.
+    fn empty_object_queries(&self) -> &BTreeSet<String> {
+        self.source_empty_object_queries.get_or_init(|| {
+            let mut out = BTreeSet::new();
+            let Some(source) = self.source_document.as_ref() else {
+                return out;
+            };
+            for (_, parameters) in source_operations(source) {
+                for parameter in parameters {
+                    if !is_query(parameter) || parameter.required != Some(true) {
+                        continue;
+                    }
+                    let Some(mut schema) = parameter.schema.as_ref() else {
+                        continue;
+                    };
+                    for _ in 0..8 {
+                        match schema
+                            .reference
+                            .as_deref()
+                            .and_then(|reference| reference.strip_prefix("#/components/schemas/"))
+                            .and_then(|key| source.components.schemas.get(key))
+                        {
+                            Some(target) => schema = target,
+                            None => break,
+                        }
+                    }
+                    if !schema.properties.is_empty() && schema.required.is_empty() {
+                        out.insert(crate::naming::field_name(&parameter.name));
+                        out.insert(crate::naming::request_field_name(&parameter.name));
+                    }
+                }
+            }
+            out
+        })
     }
 
     /// Whether a schema the source document declares for `argument` — the
@@ -1192,6 +1480,10 @@ fn example_call_arguments(call: &str) -> Option<(&str, Vec<&str>)> {
 
 /// Canonicalize eligible example calls, removing only actual required-file
 /// placeholders on the corrected side. Everything outside the calls is exact.
+/// The mark [`multipart_example_lines`] opens a compacted worked call with, so
+/// the calls can be compared apart from the module's other lines.
+const CALL_MARK: char = '\u{0}';
+
 fn multipart_example_lines<'a>(
     lines: &'a [&'a str],
     raw_rel: &str,
@@ -1282,7 +1574,7 @@ fn multipart_example_lines<'a>(
                             }
                         })
                         .collect();
-                    kept.push(format!("{prefix}({})", args.join(",")));
+                    kept.push(format!("{CALL_MARK}{prefix}({})", args.join(",")));
                     index = end + 1;
                     break;
                 }
@@ -1345,15 +1637,132 @@ fn multipart_object_required_file_example(pair: &Pair<'_>) -> Result<Option<Regi
     // A kept declared example beside the file (a text part's own example, the
     // `declared-example-over-placeholder` departure) is the one other difference
     // the call may carry.
-    let same_call = reference.len() == corrected.len()
-        && reference.iter().zip(&corrected).all(|(fern, crozier)| {
-            fern == crozier
-                || declared_values::declared_example_over_placeholder(pair, fern, crozier)
-                || kept_call_argument(pair, fern, crozier)
-        });
-    Ok((removed && same_call)
-        .then(|| differing_window(pair.fern, pair.crozier))
+    let same = |fern: &String, crozier: &String| {
+        let (fern, crozier) = (
+            fern.trim_start_matches(CALL_MARK),
+            crozier.trim_start_matches(CALL_MARK),
+        );
+        fern == crozier
+            || declared_values::declared_example_over_placeholder(pair, fern, crozier)
+            || kept_call_argument(pair, fern, crozier)
+    };
+    let same_module = reference.len() == corrected.len()
+        && reference.iter().zip(&corrected).all(|(f, c)| same(f, c));
+    if !removed {
+        return Ok(None);
+    }
+    if same_module {
+        return Ok(differing_window(pair.fern, pair.crozier));
+    }
+    // Beside a renamed method (a `def` line Fern writes and crozier does not),
+    // the worked calls alone must agree, and only the call's own lines are
+    // claimed. Any other difference is left to the rules that account for
+    // it, after which the module compares whole.
+    let renamed_method = pair.fern.iter().any(|line| {
+        let trimmed = line.trim_start();
+        (trimmed.starts_with("def ") || trimmed.starts_with("async def "))
+            && !pair.crozier.contains(line)
+    });
+    if !renamed_method {
+        return Ok(None);
+    }
+    let calls = |lines: &[String]| -> Vec<String> {
+        lines
+            .iter()
+            .filter(|line| line.starts_with(CALL_MARK))
+            .cloned()
+            .collect()
+    };
+    let (fern_calls, crozier_calls) = (calls(&reference), calls(&corrected));
+    let same_calls = fern_calls.len() == crozier_calls.len()
+        && fern_calls
+            .iter()
+            .zip(&crozier_calls)
+            .all(|(f, c)| same(f, c));
+    Ok(same_calls
+        .then(|| file_argument_run(pair.fern, pair.crozier))
         .flatten())
+}
+
+/// The first run of lines the alignment leaves unpaired whose crozier side is
+/// Fern's worked call plus a `<file>="example_<wire>"` argument, and nothing
+/// else: the one region the departure claims, so another difference in the
+/// same file (a renamed method's lines) stays a difference of its own.
+fn file_argument_run(fern: &[&str], crozier: &[&str]) -> Option<Region> {
+    let file_argument = |argument: &str| {
+        argument.split_once('=').is_some_and(|(name, value)| {
+            let value = value
+                .strip_prefix('[')
+                .and_then(|value| value.strip_suffix(']'))
+                .unwrap_or(value);
+            python_identifier(name)
+                && value.starts_with("\"example_")
+                && value.ends_with('"')
+                && !value[1..value.len() - 1].contains('"')
+        })
+    };
+    let ops = crate::parity::align_lines(fern, crozier);
+    let mut index = 0;
+    let mut next_fern = 0;
+    while index < ops.len() {
+        if let crate::parity::Op::Equal(i, _) = ops[index] {
+            next_fern = i + 1;
+            index += 1;
+            continue;
+        }
+        let (mut removed, mut added) = (Vec::new(), Vec::new());
+        while let Some(op) = ops.get(index) {
+            match *op {
+                crate::parity::Op::Delete(i) => removed.push(i),
+                crate::parity::Op::Insert(j) => added.push(j),
+                crate::parity::Op::Equal(..) => break,
+            }
+            index += 1;
+        }
+        let Some(&crozier_start) = added.first() else {
+            continue;
+        };
+        // Only crozier's argument lines: the call breaks across lines on both
+        // sides and crozier's passes the file too.
+        let Some(&fern_start) = removed.first() else {
+            if added.iter().all(|&j| {
+                let line = compact_python(&crozier[j..=j]);
+                file_argument(line.strip_suffix(',').unwrap_or(&line))
+            }) {
+                return Some(Region {
+                    fern: next_fern..next_fern,
+                    crozier: crozier_start..added[added.len() - 1] + 1,
+                });
+            }
+            continue;
+        };
+        let fern_range = fern_start..removed[removed.len() - 1] + 1;
+        let crozier_range = crozier_start..added[added.len() - 1] + 1;
+        let fern_call = compact_python(&fern[fern_range.clone()]);
+        let crozier_call = compact_python(&crozier[crozier_range.clone()]);
+        let (Some((fern_head, fern_args)), Some((head, args))) = (
+            example_call_arguments(&fern_call),
+            example_call_arguments(&crozier_call),
+        ) else {
+            continue;
+        };
+        let present = |args: &[&str]| -> Vec<String> {
+            args.iter()
+                .filter(|argument| !argument.is_empty() && !file_argument(argument))
+                .map(|argument| (*argument).to_string())
+                .collect()
+        };
+        if fern_head == head
+            && args.iter().any(|argument| file_argument(argument))
+            && present(&fern_args) == present(&args)
+        {
+            return Some(Region {
+                fern: fern_range,
+                crozier: crozier_range,
+            });
+        }
+    }
+    None
 }
 
 /// Permit only the default string-to-bytes example correction for a method
@@ -2289,7 +2698,8 @@ pub struct Rule {
 }
 
 /// Every rule's id, in catalog order — the order the engine tries them in.
-pub const RULE_IDS: [&str; 75] = [
+pub const RULE_IDS: [&str; 94] = [
+    "alias-quoted-forward-names",
     "anyof-path-param-schema-example",
     "binary-body-example",
     "binary-form-part-example",
@@ -2297,10 +2707,14 @@ pub const RULE_IDS: [&str; 75] = [
     "body-query-parameter-value",
     "boolean-header-wire-text",
     "bracket-query-parameter-call-keyword",
+    "client-package-module-shadow",
     "closed-empty-object-example",
     "collapsed-anyof-property-description",
     "colliding-component-own-class",
+    "colliding-enum-member-names",
+    "const-member-over-unparseable-datetime",
     "constant-header-docs-arguments",
+    "cyclic-alias-forward-ref",
     "dangling-mapping-variant-fields",
     "date-header-constructor-example",
     "declared-example-over-placeholder",
@@ -2308,14 +2722,18 @@ pub const RULE_IDS: [&str; 75] = [
     "declared-timestamp-property-example",
     "digit-leading-method-reference-identifiers",
     "digit-leading-property-example-keyword",
+    "discriminated-base-enum-kept",
     "discriminated-union-v1-wire-keys",
     "docstring-example-escapes",
     "docstring-literal-dollar-escape",
+    "docstring-required-nullable-none",
     "emoji-tag-reference-identifiers",
     "empty-namespace-package",
+    "empty-object-query-example",
     "empty-root-security-optional-credential",
     "escaped-discriminator-field-name",
     "escaped-field-alias-literal",
+    "example-contradicted-union-variant",
     "fern-metadata-generator-config",
     "flat-reference-link-target",
     "form-json-encoded-field",
@@ -2331,10 +2749,14 @@ pub const RULE_IDS: [&str; 75] = [
     "nested-discriminator-flat-wire",
     "non-string-client-header-example",
     "nullable-items-docs",
+    "nullable-map-value-declared",
+    "nullable-path-parameter-required",
     "object-query-parameter-form-style",
+    "optional-array-request-body",
     "optional-lowered-required-query-array-example",
     "optional-raw-body-example-argument",
     "pattern-narrowed-enum-example",
+    "read-only-request-example-field",
     "readme-abbreviated-call-arguments",
     "readme-client-class-casing",
     "readme-constructor-required-header",
@@ -2349,6 +2771,7 @@ pub const RULE_IDS: [&str; 75] = [
     "request-alias-reference-parameters",
     "required-null-json-body",
     "required-null-union-field-example",
+    "required-selector-body-arguments",
     "root-field-model-wire-object",
     "schema-rejected-array-length-example",
     "schema-rejected-declared-example",
@@ -2359,22 +2782,57 @@ pub const RULE_IDS: [&str; 75] = [
     "sdk-identity-header-prefix",
     "sdk-name-version-headers",
     "sdk-variable-docs-examples",
+    "sibling-bound-variant-value",
     "stream-reference-return-type",
     "text-response-optional-query-examples",
     "typeless-body-required-arguments",
+    "typeless-nested-map-value",
+    "unlisted-union-variant-example",
     "unquoted-timestamp-parameter-example",
+    "unrequired-typeless-object-body-optional",
+    "unsatisfied-body-example-arguments",
     "wrapped-union-member-docs-example",
     "xml-model-response-field-names",
 ];
+
+/// `anyof-path-param-schema-example`'s regions: a declared union example's
+/// rendered call, then an object-typed union argument Fern leaves out.
+fn declared_union_example_regions(pair: &Pair<'_>) -> Result<Option<Region>, String> {
+    if let Some(region) = declared_examples::region(pair)? {
+        return Ok(Some(region));
+    }
+    object_union_argument::region(pair)
+}
 
 /// The rule of the catalog entry `id`, if crozier has one.
 #[must_use]
 pub fn rule(id: &str) -> Option<Rule> {
     let none = Rule::default();
     Some(match id {
+        "const-member-over-unparseable-datetime" => Rule {
+            region: Some(datetime_const::region),
+            ..none
+        },
+        "read-only-request-example-field" => Rule {
+            region: Some(read_only::region),
+            ..none
+        },
+        "example-contradicted-union-variant" => Rule {
+            region: Some(example_variant::region),
+            ..none
+        },
+        "unlisted-union-variant-example" => Rule {
+            line: Some(unlisted_variant::line),
+            ..none
+        },
         "anyof-path-param-schema-example" => Rule {
-            region: Some(declared_examples::region),
+            region: Some(declared_union_example_regions),
             line: Some(declared_request_string_example),
+            ..none
+        },
+        "client-package-module-shadow" => Rule {
+            region: Some(client_package::client_package_module_shadow),
+            file: Some(client_package::client_package_module_shadow_file),
             ..none
         },
         "dangling-mapping-variant-fields" => Rule {
@@ -2390,6 +2848,7 @@ pub fn rule(id: &str) -> Option<Rule> {
             ..none
         },
         "bracket-query-parameter-call-keyword" => Rule {
+            region: Some(declared_values::bracket_array_renamed),
             line: Some(bracket_query_parameter_call_keyword),
             ..none
         },
@@ -2435,8 +2894,35 @@ pub fn rule(id: &str) -> Option<Rule> {
             added_at: Some(required_null_union_field_example),
             ..none
         },
+        "nullable-path-parameter-required" => Rule {
+            line: Some(kept_types::nullable_path_parameter_required),
+            ..none
+        },
+        "nullable-map-value-declared" => Rule {
+            line: Some(kept_types::nullable_map_value_declared),
+            ..none
+        },
+        "typeless-nested-map-value" => Rule {
+            line: Some(kept_types::typeless_nested_map_value),
+            added: Some(kept_types::typeless_nested_map_import),
+            ..none
+        },
+        "unrequired-typeless-object-body-optional" => Rule {
+            line: Some(kept_types::unrequired_typeless_object_body_optional),
+            ..none
+        },
         "typeless-body-required-arguments" => Rule {
             region: Some(typeless_body_required_arguments),
+            ..none
+        },
+        "empty-object-query-example" => Rule {
+            region: Some(empty_object_query_example),
+            ..none
+        },
+        "unsatisfied-body-example-arguments" => Rule {
+            region: Some(unsatisfied_body_example_arguments),
+            line: Some(unsatisfied_body_example_import),
+            added_at: Some(unsatisfied_body_example_import_added),
             ..none
         },
         "text-response-optional-query-examples" => Rule {
@@ -2446,7 +2932,7 @@ pub fn rule(id: &str) -> Option<Rule> {
         "declared-example-over-placeholder" => Rule {
             region: Some(declared_values::declared_example_regions),
             line: Some(declared_values::declared_example_over_placeholder),
-            added: Some(declared_values::kept_falsy_optional_line),
+            added: Some(declared_values::kept_added_line),
             added_at: Some(declared_values::kept_wrapped_list_line),
             ..none
         },
@@ -2473,7 +2959,36 @@ pub fn rule(id: &str) -> Option<Rule> {
             line: Some(closed_empty_object_example_line),
             ..none
         },
+        "alias-quoted-forward-names" => Rule {
+            region: Some(quoted_names::alias_quoted_forward_names),
+            ..none
+        },
+        "cyclic-alias-forward-ref" => Rule {
+            region: Some(cyclic_aliases::cyclic_alias_forward_ref),
+            ..none
+        },
+        "optional-array-request-body" => Rule {
+            region: Some(optional_array_body::optional_array_body_signature),
+            line: Some(optional_array_body::optional_array_body_doc_line),
+            ..none
+        },
+        "colliding-enum-member-names" => Rule {
+            region: Some(enum_members::colliding_enum_member_names),
+            ..none
+        },
+        "discriminated-base-enum-kept" => Rule {
+            added: Some(allof_parents::discriminated_base_enum_kept_added),
+            added_at: Some(allof_parents::discriminated_base_enum_kept_line),
+            file: Some(allof_parents::discriminated_base_enum_kept_file),
+            ..none
+        },
+        "required-selector-body-arguments" => Rule {
+            line: Some(allof_parents::required_selector_joined_call),
+            added_at: Some(allof_parents::required_selector_body_arguments_line),
+            ..none
+        },
         "colliding-component-own-class" => Rule {
+            region: Some(colliding_variant_own_class),
             line: Some(colliding_component_own_class),
             added: Some(colliding_component_own_class_line),
             file: Some(colliding_component_own_class_file),
@@ -2654,6 +3169,15 @@ pub fn rule(id: &str) -> Option<Rule> {
         },
         "repeated-query-body-example-keyword" => Rule {
             region: Some(repeated_query_body_example_keyword),
+            ..none
+        },
+        "docstring-required-nullable-none" => Rule {
+            region: Some(required_nullable::region),
+            added: Some(required_nullable::added),
+            ..none
+        },
+        "sibling-bound-variant-value" => Rule {
+            line: Some(sibling_bound::line),
             ..none
         },
         "stream-reference-return-type" => Rule {
@@ -3788,13 +4312,29 @@ fn schema_rejected_declared_example_region(pair: &Pair<'_>) -> Result<Option<Reg
 }
 
 /// `schema-rejected-name-example`: see [`rejected_examples::holds`].
+///
+/// A declared `anyOf` path-parameter example crozier writes is
+/// `anyof-path-param-schema-example`'s, even where it also satisfies the
+/// scalar `anyOf` this rule validates (Supabase's `branch_id_or_ref`).
 fn schema_rejected_name_example(pair: &Pair<'_>, fern: &str, crozier: &str) -> bool {
-    rejected_examples::holds(crate::example_values::Mechanism::Name, pair, fern, crozier)
+    !declared_request_string_example(pair, fern, crozier)
+        && rejected_examples::holds(crate::example_values::Mechanism::Name, pair, fern, crozier)
 }
 
-/// `schema-rejected-name-example` beside another difference: see [`rejected_examples::region`].
+/// `schema-rejected-name-example` beside another difference: see
+/// [`rejected_examples::region`]; a one-line region
+/// `anyof-path-param-schema-example` explains is that departure's.
 fn schema_rejected_name_example_region(pair: &Pair<'_>) -> Result<Option<Region>, String> {
-    rejected_examples::region(crate::example_values::Mechanism::Name, pair)
+    let region = rejected_examples::region(crate::example_values::Mechanism::Name, pair)?;
+    Ok(region.filter(|region| {
+        !(region.fern.len() == 1
+            && region.crozier.len() == 1
+            && declared_request_string_example(
+                pair,
+                pair.fern[region.fern.start],
+                pair.crozier[region.crozier.start],
+            ))
+    }))
 }
 
 /// `schema-rejected-number-example`: see [`rejected_examples::holds`].
@@ -4551,20 +5091,24 @@ const CONTAINER_ANNOTATIONS: [&str; 5] = [
 /// that are typed as containers (`id: typing.Sequence[int]`, `values:
 /// typing.Dict[str, str]`, or an alias of one): its container-typed path
 /// parameters, each with its resolved annotation.
-fn container_path_parameters(context: &Context) -> BTreeMap<String, String> {
-    positional_parameters(context, |annotation| {
-        CONTAINER_ANNOTATIONS
-            .iter()
-            .any(|list| annotation.starts_with(list))
+fn container_path_parameters(context: &Context) -> &BTreeMap<String, String> {
+    context.container_path_parameters.get_or_init(|| {
+        positional_parameters(context, |annotation| {
+            CONTAINER_ANNOTATIONS
+                .iter()
+                .any(|list| annotation.starts_with(list))
+        })
     })
 }
 
 /// The positional (path) parameters whose annotation resolves to a union
 /// (`dynamic_value: DynamicCompositeValue`, `DynamicCompositeValue =
 /// typing.Union[EntityType, FlexibleValue, CompositeEntity]`), each with it.
-fn union_path_parameters(context: &Context) -> BTreeMap<String, String> {
-    positional_parameters(context, |annotation| {
-        annotation.starts_with("typing.Union[")
+fn union_path_parameters(context: &Context) -> &BTreeMap<String, String> {
+    context.union_path_parameters.get_or_init(|| {
+        positional_parameters(context, |annotation| {
+            annotation.starts_with("typing.Union[")
+        })
     })
 }
 
@@ -4890,6 +5434,682 @@ fn typeless_body_required_arguments(pair: &Pair<'_>) -> Result<Option<Region>, S
         }));
     }
     Ok(None)
+}
+
+/// The keyword-argument blocks of a call's argument lines, the call opened at
+/// `indent`: each a `<name>=` line indented four further and the deeper lines
+/// below it. `None` where a line belongs to no block.
+fn argument_blocks<'a>(lines: &[&'a str], indent: &str) -> Option<Vec<(&'a str, Vec<&'a str>)>> {
+    let own = format!("{indent}    ");
+    let mut blocks: Vec<(&'a str, Vec<&'a str>)> = Vec::new();
+    for line in lines {
+        let opens = line
+            .strip_prefix(own.as_str())
+            .filter(|rest| !rest.starts_with(' '))
+            .and_then(|rest| rest.split_once('='))
+            .map(|(name, _)| name)
+            .filter(|name| python_identifier(name));
+        match opens {
+            Some(name) => blocks.push((name, vec![*line])),
+            None if line.starts_with(own.as_str()) => blocks.last_mut()?.1.push(*line),
+            None => return None,
+        }
+    }
+    Some(blocks)
+}
+
+/// `unsatisfied-body-example-arguments`: a worked call passing, beside every
+/// argument Fern's passes, body fields the source document's schema demands
+/// (`minProperties`, a `oneOf` or `anyOf` of required-only alternatives, a
+/// required form), where Fern's passes the required ones alone or writes the
+/// bare call: zoonk's `client.account.update_current_user()` for `MeUpdate`'s
+/// `minProperties: 1`.
+fn unsatisfied_body_example_arguments(pair: &Pair<'_>) -> Result<Option<Region>, String> {
+    if !DOCS_FILES.contains(&pair.rel) && !pair.rel.ends_with(".py") {
+        return Ok(None);
+    }
+    // The imports first, while crozier's lines still construct each type an
+    // added argument imports.
+    if let Some(region) = demanded_import_region(pair).or_else(|| demanded_model_arguments(pair)) {
+        return Ok(Some(region));
+    }
+    let mut permitted = pair.context.demanded_arguments().clone();
+    if permitted.is_empty() {
+        return Ok(None);
+    }
+    // A demanded `request` body may stand beside the container path parameter
+    // the Markdown's `list-path-parameter-example` passes in the same call
+    // (braintrust's `client.proxy.path(path=…, request=…)`).
+    if DOCS_FILES.contains(&pair.rel) && permitted.contains("request") {
+        permitted.extend(container_path_parameters(pair.context).keys().cloned());
+    }
+    let permitted = &permitted;
+    let mut nullable = None;
+    let lines = pair.crozier;
+    for (at, line) in lines.iter().enumerate() {
+        let call = line.trim_start();
+        let indent = &line[..line.len() - call.len()];
+        let bare = call.strip_prefix("await ").unwrap_or(call);
+        if !bare.starts_with("client.") || !bare.ends_with('(') {
+            continue;
+        }
+        let closing = format!("{indent})");
+        let Some(close) = (at + 1..lines.len()).find(|index| lines[*index] == closing) else {
+            continue;
+        };
+        let Some(blocks) = argument_blocks(&lines[at + 1..close], indent) else {
+            continue;
+        };
+        // Fern's call nearest crozier's: bare, or opened the same way.
+        let bare_call = format!("{line})");
+        let fern_calls = pair
+            .fern
+            .iter()
+            .enumerate()
+            .filter(|(_, fern)| **fern == bare_call || *fern == line);
+        let mut nearest: Vec<(usize, &&str)> = fern_calls.collect();
+        nearest.sort_by_key(|(index, _)| index.abs_diff(at));
+        for (start, fern_line) in nearest {
+            let (fern_blocks, fern_end) = if *fern_line == bare_call {
+                (Vec::new(), start + 1)
+            } else {
+                let Some(fern_close) =
+                    (start + 1..pair.fern.len()).find(|index| pair.fern[*index] == closing)
+                else {
+                    continue;
+                };
+                let Some(fern_blocks) = argument_blocks(&pair.fern[start + 1..fern_close], indent)
+                else {
+                    continue;
+                };
+                (fern_blocks, fern_close + 1)
+            };
+            // Fern's blocks, in order, are crozier's less the added ones, each
+            // a field some body's schema demands.
+            let mut kept = fern_blocks.iter().peekable();
+            let mut added = 0usize;
+            let mut holds = true;
+            for block in &blocks {
+                if kept.peek().is_some_and(|fern| *fern == block) {
+                    kept.next();
+                } else if block.1.len() == 1
+                    && pair.context.source_document.as_ref().is_some_and(|source| {
+                        required_nullable::none_argument(
+                            block.1[0],
+                            nullable.get_or_insert_with(|| required_nullable::names(source)),
+                        )
+                    })
+                {
+                    // A required nullable field passed `None` is
+                    // `docstring-required-nullable-none`'s, not a demand of
+                    // this departure: it neither adds nor breaks the call.
+                } else if kept
+                    .peek()
+                    .is_some_and(|fern| demanded_object_block(fern, block, indent, permitted))
+                {
+                    kept.next();
+                    added += 1;
+                } else if permitted.contains(block.0) {
+                    added += 1;
+                } else {
+                    holds = false;
+                    break;
+                }
+            }
+            if holds && added > 0 && kept.next().is_none() {
+                return Ok(Some(Region {
+                    fern: start..fern_end,
+                    crozier: at..close + 1,
+                }));
+            }
+        }
+    }
+    Ok(None)
+}
+
+/// `unsatisfied-body-example-arguments` inside a worked value: a model
+/// constructor (`<keyword>=<Model>(` or a list's `<Model>(`) whose arguments
+/// are Fern's, by keyword and in order, plus fields its schema demands
+/// (craftgo's `contact=Contact(email=...)` where Fern's is `Contact()`) or less
+/// the ones only a later alternative of its schema's `oneOf` requires
+/// (free5gc's `GlobalRanNodeId` passing `n3iwf_id` alone). The region is the
+/// first added or left-out argument block alone, or the whole constructor
+/// where Fern's is the one-line empty one, so the arguments both pass keep
+/// their own lines for the other rules.
+fn demanded_model_arguments(pair: &Pair<'_>) -> Option<Region> {
+    let demanded = pair.context.demanded();
+    if demanded.model.is_empty() {
+        return None;
+    }
+    if let Some(region) = demanded_list_item(pair, demanded) {
+        return Some(region);
+    }
+    let lines = pair.crozier;
+    let mut fern_lines: std::collections::HashMap<&str, Vec<usize>> =
+        std::collections::HashMap::new();
+    for (index, line) in pair.fern.iter().enumerate() {
+        if line.ends_with('(') || line.ends_with("()") || line.ends_with("(),") {
+            fern_lines.entry(*line).or_default().push(index);
+        }
+    }
+    for (at, line) in lines.iter().enumerate() {
+        let text = line.trim_start();
+        let indent = &line[..line.len() - text.len()];
+        let Some(callee) = text.strip_suffix('(') else {
+            continue;
+        };
+        let model = callee.split_once('=').map_or(callee, |(keyword, model)| {
+            if python_identifier(keyword) {
+                model
+            } else {
+                ""
+            }
+        });
+        if !python_identifier(model) || !model.starts_with(|c: char| c.is_ascii_uppercase()) {
+            continue;
+        }
+        if !fern_lines.contains_key(line)
+            && !fern_lines.contains_key(format!("{line})").as_str())
+            && !fern_lines.contains_key(format!("{line}),").as_str())
+        {
+            continue;
+        }
+        let Some((close, suffix)) = (at + 1..lines.len()).find_map(|index| {
+            let rest = lines[index].strip_prefix(indent)?.strip_prefix(')')?;
+            matches!(rest, "" | ",").then_some((index, rest))
+        }) else {
+            continue;
+        };
+        let Some(blocks) = argument_blocks(&lines[at + 1..close], indent) else {
+            continue;
+        };
+        let closing = format!("{indent}){suffix}");
+        let empty = format!("{line}){suffix}");
+        let mut nearest: Vec<usize> = [*line, empty.as_str()]
+            .iter()
+            .filter_map(|wanted| fern_lines.get(wanted))
+            .flatten()
+            .copied()
+            .collect();
+        if nearest.is_empty() {
+            continue;
+        }
+        nearest.sort_by_key(|index| index.abs_diff(at));
+        for start in nearest {
+            if pair.fern[start] == empty {
+                if !blocks.is_empty() && blocks.iter().all(|block| demanded.model.contains(block.0))
+                {
+                    return Some(Region {
+                        fern: start..start + 1,
+                        crozier: at..close + 1,
+                    });
+                }
+                continue;
+            }
+            let Some(fern_close) =
+                (start + 1..pair.fern.len()).find(|index| pair.fern[*index] == closing)
+            else {
+                continue;
+            };
+            let Some(fern_blocks) = argument_blocks(&pair.fern[start + 1..fern_close], indent)
+            else {
+                continue;
+            };
+            // Walk both argument lists by keyword: the first block crozier
+            // adds or leaves out is the region.
+            let (mut ours, mut theirs) = (at + 1, start + 1);
+            let (mut i, mut j) = (0, 0);
+            while i < blocks.len() || j < fern_blocks.len() {
+                let mine = blocks.get(i);
+                let fern = fern_blocks.get(j);
+                if let (Some(mine), Some(fern)) = (mine, fern) {
+                    if mine.0 == fern.0 {
+                        ours += mine.1.len();
+                        theirs += fern.1.len();
+                        i += 1;
+                        j += 1;
+                        continue;
+                    }
+                }
+                if let Some(mine) = mine.filter(|mine| {
+                    demanded.model.contains(mine.0)
+                        && !fern_blocks[j..].iter().any(|fern| fern.0 == mine.0)
+                }) {
+                    return Some(Region {
+                        fern: theirs..theirs,
+                        crozier: ours..ours + mine.1.len(),
+                    });
+                }
+                if let Some(fern) = fern.filter(|fern| {
+                    demanded.exclusive.contains(fern.0)
+                        && !blocks[i..].iter().any(|mine| mine.0 == fern.0)
+                }) {
+                    return Some(Region {
+                        fern: theirs..theirs + fern.1.len(),
+                        crozier: ours..ours,
+                    });
+                }
+                break;
+            }
+            if i == blocks.len() && j == fern_blocks.len() {
+                // Fern's constructor, keyword for keyword: nothing to add.
+                break;
+            }
+        }
+    }
+    None
+}
+
+/// [`demanded_model_arguments`]' one-item list: Fern's one-line
+/// `<keyword>=[<Model>()],` (rd-alliance's `request=[PatchRelationItemZero()],`)
+/// where crozier's list spreads over lines because its item passes fields the
+/// schema demands, and passes nothing else.
+fn demanded_list_item(pair: &Pair<'_>, demanded: &DemandedArguments) -> Option<Region> {
+    let lines = pair.crozier;
+    for (at, line) in lines.iter().enumerate() {
+        let Some(opening) = line.strip_suffix('[') else {
+            continue;
+        };
+        let indent = &line[..line.len() - line.trim_start().len()];
+        let Some(item) = lines.get(at + 1) else {
+            continue;
+        };
+        let item_indent = format!("{indent}    ");
+        let Some(model) = item
+            .strip_prefix(item_indent.as_str())
+            .and_then(|rest| rest.strip_suffix('('))
+            .filter(|model| python_identifier(model))
+        else {
+            continue;
+        };
+        let item_close = format!("{item_indent})");
+        let Some(close) = (at + 2..lines.len()).find(|index| lines[*index] == item_close) else {
+            continue;
+        };
+        let Some(end) = lines.get(close + 1).and_then(|end| {
+            end.strip_prefix(indent)?
+                .strip_prefix(']')
+                .filter(|rest| matches!(*rest, "" | ","))
+        }) else {
+            continue;
+        };
+        let Some(blocks) = argument_blocks(&lines[at + 2..close], &item_indent) else {
+            continue;
+        };
+        if blocks.is_empty() || !blocks.iter().all(|block| demanded.model.contains(block.0)) {
+            continue;
+        }
+        let fern_line = format!("{opening}[{model}()]{end}");
+        let mut nearest: Vec<usize> = (0..pair.fern.len())
+            .filter(|index| pair.fern[*index] == fern_line)
+            .collect();
+        nearest.sort_by_key(|index| index.abs_diff(at));
+        if let Some(start) = nearest.first() {
+            return Some(Region {
+                fern: *start..*start + 1,
+                crozier: at..close + 2,
+            });
+        }
+    }
+    None
+}
+
+/// A `from <module> import` statement starting at `lines[at]`, one line or
+/// parenthesized over several: its module, its names, and the index past it.
+fn import_statement<'a>(lines: &[&'a str], at: usize) -> Option<(&'a str, Vec<&'a str>, usize)> {
+    let line = lines.get(at)?;
+    if let Some((module, names)) = from_import_names(line) {
+        return Some((module, names, at + 1));
+    }
+    let rest = line.trim_start().strip_prefix("from ")?;
+    let module = rest.strip_suffix(" import (")?;
+    let mut names = Vec::new();
+    for (index, line) in lines.iter().enumerate().skip(at + 1) {
+        let text = line.trim();
+        if text == ")" {
+            return Some((module, names, index + 1));
+        }
+        let name = text.strip_suffix(',').unwrap_or(text);
+        if !python_identifier(name) {
+            return None;
+        }
+        names.push(name);
+    }
+    None
+}
+
+/// `unsatisfied-body-example-arguments`' import statement where either side
+/// spans several lines: crozier's imports Fern's names from the same module,
+/// plus types only added arguments construct ([`demanded_names`]) and less
+/// those only left-out ones did ([`exclusive_names`]), the formatter wrapping
+/// the line where it grows past its width (apis-guru's
+/// `TrackJourneyEventRequestIdentificationAccount`) and dropping a wrapped
+/// line where it shrinks (free5gc's `GNbId`).
+fn demanded_import_region(pair: &Pair<'_>) -> Option<Region> {
+    let demanded = pair.context.demanded();
+    if demanded.model.is_empty() && demanded.body.is_empty() {
+        return None;
+    }
+    let indent = |line: &str| line.len() - line.trim_start().len();
+    let statements: Vec<(usize, &str, Vec<&str>, usize)> = (0..pair.fern.len())
+        .filter_map(|start| {
+            let (module, names, end) = import_statement(pair.fern, start)?;
+            Some((start, module, names, end))
+        })
+        .collect();
+    let spelled: BTreeSet<(&str, &[&str])> = statements
+        .iter()
+        .map(|(_, module, names, _)| (*module, names.as_slice()))
+        .collect();
+    for at in 0..pair.crozier.len() {
+        let Some((module, ours, end)) = import_statement(pair.crozier, at) else {
+            continue;
+        };
+        if spelled.contains(&(module, ours.as_slice())) {
+            continue;
+        }
+        let mut nearest: Vec<&(usize, &str, Vec<&str>, usize)> = statements
+            .iter()
+            .filter(|(start, theirs_module, _, fern_end)| {
+                *theirs_module == module
+                    && indent(pair.fern[*start]) == indent(pair.crozier[at])
+                    // Two one-line statements are the line rule's.
+                    && (end > at + 1 || *fern_end > start + 1)
+            })
+            .collect();
+        nearest.sort_by_key(|(start, ..)| start.abs_diff(at));
+        if let Some((start, _, _, fern_end)) = nearest
+            .into_iter()
+            .find(|(_, _, theirs, _)| import_names_changed(pair, theirs, &ours))
+        {
+            return Some(Region {
+                fern: *start..*fern_end,
+                crozier: at..end,
+            });
+        }
+    }
+    None
+}
+
+/// Whether `ours` is `theirs` with names added that added arguments construct
+/// and names removed that only left-out ones did, and differs from it.
+fn import_names_changed(pair: &Pair<'_>, theirs: &[&str], ours: &[&str]) -> bool {
+    let added: Vec<&str> = ours
+        .iter()
+        .copied()
+        .filter(|name| !theirs.contains(name))
+        .collect();
+    let removed: Vec<&str> = theirs
+        .iter()
+        .copied()
+        .filter(|name| !ours.contains(name))
+        .collect();
+    (!added.is_empty() || !removed.is_empty())
+        && (added.is_empty() || demanded_names(pair, &added))
+        && (removed.is_empty() || exclusive_names(pair, &removed))
+}
+
+/// Whether crozier's argument `block` passes, where Fern's `fern` passes its
+/// free-form `{"key": "value"}` placeholder, an object of properties a body's
+/// schema demands, on one line or wrapped: every top-level key one of
+/// `permitted` (Zulip's `request={"is_pinned": True}` for a navigation view's
+/// `anyOf` of required `is_pinned` or `name`).
+fn demanded_object_block(
+    fern: &(&str, Vec<&str>),
+    block: &(&str, Vec<&str>),
+    indent: &str,
+    permitted: &BTreeSet<String>,
+) -> bool {
+    let own = format!("{indent}    ");
+    // Fern's placeholder on one line, or wrapped as `reference.md` wraps it.
+    let placeholder: String = fern.1.iter().map(|line| line.trim()).collect();
+    if fern.0 != block.0
+        || !fern.1.first().is_some_and(|line| line.starts_with(&own))
+        || placeholder != format!("{}={{\"key\": \"value\"}},", fern.0)
+    {
+        return false;
+    }
+    let joined: String = block.1.iter().map(|line| line.trim()).collect();
+    let Some(object) = joined
+        .strip_prefix(&format!("{}=", block.0))
+        .and_then(|rest| rest.strip_suffix(','))
+    else {
+        return false;
+    };
+    top_level_keys(object)
+        .is_some_and(|keys| !keys.is_empty() && keys.iter().all(|key| permitted.contains(*key)))
+}
+
+/// The keys of a one-level Python dict literal `{"a": …, "b": …}`, read at its
+/// top level past nested brackets and strings; `None` where `text` is no such
+/// literal.
+fn top_level_keys(text: &str) -> Option<Vec<&str>> {
+    let inner = text.strip_prefix('{')?.strip_suffix('}')?;
+    let bytes = inner.as_bytes();
+    let mut keys = Vec::new();
+    let mut depth = 0usize;
+    let mut expecting_key = true;
+    let mut index = 0;
+    while index < bytes.len() {
+        match bytes[index] {
+            b'"' => {
+                let start = index + 1;
+                let mut end = start;
+                while end < bytes.len() && bytes[end] != b'"' {
+                    end += if bytes[end] == b'\\' { 2 } else { 1 };
+                }
+                if end >= bytes.len() {
+                    return None;
+                }
+                if depth == 0 && expecting_key {
+                    keys.push(&inner[start..end]);
+                    expecting_key = false;
+                }
+                index = end;
+            }
+            b'{' | b'[' | b'(' => depth += 1,
+            b'}' | b']' | b')' => depth = depth.checked_sub(1)?,
+            b',' if depth == 0 => expecting_key = true,
+            b' ' => {}
+            _ if depth == 0 && expecting_key => return None,
+            _ => {}
+        }
+        index += 1;
+    }
+    (depth == 0).then_some(keys)
+}
+
+/// `empty-object-query-example`: Fern's one-line `<keyword>=<Model>(),` for
+/// a required query parameter whose object schema requires nothing
+/// (seldon-wrapper's `json=Feedback()`), where crozier's call passes the same
+/// model holding one field, between the same neighbours.
+fn empty_object_query_example(pair: &Pair<'_>) -> Result<Option<Region>, String> {
+    if !DOCS_FILES.contains(&pair.rel) && !pair.rel.ends_with(".py") {
+        return Ok(None);
+    }
+    let permitted = pair.context.empty_object_queries();
+    if permitted.is_empty() {
+        return Ok(None);
+    }
+    let (fern, crozier) = (pair.fern, pair.crozier);
+    for index in 1..fern.len().saturating_sub(1) {
+        let line = fern[index];
+        let text = line.trim_start();
+        let indent = &line[..line.len() - text.len()];
+        let Some((keyword, model)) = text
+            .strip_suffix("(),")
+            .and_then(|call| call.split_once('='))
+        else {
+            continue;
+        };
+        if !permitted.contains(keyword) || !python_identifier(model) {
+            continue;
+        }
+        let opening = format!("{indent}{keyword}={model}(");
+        let closing = format!("{indent}),");
+        let found = (1..crozier.len()).find_map(|at| {
+            if crozier[at] != opening || crozier[at - 1] != fern[index - 1] {
+                return None;
+            }
+            let close = (at + 1..crozier.len()).find(|&end| crozier[end] == closing)?;
+            let inner = &crozier[at + 1..close];
+            let field = inner.first()?.strip_prefix(indent)?.strip_prefix("    ")?;
+            (!inner.is_empty()
+                && !field.starts_with(' ')
+                && field
+                    .split_once('=')
+                    .is_some_and(|(name, _)| python_identifier(name))
+                && inner[1..]
+                    .iter()
+                    .all(|deeper| deeper.starts_with(&format!("{indent}        ")))
+                && crozier.get(close + 1) == fern.get(index + 1))
+            .then_some(Region {
+                fern: index..index + 1,
+                crozier: at..close + 1,
+            })
+        });
+        if found.is_some() {
+            return Ok(found);
+        }
+    }
+    Ok(None)
+}
+
+/// The module and names a one-line `from <module> import <names>` imports.
+fn from_import_names(line: &str) -> Option<(&str, Vec<&str>)> {
+    let rest = line.trim().strip_prefix("from ")?;
+    let (module, names) = rest.split_once(" import ")?;
+    let names: Vec<&str> = names.split(',').map(str::trim).collect();
+    names
+        .iter()
+        .all(|name| python_identifier(name))
+        .then_some((module, names))
+}
+
+/// Whether each of `names` is a type an argument
+/// [`unsatisfied_body_example_arguments`] adds constructs: it occurs on a
+/// `<argument>=` line of crozier's whose argument is a property of a body
+/// that demands one. (A file holds many examples, so Fern may import the
+/// same type for another.)
+fn demanded_names(pair: &Pair<'_>, names: &[&str]) -> bool {
+    let demanded = pair.context.demanded();
+    let permitted =
+        |argument: &str| demanded.body.contains(argument) || demanded.model.contains(argument);
+    let word = |c: char| c.is_alphanumeric() || c == '_';
+    let holds = |line: &str, name: &str| {
+        line.match_indices(name).any(|(at, _)| {
+            !line[..at].chars().next_back().is_some_and(word)
+                && !line[at + name.len()..].chars().next().is_some_and(word)
+        })
+    };
+    // The keyword argument a line belongs to: its own, or that of the
+    // nearest shallower `<argument>=` line above it.
+    let argument = |at: usize| {
+        let indent = |line: &str| line.len() - line.trim_start().len();
+        let mut depth = indent(pair.crozier[at]) + 1;
+        for line in pair.crozier[..=at].iter().rev() {
+            if line.trim().is_empty() || indent(line) >= depth {
+                continue;
+            }
+            depth = indent(line);
+            if let Some((name, _)) = line.trim_start().split_once('=') {
+                if python_identifier(name) {
+                    return Some(name);
+                }
+            }
+            if depth == 0 {
+                break;
+            }
+        }
+        None
+    };
+    !names.is_empty()
+        && names.iter().all(|name| {
+            (0..pair.crozier.len()).any(|at| {
+                holds(pair.crozier[at], name)
+                    && !pair.crozier[at].trim_start().starts_with("from ")
+                    && argument(at).is_some_and(permitted)
+            })
+        })
+}
+
+/// `unsatisfied-body-example-arguments`' import line: crozier's imports every
+/// name Fern's does, from the same module, and adds only types the added
+/// arguments construct (langchain-agent-server's `RunsCancelStatus`).
+fn unsatisfied_body_example_import(pair: &Pair<'_>, fern: &str, crozier: &str) -> bool {
+    if !DOCS_FILES.contains(&pair.rel) && !pair.rel.ends_with(".py") {
+        return false;
+    }
+    let (Some((module, theirs)), Some((other, ours))) =
+        (from_import_names(fern), from_import_names(crozier))
+    else {
+        return false;
+    };
+    module == other
+        && fern.len() - fern.trim_start().len() == crozier.len() - crozier.trim_start().len()
+        && import_names_changed(pair, &theirs, &ours)
+}
+
+/// Whether each of `names` is a type only arguments
+/// [`demanded_model_arguments`] leaves out construct: Fern's file names it,
+/// beyond its imports, only on lines of an argument some object schema's
+/// later `oneOf` alternative requires (free5gc's `GNbId`, under
+/// `GlobalRanNodeId`'s `g_nb_id`).
+fn exclusive_names(pair: &Pair<'_>, names: &[&str]) -> bool {
+    let exclusive = &pair.context.demanded().exclusive;
+    let word = |c: char| c.is_alphanumeric() || c == '_';
+    let holds = |line: &str, name: &str| {
+        line.match_indices(name).any(|(at, _)| {
+            !line[..at].chars().next_back().is_some_and(word)
+                && !line[at + name.len()..].chars().next().is_some_and(word)
+        })
+    };
+    let mut imports = BTreeSet::new();
+    let mut at = 0;
+    while at < pair.fern.len() {
+        match import_statement(pair.fern, at) {
+            Some((_, _, end)) => {
+                imports.extend(at..end);
+                at = end;
+            }
+            None => at += 1,
+        }
+    }
+    let under_exclusive = |line: &str, name: &str| {
+        line.trim_start()
+            .split_once('=')
+            .is_some_and(|(argument, value)| exclusive.contains(argument) && holds(value, name))
+    };
+    names.iter().all(|name| {
+        let mut naming = pair
+            .fern
+            .iter()
+            .enumerate()
+            .filter(|(at, line)| holds(line, name) && !imports.contains(at))
+            .map(|(_, line)| line)
+            .peekable();
+        naming.peek().is_some() && naming.all(|line| under_exclusive(line, name))
+    })
+}
+
+/// `unsatisfied-body-example-arguments`' import of a type only the added
+/// arguments construct, on a line of its own, and the blank line the
+/// formatter sets beside it to part it from the package's own import
+/// (langchain-agent-server's `from fern.thread_runs import RunsCancelStatus`).
+fn unsatisfied_body_example_import_added(pair: &Pair<'_>, at: usize) -> bool {
+    let import = |line: Option<&&str>| {
+        line.and_then(|line| from_import_names(line))
+            .is_some_and(|(_, names)| demanded_names(pair, &names))
+    };
+    if !(DOCS_FILES.contains(&pair.rel) || pair.rel.ends_with(".py")) {
+        return false;
+    }
+    match pair.crozier.get(at) {
+        Some(line) if line.trim().is_empty() => {
+            at > 0 && import(pair.crozier.get(at - 1)) || import(pair.crozier.get(at + 1))
+        }
+        line => import(line),
+    }
 }
 
 /// `list-path-parameter-example`'s regions: a container argument Fern leaves
@@ -6678,20 +7898,37 @@ fn annotated_reference_property_example(
     property_example
 }
 
-/// Whether an operation's successful responses answer only `text/*` content.
-fn text_only_success(operation: &crate::openapi::Operation) -> bool {
+/// Whether every successful response of an operation answers a media type Fern
+/// builds no example for: `text/*` content or a binary download
+/// (`application/octet-stream`, `application/pdf`, an image, audio or video
+/// type).
+fn success_never_exampled(operation: &crate::openapi::Operation) -> bool {
     let mut media = operation
         .responses
         .iter()
         .filter(|(status, _)| status.starts_with('2'))
         .flat_map(|(_, response)| response.content.keys())
         .peekable();
-    media.peek().is_some() && media.all(|media_type| media_type.starts_with("text/"))
+    media.peek().is_some()
+        && media.all(|media_type| {
+            let base = media_type
+                .split_once(';')
+                .map_or(media_type.as_str(), |(base, _)| base)
+                .trim()
+                .to_ascii_lowercase();
+            base.starts_with("text/")
+                || base == "application/octet-stream"
+                || base == "application/pdf"
+                || ["image/", "audio/", "video/"]
+                    .iter()
+                    .any(|family| base.starts_with(family))
+        })
 }
 
 /// `text-response-optional-query-examples`: a worked-example argument line only
 /// crozier writes, `<name>=<example>,`, passing an optional query parameter of
-/// an operation whose successful responses are all `text/*`, where the value
+/// an operation whose successful responses are all `text/*` or a binary
+/// download, where the value
 /// is one the parameter or its schema declares.
 fn text_response_optional_query_examples(pair: &Pair<'_>, crozier: &str) -> bool {
     if !example_file(pair.rel) {
@@ -6704,7 +7941,7 @@ fn text_response_optional_query_examples(pair: &Pair<'_>, crozier: &str) -> bool
         return false;
     };
     source_operations(source)
-        .filter(|(operation, _)| text_only_success(operation))
+        .filter(|(operation, _)| success_never_exampled(operation))
         .any(|(_, parameters)| {
             parameters.iter().any(|parameter| {
                 is_query(parameter)
@@ -6919,6 +8156,24 @@ fn collapsed_property_descriptions(source: &crate::openapi::OpenApi) -> Vec<(Str
                 .iter()
                 .filter(|member| member.ty.as_ref().and_then(|ty| ty.primary()) != Some("null"))
                 .collect();
+            // A sole `$ref` alternative carrying its own `description`
+            // sibling, on a property describing nothing itself: the
+            // description is the property's, which crozier keeps and Fern
+            // drops with the member.
+            if property.description.is_none()
+                && property.reference.is_none()
+                && alternatives.len() == 1
+                && alternatives.len() == members.len()
+                && alternatives[0].reference.is_some()
+            {
+                if let Some(description) = alternatives[0].description.as_deref() {
+                    found.push((
+                        name.clone(),
+                        description.trim_end_matches(['\r', '\n']).to_string(),
+                    ));
+                }
+                continue;
+            }
             let Some(description) = property.description.as_deref() else {
                 continue;
             };
@@ -6939,6 +8194,62 @@ fn collapsed_property_descriptions(source: &crate::openapi::OpenApi) -> Vec<(Str
         }
     };
     visit_source_schemas(Some(source), &mut visit);
+    found.extend(described_variant_discriminants(source));
+    found
+}
+
+/// The descriptions a union variant's own discriminant property declares,
+/// keyed by its wire name: a schema that is an `allOf` of a `$ref` to a base
+/// naming that property its `discriminator.propertyName` beside a member that
+/// redeclares the property as a described one-value `enum`. Bosch Rexroth's
+/// network manager `TaskPing` is `allOf: [$ref Task, $ref TaskPing_allOf]`,
+/// `Task` discriminating on `action` and `TaskPing_allOf.action` an `enum:
+/// [ping]` described `The ping task`; both type the field `str`, and Fern
+/// leaves the description off.
+fn described_variant_discriminants(source: &crate::openapi::OpenApi) -> Vec<(String, String)> {
+    let schemas = &source.components.schemas;
+    let resolve = |schema: &crate::openapi::Schema| -> Option<crate::openapi::Schema> {
+        match schema.reference.as_deref() {
+            Some(reference) => reference
+                .strip_prefix("#/components/schemas/")
+                .and_then(|key| schemas.get(key))
+                .cloned(),
+            None => Some(schema.clone()),
+        }
+    };
+    let mut found = Vec::new();
+    for schema in schemas.values() {
+        let Some(members) = schema.all_of.as_deref() else {
+            continue;
+        };
+        let resolved: Vec<crate::openapi::Schema> = members.iter().filter_map(resolve).collect();
+        for base in &resolved {
+            let Some(property) = base
+                .discriminator
+                .as_ref()
+                .map(|discriminator| discriminator.property_name.as_str())
+                .filter(|property| !property.is_empty())
+            else {
+                continue;
+            };
+            for member in &resolved {
+                let Some(tag) = member.properties.get(property) else {
+                    continue;
+                };
+                let (Some(description), Some(values)) =
+                    (tag.description.as_deref(), tag.enum_values.as_ref())
+                else {
+                    continue;
+                };
+                if values.len() == 1 && member.discriminator.is_none() {
+                    found.push((
+                        property.to_string(),
+                        description.trim_end_matches(['\r', '\n']).to_string(),
+                    ));
+                }
+            }
+        }
+    }
     found
 }
 
@@ -6973,7 +8284,10 @@ fn collapsed_anyof_property_description(pair: &Pair<'_>, fern: &str, crozier: &s
         });
     }
     pair.rel.ends_with(".py")
-        && crozier.strip_suffix(" = pydantic.Field()") == Some(fern)
+        && (crozier.strip_suffix(" = pydantic.Field()") == Some(fern)
+            || crozier
+                .strip_suffix(" = pydantic.Field(default=None)")
+                .is_some_and(|head| fern.strip_suffix(" = None") == Some(head)))
         && fern.trim_start().split_once(": ").is_some_and(|(name, _)| {
             fern.starts_with("    ")
                 && properties
@@ -7004,7 +8318,8 @@ fn collapsed_anyof_property_description_line(pair: &Pair<'_>, at: usize) -> bool
     if let Some(field) = (at.saturating_sub(64)..=at).rev().find(|&index| {
         lines[index].starts_with("    ")
             && !lines[index].starts_with("     ")
-            && lines[index].ends_with(" = pydantic.Field()")
+            && (lines[index].ends_with(" = pydantic.Field()")
+                || lines[index].ends_with(" = pydantic.Field(default=None)"))
     }) {
         let open = field + 1;
         if lines.get(open) == Some(&"    \"\"\"") {
@@ -7088,6 +8403,9 @@ fn emoji_tag_reference_identifiers(pair: &Pair<'_>, fern: &str, crozier: &str) -
     let Some(source) = pair.context.source_document.as_ref() else {
         return false;
     };
+    if summary_method_reference_identifier(pair, source, fern, crozier) {
+        return true;
+    }
     let modules = crozier_modules(pair.context);
     source
         .paths
@@ -7115,6 +8433,72 @@ fn emoji_tag_reference_identifiers(pair: &Pair<'_>, fern: &str, crozier: &str) -
                 && modules.contains(&identifier)
                 && line.contains(identifier.as_str())
                 && line.replace(identifier.as_str(), &raw) == fern
+        })
+}
+
+/// `emoji-tag-reference-identifiers`, for a method: a `README.md` or
+/// `reference.md` line naming a method crozier's clients define
+/// (`get_the_ha_user_id_notify_service_mapping`), where Fern's line names it
+/// with a character no Python identifier admits kept
+/// (`get_the_ha_user_id→_notify_service_mapping`) at every occurrence. The
+/// method is named from an operation without an `operationId` whose `summary`
+/// holds each such character; dropping them (and the underscores they leave
+/// doubled) from Fern's spelling is crozier's identifier.
+fn summary_method_reference_identifier(
+    pair: &Pair<'_>,
+    source: &crate::openapi::OpenApi,
+    fern: &str,
+    crozier: &str,
+) -> bool {
+    let unanchored = reference_heading_without_anchor(pair, crozier);
+    let line = unanchored.as_deref().unwrap_or(crozier);
+    let identifier_character = |c: char| c.is_ascii_alphanumeric() || c == '_';
+    let summaries: Vec<&str> = source
+        .paths
+        .values()
+        .flat_map(|item| item.operations())
+        .filter(|(_, operation)| operation.operation_id.is_none())
+        .filter_map(|(_, operation)| operation.summary.as_deref())
+        .collect();
+    pair.context
+        .crozier_method_returns()
+        .keys()
+        .map(|(_, method)| method.as_str())
+        .filter(|method| python_identifier(method) && line.contains(*method))
+        .any(|method| {
+            let Some((head, _)) = line.split_once(method) else {
+                return false;
+            };
+            let Some(rest) = fern.strip_prefix(head) else {
+                return false;
+            };
+            // Fern's spelling: from where crozier's name starts, up to the
+            // first character after it that both lines share in place.
+            let tail = &line[head.len() + method.len()..];
+            let Some(raw) = rest
+                .strip_suffix(tail)
+                .filter(|_| tail.is_empty())
+                .or_else(|| {
+                    let next = tail.chars().next()?;
+                    rest.find(|c: char| c == next && !identifier_character(c))
+                        .map(|end| &rest[..end])
+                })
+            else {
+                return false;
+            };
+            let foreign: Vec<char> = raw.chars().filter(|c| !identifier_character(*c)).collect();
+            let mut collapsed = String::new();
+            for c in raw.chars().filter(|c| identifier_character(*c)) {
+                if !(c == '_' && collapsed.ends_with('_')) {
+                    collapsed.push(c);
+                }
+            }
+            !foreign.is_empty()
+                && collapsed == method
+                && foreign
+                    .iter()
+                    .all(|c| summaries.iter().any(|summary| summary.contains(*c)))
+                && line.replace(method, raw) == fern
         })
 }
 
@@ -7597,6 +8981,78 @@ fn colliding_component_own_class_file(context: &Context, rel: &str, side: Side) 
         && colliding_classes(context).iter().any(|(own, _)| {
             rel.ends_with(&format!("/types/{}.py", crate::naming::module_name(own)))
         })
+}
+
+/// The classes a union component's inline variant and its sibling property
+/// both name: CrowdStrike's AI Guard `rule-redaction-config` declares
+/// `redaction_type` (a six-value enum) beside a `oneOf` whose last inline
+/// member is named `RuleRedactionConfigRedactionType` too.
+fn variant_property_collisions(source: &crate::openapi::OpenApi) -> Vec<String> {
+    let mut names = Vec::new();
+    for (key, schema) in &source.components.schemas {
+        if schema.one_of.is_none() && schema.any_of.is_none() {
+            continue;
+        }
+        let class = crate::naming::class_name(key);
+        for (prop, property) in schema.properties.iter() {
+            if property
+                .enum_values
+                .as_ref()
+                .is_none_or(|values| values.len() < 2)
+            {
+                continue;
+            }
+            for name in [
+                format!("{class}{}", crate::naming::class_name(prop)),
+                crate::naming::child_class_name(&class, prop),
+            ] {
+                if !names.contains(&name) {
+                    names.push(name);
+                }
+            }
+        }
+    }
+    names
+}
+
+/// `colliding-component-own-class`: a union variant's module whose class name
+/// its component's sibling enum property also spells, where Fern's file holds
+/// that property's enum (`class …(enum.StrEnum)`, or the literals mode's
+/// `typing.Union[typing.Literal[…], typing.Any]`) and crozier's the variant's
+/// model, so the union keeps the member the document declares.
+fn colliding_variant_own_class(pair: &Pair<'_>) -> Result<Option<Region>, String> {
+    let Some(source) = pair.context.source_document.as_ref() else {
+        return Ok(None);
+    };
+    let Some(module) = pair
+        .rel
+        .strip_suffix(".py")
+        .and_then(|rel| rel.rsplit_once("/types/"))
+        .map(|(_, module)| module)
+    else {
+        return Ok(None);
+    };
+    let collides = variant_property_collisions(source).into_iter().any(|name| {
+        crate::naming::module_name(&name) == module
+            && (pair
+                .fern
+                .contains(&format!("class {name}(enum.StrEnum):").as_str())
+                || pair
+                    .fern
+                    .iter()
+                    .any(|line| line.starts_with(&format!("{name} = typing.Union[")))
+                    && pair
+                        .fern
+                        .iter()
+                        .any(|line| line.contains("typing.Literal[")))
+            && pair
+                .crozier
+                .contains(&format!("class {name}(UniversalBaseModel):").as_str())
+    });
+    Ok(collides.then_some(Region {
+        fern: 0..pair.fern.len(),
+        crozier: 0..pair.crozier.len(),
+    }))
 }
 
 /// `reference-anchor-follows-corrected-client`: a `reference.md` heading whose
@@ -10118,6 +11574,424 @@ mod tests {
     }
 
     #[test]
+    fn an_empty_query_model_departs_only_for_a_required_object_requiring_nothing() {
+        let source: crate::openapi::OpenApi = serde_json::from_value(serde_json::json!({
+            "openapi": "3.0.3",
+            "info": {"title": "t", "version": "1"},
+            "paths": {"/feedback": {"get": {
+                "parameters": [
+                    {"name": "json", "in": "query", "required": true,
+                     "schema": {"$ref": "#/components/schemas/Feedback"}},
+                    {"name": "other", "in": "query", "required": false,
+                     "schema": {"$ref": "#/components/schemas/Feedback"}}
+                ],
+                "responses": {}
+            }}},
+            "components": {"schemas": {"Feedback": {"type": "object",
+                "properties": {"reward": {"type": "number"}}}}}
+        }))
+        .expect("a source document");
+        let context = Context::default().with_source_document(source);
+        let fern = ["x", "    json=Feedback(),", ")"];
+        let crozier = [
+            "x",
+            "    json=Feedback(",
+            "        reward=1.1,",
+            "    ),",
+            ")",
+        ];
+        let pair = Pair {
+            rel: "reference.md",
+            fern: &fern,
+            crozier: &crozier,
+            context: &context,
+        };
+        assert_eq!(
+            empty_object_query_example(&pair).unwrap(),
+            Some(Region {
+                fern: 1..2,
+                crozier: 1..4,
+            })
+        );
+        // An optional parameter, or a different model, is a real difference.
+        let optional = ["x", "    other=Feedback(),", ")"];
+        let other = [
+            "x",
+            "    other=Feedback(",
+            "        reward=1.1,",
+            "    ),",
+            ")",
+        ];
+        let pair = Pair {
+            fern: &optional,
+            crozier: &other,
+            ..pair
+        };
+        assert_eq!(empty_object_query_example(&pair).unwrap(), None);
+        let renamed = ["x", "    json=Other(", "        reward=1.1,", "    ),", ")"];
+        let pair = Pair {
+            fern: &fern,
+            crozier: &renamed,
+            ..pair
+        };
+        assert_eq!(empty_object_query_example(&pair).unwrap(), None);
+    }
+
+    #[test]
+    fn a_demanded_object_may_stand_for_the_free_form_placeholder() {
+        let source: crate::openapi::OpenApi = serde_json::from_value(serde_json::json!({
+            "openapi": "3.0.3",
+            "info": {"title": "t", "version": "1"},
+            "paths": {"/m": {"post": {
+                "requestBody": {"required": true, "content": {"application/json": {"schema": {
+                    "type": "object", "additionalProperties": false,
+                    "properties": {"text": {"type": "string"}, "ids": {"type": "array"}},
+                    "anyOf": [{"required": ["text"]}, {"required": ["ids"]}]
+                }}}},
+                "responses": {}
+            }}}
+        }))
+        .expect("a source document");
+        let context = Context::default().with_source_document(source);
+        let fern = [
+            "x",
+            "client.rooms.send(",
+            "    room_id=\"r\",",
+            "    request={\"key\": \"value\"},",
+            ")",
+            "y",
+        ];
+        let one_line = [
+            "x",
+            "client.rooms.send(",
+            "    room_id=\"r\",",
+            "    request={\"text\": \"string\", \"ids\": [\"a, b\"]},",
+            ")",
+            "y",
+        ];
+        let pair = Pair {
+            rel: "src/fern/rooms/client.py",
+            fern: &fern,
+            crozier: &one_line,
+            context: &context,
+        };
+        assert_eq!(
+            unsatisfied_body_example_arguments(&pair).unwrap(),
+            Some(Region {
+                fern: 1..5,
+                crozier: 1..5,
+            })
+        );
+        let wrapped = [
+            "x",
+            "client.rooms.send(",
+            "    room_id=\"r\",",
+            "    request={",
+            "        \"text\": \"string\",",
+            "        \"ids\": [",
+            "            \"a\",",
+            "        ],",
+            "    },",
+            ")",
+            "y",
+        ];
+        let pair = Pair {
+            crozier: &wrapped,
+            ..pair
+        };
+        assert_eq!(
+            unsatisfied_body_example_arguments(&pair).unwrap(),
+            Some(Region {
+                fern: 1..5,
+                crozier: 1..10,
+            })
+        );
+        // A key the body does not declare is a real difference.
+        let undeclared = [
+            "x",
+            "client.rooms.send(",
+            "    room_id=\"r\",",
+            "    request={\"other\": 1},",
+            ")",
+            "y",
+        ];
+        let pair = Pair {
+            crozier: &undeclared,
+            ..pair
+        };
+        assert_eq!(unsatisfied_body_example_arguments(&pair).unwrap(), None);
+        assert_eq!(
+            top_level_keys("{\"a\": {\"b\": 1}, \"c\": [\"d\"]}"),
+            Some(vec!["a", "c"])
+        );
+        assert_eq!(top_level_keys("{1: 2}"), None);
+    }
+
+    #[test]
+    fn a_call_may_add_the_field_only_a_demanded_alternative_declares() {
+        // fireblocks' `QuoteRequest`: required assets beside a `oneOf` of
+        // `{fromAmount}` and `{toAmount}`, which only the alternatives declare.
+        let source: crate::openapi::OpenApi = serde_json::from_value(serde_json::json!({
+            "openapi": "3.0.3",
+            "info": {"title": "t", "version": "1"},
+            "paths": {"/quotes": {"post": {
+                "requestBody": {"content": {"application/json": {"schema": {
+                    "$ref": "#/components/schemas/QuoteRequest"
+                }}}},
+                "responses": {}
+            }}},
+            "components": {"schemas": {"QuoteRequest": {"type": "object", "allOf": [
+                {"type": "object", "required": ["fromAsset"],
+                 "properties": {"fromAsset": {"type": "string"}}},
+                {"oneOf": [
+                    {"type": "object", "required": ["fromAmount"],
+                     "properties": {"fromAmount": {"type": "string"}}},
+                    {"type": "object", "required": ["toAmount"],
+                     "properties": {"toAmount": {"type": "string"}}}
+                ]}
+            ]}}}
+        }))
+        .expect("a source document");
+        let context = Context::default().with_source_document(source);
+        let fern = [
+            "x",
+            "client.create_quote(",
+            "    from_asset=\"from_asset\",",
+            ")",
+            "y",
+        ];
+        let crozier = [
+            "x",
+            "client.create_quote(",
+            "    from_asset=\"from_asset\",",
+            "    from_amount=\"0\",",
+            ")",
+            "y",
+        ];
+        let pair = Pair {
+            rel: "reference.md",
+            fern: &fern,
+            crozier: &crozier,
+            context: &context,
+        };
+        assert!(unsatisfied_body_example_arguments(&pair).unwrap().is_some());
+        // A name no alternative requires is still a real difference.
+        let other = [
+            "x",
+            "client.create_quote(",
+            "    from_asset=\"from_asset\",",
+            "    note=\"0\",",
+            ")",
+            "y",
+        ];
+        let pair = Pair {
+            crozier: &other,
+            ..pair
+        };
+        assert_eq!(unsatisfied_body_example_arguments(&pair).unwrap(), None);
+    }
+
+    #[test]
+    fn a_required_nullable_none_is_left_to_its_own_departure() {
+        // marimo's `marimo-checkbox.data` requires a nullable `label`, a name
+        // another body's `oneOf` demands: the docstring's added `label=None`
+        // is `docstring-required-nullable-none`'s, not this departure's.
+        let source: crate::openapi::OpenApi = serde_json::from_value(serde_json::json!({
+            "openapi": "3.1.0",
+            "info": {"title": "t", "version": "1"},
+            "paths": {
+                "/checkbox": {"post": {
+                    "requestBody": {"content": {"application/json": {"schema": {
+                        "type": "object", "required": ["initialValue", "label"],
+                        "properties": {
+                            "initialValue": {"type": "boolean"},
+                            "label": {"type": ["string", "null"]}
+                        }
+                    }}}},
+                    "responses": {}
+                }},
+                "/button": {"post": {
+                    "requestBody": {"content": {"application/json": {"schema": {
+                        "oneOf": [
+                            {"type": "object", "required": ["label"],
+                             "properties": {"label": {"type": "string"}}},
+                            {"type": "object", "required": ["kind"],
+                             "properties": {"kind": {"type": "string"}}}
+                        ]
+                    }}}},
+                    "responses": {}
+                }}
+            }
+        }))
+        .expect("a source document");
+        let context = Context::default().with_source_document(source);
+        let fern = [
+            "x",
+            "client.write_checkbox(",
+            "    initial_value=True,",
+            ")",
+            "y",
+        ];
+        let crozier = [
+            "x",
+            "client.write_checkbox(",
+            "    initial_value=True,",
+            "    label=None,",
+            ")",
+            "y",
+        ];
+        let pair = Pair {
+            rel: "src/fern/checkbox/client.py",
+            fern: &fern,
+            crozier: &crozier,
+            context: &context,
+        };
+        assert_eq!(unsatisfied_body_example_arguments(&pair).unwrap(), None);
+        // A demanded value for the same name is still this departure's.
+        let valued = [
+            "x",
+            "client.write_checkbox(",
+            "    initial_value=True,",
+            "    label=\"label\",",
+            ")",
+            "y",
+        ];
+        let pair = Pair {
+            crozier: &valued,
+            ..pair
+        };
+        assert!(unsatisfied_body_example_arguments(&pair).unwrap().is_some());
+    }
+
+    #[test]
+    fn a_call_may_add_only_the_fields_a_demanding_body_declares() {
+        let source: crate::openapi::OpenApi = serde_json::from_value(serde_json::json!({
+            "openapi": "3.0.3",
+            "info": {"title": "t", "version": "1"},
+            "paths": {"/me": {"patch": {
+                "requestBody": {"required": true, "content": {"application/json": {"schema": {
+                    "type": "object", "minProperties": 1,
+                    "properties": {"display_name": {"type": "string"}}
+                }}}},
+                "responses": {}
+            }, "post": {
+                "requestBody": {"required": true, "content": {"application/json": {"schema": {
+                    "type": "object", "properties": {"note": {"type": "string"}}
+                }}}},
+                "responses": {}
+            }}}
+        }))
+        .expect("a source document");
+        let context = Context::default().with_source_document(source);
+        let fern = ["x", "client.account.update_me()", "y"];
+        let crozier = [
+            "x",
+            "client.account.update_me(",
+            "    display_name=\"display_name\",",
+            ")",
+            "y",
+        ];
+        let pair = Pair {
+            rel: "reference.md",
+            fern: &fern,
+            crozier: &crozier,
+            context: &context,
+        };
+        assert_eq!(
+            unsatisfied_body_example_arguments(&pair).unwrap(),
+            Some(Region {
+                fern: 1..2,
+                crozier: 1..4,
+            })
+        );
+        // A field of a body demanding nothing is a real difference.
+        let other = [
+            "x",
+            "client.account.update_me(",
+            "    note=\"note\",",
+            ")",
+            "y",
+        ];
+        let pair = Pair {
+            crozier: &other,
+            ..pair
+        };
+        assert_eq!(unsatisfied_body_example_arguments(&pair).unwrap(), None);
+        // So is a call Fern writes with a different argument.
+        let called = ["x", "client.account.update_me(", "    other=1,", ")", "y"];
+        let pair = Pair {
+            fern: &called,
+            crozier: &crozier,
+            ..pair
+        };
+        assert_eq!(unsatisfied_body_example_arguments(&pair).unwrap(), None);
+        // The import of a type only an added argument constructs is the
+        // departure's; one Fern's call also uses, or another argument's, is not.
+        let fern_text = ["from fern import FernApi", "client.account.update_me()"];
+        let crozier_text = [
+            "from fern import FernApi, DisplayName",
+            "client.account.update_me(",
+            "    display_name=DisplayName.FULL,",
+            "    note=Note(),",
+            ")",
+        ];
+        let pair = Pair {
+            rel: "reference.md",
+            fern: &fern_text,
+            crozier: &crozier_text,
+            context: &context,
+        };
+        assert!(unsatisfied_body_example_import(
+            &pair,
+            fern_text[0],
+            crozier_text[0]
+        ));
+        let added = [
+            "from fern.account import DisplayName",
+            "",
+            "from fern import FernApi",
+            "",
+            "from fern.account import Note",
+            "import json",
+            "    display_name=DisplayName.FULL,",
+        ];
+        let with_added = Pair {
+            crozier: &added,
+            ..pair
+        };
+        assert!(unsatisfied_body_example_import_added(&with_added, 0));
+        assert!(unsatisfied_body_example_import_added(&with_added, 1));
+        assert!(!unsatisfied_body_example_import_added(&with_added, 3));
+        assert!(!unsatisfied_body_example_import_added(&with_added, 4));
+        assert!(!unsatisfied_body_example_import_added(&with_added, 5));
+        assert!(!unsatisfied_body_example_import(
+            &pair,
+            fern_text[0],
+            "from fern import FernApi, Note"
+        ));
+        assert!(!unsatisfied_body_example_import(
+            &pair,
+            fern_text[0],
+            "from fern.account import FernApi, DisplayName"
+        ));
+
+        let pair = Pair {
+            rel: "reference.md",
+            fern: &fern,
+            crozier: &crozier,
+            context: &context,
+        };
+        // Without the source document the rule never fires.
+        let bare = Context::default();
+        let pair = Pair {
+            fern: &fern,
+            context: &bare,
+            ..pair
+        };
+        assert_eq!(unsatisfied_body_example_arguments(&pair).unwrap(), None);
+    }
+
+    #[test]
     fn container_path_parameters_follow_aliases_and_maps() {
         let client = "class ThingsClient:\n    def by_list(\n        self, string_list: StringList, *, request_options: typing.Optional[RequestOptions] = None\n    ) -> None:\n        pass\n\n    def by_map(\n        self, values: typing.Dict[str, str], *, request_options: typing.Optional[RequestOptions] = None\n    ) -> None:\n        pass\n\n    def by_union(\n        self, key: Key, *, request_options: typing.Optional[RequestOptions] = None\n    ) -> None:\n        pass\n";
         let aliases = "StringList = typing.List[str]\nKey = typing.Union[SlipKey, BuoyKey]\n";
@@ -11463,7 +13337,18 @@ mod tests {
             &pair_with("src/fern/docks/raw_client.py", &context),
             line
         ));
-        for (media, required) in [("application/json", false), ("text/plain", true)] {
+        // A binary download is declined alike (ctrlX's `exportConfiguration`
+        // answers `application/octet-stream`).
+        let binary = source_context(document("application/octet-stream", false), &[]);
+        assert!(text_response_optional_query_examples(
+            &pair_with("reference.md", &binary),
+            line
+        ));
+        for (media, required) in [
+            ("application/json", false),
+            ("text/plain", true),
+            ("application/vnd.kiln+json", false),
+        ] {
             let other = source_context(document(media, required), &[]);
             assert!(
                 !text_response_optional_query_examples(&pair_with("README.md", &other), line),
@@ -11728,6 +13613,113 @@ mod tests {
             &Context::default(),
             row,
             "**skipper:** `str` — The skipper's ID."
+        ));
+    }
+
+    #[test]
+    fn colliding_variant_own_class_holds_only_where_a_sibling_enum_spells_the_variant() {
+        let document = |values: serde_json::Value| {
+            serde_json::json!({"openapi": "3.1.0", "paths": {}, "components": {"schemas": {
+                "rule-redaction-config": {
+                    "type": "object",
+                    "properties": {"redaction_type": {"type": "string", "enum": values}},
+                    "oneOf": [
+                        {"properties": {"redaction_type": {"enum": ["mask"]}}},
+                        {"properties": {"redaction_type": {"const": "fpe"}}}
+                    ]
+                }
+            }}})
+        };
+        let rel = "src/fern/types/rule_redaction_config_redaction_type.py";
+        let crozier = "import typing\n\nclass RuleRedactionConfigRedactionType(UniversalBaseModel):\n    redaction_type: typing.Optional[str] = None";
+        let enums = "import typing\n\nclass RuleRedactionConfigRedactionType(enum.StrEnum):\n    MASK = \"mask\"\n    FPE = \"fpe\"";
+        let literals = "import typing\n\nRuleRedactionConfigRedactionType = typing.Union[\n    typing.Literal[\"mask\", \"fpe\"], typing.Any\n]";
+        let context = source_context(document(serde_json::json!(["mask", "fpe"])), &[]);
+        for fern in [enums, literals] {
+            assert_eq!(
+                region_of(colliding_variant_own_class, rel, fern, crozier, &context),
+                Some(Region {
+                    fern: 0..fern.split('\n').count(),
+                    crozier: 0..crozier.split('\n').count(),
+                })
+            );
+        }
+        // Another module, a one-value property, or crozier writing the enum too
+        // is not the collision.
+        assert_eq!(
+            region_of(
+                colliding_variant_own_class,
+                "src/fern/types/other.py",
+                enums,
+                crozier,
+                &context
+            ),
+            None
+        );
+        let single = source_context(document(serde_json::json!(["mask"])), &[]);
+        assert_eq!(
+            region_of(colliding_variant_own_class, rel, enums, crozier, &single),
+            None
+        );
+        assert_eq!(
+            region_of(colliding_variant_own_class, rel, enums, enums, &context),
+            None
+        );
+    }
+
+    #[test]
+    fn collapsed_anyof_property_description_admits_a_variant_discriminant_description() {
+        let document = |description: serde_json::Value| {
+            serde_json::json!({"openapi": "3.0.3", "paths": {}, "components": {"schemas": {
+                "Task": {"type": "object", "discriminator": {"propertyName": "action"},
+                    "properties": {"action": {"type": "string"}}},
+                "TaskPing": {"allOf": [{"$ref": "#/components/schemas/Task"},
+                    {"$ref": "#/components/schemas/TaskPingOwn"}]},
+                "TaskPingOwn": {"properties": {
+                    "action": {"type": "string", "enum": ["ping"], "description": description}
+                }}
+            }}})
+        };
+        let context = source_context(document(serde_json::json!("The ping task")), &[]);
+        let rule: LineRule = collapsed_anyof_property_description;
+        assert!(line_holds(
+            rule,
+            "src/fern/types/task_ping.py",
+            &context,
+            "    action: str",
+            "    action: str = pydantic.Field()"
+        ));
+        let added: AddedAtRule = collapsed_anyof_property_description_line;
+        let model = "class TaskPing(UniversalBaseModel):\n    action: str = pydantic.Field()\n    \"\"\"\n    The ping task\n    \"\"\"\n\n    address: str";
+        assert_eq!(
+            added_at_holds(added, "src/fern/types/task_ping.py", &context, model),
+            [false, false, true, true, true, true, false]
+        );
+        assert!(!added_at_holds(
+            added,
+            "src/fern/types/task_ping.py",
+            &context,
+            &model.replace("The ping task", "Another.")
+        )
+        .iter()
+        .any(|holds| *holds));
+        // A variant whose tag is not a described one-value enum documents
+        // nothing the rule admits.
+        let undescribed = source_context(
+            serde_json::json!({"openapi": "3.0.3", "paths": {}, "components": {"schemas": {
+                "Task": {"type": "object", "discriminator": {"propertyName": "action"},
+                    "properties": {"action": {"type": "string"}}},
+                "TaskPing": {"allOf": [{"$ref": "#/components/schemas/Task"},
+                    {"properties": {"action": {"type": "string", "description": "The ping task"}}}]}
+            }}}),
+            &[],
+        );
+        assert!(!line_holds(
+            rule,
+            "src/fern/types/task_ping.py",
+            &undescribed,
+            "    action: str",
+            "    action: str = pydantic.Field()"
         ));
     }
 
@@ -12492,6 +14484,141 @@ mod tests {
         assert!(region_of(rule, "src/acme/client.py", fern, &single, &context).is_none());
     }
 
+    #[test]
+    fn a_required_file_argument_is_claimed_beside_another_difference_in_the_module() {
+        let raw = "    def upload(\n        self,\n    ):\n        files={\n            \"file\": file,\n        }\n";
+        let context = Context::from_sources([], [("src/acme/raw_client.py", raw)]);
+        let module = |other: &str, call: &str| {
+            format!(
+                "    def {other}(self) -> None:\n        pass\n\n    def upload(\n        self,\n        *,\n        file: core.File,\n    ) -> None:\n        \"\"\"\n        Examples\n        --------\n        {call}\n        \"\"\"\n"
+            )
+        };
+        let fern = module("get_v2dummy_tool", "client.upload()");
+        let crozier = module(
+            "get_v2_dummy__tool",
+            "client.upload(\n            file=\"example_file\",\n        )",
+        );
+        let rule: RegionRule = multipart_object_required_file_example;
+        let fern_lines: Vec<&str> = fern.split('\n').collect();
+        let crozier_lines: Vec<&str> = crozier.split('\n').collect();
+        let region = region_of(rule, "src/acme/client.py", &fern, &crozier, &context)
+            .expect("the file argument is claimed");
+        // Only the call, not the renamed method's line above it.
+        assert_eq!(
+            &fern_lines[region.fern.clone()],
+            &["        client.upload()"]
+        );
+        assert_eq!(
+            &crozier_lines[region.crozier.clone()],
+            &[
+                "        client.upload(",
+                "            file=\"example_file\",",
+                "        )"
+            ]
+        );
+        // Beside any other difference, the call waits for the rules that
+        // account for it, and is then claimed with the module whole.
+        let other = crozier.replace("        pass\n", "        return None\n");
+        let fern = module("get_v2_dummy__tool", "client.upload()");
+        assert!(region_of(rule, "src/acme/client.py", &fern, &other, &context).is_none());
+    }
+
+    /// `unsatisfied-body-example-arguments` inside a worked value: a nested
+    /// model passing a field its `anyOf` demands where Fern's is empty, and one
+    /// leaving out the ids only later alternatives of its `oneOf` require, with
+    /// the import of the model only a left-out argument constructed. Neither
+    /// holds for a field no schema demands.
+    #[test]
+    fn nested_demanded_arguments_are_claimed_and_only_those() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let spec = dir.path().join("openapi.yml");
+        std::fs::write(
+            &spec,
+            "openapi: 3.0.3\ninfo: {title: Api, version: '1'}\npaths: {}\ncomponents:\n  schemas:\n    \
+             Contact:\n      type: object\n      properties: {email: {type: string}, phone: {type: string}, note: {type: string}}\n      \
+             anyOf:\n        - {required: [email], properties: {email: {minLength: 1}}}\n        - {required: [phone], properties: {phone: {minLength: 1}}}\n    \
+             Node:\n      type: object\n      required: [plmn]\n      properties: {plmn: {type: string}, iwf: {type: string}, gnb: {$ref: '#/components/schemas/Gnb'}}\n      \
+             oneOf:\n        - {required: [iwf]}\n        - {required: [gnb]}\n    \
+             Gnb:\n      type: object\n      properties: {bits: {type: integer}}\n    \
+             Patch:\n      type: array\n      items:\n        oneOf:\n          - {properties: {op: {type: string}, value: {type: array, items: {type: string}}}}\n          - {properties: {op: {type: string}, value: {type: string}}}\n",
+        )
+        .expect("write the source");
+        let context =
+            Context::default().with_source_document(crate::openapi::load(&spec).expect("a source"));
+        let module = |imports: &str, call: &str| {
+            format!(
+                "class Client:\n    def read(self) -> None:\n        \"\"\"\n        Examples\n        \
+                 --------\n        {imports}\n\n        client = Api()\n        client.read(\n{call}        )\n        \"\"\"\n"
+            )
+        };
+        let compare = |crozier: &str, fern: &str| {
+            crate::parity::compare_file(&context, "src/api/client.py", crozier, fern)
+                .expect("the comparison runs")
+        };
+        let claimed = |result: &crate::parity::FileComparison| {
+            result.residual.is_none()
+                && result
+                    .departures
+                    .iter()
+                    .all(|found| found.id == "unsatisfied-body-example-arguments")
+                && !result.departures.is_empty()
+        };
+        let empty = "            contact=Contact(),\n";
+        let filled =
+            "            contact=Contact(\n                email=\"email\",\n            ),\n";
+        let result = compare(
+            &module("from api import Api, Contact", filled),
+            &module("from api import Api, Contact", empty),
+        );
+        assert!(claimed(&result), "{result:?}");
+        // A field of a model whose schema demands nothing is no such argument.
+        let bare = "            gnb=Gnb(),\n";
+        let bits = "            gnb=Gnb(\n                bits=24,\n            ),\n";
+        assert!(compare(
+            &module("from api import Api, Gnb", bits),
+            &module("from api import Api, Gnb", bare)
+        )
+        .residual
+        .is_some());
+        let every = "            node=Node(\n                plmn=\"plmn\",\n                iwf=\"iwf\",\n                gnb=Gnb(\n                    bits=24,\n                ),\n            ),\n";
+        let first = "            node=Node(\n                plmn=\"plmn\",\n                iwf=\"iwf\",\n            ),\n";
+        let result = compare(
+            &module("from api import Api, Node", first),
+            &module("from api import Api, Gnb, Node", every),
+        );
+        assert!(claimed(&result), "{result:?}");
+        // A one-item list of a `oneOf`'s open first alternative passing the
+        // property only it accepts as a list, against Fern's empty item; the
+        // other property separates nothing.
+        let spread = "            request=[\n                PatchItemZero(\n                    value=[\"v\"],\n                )\n            ],\n";
+        let result = compare(
+            &module("from api import Api, PatchItemZero", spread),
+            &module(
+                "from api import Api, PatchItemZero",
+                "            request=[PatchItemZero()],\n",
+            ),
+        );
+        assert!(claimed(&result), "{result:?}");
+        let op = spread.replace("value=[\"v\"]", "op=\"op\"");
+        assert!(compare(
+            &module("from api import Api, PatchItemZero", &op),
+            &module(
+                "from api import Api, PatchItemZero",
+                "            request=[PatchItemZero()],\n"
+            ),
+        )
+        .residual
+        .is_some());
+        // Leaving out the required `plmn` is no such argument.
+        let unplmn = "            node=Node(\n                iwf=\"iwf\",\n                gnb=Gnb(\n                    bits=24,\n                ),\n            ),\n";
+        assert!(compare(
+            &module("from api import Api, Gnb, Node", unplmn),
+            &module("from api import Api, Gnb, Node", every)
+        )
+        .residual
+        .is_some());
+    }
+
     /// The rejected-example rules through the comparison engine: a client
     /// module whose docstring example passes `keyword=fern` against crozier's
     /// `keyword=crozier`, with `runtime` a line outside the example.
@@ -12571,6 +14698,75 @@ mod tests {
                 .residual
                 .is_some()
         );
+    }
+
+    #[test]
+    fn a_renamed_path_parameter_s_rejected_name_is_repaired_under_its_new_keyword() {
+        let source = serde_json::json!({
+            "openapi": "3.1.0", "info": {"title": "Api", "version": "1"},
+            "paths": {"/evaluations/{evaluation_id}/executions": {"post": {
+                "parameters": [{"name": "evaluation_id", "in": "path", "required": true,
+                    "schema": {"type": "string", "format": "uuid"}}],
+                "responses": {}}}}
+        });
+        let docstring = |value: &str| {
+            format!("        \"\"\"\n        Examples\n        --------\n        client.run(\n            evaluation_id_path_param=\"{value}\",\n        )\n        \"\"\"\n")
+        };
+        let compare = |crozier: &str| {
+            let context = Context::default()
+                .with_source_document(serde_json::from_value(source.clone()).expect("a document"));
+            crate::parity::compare_file(
+                &context,
+                "src/fern/evaluations/client.py",
+                &docstring(crozier),
+                &docstring("evaluation_id"),
+            )
+            .unwrap()
+        };
+        let held = compare("d5e9c84f-c2b2-4bf4-b4b0-7ffd7a9ffc32");
+        assert!(held.residual.is_none(), "{held:?}");
+        assert!(held
+            .departures
+            .iter()
+            .any(|found| found.id == "schema-rejected-name-example"));
+        // A value the format rejects too is no repair.
+        assert!(compare("not-a-uuid").residual.is_some());
+    }
+
+    #[test]
+    fn a_rejected_name_crozier_moves_within_its_constructor_is_repaired_across_the_move() {
+        let source = serde_json::json!({
+            "openapi": "3.1.0", "info": {"title": "Api", "version": "1"},
+            "paths": {"/transfers": {"post": {"requestBody": {"content": {"application/json": {
+                "schema": {"$ref": "#/components/schemas/Destination"}}}}, "responses": {}}}},
+            "components": {"schemas": {"Destination": {"type": "object",
+                "required": ["amount", "address"], "properties": {
+                    "amount": {"type": "string", "pattern": "^\\d+(\\.\\d+)?$"},
+                    "address": {"type": "string"}}}}}
+        });
+        let docstring = |order: [&str; 2]| {
+            format!("        \"\"\"\n        Examples\n        --------\n        client.transfer(\n            destination=Destination(\n                {},\n                {},\n            ),\n        )\n        \"\"\"\n", order[0], order[1])
+        };
+        let compare = |amount: &str| {
+            let context = Context::default()
+                .with_source_document(serde_json::from_value(source.clone()).expect("a document"));
+            crate::parity::compare_file(
+                &context,
+                "src/fern/transfers/client.py",
+                &docstring(["address=\"address\"", amount]),
+                &docstring(["amount=\"amount\"", "address=\"address\""]),
+            )
+            .unwrap()
+        };
+        let held = compare("amount=\"0\"");
+        assert!(held.residual.is_none(), "{held:?}");
+        assert!(!held.departures.is_empty(), "{held:?}");
+        assert!(held
+            .departures
+            .iter()
+            .all(|found| found.id == "schema-rejected-name-example"));
+        // A moved value the pattern rejects too is no repair.
+        assert!(compare("amount=\"abc\"").residual.is_some());
     }
 
     #[test]
@@ -12842,6 +15038,53 @@ mod tests {
         let dup = compare(&["\"0\"", "\"0\""]);
         assert!(!dup.matches(), "{:?}", dup.departures);
         assert!(!compare(&["\"0\"", "\"x\""]).matches());
+    }
+
+    /// A `uniqueItems` list whose repeats, dropped, would break its
+    /// `minItems` is padded back with the distinct items its item schema
+    /// builds: Fern's `["p", "p"]` is crozier's `["p", "p2"]`, and no other
+    /// padding is the departure.
+    #[test]
+    fn a_unique_list_short_of_min_items_is_padded_with_distinct_items() {
+        let source = serde_json::json!({
+            "openapi": "3.0.3",
+            "info": {"title": "Api", "version": "1"},
+            "paths": {},
+            "components": {"schemas": {"TagDef": {"type": "object", "properties": {
+                "pair": {"type": "array", "minItems": 2, "uniqueItems": true,
+                    "items": {"type": "string"}}
+            }}}}
+        });
+        let page = |value: &str| {
+            [
+                "```python",
+                "client.create_tag(",
+                &format!("    pair={value},"),
+                ")",
+                "```",
+                "",
+            ]
+            .join("\n")
+        };
+        let context = Context::default()
+            .with_source_document(serde_json::from_value(source).expect("a source"));
+        let compare = |crozier: &str| {
+            crate::parity::compare_file(
+                &context,
+                "reference.md",
+                &page(crozier),
+                &page("[\"p\", \"p\"]"),
+            )
+            .expect("the comparison runs")
+        };
+        let padded = compare("[\"p\", \"p2\"]");
+        assert!(padded.matches(), "{:?}", padded.diff());
+        assert!(padded
+            .departures
+            .iter()
+            .all(|found| found.id == "schema-rejected-array-length-example"));
+        assert!(!compare("[\"p\", \"q\"]").matches());
+        assert!(!compare("[\"p\"]").matches());
     }
 
     /// A repair the source indexes for one argument excuses the same change at
@@ -13228,6 +15471,94 @@ update_forward_refs(
                 fern,
                 &crozier.replacen("api_key", "token", 1)
             ));
+        }
+    }
+
+    #[test]
+    fn emoji_tag_reference_identifiers_admit_a_summary_named_method_spelt_raw() {
+        let document = serde_json::json!({"openapi": "3.0.3", "paths": {"/notify": {"get": {
+            "summary": "Get the haUserId → notify service mapping", "responses": {}
+        }}}});
+        let client = "class OrdersClient:\n    def get_the_ha_user_id_notify_service_mapping(self) -> Mapping:\n        pass\n";
+        let modules = [("src/fern/orders/client.py", client)];
+        let context = source_context(document.clone(), &modules);
+        let rule: LineRule = emoji_tag_reference_identifiers;
+        let method = "get_the_ha_user_id_notify_service_mapping";
+        let raw = "get_the_ha_user_id→_notify_service_mapping";
+        for crozier in [
+            format!("client.orders.{method}()"),
+            format!("<details><summary><code>client.orders.<a href=\"src/fern/orders/client.py\">{method}</a>() -> Mapping</code></summary>"),
+        ] {
+            let fern = crozier.replace(method, raw);
+            assert!(line_holds(rule, "reference.md", &context, &fern, &crozier), "{crozier}");
+            assert!(!line_holds(rule, "src/fern/orders/client.py", &context, &fern, &crozier));
+            // Another spelling, a method crozier lacks, a character no summary
+            // holds, or an operation naming its own operationId: no departure.
+            let other = crozier.replace(method, "get_the_ha_user_id→_notify_mapping");
+            assert!(!line_holds(rule, "reference.md", &context, &other, &crozier));
+            let absent = source_context(document.clone(), &[("src/fern/orders/client.py", "")]);
+            assert!(!line_holds(rule, "reference.md", &absent, &fern, &crozier));
+            let arrow = crozier.replace(method, "get_the_ha_user_id⇒_notify_service_mapping");
+            assert!(!line_holds(rule, "reference.md", &context, &arrow, &crozier));
+            let mut named = document.clone();
+            named["paths"]["/notify"]["get"]["operationId"] = serde_json::json!("getMapping");
+            let named = source_context(named, &modules);
+            assert!(!line_holds(rule, "reference.md", &named, &fern, &crozier));
+        }
+    }
+
+    #[test]
+    fn collapsed_anyof_property_description_admits_a_sole_reference_members_description() {
+        let property = |member: serde_json::Value| {
+            serde_json::json!({"openapi": "3.0.3", "paths": {}, "components": {"schemas": {
+                "Filters": {"type": "object", "properties": {"key": {"type": "string"}}},
+                "SearchTool": {"type": "object", "properties": {"filters": {"anyOf": [member]}}}
+            }}})
+        };
+        let described = source_context(
+            property(
+                serde_json::json!({"$ref": "#/components/schemas/Filters", "description": "A filter to apply."}),
+            ),
+            &[],
+        );
+        let rule: LineRule = collapsed_anyof_property_description;
+        let rel = "src/fern/types/search_tool.py";
+        let fern = "    filters: typing.Optional[Filters] = None";
+        let crozier = "    filters: typing.Optional[Filters] = pydantic.Field(default=None)";
+        assert!(line_holds(rule, rel, &described, fern, crozier));
+        assert!(!line_holds(
+            rule,
+            rel,
+            &described,
+            "    filters: typing.Optional[Filters] = 1",
+            crozier
+        ));
+        let added: AddedAtRule = collapsed_anyof_property_description_line;
+        let model = "class SearchTool(UniversalBaseModel):\n    filters: typing.Optional[Filters] = pydantic.Field(default=None)\n    \"\"\"\n    A filter to apply.\n    \"\"\"\n\n    other: str";
+        assert_eq!(
+            added_at_holds(added, rel, &described, model),
+            [false, false, true, true, true, true, false]
+        );
+        assert!(!added_at_holds(
+            added,
+            rel,
+            &described,
+            &model.replace("A filter", "Another")
+        )
+        .iter()
+        .any(|holds| *holds));
+        // An undescribed member, or one beside other alternatives: no departure.
+        for document in [
+            property(serde_json::json!({"$ref": "#/components/schemas/Filters"})),
+            serde_json::json!({"openapi": "3.0.3", "paths": {}, "components": {"schemas": {
+                "SearchTool": {"type": "object", "properties": {"filters": {"anyOf": [
+                    {"$ref": "#/components/schemas/Filters", "description": "A filter to apply."},
+                    {"type": "null"}
+                ]}}}
+            }}}),
+        ] {
+            let context = source_context(document, &[]);
+            assert!(!line_holds(rule, rel, &context, fern, crozier));
         }
     }
 }

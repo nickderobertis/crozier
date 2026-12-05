@@ -1,0 +1,90 @@
+# The Blue Alliance's InsightV2 shape: a mapped union whose variants each extend
+# a base declaring the tag's full enum and an extras model restating it.
+openapi: 3.1.0
+info: {title: Insights, version: '1.0'}
+paths:
+  /insights:
+    get:
+      operationId: get_insight
+      tags: [insights]
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Insight'}
+  /configs:
+    get:
+      operationId: get_config
+      tags: [configs]
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/EapTlsConfig'}
+components:
+  schemas:
+    Insight:
+      oneOf:
+        - {$ref: '#/components/schemas/Insight_Clubs'}
+        - {$ref: '#/components/schemas/Insight_Streak'}
+      discriminator:
+        propertyName: category
+        mapping:
+          clubs: '#/components/schemas/Insight_Clubs'
+          streak: '#/components/schemas/Insight_Streak'
+    Insight_Base:
+      type: object
+      required: [name, category]
+      properties:
+        name: {type: string}
+        category:
+          type: string
+          enum: [clubs, streak]
+          description: The insight's kind.
+    Insight_Clubs:
+      allOf:
+        - {$ref: '#/components/schemas/Insight_Base'}
+        - {$ref: '#/components/schemas/Insight_Clubs_Extras'}
+    Insight_Clubs_Extras:
+      type: object
+      required: [data]
+      properties:
+        category: {const: clubs}
+        data: {type: string}
+    Insight_Streak:
+      allOf:
+        - {$ref: '#/components/schemas/Insight_Base'}
+        - {$ref: '#/components/schemas/Insight_Streak_Extras'}
+    Insight_Streak_Extras:
+      type: object
+      required: [data]
+      properties:
+        category: {const: streak}
+        data: {type: integer}
+    # ChirpStack's EAPTLSConfig: a discriminator base, a sibling model, and a
+    # last member restating the tag and requiring the sibling's fields.
+    AuthMethodTypes:
+      type: string
+      enum: [eaptls, psk]
+    ConfigurationBase:
+      type: object
+      discriminator: {propertyName: configType}
+      properties:
+        configType: {$ref: '#/components/schemas/AuthMethodTypes'}
+    EapAuthentication:
+      type: object
+      properties:
+        identity: {type: string}
+        anonymousIdentity: {type: string}
+        ca: {type: string}
+    EapTlsConfig_allOf:
+      properties:
+        configType: {type: string, enum: [eaptls]}
+      required: [ca, identity]
+    EapTlsConfig:
+      allOf:
+        - {$ref: '#/components/schemas/ConfigurationBase'}
+        - {$ref: '#/components/schemas/EapAuthentication'}
+        - {$ref: '#/components/schemas/EapTlsConfig_allOf'}

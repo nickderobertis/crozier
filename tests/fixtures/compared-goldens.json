@@ -1109,6 +1109,13 @@
       ]
     },
     "docs/fern-measurements/worked-examples/composite-path-parameters/fern-expected": {},
+    "docs/fern-measurements/worked-examples/contradicted-union-variant/expected-literals/fern-expected": {
+      "excluded": [
+        ".crozier-overlay.json"
+      ]
+    },
+    "docs/fern-measurements/worked-examples/contradicted-union-variant/fern-expected": {},
+    "docs/fern-measurements/worked-examples/datetime-const-union/fern-expected": {},
     "docs/fern-measurements/worked-examples/declared-date-examples/expected-literals/fern-expected": {
       "excluded": [
         ".crozier-overlay.json"
@@ -1169,6 +1176,12 @@
       ]
     },
     "docs/fern-measurements/worked-examples/readme-list-map-items/fern-expected": {},
+    "docs/fern-measurements/worked-examples/required-selector-arguments/expected-literals/fern-expected": {
+      "excluded": [
+        ".crozier-overlay.json"
+      ]
+    },
+    "docs/fern-measurements/worked-examples/required-selector-arguments/fern-expected": {},
     "docs/fern-measurements/worked-examples/restated-reference-descriptions/expected-literals/fern-expected": {
       "excluded": [
         ".crozier-overlay.json"
@@ -1730,6 +1743,7 @@
     "tests/fixtures/esp32-streamline-bridge/expected": {},
     "tests/fixtures/etsi.local-mec010-2_apppkgmgmt/expected": {},
     "tests/fixtures/exa-gate/expected": {},
+    "tests/fixtures/f5-appsvcs-templates/expected": {},
     "tests/fixtures/farmvibes-ai/expected": {},
     "tests/fixtures/farmvibes-ai/expected-literals": {
       "excluded": [

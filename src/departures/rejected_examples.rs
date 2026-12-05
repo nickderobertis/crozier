@@ -45,6 +45,10 @@ pub(super) struct Index {
     /// a declared value ([`Mechanism::Declared`]), whose replacement is
     /// chosen when a line is read rather than in advance.
     by_argument: BTreeMap<Argument, Vec<Documented>>,
+    /// The keywords a list beneath `uniqueItems: true` is passed as, whose
+    /// repeated items crozier drops, each with the item schema the distinct
+    /// items it pads a too-short list back with satisfy.
+    unique_lists: BTreeMap<String, Vec<ValueConstraints>>,
 }
 
 /// One node's constraints and the names Fern's construction spells its value
@@ -256,6 +260,12 @@ fn nodes(source: &OpenApi) -> Vec<Node> {
             "{}_",
             crate::naming::field_name(&parameter.name)
         )));
+        // So does one colliding with a body property of its own name, which
+        // takes `_path_param` (`evaluation_id_path_param`).
+        arguments.insert(Argument::Named(format!(
+            "{}_path_param",
+            crate::naming::field_name(&parameter.name)
+        )));
         if let Some(constraints) = ValueConstraints::of_parameter(parameter, source) {
             out.push(Node {
                 names: names.clone(),
@@ -293,6 +303,25 @@ fn nodes(source: &OpenApi) -> Vec<Node> {
                 &mut out,
                 0,
             );
+            // A body that is a `$ref` holds its target's items and properties
+            // as the request's: corpus ecbf8491bee6's `patch_inline_simple_object`
+            // body is `$ref ListType`, an array of `format: byte` strings,
+            // whose items are passed as `request=["…"]`.
+            if let Some(target) = schema
+                .reference
+                .as_deref()
+                .and_then(|reference| reference.strip_prefix("#/components/schemas/"))
+                .and_then(|key| schemas.get(key))
+            {
+                walk_inside(
+                    target,
+                    &["request".to_string()],
+                    &request,
+                    schemas,
+                    &mut out,
+                    1,
+                );
+            }
         }
     }
     out
@@ -318,12 +347,18 @@ pub(super) fn index(source: Option<&OpenApi>) -> Index {
                 kept.push(documented);
             }
         }
-        // An empty list's construction: the items its schema's shape builds.
-        if matches!(
+        // An empty list's construction: the items its schema's shape builds,
+        // or its first tuple alternative's.
+        let seeds = if matches!(
             constraints.list_view().verdict(&Value::Array(Vec::new())),
             Verdict::Rejected(_)
         ) {
-            if let Some(items) = constraints.seeded_items() {
+            constraints.seeded_items()
+        } else {
+            constraints.alternative_seeds().map(|(items, _)| items)
+        };
+        {
+            if let Some(items) = seeds {
                 // A map's values are passed as Fern's fixed `"key"` entry.
                 let keywords: Vec<String> = if node.names.is_empty() {
                     vec!["key".to_string()]
@@ -361,6 +396,18 @@ pub(super) fn index(source: Option<&OpenApi>) -> Index {
         }
         for number in [Value::from(1), Value::from(1_000_000), Value::from(1.1)] {
             constructions.push((Mechanism::Number, number));
+        }
+        if constraints.unique_items {
+            let items = constraints.items.as_deref().cloned().unwrap_or_default();
+            for name in &node.names {
+                for keyword in [name.clone(), crate::naming::field_name(name)] {
+                    index
+                        .unique_lists
+                        .entry(keyword)
+                        .or_default()
+                        .push(items.clone());
+                }
+            }
         }
         // A list's construction: Fern's one item, or two in its fallback.
         for count in [1usize, 2] {
@@ -702,8 +749,39 @@ impl Index {
 impl Index {
     /// See [`super::Context::admits_nothing`].
     pub(super) fn admits_nothing(&self, argument: &str, value: &str) -> bool {
+        // A body property, where the body's schema rejects every object.
+        if argument.starts_with("request.")
+            && self
+                .by_argument
+                .get(&Argument::Named("request".to_owned()))
+                .is_some_and(|nodes| {
+                    nodes
+                        .iter()
+                        .any(|node| node.constraints.object_rejection().is_some())
+                })
+        {
+            return true;
+        }
         let leaf = argument.rsplit('.').next().unwrap_or(argument);
         let leaf = leaf.split('[').next().unwrap_or(leaf);
+        // An object is proved again from the source: a schema documented as
+        // the argument, or as its items, rejects every object
+        // ([`ValueConstraints::object_rejection`]).
+        if crate::example_values::object_keys(value).is_some() {
+            return self
+                .by_argument
+                .get(&Argument::Named(leaf.to_owned()))
+                .is_some_and(|nodes| {
+                    nodes.iter().any(|node| {
+                        node.constraints.object_rejection().is_some()
+                            || node
+                                .constraints
+                                .items
+                                .as_deref()
+                                .is_some_and(|items| items.object_rejection().is_some())
+                    })
+                });
+        }
         let kind = python_value(value).unwrap_or_else(|| Value::String(value.to_owned()));
         self.by_argument
             .get(&Argument::Named(leaf.to_owned()))
@@ -1012,7 +1090,97 @@ pub(super) fn region(id: Mechanism, pair: &Pair<'_>) -> Result<Option<Region>, S
             Some(_) => {}
         }
     }
-    Ok(wrapped_single_item_region(id, pair))
+    Ok(wrapped_single_item_region(id, pair).or_else(|| moved_line_region(id, pair)))
+}
+
+/// A repaired keyword argument crozier writes at another place in the same
+/// constructor than Fern (a keyword order the certified pair's own writer
+/// chooses, ruled a residual of its own): the repair is judged across the
+/// move. First Fern's line is put back where Fern writes it (a region empty
+/// on crozier's side, after the line paired with Fern's line above it); then
+/// crozier's repaired line, now beside an exact copy of Fern's in the same
+/// constructor, is dropped (a region empty on Fern's side).
+fn moved_line_region(id: Mechanism, pair: &Pair<'_>) -> Option<Region> {
+    let (fern, crozier) = (pair.fern, pair.crozier);
+    let ops = crate::parity::align_lines(fern, crozier);
+    let mut to_crozier = vec![None; fern.len()];
+    let mut to_fern = vec![None; crozier.len()];
+    let (mut deleted, mut inserted) = (Vec::new(), Vec::new());
+    for op in &ops {
+        match *op {
+            crate::parity::Op::Equal(i, j) => {
+                to_crozier[i] = Some(j);
+                to_fern[j] = Some(i);
+            }
+            crate::parity::Op::Delete(i) => deleted.push(i),
+            crate::parity::Op::Insert(j) => inserted.push(j),
+        }
+    }
+    let indent = |line: &str| line.len() - line.trim_start().len();
+    // The line opening the constructor that holds `at`: the nearest line
+    // above it indented less.
+    let opener = |lines: &[&str], at: usize| {
+        (0..at)
+            .rev()
+            .find(|&index| indent(lines[index]) < indent(lines[at]))
+    };
+    fn keyword(line: &str) -> Option<&str> {
+        super::keyword_argument_line(line).map(|(_, keyword, _)| keyword)
+    }
+    let same_constructor = |i: usize, j: usize| {
+        let (Some(fo), Some(co)) = (opener(fern, i), opener(crozier, j)) else {
+            return false;
+        };
+        to_crozier[fo] == Some(co)
+    };
+    // Step one: Fern's line goes back in Fern's place.
+    for &i in &deleted {
+        let Some(name) = keyword(fern[i]) else {
+            continue;
+        };
+        let Some(after) = i.checked_sub(1).and_then(|above| to_crozier[above]) else {
+            continue;
+        };
+        let moved = inserted.iter().copied().find(|&j| {
+            j != after + 1
+                && indent(crozier[j]) == indent(fern[i])
+                && keyword(crozier[j]) == Some(name)
+                && same_constructor(i, j)
+                && holds(id, pair, fern[i], crozier[j])
+        });
+        if moved.is_some() {
+            return Some(Region {
+                fern: i..i + 1,
+                crozier: after + 1..after + 1,
+            });
+        }
+    }
+    // Step two: crozier's repaired copy goes.
+    for &j in &inserted {
+        let Some(name) = keyword(crozier[j]) else {
+            continue;
+        };
+        let copy = (0..crozier.len()).find(|&k| {
+            k != j
+                && to_fern[k].is_some()
+                && indent(crozier[k]) == indent(crozier[j])
+                && keyword(crozier[k]) == Some(name)
+                && opener(crozier, k) == opener(crozier, j)
+        });
+        let Some(i) = copy.and_then(|k| to_fern[k]) else {
+            continue;
+        };
+        let Some(at) = j.checked_sub(1).and_then(|above| to_fern[above]) else {
+            continue;
+        };
+        if holds(id, pair, fern[i], crozier[j]) {
+            return Some(Region {
+                fern: at + 1..at + 1,
+                crozier: j..j + 1,
+            });
+        }
+    }
+    None
 }
 
 /// A one-item list whose repaired value is too long for one line: Fern's
@@ -1332,6 +1500,11 @@ fn trees_hold(index: &Index, passed: &str, fern: &[Tree<'_>], crozier: &[Tree<'_
                         left.iter()
                             .zip(right)
                             .all(|(l, r)| trees_hold(index, &keyword, l, r))
+                            || *open == Bracket::Square
+                                && index
+                                    .unique_lists
+                                    .get(&keyword)
+                                    .is_some_and(|items| unique_padded(items, left, right))
                     } else {
                         *open == Bracket::Square && list_holds(index, &keyword, left, right)
                     }
@@ -1372,11 +1545,28 @@ fn list_holds(
     crozier: &[Vec<Tree<'_>>],
 ) -> bool {
     let (count, target) = (fern.len(), crozier.len());
+    if let Some(items) = index.unique_lists.get(keyword) {
+        if unique_padded(items, fern, crozier) {
+            return true;
+        }
+    }
     if count == target {
         return false;
     }
     if count == 0 {
         return index.seeded_holds(keyword, crozier);
+    }
+    // Beneath `uniqueItems`, Fern's items with each repeat dropped.
+    if target < count && index.unique_lists.contains_key(keyword) {
+        let mut distinct: Vec<&Vec<Tree<'_>>> = Vec::new();
+        for item in fern {
+            if !distinct.contains(&item) {
+                distinct.push(item);
+            }
+        }
+        if distinct.len() == target && distinct.iter().zip(crozier).all(|(f, c)| *f == c) {
+            return true;
+        }
     }
     let kept = fern
         .iter()
@@ -1417,6 +1607,47 @@ fn list_holds(
         })
     };
     kept && (copies || distinct())
+}
+
+/// Whether crozier's items are Fern's beneath `uniqueItems` with each repeat
+/// dropped and, where that leaves fewer than crozier writes (its `minItems`),
+/// padded with exactly the distinct items an item schema of `items` builds.
+fn unique_padded(
+    items: &[ValueConstraints],
+    fern: &[Vec<Tree<'_>>],
+    crozier: &[Vec<Tree<'_>>],
+) -> bool {
+    let mut distinct: Vec<&Vec<Tree<'_>>> = Vec::new();
+    for item in fern {
+        if !distinct.contains(&item) {
+            distinct.push(item);
+        }
+    }
+    let kept = distinct.len();
+    if kept == fern.len()
+        || kept >= crozier.len()
+        || !distinct.iter().zip(crozier).all(|(f, c)| *f == c)
+    {
+        return false;
+    }
+    let values: Option<Vec<Value>> = crozier
+        .iter()
+        .map(|item| match item.as_slice() {
+            [Tree::Token(Token::Literal(literal))] => python_value(literal),
+            _ => None,
+        })
+        .collect();
+    let Some(values) = values else {
+        return false;
+    };
+    items.iter().any(|schema| {
+        schema
+            .distinct_items(&values[..kept], crozier.len())
+            .is_some_and(|built| {
+                built.iter().map(ValueKey::of).collect::<Vec<_>>()
+                    == values.iter().map(ValueKey::of).collect::<Vec<_>>()
+            })
+    })
 }
 
 /// The list arguments `schema-rejected-array-length-example` accounts for:
@@ -1473,6 +1704,12 @@ fn array_regions(pair: &Pair<'_>, counterpart: &[Option<usize>]) -> Vec<Region> 
                     .iter()
                     .zip(&crozier_items)
                     .all(|(f, c)| trees_hold(index, &ours.keyword, f, c))
+                // Or a `uniqueItems` list whose repeats, dropped, were padded
+                // back to its `minItems`: `["p", "p"]` beside `["p", "p2"]`.
+                || index
+                    .unique_lists
+                    .get(&ours.keyword)
+                    .is_some_and(|items| unique_padded(items, &fern_items, &crozier_items))
         } else {
             list_holds(index, &ours.keyword, &fern_items, &crozier_items)
         };
@@ -1671,6 +1908,31 @@ mod tests {
                 }
             })
             .collect()
+    }
+
+    #[test]
+    fn a_referenced_body_list_s_items_are_indexed_as_the_request_s() {
+        // Corpus ecbf8491bee6: the body is `$ref ListType`, an array of
+        // `format: byte` strings, worked `request=["string"]` by Fern.
+        let source: OpenApi = serde_json::from_value(serde_json::json!({
+            "openapi": "3.0.3", "info": {"title": "t", "version": "1"},
+            "paths": {"/inline": {"patch": {
+                "requestBody": {"content": {"application/json": {"schema": {
+                    "$ref": "#/components/schemas/ListType"}}}},
+                "responses": {}}}},
+            "components": {"schemas": {"ListType": {
+                "type": "array", "items": {"type": "string", "format": "byte"}}}}
+        }))
+        .expect("a source document");
+        let index = index(Some(&source));
+        let request = [Argument::Named("request".to_owned())];
+        assert!(index.scalar(
+            Mechanism::Placeholder,
+            &request,
+            "\"string\"",
+            "\"c3RyaW5n\""
+        ));
+        assert!(!index.scalar(Mechanism::Placeholder, &request, "\"string\"", "\"other\""));
     }
 
     #[test]

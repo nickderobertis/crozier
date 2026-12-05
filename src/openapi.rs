@@ -1673,6 +1673,17 @@ pub enum Unresolved {
     Pointer,
 }
 
+/// The keyword composing a list of alternatives: `oneOf`, which a value
+/// satisfies by matching exactly one, or `anyOf`, by matching at least one.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Composition {
+    /// `oneOf`: exactly one alternative.
+    OneOf,
+    /// `anyOf`: at least one alternative.
+    #[default]
+    AnyOf,
+}
+
 /// A JSON-Schema-ish node. A node is either a `$ref` (when [`Schema::reference`]
 /// is set) or an inline schema described by the remaining fields.
 #[derive(Debug, Default, Clone, PartialEq, Deserialize)]
@@ -1910,6 +1921,14 @@ pub struct Schema {
     /// `ref-pointer-walk` fixture's `ComponentsSchemasRoutePropertiesFromOneOf0`).
     #[serde(skip)]
     pub ref_origin: Option<String>,
+    /// The `required` lists of a `oneOf` that only constrained this node's own
+    /// sibling `properties`, kept when `normalize_sibling_one_of_constraints`
+    /// reads the node as its object: a body must still satisfy one of them,
+    /// which a worked call's arguments are checked against
+    /// ([`crate::example_values::BodyDemands`]), and the
+    /// `required-selector-body-arguments` departure reads. Not a wire field.
+    #[serde(skip)]
+    pub sibling_required_alternatives: Vec<Vec<String>>,
     /// Set when this node stood where a schema object was expected but the document
     /// carried a non-object value there (e.g. a JSON array, from a `required` list
     /// misplaced inside `properties`). Not a wire field — the `properties`
@@ -1939,6 +1958,18 @@ pub struct Schema {
     /// [`Self::unresolved_pointer`].
     #[serde(skip)]
     pub unresolved: Option<Unresolved>,
+    /// The `$ref` an [`Self::unresolved`] node carried before it was degraded:
+    /// a percent-encoded pointer (Milvus's `#/components/schemas/Role%26User`)
+    /// names a declared component Fern leaves unresolved, which a worked
+    /// example can still read the demanded properties of. Not a wire field.
+    #[serde(skip)]
+    pub unresolved_text: Option<String>,
+    /// The `x-fern-ignore` component a request body named, which leaves the
+    /// body untyped (FAI's `CreateCodeRecordRequest`) though the API still
+    /// requires its properties, which a worked example reads. Not a wire
+    /// field.
+    #[serde(skip)]
+    pub ignored_component: Option<Box<Schema>>,
     /// Set on the copy `normalize_schema_pointer_refs` writes where a bare `$ref`
     /// pointed inside a component. Not a wire field. Fern names a union member
     /// written so by its ordinal, as it names any reference, where an inline
@@ -1965,12 +1996,19 @@ pub struct Schema {
     /// [`Self::discarded_all_of`]. Not a wire field.
     #[serde(skip)]
     pub(crate) discarded_alternatives: bool,
-    /// Whether the node declares an applicator crozier never reads — `if`, or a
-    /// `$dynamicRef`/`$recursiveRef` — which can still constrain an instance.
-    /// Only their presence is kept, so a correction that validates a value
-    /// against this node declines rather than ignore them.
-    #[serde(rename = "if", default, deserialize_with = "de_present")]
-    pub(crate) conditional: bool,
+    /// The `oneOf` or `anyOf` members that same normalization discarded from
+    /// a scalar-typed node, with the keyword that composed them, kept so the
+    /// alternatives a worked-example value must satisfy stay readable
+    /// ([`crate::example_values::Alternatives`]). Not a wire field.
+    #[serde(skip)]
+    pub(crate) discarded_one_of_any_of: Option<(Composition, Vec<Schema>)>,
+    /// The node's `if`, an applicator crozier's validation never reads, kept
+    /// as written; with a `$dynamicRef`/`$recursiveRef` it can still
+    /// constrain an instance, so a correction that validates a value against
+    /// this node declines rather than ignore it. Only a body's demands read
+    /// it, with its `else` ([`crate::example_values::BodyDemands`]).
+    #[serde(rename = "if", default, deserialize_with = "de_kept")]
+    pub(crate) conditional: Option<Box<serde_json::Value>>,
     #[serde(rename = "$dynamicRef", default, deserialize_with = "de_present")]
     pub(crate) dynamic_ref: bool,
     #[serde(rename = "$recursiveRef", default, deserialize_with = "de_present")]
@@ -2011,6 +2049,12 @@ pub fn json_truthy(value: &serde_json::Value) -> bool {
 }
 
 /// Record only that a keyword is present, whatever its value.
+fn de_kept<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> std::result::Result<Option<Box<serde_json::Value>>, D::Error> {
+    serde_json::Value::deserialize(deserializer).map(|value| Some(Box::new(value)))
+}
+
 fn de_present<'de, D: serde::Deserializer<'de>>(
     deserializer: D,
 ) -> std::result::Result<bool, D::Error> {
@@ -2021,7 +2065,7 @@ impl Schema {
     /// Whether this node declares an applicator crozier drops at load
     /// (`if`, `$dynamicRef`, `$recursiveRef`).
     pub(crate) fn drops_applicator(&self) -> bool {
-        self.conditional || self.dynamic_ref || self.recursive_ref
+        self.conditional.is_some() || self.dynamic_ref || self.recursive_ref
     }
 
     /// Whether this component schema is marked ignored and must not be emitted. The
@@ -3310,6 +3354,7 @@ pub fn load(path: &Path) -> Result<OpenApi> {
     normalize_colliding_component_classes(&mut doc);
     normalize_slash_named_schema_refs(&mut doc);
     normalize_float_type(&mut doc);
+    normalize_format_only_string(&mut doc);
     normalize_parameter_schema_refs(&mut doc);
     normalize_webhook_operations(&mut doc);
     normalize_comment_close_descriptions(&mut doc);
@@ -3650,6 +3695,11 @@ fn normalize_empty_compositions(doc: &mut OpenApi) {
                     .into_iter()
                     .any(Option::is_some);
                 node.discarded_alternatives |= node.one_of.is_some() || node.any_of.is_some();
+                if let Some(members) = node.one_of.take() {
+                    node.discarded_one_of_any_of = Some((Composition::OneOf, members));
+                } else if let Some(members) = node.any_of.take() {
+                    node.discarded_one_of_any_of = Some((Composition::AnyOf, members));
+                }
                 node.one_of = None;
                 node.any_of = None;
                 if let Some(members) = node.all_of.take() {
@@ -3880,6 +3930,7 @@ fn normalize_sibling_one_of_constraints(doc: &mut OpenApi) {
                     node.required.push(name.clone());
                 }
             }
+            node.sibling_required_alternatives = lists;
             node.one_of = None;
         });
     });
@@ -4436,6 +4487,31 @@ fn normalize_float_type(doc: &mut OpenApi) {
             };
             if renamed {
                 node.format = None;
+            }
+        });
+    });
+}
+
+/// Read a schema that declares no `type` but `format: string` as the string it
+/// names: HL7 NZ's `_elements` query parameter is `{type: array, format:
+/// string, items: {format: string}}`, and the certified pair types its items
+/// `str` where an untyped schema would be unknown.
+fn normalize_format_only_string(doc: &mut OpenApi) {
+    for_each_root_schema(doc, &mut |schema| {
+        for_each_schema_in(schema, &mut |node| {
+            if node.ty.is_none()
+                && node.format.as_deref() == Some("string")
+                && node.reference.is_none()
+                && node.one_of.is_none()
+                && node.any_of.is_none()
+                && node.all_of.is_none()
+                && node.enum_values.is_none()
+                && node.const_value.is_none()
+                && node.properties.is_empty()
+                && node.additional_properties.is_none()
+                && node.items.is_none()
+            {
+                node.ty = Some(TypeField::Single("string".to_string()));
             }
         });
     });
@@ -5302,7 +5378,7 @@ fn normalize_unresolvable_schema_refs(doc: &mut OpenApi) {
                         .strip_prefix("#/components/schemas/")
                         .is_some_and(|pointer| pointer.contains('/'))
                 });
-                node.reference = None;
+                node.unresolved_text = node.reference.take();
                 node.unresolved = Some(if tailed {
                     Unresolved::Pointer
                 } else {
@@ -5373,7 +5449,7 @@ fn degrade_unresolved_pointers(
             .as_ref()
             .is_some_and(|reference| unresolved.contains(reference))
     {
-        schema.reference = None;
+        schema.unresolved_text = schema.reference.take();
         schema.unresolved = Some(Unresolved::Pointer);
     }
     for property in schema.properties.values_mut() {
@@ -5928,8 +6004,11 @@ pub fn filter_ignored(doc: &mut OpenApi) {
         .filter(|(_, schema)| schema.ignored())
         .map(|(key, _)| key.clone())
         .collect();
+    let mut ignored_components = IndexMap::new();
     for key in &ignored_schemas {
-        doc.components.schemas.shift_remove(key);
+        if let Some(schema) = doc.components.schemas.shift_remove(key) {
+            ignored_components.insert(key.clone(), schema);
+        }
     }
     // A request body naming an ignored component keeps its operation, typed
     // by nothing: Fern's FAI `create_code_record` takes `request: typing.Any`
@@ -5946,13 +6025,16 @@ pub fn filter_ignored(doc: &mut OpenApi) {
                         continue;
                     };
                     for_each_schema_in(schema, &mut |node| {
-                        if node
+                        if let Some(component) = node
                             .reference
                             .as_deref()
                             .and_then(referenced_component_schema)
-                            .is_some_and(|key| ignored_schemas.iter().any(|ignored| ignored == key))
+                            .and_then(|key| ignored_components.get(key))
                         {
-                            *node = Schema::default();
+                            *node = Schema {
+                                ignored_component: Some(Box::new(component.clone())),
+                                ..Schema::default()
+                            };
                         }
                     });
                 }

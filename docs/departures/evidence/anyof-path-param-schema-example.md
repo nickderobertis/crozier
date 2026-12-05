@@ -129,3 +129,35 @@ keywords only for this conservative validation; that input-only map is never
 serialized into SDK output. Required reference examples are limited to local
 unconstrained string targets. Unit tests and the two public-CLI negative
 regressions retain unexplained adjacent argument differences.
+
+## An object-typed union argument Fern leaves out
+
+The cached witness `9d609c594806…` (gap
+`example-value:9d609c594806/typed-object-oneof-example-dropped`) is
+VIDchain's SSI eIDAS Bridge API. `SignatureInput.payload` is required and
+typed `type: object` beside `oneOf [credential, verifiableCred]`, and the
+operation's declared example gives it a credential. The certified pair's
+`reference.md` writes
+`post_eidas_bridge_v1signatures(issuer=…, password="vidchain")` with no
+`payload`, so the call raises `TypeError` for the missing required argument.
+Its signature-validations call likewise drops the optional
+`credential_subject` (typed the same way). crozier passes
+`payload=Credential(id=…, context=[…], type=[…], credential_subject=Subject(…),
+issuer=…, issuance_date=…)` built from the declared example. Its
+`issuance_date` takes crozier's parseable date-time sample, because the
+declared `2019-12-31T23:59:60Z` has no Python `datetime`.
+
+`src/departures/object_union_argument.rs` claims a run only crozier's side
+holds when all three of these hold:
+
+- The run is exactly one keyword argument naming such a property: a property
+  whose schema is `type: object` with a `oneOf` or `anyOf`, and to which some
+  declared example gives a value.
+- Every string and number in the run is one the document's declared examples
+  hold, apart from a `datetime.datetime.fromisoformat(…)` line.
+- No added rule explains the run's lines, and no other entry's region applies
+  in the file.
+
+Once the argument is accounted for, the rule claims the import run that names
+only component classes or `datetime` that crozier's snippet no longer uses.
+Its unit tests are in that module.

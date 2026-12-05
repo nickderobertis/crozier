@@ -4339,6 +4339,7 @@ fn following() { let other = 42; }
             121: "one-hundred-and-twenty-one",
             125: "one-hundred-and-twenty-five",
             129: "one-hundred-and-twenty-nine",
+            133: "one-hundred-and-thirty-three",
         }
         rows_of = [cells for rows in self.case_rows().values() for cells in rows]
         selectors = [c for c in rows_of if re.fullmatch(r"`(.+)`", c[2])]
@@ -4688,6 +4689,10 @@ class ConjunctionCensusTests(unittest.TestCase):
         "schema.items>schema.properties:non-empty": {"groupe-psa": 4, "inline-array-request": 1, "nexmo-messages": 3},
         "schema.items>schema.additionalProperties=false": {},
         "schema.oneOf>schema.type:primary=array&schema.items>schema.oneOf:sole-non-null-member": {},
+        "schema.oneOf>schema.type:primary=array&schema.items>!schema.$ref&schema.type:primary=array": {},
+        "schema.anyOf>schema.type:primary=array&schema.items>!schema.$ref&schema.type:primary=array": {},
+        "schema.properties>schema.oneOf:sole-member&schema.oneOf>!schema.$ref&!schema.allOf&!schema.anyOf&!schema.const&!schema.enum&!schema.oneOf&schema.type:primary-scalar": {},
+        "schema.properties>schema.anyOf:sole-member&schema.anyOf>!schema.$ref&!schema.allOf&!schema.anyOf&!schema.const&!schema.enum&!schema.oneOf&schema.type:primary-scalar": {},
         "schema.oneOf>schema.type:primary=array&schema.items>schema.anyOf:sole-non-null-member": {},
         "schema.anyOf>schema.type:primary=array&schema.items>schema.oneOf:sole-non-null-member": {},
         "schema.anyOf>schema.type:primary=array&schema.items>schema.anyOf:sole-non-null-member": {},
@@ -6066,6 +6071,42 @@ class NodeLocalSelectorDiscriminationTests(unittest.TestCase):
             overlap_selector="schema.anyOf>schema.type:primary=array&schema.items>schema.anyOf:sole-non-null-member",
         ),
         DiscriminationCase(
+            selector="schema.oneOf>schema.type:primary=array&schema.items>!schema.$ref&schema.type:primary=array",
+            slug="huv-3i",
+            branch="hoist_union_variant case 3i",
+            select=SchemaDocument({"oneOf": [array_of(array_of({"type": "string"})), {"type": "string"}]}),
+            near=SchemaDocument(
+                {"oneOf": [array_of(array_of({"type": "string"}) | {"type": "object"}), {"type": "string"}]}
+            ),
+            overlap=SchemaDocument(
+                {
+                    "oneOf": [
+                        array_of(array_of({"type": "string"}) | {"anyOf": [{"type": "null"}, {"type": "string"}]}),
+                        {"type": "string"},
+                    ]
+                },
+            ),
+            overlap_selector="schema.oneOf>schema.type:primary=array&schema.items>schema.anyOf:sole-non-null-member",
+        ),
+        DiscriminationCase(
+            selector="schema.anyOf>schema.type:primary=array&schema.items>!schema.$ref&schema.type:primary=array",
+            slug="huv-3j",
+            branch="hoist_union_variant case 3j",
+            select=SchemaDocument({"anyOf": [array_of(array_of({"type": "string"})), {"type": "string"}]}),
+            near=SchemaDocument(
+                {"anyOf": [array_of(array_of({"type": "string"}) | {"type": "object"}), {"type": "string"}]}
+            ),
+            overlap=SchemaDocument(
+                {
+                    "anyOf": [
+                        array_of(array_of({"type": "string"}) | {"anyOf": [{"type": "null"}, {"type": "string"}]}),
+                        {"type": "string"},
+                    ]
+                },
+            ),
+            overlap_selector="schema.anyOf>schema.type:primary=array&schema.items>schema.anyOf:sole-non-null-member",
+        ),
+        DiscriminationCase(
             selector="schema.oneOf>schema.type:primary=array&schema.items>schema.oneOf",
             slug="huv-5a",
             branch="hoist_union_variant case 5a",
@@ -6330,6 +6371,28 @@ class NodeLocalSelectorDiscriminationTests(unittest.TestCase):
             near=SchemaDocument({"properties": {"wrapper": {"anyOf": [CLOSED_OBJECT]}}}),
             overlap=SchemaDocument({"properties": {"wrapper": {"anyOf": [{**STRUCT, "additionalProperties": False}]}}}),
             overlap_selector="schema.properties>schema.anyOf:sole-member&schema.anyOf>schema.properties:non-empty",
+        ),
+        DiscriminationCase(
+            selector="schema.properties>schema.oneOf:sole-member&schema.oneOf>!schema.$ref&!schema.allOf&!schema.anyOf&!schema.const&!schema.enum&!schema.oneOf&schema.type:primary-scalar",
+            slug="ptr-12i",
+            branch="prop_type_ref case 12i",
+            select=SchemaDocument({"properties": {"wrapper": {"nullable": True, "oneOf": [{"type": "string"}]}}}),
+            near=SchemaDocument(
+                {"properties": {"wrapper": {"nullable": True, "oneOf": [{"type": "string", "enum": ["a"]}]}}}
+            ),
+            overlap=SchemaDocument({"properties": {"wrapper": {"oneOf": [{"type": "string"}], **STRUCT}}}),
+            overlap_selector="schema.properties>schema.properties:non-empty",
+        ),
+        DiscriminationCase(
+            selector="schema.properties>schema.anyOf:sole-member&schema.anyOf>!schema.$ref&!schema.allOf&!schema.anyOf&!schema.const&!schema.enum&!schema.oneOf&schema.type:primary-scalar",
+            slug="ptr-12j",
+            branch="prop_type_ref case 12j",
+            select=SchemaDocument({"properties": {"wrapper": {"nullable": True, "anyOf": [{"type": "string"}]}}}),
+            near=SchemaDocument(
+                {"properties": {"wrapper": {"nullable": True, "anyOf": [{"type": "string", "enum": ["a"]}]}}}
+            ),
+            overlap=SchemaDocument({"properties": {"wrapper": {"anyOf": [{"type": "string"}], **STRUCT}}}),
+            overlap_selector="schema.properties>schema.properties:non-empty",
         ),
         DiscriminationCase(
             selector="schema.properties>schema.oneOf:sole-member&schema.oneOf>schema.additionalProperties=false",
@@ -17571,8 +17634,9 @@ class NamingAndExampleBranchDiscriminationTests(unittest.TestCase):
         """Inline members tagging a required `type` with a bare `const` form no
         discriminated union, under `oneOf` and `anyOf` alike (the Notion API's
         move-page parent, measured against Fern 5.41.3); the same tags declaring
-        `type: string` form one, and a union naming a component keeps the
-        referenced members' rule, whether every member or only one is a `$ref`."""
+        `type: string` form one, and a bare `const` is no tag over `$ref`ed
+        members either, whether every member or only one is a `$ref` (TokenHub's
+        `SystemOneRequest.questions`, measured at the certified pair)."""
 
         def member(value: str, typed: bool) -> dict:
             tag: dict = {"const": value, **({"type": "string"} if typed else {})}
@@ -17614,11 +17678,7 @@ class NamingAndExampleBranchDiscriminationTests(unittest.TestCase):
             )
         self.assertEqual(0, completed.returncode, completed.stderr)
         self.assertEqual(
-            {
-                ("schema.oneOf:discriminated-union", "typed-one-of"): 1,
-                ("schema.oneOf:discriminated-union", "referenced-one-of"): 1,
-                ("schema.oneOf:discriminated-union", "mixed-one-of"): 1,
-            },
+            {("schema.oneOf:discriminated-union", "typed-one-of"): 1},
             rows(completed),
         )
 
@@ -19098,8 +19158,8 @@ class ShapePredicateSelectorControls(unittest.TestCase):
         A union of one member names no discriminant; a tag written as a `$ref` to a
         one-member enum is that enum, and a dangling one is no tag; an inline
         member's unrequired one-member `enum` tags it beside `$ref`ed members; and
-        an unrequired bare `const` on `$ref`-only members is no tag where a typed
-        one is, the `type` name included, where a required bare one is.
+        a bare `const` on `$ref`-only members is no tag where a typed one is, the
+        `type` name included, whether the member requires it or not.
         """
 
         def tagged(prop: str, tag: dict, *, required: bool = True) -> dict:
@@ -19145,8 +19205,8 @@ class ShapePredicateSelectorControls(unittest.TestCase):
                 Sailboat=tagged("hull", {"type": "string", "const": "sail"}, required=False),
                 Barge=tagged("hull", {"type": "string", "const": "barge"}, required=False),
             ),
-            # The `type` name's own rule: a bare `const` the member leaves
-            # unrequired is no tag, where a required one and a typed one are.
+            # The `type` name's own rule: a bare `const` is no tag, required or
+            # not (TokenHub at the certified pair), where a typed one is.
             "unrequired-bare-type-const": _root_document(
                 {"oneOf": [ref("Note"), ref("Reminder")]},
                 Note=tagged("type", {"const": "note"}, required=False),
@@ -19183,7 +19243,6 @@ class ShapePredicateSelectorControls(unittest.TestCase):
                 ("schema.oneOf:discriminated-union", "referenced-tag"): 1,
                 ("schema.anyOf:discriminated-union", "inline-unrequired-tag"): 1,
                 ("schema.anyOf:discriminated-union", "typed-const-tag"): 1,
-                ("schema.oneOf:discriminated-union", "required-bare-type-const"): 1,
                 ("schema.oneOf:discriminated-union", "unrequired-typed-type-const"): 1,
             },
             rows(completed),

@@ -479,6 +479,12 @@ impl GoldenLedger {
     /// Hold `observed`, every departure a comparison applied in the files
     /// `scope` admits, to the rows: one failure per stale row (the engine no
     /// longer applies it) and per unrecorded departure (no row records it).
+    /// A row on a file an overlay inherits is stale only by its base golden's
+    /// own comparison: crozier may depart there in the base's enum mode alone
+    /// (transcript-format-part's `from fern import CaptionFormat, FernApi`,
+    /// where the literals call passes `format="txt"` beside Fern's import), and
+    /// the base comparison, which always runs, still fails a row nothing
+    /// applies. Every comparison still fails an unrecorded departure.
     /// Under [`RECORD_ENV`], record `observed` there instead and pass; a
     /// [`perturbed`] comparison records nothing and passes.
     pub fn check(&self, observed: &[Observed], scope: &dyn Fn(&str) -> bool) -> Vec<String> {
@@ -502,14 +508,17 @@ impl GoldenLedger {
             line: *line,
             departure: departure.clone(),
         };
-        let stale = expected.difference(&observed).map(|found| {
-            format!(
-                "{LEDGER}: `{}` is stale: the comparison no longer applies that departure there \
-                 — if that is intended, regenerate the ledger with `{REGENERATE}`; otherwise fix \
-                 the generator",
-                row(found).render()
-            )
-        });
+        let stale = expected
+            .difference(&observed)
+            .filter(|(file, _, _)| self.owner(file).golden == self.golden)
+            .map(|found| {
+                format!(
+                    "{LEDGER}: `{}` is stale: the comparison no longer applies that departure \
+                     there — if that is intended, regenerate the ledger with `{REGENERATE}`; \
+                     otherwise fix the generator",
+                    row(found).render()
+                )
+            });
         let unrecorded = observed.difference(&expected).map(|found| {
             format!(
                 "{LEDGER}: `{}` is unrecorded: the comparison applies that departure, but the \

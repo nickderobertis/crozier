@@ -183,7 +183,14 @@ fn multipart_examples<'a>(
     }
     for (wire, property) in &schema.properties {
         let property = resolve(source, property);
-        if let Some(value) = property.example.as_ref() {
+        // A part declaring an OpenAPI 3.1 `examples` array and no `example`
+        // keeps its first entry (Mistral's transcription `model`:
+        // `examples: [voxtral-mini-latest, voxtral-mini-2507]`).
+        if let Some(value) = property
+            .example
+            .as_ref()
+            .or_else(|| property.examples.first())
+        {
             out.push(Declared {
                 wire,
                 value,
@@ -343,7 +350,702 @@ pub(super) fn declared_example_regions(pair: &Pair<'_>) -> Result<Option<super::
     }) {
         return Ok(Some(region));
     }
-    declared_body_over_fallback(pair)
+    if let Some(region) = kept_free_form_object_example(pair) {
+        return Ok(Some(region));
+    }
+    if let Some(region) = bracket_array_block(pair, false) {
+        return Ok(Some(region));
+    }
+    if let Some(region) = declared_body_over_fallback(pair)? {
+        return Ok(Some(region));
+    }
+    if let Some(region) = declared_call_over_fallback(pair) {
+        return Ok(Some(region));
+    }
+    Ok(replaced_call_imports(pair))
+}
+
+/// The names a `from <module> import a, b` line imports, and its module.
+fn imported_names(line: &str) -> Option<(&str, Vec<&str>)> {
+    let (module, names) = line.trim().strip_prefix("from ")?.split_once(" import ")?;
+    let names: Vec<&str> = names.split(',').map(str::trim).collect();
+    names
+        .iter()
+        .all(|name| super::python_identifier(name))
+        .then_some((module, names))
+}
+
+/// The lines of the snippet an import at `at` opens: up to the fence or
+/// docstring quote closing it.
+fn snippet_after<'a, 'l>(lines: &'a [&'l str], at: usize) -> &'a [&'l str] {
+    let end = (at + 1..lines.len())
+        .find(|&index| {
+            let trimmed = lines[index].trim();
+            trimmed.starts_with("```") || trimmed == "\"\"\""
+        })
+        .unwrap_or(lines.len());
+    &lines[at + 1..end]
+}
+
+/// Once [`declared_call_over_fallback`] has given crozier's snippet Fern's
+/// call, its import line still names the classes crozier's declared values
+/// built: a pair of `from <module> import …` lines whose names differ only by
+/// names crozier's snippet no longer uses and Fern's snippet does. Only in a
+/// document whose operations declare examples.
+fn replaced_call_imports(pair: &Pair<'_>) -> Option<super::Region> {
+    if !example_file(pair.rel) {
+        return None;
+    }
+    let source = pair.context.source_document.as_ref()?;
+    if operation_example_tokens(source).strings.is_empty() {
+        return None;
+    }
+    let mut properties = std::collections::BTreeSet::new();
+    visit_source_schemas(Some(source), &mut |schema| {
+        properties.extend(schema.properties.keys().cloned());
+    });
+    let used = |snippet: &[&str], name: &str| {
+        snippet.iter().any(|line| {
+            line.match_indices(name).any(|(at, _)| {
+                let before = line[..at].chars().next_back();
+                let after = line[at + name.len()..].chars().next();
+                !before.is_some_and(|c| c.is_alphanumeric() || c == '_')
+                    && !after.is_some_and(|c| c.is_alphanumeric() || c == '_')
+            })
+        })
+    };
+    let ops = crate::parity::align_lines(pair.fern, pair.crozier);
+    let mut index = 0;
+    while index < ops.len() {
+        if let crate::parity::Op::Equal(..) = ops[index] {
+            index += 1;
+            continue;
+        }
+        let (mut removed, mut added) = (Vec::new(), Vec::new());
+        while let Some(op) = ops.get(index) {
+            match *op {
+                crate::parity::Op::Delete(i) => removed.push(i),
+                crate::parity::Op::Insert(j) => added.push(j),
+                crate::parity::Op::Equal(..) => break,
+            }
+            index += 1;
+        }
+        let ([i], [j]) = (removed.as_slice(), added.as_slice()) else {
+            continue;
+        };
+        let (Some((fern_module, fern_names)), Some((module, names))) = (
+            imported_names(pair.fern[*i]),
+            imported_names(pair.crozier[*j]),
+        ) else {
+            continue;
+        };
+        // A reordering alone is no name a replaced call moved.
+        let differ = names.iter().any(|name| !fern_names.contains(name))
+            || fern_names.iter().any(|name| !names.contains(name));
+        if fern_module != module || !differ {
+            continue;
+        }
+        let (fern_snippet, snippet) = (
+            snippet_after(pair.fern, *i),
+            snippet_after(pair.crozier, *j),
+        );
+        // Fern's snippet is the fallback: its worked calls pass placeholders.
+        let calls = call_blocks(fern_snippet);
+        let fallback = calls.iter().any(|(_, block)| {
+            !literal_tokens(&fern_snippet[block.clone()].join("\n"))
+                .0
+                .is_empty()
+        }) && calls
+            .iter()
+            .all(|(_, block)| placeholders_only(&fern_snippet[block.clone()], &properties));
+        if !fallback {
+            continue;
+        }
+        let dropped = names
+            .iter()
+            .filter(|name| !fern_names.contains(name))
+            .all(|name| !used(snippet, name));
+        let missing = fern_names
+            .iter()
+            .filter(|name| !names.contains(name))
+            .all(|name| used(fern_snippet, name) && used(snippet, name));
+        // An import pair another rule's line recogniser explains is its own.
+        let other = super::RULE_IDS
+            .iter()
+            .filter_map(|id| super::rule(id).and_then(|rule| rule.line))
+            .any(|rule| rule(pair, pair.fern[*i], pair.crozier[*j]));
+        if dropped && missing && !other {
+            return Some(super::Region {
+                fern: *i..*i + 1,
+                crozier: *j..*j + 1,
+            });
+        }
+    }
+    None
+}
+
+/// Each body property whose wire name ends in `[]` and whose request body
+/// example (or first named example) gives it an array of strings: the wire
+/// name and those strings.
+fn bracket_body_examples(source: &OpenApi) -> Vec<(String, Vec<String>)> {
+    let mut out = Vec::new();
+    for (operation, _) in source_operations(source) {
+        // A body `$ref` the loader has not resolved names its component.
+        let body = operation.request_body.as_ref().map(|body| {
+            body.reference
+                .as_deref()
+                .and_then(|reference| reference.strip_prefix("#/components/requestBodies/"))
+                .and_then(|name| source.components.request_bodies.get(name))
+                .unwrap_or(body)
+        });
+        for media in body.iter().flat_map(|body| body.content.values()) {
+            let example = media.example.as_ref().or_else(|| {
+                media
+                    .examples
+                    .values()
+                    .next()
+                    .and_then(|example| example.value.as_ref())
+            });
+            let Some(Value::Object(fields)) = example else {
+                continue;
+            };
+            for (wire, value) in fields {
+                let Some(items) = value.as_array().filter(|_| wire.ends_with("[]")) else {
+                    continue;
+                };
+                let strings: Option<Vec<String>> = items
+                    .iter()
+                    .map(|item| item.as_str().map(str::to_string))
+                    .collect();
+                if let Some(strings) = strings.filter(|strings| !strings.is_empty()) {
+                    out.push((wire.clone(), strings));
+                }
+            }
+        }
+    }
+    out
+}
+
+/// Each keyword argument whose value opens a list, `<kw>=[`, through the line
+/// closing it: its keyword and range.
+fn list_argument_blocks<'l>(lines: &[&'l str]) -> Vec<(&'l str, std::ops::Range<usize>)> {
+    let mut out = Vec::new();
+    let mut index = 0;
+    while index < lines.len() {
+        let Some((keyword, value)) = lines[index].trim_start().split_once('=') else {
+            index += 1;
+            continue;
+        };
+        if !(super::python_identifier(keyword) && value.starts_with('[')) {
+            index += 1;
+            continue;
+        }
+        let mut depth = 0i32;
+        let mut end = index;
+        loop {
+            depth += bracket_depth(lines[end]);
+            if depth <= 0 || end + 1 >= lines.len() {
+                break;
+            }
+            end += 1;
+        }
+        out.push((keyword, index..end + 1));
+        index = end + 1;
+    }
+    out
+}
+
+/// A `[]`-named body property's worked argument: Fern passes its placeholder,
+/// the list of its own wire name (`files=["files[]"]`, in reference.md under
+/// the undeclared `files_array=`), where crozier passes the array the body
+/// example declares under the method's keyword (Uploadcare's
+/// `create_files_group`). `renamed` selects the calls whose Fern keyword is
+/// the `_array` spelling (`bracket-query-parameter-call-keyword`) or the
+/// method's own (`declared-example-over-placeholder`).
+fn bracket_array_block(pair: &Pair<'_>, renamed: bool) -> Option<super::Region> {
+    if !example_file(pair.rel) {
+        return None;
+    }
+    let source = pair.context.source_document.as_ref()?;
+    let declared = bracket_body_examples(source);
+    if declared.is_empty() {
+        return None;
+    }
+    let fern = list_argument_blocks(pair.fern);
+    let crozier = list_argument_blocks(pair.crozier);
+    // Which differing run of the alignment each line falls in.
+    let ops = crate::parity::align_lines(pair.fern, pair.crozier);
+    let (mut fern_run, mut crozier_run) =
+        (vec![None; pair.fern.len()], vec![None; pair.crozier.len()]);
+    let mut run = 0;
+    let mut in_run = false;
+    for op in &ops {
+        match *op {
+            crate::parity::Op::Equal(..) => in_run = false,
+            crate::parity::Op::Delete(i) => {
+                run += usize::from(!in_run);
+                in_run = true;
+                fern_run[i] = Some(run);
+            }
+            crate::parity::Op::Insert(j) => {
+                run += usize::from(!in_run);
+                in_run = true;
+                crozier_run[j] = Some(run);
+            }
+        }
+    }
+    let indent = |line: &str| line.len() - line.trim_start().len();
+    for (wire, strings) in &declared {
+        let name = crate::naming::field_name(wire.trim_end_matches("[]"));
+        let fern_keyword = if renamed {
+            format!("{name}_array")
+        } else {
+            name.clone()
+        };
+        let placeholder = (vec![wire.clone()], Vec::new());
+        let declared_items = (strings.clone(), Vec::new());
+        for (_, fern_block) in fern.iter().filter(|(keyword, block)| {
+            *keyword == fern_keyword
+                && fern_run[block.start].is_some()
+                && literal_tokens(&pair.fern[block.clone()].join("\n")) == placeholder
+        }) {
+            let found = crozier.iter().find(|(keyword, block)| {
+                *keyword == name
+                    && crozier_run[block.start] == fern_run[fern_block.start]
+                    && indent(pair.crozier[block.start]) == indent(pair.fern[fern_block.start])
+                    && literal_tokens(&pair.crozier[block.clone()].join("\n")) == declared_items
+            });
+            if let Some((_, crozier_block)) = found {
+                return Some(super::Region {
+                    fern: fern_block.clone(),
+                    crozier: crozier_block.clone(),
+                });
+            }
+        }
+    }
+    None
+}
+
+/// [`bracket_array_block`] where Fern's keyword is the `_array` spelling.
+pub(super) fn bracket_array_renamed(pair: &Pair<'_>) -> Result<Option<super::Region>, String> {
+    Ok(bracket_array_block(pair, true))
+}
+
+/// Every value an operation declares as an example: each request media type's
+/// `example` and named `examples`, and each parameter's `example` and named
+/// `examples`, as their strings (object keys included) and numbers.
+fn operation_example_tokens(source: &OpenApi) -> DeclaredTokens {
+    fn walk(value: &Value, out: &mut DeclaredTokens) {
+        match value {
+            Value::String(text) => {
+                out.strings.insert(text.clone());
+            }
+            Value::Number(number) => out.numbers.extend(number.as_f64()),
+            Value::Array(items) => items.iter().for_each(|item| walk(item, out)),
+            Value::Object(fields) => {
+                for (key, field) in fields {
+                    out.strings.insert(key.clone());
+                    walk(field, out);
+                }
+            }
+            _ => {}
+        }
+    }
+    let mut out = DeclaredTokens::default();
+    let named = |examples: &indexmap::IndexMap<String, crate::openapi::ParameterExample>| {
+        examples
+            .values()
+            .filter_map(|example| {
+                example.value.as_ref().or_else(|| {
+                    example
+                        .reference
+                        .as_deref()
+                        .and_then(|reference| reference.strip_prefix("#/components/examples/"))
+                        .and_then(|name| source.components.examples.get(name))
+                        .and_then(|example| example.value.as_ref())
+                })
+            })
+            .cloned()
+            .collect::<Vec<Value>>()
+    };
+    for (operation, parameters) in source_operations(source) {
+        for parameter in parameters {
+            parameter
+                .example
+                .iter()
+                .for_each(|value| walk(value, &mut out));
+            named(&parameter.examples)
+                .iter()
+                .for_each(|value| walk(value, &mut out));
+        }
+        for media in operation
+            .request_body
+            .iter()
+            .flat_map(|body| body.content.values())
+        {
+            media.example.iter().for_each(|value| walk(value, &mut out));
+            named(&media.examples)
+                .iter()
+                .for_each(|value| walk(value, &mut out));
+        }
+    }
+    out
+}
+
+/// Each worked call (`client.….method(` or `await client.….method(`) through
+/// the line closing it, keyed by its opening line.
+fn call_blocks<'l>(lines: &[&'l str]) -> Vec<(&'l str, std::ops::Range<usize>)> {
+    let mut out = Vec::new();
+    let mut index = 0;
+    while index < lines.len() {
+        let line = lines[index];
+        let trimmed = line.trim_start();
+        let trimmed = trimmed.strip_prefix("await ").unwrap_or(trimmed);
+        if !(trimmed.starts_with("client.") && line.ends_with('(')) {
+            index += 1;
+            continue;
+        }
+        let mut depth = 0i32;
+        let mut end = index;
+        loop {
+            depth += bracket_depth(lines[end]);
+            if depth <= 0 || end + 1 >= lines.len() {
+                break;
+            }
+            end += 1;
+        }
+        out.push((line, index..end + 1));
+        index = end + 1;
+    }
+    out
+}
+
+/// The keywords a call's lines pass.
+fn call_keywords<'l>(lines: &[&'l str]) -> std::collections::BTreeSet<&'l str> {
+    lines
+        .iter()
+        .filter_map(|line| line.trim_start().split_once('=').map(|(name, _)| name))
+        .collect()
+}
+
+/// Whether a call's literals are all the importer fallback's placeholders:
+/// strings that are a keyword it passes, a property name or
+/// `string`/`key`/`value`, and whole numbers.
+fn placeholders_only(lines: &[&str], properties: &std::collections::BTreeSet<String>) -> bool {
+    let keywords = call_keywords(lines);
+    let (strings, numbers) = literal_tokens(&lines.join("\n"));
+    strings.iter().all(|text| {
+        matches!(text.as_str(), "string" | "key" | "value")
+            || keywords.contains(text.as_str())
+            || properties.contains(text)
+    }) && numbers.iter().all(|number| number.fract() == 0.0)
+}
+
+/// Whether every line the alignment of a call leaves unpaired is one a line
+/// rule explains against its counterpart (runs of equal length pair in order)
+/// or, crozier's alone, one an added rule explains.
+fn explained(
+    fern: &[&str],
+    crozier: &[&str],
+    line: &dyn Fn(&str, &str) -> bool,
+    added: &dyn Fn(&str) -> bool,
+) -> bool {
+    let ops = crate::parity::align_lines(fern, crozier);
+    let mut index = 0;
+    while index < ops.len() {
+        if let crate::parity::Op::Equal(..) = ops[index] {
+            index += 1;
+            continue;
+        }
+        let (mut removed, mut inserted) = (Vec::new(), Vec::new());
+        while let Some(op) = ops.get(index) {
+            match *op {
+                crate::parity::Op::Delete(i) => removed.push(i),
+                crate::parity::Op::Insert(j) => inserted.push(j),
+                crate::parity::Op::Equal(..) => break,
+            }
+            index += 1;
+        }
+        let run = if removed.len() == inserted.len() {
+            removed
+                .iter()
+                .zip(&inserted)
+                .all(|(&i, &j)| line(fern[i], crozier[j]))
+        } else {
+            removed.is_empty() && inserted.iter().all(|&j| added(crozier[j]))
+        };
+        if !run {
+            return false;
+        }
+    }
+    true
+}
+
+/// An operation whose declared examples the certified pair's importer
+/// declines for no reason the document shows (hyperdx's dashboards: its
+/// fallback writes `name="name"`, `x=23` from `TileBase.x`'s maximum), where
+/// crozier writes the declared values: the whole worked call, when Fern's side
+/// holds only placeholders (strings that are a keyword it passes, a property
+/// name or `string`/`key`/`value`; whole numbers) and every value of
+/// crozier's is one some operation declares. A call whose lines pair one for
+/// one under [`declared_example_over_placeholder`] is left to that line rule.
+fn declared_call_over_fallback(pair: &Pair<'_>) -> Option<super::Region> {
+    if !example_file(pair.rel) {
+        return None;
+    }
+    let source = pair.context.source_document.as_ref()?;
+    let fern = call_blocks(pair.fern);
+    let crozier = call_blocks(pair.crozier);
+    if fern.len() != crozier.len() {
+        return None;
+    }
+    let declared = operation_example_tokens(source);
+    if declared.strings.is_empty() {
+        return None;
+    }
+    let mut properties = std::collections::BTreeSet::new();
+    visit_source_schemas(Some(source), &mut |schema| {
+        properties.extend(schema.properties.keys().cloned());
+    });
+    for ((fern_opener, fern_block), (crozier_opener, crozier_block)) in fern.iter().zip(&crozier) {
+        if fern_opener != crozier_opener {
+            return None;
+        }
+        let fern_lines = &pair.fern[fern_block.clone()];
+        let crozier_lines = &pair.crozier[crozier_block.clone()];
+        if fern_lines == crozier_lines {
+            continue;
+        }
+        // A call whose lines another rule explains one for one is that rule's.
+        let line_rules: Vec<super::LineRule> = super::RULE_IDS
+            .iter()
+            .filter_map(|id| super::rule(id).and_then(|rule| rule.line))
+            .collect();
+        let added_rules: Vec<super::AddedRule> = super::RULE_IDS
+            .iter()
+            .filter_map(|id| super::rule(id).and_then(|rule| rule.added))
+            .collect();
+        if explained(
+            fern_lines,
+            crozier_lines,
+            &|f, c| line_rules.iter().any(|rule| rule(pair, f, c)),
+            &|c| added_rules.iter().any(|rule| rule(pair, c)),
+        ) {
+            return None;
+        }
+        let crozier_text = crozier_lines.join("\n");
+        let keywords = call_keywords(fern_lines);
+        let placeholder = placeholders_only(fern_lines, &properties);
+        let (strings, numbers) = literal_tokens(&crozier_text);
+        let declared_only = strings
+            .iter()
+            .any(|text| !keywords.contains(text.as_str()) && declared.strings.contains(text))
+            && strings.iter().all(|text| declared.strings.contains(text))
+            && numbers.iter().all(|number| {
+                declared
+                    .numbers
+                    .iter()
+                    .any(|known| (known - number).abs() < 1e-9)
+            });
+        if !(placeholder && declared_only) {
+            return None;
+        }
+        // The last resort: any other rule's region in the file comes first,
+        // so a call it accounts for stays its own.
+        let others = super::RULE_IDS
+            .iter()
+            .filter(|id| **id != "declared-example-over-placeholder")
+            .filter_map(|id| super::rule(id).and_then(|rule| rule.region))
+            .any(|rule| matches!(rule(pair), Ok(Some(_))));
+        return (!others).then(|| super::Region {
+            fern: fern_block.clone(),
+            crozier: crozier_block.clone(),
+        });
+    }
+    None
+}
+
+/// The certified pair's placeholder for a free-form object value.
+const FREE_FORM_PLACEHOLDER: &str = "{\"key\":\"value\"}";
+
+/// Every keyword argument of a worked call whose value opens a dict,
+/// `<name>={`: its name and the lines it spans, one line or an opener
+/// through the line closing its braces.
+fn dict_argument_blocks<'l>(lines: &[&'l str]) -> Vec<(&'l str, std::ops::Range<usize>)> {
+    let mut out = Vec::new();
+    let mut index = 0;
+    while index < lines.len() {
+        let Some((name, _)) = lines[index]
+            .trim_start()
+            .split_once("={")
+            .filter(|(name, _)| super::python_identifier(name))
+        else {
+            index += 1;
+            continue;
+        };
+        let mut depth = 0i32;
+        let mut end = index;
+        loop {
+            depth += bracket_depth(lines[end]);
+            if depth <= 0 || end + 1 >= lines.len() {
+                break;
+            }
+            end += 1;
+        }
+        out.push((name, index..end + 1));
+        index = end + 1;
+    }
+    out
+}
+
+/// A Python literal's text with every whitespace character outside its
+/// string literals removed, and each trailing comma before a closing bracket:
+/// one spelling for the one-line and the wrapped forms of a value.
+fn compact_literal(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut quote = None;
+    let mut escaped = false;
+    for character in text.chars() {
+        match quote {
+            Some(delimiter) => {
+                out.push(character);
+                if escaped {
+                    escaped = false;
+                } else if character == '\\' {
+                    escaped = true;
+                } else if character == delimiter {
+                    quote = None;
+                }
+            }
+            None if character.is_whitespace() => {}
+            None => {
+                if matches!(character, '}' | ']' | ')') && out.ends_with(',') {
+                    out.pop();
+                }
+                if character == '"' || character == '\'' {
+                    quote = Some(character);
+                }
+                out.push(character);
+            }
+        }
+    }
+    out
+}
+
+/// Every property whose schema is a free-form object (`type: object`, no
+/// properties, composition or additional-properties schema), or a map of one
+/// scalar type, declaring an OpenAPI 3.1 `examples` array whose first entry is
+/// an object (every value of the scalar type, for a map): its wire name, that
+/// entry, which crozier writes, and the placeholder the certified pair writes
+/// instead, `{"key": "value"}` (`{"key": True}` for a map of booleans).
+fn free_form_object_examples(source: &OpenApi) -> Vec<(String, Value, String)> {
+    let mut out = Vec::new();
+    visit_source_schemas(Some(source), &mut |schema| {
+        for (wire, property) in &schema.properties {
+            let object = property
+                .ty
+                .as_ref()
+                .and_then(crate::openapi::TypeField::primary)
+                == Some("object")
+                && property.reference.is_none()
+                && property.properties.is_empty()
+                && property.all_of.is_none()
+                && property.one_of.is_none()
+                && property.any_of.is_none();
+            let Some(first) = property.examples.first().and_then(Value::as_object) else {
+                continue;
+            };
+            let placeholder = match &property.additional_properties {
+                Some(crate::openapi::AdditionalProperties::Schema(values)) => {
+                    map_value_placeholder(values)
+                        .filter(|(_, admits)| first.values().all(admits))
+                        .map(|(placeholder, _)| format!("{{\"key\":{placeholder}}}"))
+                }
+                _ => Some(FREE_FORM_PLACEHOLDER.to_string()),
+            };
+            if let (true, Some(placeholder)) = (object, placeholder) {
+                out.push((wire.clone(), Value::Object(first.clone()), placeholder));
+            }
+        }
+    });
+    out
+}
+
+/// Whether a JSON value is of a map's one scalar value type.
+type ValueTest = fn(&Value) -> bool;
+
+/// The placeholder the certified pair writes for a map value of one scalar
+/// type, and whether a JSON value is of that type.
+fn map_value_placeholder(values: &Schema) -> Option<(&'static str, ValueTest)> {
+    let plain = values.reference.is_none()
+        && values.enum_values.is_none()
+        && values.const_value.is_none()
+        && values.format.is_none()
+        && values.pattern.is_none();
+    if !plain {
+        return None;
+    }
+    match values
+        .ty
+        .as_ref()
+        .and_then(crate::openapi::TypeField::primary)?
+    {
+        "boolean" => Some(("True", Value::is_boolean)),
+        "string" if values.min_length.is_none() && values.max_length.is_none() => {
+            Some(("\"value\"", Value::is_string))
+        }
+        _ => None,
+    }
+}
+
+/// A worked call's free-form object argument (n8n's credential `data`,
+/// workflow `connections`) where Fern writes its `{"key": "value"}`
+/// placeholder and crozier the property's declared `examples[0]`, on one line
+/// or wrapped: ruling 2's declared value over a synthesized placeholder.
+fn kept_free_form_object_example(pair: &Pair<'_>) -> Option<super::Region> {
+    if !example_file(pair.rel) {
+        return None;
+    }
+    let source = pair.context.source_document.as_ref()?;
+    let fern = dict_argument_blocks(pair.fern);
+    let crozier = dict_argument_blocks(pair.crozier);
+    if fern.len() != crozier.len() {
+        return None;
+    }
+    let declared = free_form_object_examples(source);
+    if declared.is_empty() {
+        return None;
+    }
+    let value_of = |lines: &[&str], range: &std::ops::Range<usize>| {
+        let text = compact_literal(&lines[range.clone()].join("\n"));
+        let (_, value) = text.split_once('=')?;
+        Some(value.trim_end_matches(',').to_string())
+    };
+    fern.iter()
+        .zip(&crozier)
+        .find_map(|((fern_name, fern_range), (name, range))| {
+            if fern_name != name || pair.fern[fern_range.clone()] == pair.crozier[range.clone()] {
+                return None;
+            }
+            let indent = |line: &str| line.len() - line.trim_start().len();
+            if indent(pair.fern[fern_range.start]) != indent(pair.crozier[range.start]) {
+                return None;
+            }
+            let fern_value = value_of(pair.fern, fern_range)?;
+            let value = value_of(pair.crozier, range)?;
+            declared
+                .iter()
+                .any(|(wire, example, placeholder)| {
+                    argument_names(wire, name)
+                        && fern_value == *placeholder
+                        && crate::ir::example_literal(example)
+                            .is_some_and(|literal| compact_literal(&literal) == value)
+                })
+                .then(|| super::Region {
+                    fern: fern_range.clone(),
+                    crozier: range.clone(),
+                })
+        })
 }
 
 /// [`kept_arguments_call`] for optional timestamp examples (ruling 3).
@@ -456,7 +1158,7 @@ fn bracket_depth(line: &str) -> i32 {
 /// and exponent. Names, keywords and operators are skipped; it reads only what
 /// [`declared_body_over_fallback`] compares against a body's declared values,
 /// never Python beyond the literals crozier and Fern write there.
-fn literal_tokens(text: &str) -> (Vec<String>, Vec<f64>) {
+pub(super) fn literal_tokens(text: &str) -> (Vec<String>, Vec<f64>) {
     let mut strings = Vec::new();
     let mut numbers = Vec::new();
     let chars: Vec<char> = text.chars().collect();
@@ -568,7 +1270,105 @@ pub(super) fn declared_example_over_placeholder(
     let Some(source) = pair.context.source_document.as_ref() else {
         return false;
     };
+    if fern_value == "None" {
+        return required_nullable_example(source, name, value);
+    }
+    if fern_value == "{\"key\": \"value\"}" && restated_parent_example(source, name, value) {
+        return true;
+    }
     kept_value(source, name, fern_value, value)
+}
+
+/// Whether `value` is the scalar example an `allOf` parent declares, inside
+/// its own `allOf`, for a property passed as `name` that a sibling inline
+/// member restates without a type (nexmo-messages' SMS body restates `Text`'s
+/// `text: {type: string, example: …}` with a description alone): the certified
+/// pair types the field unknown and writes `{"key": "value"}`, which the
+/// parent's string rejects, where crozier passes the declared string.
+fn restated_parent_example(source: &OpenApi, name: &str, value: &str) -> bool {
+    let mut found = false;
+    visit_source_schemas(Some(source), &mut |schema| {
+        let Some(members) = schema.all_of.as_deref() else {
+            return;
+        };
+        for member in members.iter().filter(|member| member.reference.is_none()) {
+            for (wire, restated) in &member.properties {
+                if found
+                    || !argument_names(wire, name)
+                    || restated.ty.is_some()
+                    || restated.reference.is_some()
+                    || restated.example.is_some()
+                {
+                    continue;
+                }
+                found = members
+                    .iter()
+                    .filter(|parent| parent.reference.is_some())
+                    .map(|parent| resolve(source, parent))
+                    .flat_map(|parent| parent.all_of.iter().flatten())
+                    .filter_map(|nested| nested.properties.get(wire))
+                    .filter_map(|declared| declared.example.as_ref())
+                    .any(|declared| spells(declared, value));
+            }
+        }
+    });
+    found
+}
+
+/// Whether `value` is the OpenAPI 3.1 `examples[0]` of a required property
+/// passed as `name` whose schema admits `null` and declares no `example`
+/// (Mistral's `ChatCompletionRequest.model`, `anyOf: [string, null]`,
+/// `examples: [mistral-small-latest]`): the certified pair reads no value from
+/// that array, so `reference.md` passes `None` and the docstrings leave the
+/// argument out, where crozier passes the declared value.
+fn required_nullable_example(source: &OpenApi, name: &str, value: &str) -> bool {
+    let mut found = false;
+    visit_source_schemas(Some(source), &mut |schema| {
+        for (wire, property) in &schema.properties {
+            if found || !schema.required.iter().any(|required| required == wire) {
+                continue;
+            }
+            let property = resolve(source, property);
+            let nullable = property.nullable == Some(true)
+                || property
+                    .any_of
+                    .iter()
+                    .chain(&property.one_of)
+                    .flatten()
+                    .any(|member| {
+                        member
+                            .ty
+                            .as_ref()
+                            .and_then(crate::openapi::TypeField::primary)
+                            == Some("null")
+                    });
+            found = nullable
+                && property.example.is_none()
+                && argument_names(wire, name)
+                && property
+                    .examples
+                    .first()
+                    .and_then(crate::ir::example_literal)
+                    .as_deref()
+                    == Some(value);
+        }
+    });
+    found
+}
+
+/// A docstring argument line only crozier writes: a kept falsy optional
+/// parameter example ([`kept_falsy_optional_line`]), or a required nullable
+/// property's declared `examples[0]` ([`required_nullable_example`]), which
+/// the certified pair's docstring leaves out.
+pub(super) fn kept_added_line(pair: &Pair<'_>, crozier: &str) -> bool {
+    kept_falsy_optional_line(pair, crozier)
+        || pair.rel.ends_with("client.py")
+            && keyword_argument_line(crozier).is_some_and(|(_, name, value)| {
+                pair.context
+                    .source_document
+                    .as_ref()
+                    .is_some_and(|source| required_nullable_example(source, name, value))
+            })
 }
 
 /// Whether `value` is a kept declared value of the argument `name`, beside
@@ -577,7 +1377,7 @@ fn kept_value(source: &OpenApi, name: &str, fern_value: &str, value: &str) -> bo
     let kept = |wire: &str, declared: &Value| {
         (argument_names(wire, name) || argument_names(crate::ir::header_param_stem(wire), name))
             && placeholder_for(wire, fern_value)
-            && crate::ir::example_literal(declared).as_deref() == Some(value)
+            && spells(declared, value)
     };
     kept_declared_values(source).iter().any(|declared| {
         kept(declared.wire, declared.value)
@@ -587,6 +1387,17 @@ fn kept_value(source: &OpenApi, name: &str, fern_value: &str, value: &str) -> bo
     }) || union_property_examples(source)
         .iter()
         .any(|(wire, declared)| kept(wire, declared))
+}
+
+/// Whether `value` writes the declared value: its literal, or for a whole
+/// number the docstring writer's float spelling of it (Better Stack's
+/// `expiresInDays`, an `anyOf` of number enums exampled `90`, is `90` in
+/// `reference.md` and `90.0` in the `client.py` docstrings).
+fn spells(declared: &Value, value: &str) -> bool {
+    let Some(literal) = crate::ir::example_literal(declared) else {
+        return false;
+    };
+    literal == value || declared.is_i64() && format!("{literal}.0") == value
 }
 
 /// Every property whose schema is a `oneOf` or `anyOf` and declares its own
@@ -1014,6 +1825,33 @@ fn date_properties(source: &OpenApi) -> Vec<(String, String)> {
             }
         }
     });
+    // A request media type's own example is read the same way: Infobip's
+    // `createStatisticsReport` writes `start_date: 2017-01-01` unquoted beside
+    // `$ref: StatisticsReportSettings`.
+    for (operation, _) in source_operations(source) {
+        let Some(body) = operation.request_body.as_ref() else {
+            continue;
+        };
+        for media in body.content.values() {
+            let (Some(example), Some(schema)) = (
+                media.example.as_ref().and_then(Value::as_object),
+                media.schema.as_ref(),
+            ) else {
+                continue;
+            };
+            for (wire, property) in &resolve(source, schema).properties {
+                let Some(value) = example.get(wire).and_then(Value::as_str) else {
+                    continue;
+                };
+                if resolve(source, property).format.as_deref() == Some("date")
+                    && unquoted.contains(value)
+                    && crate::example_values::full_date(value)
+                {
+                    out.push((wire.clone(), value.to_string()));
+                }
+            }
+        }
+    }
     out
 }
 
@@ -1320,6 +2158,178 @@ mod tests {
         }
     }
 
+    fn free_form_object_document() -> Context {
+        context(
+            serde_json::json!({"openapi": "3.1.0", "paths": {}, "components": {"schemas": {
+                "credential": {"type": "object", "properties": {
+                    "data": {"type": "object", "examples": [{"token": "abc"}]},
+                    "typed": {"type": "object", "properties": {"a": {"type": "string"}},
+                        "examples": [{"a": "x"}]}
+                }}
+            }}}),
+        )
+    }
+
+    fn free_form_pair<'a>(
+        fern: &'a [&'a str],
+        crozier: &'a [&'a str],
+        context: &'a Context,
+    ) -> Pair<'a> {
+        Pair {
+            rel: "src/fern/credential/client.py",
+            fern,
+            crozier,
+            context,
+        }
+    }
+
+    #[test]
+    fn a_typeless_restatement_keeps_the_scalar_its_all_of_parent_declares() {
+        let context = context(
+            serde_json::json!({"openapi": "3.0.3", "paths": {}, "components": {"schemas": {
+                "Text": {"allOf": [{"properties": {
+                    "text": {"type": "string", "example": "Your code is 12345."},
+                    "note": {"type": "string"}
+                }}]},
+                "Sms": {"allOf": [
+                    {"$ref": "#/components/schemas/Text"},
+                    {"properties": {"text": {"description": "restated"}, "note": {"description": "restated"}}}
+                ]}
+            }}}),
+        );
+        let rel = "src/fern/client.py";
+        let fern = "        text={\"key\": \"value\"},";
+        let kept = "        text=\"Your code is 12345.\",";
+        let lines = [kept];
+        assert!(declared_example_over_placeholder(
+            &pair(rel, &lines, &context),
+            fern,
+            kept
+        ));
+        // Another value, another placeholder, or a parent declaring no example.
+        let other = "        text=\"other\",";
+        assert!(!declared_example_over_placeholder(
+            &pair(rel, &lines, &context),
+            fern,
+            other
+        ));
+        let name = "        text=\"text\",";
+        assert!(!declared_example_over_placeholder(
+            &pair(rel, &lines, &context),
+            name,
+            kept
+        ));
+        let note = "        note=\"Your code is 12345.\",";
+        let placeholder = "        note={\"key\": \"value\"},";
+        assert!(!declared_example_over_placeholder(
+            &pair(rel, &lines, &context),
+            placeholder,
+            note
+        ));
+    }
+
+    #[test]
+    fn a_free_form_object_argument_keeps_its_declared_example_one_line_or_wrapped() {
+        let context = free_form_object_document();
+        let fern = ["    name=\"n\",", "    data={\"key\": \"value\"},", ")"];
+        let crozier = ["    name=\"n\",", "    data={\"token\": \"abc\"},", ")"];
+        let region = kept_free_form_object_example(&free_form_pair(&fern, &crozier, &context))
+            .expect("the declared example is kept");
+        assert_eq!((region.fern, region.crozier), (1..2, 1..2));
+        let fern = ["    data={", "        \"key\": \"value\"", "    },", ")"];
+        let crozier = ["    data={", "        \"token\": \"abc\"", "    },", ")"];
+        let region = kept_free_form_object_example(&free_form_pair(&fern, &crozier, &context))
+            .expect("the wrapped declared example is kept");
+        assert_eq!((region.fern, region.crozier), (0..3, 0..3));
+        let fern = ["    data={\"key\": \"value\"},", ")"];
+        let crozier = ["    data={", "        \"token\": \"abc\"", "    },", ")"];
+        let region = kept_free_form_object_example(&free_form_pair(&fern, &crozier, &context))
+            .expect("a value only crozier wraps is kept");
+        assert_eq!((region.fern, region.crozier), (0..1, 0..3));
+    }
+
+    #[test]
+    fn a_boolean_map_argument_keeps_its_declared_example_over_the_pair_s_placeholder() {
+        let context = context(
+            serde_json::json!({"openapi": "3.1.0", "paths": {}, "components": {"schemas": {
+                "Settings": {"type": "object", "properties": {
+                    "providers": {"type": "object", "additionalProperties": {"type": "boolean"},
+                        "examples": [{"apple": true, "polar": false}]},
+                    "labels": {"type": "object", "additionalProperties": {"type": "boolean"},
+                        "examples": [{"apple": "yes"}]},
+                    "limits": {"type": "object", "additionalProperties": {"type": "integer"},
+                        "examples": [{"apple": 1}]}
+                }}
+            }}}),
+        );
+        let fern = ["    providers={", "        \"key\": True", "    },", ")"];
+        let crozier = [
+            "    providers={",
+            "        \"apple\": True,",
+            "        \"polar\": False",
+            "    },",
+            ")",
+        ];
+        let region = kept_free_form_object_example(&free_form_pair(&fern, &crozier, &context))
+            .expect("the declared map is kept");
+        assert_eq!((region.fern, region.crozier), (0..3, 0..4));
+        let fern = ["    providers={\"key\": True},"];
+        let crozier = ["    providers={\"apple\": True, \"polar\": False},"];
+        assert!(
+            kept_free_form_object_example(&free_form_pair(&fern, &crozier, &context)).is_some()
+        );
+        // Fern's free-form placeholder is not a boolean map's.
+        let fern = ["    providers={\"key\": \"value\"},"];
+        assert!(
+            kept_free_form_object_example(&free_form_pair(&fern, &crozier, &context)).is_none()
+        );
+        // An example whose values the map's type rejects, or a map of a type
+        // the rule does not model, is not kept.
+        let fern = ["    labels={\"key\": True},"];
+        let crozier = ["    labels={\"apple\": \"yes\"},"];
+        assert!(
+            kept_free_form_object_example(&free_form_pair(&fern, &crozier, &context)).is_none()
+        );
+        let fern = ["    limits={\"key\": 1},"];
+        let crozier = ["    limits={\"apple\": 1},"];
+        assert!(
+            kept_free_form_object_example(&free_form_pair(&fern, &crozier, &context)).is_none()
+        );
+    }
+
+    #[test]
+    fn a_free_form_object_argument_is_refused_any_other_value_or_shape() {
+        let context = free_form_object_document();
+        let fern = ["    data={\"key\": \"value\"},"];
+        // A value the document does not declare.
+        let crozier = ["    data={\"token\": \"other\"},"];
+        assert!(
+            kept_free_form_object_example(&free_form_pair(&fern, &crozier, &context)).is_none()
+        );
+        // Fern's side is not its placeholder.
+        let other = ["    data={\"token\": \"x\"},"];
+        let crozier = ["    data={\"token\": \"abc\"},"];
+        assert!(
+            kept_free_form_object_example(&free_form_pair(&other, &crozier, &context)).is_none()
+        );
+        // A typed object's example is not this rule's.
+        let fern = ["    typed={\"key\": \"value\"},"];
+        let crozier = ["    typed={\"a\": \"x\"},"];
+        assert!(
+            kept_free_form_object_example(&free_form_pair(&fern, &crozier, &context)).is_none()
+        );
+        // Outside a worked-example file.
+        let fern = ["    data={\"key\": \"value\"},"];
+        let crozier = ["    data={\"token\": \"abc\"},"];
+        let pair = Pair {
+            rel: "src/fern/types/credential.py",
+            fern: &fern,
+            crozier: &crozier,
+            context: &context,
+        };
+        assert!(kept_free_form_object_example(&pair).is_none());
+    }
+
     fn raw_upload_document(samples: bool, required: bool) -> Context {
         let mut operation = serde_json::json!({
             "requestBody": {"required": required, "content": {"application/octet-stream": {
@@ -1480,6 +2490,236 @@ mod tests {
             "    label=\"label\",",
             "    label=\"\","
         ));
+    }
+
+    #[test]
+    fn a_multipart_part_s_examples_array_is_kept_only_where_it_declares_no_example() {
+        let context = context(
+            serde_json::json!({"openapi": "3.1.0", "paths": {"/v1/audio/transcriptions": {"post": {
+                "requestBody": {"content": {"multipart/form-data": {"schema": {"type": "object",
+                    "properties": {
+                        "model": {"type": "string",
+                            "examples": ["voxtral-mini-latest", "voxtral-mini-2507"]},
+                        "language": {"type": "string", "example": "en",
+                            "examples": ["fr"]}
+                    }}}}},
+                "responses": {}
+            }}}}),
+        );
+        let rule = declared_example_over_placeholder;
+        for rel in ["README.md", "reference.md", "src/fern/audio/client.py"] {
+            let pair = pair(rel, &[], &context);
+            assert!(
+                rule(
+                    &pair,
+                    "    model=\"model\",",
+                    "    model=\"voxtral-mini-latest\","
+                ),
+                "{rel}"
+            );
+        }
+        let pair = pair("reference.md", &[], &context);
+        // A later entry, or an entry beside the part's own `example`: no departure.
+        assert!(!rule(
+            &pair,
+            "    model=\"model\",",
+            "    model=\"voxtral-mini-2507\","
+        ));
+        assert!(!rule(
+            &pair,
+            "    language=\"language\",",
+            "    language=\"fr\","
+        ));
+    }
+
+    fn dashboards_document() -> Context {
+        context(
+            serde_json::json!({"openapi": "3.0.3", "info": {"title": "t", "version": "1"},
+                "paths": {"/dashboards/{id}": {"put": {
+                    "parameters": [{"name": "id", "in": "path", "required": true,
+                        "schema": {"type": "string"}, "example": "65f5e4a3"}],
+                    "requestBody": {"content": {"application/json": {
+                        "schema": {"$ref": "#/components/schemas/Dashboard"},
+                        "examples": {"one": {"value": {"name": "Ops", "tiles": [
+                            {"name": "Volume", "x": 0, "filter": {"type": "QUERY"}}]}}}}}},
+                    "responses": {"204": {"description": "ok"}}}}},
+                "components": {"schemas": {"Dashboard": {"type": "object", "properties": {
+                    "name": {"type": "string"}, "tiles": {"type": "array",
+                        "items": {"type": "object", "properties": {
+                            "name": {"type": "string"}, "x": {"type": "integer", "maximum": 23}}}}}}}}
+            }),
+        )
+    }
+
+    fn call_region(fern: &[&str], crozier: &[&str]) -> Option<super::super::Region> {
+        let context = dashboards_document();
+        declared_example_regions(&Pair {
+            rel: "reference.md",
+            fern,
+            crozier,
+            context: &context,
+        })
+        .expect("the rule runs")
+    }
+
+    #[test]
+    fn a_declined_operation_s_declared_call_is_kept_then_its_imports() {
+        let fern = [
+            "```python",
+            "from fern import FernApi, Tile",
+            "client.dashboards.update(",
+            "    id=\"id\",",
+            "    name=\"name\",",
+            "    tiles=[",
+            "        Tile(",
+            "            name=\"name\",",
+            "            x=23,",
+            "        ),",
+            "        Tile(",
+            "            name=\"name\",",
+            "            x=23,",
+            "        )",
+            "    ],",
+            ")",
+            "```",
+        ];
+        let crozier = [
+            "```python",
+            "from fern import FernApi, Tile, Filter",
+            "client.dashboards.update(",
+            "    id=\"65f5e4a3\",",
+            "    name=\"Ops\",",
+            "    tiles=[",
+            "        Tile(",
+            "            name=\"Volume\",",
+            "            x=0,",
+            "            filter=Filter(type=\"QUERY\"),",
+            "        )",
+            "    ],",
+            ")",
+            "```",
+        ];
+        assert_eq!(
+            call_region(&fern, &crozier),
+            Some(super::super::Region {
+                fern: 2..16,
+                crozier: 2..13
+            })
+        );
+        // With the call replaced, the import naming only crozier's classes.
+        let mut replaced: Vec<&str> = crozier[..2].to_vec();
+        replaced.extend_from_slice(&fern[2..]);
+        assert_eq!(
+            call_region(&fern, &replaced),
+            Some(super::super::Region {
+                fern: 1..2,
+                crozier: 1..2
+            })
+        );
+    }
+
+    #[test]
+    fn an_undeclared_value_or_a_used_import_is_refused() {
+        let fern = [
+            "client.dashboards.update(",
+            "    name=\"name\",",
+            "    tiles=[],",
+            ")",
+        ];
+        let undeclared = ["client.dashboards.update(", "    name=\"Elsewhere\",", ")"];
+        assert_eq!(call_region(&fern, &undeclared), None);
+        // Fern passing a value that is no placeholder is no fallback.
+        let real = [
+            "client.dashboards.update(",
+            "    name=\"Prod\",",
+            "    tiles=[],",
+            ")",
+        ];
+        let crozier = ["client.dashboards.update(", "    name=\"Ops\",", ")"];
+        assert_eq!(call_region(&real, &crozier), None);
+        // An import whose extra name the snippet still uses.
+        let fern = ["```python", "from fern import FernApi", "x = 1", "```"];
+        let crozier = [
+            "```python",
+            "from fern import FernApi, Tile",
+            "x = Tile()",
+            "```",
+        ];
+        assert_eq!(call_region(&fern, &crozier), None);
+    }
+
+    fn files_group_document() -> Context {
+        context(
+            serde_json::json!({"openapi": "3.0.0", "info": {"title": "t", "version": "1"},
+                "paths": {"/group/": {"post": {"operationId": "createFilesGroup",
+                    "requestBody": {"$ref": "#/components/requestBodies/createFilesGroupRequestBody"},
+                    "responses": {"200": {"description": "ok"}}}}},
+                "components": {"requestBodies": {"createFilesGroupRequestBody": {"required": true,
+                    "content": {"multipart/form-data": {
+                        "schema": {"type": "object", "required": ["files[]"], "properties": {
+                            "files[]": {"type": "array", "items": {"type": "string"}}}},
+                        "example": {"files[]": ["d6d34fa9", "b1026315/-/resize/x800/"]}}}}}}
+            }),
+        )
+    }
+
+    #[test]
+    fn a_bracket_body_array_s_declared_items_are_kept_under_the_method_s_keyword() {
+        let context = files_group_document();
+        let region = |rel: &str, fern: &[&str], crozier: &[&str], renamed: bool| {
+            bracket_array_block(
+                &Pair {
+                    rel,
+                    fern,
+                    crozier,
+                    context: &context,
+                },
+                renamed,
+            )
+        };
+        let crozier = [
+            "client.groups.create_files_group(",
+            "    files=[",
+            "        \"d6d34fa9\",",
+            "        \"b1026315/-/resize/x800/\"",
+            "    ],",
+            ")",
+        ];
+        let reference = [
+            "client.groups.create_files_group(",
+            "    files_array=[",
+            "        \"files[]\"",
+            "    ],",
+            ")",
+        ];
+        let expected = Some(super::super::Region {
+            fern: 1..4,
+            crozier: 1..5,
+        });
+        assert_eq!(region("reference.md", &reference, &crozier, true), expected);
+        assert_eq!(region("reference.md", &reference, &crozier, false), None);
+        let docstring = [
+            "client.groups.create_files_group(",
+            "    files=[\"files[]\"],",
+            ")",
+        ];
+        assert_eq!(
+            region("src/fern/groups/client.py", &docstring, &crozier, false),
+            Some(super::super::Region {
+                fern: 1..2,
+                crozier: 1..5
+            })
+        );
+        // Any other item on crozier's side is no declared array.
+        let other = [
+            "client.groups.create_files_group(",
+            "    files=[\"d6d34fa9\"],",
+            ")",
+        ];
+        assert_eq!(
+            region("src/fern/groups/client.py", &docstring, &other, false),
+            None
+        );
     }
 
     #[test]
@@ -1659,6 +2899,68 @@ mod tests {
         let other_pair = pair("reference.md", &other, &context);
         assert!(!rule(&other_pair, "    match=\"match\",", "    match=["));
         assert!(!kept_wrapped_list_line(&other_pair, 1));
+    }
+
+    #[test]
+    fn a_union_property_s_whole_number_example_is_kept_in_its_docstring_float_spelling() {
+        let context = context(serde_json::json!({"openapi": "3.1.0", "paths": {},
+            "components": {"schemas": {"Token": {"type": "object", "properties": {
+                "expiresInDays": {"anyOf": [{"type": "number", "enum": [30]},
+                    {"type": "number", "enum": [90]}], "example": 90}}}}}}));
+        let rule = declared_example_over_placeholder;
+        let docstring = pair("src/fern/tokens/client.py", &[], &context);
+        let fern = "            expires_in_days=1.1,";
+        assert!(rule(&docstring, fern, "            expires_in_days=90.0,"));
+        let reference = pair("reference.md", &[], &context);
+        assert!(rule(
+            &reference,
+            "    expires_in_days=1.1,",
+            "    expires_in_days=90,"
+        ));
+        // Another number, or a fraction of the declared one, is no such value.
+        assert!(!rule(&docstring, fern, "            expires_in_days=30.0,"));
+        assert!(!rule(&docstring, fern, "            expires_in_days=90.5,"));
+    }
+
+    #[test]
+    fn a_required_nullable_property_s_examples_array_is_kept_over_none_and_omission() {
+        let context = context(serde_json::json!({"openapi": "3.1.0", "paths": {},
+        "components": {"schemas": {"ChatRequest": {"type": "object",
+            "required": ["model", "suffix"],
+            "properties": {
+                "model": {"anyOf": [{"type": "string"}, {"type": "null"}],
+                    "examples": ["mistral-small-latest"]},
+                "suffix": {"anyOf": [{"type": "string"}, {"type": "null"}],
+                    "example": "end", "examples": ["other"]},
+                "stop": {"anyOf": [{"type": "string"}, {"type": "null"}],
+                    "examples": ["halt"]}
+            }}}}}));
+        let rule = declared_example_over_placeholder;
+        let reference = pair("reference.md", &[], &context);
+        assert!(rule(
+            &reference,
+            "    model=None,",
+            "    model=\"mistral-small-latest\","
+        ));
+        let docstring = pair("src/fern/chat/client.py", &[], &context);
+        assert!(kept_added_line(
+            &docstring,
+            "            model=\"mistral-small-latest\","
+        ));
+        // Another value, a property declaring its own `example`, an optional
+        // one, or a line outside a docstring: no departure.
+        assert!(!rule(&reference, "    model=None,", "    model=\"other\","));
+        assert!(!rule(
+            &reference,
+            "    suffix=None,",
+            "    suffix=\"other\","
+        ));
+        assert!(!rule(&reference, "    stop=None,", "    stop=\"halt\","));
+        assert!(!kept_added_line(
+            &reference,
+            "    model=\"mistral-small-latest\","
+        ));
+        assert!(!kept_added_line(&docstring, "            stop=\"halt\","));
     }
 
     #[test]
@@ -1877,6 +3179,56 @@ mod tests {
         ));
         let quoted = document(true);
         assert!(!rule(&pair("reference.md", &[], &quoted), fern, kept));
+    }
+
+    #[test]
+    fn a_request_media_example_s_unquoted_date_is_kept_for_its_date_property() {
+        let document = |quoted: bool| {
+            let mut source: OpenApi = serde_json::from_value(serde_json::json!({
+                "openapi": "3.0.3", "info": {"title": "t", "version": "1"},
+                "paths": {"/reports": {"post": {
+                    "requestBody": {"content": {"application/json": {
+                        "schema": {"$ref": "#/components/schemas/ReportSettings"},
+                        "example": {"start_date": "2017-01-01", "label": "2017-01-01"}}}},
+                    "responses": {}}}},
+                "components": {"schemas": {"ReportSettings": {"type": "object", "properties": {
+                    "start_date": {"type": "string", "format": "date"},
+                    "label": {"type": "string"}}}}}}))
+            .expect("a document");
+            source.yaml_unquoted_timestamps =
+                (!quoted).then(|| std::iter::once("2017-01-01".to_string()).collect());
+            with_source(source)
+        };
+        let rule = declared_timestamp_property_example;
+        let context = document(false);
+        let fern = "    start_date=datetime.date.fromisoformat(\"2023-01-15\"),";
+        let kept = "    start_date=datetime.date.fromisoformat(\"2017-01-01\"),";
+        for rel in ["README.md", "reference.md", "src/fern/statistics/client.py"] {
+            assert!(rule(&pair(rel, &[], &context), fern, kept), "{rel}");
+        }
+        let at = pair("src/fern/statistics/client.py", &[], &context);
+        assert!(rule(
+            &at,
+            "                \"2023-01-15\",",
+            "                \"2017-01-01\","
+        ));
+        // Another date, a property that is not a date, or a quoted value: no
+        // departure.
+        assert!(!rule(
+            &at,
+            fern,
+            "    start_date=datetime.date.fromisoformat(\"2017-01-02\"),"
+        ));
+        assert!(!rule(
+            &at,
+            "    label=\"label\",",
+            "    label=\"2017-01-01\","
+        ));
+        assert!(!rule(
+            &pair("reference.md", &[], &document(true)),
+            fern,
+            kept
+        ));
     }
 
     fn minimal_call_source() -> Context {

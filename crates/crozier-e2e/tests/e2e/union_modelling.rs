@@ -385,7 +385,12 @@ fn object_member_items_are_a_named_union_of_models() {
     let out = sdk(&temp);
     assert!(read(&out, "src/fern/types/link_patch_item.py")
         .contains("LinkPatchItem = typing.Union[LinkPatchItemZero, LinkPatchItemOne]"));
-    assert!(read(&out, "src/fern/client.py").contains("request=[LinkPatchItemZero()]"));
+    // `LinkPatchItemZero()` would be `{}`, which both open alternatives
+    // accept, so crozier passes the one field only the first one types as
+    // a list (`unsatisfied-body-example-arguments`).
+    let client = read(&out, "src/fern/client.py");
+    assert!(client.contains("LinkPatchItemZero(\n                    value=[\"value\"],"));
+    assert!(!client.contains("request=[LinkPatchItemZero()]"));
     mutation_is_named(
         case,
         &temp,

@@ -71,11 +71,14 @@ crozier-tool-journeys::tool_journeys ruff_config::extended_and_user_configuratio
 crozier-tool-journeys::tool_journeys ruff_config::working_directory_configuration_applies_and_the_output_directorys_does_not
 crozier-tool-journeys::tool_journeys the_handwritten_gate_is_outside_the_golden_only_tier
 crozier-tool-journeys::tool_journeys yaml::tests::a_continuation_shallower_than_its_key_reads_as_folded
+crozier-tool-journeys::tool_journeys yaml::tests::a_flow_value_against_its_plain_key_reads_as_spaced
+crozier-tool-journeys::tool_journeys yaml::tests::a_flow_value_repair_touches_nothing_the_strict_read_accepts
 crozier-tool-journeys::tool_journeys yaml::tests::a_large_document_replaying_more_than_a_million_events_parses
 crozier-tool-journeys::tool_journeys yaml::tests::a_later_unrepairable_scalar_is_the_one_refused
 crozier-tool-journeys::tool_journeys yaml::tests::a_quoted_continuation_at_its_keys_column_reads_as_folded
 crozier-tool-journeys::tool_journeys yaml::tests::a_valid_document_is_never_reindented
 crozier-tool-journeys::tool_journeys yaml::tests::an_alias_expansion_bomb_is_refused
+crozier-tool-journeys::tool_journeys yaml::tests::merge_keys_expand_where_they_stand
 crozier-tool-journeys::tool_journeys yaml::tests::opening_quote_skips_only_separators_comments_and_properties
 crozier-tool-journeys::tool_journeys yaml::tests::pad_continuations_needs_a_closed_scalar_with_a_shallow_line
 crozier-tool-journeys::tool_journeys yaml::tests::reindented_pads_only_the_refused_lines_to_the_opening_quote

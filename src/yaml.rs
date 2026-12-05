@@ -23,16 +23,150 @@ pub(crate) fn from_str<T: serde::de::DeserializeOwned>(text: &str) -> Result<T, 
     // document replays fewer events than it has bytes, while an alias bomb's
     // expansion grows exponentially in its size and is still refused.
     options.alias_limits.max_total_replayed_events = replay_bound(text);
+    if let Some(value) = merged_in_document_order(text, &options)
+        .or_else(|| merged_in_document_order(&repaired(text)?, &options))
+    {
+        return value;
+    }
     match serde_saphyr::from_str_with_options(text, options.clone()) {
         Ok(value) => Ok(value),
         // Only a document the strict read refuses is ever re-indented, so a
         // document that already parses reads exactly as it did.
-        Err(error) => match reindented(text) {
+        Err(error) => match repaired(text) {
             Some(repaired) => serde_saphyr::from_str_with_options(&repaired, options)
                 .map_err(|error| error.to_string()),
             None => Err(error.to_string()),
         },
     }
+}
+
+/// The document read with its merge keys (`<<: *anchor`) expanded in document
+/// order, or `None` when it has none (or that read fails, leaving the strict
+/// read to answer).
+///
+/// The parser's own expansion places a mapping's explicit keys before every
+/// merged one; the YAML 1.1 reader Fern's users generate with places the
+/// merged keys where `<<` stands. F5's AS3 templates document opens
+/// `FastApplication.properties` with `<<: *fastAs3AppProps` before `tenant`,
+/// and the certified pair declares the merged fields first. Keys are inserted
+/// in order of first appearance; an explicit key's value wins over a merged
+/// one wherever it stands, and an earlier merged mapping over a later one.
+fn merged_in_document_order<T: serde::de::DeserializeOwned>(
+    text: &str,
+    options: &serde_saphyr::Options,
+) -> Option<Result<T, String>> {
+    if !text.contains("<<") {
+        return None;
+    }
+    let mut ordinary = options.clone();
+    ordinary.merge_keys = serde_saphyr::MergeKeyPolicy::AsOrdinary;
+    let mut value: serde_json::Value = serde_saphyr::from_str_with_options(text, ordinary).ok()?;
+    match expand_merge_keys(&mut value) {
+        Ok(true) => {}
+        Ok(false) => return None,
+        Err(error) => return Some(Err(error)),
+    }
+    Some(serde_json::from_value(value).map_err(|error| error.to_string()))
+}
+
+/// Expand every `<<` key under `value` in document order; whether any was,
+/// or an error naming a merge source that is neither a mapping nor a list of
+/// mappings, which YAML's merge key does not define.
+fn expand_merge_keys(value: &mut serde_json::Value) -> Result<bool, String> {
+    match value {
+        serde_json::Value::Array(items) => {
+            let mut found = false;
+            for item in items {
+                found |= expand_merge_keys(item)?;
+            }
+            Ok(found)
+        }
+        serde_json::Value::Object(map) => {
+            let mut found = false;
+            for child in map.values_mut() {
+                found |= expand_merge_keys(child)?;
+            }
+            if !map.contains_key("<<") {
+                return Ok(found);
+            }
+            let mut merged = serde_json::Map::new();
+            for (key, child) in std::mem::take(map) {
+                if key != "<<" {
+                    merged.insert(key, child);
+                    continue;
+                }
+                let sources = match child {
+                    serde_json::Value::Array(sources) => sources,
+                    single => vec![single],
+                };
+                for source in sources {
+                    let serde_json::Value::Object(source) = source else {
+                        return Err(format!(
+                            "a YAML merge key (`<<`) names {source}, not a mapping or a list of \
+                             mappings: merge only anchored mappings (`<<: *anchor` or \
+                             `<<: [*first, *second]`)"
+                        ));
+                    };
+                    for (merged_key, merged_value) in source {
+                        merged.entry(merged_key).or_insert(merged_value);
+                    }
+                }
+            }
+            *map = merged;
+            Ok(true)
+        }
+        _ => Ok(false),
+    }
+}
+
+/// `text` with each refusal one of this module's repairs reads the way the
+/// reader Fern's users generate with does — an under-indented quoted
+/// continuation ([`reindented`]), a flow mapping value adjacent to its plain
+/// key ([`spaced_flow_value`]) — repaired, in the order the parser meets them;
+/// `None` when the first refusal is neither.
+fn repaired(text: &str) -> Option<String> {
+    let mut repaired: Option<String> = None;
+    loop {
+        let current = repaired.as_deref().unwrap_or(text);
+        let next = reindented(current).or_else(|| spaced_flow_value(current));
+        match next {
+            Some(fixed) if fixed != current => repaired = Some(fixed),
+            _ => return repaired,
+        }
+    }
+}
+
+/// `text` with a space after the first flow-mapping `:` the parser refuses
+/// for the collection opening right after it (`{title:{type: string}}`), or
+/// `None` when it raises no such refusal.
+///
+/// YAML 1.2 lets a value sit against its `:` without a space only after a
+/// quoted (JSON-like) key; F5's AS3 templates document writes plain keys that
+/// way inside a flow mapping. The YAML 1.1 reader Fern's users generate with
+/// reads `key:{…}` as the key and its mapping, exactly as `key: {…}`, and a
+/// plain scalar inside a flow collection can never hold `:{` or `:[`, so the
+/// space changes no value the strict read accepts.
+fn spaced_flow_value(text: &str) -> Option<String> {
+    use serde_saphyr::granit_parser::{ErrorKind, Parser};
+    let mut parser = Parser::new_from_str(text);
+    while let Some(next) = parser.next_event() {
+        match next {
+            Ok(_) => {}
+            Err(error) if matches!(error.kind(), ErrorKind::FlowMappingValueAdjacentCollection) => {
+                let (colon, _) = text.char_indices().nth(error.marker().index())?;
+                if !text[colon..].starts_with(':') {
+                    return None;
+                }
+                let mut spaced = String::with_capacity(text.len() + 1);
+                spaced.push_str(&text[..=colon]);
+                spaced.push(' ');
+                spaced.push_str(&text[colon + 1..]);
+                return Some(spaced);
+            }
+            Err(_) => return None,
+        }
+    }
+    None
 }
 
 /// `text` with every under-indented continuation line of a multi-line quoted
@@ -342,6 +476,75 @@ mod tests {
             pad_continuations("é: 'a\nb'", 4).as_deref(),
             Some("é: 'a\n   b'")
         );
+    }
+
+    #[test]
+    fn a_flow_value_against_its_plain_key_reads_as_spaced() {
+        // F5's AS3 templates document: `key:{…}` inside a flow mapping.
+        let text = "a: {b: {c: 1},d:{e: [x]},f:[1, 2]}\n";
+        let value: serde_json::Value = from_str(text).unwrap();
+        assert_eq!(
+            value["a"],
+            serde_json::json!({"b": {"c": 1}, "d": {"e": ["x"]}, "f": [1, 2]})
+        );
+        assert_eq!(
+            spaced_flow_value(text).as_deref(),
+            Some("a: {b: {c: 1},d: {e: [x]},f:[1, 2]}\n")
+        );
+    }
+
+    #[test]
+    fn a_flow_value_repair_touches_nothing_the_strict_read_accepts() {
+        for text in [
+            "a: {\"b\":{c: 1}}\n",
+            "a: b:{c}\n",
+            "a: [b:c]\n",
+            "a: {b: c}\n",
+        ] {
+            assert_eq!(spaced_flow_value(text), None, "{text:?}");
+        }
+        // A refusal of another kind is left for the parser.
+        assert_eq!(spaced_flow_value("a: {b: [}\n"), None);
+        // Both repairs, in the order the parser meets them.
+        let text = "x:\n  d: \"one\n  two\"\n  e: {f:{g: 1}}\n";
+        let value: serde_json::Value = from_str(text).unwrap();
+        assert_eq!(
+            value["x"],
+            serde_json::json!({"d": "one two", "e": {"f": {"g": 1}}})
+        );
+    }
+
+    #[test]
+    fn merge_keys_expand_where_they_stand() {
+        // F5's shape: the merged properties open the mapping, before its own.
+        let text = "base: &base {template: {type: string}, view: {type: string}}\n\
+                    app:\n  <<: *base\n  tenant: {type: string}\n  view: {type: integer}\n";
+        let value: serde_json::Value = from_str(text).unwrap();
+        let keys: Vec<&String> = value["app"].as_object().unwrap().keys().collect();
+        assert_eq!(keys, ["template", "view", "tenant"]);
+        // An explicit key wins over a merged one wherever it stands.
+        assert_eq!(value["app"]["view"], serde_json::json!({"type": "integer"}));
+        // A document needing a repair is merged in order once repaired.
+        let text = "base: &base {a: 1, b: 2}\nc:\n  <<: *base\n  d: {e:{f: 1}}\n";
+        let value: serde_json::Value = from_str(text).unwrap();
+        let keys: Vec<&String> = value["c"].as_object().unwrap().keys().collect();
+        assert_eq!(keys, ["a", "b", "d"]);
+        // A list of merged mappings: the earlier one wins a shared key.
+        let text = "a: &a {x: 1, y: 1}\nb: &b {y: 2, z: 2}\nc:\n  w: 0\n  <<: [*a, *b]\n";
+        let value: serde_json::Value = from_str(text).unwrap();
+        assert_eq!(
+            serde_json::to_string(&value["c"]).unwrap(),
+            r#"{"w":0,"x":1,"y":1,"z":2}"#
+        );
+        // A merge source that is no mapping is refused, not dropped.
+        for source in ["7", "[*a, 7]"] {
+            let text = format!("a: &a {{x: 1}}\nc:\n  <<: {source}\n  w: 0\n");
+            let error = from_str::<serde_json::Value>(&text).unwrap_err();
+            assert!(error.contains("merge key (`<<`) names 7"), "{error}");
+        }
+        // A document with no merge key reads as before.
+        let plain: serde_json::Value = from_str("a: {b: 1}\n").unwrap();
+        assert_eq!(plain, serde_json::json!({"a": {"b": 1}}));
     }
 
     #[test]

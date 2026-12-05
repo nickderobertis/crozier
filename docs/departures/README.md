@@ -213,21 +213,30 @@ when the two differ.
 
 | Kind | Entries | Meaning |
 | --- | --- | --- |
-| `fern-defect` | 61 | Fern's output is wrong under the defect rule; crozier writes the correct output. |
+| `fern-defect` | 73 | Fern's output is wrong under the defect rule; crozier writes the correct output. |
 | `branding` | 1 | crozier names itself where Fern names itself. |
 | `packaging` | 1 | crozier writes the packaged SDK's publishing details from its own settings. |
 | `provenance` | 1 | crozier writes a fixed record of how the SDK was generated. |
 | `ordering` | 1 | crozier writes statements whose order has no effect in its own deterministic order. |
 | `richer-documentation` | 4 | Both outputs are valid; crozier's documents more of what the specification declares. |
-| `usefulness` | 6 | Both outputs are valid; crozier's behaves more usefully for the specification as written. |
+| `usefulness` | 13 | Both outputs are valid; crozier's behaves more usefully for the specification as written. |
+
+### `alias-quoted-forward-names`
+
+- **Kind:** `fern-defect`
+- **Trigger:** A model or union wrapper whose field names, through other aliases, an alias that writes a name of its cycle as a string (cradl's `DocumentGroundTruthItem` reaching `GroundTruthList = typing.Union[typing.List["GroundTruthListZeroItem"], …]`, helixdb's `QueryRequest_Read` reaching the self-recursive `QueryParameterValue`): the trailer of the model's module.
+- **Fern writes:** The model's `update_forward_refs` call without those names (`update_forward_refs(DocumentGroundTruthItem)`), and no import of them.
+- **crozier writes:** Each such name imported at the bottom of the module (`from .ground_truth_list_zero_item import GroundTruthListZeroItem`) and passed to the call (`GroundTruthListZeroItem=GroundTruthListZeroItem`). Every other import, keyword and line is Fern's.
+- **Why:** Pydantic resolves the alias's strings in the namespace of the model whose field names the alias, where Fern defines none of them, so the model is never fully defined: under Pydantic 2.14, `parse_obj_as(Documents, …)` and `QueryRequest_Read.model_validate(…)` raise PydanticUserError, a runtime failure of the generated models under the defect rule. A run of the pair's tree fails identically.
+- **Evidence:** [`docs/departures/evidence/alias-quoted-forward-names.md`](../../docs/departures/evidence/alias-quoted-forward-names.md)
 
 ### `anyof-path-param-schema-example`
 
 - **Kind:** `richer-documentation`
-- **Trigger:** A path parameter whose schema is an inline anyOf or oneOf composition declaring a string schema-level example, a required string query parameter with a referenced schema and its own example, or a required property with an example beside an allOf reference and description-only annotations, or a required property referencing a oneOf component whose declared example validates against exactly one supported alternative: the worked examples of README.md, reference.md and each client.py docstring.
-- **Fern writes:** The parameter's own name as its placeholder value (branch_id_or_ref="branch_id_or_ref").
+- **Trigger:** A path parameter whose schema is an inline anyOf or oneOf composition declaring a string schema-level example, a required string query parameter with a referenced schema and its own example, or a required property with an example beside an allOf reference and description-only annotations, or a required property referencing a oneOf component whose declared example validates against exactly one supported alternative, or a property typed type object beside a oneOf or anyOf that a declared example gives a value: the worked examples of README.md, reference.md and each client.py docstring.
+- **Fern writes:** The parameter's own name as its placeholder value (branch_id_or_ref="branch_id_or_ref"); for an object-typed union property, no argument at all, even where the property is required (VIDchain's payload).
 - **crozier writes:** The specification's declared example (branch_id_or_ref="abcdefghijklmnopqrst"). Every other argument and line is retained.
-- **Why:** Both calls bind and are valid strings for the parameter's str annotation; crozier's passes the value the specification itself declares, where Fern's passes a placeholder or an arbitrary first alternative. The rule rejects invalid declared union examples and abstains on unsupported assertions.
+- **Why:** Both calls bind and are valid strings for the parameter's str annotation; crozier's passes the value the specification itself declares, where Fern's passes a placeholder or an arbitrary first alternative. Where Fern drops a required object-typed union argument its call does not bind at all; crozier's passes the declared value built as the first alternative. The rule rejects invalid declared union examples and abstains on unsupported assertions.
 - **Evidence:** [`docs/departures/evidence/anyof-path-param-schema-example.md`](../../docs/departures/evidence/anyof-path-param-schema-example.md)
 
 ### `binary-body-example`
@@ -278,16 +287,25 @@ when the two differ.
 ### `bracket-query-parameter-call-keyword`
 
 - **Kind:** `fern-defect`
-- **Trigger:** A query parameter whose wire name ends in [], passed in a README or reference.md worked call; or such a query parameter or a form-encoded or multipart body property, listed in reference.md's parameter list.
+- **Trigger:** A query parameter whose wire name ends in [], passed in a README or reference.md worked call; such a multipart body property passed there with the placeholder list of its own wire name where crozier passes the body example's array; or such a query parameter or a form-encoded or multipart body property, listed in reference.md's parameter list.
 - **Fern writes:** The call passes the argument as <name>_array=, and the parameter list documents **<name>_array:**, a name the generated sync and async methods do not declare; their argument is <name>.
 - **crozier writes:** The same call with the generated method's own <name>= keyword, and the parameter list entry **<name>:**, every other byte of each line unchanged, so the worked call, the parameter list and the method signature agree.
 - **Why:** Binding the documented call to the actual certified methods raises TypeError for an unexpected keyword argument, and the parameter list names an argument no method declares. The corrected keyword binds and sends the values under the [] wire name, and every listed name is a parameter of the method it documents.
 - **Evidence:** [`docs/departures/evidence/bracket-query-parameter-call-keyword.md`](../../docs/departures/evidence/bracket-query-parameter-call-keyword.md)
 
+### `client-package-module-shadow`
+
+- **Kind:** `fern-defect`
+- **Trigger:** A client package named `client` (rapidata-identity's `client` tag) in a directory that also holds the `client.py` module: the package's files, the parent's `__init__.py` and `client.py`, and the reference.md links into the package.
+- **Fern writes:** The package at `client/` beside `client.py`, imported as `.client` (`from .client.client import ClientClient`, `"client": ".client"`), the root client and the package's re-exported types from one `from .client import AsyncFernApi, FernApi, GetClientsRequestLogic, …`, and reference.md linking `src/fern/client/client.py`.
+- **crozier writes:** The package's directory escaped as `client_/`, its files otherwise Fern's; every import of it and every link into it names `client_`, and the parent's one statement is two, `from .client import AsyncFernApi, FernApi` and `from .client_ import GetClientsRequestLogic, …`, the same names. The client attribute (`client.client`), the class names and every other byte are Fern's.
+- **Why:** A package and a module of one name in one directory resolve to the package, so the pair's `from .client import AsyncFernApi, FernApi` reads the `client/` package, which defines neither: `from fern import FernApi` raises ImportError, the generated package's own entry point cannot be imported, a defect under the defect rule. A run of the pair's tree fails identically.
+- **Evidence:** [`docs/departures/evidence/client-package-module-shadow.md`](../../docs/departures/evidence/client-package-module-shadow.md)
+
 ### `closed-empty-object-example`
 
 - **Kind:** `fern-defect`
-- **Trigger:** A required argument whose schema is an object closed with `additionalProperties: false` that declares no `properties`, and whose `patternProperties`, if any, cannot hold a string: its usage example in `README.md`, `reference.md` and the method's docstring.
+- **Trigger:** An argument, a whole request body or a model field, required or optional, whose schema, directly or through a `$ref`, is an object closed with `additionalProperties: false` that declares no `properties`, and whose `patternProperties`, if any, cannot hold a string: its usage example in `README.md`, `reference.md` and the method's docstring.
 - **Fern writes:** The free-form placeholder `{"key": "value"}`, laid out over three lines in `README.md` and `reference.md` and on one line in a docstring.
 - **crozier writes:** `{}`, on one line, which the schema admits.
 - **Why:** An example value invalid for its own schema: such an object admits no key holding the string `"value"`, so validating `{"key": "value"}` against it fails, and a snippet sending it sends a body the API's own schema rejects.
@@ -296,20 +314,38 @@ when the two differ.
 ### `collapsed-anyof-property-description`
 
 - **Kind:** `richer-documentation`
-- **Trigger:** An object property declaring a description beside an anyOf or oneOf of two or more inline non-null scalar alternatives, the first undescribed, which both sides type as the one scalar they share: its model field, its client.py and raw_client.py docstring parameter entry, and its reference.md row.
+- **Trigger:** An object property declaring a description beside an anyOf or oneOf of two or more inline non-null scalar alternatives, the first undescribed, which both sides type as the one scalar they share; or an undescribed property whose anyOf or oneOf is one $ref member carrying a description sibling, which both sides type as the referenced class; or a union variant's discriminant property redeclared as a described one-value enum beside the allOf base that discriminates on it, which both sides type as str: its model field, its client.py and raw_client.py docstring parameter entry, and its reference.md row.
 - **Fern writes:** The property undocumented: the bare model field (assistant_id: str), a docstring entry with no description, and a reference.md row with no text after its type.
-- **crozier writes:** The property's description: the model field declared with pydantic.Field() and a docstring holding it, the docstring entry's description line, and the reference.md row's em-dash description. The type, the field's requiredness and every other line are retained.
-- **Why:** Both outputs type and validate the field identically; crozier's documents the description the specification declares on the property itself, where Fern's documents nothing about it.
+- **crozier writes:** The property's description: the model field declared with pydantic.Field() (pydantic.Field(default=None) for an optional field, where Fern writes = None) and a docstring holding it, the docstring entry's description line, and the reference.md row's em-dash description. The type, the field's requiredness and every other line are retained.
+- **Why:** Both outputs type and validate the field identically; crozier's documents the description the specification declares on the property itself, or on the property's sole reference member, where Fern's documents nothing about it.
 - **Evidence:** [`docs/departures/evidence/collapsed-anyof-property-description.md`](../../docs/departures/evidence/collapsed-anyof-property-description.md)
 
 ### `colliding-component-own-class`
 
 - **Kind:** `fern-defect`
-- **Trigger:** Two or more component schemas whose names spell one class (`kiln/glaze-coat` and `kiln-glaze/coat` are both `KilnGlazeCoat`) and whose schemas differ: every file naming the components that are not the last declaration.
-- **Fern writes:** One class for the name, holding the last declaration's fields, so every request field, response or error typed by an earlier colliding component is typed with the last one's model (`left: typing.Optional[KilnGlazeCoat]` holding `right: int`).
-- **crozier writes:** The last declaration keeps Fern's class and module byte for byte; each earlier, non-identical one is a class of its own named Fern's class followed by the first ordinal from 2 no other component's class spells (`KilnGlazeCoat2` in `types/kiln_glaze_coat2.py`), and everything it types names it, with its import, lazy-import entry and `__all__` entry. Components whose schemas are identical, or one of which is nothing but a `$ref` to the other (n8n's `Tag: {$ref: tag}`), stay one class, as Fern writes them.
+- **Trigger:** Two or more component schemas whose names spell one class (`kiln/glaze-coat` and `kiln-glaze/coat` are both `KilnGlazeCoat`) and whose schemas differ: every file naming the components that are not the last declaration. Also a union component's inline variant whose class its sibling enum property's type also spells (CrowdStrike's `RuleRedactionConfigRedactionType`, the `rule-redaction-config` variant and its `redaction_type` enum): that variant's module.
+- **Fern writes:** One class for the name, holding the last declaration's fields, so every request field, response or error typed by an earlier colliding component is typed with the last one's model (`left: typing.Optional[KilnGlazeCoat]` holding `right: int`). For a variant, the module holds the sibling property's enum, so the union's member is that string enum and the variant's model is never written.
+- **crozier writes:** The last declaration keeps Fern's class and module byte for byte; each earlier, non-identical one is a class of its own named Fern's class followed by the first ordinal from 2 no other component's class spells (`KilnGlazeCoat2` in `types/kiln_glaze_coat2.py`), and everything it types names it, with its import, lazy-import entry and `__all__` entry. Components whose schemas are identical, or one of which is nothing but a `$ref` to the other (n8n's `Tag: {$ref: tag}`), stay one class, as Fern writes them. A colliding variant's module holds the variant's model, which the union names, and the property's enum is not declared.
 - **Why:** Fern's model for the earlier component is another component's: a request built from its documented fields sends the wrong shape, and a response of its declared shape fails the merged model's validation, a runtime failure under the defect rule. Manager rulings a1 and a3 (#944) keep the surviving class Fern's and give every other colliding component its own.
 - **Evidence:** [`docs/departures/evidence/colliding-component-own-class.md`](../../docs/departures/evidence/colliding-component-own-class.md)
+
+### `colliding-enum-member-names`
+
+- **Kind:** `fern-defect`
+- **Trigger:** A string enum (python-enums mode) two of whose wire values derive one Python member name (NPQ's `SortingOptions`: `created_at` and `-created_at` are both CREATED_AT): the enum's module in types/.
+- **Fern writes:** The name declared once per value (`CREATED_AT = "created_at"`, then `CREATED_AT = "-created_at"`), and `visit` branching on each with the one shared callback.
+- **crozier writes:** Each later member of a taken name is that name followed by the first of `_1`, `_2`, … no earlier member holds (`CREATED_AT_1 = "-created_at"`), and `visit` takes a callback of its own for it (`created_at_1`). Every other member, value and line is Fern's.
+- **Why:** Python's `Enum` refuses a class declaring one member name twice (`TypeError: 'CREATED_AT' already defined`), so the pair's package raises on import of its own entry point: an unimportable generated package, a defect under the defect rule. A run of the pair's tree fails identically.
+- **Evidence:** [`docs/departures/evidence/colliding-enum-member-names.md`](../../docs/departures/evidence/colliding-enum-member-names.md)
+
+### `const-member-over-unparseable-datetime`
+
+- **Kind:** `fern-defect`
+- **Trigger:** A worked example (README.md, reference.md, each client.py docstring) passing a property whose anyOf or oneOf admits a date-time string and a constant string, where the worked value is the constant.
+- **Fern writes:** The constant passed through the date-time alternative's constructor, invalid_after=datetime.datetime.fromisoformat("now"), with its datetime import.
+- **crozier writes:** The constant itself: its enum member in python-enums mode (invalid_after=InvalidInvalidAfterOne.NOW, with that member's import) and its string in literals mode (invalid_after="now"). Every other argument and line is retained.
+- **Why:** datetime.datetime.fromisoformat("now") raises ValueError, so the documented call cannot run; the constant is the union alternative the value names, and the pair's own client.py docstrings write the member crozier writes.
+- **Evidence:** [`docs/departures/evidence/const-member-over-unparseable-datetime.md`](../../docs/departures/evidence/const-member-over-unparseable-datetime.md)
 
 ### `constant-header-docs-arguments`
 
@@ -319,6 +355,15 @@ when the two differ.
 - **crozier writes:** The method's parameter list without it.
 - **Why:** The docs contradict the generated code: `reference.md` documents an argument the method does not have, and passing it as documented raises `TypeError` for an unexpected keyword argument.
 - **Evidence:** [`docs/departures/evidence/constant-header-docs-arguments.md`](../../docs/departures/evidence/constant-header-docs-arguments.md)
+
+### `cyclic-alias-forward-ref`
+
+- **Kind:** `fern-defect`
+- **Trigger:** A model or union whose forward references name a type alias of its own import cycle, the alias's module importing the model's at its top (apideck accounting's `ProfitAndLossRecords`, nussknacker's `MapTypingResult`, ere-ps-app's `XhtmlNodeList`, hasura's `RemoteFields`, komga's `SearchOperatorIsFalse`, mockserver's `SchemaArray`): the trailer of the model's module.
+- **Fern writes:** The alias imported at the bottom of the model's module (`from .map_typing_result import MapTypingResult`) and passed by name (`update_forward_refs(Dict, MapTypingResult=MapTypingResult, …)`).
+- **crozier writes:** That one import left out and the keyword passing the alias's own definition, as its module writes it (`MapTypingResult=typing.Dict[str, TypingResult]`). Every other import, keyword and line is Fern's.
+- **Why:** Importing the alias first runs its module, which imports the model's module, whose bottom import asks the still half-initialised alias module for the alias: `from fern.types import MapTypingResult` raises ImportError (a circular import), so a public name of the generated package cannot be imported, a defect under the defect rule. A run of the pair's tree fails identically.
+- **Evidence:** [`docs/departures/evidence/cyclic-alias-forward-ref.md`](../../docs/departures/evidence/cyclic-alias-forward-ref.md)
 
 ### `dangling-mapping-variant-fields`
 
@@ -341,9 +386,9 @@ when the two differ.
 ### `declared-example-over-placeholder`
 
 - **Kind:** `usefulness`
-- **Trigger:** A worked example (README.md, reference.md, each client.py docstring) passing a multipart form part, a multipart object part's property or a header parameter that declares an example, a parameter's falsy example (its own or its examples map's), a query parameter declaring one on an operation whose success body is not JSON, a path parameter declaring one beside a path parameter whose schema is empty, a oneOf or anyOf property's own example, a list item of an enum whose schema declares an example member, or the request body example of an operation whose success body is not JSON.
-- **Fern writes:** Its own placeholder: the argument's wire name (label="label", survey_ref="X-Survey-Ref"), 1 for an integer, or the enum's first member (AlertKind.ALL).
-- **crozier writes:** The value the specification declares for the argument (label="", depth_metres=0, title="Lizard Point", AlertKind.BEACON_LIT), or for the body (request=[StoreLine(item_id=…, crates=4)] where Fern writes [StoreLine(), StoreLine()]), including an optional argument Fern leaves out. A declared scalar its own schema rejects is not kept: Fern's placeholder stands where the schema accepts it, else `schema-rejected-declared-example` repairs it. Every other argument and line is retained.
+- **Trigger:** A worked example (README.md, reference.md, each client.py docstring) passing a multipart form part (an example, or failing one an OpenAPI 3.1 examples[0]), a multipart object part's property or a header parameter that declares an example, a parameter's falsy example (its own or its examples map's), a query parameter declaring one on an operation whose success body is not JSON, a path parameter declaring one beside a path parameter whose schema is empty, a oneOf or anyOf property's own example, a list item of an enum whose schema declares an example member, a free-form object property's (or a string or boolean map's) declared OpenAPI 3.1 examples[0], a required nullable property's declared OpenAPI 3.1 examples[0] where it declares no example, a property an allOf member restates without a type whose referenced parent declares it, inside its own allOf, as a scalar with an example, a multipart body property named with [] whose body example declares an array of strings, the request body example of an operation whose success body is not JSON, or the whole worked call of an operation whose declared body and parameter examples the certified pair's importer declines.
+- **Fern writes:** Its own placeholder: the argument's wire name (label="label", survey_ref="X-Survey-Ref"), 1 for an integer, the enum's first member (AlertKind.ALL), or {"key": "value"} for a free-form object or an unknown-typed restatement ({"key": True} for a map of booleans); for a required nullable property, None in reference.md and no argument in the docstrings; for a declined operation, its fallback call (name="name", two TileInput(x=23, …) items from the schema's bounds).
+- **crozier writes:** The value the specification declares for the argument (label="", depth_metres=0, title="Lizard Point", AlertKind.BEACON_LIT), or for the body (request=[StoreLine(item_id=…, crates=4)] where Fern writes [StoreLine(), StoreLine()]), or the whole call (name="API Monitoring Dashboard", id="65f5e4a3b9e77c001a567890", with the import its classes need), including an optional argument Fern leaves out. A declared scalar its own schema rejects is not kept: Fern's placeholder stands where the schema accepts it, else `schema-rejected-declared-example` repairs it. Every other argument and line is retained.
 - **Why:** Design-review ruling 2 (falsy-property-example, 2026-11-01) keeps the value the API's author declared where the certified pair discards it for a synthesized placeholder, and its principle extends to the enum example member (example-enum-member) and to the kept example-value-source sub-rules; synthesized placeholders never count as more useful.
 - **Evidence:** [`docs/departures/evidence/declared-example-over-placeholder.md`](../../docs/departures/evidence/declared-example-over-placeholder.md)
 
@@ -359,7 +404,7 @@ when the two differ.
 ### `declared-timestamp-property-example`
 
 - **Kind:** `usefulness`
-- **Trigger:** A worked example constructing a body field or model field whose schema is a date-time or date string and whose enclosing schema-level object example gives it an ISO value the YAML document writes unquoted, which YAML reads as a timestamp or date (the 2000-01-23T04:56:07 date-time sentinel excepted).
+- **Trigger:** A worked example constructing a body field or model field whose schema is a date-time or date string and whose enclosing schema-level object example or request media example gives it an ISO value the YAML document writes unquoted, which YAML reads as a timestamp or date (the 2000-01-23T04:56:07 date-time sentinel excepted).
 - **Fern writes:** Its date-time placeholder (datetime.datetime.fromisoformat("2024-01-15T09:30:00+00:00")), or its date placeholder (datetime.date.fromisoformat("2023-01-15")).
 - **crozier writes:** The declared timestamp (high_water_at=datetime.datetime.fromisoformat("2031-04-02T08:15:00+00:00")) or date (date_of_birth=datetime.date.fromisoformat("1977-03-15")), and in a wrapped docstring call its string line. Every other argument and line is retained.
 - **Why:** Design-review ruling 3 (yaml-timestamp-parameter-example, 2026-11-01) keeps the unquoted ISO timestamp the API's author declared rather than the certified pair's placeholder; its principle extends from a parameter's example to a date-time property's value in a schema-level object example, and (manager ruling a0) to a format: date property's.
@@ -382,6 +427,15 @@ when the two differ.
 - **crozier writes:** `_5g_mm_cause_value=0`, the parameter the method declares, with the same value. Every other byte of the line is retained.
 - **Why:** The documented call does not bind: the method takes no `f_5g_mm_cause_value` or `f_value`, so Python raises `TypeError` for the unexpected keyword.
 - **Evidence:** [`docs/departures/evidence/digit-leading-property-example-keyword.md`](../../docs/departures/evidence/digit-leading-property-example-keyword.md)
+
+### `discriminated-base-enum-kept`
+
+- **Kind:** `usefulness`
+- **Trigger:** A component's `allOf` naming a `$ref` base that declares a property as an enum of two or more values, beside another member restating it as a `const` or one-value `enum` (The Blue Alliance's `InsightV2_Clubs` restates `InsightV2_Base.category`): the base's module, the enum's own module, and the packages exporting it.
+- **Fern writes:** The base model without the property (`InsightV2Base` has no `category`), and no enum for it.
+- **crozier writes:** The base model's field as the base declares it (`category: InsightV2BaseCategory = pydantic.Field()` with its description), its enum module, and the enum's import and export entries. Every other line is Fern's.
+- **Why:** The base is a model of its own the document declares requiring the property; crozier's model carries and validates the field the specification declares, where Fern's silently lacks it (a parsed base drops the value into extras untyped). Usefulness ruling: crozier keeps the declared enum.
+- **Evidence:** [`docs/departures/evidence/discriminated-base-enum-kept.md`](../../docs/departures/evidence/discriminated-base-enum-kept.md)
 
 ### `discriminated-union-v1-wire-keys`
 
@@ -410,13 +464,22 @@ when the two differ.
 - **Why:** Evaluating the documented example yields `\$PS1`, a value the const does not admit, and the docstring contradicts Fern's own Markdown examples. The correction passes the only value the schema admits.
 - **Evidence:** [`docs/departures/evidence/docstring-literal-dollar-escape.md`](../../docs/departures/evidence/docstring-literal-dollar-escape.md)
 
+### `docstring-required-nullable-none`
+
+- **Kind:** `fern-defect`
+- **Trigger:** A request body property its schema both requires and makes nullable (nullable, a type list naming null, or a null alternative), which the generated signature types optional and the worked example gives no value: each client.py docstring call of its operation.
+- **Fern writes:** The docstring call leaves the argument out, so the body it sends lacks a property the schema requires, while its own reference.md passes it as None.
+- **crozier writes:** The docstring call passes the argument as None, as reference.md does. Where that argument sits in a constructor Fern writes on one line, the added trailing comma keeps the constructor exploded over several lines, which without the None argument read as Fern's line. Every other argument and line is retained.
+- **Why:** A request validator rejects the body the pair's docstring call sends for the missing required property; the call passing None sends the null the schema admits, and the docstring agrees with reference.md.
+- **Evidence:** [`docs/departures/evidence/docstring-required-nullable-none.md`](../../docs/departures/evidence/docstring-required-nullable-none.md)
+
 ### `emoji-tag-reference-identifiers`
 
 - **Kind:** `fern-defect`
-- **Trigger:** A tag whose name holds a character no Python identifier admits, such as an emoji (⚠️ Not supported yet), which both sides' generated packages name by an identifier-safe module (not_supported_yet): the client calls, source links and imports of README.md and reference.md.
-- **Fern writes:** The tag's raw spelling in each (client.⚠️_not_supported_yet.get_orders(...), src/fern/⚠️_not_supported_yet/client.py, from fern.⚠️_not_supported_yet import ...), although its own package names the module not_supported_yet.
-- **crozier writes:** The identifier the generated package defines (client.not_supported_yet, src/fern/not_supported_yet/client.py, from fern.not_supported_yet import ...), with every other character of each line retained.
-- **Why:** The examples contradict the generated code: Python rejects the documented call with a SyntaxError for the invalid character before anything runs, the linked file does not exist, and no such module can be imported.
+- **Trigger:** A tag whose name holds a character no Python identifier admits, such as an emoji (⚠️ Not supported yet), which both sides' generated packages name by an identifier-safe module (not_supported_yet), or an operation without an operationId whose summary holds one (Get the haUserId → notify service mapping), which both sides' clients define by an identifier-safe method (get_the_ha_user_id_notify_service_mapping): the client calls, source links, headings and imports of README.md and reference.md.
+- **Fern writes:** The tag's raw spelling in each (client.⚠️_not_supported_yet.get_orders(...), src/fern/⚠️_not_supported_yet/client.py, from fern.⚠️_not_supported_yet import ...), although its own package names the module not_supported_yet; the method's raw spelling in each heading and call (client.orders.get_the_ha_user_id→_notify_service_mapping()), its heading linking the client without a line range, although the client defines the identifier-safe method.
+- **crozier writes:** The identifier the generated package defines (client.not_supported_yet, src/fern/not_supported_yet/client.py, from fern.not_supported_yet import ..., client.orders.get_the_ha_user_id_notify_service_mapping()), a heading's link anchored at the method's lines as every heading is, with every other character of each line retained.
+- **Why:** The examples contradict the generated code: Python rejects the documented call with a SyntaxError for the invalid character before anything runs, the linked file does not exist, no such module can be imported, and no such method is defined.
 - **Evidence:** [`docs/departures/evidence/emoji-tag-reference-identifiers.md`](../../docs/departures/evidence/emoji-tag-reference-identifiers.md)
 
 ### `empty-namespace-package`
@@ -427,6 +490,15 @@ when the two differ.
 - **crozier writes:** The same `_` package under `_/` (its `client.py` but for its examples, `raw_client.py`, `__init__.py` and `types/` files Fern's root copies), the root `client.py` and `__init__.py` the root client and package exporting it with a `_` property, and examples calling `client._.method()`; `reference.md`'s links into `_/client.py`, which only crozier's tree holds, carry the `#L<start>-L<end>` range of each documented method there.
 - **Why:** The tree cannot be imported: the root package exports no client and its `client.py` imports from above the top-level package, so the documented `from <package> import <Client>` and `client._.method()` raise `ImportError`.
 - **Evidence:** [`docs/departures/evidence/empty-namespace-package.md`](../../docs/departures/evidence/empty-namespace-package.md)
+
+### `empty-object-query-example`
+
+- **Kind:** `fern-defect`
+- **Trigger:** A required query parameter whose object schema requires no property, in the worked calls of `README.md`, `reference.md` and each client docstring. The comparison has the parsed source document.
+- **Fern writes:** The parameter's model constructed empty (seldon-wrapper's `json=Feedback()`), which a query string serializes as no pair at all, so a validating server finds the required parameter absent.
+- **crozier writes:** The same model holding its first scalar field, written as that field's own worked value (`json=Feedback(reward=1.1)`). Every other argument and line is retained.
+- **Why:** An example the API rejects is a defect under the defect rule: the call sends no value for a required parameter. Manager ruling r1 (2026-12-01) settles the seldon-wrapper rows as example values: a non-empty, schema-valid worked call, the runtime unchanged.
+- **Evidence:** [`docs/departures/evidence/empty-object-query-example.md`](../../docs/departures/evidence/empty-object-query-example.md)
 
 ### `empty-root-security-optional-credential`
 
@@ -454,6 +526,15 @@ when the two differ.
 - **crozier writes:** Both aliases are a string literal whose value is exactly the declared name, every other byte of the line unchanged.
 - **Why:** A balanced-expression alias makes the certified model fail to import, and a backslash-quote alias parses and writes the field under a name the document does not declare. The literal alias imports and carries every value under its declared wire name.
 - **Evidence:** [`docs/departures/evidence/escaped-field-alias-literal.md`](../../docs/departures/evidence/escaped-field-alias-literal.md)
+
+### `example-contradicted-union-variant`
+
+- **Kind:** `fern-defect`
+- **Trigger:** A worked example (README.md, reference.md, each client.py docstring) passing a property typed by an undiscriminated oneOf or anyOf of components (or whose array items are), where a value the document declares for that property (or one of its items) omits a property one alternative requires and holds every property another requires.
+- **Fern writes:** The alternative the declared value contradicts, with the required property the value omits invented (desired_state=ComponentTcpUdpDesiredState( component_type=ComponentTcpUdpDesiredStateComponentType.TCPUDP, ...)) and that alternative's imports; for a list item, Section(..., steps=[Step( name="name", ...)]) for an item declaring no steps.
+- **crozier writes:** The alternative the declared value satisfies (desired_state=ComponentWebDesiredState(...), or the item's Step(...)) with its own imports. Every other argument and line is retained.
+- **Why:** The declared example fails validation against the alternative the pair constructs (its required componentType is missing) and validates against the one crozier constructs, so the pair's call documents a request shape the document's own example rules out.
+- **Evidence:** [`docs/departures/evidence/example-contradicted-union-variant.md`](../../docs/departures/evidence/example-contradicted-union-variant.md)
 
 ### `fern-metadata-generator-config`
 
@@ -590,6 +671,24 @@ when the two differ.
 - **Why:** The docs contradict the generated code: `reference.md` documents a type the method's signature does not have, and the documented call passes `None` items that the signature's `Sequence[T]` rejects.
 - **Evidence:** [`docs/departures/evidence/nullable-items-docs.md`](../../docs/departures/evidence/nullable-items-docs.md)
 
+### `nullable-map-value-declared`
+
+- **Kind:** `usefulness`
+- **Trigger:** A property whose schema, directly or through its items, is an anyOf or oneOf of one map (type object, additionalProperties a non-nullable value schema) and a type null member: the model field typing it.
+- **Fern writes:** The map's values made optional as well as the map, typing.Dict[str, typing.Optional[float]] for a map of numbers.
+- **crozier writes:** The values as the map declares them, typing.Dict[str, float], with the map itself optional as on Fern's side and every other byte of the line retained.
+- **Why:** The null alternative is the map's, not its values': the value schema admits no null, so crozier's model rejects a null value the document forbids and hands the SDK user values that are never None. Kept by the certified-pair gap ledger's planner ruling that crozier-more-useful rows become catalogued departures (row nullable-map-value-optional).
+- **Evidence:** [`docs/departures/evidence/nullable-map-value-declared.md`](../../docs/departures/evidence/nullable-map-value-declared.md)
+
+### `nullable-path-parameter-required`
+
+- **Kind:** `usefulness`
+- **Trigger:** A required path parameter whose own inline schema declares nullable: true (or a type list naming null): its argument in the client.py and raw_client.py signatures and docstrings, and its reference.md row.
+- **Fern writes:** The argument annotated typing.Optional[str], positional and with no default.
+- **crozier writes:** The argument annotated str, as every other required path parameter is; every other byte of each line is retained.
+- **Why:** A path segment cannot be null: passing None renders the literal text None into the URL, so the Optional annotation invites a call the API cannot serve. Kept by the certified-pair gap ledger's planner ruling that crozier-more-useful rows become catalogued departures (row nullable-path-param-optional).
+- **Evidence:** [`docs/departures/evidence/nullable-path-parameter-required.md`](../../docs/departures/evidence/nullable-path-parameter-required.md)
+
 ### `object-query-parameter-form-style`
 
 - **Kind:** `fern-defect`
@@ -598,6 +697,15 @@ when the two differ.
 - **crozier writes:** Fern's entry followed by `**form_object_query("near", near)`, which clears the parameter's own entry and puts each property onto the URL (`latitude=1.5&longitude=2.5`), or, where the parameter declares `explode: false`, one value joining each property's name and value (`range=name,bo,age,7.5`). A `deepObject` parameter keeps Fern's encoding.
 - **Why:** Through the certified SDK's own client a valid object reaches the server in a style the document does not declare, so a server reading the declared style finds the parameter missing (Prism 5.14.2: `query coordinates must have 'latitude'`), a runtime failure under the defect rule. crozier's query is the parameter's declared serialization.
 - **Evidence:** [`docs/departures/evidence/object-query-parameter-form-style.md`](../../docs/departures/evidence/object-query-parameter-form-style.md)
+
+### `optional-array-request-body`
+
+- **Kind:** `usefulness`
+- **Trigger:** An operation whose JSON request body is an array schema and is not required (F5's deleteFASTApplications, "all if no body is provided"): its method's signature and docstring in client.py and raw_client.py, sync and async, and its reference.md parameter line.
+- **Fern writes:** A required body argument, `request: typing.Sequence[str]` (documented `typing.Sequence[str]`, reference.md `typing.List[str]`).
+- **crozier writes:** The body optional, `request: typing.Optional[typing.Sequence[str]] = None`, documented `typing.Optional[…]` in the docstring and reference.md. Every other argument, in its order, is Fern's.
+- **Why:** Manager ruling g2 (2026-12-01): the specification lets the caller omit the body (`required: false`, and F5's description says all applications are deleted when none is given), and the pair's required argument makes that call impossible; crozier's optional body follows the specification text.
+- **Evidence:** [`docs/departures/evidence/optional-array-request-body.md`](../../docs/departures/evidence/optional-array-request-body.md)
 
 ### `optional-lowered-required-query-array-example`
 
@@ -625,6 +733,15 @@ when the two differ.
 - **crozier writes:** The first declared enum value valid against the complete schema it documents: the enum, the scalar member and the enclosing schema's own constraints. Where no value is valid, or a constraint cannot be decided, Fern's example stands. The enum alias, annotation, description and all other output are retained.
 - **Why:** Validating Fern's generated example value against the property's allOf schema rejects it; the replacement satisfies every constraint of it.
 - **Evidence:** [`docs/departures/evidence/pattern-narrowed-enum-example.md`](../../docs/departures/evidence/pattern-narrowed-enum-example.md)
+
+### `read-only-request-example-field`
+
+- **Kind:** `usefulness`
+- **Trigger:** A worked example (README.md, reference.md, each client.py docstring) of a request body built from a declared example that gives a readOnly property a value, where the body is an undiscriminated union of models.
+- **Fern writes:** The read-only property passed with the example's value, request=Interface(name="bridge0", link=True, kind=Kinds.BRIDGE).
+- **crozier writes:** The property left out, request=Interface(name="bridge0", kind=Kinds.BRIDGE), as in every other request example; every other argument and line is retained.
+- **Why:** A readOnly property is server-populated: a client sending it shows a request the API ignores or rejects. The pair itself leaves such a property out of a request example whose body is a model, or an array of union items, so this shape is its outlier. Kept by the certified-pair gap ledger's planner ruling that crozier-more-useful rows become catalogued departures (row readonly-property-in-declared-request-example).
+- **Evidence:** [`docs/departures/evidence/read-only-request-example-field.md`](../../docs/departures/evidence/read-only-request-example-field.md)
 
 ### `readme-abbreviated-call-arguments`
 
@@ -752,6 +869,15 @@ when the two differ.
 - **Why:** Executing the documented construction against the generated model raises pydantic's `ValidationError` for the missing required field, so the example does not match the code. The correction passes the field and constructs a valid model.
 - **Evidence:** [`docs/departures/evidence/required-null-union-field-example.md`](../../docs/departures/evidence/required-null-union-field-example.md)
 
+### `required-selector-body-arguments`
+
+- **Kind:** `fern-defect`
+- **Trigger:** A flattened request body composing a `$ref` parent whose `oneOf` (or `anyOf`) members each only list `required` names among the parent's own properties (the multisig `MultisigAccountSelector`, requiring `multisig_account_id` or `multisig_account_alias`): each such property's keyword argument, docstring entry, passed keyword and body key in client.py and raw_client.py, and its reference.md parameter row.
+- **Fern writes:** The method without the parent's properties: no argument can send either selector, so every call's body fails the schema's `oneOf`.
+- **crozier writes:** Each selector property as an optional keyword argument (`multisig_account_id: typing.Optional[str] = OMIT`), documented and sent under its wire name. Every other argument and line is Fern's.
+- **Why:** The schema requires exactly one selector; the pair's call cannot send one, so its request is invalid against the document, a defect under the defect rule. Manager ruling g3 keeps crozier's optional arguments.
+- **Evidence:** [`docs/departures/evidence/required-selector-body-arguments.md`](../../docs/departures/evidence/required-selector-body-arguments.md)
+
 ### `root-field-model-wire-object`
 
 - **Kind:** `fern-defect`
@@ -764,9 +890,9 @@ when the two differ.
 ### `schema-rejected-array-length-example`
 
 - **Kind:** `fern-defect`
-- **Trigger:** A list in a worked example of `README.md`, `reference.md` or a generated client's docstring that Fern writes with its fixed number of items (one, or two in its fallback example writer, or none where it has no item to show), whose schema's `minItems` or `maxItems` rejects that count. The comparison has the parsed source document.
-- **Fern writes:** The list with Fern's fixed number of items (discord's `messages=["messages"]` beneath `minItems: 2`), or none (marimo's `x_bounds=[]` beneath `minItems: 2`).
-- **crozier writes:** The specification's own declared example for that schema when the schema accepts it, else its declared `default` when the schema accepts it, else Fern's items cut to `maxItems` or padded to `minItems` with copies of the first item, or, beneath `uniqueItems: true`, with pairwise-distinct items the item schema accepts. Where Fern writes the list empty, with no item to copy (a tuple's `prefixItems`, a nullable item an executable docstring leaves out), the items the schema's own shape builds: each `prefixItems` member's value, or `minItems` copies of its items' (`None` for a nullable item). Where no such items can be built, Fern's value stays. The argument, its place and every other line are unchanged.
+- **Trigger:** A list in a worked example of `README.md`, `reference.md` or a generated client's docstring that Fern writes with its fixed number of items (one, or two in its fallback example writer, or none where it has no item to show), whose schema's `minItems` or `maxItems` rejects that count, or whose `uniqueItems: true` rejects its repeated items. The comparison has the parsed source document.
+- **Fern writes:** The list with Fern's fixed number of items (discord's `messages=["messages"]` beneath `minItems: 2`), or none (marimo's `x_bounds=[]` beneath `minItems: 2`), or a list repeating an item beneath `uniqueItems: true`.
+- **crozier writes:** The specification's own declared example for that schema when the schema accepts it, else its declared `default` when the schema accepts it, else Fern's items cut to `maxItems` or padded to `minItems` with copies of the first item, or, beneath `uniqueItems: true`, with pairwise-distinct items the item schema accepts. Where Fern writes the list empty, with no item to copy (a tuple's `prefixItems`, a nullable item an executable docstring leaves out), the items the schema's own shape builds: each `prefixItems` member's value, or `minItems` copies of its items' (`None` for a nullable item), or, where the list's schema is an `anyOf` or `oneOf` of tuples each rejecting the empty list, the first one's (rs-server's `bbox=[[1.1, 1.1, 1.1, 1.1]]`). Where no such items can be built, Fern's value stays. A list beneath `uniqueItems: true` whose items repeat, declared or constructed (Confluent's `super_types=["superTypes", "superTypes"]`), drops each repeat, and where what is left falls short of `minItems` is padded back with pairwise-distinct items the item schema accepts (`["p", "p"]` beneath `minItems: 2` is `["p", "p2"]`). The argument, its place and every other line are unchanged.
 - **Why:** An example value invalid for its own schema is a defect under the defect rule: the API rejects the call the example shows. Validating Fern's value against its source schema rejects it; crozier's is accepted.
 - **Evidence:** [`docs/departures/evidence/schema-rejected-array-length-example.md`](../../docs/departures/evidence/schema-rejected-array-length-example.md)
 
@@ -782,7 +908,7 @@ when the two differ.
 ### `schema-rejected-name-example`
 
 - **Kind:** `fern-defect`
-- **Trigger:** A string parameter or property, in a worked example of `README.md`, `reference.md` or a generated client's docstring, whose schema declares no example Fern uses and rejects the parameter's or property's own name by a `pattern`, `minLength`, `maxLength`, `enum`, `const` or a `date`, `date-time`, `time`, `uuid`, `email`, `uri`, `ipv4`, `ipv6` or `hostname` `format`. The comparison has the parsed source document.
+- **Trigger:** A string parameter or property, in a worked example of `README.md`, `reference.md` or a generated client's docstring, whose schema declares no example Fern uses and rejects the parameter's or property's own name by a `pattern`, `minLength`, `maxLength`, `enum`, `const`, a `date`, `date-time`, `time`, `uuid`, `email`, `uri`, `url`, `byte`, `duration`, `ipv4`, `ipv6` or `hostname` `format`, or a `oneOf` or `anyOf` of alternatives of which it satisfies not exactly one or none. The comparison has the parsed source document.
 - **Fern writes:** The name as the value (discord's `guild_id="guild_id"` beneath `pattern: ^(0|[1-9][0-9]*)$`).
 - **crozier writes:** The specification's own declared example for that schema when the schema accepts it, else its declared `default` when the schema accepts it, else a value constructed deterministically to satisfy every in-scope keyword. Where no such value exists or crozier cannot decide validity, Fern's value stays. The argument, its place and every other line are unchanged.
 - **Why:** An example value invalid for its own schema is a defect under the defect rule: the API rejects the call the example shows. Validating Fern's value against its source schema rejects it; crozier's is accepted.
@@ -791,7 +917,7 @@ when the two differ.
 ### `schema-rejected-number-example`
 
 - **Kind:** `fern-defect`
-- **Trigger:** An integer or number parameter or property, in a worked example of `README.md`, `reference.md` or a generated client's docstring, whose schema rejects Fern's fixed placeholder (`1`, `1000000` or `1.1`) by an `enum`, `const`, `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`, `multipleOf` or the `int32` or `int64` range. The comparison has the parsed source document.
+- **Trigger:** An integer or number parameter or property, in a worked example of `README.md`, `reference.md` or a generated client's docstring, whose schema rejects Fern's fixed placeholder (`1`, `1000000` or `1.1`) by an `enum`, `const`, `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`, `multipleOf`, the `int32` or `int64` range, or a `oneOf` or `anyOf` of alternatives of which it satisfies not exactly one or none (discord's `privacy_level=1` beneath a `oneOf` of the one `const: 2`). The comparison has the parsed source document.
 - **Fern writes:** The fixed placeholder as the value (discord's `trigger_type=1` beneath `enum: [4]`).
 - **crozier writes:** The specification's own declared example for that schema when the schema accepts it, else its declared `default` when the schema accepts it, else a value constructed deterministically to satisfy every in-scope keyword. Where no such value exists or crozier cannot decide validity, Fern's value stays. The argument, its place and every other line are unchanged.
 - **Why:** An example value invalid for its own schema is a defect under the defect rule: the API rejects the call the example shows. Validating Fern's value against its source schema rejects it; crozier's is accepted.
@@ -842,6 +968,15 @@ when the two differ.
 - **Why:** Constructor examples fail to bind because their required field is missing; method examples pass an argument the generated method does not accept.
 - **Evidence:** [`docs/departures/evidence/sdk-variable-docs-examples.md`](../../docs/departures/evidence/sdk-variable-docs-examples.md)
 
+### `sibling-bound-variant-value`
+
+- **Kind:** `fern-defect`
+- **Trigger:** A worked example (README.md, reference.md, each client.py docstring) constructing an inline oneOf or anyOf alternative that restates, with no type, reference or example, a property the union's sibling properties declare as a scalar (qredence-fleet-rlm's SettingsPolicyPatchRequest restates scope and path as {not: {type: null}} beside scope: anyOf [string pattern, null]).
+- **Fern writes:** The free-form placeholder {"key": "value"} for the unknown-typed field, which the sibling declaration rejects.
+- **crozier writes:** The field stays typing.Any; its argument passes the wire name for a string declaration (scope="scope"), 1 for an integer, 1.1 for a number or True for a boolean, where the declaration accepts that value, and otherwise the value its keywords are satisfied by (code="0" beside a pattern of digits). Every other argument and line is retained.
+- **Why:** A request validator checks the body against the sibling declaration as well as the alternative, so the pair's object fails it and the server rejects the documented call; the scalar the declaration accepts does not.
+- **Evidence:** [`docs/departures/evidence/sibling-bound-variant-value.md`](../../docs/departures/evidence/sibling-bound-variant-value.md)
+
 ### `stream-reference-return-type`
 
 - **Kind:** `fern-defect`
@@ -854,10 +989,10 @@ when the two differ.
 ### `text-response-optional-query-examples`
 
 - **Kind:** `richer-documentation`
-- **Trigger:** An operation whose successful responses answer only text/* content, with an optional query parameter whose parameter or schema declares an example: the worked examples of README.md, reference.md and each client.py docstring.
-- **Fern writes:** The call passing only the required arguments, since Fern builds no example from the document for a text/* success body.
+- **Trigger:** An operation whose successful responses answer only text/* content or a binary download (application/octet-stream, application/pdf, an image, audio or video type), with an optional query parameter whose parameter or schema declares an example: the worked examples of README.md, reference.md and each client.py docstring.
+- **Fern writes:** The call passing only the required arguments, since Fern builds no example from the document for a text/* or binary success body.
 - **crozier writes:** The same call also passing each such optional parameter's declared example (included_schemas="public,auth", pgdelta="true"), as it and Fern both do for a JSON success body.
-- **Why:** Both calls bind; crozier's documents the values the specification declares for the operation's optional parameters, each valid for its schema, where Fern's drops them only because the success body is text.
+- **Why:** Both calls bind; crozier's documents the values the specification declares for the operation's optional parameters, each valid for its schema, where Fern's drops them only because the success body is text or a download.
 - **Evidence:** [`docs/departures/evidence/text-response-optional-query-examples.md`](../../docs/departures/evidence/text-response-optional-query-examples.md)
 
 ### `typeless-body-required-arguments`
@@ -869,6 +1004,24 @@ when the two differ.
 - **Why:** Binding the documented call to the generated method raises TypeError for the missing required keyword arguments, so the example does not match the code; crozier's call binds, and passes a value each annotation admits.
 - **Evidence:** [`docs/departures/evidence/typeless-body-required-arguments.md`](../../docs/departures/evidence/typeless-body-required-arguments.md)
 
+### `typeless-nested-map-value`
+
+- **Kind:** `usefulness`
+- **Trigger:** A property declaring additionalProperties whose value declares additionalProperties with a value schema, neither level declaring a type: the model field typing it and the import of the innermost value's class.
+- **Fern writes:** The outer map's value untyped, typing.Dict[str, typing.Any], and no import of the innermost class.
+- **crozier writes:** The nested map the schema declares, typing.Dict[str, typing.Dict[str, TagRelationshipOutput]], and the from .module import Class line it needs; every other byte of the field line is retained.
+- **Why:** Both sides read the outer level as a map although it declares no type; crozier reads the inner level the same way and types the values the document names, so the SDK user gets the declared models instead of raw dictionaries. Kept by the certified-pair gap ledger's planner ruling that crozier-more-useful rows become catalogued departures (row untyped-nested-additional-properties).
+- **Evidence:** [`docs/departures/evidence/typeless-nested-map-value.md`](../../docs/departures/evidence/typeless-nested-map-value.md)
+
+### `unlisted-union-variant-example`
+
+- **Kind:** `fern-defect`
+- **Trigger:** A worked example (README.md, reference.md, each client.py docstring) constructing a discriminated union whose oneOf lists the schema its first mapped variant targets other than exactly once (ingef-conquery's FilterValue maps INTEGER_RANGE to FilterValueIntegerRange, which its oneOf never lists, beside FilterValueNumberRange listed four times).
+- **Fern writes:** The first mapped variant, on its constructor line and in the import that names it (FilterValue_IntegerRange()).
+- **crozier writes:** The first variant whose target schema the oneOf lists exactly once (FilterValue_Integer()), on the same lines. Every other argument and line is retained.
+- **Why:** A value tagged with the pair's variant matches none of the oneOf's arms, or several identical ones, so it fails the oneOf and the server rejects the documented call; the value of a once-listed variant matches exactly one arm.
+- **Evidence:** [`docs/departures/evidence/unlisted-union-variant-example.md`](../../docs/departures/evidence/unlisted-union-variant-example.md)
+
 ### `unquoted-timestamp-parameter-example`
 
 - **Kind:** `usefulness`
@@ -877,6 +1030,24 @@ when the two differ.
 - **crozier writes:** The declared timestamp, as the call's datetime (datetime.datetime.fromisoformat("2031-04-02T08:15:00+00:00")) or string ("2031-04-01T06:00:00Z"), including an optional parameter's, with the import datetime it needs. Every other argument and line is retained.
 - **Why:** Design-review ruling 3 (yaml-timestamp-parameter-example, 2026-11-01) keeps the unquoted ISO timestamp the API's author declared rather than the certified pair's placeholder.
 - **Evidence:** [`docs/departures/evidence/unquoted-timestamp-parameter-example.md`](../../docs/departures/evidence/unquoted-timestamp-parameter-example.md)
+
+### `unrequired-typeless-object-body-optional`
+
+- **Kind:** `usefulness`
+- **Trigger:** An operation whose requestBody declares required: false over a JSON schema that is a bare type object (no properties, no additionalProperties): the request argument in the client.py and raw_client.py signatures and docstrings, and its reference.md row.
+- **Fern writes:** A required argument, request: typing.Dict[str, typing.Any].
+- **crozier writes:** An optional one, request: typing.Optional[typing.Dict[str, typing.Any]] = None (typing.Optional[...] in the docstring and the reference.md row); the worked calls and every other byte are retained.
+- **Why:** The document says the body may be left out (uptimerobot describes it as an optional empty body), and crozier lets the call leave it out. Kept by the certified-pair gap ledger's planner ruling that crozier-more-useful rows become catalogued departures (row optional-typeless-object-body-required).
+- **Evidence:** [`docs/departures/evidence/unrequired-typeless-object-body-optional.md`](../../docs/departures/evidence/unrequired-typeless-object-body-optional.md)
+
+### `unsatisfied-body-example-arguments`
+
+- **Kind:** `fern-defect`
+- **Trigger:** A JSON or form request body, or an object a body's worked value constructs, whose schema demands more of a call than its required properties — a `minProperties` its required properties do not meet, a `oneOf` or `anyOf` each of whose alternatives requires properties, a required form body with no required field, or a body Fern types free-form that requires properties — or an object whose worked value satisfies several alternatives of such a `oneOf`, or the first alternative of a `oneOf` of open objects requiring nothing, which `{}` satisfies all at once, in the worked calls of `README.md`, `reference.md` and each client docstring. The comparison has the parsed source document.
+- **Fern writes:** The call passing only the body's required fields, or the bare call where it has none (zoonk's `client.account.update_current_user()` for `MeUpdate`'s `minProperties: 1`; Zulip's `create_message_reminder()` for a required form of optional fields); a nested model constructed the same way (craftgo's `Contact()`), or with every field its declared example sets (free5gc's `GlobalRanNodeId` passing all three ids its `oneOf` chooses between), or empty where every alternative accepts that (rd-alliance's `request=[PatchRelationItemZero()]`); or Fern's free-form `request={"key": "value"}` placeholder for a body it types free-form (get-a-room's closed message body whose `anyOf` requires `text` or `attachment_ids`), or for a body property it types free-form (VTEX's mapper registration `properties`, which requires `allowsRemap` and declares it only under `items`); or the bare call for a required body Fern types `Optional[Any]` (braintrust's proxy endpoints, `{nullable: true}`), which sends no body; or a body whose `else` applies to the call, which lacks a name its `if` requires, and whose required names the call lacks (Fergus's job, `CreateNonDraftJob` unless `isDraft`).
+- **crozier writes:** The same call also passing the fields the schema demands: the first alternative's required fields where the call meets none, then the first other fields until `minProperties` is met, then the first field of a required form that would be empty, each written as the field's own worked value, with the import of any type those values construct; a model whose fields satisfy several alternatives of a `oneOf` keeping the first satisfied one's, without each field only a later one requires and the import of a type only that field constructed; the first alternative of a `oneOf` of open objects passing the first property every other alternative declares with another type (`value=["msc:g0"]`, a list where the second takes a string); and for a free-form body, an object of the body's required properties and its first alternative's, each valued by its own valid example or its shape, and for a free-form body property the same, a required name it declares nowhere valued by itself; and for a required `Optional[Any]` body, `request` passed Fern's `{"key": "value"}` placeholder, beside the container path parameter `list-path-parameter-example` passes in the same Markdown call; and the `else`'s required names where the call lacks a name the `if` requires. Every other argument and line is retained.
+- **Why:** An example the API rejects is a defect under the defect rule: Fern's call sends `{}` to a body that must hold a property, or no body at all where one is required, or an object matching several alternatives of a `oneOf` that admits exactly one, and a validating server refuses it. crozier's call sends a body the schema accepts.
+- **Evidence:** [`docs/departures/evidence/unsatisfied-body-example-arguments.md`](../../docs/departures/evidence/unsatisfied-body-example-arguments.md)
 
 ### `wrapped-union-member-docs-example`
 

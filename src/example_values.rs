@@ -15,8 +15,9 @@
 //! The keywords in scope are a string's `pattern`, `minLength`, `maxLength`,
 //! `enum` and `const`; a number's `minimum`, `maximum`, `exclusiveMinimum`,
 //! `exclusiveMaximum` and `multipleOf`; an array's `minItems` and `maxItems`;
-//! and the formats [`Format`] names. Any other keyword or format is out of scope:
-//! it neither rejects a value here nor blocks a repair.
+//! the formats [`Format`] names; and a scalar's decidable `oneOf` or `anyOf`
+//! ([`Alternatives`]). Any other keyword or format is out of scope: it neither
+//! rejects a value here nor blocks a repair.
 
 use std::fmt;
 
@@ -24,7 +25,364 @@ use serde_json::Value;
 
 use indexmap::IndexMap;
 
-use crate::openapi::{OpenApi, Schema};
+use crate::openapi::{Composition, OpenApi, Schema};
+
+/// What a request body's schema demands of a worked call beyond the
+/// properties it requires, where a call passing only those sends a body the
+/// schema rejects: a `minProperties` of an object whose properties are all
+/// optional, a `oneOf` or `anyOf` whose alternatives each require properties
+/// (`RunsCancel` takes `status`, or `thread_id` and `run_ids`), or a required
+/// form body none of whose fields is required, which an SDK sends no body for
+/// when no field is passed.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct BodyDemands {
+    /// The fewest properties the body holds.
+    pub min_properties: usize,
+    /// The alternatives' required property names, one list each; a body
+    /// satisfies one of them.
+    pub arms: Vec<Vec<String>>,
+    /// Whether the body must hold some property at all: a required form.
+    pub non_empty: bool,
+    /// The keyword composing [`Self::arms`]: under a `oneOf`, a value
+    /// satisfying two of them is rejected as surely as one satisfying none.
+    pub arms_composition: Composition,
+    /// The names the body's `if` requires, and the names its `else`
+    /// requires, which a body lacking one of the former must hold (Fergus's
+    /// job, whose `else` is `CreateNonDraftJob` unless `isDraft` is passed).
+    pub otherwise: Option<Box<(Vec<String>, Vec<String>)>>,
+    /// Where the object is the first alternative of a `oneOf` of open objects
+    /// requiring nothing, the property that keeps every other alternative
+    /// from accepting its value ([`separating_property`]).
+    pub separating: Option<String>,
+}
+
+impl BodyDemands {
+    /// The demands of the body `schema` (a form's when `form`, required when
+    /// `required`), its `$ref`s resolved in `schemas`, and the names of the
+    /// properties it and its `allOf` members declare.
+    #[must_use]
+    pub fn of(
+        schema: &Schema,
+        schemas: &IndexMap<String, Schema>,
+        form: bool,
+        required: bool,
+    ) -> (Self, Vec<String>) {
+        fn resolve<'s>(
+            mut schema: &'s Schema,
+            schemas: &'s IndexMap<String, Schema>,
+        ) -> &'s Schema {
+            for _ in 0..MAX_DEPTH {
+                let target = schema
+                    .reference
+                    .as_deref()
+                    .and_then(|reference| reference.strip_prefix("#/components/schemas/"))
+                    .and_then(|key| schemas.get(key));
+                match target {
+                    Some(target) => schema = target,
+                    None => break,
+                }
+            }
+            schema
+        }
+        let root = resolve(schema, schemas);
+        let mut parts = vec![root];
+        parts.extend(
+            root.all_of
+                .iter()
+                .flatten()
+                .map(|member| resolve(member, schemas)),
+        );
+        let mut names: Vec<String> = Vec::new();
+        let mut demands = Self {
+            non_empty: form && required,
+            ..Self::default()
+        };
+        for part in &parts {
+            for name in part.properties.keys() {
+                if !names.contains(name) {
+                    names.push(name.clone());
+                }
+            }
+            if let Some(n) = part
+                .unmodeled_keywords
+                .get("minProperties")
+                .and_then(Value::as_u64)
+                .and_then(|n| usize::try_from(n).ok())
+            {
+                demands.min_properties = demands.min_properties.max(n);
+            }
+            if demands.arms.is_empty()
+                && part
+                    .sibling_required_alternatives
+                    .iter()
+                    .all(|arm| !arm.is_empty())
+            {
+                demands.arms.clone_from(&part.sibling_required_alternatives);
+                if !demands.arms.is_empty() {
+                    demands.arms_composition = Composition::OneOf;
+                }
+            }
+            // A discriminated union is a union type whose members the call
+            // constructs, not alternatives it fills; and a `oneOf` two of whose
+            // members require the same names admits no body at all when both
+            // require nothing else (the certified pair's measurement
+            // `inherited-discriminator-tags` adds a pet as `{}` to `Cat` and
+            // `Dog`, which each require only `species`), so neither demands.
+            if demands.otherwise.is_none() {
+                let condition: Vec<String> = part
+                    .conditional
+                    .as_ref()
+                    .and_then(|condition| condition.get("required"))
+                    .and_then(Value::as_array)
+                    .map(|names| {
+                        names
+                            .iter()
+                            .filter_map(|name| name.as_str().map(str::to_owned))
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                let otherwise = part
+                    .unmodeled_keywords
+                    .get("else")
+                    .and_then(|schema| serde_json::from_value::<Schema>(schema.clone()).ok());
+                if let (false, Some(otherwise)) = (condition.is_empty(), otherwise) {
+                    let required: Vec<String> = resolve(&otherwise, schemas)
+                        .required
+                        .iter()
+                        .cloned()
+                        .collect();
+                    if !required.is_empty() {
+                        demands.otherwise = Some(Box::new((condition, required)));
+                    }
+                }
+            }
+            let alternatives = part.one_of.as_ref().or(part.any_of.as_ref());
+            if demands.arms.is_empty() && part.discriminator.is_none() {
+                if let Some(members) = alternatives.filter(|members| !members.is_empty()) {
+                    let arms: Vec<Vec<String>> = members
+                        .iter()
+                        .map(|member| resolve(member, schemas).required.iter().cloned().collect())
+                        .collect();
+                    let distinct = part.one_of.is_none()
+                        || arms.iter().enumerate().all(|(index, arm)| {
+                            arms[index + 1..].iter().all(|other| {
+                                let mut left = arm.clone();
+                                let mut right = other.clone();
+                                left.sort();
+                                right.sort();
+                                left != right
+                            })
+                        });
+                    if distinct && arms.iter().all(|arm| !arm.is_empty()) {
+                        demands.arms = arms;
+                        demands.arms_composition = if part.one_of.is_some() {
+                            Composition::OneOf
+                        } else {
+                            Composition::AnyOf
+                        };
+                    }
+                }
+            }
+        }
+        // A body that requires a property holds one in every call, which
+        // passes its required arguments.
+        if parts.iter().any(|part| !part.required.is_empty()) {
+            demands.non_empty = false;
+        }
+        (demands, names)
+    }
+
+    /// The names of `shown` a value must leave out to satisfy exactly one of
+    /// a `oneOf`'s alternatives where it satisfies several: every name another
+    /// satisfied alternative requires and the first satisfied one does not,
+    /// none of them `kept`. Empty where at most one is satisfied, the
+    /// alternatives are an `anyOf`'s, or no such choice exists (one satisfied
+    /// alternative's names all belong to the first's, or a name to leave out
+    /// is `kept`).
+    #[must_use]
+    pub fn surplus<'a>(&self, shown: &[&'a str], kept: &dyn Fn(&str) -> bool) -> Vec<&'a str> {
+        let satisfied: Vec<&Vec<String>> = self
+            .arms
+            .iter()
+            .filter(|arm| arm.iter().all(|name| shown.contains(&name.as_str())))
+            .collect();
+        let Some((first, others)) = satisfied.split_first() else {
+            return Vec::new();
+        };
+        if self.arms_composition == Composition::AnyOf || others.is_empty() {
+            return Vec::new();
+        }
+        let out: Vec<&'a str> = shown
+            .iter()
+            .copied()
+            .filter(|name| {
+                !first.iter().any(|wanted| wanted == name)
+                    && others
+                        .iter()
+                        .any(|arm| arm.iter().any(|other| other == name))
+            })
+            .collect();
+        let separates = others
+            .iter()
+            .all(|arm| arm.iter().any(|name| out.contains(&name.as_str())));
+        if separates && !out.iter().any(|name| kept(name)) {
+            out
+        } else {
+            Vec::new()
+        }
+    }
+
+    /// Whether the schema demands nothing beyond its required properties.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        *self == Self::default()
+    }
+
+    /// The properties of `all` (in its order) a call passing `shown` must
+    /// also pass: the first alternative's, every one of whose names is
+    /// declared, where `shown` satisfies none; then the first others until
+    /// `minProperties` is met; then the first one where a required form would
+    /// otherwise be empty. Each choice takes the `plain` names first — those
+    /// whose value names no generated type — so the call reads the same under
+    /// every enum setting: Fern's file holding it is one file under both, and
+    /// so is the ledger that accounts for crozier's (`RunsCancel` takes
+    /// `thread_id` and `run_ids` over the enum `status`).
+    #[must_use]
+    pub fn extra<'a>(
+        &self,
+        all: &[&'a str],
+        shown: &[&str],
+        plain: &dyn Fn(&str) -> bool,
+    ) -> Vec<&'a str> {
+        let ordered: Vec<&'a str> = all
+            .iter()
+            .copied()
+            .filter(|name| plain(name))
+            .chain(all.iter().copied().filter(|name| !plain(name)))
+            .collect();
+        let mut out: Vec<&'a str> = Vec::new();
+        let has = |out: &[&str], name: &str| shown.contains(&name) || out.contains(&name);
+        if !self.arms.is_empty()
+            && !self
+                .arms
+                .iter()
+                .any(|arm| arm.iter().all(|name| has(&out, name)))
+        {
+            let declared = |arm: &&Vec<String>| arm.iter().all(|name| all.contains(&name.as_str()));
+            if let Some(arm) = self
+                .arms
+                .iter()
+                .filter(declared)
+                .find(|arm| arm.iter().all(|name| plain(name)))
+                .or_else(|| self.arms.iter().find(declared))
+            {
+                for name in all {
+                    if arm.iter().any(|wanted| wanted == name) && !has(&out, name) {
+                        out.push(name);
+                    }
+                }
+            }
+        }
+        // A body lacking a name its `if` requires is held to its `else`.
+        if let Some((condition, otherwise)) = self.otherwise.as_deref() {
+            if !condition.iter().all(|name| has(&out, name))
+                && otherwise.iter().all(|name| all.contains(&name.as_str()))
+            {
+                for name in all {
+                    if otherwise.iter().any(|wanted| wanted == name) && !has(&out, name) {
+                        out.push(name);
+                    }
+                }
+            }
+        }
+        for name in &ordered {
+            if shown.len() + out.len() >= self.min_properties {
+                break;
+            }
+            if !has(&out, name) {
+                out.push(name);
+            }
+        }
+        if self.non_empty && shown.is_empty() && out.is_empty() {
+            out.extend(ordered.first().copied());
+        }
+        out
+    }
+}
+
+/// The property the first alternative of `schema`'s `oneOf` takes so that no
+/// other accepts the value, where every alternative is an open object
+/// requiring nothing, which `{}` satisfies all at once (rd-alliance's
+/// `PatchRelation` items): the first property of the first alternative that
+/// every other declares with another `type` (`value`, a list there and a
+/// string in the second). `None` where a discriminator chooses, or no
+/// property separates them.
+#[must_use]
+pub fn separating_property(schema: &Schema, schemas: &IndexMap<String, Schema>) -> Option<String> {
+    fn resolve<'s>(mut schema: &'s Schema, schemas: &'s IndexMap<String, Schema>) -> &'s Schema {
+        for _ in 0..MAX_DEPTH {
+            match schema
+                .reference
+                .as_deref()
+                .and_then(|reference| reference.strip_prefix("#/components/schemas/"))
+                .and_then(|key| schemas.get(key))
+            {
+                Some(target) => schema = target,
+                None => break,
+            }
+        }
+        schema
+    }
+    fn single_type(schema: &Schema) -> Option<&str> {
+        match schema.ty.as_ref()? {
+            crate::openapi::TypeField::Single(ty) => Some(ty.as_str()),
+            crate::openapi::TypeField::Multiple(_) => None,
+        }
+    }
+    if schema.discriminator.is_some() {
+        return None;
+    }
+    let members: Vec<&Schema> = schema
+        .one_of
+        .as_ref()?
+        .iter()
+        .map(|member| resolve(member, schemas))
+        .collect();
+    let open = |member: &&Schema| {
+        !member.properties.is_empty()
+            && member.required.is_empty()
+            && member.all_of.is_none()
+            && member.one_of.is_none()
+            && member.any_of.is_none()
+            && !matches!(
+                member.additional_properties,
+                Some(crate::openapi::AdditionalProperties::Bool(false))
+            )
+    };
+    let (first, others) = members.split_first()?;
+    if others.is_empty() || !members.iter().all(open) {
+        return None;
+    }
+    first.properties.iter().find_map(|(name, property)| {
+        let own = single_type(resolve(property, schemas))?;
+        others
+            .iter()
+            .all(|other| {
+                other
+                    .properties
+                    .get(name)
+                    .and_then(|theirs| single_type(resolve(theirs, schemas)))
+                    .is_some_and(|theirs| {
+                        theirs != own
+                            && !matches!(
+                                (own, theirs),
+                                ("integer", "number") | ("number", "integer")
+                            )
+                    })
+            })
+            .then(|| name.clone())
+    })
+}
 
 /// A `format` whose violation rejects a value; every other format is an
 /// annotation here.
@@ -48,6 +406,12 @@ pub enum Format {
     Ipv6,
     /// RFC 1123 host name.
     Hostname,
+    /// An absolute `http`, `https` or `ftp` URL (`format: url`).
+    Url,
+    /// Base64-encoded octets (`format: byte`).
+    Byte,
+    /// An ISO 8601 duration (`format: duration`).
+    Duration,
     /// The signed 32-bit integer range.
     Int32,
     /// The signed 64-bit integer range.
@@ -56,7 +420,7 @@ pub enum Format {
 
 impl Format {
     /// Every format in scope.
-    pub const ALL: [Format; 11] = [
+    pub const ALL: [Format; 14] = [
         Format::Date,
         Format::DateTime,
         Format::Time,
@@ -66,6 +430,9 @@ impl Format {
         Format::Ipv4,
         Format::Ipv6,
         Format::Hostname,
+        Format::Url,
+        Format::Byte,
+        Format::Duration,
         Format::Int32,
         Format::Int64,
     ];
@@ -83,6 +450,9 @@ impl Format {
             Format::Ipv4 => "ipv4",
             Format::Ipv6 => "ipv6",
             Format::Hostname => "hostname",
+            Format::Url => "url",
+            Format::Byte => "byte",
+            Format::Duration => "duration",
             Format::Int32 => "int32",
             Format::Int64 => "int64",
         }
@@ -160,11 +530,26 @@ pub enum Keyword {
     MinItems(u64),
     /// `maxItems`.
     MaxItems(u64),
+    /// `oneOf` of this many alternatives, of which a value must satisfy
+    /// exactly one ([`Alternatives`]).
+    OneOf(u64),
+    /// `anyOf` of this many alternatives, of which a value must satisfy at
+    /// least one.
+    AnyOf(u64),
+    /// An `allOf` of objects, this many of whose parts are closed by
+    /// `additionalProperties: false` and declare properties, which no object
+    /// satisfies: one such part declares no property of a name the value
+    /// must hold and another part declares
+    /// ([`ValueConstraints::object_rejection`]).
+    AllOf(u64),
+    /// `uniqueItems: true`: no two items of the list are equal. Read only by
+    /// the repair that drops a list's repeated items, never by a verdict.
+    UniqueItems,
 }
 
 impl Keyword {
     /// Every keyword in scope, as a schema spells it.
-    pub const NAMES: [&'static str; 13] = [
+    pub const NAMES: [&'static str; 17] = [
         "enum",
         "const",
         "pattern",
@@ -178,6 +563,10 @@ impl Keyword {
         "multipleOf",
         "minItems",
         "maxItems",
+        "oneOf",
+        "anyOf",
+        "allOf",
+        "uniqueItems",
     ];
 
     /// The keyword a `constraint` spelling names, as [`fmt::Display`] writes
@@ -201,6 +590,10 @@ impl Keyword {
             "multipleOf" => Keyword::MultipleOf(Step::new(number()?)?),
             "minItems" => Keyword::MinItems(count()?),
             "maxItems" => Keyword::MaxItems(count()?),
+            "oneOf" => Keyword::OneOf(count()?),
+            "anyOf" => Keyword::AnyOf(count()?),
+            "allOf" => Keyword::AllOf(count()?),
+            "uniqueItems" if value == "true" => Keyword::UniqueItems,
             _ => return None,
         })
     }
@@ -231,6 +624,10 @@ impl fmt::Display for Keyword {
             Keyword::MultipleOf(n) => write!(f, "multipleOf={}", number(n.get())),
             Keyword::MinItems(n) => write!(f, "minItems={n}"),
             Keyword::MaxItems(n) => write!(f, "maxItems={n}"),
+            Keyword::OneOf(n) => write!(f, "oneOf={n}"),
+            Keyword::AnyOf(n) => write!(f, "anyOf={n}"),
+            Keyword::AllOf(n) => write!(f, "allOf={n}"),
+            Keyword::UniqueItems => write!(f, "uniqueItems=true"),
         }
     }
 }
@@ -391,6 +788,474 @@ pub struct ValueConstraints {
     /// The value the schema's own shape builds where Fern writes none, an
     /// empty list's: see [`seed_of`].
     pub seed: Option<Value>,
+    /// Each `oneOf` or `anyOf` of scalar alternatives the value must satisfy:
+    /// see [`Alternatives`].
+    pub alternatives: Vec<Alternatives>,
+    /// The names the value must hold, where it is an object: the node's own
+    /// `required`, its `$ref` target's and its `allOf` members'.
+    pub required: Vec<String>,
+    /// Each part of the value's schema (the node, its `$ref` target, an
+    /// `allOf` member) that `additionalProperties: false` closes, with the
+    /// names it declares itself: the only names an object may hold.
+    pub closed_parts: Vec<ObjectShape>,
+    /// The names the node, its `$ref` target and its `allOf` members declare
+    /// as `properties`, where it is an object.
+    pub declared: Vec<String>,
+}
+
+/// A `oneOf` or `anyOf` whose every member is decidable here: a schema,
+/// through resolvable `$ref`s, that composes no further alternatives and
+/// declares no `not` or `if`; a member with no `type` admits every kind. It reads only a scalar value
+/// (a string, number, boolean or null) and only where some member's type
+/// admits that value's kind; a value of a kind no member declares is the type
+/// layer's concern, not this keyword's.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Alternatives {
+    /// Whether a value must satisfy exactly one member (`oneOf`) or at least
+    /// one (`anyOf`).
+    pub composition: Composition,
+    /// The members, in order.
+    pub members: Vec<Member>,
+    /// Whether a `discriminator` names the member a value is.
+    pub discriminated: bool,
+}
+
+/// One member of an [`Alternatives`].
+#[derive(Debug, Clone, PartialEq)]
+pub struct Member {
+    /// Its JSON types (`None` for any).
+    pub types: Option<Vec<String>>,
+    /// Its in-scope keywords.
+    pub constraints: ValueConstraints,
+    /// Its object shape, where it is an object.
+    pub shape: Option<ObjectShape>,
+}
+
+/// A scalar JSON type a property's natural value has.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ScalarKind {
+    /// `string`.
+    String,
+    /// `number`.
+    Number,
+    /// `integer`.
+    Integer,
+    /// `boolean`.
+    Boolean,
+}
+
+/// What a property's natural value is: a scalar's JSON type, or else its
+/// whole declaration (an object's, an array's, a `$ref`), which a value
+/// natural to one declaration need not satisfy unless the other is the same.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Natural {
+    /// A scalar, by its JSON type.
+    Scalar(ScalarKind),
+    /// Any other declaration, as debug-rendered.
+    Declaration(String),
+}
+
+/// What an object schema demands of the names an object holds: the
+/// properties it requires and declares (its own and its `allOf` members'),
+/// and whether `additionalProperties: false` closes it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ObjectShape {
+    /// The names a value must hold.
+    pub required: Vec<String>,
+    /// The names the schema declares.
+    pub properties: Vec<String>,
+    /// Whether no other name is allowed.
+    pub closed: bool,
+    /// The values a property's own `enum` or `const` allows it, by name.
+    pub tags: Vec<(String, Vec<Value>)>,
+    /// What a property's natural value is, by name.
+    pub types: Vec<(String, Natural)>,
+}
+
+/// Whether `key`, as a worked example spells it (the wire name, or a Python
+/// spelling of it), is the wire name `name`.
+fn names_key(name: &str, key: &str) -> bool {
+    name == key
+        || crate::naming::field_name(name) == key
+        || crate::naming::model_field_name(name) == key
+        || crate::naming::request_field_name(name) == key
+}
+
+impl ObjectShape {
+    /// The shape of `schema`, through `$ref`s into `schemas`, where it is an
+    /// object: `type: object`, or untyped and declaring properties.
+    fn of(schema: &Schema, schemas: &IndexMap<String, Schema>) -> Option<Self> {
+        let schema = resolved_schema(schema, schemas)?;
+        let typed_object = match &schema.ty {
+            Some(crate::openapi::TypeField::Single(ty)) => ty == "object",
+            Some(crate::openapi::TypeField::Multiple(types)) => {
+                types.iter().any(|ty| ty == "object")
+            }
+            None => schema.properties.declared() || schema.all_of.is_some(),
+        };
+        if !typed_object
+            || schema.one_of.is_some()
+            || schema.any_of.is_some()
+            || schema.not_schema.is_some()
+            || schema.conditional.is_some()
+        {
+            return None;
+        }
+        let mut shape = Self {
+            required: Vec::new(),
+            properties: Vec::new(),
+            tags: Vec::new(),
+            types: Vec::new(),
+            closed: matches!(
+                schema.additional_properties,
+                Some(crate::openapi::AdditionalProperties::Bool(false))
+            ),
+        };
+        shape.absorb(schema, schemas, 0)?;
+        Some(shape)
+    }
+
+    fn absorb(
+        &mut self,
+        schema: &Schema,
+        schemas: &IndexMap<String, Schema>,
+        depth: usize,
+    ) -> Option<()> {
+        if depth > MAX_DEPTH {
+            return None;
+        }
+        let schema = resolved_schema(schema, schemas)?;
+        self.required.extend(schema.required.iter().cloned());
+        self.properties.extend(schema.properties.keys().cloned());
+        for (name, declared) in &schema.properties {
+            let Some(property) = resolved_schema(declared, schemas) else {
+                continue;
+            };
+            let allowed: Option<Vec<Value>> = property
+                .const_value
+                .clone()
+                .map(|value| vec![value])
+                .or_else(|| property.enum_values.clone());
+            if let Some(allowed) = allowed {
+                self.tags.push((name.clone(), allowed));
+            }
+            let natural = match property
+                .ty
+                .as_ref()
+                .and_then(crate::openapi::TypeField::primary)
+            {
+                Some("string") => Natural::Scalar(ScalarKind::String),
+                Some("number") => Natural::Scalar(ScalarKind::Number),
+                Some("integer") => Natural::Scalar(ScalarKind::Integer),
+                Some("boolean") => Natural::Scalar(ScalarKind::Boolean),
+                _ => Natural::Declaration(format!("{declared:?}")),
+            };
+            self.types.push((name.clone(), natural));
+        }
+        for member in schema.all_of.iter().flatten() {
+            self.absorb(member, schemas, depth + 1)?;
+        }
+        Some(())
+    }
+
+    /// Whether every object this shape (`self`) accepts with natural values
+    /// `other` accepts too — a scalar property's own keywords aside: `other`
+    /// is open, every name it requires `self` requires, and every name both
+    /// declare — the names a natural object of `self` may hold — `self`
+    /// declares alike (the same scalar type, or the same declaration
+    /// otherwise) and, where `other` tags it with an `enum` or `const`, tags
+    /// with values `other` allows.
+    #[must_use]
+    pub fn subsumed_by(&self, other: &ObjectShape) -> bool {
+        !other.closed
+            && other
+                .required
+                .iter()
+                .all(|name| self.required.contains(name))
+            && other.types.iter().all(|(name, ty)| {
+                !self.properties.contains(name)
+                    || self
+                        .types
+                        .iter()
+                        .any(|(own, mine)| own == name && mine == ty)
+            })
+            && other.tags.iter().all(|(name, allowed)| {
+                !self.properties.contains(name)
+                    || self.tags.iter().any(|(own, mine)| {
+                        own == name
+                            && mine
+                                .iter()
+                                .all(|value| allowed.iter().any(|other| json_equal(value, other)))
+                    })
+            })
+    }
+
+    /// Whether an object holding exactly the names `keys` satisfies this
+    /// shape: it holds every required name, and only declared ones where the
+    /// shape is closed.
+    #[must_use]
+    pub fn accepts(&self, keys: &[String]) -> bool {
+        self.required
+            .iter()
+            .all(|name| keys.iter().any(|key| names_key(name, key)))
+            && (!self.closed
+                || keys
+                    .iter()
+                    .all(|key| self.properties.iter().any(|name| names_key(name, key))))
+    }
+}
+
+/// `schema` with its `$ref`s followed into `schemas`; `None` where one does
+/// not resolve.
+fn resolved_schema<'s>(
+    mut schema: &'s Schema,
+    schemas: &'s IndexMap<String, Schema>,
+) -> Option<&'s Schema> {
+    for _ in 0..MAX_DEPTH {
+        let Some(reference) = &schema.reference else {
+            return Some(schema);
+        };
+        schema = reference
+            .strip_prefix("#/components/schemas/")
+            .and_then(|key| schemas.get(key))?;
+    }
+    None
+}
+
+/// The names an object written as a worked-example value holds: a
+/// construction's keyword arguments (`Name(a=1, b=[2])`) or a dict's keys
+/// (`{"a": 1}`), read at the top level; `None` for any other text.
+#[must_use]
+pub fn object_keys(text: &str) -> Option<Vec<String>> {
+    let text = text.trim();
+    let (inner, call) = if let Some(rest) = text.strip_prefix('{') {
+        (rest.strip_suffix('}')?, false)
+    } else {
+        let open = text.find('(')?;
+        let name = &text[..open];
+        if name.is_empty()
+            || !name
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.')
+        {
+            return None;
+        }
+        (text[open + 1..].strip_suffix(')')?, true)
+    };
+    let mut keys = Vec::new();
+    let mut depth = 0usize;
+    let mut quote: Option<char> = None;
+    let mut escaped = false;
+    let mut start = 0usize;
+    let mut pieces = Vec::new();
+    for (index, c) in inner.char_indices() {
+        if let Some(delimiter) = quote {
+            if escaped {
+                escaped = false;
+            } else if c == '\\' {
+                escaped = true;
+            } else if c == delimiter {
+                quote = None;
+            }
+            continue;
+        }
+        match c {
+            '"' | '\'' => quote = Some(c),
+            '(' | '[' | '{' => depth += 1,
+            ')' | ']' | '}' => depth = depth.checked_sub(1)?,
+            ',' if depth == 0 => {
+                pieces.push(&inner[start..index]);
+                start = index + 1;
+            }
+            _ => {}
+        }
+    }
+    if depth != 0 || quote.is_some() {
+        return None;
+    }
+    pieces.push(&inner[start..]);
+    for piece in pieces
+        .into_iter()
+        .map(str::trim)
+        .filter(|piece| !piece.is_empty())
+    {
+        if call {
+            let (name, _) = piece.split_once('=')?;
+            let name = name.trim();
+            if name.is_empty() || !name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
+                return None;
+            }
+            keys.push(name.to_owned());
+        } else {
+            let rest = piece.strip_prefix('"')?;
+            let end = rest.find('"')?;
+            keys.push(rest[..end].to_owned());
+        }
+    }
+    Some(keys)
+}
+
+/// Whether `schema` is a `oneOf` or `anyOf` every member of which is, through
+/// `$ref`s into `schemas`, an object: `type: object`, or untyped and
+/// declaring properties or an `allOf`.
+fn composes_only_objects(schema: &Schema, schemas: &IndexMap<String, Schema>) -> bool {
+    let Some(members) = schema.one_of.as_ref().or(schema.any_of.as_ref()) else {
+        return false;
+    };
+    !members.is_empty()
+        && schema
+            .ty
+            .as_ref()
+            .is_none_or(|ty| ty.primary() == Some("object"))
+        && members.iter().all(|member| {
+            resolved_schema(member, schemas).is_some_and(|member| match &member.ty {
+                Some(ty) => ty.primary() == Some("object"),
+                None => member.properties.declared() || member.all_of.is_some(),
+            })
+        })
+}
+
+impl Alternatives {
+    /// The alternatives `schema` composes, where every member is decidable.
+    fn of(schema: &Schema, schemas: &IndexMap<String, Schema>, depth: usize) -> Option<Self> {
+        let (composition, members) = match (
+            &schema.one_of,
+            &schema.any_of,
+            &schema.discarded_one_of_any_of,
+        ) {
+            (Some(members), None, _) => (Composition::OneOf, members),
+            (None, Some(members), _) => (Composition::AnyOf, members),
+            (None, None, Some((composition, members))) => (*composition, members),
+            _ => return None,
+        };
+        if members.is_empty() {
+            return None;
+        }
+        let members = members
+            .iter()
+            .map(|raw| {
+                let shape = ObjectShape::of(raw, schemas);
+                let mut member = raw;
+                for _ in 0..MAX_DEPTH {
+                    let Some(reference) = &member.reference else {
+                        break;
+                    };
+                    member = reference
+                        .strip_prefix("#/components/schemas/")
+                        .and_then(|key| schemas.get(key))?;
+                }
+                // A member composing only objects (vocode's `voice`, a uuid
+                // string beside a discriminated `oneOf` of voice configs)
+                // admits no scalar, which is all this composition reads.
+                if member.reference.is_none() && composes_only_objects(member, schemas) {
+                    return Some(Member {
+                        types: Some(vec!["object".to_string()]),
+                        constraints: ValueConstraints::default(),
+                        shape,
+                    });
+                }
+                if member.reference.is_some()
+                    || member.one_of.is_some()
+                    || member.any_of.is_some()
+                    || member.discarded_one_of_any_of.is_some()
+                    || member.not_schema.is_some()
+                    || member.conditional.is_some()
+                {
+                    return None;
+                }
+                let mut types: Option<Vec<String>> = match &member.ty {
+                    Some(crate::openapi::TypeField::Single(ty)) => Some(vec![ty.clone()]),
+                    Some(crate::openapi::TypeField::Multiple(types)) => Some(types.clone()),
+                    None => None,
+                };
+                if member.nullable == Some(true) {
+                    if let Some(types) = types.as_mut() {
+                        types.push("null".to_string());
+                    }
+                }
+                let mut constraints = ValueConstraints::default();
+                constraints.collect(member, schemas, depth + 1);
+                (!constraints.incomplete).then_some(Member {
+                    types,
+                    constraints,
+                    shape,
+                })
+            })
+            .collect::<Option<Vec<_>>>()?;
+        Some(Self {
+            composition,
+            members,
+            discriminated: schema.discriminator.is_some(),
+        })
+    }
+
+    /// The keyword this composition rejects `value` by, `None` where it
+    /// accepts it or does not read it, and `Err` where a member cannot decide.
+    fn read(&self, value: &Value) -> Result<Option<Keyword>, ()> {
+        if value.is_array() || value.is_object() {
+            return Ok(None);
+        }
+        let kind_admitted = |types: &Option<Vec<String>>| {
+            types
+                .as_ref()
+                .is_none_or(|types| types.iter().any(|ty| json_type_admits(ty, value)))
+        };
+        if !self
+            .members
+            .iter()
+            .any(|member| kind_admitted(&member.types))
+        {
+            return Ok(None);
+        }
+        let mut matched = 0usize;
+        for member in &self.members {
+            if !kind_admitted(&member.types) {
+                continue;
+            }
+            match member.constraints.verdict(value) {
+                Verdict::Accepted => matched += 1,
+                Verdict::Rejected(_) => {}
+                Verdict::Undecided(_) => return Err(()),
+            }
+        }
+        let count = self.members.len() as u64;
+        Ok(match self.composition {
+            Composition::OneOf if matched != 1 => Some(Keyword::OneOf(count)),
+            Composition::AnyOf if matched == 0 => Some(Keyword::AnyOf(count)),
+            _ => None,
+        })
+    }
+
+    /// Values of `fern`'s kind built from the members, in member order: each
+    /// member's declared examples and default, its repair of `fern`, and a
+    /// `"string"`, `1` or `1.1` of its type repaired by its keywords.
+    fn candidates(&self, fern: &Value) -> Vec<Value> {
+        let mut out = Vec::new();
+        for Member {
+            types, constraints, ..
+        } in &self.members
+        {
+            out.extend(constraints.examples.iter().cloned());
+            out.extend(constraints.default.iter().cloned());
+            let mut seeds = vec![fern.clone()];
+            for ty in types.iter().flatten() {
+                match ty.as_str() {
+                    "string" => seeds.push(Value::from("string")),
+                    "integer" => seeds.push(Value::from(1)),
+                    "number" => seeds.push(Value::from(1.1)),
+                    _ => {}
+                }
+            }
+            for seed in seeds {
+                if constraints.verdict(&seed) == Verdict::Accepted {
+                    out.push(seed);
+                } else if let Some(built) = constraints.construct(&seed) {
+                    out.push(built);
+                }
+            }
+        }
+        out
+    }
 }
 
 /// How deep a `$ref`/`allOf` chain is followed before the rest is treated as
@@ -453,6 +1318,9 @@ impl ValueConstraints {
     /// Whether any keyword applies anywhere a value reaches.
     fn has_keywords(&self) -> bool {
         !self.keywords.is_empty()
+            || !self.alternatives.is_empty()
+            || self.closed_conflict()
+            || self.unique_items
             || self
                 .items
                 .as_ref()
@@ -489,7 +1357,25 @@ impl ValueConstraints {
             self.seed = seed_of(schema, schemas, depth);
         }
         self.keywords.extend(own);
+        if let Some(alternatives) = Alternatives::of(schema, schemas, depth) {
+            self.alternatives.push(alternatives);
+        }
         self.excluded.extend(excluded_values(schema));
+        self.required.extend(schema.required.iter().cloned());
+        self.declared.extend(schema.properties.keys().cloned());
+        if matches!(
+            schema.additional_properties,
+            Some(crate::openapi::AdditionalProperties::Bool(false))
+        ) && schema.pattern_properties.is_none()
+        {
+            self.closed_parts.push(ObjectShape {
+                required: schema.required.iter().cloned().collect(),
+                properties: schema.properties.keys().cloned().collect(),
+                closed: true,
+                tags: Vec::new(),
+                types: Vec::new(),
+            });
+        }
         self.unique_items |= schema.unique_items == Some(true);
         if let Some(items) = &schema.items {
             let mut inner = self.items.take().map_or_else(Self::default, |boxed| *boxed);
@@ -525,6 +1411,64 @@ impl ValueConstraints {
         }
     }
 
+    /// The closed parts of the value's schema that declare properties of
+    /// their own; a closed part declaring none is read as closing the names
+    /// its `allOf` siblings declare, as Benchling's `OligoCreate` is written.
+    fn declaring_closed_parts(&self) -> impl Iterator<Item = &ObjectShape> {
+        self.closed_parts
+            .iter()
+            .filter(|part| !part.properties.is_empty())
+    }
+
+    /// Whether some name the value must hold, declared by one part of its
+    /// schema, is one a closed part declaring others does not declare, so
+    /// that no object satisfies the schema: AssemblyAI's `TranscriptParams`
+    /// is the `allOf` of a closed `TranscriptOptionalParams` and a closed
+    /// part requiring `audio_url`. A required name no part declares is no
+    /// conflict between parts, and not counted.
+    fn closed_conflict(&self) -> bool {
+        self.declaring_closed_parts().any(|part| {
+            self.required
+                .iter()
+                .any(|name| !part.properties.contains(name) && self.declared.contains(name))
+        })
+    }
+
+    /// The keyword by which this schema rejects every object: an `allOf`
+    /// whose closed part declares no property of a name the value must hold,
+    /// or an undiscriminated `oneOf` of objects each of whose members accepts
+    /// only objects another, open member also accepts — it requires no name
+    /// the member does not, and its tags allow the member's values — so no
+    /// object matches exactly one (Palo Alto's `Lifetime`, four open objects
+    /// requiring nothing, takes `{"seconds": 180}` as each of them). A value
+    /// breaking a property's type in one member alone is no example, and is
+    /// not counted. `None` otherwise: some object matches one member, and a
+    /// value that matches several is a construction to choose again.
+    #[must_use]
+    pub fn object_rejection(&self) -> Option<Keyword> {
+        if self.closed_conflict() {
+            return Some(Keyword::AllOf(self.declaring_closed_parts().count() as u64));
+        }
+        self.alternatives.iter().find_map(|alternatives| {
+            let shapes: Vec<&ObjectShape> = alternatives
+                .members
+                .iter()
+                .filter_map(|member| member.shape.as_ref())
+                .collect();
+            (alternatives.composition == Composition::OneOf
+                && !alternatives.discriminated
+                && shapes.len() > 1
+                && shapes.len() == alternatives.members.len()
+                && shapes.iter().enumerate().all(|(index, shape)| {
+                    shapes
+                        .iter()
+                        .enumerate()
+                        .any(|(other, sibling)| other != index && shape.subsumed_by(sibling))
+                }))
+            .then(|| Keyword::OneOf(alternatives.members.len() as u64))
+        })
+    }
+
     /// What the keywords say about `value`.
     #[must_use]
     pub fn verdict(&self, value: &Value) -> Verdict {
@@ -539,6 +1483,13 @@ impl ValueConstraints {
                 Reading::Rejects => return Verdict::Rejected(keyword.clone()),
                 Reading::Undecided => note(Some(keyword.clone())),
                 Reading::Admits => {}
+            }
+        }
+        for alternatives in &self.alternatives {
+            match alternatives.read(value) {
+                Ok(Some(keyword)) => return Verdict::Rejected(keyword),
+                Ok(None) => {}
+                Err(()) => note(None),
             }
         }
         let nested = match (value, &self.items, &self.values) {
@@ -578,8 +1529,13 @@ impl ValueConstraints {
         if let Some(default) = self.default.as_ref().filter(|default| accepted(default)) {
             return Some(Choice::Default(default.clone()));
         }
-        self.construct(fern)
-            .filter(|value| accepted(value))
+        if let Some(built) = self.construct(fern).filter(|value| accepted(value)) {
+            return Some(Choice::Constructed(built));
+        }
+        self.alternatives
+            .iter()
+            .flat_map(|alternatives| alternatives.candidates(fern))
+            .find(|candidate| accepted(candidate))
             .map(Choice::Constructed)
     }
 
@@ -625,6 +1581,46 @@ impl ValueConstraints {
             }
             _ => None,
         }
+    }
+
+    /// The items of an empty list whose schema is an `anyOf` or `oneOf` of
+    /// tuples, every member of which rejects the empty list (rs-server's
+    /// `bbox` item, a 4- or 6-number `prefixItems` tuple): the first
+    /// member's minimal tuple, the items its own shape builds, where the
+    /// whole schema accepts it; with the keyword by which that member
+    /// rejects the empty list.
+    #[must_use]
+    pub fn alternative_seeds(&self) -> Option<(Vec<Value>, Keyword)> {
+        let empty = Value::Array(Vec::new());
+        self.alternatives.iter().find_map(|alternatives| {
+            let arrays: Vec<&ValueConstraints> = alternatives
+                .members
+                .iter()
+                .filter(|member| {
+                    member
+                        .types
+                        .as_ref()
+                        .is_some_and(|types| types.iter().all(|ty| ty == "array"))
+                })
+                .map(|member| &member.constraints)
+                .collect();
+            if arrays.is_empty() || arrays.len() != alternatives.members.len() {
+                return None;
+            }
+            let rejections: Vec<Keyword> = arrays
+                .iter()
+                .filter_map(|member| match member.list_view().verdict(&empty) {
+                    Verdict::Rejected(keyword) => Some(keyword),
+                    _ => None,
+                })
+                .collect();
+            if rejections.len() != arrays.len() {
+                return None;
+            }
+            let seeds = arrays[0].seeded_items()?;
+            (self.verdict(&Value::Array(seeds.clone())) == Verdict::Accepted)
+                .then(|| (seeds, rejections[0].clone()))
+        })
     }
 
     /// A value of `fern`'s kind built to satisfy every keyword.
@@ -1218,6 +2214,9 @@ fn format_sample(format: Format) -> Option<&'static str> {
         Format::Ipv4 => "192.0.2.1",
         Format::Ipv6 => "2001:db8::1",
         Format::Hostname => "example.com",
+        Format::Url => "https://example.com",
+        Format::Byte => "c3RyaW5n",
+        Format::Duration => "P1D",
         Format::Int32 | Format::Int64 => return None,
     })
 }
@@ -1238,6 +2237,9 @@ pub fn format_admits(format: Format, text: &str) -> bool {
         Format::Ipv4 => ipv4(text),
         Format::Ipv6 => text.parse::<std::net::Ipv6Addr>().is_ok(),
         Format::Hostname => hostname(text),
+        Format::Url => url(text),
+        Format::Byte => base64(text),
+        Format::Duration => duration(text),
         Format::Int32 | Format::Int64 => true,
     }
 }
@@ -1353,6 +2355,80 @@ fn uri(text: &str) -> bool {
             rest.get(at + 1..at + 3)
                 .is_some_and(|hex| hex.bytes().all(|b| b.is_ascii_hexdigit()))
         })
+}
+
+/// An absolute URL as a request validator reads `format: url`: an `http`,
+/// `https` or `ftp` scheme, `://`, and a non-empty authority, with no
+/// whitespace anywhere.
+fn url(text: &str) -> bool {
+    let lower = text.to_ascii_lowercase();
+    let Some(rest) = ["http://", "https://", "ftp://"]
+        .iter()
+        .find_map(|scheme| lower.strip_prefix(scheme))
+    else {
+        return false;
+    };
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();
+    let host = authority.rsplit('@').next().unwrap_or_default();
+    let host = host.split(':').next().unwrap_or_default();
+    !host.is_empty() && !text.chars().any(char::is_whitespace)
+}
+
+/// RFC 4648 base64: groups of four alphabet characters, the last one or two
+/// of the final group `=` padding.
+fn base64(text: &str) -> bool {
+    let bytes = text.as_bytes();
+    if !bytes.len().is_multiple_of(4) {
+        return false;
+    }
+    let padding = bytes.iter().rev().take_while(|b| **b == b'=').count();
+    padding <= 2
+        && bytes[..bytes.len() - padding]
+            .iter()
+            .all(|b| b.is_ascii_alphanumeric() || *b == b'+' || *b == b'/')
+}
+
+/// An ISO 8601 duration: `P`, then years, months and days and a `T` with
+/// hours, minutes and seconds, each optional but at least one present, or
+/// weeks alone.
+fn duration(text: &str) -> bool {
+    let Some(rest) = text.strip_prefix('P') else {
+        return false;
+    };
+    if let Some(weeks) = rest.strip_suffix('W') {
+        return !weeks.is_empty() && weeks.bytes().all(|b| b.is_ascii_digit());
+    }
+    let (date, time) = match rest.split_once('T') {
+        Some((date, time)) => (date, Some(time)),
+        None => (rest, None),
+    };
+    // Each part's designators in order, each after at least one digit.
+    let units = |part: &str, order: &[u8]| -> Option<usize> {
+        let mut next = 0;
+        let mut count = 0;
+        let mut digits = 0;
+        for b in part.bytes() {
+            if b.is_ascii_digit() {
+                digits += 1;
+                continue;
+            }
+            let at = order[next..].iter().position(|unit| *unit == b)? + next;
+            if digits == 0 {
+                return None;
+            }
+            next = at + 1;
+            digits = 0;
+            count += 1;
+        }
+        (digits == 0).then_some(count)
+    };
+    let Some(date_units) = units(date, b"YMD") else {
+        return false;
+    };
+    match time {
+        None => date_units > 0,
+        Some(time) => units(time, b"HMS").is_some_and(|n| n > 0),
+    }
 }
 
 fn ipv4(text: &str) -> bool {
@@ -1806,6 +2882,7 @@ fn python_string_body(body: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
 
     fn constraints(schema: serde_json::Value) -> Box<ValueConstraints> {
         let doc: OpenApi = serde_json::from_value(serde_json::json!({
@@ -1819,6 +2896,109 @@ mod tests {
         .unwrap();
         let schema: Schema = serde_json::from_value(schema).unwrap();
         ValueConstraints::of(&schema, &doc.components.schemas).expect("constrained")
+    }
+
+    fn object_rejection_of(schema: serde_json::Value) -> Option<String> {
+        let schema: Schema = serde_json::from_value(schema).unwrap();
+        ValueConstraints::of(&schema, &IndexMap::new())
+            .and_then(|c| c.object_rejection())
+            .map(|keyword| keyword.to_string())
+    }
+
+    #[test]
+    fn an_object_schema_no_object_satisfies_is_proved_and_one_some_object_does_is_not() {
+        // AssemblyAI: a closed part declaring only `audio_url`, beside a
+        // closed part declaring `speech_models` but not `audio_url`.
+        let closed = |extra: serde_json::Value| {
+            json!({"allOf": [
+                {"type": "object", "additionalProperties": false,
+                 "required": ["audio_url"], "properties": {"audio_url": {"type": "string"}}},
+                {"type": "object", "additionalProperties": false, "required": ["speech_models"],
+                 "properties": extra},
+            ]})
+        };
+        assert_eq!(
+            object_rejection_of(closed(json!({"speech_models": {"type": "array"}}))).as_deref(),
+            Some("allOf=2")
+        );
+        // Each closed part declaring every required name lifts the conflict.
+        assert_eq!(
+            object_rejection_of(json!({"allOf": [
+                {"type": "object", "additionalProperties": false, "required": ["audio_url"],
+                 "properties": {"audio_url": {"type": "string"}, "speech_models": {"type": "array"}}},
+                {"type": "object", "additionalProperties": false, "required": ["speech_models"],
+                 "properties": {"audio_url": {"type": "string"}, "speech_models": {"type": "array"}}},
+            ]})),
+            None
+        );
+        // A required name no part declares is no conflict between parts
+        // (pai-os's `thread_id`), and neither is a closed part declaring
+        // nothing of its own (Benchling's `OligoCreate`).
+        assert_eq!(
+            object_rejection_of(json!({"type": "object", "additionalProperties": false,
+                "required": ["thread_id"], "properties": {"assistant_id": {"type": "string"}}})),
+            None
+        );
+        assert_eq!(
+            object_rejection_of(json!({"additionalProperties": false, "allOf": [
+                {"type": "object", "required": ["name"], "properties": {"name": {"type": "string"}}}
+            ]})),
+            None
+        );
+        // Palo Alto's `lifetime`: four open objects requiring nothing.
+        let unit =
+            |name: &str| json!({"type": "object", "properties": {name: {"type": "integer"}}});
+        assert_eq!(
+            object_rejection_of(json!({"oneOf": [
+                unit("seconds"), unit("minutes"), unit("hours"), unit("days")
+            ]}))
+            .as_deref(),
+            Some("oneOf=4")
+        );
+        // A member requiring a name another lacks is matched alone by its
+        // natural object; so is one whose shared name is typed apart, or
+        // tagged apart, and a discriminated union is never read.
+        assert_eq!(
+            object_rejection_of(json!({"oneOf": [
+                unit("seconds"),
+                {"type": "object", "required": ["minutes"], "properties": {"minutes": {"type": "integer"}}},
+            ]})),
+            None
+        );
+        assert_eq!(
+            object_rejection_of(json!({"oneOf": [
+                {"type": "object", "required": ["assets"], "properties": {"assets": {"type": "array"}}},
+                {"type": "object", "required": ["assets"], "properties": {"assets": {"type": "integer"}}},
+            ]})),
+            None
+        );
+        let tagged = |kind: &str| json!({"type": "object", "properties": {"type": {"type": "string", "enum": [kind]}}});
+        assert_eq!(
+            object_rejection_of(json!({"oneOf": [tagged("basic"), tagged("ldap")]})),
+            None
+        );
+        assert_eq!(
+            object_rejection_of(json!({
+                "oneOf": [unit("seconds"), unit("minutes")],
+                "discriminator": {"propertyName": "kind"}
+            })),
+            None
+        );
+    }
+
+    #[test]
+    fn an_object_value_s_keys_are_read_from_its_construction() {
+        assert_eq!(
+            object_keys(r#"LifetimeSeconds(seconds=180, unit=Unit.S)"#),
+            Some(vec!["seconds".to_owned(), "unit".to_owned()])
+        );
+        assert_eq!(
+            object_keys(r#"{"key": "value", "b": [1, 2]}"#),
+            Some(vec!["key".to_owned(), "b".to_owned()])
+        );
+        assert_eq!(object_keys("LifetimeSeconds()"), Some(Vec::new()));
+        assert_eq!(object_keys("\"seconds\""), None);
+        assert_eq!(object_keys("180"), None);
     }
 
     fn rejected_by(c: &ValueConstraints, value: Value) -> String {
@@ -2084,6 +3264,140 @@ mod tests {
     }
 
     #[test]
+    fn a_url_byte_or_duration_format_rejects_a_placeholder_and_builds_a_valid_value() {
+        for (format, accepted, rejected) in [
+            (
+                "url",
+                &["https://example.com", "ftp://example.org/x?y#z"][..],
+                &["url", "https://", "mailto:a@b.c", "/relative"][..],
+            ),
+            (
+                "byte",
+                &["c3RyaW5n", "", "YQ==", "YWI=", "data"][..],
+                &["string", "value", "a===", "ab*c"][..],
+            ),
+            (
+                "duration",
+                &["P1D", "PT1H30M", "P2W", "P1Y2M3DT4H5M6S"][..],
+                &["P", "PT", "1D", "P1H", "PT1D", "string", "P1DT"][..],
+            ),
+        ] {
+            let c = constraints(json!({"type": "string", "format": format}));
+            for value in accepted {
+                assert_eq!(
+                    c.verdict(&json!(value)),
+                    Verdict::Accepted,
+                    "{format} {value}"
+                );
+            }
+            for value in rejected {
+                assert!(
+                    matches!(c.verdict(&json!(value)), Verdict::Rejected(_)),
+                    "{format} {value}"
+                );
+            }
+            let built = c.choose(&json!("string")).expect("a constructed value");
+            assert_eq!(c.verdict(built.value()), Verdict::Accepted, "{format}");
+        }
+    }
+
+    #[test]
+    fn a_body_s_demands_name_the_fields_a_call_must_add() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let path = dir.path().join("openapi.json");
+        std::fs::write(
+            &path,
+            r#"{"openapi": "3.0.3", "info": {"title": "t", "version": "1"}, "paths": {},
+            "components": {"schemas": {"RunsCancel": {"type": "object",
+                "properties": {"status": {"type": "string"}, "thread_id": {"type": "string"},
+                    "run_ids": {"type": "array", "items": {"type": "string"}}},
+                "oneOf": [{"required": ["status"]}, {"required": ["thread_id", "run_ids"]}]}}}}"#,
+        )
+        .expect("written");
+        let doc: OpenApi = crate::openapi::load(&path).expect("loads");
+        let body: Schema =
+            serde_json::from_value(json!({"$ref": "#/components/schemas/RunsCancel"})).unwrap();
+        let (demands, names) = BodyDemands::of(&body, &doc.components.schemas, false, true);
+        assert_eq!(names, ["status", "thread_id", "run_ids"]);
+        assert_eq!(demands.arms, [vec!["status"], vec!["thread_id", "run_ids"]]);
+        let all = ["status", "thread_id", "run_ids"];
+        let every = |_: &str| true;
+        assert_eq!(demands.extra(&all, &[], &every), ["status"]);
+        assert!(demands
+            .extra(&all, &["thread_id", "run_ids"], &every)
+            .is_empty());
+        // An alternative naming no generated type goes first, so the call
+        // reads the same under every enum setting.
+        let unless_status = |name: &str| name != "status";
+        assert_eq!(
+            demands.extra(&all, &[], &unless_status),
+            ["thread_id", "run_ids"]
+        );
+        // `minProperties` adds the first fields, in order; a required form
+        // with no field shown adds its first.
+        let min = BodyDemands {
+            min_properties: 2,
+            ..BodyDemands::default()
+        };
+        assert_eq!(min.extra(&all, &["run_ids"], &every), ["status"]);
+        assert_eq!(min.extra(&all, &["run_ids"], &unless_status), ["thread_id"]);
+        let form = BodyDemands {
+            non_empty: true,
+            ..BodyDemands::default()
+        };
+        assert_eq!(form.extra(&all, &[], &every), ["status"]);
+        assert_eq!(form.extra(&all, &[], &unless_status), ["thread_id"]);
+        assert!(form.extra(&all, &["run_ids"], &every).is_empty());
+        // A body requiring a property is never empty.
+        let required: Schema = serde_json::from_value(
+            json!({"type": "object", "required": ["a"], "properties": {"a": {"type": "string"}}}),
+        )
+        .unwrap();
+        assert!(
+            BodyDemands::of(&required, &doc.components.schemas, true, true)
+                .0
+                .is_empty()
+        );
+    }
+
+    #[test]
+    fn a_scalar_one_of_admits_exactly_one_alternative_and_an_any_of_at_least_one() {
+        // esp32-streamline-bridge's `source`: an IPv4 address or an `eli1-` id.
+        let source = constraints(json!({"oneOf": [
+            {"type": "string", "format": "ipv4"},
+            {"type": "string", "pattern": "^eli1-[0-9a-f]{32}$"}
+        ]}));
+        assert_eq!(rejected_by(&source, json!("source")), "oneOf=2");
+        let built = source.choose(&json!("source")).expect("a value");
+        assert_eq!(built.value(), &json!("192.0.2.1"));
+        // Two alternatives a value satisfies at once fail a `oneOf`.
+        let both =
+            constraints(json!({"oneOf": [{"type": "string"}, {"type": "string", "minLength": 1}]}));
+        assert_eq!(rejected_by(&both, json!("ab")), "oneOf=2");
+        // An `anyOf` takes either; one of a type no member admits is not read.
+        let size = constraints(json!({"anyOf": [
+            {"type": "string", "pattern": "^[0-9]+$"},
+            {"type": "integer", "minimum": 0}
+        ]}));
+        assert_eq!(rejected_by(&size, json!("size")), "anyOf=2");
+        assert_eq!(size.verdict(&json!(3)), Verdict::Accepted);
+        assert_eq!(size.verdict(&json!(true)), Verdict::Accepted);
+        // discord's integer `oneOf` of the one `const: 2`.
+        let level = constraints(json!({"type": "integer", "oneOf": [{"const": 2}]}));
+        assert_eq!(rejected_by(&level, json!(1)), "oneOf=1");
+        assert_eq!(level.choose(&json!(1)).expect("a value").value(), &json!(2));
+        // A member this reading cannot decide leaves the composition unread.
+        let nested = ValueConstraints::of(
+            &serde_json::from_value(
+                json!({"oneOf": [{"not": {"type": "string"}}, {"type": "string"}]}),
+            )
+            .unwrap(),
+            &indexmap::IndexMap::new(),
+        );
+        assert!(nested.is_none(), "{nested:?}");
+    }
+
+    #[test]
     fn every_keyword_reads_back_as_it_is_written() {
         let keywords = [
             Keyword::Enum(vec![Value::from("a"), Value::from(2)]),
@@ -2099,6 +3413,13 @@ mod tests {
             Keyword::MultipleOf(Step::new(0.25).unwrap()),
             Keyword::MinItems(2),
             Keyword::MaxItems(0),
+            Keyword::OneOf(2),
+            Keyword::AnyOf(3),
+            Keyword::AllOf(2),
+            Keyword::UniqueItems,
+            Keyword::Format(Format::Url),
+            Keyword::Format(Format::Byte),
+            Keyword::Format(Format::Duration),
         ];
         let mut named = std::collections::BTreeSet::new();
         for keyword in keywords {

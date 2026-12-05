@@ -14,6 +14,22 @@ mod yaml;
 mod residual_rule_repairs;
 // llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
 
+// llmlint: ignore-block[expensive_tests_stay_behind_their_own_edge] Every journey this module adds is an `sdk_env_*` one (the twins its macro writes and the validator's own), run only by the `sdk-env` project (tests/sdk_env/project.json: `tier:promoted`), which AGENTS.md promotes out of the affected tier; `#[ignore]` is the one mechanism crates/crozier-e2e/AGENTS.md gives for routing a journey there.
+/// Full-schema validation of the example-value journeys' worked calls, and
+/// the `sdk_env_full_schema!` twins that run it (declared first: the journeys
+/// below invoke its macro).
+#[macro_use]
+#[path = "e2e/full_schema.rs"]
+mod full_schema;
+// llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
+
+// llmlint: ignore-block[expensive_tests_stay_behind_their_own_edge] Each of these journeys generates one small SDK and reads it, on the crozier-e2e edge every other binary-driving journey shares; splitting that edge is the drafted follow-up "Give crozier-e2e's generator-replay journeys an Nx edge narrower than e2eReads".
+/// Journeys for the worked-example values a full request validator rejected
+/// in the registered goldens.
+#[path = "e2e/gap_ledger_examples.rs"]
+mod gap_ledger_examples;
+// llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
+
 use std::path::{Path, PathBuf};
 
 use assert_cmd::Command;
@@ -244,6 +260,61 @@ mod bodies_responses;
 /// certified pair's tree in each enum mode its result depends on.
 #[path = "e2e/union_modelling.rs"]
 mod union_modelling;
+// llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
+
+// llmlint: ignore-block[expensive_tests_stay_behind_their_own_edge] Each of these journeys generates one small document through the binary, on the crozier-e2e edge every other golden comparison shares; splitting that edge is the drafted follow-up "Give crozier-e2e's generator-replay journeys an Nx edge narrower than e2eReads".
+/// The generator gaps the certified-pair gap ledger measured on unregistered
+/// documents, each over one small document written for its shape.
+#[path = "e2e/gap_ledger_repairs.rs"]
+mod gap_ledger_repairs;
+// llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
+
+// llmlint: ignore-block[expensive_tests_stay_behind_their_own_edge] Each of these journeys generates one small document through the binary, on the crozier-e2e edge every other golden comparison shares; splitting that edge is the drafted follow-up "Give crozier-e2e's generator-replay journeys an Nx edge narrower than e2eReads".
+/// The certified-pair gap ledger's `output` rows crozier now writes as the
+/// pair does, each over one small document written for its shape.
+#[path = "e2e/gap_ledger_output.rs"]
+mod gap_ledger_output;
+// llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
+
+// llmlint: ignore-block[expensive_tests_stay_behind_their_own_edge] Each of these journeys generates one small document through the binary and runs `crozier compare` over it, on the crozier-e2e edge every other golden comparison shares; splitting that edge is the drafted follow-up "Give crozier-e2e's generator-replay journeys an Nx edge narrower than e2eReads".
+/// The certified-pair gap ledger's rows where crozier keeps its own output as a
+/// catalogued departure, each proven through `crozier compare` over one small
+/// document written for its shape.
+#[path = "e2e/gap_ledger_departures_c2.rs"]
+mod gap_ledger_departures_c2;
+// llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
+
+// llmlint: ignore-block[expensive_tests_stay_behind_their_own_edge] Each of these journeys generates one small document through the binary, on the crozier-e2e edge every other golden comparison shares; splitting that edge is the drafted follow-up "Give crozier-e2e's generator-replay journeys an Nx edge narrower than e2eReads".
+/// The union, discriminator and composition gaps the certified-pair gap ledger
+/// measured on unregistered documents, over small documents written for them.
+#[path = "e2e/gap_ledger_unions.rs"]
+mod gap_ledger_unions;
+// llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
+
+// llmlint: ignore-block[expensive_tests_stay_behind_their_own_edge] Each of these journeys generates one small document through the binary, on the crozier-e2e edge every other golden comparison shares; splitting that edge is the drafted follow-up "Give crozier-e2e's generator-replay journeys an Nx edge narrower than e2eReads".
+/// The worked-example keyword order and values the certified-pair gap ledger
+/// measured on unregistered documents, over small documents written for them.
+#[path = "e2e/gap_ledger_example_order.rs"]
+mod gap_ledger_example_order;
+/// Worked values nested in a body that its schema demands beyond the certified
+/// pair's: a `minProperties` or `anyOf` object's first property, and the
+/// first of a `oneOf`'s satisfied alternatives.
+#[path = "e2e/gap_ledger_golden_values.rs"]
+mod gap_ledger_golden_values;
+// llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
+
+// llmlint: ignore-block[expensive_tests_stay_behind_their_own_edge] Each of these journeys generates one small document through the binary, on the crozier-e2e edge every other golden comparison shares; splitting that edge is the drafted follow-up "Give crozier-e2e's generator-replay journeys an Nx edge narrower than e2eReads".
+/// The worked-example values the certified-pair gap ledger measured apart on
+/// unregistered documents, each over one small document written for its shape.
+#[path = "e2e/gap_ledger_example_causes.rs"]
+mod gap_ledger_example_causes;
+// llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
+
+// llmlint: ignore-block[expensive_tests_stay_behind_their_own_edge] Each of these journeys generates one small document through the binary and imports the package it writes; every one is an `#[ignore]`d `sdk_env_*` journey, run only by the `sdk-env` project.
+/// The golden runtime failures the certified-pair gap ledger measured, each
+/// over one small document of the failing shape, imported and driven.
+#[path = "e2e/gap_ledger_runtime.rs"]
+mod gap_ledger_runtime;
 // llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
 
 // llmlint: ignore-block[expensive_tests_stay_behind_their_own_edge] Each of these journeys generates or refuses one small document through the binary, on the crozier-e2e edge every other golden comparison shares; splitting that edge is the drafted follow-up "Give crozier-e2e's generator-replay journeys an Nx edge narrower than e2eReads".
@@ -10682,6 +10753,7 @@ const CORPORA: &[&Corpus] = &[
     &OPENAPI_CODE_GENERATOR_E2E,
     &KRATOS_BLOG,
     &BENCHLING_V2_ALPHA,
+    &F5_APPSVCS_TEMPLATES,
     &LITERALS_HASHGRAPH_63BA2735,
     &LITERALS_SAMEPAGE_BEA1554A,
     &LITERALS_EASA_FC03FD3C,
@@ -16115,18 +16187,20 @@ fn golden_differences_carving(
         file_filter.is_none_or(|filter| rel.contains(filter))
     });
     // A whole-tree comparison holds the inventory of rejected example values
-    // too, as the ledger.
+    // too, as the ledger, in the files it compares: a carved file's rows are
+    // never recorded, as in the corpus gate ([`assert_generated_tree_matches`]).
     if let (None, Some(spec)) = (file_filter, source) {
         let context = Context::from_trees(expected_root, out).with_source_document(load(spec)?);
+        let compared = |rel: &str| !carved.contains(&rel);
         match example_values_inventory::observed_rows(
             &ledger,
             &context,
             expected_root,
             out,
             &observed,
-            &|_| true,
+            &compared,
         ) {
-            Ok(rows) => failures.extend(example_values_inventory::check(&ledger, &rows, &|_| true)),
+            Ok(rows) => failures.extend(example_values_inventory::check(&ledger, &rows, &compared)),
             Err(found) => failures.extend(found),
         }
         failures.extend(documentation_audit::failures(out));
@@ -31386,6 +31460,9 @@ fn sdk_env_rejected_example_validator_asserts_formats_and_refuses_bad_input() {
         ("ipv4", "\"256.1.1.1\"", "\"192.0.2.1\""),
         ("ipv6", "\"ip\"", "\"2001:db8::1\""),
         ("hostname", "\"host_name\"", "\"example.com\""),
+        ("url", "\"example.com/a\"", "\"https://example.com/a?b#c\""),
+        ("byte", "\"aGVsbG8\"", "\"aGVsbG8=\""),
+        ("duration", "\"P1H\"", "\"P1DT2H\""),
     ];
     let schemas: serde_json::Map<String, serde_json::Value> = formats
         .iter()
@@ -31422,6 +31499,8 @@ fn sdk_env_rejected_example_validator_asserts_formats_and_refuses_bad_input() {
     text.push_str("    value=2,\n");
     std::fs::write(&lines, text).unwrap();
     let at = |line: usize| format!("{}:{line}", lines.display());
+    // The lines after the formats' value pairs.
+    let tail = 2 * formats.len();
     let run = |python: &Path, source: &Path, pointer: &str, fern: &str, crozier: &str| {
         Command::new(python)
             .arg(repo_root().join(SCRIPT))
@@ -31473,9 +31552,14 @@ fn sdk_env_rejected_example_validator_asserts_formats_and_refuses_bad_input() {
             "is not a JSON pointer",
         ),
         (&document, pointer, at(999), "is past the end"),
-        (&document, pointer, at(19), "no literal value"),
-        (&document, pointer, at(20), "holds no keyword argument"),
-        (&document, pointer, at(21), "passes no value="),
+        (&document, pointer, at(tail + 1), "no literal value"),
+        (
+            &document,
+            pointer,
+            at(tail + 2),
+            "holds no keyword argument",
+        ),
+        (&document, pointer, at(tail + 3), "passes no value="),
         (
             &document,
             pointer,
@@ -31510,8 +31594,8 @@ fn sdk_env_rejected_example_validator_asserts_formats_and_refuses_bad_input() {
         &bare,
         &document,
         "/components/schemas/listed/anyOf/0",
-        &at(22),
-        &at(23),
+        &at(tail + 4),
+        &at(tail + 5),
     )
     .success();
     // An OpenAPI 3.0 document is read under Draft 4, whose boolean
@@ -31529,8 +31613,8 @@ fn sdk_env_rejected_example_validator_asserts_formats_and_refuses_bad_input() {
         &bare,
         &draft_four,
         "/components/schemas/count",
-        &at(22),
-        &at(23),
+        &at(tail + 4),
+        &at(tail + 5),
     )
     .success()
     .stdout(predicate::str::contains("fern value=1: rejected"));
@@ -31546,8 +31630,8 @@ fn sdk_env_rejected_example_validator_asserts_formats_and_refuses_bad_input() {
         &bare,
         &unknown,
         "/components/schemas/count",
-        &at(22),
-        &at(23),
+        &at(tail + 4),
+        &at(tail + 5),
     )
     .code(2)
     .stderr(predicate::str::contains(
@@ -33865,5 +33949,24 @@ const BENCHLING_V2_ALPHA: Corpus = Corpus {
 fn benchling_api_v2_alpha_matches_fern_output() {
     assert_committed_corpus_matches(&BENCHLING_V2_ALPHA);
     overlay_goldens::assert_literals_match(&BENCHLING_V2_ALPHA);
+}
+
+/// `f5-appsvcs-templates`: corpus row 7001, F5's FAST templates API, whose
+/// request variants declare `gitSubDir` as a `nullable` sole plain-scalar
+/// `oneOf` member: the registered witness of `property-sole-oneof-scalar-member`.
+const F5_APPSVCS_TEMPLATES: Corpus = Corpus {
+    api: "f5-appsvcs-templates",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn f5_appsvcs_templates_matches_fern_output() {
+    assert_committed_corpus_matches(&F5_APPSVCS_TEMPLATES);
 }
 // llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]

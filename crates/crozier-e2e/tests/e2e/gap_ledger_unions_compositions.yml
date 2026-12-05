@@ -1,0 +1,289 @@
+openapi: 3.0.3
+info: {title: T, version: "1"}
+paths:
+  /events:
+    get:
+      operationId: get_events
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  anyOf:
+                    - {$ref: '#/components/schemas/Cat'}
+                    - {$ref: '#/components/schemas/Dog'}
+                anyOf:
+                  - {type: array, items: {$ref: '#/components/schemas/Cat'}}
+                  - {type: array, items: {$ref: '#/components/schemas/Dog'}}
+  /account:
+    get:
+      operationId: get_account
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/Envelope'}
+                  - {description: The account envelope.}
+  /beneficiaries:
+    get:
+      operationId: list_beneficiaries
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  allOf:
+                    - {$ref: '#/components/schemas/Beneficiary'}
+                    - oneOf:
+                        - type: object
+                          properties:
+                            iban: {type: string}
+                        - type: object
+                          properties:
+                            sort_code: {type: string}
+  /tasks:
+    post:
+      operationId: create_task
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OneOfTask'}
+      responses:
+        '204': {description: ok}
+  /flows:
+    post:
+      operationId: create_flow
+      tags: [flows]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateFlow'}
+      responses:
+        '204': {description: ok}
+  /sends:
+    post:
+      operationId: send
+      tags: [sends]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SendRequest'}
+      responses:
+        '204': {description: ok}
+components:
+  schemas:
+    Cat:
+      type: object
+      properties:
+        meow: {type: string}
+    Dog:
+      type: object
+      properties:
+        bark: {type: string}
+    Envelope:
+      type: object
+      properties:
+        data: {type: string}
+    Beneficiary:
+      type: object
+      properties:
+        name: {type: string}
+    Task:
+      type: object
+      required: [action]
+      properties:
+        action: {type: string}
+      discriminator:
+        propertyName: action
+    TaskPing:
+      allOf:
+        - {$ref: '#/components/schemas/Task'}
+        - type: object
+          properties:
+            address: {type: string}
+    OneOfTask:
+      oneOf:
+        - {$ref: '#/components/schemas/TaskPing'}
+    FlowBase:
+      type: object
+      properties:
+        name: {type: string}
+        closing_reasons:
+          type: array
+          items: {type: string}
+    SendBase:
+      type: object
+      properties:
+        appname: {type: string}
+    SendRequest:
+      allOf:
+        - {$ref: '#/components/schemas/SendBase'}
+        - type: object
+          properties:
+            messages:
+              type: array
+              items:
+                type: object
+                properties:
+                  msg: {type: string}
+    CreateFlow:
+      allOf:
+        - {$ref: '#/components/schemas/FlowBase'}
+        - type: object
+          properties:
+            closing_reasons:
+              type: array
+              items:
+                type: object
+                properties:
+                  id: {type: string}
+    FrequencyCodes:
+      type: string
+      enum: [DAILY, WEEKLY]
+    ApplicationFrequency:
+      allOf:
+        - {description: How often it applies.}
+        - {$ref: '#/components/schemas/FrequencyCodes'}
+    Choice:
+      type: object
+      required: [type]
+      properties:
+        type: {const: choice}
+        text: {type: string}
+    Score:
+      type: object
+      required: [type]
+      properties:
+        type: {const: score}
+        max: {type: integer}
+    Survey:
+      type: object
+      properties:
+        questions:
+          type: array
+          items:
+            oneOf:
+              - {$ref: '#/components/schemas/Choice'}
+              - {$ref: '#/components/schemas/Score'}
+    InputMessage:
+      type: object
+      properties:
+        type: {type: string, enum: [message]}
+        text: {type: string}
+    OutputMessage:
+      type: object
+      properties:
+        type: {type: string, enum: [message]}
+        id: {type: string}
+    ToolCall:
+      type: object
+      properties:
+        type: {type: string, enum: [tool_call]}
+        name: {type: string}
+    Item:
+      oneOf:
+        - {$ref: '#/components/schemas/InputMessage'}
+        - {$ref: '#/components/schemas/OutputMessage'}
+        - {$ref: '#/components/schemas/ToolCall'}
+      discriminator:
+        propertyName: type
+    Upload:
+      type: object
+      properties:
+        files:
+          type: array
+          nullable: true
+          allOf:
+            - type: object
+              properties:
+                size: {type: integer}
+            - {$ref: '#/components/schemas/Cat'}
+    FeatureBase:
+      type: object
+      properties:
+        id: {type: string}
+        enabled: {type: boolean}
+    ScriptFeature:
+      allOf:
+        - {$ref: '#/components/schemas/FeatureBase'}
+        - type: object
+          properties:
+            script: {type: string}
+    PercentFeature:
+      allOf:
+        - {$ref: '#/components/schemas/FeatureBase'}
+        - type: object
+          properties:
+            percentage: {type: integer}
+    Feature:
+      oneOf:
+        - {$ref: '#/components/schemas/ScriptFeature'}
+        - {$ref: '#/components/schemas/PercentFeature'}
+    FeatureWithActivation:
+      allOf:
+        - {$ref: '#/components/schemas/Feature'}
+        - type: object
+          properties:
+            active: {type: boolean}
+    RedactionConfig:
+      type: object
+      properties:
+        hash:
+          type: object
+          properties:
+            hash_type: {type: string, enum: [sha256, md5]}
+        partial_masking:
+          type: object
+          properties:
+            masking_char: {type: string}
+      oneOf:
+        - {$ref: '#/components/schemas/Cat'}
+        - {$ref: '#/components/schemas/Dog'}
+    SqlLine:
+      type: object
+      required: [configType]
+      properties:
+        configType: {type: string, enum: [sql]}
+        query: {type: string}
+    BuilderLine:
+      type: object
+      required: [configType]
+      properties:
+        configType: {type: string, enum: [builder]}
+        select: {type: string}
+    LineChartConfig:
+      oneOf:
+        - {$ref: '#/components/schemas/SqlLine'}
+        - {$ref: '#/components/schemas/BuilderLine'}
+      discriminator:
+        propertyName: configType
+        mapping:
+          sql: '#/components/schemas/SqlLine'
+          builder: '#/components/schemas/BuilderLine'
+    NumberConfig:
+      type: object
+      properties:
+        displayType: {type: string}
+        digits: {type: integer}
+    TileConfig:
+      description: How a tile renders.
+      oneOf:
+        - {$ref: '#/components/schemas/LineChartConfig'}
+        - {$ref: '#/components/schemas/NumberConfig'}
+      discriminator:
+        propertyName: displayType
+        mapping:
+          line: '#/components/schemas/LineChartConfig'
+          number: '#/components/schemas/NumberConfig'

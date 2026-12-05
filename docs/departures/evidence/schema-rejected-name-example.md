@@ -55,3 +55,41 @@ and crozier's is the value the repair chooses for that schema.
 `src/departures.rs` holds that a replacement the schema rejects, a change to a
 value the schema accepts, the same change outside a documented example, and a
 comparison without the source document all still fail.
+
+## A path parameter renamed beside a body property
+
+Some path parameters share a name with a property of the same operation's body.
+The method takes such a parameter as `<name>_path_param`, and the rule reads
+that keyword as the parameter. Two examples follow.
+
+- **Witness.** The capability-evaluations API's `POST
+  /v1/capability-evaluations/{evaluation_id}/executions` has a path
+  `evaluation_id` (`format: uuid`) beside a body `evaluation_id`.
+- **The certified pair (Fern CLI 5.216.0 / fern-python-sdk 5.42.0).** Its
+  `reference.md` and `capability_evaluations/client.py` docstrings pass
+  `evaluation_id_path_param="evaluation_id"`, which is not a UUID.
+- **crozier.** It passes the format's sample
+  `d5e9c84f-c2b2-4bf4-b4b0-7ffd7a9ffc32`, a valid UUID.
+
+The case is
+`a_renamed_path_parameter_s_rejected_name_is_repaired_under_its_new_keyword` in
+`src/departures.rs`.
+
+## A repaired argument crozier writes elsewhere in the constructor
+
+In the cached witness `68028386d898…` (gap
+`example-value:68028386d898/pattern-rejected-amount-placeholder-in-reordered-call`),
+`PositiveAmount` (`type: string`, `pattern: ^\d+(\.\d+)?`) types the
+`amount` of `PublicBlockchainTransactionDestination`,
+`IbanTransferDestination` and `PeerAccountTransferDestination`. In
+`reference.md` the pair writes `amount="amount"` first in each constructor.
+crozier writes its repair, `amount="0"`, last in the constructor, in a keyword
+order that ruling g4 keeps as a residual of its own. The line rule never sees
+the two lines paired. `rejected_examples::moved_line_region` judges the same
+repair across the move, in two steps. First it puts Fern's line back in Fern's
+place, after the line paired with Fern's line above it. Then it drops
+crozier's repaired copy, which now stands in the same constructor beside an
+exact copy of Fern's line. Each step requires that both lines pass the same
+keyword at the same indent, within the constructor opened by a paired line,
+and that `holds` accepts the pair. A moved value the schema also rejects is
+refused.

@@ -69,3 +69,19 @@ keeps the component's declared instant, by the same principle of ruling 3
 `fernapi/fern-python-sdk` 5.41.3, the pair certified when it was taken; where it
 says "the certified pair" it means that pair. It has not been re-measured at
 the current certified pair, Fern CLI 5.216.0 / fern-python-sdk 5.42.0.
+
+## A request media example's unquoted date
+
+The rule also reads a request media type's own `example`, where the schema-level
+example declares nothing. Messente's `createStatisticsReport` (`POST
+/statistics/reports`, in both its C# and Java descriptions) posts `$ref:
+StatisticsReportSettings`. Its `application/json` example writes `start_date:
+2017-01-01` and `end_date: 2019-06-20` unquoted, for two `format: date`
+properties. The certified pair (Fern CLI 5.216.0 / fern-python-sdk 5.42.0)
+writes its date placeholder `datetime.date.fromisoformat("2023-01-15")` for
+both, while taking `message_types` from the same example. crozier writes the
+declared dates in `reference.md` and the `statistics/client.py` docstrings.
+Both dates are ISO full-dates and so valid for `format: date`. A quoted value,
+a property that is not `format: date`, or any other date is still a
+difference. `a_request_media_example_s_unquoted_date_is_kept_for_its_date_property`
+in `src/departures/declared_values.rs` holds the case.

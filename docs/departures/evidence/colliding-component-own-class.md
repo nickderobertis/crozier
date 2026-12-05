@@ -88,3 +88,32 @@ both enum modes with the departure applied, generates the two sibling
 measurements (both colliding components as responses, and the one-component
 control), and its SDK-environment journey sends each request and parses each
 response through the generated client.
+
+## A union variant its sibling enum property names
+
+The certified pair (Fern CLI 5.216.0 / fern-python-sdk 5.42.0) merges a second
+kind of collision the same way. CrowdStrike's AI Guard document (gap ledger
+witnesses `3595273f2043…` and `f18aa5103925…`) declares `rule-redaction-config`
+as an object with a six-value `redaction_type` enum beside a `oneOf` of five
+inline members, the last fixing `redaction_type: {const: fpe}`. That variant
+and the property's enum both spell `RuleRedactionConfigRedactionType`, and the
+pair's `types/rule_redaction_config_redaction_type.py` holds the enum
+(`class RuleRedactionConfigRedactionType(enum.StrEnum)`, in literals mode
+`typing.Union[typing.Literal["mask", …, "fpe"], typing.Any]`). Its
+`RuleRedactionConfig` union names that module as its fifth member, so a body
+with `redaction_type: fpe` and `fpe_alphabet` parses as a bare string member
+it is not, and the `fpe` variant's model exists nowhere: the union's declared
+member is lost, a defect under the defect rule. crozier writes the variant's
+model in the module, every other line of both trees equal.
+
+The rule's region arm (`colliding_variant_own_class`) accepts that module whole
+when the source document declares such a component (a union with a sibling
+property of two or more enum values whose `{Component}{Property}` class the
+module is named for), Fern's file declares the enum (or the literals alias) and
+crozier's the model. The unit test
+`colliding_variant_own_class_holds_only_where_a_sibling_enum_spells_the_variant`
+holds both modes and rejects another module, a one-value property and an
+unchanged enum; `a_variant_named_as_its_sibling_enum_property_is_the_colliding_class_departure`
+in `crates/crozier-e2e/tests/e2e/gap_ledger_unions.rs` drives the real
+`crozier compare` over a reference holding the enum, matched, and over one
+differing in the union module, mismatched.

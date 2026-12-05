@@ -27,7 +27,7 @@ Four rules make the number honest; none of them a `grep` obeys.
   `default`, `enum`, `const`) are never descended into for the same reason.
 * **A missing source is a hard failure, not a silent skip.** A missing committed
   document would otherwise report as declaring nothing,
-  and 395 of the 426 registered sources live in `corpus-sources/` (a split
+  and 396 of the 427 registered sources live in `corpus-sources/` (a split
   `tools/surface-census/tests/surface_census_test.py` holds to the registry, so it cannot drift). Pass
   `--allow-missing` to downgrade that to a warning, or `--original-fixtures-only` to
   census only the original fixture directories on purpose.
@@ -2085,6 +2085,10 @@ CONJUNCTIONS = {
     "schema.oneOf>!schema.properties:non-empty&schema.type:primary=object&schema.additionalProperties>!schema.$ref&!schema.oneOf&schema.anyOf:several-non-null-members": "one per Schema Object one of whose `oneOf` members is an `object` declaring no properties whose `additionalProperties` schema is no `$ref`, declares no `oneOf` and holds an `anyOf` of two or more non-`null` members",
     "schema.anyOf>!schema.properties:non-empty&schema.type:primary=object&schema.additionalProperties>!schema.$ref&schema.oneOf:several-non-null-members": "one per Schema Object one of whose `anyOf` members is an `object` declaring no properties whose `additionalProperties` schema is no `$ref` and holds a `oneOf` of two or more non-`null` members",
     "schema.anyOf>!schema.properties:non-empty&schema.type:primary=object&schema.additionalProperties>!schema.$ref&!schema.oneOf&schema.anyOf:several-non-null-members": "one per Schema Object one of whose `anyOf` members is an `object` declaring no properties whose `additionalProperties` schema is no `$ref`, declares no `oneOf` and holds an `anyOf` of two or more non-`null` members",
+    "schema.oneOf>schema.type:primary=array&schema.items>!schema.$ref&schema.type:primary=array": "one per Schema Object one of whose `oneOf` members declares `array` as its primary type over inline `items` that declare `array` as their primary type too",
+    "schema.anyOf>schema.type:primary=array&schema.items>!schema.$ref&schema.type:primary=array": "one per Schema Object one of whose `anyOf` members declares `array` as its primary type over inline `items` that declare `array` as their primary type too",
+    "schema.properties>schema.oneOf:sole-member&schema.oneOf>!schema.$ref&!schema.allOf&!schema.anyOf&!schema.const&!schema.enum&!schema.oneOf&schema.type:primary-scalar": "one per Schema Object one of whose properties declares a one-member `oneOf` whose member is a plain scalar: a scalar primary `type` with no `$ref`, `enum`, `const` or composition",
+    "schema.properties>schema.anyOf:sole-member&schema.anyOf>!schema.$ref&!schema.allOf&!schema.anyOf&!schema.const&!schema.enum&!schema.oneOf&schema.type:primary-scalar": "one per Schema Object one of whose properties declares a one-member `anyOf` whose member is a plain scalar: a scalar primary `type` with no `$ref`, `enum`, `const` or composition",
 }
 
 
@@ -2270,6 +2274,16 @@ CASES: dict[str, tuple[Case, ...]] = {
             "3h",
             block="hoist_union_variant/anyOf",
             selector="schema.anyOf>schema.type:primary=array&schema.items>!schema.$ref&schema.const:string-valued",
+        ),
+        Case(
+            "3i",
+            block="hoist_union_variant/oneOf",
+            selector="schema.oneOf>schema.type:primary=array&schema.items>!schema.$ref&schema.type:primary=array",
+        ),
+        Case(
+            "3j",
+            block="hoist_union_variant/anyOf",
+            selector="schema.anyOf>schema.type:primary=array&schema.items>!schema.$ref&schema.type:primary=array",
         ),
         Case(
             "4a",
@@ -2565,6 +2579,16 @@ CASES: dict[str, tuple[Case, ...]] = {
             block="prop_type_ref/anyOf",
             selector="schema.properties>schema.anyOf:sole-member&schema.anyOf>!schema.additionalProperties&!schema.properties:non-empty&schema.properties&schema.type:primary=object",
         ),
+        Case(
+            "12i",
+            block="prop_type_ref/oneOf",
+            selector="schema.properties>schema.oneOf:sole-member&schema.oneOf>!schema.$ref&!schema.allOf&!schema.anyOf&!schema.const&!schema.enum&!schema.oneOf&schema.type:primary-scalar",
+        ),
+        Case(
+            "12j",
+            block="prop_type_ref/anyOf",
+            selector="schema.properties>schema.anyOf:sole-member&schema.anyOf>!schema.$ref&!schema.allOf&!schema.anyOf&!schema.const&!schema.enum&!schema.oneOf&schema.type:primary-scalar",
+        ),
         Case("13a", block="prop_type_ref/oneOf", selector="schema.properties>schema.oneOf:discriminated-union"),
         Case("13b", block="prop_type_ref/anyOf", selector="schema.properties>schema.anyOf:discriminated-union"),
         Case("13c", hole="H-sibling-identity"),
@@ -2676,14 +2700,14 @@ PORT_PINS = (
         "CASES",
         "src/ir.rs::hoist_union_variant",
         "that the ordered hoist_union_variant case reading still covers the same gates, arms and fallthroughs",
-        "c6ebbe5d6d16b547",
+        "dd01617c0e46803f",
     ),
     PortPin(
         "CASES.prop_type_ref",
         "CASES",
         "src/ir.rs::prop_type_ref",
         "that the ordered prop_type_ref case reading still covers the same gates, arms and fallthroughs",
-        "b22264803a67c3f9",
+        "460714f2ba8d2696",
     ),
     PortPin(
         "CASES.ref_to_class",
@@ -2739,7 +2763,7 @@ PORT_PINS = (
         "_id_method_name",
         "src/ir.rs::endpoint_method_name",
         "that operation IDs still follow the same extension, tag and route precedence",
-        "e4020b03e196e627",
+        "34ba332d5853edb8",
     ),
     PortPin(
         "tag_spelling_id",
@@ -2900,7 +2924,7 @@ PORT_PINS = (
         "_candidate_tag_values",
         "src/ir.rs::inferred_discriminant_property",
         "that tag inference still applies the same required-property exceptions for referenced and inline members",
-        "bbec7947b65d731f",
+        "480fee0efb12c2c7",
     ),
     PortPin(
         "untyped_enum_tag",
@@ -2921,14 +2945,14 @@ PORT_PINS = (
         "_inferred_union_discriminant_property",
         "src/ir.rs::inferred_union_discriminant_property",
         "that fallback type tags still require the same inline and required-property conditions",
-        "4ba2d77ee4b247bb",
+        "2eb8da9c0630fe81",
     ),
     PortPin(
         "same_primitive_union_last",
         "Census.same_primitive_unions",
         "src/ir.rs::same_primitive_union_last",
         "that only multi-member unions converting to one primitive still qualify",
-        "2dd5ebc5cc7a1653",
+        "da21a5c9cf866133",
     ),
     PortPin(
         "base_type_ref",
@@ -3054,7 +3078,7 @@ PORT_PINS = (
         "Census.parameter_shape_predicates",
         "src/ir.rs::hoist_param_enum",
         "that parameter item unions still satisfy the same hoisting conditions",
-        "f4713f3e306e34ec",
+        "c056657d46c65964",
     ),
     PortPin(
         "global_headers",
@@ -3124,7 +3148,7 @@ PORT_PINS = (
         "inheritance_union",
         "src/ir.rs::inheritance_discriminated_union",
         "that a discriminator base with a non-empty mapping, its targets resolving or naming no component, is still the inheritance union",
-        "0dbc615109225ff2",
+        "51b006b090cf770a",
     ),
 )
 
@@ -5289,7 +5313,7 @@ def _id_method_name(operation: dict[Any, Any], method: str, url: str) -> tuple[s
     if text.endswith("_") and tag is not None and _matches_tag_spelling(text[:-1], tag):
         text = text[:-1]
     ends_on_template = text.endswith("}") and "{{" not in text
-    if not ends_on_template and any(char in text for char in "{}/:"):
+    if not ends_on_template and any(char in text for char in "{}/:[]"):
         text = "".join(char if char.isalnum() or char in "_." else " " for char in text).strip()
     if "_" in text:
         head, digits = text.rsplit("_", 1)
@@ -6238,12 +6262,10 @@ def _candidate_tag_values(
             ):
                 supported = True
             elif candidate == "type":
-                # A string example tags it required or not (#912); a bare
-                # `const` the member leaves unrequired is no tag.
-                supported = isinstance(schema_example(field), str) or (
-                    written(field, "const")
-                    and isinstance(field["const"], str)
-                    and (candidate in required_names(variant) or not untyped_const_tag(field))
+                # A string example tags it required or not (#912) where no
+                # `const` is written; a bare `const` is no tag, required or not.
+                supported = (not written(field, "const") and isinstance(schema_example(field), str)) or (
+                    written(field, "const") and isinstance(field["const"], str) and not untyped_const_tag(field)
                 )
             elif candidate in ("role", "status"):
                 supported = candidate in required_names(variant)
@@ -6282,7 +6304,6 @@ def _inferred_union_discriminant_property(node: dict[Any, Any], schemas: dict[An
     members = union_members(node)
     if members is None:
         return None
-    inline_only = all(not (isinstance(member, dict) and isinstance(member.get("$ref"), str)) for member in members)
     values: list[str] = []
     for member in members:
         variant = _resolved_member(member, schemas)
@@ -6290,7 +6311,7 @@ def _inferred_union_discriminant_property(node: dict[Any, Any], schemas: dict[An
             return None
         properties = variant.get("properties")
         field = properties.get("type") if isinstance(properties, dict) else None
-        if untyped_enum_tag(field) or (inline_only and untyped_const_tag(field)):
+        if untyped_enum_tag(field) or untyped_const_tag(field):
             return None
         value = discriminant_value(field)
         if value is None:
@@ -6362,7 +6383,7 @@ def inheritance_union(node: dict[Any, Any], schemas: dict[Any, Any]) -> bool:
 
     OpenAPI's other polymorphism spelling: a base object whose `discriminator`
     names its subtypes through a `mapping`, with no `oneOf` or `anyOf` of its own.
-    Its three conditions are a `discriminator`, a non-empty `propertyName`, and a
+    Its conditions are no `$ref` beside it, a `discriminator`, a non-empty `propertyName`, and a
     non-empty `mapping` every entry of which resolves or is a
     `#/components/schemas/<name>` pointer naming no component (`names_no_component`):
     the certified pair still reads a dangling target as a variant, wrapping an
@@ -6379,6 +6400,10 @@ def inheritance_union(node: dict[Any, Any], schemas: dict[Any, Any]) -> bool:
     would coin, which is a document contradicting itself; the case analysis
     records the divergence beside the case.
     """
+    # A `discriminator` written beside a `$ref` is no base of its own: the
+    # reference is the schema (Mistral's `JobIn.integrations` items).
+    if written(node, "$ref"):
+        return False
     discriminator = _written_discriminator(node)
     if discriminator is None:
         return False
@@ -8423,11 +8448,40 @@ class Census:
         if not isinstance(node, dict):
             return []
 
-        def converted(member: Any) -> str | None:
+        def unknown(member: Any) -> bool:
+            """`is_unknown` of `src/ir.rs`: a schema declaring nothing a type reads."""
+            return (
+                isinstance(member, dict)
+                and primary_type(member.get("type")) is None
+                and not any(
+                    written(member, field)
+                    for field in ("$ref", "oneOf", "anyOf", "allOf", "enum", "const", "additionalProperties", "items")
+                )
+                and not member.get("properties")
+            )
+
+        def converted(member: Any, nullable: Any) -> str | None:
+            if not isinstance(member, dict):
+                return None
+            # An alternative declaring no type is unknown, and so is one
+            # declaring only untyped `items` (goyeti's `Query_value`).
+            if not written(member, "type") and (
+                unknown(member)
+                or (
+                    unknown(member.get("items"))
+                    and not any(
+                        written(member, field)
+                        for field in ("$ref", "oneOf", "anyOf", "allOf", "enum", "const", "additionalProperties")
+                    )
+                    and not member.get("properties")
+                )
+            ):
+                return "any"
+            # Alternatives nullable alike are still one primitive (corax's
+            # `Capability_Id`); one nullable beside one that is not is not.
             if (
-                not isinstance(member, dict)
-                or any(field in member for field in ("$ref", "enum", "const", "oneOf", "anyOf", "allOf"))
-                or member.get("nullable") is True
+                any(field in member for field in ("$ref", "enum", "const", "oneOf", "anyOf", "allOf"))
+                or member.get("nullable") != nullable
             ):
                 return None
             override = member.get("x-crozier-type")
@@ -8466,7 +8520,8 @@ class Census:
             members = schema.get("oneOf") if "oneOf" in schema else schema.get("anyOf")
             if not isinstance(members, list) or len(members) < 2:
                 return False
-            kinds = [converted(member) for member in members]
+            first = members[0].get("nullable") if isinstance(members[0], dict) else None
+            kinds = [converted(member, first) for member in members]
             return None not in kinds and len(set(kinds)) == 1
 
         return [

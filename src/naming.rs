@@ -226,7 +226,9 @@ pub fn module_name(class_name: &str) -> String {
     let name = to_snake_case(class_name);
     if name.starts_with(|c: char| c.is_ascii_digit()) {
         format!("_{name}")
-    } else if is_reserved(&name) {
+    } else if is_reserved(&name) || name == "self" {
+        // HCP Terraform's `self` component is the certified pair's `Self`
+        // class in `types/self_.py`.
         format!("{name}_")
     } else {
         name

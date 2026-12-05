@@ -1701,13 +1701,41 @@ fn reference_steps(
         .get("properties")
         .and_then(serde_json::Value::as_object)
         .is_some_and(|properties| !properties.is_empty());
+    // A discriminator mapping is the union the certified pair builds: its
+    // variants are the mapping's targets, and a `oneOf`/`anyOf` member it does
+    // not name is dropped (datamodel-code-generator's
+    // `openapi_discriminated_oneof_allof_cycle`: `X` maps `a`/`b` to `ASchema`/
+    // `BSchema`, so its members `A`/`B`, each `allOf: [X, …]`, never expand).
+    let mapped: Option<Vec<&str>> = schema
+        .get("discriminator")
+        .and_then(|discriminator| discriminator.get("mapping"))
+        .and_then(serde_json::Value::as_object)
+        .filter(|mapping| !mapping.is_empty())
+        .map(|mapping| {
+            mapping
+                .values()
+                .filter_map(serde_json::Value::as_str)
+                .collect()
+        });
     for key in ["allOf", "oneOf", "anyOf"] {
         if let Some(children) = schema.get(key).and_then(serde_json::Value::as_array) {
             let extends = key == "allOf" && (children.len() > 1 || own_fields);
             for child in children {
-                reference_steps(child, root, extends, steps);
+                let unmapped = key != "allOf"
+                    && mapped.as_ref().is_some_and(|targets| {
+                        child
+                            .get("$ref")
+                            .and_then(serde_json::Value::as_str)
+                            .is_some_and(|reference| !targets.contains(&reference))
+                    });
+                if !unmapped {
+                    reference_steps(child, root, extends, steps);
+                }
             }
         }
+    }
+    for target in mapped.into_iter().flatten() {
+        reference_steps(&serde_json::json!({ "$ref": target }), root, false, steps);
     }
 }
 
@@ -2125,11 +2153,14 @@ fn check_reference_objects(
                             &format!("{element}: {reference}"),
                         );
                     }
+                    let target = yaml_pointer(root, pointer);
                     expected.is_some_and(|kind| {
                         let in_collection = reference.starts_with(&format!("#/components/{kind}/"))
-                            || (kind == "headers" && path_header_pointer(reference));
+                            || (kind == "headers"
+                                && (path_header_pointer(reference)
+                                    || header_parameter_pointer(reference, target)));
                         !in_collection
-                    }) || yaml_pointer(root, pointer).is_none()
+                    }) || target.is_none()
                 } else if let Some((file, _)) = reference.split_once('#') {
                     !file.contains("://")
                         && !path
@@ -2199,6 +2230,20 @@ fn check_reference_objects(
 /// response's or a parameter's `$ref` into `#/paths/…` it fails to resolve and
 /// writes its empty SDK, so those stay `unresolved-reference`
 /// (`docs/fern-measurements/handed-off/empty-sdk-documents/crozier-refuses-path-pointer-ref/`).
+/// Whether a response header's `$ref` names a declared header Parameter
+/// Object (`#/components/parameters/<name>` with `in: header`): tapir's
+/// redirect responses reference their `Location`-style headers that way. The
+/// certified pair resolves it and generates the whole SDK, and a response
+/// header writes nothing crozier generates, so the cross-kind reference is no
+/// ground to refuse the document.
+fn header_parameter_pointer(reference: &str, target: Option<&serde_json::Value>) -> bool {
+    reference.starts_with("#/components/parameters/")
+        && target
+            .and_then(|parameter| parameter.get("in"))
+            .and_then(serde_json::Value::as_str)
+            == Some("header")
+}
+
 fn path_header_pointer(reference: &str) -> bool {
     let Some(pointer) = reference.strip_prefix("#/paths/") else {
         return false;

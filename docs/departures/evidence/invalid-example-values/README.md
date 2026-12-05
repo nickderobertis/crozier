@@ -27,12 +27,30 @@ A value is rejected when it fails one of these:
 - a string's `pattern`, `minLength`, `maxLength`, `enum` or `const`;
 - a number's `minimum`, `maximum`, `exclusiveMinimum` (3.1's number or 3.0's
   `true`), `exclusiveMaximum` or `multipleOf`;
-- an array's `minItems` or `maxItems`;
-- `format` `date`, `date-time`, `time`, `uuid`, `email`, `uri`, `ipv4`, `ipv6`
-  or `hostname`, and the `int32` and `int64` ranges.
+- an array's `minItems` or `maxItems`, and `uniqueItems`, whose repeated
+  items are dropped, the list padded back to `minItems` with distinct items
+  where dropping them breaks it (constraint uniqueItems=true);
+- `format` `date`, `date-time`, `time`, `uuid`, `email`, `uri`, `url`
+  (an http, https or ftp URL), `byte` (base64), `duration` (ISO 8601),
+  `ipv4`, `ipv6` or `hostname`, and the `int32` and `int64` ranges;
+- a scalar's `oneOf` or `anyOf`, where every alternative is decidable here (no
+  nested composition but one of objects alone, which admits no scalar —
+  vocode's uuid voice beside a discriminated union of voice configs — no not
+  or if keyword, every reference resolving) and
+  one of them admits the value's JSON type: the value must satisfy exactly
+  one alternative's (`oneOf`) or at least one's (`anyOf`) type and keywords
+  above. Its constraint column holds the keyword, an equals sign and the
+  count of members, such as oneOf=2.
+- an object's schema, where no object satisfies it (the unsatisfiable
+  schemas below): an `allOf` some name of which, required and declared by
+  one part, a part closed to further properties and declaring others does
+  not declare (constraint allOf= and the count of such closed parts), or an
+  undiscriminated `oneOf` of objects each of whose members accepts only
+  objects another, open member also accepts (oneOf= and its count).
 
 Any other keyword or format neither rejects a value nor blocks a repair.
-`oneOf`, `anyOf` and `not` are among them. A `date` or `date-time` property
+`not` is among them, and so is a `oneOf` or `anyOf` read on a list, and any
+other reading of an object. A `date` or `date-time` property
 crozier types as `datetime.date` or `datetime.datetime` is a constructed
 object, not a string, and is not read.
 
@@ -57,7 +75,10 @@ sort by `golden`, `file`, `line` and `argument`:
 - `repaired`: crozier writes a value the schema accepts instead: the
   specification's own declared example for that schema, else its `default`,
   each only when the schema accepts it, else a value constructed
-  deterministically to satisfy every keyword above. A declared value the
+  deterministically to satisfy every keyword above (for a `oneOf` or `anyOf`,
+  the first value built from its alternatives in order — each one's declared
+  example or default, or a value its own keywords accept — that the whole
+  schema accepts). A declared value the
   schema rejects gives way first to Fern's own construction for its slot,
   where the schema accepts that. A list Fern writes empty takes the items the
   schema's own shape builds.
@@ -80,9 +101,21 @@ sort by `golden`, `file`, `line` and `argument`:
   lists only strings — is rejected by a keyword in scope or excluded by a
   `not` of nothing but an `enum` or `const`. The enum's own example selection
   (`pattern-narrowed-enum-example`) reads the whole schema the same way and
-  keeps Fern's member only there. Every golden comparison proves each such
-  row again from the parsed source document
-  (`Context::admits_nothing`), and fails where the proof does not hold.
+  keeps Fern's member only there. An object's proof is one of two
+  (`ValueConstraints::object_rejection`): a closed `allOf` part lacks a name
+  the value must hold, or every member of an undiscriminated `oneOf` of
+  objects is subsumed by another, open one — that member requires no name
+  the first does not, and every name both declare it declares alike (the
+  same scalar type, the same declaration otherwise, tag values it allows) —
+  so every object holding natural values matches two members or none. A
+  scalar property's own keywords are set aside in that reading: where only
+  a contrived value (one breaking a property's keyword in all members but
+  one) matches exactly one member, crozier keeps Fern's value rather than
+  write it. A body argument is recorded once per call, at its first body
+  argument (`request.audio_url`), and every argument of that body keeps
+  Fern's value. Every golden comparison proves each such row again from the
+  parsed source document (`Context::admits_nothing`), and fails where the
+  proof does not hold.
 
 Every row that is not `repaired` keeps Fern's bytes.
 
@@ -110,6 +143,75 @@ value Fern or crozier chose:
 - The `harbour-window` probes give `Charter.window` `TideWindow` (`slack`,
   `flood`, `ebb`, `neap`) beside `maxLength: 4`, `not: {enum: [ebb, neap]}`
   and `pattern: ^(?!slack$).*$`: every member fails one of them.
+
+The object rows, one proof each (members as `name {required} (declared)`;
+every member is open unless marked closed):
+
+- AssemblyAI's `TranscriptParams`
+  (`registered-literals-atacan-assemblyai-b306bf44`, and the `10ca68af`,
+  `215ec23d` and jentic `2011299d` copies; `allOf=2`) is closed with no
+  property of its own, over a closed part declaring only `audio_url` and
+  requiring it, and a closed `TranscriptOptionalParams` that declares
+  `speech_models` (required) and every option but not `audio_url`. A body
+  holding `audio_url` breaks the second part; one without it, the first.
+- Benchling's `EntryCreateAttachments` (`benchling-api-v2-alpha`, `allOf=2`)
+  takes a closed `EntryCreate` requiring `name` and `folderId` and a closed
+  `EntryAttachments` declaring only `attachmentText` and `attachments`; its
+  assembly fragments are the `allOf` of a closed `AssemblyFragmentShared`
+  and a bin part requiring `binId`, which the shared part does not declare.
+- Raybot's `CommandInputs` (`raybot`, `oneOf=11`, e2f76bafaae4's
+  command-inputs-required-missing) lists `StopInputs` and
+  `ScanLocationInputs`, both `{} ()`: every object matches both, so none
+  matches exactly one. Fern's `{"key": "value"}` stays.
+- Portfolio Optimizer's alpha and beta bodies (`portfoliooptimizer.io`,
+  `oneOf=2`, 01a45aac0be5's overlapping-oneof-risk-free) are
+  `{benchmarkReturns, portfolios} (benchmarkReturns, portfolios,
+  riskFreeRate: number)` and `{benchmarkReturns, portfolios}
+  (benchmarkReturns, portfolios, riskFreeReturns: array)`: each requires
+  what the other requires and declares the shared names alike, so the
+  natural body Fern writes, with `riskFreeRate=0.01`, matches both; only a
+  body breaking `riskFreeReturns`'s type in one would match one.
+- Palo Alto's IPSec `lifetime` (`paloalto-remote-networks`, `oneOf=4`,
+  2e2e9a87's empty-lifetime-oneof) is `{} (seconds)`, `{} (minutes)`,
+  `{} (hours)` and `{} (days)`, each an integer: Fern's `{}` and the natural
+  `{"seconds": 180}` match all four.
+- Notehub's alert route (`registered-literals-blues-notehub-js-9c5b2b63`,
+  `oneOf=3`, 9c5b2b63a991's empty-alert-route-oneof) is
+  `SlackWebHookNotification {} (message_type, text, url)`,
+  `SlackBearerNotification {} (channel, message_type, text, token)` and
+  `EmailNotification {} (email)`: no member requires a name, and those both
+  Slack members declare they declare alike, so any natural route matches
+  at least two.
+- OpenEPCIS's passport body (`openepcis-dpp-ready`, `oneOf=2`,
+  cf7b3e6ef5a6's overlapping-oneof-compressed-full) is
+  `DigitalProductPassportCompressed` (the `DppEnvelope` and an open object)
+  and `DigitalProductPassportFull` (the same envelope and an optional
+  `elements` array): both require the envelope's seven names, so the
+  compressed body Fern writes matches both.
+- Webflow's item publish body (`webflow-v2`, `oneOf=2`, a765cfec420d's
+  publish-item-oneof-ambiguous) is `{} (itemIds)` and `{} (items)`: Fern's
+  `ItemIDs(item_ids=[…])` matches both.
+- Otoroshi's `AuthModuleConfig` (`otoroshi`, `oneOf=5`) is five open
+  configs requiring nothing and declaring no tag, so Fern's
+  `OtoroshiAuthBasicAuthModuleConfig()` matches all five; MAIF's JWT
+  `source` (`maif.local-otoroshi`, `oneOf=3`) is `InQueryParam {type, name}`,
+  `InHeader {type, name, remove}` and `InCookie {type, name}`, each `type`
+  and `name` a string, so Fern's `InQueryParam(name=…, type=…)` matches
+  `InQueryParam` and `InCookie`.
+
+One row of the same ruling falls outside that reading, is recorded
+nowhere in the inventory, and keeps Fern's (the specification's own) value:
+
+- Webflow's static-content nodes (`webflow-v2`, a765cfec420d's
+  node-required-properties-missing; `pages.update_static_content`'s
+  `nodes`) are a `oneOf` of six objects, each declaring `nodeId` as a
+  string: `{nodeId, text}`, `{nodeId, propertyOverrides}`,
+  `{nodeId, choices}`, `{nodeId, placeholder}`, `{nodeId, value}`, and
+  `{nodeId} (nodeId, value, waitingText)`. The last requires only `nodeId`,
+  so every documented node matches its own member and that one too. The
+  only nodes matching exactly one member are the last member's holding no
+  other member's required name — a node with no content to update — so the
+  documented list stays rather than be stripped to one.
 
 ## Mechanisms
 
@@ -151,6 +253,11 @@ that reads the golden
 ([`crates/crozier-e2e/tests/e2e/example_values_inventory.rs`](../../../../crates/crozier-e2e/tests/e2e/example_values_inventory.rs)).
 A repaired row also fails it unless its mechanism's departure was applied at
 that line, which validates crozier's generated value against the source
-document.
+document; a path parameter's scalar `oneOf` or `anyOf` repaired to its
+declared example may stand under `anyof-path-param-schema-example` instead
+(Supabase's `branch_id_or_ref`). A value of an argument only crozier's call
+passes, because the body's schema demands it
+(`unsatisfied-body-example-arguments`), or of a field only crozier's model
+holds (`empty-object-query-example`), is no value Fern wrote and has no row.
 `the_inventory_holds_to_its_format_and_names_only_compared_goldens` holds the
 file to this format.

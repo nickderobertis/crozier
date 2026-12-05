@@ -1,0 +1,51 @@
+openapi: 3.0.3
+info:
+  title: Quorum Vault
+  version: 1.0.0
+servers:
+  - url: https://vault.example.com
+paths:
+  /ballots/approve:
+    post:
+      operationId: approveBallot
+      tags: [ballots]
+      summary: Approve a pending ballot of a shared vault, named by id or by alias.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApproveRequest'
+      responses:
+        '200':
+          description: Approved.
+          content:
+            application/json:
+              schema:
+                type: boolean
+components:
+  schemas:
+    VaultSelector:
+      type: object
+      additionalProperties: false
+      oneOf:
+        - required: [vault_id]
+        - required: [vault_alias]
+      properties:
+        vault_id:
+          type: string
+          description: The vault's concrete id.
+        vault_alias:
+          type: string
+          description: The vault's stable alias.
+    ApproveRequest:
+      allOf:
+        - $ref: '#/components/schemas/VaultSelector'
+        - type: object
+          additionalProperties: false
+          required: [signer_id]
+          properties:
+            signer_id:
+              type: string
+            ballot_id:
+              type: string

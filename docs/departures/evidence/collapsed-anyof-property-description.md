@@ -82,3 +82,49 @@ property. `examples_docs_measurements_match_fern` and
 `crates/crozier-e2e/tests/e2e/examples_docs.rs` hold the case, and
 `langchain_agent_server_matches_fern_output` holds the registered golden; the line ledger
 is recorded from `src/parity.rs`, never hand-edited.
+
+## A sole reference member's description
+
+The ledger row `output:7d4bb105b61b/single-ref-anyof-sibling-description`
+widened the entry. wso2's OpenAI document (witness `7d4bb105b61b…`,
+`wso2/api-platform/llm-provider-specs/openai/openapi.yaml`) declares
+`FileSearchTool.filters` as `anyOf: [{$ref: Filters, description: A filter to
+apply.}]` and `WebSearchPreviewTool.user_location` the same way over
+`ApproximateLocation` ("The user's location"). the certified pair (Fern CLI 5.216.0, `fernapi/fern-python-sdk` 5.42.0) types the field the
+referenced class and drops the description beside the `$ref`; crozier keeps it:
+
+```text
+-     filters: typing.Optional[Filters] = None
++     filters: typing.Optional[Filters] = pydantic.Field(default=None)
++     """
++     A filter to apply.
++     """
+```
+
+Measured with `crozier compare` against the pair's cached `python-enums` tree,
+those lines are reported as `collapsed-anyof-property-description`
+(`src/fern/types/file_search_tool.py:37`–`:40`,
+`web_search_preview_tool.py:22`–`:26`); the comparison's remaining differences
+are other ledger rows: `Totals: 0 matched, 1 mismatched, 0 could not check`.
+The rule also reads a property describing nothing itself whose `anyOf`/`oneOf`
+is one `$ref` member carrying a `description`, and accepts Fern's `<name>:
+<type> = None` against crozier's `<name>: <type> =
+pydantic.Field(default=None)` with the docstring block after it. Its unit test
+is `collapsed_anyof_property_description_admits_a_sole_reference_members_description`;
+the end-to-end journey is
+`gap_ledger_departures_c2::a_sole_reference_members_description_is_kept_as_a_catalogued_departure`
+in `crates/crozier-e2e/tests/e2e/gap_ledger_departures_c2.rs`.
+## A variant's described discriminant
+
+The certified pair (Fern CLI 5.216.0 / fern-python-sdk 5.42.0) leaves a second
+declared description off the same way. The ctrlX OS network manager document
+(gap ledger witnesses `898b849bffad…` and `92449b4027e9…`) declares `TaskPing`
+as `allOf: [$ref Task, $ref TaskPing_allOf]`, `Task` discriminating on
+`action` and `TaskPing_allOf.action` a one-value `enum: [ping]` described `The
+ping task`. The pair's `types/task_ping.py:17` reads a bare `action: str`;
+crozier types it `str` too and documents the description beneath it, as for
+the collapsed `anyOf`. The rule admits it when the parsed source declares such a
+variant: an `allOf` holding a `$ref` to a base whose `discriminator.propertyName`
+names the property beside a member redeclaring it as a described one-value
+`enum` (`collapsed_anyof_property_description_admits_a_variant_discriminant_description`
+in `src/departures.rs`).

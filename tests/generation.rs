@@ -131,7 +131,6 @@ fn narrowed_enum_defaults_respect_the_pattern_without_changing_the_type() {
         ("enclosing", "maxLength: 9", "RECORDING"),
         ("enclosing", "maxLength: 8", "PREPARATION"),
         ("enclosing", "pattern: ^prep", "PREPARATION"),
-        ("enclosing", "type: array", "PREPARATION"),
         (
             "enclosing",
             "$ref: '#/components/schemas/Phase'",
@@ -148,6 +147,15 @@ fn narrowed_enum_defaults_respect_the_pattern_without_changing_the_type() {
             "{site} {constraint}: expected {expected}"
         );
     }
+    // A `type: array` beside the `allOf` is the array, as the certified pair
+    // types it, so no enum member is chosen at all: the call passes a list.
+    let array = render(&constrained("enclosing", "type: array"));
+    assert!(
+        array["src/acme/client.py"].contains("phase: typing.Sequence[typing.Any],")
+            && array["README.md"].contains("phase=[],"),
+        "{}",
+        array["README.md"]
+    );
     // A composition on the enum is discarded at load; its constraints still
     // bind the value. A discarded `allOf` is read member by member (#541): one
     // `recording` satisfies keeps the correction, one it fails leaves no valid
@@ -12912,9 +12920,10 @@ components:
 /// only `required` fragments is read for its own `properties` — an inlined
 /// request of optional fields (`company_search`'s `query` and `sql`), not the
 /// `Union[typing.Any]` alias fern-python-sdk 5.20.0 emitted; and the README's
-/// example of it passes no arguments.
+/// example of it passes the one field a `oneOf` fragment requires, where the
+/// golden passes none.
 #[test]
-fn peopledatalabs_tabs_optional_request_fields_and_an_argument_free_readme_call() {
+fn peopledatalabs_tabs_optional_request_fields_and_a_readme_call_passing_one_fragment() {
     let files = render(
         "openapi: 3.0.3\ninfo: { title: api.peopledatalabs.com, version: '5.0' }\npaths:\n  /v5/company/search:\n    post:\n      tags: [Company Endpoints]\n      operationId: company_search\n      requestBody:\n        required: true\n        content:\n          application/json:\n            schema:\n              type: object\n              properties:\n                query: { type: string }\n                sql: { type: string }\n              oneOf: [{ required: [query] }, { required: [sql] }]\n      responses:\n        '200':\n          description: ok\n          content: { application/json: { schema: { $ref: '#/components/schemas/CompanyLocation' } } }\ncomponents:\n  schemas:\n    CompanyLocation:\n      type: object\n      properties:\n        country: { type: string, description: \"The company's current HQ country\\tunited states\" }\n",
     );
@@ -12939,11 +12948,12 @@ fn peopledatalabs_tabs_optional_request_fields_and_an_argument_free_readme_call(
         )),
         "{client}"
     );
-    // With every field optional, the README's example passes nothing, as the
-    // golden's `client.person_endpoints.person_search()` does.
+    // Every field is optional, but `{}` satisfies neither `oneOf` fragment, so
+    // where the golden's README passes nothing crozier passes the first
+    // fragment's field (`unsatisfied-body-example-arguments`).
     let readme = &files["README.md"];
     assert!(
-        readme.contains("client.company_endpoints.company_search()\n")
+        readme.contains("client.company_endpoints.company_search(\n    query=\"query\",\n)\n")
             && !readme.contains("request={"),
         "{readme}"
     );
@@ -15198,9 +15208,12 @@ fn worked_example_goldens_match_in_process() {
 /// A request example's `null`, as Fern's example writers read it (measured on
 /// Fern CLI 5.67.1 with `fernapi/fern-python-sdk` 5.20.0; not re-measured at
 /// the certified pair): a required nullable member's `null` is `None` in
-/// `reference.md` and the README, at the top level and nested, and absent from
-/// the docstring; a required member that is not nullable takes its synthesized
-/// value, as if the example had not named it, at either depth.
+/// `reference.md` and the README, at the top level and nested; Fern leaves it
+/// out of the docstring, whose call then lacks a property the schema
+/// requires, and crozier passes it as `None` there too
+/// (`docstring-required-nullable-none`); a required member that is not
+/// nullable takes its synthesized value, as if the example had not named it,
+/// at either depth.
 #[test]
 fn request_example_nulls_follow_fern_per_writer() {
     let files = render(
@@ -15255,7 +15268,7 @@ components:
         "{docstring}"
     );
     assert!(
-        !docstring.contains("caught=") && !docstring.contains("note="),
+        docstring.contains("caught=None,") && docstring.contains("note=None,"),
         "{docstring}"
     );
     assert!(!client.contains("=null") && !reference.contains("=null"));

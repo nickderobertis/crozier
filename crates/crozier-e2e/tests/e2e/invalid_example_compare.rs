@@ -187,3 +187,284 @@ fn compare_matches_fern_s_invalid_examples_through_their_departures_and_nothing_
         );
     }
 }
+
+/// A free-form object property declaring an OpenAPI 3.1 `examples` array, as
+/// fieldflow's n8n credential `data` does.
+const FREE_FORM_SPEC: &str = "\
+openapi: 3.1.0
+info: {title: Vault, version: \"1\"}
+paths:
+  /credentials:
+    post:
+      operationId: create_credential
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Credential'}
+      responses:
+        '204': {description: Created}
+components:
+  schemas:
+    Credential:
+      type: object
+      required: [name, data]
+      properties:
+        name: {type: string}
+        data:
+          type: object
+          examples:
+            - {token: tok-123, scopes: [read]}
+";
+
+/// `free-form.sh MODE`: crozier's own tree, with the declared `data` example
+/// put back to the pair's `{"key": "value"}` placeholder (`placeholder`) or
+/// to an object the document never declares (`undeclared`).
+const FREE_FORM_REFERENCE: &str = r#"#!/bin/sh
+set -eu
+"$CROZIER_UNDER_TEST" generate python --spec openapi.yml --output "$CROZIER_REFERENCE_OUTPUT" \
+  --package-name fern --project-name vault --no-config >/dev/null
+python3 - "$CROZIER_REFERENCE_OUTPUT" "$1" <<'PY'
+import pathlib, re, sys
+root, mode = pathlib.Path(sys.argv[1]), sys.argv[2]
+value = {"placeholder": '{"key": "value"}', "undeclared": '{"token": "other"}'}[mode]
+found = 0
+for name in ("README.md", "reference.md", "src/fern/client.py"):
+    path = root / name
+    text, count = re.subn(r"data=\{[^=]*?\}(,\n)", lambda m: f"data={value}{m.group(1)}", path.read_text())
+    found += count
+    path.write_text(text)
+assert found >= 3, found
+PY
+"#;
+
+// llmlint: ignore[expensive_tests_stay_behind_their_own_edge] One `crozier compare` over a one-operation document with two reference generators, on the crozier-e2e edge every compare journey shares; splitting that edge is the drafted follow-up "Give crozier-e2e's generator-replay journeys an Nx edge narrower than e2eReads".
+#[test]
+fn compare_admits_a_free_form_object_s_declared_example_only_over_fern_s_placeholder() {
+    use std::os::unix::fs::PermissionsExt;
+    let repo = tempfile::tempdir().expect("repo tempdir");
+    let root = repo.path();
+    write(root, "openapi.yml", FREE_FORM_SPEC);
+    write(root, "reference.sh", FREE_FORM_REFERENCE);
+    std::fs::set_permissions(
+        root.join("reference.sh"),
+        std::fs::Permissions::from_mode(0o755),
+    )
+    .expect("chmod");
+    let generators: String = ["placeholder", "undeclared"]
+        .iter()
+        .map(|mode| format!("  {mode}:\n    reference:\n      command: ./reference.sh {mode}\n"))
+        .collect();
+    write(
+        root,
+        "crozier.yml",
+        &format!(
+            "spec: ./openapi.yml\noutput: ./sdk\npackage-name: fern\nproject-name: vault\n\
+             generators:\n{generators}"
+        ),
+    );
+    let output = crozier()
+        .current_dir(root)
+        .env("CROZIER_UNDER_TEST", super::crozier_bin())
+        .args(["compare", "--json", "-"])
+        .output()
+        .expect("compare runs");
+    let report: serde_json::Value =
+        serde_json::from_slice(&output.stdout).unwrap_or_else(|error| {
+            panic!(
+                "{error}: {}\n{}",
+                String::from_utf8_lossy(&output.stdout),
+                String::from_utf8_lossy(&output.stderr)
+            )
+        });
+    let result = |generator: &str| {
+        report["results"]
+            .as_array()
+            .expect("results")
+            .iter()
+            .find(|result| result["generator"] == generator)
+            .unwrap_or_else(|| panic!("no result for {generator}: {report:#}"))
+            .clone()
+    };
+    // crozier's own worked call carries the declared example.
+    crozier()
+        .current_dir(root)
+        .args([
+            "generate",
+            "python",
+            "--spec",
+            "openapi.yml",
+            "--output",
+            "own",
+        ])
+        .args(["--package-name", "fern", "--no-config"])
+        .assert()
+        .success();
+    let client = std::fs::read_to_string(root.join("own/src/fern/client.py")).expect("client");
+    assert!(
+        client.contains(r#"data={"token": "tok-123", "scopes": ["read"]},"#),
+        "{client}"
+    );
+    let placeholder = result("placeholder");
+    assert_eq!(placeholder["status"], "matched", "{placeholder:#}");
+    let files: Vec<&str> = placeholder["comparison"]["departures"]
+        .as_array()
+        .expect("departures")
+        .iter()
+        .filter(|found| found["id"] == "declared-example-over-placeholder")
+        .map(|found| found["file"].as_str().expect("a file"))
+        .collect();
+    for file in ["README.md", "reference.md", "src/fern/client.py"] {
+        assert!(files.contains(&file), "{file}: {placeholder:#}");
+    }
+    // Any other value in Fern's place is a difference no rule explains.
+    let undeclared = result("undeclared");
+    assert_eq!(undeclared["status"], "mismatched", "{undeclared:#}");
+}
+
+/// A body property typed by an undiscriminated union of two components, whose
+/// declared example omits the property the second requires, as NGINX
+/// Controller's `ComponentDesiredState` example omits `componentType`.
+const VARIANT_SPEC: &str = "\
+openapi: 3.0.3
+info: {title: Apps, version: \"1\"}
+paths:
+  /components:
+    post:
+      operationId: create_component
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Component'}
+            examples:
+              request: {$ref: '#/components/examples/ComponentRequest'}
+      responses:
+        '204': {description: Created}
+components:
+  examples:
+    ComponentRequest:
+      value:
+        desiredState: {ingress: /api/golf/, backend: pool-1}
+  schemas:
+    Component:
+      type: object
+      required: [desiredState]
+      properties:
+        desiredState:
+          oneOf:
+            - {$ref: '#/components/schemas/WebState'}
+            - {$ref: '#/components/schemas/TcpState'}
+    WebState:
+      allOf:
+        - type: object
+          required: [ingress, backend]
+          properties:
+            ingress: {type: string}
+            backend: {type: string}
+    TcpState:
+      allOf:
+        - type: object
+          required: [componentType, ingress, backend]
+          properties:
+            componentType: {type: string}
+            ingress: {type: string}
+            backend: {type: string}
+";
+
+/// `reference.sh MODE`: generate the tree with the crozier under test, then
+/// construct the alternative MODE names where crozier constructs `WebState`,
+/// with its import: `TcpState`, the alternative the example contradicts, as
+/// Fern writes it, or `OtherState`, a class no union names.
+const VARIANT_REFERENCE: &str = r#"#!/bin/sh
+set -eu
+"$CROZIER_UNDER_TEST" generate python --spec openapi.yml --output "$CROZIER_REFERENCE_OUTPUT" \
+  --package-name fern --project-name apps --no-config >/dev/null
+python3 - "$CROZIER_REFERENCE_OUTPUT" "$1" <<'PY'
+import pathlib, re, sys
+root, mode = pathlib.Path(sys.argv[1]), sys.argv[2]
+seen = 0
+for name in ("README.md", "reference.md", "src/fern/client.py"):
+    path = root / name
+    text = path.read_text()
+    def construct(match):
+        indent = match.group(1)
+        return f"{indent}desired_state={mode}(\n{indent}    component_type=\"tcpudp\",\n"
+    text, count = re.subn(r"(?m)^( *)desired_state=WebState\(\n", construct, text)
+    seen += count
+    text = re.sub(r"\bWebState\b", mode, text)
+    path.write_text(text)
+assert seen, "no WebState argument to rewrite"
+PY
+"#;
+
+// llmlint: ignore[expensive_tests_stay_behind_their_own_edge] One `crozier compare` over a one-operation document with two reference generators, on the crozier-e2e edge every compare journey shares; splitting that edge is the drafted follow-up "Give crozier-e2e's generator-replay journeys an Nx edge narrower than e2eReads".
+#[test]
+fn compare_matches_fern_s_contradicted_union_variant_through_its_departure_alone() {
+    use std::os::unix::fs::PermissionsExt;
+    let repo = tempfile::tempdir().expect("repo tempdir");
+    let root = repo.path();
+    write(root, "openapi.yml", VARIANT_SPEC);
+    write(root, "reference.sh", VARIANT_REFERENCE);
+    std::fs::set_permissions(
+        root.join("reference.sh"),
+        std::fs::Permissions::from_mode(0o755),
+    )
+    .expect("chmod");
+    let generators: String = ["TcpState", "OtherState"]
+        .iter()
+        .map(|mode| format!("  {mode}:\n    reference:\n      command: ./reference.sh {mode}\n"))
+        .collect();
+    write(
+        root,
+        "crozier.yml",
+        &format!(
+            "spec: ./openapi.yml\noutput: ./sdk\npackage-name: fern\nproject-name: apps\n\
+             generators:\n{generators}"
+        ),
+    );
+    let output = crozier()
+        .current_dir(root)
+        .env("CROZIER_UNDER_TEST", super::crozier_bin())
+        .env_remove("NO_COLOR")
+        .env_remove("CLICOLOR_FORCE")
+        .args(["compare", "--json", "-"])
+        .output()
+        .expect("compare runs");
+    let report: serde_json::Value =
+        serde_json::from_slice(&output.stdout).unwrap_or_else(|error| {
+            panic!(
+                "{error}: {}\n{}",
+                String::from_utf8_lossy(&output.stdout),
+                String::from_utf8_lossy(&output.stderr)
+            )
+        });
+    let result = |generator: &str| {
+        report["results"]
+            .as_array()
+            .expect("results")
+            .iter()
+            .find(|result| result["generator"] == generator)
+            .unwrap_or_else(|| panic!("no result for {generator}: {report:#}"))
+            .clone()
+    };
+    // The contradicted alternative is the departure, in every worked example.
+    let defect = result("TcpState");
+    assert_eq!(defect["status"], "matched", "{defect:#}");
+    let applied: Vec<String> = defect["comparison"]["departures"]
+        .as_array()
+        .expect("departures")
+        .iter()
+        .filter(|found| found["id"] == "example-contradicted-union-variant")
+        .map(|found| found["file"].as_str().expect("a file").to_string())
+        .collect();
+    for file in ["reference.md", "src/fern/client.py"] {
+        assert!(
+            applied.iter().any(|found| found == file),
+            "{file}: {defect:#}"
+        );
+    }
+    // A class the union does not name is no such defect.
+    let other = result("OtherState");
+    assert_eq!(other["status"], "mismatched", "{other:#}");
+}

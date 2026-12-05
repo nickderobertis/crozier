@@ -1,0 +1,94 @@
+# paypal's capture_request and epilot's CreateFlowTemplate: flattened bodies
+# restating a parent's property, and an optional anyOf trigger the example names.
+openapi: 3.0.3
+info: {title: Example order, version: '1.0'}
+paths:
+  /captures:
+    post:
+      operationId: capture
+      tags: [payments]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CaptureRequest'}
+            example:
+              amount: '10.99'
+              invoice_id: INVOICE-123
+              final_capture: true
+              note_to_payer: Thanks
+      responses:
+        '204': {description: ok}
+  /flows:
+    post:
+      operationId: create_flow
+      tags: [flows]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateFlow'}
+            example:
+              name: Onboarding
+              closing_reasons: [{id: done}]
+              edges: [e1]
+              trigger: {type: manual, entity_schema: contact}
+      responses:
+        '204': {description: ok}
+components:
+  schemas:
+    Supplementary:
+      type: object
+      properties:
+        invoice_id: {type: string}
+        note_to_payer: {type: string}
+    CaptureRequest:
+      allOf:
+        - {$ref: '#/components/schemas/Supplementary'}
+        - type: object
+          properties:
+            amount: {type: string}
+            invoice_id: {type: string}
+            final_capture: {type: boolean}
+            note_to_payer: {type: string}
+    FlowBase:
+      type: object
+      required: [name]
+      properties:
+        name: {type: string}
+        trigger: {$ref: '#/components/schemas/Trigger'}
+        edges:
+          type: array
+          items: {type: string}
+        closing_reasons:
+          type: array
+          items: {type: object}
+    CreateFlow:
+      allOf:
+        - {$ref: '#/components/schemas/FlowBase'}
+        - type: object
+          properties:
+            closing_reasons:
+              type: array
+              items:
+                type: object
+                properties:
+                  id: {type: string}
+    Trigger:
+      anyOf:
+        - {$ref: '#/components/schemas/ManualTrigger'}
+        - {$ref: '#/components/schemas/AutomationTrigger'}
+    ManualTrigger:
+      type: object
+      required: [type]
+      properties:
+        id: {type: string}
+        type: {type: string, enum: [manual]}
+        entity_schema: {type: string}
+    AutomationTrigger:
+      type: object
+      required: [type]
+      properties:
+        id: {type: string}
+        type: {type: string, enum: [automation]}
+        automation_id: {type: string}
