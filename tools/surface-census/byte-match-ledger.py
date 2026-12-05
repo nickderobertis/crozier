@@ -45,7 +45,7 @@ the `ticket` rows. Its `subject` is used only where no committed record supplies
 one; a stated subject that disagrees with a derived one is refused.
 
 Usage: byte-match-ledger.py [--root DIR] [--decisions FILE] [--registrations FILE] [--settlement FILE]
-                            [--check [--ledger FILE]]
+                            [--continuation-verdicts FILE] [--certified-screen FILE] [--check [--ledger FILE]]
 
 `--check` prints nothing and compares instead: the ledger this script derives must
 equal the committed one (`--ledger`, default `docs/byte-match-ledger.tsv`) line for
@@ -76,7 +76,7 @@ from dataclasses import dataclass, field, fields, replace
 from enum import StrEnum
 from pathlib import Path
 from types import ModuleType
-from typing import Any, TypeAlias, TypeVar, cast
+from typing import Any, ClassVar, Protocol, TypeAlias, TypeVar
 
 HERE = Path(__file__).resolve().parent
 SURFACE = Path("docs/openapi-surface")
@@ -185,6 +185,24 @@ class Settlement(StrEnum):
     UNSETTLED = "unsettled"
 
 
+class TargetKind(StrEnum):
+    """What a continuation verdict searched for: one code arm, or a whole census feature."""
+
+    ARM = "arm"
+    FEATURE = "feature"
+
+
+class ScreenOutcome(StrEnum):
+    """How the certified screen settled a document against the pair."""
+
+    ATTRIBUTED_RESIDUAL = "attributed-residual"
+    BYTE_MATCH = "byte-match"
+    FERN_LIMITATION = "fern-limitation"
+    FERN_REFUSAL = "fern-refusal"
+    OPEN_PARITY_GAP = "open-parity-gap"
+    REPAIRED_HERE = "repaired-here"
+
+
 class State(StrEnum):
     OPEN = "open"
     FIXED = "fixed"
@@ -228,7 +246,15 @@ Digest: TypeAlias = str
 GapId: TypeAlias = str
 ComboKey: TypeAlias = str
 E = TypeVar("E", bound=StrEnum)
-R = TypeVar("R")
+
+
+class DataclassRecord(Protocol):
+    """A dataclass type: what `dataclasses.fields` reads a record's columns from."""
+
+    __dataclass_fields__: ClassVar[dict[str, Any]]
+
+
+R = TypeVar("R", bound=DataclassRecord)
 
 
 def digest(value: str) -> Digest:
@@ -256,6 +282,13 @@ def keys_of(value: str) -> tuple[ComboKey, ...]:
     if not all(keys) or len(set(keys)) != len(keys):
         raise ValueError("is not a list of distinct, non-empty combination keys")
     return keys
+
+
+def search_verdict(value: str) -> str:
+    """A continuation target's verdict: its search's outcome, or the corpus rows that registered it."""
+    if not re.fullmatch(r"exhausted|search-incomplete|registered:\d+(?:\+\d+)*", value):
+        raise ValueError("is not `exhausted`, `search-incomplete` or `registered:<corpus row>[+<corpus row>...]`")
+    return value
 
 
 def rejected_count(value: str) -> int | None:
@@ -376,9 +409,9 @@ class ContinuationVerdict:
     """A target the fixture-only `schemas` continuation searched, and its verdict."""
 
     key: ComboKey
-    kind: str
+    kind: TargetKind = field(metadata={"parse": member(TargetKind)})
     arm: str
-    verdict: str
+    verdict: str = field(metadata={"parse": search_verdict})
     covers: str
     anchor: str
 
@@ -400,7 +433,7 @@ class ScreenEntry:
 
     sha256: Digest = field(metadata={"parse": digest})
     document: str
-    outcome: str
+    outcome: ScreenOutcome = field(metadata={"parse": member(ScreenOutcome)})
     detail: str
 
 
@@ -441,6 +474,29 @@ class Stopped:
     keys: set[ComboKey] = field(default_factory=set)
     classes: set[str] = field(default_factory=set)
     outcomes: Counter[str] = field(default_factory=Counter)
+
+
+@dataclass(frozen=True)
+class Sources:
+    """Where the ledger reads each record a caller may substitute (the mutation tests' edited copies)."""
+
+    decisions: Path
+    registrations: Path
+    settlement: Path
+    verdicts: Path
+    certified_screen: Path
+
+    @classmethod
+    def at(cls, root: Path, **given: Path | None) -> Sources:
+        """Each record at its committed path under `root`, unless `given` names another."""
+        committed = {
+            "decisions": DECISIONS,
+            "registrations": REGISTRATIONS,
+            "settlement": POPULATION_SETTLEMENT,
+            "verdicts": CONTINUATION / "verdicts.tsv",
+            "certified_screen": CERTIFIED_SCREEN,
+        }
+        return cls(**{name: given.get(name) or root / path for name, path in committed.items()})
 
 
 class LedgerError(Exception):
@@ -514,7 +570,7 @@ def read_tsv(path: Path, columns: Iterable[str]) -> list[dict[str, str]]:
 def read_records(path: Path, record: type[R]) -> list[R]:
     """`path`'s rows as `record`s, each field read from its column as text or through the `parse`
     its field metadata names; a cell that parser rejects is refused, naming its line, column and value."""
-    columns = fields(cast("Any", record))
+    columns = fields(record)
     records = []
     for number, cells in enumerate(read_tsv(path, [column.name for column in columns]), start=2):
         values = {}
@@ -617,16 +673,16 @@ def arm_name(arm: str) -> str:
     return arm.split("[", 1)[0].rsplit("::", 1)[-1]
 
 
-def continuation_rows(root: Path, region: dict[str, tuple[str, list[str]]]) -> Iterator[Row]:
-    """Arms and residual-only supplements the fixture-only `schemas` continuation searched."""
-    verdicts = read_records(root / CONTINUATION / "verdicts.tsv", ContinuationVerdict)
+def continuation_rows(root: Path, region: dict[str, tuple[str, list[str]]], path: Path) -> Iterator[Row]:
+    """Arms and residual-only supplements the fixture-only `schemas` continuation searched (`path`'s verdicts)."""
+    verdicts = read_records(path, ContinuationVerdict)
     census = read_records(root / CONTINUATION / "census.tsv", ContinuationEntry)
     outstanding: Counter[tuple[str, str]] = Counter(
         (row.key, row.target.strip('"'))
         for row in census
         if row.screening.startswith(("search-incomplete", "unsettled"))
     )
-    arms = Counter((target.key, arm_name(target.arm)) for target in verdicts if target.kind == "arm")
+    arms = Counter((target.key, arm_name(target.arm)) for target in verdicts if target.kind is TargetKind.ARM)
     for target in verdicts:
         if target.verdict not in {"search-incomplete", "exhausted"}:
             continue
@@ -635,7 +691,7 @@ def continuation_rows(root: Path, region: dict[str, tuple[str, list[str]]]) -> I
         if not all((root / SURFACE / "handwritten" / cover).is_dir() for cover in covers if cover):
             continue
         evidence = f"{(CONTINUATION / 'README.md').as_posix()}#{target.anchor}"
-        if target.kind == "arm":
+        if target.kind is TargetKind.ARM:
             name = arm_name(target.arm)
             if arms[(key, name)] > 1 and (keyword := re.search(r'""(\w+)""', target.arm)):
                 name = f"{name}.{keyword.group(1)}"
@@ -862,11 +918,11 @@ def read_settlement(
     return list(settled.values())
 
 
-def settlement_rows(root: Path, path: Path | None = None) -> Iterator[Row]:
+def settlement_rows(root: Path, path: Path) -> Iterator[Row]:
     """One row per combination key whose population-screen candidates stay unsettled (manager ruling a17)."""
     comparisons = read_comparisons(root / MEASUREMENTS / "comparisons.tsv")
     unsettled: Counter[str] = Counter()
-    for row in read_settlement(path or root / POPULATION_SETTLEMENT, comparisons, set(combination_reasons(root))):
+    for row in read_settlement(path, comparisons, set(combination_reasons(root))):
         if row.outcome is Settlement.UNSETTLED:
             for key in row.keys:
                 unsettled[key] += 1
@@ -919,12 +975,12 @@ def inventory_rows(root: Path) -> Iterator[Row]:
                 )
 
 
-def screen_causes(root: Path) -> tuple[dict[str, set[str]], dict[str, str]]:
+def screen_causes(path: Path) -> tuple[dict[str, set[str]], dict[str, str]]:
     """The owner codes and document of each certified-screen document recorded as differing."""
     causes: dict[str, set[str]] = {}
     documents: dict[str, str] = {}
-    for row in read_records(root / CERTIFIED_SCREEN, ScreenEntry):
-        if row.outcome not in {"attributed-residual", "open-parity-gap"}:
+    for row in read_records(path, ScreenEntry):
+        if row.outcome not in {ScreenOutcome.ATTRIBUTED_RESIDUAL, ScreenOutcome.OPEN_PARITY_GAP}:
             continue
         owners = re.search(r"Owners?:\s*(.*)$", row.detail)
         causes.setdefault(row.sha256, set()).update(re.findall(r"\b[A-Z]{2,9}\b", owners.group(1)) if owners else ())
@@ -936,9 +992,9 @@ def screen_kind(codes: set[str]) -> Kind:
     return Kind.EXAMPLE_VALUE if codes and codes <= EXAMPLE_CAUSES else Kind.OUTPUT
 
 
-def certified_screen_rows(root: Path, measured: set[str]) -> Iterator[Row]:
+def certified_screen_rows(screen: Path, measured: set[str]) -> Iterator[Row]:
     """Screened documents the certified screen records as differing that no measurement reaches."""
-    causes, documents = screen_causes(root)
+    causes, documents = screen_causes(screen)
     for digest, codes in sorted(causes.items()):
         if digest in measured:
             continue
@@ -1003,7 +1059,7 @@ def classified_row(row: Row, classification: str, evidence: str) -> Row:
             return replace(row, state=State.OPEN, evidence=evidence)
 
 
-def measured_rows(root: Path) -> tuple[list[Row], set[str]]:
+def measured_rows(root: Path, screen: Path) -> tuple[list[Row], set[str]]:
     """The measured rows, each stating the finished tree's measurement, and the documents measured."""
     base = root / MEASUREMENTS
     comparisons_tsv = (MEASUREMENTS / "comparisons.tsv").as_posix()
@@ -1037,7 +1093,7 @@ def measured_rows(root: Path) -> tuple[list[Row], set[str]]:
         refusals.setdefault(note.sha256, []).append(f"{note.cause}; assessment {note.assessment}")
         if note.classification:
             refusal_classes[note.sha256] = note.classification
-    codes, _ = screen_causes(root)
+    codes, _ = screen_causes(screen)
     for digest, modes in sorted(outcomes.items()):
         first = next(iter(modes.values()))
         name, kinds = first.document, {mode.outcome for mode in modes.values()}
@@ -1292,7 +1348,7 @@ def evidence_failures(root: Path, rows: Iterable[Row], gate: ModuleType) -> list
     return failures
 
 
-def registered(root: Path, rows: list[Row], path: Path | None = None) -> tuple[list[Row], list[str]]:
+def registered(root: Path, rows: list[Row], path: Path) -> tuple[list[Row], list[str]]:
     """Credit each key a closeout registration witnesses (manager ruling a18) with its corpus row.
 
     A hand-written-only feature or a search-incomplete combination becomes `witness`;
@@ -1303,7 +1359,7 @@ def registered(root: Path, rows: list[Row], path: Path | None = None) -> tuple[l
     corpus = (root / CORPUS).read_text(encoding="utf-8")
     by_key: dict[str, Registration] = {}
     failures: list[str] = []
-    for record in read_records(path or root / REGISTRATIONS, Registration):
+    for record in read_records(path, Registration):
         if f"| {record.corpus_row} | `{record.fixture}` |" not in corpus:
             failures.append(
                 f"{REGISTRATIONS}: {record.key} names corpus row {record.corpus_row} "
@@ -1339,28 +1395,27 @@ def registered(root: Path, rows: list[Row], path: Path | None = None) -> tuple[l
     return credited, failures
 
 
-def ledger(
-    root: Path, decisions: Path | None = None, registrations: Path | None = None, settlement: Path | None = None
-) -> tuple[list[Row], list[str]]:
+def ledger(root: Path, sources: Sources | None = None) -> tuple[list[Row], list[str]]:
+    sources = sources or Sources.at(root)
     gate = load("handwritten-fixtures.py")
     coverage = load("restate-coverage.py")
     region = gate.region_rows(root)
-    measured, reached = measured_rows(root)
+    measured, reached = measured_rows(root, sources.certified_screen)
     derived = [
         *inventory_rows(root),
         *measured,
-        *certified_screen_rows(root, reached),
+        *certified_screen_rows(sources.certified_screen, reached),
         *combination_rows(root, coverage),
-        *settlement_rows(root, settlement),
+        *settlement_rows(root, sources.settlement),
         *feature_rows(root, gate),
-        *continuation_rows(root, region),
+        *continuation_rows(root, region, sources.verdicts),
         *rescreen_rows(root),
     ]
     duplicates = [gap_id for gap_id, count in Counter(row.gap_id for row in derived).items() if count > 1]
     failures = [f"{gap_id}: derived twice; give each record's row its own name" for gap_id in duplicates]
-    derived, registration_failures = registered(root, derived, registrations)
+    derived, registration_failures = registered(root, derived, sources.registrations)
     failures += registration_failures
-    decided, invalid_decisions = read_decisions(decisions or root / DECISIONS)
+    decided, invalid_decisions = read_decisions(sources.decisions)
     rows, decision_failures = apply_decisions(derived, decided)
     decision_failures = invalid_decisions + decision_failures
     order = list(Kind)
@@ -1413,12 +1468,28 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--settlement", type=Path, help=f"the population screen's settlement (default: <root>/{POPULATION_SETTLEMENT})"
     )
+    parser.add_argument(
+        "--continuation-verdicts",
+        type=Path,
+        help=f"the fixture-only continuation's verdicts (default: <root>/{CONTINUATION / 'verdicts.tsv'})",
+    )
+    parser.add_argument(
+        "--certified-screen", type=Path, help=f"the certified screen's record (default: <root>/{CERTIFIED_SCREEN})"
+    )
     parser.add_argument("--check", action="store_true", help="compare with the committed ledger instead of printing")
     parser.add_argument("--ledger", type=Path, help=f"with --check, the ledger to compare (default: <root>/{LEDGER})")
     args = parser.parse_args(argv)
     root = args.root.resolve()
     try:
-        rows, failures = ledger(root, args.decisions, args.registrations, args.settlement)
+        sources = Sources.at(
+            root,
+            decisions=args.decisions,
+            registrations=args.registrations,
+            settlement=args.settlement,
+            verdicts=args.continuation_verdicts,
+            certified_screen=args.certified_screen,
+        )
+        rows, failures = ledger(root, sources)
     except (LedgerError, OSError, KeyError, ValueError) as error:
         print(f"byte-match-ledger: {error}", file=sys.stderr)
         return 1

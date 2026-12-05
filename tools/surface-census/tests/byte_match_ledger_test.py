@@ -31,6 +31,8 @@ DEPARTURES = REPO / "assets/departures.yml"
 REGISTRATIONS = REPO / "docs/byte-match-ledger-measurements/registrations.tsv"
 MEASUREMENTS = "docs/byte-match-ledger-measurements"
 SETTLEMENT = "docs/openapi-surface/witness-search-combination-populations/settlement.tsv"
+VERDICTS = "docs/openapi-surface/witness-search-fixture-only-schemas-continuation/verdicts.tsv"
+CERTIFIED_SCREEN = "docs/openapi-surface/witness-search-combinations-schemas/certified.tsv"
 COLUMNS = ["gap_id", "kind", "subject", "state", "evidence", "ruling"]
 KINDS = {"example-value", "output", "combination", "feature", "rescreen", "ticket"}
 CLOSED = {
@@ -304,6 +306,22 @@ class MutatedInputTest(unittest.TestCase):
         ):
             with self.subTest(record=rel, message=message):
                 result = run("--root", str(self.overlay(rel, edit)))
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assertRegex(result.stderr, message)
+        # A misspelled verdict or screen outcome would silently drop its gap, so each is refused.
+        for flag, rel, column, message in (
+            (
+                "--continuation-verdicts",
+                VERDICTS,
+                "verdict",
+                r"verdicts\.tsv:2: verdict `exhuasted` is not `exhausted`",
+            ),
+            ("--continuation-verdicts", VERDICTS, "kind", r"verdicts\.tsv:2: kind `exhuasted` is not one of"),
+            ("--certified-screen", CERTIFIED_SCREEN, "outcome", r"certified\.tsv:2: outcome `exhuasted` is not one of"),
+        ):
+            with self.subTest(record=rel, column=column):
+                text = outcome(column, "exhuasted")((REPO / rel).read_text(encoding="utf-8"))
+                result = run(flag, str(self.written(Path(rel).name, text)))
                 self.assertEqual(result.returncode, 1, result.stderr)
                 self.assertRegex(result.stderr, message)
         settlement = (REPO / SETTLEMENT).read_text(encoding="utf-8")
