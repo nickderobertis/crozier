@@ -937,3 +937,16 @@ fn a_multipart_datetime_part_is_json_encoded() {
         "{raw}"
     );
 }
+
+/// Row `octet-stream-content-media-type-json-body-bytes` (private-gpt): a
+/// string body whose `contentMediaType` is `application/octet-stream` is
+/// `bytes`, as `format: binary` is.
+#[test]
+fn an_octet_stream_content_media_type_body_is_bytes() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let out = generate(dir.path(), "bodies.yml", BODY_SHAPES);
+    let client = read(&out, "src/fern/files/client.py");
+    let put = method_body(&client, "put_file");
+    assert!(put.contains("*, request: bytes, request_options"), "{put}");
+    assert!(put.contains("        request : bytes\n"), "{put}");
+}

@@ -13404,6 +13404,12 @@ fn type_is_scalar<'a>(t: &'a TypeRef, types: &[&'a [TypeDecl]], seen: &mut Vec<&
 fn scalar_body(schema: &Schema) -> Option<(TypeRef, bool)> {
     let type_ref = match schema.ty.as_ref().and_then(|t| t.primary())? {
         "string" => match schema.format.as_deref() {
+            // 3.1's `contentMediaType: application/octet-stream` is the
+            // `format: binary` of 3.0: private-gpt's `PUT /v1/files/{key}` JSON
+            // body is the pair's `request: bytes`.
+            None if schema.content_media_type.as_deref() == Some("application/octet-stream") => {
+                return Some((TypeRef::Primitive(Prim::Bytes), true))
+            }
             None => TypeRef::Primitive(Prim::Str),
             Some("date-time") => TypeRef::Primitive(Prim::Datetime),
             Some("date") => TypeRef::Primitive(Prim::Date),
