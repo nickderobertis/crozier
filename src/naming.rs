@@ -566,9 +566,12 @@ fn enum_words(value: &str) -> String {
     let mut merged_words: Vec<String> = Vec::with_capacity(words.len());
     let mut single_letter_run = false;
     for (word, opens_chunk) in words.into_iter().zip(opens_chunk) {
-        let is_single_letter =
-            word.len() == 1 && word.bytes().all(|byte| byte.is_ascii_alphabetic());
-        if is_single_letter && single_letter_run && (opens_chunk || !unseparated) {
+        // In a value with no separator only its first word opens a chunk, so
+        // no later letter counts toward a run.
+        let is_single_letter = (opens_chunk || !unseparated)
+            && word.len() == 1
+            && word.bytes().all(|byte| byte.is_ascii_alphabetic());
+        if is_single_letter && single_letter_run {
             merged_words
                 .last_mut()
                 .expect("a single-letter run has a previous word")

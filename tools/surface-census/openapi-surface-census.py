@@ -2728,7 +2728,7 @@ PORT_PINS = (
         "enum_member_predicates",
         "src/naming.rs::enum_words",
         "that prefix, letter-run and alphanumeric-join selector traces still correspond to the same normalization arms",
-        "1a6d34d1d85e0652",
+        "479ad3c4af3f7edf",
     ),
     PortPin(
         "numeric_enum_identifier",
@@ -4736,8 +4736,8 @@ def enum_identifier(value: str, trace: set[str] | None = None) -> str:
     merged: list[str] = []
     previous_single = False
     for word, opens in zip(words, opens_chunk, strict=True):
-        single = len(word) == 1 and word.isascii() and word.isalpha()
-        if single and previous_single and (opens or not unseparated):
+        single = (opens or not unseparated) and len(word) == 1 and word.isascii() and word.isalpha()
+        if single and previous_single:
             merged[-1] += word
             trace.add("letter-run")
         else:
