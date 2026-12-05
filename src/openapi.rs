@@ -1943,6 +1943,11 @@ pub struct Schema {
     /// See [`normalize_boolean_property_objects`].
     #[serde(skip)]
     pub(crate) boolean_stand_in: bool,
+    /// Set when a sequence stood where this schema object was expected. Not a
+    /// wire field: a `oneOf`/`anyOf` member so written is unconstrained, as a
+    /// boolean member is (see [`composition_member`]).
+    #[serde(skip)]
+    pub(crate) sequence_stand_in: bool,
     /// For a component renamed because its class collided with another's, the
     /// class name Fern gives both, which the certified pair keeps for the last
     /// declaration alone. Not a wire field: the `colliding-component-own-class`
@@ -2400,9 +2405,11 @@ impl<'a> IntoIterator for &'a SchemaProperties {
 
 /// A `oneOf`/`anyOf` member as read: a boolean schema (`true` or `false`) is an
 /// unconstrained member, which the certified pair types `typing.Any` (not the
-/// `Optional[Any]` a malformed stand-in renders as).
+/// `Optional[Any]` a malformed stand-in renders as). So is a sequence written as
+/// a member: Grace Server's `GraceResult` is `oneOf: [[$ref ...], [$ref ...]]`,
+/// and the pair's `GraceResultOne` is `typing.Any`.
 fn composition_member(member: MaybeSchema) -> Schema {
-    if member.0.boolean_stand_in {
+    if member.0.boolean_stand_in || member.0.sequence_stand_in {
         Schema::default()
     } else {
         member.0
@@ -3061,7 +3068,10 @@ impl<'de> serde::de::Visitor<'de> for MaybeSchemaVisitor {
         A: serde::de::SeqAccess<'de>,
     {
         while seq.next_element::<serde::de::IgnoredAny>()?.is_some() {}
-        Ok(MaybeSchema(malformed_schema()))
+        Ok(MaybeSchema(Schema {
+            sequence_stand_in: true,
+            ..malformed_schema()
+        }))
     }
 
     /// A bare string where a schema was expected names the `type`. `short-io`'s

@@ -839,3 +839,13 @@ fn an_all_zero_uuid_enum_member_is_spelled_zero() {
         assert!(members.contains(line), "{line:?} in\n{members}");
     }
 }
+
+/// Row `sequence-oneof-member-any` (Grace Server): a sequence written as a
+/// `oneOf` member is an unconstrained `typing.Any`, as a boolean member is.
+#[test]
+fn a_sequence_composition_member_is_any() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let out = generate(dir.path(), "scalars.yml", SCALAR_SHAPES);
+    let alias = code(&out, "src/fern/types/result_one.py");
+    assert!(alias.contains("\nResultOne = typing.Any"), "{alias}");
+}
