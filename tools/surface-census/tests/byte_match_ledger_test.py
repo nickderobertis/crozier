@@ -239,6 +239,13 @@ class MutatedInputTest(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn("must be ('gap_id', 'state', 'evidence', 'ruling'), optionally followed by", result.stderr)
 
+    def test_a_record_naming_a_column_twice_is_refused(self) -> None:
+        lines = REGISTRATIONS.read_text(encoding="utf-8").split("\n")
+        lines[0] += "\tkey"
+        result = run("--registrations", str(self.written("registrations.tsv", "\n".join(lines))))
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("registrations.tsv: its header names key more than once", result.stderr)
+
     def test_a_registration_naming_no_ledger_row_or_registered_twice_fails(self) -> None:
         lines = REGISTRATIONS.read_text(encoding="utf-8").rstrip("\n").split("\n")
         stray = "\t".join(["combo-no-such-key", *lines[1].split("\t")[1:]])
@@ -274,6 +281,11 @@ class MutatedInputTest(unittest.TestCase):
                 r"comparisons\.tsv:2: 12 cells where",
             ),
             (f"{MEASUREMENTS}/causes.tsv", repeated, r"(example-value|output):[0-9a-f]{12}/\S+: derived twice"),
+            (
+                f"{MEASUREMENTS}/registered-unmatched.tsv",
+                lambda text: first_row(text, lambda cells: ["no-such-golden", *cells[1:]]),
+                "golden `no-such-golden` is registered in no crates/crozier-e2e/tests/e2e.rs entry",
+            ),
         ):
             with self.subTest(record=rel, message=message):
                 result = run("--root", str(self.overlay(rel, edit)))
@@ -283,6 +295,12 @@ class MutatedInputTest(unittest.TestCase):
         for edit, message in (
             (outcome("outcome", "settled"), "outcome `settled` is not one of"),
             (repeated, r"settlement\.tsv: [0-9a-f]{64} is settled twice"),
+            # Its first document has no comparison, so it can only be unsettled.
+            (
+                outcome("outcome", "byte-matched"),
+                r"settlement\.tsv: [0-9a-f]{64} reads `byte-matched` where \S+comparisons\.tsv gives `unsettled`",
+            ),
+            (lambda text: text.replace("\tdetail\n", "\tdetails\n", 1), r"settlement\.tsv: its header .* must be"),
         ):
             with self.subTest(record=SETTLEMENT, message=message):
                 result = run("--settlement", str(self.written("settlement.tsv", edit(settlement))))

@@ -110,7 +110,7 @@ CAUSE_COLUMNS = (
     "classification",
 )
 REGISTRATION_COLUMNS = ("key", "corpus_row", "fixture", "licence")
-SETTLEMENT_OUTCOMES = frozenset({"byte-matched", "differing", "unsettled"})
+SETTLEMENT_COLUMNS = ("sha256", "document", "keys", "outcome", "detail")
 # Owner codes of the certified screen's root-cause table that are worked-example causes.
 EXAMPLE_CAUSES = frozenset({"EXS", "EXF", "EXL", "EXV", "PTRBODY"})
 # crozier refusal classes a later fix retired for some documents (#985, #991): a
@@ -190,6 +190,14 @@ class Outcome(StrEnum):
     NOT_MEASURED = "not-measured-sibling-missing"
 
 
+class Settlement(StrEnum):
+    """A certified-screen candidate's closeout outcome, as its comparisons give it."""
+
+    BYTE_MATCHED = "byte-matched"
+    DIFFERING = "differing"
+    UNSETTLED = "unsettled"
+
+
 class State(StrEnum):
     OPEN = "open"
     FIXED = "fixed"
@@ -237,6 +245,16 @@ class Comparison:
     refusal_class: str
     fern_exit: str
     detail: str
+
+
+@dataclass(frozen=True)
+class Settled:
+    """One `settlement.tsv` row: a pending document, the keys it is pending for, and its outcome."""
+
+    sha256: str
+    document: str
+    keys: tuple[str, ...]
+    outcome: Settlement
 
 
 @dataclass(frozen=True)
@@ -322,6 +340,8 @@ def read_tsv(path: Path, columns: Iterable[str]) -> list[dict[str, str]]:
     """`path`'s rows by column, refused unless its header names every one of `columns`
     and every row fills exactly the header's cells."""
     header = tsv_header(path)
+    if repeated := sorted({column for column in header if header.count(column) > 1}):
+        raise LedgerError(f"{path}: its header names {', '.join(repeated)} more than once")
     if missing := [column for column in columns if column not in header]:
         raise LedgerError(f"{path}: its header lacks {', '.join(missing)}")
     rows = []
@@ -645,19 +665,41 @@ def unproven_reasons(root: Path) -> dict[str, str]:
     }
 
 
+def settled_outcome(modes: dict[Mode, Comparison] | None) -> Settlement:
+    """The outcome a document's comparisons give: unsettled where none was measured, byte-matched where every
+    measured mode matches, else differing."""
+    measured = [mode for mode in (modes or {}).values() if mode.outcome is not Outcome.NOT_MEASURED]
+    if not measured:
+        return Settlement.UNSETTLED
+    return Settlement.BYTE_MATCHED if all(mode.outcome is Outcome.MATCH for mode in measured) else Settlement.DIFFERING
+
+
+def read_settlement(path: Path, comparisons: dict[str, dict[Mode, Comparison]]) -> list[Settled]:
+    """`settlement.tsv`'s rows, refused unless each document is settled once with the outcome its comparisons give."""
+    if (header := tsv_header(path)) != SETTLEMENT_COLUMNS:
+        raise LedgerError(f"{path}: its header {header} must be {SETTLEMENT_COLUMNS}")
+    settled: dict[str, Settled] = {}
+    for row in read_tsv(path, SETTLEMENT_COLUMNS):
+        digest = row["sha256"]
+        if row["outcome"] not in set(Settlement):
+            raise LedgerError(f"{path}: outcome `{row['outcome']}` is not one of {[s.value for s in Settlement]}")
+        if digest in settled:
+            raise LedgerError(f"{path}: {digest} is settled twice; keep one row")
+        if (given := settled_outcome(comparisons.get(digest))) != row["outcome"]:
+            raise LedgerError(
+                f"{path}: {digest} reads `{row['outcome']}` where {MEASUREMENTS / 'comparisons.tsv'} gives `{given}`"
+            )
+        settled[digest] = Settled(digest, row["document"], tuple(row["keys"].split(",")), given)
+    return list(settled.values())
+
+
 def settlement_rows(root: Path, path: Path | None = None) -> Iterator[Row]:
     """One row per combination key whose population-screen candidates stay unsettled (manager ruling a17)."""
-    path = path or root / POPULATION_SETTLEMENT
+    comparisons = read_comparisons(root / MEASUREMENTS / "comparisons.tsv")
     unsettled: Counter[str] = Counter()
-    seen: set[str] = set()
-    for row in read_tsv(path, ("sha256", "keys", "outcome")):
-        if row["outcome"] not in SETTLEMENT_OUTCOMES:
-            raise LedgerError(f"{path}: outcome `{row['outcome']}` is not one of {sorted(SETTLEMENT_OUTCOMES)}")
-        if row["sha256"] in seen:
-            raise LedgerError(f"{path}: {row['sha256']} is settled twice; keep one row")
-        seen.add(row["sha256"])
-        if row["outcome"] == "unsettled":
-            for key in row["keys"].split(","):
+    for row in read_settlement(path or root / POPULATION_SETTLEMENT, comparisons):
+        if row.outcome is Settlement.UNSETTLED:
+            for key in row.keys:
                 unsettled[key] += 1
     for key, count in sorted(unsettled.items()):
         yield residual(
@@ -924,6 +966,7 @@ def golden_rows(root: Path, cited: dict[str, str]) -> list[Row]:
             rows.append(row)
     unmatched_tsv = (MEASUREMENTS / "registered-unmatched.tsv").as_posix()
     listed = registered_unmatched(root)
+    goldens = set(re.findall(r"api: \"([^\"]+)\"", (root / E2E).read_text(encoding="utf-8")))
     for gap in read_tsv(base / "registered-unmatched.tsv", ("golden", "file", "cause", "classification")):
         row = Row(
             f"output:{gap['golden']}/{gap['file']}",
@@ -932,6 +975,11 @@ def golden_rows(root: Path, cited: dict[str, str]) -> list[Row]:
             State.OPEN,
             unmatched_tsv,
         )
+        if gap["golden"] not in goldens:
+            raise LedgerError(
+                f"{MEASUREMENTS / 'registered-unmatched.tsv'}: golden `{gap['golden']}` is registered in no {E2E} "
+                "entry, so nothing shows whether its file still differs"
+            )
         if gap["file"] not in listed.get(gap["golden"], set()):
             rows.append(
                 replace(

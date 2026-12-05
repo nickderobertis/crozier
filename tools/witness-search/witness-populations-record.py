@@ -49,6 +49,8 @@ SERVED_ONLY = Path("docs") / "openapi-surface" / "witness-search-apis.guru" / "u
 BUILD = _load("witness_populations_record_build", Path(__file__).with_name("witness-populations-build.py"))
 GITHUB = BUILD.github()
 GUARD = _load("rate_limit_guard", Path(__file__).with_name("rate_limit_guard.py"))
+# The settlement's one reader: its columns, its outcomes and their agreement with `comparisons.tsv`.
+LEDGER = _load("byte_match_ledger", REPO / "tools" / "surface-census" / "byte-match-ledger.py")
 ARCHIVE = f"`{BUILD.ARCHIVE_REPOSITORY}` at `{BUILD.ARCHIVE_REVISION}`"
 
 
@@ -271,41 +273,33 @@ def stamp(value: str) -> str:
     return datetime.datetime.fromisoformat(value).astimezone(datetime.UTC).strftime("%Y-%m-%d %H:%M UTC")
 
 
-SETTLEMENT_COLUMNS = ("sha256", "document", "keys", "outcome", "detail")
-SETTLEMENT_OUTCOMES = ("byte-matched", "differing", "unsettled")
-
-
-def settlement(path: Path) -> Counter[str]:
+def settlement(path: Path, root: Path, pending: set[str]) -> Counter[str]:
     """Each closeout outcome's document count in `settlement.tsv`; empty where the record has none.
 
-    A record whose header is not `SETTLEMENT_COLUMNS`, or with a row of another
-    width, an outcome outside `SETTLEMENT_OUTCOMES` or a document settled twice,
-    is refused rather than counted.
+    The rows are read through the gap ledger's reader, which refuses a malformed
+    record or an outcome its comparisons do not give, and must settle exactly the
+    screen's `certified-screen-pending` documents.
     """
     if not path.is_file():
         return Counter()
-    lines = path.read_text(encoding="utf-8").splitlines()
-    if not lines or tuple(lines[0].split("\t")) != SETTLEMENT_COLUMNS:
-        raise ValueError(f"{path}: its header must be {', '.join(SETTLEMENT_COLUMNS)}")
-    outcomes: Counter[str] = Counter()
-    settled: set[str] = set()
-    for number, line in enumerate(lines[1:], start=2):
-        cells = line.split("\t")
-        if len(cells) != len(SETTLEMENT_COLUMNS):
-            raise ValueError(f"{path}:{number}: {len(cells)} cells where its header names {len(SETTLEMENT_COLUMNS)}")
-        digest, outcome = cells[0], cells[3]
-        if outcome not in SETTLEMENT_OUTCOMES:
-            raise ValueError(f"{path}:{number}: outcome `{outcome}` is not one of {', '.join(SETTLEMENT_OUTCOMES)}")
-        if digest in settled:
-            raise ValueError(f"{path}:{number}: {digest} is settled twice")
-        settled.add(digest)
-        outcomes[outcome] += 1
-    return outcomes
+    try:
+        comparisons = LEDGER.read_comparisons(root / LEDGER.MEASUREMENTS / "comparisons.tsv")
+        settled = LEDGER.read_settlement(path, comparisons)
+    except LEDGER.LedgerError as error:
+        raise ValueError(str(error)) from error
+    documents = {row.sha256 for row in settled}
+    if documents != pending:
+        raise ValueError(
+            f"{path}: settles {len(documents - pending)} document(s) the screen does not hold pending and leaves "
+            f"{len(pending - documents)} pending document(s) unsettled"
+        )
+    return Counter(row.outcome.value for row in settled)
 
 
 def render(record: Path, root: Path = REPO) -> str:
-    settled = settlement(record / "settlement.tsv")
     rows = SCREEN.read_screen(record / "screen.tsv")
+    pending = {row.sha256 for row in rows if row.status == "certified-screen-pending"}
+    settled = settlement(record / "settlement.tsv", root, pending)
     entries = SCREEN.read_manifest(record / "population.tsv")
     plan = plan_rows(record)
     attempts = attempts_of(jsonl(record / "acquisition" / "acquisitions.jsonl", ("population", "document", "how")))
