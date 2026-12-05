@@ -27,7 +27,7 @@ Four rules make the number honest; none of them a `grep` obeys.
   `default`, `enum`, `const`) are never descended into for the same reason.
 * **A missing source is a hard failure, not a silent skip.** A missing committed
   document would otherwise report as declaring nothing,
-  and 396 of the 427 registered sources live in `corpus-sources/` (a split
+  and 404 of the 435 registered sources live in `corpus-sources/` (a split
   `tools/surface-census/tests/surface_census_test.py` holds to the registry, so it cannot drift). Pass
   `--allow-missing` to downgrade that to a warning, or `--original-fixtures-only` to
   census only the original fixture directories on purpose.
@@ -2728,7 +2728,7 @@ PORT_PINS = (
         "enum_member_predicates",
         "src/naming.rs::enum_words",
         "that prefix, letter-run and alphanumeric-join selector traces still correspond to the same normalization arms",
-        "8a75b286eff0f4f0",
+        "1a6d34d1d85e0652",
     ),
     PortPin(
         "numeric_enum_identifier",
@@ -2742,7 +2742,7 @@ PORT_PINS = (
         "enum_member_predicates",
         "src/naming.rs::uuid_enum_identifier",
         "that the UUID digit-word predicate still selects the single-digit leading-run arm",
-        "4de528fdaf5cfe40",
+        "17308e5f725f1f80",
     ),
     PortPin(
         "class_name",
@@ -2959,7 +2959,7 @@ PORT_PINS = (
         "Census.same_primitive_unions",
         "src/ir.rs::base_type_ref",
         "that scalar union members still convert to the same primitive kinds",
-        "2916f9844d570351",
+        "c8c7dc6130b1e75e",
     ),
     PortPin(
         "last_composed_variant",
@@ -4657,7 +4657,10 @@ def enum_identifier(value: str, trace: set[str] | None = None) -> str:
             first = words[0]
             digits = len(first) - len(first.lstrip("0123456789"))
             if digits:
-                words[0] = numeric_enum_name(int(first[:digits])) if digits == 1 else "undefined"
+                # The run is read as a number, so its leading zeros drop first:
+                # `00000000` is `zero`, as a lone `0` is.
+                numeric = first[:digits].lstrip("0") or "0"
+                words[0] = numeric_enum_name(int(numeric)) if len(numeric) == 1 else "undefined"
                 if first[digits:]:
                     words.insert(1, first[digits:])
         collapsed = _collapse_enum_digit_boundaries("_".join(words))
@@ -4691,7 +4694,13 @@ def enum_identifier(value: str, trace: set[str] | None = None) -> str:
             trace.add(_numeric_range(number))
             return numeric_enum_name(number)
     spaced = "".join("" if char in "'\u2019" else char if char.isascii() and char.isalnum() else " " for char in folded)
-    words = split_words(spaced)
+    # Each word, and whether a separator in the value (rather than a case boundary) opened it.
+    opens_chunk: list[bool] = []
+    words = []
+    for chunk in spaced.split(" "):
+        for position, word in enumerate(split_words(chunk)):
+            opens_chunk.append(position == 0)
+            words.append(word)
     value_leads_with_digit = bool(folded) and folded[0].isascii() and folded[0].isdigit()
     # Only a member *name* led by a zero-led digit run keeps the legal fallback:
     # a run the value itself starts with is spelled (`01_00_AM` is `ONE00AM`).
@@ -4721,11 +4730,14 @@ def enum_identifier(value: str, trace: set[str] | None = None) -> str:
                 trace.add("single-digit-prefix")
             if spelled is not None:
                 words[0] = spelled + ("_" + first[digits:] if first[digits:] else "")
+    # With no separator in the value, letters split only by their case stay apart
+    # (`kW` is `K_W`); once it has one they join again (`4-20 mA` is `FOUR20MA`).
+    unseparated = " " not in spaced
     merged: list[str] = []
     previous_single = False
-    for word in words:
+    for word, opens in zip(words, opens_chunk, strict=True):
         single = len(word) == 1 and word.isascii() and word.isalpha()
-        if single and previous_single:
+        if single and previous_single and (opens or not unseparated):
             merged[-1] += word
             trace.add("letter-run")
         else:
