@@ -271,6 +271,15 @@ def stamp(value: str) -> str:
     return datetime.datetime.fromisoformat(value).astimezone(datetime.UTC).strftime("%Y-%m-%d %H:%M UTC")
 
 
+def settlement(path: Path) -> Counter[str]:
+    """Each closeout outcome's document count in `settlement.tsv`; empty where the record has none."""
+    if not path.is_file():
+        return Counter()
+    lines = path.read_text(encoding="utf-8").splitlines()
+    column = lines[0].split("\t").index("outcome") if lines else 0
+    return Counter(line.split("\t")[column] for line in lines[1:] if line)
+
+
 def render(record: Path, root: Path = REPO) -> str:
     rows = SCREEN.read_screen(record / "screen.tsv")
     entries = SCREEN.read_manifest(record / "population.tsv")
@@ -360,6 +369,26 @@ def render(record: Path, root: Path = REPO) -> str:
         "(`population_screen.py cached <sha256>` prints the path); elsewhere they are re-fetched from the row's "
         "`source`.\n"
     )
+    settled = settlement(record / "settlement.tsv")
+    if settled:
+        w("### Settlement at closeout\n")
+        w(
+            "Every `certified-screen-pending` candidate is settled in [`settlement.tsv`](settlement.tsv), one row "
+            "per document (`sha256`, `document`, the `keys` it is pending for, `outcome`, `detail`); `screen.tsv` "
+            "keeps the screen's own status, a function of licence and trigger alone. `outcome` is `byte-matched`, "
+            "`differing` or `unsettled`, read from "
+            "[`comparisons.tsv`](../../byte-match-ledger-measurements/comparisons.tsv): `crozier compare` over the "
+            "finished tree against the document's tree in the certified-tree store, in both enum modes. Of the "
+            f"{sum(settled.values()):,} pending documents, {settled['byte-matched'] + settled['differing']:,} had a "
+            f"stored pair tree: {settled['byte-matched']:,} byte-match and {settled['differing']:,} differ, their "
+            "causes in [`causes.tsv`](../../byte-match-ledger-measurements/causes.tsv). The other "
+            f"{settled['unsettled']:,} stay `unsettled`: their certified generation is outside closeout's bound, and "
+            "whether to fund it awaits the user (manager ruling a17); "
+            "[`docs/byte-match-ledger.tsv`](../../byte-match-ledger.tsv) carries one `residual-awaiting-ruling` row "
+            "per key they leave unsettled. A byte-matched row's `detail` records its registration decision (manager "
+            "ruling a18): registered as a corpus row where its key had no registered byte-matching witness, else "
+            "`byte-matched, unregistered: key already witnessed by corpus row N`.\n"
+        )
     w("## Populations\n")
     w(
         table(

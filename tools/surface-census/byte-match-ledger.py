@@ -1,43 +1,57 @@
 #!/usr/bin/env python3
-"""Print the Fern byte-match gap ledger at the certified pair (prototype).
+"""Print the Fern byte-match gap ledger at the certified pair.
 
-One row per gap, in six tab-separated columns: `gap_id`, `kind`, `subject`,
-`state`, `evidence`, `ruling`. A `gap_id` is `<kind>:<name>`, unique and stable.
+`docs/byte-match-ledger.tsv` is this script's output, committed: one row per gap
+at Fern CLI 5.216.0 / fern-python-sdk 5.42.0, in six tab-separated columns,
+`gap_id`, `kind`, `subject`, `state`, `evidence`, `ruling`. A `gap_id` is
+`<kind>:<name>`, unique and stable. `tools/surface-census/tests/byte_match_ledger_test.py`
+fails when the committed file and this script part.
+
+Every row except the `ticket` rows is derived from a committed record:
 
 * `feature` — each census row of the region files (`docs/openapi-surface/*.md`),
   and each arm or residual-only supplement the fixture-only `schemas` continuation
-  search still reads `search-incomplete` for;
+  search records;
 * `combination` — each combination `docs/openapi-surface/combinations.md` selects,
-  classed by the same rule the coverage headline counts with
-  (`restate-coverage.py`'s `combination_proofs`, which this script's tally must
-  equal);
+  classed by the rule the coverage headline counts with (`restate-coverage.py`'s
+  `combination_proofs`, which this script's tally must equal), and one row per
+  combination key whose certified-screen candidates stay unsettled;
 * `example-value` — each worked-example value the invalid-example inventory keeps
-  unrepaired, and each measured example-value gap of the spike's records;
+  unrepaired, and each measured example-value gap;
 * `output` — each other generated-code difference from the pair (manager ruling
-  `a1`). Both kinds come from `docs/byte-match-ledger-measurements/`, whose rows
-  carry the measurement each ledger row states: a cause is
-  `<kind>:<sha256[:12]>/<cause-slug>`, and a comparison that matches in every
-  mode, refuses, or was not measured is a row of its own. A certified-screen
-  document no measurement reaches keeps one derived row,
-  `<kind>:<sha256[:12]>`, citing the screen;
-* `rescreen` — each candidate the fixture-only `schemas` continuation left
-  unscreened because crozier refused it with a class a later fix retired;
+  `a1`), and each file a registered golden still lists `unmatched`.
+  Both measured kinds come from `docs/byte-match-ledger-measurements/`: a cause is
+  `<kind>:<sha256[:12]>/<cause-slug>`, and a comparison that refuses or was not
+  measured is a row of its own;
+* `rescreen` — each continuation candidate a since-retired crozier refusal had
+  stopped, with the outcome its rescreen recorded;
 * `ticket` — read from `docs/byte-match-ledger-decisions.tsv`.
 
+A measured gap's state follows the finished tree's measurement: a cause whose
+document now byte-matches the pair in every mode it was seen in is `departure`
+when a departure's evidence (`docs/departures/evidence/<id>.md`) names it, else
+`fixed`; a gap still measured is classified in its record (`classification`):
+`known-fern-matching-bug` (user ruling `u1`), `valid-difference-to-fix` or
+`fern-defect` (manager ruling `a18`).
+
 The decisions file (`gap_id`, `state`, `evidence`, `ruling`, and an optional
-`subject`) also overrides the state, evidence and ruling of any derived row. Its
-`subject` is used only where no committed record supplies one; a stated subject
-that disagrees with a derived one is refused.
+`subject`) overrides the state, evidence and ruling of any derived row, and adds
+the `ticket` rows. Its `subject` is used only where no committed record supplies
+one; a stated subject that disagrees with a derived one is refused.
 
-`open` is allowed in this prototype's output only: it marks a gap no committed
-record settles yet.
+Usage: byte-match-ledger.py [--root DIR] [--decisions FILE] [--check [--ledger FILE]]
 
-Usage: byte-match-ledger.py [--root DIR]
+`--check` prints nothing and compares instead: the ledger this script derives must
+equal the committed one (`--ledger`, default `docs/byte-match-ledger.tsv`) line for
+line. Regenerate it with
+`python3 tools/surface-census/byte-match-ledger.py > docs/byte-match-ledger.tsv`.
 
-Exit status: 0 when the ledger printed and every row's evidence resolves; 1 when
-a record cannot be read, a decisions row is invalid, the combination tally
-disagrees with the coverage headline's, or an evidence cell resolves to nothing
-(each reason on stderr, the ledger still printed); 2 on a usage error.
+Exit status: 0 when the ledger printed (or, with `--check`, matched), no row is
+`open` and every row's evidence resolves; 1 when a record cannot be read, a
+decisions row is invalid, the combination tally disagrees with the coverage
+headline's, a row is still `open`, an evidence cell resolves to nothing, or
+`--check` finds the committed ledger differs (each reason on stderr); 2 on a usage
+error.
 """
 
 from __future__ import annotations
@@ -49,7 +63,7 @@ import io
 import os
 import re
 import sys
-from collections import Counter
+from collections import Counter, defaultdict
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, replace
 from enum import StrEnum
@@ -59,18 +73,22 @@ from types import ModuleType
 HERE = Path(__file__).resolve().parent
 SURFACE = Path("docs/openapi-surface")
 DECISIONS = Path("docs/byte-match-ledger-decisions.tsv")
+LEDGER = Path("docs/byte-match-ledger.tsv")
 INVENTORY = Path("docs/departures/evidence/invalid-example-values/inventory.tsv")
 UNSATISFIABLE_EVIDENCE = "docs/departures/evidence/invalid-example-values/README.md#the-contradictory-schemas"
+DEPARTURE_EVIDENCE = Path("docs/departures/evidence")
 CONTINUATION = SURFACE / "witness-search-fixture-only-schemas-continuation"
 CERTIFIED_SCREEN = SURFACE / "witness-search-combinations-schemas/certified.tsv"
+POPULATION_SETTLEMENT = SURFACE / "witness-search-combination-populations/settlement.tsv"
 DEPARTURES = Path("assets/departures.yml")
 MEASUREMENTS = Path("docs/byte-match-ledger-measurements")
+E2E = Path("crates/crozier-e2e/tests/e2e.rs")
 COLUMNS = ("gap_id", "kind", "subject", "state", "evidence", "ruling")
 DECISION_COLUMNS = ("gap_id", "state", "evidence", "ruling")
 # Owner codes of the certified screen's root-cause table that are worked-example causes.
 EXAMPLE_CAUSES = frozenset({"EXS", "EXF", "EXL", "EXV", "PTRBODY"})
 # crozier refusal classes a later fix retired for some documents (#985, #991): a
-# candidate a recorded screen stopped on one of them owes a rescreen.
+# candidate a recorded screen stopped on one of them owed a rescreen.
 RETIRED_REFUSALS = (
     "object-property-name-collision",
     "type-name-collision",
@@ -79,6 +97,48 @@ RETIRED_REFUSALS = (
 )
 LINK = re.compile(r"\]\(([^)\s]+)\)")
 SEARCH_VERDICT = re.compile(r"search: ([a-z-]+)")
+GAP_CITATION = re.compile(r"(?:example-value|output):[0-9a-f]{12}/[A-Za-z0-9._-]+")
+
+# The rulings a derived residual row carries.
+U1 = "user u1: known Fern bug, matched for now"
+A18_FIX = (
+    "manager a18 (the user's standing ruling: valid differences are fixed in this run): "
+    "a valid difference crozier must fix, handed to the fix node a18 adds"
+)
+A18_DEFECT = (
+    "manager a18: a Fern defect crozier departs from, awaiting its catalogued departure "
+    "(docs/departures/README.md) from the fix node a18 adds"
+)
+BOUNDED_POOL = (
+    "awaits the user's answer on the 40-hour spec-pool re-download (manager ruling a0 keeps every search "
+    "inside the default bounded pool until then)"
+)
+UNSETTLED_GENERATION = (
+    "awaits the user's decision whether to fund the certified generation of the population screen's "
+    "unsettled candidates (manager ruling a17: about 1,576 documents, 22-40 h of one-at-a-time Fern runs)"
+)
+PROOF_BLOCKED = (
+    "awaits the user's ruling whether a registered witness that byte-matches the pair, where the recorded "
+    "obstruction leaves no independent interaction control, proves the combination"
+)
+PAIR_REFUSES = (
+    "awaits the user's ruling whether the pair's example-validation refusal of this document is only a Fern "
+    "limitation (crozier keeps generating it, as both its modes do now) or a shape crozier refuses in both modes"
+)
+NOT_MEASURED = (
+    "awaits the user's answer on the 40-hour spec-pool re-download: the relative `$ref` sibling the comparison "
+    "needs was never acquired (manager ruling a0)"
+)
+EMPTY_SDK = (
+    "design-review ruling empty-sdk-refused (2026-11-01): a document with an unresolvable reference is refused "
+    "in both modes rather than generated as an empty SDK"
+)
+CLASSIFIED = {
+    "empty-sdk-refused": EMPTY_SDK,
+    "known-fern-matching-bug": U1,
+    "valid-difference-to-fix": A18_FIX,
+    "fern-defect": A18_DEFECT,
+}
 
 
 class Kind(StrEnum):
@@ -93,6 +153,7 @@ class Kind(StrEnum):
 class State(StrEnum):
     OPEN = "open"
     FIXED = "fixed"
+    NO_CHANGE_OWED = "no-change-owed"
     DEPARTURE = "departure"
     WITNESS = "witness"
     EXHAUSTED = "exhausted"
@@ -175,6 +236,11 @@ def read_tsv(path: Path) -> list[dict[str, str]]:
     return list(csv.DictReader(io.StringIO(text), delimiter="\t", quoting=csv.QUOTE_NONE))
 
 
+def residual(gap_id: str, kind: Kind, subject: str, evidence: str, ruling: str, *, ruled: bool = False) -> Row:
+    state = State.RESIDUAL_RULED if ruled else State.RESIDUAL_AWAITING_RULING
+    return Row(gap_id, kind, subject, state, evidence, ruling)
+
+
 def feature_rows(root: Path, gate: ModuleType) -> Iterator[Row]:
     """Every non-combination census row, by its category and its cited search."""
     for key, (region, cells) in sorted(gate.region_rows(root).items()):
@@ -186,10 +252,11 @@ def feature_rows(root: Path, gate: ModuleType) -> Iterator[Row]:
         verdict = match.group(1) if (match := SEARCH_VERDICT.search(evidence_cell)) else None
         cited = first_link(base, evidence_cell)
         searched = first_link(base, evidence_cell.split("search:", 1)[1]) if "search:" in evidence_cell else None
+        gap_id = f"feature:{key}"
         match category, verdict:
             case "golden", _:
                 yield Row(
-                    f"feature:{key}",
+                    gap_id,
                     Kind.FEATURE,
                     f"{where}: a registered golden witness byte-matches it",
                     State.WITNESS,
@@ -197,39 +264,40 @@ def feature_rows(root: Path, gate: ModuleType) -> Iterator[Row]:
                 )
             case "handwritten", "exhausted":
                 yield Row(
-                    f"feature:{key}",
+                    gap_id,
                     Kind.FEATURE,
                     f"{where}: no real specification is registrable; a hand-written fixture byte-matches it",
                     State.EXHAUSTED,
                     cited or base.as_posix(),
                 )
             case "handwritten", _:
-                yield Row(
-                    f"feature:{key}",
+                yield residual(
+                    gap_id,
                     Kind.FEATURE,
-                    f"{where}: only a hand-written fixture reaches it; its bounded witness search is incomplete",
-                    State.OPEN,
+                    f"{where}: only a hand-written fixture reaches it; its bounded witness search stays "
+                    "search-incomplete (the search record names the bound and its outstanding candidates)",
                     searched or cited or base.as_posix(),
+                    BOUNDED_POOL,
                 )
             case "limitations", _:
                 yield Row(
-                    f"feature:{key}",
+                    gap_id,
                     Kind.FEATURE,
-                    f"{where}: Fern does not generate it, and crozier matches",
-                    State.FIXED,
+                    f"{where}: a Fern limitation: Fern does not generate it, and crozier matches",
+                    State.NO_CHANGE_OWED,
                     cited or "docs/fern-limitations.md",
                 )
             case "gap", _ if settlement.lstrip("`*").startswith("UNREACHABLE"):
                 yield Row(
-                    f"feature:{key}",
+                    gap_id,
                     Kind.FEATURE,
-                    f"{where}: a differential pair proves it moves no generated file",
-                    State.FIXED,
+                    f"{where}: an unreachable differential pair: a committed pair proves it moves no generated file",
+                    State.NO_CHANGE_OWED,
                     first_link(base, settlement) or base.as_posix(),
                 )
             case _:
                 yield Row(
-                    f"feature:{key}",
+                    gap_id,
                     Kind.FEATURE,
                     f"{where}: no proof recorded ({category})",
                     State.OPEN,
@@ -243,14 +311,17 @@ def arm_name(arm: str) -> str:
 
 
 def continuation_rows(root: Path, region: dict[str, tuple[str, list[str]]]) -> Iterator[Row]:
-    """Arms and residual-only supplements the fixture-only `schemas` continuation leaves incomplete."""
+    """Arms and residual-only supplements the fixture-only `schemas` continuation searched."""
     verdicts = read_tsv(root / CONTINUATION / "verdicts.tsv")
     census = read_tsv(root / CONTINUATION / "census.tsv")
     outstanding: Counter[tuple[str, str]] = Counter(
-        (row["key"], row["target"].strip('"')) for row in census if row["screening"].startswith("search-incomplete")
+        (row["key"], row["target"].strip('"'))
+        for row in census
+        if row["screening"].startswith(("search-incomplete", "unsettled"))
     )
+    arms = Counter((target["key"], arm_name(target["arm"])) for target in verdicts if target["kind"] == "arm")
     for target in verdicts:
-        if target["verdict"] != "search-incomplete":
+        if target["verdict"] not in {"search-incomplete", "exhausted"}:
             continue
         key, covers = target["key"], [cover.strip() for cover in target["covers"].split(",")]
         # A cover main has since retired leaves the arm nothing hand-written to stand on here.
@@ -258,24 +329,33 @@ def continuation_rows(root: Path, region: dict[str, tuple[str, list[str]]]) -> I
             continue
         evidence = f"{(CONTINUATION / 'README.md').as_posix()}#{target['anchor']}"
         if target["kind"] == "arm":
+            name = arm_name(target["arm"])
+            if arms[(key, name)] > 1 and (keyword := re.search(r'""(\w+)""', target["arm"])):
+                name = f"{name}.{keyword.group(1)}"
+            gap_id, label = f"feature:{key}@{name}", f"`{key}` arm `{name}`"
             count = outstanding[(key, f"arm {target['arm']}")]
+        elif region.get(key, ("", ["", "", "", ""]))[1][3].strip("`") != "handwritten":
+            gap_id, label = f"feature:{key}@supplement", f"`{key}`: its residual-only supplement"
+            count = outstanding[(key, "feature")]
+        else:
+            continue
+        if target["verdict"] == "exhausted":
             yield Row(
-                f"feature:{key}@{arm_name(target['arm'])}",
+                gap_id,
                 Kind.FEATURE,
-                f"`{key}` arm `{arm_name(target['arm'])}`: no registered witness executes it; "
-                f"bounded search incomplete, {count} candidates outstanding",
-                State.OPEN,
+                f"{label}: no registered witness executes it; the bounded search read every candidate and none "
+                "is registrable; a hand-written fixture covers it",
+                State.EXHAUSTED,
                 evidence,
             )
-        elif region.get(key, ("", ["", "", "", ""]))[1][3].strip("`") != "handwritten":
-            count = outstanding[(key, "feature")]
-            yield Row(
-                f"feature:{key}@supplement",
+        else:
+            yield residual(
+                gap_id,
                 Kind.FEATURE,
-                f"`{key}`: its residual-only supplement has no registered witness; "
-                f"bounded search incomplete, {count} candidates outstanding",
-                State.OPEN,
+                f"{label}: no registered witness executes it; bounded search incomplete, {count} candidates "
+                "outstanding (the census names the bound that stopped each)",
                 evidence,
+                BOUNDED_POOL,
             )
 
 
@@ -292,7 +372,9 @@ def combination_rows(root: Path, coverage: ModuleType) -> Iterator[Row]:
     decided = coverage.decided_keys(root)
     ruled = coverage.user_ruled_combinations(root)
     why = combination_reasons(root)
+    unproven = unproven_reasons(root)
     tally: Counter[str] = Counter()
+    cooccurrence_tsv = (SURFACE / "combination-cooccurrence.tsv").as_posix()
     for name in parser.region_files(root / "docs/openapi-surface-coverage.md"):
         for cells in parser.region_rows((surface / name).read_text(encoding="utf-8")):
             key = cells[0].strip("`")
@@ -304,37 +386,46 @@ def combination_rows(root: Path, coverage: ModuleType) -> Iterator[Row]:
             cooccurrence = key in table and table[key].cooccurrence
             selector, record = why.get(key, ("", None))
             subject_of = f"`{key}` ({selector})"
-            cooccurrence_tsv = (SURFACE / "combination-cooccurrence.tsv").as_posix()
+            gap_id = f"combination:{key}"
             match category:
                 case _ if (proof is not None and proof.proof_class == "open") or (
                     category == "golden" and cooccurrence and (proof is None or proof.proof_class is None)
                 ):
                     tally["unproven"] += 1
-                    yield Row(
-                        f"combination:{key}",
+                    yield residual(
+                        gap_id,
                         Kind.COMBINATION,
-                        f"{subject_of}: no registered witness proves the interaction",
-                        State.OPEN,
-                        record or cooccurrence_tsv,
+                        f"{subject_of}: proof-blocked: a registered witness byte-matches where both features land, "
+                        "but no interaction proof is recorded (the audit names the obstruction)",
+                        cooccurrence_tsv,
+                        PROOF_BLOCKED,
                     )
                 case _ if proof is not None and proof.proof_class == "independent":
                     shape = cooccurrence and category in {"golden", "handwritten"}
                     tally["independent" if shape else "unproven"] += 1
-                    yield Row(
-                        f"combination:{key}",
-                        Kind.COMBINATION,
-                        f"{subject_of}: independent handling checked against the pair"
+                    yield (
+                        Row(
+                            gap_id,
+                            Kind.COMBINATION,
+                            f"{subject_of}: independent handling checked against the pair",
+                            State.WITNESS,
+                            cooccurrence_tsv,
+                        )
                         if shape
-                        else f"{subject_of}: claimed independent without the shape that proof needs",
-                        State.FIXED if shape else State.OPEN,
-                        cooccurrence_tsv,
+                        else residual(
+                            gap_id,
+                            Kind.COMBINATION,
+                            f"{subject_of}: claimed independent without the shape that proof needs",
+                            cooccurrence_tsv,
+                            PROOF_BLOCKED,
+                        )
                     )
                 case "golden" if (
                     measured is not None and measured.witnesses and measured.sites and not measured.unreached_sites
                 ):
                     tally["real"] += 1
                     yield Row(
-                        f"combination:{key}",
+                        gap_id,
                         Kind.COMBINATION,
                         f"{subject_of}: a registered witness byte-matches at its interaction branch",
                         State.WITNESS,
@@ -342,58 +433,62 @@ def combination_rows(root: Path, coverage: ModuleType) -> Iterator[Row]:
                     )
                 case "golden":
                     tally["unproven"] += 1
-                    yield Row(
-                        f"combination:{key}",
+                    yield residual(
+                        gap_id,
                         Kind.COMBINATION,
-                        f"{subject_of}: its interaction branch is unreached by every registered witness",
-                        State.OPEN,
+                        f"{subject_of}: arm-unreached: its interaction branch is unreached by every registered "
+                        f"witness ({short(unproven.get(key, 'golden-reach.tsv'), 120)})",
                         (SURFACE / "golden-reach.tsv").as_posix(),
+                        BOUNDED_POOL,
                     )
                 case "handwritten":
                     tally["handwritten"] += 1
                     yield Row(
-                        f"combination:{key}",
+                        gap_id,
                         Kind.COMBINATION,
-                        f"{subject_of}: rests on a hand-written fixture",
+                        f"{subject_of}: its search is exhausted; a hand-written fixture byte-matches it",
                         State.EXHAUSTED,
                         record or cooccurrence_tsv,
                     )
                 case "limitations":
                     tally["measured"] += 1
                     yield Row(
-                        f"combination:{key}",
+                        gap_id,
                         Kind.COMBINATION,
-                        f"{subject_of}: a committed measurement shows it generates nothing",
-                        State.FIXED,
+                        f"{subject_of}: a Fern limitation: a committed measurement shows it generates nothing",
+                        State.NO_CHANGE_OWED,
                         record or cooccurrence_tsv,
                     )
                 case _ if key in decided:
                     tally["decided"] += 1
                     yield Row(
-                        f"combination:{key}",
+                        gap_id,
                         Kind.COMBINATION,
-                        f"{subject_of}: decided output-insensitive: no crozier branch reads both features",
-                        State.FIXED,
+                        f"{subject_of}: a decided output-insensitive row: no crozier branch reads both features",
+                        State.NO_CHANGE_OWED,
                         (SURFACE / "output-insensitive.tsv").as_posix(),
                     )
                 case _ if settlement == coverage.Settlement.UNREACHABLE:
                     tally["measured"] += 1
                     yield Row(
-                        f"combination:{key}",
+                        gap_id,
                         Kind.COMBINATION,
-                        f"{subject_of}: a committed measurement shows it generates nothing",
-                        State.FIXED,
+                        f"{subject_of}: an unreachable differential pair: a committed measurement shows it "
+                        "generates nothing",
+                        State.NO_CHANGE_OWED,
                         record or cooccurrence_tsv,
                     )
                 case _:
                     tally["unproven"] += 1
                     tally["ruled"] += key in ruled
-                    yield Row(
-                        f"combination:{key}",
+                    yield residual(
+                        gap_id,
                         Kind.COMBINATION,
-                        f"{subject_of}: unproven, no witness or exhausted search",
-                        State.RESIDUAL_RULED if key in ruled else State.OPEN,
+                        f"{subject_of}: search-incomplete: no witness and no exhausted search "
+                        f"({short(unproven.get(key, 'unproven'), 120)})",
                         record or cooccurrence_tsv,
+                        BOUNDED_POOL,
+                        ruled=key in ruled,
                     )
     headline = coverage.combination_proofs(root)
     mine = {field: tally[field] for field in ("real", "independent", "measured", "handwritten", "unproven", "decided")}
@@ -413,6 +508,34 @@ def combination_reasons(root: Path) -> dict[str, tuple[str, str | None]]:
     return reasons
 
 
+def unproven_reasons(root: Path) -> dict[str, str]:
+    """The coverage report's `Unproven combinations, named` reason for each key it names."""
+    text = (root / "docs/openapi-surface-coverage.md").read_text(encoding="utf-8")
+    body = text.split("#### Unproven combinations, named", 1)[-1].split("\n#", 1)[0]
+    return {
+        found.group(1): found.group(2) for found in re.finditer(r"^\| `(combo-[^`]+)` \| [^|]+ \| (.*) \|$", body, re.M)
+    }
+
+
+def settlement_rows(root: Path) -> Iterator[Row]:
+    """One row per combination key whose population-screen candidates stay unsettled (manager ruling a17)."""
+    path = root / POPULATION_SETTLEMENT
+    unsettled: Counter[str] = Counter()
+    for row in read_tsv(path):
+        if row["outcome"] == "unsettled":
+            for key in row["keys"].split(","):
+                unsettled[key] += 1
+    for key, count in sorted(unsettled.items()):
+        yield residual(
+            f"combination:{key}@unsettled-candidates",
+            Kind.COMBINATION,
+            f"`{key}`: {count} certified-screen candidates have no pair tree in the certified-tree store; their "
+            "generation is outside closeout's bound, so they stay unsettled",
+            POPULATION_SETTLEMENT.as_posix(),
+            UNSETTLED_GENERATION,
+        )
+
+
 def inventory_rows(root: Path) -> Iterator[Row]:
     """The inventory's worked-example values crozier does not repair."""
     for row in read_tsv(root / INVENTORY):
@@ -420,22 +543,32 @@ def inventory_rows(root: Path) -> Iterator[Row]:
         if disposition == "repaired" and row["mechanism"] != "-":
             continue
         name = f"{row['golden']}/{row['file']}:{row['line']}:{row['argument']}"
+        value = f"`{row['argument']}` = {short(row['fern_value'], 40)}"
         match disposition:
             case "unsatisfiable-schema":
                 yield Row(
                     f"example-value:{name}",
                     Kind.EXAMPLE_VALUE,
-                    f"`{row['argument']}` = {short(row['fern_value'], 40)}: its schema admits no value "
-                    f"({short(row['constraint'], 60)}); Fern's value kept with proof",
+                    f"{value}: its schema admits no value ({short(row['constraint'], 60)}); Fern's value kept "
+                    "with proof (the shipped unsatisfiable-schema treatment)",
                     State.FIXED,
                     UNSATISFIABLE_EVIDENCE,
+                )
+            case "declared-in-spec":
+                yield residual(
+                    f"example-value:{name}",
+                    Kind.EXAMPLE_VALUE,
+                    f"{value} is rejected by {short(row['constraint'], 60)}: the document declares the value "
+                    "itself and both Fern and crozier write it (valid-difference-to-fix: a valid value exists)",
+                    INVENTORY.as_posix(),
+                    A18_FIX,
+                    ruled=True,
                 )
             case _:
                 yield Row(
                     f"example-value:{name}",
                     Kind.EXAMPLE_VALUE,
-                    f"`{row['argument']}` = {short(row['fern_value'], 40)} is rejected by "
-                    f"{short(row['constraint'], 60)} and left {disposition}",
+                    f"{value} is rejected by {short(row['constraint'], 60)} and left {disposition}",
                     State.OPEN,
                     INVENTORY.as_posix(),
                 )
@@ -459,9 +592,7 @@ def screen_kind(codes: set[str]) -> Kind:
 
 
 def certified_screen_rows(root: Path, measured: set[str]) -> Iterator[Row]:
-    """Screened documents the certified screen records as differing from the pair that no
-    measurement reaches, one row each: `example-value` where every cause it names is a
-    worked-example cause, else `output`."""
+    """Screened documents the certified screen records as differing that no measurement reaches."""
     causes, documents = screen_causes(root)
     for digest, codes in sorted(causes.items()):
         if digest in measured:
@@ -477,57 +608,115 @@ def certified_screen_rows(root: Path, measured: set[str]) -> Iterator[Row]:
         )
 
 
-def measured_rows(root: Path) -> tuple[list[Row], set[str]]:
-    """The spike's measured rows, each citing the record that holds its measurement, and the
-    documents the comparisons reached."""
-    base = root / MEASUREMENTS
-    causes_tsv, comparisons_tsv = (
-        (MEASUREMENTS / "causes.tsv").as_posix(),
-        (MEASUREMENTS / "comparisons.tsv").as_posix(),
+def departure_citations(root: Path) -> dict[str, str]:
+    """Each measured gap a departure's evidence names, and that departure's id."""
+    cited: dict[str, str] = {}
+    for path in sorted((root / DEPARTURE_EVIDENCE).glob("*.md")):
+        for gap in GAP_CITATION.findall(path.read_text(encoding="utf-8")):
+            cited.setdefault(gap, path.stem)
+    return cited
+
+
+def closed_row(row: Row, cited: dict[str, str], what: str, evidence: str) -> Row:
+    """A measured gap the finished tree no longer shows: a departure where one's evidence names it, else fixed."""
+    if row.gap_id in cited:
+        return replace(
+            row,
+            subject=short(f"{row.subject}; {what} through departure {cited[row.gap_id]}", 400),
+            state=State.DEPARTURE,
+            evidence=cited[row.gap_id],
+        )
+    return replace(row, subject=short(f"{row.subject}; {what}", 400), state=State.FIXED, evidence=evidence)
+
+
+def classified_row(row: Row, classification: str, evidence: str) -> Row:
+    """A measured gap the finished tree still shows, by its record's classification (u1, a18)."""
+    if classification == "unsatisfiable-schema":
+        return replace(
+            row,
+            subject=short(f"{row.subject}; its schema admits no value", 400),
+            state=State.NO_CHANGE_OWED,
+            evidence=UNSATISFIABLE_EVIDENCE,
+        )
+    if classification == "fixed":
+        return replace(
+            row,
+            subject=short(f"{row.subject}; gone from the finished tree's diff", 400),
+            state=State.FIXED,
+            evidence=evidence,
+        )
+    ruling = CLASSIFIED.get(classification)
+    if ruling is None:
+        return replace(row, state=State.OPEN, evidence=evidence)
+    return replace(
+        row,
+        subject=short(f"{row.subject} [{classification}]", 400),
+        state=State.RESIDUAL_RULED,
+        evidence=evidence,
+        ruling=ruling,
     )
+
+
+def measured_rows(root: Path) -> tuple[list[Row], set[str]]:
+    """The measured rows, each stating the finished tree's measurement, and the documents measured."""
+    base = root / MEASUREMENTS
+    comparisons_tsv = (MEASUREMENTS / "comparisons.tsv").as_posix()
+    cited = departure_citations(root)
+    outcomes: dict[str, dict[str, dict[str, str]]] = defaultdict(dict)
+    for comparison in read_tsv(base / "comparisons.tsv"):
+        outcomes[comparison["sha256"]][comparison["mode"]] = comparison
     rows: list[Row] = []
     attributed: set[str] = set()
     for cause in read_tsv(base / "causes.tsv"):
         attributed.add(cause["sha256"])
         validity = f"; {cause['validity']}" if cause["validity"] not in {"", "n/a"} else ""
-        rows.append(
-            Row(
-                cause["gap_id"],
-                Kind(cause["gap_id"].split(":", 1)[0]),
-                short(
-                    f"{cause['document']} ({cause['modes']}): {cause['cause']} — pair writes `{cause['pair_writes']}`, "
-                    f"crozier `{cause['crozier_writes']}`{validity}; assessment {cause['assessment']}",
-                    400,
-                ),
-                State.OPEN,
-                causes_tsv,
-            )
+        row = Row(
+            cause["gap_id"],
+            Kind(cause["gap_id"].split(":", 1)[0]),
+            short(
+                f"{cause['document']} ({cause['modes']}): {cause['cause']} — pair writes `{cause['pair_writes']}`, "
+                f"crozier `{cause['crozier_writes']}`{validity}; assessment {cause['assessment']}",
+                320,
+            ),
+            State.OPEN,
+            comparisons_tsv,
         )
+        modes = (
+            {"literals", "python-enums"}
+            if cause["modes"] == "both"
+            else {mode.strip() for mode in cause["modes"].split(",")}
+        )
+        seen = outcomes.get(cause["sha256"], {})
+        if modes <= set(seen) and all(seen[mode]["outcome"] == "match" for mode in modes):
+            rows.append(closed_row(row, cited, "the finished tree byte-matches the pair", comparisons_tsv))
+        else:
+            rows.append(classified_row(row, cause.get("classification", ""), (MEASUREMENTS / "causes.tsv").as_posix()))
     refusals: dict[str, list[str]] = {}
+    refusal_classes: dict[str, str] = {}
     for note in read_tsv(base / "crozier-refusal-causes.tsv"):
         refusals.setdefault(note["sha256"], []).append(f"{note['cause']}; assessment {note['assessment']}")
+        if note["classification"]:
+            refusal_classes[note["sha256"]] = note["classification"]
     codes, _ = screen_causes(root)
-    by_document: dict[str, list[dict[str, str]]] = {}
-    for comparison in read_tsv(base / "comparisons.tsv"):
-        by_document.setdefault(comparison["sha256"], []).append(comparison)
-    for digest, modes in sorted(by_document.items()):
-        name, outcomes = modes[0]["document"], {mode["outcome"] for mode in modes}
+    for digest, modes in sorted(outcomes.items()):
+        first = next(iter(modes.values()))
+        name, kinds = first["document"], {mode["outcome"] for mode in modes.values()}
         prefix = f"output:{digest[:12]}"
-        if outcomes == {"match"}:
+        if kinds == {"match"}:
             if digest in codes and digest not in attributed:
+                kind = screen_kind(codes[digest])
                 rows.append(
                     Row(
-                        f"{screen_kind(codes[digest]).value}:{digest[:12]}",
-                        screen_kind(codes[digest]),
-                        f"{short(name, 80)}: byte-matches the pair in "
-                        f"{', '.join(sorted(mode['mode'] for mode in modes))}",
+                        f"{kind.value}:{digest[:12]}",
+                        kind,
+                        f"{short(name, 80)}: the finished tree byte-matches the pair in {', '.join(sorted(modes))}",
                         State.FIXED,
                         comparisons_tsv,
                     )
                 )
             continue
         seen: set[str] = set()
-        for mode in sorted(modes, key=lambda mode: mode["mode"]):
+        for mode in sorted(modes.values(), key=lambda mode: mode["mode"]):
             match mode["outcome"]:
                 case "crozier-refuses":
                     gap = f"{prefix}/crozier-refuses-{mode['refusal_class']}"
@@ -536,79 +725,136 @@ def measured_rows(root: Path) -> tuple[list[Row], set[str]]:
                         f"{name}: the pair generates it ({mode['mode']}) but crozier refuses it: {mode['detail']}"
                         + (f"; cause: {why}" if why else "")
                     )
-                    evidence = (MEASUREMENTS / "crozier-refusal-causes.tsv").as_posix() if why else comparisons_tsv
+                    row = Row(gap, Kind.OUTPUT, short(subject, 400), State.OPEN, comparisons_tsv)
+                    if digest in refusal_classes:
+                        row = classified_row(
+                            row, refusal_classes[digest], (MEASUREMENTS / "crozier-refusal-causes.tsv").as_posix()
+                        )
                 case "fern-refuses":
                     gap = f"{prefix}/pair-refuses-crozier-generates"
                     subject = (
-                        f"{name}: Fern refuses it at the pair (fern generate exit {mode['fern_exit']}: {mode['detail']}) while "
-                        "crozier generates it; refused in both modes only if this is not merely a Fern limitation"
+                        f"{name}: Fern refuses it at the pair (fern generate exit {mode['fern_exit']}: "
+                        f"{mode['detail']})"
                     )
-                    evidence = comparisons_tsv
-                case "fern-timeout":
-                    gap = f"{prefix}/not-measured-fern-timeout"
-                    subject = (
-                        f"{name} ({mode['mode']}): not measured at the pair: fern generate ran past the 900 s bound"
-                    )
-                    evidence = comparisons_tsv
+                    row = residual(gap, Kind.OUTPUT, short(subject, 400), comparisons_tsv, PAIR_REFUSES)
                 case "not-measured-sibling-missing":
                     gap = f"{prefix}/not-measured-sibling-file-missing"
-                    subject = f"{name}: not measured at the pair: {mode['detail']}; fetch the sibling and re-generate"
-                    evidence = comparisons_tsv
+                    subject = f"{name}: not measured at the pair: {mode['detail']}"
+                    row = residual(gap, Kind.OUTPUT, short(subject, 400), comparisons_tsv, NOT_MEASURED)
                 case "differs" if digest not in attributed:
                     gap = f"{prefix}/unattributed"
                     subject = f"{name}: differs from the pair ({mode['detail']}); cause not yet attributed"
-                    evidence = comparisons_tsv
+                    row = Row(gap, Kind.OUTPUT, short(subject, 400), State.OPEN, comparisons_tsv)
                 case _:
                     continue
             if gap not in seen:
                 seen.add(gap)
-                rows.append(Row(gap, Kind.OUTPUT, short(subject, 400), State.OPEN, evidence))
-    for record, mark in (("golden-request-validation.tsv", "validation"), ("golden-runtime-failures.tsv", "runtime")):
-        for gap in read_tsv(base / record):
-            if mark == "validation":
-                subject = (
-                    f"golden {gap['golden']}: {gap['calls']} documented call(s) the full schema rejects ({gap['keywords']}, "
-                    f"{gap['category']}, {'same request as the pair' if gap['same_as_pair'] == 'yes' else 'crozier only'}): "
-                    f"{gap['cause']} — e.g. {gap['example']}"
-                    + (f"; departure {gap['departure']}" if gap["departure"] not in {"", "-"} else "")
-                )
-            else:
-                subject = f"golden {gap['golden']}: {gap['failure']}; the pair's tree {gap['pair_tree']}"
+                rows.append(row)
+    rows += golden_rows(root, cited)
+    return rows, set(outcomes) | attributed
+
+
+def golden_rows(root: Path, cited: dict[str, str]) -> list[Row]:
+    """The registered goldens' measured gaps: rejected worked calls, runtime failures, unmatched files."""
+    base = root / MEASUREMENTS
+    rows: list[Row] = []
+    validation = (MEASUREMENTS / "golden-request-validation.tsv").as_posix()
+    for gap in read_tsv(base / "golden-request-validation.tsv"):
+        subject = (
+            f"golden {gap['golden']}: {gap['calls']} documented call(s) the full schema rejected at 99b13e932e "
+            f"({gap['keywords']}, {gap['category']}): {gap['cause']}"
+        )
+        row = Row(gap["gap_id"], Kind(gap["gap_id"].split(":", 1)[0]), short(subject, 360), State.OPEN, validation)
+        if gap["classification"] == "known-fern-matching-bug":
+            rows.append(classified_row(row, gap["classification"], validation))
+        elif gap["finished_rejected"] == "0":
             rows.append(
-                Row(
-                    gap["gap_id"],
-                    Kind(gap["gap_id"].split(":", 1)[0]),
-                    short(subject, 400),
-                    State.OPEN,
-                    (MEASUREMENTS / record).as_posix(),
+                closed_row(row, cited, "the finished tree's calls pass Prism's full request validation", validation)
+            )
+        else:
+            what = f"; {gap['finished_rejected']} call(s) still rejected over the finished tree"
+            rows.append(
+                classified_row(replace(row, subject=short(row.subject + what, 400)), gap["classification"], validation)
+            )
+    runtime = (MEASUREMENTS / "golden-runtime-failures.tsv").as_posix()
+    for gap in read_tsv(base / "golden-runtime-failures.tsv"):
+        row = Row(
+            gap["gap_id"],
+            Kind(gap["gap_id"].split(":", 1)[0]),
+            short(f"golden {gap['golden']}: {gap['failure']} at 99b13e932e", 300),
+            State.OPEN,
+            runtime,
+        )
+        if gap["finished_tree"].startswith("passes"):
+            rows.append(closed_row(row, cited, f"the finished tree {gap['finished_tree']}", runtime))
+        else:
+            rows.append(row)
+    unmatched_tsv = (MEASUREMENTS / "registered-unmatched.tsv").as_posix()
+    listed = registered_unmatched(root)
+    for gap in read_tsv(base / "registered-unmatched.tsv"):
+        row = Row(
+            f"output:{gap['golden']}/{gap['file']}",
+            Kind.OUTPUT,
+            short(f"golden {gap['golden']} file {gap['file']}: {gap['cause']}", 360),
+            State.OPEN,
+            unmatched_tsv,
+        )
+        if gap["file"] not in listed.get(gap["golden"], set()):
+            rows.append(
+                replace(
+                    row,
+                    subject=short(row.subject + "; the golden now byte-matches it", 400),
+                    state=State.FIXED,
+                    evidence=E2E.as_posix(),
                 )
             )
-    return rows, set(by_document) | attributed
+        else:
+            rows.append(classified_row(row, gap["classification"], unmatched_tsv))
+    return rows
+
+
+def registered_unmatched(root: Path) -> dict[str, set[str]]:
+    """Each registered corpus's `unmatched` files, as the golden suite declares them."""
+    text = (root / E2E).read_text(encoding="utf-8")
+    listed: dict[str, set[str]] = {}
+    for found in re.finditer(r"api: \"([^\"]+)\",(?:(?!api: ).)*?unmatched: &\[(.*?)\]", text, re.S):
+        files = set(re.findall(r"\"([^\"]+)\"", found.group(2)))
+        if files:
+            listed[found.group(1)] = files
+    return listed
 
 
 def rescreen_rows(root: Path) -> Iterator[Row]:
-    """Continuation candidates a now-retired crozier refusal stopped."""
-    stopped: dict[str, tuple[str, set[str], set[str]]] = {}
+    """Continuation candidates a since-retired crozier refusal had stopped, with their rescreen's outcome."""
+    stopped: dict[str, tuple[str, set[str], set[str], Counter[str]]] = {}
     pattern = re.compile(r"crozier refuses \(`(" + "|".join(map(re.escape, RETIRED_REFUSALS)) + r")`\)")
     for row in read_tsv(root / CONTINUATION / "census.tsv"):
-        if not row["screening"].startswith("search-incomplete") or not (found := pattern.search(row["screening"])):
+        if not (found := pattern.search(row["screening"])):
             continue
-        document, keys, classes = stopped.setdefault(row["sha256"], (row["document"], set(), set()))
+        document, keys, classes, outcomes = stopped.setdefault(
+            row["sha256"], (row["document"], set(), set(), Counter())
+        )
         keys.add(row["key"])
         classes.add(found.group(1))
-    for digest, (document, keys, classes) in sorted(stopped.items()):
+        outcomes[row["screening"].strip('"').split(";", 1)[0].split(":", 1)[0].strip()] += 1
+    for digest, (document, keys, classes, outcomes) in sorted(stopped.items()):
+        stopped_by = f"stopped by crozier's retired `{'`, `'.join(sorted(classes))}` refusal"
+        rescreened = ", ".join(f"{count} {outcome}" for outcome, count in sorted(outcomes.items()))
+        subject = short(
+            f"{document} (keys {', '.join(sorted(keys))}): {stopped_by}; rescreened over the finished tree: {rescreened}",
+            320,
+        )
+        open_rows = {"search-incomplete", "unsettled", "certified-screen-pending"} & set(outcomes)
         yield Row(
             f"rescreen:{digest[:12]}",
             Kind.RESCREEN,
-            f"{short(document, 80)}: stopped by crozier's retired `{'`, `'.join(sorted(classes))}` "
-            f"refusal; candidate for {', '.join(sorted(keys))}",
-            State.OPEN,
+            subject,
+            State.OPEN if open_rows else State.FIXED,
             (CONTINUATION / "census.tsv").as_posix(),
         )
 
 
-def read_decisions(root: Path) -> list[Decision]:
-    path = root / DECISIONS
+def read_decisions(path: Path) -> list[Decision]:
     rows = read_tsv(path)
     header = tuple(rows[0]) if rows else ()
     if rows and header[: len(DECISION_COLUMNS)] != DECISION_COLUMNS:
@@ -664,15 +910,22 @@ def anchors(path: Path, gate: ModuleType) -> set[str]:
     return set(gate.heading_anchors(text)) | set(re.findall(r"<a (?:id|name)=\"([^\"]+)\"", text))
 
 
+def departure_ids(root: Path) -> set[str]:
+    return set(re.findall(r"^- id: (\S+)$", (root / DEPARTURES).read_text(encoding="utf-8"), re.MULTILINE))
+
+
 def evidence_failures(root: Path, rows: Iterable[Row], gate: ModuleType) -> list[str]:
-    departure_ids = set(re.findall(r"^- id: (\S+)$", (root / DEPARTURES).read_text(encoding="utf-8"), re.MULTILINE))
+    known_departures = departure_ids(root)
     seen: dict[str, set[str]] = {}
     failures = []
     for row in rows:
         evidence = row.evidence
+        if row.state is State.DEPARTURE and evidence not in known_departures:
+            failures.append(f"{row.gap_id}: a departure row's evidence `{evidence}` is no id of {DEPARTURES}")
+            continue
         if re.fullmatch(r"https://github\.com/nickderobertis/crozier/(issues|pull)/\d+", evidence):
             continue
-        if evidence in departure_ids:
+        if evidence in known_departures:
             continue
         path, _, anchor = evidence.partition("#")
         target = root / path
@@ -686,7 +939,7 @@ def evidence_failures(root: Path, rows: Iterable[Row], gate: ModuleType) -> list
     return failures
 
 
-def ledger(root: Path) -> tuple[list[Row], list[str]]:
+def ledger(root: Path, decisions: Path | None = None) -> tuple[list[Row], list[str]]:
     gate = load("handwritten-fixtures.py")
     coverage = load("restate-coverage.py")
     region = gate.region_rows(root)
@@ -696,30 +949,71 @@ def ledger(root: Path) -> tuple[list[Row], list[str]]:
         *measured,
         *certified_screen_rows(root, reached),
         *combination_rows(root, coverage),
+        *settlement_rows(root),
         *feature_rows(root, gate),
         *continuation_rows(root, region),
         *rescreen_rows(root),
     ]
     duplicates = [gap_id for gap_id, count in Counter(row.gap_id for row in derived).items() if count > 1]
     failures = [f"{gap_id}: derived twice; give each record's row its own name" for gap_id in duplicates]
-    rows, decision_failures = apply_decisions(derived, read_decisions(root))
+    rows, decision_failures = apply_decisions(derived, read_decisions(decisions or root / DECISIONS))
     order = list(Kind)
     rows.sort(key=lambda row: (order.index(row.kind), row.gap_id))
-    return rows, failures + decision_failures + evidence_failures(root, rows, gate)
+    still_open = [
+        f"{row.gap_id}: still `open`; settle it in its record or the decisions file"
+        for row in rows
+        if row.state is State.OPEN
+    ]
+    unruled = [
+        f"{row.gap_id}: a residual row names no ruling" for row in rows if row.state in RESIDUAL and not row.ruling
+    ]
+    return rows, failures + decision_failures + still_open + unruled + evidence_failures(root, rows, gate)
+
+
+def drift(derived: str, committed: Path) -> list[str]:
+    """The first line where the committed ledger parts from the derived one, as a failure."""
+    try:
+        text = committed.read_text(encoding="utf-8")
+    except OSError as error:
+        return [f"{committed}: cannot be read ({error})"]
+    if text == derived:
+        return []
+    mine, theirs = derived.splitlines(), text.splitlines()
+    for number, (want, have) in enumerate(zip(mine, theirs, strict=False), start=1):
+        if want != have:
+            return [
+                f"{committed}:{number}: `{have.split(chr(9), 1)[0]}` is not what the records derive "
+                f"(`{want.split(chr(9), 1)[0]}`); regenerate it: python3 tools/surface-census/byte-match-ledger.py > "
+                f"{LEDGER}"
+            ]
+    return [f"{committed}: {len(theirs)} lines where the records derive {len(mine)}; regenerate it"]
+
+
+def render(rows: Iterable[Row]) -> str:
+    out = io.StringIO()
+    writer = csv.writer(out, delimiter="\t", lineterminator="\n", quoting=csv.QUOTE_NONE, escapechar="\\")
+    writer.writerow(COLUMNS)
+    writer.writerows(row.cells() for row in rows)
+    return out.getvalue()
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
     parser.add_argument("--root", type=Path, default=HERE.parents[1], help="the crozier checkout (default: this one)")
+    parser.add_argument("--decisions", type=Path, help=f"the decisions file (default: <root>/{DECISIONS})")
+    parser.add_argument("--check", action="store_true", help="compare with the committed ledger instead of printing")
+    parser.add_argument("--ledger", type=Path, help=f"with --check, the ledger to compare (default: <root>/{LEDGER})")
     args = parser.parse_args(argv)
+    root = args.root.resolve()
     try:
-        rows, failures = ledger(args.root.resolve())
+        rows, failures = ledger(root, args.decisions)
     except (LedgerError, OSError, KeyError, ValueError) as error:
         print(f"byte-match-ledger: {error}", file=sys.stderr)
         return 1
-    out = csv.writer(sys.stdout, delimiter="\t", lineterminator="\n", quoting=csv.QUOTE_NONE, escapechar="\\")
-    out.writerow(COLUMNS)
-    out.writerows(row.cells() for row in rows)
+    if args.check:
+        failures = drift(render(rows), args.ledger or root / LEDGER) + failures
+    else:
+        sys.stdout.write(render(rows))
     for failure in failures:
         print(f"byte-match-ledger: {failure}", file=sys.stderr)
     return 1 if failures else 0

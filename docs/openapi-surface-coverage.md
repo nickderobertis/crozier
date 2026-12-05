@@ -21,6 +21,18 @@ It is also not a fixture backlog on its own: what a `gap` row becomes is decided
 by its `settlement` cell, and the corpus registration rules in
 [`../tests/fixtures/AGENTS.md`](../tests/fixtures/AGENTS.md) still govern.
 
+**Every gap, one row each.** The byte-match gap ledger at the certified pair
+(Fern CLI 5.216.0 / fern-python-sdk 5.42.0),
+[`byte-match-ledger.tsv`](byte-match-ledger.tsv), names every remaining gap —
+example value, generated output, combination, feature, rescreen and ticket — with
+its state, its evidence and, for a residual, the ruling it awaits or rests on; no
+row stays `open`. It is derived by `tools/surface-census/byte-match-ledger.py`
+from the records it cites, the measurements in
+[`byte-match-ledger-measurements/`](byte-match-ledger-measurements/README.md)
+among them, and the
+[known Fern bugs crozier matches for now](byte-match-ledger-measurements/README.md#known-fern-bugs-matched-user-ruling-u1)
+are listed there by cause.
+
 **What it says today.** *Does crozier byte-match Fern on every OpenAPI feature
 and scenario?* **No, not yet on all of them, and here is the exact remainder.**
 The walk enumerates 730 features. By category, 551 are `golden`, 56

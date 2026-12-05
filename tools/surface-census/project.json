@@ -14,7 +14,7 @@
       },
       "executor": "nx:run-commands",
       "options": {
-        "command": "uv run --locked --all-packages pytest --cov --cov-report= --deselect=tools/surface-census/tests/surface_census_test.py::HandedOffCombinationVerdictsTests --deselect=tools/surface-census/tests/surface_census_test.py::RankedBacklogTests --deselect=tools/surface-census/tests/surface_census_test.py::CombinationSearchRecordTests tools/surface-census/tests/surface_census_test.py tools/surface-census/tests/apis_guru_gap_screen_test.py tools/surface-census/tests/reach_store_test.py tools/surface-census/tests/repin_base_test.py tools/surface-census/tests/repin_messages_test.py tools/surface-census/tests/repin_merge_test.py tools/surface-census/tests/repin_anchor_test.py tools/surface-census/tests/reach_document_test.py tools/surface-census/tests/output_insensitive_remeasure_test.py",
+        "command": "uv run --locked --all-packages pytest --cov --cov-report= --deselect=tools/surface-census/tests/surface_census_test.py::HandedOffCombinationVerdictsTests --deselect=tools/surface-census/tests/surface_census_test.py::RankedBacklogTests --deselect=tools/surface-census/tests/surface_census_test.py::CombinationSearchRecordTests tools/surface-census/tests/surface_census_test.py tools/surface-census/tests/apis_guru_gap_screen_test.py tools/surface-census/tests/reach_store_test.py tools/surface-census/tests/repin_base_test.py tools/surface-census/tests/repin_messages_test.py tools/surface-census/tests/repin_merge_test.py tools/surface-census/tests/repin_anchor_test.py tools/surface-census/tests/reach_document_test.py tools/surface-census/tests/output_insensitive_remeasure_test.py tools/surface-census/tests/byte_match_ledger_test.py",
         "env": {
           "COVERAGE_FILE": ".coverage-data/surface-census/test-census/.coverage"
         }
@@ -29,6 +29,10 @@
         "{workspaceRoot}/docs/fern-measurements/**/*",
         "{workspaceRoot}/docs/fern-refusals/**/*",
         "{workspaceRoot}/docs/corpus-licensing.md",
+        "{workspaceRoot}/docs/byte-match-ledger.tsv",
+        "{workspaceRoot}/docs/byte-match-ledger-decisions.tsv",
+        "{workspaceRoot}/docs/byte-match-ledger-measurements/**/*",
+        "{workspaceRoot}/docs/departures/evidence/**/*",
         "{workspaceRoot}/tests/fixtures/**/*",
         "{workspaceRoot}/tests/resolving-arm-inputs.json",
         "{workspaceRoot}/crates/crozier-e2e/tests/e2e.rs",

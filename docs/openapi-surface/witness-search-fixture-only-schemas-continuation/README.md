@@ -1057,8 +1057,8 @@ refuses 8 of them and keeps a tree for the other 10. `c2e0800c8a18` is also
 | `ref-with-nullable-sibling-made-optional` | feature | `search-incomplete` | 1 | `8b192e3c8762` (differs), `8c9bf4700384` (byte-matches), `9aa05adffa32` (differs), `9b98fc3c14e6` (byte-matches), `bddbfed903ec` (differs), `cc324fc96615` (byte-matches), `ce1a891079fe` (differs), `d27889ac89b5` (differs), `d4160960180c` (differs) |
 | `remote-document-local-pointer-resolved-against-root` | feature | `search-incomplete` | 316 | - |
 | `remote-ref-at-use-site-inlined` | feature | `search-incomplete` | 316 | - |
-| `schema-example-array-null-element` | feature | `search-incomplete` | 13 | `0820399fc8dd` (differs), `13674fa8b33c` (differs) |
-| `schema-example-null` | feature | `search-incomplete` | 1 | `4e828cf153c4` (differs), `54c441966594` (byte-matches), `671230cab236` (byte-matches), `f15750dc42ad` (differs) |
+| `schema-example-array-null-element` | feature | `search-incomplete` | 13 | `0820399fc8dd` (byte-matches), `13674fa8b33c` (differs) |
+| `schema-example-null` | feature | `search-incomplete` | 1 | `4e828cf153c4` (differs), `54c441966594` (byte-matches), `671230cab236` (byte-matches), `f15750dc42ad` (byte-matches) |
 | `schema-example-outside-enum` (`src/emit.rs::ExampleCtx::example_matches_type_through`) | arm | `search-incomplete` | 13 | - |
 | `schema-sdk-group-name` | feature | `search-incomplete` | 1 | `6e65bf743faf` (byte-matches) |
 | `type-single` (`src/ir.rs::base_type_ref`) | arm | `search-incomplete` | 762 | - |
@@ -1073,7 +1073,7 @@ At closeout every `certified-screen-pending` row was settled: `crozier compare`
 over the finished tree against each candidate's stored pair tree, in both enum
 modes, recorded in
 [`docs/byte-match-ledger-measurements/comparisons.tsv`](../../byte-match-ledger-measurements/comparisons.tsv).
-18 census rows (16 documents) now read `byte-matches` and 12 (11 documents)
+20 census rows (18 documents) now read `byte-matches` and 10 (9 documents)
 `differs`, whose causes are
 [`causes.tsv`](../../byte-match-ledger-measurements/causes.tsv). A byte-match
 settles the candidate, not the target: a target keeps `search-incomplete` until a

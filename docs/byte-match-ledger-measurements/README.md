@@ -1,4 +1,4 @@
-# Byte-match gap measurements at the certified pair (spike, 2026-12-01)
+# Byte-match gap measurements at the certified pair
 
 These are the measurements the gap-ledger spike made, kept as records so that
 every ledger row derived from them cites the record that holds its
@@ -7,7 +7,9 @@ point-in-time: they describe crozier `main` at `99b13e932e` (v0.0.180, built
 with `cargo build --release`) against the certified pair, Fern CLI 5.216.0 /
 fern-python-sdk 5.42.0 (`assets/scaffolding/metadata.json`), on 2026-12-01.
 No script in this repository rebuilds them. A later generator change makes a
-row stale, so `closeout` re-measures before it lands the ledger.
+row stale, so `closeout` re-measured them over the finished tree before it
+landed the ledger: see [the closeout re-measurement](#closeout-re-measurement-2026-12-04),
+which supersedes the spike's figures where the two differ.
 
 Every pair tree used came from the certified-tree store
 (`~/.cache/crozier/certified-trees/fern-5.216.0_python-5.42.0/`) or was
@@ -26,6 +28,7 @@ generated in this spike through `tools/fern-goldens/fern-references.py`'s
 | [`golden-runtime-failures.tsv`](golden-runtime-failures.tsv) | gap (`gap_id`) | a registered golden's SDK failing at run time, run against crozier's and the pair's tree |
 | [`example-combination-controls.tsv`](example-combination-controls.tsv) | control | before/after removal controls of the open example combinations |
 | [`fern-generations.tsv`](fern-generations.tsv) | Fern generation | every Fern generation the spike ran, with its exit, UTC window, generation time and lock wait |
+| [`registered-unmatched.tsv`](registered-unmatched.tsv) | file a registered golden lists `unmatched` | its cause and classification (manager ruling c19.0) |
 
 `assessment` reads `fern-more-useful` (match Fern), `crozier-more-useful`
 (keep crozier as a catalogued departure), `fern-defect` (keep crozier,
@@ -61,6 +64,114 @@ sends the same rejected request.
 
 **Runtime failures.** Each was run against crozier's tree and the pair's tree
 for the same golden. The pair's tree fails each one identically.
+
+## Closeout re-measurement (2026-12-04)
+
+Re-taken over the finished tree against the same pair, reusing the
+certified-tree store and running no Fern. The comparisons are crozier at
+`227118951b` (this node's fixes on `main` `333d250650`, built with
+`cargo build --release`); the request validation and runtime checks ran on
+`333d250650`, whose fixes touch none of the shapes they measure. The ledger script derives each row's state from these
+re-taken records.
+
+**Comparisons.** `crozier compare` of every document with a stored pair tree
+(174 documents, 337 document×mode rows), run from a scratch working directory
+(the repository's own Ruff config excludes `docs/` and `templates/`, which would
+leave those generated packages unformatted), with the reference command copying
+the stored tree and pruning `__pycache__`: 283 `match`, 28 `differs`, 12
+`fern-refuses`, 10 `crozier-refuses`, 4 `not-measured-sibling-missing`. 137
+documents match in both modes. Of the spike's 73 attributed documents, 70 now
+match. `comparisons.tsv` gains `screens`, `pair_tree`, `fern_exit` and
+`refusal_class`. Six documents the pair refuses (`fern-refuses`) are generated
+by crozier in both its modes; whether that refusal is only a Fern limitation is
+a `residual-awaiting-ruling` row each.
+
+**Causes.** The 15 newly settled documents that differ were attributed the
+spike's way (diff read against the document and crozier's source). `causes.tsv`
+gains `classification` (manager ruling a18): `valid-difference-to-fix` (handed
+to the fix node a18 adds; `fix_hint` names the code), `fern-defect` (to be
+catalogued as a departure) or `fixed`. A cause whose document now byte-matches
+in every mode it was seen in is closed by the comparison alone.
+`crozier-refusal-causes.tsv` gains `classification` for the three documents
+crozier refuses for a `null` where the pair reads it as absent.
+
+**Golden request validation.** Every worked call of the 427 registered goldens,
+in each mode it is registered in (610 golden×mode runs; 563 ran, 20,781 calls),
+sent from crozier's SDK to a Prism 5.14.2 mock with request validation on; 252
+calls were rejected on a `request` location (a `500` carrying only `response`
+locations is the mock's own response validation and is not counted). The
+harness is the spike's, extended to the hand-authored goldens and multi-file
+corpora. `golden-request-validation.tsv` gains `finished_rejected` — the calls
+of the gap's operation still rejected (for a gap whose `pointer` names no
+operation, every rejected call of its golden no operation-pointed gap claims,
+so it errs toward keeping a gap open) — and `classification`. Of its 137 rows,
+63 are now `0`; 36 are the known Fern bugs below; 29 are
+`valid-difference-to-fix` (8 of them new at closeout, gap ids naming the
+golden), 7 `fern-defect` runtime serializations both SDKs share, and 2
+unsatisfiable schemas. 47 runs errored in the harness (webhook-only documents
+Prism serves no operation for, external `$ref`s it cannot resolve, a start-up
+over the 400 s bound); the two gaps of goldens with no run keep the spike's
+measurement.
+
+**Runtime failures.** All seven pass over the finished tree
+(`finished_tree`).
+
+**Registered goldens' unmatched files.** komga's 16 and webflow-v2's 45
+`unmatched` files (`crates/crozier-e2e/tests/e2e.rs`), each with its cause from
+a `crozier compare` of the committed source against the pair's tree.
+
+**Example-combination controls** were not re-taken: their perturbed `after`
+documents are not on this host, and re-taking them needs fresh Fern runs.
+Their rows stay as the spike measured them.
+
+## Known Fern bugs matched (user ruling u1)
+
+The user ruled (u1): *log these as known bugs where fern still matches crozier, and accept matching the bug for now*. Each is a documented call of a registered golden whose required input the generated SDK — Fern's and crozier's alike — cannot send, so Prism's full request validation rejects it. No signature or model changes for them. Each is a `residual-ruled` row of [`docs/byte-match-ledger.tsv`](../byte-match-ledger.tsv) with the ruling "user u1: known Fern bug, matched for now", and [`golden-request-validation.tsv`](golden-request-validation.tsv) classifies it `known Fern bug matched (user ruling u1)` — never an example-value gap, never fixed. Grouped by cause:
+
+**`required` names an undeclared property** (10):
+
+- `output:1001c992f9e5/undeclared-required-location-ids` (`squareup.com`): Spec quirk: SearchSubscriptionsRequest requires location_ids, which it never declares (it lives under query.filter), so the SDK has no such argument
+- `output:614a2b05e652/required-names-undeclared-status` (`registered-literals-konfig-dev-konfig-614a2b05`): inline body required lists status, which is not in properties
+- `output:748ff9ba7fba/undeclared-root-required` (`vtex-marketplace-protocol`): Spec quirk: body root required lists item-level names (id/quantity/seller
+- `output:79291d99cc1d/required-names-undeclared-properties` (`registered-literals-apis-guru-openapi-directory-79291d99`): required lists disbursement_limits/payment_limits/transaction_frequency, which are not in properties
+- `output:7d069e43ca10/required-names-undeclared-properties` (`langchain-agent-protocol`): Spec defect, not Prism: RunStream (copied from Run) requires run_id/created_at/updated_at/status but declares only stream_mode, so the typed SDK cannot send them (spec defect, not a Prism limitation: required names a property the schema never declares, so the SDK exposes no argument for it
+- `output:7ddfc4202f39/required-names-undeclared-tenantname` (`registered-literals-core-ncsrd-katana-7ddfc420`): nfvo.required lists tenantname, which is not in properties
+- `output:895f35189bd7/undeclared-required-scenarioproperties` (`registered-literals-touk-nussknacker-895f3518`): Spec quirk: scenarioProperties is listed in required but not declared under properties, so the SDK has no field for it
+- `output:90e57c45ea62/undeclared-required-url` (`short-io`): Spec quirk: url is in required but not declared under properties, so the SDK exposes no url argument
+- `output:a96f8580c841/required-names-undeclared-status` (`registered-literals-jentic-jentic-public-apis-a96f8580`): required lists status, which is not in properties
+- `output:ea13f9366724/required-names-undeclared-property` (`airbyte.local-config`): Spec defect, not Prism: required lists 'dockerImageag' (typo of dockerImageTag), a property the schema never declares, so no typed SDK call can satisfy it
+
+**Required body not exposed** (16):
+
+- `output:19868d0f1ec7/schemaless-json-body-not-exposed` (`flask-example-heroku`): Required application/json body declares no schema
+- `output:3c3b1c22c737/binary-csv-body-not-exposed` (`ecommerce-ai-skills-runtime`): Required binary body (text/csv | tsv | xlsx) is not exposed as an argument
+- `output:50b46856542f/get-body-dropped` (`contribly-com`): GET /subscriptions declares a required JSON body
+- `output:63ba2735ef53/nonstandard-octet-stream-body-not-exposed` (`registered-literals-hashgraph-guardian-63ba2735`): required zip body declared under non-standard media type 'binary/octet-stream'
+- `output:664fde993194/text-plain-body-not-exposed` (`anchore.io`): Required 'text/plain
+- `output:7da1db69e60d/allof-branch-credentials-not-exposed` (`registered-literals-fossology-fossology-rest-dotnet-7da1db69`): form body is allOf[TokenRequest, inline {username,password required}]
+- `output:7da1db69e60d/multipart-report-file-not-exposed` (`registered-literals-fossology-fossology-rest-dotnet-7da1db69`): multipart body requires binary 'report' beside a oneOf(DecisionImporter|SpdxRdfImport)
+- `output:7ddfc4202f39/mixed-case-json-media-type-body-not-exposed` (`registered-literals-core-ncsrd-katana-7ddfc420`): required body declared under media type 'Application/Json' (capitalised)
+- `output:8833361ab842/text-body-not-exposed` (`mnahkies-openapi-code-generator-e2e`): Required text/plain string body is not exposed by the generated method at all, so the call can never send it
+- `output:895f35189bd7/text-plain-comment-body-unexposed` (`registered-literals-touk-nussknacker-895f3518`): Required text/plain string body
+- `output:8f76e024762c/string-body-not-exposed` (`mockserver`): Required non-JSON string bodies (text/xml WSDL, application/graphql SDL) are not exposed by the generated method, so the call can never send them
+- `output:9c5b2b63a991/text-plain-body-not-exposed` (`registered-literals-blues-notehub-js-9c5b2b63`): required text/plain string body (JSONata expression)
+- `output:b73096c45484/get-body-not-exposed` (`registered-literals-seekstorm-seekstorm-b73096c4`): GET operation declares a required JSON body (GetDocumentRequest)
+- `output:c80f55a97519/jwt-body-not-exposed` (`6-dot-authentiqio.appspot.com`): Required application/jwt (non-JSON) body
+- `output:c8b2a76e799e/xml-body-not-exposed` (`amazonaws.com-cloudfront`): Every required body is text/xml only
+- `output:de4dc81fea08/text-body-not-exposed` (`registered-literals-jhuapl-dtnma-dtnma-tools-de4dc81f`): required bodies are text/plain (TextEid) and text/uri-list|application/cbor (ARI)
+
+**Required header dropped or lifted to a client global** (10):
+
+- `output:17325f8c34bf/content-type-header-param-dropped` (`chaingateway-io`): Body-less POSTs declare a required Content-Type header parameter
+- `output:1c6d0a3178ca/lifted-required-request-timeout-header` (`milvus-restful-v2-4`): Per-operation required Request-Timeout header is lifted to an optional client-constructor global (request_timeout)
+- `output:36c6ed02169d/user-agent-header-unexposed` (`subsloth`): Required User-Agent header param is not exposed by the SDK (no argument), so httpx default python-httpx/x is sent and fails the pattern
+- `output:65a245723349/lifted-required-request-timeout-header` (`milvus-restful-v2-3`): Per-operation required Request-Timeout header is lifted to an optional client-constructor global (request_timeout)
+- `output:7313a0c63d5f/content-type-header-unexposed` (`vtex-pricing`): Required Content-Type header param on a bodiless GET
+- `output:7313a0c63d5f/get-content-type-header-omitted` (`vtex-pricing`): the SDK exposes no argument for a required Content-Type header parameter, so no documented call can send it
+- `output:adbf311837cc/global-ocs-apirequest-header-unset` (`registered-literals-nextcloud-client-sdks-adbf3118`): required OCS-APIRequest header (schema default 'true') is hoisted to an optional client-constructor arg ocs_api_request
+- `output:b73096c45484/global-apikey-header-unset` (`registered-literals-seekstorm-seekstorm-b73096c4`): required apikey header is hoisted to an optional client-constructor arg
+- `output:b9dbaaa79cc4/content-type-header-param-dropped` (`fergus`): Body-less POST declares a required Content-Type: text/plain header param
+- `output:d33548174dfc/lifted-required-notion-version-header` (`notion-mcp-server`): Per-operation required Notion-Version header is lifted to an optional client global (notion_version, Literal 2025-09-03)
 
 ## Witness 60cc3990
 
