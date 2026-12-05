@@ -26,6 +26,7 @@ SCRIPT = REPO / "tools/surface-census/byte-match-ledger.py"
 LEDGER = REPO / "docs/byte-match-ledger.tsv"
 DECISIONS = REPO / "docs/byte-match-ledger-decisions.tsv"
 DEPARTURES = REPO / "assets/departures.yml"
+REGISTRATIONS = REPO / "docs/byte-match-ledger-measurements/registrations.tsv"
 COLUMNS = ["gap_id", "kind", "subject", "state", "evidence", "ruling"]
 KINDS = {"example-value", "output", "combination", "feature", "rescreen", "ticket"}
 CLOSED = {
@@ -101,6 +102,26 @@ class CommittedLedgerTest(unittest.TestCase):
                 self.assertEqual(bool(row["ruling"]), row["state"] in RESIDUAL)
 
 
+class RegistrationTest(unittest.TestCase):
+    def test_every_registered_key_reads_witness_or_names_its_witness(self) -> None:
+        rows = {row["gap_id"]: row for row in committed_rows()[1]}
+        corpus = (REPO / "tests/fixtures/CORPUS.md").read_text(encoding="utf-8")
+        registered = list(
+            csv.DictReader(
+                io.StringIO(REGISTRATIONS.read_text(encoding="utf-8")), delimiter="\t", quoting=csv.QUOTE_NONE
+            )
+        )
+        self.assertTrue(registered)
+        for record in registered:
+            with self.subTest(key=record["key"]):
+                self.assertIn(f"| {record['corpus_row']} | `{record['fixture']}` |", corpus)
+                row = next(
+                    rows[gap] for gap in (f"feature:{record['key']}", f"combination:{record['key']}") if gap in rows
+                )
+                self.assertIn(f"corpus row {record['corpus_row']} `{record['fixture']}`", row["subject"])
+                self.assertIn(row["state"], {"witness", "residual-ruled"})
+
+
 class MutatedInputTest(unittest.TestCase):
     def setUp(self) -> None:
         self.scratch = Path(tempfile.mkdtemp())
@@ -144,6 +165,13 @@ class MutatedInputTest(unittest.TestCase):
         result = run("--decisions", str(decisions))
         self.assertEqual(result.returncode, 1)
         self.assertIn("is no id of assets/departures.yml", result.stderr)
+
+    def test_a_registration_naming_no_corpus_row_fails(self) -> None:
+        record = REGISTRATIONS.read_text(encoding="utf-8").split("\n")[1].split("\t")
+        registrations = self.edited(REGISTRATIONS, record[0], 1, "9999")
+        result = run("--registrations", str(registrations))
+        self.assertEqual(result.returncode, 1)
+        self.assertIn(f"{record[0]} names corpus row 9999 `{record[2]}`, which", result.stderr)
 
     def test_a_residual_without_a_ruling_is_refused(self) -> None:
         decided = csv.DictReader(

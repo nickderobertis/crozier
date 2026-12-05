@@ -27,6 +27,11 @@ Every row except the `ticket` rows is derived from a committed record:
   stopped, with the outcome its rescreen recorded;
 * `ticket` — read from `docs/byte-match-ledger-decisions.tsv`.
 
+A key `docs/byte-match-ledger-measurements/registrations.tsv` names was registered
+at closeout as a byte-matching corpus row (manager ruling `a18`): its feature or
+search-incomplete combination row reads `witness`, ahead of the golden-reach
+re-pin that moves its region row, and a proof-blocked combination names it.
+
 A measured gap's state follows the finished tree's measurement: a cause whose
 document now byte-matches the pair in every mode it was seen in is `departure`
 when a departure's evidence (`docs/departures/evidence/<id>.md`) names it, else
@@ -39,7 +44,7 @@ The decisions file (`gap_id`, `state`, `evidence`, `ruling`, and an optional
 the `ticket` rows. Its `subject` is used only where no committed record supplies
 one; a stated subject that disagrees with a derived one is refused.
 
-Usage: byte-match-ledger.py [--root DIR] [--decisions FILE] [--check [--ledger FILE]]
+Usage: byte-match-ledger.py [--root DIR] [--decisions FILE] [--registrations FILE] [--check [--ledger FILE]]
 
 `--check` prints nothing and compares instead: the ledger this script derives must
 equal the committed one (`--ledger`, default `docs/byte-match-ledger.tsv`) line for
@@ -82,6 +87,9 @@ CERTIFIED_SCREEN = SURFACE / "witness-search-combinations-schemas/certified.tsv"
 POPULATION_SETTLEMENT = SURFACE / "witness-search-combination-populations/settlement.tsv"
 DEPARTURES = Path("assets/departures.yml")
 MEASUREMENTS = Path("docs/byte-match-ledger-measurements")
+REGISTRATIONS = MEASUREMENTS / "registrations.tsv"
+CORPUS = Path("tests/fixtures/CORPUS.md")
+UNWITNESSED = re.compile(r": (?:only a hand-written fixture|search-incomplete)")
 E2E = Path("crates/crozier-e2e/tests/e2e.rs")
 COLUMNS = ("gap_id", "kind", "subject", "state", "evidence", "ruling")
 DECISION_COLUMNS = ("gap_id", "state", "evidence", "ruling")
@@ -945,7 +953,51 @@ def evidence_failures(root: Path, rows: Iterable[Row], gate: ModuleType) -> list
     return failures
 
 
-def ledger(root: Path, decisions: Path | None = None) -> tuple[list[Row], list[str]]:
+def registered(root: Path, rows: list[Row], path: Path | None = None) -> tuple[list[Row], list[str]]:
+    """Credit each key a closeout registration witnesses (manager ruling a18) with its corpus row.
+
+    A hand-written-only feature or a search-incomplete combination becomes `witness`;
+    a combination already witnessed but not independently proven keeps its a19
+    ruling and names its real witness. The region row's own category moves at the
+    next golden-reach re-pin, which this record does not wait for.
+    """
+    corpus = (root / CORPUS).read_text(encoding="utf-8")
+    by_key: dict[str, dict[str, str]] = {}
+    failures: list[str] = []
+    for record in read_tsv(path or root / REGISTRATIONS):
+        if f"| {record['corpus_row']} | `{record['fixture']}` |" not in corpus:
+            failures.append(
+                f"{REGISTRATIONS}: {record['key']} names corpus row {record['corpus_row']} "
+                f"`{record['fixture']}`, which {CORPUS} does not register"
+            )
+        by_key[record["key"]] = record
+    credited: list[Row] = []
+    for row in rows:
+        record = by_key.pop(row.gap_id.partition(":")[2], None)
+        if record is None:
+            credited.append(row)
+            continue
+        witness = f"corpus row {record['corpus_row']} `{record['fixture']}` ({record['licence']})"
+        if row.ruling == PROOF_BLOCKED:
+            credited.append(replace(row, subject=f"{row.subject}; its registered witness is {witness}"))
+        elif row.state in RESIDUAL:
+            credited.append(
+                replace(
+                    row,
+                    subject=f"{UNWITNESSED.split(row.subject, 1)[0]}: registered at closeout: {witness} byte-matches it at "
+                    "the certified pair; its region row moves to `golden` at the next golden-reach re-pin",
+                    state=State.WITNESS,
+                    evidence=REGISTRATIONS.as_posix(),
+                    ruling="",
+                )
+            )
+        else:
+            credited.append(row)
+    failures += [f"{REGISTRATIONS}: {key} names no ledger row" for key in sorted(by_key)]
+    return credited, failures
+
+
+def ledger(root: Path, decisions: Path | None = None, registrations: Path | None = None) -> tuple[list[Row], list[str]]:
     gate = load("handwritten-fixtures.py")
     coverage = load("restate-coverage.py")
     region = gate.region_rows(root)
@@ -962,6 +1014,8 @@ def ledger(root: Path, decisions: Path | None = None) -> tuple[list[Row], list[s
     ]
     duplicates = [gap_id for gap_id, count in Counter(row.gap_id for row in derived).items() if count > 1]
     failures = [f"{gap_id}: derived twice; give each record's row its own name" for gap_id in duplicates]
+    derived, registration_failures = registered(root, derived, registrations)
+    failures += registration_failures
     rows, decision_failures = apply_decisions(derived, read_decisions(decisions or root / DECISIONS))
     order = list(Kind)
     rows.sort(key=lambda row: (order.index(row.kind), row.gap_id))
@@ -1007,12 +1061,15 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
     parser.add_argument("--root", type=Path, default=HERE.parents[1], help="the crozier checkout (default: this one)")
     parser.add_argument("--decisions", type=Path, help=f"the decisions file (default: <root>/{DECISIONS})")
+    parser.add_argument(
+        "--registrations", type=Path, help=f"the closeout registrations (default: <root>/{REGISTRATIONS})"
+    )
     parser.add_argument("--check", action="store_true", help="compare with the committed ledger instead of printing")
     parser.add_argument("--ledger", type=Path, help=f"with --check, the ledger to compare (default: <root>/{LEDGER})")
     args = parser.parse_args(argv)
     root = args.root.resolve()
     try:
-        rows, failures = ledger(root, args.decisions)
+        rows, failures = ledger(root, args.decisions, args.registrations)
     except (LedgerError, OSError, KeyError, ValueError) as error:
         print(f"byte-match-ledger: {error}", file=sys.stderr)
         return 1
