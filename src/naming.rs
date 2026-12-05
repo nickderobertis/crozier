@@ -502,7 +502,16 @@ fn enum_words(value: &str) -> String {
             spaced.push(' ');
         }
     }
-    let mut words = split_words(&spaced);
+    // Each word, and whether a separator in the value (rather than a case
+    // boundary) opened it.
+    let mut opens_chunk: Vec<bool> = Vec::new();
+    let mut words: Vec<String> = Vec::new();
+    for chunk in spaced.split(' ') {
+        for (index, word) in split_words(chunk).into_iter().enumerate() {
+            opens_chunk.push(index == 0);
+            words.push(word);
+        }
+    }
     // Fern spells the value's own leading digit run (`VFt`): `parseFloat` reads
     // its leading zeros away, and past 9,999 its speller returns `undefined`,
     // which the template `${words}_${rest}` writes literally — People Data Labs'
@@ -549,13 +558,14 @@ fn enum_words(value: &str) -> String {
     // `upperFirst(camelCase(value))` (`WJe`) and the IR re-splits that name with
     // lodash's `words`, which reads a run of capitals as one word — People Data
     // Labs' `u.s. virgin islands` is `USVirginIslands`, so `US_VIRGIN_ISLANDS`,
-    // as `P+N+E` and `E/F` already were.
+    // as `P+N+E` and `E/F` already were. Letters split only by their case stay
+    // apart: Akkudoktor EOS's unit `kW` is the pair's `K_W`, as `kWh` is `K_WH`.
     let mut merged_words: Vec<String> = Vec::with_capacity(words.len());
     let mut single_letter_run = false;
-    for word in words {
+    for (word, opens_chunk) in words.into_iter().zip(opens_chunk) {
         let is_single_letter =
             word.len() == 1 && word.bytes().all(|byte| byte.is_ascii_alphabetic());
-        if is_single_letter && single_letter_run {
+        if is_single_letter && single_letter_run && opens_chunk {
             merged_words
                 .last_mut()
                 .expect("a single-letter run has a previous word")

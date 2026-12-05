@@ -849,3 +849,19 @@ fn a_sequence_composition_member_is_any() {
     let alias = code(&out, "src/fern/types/result_one.py");
     assert!(alias.contains("\nResultOne = typing.Any"), "{alias}");
 }
+
+/// Row `case-boundary-single-letter-enum-member` (Akkudoktor EOS): `kW` keeps
+/// its case boundary as `kWh` does, where punctuated letters (`u.s.`) join.
+#[test]
+fn single_letters_split_by_case_stay_apart_in_enum_members() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let out = generate(dir.path(), "scalars.yml", SCALAR_SHAPES);
+    let members = code(&out, "src/fern/types/unit.py");
+    for line in [
+        "    K_W = \"kW\"",
+        "    K_WH = \"kWh\"",
+        "            return k_w()",
+    ] {
+        assert!(members.contains(line), "{line:?} in\n{members}");
+    }
+}
