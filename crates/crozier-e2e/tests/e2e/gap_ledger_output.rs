@@ -868,8 +868,9 @@ fn single_letters_split_by_case_stay_apart_in_enum_members() {
     }
 }
 
-/// A multipart upload with a date-time and a date part (immich), an octet-stream JSON body
-/// written with 3.1's `contentMediaType` and two tags whose clients both export
+/// A multipart upload with a date-time and a date part (immich), two
+/// octet-stream JSON bodies written with 3.1's `contentMediaType` (one
+/// described, one not) and two tags whose clients both export
 /// `AsyncMessagesClient` (private-gpt).
 const BODY_SHAPES: &str = r#"openapi: 3.1.0
 info: {title: T, version: "1"}
@@ -906,6 +907,19 @@ paths:
               type: string
               contentMediaType: application/octet-stream
               description: Raw file bytes.
+      responses:
+        '204': {description: ok}
+  /blobs:
+    put:
+      operationId: putBlob
+      tags: [Blobs]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: string
+              contentMediaType: application/octet-stream
       responses:
         '204': {description: ok}
   /messages:
@@ -947,7 +961,8 @@ fn a_multipart_datetime_part_is_json_encoded() {
 
 /// Row `octet-stream-content-media-type-json-body-bytes` (private-gpt): a
 /// string body whose `contentMediaType` is `application/octet-stream` is
-/// `bytes`, as `format: binary` is.
+/// `bytes` and sends its content-type header, as `format: binary` does, whether
+/// or not the schema carries a description.
 #[test]
 fn an_octet_stream_content_media_type_body_is_bytes() {
     let dir = tempfile::tempdir().expect("tempdir");
@@ -956,6 +971,15 @@ fn an_octet_stream_content_media_type_body_is_bytes() {
     let put = method_body(&client, "put_file");
     assert!(put.contains("*, request: bytes, request_options"), "{put}");
     assert!(put.contains("        request : bytes\n"), "{put}");
+    let raw = read(&out, "src/fern/blobs/raw_client.py");
+    let put = method_body(&raw, "put_blob");
+    assert!(put.contains("*, request: bytes, request_options"), "{put}");
+    assert!(
+        put.contains(
+            "            json=request,\n            headers={\n                \"content-type\": \"application/json\",\n            },\n"
+        ),
+        "{put}"
+    );
 }
 
 /// Row `root-client-colliding-subclient-class-alias` (private-gpt): `messages`
