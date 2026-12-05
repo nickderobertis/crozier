@@ -23702,6 +23702,14 @@ fn base_type_ref(schema: &Schema) -> TypeRef {
         if let [TypeRef::Named(_)] = variants.as_slice() {
             return variants.remove(0);
         }
+        // Two or more plain scalars that render alike are that scalar: geoserver
+        // STAC's `stac_extensions` items, `anyOf: [{string, format: uri},
+        // string]`, are the certified pair's `typing.List[str]`.
+        if matches!(variants.as_slice(), [TypeRef::Primitive(prim)] if *prim != Prim::Any)
+            && declared_plain_scalars(schema) > 1
+        {
+            return variants.remove(0);
+        }
         return TypeRef::Union(variants);
     }
     // An object closed with `additionalProperties: false` that declares no
@@ -25439,6 +25447,20 @@ fn string_enum_values(schema: &Schema) -> Option<Vec<String>> {
 /// `Union[str, List[Optional[SnowflakeType]]]`, not a list of
 /// `Union[Any, SnowflakeType]` — so the caller wraps what is left instead of
 /// carrying an `Any` member for it.
+/// How many of a composition's non-null alternatives are written as plain
+/// scalars, or `0` when any alternative is something else.
+fn declared_plain_scalars(schema: &Schema) -> usize {
+    let Some(variants) = schema.one_of.as_ref().or(schema.any_of.as_ref()) else {
+        return 0;
+    };
+    let declared: Vec<&Schema> = variants.iter().filter(|v| !is_null_variant(v)).collect();
+    if declared.iter().all(|variant| is_plain_scalar(variant)) {
+        declared.len()
+    } else {
+        0
+    }
+}
+
 fn union_variants(schema: &Schema) -> Option<(Vec<TypeRef>, bool)> {
     let variants = schema.one_of.as_ref().or(schema.any_of.as_ref())?;
     let mut types = Vec::new();

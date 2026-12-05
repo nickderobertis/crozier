@@ -768,3 +768,59 @@ fn a_text_plain_error_union_declares_its_body_alias() {
         .expect("run python");
     assert!(output.status.success(), "{output:?}");
 }
+
+/// Two string alternatives that render alike as array items (geoserver STAC),
+/// an all-zero UUID enum member (Grace Server), a sequence written as a `oneOf`
+/// member (Grace Server) and a unit spelled across a case boundary (Akkudoktor
+/// EOS).
+const SCALAR_SHAPES: &str = r#"openapi: 3.1.0
+info: {title: T, version: "1"}
+paths:
+  /items:
+    get:
+      operationId: listItems
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Item'}
+components:
+  schemas:
+    Item:
+      type: object
+      properties:
+        extensions: {$ref: '#/components/schemas/stac_extensions'}
+        sentinel: {$ref: '#/components/schemas/Sentinel'}
+        unit: {$ref: '#/components/schemas/Unit'}
+        result: {$ref: '#/components/schemas/Result'}
+    stac_extensions:
+      type: array
+      items:
+        anyOf:
+          - {type: string, format: uri, title: Reference to a JSON Schema}
+          - {type: string, title: Reference to a core extension}
+    Sentinel:
+      type: string
+      enum: ["00000000-0000-0000-0000-000000000000"]
+    Unit:
+      type: string
+      enum: [kW, kWh, W]
+    Result:
+      oneOf:
+        - - $ref: '#/components/schemas/Unit'
+        - - $ref: '#/components/schemas/Sentinel'
+"#;
+
+/// Row `deduped-scalar-item-union-wrapper` (geoserver STAC): plain string
+/// alternatives that dedupe to one are that `str`, not a one-armed `Union`.
+#[test]
+fn deduped_scalar_item_alternatives_are_the_scalar() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let out = generate(dir.path(), "scalars.yml", SCALAR_SHAPES);
+    let alias = code(&out, "src/fern/types/stac_extensions.py");
+    assert!(
+        alias.contains("\nStacExtensions = typing.List[str]"),
+        "{alias}"
+    );
+}
