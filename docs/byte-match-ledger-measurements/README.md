@@ -26,8 +26,8 @@ generated in this spike through `tools/fern-goldens/fern-references.py`'s
 | [`crozier-refusal-causes.tsv`](crozier-refusal-causes.tsv) | crozier refusal read | why crozier refuses a document the pair generates |
 | [`golden-request-validation.tsv`](golden-request-validation.tsv) | gap (`gap_id`) | worked calls of a registered golden that a Prism 5.14.2 mock rejects under full request validation |
 | [`golden-runtime-failures.tsv`](golden-runtime-failures.tsv) | gap (`gap_id`) | a registered golden's SDK failing at run time, run against crozier's and the pair's tree |
-| [`example-combination-controls.tsv`](example-combination-controls.tsv) | control | before/after removal controls of the open example combinations |
-| [`fern-generations.tsv`](fern-generations.tsv) | Fern generation | every Fern generation the spike ran, with its exit, UTC window, generation time and lock wait |
+| [`example-combination-controls.tsv`](example-combination-controls.tsv) | control | before/after removal controls of the open example combinations, re-taken at closeout |
+| [`fern-generations.tsv`](fern-generations.tsv) | Fern generation | every Fern generation the spike ran, and the two closeout ran for the reconstructed harbor controls, with its exit, UTC window, generation time and lock wait |
 | [`registered-unmatched.tsv`](registered-unmatched.tsv) | file a registered golden lists `unmatched` | its cause and classification (manager ruling c19.0) |
 
 `assessment` reads `fern-more-useful` (match Fern), `crozier-more-useful`
@@ -124,9 +124,10 @@ measurement.
 `unmatched` files (`crates/crozier-e2e/tests/e2e.rs`), each with its cause from
 a `crozier compare` of the committed source against the pair's tree.
 
-**Example-combination controls** were not re-taken: their perturbed `after`
-documents are not on this host, and re-taking them needs fresh Fern runs.
-Their rows stay as the spike measured them.
+**Example-combination controls.** All 11 re-taken on 2026-12-05 with crozier
+at `2cef5bd340` (`cargo build -p crozier`), each a `crozier compare` against
+Fern's tree at the pair; every one matches, 0 differing files
+([below](#example-combination-controls)).
 
 ## Known Fern bugs matched (user ruling u1)
 
@@ -186,16 +187,37 @@ against their schemas.
 
 ## Example-combination controls
 
-For each open combination whose seam is `examples`, the witness was compared
+For each open combination whose seam is `examples`, the witness is compared
 unperturbed (`before`), then with every `example` at the combination's anchors
-removed (`after`). Every control matches except mockserver's `after`, which
-is a measurement artifact: the lane's Fern run never copied the document's
-fragment-less relative `$ref` sibling, because `RELATIVE_REF` in
-`tools/fern-goldens/fern-references.py` requires a `#`, so the pair typed
-three fields `Any`. The same bytes against a plain `fern generate` tree
-(`after-mock2`) differ only in `.fern/metadata.json`. Fern's own
-`rc-mockserver-before` run passed the 900 s bound, so the `before` mockserver
-comparison is against the registered golden's tree.
+removed (`after`). Closeout re-took all 11 over the finished tree (crozier at
+`2cef5bd340`) on 2026-12-05. Each control is a `crozier compare` against
+Fern's tree at the pair: the certified-tree store's entry for the document's
+SHA-256 (`document_sha256`), or for `before-mockserver` the registered
+golden's tree, because Fern's own run of that document passes the 900 s bound.
+**All 11 match, 0 differing files.**
+
+How each perturbed document was obtained (`note`):
+
+* supabase-api-v1, farmvibes-ai and dashy-route-api: rebuilt from the
+  committed sources with the spike's procedure (remove `example` at the
+  census's anchors for the combination's selector, write JSON with a
+  one-space indent). Each rebuild hashes to the spike's document, so the
+  stored tree is reused and Fern did not run again.
+* mockserver: the spike's perturbed bytes, recovered with their relative
+  sibling. The spike measured a 19-file difference against a lane tree that
+  lacked that sibling. A later run of the spike, `rc-mockserver-after-sibling`,
+  copied the sibling and replaced that store entry. The comparison against it
+  decides the control, so the plain `fern generate` control was not needed
+  (manager ruling a20).
+* harbor's two `after` documents: reconstructions with new hashes (manager
+  ruling a20). The spike's bytes (`7998fbb7d99f`, `713b74ca30d8`) are on no
+  path of this host, and no subset of example removals from the committed
+  source reproduces them. Its procedure also removes nothing for
+  `combo-annotated-ref-property-example`, because the node it records as the
+  anchor is not the node that holds `example`. Each was rebuilt by the
+  procedure's intent: the `tracking` parameter's `example` removed, or
+  `category`'s. Each was generated once at the pair through `run_fern`
+  (`rc-harbor-*-reconstructed` in `fern-generations.tsv`).
 
 ## Issue 993
 

@@ -194,3 +194,5 @@ cs-ca635139ee9b-python-enums-log	ca635139ee9b	python-enums	1	16:51:21–16:52:30
 cs-cdc088246888-python-enums-log	cdc088246888	python-enums	1	16:52:30–16:54:12	11.1	91.4
 cs-ef93a2b8eeaa-python-enums-log	ef93a2b8eeaa	python-enums	1	16:54:12–16:54:56	8.3	35.4
 mockserver-removal-control (plain fern generate)	c509381e19dc	python-enums	0	15:18:56–15:20:38	102.0	incl.
+rc-harbor-param-reconstructed (closeout, 2026-12-05)	55cb071758b9	python-enums	0	12:57:37–12:57:59	21.1	0.0
+rc-harbor-annot-reconstructed (closeout, 2026-12-05)	fb39ee7d8686	python-enums	0	12:57:59–12:58:22	23.4	0.0
