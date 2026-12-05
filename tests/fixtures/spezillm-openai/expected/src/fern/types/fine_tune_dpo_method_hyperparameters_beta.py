@@ -1,0 +1,7 @@
+
+
+import typing
+
+from .fine_tune_dpo_method_hyperparameters_beta_zero import FineTuneDpoMethodHyperparametersBetaZero
+
+FineTuneDpoMethodHyperparametersBeta = typing.Union[FineTuneDpoMethodHyperparametersBetaZero, float]

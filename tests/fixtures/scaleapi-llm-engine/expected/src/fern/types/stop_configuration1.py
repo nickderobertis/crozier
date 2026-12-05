@@ -1,0 +1,11 @@
+
+
+import typing
+
+StopConfiguration1 = typing.Optional[typing.List[str]]
+"""
+Not supported with latest reasoning models `o3` and `o4-mini`.
+
+Up to 4 sequences where the API will stop generating further tokens. The
+returned text will not contain the stop sequence.
+"""

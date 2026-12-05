@@ -768,3 +768,235 @@ fn a_text_plain_error_union_declares_its_body_alias() {
         .expect("run python");
     assert!(output.status.success(), "{output:?}");
 }
+
+/// Two string alternatives that render alike as array items (geoserver STAC),
+/// an all-zero UUID enum member (Grace Server), a sequence written as a `oneOf`
+/// member (Grace Server) and a unit spelled across a case boundary (Akkudoktor
+/// EOS).
+const SCALAR_SHAPES: &str = r#"openapi: 3.1.0
+info: {title: T, version: "1"}
+paths:
+  /items:
+    get:
+      operationId: listItems
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Item'}
+components:
+  schemas:
+    Item:
+      type: object
+      properties:
+        extensions: {$ref: '#/components/schemas/stac_extensions'}
+        sentinel: {$ref: '#/components/schemas/Sentinel'}
+        unit: {$ref: '#/components/schemas/Unit'}
+        result: {$ref: '#/components/schemas/Result'}
+    stac_extensions:
+      type: array
+      items:
+        anyOf:
+          - {type: string, format: uri, title: Reference to a JSON Schema}
+          - {type: string, title: Reference to a core extension}
+    Sentinel:
+      type: string
+      enum: ["00000000-0000-0000-0000-000000000000"]
+    Unit:
+      type: string
+      enum: [kW, kWh, W, 4-20 mA]
+    Result:
+      oneOf:
+        - - $ref: '#/components/schemas/Unit'
+        - - $ref: '#/components/schemas/Sentinel'
+"#;
+
+/// Row `deduped-scalar-item-union-wrapper` (geoserver STAC): plain string
+/// alternatives that dedupe to one are that `str`, not a one-armed `Union`.
+#[test]
+fn deduped_scalar_item_alternatives_are_the_scalar() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let out = generate(dir.path(), "scalars.yml", SCALAR_SHAPES);
+    let alias = code(&out, "src/fern/types/stac_extensions.py");
+    assert!(
+        alias.contains("\nStacExtensions = typing.List[str]"),
+        "{alias}"
+    );
+}
+
+/// Row `uuid-enum-zero-led-digit-run` (Grace Server): an all-zero UUID's
+/// leading run reads as the number zero, so the member is `ZERO…`.
+#[test]
+fn an_all_zero_uuid_enum_member_is_spelled_zero() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let out = generate(dir.path(), "scalars.yml", SCALAR_SHAPES);
+    let members = code(&out, "src/fern/types/sentinel.py");
+    for line in [
+        "    ZERO000000000000000000000000 = \"00000000-0000-0000-0000-000000000000\"",
+        "    def visit(self, zero000000000000000000000000: typing.Callable[[], T_Result]) -> T_Result:",
+    ] {
+        assert!(members.contains(line), "{line:?} in\n{members}");
+    }
+}
+
+/// Row `sequence-oneof-member-any` (Grace Server): a sequence written as a
+/// `oneOf` member is an unconstrained `typing.Any`, as a boolean member is.
+#[test]
+fn a_sequence_composition_member_is_any() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let out = generate(dir.path(), "scalars.yml", SCALAR_SHAPES);
+    let alias = code(&out, "src/fern/types/result_one.py");
+    assert!(alias.contains("\nResultOne = typing.Any"), "{alias}");
+}
+
+/// Row `case-boundary-single-letter-enum-member` (Akkudoktor EOS): `kW` keeps
+/// its case boundary as `kWh` does, but once the value has a separator the
+/// letters join again (haas-seventilation's `4-20 mA` is the pair's `FOUR20MA`).
+#[test]
+fn single_letters_split_by_case_stay_apart_in_enum_members() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let out = generate(dir.path(), "scalars.yml", SCALAR_SHAPES);
+    let members = code(&out, "src/fern/types/unit.py");
+    for line in [
+        "    K_W = \"kW\"",
+        "    K_WH = \"kWh\"",
+        "            return k_w()",
+        "    FOUR20MA = \"4-20 mA\"",
+    ] {
+        assert!(members.contains(line), "{line:?} in\n{members}");
+    }
+}
+
+/// A multipart upload with a date-time and a date part (immich), two
+/// octet-stream JSON bodies written with 3.1's `contentMediaType` (one
+/// described, one not) and two tags whose clients both export
+/// `AsyncMessagesClient` (private-gpt).
+const BODY_SHAPES: &str = r#"openapi: 3.1.0
+info: {title: T, version: "1"}
+paths:
+  /assets:
+    post:
+      operationId: uploadAsset
+      tags: [Assets]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [assetData, fileCreatedAt, takenOn]
+              properties:
+                assetData: {type: string, format: binary}
+                fileCreatedAt: {type: string, format: date-time}
+                takenOn: {type: string, format: date}
+                deviceId: {type: string}
+      responses:
+        '204': {description: ok}
+  /files/{key}:
+    put:
+      operationId: putFile
+      tags: [Files]
+      parameters:
+        - {name: key, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: string
+              contentMediaType: application/octet-stream
+              description: Raw file bytes.
+      responses:
+        '204': {description: ok}
+  /blobs:
+    put:
+      operationId: putBlob
+      tags: [Blobs]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: string
+              contentMediaType: application/octet-stream
+      responses:
+        '204': {description: ok}
+  /messages:
+    post:
+      operationId: sendMessage
+      tags: [Messages]
+      responses:
+        '204': {description: ok}
+  /async-messages:
+    post:
+      operationId: sendAsyncMessage
+      tags: [Async Messages]
+      responses:
+        '204': {description: ok}
+"#;
+
+/// Row `multipart-datetime-part-encoding` (immich): a date-time or date part
+/// is JSON-encoded into `data=`, which httpx can send, rather than passed raw.
+#[test]
+fn a_multipart_datetime_part_is_json_encoded() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let out = generate(dir.path(), "bodies.yml", BODY_SHAPES);
+    let raw = read(&out, "src/fern/assets/raw_client.py");
+    assert!(
+        raw.contains(
+            "                \"fileCreatedAt\": json.dumps(jsonable_encoder(file_created_at)),\n"
+        ),
+        "{raw}"
+    );
+    assert!(
+        raw.contains("                \"takenOn\": json.dumps(jsonable_encoder(taken_on)),\n"),
+        "{raw}"
+    );
+    assert!(
+        raw.contains("                \"deviceId\": device_id,\n"),
+        "{raw}"
+    );
+}
+
+/// Row `octet-stream-content-media-type-json-body-bytes` (private-gpt): a
+/// string body whose `contentMediaType` is `application/octet-stream` is
+/// `bytes` and sends its content-type header, as `format: binary` does, whether
+/// or not the schema carries a description.
+#[test]
+fn an_octet_stream_content_media_type_body_is_bytes() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let out = generate(dir.path(), "bodies.yml", BODY_SHAPES);
+    let client = read(&out, "src/fern/files/client.py");
+    let put = method_body(&client, "put_file");
+    assert!(put.contains("*, request: bytes, request_options"), "{put}");
+    assert!(put.contains("        request : bytes\n"), "{put}");
+    let raw = read(&out, "src/fern/blobs/raw_client.py");
+    let put = method_body(&raw, "put_blob");
+    assert!(put.contains("*, request: bytes, request_options"), "{put}");
+    assert!(
+        put.contains(
+            "            json=request,\n            headers={\n                \"content-type\": \"application/json\",\n            },\n"
+        ),
+        "{put}"
+    );
+}
+
+/// Row `root-client-colliding-subclient-class-alias` (private-gpt): `messages`
+/// and `async_messages` both export `AsyncMessagesClient`, so the root client
+/// imports each under its module's alias and types each property with its own.
+#[test]
+fn colliding_sub_client_classes_are_aliased_in_the_root_client() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let out = generate(dir.path(), "bodies.yml", BODY_SHAPES);
+    let root = read(&out, "src/fern/client.py");
+    for line in [
+        "    from .async_messages.client import AsyncAsyncMessagesClient\n    from .async_messages.client import AsyncMessagesClient as async_messages_client_AsyncMessagesClient\n",
+        "    from .messages.client import AsyncMessagesClient as messages_client_AsyncMessagesClient\n    from .messages.client import MessagesClient\n",
+        "        self._async_messages: typing.Optional[async_messages_client_AsyncMessagesClient] = None\n",
+        "        self._messages: typing.Optional[messages_client_AsyncMessagesClient] = None\n",
+        "            self._messages = messages_client_AsyncMessagesClient(client_wrapper=self._client_wrapper)\n",
+    ] {
+        assert!(root.contains(line), "{line:?} in\n{root}");
+    }
+}

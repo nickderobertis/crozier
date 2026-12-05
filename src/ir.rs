@@ -8,7 +8,7 @@ use crate::config::GenerateConfig;
 use crate::naming;
 use crate::openapi::{
     AdditionalProperties, Discriminator, OpenApi, Operation, ParameterLocation, Response, Schema,
-    StreamFormat, Streaming, StreamingMapping, TypeField,
+    StandIn, StreamFormat, Streaming, StreamingMapping, TypeField,
 };
 
 /// Which arm of this module ran, asked of the generator rather than of its
@@ -9638,7 +9638,7 @@ fn resolve_request_body(
             };
             hoister.hoist_object(&name, items);
             TypeRef::Named(name)
-        } else if items.boolean_stand_in {
+        } else if items.stand_in == Some(StandIn::Boolean) {
             // A tuple body (`items: false` beside `prefixItems`) is a list of
             // Fern's bare unknown: SeekStorm's `update_document` takes
             // `Sequence[Any]` at fern-python-sdk 5.41.3 (the
@@ -12665,7 +12665,12 @@ fn hoist_form_object(
                     // `format: json-string` types the part `typing.Any`, and an
                     // unknown part is JSON-encoded: Azure's PID digitization
                     // `bounding_box_inclusive_str`.
-                    || resolved.format.as_deref() == Some("json-string"));
+                    || resolved.format.as_deref() == Some("json-string")
+                    // A date or date-time part is not a form primitive either:
+                    // immich's `fileCreatedAt` is the pair's
+                    // `json.dumps(jsonable_encoder(file_created_at))`.
+                    || resolved.ty.as_ref().and_then(|ty| ty.primary()) == Some("string")
+                        && matches!(resolved.format.as_deref(), Some("date-time" | "date")));
             let type_ref = if is_unknown(prop_schema) && !prop_schema.malformed {
                 TypeRef::Primitive(Prim::Any)
             } else if is_file && octet_stream(prop_schema) {
@@ -13399,6 +13404,12 @@ fn type_is_scalar<'a>(t: &'a TypeRef, types: &[&'a [TypeDecl]], seen: &mut Vec<&
 fn scalar_body(schema: &Schema) -> Option<(TypeRef, bool)> {
     let type_ref = match schema.ty.as_ref().and_then(|t| t.primary())? {
         "string" => match schema.format.as_deref() {
+            // 3.1's `contentMediaType: application/octet-stream` is the
+            // `format: binary` of 3.0: private-gpt's `PUT /v1/files/{key}` JSON
+            // body is the pair's `request: bytes`.
+            None if schema.content_media_type.as_deref() == Some("application/octet-stream") => {
+                return Some((TypeRef::Primitive(Prim::Bytes), true))
+            }
             None => TypeRef::Primitive(Prim::Str),
             Some("date-time") => TypeRef::Primitive(Prim::Datetime),
             Some("date") => TypeRef::Primitive(Prim::Date),
@@ -23702,6 +23713,14 @@ fn base_type_ref(schema: &Schema) -> TypeRef {
         if let [TypeRef::Named(_)] = variants.as_slice() {
             return variants.remove(0);
         }
+        // Two or more plain scalars that render alike are that scalar: geoserver
+        // STAC's `stac_extensions` items, `anyOf: [{string, format: uri},
+        // string]`, are the certified pair's `typing.List[str]`.
+        if matches!(variants.as_slice(), [TypeRef::Primitive(prim)] if *prim != Prim::Any)
+            && declared_plain_scalars(schema) > 1
+        {
+            return variants.remove(0);
+        }
         return TypeRef::Union(variants);
     }
     // An object closed with `additionalProperties: false` that declares no
@@ -23795,7 +23814,7 @@ fn base_type_ref(schema: &Schema) -> TypeRef {
                     // `List[Optional[Any]]`.
                     if matches!(&i.ty, Some(TypeField::Single(ty)) if ty == "null") {
                         TypeRef::Optional(Box::new(TypeRef::Primitive(Prim::Any)))
-                    } else if i.boolean_stand_in {
+                    } else if i.stand_in == Some(StandIn::Boolean) {
                         // A boolean `items` (3.1's tuple form, `items: false`
                         // beside `prefixItems`) is a bare unknown element: SeekStorm's
                         // `update_document` body is `Sequence[Any]` at
@@ -25430,6 +25449,20 @@ fn string_enum_values(schema: &Schema) -> Option<Vec<String>> {
         return None;
     }
     Some(strings)
+}
+
+/// How many of a composition's non-null alternatives are written as plain
+/// scalars, or `0` when any alternative is something else.
+fn declared_plain_scalars(schema: &Schema) -> usize {
+    let Some(variants) = schema.one_of.as_ref().or(schema.any_of.as_ref()) else {
+        return 0;
+    };
+    let declared: Vec<&Schema> = variants.iter().filter(|v| !is_null_variant(v)).collect();
+    if declared.iter().all(|variant| is_plain_scalar(variant)) {
+        declared.len()
+    } else {
+        0
+    }
 }
 
 /// Extract union variants from a `oneOf`/`anyOf` schema, if present.

@@ -1,6 +1,6 @@
 //! Conservative validity checks for declared examples; unsupported assertions abstain.
 
-use super::{AdditionalProperties, Schema, TypeField};
+use super::{AdditionalProperties, Schema, StandIn, TypeField};
 use serde_json::Value;
 
 enum CompositionKind {
@@ -25,7 +25,7 @@ pub(crate) fn matches(
     depth: usize,
 ) -> Option<bool> {
     if depth > 32
-        || schema.boolean_stand_in
+        || schema.stand_in == Some(StandIn::Boolean)
         || schema.unmodeled_keywords.keys().any(|key| !annotation(key))
         || schema.drops_applicator()
         || schema.discarded_composition

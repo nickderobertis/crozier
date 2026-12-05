@@ -1,0 +1,279 @@
+# Byte-match gap measurements at the certified pair
+
+These are the measurements the gap-ledger spike made, kept as records so that
+every ledger row derived from them cites the record that holds its
+measurement. `tools/surface-census/byte-match-ledger.py` reads them. They are
+point-in-time: they describe crozier `main` at `99b13e932e` (v0.0.180, built
+with `cargo build --release`) against the certified pair, Fern CLI 5.216.0 /
+fern-python-sdk 5.42.0 (`assets/scaffolding/metadata.json`), on 2026-12-01.
+No script in this repository rebuilds them. A later generator change makes a
+row stale, so `closeout` re-measured them over the finished tree before it
+landed the ledger: see [the closeout re-measurement](#closeout-re-measurement-2026-12-04),
+which supersedes the spike's figures where the two differ.
+
+Every pair tree used came from the certified-tree store
+(`~/.cache/crozier/certified-trees/fern-5.216.0_python-5.42.0/`) or was
+generated in this spike through `tools/fern-goldens/fern-references.py`'s
+`run_fern`, which publishes into that store. Each tree's
+`.fern/metadata.json` read 5.216.0 / 5.42.0.
+
+## The records
+
+| File | One row per | What it measured |
+| --- | --- | --- |
+| [`comparisons.tsv`](comparisons.tsv) | screened document and enum mode | `crozier compare` of crozier at main against the pair's tree: `match`, `differs` (with the differing files), `crozier-refuses`, `fern-refuses`, `fern-timeout`, or `not-measured-sibling-missing` |
+| [`causes.tsv`](causes.tsv) | gap (`gap_id`) | one attributed cause of a `differs` comparison: what the pair writes, what crozier writes, the cause in the document and crozier's source, each value's validity, the nearest departure and an assessment against the standing rulings |
+| [`crozier-refusal-causes.tsv`](crozier-refusal-causes.tsv) | crozier refusal read | why crozier refuses a document the pair generates |
+| [`golden-request-validation.tsv`](golden-request-validation.tsv) | gap (`gap_id`) | worked calls of a registered golden that a Prism 5.14.2 mock rejects under full request validation |
+| [`golden-runtime-failures.tsv`](golden-runtime-failures.tsv) | gap (`gap_id`) | a registered golden's SDK failing at run time, run against crozier's and the pair's tree |
+| [`example-combination-controls.tsv`](example-combination-controls.tsv) | control | before/after removal controls of the open example combinations, re-taken at closeout |
+| [`fern-generations.tsv`](fern-generations.tsv) | Fern generation | every Fern generation the spike ran, and the two closeout ran for the reconstructed harbor controls, with its exit, UTC window, generation time and lock wait |
+| [`registered-unmatched.tsv`](registered-unmatched.tsv) | file a registered golden lists `unmatched` | its cause and classification (manager ruling c19.0) |
+
+`assessment` reads `fern-more-useful` (match Fern), `crozier-more-useful`
+(keep crozier as a catalogued departure), `fern-defect` (keep crozier,
+catalogue it) or `unclear` (a ruling or closer reading is needed).
+
+## How each was measured
+
+**Comparisons.** The certified screen
+(`docs/openapi-surface/witness-search-combinations-schemas/certified.tsv`)
+records 105 documents as differing from the pair at older Fern versions. The
+20 with a cached pair tree were compared directly. The other 85 were generated
+at the pair in both enum modes (170 runs, `cs-*` in `fern-generations.tsv`).
+The continuation's six documents recorded as differing
+(`witness-search-fixture-only-schemas-continuation/census.tsv`) were
+re-generated (`ct-*`). `pair_tree` says which. A comparison whose document's
+relative `$ref` names a sibling file the screen never acquired measures
+nothing and reads `not-measured-sibling-missing`.
+
+**Causes.** Each `differs` comparison's diff was read against the document and
+crozier's source and split into causes. A cause seen in both modes lists both.
+`pair_writes` and `crozier_writes` are short excerpts of the two generated
+trees at the differing line, enough to identify the difference. Validity was
+read against the value's schema, with jsonschema 4.x where it is stated.
+
+**Golden request validation.** Every worked call of the 426 registered goldens
+(16,082 calls) was sent from crozier's generated SDK to a Prism 5.14.2 mock of
+the golden's document with request validation on. 728 were rejected, over 124
+goldens. Each rejection was attributed to a cause; this record keeps the
+causes that are a crozier example value (`invalid-example-value`,
+`omitted-required-argument`) or a serialization defect of the generated
+runtime (`wire-serialization`). `same_as_pair` says whether the pair's SDK
+sends the same rejected request.
+
+**Runtime failures.** Each was run against crozier's tree and the pair's tree
+for the same golden. The pair's tree fails each one identically.
+
+## Closeout re-measurement (2026-12-04)
+
+Re-taken over the finished tree against the same pair, reusing the
+certified-tree store and running no Fern. The comparisons are crozier at
+`227118951b` (this node's fixes on `main` `333d250650`, built with
+`cargo build --release`); the request validation and runtime checks ran on
+`333d250650`, whose fixes touch none of the shapes they measure. The ledger script derives each row's state from these
+re-taken records.
+
+**Comparisons.** `crozier compare` of every document with a stored pair tree
+(174 documents, 337 document×mode rows), run from a scratch working directory
+(the repository's own Ruff config excludes `docs/` and `templates/`, which would
+leave those generated packages unformatted), with the reference command copying
+the stored tree and pruning `__pycache__`: 283 `match`, 28 `differs`, 12
+`fern-refuses`, 10 `crozier-refuses`, 4 `not-measured-sibling-missing`. 137
+documents match in both modes. Of the spike's 73 attributed documents, 70 now
+match. `comparisons.tsv` gains `screens`, `pair_tree`, `fern_exit` and
+`refusal_class`. Six documents the pair refuses (`fern-refuses`) are generated
+by crozier in both its modes. Decided by evidence (manager ruling a19): Fern's
+diagnostics name the documents' own invalid examples (the `example-*` classes of
+[`docs/fern-refusals/classes.tsv`](../fern-refusals/classes.tsv)), so crozier's
+default mode generating them is what those classes record, while
+`--fern-strict`, which should refuse them as the classes do, generates them —
+a valid difference for the fix node, one `residual-ruled` row each.
+
+**Causes.** The 15 newly settled documents that differ were attributed the
+spike's way (diff read against the document and crozier's source). `causes.tsv`
+gains `classification` (manager ruling a18): `valid-difference-to-fix` (handed
+to the fix node a18 adds; `fix_hint` names the code), `fern-defect` (to be
+catalogued as a departure) or `fixed`. A cause whose document now byte-matches
+in every mode it was seen in is closed by the comparison alone.
+`crozier-refusal-causes.tsv` gains `classification` for the three documents
+crozier refuses for a `null` where the pair reads it as absent.
+
+**Golden request validation.** Every worked call of the 427 registered goldens,
+in each mode it is registered in (610 golden×mode runs; 563 ran, 20,781 calls),
+sent from crozier's SDK to a Prism 5.14.2 mock with request validation on; 252
+calls were rejected on a `request` location (a `500` carrying only `response`
+locations is the mock's own response validation and is not counted). The
+harness is the spike's, extended to the hand-authored goldens and multi-file
+corpora. `golden-request-validation.tsv` gains `finished_rejected` — the calls
+of the gap's operation still rejected (for a gap whose `pointer` names no
+operation, every rejected call of its golden no operation-pointed gap claims,
+so it errs toward keeping a gap open) — and `classification`. Of its 137 rows,
+63 are now `0`; 36 are the known Fern bugs below; 29 are
+`valid-difference-to-fix` (8 of them new at closeout, gap ids naming the
+golden), 7 `fern-defect` runtime serializations both SDKs share, and 2
+unsatisfiable schemas. 47 runs errored in the harness (webhook-only documents
+Prism serves no operation for, external `$ref`s it cannot resolve, a start-up
+over the 400 s bound); the two gaps of goldens with no run keep the spike's
+measurement.
+
+**Runtime failures.** All seven pass over the finished tree
+(`finished_tree`).
+
+**Registered goldens' unmatched files.** komga's 16 and webflow-v2's 45
+`unmatched` files (`crates/crozier-e2e/tests/e2e.rs`), each with its cause from
+a `crozier compare` of the committed source against the pair's tree.
+
+**Example-combination controls.** All 11 re-taken on 2026-12-05 with crozier
+at `2cef5bd340` (`cargo build -p crozier`), each a `crozier compare` against
+Fern's tree at the pair; every one matches, 0 differing files
+([below](#example-combination-controls)).
+
+## Known Fern bugs matched (user ruling u1)
+
+The user ruled (u1): *log these as known bugs where fern still matches crozier, and accept matching the bug for now*. Each is a documented call of a registered golden whose required input the generated SDK — Fern's and crozier's alike — cannot send, so Prism's full request validation rejects it. No signature or model changes for them. Each is a `residual-ruled` row of [`docs/byte-match-ledger.tsv`](../byte-match-ledger.tsv) with the ruling "user u1: known Fern bug, matched for now", and [`golden-request-validation.tsv`](golden-request-validation.tsv) classifies it `known Fern bug matched (user ruling u1)` — never an example-value gap, never fixed. Grouped by cause:
+
+**`required` names an undeclared property** (10):
+
+- `output:1001c992f9e5/undeclared-required-location-ids` (`squareup.com`): Spec quirk: SearchSubscriptionsRequest requires location_ids, which it never declares (it lives under query.filter), so the SDK has no such argument
+- `output:614a2b05e652/required-names-undeclared-status` (`registered-literals-konfig-dev-konfig-614a2b05`): inline body required lists status, which is not in properties
+- `output:748ff9ba7fba/undeclared-root-required` (`vtex-marketplace-protocol`): Spec quirk: body root required lists item-level names (id/quantity/seller
+- `output:79291d99cc1d/required-names-undeclared-properties` (`registered-literals-apis-guru-openapi-directory-79291d99`): required lists disbursement_limits/payment_limits/transaction_frequency, which are not in properties
+- `output:7d069e43ca10/required-names-undeclared-properties` (`langchain-agent-protocol`): Spec defect, not Prism: RunStream (copied from Run) requires run_id/created_at/updated_at/status but declares only stream_mode, so the typed SDK cannot send them (spec defect, not a Prism limitation: required names a property the schema never declares, so the SDK exposes no argument for it
+- `output:7ddfc4202f39/required-names-undeclared-tenantname` (`registered-literals-core-ncsrd-katana-7ddfc420`): nfvo.required lists tenantname, which is not in properties
+- `output:895f35189bd7/undeclared-required-scenarioproperties` (`registered-literals-touk-nussknacker-895f3518`): Spec quirk: scenarioProperties is listed in required but not declared under properties, so the SDK has no field for it
+- `output:90e57c45ea62/undeclared-required-url` (`short-io`): Spec quirk: url is in required but not declared under properties, so the SDK exposes no url argument
+- `output:a96f8580c841/required-names-undeclared-status` (`registered-literals-jentic-jentic-public-apis-a96f8580`): required lists status, which is not in properties
+- `output:ea13f9366724/required-names-undeclared-property` (`airbyte.local-config`): Spec defect, not Prism: required lists 'dockerImageag' (typo of dockerImageTag), a property the schema never declares, so no typed SDK call can satisfy it
+
+**Required body not exposed** (16):
+
+- `output:19868d0f1ec7/schemaless-json-body-not-exposed` (`flask-example-heroku`): Required application/json body declares no schema
+- `output:3c3b1c22c737/binary-csv-body-not-exposed` (`ecommerce-ai-skills-runtime`): Required binary body (text/csv | tsv | xlsx) is not exposed as an argument
+- `output:50b46856542f/get-body-dropped` (`contribly-com`): GET /subscriptions declares a required JSON body
+- `output:63ba2735ef53/nonstandard-octet-stream-body-not-exposed` (`registered-literals-hashgraph-guardian-63ba2735`): required zip body declared under non-standard media type 'binary/octet-stream'
+- `output:664fde993194/text-plain-body-not-exposed` (`anchore.io`): Required 'text/plain
+- `output:7da1db69e60d/allof-branch-credentials-not-exposed` (`registered-literals-fossology-fossology-rest-dotnet-7da1db69`): form body is allOf[TokenRequest, inline {username,password required}]
+- `output:7da1db69e60d/multipart-report-file-not-exposed` (`registered-literals-fossology-fossology-rest-dotnet-7da1db69`): multipart body requires binary 'report' beside a oneOf(DecisionImporter|SpdxRdfImport)
+- `output:7ddfc4202f39/mixed-case-json-media-type-body-not-exposed` (`registered-literals-core-ncsrd-katana-7ddfc420`): required body declared under media type 'Application/Json' (capitalised)
+- `output:8833361ab842/text-body-not-exposed` (`mnahkies-openapi-code-generator-e2e`): Required text/plain string body is not exposed by the generated method at all, so the call can never send it
+- `output:895f35189bd7/text-plain-comment-body-unexposed` (`registered-literals-touk-nussknacker-895f3518`): Required text/plain string body
+- `output:8f76e024762c/string-body-not-exposed` (`mockserver`): Required non-JSON string bodies (text/xml WSDL, application/graphql SDL) are not exposed by the generated method, so the call can never send them
+- `output:9c5b2b63a991/text-plain-body-not-exposed` (`registered-literals-blues-notehub-js-9c5b2b63`): required text/plain string body (JSONata expression)
+- `output:b73096c45484/get-body-not-exposed` (`registered-literals-seekstorm-seekstorm-b73096c4`): GET operation declares a required JSON body (GetDocumentRequest)
+- `output:c80f55a97519/jwt-body-not-exposed` (`6-dot-authentiqio.appspot.com`): Required application/jwt (non-JSON) body
+- `output:c8b2a76e799e/xml-body-not-exposed` (`amazonaws.com-cloudfront`): Every required body is text/xml only
+- `output:de4dc81fea08/text-body-not-exposed` (`registered-literals-jhuapl-dtnma-dtnma-tools-de4dc81f`): required bodies are text/plain (TextEid) and text/uri-list|application/cbor (ARI)
+
+**Required header dropped or lifted to a client global** (10):
+
+- `output:17325f8c34bf/content-type-header-param-dropped` (`chaingateway-io`): Body-less POSTs declare a required Content-Type header parameter
+- `output:1c6d0a3178ca/lifted-required-request-timeout-header` (`milvus-restful-v2-4`): Per-operation required Request-Timeout header is lifted to an optional client-constructor global (request_timeout)
+- `output:36c6ed02169d/user-agent-header-unexposed` (`subsloth`): Required User-Agent header param is not exposed by the SDK (no argument), so httpx default python-httpx/x is sent and fails the pattern
+- `output:65a245723349/lifted-required-request-timeout-header` (`milvus-restful-v2-3`): Per-operation required Request-Timeout header is lifted to an optional client-constructor global (request_timeout)
+- `output:7313a0c63d5f/content-type-header-unexposed` (`vtex-pricing`): Required Content-Type header param on a bodiless GET
+- `output:7313a0c63d5f/get-content-type-header-omitted` (`vtex-pricing`): the SDK exposes no argument for a required Content-Type header parameter, so no documented call can send it
+- `output:adbf311837cc/global-ocs-apirequest-header-unset` (`registered-literals-nextcloud-client-sdks-adbf3118`): required OCS-APIRequest header (schema default 'true') is hoisted to an optional client-constructor arg ocs_api_request
+- `output:b73096c45484/global-apikey-header-unset` (`registered-literals-seekstorm-seekstorm-b73096c4`): required apikey header is hoisted to an optional client-constructor arg
+- `output:b9dbaaa79cc4/content-type-header-param-dropped` (`fergus`): Body-less POST declares a required Content-Type: text/plain header param
+- `output:d33548174dfc/lifted-required-notion-version-header` (`notion-mcp-server`): Per-operation required Notion-Version header is lifted to an optional client global (notion_version, Literal 2025-09-03)
+
+## Witness 60cc3990
+
+`causes.tsv` row `example-value:60cc39900828` and the `60cc3990…` row of
+`comparisons.tsv`: `crozier compare` against the cached pair tree mismatched
+3 of 121 files with 20 departures applied. Both sides' values validate
+against their schemas.
+
+## Example-combination controls
+
+For each open combination whose seam is `examples`, the witness is compared
+unperturbed (`before`), then with every `example` at the combination's anchors
+removed (`after`). Closeout re-took all 11 over the finished tree (crozier at
+`2cef5bd340`) on 2026-12-05. Each control is a `crozier compare` against
+Fern's tree at the pair: the certified-tree store's entry for the document's
+SHA-256 (`document_sha256`), or for `before-mockserver` the registered
+golden's tree, because Fern's own run of that document passes the 900 s bound.
+**All 11 match, 0 differing files.**
+
+How each perturbed document was obtained (`note`):
+
+* supabase-api-v1, farmvibes-ai and dashy-route-api: rebuilt from the
+  committed sources with the spike's procedure (remove `example` at the
+  census's anchors for the combination's selector, write JSON with a
+  one-space indent). Each rebuild hashes to the spike's document, so the
+  stored tree is reused and Fern did not run again.
+* mockserver: the spike's perturbed bytes, recovered with their relative
+  sibling. The spike measured a 19-file difference against a lane tree that
+  lacked that sibling. A later run of the spike, `rc-mockserver-after-sibling`,
+  copied the sibling and replaced that store entry. The comparison against it
+  decides the control, so the plain `fern generate` control was not needed
+  (manager ruling a20).
+* harbor's two `after` documents: reconstructions with new hashes (manager
+  ruling a20). The spike's bytes (`7998fbb7d99f`, `713b74ca30d8`) are on no
+  path of this host, and no subset of example removals from the committed
+  source reproduces them. Its procedure also removes nothing for
+  `combo-annotated-ref-property-example`, because the node it records as the
+  anchor is not the node that holds `example`. Each was rebuilt by the
+  procedure's intent: the `tracking` parameter's `example` removed, or
+  `category`'s. Each was generated once at the pair through `run_fern`
+  (`rc-harbor-*-reconstructed` in `fern-generations.tsv`).
+
+## Issue 993
+
+Counted on `main` with `grep -c -E ':[A-Za-z0-9_.-]+--[A-Za-z0-9_.-]+/'`, the
+identities still under their download's `<owner>--<repo>/` prefix:
+
+| File | Prefixed identities |
+| --- | --- |
+| `docs/openapi-surface/witness-search-operation-combinations/population.tsv` | 15 |
+| `docs/openapi-surface/witness-search-schema-interactions/population.tsv` | 15 |
+| `docs/openapi-surface/witness-search-operation-combinations/outstanding-candidates.tsv` | 13 |
+| `docs/openapi-surface/witness-search-schema-interactions/outstanding-candidates.tsv` | 15 |
+| `docs/openapi-surface/witness-search-combination-populations/population.tsv` | 0 |
+
+The 15 are Box `openapi.json`; Cloudflare `openapi.json` and `openapi.yaml`;
+Codat `Codat-Accounting.json` and `.yaml`; seven Intercom descriptions (0,
+2.7–2.10, 2.12, 2.13); and Stripe `latest/openapi.spec3.json`,
+`latest/openapi.spec3.sdk.json` and `preview/openapi.spec3.sdk.json`. The
+operation-combinations outstanding index omits the two Stripe
+`spec3.sdk.json`. Only that index has a builder,
+`tools/surface-census/handed-off-combination-verdicts.py write`; the other
+three files were written by one-off processes.
+
+## Issue 1025
+
+A small document with a `Holder` model whose `shape` field is a `oneOf` with
+discriminator `schema`, mapped to `Circle` and `Square`, was generated by
+crozier at main and parsed with `parse_obj_as`:
+
+| Pydantic | `Shape` alone | `Holder.shape` |
+| --- | --- | --- |
+| 1.10.27 | parses | fails: `Discriminator 'schema_' is missing in value` |
+| 2.14.4 | parses | parses |
+
+The pair's `src/fern/core/pydantic_utilities.py` (from `60cc3990`'s cached
+tree) equals crozier's `assets/core/pydantic_utilities.py`, comments aside,
+except the lines of departure `discriminated-union-v1-wire-keys`. The model
+branch the issue names is the same in both, so the defect is the pair's and a
+fix extends that departure rather than matching Fern. The pair's tree for the
+same document (`issue-1025-reproduction` in `fern-generations.tsv`) cannot be
+imported under either Pydantic major, which departure
+`escaped-discriminator-field-name` already corrects.
+
+## Issue 1026
+
+`unresolvable_mapped_union` (`src/ir.rs`) was renamed with its body unchanged
+across 17 lines of `src/ir.rs` and `src/name_refusals.rs`, in a throwaway
+worktree, and crozier's own `reach_store.plan` was run against main's
+published reach base (`golden-reach-base-99b13e932e…`, CI run 46596813282):
+
+| Tree | Golden tests re-run | Hand-written fixtures re-run |
+| --- | --- | --- |
+| unchanged | 0 of 426 | 0 of 43 |
+| renamed | 423 of 426 | 43 of 43 |
+
+The definition alone is reached by 422 tests. Its five callers
+(`Builder::add_named_shape`, `build_endpoint`, `resolve_request_body`,
+`unresolvable_mapped_error_body`, `name_refusals::check_schema_names`) go stale
+too, because each digest covers the tokens of the name it calls.

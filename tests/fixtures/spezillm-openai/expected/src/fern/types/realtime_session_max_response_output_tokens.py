@@ -1,0 +1,7 @@
+
+
+import typing
+
+from .realtime_session_max_response_output_tokens_one import RealtimeSessionMaxResponseOutputTokensOne
+
+RealtimeSessionMaxResponseOutputTokens = typing.Union[int, RealtimeSessionMaxResponseOutputTokensOne]

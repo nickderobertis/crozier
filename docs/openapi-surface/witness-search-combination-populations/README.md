@@ -4,6 +4,10 @@ This record re-acquires the candidate populations the earlier combination search
 
 A `certified-screen-pending` row is an exact trigger over admissible bytes, not a witness: its certified-pair generation and complete comparison are the proof nodes' work. The exact bytes of every such row are kept on this host in `${XDG_CACHE_HOME:-$HOME/.cache}/crozier/witness-populations/<sha256>` (`population_screen.py cached <sha256>` prints the path); elsewhere they are re-fetched from the row's `source`.
 
+### Settlement at closeout
+
+Every `certified-screen-pending` candidate is settled in [`settlement.tsv`](settlement.tsv), one row per document (`sha256`, `document`, the `keys` it is pending for, `outcome`, `detail`); `screen.tsv` keeps the screen's own status, a function of licence and trigger alone. `outcome` is `byte-matched`, `differing` or `unsettled`, read from [`comparisons.tsv`](../../byte-match-ledger-measurements/comparisons.tsv): `crozier compare` over the finished tree against the document's tree in the certified-tree store, in both enum modes. Of the 1,713 pending documents, 142 had a stored pair tree: 125 byte-match and 17 differ, their causes in [`causes.tsv`](../../byte-match-ledger-measurements/causes.tsv). The other 1,571 stay `unsettled`: their certified generation is outside closeout's bound, and whether to fund it awaits the user (manager ruling a17); [`docs/byte-match-ledger.tsv`](../../byte-match-ledger.tsv) carries one `residual-awaiting-ruling` row per key they leave unsettled. A byte-matched row's `detail` records its registration decision (manager ruling a18): registered as a corpus row where its key had no registered byte-matching witness, else `byte-matched, unregistered: key already witnessed by corpus row N`.
+
 ## Populations
 
 | population | what was read | documents screened | unfetchable entries |

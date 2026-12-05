@@ -3505,7 +3505,8 @@ class RecipeWiringTests(unittest.TestCase):
             "tools/surface-census/tests/apis_guru_gap_screen_test.py tools/surface-census/tests/reach_store_test.py "
             "tools/surface-census/tests/repin_base_test.py tools/surface-census/tests/repin_messages_test.py "
             "tools/surface-census/tests/repin_merge_test.py tools/surface-census/tests/repin_anchor_test.py "
-            "tools/surface-census/tests/reach_document_test.py tools/surface-census/tests/output_insensitive_remeasure_test.py",
+            "tools/surface-census/tests/reach_document_test.py tools/surface-census/tests/output_insensitive_remeasure_test.py "
+            "tools/surface-census/tests/byte_match_ledger_test.py",
             project["targets"]["test-census"]["options"]["command"],
         )
         self.assertIn("test-census", project["targets"]["test"]["dependsOn"])
@@ -20571,6 +20572,7 @@ class LegacyLocaleEncodingTests(unittest.TestCase):
         "witness-search-region-keys.py": ("\u2014",),
         "census-repin.py": ("--tests", "("),
         "port_pins.py": ("\u2014",),
+        "byte-match-ledger.py": ("\u2014",),
     }
     LEGACY: ClassVar[dict[str, str]] = {"PYTHONIOENCODING": "cp1252", "PYTHONUTF8": "0"}
 

@@ -1,0 +1,10 @@
+key	corpus_row	fixture	source_sha256	licence
+literal-enum-value-quote-escaping	7300	ft-aslan-downite	3a77d217bb1afe28197ff9563b8e45a0d5b0af4face110bcfffefa4782449005	MIT
+ref-into-component-response-schema-named-by-last-segment	7301	openbanking-brasil-financings-rc8-8	301922b1fee9408f945a498f38a5945826317bf4bca02436b5148cbd828c8add	Apache-2.0
+property-oneof-sole-string-enum-member	7302	spezillm-openai	c2e0800c8a189fd8cfcafe6f5a65f4579417cade4105b6a6c302b8dac6798872	MIT
+enum-value-description-extension-dropped	7303	tryagi-assemblyai	6e65bf743faf3497647232b7a409f2d8229a4b5ec3c1456335a527104ff9100d	MIT
+schema-sdk-group-name	7303	tryagi-assemblyai	6e65bf743faf3497647232b7a409f2d8229a4b5ec3c1456335a527104ff9100d	MIT
+ref-with-nullable-sibling-made-optional	7304	scaleapi-llm-engine	8c9bf47003847a71e26ebd8b05aa1e38beea249d494b3ca20bae50e944622379	Apache-2.0
+combo-header-array-accepted-placements	7305	spdustin-nws-api	0189e6d41dd430fb73f5888f6f0dd64d3c81e1c060b37e3b1b79f9dc820253be	MIT
+combo-success-oneof-nullable	7306	meow-sci-gatos-sim	04fd537b9e813c739905a0d3e684c7d1f67152fb3c6b50f21b62a486566d8461	MIT
+combo-success-anyof-nullable	7307	pythinker-cli-web	8751e86ce079946567f528344de3ac7c3a9e13fb3f77fd32a5d0462066071b66	Apache-2.0

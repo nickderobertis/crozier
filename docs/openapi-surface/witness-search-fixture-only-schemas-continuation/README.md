@@ -1015,7 +1015,7 @@ candidates.
 
 Rows settled: 7,836 `document-boundary-refusal`, 1,176 `rejected-trigger`, 25
 `certified-pair-refusal`, 56 `corpus-refused-mutable-remote-ref`, 30
-`certified-screen-pending` and 1,915 `unsettled` (11,038 in all). All 107 rescreen
+`certified-screen-pending` (each settled at closeout, below) and 1,915 `unsettled` (11,038 in all). All 107 rescreen
 documents now carry one of these outcomes on every row. Of the 107, crozier main
 still refuses 86 with their recorded class and 3 with another class
 (`document-boundary-refusal`), and generates 18. None of the 18 reaches an arm site
@@ -1024,7 +1024,7 @@ refuses 8 of them and keeps a tree for the other 10. `c2e0800c8a18` is also
 `certified-screen-pending` for `property-oneof-sole-string-enum-member`, and
 `35875428c4f4`'s remote-document rows read `corpus-refused-mutable-remote-ref`.
 
-| key | kind | verdict | outstanding entries | certified-screen-pending candidates |
+| key | kind | verdict | outstanding entries | candidates taken to the pair, settled at closeout |
 |---|---|---|---:|---|
 | `additional-properties-schema` (`src/ir.rs::InlineHoister::hoist_union_variant`) | arm | `search-incomplete` | 381 | - |
 | `allof` (`src/ir.rs::Builder::add_object`) | arm | `search-incomplete` | 325 | - |
@@ -1038,10 +1038,10 @@ refuses 8 of them and keeps a tree for the other 10. `c2e0800c8a18` is also
 | `anyof-map-variant-oneof-value` (`src/ir.rs::InlineHoister::hoist_union_variant`) | arm | `exhausted` | 0 | - |
 | `discriminator-mapping` (`src/ir.rs::Builder::discriminated_union`) | arm | `search-incomplete` | 31 | - |
 | `enum` (`src/ir.rs::EnumType::example_member`) | arm | `search-incomplete` | 607 | - |
-| `enum-value-description-extension-dropped` | feature | `search-incomplete` | 1 | `6e65bf743faf` |
+| `enum-value-description-extension-dropped` | feature | `search-incomplete` | 1 | `6e65bf743faf` (byte-matches) |
 | `format-int64` (`src/ir.rs::bounded_example_literal`) | arm | `search-incomplete` | 182 | - |
 | `integer-example-beyond-double-precision` | feature | `exhausted` | 0 | - |
-| `literal-enum-value-quote-escaping` | feature | `search-incomplete` | 24 | `01ffc16f4ce5`, `0a1a19774d37`, `3a77d217bb1a`, `e2fdd64d6a56`, `e69dca9a046e` |
+| `literal-enum-value-quote-escaping` | feature | `search-incomplete` | 24 | `01ffc16f4ce5` (byte-matches), `0a1a19774d37` (byte-matches), `3a77d217bb1a` (byte-matches), `e2fdd64d6a56` (byte-matches), `e69dca9a046e` (differs) |
 | `oneof` (`src/ir.rs::build_endpoint`) | arm | `search-incomplete` | 307 | - |
 | `oneof` (`src/ir.rs::hoist_error_body_types`) | arm | `search-incomplete` | 307 | - |
 | `oneof-anyof-variant` (`src/ir.rs::Builder::field_type_ref`) | arm | `search-incomplete` | 14 | - |
@@ -1050,25 +1050,36 @@ refuses 8 of them and keeps a tree for the other 10. `c2e0800c8a18` is also
 | `oneof-discriminated-union` (`src/ir.rs::Builder::nested_array_element`) | arm | `search-incomplete` | 56 | - |
 | `oneof-map-variant-oneof-value` (`src/ir.rs::InlineHoister::hoist_union_variant`) | arm | `exhausted` | 0 | - |
 | `property-oneof-residual` (`src/ir.rs::untagged_inline_discriminator`) | arm | `search-incomplete` | 97 | - |
-| `property-oneof-sole-string-enum-member` | feature | `search-incomplete` | 0 | `c2e0800c8a18` |
-| `ref-into-component-response-schema-named-by-last-segment` | feature | `search-incomplete` | 0 | `00b032d337c1`, `301922b1fee9`, `40c6c8e6bc7e`, `8b3c73af653b`, `c2e1df379faf` |
+| `property-oneof-sole-string-enum-member` | feature | `search-incomplete` | 0 | `c2e0800c8a18` (byte-matches) |
+| `ref-into-component-response-schema-named-by-last-segment` | feature | `search-incomplete` | 0 | `00b032d337c1` (byte-matches), `301922b1fee9` (byte-matches), `40c6c8e6bc7e` (byte-matches), `8b3c73af653b` (byte-matches), `c2e1df379faf` (byte-matches) |
 | `ref-pointer-undeclared-component-head` (`src/ir.rs::Builder::discriminated_union`) | arm | `search-incomplete` | 17 | - |
 | `ref-pointer-undeclared-component-head` (`src/ir.rs::resolve_schema_pointer`) | arm | `search-incomplete` | 17 | - |
-| `ref-with-nullable-sibling-made-optional` | feature | `search-incomplete` | 1 | `8b192e3c8762`, `8c9bf4700384`, `9aa05adffa32`, `9b98fc3c14e6`, `bddbfed903ec`, `cc324fc96615`, `ce1a891079fe`, `d27889ac89b5`, `d4160960180c` |
+| `ref-with-nullable-sibling-made-optional` | feature | `search-incomplete` | 1 | `8b192e3c8762` (differs), `8c9bf4700384` (byte-matches), `9aa05adffa32` (differs), `9b98fc3c14e6` (byte-matches), `bddbfed903ec` (differs), `cc324fc96615` (byte-matches), `ce1a891079fe` (differs), `d27889ac89b5` (differs), `d4160960180c` (differs) |
 | `remote-document-local-pointer-resolved-against-root` | feature | `search-incomplete` | 316 | - |
 | `remote-ref-at-use-site-inlined` | feature | `search-incomplete` | 316 | - |
-| `schema-example-array-null-element` | feature | `search-incomplete` | 13 | `0820399fc8dd`, `13674fa8b33c` |
-| `schema-example-null` | feature | `search-incomplete` | 1 | `4e828cf153c4`, `54c441966594`, `671230cab236`, `f15750dc42ad` |
+| `schema-example-array-null-element` | feature | `search-incomplete` | 13 | `0820399fc8dd` (byte-matches), `13674fa8b33c` (differs) |
+| `schema-example-null` | feature | `search-incomplete` | 1 | `4e828cf153c4` (differs), `54c441966594` (byte-matches), `671230cab236` (byte-matches), `f15750dc42ad` (byte-matches) |
 | `schema-example-outside-enum` (`src/emit.rs::ExampleCtx::example_matches_type_through`) | arm | `search-incomplete` | 13 | - |
-| `schema-sdk-group-name` | feature | `search-incomplete` | 1 | `6e65bf743faf` |
+| `schema-sdk-group-name` | feature | `search-incomplete` | 1 | `6e65bf743faf` (byte-matches) |
 | `type-single` (`src/ir.rs::base_type_ref`) | arm | `search-incomplete` | 762 | - |
 
 A target still `search-incomplete` keeps that verdict for one of these bounds, which
 its census rows name: candidates whose bytes are not retained (ruling 278); the
 aggregation-grant licence question; relative `$ref` siblings outside the pool; the
-3-executor bound for features; or `certified-screen-pending` candidates awaiting the
-closeout comparison. Its outstanding candidates are its rows still reading
+3-executor bound for features. Its outstanding candidates are its rows still reading
 `search-incomplete` or `unsettled`.
+
+At closeout every `certified-screen-pending` row was settled: `crozier compare`
+over the finished tree against each candidate's stored pair tree, in both enum
+modes, recorded in
+[`docs/byte-match-ledger-measurements/comparisons.tsv`](../../byte-match-ledger-measurements/comparisons.tsv).
+20 census rows (18 documents) now read `byte-matches` and 10 (9 documents)
+`differs`, whose causes are
+[`causes.tsv`](../../byte-match-ledger-measurements/causes.tsv). A byte-match
+settles the candidate, not the target: a target keeps `search-incomplete` until a
+byte-matching witness is registered (manager ruling a18 registers one per target),
+and [`docs/byte-match-ledger.tsv`](../../byte-match-ledger.tsv) carries each
+target's row.
 
 ## Handed-off differences
 

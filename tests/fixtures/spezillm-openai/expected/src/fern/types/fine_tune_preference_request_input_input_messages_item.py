@@ -1,0 +1,15 @@
+
+
+import typing
+
+from .chat_completion_request_system_message import ChatCompletionRequestSystemMessage
+from .chat_completion_request_tool_message import ChatCompletionRequestToolMessage
+from .chat_completion_request_user_message import ChatCompletionRequestUserMessage
+from .fine_tune_chat_completion_request_assistant_message import FineTuneChatCompletionRequestAssistantMessage
+
+FineTunePreferenceRequestInputInputMessagesItem = typing.Union[
+    ChatCompletionRequestSystemMessage,
+    ChatCompletionRequestUserMessage,
+    FineTuneChatCompletionRequestAssistantMessage,
+    ChatCompletionRequestToolMessage,
+]

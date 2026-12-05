@@ -1,0 +1,7 @@
+
+
+import typing
+
+from .realtime_response_create_params_conversation_one import RealtimeResponseCreateParamsConversationOne
+
+RealtimeResponseCreateParamsConversation = typing.Union[str, RealtimeResponseCreateParamsConversationOne]

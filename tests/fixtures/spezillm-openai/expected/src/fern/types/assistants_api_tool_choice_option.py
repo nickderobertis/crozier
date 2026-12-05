@@ -1,0 +1,8 @@
+
+
+import typing
+
+from .assistants_api_tool_choice_option_zero import AssistantsApiToolChoiceOptionZero
+from .assistants_named_tool_choice import AssistantsNamedToolChoice
+
+AssistantsApiToolChoiceOption = typing.Union[AssistantsApiToolChoiceOptionZero, AssistantsNamedToolChoice]

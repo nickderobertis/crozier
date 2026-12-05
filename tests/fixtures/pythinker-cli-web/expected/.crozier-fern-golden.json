@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "pythinker-cli-web",
+  "corpus_spec_ref": "134329a93dc8247f1d5c336f00287a4c7377e091",
+  "corpus_spec_url": "https://raw.githubusercontent.com/PyModel/pythinker-cli/134329a93dc8247f1d5c336f00287a4c7377e091/web/openapi.json"
+}

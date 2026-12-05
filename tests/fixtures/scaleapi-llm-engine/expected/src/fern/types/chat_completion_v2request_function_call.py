@@ -1,0 +1,10 @@
+
+
+import typing
+
+from .chat_completion_function_call_option import ChatCompletionFunctionCallOption
+from .chat_completion_v2request_function_call_zero import ChatCompletionV2RequestFunctionCallZero
+
+ChatCompletionV2RequestFunctionCall = typing.Union[
+    ChatCompletionV2RequestFunctionCallZero, ChatCompletionFunctionCallOption
+]
