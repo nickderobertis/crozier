@@ -3105,12 +3105,38 @@ class RecordTests(unittest.TestCase):
         )
 
     def test_the_readme_is_written_from_its_evidence_and_a_stale_or_unreadable_record_is_refused(self) -> None:
+        header = "sha256\tdocument\tkeys\toutcome\tdetail"
+        settled = [
+            f"{digit * 64}\tdocs/{outcome}.yml\tcombo-a\t{outcome}\tcontrolled"
+            for digit, outcome in zip(
+                "abcde", ("byte-matched", "differing", "unsettled", "unsettled", "differing"), strict=True
+            )
+        ]
+        settlement = self.record / "settlement.tsv"
+        controlled = "\n".join([header, *settled]) + "\n"
+        settlement.write_text(controlled, encoding="utf-8", newline="\n")
         written = self.record_cli()
         self.assertEqual(0, written.returncode, written.stderr)
         readme = (self.record / "README.md").read_text(encoding="utf-8")
         rows = SCREEN.read_screen(self.record / "screen.tsv")
         for key, count in SCREEN.pending_counts(rows).items():
             self.assertIn(f"| `{key}` | `search-incomplete` | {count} |", readme)
+        self.assertIn("### Settlement at closeout\n", readme)
+        self.assertIn("Of the 5 pending documents, 3 had a stored pair tree: 1 byte-match and 2 differ,", readme)
+        self.assertIn("The other 2 stay `unsettled`", readme)
+        for rows_written, message in (
+            (["sha256\tdocument\toutcome"], r"settlement\.tsv: its header must be sha256, document, keys"),
+            ([header, settled[0][:-11]], r"settlement\.tsv:2: 4 cells where its header names 5"),
+            ([header, settled[0].replace("byte-matched", "matched")], r"settlement\.tsv:2: outcome `matched` is not"),
+            ([header, settled[0], settled[0]], rf"settlement\.tsv:3: {'a' * 64} is settled twice"),
+            ([], r"settlement\.tsv: its header must be"),
+        ):
+            with self.subTest(message=message):
+                settlement.write_text("".join(f"{line}\n" for line in rows_written), encoding="utf-8", newline="\n")
+                refused = self.record_cli("--check")
+                self.assertEqual(1, refused.returncode)
+                self.assertRegex(refused.stderr, message)
+        settlement.write_text(controlled, encoding="utf-8", newline="\n")
         self.assertEqual(0, self.record_cli("--check").returncode)
         (self.record / "README.md").write_text(
             readme.replace("search-incomplete", "exhausted", 1), encoding="utf-8", newline="\n"
@@ -3118,6 +3144,12 @@ class RecordTests(unittest.TestCase):
         stale = self.record_cli("--check")
         self.assertEqual(1, stale.returncode)
         self.assertIn("is not what its evidence gives", stale.stderr)
+        # Without a settlement the record states none, so the README written with one is stale.
+        (self.record / "README.md").write_text(readme, encoding="utf-8", newline="\n")
+        settlement.unlink()
+        unsettled = self.record_cli("--check")
+        self.assertEqual(1, unsettled.returncode)
+        self.assertIn("is not what its evidence gives", unsettled.stderr)
         calls = self.record / "acquisition" / "raw-github-calls.jsonl"
         calls.write_text(calls.read_text(encoding="utf-8") + '{"at": "x"}\n', encoding="utf-8", newline="\n")
         malformed = self.record_cli("--check")

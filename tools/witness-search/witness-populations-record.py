@@ -271,16 +271,40 @@ def stamp(value: str) -> str:
     return datetime.datetime.fromisoformat(value).astimezone(datetime.UTC).strftime("%Y-%m-%d %H:%M UTC")
 
 
+SETTLEMENT_COLUMNS = ("sha256", "document", "keys", "outcome", "detail")
+SETTLEMENT_OUTCOMES = ("byte-matched", "differing", "unsettled")
+
+
 def settlement(path: Path) -> Counter[str]:
-    """Each closeout outcome's document count in `settlement.tsv`; empty where the record has none."""
+    """Each closeout outcome's document count in `settlement.tsv`; empty where the record has none.
+
+    A record whose header is not `SETTLEMENT_COLUMNS`, or with a row of another
+    width, an outcome outside `SETTLEMENT_OUTCOMES` or a document settled twice,
+    is refused rather than counted.
+    """
     if not path.is_file():
         return Counter()
     lines = path.read_text(encoding="utf-8").splitlines()
-    column = lines[0].split("\t").index("outcome") if lines else 0
-    return Counter(line.split("\t")[column] for line in lines[1:] if line)
+    if not lines or tuple(lines[0].split("\t")) != SETTLEMENT_COLUMNS:
+        raise ValueError(f"{path}: its header must be {', '.join(SETTLEMENT_COLUMNS)}")
+    outcomes: Counter[str] = Counter()
+    settled: set[str] = set()
+    for number, line in enumerate(lines[1:], start=2):
+        cells = line.split("\t")
+        if len(cells) != len(SETTLEMENT_COLUMNS):
+            raise ValueError(f"{path}:{number}: {len(cells)} cells where its header names {len(SETTLEMENT_COLUMNS)}")
+        digest, outcome = cells[0], cells[3]
+        if outcome not in SETTLEMENT_OUTCOMES:
+            raise ValueError(f"{path}:{number}: outcome `{outcome}` is not one of {', '.join(SETTLEMENT_OUTCOMES)}")
+        if digest in settled:
+            raise ValueError(f"{path}:{number}: {digest} is settled twice")
+        settled.add(digest)
+        outcomes[outcome] += 1
+    return outcomes
 
 
 def render(record: Path, root: Path = REPO) -> str:
+    settled = settlement(record / "settlement.tsv")
     rows = SCREEN.read_screen(record / "screen.tsv")
     entries = SCREEN.read_manifest(record / "population.tsv")
     plan = plan_rows(record)
@@ -369,7 +393,6 @@ def render(record: Path, root: Path = REPO) -> str:
         "(`population_screen.py cached <sha256>` prints the path); elsewhere they are re-fetched from the row's "
         "`source`.\n"
     )
-    settled = settlement(record / "settlement.tsv")
     if settled:
         w("### Settlement at closeout\n")
         w(
