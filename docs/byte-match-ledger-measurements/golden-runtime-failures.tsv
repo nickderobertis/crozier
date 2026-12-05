@@ -1,0 +1,8 @@
+gap_id	golden	file	failure	pair_tree
+output:168b8aaa6948/client-package-shadows-client-module	rapidata-identity	src/fern/client.py	`from fern import FernApi` raises ImportError: the tree holds both a `client/` package and `client.py`, and the package shadows the module (47 documented calls)	fails identically
+output:c44f6890e394/circular-import-profit-and-loss-records	apideck.com-accounting	src/fern/types/__init__.py	importing ProfitAndLossRecords raises a circular-import ImportError	fails identically
+output:895f35189bd7/circular-import-map-typing-result	registered-literals-touk-nussknacker-895f3518	src/fern/types/__init__.py	MapTypingResult and the types importing it raise a circular-import ImportError (9 documented calls)	fails identically
+output:57c5f7cf776d/typeadapter-not-fully-defined-documents	cradl	src/fern/types/documents.py	parse_obj_as(Documents, …) raises PydanticUserError (TypeAdapter not fully defined) under Pydantic 2.14	fails identically
+output:b31aecaefae2/model-not-fully-defined-query-request	helixdb-http-api	src/fern/types/query_request.py	QueryRequest_Read is not fully defined (model_rebuild never called) under Pydantic 2.14	fails identically
+output:754c42c97b30/enum-member-collision-created-at	npq-registration	reference.md	an enum declares members `CREATED_AT` and `created_at`; importing it raises TypeError (already defined)	fails identically
+example-value:e1a2480ffa44/pet-example-omits-required-photo-urls	swagger-petstore	reference.md	the add_pet worked example builds `Pet(...)` without its required `photo_urls`, raising TypeError before any request	fails identically

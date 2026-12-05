@@ -1,0 +1,13 @@
+control	document	combination	phase	compare_exit	files_compared	files_differing	departures_applied	note
+after-dashy-route-api	dashy-route-api	combo-media-example-on-ref-allof-body	after (every `example` at the combination's anchors removed)	0	81	0	7	
+after-farmvibes-ai	farmvibes-ai	combo-media-example-on-inline-allof-body	after (every `example` at the combination's anchors removed)	0	55	0	18	
+after-harbor-combo-annotated-ref-property-example	harbor	combo-annotated-ref-property-example	after (every `example` at the combination's anchors removed)	0	39	0	11	
+after-harbor-combo-param-example-beside-ref-schema	harbor	combo-param-example-beside-ref-schema	after (every `example` at the combination's anchors removed)	0	39	0	11	
+after-mock2	mockserver	combo-media-example-on-ref-union-body	after (every `example` at the combination's anchors removed)	3	505	1	14	the same perturbed bytes against a plain `fern generate` tree (relative sibling present, 102.0 s): only .fern/metadata.json differs (originGitCommit of the preview run); every generated file matches
+after-mockserver	mockserver	combo-media-example-on-ref-union-body	after (every `example` at the combination's anchors removed)	3	505	19	14	measurement artifact: the lane never copied the fragment-less relative $ref sibling (tools/fern-goldens/fern-references.py RELATIVE_REF requires a `#`), so the pair typed three fields Any; not a generator gap
+after-supabase-api-v1	supabase-api-v1	combo-anyof-schema-example	after (every `example` at the combination's anchors removed)	0	612	0	40	
+before-dashy-route-api	dashy-route-api	combo-media-example-on-ref-allof-body	before (unperturbed)	0	81	0	7	
+before-farmvibes-ai	farmvibes-ai	combo-media-example-on-inline-allof-body	before (unperturbed)	0	55	0	18	
+before-harbor	harbor	(unperturbed hand-written harbor)	before (unperturbed)	0	39	0	16	
+before-mockserver	mockserver	combo-media-example-on-ref-union-body	before (unperturbed)	0	505	0	14	
+before-supabase-api-v1	supabase-api-v1	combo-anyof-schema-example	before (unperturbed)	0	612	0	63	
