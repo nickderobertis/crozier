@@ -950,3 +950,22 @@ fn an_octet_stream_content_media_type_body_is_bytes() {
     assert!(put.contains("*, request: bytes, request_options"), "{put}");
     assert!(put.contains("        request : bytes\n"), "{put}");
 }
+
+/// Row `root-client-colliding-subclient-class-alias` (private-gpt): `messages`
+/// and `async_messages` both export `AsyncMessagesClient`, so the root client
+/// imports each under its module's alias and types each property with its own.
+#[test]
+fn colliding_sub_client_classes_are_aliased_in_the_root_client() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let out = generate(dir.path(), "bodies.yml", BODY_SHAPES);
+    let root = read(&out, "src/fern/client.py");
+    for line in [
+        "    from .async_messages.client import AsyncAsyncMessagesClient\n    from .async_messages.client import AsyncMessagesClient as async_messages_client_AsyncMessagesClient\n",
+        "    from .messages.client import AsyncMessagesClient as messages_client_AsyncMessagesClient\n    from .messages.client import MessagesClient\n",
+        "        self._async_messages: typing.Optional[async_messages_client_AsyncMessagesClient] = None\n",
+        "        self._messages: typing.Optional[messages_client_AsyncMessagesClient] = None\n",
+        "            self._messages = messages_client_AsyncMessagesClient(client_wrapper=self._client_wrapper)\n",
+    ] {
+        assert!(root.contains(line), "{line:?} in\n{root}");
+    }
+}
