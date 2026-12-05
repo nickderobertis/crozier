@@ -940,7 +940,10 @@ fn uuid_enum_identifier(value: &str) -> String {
         let digit_len = first.bytes().take_while(u8::is_ascii_digit).count();
         if digit_len > 0 {
             let suffix = first[digit_len..].to_string();
-            let numeric = &first[..digit_len];
+            // The run is read as a number, so its leading zeros drop first:
+            // `00000000` is `zero`, as a lone `0` is.
+            let trimmed = first[..digit_len].trim_start_matches('0');
+            let numeric = if trimmed.is_empty() { "0" } else { trimmed };
             *first = digit_word(numeric).unwrap_or("undefined").to_string();
             if !suffix.is_empty() {
                 words.insert(1, suffix);
@@ -1490,6 +1493,14 @@ mod tests {
         assert_eq!(
             enum_member_name("98777886-76d0-44c8-865e-bb40e669e934"),
             "UNDEFINED76D044C8865E_BB40E669E934"
+        );
+        assert_eq!(
+            enum_member_name("00000000-0000-0000-0000-000000000000"),
+            "ZERO000000000000000000000000"
+        );
+        assert_eq!(
+            enum_visit_param("00000000-0000-0000-0000-000000000000"),
+            "zero000000000000000000000000"
         );
         assert_eq!(
             enum_member_name("ac5b9c1e-dc78-466d-b0b3-7cf712967a48"),

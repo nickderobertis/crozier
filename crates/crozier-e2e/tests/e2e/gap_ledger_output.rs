@@ -824,3 +824,18 @@ fn deduped_scalar_item_alternatives_are_the_scalar() {
         "{alias}"
     );
 }
+
+/// Row `uuid-enum-zero-led-digit-run` (Grace Server): an all-zero UUID's
+/// leading run reads as the number zero, so the member is `ZERO…`.
+#[test]
+fn an_all_zero_uuid_enum_member_is_spelled_zero() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let out = generate(dir.path(), "scalars.yml", SCALAR_SHAPES);
+    let members = code(&out, "src/fern/types/sentinel.py");
+    for line in [
+        "    ZERO000000000000000000000000 = \"00000000-0000-0000-0000-000000000000\"",
+        "    def visit(self, zero000000000000000000000000: typing.Callable[[], T_Result]) -> T_Result:",
+    ] {
+        assert!(members.contains(line), "{line:?} in\n{members}");
+    }
+}
