@@ -1,0 +1,11 @@
+
+
+import typing
+
+from .chat_completion_v2stream_error_chunk import ChatCompletionV2StreamErrorChunk
+from .create_chat_completion_response import CreateChatCompletionResponse
+from .create_chat_completion_stream_response import CreateChatCompletionStreamResponse
+
+ChatCompletionV2ChatCompletionsPostResponse = typing.Union[
+    CreateChatCompletionResponse, CreateChatCompletionStreamResponse, ChatCompletionV2StreamErrorChunk
+]

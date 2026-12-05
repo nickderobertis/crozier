@@ -1,0 +1,7 @@
+
+
+import typing
+
+from .fine_tune_dpo_method_hyperparameters_n_epochs_zero import FineTuneDpoMethodHyperparametersNEpochsZero
+
+FineTuneDpoMethodHyperparametersNEpochs = typing.Union[FineTuneDpoMethodHyperparametersNEpochsZero, int]

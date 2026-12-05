@@ -1,0 +1,7 @@
+
+
+import typing
+
+from .chat_completion_request_user_message_content_part import ChatCompletionRequestUserMessageContentPart
+
+ChatCompletionRequestUserMessageContent = typing.Union[str, typing.List[ChatCompletionRequestUserMessageContentPart]]

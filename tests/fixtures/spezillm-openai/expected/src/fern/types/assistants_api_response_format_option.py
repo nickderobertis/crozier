@@ -1,0 +1,12 @@
+
+
+import typing
+
+from .assistants_api_response_format_option_zero import AssistantsApiResponseFormatOptionZero
+from .response_format_json_object import ResponseFormatJsonObject
+from .response_format_json_schema import ResponseFormatJsonSchema
+from .response_format_text import ResponseFormatText
+
+AssistantsApiResponseFormatOption = typing.Union[
+    AssistantsApiResponseFormatOptionZero, ResponseFormatText, ResponseFormatJsonObject, ResponseFormatJsonSchema
+]

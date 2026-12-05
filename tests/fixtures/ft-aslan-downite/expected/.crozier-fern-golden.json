@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "ft-aslan-downite",
+  "corpus_spec_ref": "3fbb38a93b470ef680d762db025856372e7ad0ea",
+  "corpus_spec_url": "https://raw.githubusercontent.com/ft-aslan/downite/3fbb38a93b470ef680d762db025856372e7ad0ea/apps/server/docs/openapi.json"
+}
