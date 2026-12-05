@@ -6,6 +6,12 @@ Commit messages; do not edit released sections by hand.
 
 ## [Unreleased]
 
+## [0.0.182](https://github.com/nickderobertis/crozier/compare/v0.0.181...v0.0.182) - 2026-12-05
+
+### Fixed
+
+- *(parity)* emit schema-valid examples and close the measured output differences and refusals at the certified pair ([#1041](https://github.com/nickderobertis/crozier/pull/1041))
+
 ## [0.0.181](https://github.com/nickderobertis/crozier/compare/v0.0.180...v0.0.181) - 2026-12-03
 
 ### Fixed
