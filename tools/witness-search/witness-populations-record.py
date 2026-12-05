@@ -273,32 +273,42 @@ def stamp(value: str) -> str:
     return datetime.datetime.fromisoformat(value).astimezone(datetime.UTC).strftime("%Y-%m-%d %H:%M UTC")
 
 
-def settlement(path: Path, root: Path, pending: set[str]) -> Counter[str]:
+def settlement(path: Path, root: Path, pending: dict[str, set[str]]) -> Counter[str]:
     """Each closeout outcome's document count in `settlement.tsv`; empty where the record has none.
 
     The rows are read through the gap ledger's reader, which refuses a malformed
-    record or an outcome its comparisons do not give, and must settle exactly the
-    screen's `certified-screen-pending` documents.
+    record, a key no combination selects or an outcome its comparisons do not
+    give. They must settle exactly the screen's `certified-screen-pending`
+    documents, each for exactly the keys the screen holds it pending for.
     """
     if not path.is_file():
         return Counter()
     try:
         comparisons = LEDGER.read_comparisons(root / LEDGER.MEASUREMENTS / "comparisons.tsv")
-        settled = LEDGER.read_settlement(path, comparisons)
+        settled = LEDGER.read_settlement(path, comparisons, set(LEDGER.combination_reasons(root)))
     except LEDGER.LedgerError as error:
         raise ValueError(str(error)) from error
     documents = {row.sha256 for row in settled}
-    if documents != pending:
+    if documents != set(pending):
         raise ValueError(
-            f"{path}: settles {len(documents - pending)} document(s) the screen does not hold pending and leaves "
-            f"{len(pending - documents)} pending document(s) unsettled"
+            f"{path}: settles {len(documents - set(pending))} document(s) the screen does not hold pending and "
+            f"leaves {len(set(pending) - documents)} pending document(s) unsettled"
         )
+    for row in settled:
+        if set(row.keys) != pending[row.sha256]:
+            raise ValueError(
+                f"{path}: {row.sha256} is settled for {', '.join(row.keys)}, where the screen holds it pending for "
+                f"{', '.join(sorted(pending[row.sha256]))}"
+            )
     return Counter(row.outcome.value for row in settled)
 
 
 def render(record: Path, root: Path = REPO) -> str:
     rows = SCREEN.read_screen(record / "screen.tsv")
-    pending = {row.sha256 for row in rows if row.status == "certified-screen-pending"}
+    pending: dict[str, set[str]] = defaultdict(set)
+    for row in rows:
+        if row.status == "certified-screen-pending":
+            pending[row.sha256].add(row.key)
     settled = settlement(record / "settlement.tsv", root, pending)
     entries = SCREEN.read_manifest(record / "population.tsv")
     plan = plan_rows(record)

@@ -3124,7 +3124,11 @@ class RecordTests(unittest.TestCase):
         )
         self.assertIn(f"The other {outcomes['unsettled']:,} stay `unsettled`", readme)
         unsettled = next(line for line in settled if line.split("\t")[3] == "unsettled")
-        digest = unsettled.split("\t")[0]
+        digest, _document, keys = unsettled.split("\t")[:3]
+        other_keys = next(line.split("\t")[2] for line in settled if line.split("\t")[2] != keys)
+        rekeyed = [
+            line.replace(f"\t{keys}\t", f"\t{other_keys}\t", 1) if line == unsettled else line for line in settled
+        ]
         for rows_written, message in (
             (["sha256\tdocument\toutcome", *settled], r"settlement\.tsv: its header .* must be"),
             ([header, unsettled.rsplit("\t", 1)[0]], r"settlement\.tsv:2: 4 cells where its header names 5"),
@@ -3138,6 +3142,10 @@ class RecordTests(unittest.TestCase):
             (
                 [header, *settled, unsettled.replace(digest, "f" * 64)],
                 r"settles 1 document\(s\) the screen does not hold pending and leaves 0 pending",
+            ),
+            (
+                [header, *rekeyed],
+                rf"{digest} is settled for {re.escape(other_keys.replace(',', ', '))}, where the screen",
             ),
             ([], r"settlement\.tsv: has no header row"),
         ):

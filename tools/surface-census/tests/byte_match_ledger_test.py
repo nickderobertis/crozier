@@ -271,10 +271,25 @@ class MutatedInputTest(unittest.TestCase):
         def repeated(text: str) -> str:
             return text + text.split("\n")[1] + "\n"
 
+        def renamed_in_one_mode(text: str) -> str:
+            lines = text.split("\n")
+            digests = [line.split("\t", 1)[0] for line in lines[1:]]
+            twice = next(index for index, digest in enumerate(digests, start=1) if digests.count(digest) > 1)
+            cells = lines[twice].split("\t")
+            lines[twice] = "\t".join([cells[0], "another/document.yml", *cells[2:]])
+            return "\n".join(lines)
+
         comparisons = f"{MEASUREMENTS}/comparisons.tsv"
         for rel, edit, message in (
             (comparisons, repeated, r"comparisons\.tsv: [0-9a-f]{64} is recorded twice in "),
-            (comparisons, outcome("outcome", "maybe"), "outcome `maybe` is not one of"),
+            (comparisons, outcome("outcome", "maybe"), r"comparisons\.tsv:2: outcome `maybe` is not one of"),
+            (comparisons, outcome("sha256", "nothex"), r"comparisons\.tsv:2: sha256 `nothex` is no SHA-256 digest"),
+            (comparisons, renamed_in_one_mode, r"[0-9a-f]{64} names more than one document across its modes"),
+            (
+                f"{MEASUREMENTS}/golden-request-validation.tsv",
+                outcome("finished_rejected", "many"),
+                "finished_rejected `many` is neither a call count nor `not-measured`",
+            ),
             (
                 comparisons,
                 lambda text: first_row(text, lambda cells: cells[:-1]),
@@ -301,6 +316,8 @@ class MutatedInputTest(unittest.TestCase):
                 r"settlement\.tsv: [0-9a-f]{64} reads `byte-matched` where \S+comparisons\.tsv gives `unsettled`",
             ),
             (lambda text: text.replace("\tdetail\n", "\tdetails\n", 1), r"settlement\.tsv: its header .* must be"),
+            (outcome("keys", "combo-no-such-key"), r"is settled for combo-no-such-key, which \S+ does not select"),
+            (outcome("keys", "combo-a,combo-a"), r"keys `combo-a,combo-a` is not a list of distinct, non-empty"),
         ):
             with self.subTest(record=SETTLEMENT, message=message):
                 result = run("--settlement", str(self.written("settlement.tsv", edit(settlement))))
