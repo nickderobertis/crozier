@@ -10754,6 +10754,14 @@ const CORPORA: &[&Corpus] = &[
     &KRATOS_BLOG,
     &BENCHLING_V2_ALPHA,
     &F5_APPSVCS_TEMPLATES,
+    &FT_ASLAN_DOWNITE,
+    &OPENBANKING_BRASIL_FINANCINGS_RC8_8,
+    &SPEZILLM_OPENAI,
+    &TRYAGI_ASSEMBLYAI,
+    &SCALEAPI_LLM_ENGINE,
+    &SPDUSTIN_NWS_API,
+    &MEOW_SCI_GATOS_SIM,
+    &PYTHINKER_CLI_WEB,
     &LITERALS_HASHGRAPH_63BA2735,
     &LITERALS_SAMEPAGE_BEA1554A,
     &LITERALS_EASA_FC03FD3C,
@@ -33968,5 +33976,165 @@ const F5_APPSVCS_TEMPLATES: Corpus = Corpus {
 #[test]
 fn f5_appsvcs_templates_matches_fern_output() {
     assert_committed_corpus_matches(&F5_APPSVCS_TEMPLATES);
+}
+
+/// `ft-aslan-downite`: corpus row 7300, the Downite download manager's server API, whose `contentLayout`
+/// enum value `Don't create subfolder` is the registered witness of
+/// `literal-enum-value-quote-escaping`.
+const FT_ASLAN_DOWNITE: Corpus = Corpus {
+    api: "ft-aslan-downite",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn ft_aslan_downite_matches_fern_output() {
+    assert_committed_corpus_matches(&FT_ASLAN_DOWNITE);
+    overlay_goldens::assert_literals_match(&FT_ASLAN_DOWNITE);
+}
+
+/// `openbanking-brasil-financings-rc8-8`: corpus row 7301, Open Banking Brasil's Financings API v1.0.0-rc8.8,
+/// whose response header schemas `$ref` another `components.responses` entry's:
+/// the registered witness of `ref-into-component-response-schema-named-by-last-segment`.
+const OPENBANKING_BRASIL_FINANCINGS_RC8_8: Corpus = Corpus {
+    api: "openbanking-brasil-financings-rc8-8",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn openbanking_brasil_financings_rc8_8_matches_fern_output() {
+    assert_committed_corpus_matches(&OPENBANKING_BRASIL_FINANCINGS_RC8_8);
+    overlay_goldens::assert_literals_match(&OPENBANKING_BRASIL_FINANCINGS_RC8_8);
+}
+
+/// `spezillm-openai`: corpus row 7302, OpenAI's API as SpeziLLM vendors it, whose
+/// `integrations[].type` has a sole inline string-enum `oneOf` member: the
+/// registered witness of `property-oneof-sole-string-enum-member`.
+const SPEZILLM_OPENAI: Corpus = Corpus {
+    api: "spezillm-openai",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn spezillm_openai_matches_fern_output() {
+    assert_committed_corpus_matches(&SPEZILLM_OPENAI);
+    overlay_goldens::assert_literals_match(&SPEZILLM_OPENAI);
+}
+
+/// `tryagi-assemblyai`: corpus row 7303, AssemblyAI's API as tryAGI's SDK vendors it: the
+/// registered witness of `enum-value-description-extension-dropped` and
+/// `schema-sdk-group-name`.
+const TRYAGI_ASSEMBLYAI: Corpus = Corpus {
+    api: "tryagi-assemblyai",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn tryagi_assemblyai_matches_fern_output() {
+    assert_committed_corpus_matches(&TRYAGI_ASSEMBLYAI);
+    overlay_goldens::assert_literals_match(&TRYAGI_ASSEMBLYAI);
+}
+
+/// `scaleapi-llm-engine`: corpus row 7304, Scale's LLM Engine API, whose `$ref`s beside
+/// `nullable: true` are generated optional: the registered witness of
+/// `ref-with-nullable-sibling-made-optional`.
+const SCALEAPI_LLM_ENGINE: Corpus = Corpus {
+    api: "scaleapi-llm-engine",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn scaleapi_llm_engine_matches_fern_output() {
+    assert_committed_corpus_matches(&SCALEAPI_LLM_ENGINE);
+    overlay_goldens::assert_literals_match(&SCALEAPI_LLM_ENGINE);
+}
+
+/// `spdustin-nws-api`: corpus row 7305, a modified weather.gov API whose `Feature-Flags`
+/// header is an array: the registered witness of
+/// `combo-header-array-accepted-placements`.
+const SPDUSTIN_NWS_API: Corpus = Corpus {
+    api: "spdustin-nws-api",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn spdustin_nws_api_matches_fern_output() {
+    assert_committed_corpus_matches(&SPDUSTIN_NWS_API);
+    overlay_goldens::assert_literals_match(&SPDUSTIN_NWS_API);
+}
+
+/// `meow-sci-gatos-sim`: corpus row 7306, gatOS's `/sim` API, whose `GET /system` succeeds
+/// with a `oneOf` of a model and `null`: the real witness of
+/// `combo-success-oneof-nullable`.
+const MEOW_SCI_GATOS_SIM: Corpus = Corpus {
+    api: "meow-sci-gatos-sim",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn meow_sci_gatos_sim_matches_fern_output() {
+    assert_committed_corpus_matches(&MEOW_SCI_GATOS_SIM);
+    overlay_goldens::assert_literals_match(&MEOW_SCI_GATOS_SIM);
+}
+
+/// `pythinker-cli-web`: corpus row 7307, Pythinker CLI's web API, whose session read
+/// succeeds with an `anyOf` of a model and `null`: the real witness of
+/// `combo-success-anyof-nullable`.
+const PYTHINKER_CLI_WEB: Corpus = Corpus {
+    api: "pythinker-cli-web",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn pythinker_cli_web_matches_fern_output() {
+    assert_committed_corpus_matches(&PYTHINKER_CLI_WEB);
+    overlay_goldens::assert_literals_match(&PYTHINKER_CLI_WEB);
 }
 // llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
