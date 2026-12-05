@@ -8,7 +8,7 @@ use crate::config::GenerateConfig;
 use crate::naming;
 use crate::openapi::{
     AdditionalProperties, Discriminator, OpenApi, Operation, ParameterLocation, Response, Schema,
-    StreamFormat, Streaming, StreamingMapping, TypeField,
+    StandIn, StreamFormat, Streaming, StreamingMapping, TypeField,
 };
 
 /// Which arm of this module ran, asked of the generator rather than of its
@@ -9638,7 +9638,7 @@ fn resolve_request_body(
             };
             hoister.hoist_object(&name, items);
             TypeRef::Named(name)
-        } else if items.boolean_stand_in {
+        } else if items.stand_in == Some(StandIn::Boolean) {
             // A tuple body (`items: false` beside `prefixItems`) is a list of
             // Fern's bare unknown: SeekStorm's `update_document` takes
             // `Sequence[Any]` at fern-python-sdk 5.41.3 (the
@@ -23814,7 +23814,7 @@ fn base_type_ref(schema: &Schema) -> TypeRef {
                     // `List[Optional[Any]]`.
                     if matches!(&i.ty, Some(TypeField::Single(ty)) if ty == "null") {
                         TypeRef::Optional(Box::new(TypeRef::Primitive(Prim::Any)))
-                    } else if i.boolean_stand_in {
+                    } else if i.stand_in == Some(StandIn::Boolean) {
                         // A boolean `items` (3.1's tuple form, `items: false`
                         // beside `prefixItems`) is a bare unknown element: SeekStorm's
                         // `update_document` body is `Sequence[Any]` at
