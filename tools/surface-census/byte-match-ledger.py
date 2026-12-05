@@ -147,11 +147,25 @@ EMPTY_SDK = (
     "design-review ruling empty-sdk-refused (2026-11-01): a document with an unresolvable reference is refused "
     "in both modes rather than generated as an empty SDK"
 )
+
+
+class Classification(StrEnum):
+    """How a measurement record classifies a gap the finished tree still shows; empty when unclassified."""
+
+    UNCLASSIFIED = ""
+    UNSATISFIABLE_SCHEMA = "unsatisfiable-schema"
+    FIXED = "fixed"
+    EMPTY_SDK_REFUSED = "empty-sdk-refused"
+    KNOWN_FERN_MATCHING_BUG = "known-fern-matching-bug"
+    VALID_DIFFERENCE_TO_FIX = "valid-difference-to-fix"
+    FERN_DEFECT = "fern-defect"
+
+
 CLASSIFIED = {
-    "empty-sdk-refused": EMPTY_SDK,
-    "known-fern-matching-bug": U1,
-    "valid-difference-to-fix": A18_FIX,
-    "fern-defect": A18_DEFECT,
+    Classification.EMPTY_SDK_REFUSED: EMPTY_SDK,
+    Classification.KNOWN_FERN_MATCHING_BUG: U1,
+    Classification.VALID_DIFFERENCE_TO_FIX: A18_FIX,
+    Classification.FERN_DEFECT: A18_DEFECT,
 }
 
 
@@ -336,7 +350,7 @@ class Cause:
     cause: str
     validity: str
     assessment: str
-    classification: str
+    classification: Classification = field(metadata={"parse": member(Classification)})
 
     def measured_modes(self) -> set[Mode]:
         return set(Mode) if self.modes == "both" else {Mode(mode.strip()) for mode in self.modes.split(",")}
@@ -349,7 +363,7 @@ class RefusalNote:
     sha256: Digest = field(metadata={"parse": digest})
     cause: str
     assessment: str
-    classification: str
+    classification: Classification = field(metadata={"parse": member(Classification)})
 
 
 @dataclass(frozen=True)
@@ -363,7 +377,7 @@ class RequestValidation:
     keywords: str
     cause: str
     finished_rejected: int | None = field(metadata={"parse": rejected_count})
-    classification: str
+    classification: Classification = field(metadata={"parse": member(Classification)})
 
 
 @dataclass(frozen=True)
@@ -387,7 +401,7 @@ class UnmatchedFile:
     golden: str
     file: str
     cause: str
-    classification: str
+    classification: Classification = field(metadata={"parse": member(Classification)})
 
 
 @dataclass(frozen=True)
@@ -946,7 +960,7 @@ def inventory_rows(root: Path) -> Iterator[Row]:
         name = f"{row.golden}/{row.file}:{row.line}:{row.argument}"
         value = f"`{row.argument}` = {short(row.fern_value, 40)}"
         match disposition:
-            case "unsatisfiable-schema":
+            case Classification.UNSATISFIABLE_SCHEMA:
                 yield Row(
                     f"example-value:{name}",
                     Kind.EXAMPLE_VALUE,
@@ -1030,17 +1044,17 @@ def closed_row(row: Row, cited: dict[str, str], what: str, evidence: str) -> Row
     return replace(row, subject=short(f"{row.subject}; {what}", 400), state=State.FIXED, evidence=evidence)
 
 
-def classified_row(row: Row, classification: str, evidence: str) -> Row:
+def classified_row(row: Row, classification: Classification, evidence: str) -> Row:
     """A measured gap the finished tree still shows, by its record's classification (u1, a18)."""
     match classification:
-        case "unsatisfiable-schema":
+        case Classification.UNSATISFIABLE_SCHEMA:
             return replace(
                 row,
                 subject=short(f"{row.subject}; its schema admits no value", 400),
                 state=State.NO_CHANGE_OWED,
                 evidence=UNSATISFIABLE_EVIDENCE,
             )
-        case "fixed":
+        case Classification.FIXED:
             return replace(
                 row,
                 subject=short(f"{row.subject}; gone from the finished tree's diff", 400),
@@ -1088,10 +1102,10 @@ def measured_rows(root: Path, screen: Path) -> tuple[list[Row], set[str]]:
         else:
             rows.append(classified_row(row, cause.classification, (MEASUREMENTS / "causes.tsv").as_posix()))
     refusals: dict[Digest, list[str]] = {}
-    refusal_classes: dict[Digest, str] = {}
+    refusal_classes: dict[Digest, Classification] = {}
     for note in read_records(base / "crozier-refusal-causes.tsv", RefusalNote):
         refusals.setdefault(note.sha256, []).append(f"{note.cause}; assessment {note.assessment}")
-        if note.classification:
+        if note.classification is not Classification.UNCLASSIFIED:
             refusal_classes[note.sha256] = note.classification
     codes, _ = screen_causes(screen)
     for digest, modes in sorted(outcomes.items()):
@@ -1159,7 +1173,7 @@ def golden_rows(root: Path, cited: dict[str, str]) -> list[Row]:
             f"({gap.keywords}, {gap.category}): {gap.cause}"
         )
         row = Row(gap.gap_id, Kind(gap.gap_id.split(":", 1)[0]), short(subject, 360), State.OPEN, validation)
-        if gap.classification == "known-fern-matching-bug":
+        if gap.classification is Classification.KNOWN_FERN_MATCHING_BUG:
             rows.append(classified_row(row, gap.classification, validation))
         elif gap.finished_rejected == 0:
             rows.append(
