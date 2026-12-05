@@ -83,8 +83,12 @@ the stored tree and pruning `__pycache__`: 283 `match`, 28 `differs`, 12
 documents match in both modes. Of the spike's 73 attributed documents, 70 now
 match. `comparisons.tsv` gains `screens`, `pair_tree`, `fern_exit` and
 `refusal_class`. Six documents the pair refuses (`fern-refuses`) are generated
-by crozier in both its modes; whether that refusal is only a Fern limitation is
-a `residual-awaiting-ruling` row each.
+by crozier in both its modes. Decided by evidence (manager ruling a19): Fern's
+diagnostics name the documents' own invalid examples (the `example-*` classes of
+[`docs/fern-refusals/classes.tsv`](../fern-refusals/classes.tsv)), so crozier's
+default mode generating them is what those classes record, while
+`--fern-strict`, which should refuse them as the classes do, generates them —
+a valid difference for the fix node, one `residual-ruled` row each.
 
 **Causes.** The 15 newly settled documents that differ were attributed the
 spike's way (diff read against the document and crozier's source). `causes.tsv`

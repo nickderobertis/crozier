@@ -118,12 +118,14 @@ UNSETTLED_GENERATION = (
     "unsettled candidates (manager ruling a17: about 1,576 documents, 22-40 h of one-at-a-time Fern runs)"
 )
 PROOF_BLOCKED = (
-    "awaits the user's ruling whether a registered witness that byte-matches the pair, where the recorded "
-    "obstruction leaves no independent interaction control, proves the combination"
+    "manager a19: witnessed, not independently proven: a byte-matching witness proves crozier matches Fern on "
+    "that document, not the combination, while the recorded obstruction leaves no independent control"
 )
 PAIR_REFUSES = (
-    "awaits the user's ruling whether the pair's example-validation refusal of this document is only a Fern "
-    "limitation (crozier keeps generating it, as both its modes do now) or a shape crozier refuses in both modes"
+    "manager a19: decided by evidence: the document's own examples are invalid against its schema, so the pair's "
+    "refusal is no mere Fern limitation; crozier's default mode generates it, as docs/fern-refusals/classes.tsv "
+    "records for these refusal classes, and --fern-strict must refuse it as the class does but generates it, a "
+    "valid difference handed to the fix node a18 adds"
 )
 NOT_MEASURED = (
     "awaits the user's answer on the 40-hour spec-pool re-download: the relative `$ref` sibling the comparison "
@@ -366,6 +368,7 @@ def combination_rows(root: Path, coverage: ModuleType) -> Iterator[Row]:
     surface = root / SURFACE
     ledger = {item.key: item for _rank, item in reach.read_ledger(surface / "golden-reach.tsv")}
     audit, failures = reach.read_cooccurrence(surface / "combination-cooccurrence.tsv")
+    audit_rows = audit
     if failures:
         raise LedgerError("; ".join(failures))
     table = reach.read_sites_table(surface / "golden-reach-sites.tsv")
@@ -392,13 +395,15 @@ def combination_rows(root: Path, coverage: ModuleType) -> Iterator[Row]:
                     category == "golden" and cooccurrence and (proof is None or proof.proof_class is None)
                 ):
                     tally["unproven"] += 1
+                    obstruction = short(audit_rows[key].why_no_branch, 220) if key in audit_rows else "none recorded"
                     yield residual(
                         gap_id,
                         Kind.COMBINATION,
-                        f"{subject_of}: proof-blocked: a registered witness byte-matches where both features land, "
-                        "but no interaction proof is recorded (the audit names the obstruction)",
+                        f"{subject_of}: witnessed, not independently proven: a byte-matching witness lands both "
+                        f"features, and the obstruction is: {obstruction}",
                         cooccurrence_tsv,
                         PROOF_BLOCKED,
+                        ruled=True,
                     )
                 case _ if proof is not None and proof.proof_class == "independent":
                     shape = cooccurrence and category in {"golden", "handwritten"}
@@ -418,6 +423,7 @@ def combination_rows(root: Path, coverage: ModuleType) -> Iterator[Row]:
                             f"{subject_of}: claimed independent without the shape that proof needs",
                             cooccurrence_tsv,
                             PROOF_BLOCKED,
+                            ruled=True,
                         )
                     )
                 case "golden" if (
@@ -736,7 +742,7 @@ def measured_rows(root: Path) -> tuple[list[Row], set[str]]:
                         f"{name}: Fern refuses it at the pair (fern generate exit {mode['fern_exit']}: "
                         f"{mode['detail']})"
                     )
-                    row = residual(gap, Kind.OUTPUT, short(subject, 400), comparisons_tsv, PAIR_REFUSES)
+                    row = residual(gap, Kind.OUTPUT, short(subject, 400), comparisons_tsv, PAIR_REFUSES, ruled=True)
                 case "not-measured-sibling-missing":
                     gap = f"{prefix}/not-measured-sibling-file-missing"
                     subject = f"{name}: not measured at the pair: {mode['detail']}"
