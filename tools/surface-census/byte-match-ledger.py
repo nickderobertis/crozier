@@ -44,7 +44,8 @@ The decisions file (`gap_id`, `state`, `evidence`, `ruling`, and an optional
 the `ticket` rows. Its `subject` is used only where no committed record supplies
 one; a stated subject that disagrees with a derived one is refused.
 
-Usage: byte-match-ledger.py [--root DIR] [--decisions FILE] [--registrations FILE] [--check [--ledger FILE]]
+Usage: byte-match-ledger.py [--root DIR] [--decisions FILE] [--registrations FILE] [--settlement FILE]
+                            [--check [--ledger FILE]]
 
 `--check` prints nothing and compares instead: the ledger this script derives must
 equal the committed one (`--ledger`, default `docs/byte-match-ledger.tsv`) line for
@@ -52,8 +53,9 @@ line. Regenerate it with
 `python3 tools/surface-census/byte-match-ledger.py > docs/byte-match-ledger.tsv`.
 
 Exit status: 0 when the ledger printed (or, with `--check`, matched), no row is
-`open` and every row's evidence resolves; 1 when a record cannot be read, a
-decisions row is invalid, the combination tally disagrees with the coverage
+`open` and every row's evidence resolves; 1 when a record cannot be read or is
+malformed (a column missing, a row wider or narrower than its header, an unknown
+mode or outcome, a record given twice), a decisions row is invalid, the combination tally disagrees with the coverage
 headline's, a row is still `open`, an evidence cell resolves to nothing, or
 `--check` finds the committed ledger differs (each reason on stderr); 2 on a usage
 error.
@@ -70,7 +72,7 @@ import re
 import sys
 from collections import Counter, defaultdict
 from collections.abc import Iterable, Iterator
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from enum import StrEnum
 from pathlib import Path
 from types import ModuleType
@@ -93,6 +95,22 @@ UNWITNESSED = re.compile(r": (?:only a hand-written fixture|search-incomplete)")
 E2E = Path("crates/crozier-e2e/tests/e2e.rs")
 COLUMNS = ("gap_id", "kind", "subject", "state", "evidence", "ruling")
 DECISION_COLUMNS = ("gap_id", "state", "evidence", "ruling")
+DECISION_HEADERS = (DECISION_COLUMNS, (*DECISION_COLUMNS, "subject"))
+COMPARISON_COLUMNS = ("sha256", "document", "mode", "outcome", "refusal_class", "fern_exit", "detail")
+CAUSE_COLUMNS = (
+    "gap_id",
+    "sha256",
+    "document",
+    "modes",
+    "pair_writes",
+    "crozier_writes",
+    "cause",
+    "validity",
+    "assessment",
+    "classification",
+)
+REGISTRATION_COLUMNS = ("key", "corpus_row", "fixture", "licence")
+SETTLEMENT_OUTCOMES = frozenset({"byte-matched", "differing", "unsettled"})
 # Owner codes of the certified screen's root-cause table that are worked-example causes.
 EXAMPLE_CAUSES = frozenset({"EXS", "EXF", "EXL", "EXV", "PTRBODY"})
 # crozier refusal classes a later fix retired for some documents (#985, #991): a
@@ -107,7 +125,6 @@ LINK = re.compile(r"\]\(([^)\s]+)\)")
 SEARCH_VERDICT = re.compile(r"search: ([a-z-]+)")
 GAP_CITATION = re.compile(r"(?:example-value|output):[0-9a-f]{12}/[A-Za-z0-9._-]+")
 
-# The rulings a derived residual row carries.
 U1 = "user u1: known Fern bug, matched for now"
 A18_FIX = (
     "manager a18 (the user's standing ruling: valid differences are fixed in this run): "
@@ -160,6 +177,19 @@ class Kind(StrEnum):
     TICKET = "ticket"
 
 
+class Mode(StrEnum):
+    LITERALS = "literals"
+    PYTHON_ENUMS = "python-enums"
+
+
+class Outcome(StrEnum):
+    MATCH = "match"
+    DIFFERS = "differs"
+    CROZIER_REFUSES = "crozier-refuses"
+    FERN_REFUSES = "fern-refuses"
+    NOT_MEASURED = "not-measured-sibling-missing"
+
+
 class State(StrEnum):
     OPEN = "open"
     FIXED = "fixed"
@@ -195,6 +225,46 @@ class Decision:
     evidence: str
     ruling: str
     subject: str
+
+
+@dataclass(frozen=True)
+class Comparison:
+    """One `crozier compare` of a document against its pair tree, in one enum mode."""
+
+    document: str
+    mode: Mode
+    outcome: Outcome
+    refusal_class: str
+    fern_exit: str
+    detail: str
+
+
+@dataclass(frozen=True)
+class Registration:
+    """A key closeout registered as a byte-matching corpus row (manager ruling a18)."""
+
+    key: str
+    corpus_row: str
+    fixture: str
+    licence: str
+
+
+@dataclass(frozen=True)
+class CombinationReason:
+    """A selected combination's selector and the search record its `why` cell cites first."""
+
+    selector: str
+    record: str | None
+
+
+@dataclass
+class Stopped:
+    """A continuation document a since-retired refusal stopped, gathered over its census rows."""
+
+    document: str
+    keys: set[str] = field(default_factory=set)
+    classes: set[str] = field(default_factory=set)
+    outcomes: Counter[str] = field(default_factory=Counter)
 
 
 class LedgerError(Exception):
@@ -238,12 +308,55 @@ def first_link(base: Path, cell: str) -> str | None:
     return None
 
 
-def read_tsv(path: Path) -> list[dict[str, str]]:
+def tsv_header(path: Path) -> tuple[str, ...]:
     try:
-        text = path.read_text(encoding="utf-8")
+        lines = path.read_text(encoding="utf-8").splitlines()
     except OSError as error:
         raise LedgerError(f"{path}: cannot be read ({error})") from error
-    return list(csv.DictReader(io.StringIO(text), delimiter="\t", quoting=csv.QUOTE_NONE))
+    if not lines:
+        raise LedgerError(f"{path}: has no header row")
+    return tuple(lines[0].split("\t"))
+
+
+def read_tsv(path: Path, columns: Iterable[str]) -> list[dict[str, str]]:
+    """`path`'s rows by column, refused unless its header names every one of `columns`
+    and every row fills exactly the header's cells."""
+    header = tsv_header(path)
+    if missing := [column for column in columns if column not in header]:
+        raise LedgerError(f"{path}: its header lacks {', '.join(missing)}")
+    rows = []
+    for number, line in enumerate(path.read_text(encoding="utf-8").splitlines()[1:], start=2):
+        cells = line.split("\t")
+        if len(cells) != len(header):
+            raise LedgerError(f"{path}:{number}: {len(cells)} cells where its header names {len(header)}")
+        rows.append(dict(zip(header, cells, strict=True)))
+    return rows
+
+
+def mode_of(path: Path, value: str) -> Mode:
+    try:
+        return Mode(value)
+    except ValueError as error:
+        raise LedgerError(f"{path}: mode `{value}` is not one of {[mode.value for mode in Mode]}") from error
+
+
+def read_comparisons(path: Path) -> dict[str, dict[Mode, Comparison]]:
+    """Each document's comparison in each mode it was measured in; a second record of one is refused."""
+    outcomes: dict[str, dict[Mode, Comparison]] = defaultdict(dict)
+    for record in read_tsv(path, COMPARISON_COLUMNS):
+        mode = mode_of(path, record["mode"])
+        try:
+            outcome = Outcome(record["outcome"])
+        except ValueError as error:
+            raise LedgerError(
+                f"{path}: outcome `{record['outcome']}` is not one of {[outcome.value for outcome in Outcome]}"
+            ) from error
+        if mode in outcomes[record["sha256"]]:
+            raise LedgerError(f"{path}: {record['sha256']} is recorded twice in {mode}; keep one measurement")
+        outcomes[record["sha256"]][mode] = Comparison(
+            record["document"], mode, outcome, record["refusal_class"], record["fern_exit"], record["detail"]
+        )
+    return dict(outcomes)
 
 
 def residual(gap_id: str, kind: Kind, subject: str, evidence: str, ruling: str, *, ruled: bool = False) -> Row:
@@ -322,8 +435,8 @@ def arm_name(arm: str) -> str:
 
 def continuation_rows(root: Path, region: dict[str, tuple[str, list[str]]]) -> Iterator[Row]:
     """Arms and residual-only supplements the fixture-only `schemas` continuation searched."""
-    verdicts = read_tsv(root / CONTINUATION / "verdicts.tsv")
-    census = read_tsv(root / CONTINUATION / "census.tsv")
+    verdicts = read_tsv(root / CONTINUATION / "verdicts.tsv", ("key", "kind", "arm", "verdict", "covers", "anchor"))
+    census = read_tsv(root / CONTINUATION / "census.tsv", ("key", "target", "screening"))
     outstanding: Counter[tuple[str, str]] = Counter(
         (row["key"], row["target"].strip('"'))
         for row in census
@@ -395,8 +508,9 @@ def combination_rows(root: Path, coverage: ModuleType) -> Iterator[Row]:
             settlement = cells[7].lstrip("`*").split(" ", 1)[0].strip("`*—")
             proof, measured = audit.get(key), ledger.get(key)
             cooccurrence = key in table and table[key].cooccurrence
-            selector, record = why.get(key, ("", None))
-            subject_of = f"`{key}` ({selector})"
+            reason = why.get(key, CombinationReason("", None))
+            record = reason.record
+            subject_of = f"`{key}` ({reason.selector})"
             gap_id = f"combination:{key}"
             match category:
                 case _ if (proof is not None and proof.proof_class == "open") or (
@@ -511,14 +625,14 @@ def combination_rows(root: Path, coverage: ModuleType) -> Iterator[Row]:
         raise LedgerError(f"combination tally {mine} disagrees with the coverage headline's {theirs}")
 
 
-def combination_reasons(root: Path) -> dict[str, tuple[str, str | None]]:
+def combination_reasons(root: Path) -> dict[str, CombinationReason]:
     """Each selected combination's selector and the search record its `why` cell cites first."""
     base = SURFACE / "combinations.md"
-    reasons: dict[str, tuple[str, str | None]] = {}
+    reasons: dict[str, CombinationReason] = {}
     for line in (root / base).read_text(encoding="utf-8").splitlines():
         cells = [cell.strip() for cell in re.split(r"(?<!\\)\|", line)[1:-1]]
         if len(cells) >= 6 and cells[0].startswith("`combo-"):
-            reasons[cells[0].strip("`")] = (cells[1].strip("`"), first_link(base, cells[5]))
+            reasons[cells[0].strip("`")] = CombinationReason(cells[1].strip("`"), first_link(base, cells[5]))
     return reasons
 
 
@@ -531,11 +645,17 @@ def unproven_reasons(root: Path) -> dict[str, str]:
     }
 
 
-def settlement_rows(root: Path) -> Iterator[Row]:
+def settlement_rows(root: Path, path: Path | None = None) -> Iterator[Row]:
     """One row per combination key whose population-screen candidates stay unsettled (manager ruling a17)."""
-    path = root / POPULATION_SETTLEMENT
+    path = path or root / POPULATION_SETTLEMENT
     unsettled: Counter[str] = Counter()
-    for row in read_tsv(path):
+    seen: set[str] = set()
+    for row in read_tsv(path, ("sha256", "keys", "outcome")):
+        if row["outcome"] not in SETTLEMENT_OUTCOMES:
+            raise LedgerError(f"{path}: outcome `{row['outcome']}` is not one of {sorted(SETTLEMENT_OUTCOMES)}")
+        if row["sha256"] in seen:
+            raise LedgerError(f"{path}: {row['sha256']} is settled twice; keep one row")
+        seen.add(row["sha256"])
         if row["outcome"] == "unsettled":
             for key in row["keys"].split(","):
                 unsettled[key] += 1
@@ -552,7 +672,8 @@ def settlement_rows(root: Path) -> Iterator[Row]:
 
 def inventory_rows(root: Path) -> Iterator[Row]:
     """The inventory's worked-example values crozier does not repair."""
-    for row in read_tsv(root / INVENTORY):
+    columns = ("golden", "file", "line", "argument", "fern_value", "constraint", "disposition", "mechanism")
+    for row in read_tsv(root / INVENTORY, columns):
         disposition = row["disposition"]
         if disposition == "repaired" and row["mechanism"] != "-":
             continue
@@ -592,7 +713,7 @@ def screen_causes(root: Path) -> tuple[dict[str, set[str]], dict[str, str]]:
     """The owner codes and document of each certified-screen document recorded as differing."""
     causes: dict[str, set[str]] = {}
     documents: dict[str, str] = {}
-    for row in read_tsv(root / CERTIFIED_SCREEN):
+    for row in read_tsv(root / CERTIFIED_SCREEN, ("sha256", "document", "outcome", "detail")):
         if row["outcome"] not in {"attributed-residual", "open-parity-gap"}:
             continue
         owners = re.search(r"Owners?:\s*(.*)$", row["detail"])
@@ -645,30 +766,31 @@ def closed_row(row: Row, cited: dict[str, str], what: str, evidence: str) -> Row
 
 def classified_row(row: Row, classification: str, evidence: str) -> Row:
     """A measured gap the finished tree still shows, by its record's classification (u1, a18)."""
-    if classification == "unsatisfiable-schema":
-        return replace(
-            row,
-            subject=short(f"{row.subject}; its schema admits no value", 400),
-            state=State.NO_CHANGE_OWED,
-            evidence=UNSATISFIABLE_EVIDENCE,
-        )
-    if classification == "fixed":
-        return replace(
-            row,
-            subject=short(f"{row.subject}; gone from the finished tree's diff", 400),
-            state=State.FIXED,
-            evidence=evidence,
-        )
-    ruling = CLASSIFIED.get(classification)
-    if ruling is None:
-        return replace(row, state=State.OPEN, evidence=evidence)
-    return replace(
-        row,
-        subject=short(f"{row.subject} [{classification}]", 400),
-        state=State.RESIDUAL_RULED,
-        evidence=evidence,
-        ruling=ruling,
-    )
+    match classification:
+        case "unsatisfiable-schema":
+            return replace(
+                row,
+                subject=short(f"{row.subject}; its schema admits no value", 400),
+                state=State.NO_CHANGE_OWED,
+                evidence=UNSATISFIABLE_EVIDENCE,
+            )
+        case "fixed":
+            return replace(
+                row,
+                subject=short(f"{row.subject}; gone from the finished tree's diff", 400),
+                state=State.FIXED,
+                evidence=evidence,
+            )
+        case _ if classification in CLASSIFIED:
+            return replace(
+                row,
+                subject=short(f"{row.subject} [{classification}]", 400),
+                state=State.RESIDUAL_RULED,
+                evidence=evidence,
+                ruling=CLASSIFIED[classification],
+            )
+        case _:
+            return replace(row, state=State.OPEN, evidence=evidence)
 
 
 def measured_rows(root: Path) -> tuple[list[Row], set[str]]:
@@ -676,12 +798,10 @@ def measured_rows(root: Path) -> tuple[list[Row], set[str]]:
     base = root / MEASUREMENTS
     comparisons_tsv = (MEASUREMENTS / "comparisons.tsv").as_posix()
     cited = departure_citations(root)
-    outcomes: dict[str, dict[str, dict[str, str]]] = defaultdict(dict)
-    for comparison in read_tsv(base / "comparisons.tsv"):
-        outcomes[comparison["sha256"]][comparison["mode"]] = comparison
+    outcomes = read_comparisons(base / "comparisons.tsv")
     rows: list[Row] = []
     attributed: set[str] = set()
-    for cause in read_tsv(base / "causes.tsv"):
+    for cause in read_tsv(base / "causes.tsv", CAUSE_COLUMNS):
         attributed.add(cause["sha256"])
         validity = f"; {cause['validity']}" if cause["validity"] not in {"", "n/a"} else ""
         row = Row(
@@ -696,27 +816,27 @@ def measured_rows(root: Path) -> tuple[list[Row], set[str]]:
             comparisons_tsv,
         )
         modes = (
-            {"literals", "python-enums"}
+            set(Mode)
             if cause["modes"] == "both"
-            else {mode.strip() for mode in cause["modes"].split(",")}
+            else {mode_of(base / "causes.tsv", mode.strip()) for mode in cause["modes"].split(",")}
         )
         seen = outcomes.get(cause["sha256"], {})
-        if modes <= set(seen) and all(seen[mode]["outcome"] == "match" for mode in modes):
+        if modes <= set(seen) and all(seen[mode].outcome is Outcome.MATCH for mode in modes):
             rows.append(closed_row(row, cited, "the finished tree byte-matches the pair", comparisons_tsv))
         else:
-            rows.append(classified_row(row, cause.get("classification", ""), (MEASUREMENTS / "causes.tsv").as_posix()))
+            rows.append(classified_row(row, cause["classification"], (MEASUREMENTS / "causes.tsv").as_posix()))
     refusals: dict[str, list[str]] = {}
     refusal_classes: dict[str, str] = {}
-    for note in read_tsv(base / "crozier-refusal-causes.tsv"):
+    for note in read_tsv(base / "crozier-refusal-causes.tsv", ("sha256", "cause", "assessment", "classification")):
         refusals.setdefault(note["sha256"], []).append(f"{note['cause']}; assessment {note['assessment']}")
         if note["classification"]:
             refusal_classes[note["sha256"]] = note["classification"]
     codes, _ = screen_causes(root)
     for digest, modes in sorted(outcomes.items()):
         first = next(iter(modes.values()))
-        name, kinds = first["document"], {mode["outcome"] for mode in modes.values()}
+        name, kinds = first.document, {mode.outcome for mode in modes.values()}
         prefix = f"output:{digest[:12]}"
-        if kinds == {"match"}:
+        if kinds == {Outcome.MATCH}:
             if digest in codes and digest not in attributed:
                 kind = screen_kind(codes[digest])
                 rows.append(
@@ -730,34 +850,32 @@ def measured_rows(root: Path) -> tuple[list[Row], set[str]]:
                 )
             continue
         seen: set[str] = set()
-        for mode in sorted(modes.values(), key=lambda mode: mode["mode"]):
-            match mode["outcome"]:
-                case "crozier-refuses":
-                    gap = f"{prefix}/crozier-refuses-{mode['refusal_class']}"
+        for mode in sorted(modes.values(), key=lambda mode: mode.mode):
+            match mode.outcome:
+                case Outcome.CROZIER_REFUSES:
+                    gap = f"{prefix}/crozier-refuses-{mode.refusal_class}"
                     why = "; ".join(refusals.get(digest, []))
-                    subject = (
-                        f"{name}: the pair generates it ({mode['mode']}) but crozier refuses it: {mode['detail']}"
-                        + (f"; cause: {why}" if why else "")
+                    subject = f"{name}: the pair generates it ({mode.mode}) but crozier refuses it: {mode.detail}" + (
+                        f"; cause: {why}" if why else ""
                     )
                     row = Row(gap, Kind.OUTPUT, short(subject, 400), State.OPEN, comparisons_tsv)
                     if digest in refusal_classes:
                         row = classified_row(
                             row, refusal_classes[digest], (MEASUREMENTS / "crozier-refusal-causes.tsv").as_posix()
                         )
-                case "fern-refuses":
+                case Outcome.FERN_REFUSES:
                     gap = f"{prefix}/pair-refuses-crozier-generates"
                     subject = (
-                        f"{name}: Fern refuses it at the pair (fern generate exit {mode['fern_exit']}: "
-                        f"{mode['detail']})"
+                        f"{name}: Fern refuses it at the pair (fern generate exit {mode.fern_exit}: {mode.detail})"
                     )
                     row = residual(gap, Kind.OUTPUT, short(subject, 400), comparisons_tsv, PAIR_REFUSES, ruled=True)
-                case "not-measured-sibling-missing":
+                case Outcome.NOT_MEASURED:
                     gap = f"{prefix}/not-measured-sibling-file-missing"
-                    subject = f"{name}: not measured at the pair: {mode['detail']}"
+                    subject = f"{name}: not measured at the pair: {mode.detail}"
                     row = residual(gap, Kind.OUTPUT, short(subject, 400), comparisons_tsv, NOT_MEASURED)
-                case "differs" if digest not in attributed:
+                case Outcome.DIFFERS if digest not in attributed:
                     gap = f"{prefix}/unattributed"
-                    subject = f"{name}: differs from the pair ({mode['detail']}); cause not yet attributed"
+                    subject = f"{name}: differs from the pair ({mode.detail}); cause not yet attributed"
                     row = Row(gap, Kind.OUTPUT, short(subject, 400), State.OPEN, comparisons_tsv)
                 case _:
                     continue
@@ -773,7 +891,8 @@ def golden_rows(root: Path, cited: dict[str, str]) -> list[Row]:
     base = root / MEASUREMENTS
     rows: list[Row] = []
     validation = (MEASUREMENTS / "golden-request-validation.tsv").as_posix()
-    for gap in read_tsv(base / "golden-request-validation.tsv"):
+    columns = ("gap_id", "golden", "category", "calls", "keywords", "cause", "finished_rejected", "classification")
+    for gap in read_tsv(base / "golden-request-validation.tsv", columns):
         subject = (
             f"golden {gap['golden']}: {gap['calls']} documented call(s) the full schema rejected at 99b13e932e "
             f"({gap['keywords']}, {gap['category']}): {gap['cause']}"
@@ -791,7 +910,7 @@ def golden_rows(root: Path, cited: dict[str, str]) -> list[Row]:
                 classified_row(replace(row, subject=short(row.subject + what, 400)), gap["classification"], validation)
             )
     runtime = (MEASUREMENTS / "golden-runtime-failures.tsv").as_posix()
-    for gap in read_tsv(base / "golden-runtime-failures.tsv"):
+    for gap in read_tsv(base / "golden-runtime-failures.tsv", ("gap_id", "golden", "failure", "finished_tree")):
         row = Row(
             gap["gap_id"],
             Kind(gap["gap_id"].split(":", 1)[0]),
@@ -805,7 +924,7 @@ def golden_rows(root: Path, cited: dict[str, str]) -> list[Row]:
             rows.append(row)
     unmatched_tsv = (MEASUREMENTS / "registered-unmatched.tsv").as_posix()
     listed = registered_unmatched(root)
-    for gap in read_tsv(base / "registered-unmatched.tsv"):
+    for gap in read_tsv(base / "registered-unmatched.tsv", ("golden", "file", "cause", "classification")):
         row = Row(
             f"output:{gap['golden']}/{gap['file']}",
             Kind.OUTPUT,
@@ -840,25 +959,24 @@ def registered_unmatched(root: Path) -> dict[str, set[str]]:
 
 def rescreen_rows(root: Path) -> Iterator[Row]:
     """Continuation candidates a since-retired crozier refusal had stopped, with their rescreen's outcome."""
-    stopped: dict[str, tuple[str, set[str], set[str], Counter[str]]] = {}
+    stopped: dict[str, Stopped] = {}
     pattern = re.compile(r"crozier refuses \(`(" + "|".join(map(re.escape, RETIRED_REFUSALS)) + r")`\)")
-    for row in read_tsv(root / CONTINUATION / "census.tsv"):
+    for row in read_tsv(root / CONTINUATION / "census.tsv", ("sha256", "document", "key", "screening")):
         if not (found := pattern.search(row["screening"])):
             continue
-        document, keys, classes, outcomes = stopped.setdefault(
-            row["sha256"], (row["document"], set(), set(), Counter())
-        )
-        keys.add(row["key"])
-        classes.add(found.group(1))
-        outcomes[row["screening"].strip('"').split(";", 1)[0].split(":", 1)[0].strip()] += 1
-    for digest, (document, keys, classes, outcomes) in sorted(stopped.items()):
-        stopped_by = f"stopped by crozier's retired `{'`, `'.join(sorted(classes))}` refusal"
-        rescreened = ", ".join(f"{count} {outcome}" for outcome, count in sorted(outcomes.items()))
+        aggregate = stopped.setdefault(row["sha256"], Stopped(row["document"]))
+        aggregate.keys.add(row["key"])
+        aggregate.classes.add(found.group(1))
+        aggregate.outcomes[row["screening"].strip('"').split(";", 1)[0].split(":", 1)[0].strip()] += 1
+    for digest, aggregate in sorted(stopped.items()):
+        stopped_by = f"stopped by crozier's retired `{'`, `'.join(sorted(aggregate.classes))}` refusal"
+        rescreened = ", ".join(f"{count} {outcome}" for outcome, count in sorted(aggregate.outcomes.items()))
         subject = short(
-            f"{document} (keys {', '.join(sorted(keys))}): {stopped_by}; rescreened over the finished tree: {rescreened}",
+            f"{aggregate.document} (keys {', '.join(sorted(aggregate.keys))}): {stopped_by}; rescreened over the "
+            f"finished tree: {rescreened}",
             320,
         )
-        open_rows = {"search-incomplete", "unsettled", "certified-screen-pending"} & set(outcomes)
+        open_rows = {"search-incomplete", "unsettled", "certified-screen-pending"} & set(aggregate.outcomes)
         yield Row(
             f"rescreen:{digest[:12]}",
             Kind.RESCREEN,
@@ -868,25 +986,32 @@ def rescreen_rows(root: Path) -> Iterator[Row]:
         )
 
 
-def read_decisions(path: Path) -> list[Decision]:
-    rows = read_tsv(path)
-    header = tuple(rows[0]) if rows else ()
-    if rows and header[: len(DECISION_COLUMNS)] != DECISION_COLUMNS:
-        raise LedgerError(f"{path}: header {header} must start with {DECISION_COLUMNS}, then optionally `subject`")
-    decisions = []
-    for number, row in enumerate(rows, start=2):
-        try:
-            state = State(row["state"])
-        except ValueError as error:
-            raise LedgerError(
-                f"{path}:{number}: state `{row['state']}` is not one of {[s.value for s in State]}"
-            ) from error
+def read_decisions(path: Path) -> tuple[list[Decision], list[str]]:
+    """The decisions file's rows, and a failure for each row that is not a valid, first decision of its gap."""
+    header = tsv_header(path)
+    if header not in DECISION_HEADERS:
+        raise LedgerError(f"{path}: header {header} must be {DECISION_COLUMNS}, optionally followed by `subject`")
+    decisions: list[Decision] = []
+    failures: list[str] = []
+    seen: set[str] = set()
+    for number, row in enumerate(read_tsv(path, DECISION_COLUMNS), start=2):
+        where = f"{path}:{number}"
+        if row["state"] not in set(State):
+            failures.append(f"{where}: state `{row['state']}` is not one of {[s.value for s in State]}")
+            continue
+        state = State(row["state"])
         if not re.fullmatch(r"[a-z-]+:\S+", row["gap_id"]) or row["gap_id"].split(":", 1)[0] not in set(Kind):
-            raise LedgerError(f"{path}:{number}: gap_id `{row['gap_id']}` is not `<kind>:<name>`")
+            failures.append(f"{where}: gap_id `{row['gap_id']}` is not `<kind>:<name>`")
+            continue
+        if row["gap_id"] in seen:
+            failures.append(f"{where}: {row['gap_id']} is decided twice; keep one row")
+            continue
+        seen.add(row["gap_id"])
         if bool(row["ruling"]) != (state in RESIDUAL):
-            raise LedgerError(f"{path}:{number}: a ruling is given exactly for a residual-* state")
-        decisions.append(Decision(row["gap_id"], state, row["evidence"], row["ruling"], row.get("subject") or ""))
-    return decisions
+            failures.append(f"{where}: a ruling is given exactly for a residual-* state")
+            continue
+        decisions.append(Decision(row["gap_id"], state, row["evidence"], row["ruling"], row.get("subject", "")))
+    return decisions, failures
 
 
 def apply_decisions(rows: list[Row], decisions: Iterable[Decision]) -> tuple[list[Row], list[str]]:
@@ -962,22 +1087,26 @@ def registered(root: Path, rows: list[Row], path: Path | None = None) -> tuple[l
     next golden-reach re-pin, which this record does not wait for.
     """
     corpus = (root / CORPUS).read_text(encoding="utf-8")
-    by_key: dict[str, dict[str, str]] = {}
+    by_key: dict[str, Registration] = {}
     failures: list[str] = []
-    for record in read_tsv(path or root / REGISTRATIONS):
-        if f"| {record['corpus_row']} | `{record['fixture']}` |" not in corpus:
+    for cells in read_tsv(path or root / REGISTRATIONS, REGISTRATION_COLUMNS):
+        record = Registration(cells["key"], cells["corpus_row"], cells["fixture"], cells["licence"])
+        if f"| {record.corpus_row} | `{record.fixture}` |" not in corpus:
             failures.append(
-                f"{REGISTRATIONS}: {record['key']} names corpus row {record['corpus_row']} "
-                f"`{record['fixture']}`, which {CORPUS} does not register"
+                f"{REGISTRATIONS}: {record.key} names corpus row {record.corpus_row} "
+                f"`{record.fixture}`, which {CORPUS} does not register"
             )
-        by_key[record["key"]] = record
+        if record.key in by_key:
+            failures.append(f"{REGISTRATIONS}: {record.key} is registered twice; keep one row")
+            continue
+        by_key[record.key] = record
     credited: list[Row] = []
     for row in rows:
         record = by_key.pop(row.gap_id.partition(":")[2], None)
         if record is None:
             credited.append(row)
             continue
-        witness = f"corpus row {record['corpus_row']} `{record['fixture']}` ({record['licence']})"
+        witness = f"corpus row {record.corpus_row} `{record.fixture}` ({record.licence})"
         if row.ruling == PROOF_BLOCKED:
             credited.append(replace(row, subject=f"{row.subject}; its registered witness is {witness}"))
         elif row.state in RESIDUAL:
@@ -997,7 +1126,9 @@ def registered(root: Path, rows: list[Row], path: Path | None = None) -> tuple[l
     return credited, failures
 
 
-def ledger(root: Path, decisions: Path | None = None, registrations: Path | None = None) -> tuple[list[Row], list[str]]:
+def ledger(
+    root: Path, decisions: Path | None = None, registrations: Path | None = None, settlement: Path | None = None
+) -> tuple[list[Row], list[str]]:
     gate = load("handwritten-fixtures.py")
     coverage = load("restate-coverage.py")
     region = gate.region_rows(root)
@@ -1007,7 +1138,7 @@ def ledger(root: Path, decisions: Path | None = None, registrations: Path | None
         *measured,
         *certified_screen_rows(root, reached),
         *combination_rows(root, coverage),
-        *settlement_rows(root),
+        *settlement_rows(root, settlement),
         *feature_rows(root, gate),
         *continuation_rows(root, region),
         *rescreen_rows(root),
@@ -1016,7 +1147,9 @@ def ledger(root: Path, decisions: Path | None = None, registrations: Path | None
     failures = [f"{gap_id}: derived twice; give each record's row its own name" for gap_id in duplicates]
     derived, registration_failures = registered(root, derived, registrations)
     failures += registration_failures
-    rows, decision_failures = apply_decisions(derived, read_decisions(decisions or root / DECISIONS))
+    decided, invalid_decisions = read_decisions(decisions or root / DECISIONS)
+    rows, decision_failures = apply_decisions(derived, decided)
+    decision_failures = invalid_decisions + decision_failures
     order = list(Kind)
     rows.sort(key=lambda row: (order.index(row.kind), row.gap_id))
     still_open = [
@@ -1064,12 +1197,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--registrations", type=Path, help=f"the closeout registrations (default: <root>/{REGISTRATIONS})"
     )
+    parser.add_argument(
+        "--settlement", type=Path, help=f"the population screen's settlement (default: <root>/{POPULATION_SETTLEMENT})"
+    )
     parser.add_argument("--check", action="store_true", help="compare with the committed ledger instead of printing")
     parser.add_argument("--ledger", type=Path, help=f"with --check, the ledger to compare (default: <root>/{LEDGER})")
     args = parser.parse_args(argv)
     root = args.root.resolve()
     try:
-        rows, failures = ledger(root, args.decisions, args.registrations)
+        rows, failures = ledger(root, args.decisions, args.registrations, args.settlement)
     except (LedgerError, OSError, KeyError, ValueError) as error:
         print(f"byte-match-ledger: {error}", file=sys.stderr)
         return 1
