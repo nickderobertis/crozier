@@ -12665,7 +12665,12 @@ fn hoist_form_object(
                     // `format: json-string` types the part `typing.Any`, and an
                     // unknown part is JSON-encoded: Azure's PID digitization
                     // `bounding_box_inclusive_str`.
-                    || resolved.format.as_deref() == Some("json-string"));
+                    || resolved.format.as_deref() == Some("json-string")
+                    // A date or date-time part is not a form primitive either:
+                    // immich's `fileCreatedAt` is the pair's
+                    // `json.dumps(jsonable_encoder(file_created_at))`.
+                    || resolved.ty.as_ref().and_then(|ty| ty.primary()) == Some("string")
+                        && matches!(resolved.format.as_deref(), Some("date-time" | "date")));
             let type_ref = if is_unknown(prop_schema) && !prop_schema.malformed {
                 TypeRef::Primitive(Prim::Any)
             } else if is_file && octet_stream(prop_schema) {

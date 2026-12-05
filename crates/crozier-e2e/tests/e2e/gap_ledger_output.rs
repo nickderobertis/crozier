@@ -865,3 +865,75 @@ fn single_letters_split_by_case_stay_apart_in_enum_members() {
         assert!(members.contains(line), "{line:?} in\n{members}");
     }
 }
+
+/// A multipart upload with a date-time part (immich), an octet-stream JSON body
+/// written with 3.1's `contentMediaType` and two tags whose clients both export
+/// `AsyncMessagesClient` (private-gpt).
+const BODY_SHAPES: &str = r#"openapi: 3.1.0
+info: {title: T, version: "1"}
+paths:
+  /assets:
+    post:
+      operationId: uploadAsset
+      tags: [Assets]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [assetData, fileCreatedAt]
+              properties:
+                assetData: {type: string, format: binary}
+                fileCreatedAt: {type: string, format: date-time}
+                deviceId: {type: string}
+      responses:
+        '204': {description: ok}
+  /files/{key}:
+    put:
+      operationId: putFile
+      tags: [Files]
+      parameters:
+        - {name: key, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: string
+              contentMediaType: application/octet-stream
+              description: Raw file bytes.
+      responses:
+        '204': {description: ok}
+  /messages:
+    post:
+      operationId: sendMessage
+      tags: [Messages]
+      responses:
+        '204': {description: ok}
+  /async-messages:
+    post:
+      operationId: sendAsyncMessage
+      tags: [Async Messages]
+      responses:
+        '204': {description: ok}
+"#;
+
+/// Row `multipart-datetime-part-encoding` (immich): a date-time part is
+/// JSON-encoded into `data=`, which httpx can send, rather than passed raw.
+#[test]
+fn a_multipart_datetime_part_is_json_encoded() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let out = generate(dir.path(), "bodies.yml", BODY_SHAPES);
+    let raw = read(&out, "src/fern/assets/raw_client.py");
+    assert!(
+        raw.contains(
+            "                \"fileCreatedAt\": json.dumps(jsonable_encoder(file_created_at)),\n"
+        ),
+        "{raw}"
+    );
+    assert!(
+        raw.contains("                \"deviceId\": device_id,\n"),
+        "{raw}"
+    );
+}
