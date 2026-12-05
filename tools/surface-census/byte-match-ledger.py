@@ -91,7 +91,8 @@ POPULATION_SETTLEMENT = SURFACE / "witness-search-combination-populations/settle
 DEPARTURES = Path("assets/departures.yml")
 MEASUREMENTS = Path("docs/byte-match-ledger-measurements")
 REGISTRATIONS = MEASUREMENTS / "registrations.tsv"
-CORPUS = Path("tests/fixtures/CORPUS.md")
+FIXTURES = Path("tests/fixtures")
+CORPUS = FIXTURES / "CORPUS.md"
 UNWITNESSED = re.compile(r": (?:only a hand-written fixture|search-incomplete)")
 E2E = Path("crates/crozier-e2e/tests/e2e.rs")
 COLUMNS = ("gap_id", "kind", "subject", "state", "evidence", "ruling")
@@ -1106,7 +1107,12 @@ def measured_rows(root: Path, screen: Path) -> tuple[list[Row], set[str]]:
     for note in read_records(base / "crozier-refusal-causes.tsv", RefusalNote):
         refusals.setdefault(note.sha256, []).append(f"{note.cause}; assessment {note.assessment}")
         if note.classification is not Classification.UNCLASSIFIED:
-            refusal_classes[note.sha256] = note.classification
+            earlier = refusal_classes.setdefault(note.sha256, note.classification)
+            if earlier is not note.classification:
+                raise LedgerError(
+                    f"{MEASUREMENTS / 'crozier-refusal-causes.tsv'}: {note.sha256} is classified both "
+                    f"`{earlier}` and `{note.classification}`; give the document one classification"
+                )
     codes, _ = screen_causes(screen)
     for digest, modes in sorted(outcomes.items()):
         first = next(iter(modes.values()))
@@ -1213,6 +1219,12 @@ def golden_rows(root: Path, cited: dict[str, str]) -> list[Row]:
             raise LedgerError(
                 f"{MEASUREMENTS / 'registered-unmatched.tsv'}: golden `{unmatched.golden}` is registered in no {E2E} "
                 "entry, so nothing shows whether its file still differs"
+            )
+        if not (root / FIXTURES / unmatched.golden / "expected" / unmatched.file).is_file():
+            raise LedgerError(
+                f"{MEASUREMENTS / 'registered-unmatched.tsv'}: golden `{unmatched.golden}` has no file "
+                f"`{unmatched.file}` under {FIXTURES / unmatched.golden / 'expected'}, so its absence from the "
+                "unmatched list proves no byte-match"
             )
         if unmatched.file not in listed.get(unmatched.golden, set()):
             rows.append(

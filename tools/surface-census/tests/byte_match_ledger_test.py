@@ -281,6 +281,10 @@ class MutatedInputTest(unittest.TestCase):
             lines[twice] = "\t".join([cells[0], "another/document.yml", *cells[2:]])
             return "\n".join(lines)
 
+        def reclassified(text: str) -> str:
+            classified = next(line for line in text.split("\n") if line.endswith("\tempty-sdk-refused"))
+            return text.rstrip("\n") + "\n" + classified.removesuffix("empty-sdk-refused") + "fern-defect\n"
+
         comparisons = f"{MEASUREMENTS}/comparisons.tsv"
         for rel, edit, message in (
             (comparisons, repeated, r"comparisons\.tsv: [0-9a-f]{64} is recorded twice in "),
@@ -302,6 +306,17 @@ class MutatedInputTest(unittest.TestCase):
                 f"{MEASUREMENTS}/registered-unmatched.tsv",
                 lambda text: first_row(text, lambda cells: ["no-such-golden", *cells[1:]]),
                 "golden `no-such-golden` is registered in no crates/crozier-e2e/tests/e2e.rs entry",
+            ),
+            # A misspelled file is absent from the unmatched list too, which must not read as a byte-match.
+            (
+                f"{MEASUREMENTS}/registered-unmatched.tsv",
+                lambda text: first_row(text, lambda cells: [cells[0], "src/no_such_file.py", *cells[2:]]),
+                r"golden `\S+` has no file `src/no_such_file\.py` under tests/fixtures/\S+/expected",
+            ),
+            (
+                f"{MEASUREMENTS}/crozier-refusal-causes.tsv",
+                reclassified,
+                r"[0-9a-f]{64} is classified both `empty-sdk-refused` and `fern-defect`",
             ),
         ):
             with self.subTest(record=rel, message=message):
@@ -341,6 +356,76 @@ class MutatedInputTest(unittest.TestCase):
                 result = run("--settlement", str(self.written("settlement.tsv", edit(settlement))))
                 self.assertEqual(result.returncode, 1, result.stderr)
                 self.assertRegex(result.stderr, message)
+
+    def test_a_missing_input_record_is_refused_and_restoring_it_recovers(self) -> None:
+        root = self.overlay(f"{MEASUREMENTS}/causes.tsv", lambda text: text)
+        record = root / MEASUREMENTS / "causes.tsv"
+        restored = record.read_text(encoding="utf-8")
+        record.unlink()
+        result = run("--root", str(root))
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertRegex(result.stderr, r"byte-match-ledger: \S+causes\.tsv: cannot be read")
+        self.assertEqual(result.stdout, "")
+        record.write_text(restored, encoding="utf-8")
+        result = run("--root", str(root), "--check")
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_a_missing_truncated_or_extended_ledger_fails_the_check(self) -> None:
+        text = LEDGER.read_text(encoding="utf-8")
+        lines = text.splitlines(keepends=True)
+        derived = len(lines)
+        for name, ledger, message in (
+            ("missing", self.scratch / "absent.tsv", r"absent\.tsv: cannot be read"),
+            (
+                "truncated",
+                self.written("truncated.tsv", "".join(lines[:-1])),
+                rf"truncated\.tsv: {derived - 1} lines where the records derive {derived}; regenerate it",
+            ),
+            (
+                "extended",
+                self.written("extended.tsv", text + lines[-1]),
+                rf"extended\.tsv: {derived + 1} lines where the records derive {derived}; regenerate it",
+            ),
+        ):
+            with self.subTest(ledger=name):
+                result = run("--check", "--ledger", str(ledger))
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assertRegex(result.stderr, message)
+
+    def test_a_tally_disagreeing_with_the_coverage_headline_is_refused(self) -> None:
+        """The headline is the census's own count; a ledger that classes one combination
+        differently from it must refuse rather than print a ledger the headline contradicts."""
+        tools = self.scratch / "surface-census"
+        tools.mkdir()
+        for entry in SCRIPT.parent.iterdir():
+            if entry.name not in {SCRIPT.name, "restate-coverage.py"}:
+                try:
+                    (tools / entry.name).symlink_to(entry, target_is_directory=entry.is_dir())
+                except OSError as error:
+                    self.skipTest(f"this host cannot create symbolic links ({error})")
+        shutil.copy(SCRIPT, tools / SCRIPT.name)
+        real = SCRIPT.with_name("restate-coverage.py")
+        (tools / "restate-coverage.py").write_text(
+            "import importlib.util\n"
+            f"_spec = importlib.util.spec_from_file_location('real_restate_coverage', {str(real)!r})\n"
+            "_real = importlib.util.module_from_spec(_spec)\n"
+            "_spec.loader.exec_module(_real)\n"
+            "globals().update({k: v for k, v in vars(_real).items() if not k.startswith('__')})\n"
+            "def combination_proofs(root):\n"
+            "    split = _real.combination_proofs(root)\n"
+            "    return split._replace(real=split.real + 1)\n",
+            encoding="utf-8",
+        )
+        result = subprocess.run(
+            [sys.executable, str(tools / SCRIPT.name), "--root", str(REPO)],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            cwd=REPO,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertRegex(result.stderr, r"combination tally \{'real': \d+.* disagrees with the coverage headline's")
 
     def test_a_residual_without_a_ruling_is_refused(self) -> None:
         decided = csv.DictReader(
