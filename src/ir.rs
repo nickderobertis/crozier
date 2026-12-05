@@ -25451,13 +25451,6 @@ fn string_enum_values(schema: &Schema) -> Option<Vec<String>> {
     Some(strings)
 }
 
-/// Extract union variants from a `oneOf`/`anyOf` schema, if present.
-/// The member types of an undiscriminated union, with the `type: null`
-/// alternative dropped. That alternative states nullability rather than a member
-/// — discord's `PruneGuildRequest.include_roles` is
-/// `Union[str, List[Optional[SnowflakeType]]]`, not a list of
-/// `Union[Any, SnowflakeType]` — so the caller wraps what is left instead of
-/// carrying an `Any` member for it.
 /// How many of a composition's non-null alternatives are written as plain
 /// scalars, or `0` when any alternative is something else.
 fn declared_plain_scalars(schema: &Schema) -> usize {
@@ -25472,6 +25465,13 @@ fn declared_plain_scalars(schema: &Schema) -> usize {
     }
 }
 
+/// Extract union variants from a `oneOf`/`anyOf` schema, if present.
+/// The member types of an undiscriminated union, with the `type: null`
+/// alternative dropped. That alternative states nullability rather than a member
+/// — discord's `PruneGuildRequest.include_roles` is
+/// `Union[str, List[Optional[SnowflakeType]]]`, not a list of
+/// `Union[Any, SnowflakeType]` — so the caller wraps what is left instead of
+/// carrying an `Any` member for it.
 fn union_variants(schema: &Schema) -> Option<(Vec<TypeRef>, bool)> {
     let variants = schema.one_of.as_ref().or(schema.any_of.as_ref())?;
     let mut types = Vec::new();
