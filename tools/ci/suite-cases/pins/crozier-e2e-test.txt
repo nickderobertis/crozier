@@ -601,6 +601,7 @@ crozier-e2e::e2e gap_ledger_unions::response_and_body_compositions_lower_as_the_
 crozier-e2e::e2e generate_all_runs_every_configured_generator_through_the_binary
 crozier-e2e::e2e generator_lint_refusals_name_each_shape_and_spare_measured_near_misses
 crozier-e2e::e2e generators_run_in_declaration_order_not_sorted_order
+crozier-e2e::e2e geoserver_oseo_stac_matches_fern_output
 crozier-e2e::e2e get_a_room_matches_fern_output
 crozier-e2e::e2e get_request_bodies_are_ignored_through_the_cli
 crozier-e2e::e2e github_corpus_retains_its_refusal_with_parser_budgets
