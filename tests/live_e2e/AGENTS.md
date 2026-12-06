@@ -21,8 +21,9 @@ offline step and runs in the `test-linux` lane when affected.
   `servers` made the snippet omit it). Endpoints are keyed by the full
   `sub_client.method` path, since a real API reuses a method name (`add`, `all_`)
   across sub-clients; a root-client call (`client.<method>(...)`, an operation in
-  no sub-client group) is keyed by its bare method name and driven the same way. Coverage tracks the spec, and the suite extends to another
-  corpus by adding one line to `conftest.FIXTURES` — no per-endpoint code.
+  no sub-client group) is keyed by its bare method name and driven the same way.
+  Coverage tracks the spec, and the suite extends to another corpus by adding one
+  line to `conftest.FIXTURES` — no per-endpoint code.
 - **The mock is Prism** (`@stoplight/prism-cli`, pinned in `conftest.PRISM_PKG`),
   booted per fixture on an ephemeral port in **dynamic, seeded** mode (`-d --seed`):
   it generates each response *from the schema* rather than echoing the spec's
