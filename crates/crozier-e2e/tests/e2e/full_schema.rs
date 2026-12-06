@@ -365,3 +365,70 @@ components:
         "the sync and the async docstring example each sent its request: {stderr}"
     );
 }
+
+/// The validator over a multipart body's JSON parts, which the SDK runtime
+/// sends as one text part each: an object part, and a list of objects (the
+/// encoding's default content type for both is `application/json`), are read
+/// as the JSON they hold, so every worked call validates; a list part whose
+/// item breaks the item schema is rejected.
+#[test]
+#[ignore = "SDK Python-environment tier (builds a venv from PyPI); run via `just test-sdk-env`"]
+fn sdk_env_full_schema_validator_reads_json_multipart_parts() {
+    let spec = "\
+openapi: 3.0.3
+info: {title: Harbor, version: '1'}
+paths:
+  /manifests:
+    post:
+      operationId: fileManifest
+      tags: [manifests]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [crates, seal]
+              properties:
+                crates:
+                  type: array
+                  items: {$ref: '#/components/schemas/Crate'}
+                seal:
+                  type: object
+                  required: [code]
+                  properties:
+                    code: {type: string}
+      responses:
+        '204': {description: ok}
+components:
+  schemas:
+    Crate:
+      type: object
+      required: [mark, weight]
+      properties:
+        mark: {type: string}
+        weight: {type: integer, minimum: 1}
+";
+    let (dir, out) = super::generate_ok(spec);
+    let spec = dir.path().join("api.yml");
+    let run = validate(&spec, &out, &[]);
+    let stdout = String::from_utf8_lossy(&run.stdout).into_owned();
+    assert!(
+        run.status.success(),
+        "{stdout}{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+    assert!(stdout.contains("worked-call requests validate"), "{stdout}");
+    let reference = out.join("reference.md");
+    let valid = std::fs::read_to_string(&reference).expect("reference.md");
+    let from = "weight=1,";
+    assert!(valid.contains(from), "{valid}");
+    std::fs::write(&reference, valid.replacen(from, "weight=0,", 1)).expect("break the call");
+    let run = validate(&spec, &out, &[]);
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    assert_eq!(run.status.code(), Some(1), "{stderr}");
+    assert!(
+        stderr.contains("['crates'][0]['weight']: 0 is less than the minimum of 1"),
+        "{stderr}"
+    );
+}

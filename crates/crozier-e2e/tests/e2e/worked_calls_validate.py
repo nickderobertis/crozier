@@ -19,7 +19,7 @@ present, and the body against its media type's whole schema (JSON as sent, a
 form or multipart body read field by field), required when the request body
 is. jsonschema validates with format assertions on: an OpenAPI 3.1 document
 under Draft 2020-12, a 3.0 one under Draft 4 with `nullable` read as a `null`
-alternative, and a request's `readOnly` property is never required. Text that
+alternative and a `prefixItems` tuple as Draft 4's array `items`, and a request's `readOnly` property is never required. Text that
 stands for a number, a boolean or a list is read as its schema types it before
 it is validated, as such a server reads a query string. An empty `oneOf`,
 `anyOf` or `allOf`, which no JSON Schema draft admits, is read as absent, as
@@ -28,6 +28,10 @@ crozier and the certified pair read it.
 One rejection is no example value and is reported apart, on stdout: a
 required body the generated method declares no parameter for (the pair's
 `text/plain` writes), which no worked call can send.
+
+`--list-accepted` prints each accepted request's call and operation on
+stdout, `accepted: WHERE METHOD /path`, as evidence a given operation's calls
+validate.
 
 An operation named by `--unsatisfiable` is one whose schema no value
 satisfies (`unsatisfiable-schema`): its requests must be rejected, which proves
@@ -168,8 +172,10 @@ class Document:
         self.checker = formats.format_checker(self.validator_class)
 
     def prepare(self, node: object) -> object:
-        """`node` with 3.0's `nullable` read as a `null` alternative and every
-        `readOnly` property left out of its object's `required`."""
+        """`node` with 3.0's `nullable` read as a `null` alternative, a 3.0
+        tuple's `prefixItems` (as crozier and the certified pair read it) as
+        Draft 4's array `items` beside `additionalItems`, and every `readOnly`
+        property left out of its object's `required`."""
         match node:
             case list():
                 return [self.prepare(item) for item in node]
@@ -190,6 +196,13 @@ class Document:
                 if isinstance(schema, dict) and self.deref_raw(schema).get("readOnly") is True
             }
             node["required"] = [name for name in node["required"] if name not in read_only]
+        if not self.v31 and isinstance(node.get("prefixItems"), list):
+            rest = node.pop("items", None)
+            node["items"] = node.pop("prefixItems")
+            if rest is not None:
+                node["additionalItems"] = rest
+        elif not self.v31 and isinstance(node.get("items"), bool):
+            node["items"] = {} if node["items"] else {"not": {}}
         if not self.v31 and node.get("nullable") is True:
             node.pop("nullable")
             if isinstance(node.get("type"), str):
@@ -317,6 +330,10 @@ def coerce(document: Document, pointer_schema: dict, raw: object, depth: int = 0
                 return raw == "true"
             case "null" if raw in ("", "null"):
                 return None
+            case "array" if raw.startswith("["):
+                with contextlib.suppress(json.JSONDecodeError):
+                    return [coerce(document, schema.get("items") or {}, item, depth + 1) for item in json.loads(raw)]
+                return [coerce(document, schema.get("items") or {}, raw, depth + 1)]
             case "array":
                 return [coerce(document, schema.get("items") or {}, raw, depth + 1)]
             case "object":
@@ -471,7 +488,9 @@ def multipart_value(document: Document, schema: dict, request: httpx.Request) ->
             value = coerce(document, properties.get(name, {}), payload.decode())
         fields.setdefault(name, []).append(value)
     return {
-        key: values if len(values) > 1 or document.schema_type(properties.get(key)) == "array" else values[0]
+        key: values
+        if len(values) > 1 or (document.schema_type(properties.get(key)) == "array" and not isinstance(values[0], list))
+        else values[0]
         for key, values in fields.items()
     }
 
@@ -695,6 +714,7 @@ def main(argv: list[str]) -> int:
     parser.add_argument("root", type=Path)
     parser.add_argument("spec", type=Path)
     parser.add_argument("--unsatisfiable", action="append", default=[])
+    parser.add_argument("--list-accepted", action="store_true")
     arguments = parser.parse_args(argv)
     root = arguments.root.resolve()
     sys.path.insert(0, str(root / "src"))
@@ -724,6 +744,8 @@ def main(argv: list[str]) -> int:
                 rejections.extend(mine)
             else:
                 accepted += 1
+                if arguments.list_accepted:
+                    print(f"accepted: {where} {label}")
     for label, count in proven.items():
         if count == 0:
             rejections.add(label, "is named unsatisfiable, but no worked call sent it")
