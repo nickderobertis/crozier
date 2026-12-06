@@ -339,8 +339,8 @@ The re-runs' rejections were attributed the same way:
 #### New u1 rows checked against the pair (manager ruling a22)
 
 Manager ruling a22 admits a new row to u1 only if crozier's output for its
-operation byte-matches Fern's tree at the pair, with that comparison cited. Both
-were run with `crozier compare` (crozier at `24a828bf98`), each in the
+operation byte-matches Fern's tree at the pair, with that comparison cited. Each
+was run with `crozier compare` (crozier at `24a828bf98`), in the
 closeout's comparison setup: a scratch `crozier.yml` naming the committed
 source, whose `reference.command` copies the pair's tree.
 `ft-aslan-downite`'s pair tree is the certified-tree store's
@@ -354,6 +354,8 @@ source, whose `reference.command` copies the pair's tree.
 | ft-aslan-downite (`3a77d217bb1a`) | python-enums | 0 | 67 | 0 | 12 | match |
 | ft-aslan-downite (`3a77d217bb1a`) | literals | 0 | 66 | 0 | 13 | match |
 | nexmo-messages (`cabb790bb6f9`) | python-enums | 0 | 210 | 0 | 18 | match |
+| mockserver (`a8d4a8acd35b`) | python-enums | 0 | 505 | 0 | 24 | match |
+| mockserver (`a8d4a8acd35b`) | literals | 0 | 504 | 0 | 25 | match |
 
 No departure touches either operation's signature or models. ft-aslan-downite's
 departures all sit in the runtime core or `.fern/metadata.json`. nexmo-messages'
@@ -361,6 +363,18 @@ departures on `send_message` are `declared-example-over-placeholder`'s `text=`
 example lines (`reference.md` 43, `client.py` 155 and 322, `README.md` 50 and
 92). Neither SDK exposes the undeclared required property, so both rows stay
 u1.
+
+mockserver's `string-body-not-exposed`, first measured in the re-run above,
+was checked against the pair the same way. No store entry exists, so the
+references are the committed goldens. For python-enums that is
+`tests/fixtures/mockserver/expected` (`cliVersion` 5.216.0, generator 5.42.0).
+For literals it is that tree materialized with its `expected-literals/`
+overlay, as `overlay_goldens.rs`'s `materialize` builds it: `expected/` minus
+`src/fern/core/enum.py`, plus the overlay's files. Since `24a828bf98`, the
+only change under `src/`, `templates/` or `assets/` is a reworded comment in
+`src/ir.rs`. Both modes match. Neither the pair nor crozier exposes the
+required `text/xml` or `application/graphql` string body on those methods, so
+the row stays u1.
 
 `golden-request-validation.tsv` now holds 142 rows. 73 read `0` and none
 reads `not-measured`. The rest are classified: 38 `known-fern-matching-bug`, 32
