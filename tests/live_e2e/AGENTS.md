@@ -71,10 +71,7 @@ offline step and runs in the `test-linux` lane when affected.
   resolved type hints (`_synthesized_arguments`, values from `_EXAMPLE_VALUES`),
   and makes the call for real. The observation is tagged `synthesized` so
   `test_placeholder_snippet_endpoint_is_driven_for_real` can assert the path ran
-  rather than that the endpoint was merely catalogued.
-  `test_root_client_placeholder.py` drives the same path for a root-client
-  placeholder (`client.<method>(...)`). It generates one small document and
-  serves it from a stdlib HTTP server, with no Prism. An annotation
+  rather than that the endpoint was merely catalogued. An annotation
   `_EXAMPLE_VALUES` cannot fill **raises** — extend the table; do not let an
   endpoint go undriven, and do not classify it out of either catalog.
 - **One SDK per subprocess.** Every fixture's package is named `fern`, so two
