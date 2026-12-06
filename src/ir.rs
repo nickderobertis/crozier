@@ -6294,21 +6294,34 @@ fn parameter_example_value<'a>(
         .schema
         .as_ref()
         .and_then(|schema| schema.ty.as_ref()?.primary());
-    parameter
-        .example
+    // A schema's own `example` outranks the parameter's: Webflow's traffic
+    // report declares `bucketTimeZone` with `example: UTC` beside a schema
+    // `example: America/New_York`, and the certified pair's call passes the
+    // schema's (the `webflow-v2` golden).
+    let own_schema_example = parameter
+        .schema
         .as_ref()
-        .or_else(|| {
-            parameter
-                .examples
-                .values()
-                .find_map(|example| component_example_value(doc, example))
-        })
-        // So does an array parameter, for an array example: a required
-        // `codes` declaring `example: [PLY, FAL]` passes `codes=["PLY", "FAL"]`
-        // (measured in docs/fern-measurements/handed-off/example-values/example-value-source/).
-        .filter(|example| {
-            declared == Some("string") || declared == Some("array") && example.is_array()
-        })
+        .filter(|schema| schema.example.is_some())
+        .and_then(typed_schema_example);
+    let parameter_level = || {
+        parameter
+            .example
+            .as_ref()
+            .or_else(|| {
+                parameter
+                    .examples
+                    .values()
+                    .find_map(|example| component_example_value(doc, example))
+            })
+            // So does an array parameter, for an array example: a required
+            // `codes` declaring `example: [PLY, FAL]` passes `codes=["PLY", "FAL"]`
+            // (measured in docs/fern-measurements/handed-off/example-values/example-value-source/).
+            .filter(|example| {
+                declared == Some("string") || declared == Some("array") && example.is_array()
+            })
+    };
+    own_schema_example
+        .or_else(parameter_level)
         .or_else(|| parameter.schema.as_ref().and_then(typed_schema_example))
         .or_else(|| {
             parameter
@@ -9739,9 +9752,16 @@ fn resolve_request_body(
             // An inline body carries its example on the schema as readily as a
             // `$ref` body does — VTEX puts the whole `rules` array on the request
             // schema — so both are applied here in the same order the `$ref` path
-            // above uses: the schema's own example first, the media's over it.
-            apply_body_example(&mut fields, schema_example(schema), false);
-            apply_body_example(&mut fields, media_example(doc, media), true);
+            // above uses: the schema's own example first, the media's over it. A
+            // media example is the whole worked request, though: a property only
+            // the schema's example writes is left out, as Webflow's robots.txt
+            // delete shows (its media example lists `rules` alone, its schema's
+            // adds `sitemap`, and the certified pair's call passes `rules` alone).
+            let media_example = media_example(doc, media);
+            if media_example.is_none() {
+                apply_body_example(&mut fields, schema_example(schema), false);
+            }
+            apply_body_example(&mut fields, media_example, true);
             RequestBody::Inline(fields)
         });
     }

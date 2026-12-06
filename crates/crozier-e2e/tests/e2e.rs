@@ -13043,12 +13043,9 @@ const WEBFLOW_V2: Corpus = Corpus {
     extra_fields: None,
     unmatched: &[
         "reference.md",
-        "src/fern/analyze/reports/client.py",
         "src/fern/components/types/get_content_components_response_nodes_item_component_instance_property_overrides_item.py",
         "src/fern/pages/types/get_content_pages_response_nodes_item_component_instance_property_overrides_item.py",
-        "src/fern/products/client.py",
         "src/fern/products/types/create_products_request_product.py",
-        "src/fern/sites/robots_txt/client.py",
         "src/fern/workspaces/__init__.py",
         "src/fern/workspaces/audit_logs/__init__.py",
         "src/fern/workspaces/audit_logs/types/__init__.py",

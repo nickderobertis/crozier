@@ -13841,6 +13841,12 @@ fn build_example_inner(
                             || ctx.example_is_scalar(&f.type_ref)
                             || ctx.example_is_composite(&f.type_ref)
                             || ctx.example_is_temporal(&f.type_ref)
+                            // An inline object property's own example works its
+                            // model: Webflow's SKU update declares `sku: {type:
+                            // object, example: {fieldData: {name: …}}}` beside no
+                            // body example, and the certified pair's call builds
+                            // `UpdateSkuProductsRequestSku` from it.
+                            || example.starts_with('{') && ctx.example_is_object(&f.type_ref)
                         {
                             ctx.value_from_example(&f.type_ref, example)
                         } else {
