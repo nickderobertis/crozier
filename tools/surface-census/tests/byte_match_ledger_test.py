@@ -1,0 +1,442 @@
+"""`byte-match-ledger.py` and the committed `docs/byte-match-ledger.tsv`, run as a process.
+
+The ledger is derived: every row comes from a committed record or the decisions
+file, so the committed file must be exactly what the script prints over this tree.
+The rows themselves are held to the ledger's contract here, read straight from the
+committed file: six columns, no `open` row, every departure's evidence an id of
+`assets/departures.yml`, every evidence path present, and a ruling on exactly the
+`residual-*` rows. The mutation cases hand the script an edited copy of the ledger,
+the decisions file, the registrations or a measurement record and expect it to
+refuse, naming what is wrong.
+"""
+
+from __future__ import annotations
+
+import csv
+import io
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from collections.abc import Callable
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[3]
+SCRIPT = REPO / "tools/surface-census/byte-match-ledger.py"
+LEDGER = REPO / "docs/byte-match-ledger.tsv"
+DECISIONS = REPO / "docs/byte-match-ledger-decisions.tsv"
+DEPARTURES = REPO / "assets/departures.yml"
+REGISTRATIONS = REPO / "docs/byte-match-ledger-measurements/registrations.tsv"
+MEASUREMENTS = "docs/byte-match-ledger-measurements"
+SETTLEMENT = "docs/openapi-surface/witness-search-combination-populations/settlement.tsv"
+VERDICTS = "docs/openapi-surface/witness-search-fixture-only-schemas-continuation/verdicts.tsv"
+CERTIFIED_SCREEN = "docs/openapi-surface/witness-search-combinations-schemas/certified.tsv"
+COLUMNS = ["gap_id", "kind", "subject", "state", "evidence", "ruling"]
+KINDS = {"example-value", "output", "combination", "feature", "rescreen", "ticket"}
+CLOSED = {
+    "fixed",
+    "no-change-owed",
+    "departure",
+    "witness",
+    "exhausted",
+    "residual-ruled",
+    "residual-awaiting-ruling",
+    "stale",
+}
+RESIDUAL = {"residual-ruled", "residual-awaiting-ruling"}
+URL = re.compile(r"https://github\.com/nickderobertis/crozier/(issues|pull)/\d+")
+
+
+def run(*args: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [sys.executable, str(SCRIPT), *args],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        cwd=REPO,
+        check=False,
+    )
+
+
+def table(path: Path) -> list[dict[str, str]]:
+    return list(csv.DictReader(io.StringIO(path.read_text(encoding="utf-8")), delimiter="\t", quoting=csv.QUOTE_NONE))
+
+
+def committed_rows() -> tuple[list[str], list[dict[str, str]]]:
+    text = LEDGER.read_text(encoding="utf-8")
+    reader = csv.reader(io.StringIO(text), delimiter="\t", quoting=csv.QUOTE_NONE)
+    header, *body = list(reader)
+    return header, [dict(zip(header, cells, strict=True)) for cells in body]
+
+
+def departure_ids() -> set[str]:
+    return set(re.findall(r"^- id: (\S+)$", DEPARTURES.read_text(encoding="utf-8"), re.MULTILINE))
+
+
+class CommittedLedgerTest(unittest.TestCase):
+    def test_the_committed_ledger_is_the_scripts_output(self) -> None:
+        printed = run()
+        self.assertEqual(printed.returncode, 0, printed.stderr)
+        self.assertEqual(printed.stdout, LEDGER.read_text(encoding="utf-8"))
+        checked = run("--check")
+        self.assertEqual((checked.returncode, checked.stdout, checked.stderr), (0, "", ""))
+
+    def test_every_row_has_the_six_columns_and_a_closed_state(self) -> None:
+        header, rows = committed_rows()
+        self.assertEqual(header, COLUMNS)
+        self.assertTrue(rows)
+        for row in rows:
+            with self.subTest(gap=row["gap_id"]):
+                self.assertIn(row["kind"], KINDS)
+                self.assertTrue(row["gap_id"].startswith(f"{row['kind']}:"))
+                self.assertIn(row["state"], CLOSED, "no committed row may stay `open`")
+                self.assertTrue(row["subject"])
+        gap_ids = [row["gap_id"] for row in rows]
+        self.assertEqual(len(gap_ids), len(set(gap_ids)), "every gap_id is unique")
+
+    def test_every_evidence_resolves(self) -> None:
+        known = departure_ids()
+        for row in committed_rows()[1]:
+            evidence = row["evidence"]
+            with self.subTest(gap=row["gap_id"], evidence=evidence):
+                if row["state"] == "departure":
+                    self.assertIn(evidence, known, "a departure row's evidence is a catalogued departure id")
+                elif not URL.fullmatch(evidence) and evidence not in known:
+                    self.assertTrue((REPO / evidence.partition("#")[0]).exists(), "its evidence path exists")
+
+    def test_a_ruling_is_given_exactly_on_the_residual_rows(self) -> None:
+        for row in committed_rows()[1]:
+            with self.subTest(gap=row["gap_id"]):
+                self.assertEqual(bool(row["ruling"]), row["state"] in RESIDUAL)
+
+
+class RegistrationTest(unittest.TestCase):
+    def test_every_registered_key_reads_witness_or_names_its_witness(self) -> None:
+        rows = {row["gap_id"]: row for row in committed_rows()[1]}
+        corpus = (REPO / "tests/fixtures/CORPUS.md").read_text(encoding="utf-8")
+        registered = list(
+            csv.DictReader(
+                io.StringIO(REGISTRATIONS.read_text(encoding="utf-8")), delimiter="\t", quoting=csv.QUOTE_NONE
+            )
+        )
+        self.assertTrue(registered)
+        for record in registered:
+            with self.subTest(key=record["key"]):
+                self.assertIn(f"| {record['corpus_row']} | `{record['fixture']}` |", corpus)
+                row = next(
+                    rows[gap] for gap in (f"feature:{record['key']}", f"combination:{record['key']}") if gap in rows
+                )
+                self.assertIn(f"corpus row {record['corpus_row']} `{record['fixture']}`", row["subject"])
+                self.assertIn(row["state"], {"witness", "residual-ruled"})
+
+
+class MutatedInputTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.scratch = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.scratch)
+
+    def edited(self, source: Path, gap_id: str, column: int, value: str) -> Path:
+        lines = source.read_text(encoding="utf-8").split("\n")
+        for number, line in enumerate(lines):
+            cells = line.split("\t")
+            if cells[0] == gap_id:
+                cells[column] = value
+                lines[number] = "\t".join(cells)
+                break
+        else:
+            self.fail(f"{source} has no row {gap_id}")
+        path = self.scratch / source.name
+        path.write_text("\n".join(lines), encoding="utf-8")
+        return path
+
+    def test_a_hand_edited_ledger_row_fails_the_check(self) -> None:
+        _, rows = committed_rows()
+        target = next(row for row in rows if row["state"] == "fixed")
+        ledger = self.edited(LEDGER, target["gap_id"], 3, "witness")
+        result = run("--check", "--ledger", str(ledger))
+        self.assertEqual(result.returncode, 1)
+        self.assertIn(f"`{target['gap_id']}` is not what the records derive", result.stderr)
+        self.assertIn("byte-match-ledger.py > docs/byte-match-ledger.tsv", result.stderr)
+
+    def test_a_decision_left_open_fails(self) -> None:
+        ticket = next(row for row in committed_rows()[1] if row["kind"] == "ticket" and row["state"] == "fixed")
+        decisions = self.edited(DECISIONS, ticket["gap_id"], 1, "open")
+        result = run("--decisions", str(decisions))
+        self.assertEqual(result.returncode, 1)
+        self.assertIn(f"{ticket['gap_id']}: still `open`", result.stderr)
+
+    def test_a_departure_naming_no_catalogued_id_fails(self) -> None:
+        ticket = next(row for row in committed_rows()[1] if row["kind"] == "ticket" and row["state"] == "fixed")
+        decisions = self.edited(
+            self.edited(DECISIONS, ticket["gap_id"], 1, "departure"), ticket["gap_id"], 2, "no-such-departure"
+        )
+        result = run("--decisions", str(decisions))
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("is no id of assets/departures.yml", result.stderr)
+
+    def test_a_registration_naming_no_corpus_row_fails(self) -> None:
+        record = REGISTRATIONS.read_text(encoding="utf-8").split("\n")[1].split("\t")
+        registrations = self.edited(REGISTRATIONS, record[0], 1, "9999")
+        result = run("--registrations", str(registrations))
+        self.assertEqual(result.returncode, 1)
+        self.assertIn(f"{record[0]} names corpus row 9999 `{record[2]}`, which", result.stderr)
+
+    def written(self, name: str, text: str) -> Path:
+        path = self.scratch / name
+        path.write_text(text, encoding="utf-8")
+        return path
+
+    def overlay(self, rel: str, edit: Callable[[str], str]) -> Path:
+        """A root that is this checkout, linked entry by entry, except `rel`, which is `edit` of its text."""
+        root = self.scratch / f"root-{len(list(self.scratch.iterdir()))}"
+        source, here = REPO, root
+        parts = Path(rel).parts
+        for depth, part in enumerate(parts):
+            here.mkdir()
+            for entry in source.iterdir():
+                if entry.name != part:
+                    try:
+                        (here / entry.name).symlink_to(entry, target_is_directory=entry.is_dir())
+                    except OSError as error:
+                        self.skipTest(f"this host cannot create symbolic links ({error})")
+            source, here = source / part, here / part
+            if depth == len(parts) - 1:
+                here.write_text(edit(source.read_text(encoding="utf-8")), encoding="utf-8")
+        return root
+
+    def test_every_invalid_decision_is_refused_naming_its_row(self) -> None:
+        text = DECISIONS.read_text(encoding="utf-8")
+        decided = table(DECISIONS)
+        decided_ids = {row["gap_id"] for row in decided}
+        derived = next(
+            row for row in committed_rows()[1] if row["kind"] == "feature" and row["gap_id"] not in decided_ids
+        )
+        appended = [
+            "ticket:1\tclosed\tdocs/byte-match-ledger.tsv\t\t",
+            "nonsense\tfixed\tdocs/byte-match-ledger.tsv\t\t",
+            "\t".join(decided[0][column] or "" for column in ("gap_id", "state", "evidence", "ruling", "subject")),
+            "ticket:2\tstale\tdocs/byte-match-ledger.tsv\t\t",
+            f"{derived['gap_id']}\t{derived['state']}\t{derived['evidence']}\t{derived['ruling']}\tanother subject",
+            "ticket:3\tstale\tdocs/no-such-record.md\t\ta ticket citing a missing record",
+            f"ticket:4\tstale\t{MEASUREMENTS}/README.md#no-such-heading\t\ta ticket citing a missing heading",
+        ]
+        result = run("--decisions", str(self.written("decisions.tsv", text.rstrip("\n") + "\n" + "\n".join(appended))))
+        self.assertEqual(result.returncode, 1)
+        for message in (
+            "state `closed` is not one of",
+            "gap_id `nonsense` is not `<kind>:<name>`",
+            f"{decided[0]['gap_id']} is decided twice",
+            "ticket:2: no committed record derives it, so its decision states a subject",
+            f"{derived['gap_id']}: stated subject disagrees with the committed record's",
+            "ticket:3: evidence `docs/no-such-record.md` names no file on this tree",
+            f"ticket:4: evidence `{MEASUREMENTS}/README.md#no-such-heading` names no heading or anchor",
+        ):
+            with self.subTest(message=message):
+                self.assertIn(message, result.stderr)
+
+    def test_a_decisions_file_with_another_header_is_refused_even_when_empty(self) -> None:
+        result = run("--decisions", str(self.written("decisions.tsv", "gap_id\tstate\tevidence\tverdict\n")))
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("must be ('gap_id', 'state', 'evidence', 'ruling'), optionally followed by", result.stderr)
+
+    def test_a_record_naming_a_column_twice_is_refused(self) -> None:
+        lines = REGISTRATIONS.read_text(encoding="utf-8").split("\n")
+        lines[0] += "\tkey"
+        result = run("--registrations", str(self.written("registrations.tsv", "\n".join(lines))))
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("registrations.tsv: its header names key more than once", result.stderr)
+
+    def test_a_registration_naming_no_ledger_row_or_registered_twice_fails(self) -> None:
+        lines = REGISTRATIONS.read_text(encoding="utf-8").rstrip("\n").split("\n")
+        stray = "\t".join(["combo-no-such-key", *lines[1].split("\t")[1:]])
+        result = run("--registrations", str(self.written("registrations.tsv", "\n".join([*lines, lines[1], stray]))))
+        self.assertEqual(result.returncode, 1)
+        key = lines[1].split("\t")[0]
+        self.assertIn(f"{key} is registered twice", result.stderr)
+        self.assertIn("combo-no-such-key names no ledger row", result.stderr)
+
+    def test_a_malformed_or_duplicated_measurement_record_is_refused(self) -> None:
+        def first_row(text: str, change: Callable[[list[str]], list[str]]) -> str:
+            lines = text.split("\n")
+            lines[1] = "\t".join(change(lines[1].split("\t")))
+            return "\n".join(lines)
+
+        def outcome(header: str, value: str) -> Callable[[str], str]:
+            def edit(text: str) -> str:
+                column = text.split("\n", 1)[0].split("\t").index(header)
+                return first_row(text, lambda cells: [*cells[:column], value, *cells[column + 1 :]])
+
+            return edit
+
+        def repeated(text: str) -> str:
+            return text + text.split("\n")[1] + "\n"
+
+        def renamed_in_one_mode(text: str) -> str:
+            lines = text.split("\n")
+            digests = [line.split("\t", 1)[0] for line in lines[1:]]
+            twice = next(index for index, digest in enumerate(digests, start=1) if digests.count(digest) > 1)
+            cells = lines[twice].split("\t")
+            lines[twice] = "\t".join([cells[0], "another/document.yml", *cells[2:]])
+            return "\n".join(lines)
+
+        def reclassified(text: str) -> str:
+            classified = next(line for line in text.split("\n") if line.endswith("\tempty-sdk-refused"))
+            return text.rstrip("\n") + "\n" + classified.removesuffix("empty-sdk-refused") + "fern-defect\n"
+
+        comparisons = f"{MEASUREMENTS}/comparisons.tsv"
+        for rel, edit, message in (
+            (comparisons, repeated, r"comparisons\.tsv: [0-9a-f]{64} is recorded twice in "),
+            (comparisons, outcome("outcome", "maybe"), r"comparisons\.tsv:2: outcome `maybe` is not one of"),
+            (comparisons, outcome("sha256", "nothex"), r"comparisons\.tsv:2: sha256 `nothex` is no SHA-256 digest"),
+            (comparisons, renamed_in_one_mode, r"[0-9a-f]{64} names more than one document across its modes"),
+            (
+                f"{MEASUREMENTS}/golden-request-validation.tsv",
+                outcome("finished_rejected", "many"),
+                "finished_rejected `many` is neither a call count nor `not-measured`",
+            ),
+            (
+                comparisons,
+                lambda text: first_row(text, lambda cells: cells[:-1]),
+                r"comparisons\.tsv:2: 12 cells where",
+            ),
+            (f"{MEASUREMENTS}/causes.tsv", repeated, r"(example-value|output):[0-9a-f]{12}/\S+: derived twice"),
+            (
+                f"{MEASUREMENTS}/registered-unmatched.tsv",
+                lambda text: first_row(text, lambda cells: ["no-such-golden", *cells[1:]]),
+                "golden `no-such-golden` is registered in no crates/crozier-e2e/tests/e2e.rs entry",
+            ),
+            # A misspelled file is absent from the unmatched list too, which must not read as a byte-match.
+            (
+                f"{MEASUREMENTS}/registered-unmatched.tsv",
+                lambda text: first_row(text, lambda cells: [cells[0], "src/no_such_file.py", *cells[2:]]),
+                r"golden `\S+` has no file `src/no_such_file\.py` under tests/fixtures/\S+/expected",
+            ),
+            (
+                f"{MEASUREMENTS}/crozier-refusal-causes.tsv",
+                reclassified,
+                r"[0-9a-f]{64} is classified both `empty-sdk-refused` and `fern-defect`",
+            ),
+        ):
+            with self.subTest(record=rel, message=message):
+                result = run("--root", str(self.overlay(rel, edit)))
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assertRegex(result.stderr, message)
+        # A misspelled verdict or screen outcome would silently drop its gap, so each is refused.
+        for flag, rel, column, message in (
+            (
+                "--continuation-verdicts",
+                VERDICTS,
+                "verdict",
+                r"verdicts\.tsv:2: verdict `exhuasted` is not `exhausted`",
+            ),
+            ("--continuation-verdicts", VERDICTS, "kind", r"verdicts\.tsv:2: kind `exhuasted` is not one of"),
+            ("--certified-screen", CERTIFIED_SCREEN, "outcome", r"certified\.tsv:2: outcome `exhuasted` is not one of"),
+        ):
+            with self.subTest(record=rel, column=column):
+                text = outcome(column, "exhuasted")((REPO / rel).read_text(encoding="utf-8"))
+                result = run(flag, str(self.written(Path(rel).name, text)))
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assertRegex(result.stderr, message)
+        settlement = (REPO / SETTLEMENT).read_text(encoding="utf-8")
+        for edit, message in (
+            (outcome("outcome", "settled"), "outcome `settled` is not one of"),
+            (repeated, r"settlement\.tsv: [0-9a-f]{64} is settled twice"),
+            # Its first document has no comparison, so it can only be unsettled.
+            (
+                outcome("outcome", "byte-matched"),
+                r"settlement\.tsv: [0-9a-f]{64} reads `byte-matched` where \S+comparisons\.tsv gives `unsettled`",
+            ),
+            (lambda text: text.replace("\tdetail\n", "\tdetails\n", 1), r"settlement\.tsv: its header .* must be"),
+            (outcome("keys", "combo-no-such-key"), r"is settled for combo-no-such-key, which \S+ does not select"),
+            (outcome("keys", "combo-a,combo-a"), r"keys `combo-a,combo-a` is not a list of distinct, non-empty"),
+        ):
+            with self.subTest(record=SETTLEMENT, message=message):
+                result = run("--settlement", str(self.written("settlement.tsv", edit(settlement))))
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assertRegex(result.stderr, message)
+
+    def test_a_missing_input_record_is_refused_and_restoring_it_recovers(self) -> None:
+        root = self.overlay(f"{MEASUREMENTS}/causes.tsv", lambda text: text)
+        record = root / MEASUREMENTS / "causes.tsv"
+        restored = record.read_text(encoding="utf-8")
+        record.unlink()
+        result = run("--root", str(root))
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertRegex(result.stderr, r"byte-match-ledger: \S+causes\.tsv: cannot be read")
+        self.assertEqual(result.stdout, "")
+        record.write_text(restored, encoding="utf-8")
+        result = run("--root", str(root), "--check")
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_a_missing_truncated_or_extended_ledger_fails_the_check(self) -> None:
+        text = LEDGER.read_text(encoding="utf-8")
+        lines = text.splitlines(keepends=True)
+        derived = len(lines)
+        for name, ledger, message in (
+            ("missing", self.scratch / "absent.tsv", r"absent\.tsv: cannot be read"),
+            (
+                "truncated",
+                self.written("truncated.tsv", "".join(lines[:-1])),
+                rf"truncated\.tsv: {derived - 1} lines where the records derive {derived}; regenerate it",
+            ),
+            (
+                "extended",
+                self.written("extended.tsv", text + lines[-1]),
+                rf"extended\.tsv: {derived + 1} lines where the records derive {derived}; regenerate it",
+            ),
+        ):
+            with self.subTest(ledger=name):
+                result = run("--check", "--ledger", str(ledger))
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assertRegex(result.stderr, message)
+
+    def test_a_tally_disagreeing_with_the_coverage_headline_is_refused(self) -> None:
+        """The headline is the census's own count; a ledger that classes one combination
+        differently from it must refuse rather than print a ledger the headline contradicts."""
+        tools = self.scratch / "surface-census"
+        tools.mkdir()
+        for entry in SCRIPT.parent.iterdir():
+            if entry.name not in {SCRIPT.name, "restate-coverage.py"}:
+                try:
+                    (tools / entry.name).symlink_to(entry, target_is_directory=entry.is_dir())
+                except OSError as error:
+                    self.skipTest(f"this host cannot create symbolic links ({error})")
+        shutil.copy(SCRIPT, tools / SCRIPT.name)
+        real = SCRIPT.with_name("restate-coverage.py")
+        (tools / "restate-coverage.py").write_text(
+            "import importlib.util\n"
+            f"_spec = importlib.util.spec_from_file_location('real_restate_coverage', {str(real)!r})\n"
+            "_real = importlib.util.module_from_spec(_spec)\n"
+            "_spec.loader.exec_module(_real)\n"
+            "globals().update({k: v for k, v in vars(_real).items() if not k.startswith('__')})\n"
+            "def combination_proofs(root):\n"
+            "    split = _real.combination_proofs(root)\n"
+            "    return split._replace(real=split.real + 1)\n",
+            encoding="utf-8",
+        )
+        result = subprocess.run(
+            [sys.executable, str(tools / SCRIPT.name), "--root", str(REPO)],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            cwd=REPO,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertRegex(result.stderr, r"combination tally \{'real': \d+.* disagrees with the coverage headline's")
+
+    def test_a_residual_without_a_ruling_is_refused(self) -> None:
+        decided = csv.DictReader(
+            io.StringIO(DECISIONS.read_text(encoding="utf-8")), delimiter="\t", quoting=csv.QUOTE_NONE
+        )
+        residual = next(row for row in decided if row["state"] in RESIDUAL)
+        decisions = self.edited(DECISIONS, residual["gap_id"], 3, "")
+        result = run("--decisions", str(decisions))
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("a ruling is given exactly for a residual-* state", result.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()

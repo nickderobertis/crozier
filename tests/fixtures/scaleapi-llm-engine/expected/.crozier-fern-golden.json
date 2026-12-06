@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "scaleapi-llm-engine",
+  "corpus_spec_ref": "c406c064e978c8c8905cec038fbe28c9f6f0ffac",
+  "corpus_spec_url": "https://raw.githubusercontent.com/scaleapi/llm-engine/c406c064e978c8c8905cec038fbe28c9f6f0ffac/model-engine/specs/openapi-3.0.json"
+}

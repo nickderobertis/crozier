@@ -502,7 +502,16 @@ fn enum_words(value: &str) -> String {
             spaced.push(' ');
         }
     }
-    let mut words = split_words(&spaced);
+    // Each word, and whether a separator in the value (rather than a case
+    // boundary) opened it.
+    let mut opens_chunk: Vec<bool> = Vec::new();
+    let mut words: Vec<String> = Vec::new();
+    for chunk in spaced.split(' ') {
+        for (index, word) in split_words(chunk).into_iter().enumerate() {
+            opens_chunk.push(index == 0);
+            words.push(word);
+        }
+    }
     // Fern spells the value's own leading digit run (`VFt`): `parseFloat` reads
     // its leading zeros away, and past 9,999 its speller returns `undefined`,
     // which the template `${words}_${rest}` writes literally — People Data Labs'
@@ -549,12 +558,19 @@ fn enum_words(value: &str) -> String {
     // `upperFirst(camelCase(value))` (`WJe`) and the IR re-splits that name with
     // lodash's `words`, which reads a run of capitals as one word — People Data
     // Labs' `u.s. virgin islands` is `USVirginIslands`, so `US_VIRGIN_ISLANDS`,
-    // as `P+N+E` and `E/F` already were.
+    // as `P+N+E` and `E/F` already were. A value with no separator at all keeps
+    // letters split only by their case apart: Akkudoktor EOS's unit `kW` is the
+    // pair's `K_W`, as `kWh` is `K_WH`. Once the value has a separator they join
+    // again, as camelCase joins them: haas-seventilation's `4-20 mA` is `FOUR20MA`.
+    let unseparated = !spaced.contains(' ');
     let mut merged_words: Vec<String> = Vec::with_capacity(words.len());
     let mut single_letter_run = false;
-    for word in words {
-        let is_single_letter =
-            word.len() == 1 && word.bytes().all(|byte| byte.is_ascii_alphabetic());
+    for (word, opens_chunk) in words.into_iter().zip(opens_chunk) {
+        // In a value with no separator only its first word opens a chunk, so
+        // no later letter counts toward a run.
+        let is_single_letter = (opens_chunk || !unseparated)
+            && word.len() == 1
+            && word.bytes().all(|byte| byte.is_ascii_alphabetic());
         if is_single_letter && single_letter_run {
             merged_words
                 .last_mut()
@@ -940,7 +956,10 @@ fn uuid_enum_identifier(value: &str) -> String {
         let digit_len = first.bytes().take_while(u8::is_ascii_digit).count();
         if digit_len > 0 {
             let suffix = first[digit_len..].to_string();
-            let numeric = &first[..digit_len];
+            // The run is read as a number, so its leading zeros drop first:
+            // `00000000` is `zero`, as a lone `0` is.
+            let trimmed = first[..digit_len].trim_start_matches('0');
+            let numeric = if trimmed.is_empty() { "0" } else { trimmed };
             *first = digit_word(numeric).unwrap_or("undefined").to_string();
             if !suffix.is_empty() {
                 words.insert(1, suffix);
@@ -1492,6 +1511,14 @@ mod tests {
             "UNDEFINED76D044C8865E_BB40E669E934"
         );
         assert_eq!(
+            enum_member_name("00000000-0000-0000-0000-000000000000"),
+            "ZERO000000000000000000000000"
+        );
+        assert_eq!(
+            enum_visit_param("00000000-0000-0000-0000-000000000000"),
+            "zero000000000000000000000000"
+        );
+        assert_eq!(
             enum_member_name("ac5b9c1e-dc78-466d-b0b3-7cf712967a48"),
             "AC5B9C1E_DC78466DB0B37CF712967A48"
         );
@@ -1502,6 +1529,12 @@ mod tests {
         assert_eq!(enum_member_name(""), "EMPTY");
         assert_eq!(enum_visit_param(""), "empty");
         assert_eq!(enum_visit_param("1: InActive"), "one_in_active");
+        // With no separator in the value, single letters split only by their case
+        // stay apart (Akkudoktor EOS's `kW`); with one, they join again.
+        assert_eq!(enum_member_name("kW"), "K_W");
+        assert_eq!(enum_member_name("kWh"), "K_WH");
+        assert_eq!(enum_visit_param("kW"), "k_w");
+        assert_eq!(enum_member_name("4-20 mA"), "FOUR20MA");
     }
 
     #[test]

@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "tryagi-assemblyai",
+  "corpus_spec_ref": "4dcac2899fcc9661a6854ba9e708263a81036683",
+  "corpus_spec_url": "https://raw.githubusercontent.com/tryAGI/AssemblyAI/4dcac2899fcc9661a6854ba9e708263a81036683/src/libs/AssemblyAI/openapi.yaml"
+}

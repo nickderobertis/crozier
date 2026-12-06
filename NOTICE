@@ -1537,3 +1537,55 @@ Certified literals-overlay witnesses:
     https://raw.githubusercontent.com/hashgraph/guardian/e585ead1c74b04dfb70e714363dc6a78f2d077ed/docs/.gitbook/assets/swagger%20%282%29%20%281%29%20%281%29.yaml
     Apache 2.0 / http://www.apache.org/licenses/LICENSE-2.0.html; corpus row 5625 retains the publisher's immutable document
     (SHA-256 63ba2735ef533eef9a5bcb1fffc770f9e88a57f8ee058e9c5c4e2521bcf3abf4).
+
+  ft-aslan/downite: apps/server/docs/openapi.json
+    https://raw.githubusercontent.com/ft-aslan/downite/3fbb38a93b470ef680d762db025856372e7ad0ea/apps/server/docs/openapi.json
+    MIT (repository LICENSE at the pinned revision); corpus row 7300 retains the publisher's immutable document
+    (SHA-256 3a77d217bb1afe28197ff9563b8e45a0d5b0af4face110bcfffefa4782449005).
+    Redistribution grant retained in licenses/publisher-ft-aslan-downite-77d469fda837.txt.
+
+  OpenBanking-Brasil/areadesenvolvedor: documentation/source/versions/v1.0.0-rc8.8/swagger/swagger_financings_apis.yaml
+    https://raw.githubusercontent.com/OpenBanking-Brasil/areadesenvolvedor/d6770dfcb778e2e938c43455740b3f806a1efea8/documentation/source/versions/v1.0.0-rc8.8/swagger/swagger_financings_apis.yaml
+    Apache 2.0 / https://www.apache.org/licenses/LICENSE-2.0; corpus row 7301 retains the publisher's immutable document
+    (SHA-256 301922b1fee9408f945a498f38a5945826317bf4bca02436b5148cbd828c8add).
+
+  StanfordSpezi/SpeziLLM: Sources/GeneratedOpenAIClient/openapi.yaml
+    https://raw.githubusercontent.com/StanfordSpezi/SpeziLLM/f40cc86cc13dccec2dc0b1e021aaafb668acb592/Sources/GeneratedOpenAIClient/openapi.yaml
+    MIT / https://github.com/openai/openai-openapi/blob/master/LICENSE (the document's own info.license); corpus row 7302 retains the immutable document
+    (SHA-256 c2e0800c8a189fd8cfcafe6f5a65f4579417cade4105b6a6c302b8dac6798872).
+    The vendoring repository's MIT LICENSE.md is retained in licenses/publisher-stanfordspezi-spezillm-649c0de5090a.txt.
+
+  tryAGI/AssemblyAI: src/libs/AssemblyAI/openapi.yaml
+    https://raw.githubusercontent.com/tryAGI/AssemblyAI/4dcac2899fcc9661a6854ba9e708263a81036683/src/libs/AssemblyAI/openapi.yaml
+    MIT (repository LICENSE at the pinned revision); corpus row 7303 retains the publisher's immutable document
+    (SHA-256 6e65bf743faf3497647232b7a409f2d8229a4b5ec3c1456335a527104ff9100d).
+    Redistribution grant retained in licenses/publisher-tryagi-assemblyai-b1f44a5df639.txt.
+
+  scaleapi/llm-engine: model-engine/specs/openapi-3.0.json
+    https://raw.githubusercontent.com/scaleapi/llm-engine/c406c064e978c8c8905cec038fbe28c9f6f0ffac/model-engine/specs/openapi-3.0.json
+    Apache-2.0 (repository LICENSE at the pinned revision); corpus row 7304 retains the publisher's immutable document
+    (SHA-256 8c9bf47003847a71e26ebd8b05aa1e38beea249d494b3ca20bae50e944622379).
+    Redistribution grant retained in licenses/publisher-scaleapi-llm-engine-a16f82448ac5.txt.
+
+  spdustin/nws-api-client-python: openapi.yaml
+    https://raw.githubusercontent.com/spdustin/nws-api-client-python/0c3607825aedd78cb4e5cb50cc08c1f506d67012/openapi.yaml
+    MIT (repository LICENSE at the pinned revision); corpus row 7305 retains the publisher's immutable document
+    (SHA-256 0189e6d41dd430fb73f5888f6f0dd64d3c81e1c060b37e3b1b79f9dc820253be).
+    Redistribution grant retained in licenses/publisher-spdustin-nws-api-client-python-cef19ca37960.txt.
+
+  meow-sci/gatOS: sim_openapi.yml
+    https://raw.githubusercontent.com/meow-sci/gatOS/957478fe531563e61c08cd96a3520bc37af4a140/sim_openapi.yml
+    MIT / https://opensource.org/licenses/MIT; corpus row 7306 retains the publisher's immutable document
+    (SHA-256 04fd537b9e813c739905a0d3e684c7d1f67152fb3c6b50f21b62a486566d8461).
+    The repository's MIT LICENSE is retained in licenses/publisher-meow-sci-gatos-e97a25a739d2.txt.
+
+  PyModel/pythinker-cli: web/openapi.json
+    https://raw.githubusercontent.com/PyModel/pythinker-cli/134329a93dc8247f1d5c336f00287a4c7377e091/web/openapi.json
+    Apache-2.0 (repository LICENSE at the pinned revision); corpus row 7307 retains the publisher's immutable document
+    (SHA-256 8751e86ce079946567f528344de3ac7c3a9e13fb3f77fd32a5d0462066071b66).
+    Redistribution grant retained in licenses/publisher-pymodel-pythinker-cli-58d1e17ffe51.txt.
+
+  geoserver/geoserver: src/community/oseo/oseo-stac/src/main/resources/org/geoserver/ogcapi/v1/stac/openapi.yaml
+    https://raw.githubusercontent.com/geoserver/geoserver/e5096dda80eea70d21167f01b08e543019852a7e/src/community/oseo/oseo-stac/src/main/resources/org/geoserver/ogcapi/v1/stac/openapi.yaml
+    CC-BY 4.0 license / https://creativecommons.org/licenses/by/4.0/ (the document's own info.license); corpus row 7308 retains the publisher's immutable document
+    (SHA-256 0820399fc8dd45def519f245300630de24bbd47b7ff8742e1f5a90e63127f9f3).

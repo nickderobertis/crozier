@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "spezillm-openai",
+  "corpus_spec_ref": "f40cc86cc13dccec2dc0b1e021aaafb668acb592",
+  "corpus_spec_url": "https://raw.githubusercontent.com/StanfordSpezi/SpeziLLM/f40cc86cc13dccec2dc0b1e021aaafb668acb592/Sources/GeneratedOpenAIClient/openapi.yaml"
+}

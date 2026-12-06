@@ -8207,7 +8207,7 @@ fn root_client_file(
         names.sort_by_key(|name| name.to_lowercase());
         if names
             .iter()
-            .any(|name| root_sub_client_alias(m, name, client_name).is_some())
+            .any(|name| root_sub_client_alias(m, name, client_name, modules).is_some())
         {
             // An aliased import is never combined with its sibling: Fern writes
             // one `from … import X as alias` statement per name.
@@ -8215,7 +8215,7 @@ fn root_client_file(
                 type_checking.push_str(&format!(
                     "    from .{}.client import {}\n",
                     package_segment(m),
-                    root_sub_client_import(m, name, client_name)
+                    root_sub_client_import(m, name, client_name, modules)
                 ));
             }
         } else {
@@ -8557,8 +8557,8 @@ fn root_client_class(
         .iter()
         .map(|m| {
             let class = tag_client_name(m, is_async);
-            let import = root_sub_client_import(m, &class, client_name);
-            let cls = root_sub_client_alias(m, &class, client_name).unwrap_or(class);
+            let import = root_sub_client_import(m, &class, client_name, modules);
+            let cls = root_sub_client_alias(m, &class, client_name, modules).unwrap_or(class);
             // The lazy `from .{attr}.client import {import}` sits at 12 spaces of indent.
             // Fern's printer wraps this single-name import into the parenthesized,
             // trailing-comma form once the flat line reaches 107 columns; ruff (run at
@@ -8843,16 +8843,37 @@ impl EnvClientParts {
 /// that class is named like one of the root client classes the same file defines
 /// (`client_class_name: EcosystemClient` over an `ecosystem` resource). Fern then
 /// imports it as `{module}_client_{Class}`, so the root class does not shadow it
-/// and the sub-client property keeps the sub-client's type; `None` otherwise.
-fn root_sub_client_alias(module: &str, class: &str, client_name: &str) -> Option<String> {
-    (class == client_name || class.strip_prefix("Async") == Some(client_name))
+/// and the sub-client property keeps the sub-client's type. So it does when
+/// another top-level sub-client exports a class of the same name: private-gpt's
+/// `messages` and `async_messages` both export `AsyncMessagesClient`, imported
+/// as `messages_client_AsyncMessagesClient` and
+/// `async_messages_client_AsyncMessagesClient`. `None` otherwise.
+fn root_sub_client_alias(
+    module: &str,
+    class: &str,
+    client_name: &str,
+    modules: &[&String],
+) -> Option<String> {
+    let exports = |m: &str| {
+        let pascal = naming::to_pascal_case(module_stem(m));
+        [format!("Async{pascal}Client"), format!("{pascal}Client")]
+    };
+    let shared = modules
+        .iter()
+        .any(|other| other.as_str() != module && exports(other).iter().any(|name| name == class));
+    (shared || class == client_name || class.strip_prefix("Async") == Some(client_name))
         .then(|| format!("{module}_client_{class}"))
 }
 
 /// The import clause naming `class` in a root `client.py`: `{class}`, or
 /// `{class} as {alias}` when [`root_sub_client_alias`] aliases it.
-fn root_sub_client_import(module: &str, class: &str, client_name: &str) -> String {
-    match root_sub_client_alias(module, class, client_name) {
+fn root_sub_client_import(
+    module: &str,
+    class: &str,
+    client_name: &str,
+    modules: &[&String],
+) -> String {
+    match root_sub_client_alias(module, class, client_name, modules) {
         Some(alias) => format!("{class} as {alias}"),
         None => class.to_string(),
     }
@@ -16886,27 +16907,48 @@ mod tests {
         // `AsyncEcosystemClient`, so both of the `ecosystem` sub-client's classes
         // are aliased and an unrelated sub-client is not.
         assert_eq!(
-            root_sub_client_import("ecosystem", "EcosystemClient", "EcosystemClient"),
+            root_sub_client_import("ecosystem", "EcosystemClient", "EcosystemClient", &[]),
             "EcosystemClient as ecosystem_client_EcosystemClient"
         );
         assert_eq!(
-            root_sub_client_alias("ecosystem", "AsyncEcosystemClient", "EcosystemClient"),
+            root_sub_client_alias("ecosystem", "AsyncEcosystemClient", "EcosystemClient", &[]),
             Some("ecosystem_client_AsyncEcosystemClient".to_string())
         );
         assert_eq!(
-            root_sub_client_import("category", "CategoryClient", "EcosystemClient"),
+            root_sub_client_import("category", "CategoryClient", "EcosystemClient", &[]),
             "CategoryClient"
         );
         // A root named like a sub-client's async class collides with that class
         // alone: the root's own async class is `AsyncAsyncFooClient`.
         assert_eq!(
-            root_sub_client_alias("foo", "AsyncFooClient", "AsyncFooClient"),
+            root_sub_client_alias("foo", "AsyncFooClient", "AsyncFooClient", &[]),
             Some("foo_client_AsyncFooClient".to_string())
         );
         assert_eq!(
-            root_sub_client_alias("foo", "FooClient", "AsyncFooClient"),
+            root_sub_client_alias("foo", "FooClient", "AsyncFooClient", &[]),
             None
         );
+        // `messages` and `async_messages` both export `AsyncMessagesClient`:
+        // that class is aliased in each, their other classes are not.
+        let (messages, async_messages) = ("messages".to_string(), "async_messages".to_string());
+        let modules = [&messages, &async_messages];
+        assert_eq!(
+            root_sub_client_import("messages", "AsyncMessagesClient", "FernApi", &modules),
+            "AsyncMessagesClient as messages_client_AsyncMessagesClient"
+        );
+        assert_eq!(
+            root_sub_client_alias("async_messages", "AsyncMessagesClient", "FernApi", &modules),
+            Some("async_messages_client_AsyncMessagesClient".to_string())
+        );
+        for (module, class) in [
+            ("messages", "MessagesClient"),
+            ("async_messages", "AsyncAsyncMessagesClient"),
+        ] {
+            assert_eq!(
+                root_sub_client_alias(module, class, "FernApi", &modules),
+                None
+            );
+        }
     }
 
     #[test]

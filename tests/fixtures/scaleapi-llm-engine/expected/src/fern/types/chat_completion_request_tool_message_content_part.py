@@ -1,0 +1,5 @@
+
+
+from .chat_completion_request_message_content_part_text import ChatCompletionRequestMessageContentPartText
+
+ChatCompletionRequestToolMessageContentPart = ChatCompletionRequestMessageContentPartText

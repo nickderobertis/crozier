@@ -443,6 +443,7 @@ crozier-e2e::e2e fractional_integer_event_stream_refusal_recovers_with_integral_
 crozier-e2e::e2e frankfurter_matches_fern_output
 crozier-e2e::e2e free5gc_namf_communication_matches_fern_output
 crozier-e2e::e2e free5gc_pdu_session_matches_fern_output
+crozier-e2e::e2e ft_aslan_downite_matches_fern_output
 crozier-e2e::e2e full_schema::sdk_env_full_schema_validator_reads_form_style_object_query_parameters
 crozier-e2e::e2e full_schema::sdk_env_full_schema_validator_rejects_a_value_its_schema_does
 crozier-e2e::e2e g4brym_download_manager_matches_fern_output
@@ -560,13 +561,20 @@ crozier-e2e::e2e gap_ledger_golden_values::sdk_env_full_schema::a_one_of_of_open
 crozier-e2e::e2e gap_ledger_output::a_bracketed_operation_id_names_its_method_and_response_without_brackets
 crozier-e2e::e2e gap_ledger_output::a_core_group_keeps_the_runtime_exports_beside_its_types
 crozier-e2e::e2e gap_ledger_output::a_group_spelled_two_ways_is_headed_by_its_declared_tag
+crozier-e2e::e2e gap_ledger_output::a_multipart_datetime_part_is_json_encoded
 crozier-e2e::e2e gap_ledger_output::a_query_array_of_inline_objects_names_its_item_model
+crozier-e2e::e2e gap_ledger_output::a_sequence_composition_member_is_any
 crozier-e2e::e2e gap_ledger_output::a_text_plain_error_union_declares_its_body_alias
+crozier-e2e::e2e gap_ledger_output::an_all_zero_uuid_enum_member_is_spelled_zero
+crozier-e2e::e2e gap_ledger_output::an_octet_stream_content_media_type_body_is_bytes
 crozier-e2e::e2e gap_ledger_output::an_optional_nullable_ref_body_sends_no_explicit_content_type
 crozier-e2e::e2e gap_ledger_output::an_overlong_argumentless_stream_call_is_parenthesized_in_its_docstring
 crozier-e2e::e2e gap_ledger_output::collapsed_and_nullable_aliases_are_named_and_typed_as_the_pair_does
+crozier-e2e::e2e gap_ledger_output::colliding_sub_client_classes_are_aliased_in_the_root_client
+crozier-e2e::e2e gap_ledger_output::deduped_scalar_item_alternatives_are_the_scalar
 crozier-e2e::e2e gap_ledger_output::schemaless_and_format_only_shapes_type_as_the_pair_does
 crozier-e2e::e2e gap_ledger_output::self_module_null_body_member_and_nullable_cells_match_the_pair
+crozier-e2e::e2e gap_ledger_output::single_letters_split_by_case_stay_apart_in_enum_members
 crozier-e2e::e2e gap_ledger_repairs::a_flow_value_against_its_plain_key_generates_in_both_modes
 crozier-e2e::e2e gap_ledger_repairs::a_list_of_merged_mappings_gives_the_earlier_its_shared_key_and_a_scalar_source_fails
 crozier-e2e::e2e gap_ledger_repairs::a_mapping_that_replaces_its_cyclic_members_generates_wrapped_variants
@@ -593,6 +601,7 @@ crozier-e2e::e2e gap_ledger_unions::response_and_body_compositions_lower_as_the_
 crozier-e2e::e2e generate_all_runs_every_configured_generator_through_the_binary
 crozier-e2e::e2e generator_lint_refusals_name_each_shape_and_spare_measured_near_misses
 crozier-e2e::e2e generators_run_in_declaration_order_not_sorted_order
+crozier-e2e::e2e geoserver_oseo_stac_matches_fern_output
 crozier-e2e::e2e get_a_room_matches_fern_output
 crozier-e2e::e2e get_request_bodies_are_ignored_through_the_cli
 crozier-e2e::e2e github_corpus_retains_its_refusal_with_parser_budgets
@@ -723,6 +732,7 @@ crozier-e2e::e2e material_register_scalar_controls_reject_an_unexplained_mismatc
 crozier-e2e::e2e maximo_wxo_integration_matches_fern_output
 crozier-e2e::e2e mcp_handle_matches_fern_output
 crozier-e2e::e2e med_anvisa_price_matches_fern_output
+crozier-e2e::e2e meow_sci_gatos_sim_matches_fern_output
 crozier-e2e::e2e mermade_openapi_converter_matches_fern_output
 crozier-e2e::e2e mi_music_matches_fern_output
 crozier-e2e::e2e microcks_local_matches_fern_output
@@ -836,6 +846,7 @@ crozier-e2e::e2e openapi_generator_model_deprecated_matches_fern_output
 crozier-e2e::e2e openapi_generator_oneof_two_primitives_matches_fern_output
 crozier-e2e::e2e openapitools_csharp_allof_matches_fern_output
 crozier-e2e::e2e openbanking_brasil_directory_matches_fern_output
+crozier-e2e::e2e openbanking_brasil_financings_rc8_8_matches_fern_output
 crozier-e2e::e2e openbanking_org_uk_account_info_openapi_matches_fern_output
 crozier-e2e::e2e openbankingproject_ch_kundenbeziehung_matches_fern_output
 crozier-e2e::e2e opencodeui_matches_fern_output
@@ -919,6 +930,7 @@ crozier-e2e::e2e psychic_spec_helpers_testapp_matches_fern_output
 crozier-e2e::e2e pydantic_extra_fields_matches_fern_output
 crozier-e2e::e2e pydantic_model_api_fields_are_aliased
 crozier-e2e::e2e pyproject_requirements_translate_poetry_constraints
+crozier-e2e::e2e pythinker_cli_web_matches_fern_output
 crozier-e2e::e2e qontract_api_matches_fern_output
 crozier-e2e::e2e qredence_fleet_rlm_matches_fern_output
 crozier-e2e::e2e ramu_shogi_matches_fern_output
@@ -1131,6 +1143,7 @@ crozier-e2e::e2e rs_server_matches_fern_output
 crozier-e2e::e2e rta_in_japan_twitter_matches_fern_output
 crozier-e2e::e2e sac_backend_matches_fern_output
 crozier-e2e::e2e scalar_singleton_body_enum_needs_no_member_but_nested_enums_do
+crozier-e2e::e2e scaleapi_llm_engine_matches_fern_output
 crozier-e2e::e2e scenario_proof_index_reads_the_diff_crozier_compare_writes
 crozier-e2e::e2e schema_command_prints_the_config_json_schema
 crozier-e2e::e2e schema_constraints_matches_fern_output
@@ -1201,8 +1214,10 @@ crozier-e2e::e2e slashless_json_response_matches_certified_output_in_both_enum_m
 crozier-e2e::e2e slurmdb_rest_matches_fern_output
 crozier-e2e::e2e sourcefuse_bpmn_service_matches_fern_output
 crozier-e2e::e2e spaced_operation_id_generates_valid_python
+crozier-e2e::e2e spdustin_nws_api_matches_fern_output
 crozier-e2e::e2e speech_ai_forge_matches_fern_output
 crozier-e2e::e2e spendesk_matches_fern_output
+crozier-e2e::e2e spezillm_openai_matches_fern_output
 crozier-e2e::e2e squareup_com_matches_fern_output
 crozier-e2e::e2e sse_streaming_matches_fern_output
 crozier-e2e::e2e standrig_matches_fern_output
@@ -1243,6 +1258,7 @@ crozier-e2e::e2e trpc_openapi_app_router_matches_fern_output
 crozier-e2e::e2e truefoundry_trueforge_5adde28_matches_fern_output
 crozier-e2e::e2e truefoundry_trueforge_flat_matches_fern
 crozier-e2e::e2e truefoundry_trueforge_matches_fern_output
+crozier-e2e::e2e tryagi_assemblyai_matches_fern_output
 crozier-e2e::e2e tuxedo_dapp_matches_fern_output
 crozier-e2e::e2e twilio_messaging_v1_matches_fern_output
 crozier-e2e::e2e twilio_voice_v1_matches_fern_output

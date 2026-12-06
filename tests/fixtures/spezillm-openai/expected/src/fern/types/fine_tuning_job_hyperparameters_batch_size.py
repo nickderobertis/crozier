@@ -1,0 +1,7 @@
+
+
+import typing
+
+from .fine_tuning_job_hyperparameters_batch_size_zero import FineTuningJobHyperparametersBatchSizeZero
+
+FineTuningJobHyperparametersBatchSize = typing.Union[FineTuningJobHyperparametersBatchSizeZero, int]

@@ -1,0 +1,6 @@
+
+
+AtsuIdentifier = str
+"""
+ATSU Identifier
+"""

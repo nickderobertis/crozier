@@ -113,6 +113,22 @@ def test_placeholder_snippet_endpoint_is_driven_for_real(recordings):
     )
 
 
+def test_root_client_endpoint_is_driven_for_real(recordings):
+    """Drive Qakka's `client.status()`, a method of the root client itself (its
+    operation sits in no sub-client group), over the wire like any other.
+
+    A driver that only recognized `client.<sub>.<method>` snippets silently
+    skipped every root-client call — a spec with only untagged operations was
+    then driven for zero endpoints — so the observation must exist, have
+    round-tripped, and come back as the declared mapping.
+    """
+    recording = recordings["apache.org-qakka"]
+    assert "status" in recording, "the root-client `client.status()` snippet was not driven"
+    observation = recording["status"]
+    assert observation.get("ok"), f"status did not round-trip: {observation.get('error')}"
+    assert observation["kind"] == "mapping", f"status returned {observation['kind']}, not its declared mapping"
+
+
 def test_every_documented_endpoint_actually_round_trips(recordings):
     """No endpoint of a strict-coverage fixture is merely catalogued: each one
     either round-tripped or is a classified mock-side skip. Guards the placeholder

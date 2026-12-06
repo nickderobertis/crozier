@@ -1,0 +1,7 @@
+
+
+import typing
+
+from .fine_tune_dpo_method_hyperparameters_batch_size_zero import FineTuneDpoMethodHyperparametersBatchSizeZero
+
+FineTuneDpoMethodHyperparametersBatchSize = typing.Union[FineTuneDpoMethodHyperparametersBatchSizeZero, int]

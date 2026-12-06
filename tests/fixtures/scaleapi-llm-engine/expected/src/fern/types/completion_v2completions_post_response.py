@@ -1,0 +1,8 @@
+
+
+import typing
+
+from .completion_v2stream_error_chunk import CompletionV2StreamErrorChunk
+from .create_completion_response import CreateCompletionResponse
+
+CompletionV2CompletionsPostResponse = typing.Union[CreateCompletionResponse, CompletionV2StreamErrorChunk]

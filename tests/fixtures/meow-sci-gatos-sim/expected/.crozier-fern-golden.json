@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "meow-sci-gatos-sim",
+  "corpus_spec_ref": "957478fe531563e61c08cd96a3520bc37af4a140",
+  "corpus_spec_url": "https://raw.githubusercontent.com/meow-sci/gatOS/957478fe531563e61c08cd96a3520bc37af4a140/sim_openapi.yml"
+}

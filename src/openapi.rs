@@ -1684,6 +1684,17 @@ pub enum Composition {
     AnyOf,
 }
 
+/// The non-object value a [`Schema`] stood in for, where the document wrote one
+/// in a schema's place.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum StandIn {
+    /// A boolean (`true` or `false`), or an object one of whose immediate
+    /// properties was one.
+    Boolean,
+    /// A sequence.
+    Sequence,
+}
+
 /// A JSON-Schema-ish node. A node is either a `$ref` (when [`Schema::reference`]
 /// is set) or an inline schema described by the remaining fields.
 #[derive(Debug, Default, Clone, PartialEq, Deserialize)]
@@ -1937,12 +1948,14 @@ pub struct Schema {
     /// bogus `$ref` (issue #86).
     #[serde(skip)]
     pub malformed: bool,
-    /// Set when a boolean stood where this schema object was expected. Not a
-    /// wire field; also retained on an object degraded because an immediate property
-    /// was boolean, so example validation abstains without affecting its ancestors.
-    /// See [`normalize_boolean_property_objects`].
+    /// What non-object value stood where this schema object was expected, if
+    /// any. Not a wire field. A boolean is also retained on an object degraded
+    /// because an immediate property was boolean, so example validation abstains
+    /// without affecting its ancestors (see [`normalize_boolean_property_objects`]);
+    /// a `oneOf`/`anyOf` member written as either is unconstrained (see
+    /// [`composition_member`]).
     #[serde(skip)]
-    pub(crate) boolean_stand_in: bool,
+    pub(crate) stand_in: Option<StandIn>,
     /// For a component renamed because its class collided with another's, the
     /// class name Fern gives both, which the certified pair keeps for the last
     /// declaration alone. Not a wire field: the `colliding-component-own-class`
@@ -2400,9 +2413,11 @@ impl<'a> IntoIterator for &'a SchemaProperties {
 
 /// A `oneOf`/`anyOf` member as read: a boolean schema (`true` or `false`) is an
 /// unconstrained member, which the certified pair types `typing.Any` (not the
-/// `Optional[Any]` a malformed stand-in renders as).
+/// `Optional[Any]` a malformed stand-in renders as). So is a sequence written as
+/// a member: Grace Server's `GraceResult` is `oneOf: [[$ref ...], [$ref ...]]`,
+/// and the pair's `GraceResultOne` is `typing.Any`.
 fn composition_member(member: MaybeSchema) -> Schema {
-    if member.0.boolean_stand_in {
+    if member.0.stand_in.is_some() {
         Schema::default()
     } else {
         member.0
@@ -3061,7 +3076,10 @@ impl<'de> serde::de::Visitor<'de> for MaybeSchemaVisitor {
         A: serde::de::SeqAccess<'de>,
     {
         while seq.next_element::<serde::de::IgnoredAny>()?.is_some() {}
-        Ok(MaybeSchema(malformed_schema()))
+        Ok(MaybeSchema(Schema {
+            stand_in: Some(StandIn::Sequence),
+            ..malformed_schema()
+        }))
     }
 
     /// A bare string where a schema was expected names the `type`. `short-io`'s
@@ -3078,7 +3096,7 @@ impl<'de> serde::de::Visitor<'de> for MaybeSchemaVisitor {
     // Any other scalar standing in for a schema degrades to the unknown node.
     fn visit_bool<E>(self, _v: bool) -> std::result::Result<Self::Value, E> {
         Ok(MaybeSchema(Schema {
-            boolean_stand_in: true,
+            stand_in: Some(StandIn::Boolean),
             ..malformed_schema()
         }))
     }
@@ -3995,11 +4013,11 @@ fn normalize_boolean_property_objects(doc: &mut OpenApi) {
             if node
                 .properties
                 .values()
-                .any(|property| property.boolean_stand_in)
+                .any(|property| property.stand_in == Some(StandIn::Boolean))
             {
                 *node = Schema {
                     description: node.description.take(),
-                    boolean_stand_in: true,
+                    stand_in: Some(StandIn::Boolean),
                     ..Schema::default()
                 };
             }
@@ -8316,7 +8334,7 @@ components:
             members[1],
             Schema {
                 description: Some("Open.".to_string()),
-                boolean_stand_in: true,
+                stand_in: Some(StandIn::Boolean),
                 ..Schema::default()
             }
         );
@@ -8346,10 +8364,13 @@ components:
         );
         normalize_boolean_property_objects(&mut doc);
         let envelope = &doc.components.schemas["Envelope"];
-        assert!(!envelope.boolean_stand_in);
+        assert_eq!(envelope.stand_in, None);
         assert_eq!(envelope.required.iter().collect::<Vec<_>>(), ["window"]);
         assert_eq!(envelope.ty, Some(TypeField::Single("object".to_string())));
-        assert!(envelope.properties["window"].boolean_stand_in);
+        assert_eq!(
+            envelope.properties["window"].stand_in,
+            Some(StandIn::Boolean)
+        );
         assert!(envelope.properties["window"].properties.is_empty());
     }
 
@@ -8848,6 +8869,24 @@ mod document_acceptance_tests {
             schemas["Unit"].one_of.as_deref().unwrap()[1],
             Schema::default()
         );
+    }
+
+    /// A sequence written as a `oneOf`/`anyOf` member is an unconstrained one,
+    /// as a boolean member is (Grace Server's `GraceResult`), and not the
+    /// malformed stand-in a sequence elsewhere reads as.
+    #[test]
+    fn sequence_composition_members_read_as_unconstrained() {
+        let doc = parse(
+            "openapi: 3.1.0\ninfo: {title: t, version: '1'}\npaths: {}\ncomponents:\n  schemas:\n    Item: {type: string}\n    Result: {oneOf: [[{$ref: '#/components/schemas/Item'}], {type: integer}]}\n    Either: {anyOf: [{type: string}, [{type: integer}]]}\n",
+        );
+        let schemas = &doc.components.schemas;
+        let result = schemas["Result"].one_of.as_deref().unwrap();
+        assert_eq!(result[0], Schema::default());
+        assert!(!result[0].malformed);
+        assert_eq!(result[1].ty, Some(TypeField::Single("integer".into())));
+        let either = schemas["Either"].any_of.as_deref().unwrap();
+        assert_eq!(either[0].ty, Some(TypeField::Single("string".into())));
+        assert_eq!(either[1], Schema::default());
     }
 
     /// A non-string `type` list entry is kept as its JSON spelling, a type

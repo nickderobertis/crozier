@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "geoserver-oseo-stac",
+  "corpus_spec_ref": "e5096dda80eea70d21167f01b08e543019852a7e",
+  "corpus_spec_url": "https://raw.githubusercontent.com/geoserver/geoserver/e5096dda80eea70d21167f01b08e543019852a7e/src/community/oseo/oseo-stac/src/main/resources/org/geoserver/ogcapi/v1/stac/openapi.yaml"
+}

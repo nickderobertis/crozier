@@ -1,0 +1,28 @@
+
+
+import typing
+
+FinancingsContractInterestRateReferentialRateIndexerSubType = typing.Union[
+    typing.Literal[
+        "SEM_SUB_TIPO_INDEXADOR",
+        "PRE_FIXADO",
+        "TR_TBF",
+        "TJLP",
+        "LIBOR",
+        "TLP",
+        "OUTRAS_TAXAS_POS_FIXADAS",
+        "CDI",
+        "SELIC",
+        "OUTRAS_TAXAS_FLUTUANTES",
+        "IGPM",
+        "IPCA",
+        "IPCC",
+        "OUTROS_INDICES_PRECO",
+        "TCR_PRE",
+        "TCR_POS",
+        "TRFC_PRE",
+        "TRFC_POS",
+        "OUTROS_INDEXADORES",
+    ],
+    typing.Any,
+]

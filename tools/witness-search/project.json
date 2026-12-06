@@ -143,6 +143,8 @@
         "{workspaceRoot}/tools/surface-census/witness-search-region-keys.py",
         "{workspaceRoot}/tools/surface-census/tests/region_flip.py",
         "{workspaceRoot}/tools/corpus/corpus_remote_ref_pins.py",
+        "{workspaceRoot}/tools/surface-census/byte-match-ledger.py",
+        "{workspaceRoot}/docs/byte-match-ledger-measurements/comparisons.tsv",
         "{workspaceRoot}/scripts/census-python.sh",
         "{workspaceRoot}/justfile",
         "pythonTooling"
