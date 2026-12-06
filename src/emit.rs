@@ -3380,6 +3380,7 @@ fn readme_example_parts(ir: &Ir, ep: &Endpoint, pkg: &str) -> Option<(String, St
         documentation: false,
         reference: false,
         field_examples_ignored: false,
+        declared_request_example: false,
         untyped_arguments: BTreeSet::new(),
         separating: None,
         sdk_first_party: true,
@@ -3609,6 +3610,7 @@ fn readme_file(ir: &Ir) -> Option<GeneratedFile> {
             documentation: false,
             reference: false,
             field_examples_ignored: false,
+            declared_request_example: false,
             untyped_arguments: BTreeSet::new(),
             separating: None,
             sdk_first_party: true,
@@ -3647,6 +3649,7 @@ fn readme_file(ir: &Ir) -> Option<GeneratedFile> {
             documentation: false,
             reference: false,
             field_examples_ignored: false,
+            declared_request_example: false,
             untyped_arguments: BTreeSet::new(),
             separating: None,
             sdk_first_party: true,
@@ -3928,6 +3931,7 @@ fn reference_entry(
         documentation: false,
         reference: false,
         field_examples_ignored: false,
+        declared_request_example: false,
         untyped_arguments: BTreeSet::new(),
         separating: None,
         sdk_first_party: true,
@@ -9214,6 +9218,7 @@ fn client_stream_docstring(
         documentation: false,
         reference: false,
         field_examples_ignored: false,
+        declared_request_example: false,
         untyped_arguments: BTreeSet::new(),
         separating: None,
         sdk_first_party: cx.sdk_first_party,
@@ -9333,6 +9338,7 @@ fn client_binary_stream_docstring(
         documentation: false,
         reference: false,
         field_examples_ignored: false,
+        declared_request_example: false,
         untyped_arguments: BTreeSet::new(),
         separating: None,
         sdk_first_party: cx.sdk_first_party,
@@ -9424,6 +9430,7 @@ fn client_docstring(cx: &ClientCtx, ep: &Endpoint, mp: &MethodParams, is_async: 
         documentation: false,
         reference: false,
         field_examples_ignored: false,
+        declared_request_example: false,
         untyped_arguments: BTreeSet::new(),
         separating: None,
         sdk_first_party: cx.sdk_first_party,
@@ -9834,6 +9841,9 @@ struct ExampleCtx<'a> {
     /// Whether a model field's own declared example is passed over, as Fern's IR
     /// fallback generator passes it over when its importer built no example.
     field_examples_ignored: bool,
+    /// Whether the worked example is a declared `x-fern-examples` request,
+    /// whose union members are built from the values it gives.
+    declared_request_example: bool,
     /// The keyword arguments whose value is the placeholder of an *unknown*
     /// (`typing.Any`) field, which the Markdown writers leave on one line.
     untyped_arguments: BTreeSet<String>,
@@ -9895,6 +9905,7 @@ pub(crate) fn declared_example_substitution(
         documentation: !matches!(mode, DeclaredExampleMode::Docstring),
         reference: matches!(mode, DeclaredExampleMode::Reference),
         field_examples_ignored: false,
+        declared_request_example: false,
         untyped_arguments: BTreeSet::new(),
         separating: None,
         sdk_first_party: true,
@@ -10408,7 +10419,11 @@ impl<'a> ExampleCtx<'a> {
         // tag names, not the union's first: a `stamp` seal is worked as
         // `…Seal_Stamp(stamp_id="stamp_id")` (measured in
         // docs/fern-measurements/handed-off/example-values/example-matching-union-variant/).
-        if member.source.is_some() {
+        // A declared `x-fern-examples` request is built from its values even
+        // so: private-gpt's ingest example works `IngestBodyInput_Text(value=
+        // "Our company was founded in 2020...")`, where the same member from
+        // its media example is `value="value"`.
+        if member.source.is_some() && !self.declared_request_example {
             // A member requiring an unknown (`{}`) field is one Fern's example
             // builder never picks by its tag: the example is worked as the
             // union's first member, whether or not it gives that field
@@ -13070,6 +13085,7 @@ fn build_example_inner(
     }
     ctx.reference = reference;
     ctx.field_examples_ignored = ep.importer_example_missing;
+    ctx.declared_request_example = ep.declared_request_example;
     // A `*/*` binary download documents its required arguments only: an optional
     // parameter is shown by its declared example, and Fern reads none for it.
     // apideck-file-storage's `filesDownload` takes a required `id` beside an
@@ -17581,6 +17597,7 @@ mod tests {
             text_response: false,
             binary_response: false,
             importer_example_missing: false,
+            declared_request_example: false,
             binary_schema_response: false,
             wildcard_binary_response: false,
             emittable: true,
@@ -18508,6 +18525,7 @@ mod tests {
             documentation: false,
             reference: false,
             field_examples_ignored: false,
+            declared_request_example: false,
             untyped_arguments: std::collections::BTreeSet::new(),
             separating: None,
             sdk_first_party: true,

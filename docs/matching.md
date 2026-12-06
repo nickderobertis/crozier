@@ -1377,8 +1377,10 @@ These fixtures are the *packaged* SDK form, reproduced with
 
 crozier honours a small set of `x-*` vendor extensions that steer generation:
 audience labels, per-node ignore, enum member names, property names, the
-sub-client group and method names, the cursor-pagination contract, and the
-streaming contract (with its `stream-condition` split). Every one follows a single
+sub-client group and method names, the cursor-pagination contract, the
+streaming contract (with its `stream-condition` split), and the request of an
+operation's first declared worked example (`examples`, which replaces the media
+type's examples and builds union members from the values it gives). Every one follows a single
 **dual-header policy** ([`openapi`] module docs), so a project migrating off Fern
 can point crozier at its existing, Fern-annotated specs with zero edits, confirm
 the SDKs match, then migrate the annotations to `x-crozier-*` as unhurried cleanup:
@@ -1393,7 +1395,8 @@ the SDKs match, then migrate the annotations to `x-crozier-*` as unhurried clean
 
 The precedence lives in the field accessors (`Operation::audiences`,
 `Operation::ignored`, `Operation::sdk_group_name`, `Operation::sdk_method_name`,
-`Operation::pagination`, `Operation::streaming`, `Schema::ignored`,
+`Operation::pagination`, `Operation::streaming`,
+`Operation::declared_request_example`, `Schema::ignored`,
 `Schema::enum_member_names`, `Schema::declared_type_name`,
 `Schema::property_name`, `Schema::xml_text`, `Schema::xml_list_separator`); any
 future extension inherits the policy by default.

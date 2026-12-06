@@ -2027,6 +2027,11 @@ pub struct Endpoint {
     /// its IR's fallback generator writes it instead (two-item lists, sized
     /// string samples); see `fern_imports_no_endpoint_example`.
     pub importer_example_missing: bool,
+    /// Whether the body's worked example is the request of a declared
+    /// `x-crozier-examples`/`x-fern-examples` entry, whose union members Fern
+    /// builds from the values it gives (see
+    /// [`crate::openapi::Operation::declared_request_example`]).
+    pub declared_request_example: bool,
     /// Whether the success schema itself declares `format: binary` (as opposed
     /// to merely using an `image/*` media type with a plain string schema).
     pub binary_schema_response: bool,
@@ -4389,6 +4394,14 @@ fn build_endpoint(
     tag_types: &mut Vec<TagTypeDecl>,
     global_headers: &std::collections::HashSet<&str>,
 ) -> Endpoint {
+    let declared;
+    let op = match with_declared_request_example(op) {
+        Some(rewritten) => {
+            declared = rewritten;
+            &declared
+        }
+        None => op,
+    };
     let module = endpoint_module(op, path);
     let method = endpoint_method_name(op, http_method, path);
     // Inline (non-`$ref`) request/response objects hoist into this tag's own
@@ -6129,6 +6142,7 @@ fn build_endpoint(
         text_response: has_text_response(op),
         binary_response: is_binary_response(doc, op),
         importer_example_missing: fern_imports_no_endpoint_example(doc, op),
+        declared_request_example: op.declared_request_example().is_some(),
         binary_schema_response: has_binary_schema_response(doc, op),
         wildcard_binary_response: has_wildcard_binary_response(op),
         emittable,
@@ -10023,6 +10037,26 @@ pub(crate) fn fern_json_media(
         .iter()
         .find(|(media_type, _)| is_fern_json_media_key(media_type))
         .map(|(media_type, media)| (media_type.as_str(), media))
+}
+
+/// `op` with its JSON body's examples replaced by the request of its first
+/// declared worked example (`x-crozier-examples`, else `x-fern-examples`; see
+/// [`Operation::declared_request_example`]), or `None` when it declares none.
+fn with_declared_request_example(op: &Operation) -> Option<Operation> {
+    let request = op.declared_request_example()?.clone();
+    let mut op = op.clone();
+    let body = op.request_body.as_mut()?;
+    let media_type = selected_json_request_media(body)?.0.to_string();
+    let media = body.content.get_mut(&media_type)?;
+    media.example = None;
+    media.examples = IndexMap::from([(
+        "x-crozier-examples".to_string(),
+        crate::openapi::ParameterExample {
+            reference: None,
+            value: Some(request),
+        },
+    )]);
+    Some(op)
 }
 
 fn selected_json_request_media(

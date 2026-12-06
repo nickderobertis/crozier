@@ -186,3 +186,94 @@ fn a_schemaless_multipart_beside_a_urlencoded_form_sends_the_form_fields() {
     );
     assert!(read(&out, "src/fern/client.py").contains("def skills(self)"));
 }
+
+/// A body whose discriminated `input` names `$ref` members, with two named
+/// media examples and a declared worked example (`EXAMPLES_KEY`) giving the
+/// second's values.
+const DECLARED_EXAMPLES: &str = r#"openapi: 3.0.1
+info: {title: T, version: "1"}
+paths:
+  /ingest:
+    post:
+      tags: [artifacts]
+      operationId: ingest
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/IngestBody'}
+            examples:
+              file: {value: {artifact: report, input: {type: file, value: JVBERi0x}}}
+              text: {value: {artifact: profile, input: {type: text, value: Founded in 2020}}}
+      EXAMPLES_KEY:
+        - name: text
+          request: {artifact: profile, input: {type: text, value: Founded in 2020}}
+      responses:
+        "200": {description: ok}
+components:
+  schemas:
+    IngestBody:
+      type: object
+      required: [artifact, input]
+      properties:
+        artifact: {type: string}
+        input:
+          oneOf:
+            - $ref: '#/components/schemas/FileArtifact'
+            - $ref: '#/components/schemas/TextArtifact'
+          discriminator:
+            propertyName: type
+            mapping:
+              file: '#/components/schemas/FileArtifact'
+              text: '#/components/schemas/TextArtifact'
+    FileArtifact:
+      type: object
+      required: [value]
+      properties:
+        type: {type: string, enum: [file]}
+        value: {type: string}
+    TextArtifact:
+      type: object
+      required: [value]
+      properties:
+        type: {type: string, enum: [text]}
+        value: {type: string}
+"#;
+
+/// Rows `ingest-named-example-choice` and
+/// `component-example-merged-into-media-example` (private-gpt): a declared
+/// worked example's request replaces the media examples, in either spelling,
+/// and its union member is built from the values it gives.
+#[test]
+fn a_declared_worked_example_is_the_body_example_with_its_member_values() {
+    for key in ["x-fern-examples", "x-crozier-examples"] {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let spec = DECLARED_EXAMPLES.replace("EXAMPLES_KEY", key);
+        let out = generate(dir.path(), "ingest.yml", &spec);
+        let client = read(&out, "src/fern/artifacts/client.py");
+        let method = method_body(&client, "ingest");
+        assert!(
+            method.contains(
+                "            artifact=\"profile\",\n            input=IngestBodyInput_Text(\n                value=\"Founded in 2020\",\n            ),\n"
+            ),
+            "{key}: {method}"
+        );
+        let reference = read(&out, "reference.md");
+        assert!(
+            reference.contains("    input=IngestBodyInput_Text(\n        value=\"Founded in 2020\",\n"),
+            "{key}: {reference}"
+        );
+    }
+    // Without one, the first media example is worked, its `$ref` member
+    // synthesized.
+    let dir = tempfile::tempdir().expect("tempdir");
+    let spec = DECLARED_EXAMPLES.replace("EXAMPLES_KEY", "x-other");
+    let out = generate(dir.path(), "ingest.yml", &spec);
+    let client = read(&out, "src/fern/artifacts/client.py");
+    assert!(
+        client.contains(
+            "            artifact=\"report\",\n            input=IngestBodyInput_File(\n                value=\"value\",\n"
+        ),
+        "{client}"
+    );
+}
