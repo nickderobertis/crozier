@@ -196,19 +196,80 @@ on: 628 golden×mode runs over 436 goldens. 581 runs ran, with 23,927 calls over
 `ft-aslan-downite` drives 23 endpoints per mode and `scaleapi-llm-engine` 66.
 330 calls were rejected on a `request` location.
 
-The 47 runs that errored are the same 47 as before, and none has a call to
-check, for these reasons:
+In that pass, 47 runs errored before any call was sent. Manager ruling c61.0
+had each one attributed by cause. The ones caused by the harness or its
+environment were fixed and re-run on the same binary, and each one still
+standing has its reason here. Figures below are after the re-runs.
 
-- 13 are webhook-only documents (Prism: `No operations found in the current
-  file`).
-- 30 hold a `$ref` that Prism cannot resolve: a sibling file, a remote
-  document, or a pointer to a missing component. Of these, 4 are Prism
-  crashing on a fetch it aborted.
-- 2 start Prism past the 400 s bound (`bungie.net`, `ere-ps-app`).
-- 2 are the documents crozier refuses in python-enums mode
-  (`folio-mod-authtoken`, `raybot`).
+**Harness defects, fixed and re-run (31 runs).**
 
-Their rows keep the spike's measurement (`not-measured`).
+- *Wrong root document* (3 runs). A multi-file corpus lists every file
+  under one name in `corpus-sources.tsv`. The harness took the first row,
+  not the file `corpus_spec_url` names.
+  - folio-mod-authtoken and raybot were generated from a fragment, so crozier
+    rejected it (`missing openapi version field`).
+  - huatuo-node-tree was served from `apis/v1/components.yaml`, so Prism found
+    no operations.
+  - huatuo-node-tree's root also refers to `../components.yaml`, so the harness
+    now copies the whole corpus directory, not just the root's folder.
+  - No other golden was affected: the three other multi-file corpora list
+    their root first.
+  - Re-run: folio-mod-authtoken 6 endpoints, raybot 33, huatuo-node-tree 8.
+- *Dangling internal pointers* (20 runs over 16 goldens). The committed source
+  holds `$ref`s to components it never defines. Each was checked against the
+  source: for example, alma-france refers to
+  `#/components/schemas/ApiResponse` 7 times, thrivecart to `ErrorResponse`
+  32 times, and otoroshi has 94 such references. crozier and Fern generate
+  without them, but Prism refuses the whole document (`MissingPointerError`).
+  The served copy now turns each into `{}` (any value), or drops it where it is
+  a path item, a parameter or an example. Every operation the document does
+  define is then validated. The 16 goldens are alma-france,
+  apivideo-android-uploader, billie, billie-entry, netgsm-sms, otoroshi,
+  outreach, crystalshards-monorepo, francineo-easa-dxcomponents,
+  samepage-network-openai-samepage, trueblocks-core, skool, skool-entry,
+  spendesk, tally and thrivecart.
+- *Sibling files the corpus does not hold* (4 runs over 3 goldens). The
+  references are to example files (ballerina's `./examples/*.json` under
+  `x-ms-examples`, tamoss's `vendor/bbc-tams/api/examples/*.json`) and to two
+  GeoJSON schemas (ndw-accessibility-map). They are handled the same way,
+  then validated.
+- *Remote references* (4 runs). Prism 5.14.2's own fetch crashes under this
+  Node (`… to be an instance of AbortSignal`), so the harness fetches each
+  pinned, immutable URL with curl and serves a local copy. A fetched
+  fragment's `#/` pointers that only the including document holds (ethereum's
+  `base-types.yaml` for helios-verifiable-api) are pointed back at it.
+  Re-run: fiware-context-generator 1 endpoint, helios-verifiable-api 12,
+  mockserver 111 per mode.
+
+Each re-run records what the served copy changed (`served_changes`: URLs
+fetched, references dropped or emptied). 28 runs carry it.
+
+**Environment, re-run with a longer bound (1 run).** ere-ps-app's Prism starts
+in more than 400 s. With 1,800 s it serves, and 27 endpoints validate.
+
+**Still not validated (15 runs, 12 goldens), and why:**
+
+- *No worked call exists* (14 runs over 11 goldens). Each golden's
+  `reference.md` documents 0 calls.
+  - Nine declare no operation: `paths` is empty, and the adyen notification
+    documents hold only `webhooks`. They are adyen-acs-notification,
+    adyen-managed-risk-notification, adyen-report-notification,
+    descope-authzcache, go-kratos-casbin-admin, googleapis-youtubeanalytics-v1,
+    hasura-metadata, openapi-generator-model-deprecated and
+    openapitools-openapi-generator-98d94419.
+  - cyberark-conjur-api and onevoice route every path (37 and 119) through a
+    sibling file that the corpus does not hold. Fern and crozier generate no
+    endpoint for any of them.
+  - Prism refuses all 14 (`No operations found in the current file`).
+- *Prism cannot start* (1 run, bungie.net, 134 documented calls). Prism never
+  listens on its 1.7 MB document, even with 1,800 s. Sampled at 100 s, its
+  node process holds 98% CPU and 249 MB while it still prints `Starting
+  Prism…`. That is Prism compute-bound on the document, not the harness or
+  crozier. These calls are not validated.
+
+After the re-runs: **628 golden×mode runs, 613 ran, 25,089 calls over 24,732
+endpoints, no run at 0 endpoints**, and 437 calls rejected on a `request`
+location.
 
 Each rejection the first run did not see was attributed:
 
@@ -253,6 +314,28 @@ Each rejection the first run did not see was attributed:
     `application/octet-stream`, and the driver synthesizes the bytes, so no
     generated value is under test.
 
+The re-runs' rejections were attributed the same way:
+
+- **Measured for the first time:**
+  - raybot's `command-inputs-required-missing` (1) and mockserver's u1
+    `string-body-not-exposed` (2 per mode), until now `not-measured`.
+  - Two new tamoss rows, `valid-difference-to-fix` (a18). Both are invalid
+    under `jsonschema.Draft202012Validator`, and tamoss is OpenAPI 3.1.0.
+    - `frame-rate-required-by-if-then`: the video essence parameters'
+      `if`/`then` requires `frame_rate`, an optional SDK field the worked call
+      omits.
+    - `timerange-placeholder-fails-pattern`: the segment's `timerange` gets the
+      placeholder `"timerange"`, which fails its pattern. The invalid-example
+      inventory does not list this list-item argument.
+- **Mock artefacts, no row:**
+  - otoroshi's 100 request rejections are all on operations whose only body
+    media type is `application/x-ndjson`. Prism reads such a body as a string:
+    sending the valid ndjson line `{"a":1}` to a one-operation document whose
+    `application/x-ndjson` schema is `{type: object}` returns `422`
+    `Request body must be object`.
+  - Its other 84 are response-side (Prism's own response validation), and are
+    not counted.
+
 #### New u1 rows checked against the pair (manager ruling a22)
 
 Manager ruling a22 admits a new row to u1 only if crozier's output for its
@@ -279,8 +362,8 @@ example lines (`reference.md` 43, `client.py` 155 and 322, `README.md` 50 and
 92). Neither SDK exposes the undeclared required property, so both rows stay
 u1.
 
-`golden-request-validation.tsv` now holds 140 rows. 73 read `0`, and 2 read
-`not-measured`. The rest are classified: 38 `known-fern-matching-bug`, 30
+`golden-request-validation.tsv` now holds 142 rows. 73 read `0` and none
+reads `not-measured`. The rest are classified: 38 `known-fern-matching-bug`, 32
 `valid-difference-to-fix`, 7 `fern-defect` and 2 `unsatisfiable-schema`.
 
 ## Known Fern bugs matched (user ruling u1)
