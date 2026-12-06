@@ -19,7 +19,7 @@ import sys
 import threading
 from collections.abc import Iterator
 from pathlib import Path
-from typing import ClassVar
+from typing import ClassVar, NamedTuple
 
 import pytest
 from conftest import Fixture, _crozier_bin, _drive, _generate_sdk, _require
@@ -60,14 +60,22 @@ paths:
 """
 
 
-class _Recorder(http.server.BaseHTTPRequestHandler):
-    """Answers every request `{"ok": true}` and keeps `(method, path, body)`."""
+class Received(NamedTuple):
+    """One request the server saw."""
 
-    received: ClassVar[list[tuple[str, str, bytes]]] = []
+    method: str
+    path: str
+    body: bytes
+
+
+class _Recorder(http.server.BaseHTTPRequestHandler):
+    """Answers every request `{"ok": true}` and keeps what it received."""
+
+    received: ClassVar[list[Received]] = []
 
     def _answer(self) -> None:
         length = int(self.headers.get("Content-Length") or 0)
-        self.received.append((self.command, self.path, self.rfile.read(length)))
+        self.received.append(Received(self.command, self.path, self.rfile.read(length)))
         body = json.dumps({"ok": True}).encode()
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
@@ -82,8 +90,8 @@ class _Recorder(http.server.BaseHTTPRequestHandler):
 
 
 @pytest.fixture
-def server() -> Iterator[tuple[str, list[tuple[str, str, bytes]]]]:
-    received: list[tuple[str, str, bytes]] = []
+def server() -> Iterator[tuple[str, list[Received]]]:
+    received: list[Received] = []
     handler = type("Handler", (_Recorder,), {"received": received})
     httpd = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
     thread = threading.Thread(target=httpd.serve_forever, daemon=True)
@@ -111,4 +119,4 @@ def test_a_root_client_placeholder_is_driven_with_synthesized_arguments(tmp_path
     upload = recording["upload"]
     assert upload.get("ok"), f"upload did not round-trip: {upload.get('error')}"
     assert upload.get("synthesized"), f"upload did not go through the synthesized-argument path: {upload}"
-    assert ("POST", "/upload", b"live-e2e binary payload") in received, received
+    assert Received("POST", "/upload", b"live-e2e binary payload") in received, received
