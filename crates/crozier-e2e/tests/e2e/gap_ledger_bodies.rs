@@ -277,3 +277,109 @@ fn a_declared_worked_example_is_the_body_example_with_its_member_values() {
         "{client}"
     );
 }
+
+/// Bodies and a model built from scalar string components' own examples: an
+/// inline array of `$ref` strings with and without the array's own example, a
+/// map of a string component, and a required nullable array of an array
+/// component of an exampled string.
+const COMPONENT_EXAMPLES: &str = r#"openapi: 3.0.1
+info: {title: T, version: "1"}
+paths:
+  /proof:
+    post:
+      tags: [utxo]
+      operationId: proof
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: array
+              items: {$ref: '#/components/schemas/BoxId'}
+      responses:
+        "200": {description: ok}
+  /by-ids:
+    post:
+      tags: [utxo]
+      operationId: by_ids
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: array
+              items: {$ref: '#/components/schemas/BoxId'}
+              example: [d16c, e569]
+      responses:
+        "200": {description: ok}
+  /by-registers:
+    post:
+      tags: [utxo]
+      operationId: by_registers
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Registers'}
+      responses:
+        "200": {description: ok}
+  /blocks:
+    post:
+      tags: [blocks]
+      operationId: send
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Extension'}
+      responses:
+        "200": {description: ok}
+components:
+  schemas:
+    BoxId: {type: string, example: 1ab9}
+    SValue: {type: string, example: "1002"}
+    Registers:
+      type: object
+      additionalProperties: {$ref: '#/components/schemas/SValue'}
+      example: {R4: "1002"}
+    HexString: {type: string, example: 4ab9}
+    KeyValueItem:
+      type: array
+      items: {$ref: '#/components/schemas/HexString'}
+    Extension:
+      type: object
+      required: [fields]
+      properties:
+        fields:
+          type: array
+          nullable: true
+          items: {$ref: '#/components/schemas/KeyValueItem'}
+"#;
+
+/// Rows `array-body-ref-item-example`, `array-body-schema-example-ref-items`,
+/// `map-body-component-example` and `required-nullable-array-of-alias-array`
+/// (Ergo Node API): each worked value is built from the string components'
+/// examples where crozier wrote placeholders or `None`.
+#[test]
+fn scalar_component_examples_work_array_map_and_nested_list_values() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let out = generate(dir.path(), "ergo.yml", COMPONENT_EXAMPLES);
+    let utxo = read(&out, "src/fern/utxo/client.py");
+    let calls = [
+        ("proof", "            request=[\"1ab9\"],\n"),
+        ("by_ids", "            request=[\"d16c\", \"e569\"],\n"),
+        ("by_registers", "            request={\"R4\": \"1002\"},\n"),
+    ];
+    for (method, call) in calls {
+        let body = method_body(&utxo, method);
+        assert!(body.contains(call), "{method}: {body}");
+    }
+    let blocks = read(&out, "src/fern/blocks/client.py");
+    let body = method_body(&blocks, "send");
+    assert!(body.contains("            fields=[[\"4ab9\"]],\n"), "{body}");
+    let reference = read(&out, "reference.md");
+    assert!(
+        reference.contains("    fields=[\n        [\n            \"4ab9\"\n        ]\n    ],\n"),
+        "{reference}"
+    );
+}

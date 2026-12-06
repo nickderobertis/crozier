@@ -7110,6 +7110,15 @@ fn resolved_schema_example_literal(
     schema: &Schema,
     schemas: Option<&IndexMap<String, Schema>>,
 ) -> Option<String> {
+    resolved_schema_example_literal_at(schema, schemas, 0)
+}
+
+/// [`resolved_schema_example_literal`], `depth` array components deep.
+fn resolved_schema_example_literal_at(
+    schema: &Schema,
+    schemas: Option<&IndexMap<String, Schema>>,
+    depth: usize,
+) -> Option<String> {
     typed_schema_example(schema)
         .and_then(|value| bounded_example_literal(value, declares_int64(schema)))
         .or_else(|| {
@@ -7119,10 +7128,18 @@ fn resolved_schema_example_literal(
             let item = match items.reference.as_deref() {
                 Some(reference) => {
                     let schemas = schemas?;
-                    referenced_example_literal(
-                        resolve_ref_from_schemas(schemas, reference)?,
-                        schemas,
-                    )?
+                    let target = resolve_ref_from_schemas(schemas, reference)?;
+                    // An unexampled array component's items give its one item
+                    // in turn: the Ergo Node API's `Extension.fields` lists
+                    // `KeyValueItem`s, arrays of the exampled `HexString`, and
+                    // the certified pair passes `[["4ab9…"]]`.
+                    referenced_example_literal(target, schemas).or_else(|| {
+                        (depth < 4
+                            && schema_example(target).is_none()
+                            && target.ty.as_ref().and_then(TypeField::primary) == Some("array"))
+                        .then(|| resolved_schema_example_literal_at(target, Some(schemas), depth + 1))
+                        .flatten()
+                    })?
                 }
                 None => {
                     bounded_example_literal(typed_schema_example(items)?, declares_int64(items))?
@@ -9258,11 +9275,37 @@ fn resolve_request_body(
             let free_form_map = is_map(target)
                 && matches!(base_type_ref(target), TypeRef::Dict(_, value)
                     if *value == TypeRef::Primitive(Prim::Str) || *value == TypeRef::Primitive(Prim::Any));
-            if free_form_map {
+            // A map of a string component's values is a string map too, and
+            // without a media example its component's own example is the
+            // request: the Ergo Node API's `Registers` maps to `SValue`
+            // strings and declares `{R4: "1002…"}`, which the certified pair
+            // passes.
+            let string_alias_map = is_map(target)
+                && matches!(
+                    &target.additional_properties,
+                    Some(AdditionalProperties::Schema(value))
+                        if value.reference.as_deref().and_then(|r| resolve_ref(doc, r)).is_some_and(|value| {
+                            value.reference.is_none()
+                                && value.enum_values.is_none()
+                                && value.ty.as_ref().and_then(TypeField::primary) == Some("string")
+                        })
+                );
+            if free_form_map || string_alias_map {
                 if let RequestBody::Single(single) = &mut body {
                     single.example = media_example(doc, media)
                         .map(|example| index_keyed_map_example(example).to_string())
-                        .map(BodyExample::Literal);
+                        .map(BodyExample::Literal)
+                        .or_else(|| {
+                            schema_example(target)
+                                .filter(|_| string_alias_map)
+                                .filter(|example| {
+                                    example.as_object().is_some_and(|entries| {
+                                        !entries.is_empty()
+                                            && entries.values().all(serde_json::Value::is_string)
+                                    })
+                                })
+                                .map(|example| BodyExample::Literal(example.to_string()))
+                        });
                 }
             }
             return Some(body);
@@ -9733,17 +9776,45 @@ fn resolve_request_body(
                 .or_else(|| {
                     // Only over scalar items: nextgen's lab-order tests body
                     // declares objects through `$ref` and an `example` of them,
-                    // and its golden passes `request=[]`.
-                    let scalar_items = items.reference.is_none()
-                        && matches!(
-                            items.ty.as_ref().and_then(TypeField::primary),
-                            Some("string" | "integer" | "number" | "boolean")
-                        );
+                    // and its golden passes `request=[]`. A `$ref` to a scalar
+                    // component is a scalar item: the Ergo Node API's
+                    // `/blockchain/block/byHeaderIds` declares two `ModifierId`
+                    // strings, and the certified pair passes both.
+                    let item = items
+                        .reference
+                        .as_deref()
+                        .map_or(Some(items.as_ref()), |reference| resolve_ref(doc, reference));
+                    let scalar_items = item.is_some_and(|item| {
+                        item.reference.is_none()
+                            && (items.reference.is_none() || item.enum_values.is_none())
+                            && matches!(
+                                item.ty.as_ref().and_then(TypeField::primary),
+                                Some("string" | "integer" | "number" | "boolean")
+                            )
+                    });
                     schema
                         .example
                         .as_ref()
                         .filter(|example| scalar_items && example.is_array())
                         .map(|example| BodyExample::Schema(example.to_string()))
+                        .or_else(|| {
+                            // Without one, a scalar component item's own example
+                            // is the one item: the Ergo Node API's
+                            // `/utxo/getBoxesBinaryProof` passes
+                            // `TransactionBoxId`'s example.
+                            items
+                                .reference
+                                .as_ref()
+                                .and(item)
+                                .filter(|_| scalar_items)
+                                .and_then(schema_example)
+                                .filter(|example| !example.is_array() && !example.is_object())
+                                .map(|example| {
+                                    BodyExample::Schema(
+                                        serde_json::Value::Array(vec![example.clone()]).to_string(),
+                                    )
+                                })
+                        })
                 });
         }
         return Some(body);
