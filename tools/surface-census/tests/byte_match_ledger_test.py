@@ -111,6 +111,16 @@ class CommittedLedgerTest(unittest.TestCase):
             with self.subTest(gap=row["gap_id"]):
                 self.assertEqual(bool(row["ruling"]), row["state"] in RESIDUAL)
 
+    def test_a_golden_rejection_names_when_it_was_measured(self) -> None:
+        # A rejection the closeout measured, first or again, must not read as the spike's.
+        subjects = {row["gap_id"]: row["subject"] for row in committed_rows()[1]}
+        records = table(REPO / MEASUREMENTS / "golden-request-validation.tsv")
+        self.assertTrue(any("re-measured at closeout" in record["cause"] for record in records))
+        for record in records:
+            with self.subTest(gap=record["gap_id"]):
+                when = "at closeout" if "at closeout" in record["cause"] else "at 99b13e932e"
+                self.assertIn(f"the full schema rejected {when} (", subjects[record["gap_id"]])
+
 
 class RegistrationTest(unittest.TestCase):
     def test_every_registered_key_reads_witness_or_names_its_witness(self) -> None:
