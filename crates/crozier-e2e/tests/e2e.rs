@@ -276,6 +276,14 @@ mod gap_ledger_repairs;
 mod gap_ledger_output;
 // llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
 
+// llmlint: ignore-block[expensive_tests_stay_behind_their_own_edge] Each of these journeys generates one small document through the binary, on the crozier-e2e edge every other golden comparison shares; splitting that edge is the drafted follow-up "Give crozier-e2e's generator-replay journeys an Nx edge narrower than e2eReads".
+/// The certified-pair gap ledger's request-body and documentation-example rows
+/// crozier now writes as the pair does, each over one small document written
+/// for its shape.
+#[path = "e2e/gap_ledger_bodies.rs"]
+mod gap_ledger_bodies;
+// llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
+
 // llmlint: ignore-block[expensive_tests_stay_behind_their_own_edge] Each of these journeys generates one small document through the binary and runs `crozier compare` over it, on the crozier-e2e edge every other golden comparison shares; splitting that edge is the drafted follow-up "Give crozier-e2e's generator-replay journeys an Nx edge narrower than e2eReads".
 /// The certified-pair gap ledger's rows where crozier keeps its own output as a
 /// catalogued departure, each proven through `crozier compare` over one small

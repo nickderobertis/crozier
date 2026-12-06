@@ -8809,6 +8809,21 @@ fn resolve_request_body(
         }
         if let Some(media) = rb.content.get(media_type) {
             let schema = media.schema.as_ref()?;
+            // A urlencoded body that is an `allOf` of one `$ref` and nothing else
+            // is that component: couriourc's `POST /demo/forms/url-encoded`
+            // declares `allOf: [$ref RequestForm]`, and the certified pair's
+            // method takes `RequestForm`'s `data`, `slice` and `string`.
+            let aliased;
+            let schema = match bare_sole_all_of_ref(schema).filter(|_| !multipart) {
+                Some(reference) => {
+                    aliased = Schema {
+                        reference: Some(reference.to_string()),
+                        ..Schema::default()
+                    };
+                    &aliased
+                }
+                None => schema,
+            };
             let obj = schema
                 .reference
                 .as_deref()

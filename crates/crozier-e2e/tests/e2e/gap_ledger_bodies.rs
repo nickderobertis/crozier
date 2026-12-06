@@ -1,0 +1,128 @@
+//! The certified-pair gap ledger's request-body and documentation-example rows
+//! (`spike-gap-ledger`, Fern CLI 5.216.0 / fern-python-sdk 5.42.0) where crozier
+//! now writes what the pair writes. Each journey drives the compiled binary over
+//! one small document written for its shape.
+
+use std::path::{Path, PathBuf};
+
+use super::crozier;
+
+/// Generate `spec` (named `name`) as python-enums into `dir/out-{name}`.
+fn generate(dir: &Path, name: &str, spec: &str) -> PathBuf {
+    std::fs::write(dir.join(name), spec).expect("write spec");
+    let out = dir.join(format!("out-{name}"));
+    crozier()
+        .current_dir(dir)
+        .args(["generate", "python", "--spec", name, "--output"])
+        .arg(&out)
+        .args([
+            "--package-name",
+            "fern",
+            "--enum-type",
+            "python-enums",
+            "--no-config",
+        ])
+        .assert()
+        .success();
+    out
+}
+
+fn read(root: &Path, rel: &str) -> String {
+    std::fs::read_to_string(root.join(rel)).unwrap_or_else(|error| panic!("{rel}: {error}"))
+}
+
+/// The text of `method`'s body in `source`, from its `def` to the next `def`.
+fn method_body<'a>(source: &'a str, method: &str) -> &'a str {
+    let start = source
+        .find(&format!("def {method}("))
+        .unwrap_or_else(|| panic!("no `def {method}(` in\n{source}"));
+    let rest = &source[start..];
+    let end = rest[4..].find("    def ").map_or(rest.len(), |at| at + 4);
+    &rest[..end]
+}
+
+/// A urlencoded body written as an `allOf` of one `$ref` and nothing else,
+/// whose model has a field typed by a model that extends another.
+const FORM_ALIAS_BODY: &str = r#"openapi: 3.0.1
+info: {title: T, version: "1"}
+paths:
+  /demo/forms/url-encoded:
+    post:
+      tags: [routes]
+      operationId: FormURLEncoded
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/RequestForm'
+      responses: {}
+components:
+  schemas:
+    RequestForm:
+      type: object
+      required: [string, slice, data]
+      properties:
+        data:
+          allOf:
+            - $ref: '#/components/schemas/Pet'
+            - {}
+        slice: {type: array, items: {type: string}}
+        string: {type: string}
+    NewPet:
+      type: object
+      required: [name]
+      properties:
+        name: {type: string}
+        tag: {type: string}
+    Pet:
+      allOf:
+        - $ref: '#/components/schemas/NewPet'
+        - type: object
+          required: [id]
+          properties:
+            id: {type: integer, format: int64}
+"#;
+
+/// Row `single-ref-allof-urlencoded-body-dropped` (couriourc, swagger-faker):
+/// the form body's lone `allOf` member is the body, so the method takes and
+/// sends its fields.
+#[test]
+fn a_lone_allof_ref_urlencoded_body_sends_the_model_fields() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let out = generate(dir.path(), "form.yml", FORM_ALIAS_BODY);
+    let client = read(&out, "src/fern/routes/client.py");
+    let method = method_body(&client, "form_url_encoded");
+    assert!(
+        method.contains(
+            "        data: Pet,\n        slice: typing.Sequence[str],\n        string: str,\n"
+        ),
+        "{method}"
+    );
+    assert!(
+        method.contains(
+            "            data=Pet(\n                name=\"name\",\n                id=1000000,\n            ),\n"
+        ),
+        "{method}"
+    );
+    let raw = read(&out, "src/fern/routes/raw_client.py");
+    let call = method_body(&raw, "form_url_encoded");
+    assert!(call.contains("\"slice\": slice,"), "{call}");
+    assert!(call.contains("\"string\": string,"), "{call}");
+}
+
+/// Row `allof-chain-reference-keyword-order` (fireblocks): `reference.md`
+/// constructs a model extending another with its own fields first (`Pet`'s
+/// `id` ahead of the `name` it extends), where the docstring passes the
+/// inherited `name` first.
+#[test]
+fn reference_md_lists_a_models_own_fields_before_the_ones_it_extends() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let out = generate(dir.path(), "form.yml", FORM_ALIAS_BODY);
+    let reference = read(&out, "reference.md");
+    assert!(
+        reference.contains("    data=Pet(\n        id=1000000,\n        name=\"name\",\n    ),\n"),
+        "{reference}"
+    );
+}
