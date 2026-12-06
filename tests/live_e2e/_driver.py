@@ -263,6 +263,7 @@ def _observe_placeholder(sub_client, method, preamble, base_url):
     exec(compile(_repoint(preamble, base_url), f"<preamble {method}>", "exec"), namespace)  # noqa: S102
     client = namespace["client"]
     args, kwargs = _synthesized_arguments(client, sub_client, method)
+    # llmlint: ignore[async_typed_clients_at_boundaries] The synchronous client is the generated SDK's documented client under test, the one every reference.md snippet constructs and calls; the SDK, not this driver, owns the HTTP boundary, and an async client would drive a different method.
     result = getattr(_owner(client, sub_client), method)(*args, **kwargs)
     return {**_validate(client, sub_client, method, result), "synthesized": True}
 
