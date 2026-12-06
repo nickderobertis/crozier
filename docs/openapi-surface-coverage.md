@@ -2534,8 +2534,8 @@ The six region files, read as one body of work. Two measurements feed it:
   pins, which `just check` now runs; neither is restated here, so it has one
   source. Since issue #352 the census's population is the
   registered rows whose committed Fern golden crozier byte-matches: the tree
-  acquires 452 sources. The walk reads the
-  **435** registered sources, of which **435** carry a committed golden; the 17
+  acquires 453 sources. The walk reads the
+  **436** registered sources, of which **436** carry a committed golden; the 17
   others carry none and are acquisition evidence only.
   `document-paths`'s evidence cells are all re-transcribed from that walk. In
   the other five region files, this walk re-derived every claim a category
@@ -3068,22 +3068,22 @@ unreached by any Fern-accepted document.
 | rank | key | region | unreached sites | unreached regions | golden-only witnesses | boundary |
 |---|---|---|---|---|---|---|
 | 1 | `ref-pointer-composition-index` | `schemas` | **4** | **52** | **2** | owned — first-pass search record below |
-| 2 | `request-body-content` | `bodies-media` | **4** | **35** | **378** | open — real-specification witness search remains open |
+| 2 | `request-body-content` | `bodies-media` | **4** | **35** | **379** | open — real-specification witness search remains open |
 | 3 | `oneof-anyof-variant` | `schemas` | **3** | **111** | **9** | open — real-specification witness search remains open |
-| 4 | `allof` | `schemas` | **3** | **27** | **166** | open — real-specification witness search remains open |
+| 4 | `allof` | `schemas` | **3** | **27** | **167** | open — real-specification witness search remains open |
 | 5 | `discriminator-mapping` | `schemas` | **2** | **204** | **62** | open — real-specification witness search remains open |
-| 6 | `oneof` | `schemas` | **2** | **161** | **194** | open — real-specification witness search remains open |
+| 6 | `oneof` | `schemas` | **2** | **161** | **195** | open — real-specification witness search remains open |
 | 7 | `fern-streaming-extension` | `oas31-extensions` | **2** | **57** | **7** | open — real-specification witness search remains open |
-| 8 | `parameter-schema` | `parameters` | **2** | **39** | **366** | open — real-specification witness search remains open |
+| 8 | `parameter-schema` | `parameters` | **2** | **39** | **367** | open — real-specification witness search remains open |
 | 9 | `ref-pointer-undeclared-component-head` | `schemas` | **2** | **29** | **17** | open — real-specification witness search remains open |
-| 10 | `parameter-in-path` | `parameters` | **2** | **19** | **323** | open — real-specification witness search remains open |
+| 10 | `parameter-in-path` | `parameters` | **2** | **19** | **324** | open — real-specification witness search remains open |
 | 11 | `media-type-multipart` | `bodies-media` | **2** | **17** | **29** | open — real-specification witness search remains open |
 | 12 | `ref-pointer-nested-items` | `schemas` | **2** | **6** | **4** | open — real-specification witness search remains open |
 | 13 | `anyof-discriminated-union` | `schemas` | **1** | **232** | **32** | owned — first-pass search record below |
 | 14 | `array-item-anyof-discriminated-union` | `schemas` | **1** | **217** | **20** | open — real-specification witness search remains open |
 | 15 | `array-item-oneof-discriminated-union` | `schemas` | **1** | **183** | **35** | open — real-specification witness search remains open |
-| 16 | `oneof-discriminated-union` | `schemas` | **1** | **135** | **94** | owned — first-pass search record below |
-| 17 | `additional-properties-schema` | `schemas` | **1** | **104** | **274** | open — real-specification witness search remains open |
+| 16 | `oneof-discriminated-union` | `schemas` | **1** | **135** | **95** | owned — first-pass search record below |
+| 17 | `additional-properties-schema` | `schemas` | **1** | **104** | **275** | open — real-specification witness search remains open |
 | 18 | `anyof-oneof-variant` | `schemas` | **1** | **97** | **17** | owned — first-pass search record below |
 | 19 | `oneof-array-variant-anyof-item` | `schemas` | **1** | **55** | **1** | open — real-specification witness search remains open |
 | 20 | `anyof-map-variant-anyof-value` | `schemas` | **1** | **48** | **5** | open — real-specification witness search remains open |
@@ -3100,15 +3100,15 @@ unreached by any Fern-accepted document.
 | 32 | `anyof-allof-variant` | `schemas` | **1** | **13** | **6** | owned — first-pass search record below |
 | 33 | `oneof-closed-empty-object-variant` | `schemas` | **1** | **13** | **1** | open — real-specification witness search remains open |
 | 34 | `array-item-empty-object` | `schemas` | **1** | **12** | **4** | open — real-specification witness search remains open |
-| 35 | `type-single` | `schemas` | **1** | **12** | **432** | open — real-specification witness search remains open |
+| 35 | `type-single` | `schemas` | **1** | **12** | **433** | open — real-specification witness search remains open |
 | 36 | `array-item-pointer-walk-allof` | `schemas` | **1** | **11** | **1** | open — real-specification witness search remains open |
 | 37 | `array-item-pointer-walk-anyof` | `schemas` | **1** | **11** | **1** | open — real-specification witness search remains open |
-| 38 | `enum` | `schemas` | **1** | **11** | **336** | open — real-specification witness search remains open |
+| 38 | `enum` | `schemas` | **1** | **11** | **337** | open — real-specification witness search remains open |
 | 39 | `anyof-array-variant-anyof-nullable-item` | `schemas` | **1** | **8** | **2** | open — real-specification witness search remains open |
 | 40 | `anyof-array-variant-oneof-nullable-item` | `schemas` | **1** | **8** | **1** | open — real-specification witness search remains open |
 | 41 | `property-sole-anyof-closed-object-member` | `schemas` | **1** | **8** | **1** | open — real-specification witness search remains open |
 | 42 | `property-sole-anyof-struct-member` | `schemas` | **1** | **8** | **1** | open — real-specification witness search remains open |
-| 43 | `parameter-in-query` | `parameters` | **1** | **6** | **308** | open — real-specification witness search remains open |
+| 43 | `parameter-in-query` | `parameters` | **1** | **6** | **309** | open — real-specification witness search remains open |
 | 44 | `http-dpop` | `security` | **1** | **5** | **3** | open — real-specification witness search remains open |
 | 45 | `http-mutual` | `security` | **1** | **5** | **1** | open — real-specification witness search remains open |
 | 46 | `http-negotiate` | `security` | **1** | **5** | **2** | open — real-specification witness search remains open |
@@ -3131,11 +3131,11 @@ unreached by any Fern-accepted document.
 | 63 | `format-password` | `schemas` | **1** | **1** | **15** | open — real-specification witness search remains open |
 | 64 | `format-regex` | `schemas` | **1** | **1** | **2** | open — real-specification witness search remains open |
 | 65 | `format-time` | `schemas` | **1** | **1** | **1** | open — real-specification witness search remains open |
-| 66 | `format-uri` | `schemas` | **1** | **1** | **121** | open — real-specification witness search remains open |
+| 66 | `format-uri` | `schemas` | **1** | **1** | **122** | open — real-specification witness search remains open |
 | 67 | `format-uri-reference` | `schemas` | **1** | **1** | **12** | open — real-specification witness search remains open |
 | 68 | `format-uri-template` | `schemas` | **1** | **1** | **1** | owned — first-pass search record below |
 | 69 | `oneof-array-variant-array-item` | `schemas` | **1** | **1** | **2** | open — real-specification witness search remains open |
-| 70 | `property-oneof-residual` | `schemas` | **1** | **1** | **72** | open — real-specification witness search remains open |
+| 70 | `property-oneof-residual` | `schemas` | **1** | **1** | **73** | open — real-specification witness search remains open |
 
 
 #### The rows this measurement's first pass owned
