@@ -100,7 +100,10 @@ in every mode it was seen in is closed by the comparison alone.
 `crozier-refusal-causes.tsv` gains `classification` for the three documents
 crozier refuses for a `null` where the pair reads it as absent.
 
-**Golden request validation.** Every worked call of the 427 registered goldens,
+**Golden request validation.** Superseded by the
+[re-take below](#request-validation-re-taken-2026-12-06), which drives the
+root-client calls this run skipped and reads the violations it missed. As first
+taken: every worked call of the 427 registered goldens,
 in each mode it is registered in (610 golden×mode runs; 563 ran, 20,781 calls),
 sent from crozier's SDK to a Prism 5.14.2 mock with request validation on; 252
 calls were rejected on a `request` location (a `500` carrying only `response`
@@ -110,7 +113,7 @@ corpora. `golden-request-validation.tsv` gains `finished_rejected` — the calls
 of the gap's operation still rejected (for a gap whose `pointer` names no
 operation, every rejected call of its golden no operation-pointed gap claims,
 so it errs toward keeping a gap open) — and `classification`. Of its 137 rows,
-63 are now `0`; 36 are the known Fern bugs below; 29 are
+63 were then `0`; 36 were the known Fern bugs below; 29 were
 `valid-difference-to-fix` (8 of them new at closeout, gap ids naming the
 golden), 7 `fern-defect` runtime serializations both SDKs share, and 2
 unsatisfiable schemas. 47 runs errored in the harness (webhook-only documents
@@ -143,7 +146,8 @@ crozier at `1c42f8f150` (`cargo build --release`), the last commit to change
   `fern-refuses` rows have no pair tree. All six of their documents generate
   in both modes, both with and without `--fern-strict`.
 - **Request validation and runtime failures:** both were measured on
-  `333d250650`. Every registered golden×mode was generated with that binary
+  `333d250650` (request validation re-taken over every golden since:
+  [below](#request-validation-re-taken-2026-12-06)). Every registered golden×mode was generated with that binary
   and with `1c42f8f150`: 624 byte-identical trees over all 435 goldens; two
   runs (`folio-mod-authtoken`, `raybot` in python-enums) exit 1 under both.
   Both records therefore describe the finished tree.
@@ -156,8 +160,9 @@ crozier at `1c42f8f150` (`cargo build --release`), the last commit to change
     `must be string`. That is a mock artefact, not a crozier value, so it adds
     no gap row.
   - `ft-aslan-downite` and `scaleapi-llm-engine` call only root-client
-    methods, which the driver does not pick up, so they record 0 endpoints, as
-    84 earlier golden×mode runs did.
+    methods, which the driver then skipped, so they recorded 0 endpoints, as
+    84 earlier golden×mode runs did. The
+    [re-take below](#request-validation-re-taken-2026-12-06) drives them.
 - **Example-combination controls:** the ten controls with a stored pair tree
   re-compare to the committed rows, with the same files compared, 0 differing
   and the same departures applied. `before-mockserver` reads the registered
@@ -168,13 +173,98 @@ crozier at `1c42f8f150` (`cargo build --release`), the last commit to change
   1,284 passed and 123 skipped. `apply` regenerated the departures ledger and
   the invalid-example inventory, and the tree did not change.
 
+### Request validation re-taken (2026-12-06)
+
+The first closeout run missed two kinds of calls. Root-client calls
+(`client.<method>(…)`, an operation in no sub-client group) were never driven,
+because the live-e2e driver recognised only `client.<sub>.<method>(…)`. That
+left 84 golden×mode runs over 58 goldens, and `ft-aslan-downite` and
+`scaleapi-llm-engine`, at 0 endpoints, and skipped the root calls of 44 mixed
+goldens. Second, a violation Prism reports only in its generated `422`
+`application/problem+json` body (`validation`) was not read; Prism uses the
+`sl-violations` header only when the spec declares its own validation response.
+So, for example, amazonaws.com-cloudfront's nine body-less calls read as
+accepted.
+
+`tests/live_e2e/_driver.py` now drives root-client calls, keyed by their bare
+method name; `test_root_client_endpoint_is_driven_for_real` holds it. The
+harness reads the violation body too. Then every registered golden was re-taken
+with crozier built at `24a828bf98` (`cargo build --release`; its `src/`,
+`templates/`, `assets/` and `Cargo.lock` equal `1c42f8f150`'s), against the same Prism 5.14.2 mock with request validation
+on: 628 golden×mode runs over 436 goldens. 581 runs ran, with 23,927 calls over
+23,724 documented endpoints, and **no run records 0 endpoints**.
+`ft-aslan-downite` drives 23 endpoints per mode and `scaleapi-llm-engine` 66.
+330 calls were rejected on a `request` location.
+
+The 47 runs that errored are the same 47 as before, and none has a call to
+check, for these reasons:
+
+- 13 are webhook-only documents (Prism: `No operations found in the current
+  file`).
+- 30 hold a `$ref` that Prism cannot resolve: a sibling file, a remote
+  document, or a pointer to a missing component. Of these, 4 are Prism
+  crashing on a fetch it aborted.
+- 2 start Prism past the 400 s bound (`bungie.net`, `ere-ps-app`).
+- 2 are the documents crozier refuses in python-enums mode
+  (`folio-mod-authtoken`, `raybot`).
+
+Their rows keep the spike's measurement (`not-measured`).
+
+Each rejection the first run did not see was attributed:
+
+- **Existing u1 rows, now counted:** the calls of eight `known Fern bug`
+  rows, whose `finished_rejected` the first run left at 0, now count:
+  cloudfront's `xml-body-not-exposed` (7 operations, 9 calls), hashgraph-guardian's
+  `nonstandard-octet-stream-body-not-exposed` (9), jhuapl's `text-body-not-exposed`
+  (2), and one each for anchore.io, contribly-com, ecommerce-ai-skills-runtime,
+  flask-example-heroku and mnahkies-openapi-code-generator-e2e.
+- **New rows:**
+  - `output:3a77d217bb1a/required-names-empty-undeclared-property`
+    (ft-aslan-downite, a required property named `''`) and
+    `output:cabb790bb6f9/required-names-undeclared-message` (nexmo-messages,
+    `baseMessageType` requires an undeclared `message`). Both are the u1 class
+    "`required` names an undeclared property": Fern's SDK and crozier's alike
+    expose no argument for the property.
+  - `example-value:3a77d217bb1a/files-form-part-not-array` (ft-aslan-downite).
+    A multipart array part is sent as a JSON string, the
+    `valid-difference-to-fix` class of the `secrets` and `request` form parts.
+- **Mock artefacts, no row**, each shown valid against its schema:
+  - **marimo and marimo-client-class-name**,
+    `update_cell_outputs`. The schema is OpenAPI 3.1 `prefixItems` + `items:
+    false` + `minItems: 2`. crozier's value (departure
+    `schema-rejected-array-length-example`) validates under
+    `jsonschema.Draft202012Validator` (jsonschema 4.26.0) with no error, and
+    Fern's `[]` fails it (`[] is too short`). Prism ignores `prefixItems` and
+    applies `items: false` to every item, which is exactly
+    `Draft7Validator`'s two `False schema does not allow` errors.
+  - **marimo-plugins**, its four `type: null` bodies. crozier sends
+    `content=b"null"` with `application/json` (departure
+    `required-null-json-body`), the one value the schema admits. Prism reads a
+    literal `null` body as absent (`Body parameter is required`), so the row
+    stays the departure, with `finished_rejected` 0.
+  - **hashgraph-guardian**,
+    `POST /policies/{policyId}/tag/{tagName}/blocks`. The document also
+    declares `POST /policies/{policyId}/tag/{tag}/blocks`, the same templated
+    path under another parameter name, with a required body. Prism routes the
+    body-less call to that operation.
+  - **confluentinc-schema-registry**, seven operations. These are placeholder
+    snippets (`client.update_top_level_config(...)`), with no worked call. The
+    body is typed `bytes` because the operation lists
+    `application/octet-stream`, and the driver synthesizes the bytes, so no
+    generated value is under test.
+
+`golden-request-validation.tsv` now holds 140 rows. 73 read `0`, and 2 read
+`not-measured`. The rest are classified: 38 `known-fern-matching-bug`, 30
+`valid-difference-to-fix`, 7 `fern-defect` and 2 `unsatisfiable-schema`.
+
 ## Known Fern bugs matched (user ruling u1)
 
 The user ruled (u1): *log these as known bugs where fern still matches crozier, and accept matching the bug for now*. Each is a documented call of a registered golden whose required input the generated SDK — Fern's and crozier's alike — cannot send, so Prism's full request validation rejects it. No signature or model changes for them. Each is a `residual-ruled` row of [`docs/byte-match-ledger.tsv`](../byte-match-ledger.tsv) with the ruling "user u1: known Fern bug, matched for now", and [`golden-request-validation.tsv`](golden-request-validation.tsv) classifies it `known Fern bug matched (user ruling u1)` — never an example-value gap, never fixed. Grouped by cause:
 
-**`required` names an undeclared property** (10):
+**`required` names an undeclared property** (12):
 
 - `output:1001c992f9e5/undeclared-required-location-ids` (`squareup.com`): Spec quirk: SearchSubscriptionsRequest requires location_ids, which it never declares (it lives under query.filter), so the SDK has no such argument
+- `output:3a77d217bb1a/required-names-empty-undeclared-property` (`ft-aslan-downite`): the multipart body of POST /meta/file requires a property named '' that it never declares, so the SDK exposes no argument for it
 - `output:614a2b05e652/required-names-undeclared-status` (`registered-literals-konfig-dev-konfig-614a2b05`): inline body required lists status, which is not in properties
 - `output:748ff9ba7fba/undeclared-root-required` (`vtex-marketplace-protocol`): Spec quirk: body root required lists item-level names (id/quantity/seller
 - `output:79291d99cc1d/required-names-undeclared-properties` (`registered-literals-apis-guru-openapi-directory-79291d99`): required lists disbursement_limits/payment_limits/transaction_frequency, which are not in properties
@@ -183,6 +273,7 @@ The user ruled (u1): *log these as known bugs where fern still matches crozier, 
 - `output:895f35189bd7/undeclared-required-scenarioproperties` (`registered-literals-touk-nussknacker-895f3518`): Spec quirk: scenarioProperties is listed in required but not declared under properties, so the SDK has no field for it
 - `output:90e57c45ea62/undeclared-required-url` (`short-io`): Spec quirk: url is in required but not declared under properties, so the SDK exposes no url argument
 - `output:a96f8580c841/required-names-undeclared-status` (`registered-literals-jentic-jentic-public-apis-a96f8580`): required lists status, which is not in properties
+- `output:cabb790bb6f9/required-names-undeclared-message` (`nexmo-messages`): baseMessageType requires `message`, which no member of any message arm declares, so the SDK exposes no argument for it
 - `output:ea13f9366724/required-names-undeclared-property` (`airbyte.local-config`): Spec defect, not Prism: required lists 'dockerImageag' (typo of dockerImageTag), a property the schema never declares, so no typed SDK call can satisfy it
 
 **Required body not exposed** (16):

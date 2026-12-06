@@ -1174,8 +1174,10 @@ def golden_rows(root: Path, cited: dict[str, str]) -> list[Row]:
     rows: list[Row] = []
     validation = (MEASUREMENTS / "golden-request-validation.tsv").as_posix()
     for gap in read_records(base / "golden-request-validation.tsv", RequestValidation):
+        # A gap first measured at closeout says so in its cause; the rest are the spike's.
+        measured_at = "at closeout" if "new at closeout" in gap.cause else "at 99b13e932e"
         subject = (
-            f"golden {gap.golden}: {gap.calls} documented call(s) the full schema rejected at 99b13e932e "
+            f"golden {gap.golden}: {gap.calls} documented call(s) the full schema rejected {measured_at} "
             f"({gap.keywords}, {gap.category}): {gap.cause}"
         )
         row = Row(gap.gap_id, Kind(gap.gap_id.split(":", 1)[0]), short(subject, 360), State.OPEN, validation)
