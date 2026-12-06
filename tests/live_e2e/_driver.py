@@ -38,9 +38,12 @@ from pathlib import Path
 import pydantic
 
 # A fenced ```python ... ``` block from reference.md, and the `client.<sub>.<method>`
-# call that identifies the endpoint a snippet exercises.
+# (or root-client `client.<method>`) call that identifies the endpoint a snippet
+# exercises. The sub-client group is optional: an operation with no tag group is
+# a method of the root client itself, and a spec whose operations are all
+# untagged documents only root-client calls.
 _FENCE = re.compile(r"```python\n(.*?)```", re.DOTALL)
-_CALL = re.compile(r"^client\.(\w+)\.(\w+)", re.MULTILINE)
+_CALL = re.compile(r"^client\.(?:(\w+)\.)?(\w+)", re.MULTILINE)
 
 # Values used to fill a required argument whose endpoint Fern documented with an
 # abbreviated placeholder, keyed by the annotation's resolved type. Deliberately
@@ -59,7 +62,8 @@ _EXAMPLE_VALUES = {
 def usage_snippets(reference_text):
     """Yield `(sub_client, method, source)` for every endpoint snippet in a
     generated `reference.md` — one per documented method, whether the snippet is a
-    worked example or an abbreviated placeholder (see `is_worked_example`)."""
+    worked example or an abbreviated placeholder (see `is_worked_example`).
+    `sub_client` is `None` for a method of the root client."""
     for block in _FENCE.findall(reference_text):
         call = _CALL.search(block)
         if call:
@@ -92,6 +96,18 @@ def client_preamble(reference_text):
     return None
 
 
+def endpoint_key(sub_client, method):
+    """The recording key of an endpoint: `sub.method`, or the bare `method` of a
+    root-client call — the same text that follows `client.` in its snippet."""
+    return method if sub_client is None else f"{sub_client}.{method}"
+
+
+def _owner(client, sub_client):
+    """The client object a method is called on: the sub-client, or the root client
+    itself when the endpoint has no sub-client group."""
+    return client if sub_client is None else getattr(client, sub_client)
+
+
 def _example_value(hint, where):
     """A value satisfying `hint`, for an argument Fern left to a placeholder.
 
@@ -114,7 +130,7 @@ def _synthesized_arguments(client, sub_client, method):
     """`(args, kwargs)` filling every required parameter of a placeholder endpoint
     from the method's own resolved type hints. Parameters carrying a default (and
     `request_options`) are left alone, so the call is the minimal real one."""
-    func = getattr(type(getattr(client, sub_client)), method)
+    func = getattr(type(_owner(client, sub_client)), method)
     hints = typing.get_type_hints(func)
     args, kwargs = [], {}
     for name, parameter in inspect.signature(func).parameters.items():
@@ -122,7 +138,7 @@ def _synthesized_arguments(client, sub_client, method):
             continue
         if parameter.default is not inspect.Parameter.empty:
             continue
-        value = _example_value(hints.get(name, typing.Any), f"{sub_client}.{method}.{name}")
+        value = _example_value(hints.get(name, typing.Any), f"{endpoint_key(sub_client, method)}.{name}")
         if parameter.kind is inspect.Parameter.KEYWORD_ONLY:
             kwargs[name] = value
         else:
@@ -214,7 +230,7 @@ def _validate(client, sub_client, method, result):
     """Re-validate a returned value against the method's declared return type. The
     SDK already returned an instance of it; this confirms the type is what the SDK
     promises rather than merely "something non-erroring"."""
-    func = getattr(type(getattr(client, sub_client)), method)
+    func = getattr(type(_owner(client, sub_client)), method)
     hint = typing.get_type_hints(func).get("return", typing.Any)
     pydantic.TypeAdapter(hint).validate_python(result)
     return {
@@ -239,7 +255,7 @@ def _observe_placeholder(sub_client, method, preamble, base_url):
     `synthesized` so the suite can assert this path actually ran."""
     if preamble is None:
         raise RuntimeError(
-            f"{sub_client}.{method} is documented with a placeholder snippet, but "
+            f"{endpoint_key(sub_client, method)} is documented with a placeholder snippet, but "
             f"the reference has no worked example to take a client from"
         )
     namespace = {}
@@ -247,7 +263,7 @@ def _observe_placeholder(sub_client, method, preamble, base_url):
     exec(compile(_repoint(preamble, base_url), f"<preamble {method}>", "exec"), namespace)  # noqa: S102
     client = namespace["client"]
     args, kwargs = _synthesized_arguments(client, sub_client, method)
-    result = getattr(getattr(client, sub_client), method)(*args, **kwargs)
+    result = getattr(_owner(client, sub_client), method)(*args, **kwargs)
     return {**_validate(client, sub_client, method, result), "synthesized": True}
 
 
@@ -255,7 +271,8 @@ def record(sdk_src, reference_path, base_url):
     """Run every endpoint snippet and return `{"sub.method": observation}`. The key
     is the full `sub_client.method` call path, not the bare method: real specs reuse
     a method name (`add`, `all_`) across many sub-clients, so keying on the method
-    alone would collapse them. An endpoint that raises or type-mismatches records
+    alone would collapse them. A root-client method is keyed by its bare name,
+    which no sub-client key (always dotted) can collide with. An endpoint that raises or type-mismatches records
     `{"ok": False, "error": ...}`; a clean round-trip records `{"ok": True, ...}`,
     carrying `"synthesized": True` when its snippet was an abbreviated placeholder
     the driver resolved into a real call."""
@@ -264,7 +281,7 @@ def record(sdk_src, reference_path, base_url):
     preamble = client_preamble(text)
     recording = {}
     for sub_client, method, source in usage_snippets(text):
-        endpoint = f"{sub_client}.{method}"
+        endpoint = endpoint_key(sub_client, method)
         try:
             observation = (
                 _observe(sub_client, method, source, base_url)

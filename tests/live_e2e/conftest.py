@@ -35,8 +35,10 @@ os.environ["PYTHONUTF8"] = "1"
 # The `client.<sub>.<method>` call that names the endpoint a reference snippet
 # exercises (the client-construction line `client = FernApi(` never matches). The
 # captured `sub.method` is the endpoint key: real specs reuse a method name across
-# sub-clients, so the sub-client is part of the identity.
-_CALL_RE = re.compile(r"^client\.(\w+\.\w+)", re.MULTILINE)
+# sub-clients, so the sub-client is part of the identity. A root-client call
+# (`client.<method>`, an operation in no sub-client group) is keyed by its bare
+# method name, as `_driver.endpoint_key` records it.
+_CALL_RE = re.compile(r"^client\.((?:\w+\.)?\w+)", re.MULTILINE)
 
 _ROOT = Path(__file__).resolve().parents[2]
 _FIXTURES = _ROOT / "tests" / "fixtures"
