@@ -1769,6 +1769,12 @@
     },
     "tests/fixtures/g4brym-download-manager/expected": {},
     "tests/fixtures/gambitcomm.local-mimic/expected": {},
+    "tests/fixtures/geoserver-oseo-stac/expected": {},
+    "tests/fixtures/geoserver-oseo-stac/expected-literals": {
+      "excluded": [
+        ".crozier-overlay.json"
+      ]
+    },
     "tests/fixtures/get-a-room/expected": {},
     "tests/fixtures/get-a-room/expected-literals": {
       "excluded": [

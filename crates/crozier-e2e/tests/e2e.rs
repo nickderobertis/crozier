@@ -10762,6 +10762,7 @@ const CORPORA: &[&Corpus] = &[
     &SPDUSTIN_NWS_API,
     &MEOW_SCI_GATOS_SIM,
     &PYTHINKER_CLI_WEB,
+    &GEOSERVER_OSEO_STAC,
     &LITERALS_HASHGRAPH_63BA2735,
     &LITERALS_SAMEPAGE_BEA1554A,
     &LITERALS_EASA_FC03FD3C,
@@ -34136,5 +34137,25 @@ const PYTHINKER_CLI_WEB: Corpus = Corpus {
 fn pythinker_cli_web_matches_fern_output() {
     assert_committed_corpus_matches(&PYTHINKER_CLI_WEB);
     overlay_goldens::assert_literals_match(&PYTHINKER_CLI_WEB);
+}
+
+/// `geoserver-oseo-stac`: corpus row 7308, GeoServer's OGC API STAC document, whose
+/// `extent.temporal.interval` item example `['2011-11-11T12:22:11Z', null]` holds a null
+/// element: the first registered witness of `schema-example-array-null-element`.
+const GEOSERVER_OSEO_STAC: Corpus = Corpus {
+    api: "geoserver-oseo-stac",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn geoserver_oseo_stac_matches_fern_output() {
+    assert_committed_corpus_matches(&GEOSERVER_OSEO_STAC);
+    overlay_goldens::assert_literals_match(&GEOSERVER_OSEO_STAC);
 }
 // llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]

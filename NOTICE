@@ -1584,3 +1584,8 @@ Certified literals-overlay witnesses:
     Apache-2.0 (repository LICENSE at the pinned revision); corpus row 7307 retains the publisher's immutable document
     (SHA-256 8751e86ce079946567f528344de3ac7c3a9e13fb3f77fd32a5d0462066071b66).
     Redistribution grant retained in licenses/publisher-pymodel-pythinker-cli-58d1e17ffe51.txt.
+
+  geoserver/geoserver: src/community/oseo/oseo-stac/src/main/resources/org/geoserver/ogcapi/v1/stac/openapi.yaml
+    https://raw.githubusercontent.com/geoserver/geoserver/e5096dda80eea70d21167f01b08e543019852a7e/src/community/oseo/oseo-stac/src/main/resources/org/geoserver/ogcapi/v1/stac/openapi.yaml
+    CC-BY 4.0 license / https://creativecommons.org/licenses/by/4.0/ (the document's own info.license); corpus row 7308 retains the publisher's immutable document
+    (SHA-256 0820399fc8dd45def519f245300630de24bbd47b7ff8742e1f5a90e63127f9f3).

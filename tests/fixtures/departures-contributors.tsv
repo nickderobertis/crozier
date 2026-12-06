@@ -1218,6 +1218,10 @@ tests/fixtures/ft-aslan-downite/expected-literals	crozier-e2e::e2e	ft_aslan_down
 tests/fixtures/ft-aslan-downite/expected-literals	crozier-e2e::e2e	overlay_goldens::overlay_goldens_match_fern_output
 tests/fixtures/g4brym-download-manager/expected	crozier-e2e::e2e	g4brym_download_manager_matches_fern_output
 tests/fixtures/gambitcomm.local-mimic/expected	crozier-e2e::e2e	gambitcomm_mimic_matches_fern_output
+tests/fixtures/geoserver-oseo-stac/expected	crozier-e2e::e2e	geoserver_oseo_stac_matches_fern_output
+tests/fixtures/geoserver-oseo-stac/expected	crozier-e2e::e2e	overlay_goldens::overlay_goldens_match_fern_output
+tests/fixtures/geoserver-oseo-stac/expected-literals	crozier-e2e::e2e	geoserver_oseo_stac_matches_fern_output
+tests/fixtures/geoserver-oseo-stac/expected-literals	crozier-e2e::e2e	overlay_goldens::overlay_goldens_match_fern_output
 tests/fixtures/get-a-room/expected	crozier-e2e::e2e	get_a_room_matches_fern_output
 tests/fixtures/get-a-room/expected	crozier-e2e::e2e	overlay_goldens::overlay_goldens_match_fern_output
 tests/fixtures/get-a-room/expected-literals	crozier-e2e::e2e	overlay_goldens::overlay_goldens_match_fern_output
