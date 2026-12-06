@@ -12454,6 +12454,14 @@ impl<'a> ExampleCtx<'a> {
                 lengths: (f.min_length, f.max_length),
             });
         }
+        // The Markdown writers list a model's own fields ahead of those it
+        // extends, as they do a base's: fireblocks' `PublicBlockchainAddress`
+        // is `allOf: [$ref PublicBlockchainCapability, {address, …}]`, and its
+        // `reference.md` passes `address` before `asset`, where the docstring
+        // passes the inherited fields first.
+        if self.documentation && !obj.bases.is_empty() {
+            out.sort_by_key(|field| !obj.fields.iter().any(|own| own.wire_name == field.wire_name));
+        }
         out
     }
 }
