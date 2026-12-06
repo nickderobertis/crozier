@@ -10596,6 +10596,21 @@ impl InlineHoister<'_> {
     }
 
     fn hoist_object_with_doc(&mut self, name: &str, schema: &Schema, docstring: Option<String>) {
+        // Properties written beside a tagged `oneOf`/`anyOf` are the union's
+        // `Base`, inline as in a component (see `Builder::discriminated_union`):
+        // Webflow's workspace audit-log items declare `timestamp`, `actor` and
+        // `workspace` beside six members tagged by a one-value `eventType`
+        // enum, and the certified pair's `…ResponseItemsItem` is the
+        // `event_type`-discriminated union of `…_UserAccess(Base)` and on.
+        if !schema.properties.is_empty()
+            && schema.all_of.is_none()
+            && schema.one_of.as_ref().or(schema.any_of.as_ref()).is_some()
+            && self
+                .hoist_discriminated_union(name, schema, docstring.clone())
+                .is_some()
+        {
+            return;
+        }
         // A nested inline `allOf` is merged member by member, as a component's
         // is (see [`flatten_nested_all_of`]): Short.io's `POST /links` answers
         // `allOf: [{allOf: [{originalURL, …}, {idString, …}]}, {success,
@@ -20261,6 +20276,18 @@ impl Builder<'_> {
         // Re-cased across the join, as every other hoisted name is: a one-letter
         // property after a one-letter owner segment reads `Fw`, not `FW`
         // (lootlog's `CreateBattleDtoEventsItemFwValue`).
+        // An inline property still declaring a type name is named by it, as the
+        // inline hoister names one (`InlineHoister::declared_or`): only a grouped
+        // operation's inline schemas keep the declaration, and the union lowering
+        // reaches them here — Webflow's audit-log members declare `payload` as
+        // `x-fern-type-name: Custom role`, and the certified pair's field is
+        // `typing.Optional[CustomRole]`.
+        let declared = prop_schema
+            .declared_type_name()
+            .filter(|_| prop_schema.reference.is_none())
+            .map(crate::openapi::declared_type_key)
+            .filter(|key| !self.schemas.contains_key(key))
+            .map(|key| naming::class_name(&key));
         let owner_prop = naming::child_class_name(owner, prop);
         if let Some(type_ref) = self.annotated_ref_type(&owner_prop, prop_schema) {
             return type_ref;
@@ -20473,7 +20500,9 @@ impl Builder<'_> {
                 }
             }
             if let Some(values) = string_enum_values(prop_schema) {
-                let hoisted = format!("{owner}{}", naming::class_name(prop));
+                let hoisted = declared
+                    .clone()
+                    .unwrap_or_else(|| format!("{owner}{}", naming::class_name(prop)));
                 self.types.push(TypeDecl::Enum(build_enum(
                     prop_schema,
                     &hoisted,
@@ -20519,7 +20548,9 @@ impl Builder<'_> {
                 && prop_schema.one_of.is_none()
                 && prop_schema.any_of.is_none()
             {
-                let name = format!("{owner}{}", naming::class_name(prop));
+                let name = declared
+                    .clone()
+                    .unwrap_or_else(|| format!("{owner}{}", naming::class_name(prop)));
                 let module = naming::module_name(&name);
                 self.add_object(
                     &name,
@@ -20785,12 +20816,22 @@ impl Builder<'_> {
                     if let Some(members) = item_alternatives {
                         let name = format!("{owner}{}Item", naming::class_name(prop));
                         let module = naming::module_name(&name);
+                        // The lone member documents the element it becomes, as
+                        // it does a property (below): Webflow's component
+                        // instance `propertyOverrides` items are `oneOf:
+                        // [{title: Component Property Text, description: …}]`,
+                        // and the certified pair's model carries that description.
                         if members.len() == 1 && is_inline_struct(&members[0]) {
                             self.add_object(
                                 &name,
                                 module,
                                 &members[0],
-                                clean_doc(items.description.as_deref()),
+                                clean_doc(
+                                    members[0]
+                                        .description
+                                        .as_deref()
+                                        .or(items.description.as_deref()),
+                                ),
                             );
                             return TypeRef::List(Box::new(TypeRef::Named(name)));
                         }
@@ -24724,6 +24765,10 @@ fn property_description(schema: &Schema, optional: bool) -> Option<&str> {
                 _ => None,
             },
         )
+        // …as does a lone inline `allOf` member: Webflow's product create body
+        // writes `fieldData: {allOf: [{description, type: object, …}]}`, and
+        // the certified pair's field carries the member's description.
+        .or_else(|| sole_inline_all_of(schema).and_then(|member| member.description.as_deref()))
 }
 
 /// Lower the same scalar-narrowed enum at a named or inline object's use site.
