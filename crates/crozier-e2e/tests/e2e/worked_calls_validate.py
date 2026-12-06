@@ -52,8 +52,9 @@ import re
 import sys
 import traceback
 import urllib.parse
+from collections.abc import Awaitable
 from pathlib import Path
-from typing import Any, NamedTuple, TypeAlias
+from typing import Any, NamedTuple, TypeAlias, cast
 
 import httpx
 import jsonschema
@@ -88,6 +89,11 @@ TextLoader.yaml_implicit_resolvers = {
 Pointer: TypeAlias = str
 
 METHODS = ("get", "put", "post", "delete", "options", "head", "patch", "trace")
+
+#: Header parameters OpenAPI 3.x says SHALL be ignored (Parameter Object,
+#: `in: header`): the transport, not the operation, owns them. httpx sends its
+#: own `Accept: */*` whatever an operation declares, as every client does.
+IGNORED_HEADERS = frozenset({"accept", "content-type", "authorization"})
 
 
 def escape(token: str) -> str:
@@ -496,6 +502,8 @@ def validate_request(
     query_names = {located.name for located in declared if located.location == "query"}
     for at, parameter in declared:
         name, location = parameter.get("name"), parameter.get("in")
+        if location == "header" and str(name).lower() in IGNORED_HEADERS:
+            continue
         raw: object | None
         match location:
             case "path":
@@ -606,16 +614,74 @@ def called_signature(code: str, namespace: dict[str, object]) -> list[str] | Non
     return None
 
 
+def drain(result: object) -> object:
+    """A streamed download's generator, iterated so its request is sent."""
+    if inspect.isgenerator(result):
+        for _ in result:
+            pass
+    return result
+
+
+async def drain_async(result: object) -> object:
+    """An awaited client call's result: an async generator (a streamed download,
+    which Fern's worked call awaits as written) iterated so its request is sent,
+    anything awaitable awaited."""
+    if inspect.isasyncgen(result):
+        async for _ in result:
+            pass
+        return result
+    return await cast("Awaitable[object]", result)  # the example awaits it
+
+
+class DrainStreams(ast.NodeTransformer):
+    """Wrap each statement-level client call so a streamed download it returns
+    is consumed: the worked call documents the call alone, and a generator
+    sends nothing until it is iterated. An async example whose `main` yields
+    the chunks it streams (`async for chunk in response: yield chunk`) is an
+    async generator `asyncio.run` refuses, so its `main()` is drained too."""
+
+    @staticmethod
+    def client_call(node: ast.AST) -> bool:
+        return isinstance(node, ast.Call) and ast.unparse(node.func).startswith("client.")
+
+    @staticmethod
+    def asyncio_run(node: ast.AST) -> bool:
+        return (
+            isinstance(node, ast.Call)
+            and ast.unparse(node.func) == "asyncio.run"
+            and len(node.args) == 1
+            and isinstance(node.args[0], ast.Call)
+        )
+
+    def visit_Expr(self, node: ast.Expr) -> ast.AST:
+        value = node.value
+        if isinstance(value, ast.Await) and self.client_call(value.value):
+            value.value = ast.Call(ast.Name("__drain_async", ast.Load()), [value.value], [])
+        elif self.client_call(value):
+            node.value = ast.Call(ast.Name("__drain", ast.Load()), [value], [])
+        elif self.asyncio_run(value):
+            assert isinstance(value, ast.Call)
+            value.args[0] = ast.Call(ast.Name("__drain_async", ast.Load()), [value.args[0]], [])
+        return node
+
+
 def run(code: str) -> tuple[BaseException | None, dict[str, object]]:
-    """Run one worked example as written; return what it raised and its namespace."""
+    """Run one worked example as written, a streamed download it calls consumed;
+    return what it raised and its namespace."""
     tree = ast.parse(code)
     if module_level_yield(tree):
         code = "def __worked():\n" + "".join(f"    {line}\n" for line in code.splitlines()) + "\n"
         code += "for _ in __worked():\n    pass\n"
-    namespace: dict[str, object] = {"__name__": "__worked_example__"}
+        tree = ast.parse(code)
+    tree = ast.fix_missing_locations(DrainStreams().visit(tree))
+    namespace: dict[str, object] = {
+        "__name__": "__worked_example__",
+        "__drain": drain,
+        "__drain_async": drain_async,
+    }
     try:
         with contextlib.redirect_stdout(io.StringIO()):
-            exec(compile(code, "<worked example>", "exec"), namespace)  # noqa: S102 - the generated SDK's own documented example
+            exec(compile(tree, "<worked example>", "exec"), namespace)  # noqa: S102 - the generated SDK's own documented example
     except BaseException as error:
         return error, namespace
     finally:
