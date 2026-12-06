@@ -9,7 +9,8 @@ fern-python-sdk 5.42.0 (`assets/scaffolding/metadata.json`), on 2026-12-01.
 No script in this repository rebuilds them. A later generator change makes a
 row stale, so `closeout` re-measured them over the finished tree before it
 landed the ledger: see [the closeout re-measurement](#closeout-re-measurement-2026-12-04),
-which supersedes the spike's figures where the two differ.
+which supersedes the spike's figures where the two differ, and
+[its confirmation at the finished tree](#confirmed-at-the-finished-tree-2026-12-06).
 
 Every pair tree used came from the certified-tree store
 (`~/.cache/crozier/certified-trees/fern-5.216.0_python-5.42.0/`) or was
@@ -128,6 +129,44 @@ a `crozier compare` of the committed source against the pair's tree.
 at `2cef5bd340` (`cargo build -p crozier`), each a `crozier compare` against
 Fern's tree at the pair; every one matches, 0 differing files
 ([below](#example-combination-controls)).
+
+### Confirmed at the finished tree (2026-12-06)
+
+The figures above were taken on earlier commits. Each was confirmed on
+crozier at `1c42f8f150` (`cargo build --release`), the last commit to change
+`src/`, against the same certified-tree store, with no Fern run:
+
+- **Comparisons:** all 325 document×mode rows with a stored pair tree were
+  re-compared and re-assembled under the same rules. The result equals
+  `comparisons.tsv` byte for byte: 283 `match`, 28 `differs`,
+  10 `crozier-refuses`, 4 `not-measured-sibling-missing`. The 12
+  `fern-refuses` rows have no pair tree. All six of their documents generate
+  in both modes, both with and without `--fern-strict`.
+- **Request validation and runtime failures:** both were measured on
+  `333d250650`. Every registered golden×mode was generated with that binary
+  and with `1c42f8f150`: 624 byte-identical trees over all 435 goldens; two
+  runs (`folio-mod-authtoken`, `raybot` in python-enums) exit 1 under both.
+  Both records therefore describe the finished tree.
+- **Rows 7300–7308:** these were registered after that run, so each was
+  request-validated at `1c42f8f150` (18 golden×mode runs, 402 calls).
+  - Only `spdustin-nws-api` has rejections: two per mode, both on the
+    `gridpoint` path value `0,0`. That value satisfies the declared schema
+    (`type: string`, `pattern: ^\d{1,2},\d{1,2}$`); the mock splits a comma in
+    a simple-style path value into an array and then reports
+    `must be string`. That is a mock artefact, not a crozier value, so it adds
+    no gap row.
+  - `ft-aslan-downite` and `scaleapi-llm-engine` call only root-client
+    methods, which the driver does not pick up, so they record 0 endpoints, as
+    84 earlier golden×mode runs did.
+- **Example-combination controls:** the ten controls with a stored pair tree
+  re-compare to the committed rows, with the same files compared, 0 differing
+  and the same departures applied. `before-mockserver` reads the registered
+  golden, which the weekly comparison's whole-suite gate below passes.
+- **Weekly comparison:** `weekly.py apply` and `decide` ran at `1c42f8f150`
+  on a fresh copy of the cached closeout bundle, repointed there. Of 427
+  gates, 0 failed and 0 could not run. The whole `crozier-e2e` suite gave
+  1,284 passed and 123 skipped. `apply` regenerated the departures ledger and
+  the invalid-example inventory, and the tree did not change.
 
 ## Known Fern bugs matched (user ruling u1)
 

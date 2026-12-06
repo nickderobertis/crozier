@@ -8,3 +8,4 @@ ref-with-nullable-sibling-made-optional	7304	scaleapi-llm-engine	8c9bf47003847a7
 combo-header-array-accepted-placements	7305	spdustin-nws-api	0189e6d41dd430fb73f5888f6f0dd64d3c81e1c060b37e3b1b79f9dc820253be	MIT
 combo-success-oneof-nullable	7306	meow-sci-gatos-sim	04fd537b9e813c739905a0d3e684c7d1f67152fb3c6b50f21b62a486566d8461	MIT
 combo-success-anyof-nullable	7307	pythinker-cli-web	8751e86ce079946567f528344de3ac7c3a9e13fb3f77fd32a5d0462066071b66	Apache-2.0
+schema-example-array-null-element	7308	geoserver-oseo-stac	0820399fc8dd45def519f245300630de24bbd47b7ff8742e1f5a90e63127f9f3	CC-BY-4.0
