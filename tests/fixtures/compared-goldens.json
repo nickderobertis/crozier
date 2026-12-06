@@ -1861,20 +1861,6 @@
     "tests/fixtures/komga/expected": {
       "carve_outs": {
         "unmatched": [
-          "reference.md",
-          "src/fern/book_pages/client.py",
-          "src/fern/book_pages/raw_client.py",
-          "src/fern/book_poster/client.py",
-          "src/fern/book_poster/raw_client.py",
-          "src/fern/client_settings/client.py",
-          "src/fern/collection_poster/client.py",
-          "src/fern/collection_poster/raw_client.py",
-          "src/fern/duplicate_pages/client.py",
-          "src/fern/duplicate_pages/raw_client.py",
-          "src/fern/readlist_poster/client.py",
-          "src/fern/readlist_poster/raw_client.py",
-          "src/fern/series_poster/client.py",
-          "src/fern/series_poster/raw_client.py",
           "src/fern/types/search_operator_boolean.py",
           "src/fern/types/search_operator_date.py"
         ]

@@ -7794,11 +7794,21 @@ fn uses_codegen_request_body_name(op: &Operation) -> bool {
     op.codegen_request_body_name.is_some() && !op.responses.contains_key("2XX")
 }
 
+/// The responses Fern reads a download from: every `2xx`, or — when the
+/// operation declares none of [`FERN_SUCCESS_STATUSES`] — the `default`
+/// response it falls back to. Komga's thumbnails declare their `image/jpeg`
+/// binary only under `default`, beside a `*/*` `400`, and Fern streams them
+/// exactly as it would a `200` (the `komga` golden).
+fn download_candidate_responses(op: &Operation) -> impl Iterator<Item = &Response> {
+    op.responses
+        .iter()
+        .filter(|(code, _)| code.starts_with('2'))
+        .map(|(_, response)| response)
+        .chain(fern_default_response(op).map(|(_, response)| response))
+}
+
 fn is_binary_response(doc: &OpenApi, op: &Operation) -> bool {
-    op.responses.iter().any(|(code, resp)| {
-        if !code.starts_with('2') {
-            return false;
-        }
+    download_candidate_responses(op).any(|resp| {
         let media_types = || resp.content.keys();
         // Measured at Fern 5.20.0 (not re-measured at the certified pair),
         // `{text/plain: {}, application/octet-stream: {}}` returns `str` and the
@@ -7885,19 +7895,10 @@ fn is_download_media_type(media_type: &str) -> bool {
 }
 
 fn has_binary_schema_response(doc: &OpenApi, op: &Operation) -> bool {
-    op.responses.iter().any(|(code, resp)| {
-        code.starts_with('2')
-            && resp.content.values().any(|media| {
-                media.schema.as_ref().is_some_and(|schema| {
-                    let schema = schema
-                        .reference
-                        .as_deref()
-                        .and_then(|reference| resolve_ref(doc, reference))
-                        .unwrap_or(schema);
-                    schema.ty.as_ref().and_then(|ty| ty.primary()) == Some("string")
-                        && schema.format.as_deref() == Some("binary")
-                })
-            })
+    download_candidate_responses(op).any(|resp| {
+        resp.content
+            .values()
+            .any(|media| media.schema.as_ref().is_some_and(|schema| is_binary_string(doc, schema)))
     })
 }
 
@@ -9751,12 +9752,6 @@ fn resolve_request_body(
     if is_map(schema) {
         let type_ref = base_type_ref(schema);
         let convert = type_needs_convert(&type_ref, types);
-        // So does a free-form map's (`additionalProperties: true` or `{}`):
-        // notehub's legacy webhook event posts one with a media `example`, and
-        // the certified pair's call passes its entries (measured in
-        // docs/fern-measurements/handed-off/example-values/map-body-media-example/).
-        let string_or_free_form_map = matches!(&type_ref, TypeRef::Dict(_, value)
-            if **value == TypeRef::Primitive(Prim::Str) || **value == TypeRef::Primitive(Prim::Any));
         let mut body = single_with_override(
             type_ref,
             required,
@@ -9764,14 +9759,16 @@ fn resolve_request_body(
             content_type_override.is_some() || inline_container_carries_content_type(schema),
             content_type_override,
         );
-        // Kafka Connect's configuration validation documents the declared map
-        // example in both its method docstrings and its reference usage snippet.
-        if string_or_free_form_map {
-            if let RequestBody::Single(single) = &mut body {
-                single.example = media_example(doc, media)
-                    .map(|example| index_keyed_map_example(example).to_string())
-                    .map(BodyExample::Literal);
-            }
+        // A map body's declared media example is its worked request, whatever
+        // its values: Kafka Connect's configuration validation (string values),
+        // notehub's legacy webhook event (free-form values, measured in
+        // docs/fern-measurements/handed-off/example-values/map-body-media-example/)
+        // and Komga's client-settings saves (`$ref` model values, whose golden
+        // passes `"application.key1": ClientSettingGlobalUpdateDto(…)`).
+        if let RequestBody::Single(single) = &mut body {
+            single.example = media_example(doc, media)
+                .map(|example| index_keyed_map_example(example).to_string())
+                .map(BodyExample::Literal);
         }
         return Some(body);
     }
