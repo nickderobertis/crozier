@@ -922,12 +922,12 @@ def read_settlement(
             raise LedgerError(f"{path}: {row.sha256} is settled twice; keep one row")
         if unknown := sorted(set(row.keys) - selected):
             raise LedgerError(
-                f"{path}: {row.sha256} is settled for {', '.join(unknown)}, which {SURFACE / 'combinations.md'} "
+                f"{path}: {row.sha256} is settled for {', '.join(unknown)}, which {(SURFACE / 'combinations.md').as_posix()} "
                 "does not select"
             )
         if (given := settled_outcome(comparisons.get(row.sha256))) != row.outcome:
             raise LedgerError(
-                f"{path}: {row.sha256} reads `{row.outcome}` where {MEASUREMENTS / 'comparisons.tsv'} gives `{given}`"
+                f"{path}: {row.sha256} reads `{row.outcome}` where {(MEASUREMENTS / 'comparisons.tsv').as_posix()} gives `{given}`"
             )
         settled[row.sha256] = row
     return list(settled.values())
@@ -1110,7 +1110,7 @@ def measured_rows(root: Path, screen: Path) -> tuple[list[Row], set[str]]:
             earlier = refusal_classes.setdefault(note.sha256, note.classification)
             if earlier is not note.classification:
                 raise LedgerError(
-                    f"{MEASUREMENTS / 'crozier-refusal-causes.tsv'}: {note.sha256} is classified both "
+                    f"{(MEASUREMENTS / 'crozier-refusal-causes.tsv').as_posix()}: {note.sha256} is classified both "
                     f"`{earlier}` and `{note.classification}`; give the document one classification"
                 )
     codes, _ = screen_causes(screen)
@@ -1217,13 +1217,13 @@ def golden_rows(root: Path, cited: dict[str, str]) -> list[Row]:
         )
         if unmatched.golden not in goldens:
             raise LedgerError(
-                f"{MEASUREMENTS / 'registered-unmatched.tsv'}: golden `{unmatched.golden}` is registered in no {E2E} "
+                f"{(MEASUREMENTS / 'registered-unmatched.tsv').as_posix()}: golden `{unmatched.golden}` is registered in no {E2E.as_posix()} "
                 "entry, so nothing shows whether its file still differs"
             )
         if not (root / FIXTURES / unmatched.golden / "expected" / unmatched.file).is_file():
             raise LedgerError(
-                f"{MEASUREMENTS / 'registered-unmatched.tsv'}: golden `{unmatched.golden}` has no file "
-                f"`{unmatched.file}` under {FIXTURES / unmatched.golden / 'expected'}, so its absence from the "
+                f"{(MEASUREMENTS / 'registered-unmatched.tsv').as_posix()}: golden `{unmatched.golden}` has no file "
+                f"`{unmatched.file}` under {(FIXTURES / unmatched.golden / 'expected').as_posix()}, so its absence from the "
                 "unmatched list proves no byte-match"
             )
         if unmatched.file not in listed.get(unmatched.golden, set()):
@@ -1356,7 +1356,9 @@ def evidence_failures(root: Path, rows: Iterable[Row], gate: ModuleType) -> list
     for row in rows:
         evidence = row.evidence
         if row.state is State.DEPARTURE and evidence not in known_departures:
-            failures.append(f"{row.gap_id}: a departure row's evidence `{evidence}` is no id of {DEPARTURES}")
+            failures.append(
+                f"{row.gap_id}: a departure row's evidence `{evidence}` is no id of {DEPARTURES.as_posix()}"
+            )
             continue
         if re.fullmatch(r"https://github\.com/nickderobertis/crozier/(issues|pull)/\d+", evidence):
             continue
@@ -1471,7 +1473,7 @@ def drift(derived: str, committed: Path) -> list[str]:
             return [
                 f"{committed}:{number}: `{have.split(chr(9), 1)[0]}` is not what the records derive "
                 f"(`{want.split(chr(9), 1)[0]}`); regenerate it: python3 tools/surface-census/byte-match-ledger.py > "
-                f"{LEDGER}"
+                f"{LEDGER.as_posix()}"
             ]
     return [f"{committed}: {len(theirs)} lines where the records derive {len(mine)}; regenerate it"]
 
@@ -1503,7 +1505,9 @@ def main(argv: list[str] | None = None) -> int:
         "--certified-screen", type=Path, help=f"the certified screen's record (default: <root>/{CERTIFIED_SCREEN})"
     )
     parser.add_argument("--check", action="store_true", help="compare with the committed ledger instead of printing")
-    parser.add_argument("--ledger", type=Path, help=f"with --check, the ledger to compare (default: <root>/{LEDGER})")
+    parser.add_argument(
+        "--ledger", type=Path, help=f"with --check, the ledger to compare (default: <root>/{LEDGER.as_posix()})"
+    )
     args = parser.parse_args(argv)
     root = args.root.resolve()
     try:
