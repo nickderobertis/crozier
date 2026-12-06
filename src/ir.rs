@@ -1543,11 +1543,14 @@ fn inline_body_source_names(
             // schema the same way (measured in
             // `docs/fern-measurements/handed-off/bodies-media/request-body-spread-vs-request/`).
             let json = selected_json_request_media(rb).map(|(_, media)| media);
+            let form_data = rb
+                .content
+                .get("multipart/form-data")
+                .filter(|_| !schemaless_multipart_beside_urlencoded(rb));
             let multipart = json.is_none()
-                && (rb.content.contains_key("multipart/form-data")
-                    || rb.content.contains_key("multipart/related"));
+                && (form_data.is_some() || rb.content.contains_key("multipart/related"));
             let Some(schema) = json
-                .or_else(|| rb.content.get("multipart/form-data"))
+                .or(form_data)
                 .or_else(|| rb.content.get("multipart/related"))
                 .or_else(|| rb.content.get("application/x-www-form-urlencoded"))
                 .and_then(|mt| mt.schema.as_ref())
@@ -8805,6 +8808,9 @@ fn resolve_request_body(
                     }
                 }
             }
+            continue;
+        }
+        if multipart && schemaless_multipart_beside_urlencoded(rb) {
             continue;
         }
         if let Some(media) = rb.content.get(media_type) {
@@ -24212,6 +24218,21 @@ fn annotated_sole_all_of_ref(schema: &Schema) -> Option<&str> {
         && schema.nullable != Some(true))
     .then(|| sole_all_of_ref(schema))
     .flatten()
+}
+
+/// Whether a body's `multipart/form-data` declares no schema while an
+/// `application/x-www-form-urlencoded` beside it does. The schemaless form loses
+/// to the urlencoded one: private-gpt's `POST /v1/skills` gives multipart only
+/// examples, and the certified pair's `create_skill` takes the urlencoded
+/// `Body_create_skill_v1_skills_post`'s fields.
+fn schemaless_multipart_beside_urlencoded(rb: &crate::openapi::RequestBody) -> bool {
+    rb.content
+        .get("multipart/form-data")
+        .is_some_and(|media| media.schema.is_none())
+        && rb
+            .content
+            .get("application/x-www-form-urlencoded")
+            .is_some_and(|media| media.schema.is_some())
 }
 
 /// The reference of an `allOf` holding one `$ref` beside nothing at all.

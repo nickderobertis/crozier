@@ -126,3 +126,63 @@ fn reference_md_lists_a_models_own_fields_before_the_ones_it_extends() {
         "{reference}"
     );
 }
+
+/// A body offering a `multipart/form-data` with only examples beside an
+/// `application/x-www-form-urlencoded` that names a schema.
+const SCHEMALESS_MULTIPART: &str = r#"openapi: 3.0.1
+info: {title: T, version: "1"}
+paths:
+  /v1/skills:
+    get:
+      tags: [skills]
+      operationId: list_skills
+      responses:
+        "200": {description: ok}
+    post:
+      tags: [skills]
+      operationId: create_skill
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema: {$ref: '#/components/schemas/CreateSkill'}
+          multipart/form-data:
+            examples:
+              basic: {value: {display_title: Helper, collection: prod}}
+      responses:
+        "200": {description: ok}
+components:
+  schemas:
+    CreateSkill:
+      type: object
+      required: [display_title, collection]
+      properties:
+        display_title: {type: string}
+        collection: {type: string}
+        readonly: {type: boolean}
+"#;
+
+/// Row `schemaless-multipart-beside-urlencoded-drops-client` (private-gpt): the
+/// schemaless multipart loses to the urlencoded form, so `create_skill` takes
+/// and sends the component's fields and the `skills` client is written.
+#[test]
+fn a_schemaless_multipart_beside_a_urlencoded_form_sends_the_form_fields() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let out = generate(dir.path(), "skills.yml", SCHEMALESS_MULTIPART);
+    let client = read(&out, "src/fern/skills/client.py");
+    let method = method_body(&client, "create_skill");
+    assert!(
+        method.contains(
+            "        display_title: str,\n        collection: str,\n        readonly: typing.Optional[bool] = OMIT,\n"
+        ),
+        "{method}"
+    );
+    let raw = read(&out, "src/fern/skills/raw_client.py");
+    let call = method_body(&raw, "create_skill");
+    assert!(call.contains("\"display_title\": display_title,"), "{call}");
+    assert!(
+        call.contains("\"content-type\": \"application/x-www-form-urlencoded\""),
+        "{call}"
+    );
+    assert!(read(&out, "src/fern/client.py").contains("def skills(self)"));
+}
