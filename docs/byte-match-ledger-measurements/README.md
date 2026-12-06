@@ -253,6 +253,32 @@ Each rejection the first run did not see was attributed:
     `application/octet-stream`, and the driver synthesizes the bytes, so no
     generated value is under test.
 
+#### New u1 rows checked against the pair (manager ruling a22)
+
+Manager ruling a22 admits a new row to u1 only if crozier's output for its
+operation byte-matches Fern's tree at the pair, with that comparison cited. Both
+were run with `crozier compare` (crozier at `24a828bf98`), each in the
+closeout's comparison setup: a scratch `crozier.yml` naming the committed
+source, whose `reference.command` copies the pair's tree.
+`ft-aslan-downite`'s pair tree is the certified-tree store's
+`fern-5.216.0_python-5.42.0/3a77d217bb1a…/{python_enums,literals}/tree`.
+`nexmo-messages` has no store entry, so its reference is the committed golden
+`tests/fixtures/nexmo-messages/expected` (`cliVersion` 5.216.0,
+`fern_python_sdk_version` 5.42.0).
+
+| document | mode | exit | files compared | differing | departures applied | outcome |
+|---|---|---|---|---|---|---|
+| ft-aslan-downite (`3a77d217bb1a`) | python-enums | 0 | 67 | 0 | 12 | match |
+| ft-aslan-downite (`3a77d217bb1a`) | literals | 0 | 66 | 0 | 13 | match |
+| nexmo-messages (`cabb790bb6f9`) | python-enums | 0 | 210 | 0 | 18 | match |
+
+No departure touches either operation's signature or models. ft-aslan-downite's
+departures all sit in the runtime core or `.fern/metadata.json`. nexmo-messages'
+departures on `send_message` are `declared-example-over-placeholder`'s `text=`
+example lines (`reference.md` 43, `client.py` 155 and 322, `README.md` 50 and
+92). Neither SDK exposes the undeclared required property, so both rows stay
+u1.
+
 `golden-request-validation.tsv` now holds 140 rows. 73 read `0`, and 2 read
 `not-measured`. The rest are classified: 38 `known-fern-matching-bug`, 30
 `valid-difference-to-fix`, 7 `fern-defect` and 2 `unsatisfiable-schema`.
