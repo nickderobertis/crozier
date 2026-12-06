@@ -204,8 +204,15 @@ test("every census script is a declared input of its readers, or one no other su
   const { namedInputs } = JSON.parse(readFileSync(join(REPO, "nx.json"), "utf8"));
   const declared = new Set(namedInputs.censusScripts.map((input) => input.replace("{workspaceRoot}/tools/surface-census/", "")));
   const onlyCensus = new Set(["apis-guru-gap-screen.py", "update-predicate-grammar.py", "probe-differential-isolation.py", "output-insensitive-remeasure.py"]);
+  // A script one target alone loads is declared in that target's own inputs, so an edit to it
+  // reruns that reader without reaching every suite censusScripts feeds.
+  const declaredByReader = new Map([["byte-match-ledger.py", ["tools/witness-search/project.json", "test-population-screen"]]]);
+  for (const [name, [project, target]] of declaredByReader) {
+    const inputs = readProject(project).targets[target].inputs;
+    assert.ok(inputs.includes(`{workspaceRoot}/tools/surface-census/${name}`), `${name}: ${project}'s ${target} loads it, so it must declare it as an input`);
+  }
   for (const name of readdirSync(join(REPO, "tools/surface-census"))) {
-    if (name.endsWith(".py") || name.endsWith(".sh")) assert.ok(declared.has(name) || onlyCensus.has(name), `${name}: add it to censusScripts in nx.json, or its readers never rerun`);
+    if (name.endsWith(".py") || name.endsWith(".sh")) assert.ok(declared.has(name) || onlyCensus.has(name) || declaredByReader.has(name), `${name}: add it to censusScripts in nx.json, or its readers never rerun`);
   }
 });
 

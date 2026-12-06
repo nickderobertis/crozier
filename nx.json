@@ -148,7 +148,6 @@
       "{workspaceRoot}/tools/profile-runtime/*.sh"
     ],
     "censusScripts": [
-      "{workspaceRoot}/tools/surface-census/byte-match-ledger.py",
       "{workspaceRoot}/tools/surface-census/census-prose-counts.py",
       "{workspaceRoot}/tools/surface-census/census-repin.py",
       "{workspaceRoot}/tools/surface-census/combination-independence.py",
