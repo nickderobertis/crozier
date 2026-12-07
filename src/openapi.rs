@@ -4012,8 +4012,26 @@ fn normalize_any_of_all_of_members(doc: &mut OpenApi) {
             || member.ty.as_ref().and_then(TypeField::primary) == Some("object")
             || !member.properties.is_empty()
     }
+    // A member that is nothing but an `anyOf` offering a scalar is the union
+    // the composition lowers to (see `Builder::union_all_of_member`): tonik's
+    // `TwoLevelMixedAllOfAnyOf` (`allOf: [anyOf: [string, integer],
+    // {metadata}]`) is the certified pair's `typing.Union[str, int]`.
+    fn scalar_union(member: &Schema) -> bool {
+        member.properties.is_empty()
+            && member.any_of.as_deref().is_some_and(|branches| {
+                branches.iter().any(|branch| {
+                    branch.reference.is_none()
+                        && branch.enum_values.is_none()
+                        && matches!(
+                            branch.ty.as_ref().and_then(TypeField::primary),
+                            Some("string" | "integer" | "number" | "boolean")
+                        )
+                })
+            })
+    }
     fn union_member(member: &Schema) -> bool {
         member.reference.is_none()
+            && !scalar_union(member)
             && member
                 .any_of
                 .as_deref()

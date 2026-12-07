@@ -16654,6 +16654,59 @@ impl Builder<'_> {
         (schema.reference.is_none() && !other_is_string).then(|| &members[index])
     }
 
+    /// The inline `oneOf`/`anyOf` member of a named `allOf` the certified pair
+    /// lowers the whole composition to: the only such member, offering a plain
+    /// scalar among its alternatives, beside members that are inline objects or
+    /// `$ref`s to components that are no object themselves. tonik's
+    /// `TwoLevelMixedAllOfAnyOf` (`allOf: [anyOf: [string, integer],
+    /// {metadata}]`) is the pair's `typing.Union[str, int]`, and its
+    /// `ThreeLevelMixedRefs` (`allOf: [$ref TwoLevelMixedAllOfAnyOf, anyOf:
+    /// [$ref Class1, integer]]`) `typing.Union[Class1, int]`, where its
+    /// `ThreeLevelMixedAnyOfAllOfOneOf` member, an `allOf` beside a `oneOf` of
+    /// two object `$ref`s only, stays the model merging them.
+    fn union_all_of_member<'s>(&self, schema: &'s Schema) -> Option<&'s Schema> {
+        if schema.reference.is_some() || schema.one_of.is_some() || schema.any_of.is_some() {
+            return None;
+        }
+        let members = schema.all_of.as_deref()?;
+        let is_union = |member: &Schema| {
+            member.reference.is_none()
+                && member.properties.is_empty()
+                && member.all_of.is_none()
+                && (member.one_of.is_some() || member.any_of.is_some())
+        };
+        let mut unions = members.iter().filter(|member| is_union(member));
+        let union = unions.next()?;
+        if unions.next().is_some() {
+            return None;
+        }
+        let alternatives = union.one_of.as_deref().or(union.any_of.as_deref())?;
+        if !alternatives.iter().any(is_plain_scalar) {
+            return None;
+        }
+        let others_fit = members
+            .iter()
+            .filter(|member| !std::ptr::eq(*member, union))
+            .all(|member| match member.reference.as_deref() {
+                Some(reference) => {
+                    resolve_ref_from_schemas(self.schemas, reference).is_some_and(|target| {
+                        target.properties.is_empty()
+                            && (target.one_of.is_some()
+                                || target.any_of.is_some()
+                                || is_plain_scalar(target)
+                                || self.union_all_of_member(target).is_some())
+                    })
+                }
+                None => {
+                    is_inline_object(member)
+                        && member.one_of.is_none()
+                        && member.any_of.is_none()
+                        && member.all_of.is_none()
+                }
+            });
+        others_fit.then_some(union)
+    }
+
     /// Classify one named schema and push it (plus any hoisted types).
     fn add_named(&mut self, name: &str, schema: &Schema) {
         let before = self.types.len();
@@ -16823,6 +16876,18 @@ impl Builder<'_> {
         if let Some(member) = self.string_all_of_member(schema) {
             let docstring = operation_doc(member.description.as_deref()).or(docstring);
             self.push_alias(name, module, TypeRef::Primitive(Prim::Str), docstring);
+            return;
+        }
+        // An `allOf` holding an inline union with a scalar alternative is that
+        // union, its object members dropped (see `union_all_of_member`); a
+        // nested inline union hoists as `{Name}Zero`, as tonik's
+        // `ThreeLevelMixedAllOfOneOfAnyOfZero` does.
+        if let Some(union) = self.union_all_of_member(schema) {
+            let mut union = union.clone();
+            if union.description.is_none() {
+                union.description.clone_from(&schema.description);
+            }
+            self.add_named_shape(name, &union);
             return;
         }
 
@@ -21286,6 +21351,16 @@ impl Builder<'_> {
             if let Some(type_ref) = self.map_member_type(&name, variant) {
                 return type_ref;
             }
+        }
+        // An `allOf` member holding an inline union with a scalar alternative is
+        // that union, as a component is (see `union_all_of_member`): tonik's
+        // `ThreeLevelMixedOneOfAllOfAnyOf` offers `allOf: [anyOf: [string,
+        // integer], {flag}]` first, and the certified pair declares
+        // `ThreeLevelMixedOneOfAllOfAnyOfZero = typing.Union[str, int]`.
+        if self.union_all_of_member(variant).is_some() {
+            let name = variant_class_name(parent, index, variant, siblings);
+            self.add_named_shape(&name, variant);
+            return own_nullability(variant, TypeRef::Named(name));
         }
         // A variant composing alternatives of its own is that union even where it
         // declares properties beside them, which Fern leaves unread: fleet-rlm's
