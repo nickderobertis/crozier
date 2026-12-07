@@ -17,6 +17,8 @@ allow = [
     "BSD-3-Clause",
     "Unicode-3.0",
     "CC0-1.0",
+    # Admits foldhash, pulled in by serde_json's preserve_order feature.
+    "Zlib",
 ]
 confidence-threshold = 0.8
 
