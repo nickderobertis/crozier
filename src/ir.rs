@@ -19311,7 +19311,18 @@ impl Builder<'_> {
                         target.additional_properties,
                         None | Some(AdditionalProperties::Bool(true))
                     );
-                if free_form_target {
+                // …and so is one that is no object at all: fastergh's
+                // `ReposGetContentResponse` maps `array` to `content-directory`,
+                // a `type: array` component, and the certified pair's
+                // `ReposGetContentResponse_Array` is `value: ContentDirectory`.
+                let non_object_target = matches!(
+                    target.ty.as_ref().and_then(TypeField::primary),
+                    Some("array" | "string" | "integer" | "number" | "boolean")
+                ) && target.properties.is_empty()
+                    && target.all_of.is_none()
+                    && target.one_of.is_none()
+                    && target.any_of.is_none();
+                if free_form_target || non_object_target {
                     let target_class = naming::class_name(target_key);
                     members.push(UnionMember {
                         class_name: format!("{name}_{}", discriminant_class_name(value)),
