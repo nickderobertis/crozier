@@ -7142,7 +7142,9 @@ fn resolved_schema_example_literal_at(
                         (depth < 4
                             && schema_example(target).is_none()
                             && target.ty.as_ref().and_then(TypeField::primary) == Some("array"))
-                        .then(|| resolved_schema_example_literal_at(target, Some(schemas), depth + 1))
+                        .then(|| {
+                            resolved_schema_example_literal_at(target, Some(schemas), depth + 1)
+                        })
                         .flatten()
                     })?
                 }
@@ -9828,7 +9830,9 @@ fn resolve_request_body(
                     let item = items
                         .reference
                         .as_deref()
-                        .map_or(Some(items.as_ref()), |reference| resolve_ref(doc, reference));
+                        .map_or(Some(items.as_ref()), |reference| {
+                            resolve_ref(doc, reference)
+                        });
                     let scalar_items = item.is_some_and(|item| {
                         item.reference.is_none()
                             && (items.reference.is_none() || item.enum_values.is_none())
@@ -10169,7 +10173,11 @@ fn reference_signature_order(doc: &OpenApi, op: &Operation, body: &Option<Reques
     let Some(RequestBody::Inline(fields)) = body else {
         return false;
     };
-    let Some((_, media)) = op.request_body.as_ref().and_then(selected_json_request_media) else {
+    let Some((_, media)) = op
+        .request_body
+        .as_ref()
+        .and_then(selected_json_request_media)
+    else {
         return false;
     };
     let Some(alias) = media
@@ -13212,7 +13220,10 @@ fn append_parent_body_fields(schema: &Schema, types: &[TypeDecl], fields: &mut V
     // Swap each relocated own field into its parent's place, then drop the
     // parent's from the own fields, renumbering the rest.
     for name in &relocated {
-        let own = fields.iter().take(own_count).position(|field| field.wire_name == *name);
+        let own = fields
+            .iter()
+            .take(own_count)
+            .position(|field| field.wire_name == *name);
         let placed = fields
             .iter()
             .skip(own_count)

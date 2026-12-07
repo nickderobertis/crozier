@@ -12479,12 +12479,16 @@ impl<'a> ExampleCtx<'a> {
         // first (`Terms` in
         // docs/fern-measurements/worked-examples/composed-reference-order/).
         let extended = || {
-            self.types.iter().any(|decl| {
-                matches!(decl, TypeDecl::Object(other) if other.bases.contains(&obj.name))
-            })
+            self.types.iter().any(
+                |decl| matches!(decl, TypeDecl::Object(other) if other.bases.contains(&obj.name)),
+            )
         };
         if self.documentation && !obj.bases.is_empty() && extended() {
-            out.sort_by_key(|field| !obj.fields.iter().any(|own| own.wire_name == field.wire_name));
+            out.sort_by_key(|field| {
+                !obj.fields
+                    .iter()
+                    .any(|own| own.wire_name == field.wire_name)
+            });
         }
         out
     }

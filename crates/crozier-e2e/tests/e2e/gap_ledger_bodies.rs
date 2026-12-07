@@ -266,7 +266,8 @@ fn a_declared_worked_example_is_the_body_example_with_its_member_values() {
         );
         let reference = read(&out, "reference.md");
         assert!(
-            reference.contains("    input=IngestBodyInput_Text(\n        value=\"Founded in 2020\",\n"),
+            reference
+                .contains("    input=IngestBodyInput_Text(\n        value=\"Founded in 2020\",\n"),
             "{key}: {reference}"
         );
     }
@@ -382,7 +383,10 @@ fn scalar_component_examples_work_array_map_and_nested_list_values() {
     }
     let blocks = read(&out, "src/fern/blocks/client.py");
     let body = method_body(&blocks, "send");
-    assert!(body.contains("            fields=[[\"4ab9\"]],\n"), "{body}");
+    assert!(
+        body.contains("            fields=[[\"4ab9\"]],\n"),
+        "{body}"
+    );
     let reference = read(&out, "reference.md");
     assert!(
         reference.contains("    fields=[\n        [\n            \"4ab9\"\n        ]\n    ],\n"),
@@ -583,7 +587,9 @@ fn a_nullable_inline_object_body_is_one_optional_model() {
     );
     let model = read(&out, "src/fern/pulls/types/pulls_merge_request_body.py");
     assert!(
-        model.contains("    merge_method: typing.Optional[PullsMergeRequestBodyMergeMethod] = None\n"),
+        model.contains(
+            "    merge_method: typing.Optional[PullsMergeRequestBodyMergeMethod] = None\n"
+        ),
         "{model}"
     );
 }
