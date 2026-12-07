@@ -19401,13 +19401,26 @@ impl Builder<'_> {
                 });
                 variant_targets.push(naming::class_name(target_key));
             }
+            // Properties written beside mapped `$ref` members are the `Base` too:
+            // xata's `BranchCreationDetails` declares `name` (required),
+            // `description`, `scaleToZero` and `backupConfiguration` beside the
+            // `mode` it maps onto `BranchFromParent` and `BranchFromConfiguration`,
+            // and the certified pair's `BranchCreationDetails_Inherit(Base)`
+            // inherits them.
+            let mut base_fields = Vec::new();
+            let mut shared = schema.clone();
+            shared.properties.shift_remove(&property_name);
+            if !shared.properties.is_empty() {
+                let required: Vec<&str> = schema.required.iter().map(String::as_str).collect();
+                self.collect_fields(name, &shared, &required, &mut base_fields);
+            }
             Some(DiscriminatedUnion {
                 name: name.to_string(),
                 module: module.to_string(),
                 discriminant_property: property_name,
                 members,
                 variant_targets,
-                base_fields: Vec::new(),
+                base_fields,
                 discriminant_name: declared_discriminant_name(schema),
                 example_member: 0,
                 docstring,

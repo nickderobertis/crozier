@@ -36,6 +36,10 @@ const SELECTORS: &str = include_str!("gap_ledger_unions_selectors.yml");
 /// The OpenAI responses document's nullable components and its
 /// `CompactionBody`, a selector member the pair's plain unions also list.
 const NULLABLE_COMPONENTS: &str = include_str!("gap_ledger_unions_nullable_components.yml");
+/// OGC Moving Features' `bbox`, tonik's `allOf` beside an inline union, Ergo's
+/// `InputHints`, entity-manager's `companyId` and `readOnly` body object,
+/// fastergh's `ReposGetContentResponse` and xata's `BranchCreationDetails`.
+const LOWERING: &str = include_str!("gap_ledger_unions_lowering.yml");
 
 /// Generate `spec` in `mode` into a fresh directory under `dir`.
 fn generate(dir: &Path, spec: &str, mode: &str) -> PathBuf {
@@ -703,5 +707,77 @@ fn a_sole_member_beside_null_is_the_component_and_a_plain_unions_member_keeps_it
     assert_has(
         &read(&out.join("src/fern/types"), "reasoning_effort.py"),
         "ReasoningEffort = typing.Union[typing.Literal[\"none\", \"low\", \"high\"], typing.Any]",
+    );
+}
+
+#[test]
+fn length_alternatives_composed_unions_and_mapped_members_lower_as_the_pair_does() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let out = generate(dir.path(), LOWERING, "python-enums");
+    let types = out.join("src/fern/types");
+    // An array whose alternatives only bound its length is that array.
+    assert_has(
+        &read(&types, "extent.py"),
+        "    bbox: typing.Optional[typing.List[typing.List[float]]] = None",
+    );
+    assert!(!types.join("extent_bbox_item.py").exists());
+    // An `allOf` holding an inline union with a scalar alternative is that
+    // union, the object member dropped, a `$ref` to such a union too, and a
+    // `oneOf` member of that shape its hoisted `…Zero` alias.
+    assert_has(
+        &read(&types, "two_level_mixed_all_of_any_of.py"),
+        "TwoLevelMixedAllOfAnyOf = typing.Union[str, int]",
+    );
+    assert_has(
+        &read(&types, "three_level_mixed_refs.py"),
+        "ThreeLevelMixedRefs = typing.Union[Class1, int]",
+    );
+    assert_has(
+        &read(&types, "three_level_mixed_one_of_all_of_any_of_zero.py"),
+        "ThreeLevelMixedOneOfAllOfAnyOfZero = typing.Union[str, int]",
+    );
+    // A map's array items under a mapped selector are its discriminated union.
+    assert_has(
+        &read(&types, "input_hints_value_item.py"),
+        "class InputHintsValueItem_CmtWithSecret(UniversalBaseModel):",
+    );
+    // A property's `oneOf` of one-value string enums is one enum.
+    assert_has(
+        &read(&types, "serialized_role_company_id.py"),
+        "class SerializedRoleCompanyId(enum.StrEnum):",
+    );
+    assert!(!types.join("serialized_role_company_id_zero.py").exists());
+    // A dropped body's `readOnly` inline object hoists no orphan model.
+    assert!(!out.join("src/fern/user/types").exists());
+    assert_lacks(&read(&out, "src/fern/__init__.py"), "PartialUserConnection");
+    // A mapped member that is an array component is wrapped in `value`.
+    let content = read(&types, "content.py");
+    assert_has(
+        &content,
+        "class Content_Array(UniversalBaseModel):\n    value: ContentDirectory\n    type: typing.Literal[\"array\"] = \"array\"\n",
+    );
+    assert_has(&content, "pydantic.ConfigDict(frozen=True)");
+    // Properties beside mapped `$ref` members are the wrappers' `Base`, worked
+    // after the member's own fields in the docstring and before them in the
+    // reference.
+    let details = read(&types, "branch_creation_details.py");
+    assert_has(
+        &details,
+        "class Base(UniversalBaseModel):\n    name: str = pydantic.Field()",
+    );
+    assert_has(&details, "class BranchCreationDetails_Inherit(Base):");
+    assert_has(
+        &read(&out, "src/fern/branches/client.py"),
+        "request=BranchCreationDetails_Inherit(\n                parent_id=\"parentID\",\n                name=\"string\",\n            ),",
+    );
+    assert_has(
+        &read(&out, "reference.md"),
+        "request=BranchCreationDetails_Inherit(\n        name=\"string\",\n        parent_id=\"parentID\",\n    ),",
+    );
+
+    let out = generate(dir.path(), LOWERING, "literals");
+    assert_has(
+        &read(&out.join("src/fern/types"), "serialized_role_company_id.py"),
+        "SerializedRoleCompanyId = typing.Union[typing.Literal[\"foo\", \"bar\"], typing.Any]",
     );
 }

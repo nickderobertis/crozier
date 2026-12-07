@@ -11936,6 +11936,41 @@ impl<'a> ExampleCtx<'a> {
                     };
                     args.push((Some(py_name), value));
                 }
+                // The wrapper's `Base` fields are its arguments too, after the
+                // member's own in the Python docstring and before them in the
+                // Markdown writers: xata's `BranchCreationDetails_Inherit(Base)`
+                // is worked `(parent_id=…, name="string")` in the certified
+                // pair's `client.py` and `(name="string", parent_id=…)` in its
+                // `reference.md`.
+                let base_args: Vec<(Option<String>, Example)> = u
+                    .base_fields
+                    .iter()
+                    .filter(|f| shown(f))
+                    .map(|f| {
+                        let value = if f.optional && f.example.is_none() {
+                            Example::Atom("None".to_string())
+                        } else if f.admits_only_empty_object {
+                            self.empty_object()
+                        } else if f.example.is_some() {
+                            self.field_example(
+                                &f.type_ref,
+                                &f.wire_name,
+                                f.example.as_deref(),
+                                (f.min_length, f.max_length),
+                            )
+                        } else {
+                            // …each valued by its type, not its name: the
+                            // pair's `name="string"`.
+                            self.value(&f.type_ref, Slot::Plain)
+                        };
+                        (Some(f.py_name.clone()), value)
+                    })
+                    .collect();
+                if self.documentation {
+                    args.splice(0..0, base_args);
+                } else {
+                    args.extend(base_args);
+                }
                 // The Markdown writers leave out a tag the IR marks
                 // undocumented (see `DeclaredDiscriminant::documentation`).
                 if let Some(declared) = m.declared_discriminant.filter(|declared| {
