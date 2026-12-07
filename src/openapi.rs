@@ -3386,6 +3386,7 @@ pub fn load(path: &Path) -> Result<OpenApi> {
     normalize_null_typed_compositions(&mut doc);
     normalize_null_only_compositions(&mut doc);
     normalize_sibling_one_of_constraints(&mut doc);
+    normalize_array_length_alternatives(&mut doc);
     normalize_any_of_all_of_members(&mut doc);
     normalize_boolean_property_objects(&mut doc);
     normalize_unresolvable_schema_refs(&mut doc);
@@ -3950,6 +3951,47 @@ fn normalize_sibling_one_of_constraints(doc: &mut OpenApi) {
             }
             node.sibling_required_alternatives = lists;
             node.one_of = None;
+        });
+    });
+}
+
+/// Read a `type: array` with `items` whose `oneOf`/`anyOf` alternatives only
+/// constrain its length as that array: OGC API - Moving Features' `bbox` is
+/// `{type: array, items: {type: number}, oneOf: [{minItems: 4, maxItems: 4},
+/// {minItems: 6, maxItems: 6}]}`, and the certified pair types it
+/// `List[float]` (a query parameter's `Union[float, Sequence[float]]`), no
+/// union hoisted.
+fn normalize_array_length_alternatives(doc: &mut OpenApi) {
+    fn length_only(member: &Schema) -> bool {
+        member.reference.is_none()
+            && member.ty.is_none()
+            && member.items.is_none()
+            && member.properties.is_empty()
+            && !member.properties.declared()
+            && member.additional_properties.is_none()
+            && member.enum_values.is_none()
+            && member.const_value.is_none()
+            && member.one_of.is_none()
+            && member.any_of.is_none()
+            && member.all_of.is_none()
+    }
+    for_each_root_schema(doc, &mut |schema| {
+        for_each_schema_in(schema, &mut |node| {
+            if node.reference.is_some()
+                || node.items.is_none()
+                || node.ty.as_ref().and_then(TypeField::primary) != Some("array")
+                || node.discriminator.is_some()
+            {
+                return;
+            }
+            for alternatives in [&mut node.one_of, &mut node.any_of] {
+                if alternatives
+                    .as_deref()
+                    .is_some_and(|members| !members.is_empty() && members.iter().all(length_only))
+                {
+                    *alternatives = None;
+                }
+            }
         });
     });
 }
