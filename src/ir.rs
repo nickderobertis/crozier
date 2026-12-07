@@ -1960,7 +1960,7 @@ pub struct Endpoint {
     /// it is itself an `allOf` parent.
     pub body_composition: BodyComposition,
     /// Whether `reference.md` passes the body's fields in signature order where
-    /// the docstring keeps the example's (see [`reference_signature_order`]).
+    /// the docstring keeps the example's (see `reference_signature_order`).
     pub body_reference_signature_order: bool,
     /// What the body's schema demands of a worked call beyond its required
     /// properties (the `unsatisfied-body-example-arguments` departure).
