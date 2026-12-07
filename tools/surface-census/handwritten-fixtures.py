@@ -336,7 +336,16 @@ def residual_proof_failures(
     rows: dict[str, tuple[str, list[str]]],
     ledger: Mapping[str, GoldenWitnesses],
 ) -> list[str]:
-    """Only residual-only golden rows with a bound real-CLI journey qualify."""
+    """Only golden rows with no byte-matched witness, and a bound real-CLI journey, qualify.
+
+    Each golden-only declarer of the key must be a registered residual golden
+    (one with a measured `unmatched` list) or an output-insensitive declarer: a
+    committed paired removal records that removing the key's declaring nodes
+    moves no file in crozier nor in the certified pair and that crozier matches
+    the perturbed document's certified tree whole. A full-parity golden whose
+    declarations move no file proves nothing about the key, so the hand-written
+    proof stays the key's proof; any other byte-matched witness supersedes it.
+    """
     if not proofs:
         return []
     engine = census()
@@ -355,10 +364,13 @@ def residual_proof_failures(
         if (
             proof.key not in rows
             or rows[proof.key][1][3].strip("`") != "golden"
-            or not witnesses
+            or not declared
             or any(name not in registrations or not registrations[name].unmatched for name in witnesses)
         ):
-            failures.append(f"{where}: supplemental proof requires only registered residual golden witnesses")
+            failures.append(
+                f"{where}: supplemental proof requires every golden witness to be a registered residual golden "
+                "or an output-insensitive declarer (a committed paired removal moving no file on either side)"
+            )
         fixture = fixtures.get(proof.fixture)
         if fixture is None or not any(cover.key == proof.key and cover.arm is None for cover in fixture.covers):
             failures.append(f"{where}: its fixture needs the matching feature-level cover")

@@ -20296,11 +20296,20 @@ class ResidualHandwrittenProofTests(unittest.TestCase):
                         newline="\n",
                     )
                 case "nonresidual":
-                    test.write_text(
-                        test.read_text(encoding="utf-8").replace('"webflow-v2"', '"unrelated-source"'),
-                        encoding="utf-8",
-                        newline="\n",
-                    )
+                    # webflow-v2 byte-matches whole; without its paired removal it is a real witness.
+                    records = json.loads(removals.read_text(encoding="utf-8"))
+                    kept = [record for record in records if record["fixture"] != "webflow-v2"]
+                    self.assertEqual(len(records) - 1, len(kept))
+                    removals.write_text(json.dumps(kept), encoding="utf-8", newline="\n")
+                case "one-sided":
+                    # webflow-v2's removal measured insensitive in crozier only: Fern's tree moved.
+                    records = json.loads(removals.read_text(encoding="utf-8"))
+                    for record in records:
+                        if record["fixture"] == "webflow-v2":
+                            record["certified_pair"]["changed"] = {
+                                "src/fern/client.py": {"before": "0" * 64, "after": "1" * 64}
+                            }
+                    removals.write_text(json.dumps(records), encoding="utf-8", newline="\n")
                 case value if value:
                     text = registry.read_text(encoding="utf-8")
                     edits = {
@@ -20350,11 +20359,29 @@ class ResidualHandwrittenProofTests(unittest.TestCase):
                     "registered-literals-bytedance-sandboxfusion-0b64b21d",
                     "registered-literals-medizininformatik-initiative-dataportal-backend-4d419c8a",
                     "rs-server",
+                    "webflow-v2",
                 }
             ),
             insensitive["schema-example-null"],
         )
         self.assertEqual([], self.check())
+
+    def test_a_full_parity_golden_whose_removal_moves_no_file_on_either_side_admits_the_supplement(self) -> None:
+        """webflow-v2 byte-matches whole, and its both-sides paired removal moves no file: no witness."""
+        registrations = census.golden_registrations(REPO / census.GOLDEN_REGISTRY)
+        self.assertIn("webflow-v2", registrations)
+        self.assertFalse(registrations["webflow-v2"].unmatched)
+        ledger = {row.key: row for _rank, row in load_script("tools/surface-census/golden-reach.py").read_ledger()}
+        self.assertIn("webflow-v2", ledger["schema-example-null"].witnesses)
+        self.assertEqual([], self.check())
+
+    def test_a_full_parity_golden_measured_insensitive_on_one_side_only_refuses_the_supplement(self) -> None:
+        self.assertIn(
+            "residual-handwritten.toml `schema-example-null`: supplemental proof requires every golden witness "
+            "to be a registered residual golden or an output-insensitive declarer (a committed paired removal "
+            "moving no file on either side)",
+            self.check("one-sided"),
+        )
 
     def test_a_malformed_paired_removal_is_refused_and_admits_nothing(self) -> None:
         for mutation in ("null-count", "bool-count", "string-exit", "negative-mismatch"):
@@ -20367,8 +20394,9 @@ class ResidualHandwrittenProofTests(unittest.TestCase):
                     failures,
                 )
                 self.assertIn(
-                    "residual-handwritten.toml `schema-example-null`: supplemental proof requires only "
-                    "registered residual golden witnesses",
+                    "residual-handwritten.toml `schema-example-null`: supplemental proof requires every golden witness "
+                    "to be a registered residual golden or an output-insensitive declarer (a committed paired removal "
+                    "moving no file on either side)",
                     failures,
                 )
 
@@ -20376,8 +20404,9 @@ class ResidualHandwrittenProofTests(unittest.TestCase):
         for mutation in ("output-sensitive", "unmeasured"):
             with self.subTest(mutation=mutation):
                 self.assertIn(
-                    "residual-handwritten.toml `schema-example-null`: supplemental proof requires only "
-                    "registered residual golden witnesses",
+                    "residual-handwritten.toml `schema-example-null`: supplemental proof requires every golden witness "
+                    "to be a registered residual golden or an output-insensitive declarer (a committed paired removal "
+                    "moving no file on either side)",
                     self.check(mutation),
                 )
 
