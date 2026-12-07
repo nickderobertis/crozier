@@ -12,155 +12,22 @@ use super::{crozier, refusal_run, refused_failures};
 /// Box's `Event.source`: an inline `oneOf [User, EventSource]` Fern names
 /// `EventSource`, taken by the later component, so the first member's example
 /// (its `example`d `login`) is unexpected there.
-const UNION_TAKEN: &str = "\
-openapi: 3.0.3
-info: {title: Events, version: \"1\"}
-paths:
-  /events:
-    get:
-      operationId: list_events
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/Event'}
-components:
-  schemas:
-    Event:
-      type: object
-      properties:
-        id: {type: string}
-        source:
-          oneOf:
-            - $ref: '#/components/schemas/User'
-            - $ref: '#/components/schemas/EventSource'
-    User:
-      type: object
-      properties:
-        login: {type: string, example: ceo@example.com}
-    EventSource:
-      type: object
-      properties:
-        item_id: {type: string, example: '560284318361'}
-";
-
+const UNION_TAKEN: &str =
+    include_str!("../../../../tests/support/gap_ledger/refusal_union_taken.yml");
 /// Vercel's v0 `MessageStreamEvent`: the `message` variant's `usage` is named
 /// `StreamEventMessageUsage`, the name of the `message.usage` variant, which
 /// requires an `id` the property's example lacks.
-const VARIANT_TAKEN: &str = "\
-openapi: 3.0.3
-info: {title: Stream, version: \"1\"}
-paths:
-  /stream:
-    post:
-      operationId: stream
-      responses:
-        '200':
-          description: OK
-          content:
-            text/event-stream:
-              schema: {$ref: '#/components/schemas/StreamEvent'}
-components:
-  schemas:
-    StreamEvent:
-      oneOf:
-        - type: object
-          required: [object, usage]
-          properties:
-            object: {type: string, enum: [message]}
-            usage:
-              type: object
-              properties:
-                model: {type: string}
-        - type: object
-          required: [id, object, usage]
-          properties:
-            id: {type: string}
-            object: {type: string, enum: [message.usage]}
-            usage:
-              type: object
-              properties:
-                model: {type: string}
-";
-
+const VARIANT_TAKEN: &str =
+    include_str!("../../../../tests/support/gap_ledger/refusal_variant_taken.yml");
 /// Bosch Rexroth's networkmanager v1.12.2 `TaskPing`: `Task` discriminates on
 /// and requires `action` as a plain string, `TaskPingFields` declares it
 /// `enum: [ping]`, and Fern's example takes `Task`'s, the property's own name.
-const SHADOWED_ENUM: &str = "\
-openapi: 3.0.3
-info: {title: Tasks, version: \"1\"}
-paths:
-  /tasks/{id}:
-    get:
-      operationId: get_task
-      parameters:
-        - {name: id, in: path, required: true, schema: {type: string}}
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/TaskPing'}
-components:
-  schemas:
-    Task:
-      type: object
-      discriminator: {propertyName: action}
-      required: [action]
-      properties:
-        action: {type: string}
-    TaskPing:
-      allOf:
-        - $ref: '#/components/schemas/Task'
-        - $ref: '#/components/schemas/TaskPingFields'
-    TaskPingFields:
-      type: object
-      properties:
-        action: {type: string, enum: [ping]}
-";
-
+const SHADOWED_ENUM: &str =
+    include_str!("../../../../tests/support/gap_ledger/refusal_shadowed_enum.yml");
 /// Kibana's detections API: a `400` example no member of its `oneOf` body
 /// accepts (its `message` is a list, and it spells `status_code`).
-const UNION_ERROR: &str = "\
-openapi: 3.0.3
-info: {title: Tags, version: \"1\"}
-paths:
-  /tags:
-    post:
-      operationId: set_tags
-      responses:
-        '200': {description: OK}
-        '400':
-          description: Bad request
-          content:
-            application/json:
-              examples:
-                badRequest:
-                  value:
-                    message: [Duplicate tags were found]
-                    status_code: 400
-              schema:
-                oneOf:
-                  - $ref: '#/components/schemas/PlatformError'
-                  - $ref: '#/components/schemas/SiemError'
-components:
-  schemas:
-    PlatformError:
-      type: object
-      required: [statusCode, error, message]
-      properties:
-        error: {type: string}
-        message: {type: string}
-        statusCode: {type: integer}
-    SiemError:
-      type: object
-      required: [status_code, message]
-      properties:
-        message: {type: string}
-        status_code: {type: integer}
-";
-
+const UNION_ERROR: &str =
+    include_str!("../../../../tests/support/gap_ledger/refusal_union_error.yml");
 /// Write `spec`, then assert crozier refuses it by default and under
 /// `--fern-strict` with `class` and `diagnostic`, writing nothing.
 fn assert_refused(dir: &Path, name: &str, spec: &str, class: &str, diagnostic: &str) {

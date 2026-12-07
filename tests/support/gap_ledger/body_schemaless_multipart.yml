@@ -1,0 +1,31 @@
+openapi: 3.0.1
+info: {title: T, version: "1"}
+paths:
+  /v1/skills:
+    get:
+      tags: [skills]
+      operationId: list_skills
+      responses:
+        "200": {description: ok}
+    post:
+      tags: [skills]
+      operationId: create_skill
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema: {$ref: '#/components/schemas/CreateSkill'}
+          multipart/form-data:
+            examples:
+              basic: {value: {display_title: Helper, collection: prod}}
+      responses:
+        "200": {description: ok}
+components:
+  schemas:
+    CreateSkill:
+      type: object
+      required: [display_title, collection]
+      properties:
+        display_title: {type: string}
+        collection: {type: string}
+        readonly: {type: boolean}

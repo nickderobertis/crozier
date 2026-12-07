@@ -1,0 +1,33 @@
+openapi: 3.0.3
+info: {title: Stream, version: "1"}
+paths:
+  /stream:
+    post:
+      operationId: stream
+      responses:
+        '200':
+          description: OK
+          content:
+            text/event-stream:
+              schema: {$ref: '#/components/schemas/StreamEvent'}
+components:
+  schemas:
+    StreamEvent:
+      oneOf:
+        - type: object
+          required: [object, usage]
+          properties:
+            object: {type: string, enum: [message]}
+            usage:
+              type: object
+              properties:
+                model: {type: string}
+        - type: object
+          required: [id, object, usage]
+          properties:
+            id: {type: string}
+            object: {type: string, enum: [message.usage]}
+            usage:
+              type: object
+              properties:
+                model: {type: string}

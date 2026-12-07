@@ -1,0 +1,30 @@
+openapi: 3.0.3
+info: {title: Tasks, version: "1"}
+paths:
+  /tasks/{id}:
+    get:
+      operationId: get_task
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TaskPing'}
+components:
+  schemas:
+    Task:
+      type: object
+      discriminator: {propertyName: action}
+      required: [action]
+      properties:
+        action: {type: string}
+    TaskPing:
+      allOf:
+        - $ref: '#/components/schemas/Task'
+        - $ref: '#/components/schemas/TaskPingFields'
+    TaskPingFields:
+      type: object
+      properties:
+        action: {type: string, enum: [ping]}

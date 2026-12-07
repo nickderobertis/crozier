@@ -43,53 +43,8 @@ fn method_body<'a>(source: &'a str, method: &str) -> &'a str {
 
 /// A urlencoded body written as an `allOf` of one `$ref` and nothing else,
 /// whose model has a field typed by a model that extends another.
-const FORM_ALIAS_BODY: &str = r#"openapi: 3.0.1
-info: {title: T, version: "1"}
-paths:
-  /demo/forms/url-encoded:
-    post:
-      tags: [routes]
-      operationId: FormURLEncoded
-      requestBody:
-        required: true
-        content:
-          application/x-www-form-urlencoded:
-            schema:
-              allOf:
-                - $ref: '#/components/schemas/RequestForm'
-      responses: {}
-components:
-  schemas:
-    RequestForm:
-      type: object
-      required: [string, slice, data]
-      properties:
-        data:
-          allOf:
-            - $ref: '#/components/schemas/Pet'
-            - {}
-        slice: {type: array, items: {type: string}}
-        string: {type: string}
-    NewPet:
-      type: object
-      required: [name]
-      properties:
-        name: {type: string}
-        tag: {type: string}
-    Pet:
-      allOf:
-        - $ref: '#/components/schemas/NewPet'
-        - type: object
-          required: [id]
-          properties:
-            id: {type: integer, format: int64}
-    Dog:
-      allOf:
-        - $ref: '#/components/schemas/Pet'
-        - type: object
-          properties:
-            bark: {type: boolean}
-"#;
+const FORM_ALIAS_BODY: &str =
+    include_str!("../../../../tests/support/gap_ledger/body_form_alias.yml");
 
 /// Row `single-ref-allof-urlencoded-body-dropped` (couriourc, swagger-faker):
 /// the form body's lone `allOf` member is the body, so the method takes and
@@ -135,38 +90,8 @@ fn reference_md_lists_a_models_own_fields_before_the_ones_it_extends() {
 
 /// A body offering a `multipart/form-data` with only examples beside an
 /// `application/x-www-form-urlencoded` that names a schema.
-const SCHEMALESS_MULTIPART: &str = r#"openapi: 3.0.1
-info: {title: T, version: "1"}
-paths:
-  /v1/skills:
-    get:
-      tags: [skills]
-      operationId: list_skills
-      responses:
-        "200": {description: ok}
-    post:
-      tags: [skills]
-      operationId: create_skill
-      requestBody:
-        required: true
-        content:
-          application/x-www-form-urlencoded:
-            schema: {$ref: '#/components/schemas/CreateSkill'}
-          multipart/form-data:
-            examples:
-              basic: {value: {display_title: Helper, collection: prod}}
-      responses:
-        "200": {description: ok}
-components:
-  schemas:
-    CreateSkill:
-      type: object
-      required: [display_title, collection]
-      properties:
-        display_title: {type: string}
-        collection: {type: string}
-        readonly: {type: boolean}
-"#;
+const SCHEMALESS_MULTIPART: &str =
+    include_str!("../../../../tests/support/gap_ledger/body_schemaless_multipart.yml");
 
 /// Row `schemaless-multipart-beside-urlencoded-drops-client` (private-gpt): the
 /// schemaless multipart loses to the urlencoded form, so `create_skill` takes
@@ -397,63 +322,8 @@ fn scalar_component_examples_work_array_map_and_nested_list_values() {
 /// Bodies naming a one-member `allOf` alias of a one-member `allOf` alias of
 /// an exampled object that extends another, and one naming a single alias of
 /// it with its own media example.
-const ALIAS_CHAIN_BODIES: &str = r#"openapi: 3.0.1
-info: {title: T, version: "1"}
-paths:
-  /libraries/catalog:
-    post:
-      tags: [libraries]
-      operationId: get_library_catalog
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {$ref: '#/components/schemas/GetLibraryCatalogParameters'}
-      responses:
-        "200": {description: ok}
-  /diffs/populate:
-    post:
-      tags: [diffs]
-      operationId: populate_diff
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {$ref: '#/components/schemas/PopulateParameters'}
-            example: {CorrelationId: c-1, Principal: alice, OwnerId: o-1, DiffId: d-1}
-      responses:
-        "200": {description: ok}
-components:
-  schemas:
-    CommonParameters:
-      type: object
-      properties:
-        CorrelationId: {type: string}
-        Principal: {type: string}
-    RepositoryParameters:
-      type: object
-      allOf:
-        - $ref: '#/components/schemas/CommonParameters'
-      properties:
-        OwnerId: {type: string}
-      example: {CorrelationId: c-1, Principal: alice, OwnerId: o-1}
-    LibraryParameters:
-      allOf:
-        - $ref: '#/components/schemas/RepositoryParameters'
-    GetLibraryCatalogParameters:
-      allOf:
-        - $ref: '#/components/schemas/LibraryParameters'
-    DiffParameters:
-      type: object
-      allOf:
-        - $ref: '#/components/schemas/CommonParameters'
-      properties:
-        OwnerId: {type: string}
-        DiffId: {type: string}
-    PopulateParameters:
-      allOf:
-        - $ref: '#/components/schemas/DiffParameters'
-"#;
+const ALIAS_CHAIN_BODIES: &str =
+    include_str!("../../../../tests/support/gap_ledger/body_alias_chain.yml");
 
 /// Row `two-level-allof-alias-body-unemittable` (Grace Server API): a body
 /// naming an alias of an alias of a model takes the model's fields, worked
@@ -535,29 +405,8 @@ fn an_inline_redeclaration_keeps_its_parents_place() {
 
 /// An optional body that is a nullable inline object declaring properties,
 /// one of them an inline enum.
-const NULLABLE_INLINE_OBJECT_BODY: &str = r#"openapi: 3.0.3
-info: {title: T, version: "1"}
-paths:
-  /pulls/{pull_number}/merge:
-    put:
-      tags: [pulls]
-      operationId: pulls/merge
-      parameters:
-        - {name: pull_number, in: path, required: true, schema: {type: integer}}
-      requestBody:
-        required: false
-        content:
-          application/json:
-            schema:
-              type: object
-              nullable: true
-              properties:
-                commit_title: {type: string}
-                merge_method: {type: string, enum: [merge, squash]}
-            example: {commit_title: Expand enum}
-      responses:
-        "200": {description: ok}
-"#;
+const NULLABLE_INLINE_OBJECT_BODY: &str =
+    include_str!("../../../../tests/support/gap_ledger/body_nullable_inline_object.yml");
 
 /// Row `nullable-inline-object-body-wrapped` (fastergh's GitHub REST subset):
 /// a nullable inline object body is a `{Ctx}RequestBody` model passed whole as

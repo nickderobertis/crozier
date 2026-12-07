@@ -35,11 +35,12 @@ const SELECTORS: &str = include_str!("gap_ledger_unions_selectors.yml");
 
 /// The OpenAI responses document's nullable components and its
 /// `CompactionBody`, a selector member the pair's plain unions also list.
-const NULLABLE_COMPONENTS: &str = include_str!("gap_ledger_unions_nullable_components.yml");
+const NULLABLE_COMPONENTS: &str =
+    include_str!("../../../../tests/support/gap_ledger/unions_nullable_components.yml");
 /// OGC Moving Features' `bbox`, tonik's `allOf` beside an inline union, Ergo's
 /// `InputHints`, entity-manager's `companyId` and `readOnly` body object,
 /// fastergh's `ReposGetContentResponse` and xata's `BranchCreationDetails`.
-const LOWERING: &str = include_str!("gap_ledger_unions_lowering.yml");
+const LOWERING: &str = include_str!("../../../../tests/support/gap_ledger/unions_lowering.yml");
 
 /// Generate `spec` in `mode` into a fresh directory under `dir`.
 fn generate(dir: &Path, spec: &str, mode: &str) -> PathBuf {
