@@ -2180,7 +2180,7 @@ table, with this header and this column order:
 
 ## Parity repair proof index
 
-These 86 rows are the generator categories and the scenarios later
+These 87 rows are the generator categories and the scenarios later
 parity repairs closed: the base-path and string-map example gaps, the
 parameter fix's additional scenarios, and every scenario whose correction is a
 Fern defect. Other
@@ -2286,6 +2286,8 @@ corrections the shared comparison engine applies. All other bytes must match.
 | datetime-or-constant-union-example | Required union of a date-time string and a constant worked from the constant's member, where the pair parses the constant as a date-time | Fern defect | `generator` | docs/fern-measurements/worked-examples/datetime-const-union/fern-expected | `worked_examples::datetime_or_constant_unions_are_worked_from_the_constant` | `const-member-over-unparseable-datetime` |
 | declared-example-contradicted-variant | Undiscriminated union worked from the alternative its declared example satisfies, where the pair constructs one the example omits a required property of | Fern defect | `generator` | docs/fern-measurements/worked-examples/contradicted-union-variant/fern-expected | `worked_examples::declared_examples_construct_the_alternative_they_satisfy` | `example-contradicted-union-variant` |
 | required-selector-body-arguments | Flattened body whose `$ref` parent's `oneOf` requires one of its own properties: each kept as an optional argument, where the pair's method takes none | Fern defect | `generator` | docs/fern-measurements/worked-examples/required-selector-arguments/fern-expected | `worked_examples::required_selector_properties_stay_arguments` | `required-selector-body-arguments` |
+| markdown-omitted-required-argument | README.md and reference.md worked calls of a method whose required `oneOf` body the docstring passes | Fern defect | `parity-fixes` | tests/fixtures/webflow-v2/expected | `webflow_v2_matches_fern_output` | `markdown-omitted-required-argument` |
+| self-aliased-variant-value | Discriminated-union wrapper for a mapped value whose component only re-aliases the union | Fern defect | `parity-fixes` | tests/fixtures/komga/expected | `komga_matches_fern_output` | `self-aliased-variant-value` |
 
 Additional boundaries of these rows are held by the same gate: the
 `empty-body-guard` row also uses
