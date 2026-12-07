@@ -1281,7 +1281,9 @@ OUTCOMES = (
         ),
     ),
     # A parameter example beside a `$ref` schema is filtered out, so the referenced
-    # schema's example is read instead; beside an inline string it is kept.
+    # schema's example is read instead; beside an inline string declaring no
+    # example of its own it is kept (a schema `example` outranks it, as the
+    # webflow-v2 golden's `bucketTimeZone` measures).
     Outcome(
         "combo-param-example-beside-ref-schema",
         Run(
@@ -1293,7 +1295,7 @@ OUTCOMES = (
             holds=((CLIENT, 'code="ref-sample"'),),
         ),
         Run(
-            operation_document(parcel_query("            type: string\n            example: ref-sample\n")),
+            operation_document(parcel_query("            type: string\n")),
             skipped=(SCHEMA_EXAMPLE,),
             holds=((CLIENT, 'code="param-sample"'),),
         ),
