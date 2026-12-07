@@ -124,9 +124,12 @@ measurement.
 **Runtime failures.** All seven pass over the finished tree
 (`finished_tree`).
 
-**Registered goldens' unmatched files.** komga's 16 and webflow-v2's 45
-`unmatched` files (`crates/crozier-e2e/tests/e2e.rs`), each with its cause from
-a `crozier compare` of the committed source against the pair's tree.
+**Registered goldens' unmatched files.** At closeout, komga's 16 and
+webflow-v2's 45 `unmatched` files (`crates/crozier-e2e/tests/e2e.rs`), each
+with its cause from a `crozier compare` of the committed source against the
+pair's tree. The fix node closed every one: both lists are empty on the
+finished tree, and the goldens' byte-match tests hold every file
+([below](#fix-node-unmatched-files)).
 
 **Example-combination controls.** All 11 re-taken on 2026-12-05 with crozier
 at `2cef5bd340` (`cargo build -p crozier`), each a `crozier compare` against
@@ -414,6 +417,16 @@ validated the request it sent against its operation's whole schema. This
 validator stands in for the spike's Prism harness, which is not committed.
 raybot's multi-file source was bundled into one document first, because the
 validator does not follow a path item's cross-file `$ref`.
+The fixed, mock-artefact and unsatisfiable rows were re-taken at `2fe7643605`
+(`cargo build`) in every mode their golden is registered in (31
+golden×mode runs over 20 goldens, raybot excepted). Every gap's operation
+was accepted, except where its row says otherwise.
+Other rejections in those runs are all on operations outside these gaps, in
+goldens the branch did not change. Each one is either a row already
+classified as u1, `fern-defect` or `unsatisfiable-schema`, or one of three
+calls no row names (rd-alliance's adjacent `{level}{int}` path variables,
+nussknacker's undeclared `processProperties`, teldrive's unexposed
+`teldrive_refresh` cookie), which were handed off as a follow-up.
 
 - **Fixed (finished_rejected 0).** Every call of the gap's operation is
   accepted in both modes. Each row's `cause` says so.
@@ -445,6 +458,44 @@ validator does not follow a path item's cross-file `$ref`.
   bare `{type: object}` branches, and assemblyai's `TranscriptParams` `allOf`
   closes both branches with `additionalProperties: false`. See
   [the contradictory schemas](../departures/evidence/invalid-example-values/README.md#the-contradictory-schemas).
+
+<a id="fix-node-unmatched-files"></a>**The registered goldens' unmatched files.** The fix node emptied both
+`unmatched` lists: 106 paths in all, komga's 16 and webflow-v2's 45 in each
+of `expected` and `expected-literals`. On the finished tree, `just
+fixtures-diff komga` and `just fixtures-diff webflow-v2` print no diff for the
+`expected` trees. `komga_matches_fern_output` and
+`webflow_v2_matches_fern_output` pass, and so does
+`webflow_ticket_export_ownership_matches_fern_in_literals`, which covers
+webflow-v2's `expected-literals`. The
+paths fall into two groups:
+
+- **Byte-identical to the pair (97).** These files differ from the pair only
+  in what every golden comparison normalizes (comments, the SDK-identity
+  headers, `__init__.py` import order). No departure line is pinned for them in
+  `tests/fixtures/departures-ledger.tsv`. They are komga's 8 streamed-image
+  `client.py`/`raw_client.py` files (all 12 but the four poster `client.py`
+  below) and `client_settings/client.py`, and every webflow-v2
+  path except `reference.md`, in both modes.
+- **Equal through a catalogued departure (9).** Fern's lines here are a
+  defect, so crozier departs from them, and each departure line is pinned in
+  `tests/fixtures/departures-ledger.tsv`:
+  - komga `src/fern/types/search_operator_boolean.py` and
+    `search_operator_date.py`: departure `self-aliased-variant-value`. The
+    pair's wrapper cannot parse `{"operator": "isTrue"}`
+    ([evidence](../departures/evidence/self-aliased-variant-value.md)).
+    crozier's `isTrue`/`isFalse` series searches, sent through the generated
+    client to a Prism 5.14.2 mock with request validation on, answer `200`
+    with no violation in both modes. jsonschema cannot judge them, because
+    `SearchOperatorIsTrue` is `allOf: [$ref SearchOperatorBoolean]` and
+    resolving it recurses without end.
+  - komga `book_poster`, `collection_poster`, `readlist_poster` and
+    `series_poster` `client.py`: `multipart-object-required-file-example`.
+  - komga `reference.md`: `reference-anchor-follows-corrected-client`
+    (17 lines).
+  - webflow-v2 `reference.md`, in both modes:
+    `markdown-omitted-required-argument` (2 lines),
+    `reference-anchor-follows-corrected-client` (4) and
+    `unsatisfied-body-example-arguments` (1).
 
 <a id="fix-node-pair-refusals"></a>**The six documents the pair refuses (manager ruling a19).**
 - Five are now refused the way the pair refuses them, in both modes. The

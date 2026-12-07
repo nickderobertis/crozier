@@ -81,8 +81,7 @@ are compared at the pair from its references; `calorieninjas.com` reproduced
 its registered known Fern failure exactly, so it has no golden, and the
 refusal class `heap-exhausted` is recorded not compared
 ([its evaluation](fern-refusals/heap-exhausted/evaluation.md)). Every `Corpus` in
-`crates/crozier-e2e/tests/e2e.rs` carries an empty `unmatched` list except `komga` and
-`webflow-v2`, which are registered with a measured residual; that file is the
+`crates/crozier-e2e/tests/e2e.rs` carries an empty `unmatched` list; that file is the
 measured truth, and this document holds the judgment about *why* each shape generates the
 way it does. Per-corpus file counts deliberately live only next to the data they
 describe, so prose here cannot drift away from them.
