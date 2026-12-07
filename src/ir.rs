@@ -9585,9 +9585,9 @@ fn resolve_request_body(
     // nullable: true, properties: {commit_title, …}}`, and the certified pair
     // declares `PullsMergeRequestBody` and takes `request:
     // typing.Optional[PullsMergeRequestBody] = None`.
-    if schema.ty.as_ref().and_then(|ty| ty.primary()) == Some("object")
+    if is_optional(schema)
+        && schema.ty.as_ref().and_then(|ty| ty.primary()) == Some("object")
         && !schema.properties.is_empty()
-        && is_optional(schema)
         && schema.all_of.is_none()
         && schema.one_of.is_none()
         && schema.any_of.is_none()

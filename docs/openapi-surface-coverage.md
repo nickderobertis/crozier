@@ -3725,7 +3725,7 @@ byte-matched file, so
 [`residual-attribution.py`](../tools/surface-census/residual-attribution.py) (`just
 residual-attribution`) answers that from crozier itself: it renders the witness
 with the feature's declaring nodes perturbed, generates both documents, and
-splits the files that move by whether the golden test compares them. **2** golden rows rest only on residual golden witnesses. `boolean-schema-true` lands in
+splits the files that move by whether the golden test compares them. **0** golden rows rest only on residual golden witnesses. `boolean-schema-true` lands in
 byte-matched files only, including `src/fern/collections/__init__.py` after the
 package-export repair, so its disposition is `byte-matched`. `format-idn-hostname` and
 `format-iri` rested on `short-io` until it reached full parity, and
@@ -3745,7 +3745,6 @@ counts it among hand-written proofs, never real-specification matches.
 
 | key | residual witness | files the feature moves | verdict |
 |---|---|---|---|
-| `boolean-schema-true` | `webflow-v2` | `src/fern/__init__.py`, `src/fern/collections/__init__.py`, `src/fern/collections/fields/__init__.py`, `src/fern/collections/fields/types/__init__.py`, `src/fern/collections/fields/types/update_fields_response_validations_additional_properties.py`, `src/fern/collections/fields/types/update_fields_response_validations_additional_properties_additional_properties.py`, `src/fern/collections/types/__init__.py`, `src/fern/collections/types/create_collections_response_fields_item_validations_additional_properties.py`, `src/fern/collections/types/create_collections_response_fields_item_validations_additional_properties_additional_properties.py`, `src/fern/collections/types/get_collections_response_fields_item_validations_additional_properties.py`, `src/fern/collections/types/get_collections_response_fields_item_validations_additional_properties_additional_properties.py`, `src/fern/collections/types/patch_collections_response_fields_item_validations_additional_properties.py`, `src/fern/collections/types/patch_collections_response_fields_item_validations_additional_properties_additional_properties.py` | `byte-matched` |
 
 #### Residual-only golden rows with hand-written proofs
 
