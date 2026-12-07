@@ -7907,9 +7907,12 @@ fn is_download_media_type(media_type: &str) -> bool {
 
 fn has_binary_schema_response(doc: &OpenApi, op: &Operation) -> bool {
     download_candidate_responses(op).any(|resp| {
-        resp.content
-            .values()
-            .any(|media| media.schema.as_ref().is_some_and(|schema| is_binary_string(doc, schema)))
+        resp.content.values().any(|media| {
+            media
+                .schema
+                .as_ref()
+                .is_some_and(|schema| is_binary_string(doc, schema))
+        })
     })
 }
 
