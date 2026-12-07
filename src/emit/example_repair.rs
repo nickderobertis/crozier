@@ -985,7 +985,10 @@ impl ExampleCtx<'_> {
                 },
                 fern,
                 constraint: keyword.clone(),
-                mechanism: (origin == Origin::Constructed).then_some(Mechanism::Array),
+                // A declared list crozier builds from its schema's shape is
+                // that departure's repair, as a constructed one is.
+                mechanism: (origin == Origin::Constructed || disposition == Disposition::Repaired)
+                    .then_some(Mechanism::Array),
                 disposition,
             },
         });
