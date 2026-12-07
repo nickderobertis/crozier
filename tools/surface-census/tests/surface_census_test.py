@@ -9245,16 +9245,14 @@ class GoldenSourcePopulationTests(unittest.TestCase):
         self.assertNotIn("axesso.de", names, "Fern dropped axesso.de; it carries no golden")
         self.assertNotIn("calorieninjas.com", names, "no golden; its test pins Fern's failure")
         self.assertIn("apideck.com-crm", names)
-        # The residual rows are golden sources whose registration names what
-        # they do not byte-match yet.
-        for fixture in ("komga", "webflow-v2"):
+        # No golden source's registration names files it does not byte-match:
+        # short-io was the last residual but two until fern-python-sdk 5.41.3,
+        # and komga and webflow-v2 byte-match whole at fern-python-sdk 5.42.0.
+        self.assertEqual({}, {api: entry.unmatched for api, entry in registrations.items() if entry.unmatched})
+        for fixture in ("apideck.com-crm", "short-io", "komga", "webflow-v2"):
             with self.subTest(fixture=fixture):
                 self.assertIn(fixture, names)
-                self.assertTrue(registrations[fixture].unmatched)
-        # short-io was the third residual until fern-python-sdk 5.41.3; it now
-        # byte-matches whole.
-        for fixture in ("apideck.com-crm", "short-io"):
-            self.assertEqual((), registrations[fixture].unmatched)
+                self.assertEqual((), registrations[fixture].unmatched)
 
     def test_the_reach_join_reads_the_census_registrations(self) -> None:
         """`golden-reach` scopes one run per golden test; it must find every source's."""
@@ -11442,17 +11440,27 @@ class RankedBacklogTests(unittest.TestCase):
         # A declarer a paired removal records as output-insensitive proves nothing about the key.
         insensitive, errors = gate.output_insensitive_declarers(REPO)
         self.assertEqual([], errors)
+        ledger = {reach.key: reach for _rank, reach in self.reach_ledger()}
         resting = {
-            reach.key: real
-            for _rank, reach in self.reach_ledger()
-            if (real := set(reach.witnesses) - vendored - insensitive.get(reach.key, frozenset())) and real <= residual
+            key: real
+            for key, reach in ledger.items()
+            if (real := set(reach.witnesses) - vendored - insensitive.get(key, frozenset())) and real <= residual
         }
         table = residual_attributions(REPO)
         supplements, errors = gate.read_residual_proofs(REPO)
         self.assertEqual([], errors)
         supplemental = {item.key for item in supplements}
         self.assertFalse(set(table) & supplemental)
-        self.assertEqual(set(resting), set(table) | supplemental)
+        # A supplemental proof rests on residual goldens, or on golden declarers
+        # every one of which a paired removal records output-insensitive on both
+        # sides: such a key has no witness left, so it rests on nothing here.
+        unwitnessed = {
+            key
+            for key in supplemental - set(resting)
+            if (declared := set(ledger[key].witnesses) - vendored) and declared <= insensitive.get(key, frozenset())
+        }
+        self.assertEqual(supplemental - set(resting), unwitnessed)
+        self.assertEqual(set(resting), set(table) | (supplemental & set(resting)))
         for key, (witness, files, gaps, verdict) in table.items():
             with self.subTest(key=key):
                 self.assertEqual({witness}, resting[key])
@@ -20296,11 +20304,20 @@ class ResidualHandwrittenProofTests(unittest.TestCase):
                         newline="\n",
                     )
                 case "nonresidual":
-                    test.write_text(
-                        test.read_text(encoding="utf-8").replace('"webflow-v2"', '"unrelated-source"'),
-                        encoding="utf-8",
-                        newline="\n",
-                    )
+                    # webflow-v2 byte-matches whole; without its paired removal it is a real witness.
+                    records = json.loads(removals.read_text(encoding="utf-8"))
+                    kept = [record for record in records if record["fixture"] != "webflow-v2"]
+                    self.assertEqual(len(records) - 1, len(kept))
+                    removals.write_text(json.dumps(kept), encoding="utf-8", newline="\n")
+                case "one-sided":
+                    # webflow-v2's removal measured insensitive in crozier only: Fern's tree moved.
+                    records = json.loads(removals.read_text(encoding="utf-8"))
+                    for record in records:
+                        if record["fixture"] == "webflow-v2":
+                            record["certified_pair"]["changed"] = {
+                                "src/fern/client.py": {"before": "0" * 64, "after": "1" * 64}
+                            }
+                    removals.write_text(json.dumps(records), encoding="utf-8", newline="\n")
                 case value if value:
                     text = registry.read_text(encoding="utf-8")
                     edits = {
@@ -20350,11 +20367,29 @@ class ResidualHandwrittenProofTests(unittest.TestCase):
                     "registered-literals-bytedance-sandboxfusion-0b64b21d",
                     "registered-literals-medizininformatik-initiative-dataportal-backend-4d419c8a",
                     "rs-server",
+                    "webflow-v2",
                 }
             ),
             insensitive["schema-example-null"],
         )
         self.assertEqual([], self.check())
+
+    def test_a_full_parity_golden_whose_removal_moves_no_file_on_either_side_admits_the_supplement(self) -> None:
+        """webflow-v2 byte-matches whole, and its both-sides paired removal moves no file: no witness."""
+        registrations = census.golden_registrations(REPO / census.GOLDEN_REGISTRY)
+        self.assertIn("webflow-v2", registrations)
+        self.assertFalse(registrations["webflow-v2"].unmatched)
+        ledger = {row.key: row for _rank, row in load_script("tools/surface-census/golden-reach.py").read_ledger()}
+        self.assertIn("webflow-v2", ledger["schema-example-null"].witnesses)
+        self.assertEqual([], self.check())
+
+    def test_a_full_parity_golden_measured_insensitive_on_one_side_only_refuses_the_supplement(self) -> None:
+        self.assertIn(
+            "residual-handwritten.toml `schema-example-null`: supplemental proof requires every golden witness "
+            "to be a registered residual golden or an output-insensitive declarer (a committed paired removal "
+            "moving no file on either side)",
+            self.check("one-sided"),
+        )
 
     def test_a_malformed_paired_removal_is_refused_and_admits_nothing(self) -> None:
         for mutation in ("null-count", "bool-count", "string-exit", "negative-mismatch"):
@@ -20367,8 +20402,9 @@ class ResidualHandwrittenProofTests(unittest.TestCase):
                     failures,
                 )
                 self.assertIn(
-                    "residual-handwritten.toml `schema-example-null`: supplemental proof requires only "
-                    "registered residual golden witnesses",
+                    "residual-handwritten.toml `schema-example-null`: supplemental proof requires every golden witness "
+                    "to be a registered residual golden or an output-insensitive declarer (a committed paired removal "
+                    "moving no file on either side)",
                     failures,
                 )
 
@@ -20376,8 +20412,9 @@ class ResidualHandwrittenProofTests(unittest.TestCase):
         for mutation in ("output-sensitive", "unmeasured"):
             with self.subTest(mutation=mutation):
                 self.assertIn(
-                    "residual-handwritten.toml `schema-example-null`: supplemental proof requires only "
-                    "registered residual golden witnesses",
+                    "residual-handwritten.toml `schema-example-null`: supplemental proof requires every golden witness "
+                    "to be a registered residual golden or an output-insensitive declarer (a committed paired removal "
+                    "moving no file on either side)",
                     self.check(mutation),
                 )
 
@@ -21895,6 +21932,21 @@ class CoverageRestatementTests(unittest.TestCase):
             destination.parent.mkdir(parents=True)
             shutil.copyfile(evidence, destination)
 
+    def seed_residual_row(self) -> str:
+        """Give the copied index one residual-golden row, and return its text.
+
+        No registered golden carries an `unmatched` residual today, so the
+        committed table is empty; `boolean-schema-true`, which rested on
+        `webflow-v2` until it byte-matched whole, stands in for one.
+        """
+        header = "| key | residual witness | files the feature moves | verdict |\n|---|---|---|---|\n"
+        text = self.index.read_text(encoding="utf-8")
+        self.assertIn(header, text)
+        row = "| `boolean-schema-true` | `webflow-v2` | `src/fern/__init__.py` | `byte-matched` |\n"
+        text = text.replace(header, header + row, 1)
+        self.index.write_text(text, encoding="utf-8")
+        return text
+
     def run_restater(self, *args: str) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
             [
@@ -23098,6 +23150,7 @@ class CoverageRestatementTests(unittest.TestCase):
         self.assertEqual(before, self.index.read_bytes())
 
     def test_malformed_inputs_refuse_without_writing_and_recover(self) -> None:
+        self.seed_residual_row()
         surface = self.root / "docs/openapi-surface"
         region = surface / "schemas.md"
         ledger = surface / "golden-reach.tsv"
@@ -23205,7 +23258,7 @@ class CoverageRestatementTests(unittest.TestCase):
                 self.assertEqual(0, self.run_restater().returncode)
 
     def test_residual_keys_must_be_unique_golden_and_have_witnesses(self) -> None:
-        original = self.index.read_text(encoding="utf-8")
+        original = self.seed_residual_row()
         residual = next(
             line for line in original.splitlines() if line.startswith("| `boolean-schema-true` | `webflow-v2` |")
         )
@@ -23240,7 +23293,7 @@ class CoverageRestatementTests(unittest.TestCase):
         self.assertEqual(0, self.run_restater().returncode)
 
     def test_byte_matched_residual_attribution_is_accepted(self) -> None:
-        original = self.index.read_text(encoding="utf-8")
+        original = self.seed_residual_row()
         row = next(
             line for line in original.splitlines() if line.startswith("| `boolean-schema-true` | `webflow-v2` |")
         )
@@ -23250,7 +23303,7 @@ class CoverageRestatementTests(unittest.TestCase):
         self.assertIn(row, self.index.read_text(encoding="utf-8"))
 
     def test_changed_residual_and_witness_populations_reconcile(self) -> None:
-        original = self.index.read_text(encoding="utf-8")
+        original = self.seed_residual_row()
         real = int(matched(re.search(r"\*\*(\d+) carry byte-match evidence", original)).group(1))
         unproven = int(matched(re.search(r"\*\*(\d+) remain unproven", original)).group(1))
         self.index.write_text(original.replace("| `byte-matched` |", "| `open gap` |"), encoding="utf-8")

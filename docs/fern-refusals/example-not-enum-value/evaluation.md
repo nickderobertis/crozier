@@ -1,5 +1,25 @@
 # example-not-enum-value: refuse
 
+## Gap-ledger shape at Fern CLI 5.216.0 / fern-python-sdk 5.42.0
+
+Decision: **refuse**, widened by one shape the certified-pair gap ledger
+found on a document the pair refuses at `fern check` and crozier generated:
+Bosch Rexroth's networkmanager v1.12.2 (`b597b5e6664a…`, `"action" is not a
+valid example for this enum`). A component's `allOf` of `$ref`s declares one
+property twice, as a plain string in an earlier member that requires it and
+names it its `discriminator.propertyName` (`Task.action`), and as a string
+enum in a later member (`TaskPing_allOf.action: [ping]`). Fern's example
+builder takes each property from the earliest member declaring it, so the
+example is the string's (its `example`, else the property's name), and the
+check validates it against the enum. Each condition is held by a document the
+pair generates: the same document's v1.10.3 (`898b849b…`) and v1.9.1
+(`92449b40…`), whose `Task` discriminates on `action` but requires nothing;
+the `union-inheritance/inlined-chain-inheritance` measurement's `KilnPlate`,
+whose base requires `plateType` with no discriminator; and the
+`type-lowering/inherited-discriminator-tags` measurement's `GroomingTask`. The
+journey is `gap_ledger_refusals`'s, beside the first two as controls. No
+population document's strict verdict moved.
+
 ## Component collisions retired at Fern CLI 5.216.0 / fern-python-sdk 5.42.0 (#991)
 
 Decision: **refuse**, narrowed. Two components Fern names alike (`Thing_Item` and `ThingItem`) are one type to

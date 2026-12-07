@@ -1,0 +1,201 @@
+# Type and union lowering shapes from OGC API - Moving Features (`bbox`),
+# tonik (`allOf` beside an inline union), Ergo (`InputHints`), entity-manager
+# (`SerializedRole.companyId`, a `readOnly` inline object of a dropped body),
+# fastergh (`ReposGetContentResponse`) and xata (`BranchCreationDetails`).
+openapi: 3.0.3
+info: {title: Lowering, version: '1.0'}
+paths:
+  /extents:
+    get:
+      operationId: get_extent
+      tags: [extents]
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Extent'}
+  /mixed:
+    get:
+      operationId: get_mixed
+      tags: [mixed]
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Mixed'}
+  /contents:
+    get:
+      operationId: get_content
+      tags: [contents]
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Content'}
+  /users/{id}:
+    patch:
+      operationId: update_user
+      tags: [user]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Partial_User_'}
+      responses:
+        '204': {description: ok}
+  /branches:
+    post:
+      operationId: create_branch
+      tags: [branches]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/BranchCreationDetails'}
+      responses:
+        '204': {description: ok}
+components:
+  schemas:
+    Extent:
+      type: object
+      properties:
+        bbox:
+          type: array
+          items:
+            type: array
+            items: {type: number}
+            oneOf:
+              - {minItems: 4, maxItems: 4}
+              - {minItems: 6, maxItems: 6}
+    Mixed:
+      type: object
+      properties:
+        two: {$ref: '#/components/schemas/TwoLevelMixedAllOfAnyOf'}
+        refs: {$ref: '#/components/schemas/ThreeLevelMixedRefs'}
+        nested: {$ref: '#/components/schemas/ThreeLevelMixedOneOfAllOfAnyOf'}
+        hints: {$ref: '#/components/schemas/InputHints'}
+        role: {$ref: '#/components/schemas/SerializedRole'}
+    Class1:
+      type: object
+      properties:
+        name: {type: string}
+    TwoLevelMixedAllOfAnyOf:
+      allOf:
+        - anyOf:
+            - type: string
+            - type: integer
+        - type: object
+          properties:
+            metadata: {type: string}
+    ThreeLevelMixedRefs:
+      allOf:
+        - $ref: '#/components/schemas/TwoLevelMixedAllOfAnyOf'
+        - anyOf:
+            - $ref: '#/components/schemas/Class1'
+            - type: integer
+    ThreeLevelMixedOneOfAllOfAnyOf:
+      oneOf:
+        - allOf:
+            - anyOf:
+                - type: string
+                - type: integer
+            - type: object
+              properties:
+                flag: {type: boolean}
+        - $ref: '#/components/schemas/Class1'
+    InputHints:
+      type: object
+      additionalProperties:
+        type: array
+        items:
+          oneOf:
+            - $ref: '#/components/schemas/CommitmentHint'
+            - $ref: '#/components/schemas/SecretProven'
+          discriminator:
+            propertyName: objectType
+            mapping:
+              cmtWithSecret: '#/components/schemas/CommitmentHint'
+              proofReal: '#/components/schemas/SecretProven'
+    CommitmentHint:
+      type: object
+      required: [objectType, secret]
+      properties:
+        objectType: {type: string}
+        secret: {type: string}
+    SecretProven:
+      type: object
+      required: [objectType, challenge]
+      properties:
+        objectType: {type: string}
+        challenge: {type: string}
+    SerializedRole:
+      type: object
+      properties:
+        companyId:
+          oneOf:
+            - {type: string, enum: [foo]}
+            - {type: string, enum: [bar]}
+    Partial_User_:
+      type: object
+      properties:
+        email: {type: string}
+        connection:
+          type: object
+          readOnly: true
+          properties:
+            nbFail: {type: number}
+    Content:
+      oneOf:
+        - $ref: '#/components/schemas/content-directory'
+        - $ref: '#/components/schemas/content-file'
+      discriminator:
+        propertyName: type
+        mapping:
+          array: '#/components/schemas/content-directory'
+          file: '#/components/schemas/content-file'
+    content-directory:
+      type: array
+      items: {$ref: '#/components/schemas/content-file'}
+    content-file:
+      type: object
+      required: [type, path]
+      properties:
+        type: {type: string, enum: [file]}
+        path: {type: string}
+    BranchCreationDetails:
+      description: Details required when creating a new branch
+      type: object
+      properties:
+        name:
+          description: Human-readable name for the new branch
+          type: string
+        description: {type: string}
+        mode:
+          type: string
+          enum: [inherit, custom]
+      discriminator:
+        propertyName: mode
+        mapping:
+          inherit: '#/components/schemas/BranchFromParent'
+          custom: '#/components/schemas/BranchFromConfiguration'
+      oneOf:
+        - $ref: '#/components/schemas/BranchFromParent'
+        - $ref: '#/components/schemas/BranchFromConfiguration'
+      required: [name, mode]
+    BranchFromParent:
+      type: object
+      properties:
+        mode: {type: string, enum: [inherit]}
+        parentID: {type: string}
+      required: [mode, parentID]
+    BranchFromConfiguration:
+      type: object
+      properties:
+        mode: {type: string, enum: [custom]}
+        size: {type: string}
+      required: [mode]

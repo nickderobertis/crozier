@@ -1,5 +1,20 @@
 # example-unexpected-property: refuse
 
+## Gap-ledger shape at Fern CLI 5.216.0 / fern-python-sdk 5.42.0
+
+Decision: **refuse**, widened by one shape the certified-pair gap ledger
+found on a document the pair refuses at `fern check` and crozier generated
+(Box, `6c0d8bb2e634…`, `Unexpected property "id"`, `"name"`, `"login"`, …):
+a component's inline `oneOf`/`anyOf` of `$ref`s, with no discriminator, named
+(owner + property) like a closed component object declared later. That
+component takes the name — crozier types the property with it too — and
+Fern's example of the union, the example of its first member that carries one,
+is validated against it. crozier judges it only where the first member writes
+a scalar `example` (so it is the member Fern's example builder picks), and
+reports an `example`d plain string the component lacks. The journey is
+`gap_ledger_refusals`'s, beside a first member writing no example, which
+keeps generating. No population document's strict verdict moved.
+
 ## Component collisions retired at Fern CLI 5.216.0 / fern-python-sdk 5.42.0 (#991)
 
 Decision: **refuse**, narrowed. Two components Fern names alike (`Thing_Item` and `ThingItem`) are one type to

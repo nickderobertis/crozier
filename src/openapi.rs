@@ -804,6 +804,19 @@ pub struct Operation {
     /// by `x-crozier-pagination` when both appear (see [`Operation::pagination`]).
     #[serde(rename = "x-fern-pagination", default)]
     pagination_fern: Option<DeclaredPagination>,
+    /// `x-crozier-examples`: the operation's worked examples (canonical
+    /// spelling), a list of `{name, request, response, …}` entries. Read via
+    /// [`Operation::declared_request_example`], which also honours the
+    /// `x-fern-examples` variant per the
+    /// [dual-header policy](self#fern-compatible-extensions). Boxed for the
+    /// same stack-size reason as `streaming_crozier`.
+    #[serde(rename = "x-crozier-examples", default)]
+    examples_crozier: Option<Box<serde_json::Value>>,
+    /// `x-fern-examples`: the Fern spelling of the worked examples. Superseded
+    /// by `x-crozier-examples` when both appear (see
+    /// [`Operation::declared_request_example`]).
+    #[serde(rename = "x-fern-examples", default)]
+    examples_fern: Option<Box<serde_json::Value>>,
     /// A human description; becomes the method docstring's summary line.
     #[serde(default)]
     pub description: Option<String>,
@@ -888,6 +901,27 @@ impl Operation {
     #[must_use]
     pub fn ignored(&self) -> bool {
         self.ignore_crozier.or(self.ignore_fern).unwrap_or(false)
+    }
+
+    /// The request body of the operation's first declared worked example,
+    /// canonicalizing on the `x-crozier-examples` spelling (see the
+    /// [dual-header policy](self#fern-compatible-extensions)): a non-empty
+    /// list replaces the OpenAPI examples as Fern's does. private-gpt's
+    /// `POST /v1/artifacts/ingest` names its `text` media example third, and
+    /// the certified pair works the call from the `x-fern-examples` entry,
+    /// which is that one.
+    #[must_use]
+    pub fn declared_request_example(&self) -> Option<&serde_json::Value> {
+        fn declared(examples: &Option<Box<serde_json::Value>>) -> Option<&Vec<serde_json::Value>> {
+            examples
+                .as_deref()
+                .and_then(serde_json::Value::as_array)
+                .filter(|list| !list.is_empty())
+        }
+        declared(&self.examples_crozier)
+            .or_else(|| declared(&self.examples_fern))?
+            .first()?
+            .get("request")
     }
 
     /// The sub-client path this operation is grouped into, canonicalizing on the
@@ -3386,6 +3420,7 @@ pub fn load(path: &Path) -> Result<OpenApi> {
     normalize_null_typed_compositions(&mut doc);
     normalize_null_only_compositions(&mut doc);
     normalize_sibling_one_of_constraints(&mut doc);
+    normalize_array_length_alternatives(&mut doc);
     normalize_any_of_all_of_members(&mut doc);
     normalize_boolean_property_objects(&mut doc);
     normalize_unresolvable_schema_refs(&mut doc);
@@ -3954,6 +3989,47 @@ fn normalize_sibling_one_of_constraints(doc: &mut OpenApi) {
     });
 }
 
+/// Read a `type: array` with `items` whose `oneOf`/`anyOf` alternatives only
+/// constrain its length as that array: OGC API - Moving Features' `bbox` is
+/// `{type: array, items: {type: number}, oneOf: [{minItems: 4, maxItems: 4},
+/// {minItems: 6, maxItems: 6}]}`, and the certified pair types it
+/// `List[float]` (a query parameter's `Union[float, Sequence[float]]`), no
+/// union hoisted.
+fn normalize_array_length_alternatives(doc: &mut OpenApi) {
+    fn length_only(member: &Schema) -> bool {
+        member.reference.is_none()
+            && member.ty.is_none()
+            && member.items.is_none()
+            && member.properties.is_empty()
+            && !member.properties.declared()
+            && member.additional_properties.is_none()
+            && member.enum_values.is_none()
+            && member.const_value.is_none()
+            && member.one_of.is_none()
+            && member.any_of.is_none()
+            && member.all_of.is_none()
+    }
+    for_each_root_schema(doc, &mut |schema| {
+        for_each_schema_in(schema, &mut |node| {
+            if node.reference.is_some()
+                || node.items.is_none()
+                || node.ty.as_ref().and_then(TypeField::primary) != Some("array")
+                || node.discriminator.is_some()
+            {
+                return;
+            }
+            for alternatives in [&mut node.one_of, &mut node.any_of] {
+                if alternatives
+                    .as_deref()
+                    .is_some_and(|members| !members.is_empty() && members.iter().all(length_only))
+                {
+                    *alternatives = None;
+                }
+            }
+        });
+    });
+}
+
 /// Empty each `allOf` member written inline whose own `anyOf` offers anything
 /// but object members, when another member is a `$ref` or an object.
 /// Fern's importer (measured at CLI 5.163.1) reads such a member as a union, so
@@ -3970,8 +4046,26 @@ fn normalize_any_of_all_of_members(doc: &mut OpenApi) {
             || member.ty.as_ref().and_then(TypeField::primary) == Some("object")
             || !member.properties.is_empty()
     }
+    // A member that is nothing but an `anyOf` offering a scalar is the union
+    // the composition lowers to (see `Builder::union_all_of_member`): tonik's
+    // `TwoLevelMixedAllOfAnyOf` (`allOf: [anyOf: [string, integer],
+    // {metadata}]`) is the certified pair's `typing.Union[str, int]`.
+    fn scalar_union(member: &Schema) -> bool {
+        member.properties.is_empty()
+            && member.any_of.as_deref().is_some_and(|branches| {
+                branches.iter().any(|branch| {
+                    branch.reference.is_none()
+                        && branch.enum_values.is_none()
+                        && matches!(
+                            branch.ty.as_ref().and_then(TypeField::primary),
+                            Some("string" | "integer" | "number" | "boolean")
+                        )
+                })
+            })
+    }
     fn union_member(member: &Schema) -> bool {
         member.reference.is_none()
+            && !scalar_union(member)
             && member
                 .any_of
                 .as_deref()
@@ -6644,6 +6738,33 @@ mod tests {
         }))
         .expect("a document");
         assert_eq!(doc.idempotency_headers(), vec!["X-Dedupe"]);
+    }
+
+    #[test]
+    fn declared_request_examples_canonicalize_on_the_crozier_spelling() {
+        let op: Operation = serde_json::from_value(serde_json::json!({
+            "x-fern-examples": [{"request": {"from": "fern"}}],
+            "x-crozier-examples": [{"request": {"from": "crozier"}}, {"request": {}}],
+        }))
+        .expect("an operation");
+        assert_eq!(
+            op.declared_request_example(),
+            Some(&serde_json::json!({"from": "crozier"}))
+        );
+        // An empty canonical list declares nothing, so the Fern one applies.
+        let op: Operation = serde_json::from_value(serde_json::json!({
+            "x-fern-examples": [{"request": {"from": "fern"}}],
+            "x-crozier-examples": [],
+        }))
+        .expect("an operation");
+        assert_eq!(
+            op.declared_request_example(),
+            Some(&serde_json::json!({"from": "fern"}))
+        );
+        let op: Operation =
+            serde_json::from_value(serde_json::json!({"x-fern-examples": [{"name": "no body"}]}))
+                .expect("an operation");
+        assert_eq!(op.declared_request_example(), None);
     }
 
     #[test]

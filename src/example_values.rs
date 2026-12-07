@@ -50,6 +50,12 @@ pub struct BodyDemands {
     /// requires, which a body lacking one of the former must hold (Fergus's
     /// job, whose `else` is `CreateNonDraftJob` unless `isDraft` is passed).
     pub otherwise: Option<Box<(Vec<String>, Vec<String>)>>,
+    /// The properties an `if` of nothing but `properties` names, and the
+    /// names its `then` requires, which a body holding none of the former
+    /// must hold: such an `if` holds for an object lacking every property it
+    /// names (tamoss's video essence parameters, whose `frame_rate` is
+    /// required unless `vfr` is passed).
+    pub absent_then: Option<Box<(Vec<String>, Vec<String>)>>,
     /// Where the object is the first alternative of a `oneOf` of open objects
     /// requiring nothing, the property that keeps every other alternative
     /// from accepting its value ([`separating_property`]).
@@ -153,6 +159,32 @@ impl BodyDemands {
                         .collect();
                     if !required.is_empty() {
                         demands.otherwise = Some(Box::new((condition, required)));
+                    }
+                }
+            }
+            if demands.absent_then.is_none() {
+                let condition = part
+                    .conditional
+                    .as_deref()
+                    .and_then(Value::as_object)
+                    .filter(|condition| {
+                        condition.keys().all(|key| {
+                            matches!(key.as_str(), "properties" | "title" | "description")
+                        })
+                    })
+                    .and_then(|condition| condition.get("properties"))
+                    .and_then(Value::as_object)
+                    .map(|properties| properties.keys().cloned().collect::<Vec<String>>())
+                    .unwrap_or_default();
+                let then = part
+                    .unmodeled_keywords
+                    .get("then")
+                    .and_then(|schema| serde_json::from_value::<Schema>(schema.clone()).ok());
+                if let (false, Some(then)) = (condition.is_empty(), then) {
+                    let required: Vec<String> =
+                        resolve(&then, schemas).required.iter().cloned().collect();
+                    if !required.is_empty() {
+                        demands.absent_then = Some(Box::new((condition, required)));
                     }
                 }
             }
@@ -290,6 +322,19 @@ impl BodyDemands {
             {
                 for name in all {
                     if otherwise.iter().any(|wanted| wanted == name) && !has(&out, name) {
+                        out.push(name);
+                    }
+                }
+            }
+        }
+        // A body holding no property its properties-only `if` names is held
+        // to its `then`.
+        if let Some((condition, then)) = self.absent_then.as_deref() {
+            if condition.iter().all(|name| !has(&out, name))
+                && then.iter().all(|name| all.contains(&name.as_str()))
+            {
+                for name in all {
+                    if then.iter().any(|wanted| wanted == name) && !has(&out, name) {
                         out.push(name);
                     }
                 }

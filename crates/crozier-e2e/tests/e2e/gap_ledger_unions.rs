@@ -33,6 +33,15 @@ const INSIGHTS: &str = include_str!("gap_ledger_unions_insights.yml");
 #[cfg(unix)]
 const SELECTORS: &str = include_str!("gap_ledger_unions_selectors.yml");
 
+/// The OpenAI responses document's nullable components and its
+/// `CompactionBody`, a selector member the pair's plain unions also list.
+const NULLABLE_COMPONENTS: &str =
+    include_str!("../../../../tests/support/gap_ledger/unions_nullable_components.yml");
+/// OGC Moving Features' `bbox`, tonik's `allOf` beside an inline union, Ergo's
+/// `InputHints`, entity-manager's `companyId` and `readOnly` body object,
+/// fastergh's `ReposGetContentResponse` and xata's `BranchCreationDetails`.
+const LOWERING: &str = include_str!("../../../../tests/support/gap_ledger/unions_lowering.yml");
+
 /// Generate `spec` in `mode` into a fresh directory under `dir`.
 fn generate(dir: &Path, spec: &str, mode: &str) -> PathBuf {
     std::fs::write(dir.join("openapi.yml"), spec).expect("write spec");
@@ -638,4 +647,138 @@ fn a_composed_union_lends_only_the_base_properties_every_branch_extends() {
     assert_lacks(&instructions, "asset");
     let feature = read(&out, "src/fern/types/ramp_feature.py");
     assert_has(&feature, "    id: typing.Optional[str] = None\n");
+}
+
+#[test]
+fn a_sole_member_beside_null_is_the_component_and_a_plain_unions_member_keeps_its_tag() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let out = generate(dir.path(), NULLABLE_COMPONENTS, "python-enums");
+    let types = out.join("src/fern/types");
+    // A lone string enum beside `null` is the enum, under the member's
+    // description, with no `…Zero`.
+    let effort = read(&types, "reasoning_effort.py");
+    assert_has(&effort, "class ReasoningEffort(enum.StrEnum):");
+    assert_has(&effort, "    Constrains effort on reasoning.\n");
+    assert!(!types.join("reasoning_effort_zero.py").exists());
+    // An object beside `null` requiring nothing is the model itself.
+    let options = read(&types, "response_stream_options.py");
+    assert_has(&options, "class ResponseStreamOptions(UniversalBaseModel):");
+    assert_has(
+        &options,
+        "    include_obfuscation: typing.Optional[bool] = pydantic.Field(default=None)",
+    );
+    assert!(!types
+        .join("response_stream_options_include_obfuscation.py")
+        .exists());
+    // A map beside `null` has optional values, any value, is documented by the
+    // map, and names an inline value `{Name}Value`.
+    let metadata = read(&types, "metadata.py");
+    assert_has(
+        &metadata,
+        "Metadata = typing.Optional[typing.Dict[str, typing.Optional[str]]]\n\"\"\"\nSet of 16 key-value pairs attached to an object.\n\"\"\"",
+    );
+    let variables = read(&types, "response_prompt_variables.py");
+    assert_has(
+        &variables,
+        "ResponsePromptVariables = typing.Optional[typing.Dict[str, typing.Optional[ResponsePromptVariablesValue]]]\n\"\"\"\nValues substituted into the prompt.\n\"\"\"",
+    );
+    assert!(types.join("response_prompt_variables_value.py").exists());
+    assert!(!types
+        .join("response_prompt_variables_zero_value.py")
+        .exists());
+    // `OutputItem` reads no tag off `CallOutputResource`'s own `allOf` member, so
+    // it stays a plain union and `CompactionBody` keeps the `type` that
+    // `ItemField`'s selector would otherwise consume.
+    assert_has(
+        &read(&types, "output_item.py"),
+        "OutputItem = typing.Union[CallOutputResource, CompactionBody]",
+    );
+    let compaction = read(&types, "compaction_body.py");
+    assert_has(
+        &compaction,
+        "    type: CompactionBodyType = pydantic.Field()",
+    );
+    assert_has(
+        &read(&types, "item_field.py"),
+        "class ItemField_Message(UniversalBaseModel):",
+    );
+    assert_lacks(&read(&types, "message.py"), "    type:");
+
+    let out = generate(dir.path(), NULLABLE_COMPONENTS, "literals");
+    assert_has(
+        &read(&out.join("src/fern/types"), "reasoning_effort.py"),
+        "ReasoningEffort = typing.Union[typing.Literal[\"none\", \"low\", \"high\"], typing.Any]",
+    );
+}
+
+#[test]
+fn length_alternatives_composed_unions_and_mapped_members_lower_as_the_pair_does() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let out = generate(dir.path(), LOWERING, "python-enums");
+    let types = out.join("src/fern/types");
+    // An array whose alternatives only bound its length is that array.
+    assert_has(
+        &read(&types, "extent.py"),
+        "    bbox: typing.Optional[typing.List[typing.List[float]]] = None",
+    );
+    assert!(!types.join("extent_bbox_item.py").exists());
+    // An `allOf` holding an inline union with a scalar alternative is that
+    // union, the object member dropped, a `$ref` to such a union too, and a
+    // `oneOf` member of that shape its hoisted `…Zero` alias.
+    assert_has(
+        &read(&types, "two_level_mixed_all_of_any_of.py"),
+        "TwoLevelMixedAllOfAnyOf = typing.Union[str, int]",
+    );
+    assert_has(
+        &read(&types, "three_level_mixed_refs.py"),
+        "ThreeLevelMixedRefs = typing.Union[Class1, int]",
+    );
+    assert_has(
+        &read(&types, "three_level_mixed_one_of_all_of_any_of_zero.py"),
+        "ThreeLevelMixedOneOfAllOfAnyOfZero = typing.Union[str, int]",
+    );
+    // A map's array items under a mapped selector are its discriminated union.
+    assert_has(
+        &read(&types, "input_hints_value_item.py"),
+        "class InputHintsValueItem_CmtWithSecret(UniversalBaseModel):",
+    );
+    // A property's `oneOf` of one-value string enums is one enum.
+    assert_has(
+        &read(&types, "serialized_role_company_id.py"),
+        "class SerializedRoleCompanyId(enum.StrEnum):",
+    );
+    assert!(!types.join("serialized_role_company_id_zero.py").exists());
+    // A dropped body's `readOnly` inline object hoists no orphan model.
+    assert!(!out.join("src/fern/user/types").exists());
+    assert_lacks(&read(&out, "src/fern/__init__.py"), "PartialUserConnection");
+    // A mapped member that is an array component is wrapped in `value`.
+    let content = read(&types, "content.py");
+    assert_has(
+        &content,
+        "class Content_Array(UniversalBaseModel):\n    value: ContentDirectory\n    type: typing.Literal[\"array\"] = \"array\"\n",
+    );
+    assert_has(&content, "pydantic.ConfigDict(frozen=True)");
+    // Properties beside mapped `$ref` members are the wrappers' `Base`, worked
+    // after the member's own fields in the docstring and before them in the
+    // reference.
+    let details = read(&types, "branch_creation_details.py");
+    assert_has(
+        &details,
+        "class Base(UniversalBaseModel):\n    name: str = pydantic.Field()",
+    );
+    assert_has(&details, "class BranchCreationDetails_Inherit(Base):");
+    assert_has(
+        &read(&out, "src/fern/branches/client.py"),
+        "request=BranchCreationDetails_Inherit(\n                parent_id=\"parentID\",\n                name=\"string\",\n            ),",
+    );
+    assert_has(
+        &read(&out, "reference.md"),
+        "request=BranchCreationDetails_Inherit(\n        name=\"string\",\n        parent_id=\"parentID\",\n    ),",
+    );
+
+    let out = generate(dir.path(), LOWERING, "literals");
+    assert_has(
+        &read(&out.join("src/fern/types"), "serialized_role_company_id.py"),
+        "SerializedRoleCompanyId = typing.Union[typing.Literal[\"foo\", \"bar\"], typing.Any]",
+    );
 }

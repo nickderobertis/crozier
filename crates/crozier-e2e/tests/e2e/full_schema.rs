@@ -292,3 +292,143 @@ fn sdk_env_full_schema_validator_reads_form_style_object_query_parameters() {
     std::fs::write(&reference, &valid).expect("restore the call");
     assert!(validate(&spec, &out, &[]).status.success());
 }
+
+/// The validator over a server-sent event stream's documented calls: the
+/// sync docstring example yields at module level, and the async one yields
+/// from its `main` and runs it with `asyncio.run`, an async generator that
+/// sends nothing until it is iterated. Every documented call is driven, so
+/// each sends its request and validates. An `Accept` header parameter, which
+/// OpenAPI says SHALL be ignored and which the transport sends whatever the
+/// operation declares, is not read as the operation's. A value the schema
+/// rejects is reported, which proves the request was sent and read.
+#[test]
+#[ignore = "SDK Python-environment tier (builds a venv from PyPI); run via `just test-sdk-env`"]
+fn sdk_env_full_schema_validator_drives_streamed_calls_and_ignores_transport_headers() {
+    let spec = "\
+openapi: 3.0.3
+info: {title: Harbor, version: '1'}
+paths:
+  /tides/{port}/stream:
+    get:
+      operationId: streamTides
+      tags: [tides]
+      parameters:
+        - {name: port, in: path, required: true, schema: {type: string, minLength: 2}}
+        - name: Accept
+          in: header
+          required: false
+          schema: {type: array, items: {$ref: '#/components/schemas/MediaType'}}
+      responses:
+        '200':
+          description: tide events
+          content:
+            text/event-stream:
+              schema: {type: string}
+components:
+  schemas:
+    MediaType:
+      type: object
+      properties:
+        type: {type: string}
+";
+    let (dir, out) = super::generate_ok(spec);
+    let client = std::fs::read_to_string(out.join("src/acme/tides/client.py")).expect("tides");
+    assert!(
+        client.contains("async for chunk in response:\n                yield chunk")
+            && client.contains("asyncio.run(main())"),
+        "the async example yields from the `main` it runs: {client}"
+    );
+    let spec = dir.path().join("api.yml");
+    let run = validate(&spec, &out, &[]);
+    let stdout = String::from_utf8_lossy(&run.stdout).into_owned();
+    assert!(
+        run.status.success(),
+        "{stdout}{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+    assert!(
+        stdout.starts_with("5 worked-call requests validate"),
+        "both docstring examples, the reference call and the README's two each send their request: {stdout}"
+    );
+    let module = out.join("src/acme/tides/client.py");
+    let from = "port=\"port\"";
+    assert_eq!(client.matches(from).count(), 2, "{client}");
+    std::fs::write(&module, client.replace(from, "port=\"p\"")).expect("break the calls");
+    let run = validate(&spec, &out, &[]);
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    assert_eq!(run.status.code(), Some(1), "{stderr}");
+    assert_eq!(
+        stderr
+            .matches("path parameter 'port'='p': value: 'p' is too short")
+            .count(),
+        2,
+        "the sync and the async docstring example each sent its request: {stderr}"
+    );
+}
+
+/// The validator over a multipart body's JSON parts, which the SDK runtime
+/// sends as one text part each: an object part, and a list of objects (the
+/// encoding's default content type for both is `application/json`), are read
+/// as the JSON they hold, so every worked call validates; a list part whose
+/// item breaks the item schema is rejected.
+#[test]
+#[ignore = "SDK Python-environment tier (builds a venv from PyPI); run via `just test-sdk-env`"]
+fn sdk_env_full_schema_validator_reads_json_multipart_parts() {
+    let spec = "\
+openapi: 3.0.3
+info: {title: Harbor, version: '1'}
+paths:
+  /manifests:
+    post:
+      operationId: fileManifest
+      tags: [manifests]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [crates, seal]
+              properties:
+                crates:
+                  type: array
+                  items: {$ref: '#/components/schemas/Crate'}
+                seal:
+                  type: object
+                  required: [code]
+                  properties:
+                    code: {type: string}
+      responses:
+        '204': {description: ok}
+components:
+  schemas:
+    Crate:
+      type: object
+      required: [mark, weight]
+      properties:
+        mark: {type: string}
+        weight: {type: integer, minimum: 1}
+";
+    let (dir, out) = super::generate_ok(spec);
+    let spec = dir.path().join("api.yml");
+    let run = validate(&spec, &out, &[]);
+    let stdout = String::from_utf8_lossy(&run.stdout).into_owned();
+    assert!(
+        run.status.success(),
+        "{stdout}{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+    assert!(stdout.contains("worked-call requests validate"), "{stdout}");
+    let reference = out.join("reference.md");
+    let valid = std::fs::read_to_string(&reference).expect("reference.md");
+    let from = "weight=1,";
+    assert!(valid.contains(from), "{valid}");
+    std::fs::write(&reference, valid.replacen(from, "weight=0,", 1)).expect("break the call");
+    let run = validate(&spec, &out, &[]);
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    assert_eq!(run.status.code(), Some(1), "{stderr}");
+    assert!(
+        stderr.contains("['crates'][0]['weight']: 0 is less than the minimum of 1"),
+        "{stderr}"
+    );
+}

@@ -50,3 +50,20 @@ ticket:1026	fixed	https://github.com/nickderobertis/crozier/pull/1037		crozier i
 output:3a77d217bb1a/required-names-empty-undeclared-property	residual-ruled	docs/byte-match-ledger-measurements/README.md#new-u1-rows-checked-against-the-pair-manager-ruling-a22	user u1: known Fern bug, matched for now (manager a22: crozier byte-matches the pair for this operation)	
 output:cabb790bb6f9/required-names-undeclared-message	residual-ruled	docs/byte-match-ledger-measurements/README.md#new-u1-rows-checked-against-the-pair-manager-ruling-a22	user u1: known Fern bug, matched for now (manager a22: crozier byte-matches the pair for this operation)	
 output:8f76e024762c/string-body-not-exposed	residual-ruled	docs/byte-match-ledger-measurements/README.md#new-u1-rows-checked-against-the-pair-manager-ruling-a22	user u1: known Fern bug, matched for now (manager a22: crozier byte-matches the pair for this operation)	
+example-value:1aeac6b89392/nested-array-path-param-string-placeholder	no-change-owed	docs/byte-match-ledger-measurements/README.md#fix-node-mock-artefacts		
+example-value:3a77d217bb1a/files-form-part-not-array	no-change-owed	docs/byte-match-ledger-measurements/README.md#fix-node-mock-artefacts		
+example-value:e883f698/secrets-form-part-not-object	no-change-owed	docs/byte-match-ledger-measurements/README.md#fix-node-mock-artefacts		
+example-value:openparser-ocr/request-form-part-not-object	no-change-owed	docs/byte-match-ledger-measurements/README.md#fix-node-mock-artefacts		
+example-value:bb74a9e2/uploadid-uuid-placeholder	no-change-owed	docs/byte-match-ledger-measurements/README.md#fix-node-mock-artefacts		
+output:komga/accept-header-array-param	no-change-owed	docs/byte-match-ledger-measurements/README.md#fix-node-mock-artefacts		
+output:sftpgo/filenames-array-body-python-enums	no-change-owed	docs/byte-match-ledger-measurements/README.md#fix-node-mock-artefacts		
+output:svix-webhooks/event-types-array-query-python-enums	no-change-owed	docs/byte-match-ledger-measurements/README.md#fix-node-mock-artefacts		
+output:torrentarr/kind-enum-path-param-python-enums	no-change-owed	docs/byte-match-ledger-measurements/README.md#fix-node-mock-artefacts		
+example-value:tests/fixtures/short-io/expected/src/fern/link_management/client.py:96:request[0]	departure	schema-rejected-array-length-example		`request[0]` = [] is rejected by minItems=2 (short-io's opengraph PUT, client.py:96 at closeout): crozier now builds the declared two-item tuple from its prefixItems, request=[["title", "string"], ["title", "string"]], which validates in both modes; the invalid-example inventory records it repaired by departure schema-rejected-array-length-example
+example-value:tests/fixtures/short-io/expected/src/fern/link_management/client.py:1479:request[0]	departure	schema-rejected-array-length-example		`request[0]` = [] is rejected by minItems=2 (short-io's opengraph PUT, client.py:1479 at closeout): crozier now builds the declared two-item tuple from its prefixItems, request=[["title", "string"], ["title", "string"]], which validates in both modes; the invalid-example inventory records it repaired by departure schema-rejected-array-length-example
+output:6c0d8bb2e634/pair-refuses-crozier-generates	fixed	crates/crozier-e2e/tests/e2e/gap_ledger_refusals.rs		
+output:9426188fbb7e/pair-refuses-crozier-generates	fixed	crates/crozier-e2e/tests/e2e/gap_ledger_refusals.rs		
+output:b597b5e6664a/pair-refuses-crozier-generates	fixed	crates/crozier-e2e/tests/e2e/gap_ledger_refusals.rs		
+output:ca635139ee9b/pair-refuses-crozier-generates	fixed	crates/crozier-e2e/tests/e2e/gap_ledger_refusals.rs		
+output:cdc088246888/pair-refuses-crozier-generates	fixed	crates/crozier-e2e/tests/e2e/gap_ledger_refusals.rs		
+output:ef93a2b8eeaa/pair-refuses-crozier-generates	departure	colliding-component-own-class		

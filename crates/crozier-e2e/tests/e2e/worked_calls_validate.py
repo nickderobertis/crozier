@@ -19,7 +19,7 @@ present, and the body against its media type's whole schema (JSON as sent, a
 form or multipart body read field by field), required when the request body
 is. jsonschema validates with format assertions on: an OpenAPI 3.1 document
 under Draft 2020-12, a 3.0 one under Draft 4 with `nullable` read as a `null`
-alternative, and a request's `readOnly` property is never required. Text that
+alternative and a `prefixItems` tuple as Draft 4's array `items`, and a request's `readOnly` property is never required. Text that
 stands for a number, a boolean or a list is read as its schema types it before
 it is validated, as such a server reads a query string. An empty `oneOf`,
 `anyOf` or `allOf`, which no JSON Schema draft admits, is read as absent, as
@@ -28,6 +28,10 @@ crozier and the certified pair read it.
 One rejection is no example value and is reported apart, on stdout: a
 required body the generated method declares no parameter for (the pair's
 `text/plain` writes), which no worked call can send.
+
+`--list-accepted` prints each accepted request's call and operation on
+stdout, `accepted: WHERE METHOD /path`, as evidence a given operation's calls
+validate.
 
 An operation named by `--unsatisfiable` is one whose schema no value
 satisfies (`unsatisfiable-schema`): its requests must be rejected, which proves
@@ -52,8 +56,9 @@ import re
 import sys
 import traceback
 import urllib.parse
+from collections.abc import Awaitable
 from pathlib import Path
-from typing import Any, NamedTuple, TypeAlias
+from typing import Any, NamedTuple, TypeAlias, cast
 
 import httpx
 import jsonschema
@@ -88,6 +93,11 @@ TextLoader.yaml_implicit_resolvers = {
 Pointer: TypeAlias = str
 
 METHODS = ("get", "put", "post", "delete", "options", "head", "patch", "trace")
+
+#: Header parameters OpenAPI 3.x says SHALL be ignored (Parameter Object,
+#: `in: header`): the transport, not the operation, owns them. httpx sends its
+#: own `Accept: */*` whatever an operation declares, as every client does.
+IGNORED_HEADERS = frozenset({"accept", "content-type", "authorization"})
 
 
 def escape(token: str) -> str:
@@ -162,8 +172,10 @@ class Document:
         self.checker = formats.format_checker(self.validator_class)
 
     def prepare(self, node: object) -> object:
-        """`node` with 3.0's `nullable` read as a `null` alternative and every
-        `readOnly` property left out of its object's `required`."""
+        """`node` with 3.0's `nullable` read as a `null` alternative, a 3.0
+        tuple's `prefixItems` (as crozier and the certified pair read it) as
+        Draft 4's array `items` beside `additionalItems`, and every `readOnly`
+        property left out of its object's `required`."""
         match node:
             case list():
                 return [self.prepare(item) for item in node]
@@ -184,6 +196,13 @@ class Document:
                 if isinstance(schema, dict) and self.deref_raw(schema).get("readOnly") is True
             }
             node["required"] = [name for name in node["required"] if name not in read_only]
+        if not self.v31 and isinstance(node.get("prefixItems"), list):
+            rest = node.pop("items", None)
+            node["items"] = node.pop("prefixItems")
+            if rest is not None:
+                node["additionalItems"] = rest
+        elif not self.v31 and isinstance(node.get("items"), bool):
+            node["items"] = {} if node["items"] else {"not": {}}
         if not self.v31 and node.get("nullable") is True:
             node.pop("nullable")
             if isinstance(node.get("type"), str):
@@ -311,6 +330,10 @@ def coerce(document: Document, pointer_schema: dict, raw: object, depth: int = 0
                 return raw == "true"
             case "null" if raw in ("", "null"):
                 return None
+            case "array" if raw.startswith("["):
+                with contextlib.suppress(json.JSONDecodeError):
+                    return [coerce(document, schema.get("items") or {}, item, depth + 1) for item in json.loads(raw)]
+                return [coerce(document, schema.get("items") or {}, raw, depth + 1)]
             case "array":
                 return [coerce(document, schema.get("items") or {}, raw, depth + 1)]
             case "object":
@@ -465,7 +488,9 @@ def multipart_value(document: Document, schema: dict, request: httpx.Request) ->
             value = coerce(document, properties.get(name, {}), payload.decode())
         fields.setdefault(name, []).append(value)
     return {
-        key: values if len(values) > 1 or document.schema_type(properties.get(key)) == "array" else values[0]
+        key: values
+        if len(values) > 1 or (document.schema_type(properties.get(key)) == "array" and not isinstance(values[0], list))
+        else values[0]
         for key, values in fields.items()
     }
 
@@ -496,6 +521,8 @@ def validate_request(
     query_names = {located.name for located in declared if located.location == "query"}
     for at, parameter in declared:
         name, location = parameter.get("name"), parameter.get("in")
+        if location == "header" and str(name).lower() in IGNORED_HEADERS:
+            continue
         raw: object | None
         match location:
             case "path":
@@ -606,16 +633,74 @@ def called_signature(code: str, namespace: dict[str, object]) -> list[str] | Non
     return None
 
 
+def drain(result: object) -> object:
+    """A streamed download's generator, iterated so its request is sent."""
+    if inspect.isgenerator(result):
+        for _ in result:
+            pass
+    return result
+
+
+async def drain_async(result: object) -> object:
+    """An awaited client call's result: an async generator (a streamed download,
+    which Fern's worked call awaits as written) iterated so its request is sent,
+    anything awaitable awaited."""
+    if inspect.isasyncgen(result):
+        async for _ in result:
+            pass
+        return result
+    return await cast("Awaitable[object]", result)  # the example awaits it
+
+
+class DrainStreams(ast.NodeTransformer):
+    """Wrap each statement-level client call so a streamed download it returns
+    is consumed: the worked call documents the call alone, and a generator
+    sends nothing until it is iterated. An async example whose `main` yields
+    the chunks it streams (`async for chunk in response: yield chunk`) is an
+    async generator `asyncio.run` refuses, so its `main()` is drained too."""
+
+    @staticmethod
+    def client_call(node: ast.AST) -> bool:
+        return isinstance(node, ast.Call) and ast.unparse(node.func).startswith("client.")
+
+    @staticmethod
+    def asyncio_run(node: ast.AST) -> bool:
+        return (
+            isinstance(node, ast.Call)
+            and ast.unparse(node.func) == "asyncio.run"
+            and len(node.args) == 1
+            and isinstance(node.args[0], ast.Call)
+        )
+
+    def visit_Expr(self, node: ast.Expr) -> ast.AST:
+        value = node.value
+        if isinstance(value, ast.Await) and self.client_call(value.value):
+            value.value = ast.Call(ast.Name("__drain_async", ast.Load()), [value.value], [])
+        elif self.client_call(value):
+            node.value = ast.Call(ast.Name("__drain", ast.Load()), [value], [])
+        elif self.asyncio_run(value):
+            assert isinstance(value, ast.Call)
+            value.args[0] = ast.Call(ast.Name("__drain_async", ast.Load()), [value.args[0]], [])
+        return node
+
+
 def run(code: str) -> tuple[BaseException | None, dict[str, object]]:
-    """Run one worked example as written; return what it raised and its namespace."""
+    """Run one worked example as written, a streamed download it calls consumed;
+    return what it raised and its namespace."""
     tree = ast.parse(code)
     if module_level_yield(tree):
         code = "def __worked():\n" + "".join(f"    {line}\n" for line in code.splitlines()) + "\n"
         code += "for _ in __worked():\n    pass\n"
-    namespace: dict[str, object] = {"__name__": "__worked_example__"}
+        tree = ast.parse(code)
+    tree = ast.fix_missing_locations(DrainStreams().visit(tree))
+    namespace: dict[str, object] = {
+        "__name__": "__worked_example__",
+        "__drain": drain,
+        "__drain_async": drain_async,
+    }
     try:
         with contextlib.redirect_stdout(io.StringIO()):
-            exec(compile(code, "<worked example>", "exec"), namespace)  # noqa: S102 - the generated SDK's own documented example
+            exec(compile(tree, "<worked example>", "exec"), namespace)  # noqa: S102 - the generated SDK's own documented example
     except BaseException as error:
         return error, namespace
     finally:
@@ -629,6 +714,7 @@ def main(argv: list[str]) -> int:
     parser.add_argument("root", type=Path)
     parser.add_argument("spec", type=Path)
     parser.add_argument("--unsatisfiable", action="append", default=[])
+    parser.add_argument("--list-accepted", action="store_true")
     arguments = parser.parse_args(argv)
     root = arguments.root.resolve()
     sys.path.insert(0, str(root / "src"))
@@ -658,6 +744,8 @@ def main(argv: list[str]) -> int:
                 rejections.extend(mine)
             else:
                 accepted += 1
+                if arguments.list_accepted:
+                    print(f"accepted: {where} {label}")
     for label, count in proven.items():
         if count == 0:
             rejections.add(label, "is named unsatisfiable, but no worked call sent it")

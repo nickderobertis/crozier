@@ -81,8 +81,7 @@ are compared at the pair from its references; `calorieninjas.com` reproduced
 its registered known Fern failure exactly, so it has no golden, and the
 refusal class `heap-exhausted` is recorded not compared
 ([its evaluation](fern-refusals/heap-exhausted/evaluation.md)). Every `Corpus` in
-`crates/crozier-e2e/tests/e2e.rs` carries an empty `unmatched` list except `komga` and
-`webflow-v2`, which are registered with a measured residual; that file is the
+`crates/crozier-e2e/tests/e2e.rs` carries an empty `unmatched` list; that file is the
 measured truth, and this document holds the judgment about *why* each shape generates the
 way it does. Per-corpus file counts deliberately live only next to the data they
 describe, so prose here cannot drift away from them.
@@ -1377,8 +1376,10 @@ These fixtures are the *packaged* SDK form, reproduced with
 
 crozier honours a small set of `x-*` vendor extensions that steer generation:
 audience labels, per-node ignore, enum member names, property names, the
-sub-client group and method names, the cursor-pagination contract, and the
-streaming contract (with its `stream-condition` split). Every one follows a single
+sub-client group and method names, the cursor-pagination contract, the
+streaming contract (with its `stream-condition` split), and the request of an
+operation's first declared worked example (`examples`, which replaces the media
+type's examples and builds union members from the values it gives). Every one follows a single
 **dual-header policy** ([`openapi`] module docs), so a project migrating off Fern
 can point crozier at its existing, Fern-annotated specs with zero edits, confirm
 the SDKs match, then migrate the annotations to `x-crozier-*` as unhurried cleanup:
@@ -1393,7 +1394,8 @@ the SDKs match, then migrate the annotations to `x-crozier-*` as unhurried clean
 
 The precedence lives in the field accessors (`Operation::audiences`,
 `Operation::ignored`, `Operation::sdk_group_name`, `Operation::sdk_method_name`,
-`Operation::pagination`, `Operation::streaming`, `Schema::ignored`,
+`Operation::pagination`, `Operation::streaming`,
+`Operation::declared_request_example`, `Schema::ignored`,
 `Schema::enum_member_names`, `Schema::declared_type_name`,
 `Schema::property_name`, `Schema::xml_text`, `Schema::xml_list_separator`); any
 future extension inherits the policy by default.

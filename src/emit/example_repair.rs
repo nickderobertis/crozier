@@ -684,8 +684,21 @@ impl ExampleCtx<'_> {
                 });
             }
             Example::List(_) | Example::ExplicitList(_) | Example::ReferenceList(_) => {
+                // A list documenting a union's list member (tamoss's segment
+                // body, one segment or a list of them) is that member's.
                 let item_type = match &resolved {
                     TypeRef::List(inner) | TypeRef::Set(inner) => (**inner).clone(),
+                    TypeRef::Union(members) => {
+                        match members
+                            .iter()
+                            .find_map(|member| match self.resolved(member) {
+                                TypeRef::List(inner) | TypeRef::Set(inner) => Some(inner),
+                                _ => None,
+                            }) {
+                            Some(inner) => (**inner).clone(),
+                            None => return,
+                        }
+                    }
                     _ => return,
                 };
                 let fern = example.flat();
@@ -894,14 +907,15 @@ impl ExampleCtx<'_> {
             .then(|| merged(sets).list_view().choose(&shape))
             .flatten();
         // Fern writes no item where it has none to show (a tuple's
-        // `prefixItems`, a nullable item an executable docstring leaves out);
-        // crozier writes the items the schema's own shape builds.
-        let seeded = (origin == Origin::Constructed && items.is_empty())
+        // `prefixItems`, a nullable item an executable docstring leaves out,
+        // or a declared item of another shape: short.io's `["title", "My
+        // title"]` for a list of tuples reads as `[[], []]`); crozier writes
+        // the items the schema's own shape builds.
+        let seeded = items
+            .is_empty()
             .then(|| merged(sets).seeded_items())
             .flatten();
-        let disposition = if origin == Origin::Declared {
-            Disposition::DeclaredInSpec
-        } else if let Some(seeds) = seeded {
+        let disposition = if let Some(seeds) = seeded {
             let nested = |items: Vec<Example>| match &*example {
                 Example::ReferenceList(_) => Example::ReferenceList(items),
                 Example::ExplicitList(_) => Example::ExplicitList(items),
@@ -923,6 +937,8 @@ impl ExampleCtx<'_> {
                 }
                 None => Disposition::ResidualUnconstructible,
             }
+        } else if origin == Origin::Declared {
+            Disposition::DeclaredInSpec
         } else {
             match &choice {
                 Some(Choice::Constructed(Value::Array(target))) => {
@@ -969,7 +985,10 @@ impl ExampleCtx<'_> {
                 },
                 fern,
                 constraint: keyword.clone(),
-                mechanism: (origin == Origin::Constructed).then_some(Mechanism::Array),
+                // A declared list crozier builds from its schema's shape is
+                // that departure's repair, as a constructed one is.
+                mechanism: (origin == Origin::Constructed || disposition == Disposition::Repaired)
+                    .then_some(Mechanism::Array),
                 disposition,
             },
         });

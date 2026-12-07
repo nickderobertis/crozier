@@ -3380,6 +3380,7 @@ fn readme_example_parts(ir: &Ir, ep: &Endpoint, pkg: &str) -> Option<(String, St
         documentation: false,
         reference: false,
         field_examples_ignored: false,
+        declared_request_example: false,
         untyped_arguments: BTreeSet::new(),
         separating: None,
         sdk_first_party: true,
@@ -3609,6 +3610,7 @@ fn readme_file(ir: &Ir) -> Option<GeneratedFile> {
             documentation: false,
             reference: false,
             field_examples_ignored: false,
+            declared_request_example: false,
             untyped_arguments: BTreeSet::new(),
             separating: None,
             sdk_first_party: true,
@@ -3647,6 +3649,7 @@ fn readme_file(ir: &Ir) -> Option<GeneratedFile> {
             documentation: false,
             reference: false,
             field_examples_ignored: false,
+            declared_request_example: false,
             untyped_arguments: BTreeSet::new(),
             separating: None,
             sdk_first_party: true,
@@ -3928,6 +3931,7 @@ fn reference_entry(
         documentation: false,
         reference: false,
         field_examples_ignored: false,
+        declared_request_example: false,
         untyped_arguments: BTreeSet::new(),
         separating: None,
         sdk_first_party: true,
@@ -9214,6 +9218,7 @@ fn client_stream_docstring(
         documentation: false,
         reference: false,
         field_examples_ignored: false,
+        declared_request_example: false,
         untyped_arguments: BTreeSet::new(),
         separating: None,
         sdk_first_party: cx.sdk_first_party,
@@ -9333,6 +9338,7 @@ fn client_binary_stream_docstring(
         documentation: false,
         reference: false,
         field_examples_ignored: false,
+        declared_request_example: false,
         untyped_arguments: BTreeSet::new(),
         separating: None,
         sdk_first_party: cx.sdk_first_party,
@@ -9424,6 +9430,7 @@ fn client_docstring(cx: &ClientCtx, ep: &Endpoint, mp: &MethodParams, is_async: 
         documentation: false,
         reference: false,
         field_examples_ignored: false,
+        declared_request_example: false,
         untyped_arguments: BTreeSet::new(),
         separating: None,
         sdk_first_party: cx.sdk_first_party,
@@ -9834,6 +9841,9 @@ struct ExampleCtx<'a> {
     /// Whether a model field's own declared example is passed over, as Fern's IR
     /// fallback generator passes it over when its importer built no example.
     field_examples_ignored: bool,
+    /// Whether the worked example is a declared `x-fern-examples` request,
+    /// whose union members are built from the values it gives.
+    declared_request_example: bool,
     /// The keyword arguments whose value is the placeholder of an *unknown*
     /// (`typing.Any`) field, which the Markdown writers leave on one line.
     untyped_arguments: BTreeSet<String>,
@@ -9895,6 +9905,7 @@ pub(crate) fn declared_example_substitution(
         documentation: !matches!(mode, DeclaredExampleMode::Docstring),
         reference: matches!(mode, DeclaredExampleMode::Reference),
         field_examples_ignored: false,
+        declared_request_example: false,
         untyped_arguments: BTreeSet::new(),
         separating: None,
         sdk_first_party: true,
@@ -9953,6 +9964,18 @@ impl<'a> ExampleCtx<'a> {
             TypeRef::Named(name) => match self.find(name) {
                 Some(TypeDecl::Object(_)) => true,
                 Some(TypeDecl::Alias(alias)) => self.example_is_object(&alias.target),
+                _ => false,
+            },
+            _ => false,
+        }
+    }
+
+    /// Whether `t` is a model whose own schema declares an example.
+    fn object_declares_example(&self, t: &TypeRef) -> bool {
+        match t {
+            TypeRef::Optional(inner) => self.object_declares_example(inner),
+            TypeRef::Named(name) => match self.find(name) {
+                Some(TypeDecl::Object(object)) => !object.example_fields.is_empty(),
                 _ => false,
             },
             _ => false,
@@ -10408,7 +10431,11 @@ impl<'a> ExampleCtx<'a> {
         // tag names, not the union's first: a `stamp` seal is worked as
         // `…Seal_Stamp(stamp_id="stamp_id")` (measured in
         // docs/fern-measurements/handed-off/example-values/example-matching-union-variant/).
-        if member.source.is_some() {
+        // A declared `x-fern-examples` request is built from its values even
+        // so: private-gpt's ingest example works `IngestBodyInput_Text(value=
+        // "Our company was founded in 2020...")`, where the same member from
+        // its media example is `value="value"`.
+        if member.source.is_some() && !self.declared_request_example {
             // A member requiring an unknown (`{}`) field is one Fern's example
             // builder never picks by its tag: the example is worked as the
             // union's first member, whether or not it gives that field
@@ -11936,6 +11963,41 @@ impl<'a> ExampleCtx<'a> {
                     };
                     args.push((Some(py_name), value));
                 }
+                // The wrapper's `Base` fields are its arguments too, after the
+                // member's own in the Python docstring and before them in the
+                // Markdown writers: xata's `BranchCreationDetails_Inherit(Base)`
+                // is worked `(parent_id=…, name="string")` in the certified
+                // pair's `client.py` and `(name="string", parent_id=…)` in its
+                // `reference.md`.
+                let base_args: Vec<(Option<String>, Example)> = u
+                    .base_fields
+                    .iter()
+                    .filter(|f| shown(f))
+                    .map(|f| {
+                        let value = if f.optional && f.example.is_none() {
+                            Example::Atom("None".to_string())
+                        } else if f.admits_only_empty_object {
+                            self.empty_object()
+                        } else if f.example.is_some() {
+                            self.field_example(
+                                &f.type_ref,
+                                &f.wire_name,
+                                f.example.as_deref(),
+                                (f.min_length, f.max_length),
+                            )
+                        } else {
+                            // …each valued by its type, not its name: the
+                            // pair's `name="string"`.
+                            self.value(&f.type_ref, Slot::Plain)
+                        };
+                        (Some(f.py_name.clone()), value)
+                    })
+                    .collect();
+                if self.documentation {
+                    args.splice(0..0, base_args);
+                } else {
+                    args.extend(base_args);
+                }
                 // The Markdown writers leave out a tag the IR marks
                 // undocumented (see `DeclaredDiscriminant::documentation`).
                 if let Some(declared) = m.declared_discriminant.filter(|declared| {
@@ -12417,6 +12479,27 @@ impl<'a> ExampleCtx<'a> {
                 parent_declared_example: f.parent_declared_example,
                 deprecated: f.deprecated,
                 lengths: (f.min_length, f.max_length),
+            });
+        }
+        // The Markdown writers list a model's own fields ahead of those it
+        // extends where another model extends it in turn, as they do a base's:
+        // fireblocks' `PublicBlockchainAddress` is `allOf: [$ref
+        // PublicBlockchainCapability, {address, …}]` and the base of
+        // `PublicBlockchainTransactionDestination`, and its `reference.md`
+        // passes `address` before `asset`, where the docstring passes the
+        // inherited fields first. A model nothing extends keeps its bases'
+        // first (`Terms` in
+        // docs/fern-measurements/worked-examples/composed-reference-order/).
+        let extended = || {
+            self.types.iter().any(
+                |decl| matches!(decl, TypeDecl::Object(other) if other.bases.contains(&obj.name)),
+            )
+        };
+        if self.documentation && !obj.bases.is_empty() && extended() {
+            out.sort_by_key(|field| {
+                !obj.fields
+                    .iter()
+                    .any(|own| own.wire_name == field.wire_name)
             });
         }
         out
@@ -13027,6 +13110,7 @@ fn build_example_inner(
     }
     ctx.reference = reference;
     ctx.field_examples_ignored = ep.importer_example_missing;
+    ctx.declared_request_example = ep.declared_request_example;
     // A `*/*` binary download documents its required arguments only: an optional
     // parameter is shown by its declared example, and Fern reads none for it.
     // apideck-file-storage's `filesDownload` takes a required `id` beside an
@@ -13670,6 +13754,22 @@ fn build_example_inner(
                     example_fields.sort_by_key(|field| field.declaration_order);
                 }
             }
+            // `reference.md` passes a body naming an alias of a model in
+            // signature order: Grace's `PopulateParameters` is `allOf: [$ref
+            // DiffParameters]`, and the certified pair's reference call passes
+            // `owner_id` first and the inherited `correlation_id` last, where
+            // its docstring keeps the example's order. The signature takes the
+            // body's fields in order, required ones first.
+            if reference && ep.body_reference_signature_order {
+                example_fields.sort_by_key(|field| {
+                    (
+                        field.optional,
+                        fields
+                            .iter()
+                            .position(|candidate| candidate.wire_name == field.wire_name),
+                    )
+                });
+            }
             // The field a stream condition fixes is no argument, so no example
             // passes it, even where the schema's own example writes it.
             example_fields.retain(|field| {
@@ -13753,6 +13853,16 @@ fn build_example_inner(
                             || ctx.example_is_scalar(&f.type_ref)
                             || ctx.example_is_composite(&f.type_ref)
                             || ctx.example_is_temporal(&f.type_ref)
+                            // An inline object property's own example works its
+                            // model: Webflow's SKU update declares `sku: {type:
+                            // object, example: {fieldData: {name: …}}}` beside no
+                            // body example, and the certified pair's call builds
+                            // `UpdateSkuProductsRequestSku` from it. Only a model
+                            // whose own schema declares that example: a `$ref`
+                            // property's sibling `example` is not the model's,
+                            // and the certified pair ignores it (the
+                            // `schema-example-on-ref-to-object` probe).
+                            || example.starts_with('{') && ctx.object_declares_example(&f.type_ref)
                         {
                             ctx.value_from_example(&f.type_ref, example)
                         } else {
@@ -17520,6 +17630,7 @@ mod tests {
             body_schema_is_open: false,
             body_schema_implicit_object: false,
             body_composition: crate::ir::BodyComposition::Plain,
+            body_reference_signature_order: false,
             body_demands: Default::default(),
             body_rejection: None,
             field_demanded_objects: Vec::new(),
@@ -17538,6 +17649,7 @@ mod tests {
             text_response: false,
             binary_response: false,
             importer_example_missing: false,
+            declared_request_example: false,
             binary_schema_response: false,
             wildcard_binary_response: false,
             emittable: true,
@@ -18465,6 +18577,7 @@ mod tests {
             documentation: false,
             reference: false,
             field_examples_ignored: false,
+            declared_request_example: false,
             untyped_arguments: std::collections::BTreeSet::new(),
             separating: None,
             sdk_first_party: true,

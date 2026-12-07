@@ -1,0 +1,30 @@
+openapi: 3.0.3
+info: {title: Events, version: "1"}
+paths:
+  /events:
+    get:
+      operationId: list_events
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Event'}
+components:
+  schemas:
+    Event:
+      type: object
+      properties:
+        id: {type: string}
+        source:
+          oneOf:
+            - $ref: '#/components/schemas/User'
+            - $ref: '#/components/schemas/EventSource'
+    User:
+      type: object
+      properties:
+        login: {type: string, example: ceo@example.com}
+    EventSource:
+      type: object
+      properties:
+        item_id: {type: string, example: '560284318361'}

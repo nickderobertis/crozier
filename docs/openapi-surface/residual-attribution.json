@@ -1,27 +1,4 @@
 {
   "version": 1,
-  "rows": [
-    {
-      "key": "boolean-schema-true",
-      "fixture": "webflow-v2",
-      "byte_matched": [
-        "src/fern/__init__.py",
-        "src/fern/collections/__init__.py",
-        "src/fern/collections/fields/__init__.py",
-        "src/fern/collections/fields/types/__init__.py",
-        "src/fern/collections/fields/types/update_fields_response_validations_additional_properties.py",
-        "src/fern/collections/fields/types/update_fields_response_validations_additional_properties_additional_properties.py",
-        "src/fern/collections/types/__init__.py",
-        "src/fern/collections/types/create_collections_response_fields_item_validations_additional_properties.py",
-        "src/fern/collections/types/create_collections_response_fields_item_validations_additional_properties_additional_properties.py",
-        "src/fern/collections/types/get_collections_response_fields_item_validations_additional_properties.py",
-        "src/fern/collections/types/get_collections_response_fields_item_validations_additional_properties_additional_properties.py",
-        "src/fern/collections/types/patch_collections_response_fields_item_validations_additional_properties.py",
-        "src/fern/collections/types/patch_collections_response_fields_item_validations_additional_properties_additional_properties.py"
-      ],
-      "unmatched": [],
-      "golden_digest": "0088f865186ce26abad7526d1bd56d760b42c387ac9ccf55c39ed2b7c91a781c",
-      "inputs_digest": "b4c603fd2eb9d98e4abb1d0360834ee3570b1fe9d3cf910d85349354c355f7c9"
-    }
-  ]
+  "rows": []
 }

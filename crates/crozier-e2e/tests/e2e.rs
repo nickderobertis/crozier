@@ -276,6 +276,14 @@ mod gap_ledger_repairs;
 mod gap_ledger_output;
 // llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
 
+// llmlint: ignore-block[expensive_tests_stay_behind_their_own_edge] Each of these journeys generates one small document through the binary, on the crozier-e2e edge every other golden comparison shares; splitting that edge is the drafted follow-up "Give crozier-e2e's generator-replay journeys an Nx edge narrower than e2eReads".
+/// The certified-pair gap ledger's request-body and documentation-example rows
+/// crozier now writes as the pair does, each over one small document written
+/// for its shape.
+#[path = "e2e/gap_ledger_bodies.rs"]
+mod gap_ledger_bodies;
+// llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
+
 // llmlint: ignore-block[expensive_tests_stay_behind_their_own_edge] Each of these journeys generates one small document through the binary and runs `crozier compare` over it, on the crozier-e2e edge every other golden comparison shares; splitting that edge is the drafted follow-up "Give crozier-e2e's generator-replay journeys an Nx edge narrower than e2eReads".
 /// The certified-pair gap ledger's rows where crozier keeps its own output as a
 /// catalogued departure, each proven through `crozier compare` over one small
@@ -296,6 +304,11 @@ mod gap_ledger_unions;
 /// measured on unregistered documents, over small documents written for them.
 #[path = "e2e/gap_ledger_example_order.rs"]
 mod gap_ledger_example_order;
+/// Worked requests of registered goldens a full-schema validation rejects:
+/// a properties-only `if`'s `then`, a union's list member's items, and an
+/// empty declared `prefixItems` tuple.
+#[path = "e2e/gap_ledger_golden_requests.rs"]
+mod gap_ledger_golden_requests;
 /// Worked values nested in a body that its schema demands beyond the certified
 /// pair's: a `minProperties` or `anyOf` object's first property, and the
 /// first of a `oneOf`'s satisfied alternatives.
@@ -308,6 +321,15 @@ mod gap_ledger_golden_values;
 /// unregistered documents, each over one small document written for its shape.
 #[path = "e2e/gap_ledger_example_causes.rs"]
 mod gap_ledger_example_causes;
+// llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
+
+// llmlint: ignore-block[expensive_tests_stay_behind_their_own_edge] Each of these journeys refuses or generates one small document through the binary in both modes, on the crozier-e2e edge every other refusal journey shares; splitting that edge is the drafted follow-up "Give crozier-e2e's generator-replay journeys an Nx edge narrower than e2eReads".
+/// The certified-pair gap ledger's documents the pair refuses at `fern check`
+/// for an invalid example and crozier generated, each shape refused by its
+/// `example-*` class over one small document, beside the near miss it keeps
+/// generating.
+#[path = "e2e/gap_ledger_refusals.rs"]
+mod gap_ledger_refusals;
 // llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
 
 // llmlint: ignore-block[expensive_tests_stay_behind_their_own_edge] Each of these journeys generates one small document through the binary and imports the package it writes; every one is an `#[ignore]`d `sdk_env_*` journey, run only by the `sdk-env` project.
@@ -13000,24 +13022,7 @@ const KOMGA: Corpus = Corpus {
     audience_strict: false,
     client_class_name: None,
     extra_fields: None,
-    unmatched: &[
-        "reference.md",
-        "src/fern/book_pages/client.py",
-        "src/fern/book_pages/raw_client.py",
-        "src/fern/book_poster/client.py",
-        "src/fern/book_poster/raw_client.py",
-        "src/fern/client_settings/client.py",
-        "src/fern/collection_poster/client.py",
-        "src/fern/collection_poster/raw_client.py",
-        "src/fern/duplicate_pages/client.py",
-        "src/fern/duplicate_pages/raw_client.py",
-        "src/fern/readlist_poster/client.py",
-        "src/fern/readlist_poster/raw_client.py",
-        "src/fern/series_poster/client.py",
-        "src/fern/series_poster/raw_client.py",
-        "src/fern/types/search_operator_boolean.py",
-        "src/fern/types/search_operator_date.py",
-    ],
+    unmatched: &[],
 };
 
 /// `short-io`: the Short.io link API is the corpus's third declarer of two path
@@ -13047,53 +13052,7 @@ const WEBFLOW_V2: Corpus = Corpus {
     audience_strict: false,
     client_class_name: None,
     extra_fields: None,
-    unmatched: &[
-        "reference.md",
-        "src/fern/analyze/reports/client.py",
-        "src/fern/components/types/get_content_components_response_nodes_item_component_instance_property_overrides_item.py",
-        "src/fern/pages/types/get_content_pages_response_nodes_item_component_instance_property_overrides_item.py",
-        "src/fern/products/client.py",
-        "src/fern/products/types/create_products_request_product.py",
-        "src/fern/sites/robots_txt/client.py",
-        "src/fern/workspaces/__init__.py",
-        "src/fern/workspaces/audit_logs/__init__.py",
-        "src/fern/workspaces/audit_logs/types/__init__.py",
-        "src/fern/workspaces/audit_logs/types/custom_role.py",
-        "src/fern/workspaces/audit_logs/types/get_workspace_audit_logs_audit_logs_response_items_item.py",
-        "src/fern/workspaces/audit_logs/types/get_workspace_audit_logs_audit_logs_response_items_item_custom_role.py",
-        "src/fern/workspaces/audit_logs/types/get_workspace_audit_logs_audit_logs_response_items_item_custom_role_event_sub_type.py",
-        "src/fern/workspaces/audit_logs/types/get_workspace_audit_logs_audit_logs_response_items_item_site_membership.py",
-        "src/fern/workspaces/audit_logs/types/get_workspace_audit_logs_audit_logs_response_items_item_site_membership_event_sub_type.py",
-        "src/fern/workspaces/audit_logs/types/get_workspace_audit_logs_audit_logs_response_items_item_user_access.py",
-        "src/fern/workspaces/audit_logs/types/get_workspace_audit_logs_audit_logs_response_items_item_user_access_event_sub_type.py",
-        "src/fern/workspaces/audit_logs/types/get_workspace_audit_logs_audit_logs_response_items_item_workspace_invitation.py",
-        "src/fern/workspaces/audit_logs/types/get_workspace_audit_logs_audit_logs_response_items_item_workspace_invitation_event_sub_type.py",
-        "src/fern/workspaces/audit_logs/types/get_workspace_audit_logs_audit_logs_response_items_item_workspace_membership.py",
-        "src/fern/workspaces/audit_logs/types/get_workspace_audit_logs_audit_logs_response_items_item_workspace_membership_event_sub_type.py",
-        "src/fern/workspaces/audit_logs/types/get_workspace_audit_logs_audit_logs_response_items_item_workspace_setting.py",
-        "src/fern/workspaces/audit_logs/types/get_workspace_audit_logs_audit_logs_response_items_item_workspace_setting_event_sub_type.py",
-        "src/fern/workspaces/audit_logs/types/setting_change.py",
-        "src/fern/workspaces/audit_logs/types/setting_change_method.py",
-        "src/fern/workspaces/audit_logs/types/setting_change_setting.py",
-        "src/fern/workspaces/audit_logs/types/site_membership.py",
-        "src/fern/workspaces/audit_logs/types/site_membership_granular_access.py",
-        "src/fern/workspaces/audit_logs/types/site_membership_granular_access_type.py",
-        "src/fern/workspaces/audit_logs/types/site_membership_method.py",
-        "src/fern/workspaces/audit_logs/types/site_membership_site.py",
-        "src/fern/workspaces/audit_logs/types/site_membership_target_user.py",
-        "src/fern/workspaces/audit_logs/types/site_membership_user_type.py",
-        "src/fern/workspaces/audit_logs/types/user_access.py",
-        "src/fern/workspaces/audit_logs/types/user_access_method.py",
-        "src/fern/workspaces/audit_logs/types/workspace_invitation.py",
-        "src/fern/workspaces/audit_logs/types/workspace_invitation_method.py",
-        "src/fern/workspaces/audit_logs/types/workspace_invitation_target_user.py",
-        "src/fern/workspaces/audit_logs/types/workspace_invitation_target_users_item.py",
-        "src/fern/workspaces/audit_logs/types/workspace_invitation_user_type.py",
-        "src/fern/workspaces/audit_logs/types/workspace_membership.py",
-        "src/fern/workspaces/audit_logs/types/workspace_membership_method.py",
-        "src/fern/workspaces/audit_logs/types/workspace_membership_target_user.py",
-        "src/fern/workspaces/audit_logs/types/workspace_membership_user_type.py",
-    ],
+    unmatched: &[],
 };
 
 /// `loris-dataquery`: the LORIS Data Query Tool API is the corpus's only source

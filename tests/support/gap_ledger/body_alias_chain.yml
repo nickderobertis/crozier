@@ -1,0 +1,56 @@
+openapi: 3.0.1
+info: {title: T, version: "1"}
+paths:
+  /libraries/catalog:
+    post:
+      tags: [libraries]
+      operationId: get_library_catalog
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/GetLibraryCatalogParameters'}
+      responses:
+        "200": {description: ok}
+  /diffs/populate:
+    post:
+      tags: [diffs]
+      operationId: populate_diff
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PopulateParameters'}
+            example: {CorrelationId: c-1, Principal: alice, OwnerId: o-1, DiffId: d-1}
+      responses:
+        "200": {description: ok}
+components:
+  schemas:
+    CommonParameters:
+      type: object
+      properties:
+        CorrelationId: {type: string}
+        Principal: {type: string}
+    RepositoryParameters:
+      type: object
+      allOf:
+        - $ref: '#/components/schemas/CommonParameters'
+      properties:
+        OwnerId: {type: string}
+      example: {CorrelationId: c-1, Principal: alice, OwnerId: o-1}
+    LibraryParameters:
+      allOf:
+        - $ref: '#/components/schemas/RepositoryParameters'
+    GetLibraryCatalogParameters:
+      allOf:
+        - $ref: '#/components/schemas/LibraryParameters'
+    DiffParameters:
+      type: object
+      allOf:
+        - $ref: '#/components/schemas/CommonParameters'
+      properties:
+        OwnerId: {type: string}
+        DiffId: {type: string}
+    PopulateParameters:
+      allOf:
+        - $ref: '#/components/schemas/DiffParameters'

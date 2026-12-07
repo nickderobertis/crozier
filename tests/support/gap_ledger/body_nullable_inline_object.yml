@@ -1,0 +1,22 @@
+openapi: 3.0.3
+info: {title: T, version: "1"}
+paths:
+  /pulls/{pull_number}/merge:
+    put:
+      tags: [pulls]
+      operationId: pulls/merge
+      parameters:
+        - {name: pull_number, in: path, required: true, schema: {type: integer}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              nullable: true
+              properties:
+                commit_title: {type: string}
+                merge_method: {type: string, enum: [merge, squash]}
+            example: {commit_title: Expand enum}
+      responses:
+        "200": {description: ok}

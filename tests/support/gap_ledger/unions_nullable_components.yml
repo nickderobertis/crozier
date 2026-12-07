@@ -1,0 +1,107 @@
+# The OpenAI responses document's nullable components (`anyOf` of one member
+# beside `{type: null}`) and its `CompactionBody`, a member of one selector
+# union and of two the pair leaves plain.
+openapi: 3.1.0
+info: {title: Responses, version: '1.0'}
+paths:
+  /responses:
+    post:
+      operationId: create_response
+      tags: [responses]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateResponse'}
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OutputItem'}
+components:
+  schemas:
+    CreateResponse:
+      type: object
+      properties:
+        reasoning_effort: {$ref: '#/components/schemas/ReasoningEffort'}
+        stream_options: {$ref: '#/components/schemas/ResponseStreamOptions'}
+        metadata: {$ref: '#/components/schemas/Metadata'}
+        variables: {$ref: '#/components/schemas/ResponsePromptVariables'}
+        item: {$ref: '#/components/schemas/ItemField'}
+    ReasoningEffort:
+      anyOf:
+        - type: string
+          enum: [none, low, high]
+          default: low
+          description: Constrains effort on reasoning.
+        - type: 'null'
+    ResponseStreamOptions:
+      anyOf:
+        - type: object
+          description: Options for streaming responses.
+          properties:
+            include_obfuscation:
+              type: boolean
+              description: When true, stream obfuscation is enabled.
+          default: null
+        - type: 'null'
+    Metadata:
+      anyOf:
+        - type: object
+          description: Set of 16 key-value pairs attached to an object.
+          additionalProperties: {type: string}
+        - type: 'null'
+    ResponsePromptVariables:
+      anyOf:
+        - type: object
+          description: Values substituted into the prompt.
+          additionalProperties:
+            oneOf:
+              - type: string
+              - {$ref: '#/components/schemas/InputText'}
+        - type: 'null'
+    InputText:
+      type: object
+      required: [type, text]
+      properties:
+        type: {type: string, enum: [input_text]}
+        text: {type: string}
+    ItemField:
+      discriminator: {propertyName: type}
+      oneOf:
+        - {$ref: '#/components/schemas/Message'}
+        - {$ref: '#/components/schemas/CompactionBody'}
+    OutputItem:
+      discriminator: {propertyName: type}
+      oneOf:
+        - {$ref: '#/components/schemas/CallOutputResource'}
+        - {$ref: '#/components/schemas/CompactionBody'}
+    CallOutput:
+      type: object
+      required: [type, output]
+      properties:
+        type: {type: string, enum: [function_call_output]}
+        output: {type: string}
+    CallOutputResource:
+      allOf:
+        - {$ref: '#/components/schemas/CallOutput'}
+        - type: object
+          required: [id]
+          properties:
+            id: {type: string}
+    Message:
+      type: object
+      required: [type, content]
+      properties:
+        type: {type: string, enum: [message]}
+        content: {type: string}
+    CompactionBody:
+      type: object
+      required: [type, id]
+      properties:
+        id: {type: string, description: The unique ID of the compaction item.}
+        type:
+          type: string
+          enum: [compaction]
+          description: The type of the item. Always `compaction`.

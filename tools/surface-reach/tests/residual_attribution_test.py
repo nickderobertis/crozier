@@ -33,6 +33,7 @@ REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO / "tools" / "surface-census"))
 sys.path.insert(0, str(REPO / "tools" / "surface-census" / "tests"))
 
+import residual_seed  # noqa: E402 - sys.path must name the census scripts first
 from surface_census_test import residual_attributions  # noqa: E402 - sys.path must name its directory first
 
 SCRIPT = REPO / "tools" / "surface-census" / "residual-attribution.py"
@@ -70,23 +71,6 @@ class ResidualAttributionTests(unittest.TestCase):
                 )
                 expected = "split" if matched and unmatched else "byte-matched" if matched else "open gap"
                 self.assertEqual(expected, verdict)
-
-    def test_supplemental_null_proof_closes_only_the_approved_feature(self) -> None:
-        commands = (
-            [sys.executable, str(SCRIPT), "--key", "schema-example-null"],
-            [sys.executable, str(SCRIPT), "--key", "schema-example-null", "--real-witnesses-only"],
-        )
-        closed, original = [
-            subprocess.run(command, cwd=REPO, capture_output=True, text=True, timeout=1800, encoding="utf-8")
-            for command in commands
-        ]
-        self.assertEqual(0, closed.returncode, closed.stderr)
-        self.assertEqual("", closed.stdout)
-        self.assertEqual(0, original.returncode, original.stderr)
-        measured = json.loads(original.stdout)
-        self.assertEqual("schema-example-null", measured["key"])
-        self.assertEqual([], measured["byte_matched"])
-        self.assertEqual([], measured["unmatched"])
 
 
 class AMissingWitnessSource(unittest.TestCase):
@@ -126,6 +110,7 @@ def test_record_publication_runs_the_cli_and_preserves_unselected_rows(tmp_path:
     scripts.mkdir(parents=True)
     for source in SCRIPT.parent.glob("*.py"):
         shutil.copy2(source, scripts / source.name)
+    residual_seed.seed_cases(tmp_path)
     corpus = tmp_path / "tools/corpus"
     corpus.mkdir()
     shutil.copy2(REPO / "tools/corpus/corpus_remote_ref_pins.py", corpus)
@@ -226,7 +211,8 @@ def linked_repository(root: Path, *written: str) -> Path:
     The whole-tree proof gate reads far more than a test could copy. `target` is
     linked too, so a `cargo build` there reuses this checkout's built dependencies.
     """
-    copied = {"tools/surface-census", *written}
+    # `written` may be OS-spelled (a `Path`'s `str` on Windows); compare POSIX spellings.
+    copied = {"tools/surface-census", *(Path(path).as_posix() for path in written)}
 
     def stage(source: Path, target: Path) -> None:
         relative = source.relative_to(REPO).as_posix()
@@ -246,6 +232,34 @@ def linked_repository(root: Path, *written: str) -> Path:
     return root
 
 
+def test_supplemental_null_proof_closes_only_the_approved_feature(tmp_path: Path) -> None:
+    """The seeded `schema-example-null` case: its hand-written proof closes it, and
+    its real witness, measured anyway, moves no file."""
+    if shutil.which("ruff") is None:
+        pytest.fail("no ruff on PATH; install it with `just bootstrap`")
+    assert BINARY.is_file(), f"no {BINARY.relative_to(REPO)}; run `just nx run crozier:build`"
+    try:
+        root = linked_repository(tmp_path)
+    except OSError as error:
+        pytest.skip(f"this host cannot create symbolic links ({error}); the linux and macos lanes run it")
+    residual_seed.seed_cases(root)
+    script = str(root / "tools/surface-census" / SCRIPT.name)
+    closed, original = [
+        subprocess.run(command, cwd=root, capture_output=True, text=True, timeout=1800, encoding="utf-8")
+        for command in (
+            [sys.executable, script, "--key", "schema-example-null"],
+            [sys.executable, script, "--key", "schema-example-null", "--real-witnesses-only"],
+        )
+    ]
+    assert closed.returncode == 0, closed.stderr
+    assert closed.stdout == ""
+    assert original.returncode == 0, original.stderr
+    measured = json.loads(original.stdout)
+    assert measured["key"] == "schema-example-null"
+    assert measured["byte_matched"] == []
+    assert measured["unmatched"] == []
+
+
 def test_a_closed_key_leaves_the_record_when_it_is_rewritten(tmp_path: Path) -> None:
     """Issue #837: a key the supplemental proof gate closes is pruned from the saved record."""
     if shutil.which("ruff") is None:
@@ -257,6 +271,7 @@ def test_a_closed_key_leaves_the_record_when_it_is_rewritten(tmp_path: Path) -> 
         pytest.skip(f"this host cannot create symbolic links ({error}); the linux and macos lanes run it")
     import residual_attribution_record as record_model
 
+    residual_seed.seed_cases(root)
     proofs = (REPO / "docs/openapi-surface/residual-handwritten.toml").read_text(encoding="utf-8")
     assert 'key = "schema-example-null"' in proofs, "the committed supplemental proof this case reads moved"
     path = root / record_model.RECORD
@@ -339,10 +354,15 @@ def test_a_merge_conflicted_record_is_regenerated_from_the_merged_tree(tmp_path:
             "docs/openapi-surface/residual-attribution.json",
             "docs/openapi-surface-coverage.md",
             "scripts/census-python.sh",
+            str(residual_seed.REGISTRY),
         )
     except OSError as error:
         pytest.skip(f"this host cannot create symbolic links ({error}); the linux and macos lanes run it")
     import residual_attribution_record as record_model
+
+    residual_seed.seed_cases(root)
+    residual_seed.register_residual(root)
+    residual_seed.seed_record(root)
 
     # The verb stops at its interpreter selector, after the merge and the
     # restatement that validates the record, and before any measurement.
@@ -462,9 +482,12 @@ def test_a_version_only_release_keeps_the_saved_attribution_valid(tmp_path: Path
             "scripts/census-python.sh",
             "Cargo.toml",
             "Cargo.lock",
+            str(residual_seed.REGISTRY),
         )
     except OSError as error:
         pytest.skip(f"this host cannot create symbolic links ({error}); the linux and macos lanes run it")
+    residual_seed.seed_cases(root)
+    residual_seed.register_residual(root)
     # The verb stops at its interpreter selector, after the restatement that
     # validates the record and before any measurement.
     (root / "scripts/census-python.sh").write_text("exit 7\n", encoding="utf-8")

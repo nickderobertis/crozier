@@ -26,7 +26,7 @@
           "condition": ".or_else(|| resolved_schema_example_literal(prop_schema, Some(self.schemas)))"
         },
         {
-          "handler": "src/ir.rs::resolved_schema_example_literal",
+          "handler": "src/ir.rs::resolved_schema_example_literal_at",
           "condition": "typed_schema_example(schema)"
         },
         {
@@ -388,47 +388,47 @@
           ]
         ],
         [
-          "src/ir.rs::resolved_schema_example_literal",
+          "src/ir.rs::resolved_schema_example_literal_at",
           [
-            7,
+            8,
             21,
-            7,
+            8,
             22
           ]
         ],
         [
-          "src/ir.rs::resolved_schema_example_literal",
+          "src/ir.rs::resolved_schema_example_literal_at",
           [
-            8,
+            9,
             25,
-            8,
+            9,
             37
           ]
         ],
         [
-          "src/ir.rs::resolved_schema_example_literal",
+          "src/ir.rs::resolved_schema_example_literal_at",
           [
-            8,
+            9,
             38,
-            8,
+            9,
             46
           ]
         ],
         [
-          "src/ir.rs::resolved_schema_example_literal",
+          "src/ir.rs::resolved_schema_example_literal_at",
           [
-            8,
+            9,
             48,
-            8,
+            9,
             49
           ]
         ],
         [
-          "src/ir.rs::resolved_schema_example_literal",
+          "src/ir.rs::resolved_schema_example_literal_at",
           [
-            24,
+            35,
             9,
-            24,
+            35,
             10
           ]
         ]

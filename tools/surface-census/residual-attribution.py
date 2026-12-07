@@ -57,49 +57,11 @@ def _census():
 
 
 CENSUS = _census()
-DISTINCT = {"type": "string", "format": "date-time"}
-
-
-def _retype_true_schemas(node: Any) -> int:
-    """Replace every `true` schema at a property or `items` with a typed one."""
-    count = 0
-    if isinstance(node, dict):
-        properties = node.get("properties")
-        if isinstance(properties, dict):
-            for name, value in properties.items():
-                if value is True:
-                    properties[name] = dict(DISTINCT)
-                    count += 1
-        if node.get("items") is True:
-            node["items"] = dict(DISTINCT)
-            count += 1
-        count += sum(_retype_true_schemas(value) for value in node.values())
-    elif isinstance(node, list):
-        count += sum(_retype_true_schemas(value) for value in node)
-    return count
-
-
-def _stringify_null_examples(node: Any) -> int:
-    """Give every Schema Object whose selected example is null a string one instead."""
-    count = 0
-    if isinstance(node, dict):
-        if ("type" in node or "properties" in node or "examples" in node) and CENSUS.selected_example_kind(
-            node
-        ) == "null":
-            node.pop("example", None)
-            node["examples"] = ["crozier-perturbed"]
-            count += 1
-        count += sum(_stringify_null_examples(value) for value in node.values())
-    elif isinstance(node, list):
-        count += sum(_stringify_null_examples(value) for value in node)
-    return count
-
-
-# key -> (the residual row that is its only real witness, the perturbation)
-CASES: dict[str, tuple[str, Callable[[Any], int]]] = {
-    "boolean-schema-true": ("webflow-v2", _retype_true_schemas),
-    "schema-example-null": ("webflow-v2", _stringify_null_examples),
-}
+# key -> (the residual row that is its only real witness, the perturbation).
+# Empty since komga and webflow-v2 reached full parity: no registered golden
+# carries an `unmatched` residual, so no `golden` row rests only on one. A row
+# that comes to rest on a residual golden again adds its case here.
+CASES: dict[str, tuple[str, Callable[[Any], int]]] = {}
 
 
 def _generate(document: Any, out: Path) -> dict[str, bytes]:

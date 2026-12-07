@@ -52,7 +52,8 @@ pub(super) fn first_violation_in(root: &Value, text: &str) -> Option<(Class, Str
             .or_else(|| doc.shadowed_union_property(&operation))
             .or_else(|| doc.fern_examples(&operation))
             .or_else(|| doc.error_examples(&operation))
-            .or_else(|| doc.non_object_error_examples(&operation));
+            .or_else(|| doc.non_object_error_examples(&operation))
+            .or_else(|| doc.union_error_examples(&operation));
         if let Some((class, detail)) = found {
             return Some((class, format!("{element} {detail}")));
         }
@@ -65,8 +66,11 @@ pub(super) fn first_violation_in(root: &Value, text: &str) -> Option<(Class, Str
     // component's name still refuses below: crozier types it with that
     // component, as Fern does.
     doc.colliding_property()
+        .or_else(|| doc.union_taken_by_component())
+        .or_else(|| doc.variant_property_taken_by_variant())
         .or_else(|| doc.scalar_taken_by_inline_object())
         .or_else(|| doc.merged_member_enum())
+        .or_else(|| doc.shadowed_member_enum())
 }
 
 struct Operation<'a> {
@@ -1282,6 +1286,85 @@ impl<'a> Doc<'a> {
             })
     }
 
+    /// A written example, media-level or named, of a `4xx`/`5xx` JSON response
+    /// whose schema is a `oneOf`/`anyOf` of two or more `$ref`'d objects with no
+    /// discriminator, written or inferred: Fern validates it against that
+    /// undiscriminated union, accepting it when any member does and otherwise
+    /// reporting the first member's errors. Kibana's detections API writes the
+    /// `400` example `{message: ["Duplicate tags …"], status_code: 400}` against
+    /// `oneOf [PlatformErrorResponse, SiemErrorResponse]`, and the certified pair
+    /// (Fern CLI 5.216.0) refuses it with the first member's missing `error` and
+    /// `statusCode`. Judged, as [`Self::non_object_error_examples`] is, only
+    /// where every operation declaring the code declares this same body, and
+    /// only for the outcomes [`Self::validate`] judges: a member it cannot judge
+    /// accepts the example.
+    fn union_error_examples(&self, operation: &Operation<'a>) -> Option<(Class, String)> {
+        operation
+            .op
+            .get("responses")
+            .and_then(Value::as_object)
+            .into_iter()
+            .flatten()
+            .find_map(|(code, response)| {
+                if code.len() != 3 || !(code.starts_with('4') || code.starts_with('5')) {
+                    return None;
+                }
+                let media = json_media(self.resolve(response)?.get("content"))?;
+                let schema = self.resolve(media.get("schema")?)?;
+                if ["discriminator", "allOf", "properties"]
+                    .iter()
+                    .any(|key| schema.get(*key).is_some())
+                {
+                    return None;
+                }
+                let members = schema
+                    .get("oneOf")
+                    .or_else(|| schema.get("anyOf"))
+                    .and_then(Value::as_array)?;
+                let objects = members.len() >= 2
+                    && members.iter().all(|member| {
+                        str_of(member, "$ref").is_some()
+                            && self.resolve(member).is_some_and(|member| {
+                                is_type(member, "object") && !has_composition(member)
+                            })
+                    });
+                if !objects
+                    || super::type_not_defined::inferred_discriminant(self.root, members)
+                    || !self
+                        .error_body_schemas(code)
+                        .all(|body| body.is_some_and(|body| body == schema))
+                {
+                    return None;
+                }
+                let named = media
+                    .get("examples")
+                    .and_then(Value::as_object)
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|(name, example)| {
+                        Some((
+                            format!("examples/{name}"),
+                            self.resolve(example)?.get("value")?,
+                        ))
+                    });
+                std::iter::once(("example".to_owned(), media.get("example")))
+                    .filter_map(|(name, value)| Some((name, value?)))
+                    .chain(named)
+                    .filter(|(_, value)| !value.is_null())
+                    .find_map(|(name, value)| {
+                        let mut verdicts =
+                            members.iter().map(|member| self.validate(member, value, 0));
+                        let (class, detail) = verdicts.next()??;
+                        verdicts.all(|verdict| verdict.is_some()).then(|| {
+                            (
+                                class,
+                                format!("response {code} {name} first member {detail}"),
+                            )
+                        })
+                    })
+            })
+    }
+
     /// The JSON body schema of every operation's response for one error status
     /// code, `None` where that response declares none.
     fn error_body_schemas(&self, code: &str) -> impl Iterator<Item = Option<&'a Value>> + '_ {
@@ -1477,6 +1560,334 @@ impl<'a> Doc<'a> {
         None
     }
 
+    /// A component object's inline `oneOf`/`anyOf` property over two or more
+    /// `$ref`s, with no discriminator written or inferred, named (owner +
+    /// property) like a closed component object declared after it: that
+    /// component takes the name, as crozier's own type of the property does, and
+    /// Fern's response example of the union is the example of its first member
+    /// that carries one, validated against the component. Judged only where the
+    /// first member itself writes a scalar `example` (so it is the member Fern
+    /// picks): a required property of the component it lacks is missing, else
+    /// an `example`d plain string it declares and the component does not is
+    /// unexpected — Box's `Event.source`, `oneOf [User, EventSource]`, beside
+    /// the later `EventSource`, which the certified pair (Fern CLI 5.216.0)
+    /// refuses with `Unexpected property "id"`, `"name"`, `"login"`, ….
+    fn union_taken_by_component(&self) -> Option<(Class, String)> {
+        let components = self.component_schemas();
+        for (index, (key, owner)) in components.iter().enumerate() {
+            for (property, schema) in owner
+                .get("properties")
+                .and_then(Value::as_object)
+                .into_iter()
+                .flatten()
+            {
+                let property = property.as_str();
+                let Some(members) = schema
+                    .get("oneOf")
+                    .or_else(|| schema.get("anyOf"))
+                    .and_then(Value::as_array)
+                else {
+                    continue;
+                };
+                let referenced: Vec<&Value> = members
+                    .iter()
+                    .filter(|member| !is_type(member, "null"))
+                    .collect();
+                if str_of(schema, "$ref").is_some()
+                    || schema.get("discriminator").is_some()
+                    || referenced.len() < 2
+                    || referenced
+                        .iter()
+                        .any(|member| str_of(member, "$ref").is_none())
+                    || super::type_not_defined::inferred_discriminant(self.root, members)
+                {
+                    continue;
+                }
+                let name = format!(
+                    "{}{}",
+                    crate::naming::class_name(key),
+                    crate::naming::class_name(property)
+                );
+                let Some((winner_key, winner)) = components[index + 1..]
+                    .iter()
+                    .find(|(other, _)| crate::naming::class_name(other) == name)
+                else {
+                    continue;
+                };
+                let Some(theirs) = winner.get("properties").and_then(Value::as_object) else {
+                    continue;
+                };
+                if !object_or_untyped(winner)
+                    || has_composition(winner)
+                    || winner.get("enum").is_some()
+                    || winner
+                        .get("additionalProperties")
+                        .is_some_and(|value| document_boolean(value) != Some(false))
+                {
+                    continue;
+                }
+                let Some(first) = self.resolve(referenced[0]) else {
+                    continue;
+                };
+                if !object_or_untyped(first) || first.get("enum").is_some() {
+                    continue;
+                }
+                let own = self.flattened_properties(first);
+                let exampled = |property: &Value| property.get("example").is_some_and(scalar);
+                if !own.iter().any(|(_, property)| exampled(property)) {
+                    continue;
+                }
+                let class = if required_names(winner)
+                    .into_iter()
+                    .any(|name| !own.iter().any(|(own, _)| *own == name))
+                {
+                    Class::ExampleMissingRequiredProperty
+                } else if own.iter().any(|(name, property)| {
+                    !theirs.contains_key(*name) && plain_string(property) && exampled(property)
+                }) {
+                    Class::ExampleUnexpectedProperty
+                } else {
+                    continue;
+                };
+                if let Some(element) = self.response_reaching(owner) {
+                    return Some((
+                        class,
+                        format!(
+                            "{element} components/schemas/{key}/properties/{property} collides with {winner_key}"
+                        ),
+                    ));
+                }
+            }
+        }
+        None
+    }
+
+    /// The properties Fern's example of `schema` carries: its own, then each
+    /// `allOf` member's in order, an earlier declaration of a name winning.
+    fn flattened_properties(&self, schema: &'a Value) -> Vec<(&'a str, &'a Value)> {
+        fn collect<'a>(
+            doc: &Doc<'a>,
+            schema: &'a Value,
+            found: &mut Vec<(&'a str, &'a Value)>,
+            depth: usize,
+        ) {
+            if depth > 20 {
+                return;
+            }
+            for (name, property) in schema
+                .get("properties")
+                .and_then(Value::as_object)
+                .into_iter()
+                .flatten()
+            {
+                if !found.iter().any(|(seen, _)| *seen == name.as_str()) {
+                    found.push((name.as_str(), property));
+                }
+            }
+            for member in schema
+                .get("allOf")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+            {
+                if let Some(member) = doc.resolve(member) {
+                    collect(doc, member, found, depth + 1);
+                }
+            }
+        }
+        let mut found = Vec::new();
+        collect(self, schema, &mut found, 0);
+        found
+    }
+
+    /// A component `oneOf`/`anyOf` of two or more inline objects that Fern reads
+    /// as discriminated (each carries one property whose only value is a string,
+    /// a distinct one per member), whose first member's required inline object
+    /// property is named (variant + property) like a later variant. Fern names
+    /// each variant `{union}{value}`, so the later variant takes the property's
+    /// name, as crozier's own type of the property does, and Fern's response
+    /// example, built from the first variant, validates the property's example
+    /// against that variant, judged as [`collision_class`] judges a component.
+    /// Vercel's v0 `MessageStreamEvent`: its `message` variant's `usage` is
+    /// `MessageStreamEventMessageUsage`, the name of its `message.usage`
+    /// variant, and the certified pair (Fern CLI 5.216.0) refuses the stream's
+    /// example with `Example is missing required property
+    /// "response.body.usage.id"`. Reached from a first success response's JSON
+    /// or event-stream body.
+    fn variant_property_taken_by_variant(&self) -> Option<(Class, String)> {
+        for (key, owner) in self.component_schemas() {
+            let Some(members) = owner
+                .get("oneOf")
+                .or_else(|| owner.get("anyOf"))
+                .and_then(Value::as_array)
+            else {
+                continue;
+            };
+            if owner.get("discriminator").is_some()
+                || owner.get("properties").is_some()
+                || members.len() < 2
+                || members.iter().any(|member| {
+                    str_of(member, "$ref").is_some()
+                        || !is_type(member, "object")
+                        || has_composition(member)
+                })
+            {
+                continue;
+            }
+            let Some(values) = inline_tag_values(members) else {
+                continue;
+            };
+            let union = crate::naming::class_name(key);
+            let names: Vec<String> = values
+                .iter()
+                .map(|value| format!("{union}{}", crate::ir::discriminant_class_name(value)))
+                .collect();
+            let first = &members[0];
+            let required = required_names(first);
+            for (property, schema) in first
+                .get("properties")
+                .and_then(Value::as_object)
+                .into_iter()
+                .flatten()
+            {
+                let property = property.as_str();
+                if str_of(schema, "$ref").is_some()
+                    || !required.contains(&property)
+                    || !object_or_untyped(schema)
+                    || has_composition(schema)
+                    || !non_empty_mapping(schema.get("properties"))
+                {
+                    continue;
+                }
+                let name = format!("{}{}", names[0], crate::naming::class_name(property));
+                let Some(winner) = names[1..]
+                    .iter()
+                    .position(|variant| *variant == name)
+                    .map(|index| &members[index + 1])
+                else {
+                    continue;
+                };
+                let Some(class) = collision_class(schema, winner) else {
+                    continue;
+                };
+                if let Some(element) = self.response_or_stream_reaching(owner) {
+                    return Some((
+                        class,
+                        format!(
+                            "{element} components/schemas/{key} variant property {property} collides with variant {name}"
+                        ),
+                    ));
+                }
+            }
+        }
+        None
+    }
+
+    /// [`Self::response_reaching`] over the first success response's JSON body
+    /// or, failing that, its `text/event-stream` body.
+    fn response_or_stream_reaching(&self, target: &Value) -> Option<String> {
+        self.operations().into_iter().find_map(|operation| {
+            let (_, response) = self.successes(&operation).into_iter().next()?;
+            let content = response.get("content");
+            let media = json_media(content).or_else(|| content?.get("text/event-stream"))?;
+            self.reach(media.get("schema")?, false, &mut |node| {
+                std::ptr::eq(node, target).then(String::new)
+            })
+            .map(|_| {
+                format!(
+                    "{} {}",
+                    operation.method.to_ascii_uppercase(),
+                    operation.route
+                )
+            })
+        })
+    }
+
+    /// A component object whose `allOf` of `$ref`s declares one property twice:
+    /// as a plain string in an earlier member that both requires it and names
+    /// it its `discriminator.propertyName`, and as a string enum in a later
+    /// member. Fern's example of the object takes each property from the
+    /// earliest member declaring it, so the property's example is the string's
+    /// (its `example`, else the property's name), and Fern validates it against
+    /// the enum. Bosch Rexroth's networkmanager v1.12.2 `TaskPing`, `allOf
+    /// [Task, TaskPing_allOf]` with `Task` discriminating on and requiring
+    /// `action` and `TaskPing_allOf.action` `enum: [ping]`, is refused by the
+    /// certified pair (Fern CLI 5.216.0) with `"action" is not a valid example
+    /// for this enum`. Each condition is held by a document the pair generates:
+    /// the same document's v1.10.3 and v1.9.1, whose `Task` discriminates on
+    /// `action` but requires nothing; the `union-inheritance` measurement's
+    /// `KilnPlate`, whose `PlateBase` requires `plateType` with no
+    /// discriminator; and the `type-lowering` measurement's `GroomingTask`, the
+    /// same without a discriminator, reached through a mapped union. Reached
+    /// from a first success response's JSON body.
+    fn shadowed_member_enum(&self) -> Option<(Class, String)> {
+        for (key, owner) in self.component_schemas() {
+            let Some(members) = owner.get("allOf").and_then(Value::as_array) else {
+                continue;
+            };
+            if !object_or_untyped(owner)
+                || members.len() < 2
+                || members
+                    .iter()
+                    .any(|member| str_of(member, "$ref").is_none())
+            {
+                continue;
+            }
+            let Some(resolved) = members
+                .iter()
+                .map(|member| self.resolve(member))
+                .collect::<Option<Vec<&Value>>>()
+            else {
+                continue;
+            };
+            let own = owner.get("properties").and_then(Value::as_object);
+            for (index, earlier) in resolved.iter().enumerate() {
+                for (property, declared) in earlier
+                    .get("properties")
+                    .and_then(Value::as_object)
+                    .into_iter()
+                    .flatten()
+                {
+                    let property = property.as_str();
+                    if own.is_some_and(|own| own.contains_key(property))
+                        || str_of(declared, "$ref").is_some()
+                        || !plain_string(declared)
+                        || !required_names(earlier).contains(&property)
+                        || earlier
+                            .get("discriminator")
+                            .and_then(|discriminator| str_of(discriminator, "propertyName"))
+                            != Some(property)
+                    {
+                        continue;
+                    }
+                    let example = str_of(declared, "example").unwrap_or(property);
+                    let shadowed = resolved[index + 1..].iter().find_map(|later| {
+                        let enum_declared = later.get("properties")?.get(property)?;
+                        let values = enum_declared.get("enum")?.as_array()?;
+                        (str_of(enum_declared, "$ref").is_none()
+                            && is_type(enum_declared, "string")
+                            && values.iter().all(Value::is_string)
+                            && !values.iter().any(|value| value.as_str() == Some(example)))
+                        .then_some(())
+                    });
+                    if shadowed.is_none() {
+                        continue;
+                    }
+                    if let Some(element) = self.response_reaching(owner) {
+                        return Some((
+                            Class::ExampleNotEnumValue,
+                            format!(
+                                "{element} components/schemas/{key} property {property} example {} shadows a later member's enum",
+                                literal(&Value::String(example.to_owned()))
+                            ),
+                        ));
+                    }
+                }
+            }
+        }
+        None
+    }
+
     /// A scalar component named like an inline object property of a component
     /// declared after it: the inline object takes the name, so every reference
     /// to the scalar is that object, and Fern's example of the scalar (its
@@ -1601,6 +2012,32 @@ impl<'a> Doc<'a> {
         }
         None
     }
+}
+
+/// The tag each inline object member of a union carries: the first property of
+/// the first member whose only value is a string (`enum` of one, or `const`)
+/// in every member, with a distinct value per member (members tagged alike
+/// leave Fern's union plain). `None` without such a property.
+fn inline_tag_values(members: &[Value]) -> Option<Vec<&str>> {
+    fn single(property: &Value) -> Option<&str> {
+        match property.get("enum") {
+            Some(values) => {
+                let values = values.as_array()?;
+                (values.len() == 1).then(|| values[0].as_str())?
+            }
+            None => property.get("const")?.as_str(),
+        }
+    }
+    let first = members.first()?.get("properties")?.as_object()?;
+    first.iter().find_map(|(name, property)| {
+        single(property)?;
+        let values: Vec<&str> = members
+            .iter()
+            .map(|member| single(member.get("properties")?.get(name)?))
+            .collect::<Option<_>>()?;
+        let distinct: HashSet<&str> = values.iter().copied().collect();
+        (distinct.len() == values.len()).then_some(values)
+    })
 }
 
 /// `type: string` with no enum, format or composition.

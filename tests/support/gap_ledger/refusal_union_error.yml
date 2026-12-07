@@ -1,0 +1,36 @@
+openapi: 3.0.3
+info: {title: Tags, version: "1"}
+paths:
+  /tags:
+    post:
+      operationId: set_tags
+      responses:
+        '200': {description: OK}
+        '400':
+          description: Bad request
+          content:
+            application/json:
+              examples:
+                badRequest:
+                  value:
+                    message: [Duplicate tags were found]
+                    status_code: 400
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/PlatformError'
+                  - $ref: '#/components/schemas/SiemError'
+components:
+  schemas:
+    PlatformError:
+      type: object
+      required: [statusCode, error, message]
+      properties:
+        error: {type: string}
+        message: {type: string}
+        statusCode: {type: integer}
+    SiemError:
+      type: object
+      required: [status_code, message]
+      properties:
+        message: {type: string}
+        status_code: {type: integer}

@@ -2180,7 +2180,7 @@ table, with this header and this column order:
 
 ## Parity repair proof index
 
-These 86 rows are the generator categories and the scenarios later
+These 87 rows are the generator categories and the scenarios later
 parity repairs closed: the base-path and string-map example gaps, the
 parameter fix's additional scenarios, and every scenario whose correction is a
 Fern defect. Other
@@ -2286,6 +2286,8 @@ corrections the shared comparison engine applies. All other bytes must match.
 | datetime-or-constant-union-example | Required union of a date-time string and a constant worked from the constant's member, where the pair parses the constant as a date-time | Fern defect | `generator` | docs/fern-measurements/worked-examples/datetime-const-union/fern-expected | `worked_examples::datetime_or_constant_unions_are_worked_from_the_constant` | `const-member-over-unparseable-datetime` |
 | declared-example-contradicted-variant | Undiscriminated union worked from the alternative its declared example satisfies, where the pair constructs one the example omits a required property of | Fern defect | `generator` | docs/fern-measurements/worked-examples/contradicted-union-variant/fern-expected | `worked_examples::declared_examples_construct_the_alternative_they_satisfy` | `example-contradicted-union-variant` |
 | required-selector-body-arguments | Flattened body whose `$ref` parent's `oneOf` requires one of its own properties: each kept as an optional argument, where the pair's method takes none | Fern defect | `generator` | docs/fern-measurements/worked-examples/required-selector-arguments/fern-expected | `worked_examples::required_selector_properties_stay_arguments` | `required-selector-body-arguments` |
+| markdown-omitted-required-argument | README.md and reference.md worked calls of a method whose required `oneOf` body the docstring passes | Fern defect | `parity-fixes` | tests/fixtures/webflow-v2/expected | `webflow_v2_matches_fern_output` | `markdown-omitted-required-argument` |
+| self-aliased-variant-value | Discriminated-union wrapper for a mapped value whose component only re-aliases the union | Fern defect | `parity-fixes` | tests/fixtures/komga/expected | `komga_matches_fern_output` | `self-aliased-variant-value` |
 
 Additional boundaries of these rows are held by the same gate: the
 `empty-body-guard` row also uses
@@ -3067,23 +3069,23 @@ unreached by any Fern-accepted document.
 
 | rank | key | region | unreached sites | unreached regions | golden-only witnesses | boundary |
 |---|---|---|---|---|---|---|
-| 1 | `ref-pointer-composition-index` | `schemas` | **4** | **52** | **2** | owned — first-pass search record below |
-| 2 | `request-body-content` | `bodies-media` | **4** | **35** | **379** | open — real-specification witness search remains open |
+| 1 | `request-body-content` | `bodies-media` | **4** | **65** | **379** | open — real-specification witness search remains open |
+| 2 | `ref-pointer-composition-index` | `schemas` | **4** | **52** | **2** | owned — first-pass search record below |
 | 3 | `oneof-anyof-variant` | `schemas` | **3** | **111** | **9** | open — real-specification witness search remains open |
 | 4 | `allof` | `schemas` | **3** | **27** | **167** | open — real-specification witness search remains open |
-| 5 | `discriminator-mapping` | `schemas` | **2** | **204** | **62** | open — real-specification witness search remains open |
-| 6 | `oneof` | `schemas` | **2** | **161** | **195** | open — real-specification witness search remains open |
+| 5 | `discriminator-mapping` | `schemas` | **2** | **222** | **62** | open — real-specification witness search remains open |
+| 6 | `oneof` | `schemas` | **2** | **209** | **195** | open — real-specification witness search remains open |
 | 7 | `fern-streaming-extension` | `oas31-extensions` | **2** | **57** | **7** | open — real-specification witness search remains open |
 | 8 | `parameter-schema` | `parameters` | **2** | **39** | **367** | open — real-specification witness search remains open |
 | 9 | `ref-pointer-undeclared-component-head` | `schemas` | **2** | **29** | **17** | open — real-specification witness search remains open |
-| 10 | `parameter-in-path` | `parameters` | **2** | **19** | **324** | open — real-specification witness search remains open |
-| 11 | `media-type-multipart` | `bodies-media` | **2** | **17** | **29** | open — real-specification witness search remains open |
+| 10 | `media-type-multipart` | `bodies-media` | **2** | **22** | **29** | open — real-specification witness search remains open |
+| 11 | `parameter-in-path` | `parameters` | **2** | **19** | **324** | open — real-specification witness search remains open |
 | 12 | `ref-pointer-nested-items` | `schemas` | **2** | **6** | **4** | open — real-specification witness search remains open |
-| 13 | `anyof-discriminated-union` | `schemas` | **1** | **232** | **32** | owned — first-pass search record below |
-| 14 | `array-item-anyof-discriminated-union` | `schemas` | **1** | **217** | **20** | open — real-specification witness search remains open |
-| 15 | `array-item-oneof-discriminated-union` | `schemas` | **1** | **183** | **35** | open — real-specification witness search remains open |
-| 16 | `oneof-discriminated-union` | `schemas` | **1** | **135** | **95** | owned — first-pass search record below |
-| 17 | `additional-properties-schema` | `schemas` | **1** | **104** | **275** | open — real-specification witness search remains open |
+| 13 | `anyof-discriminated-union` | `schemas` | **1** | **250** | **32** | owned — first-pass search record below |
+| 14 | `array-item-anyof-discriminated-union` | `schemas` | **1** | **235** | **20** | open — real-specification witness search remains open |
+| 15 | `array-item-oneof-discriminated-union` | `schemas` | **1** | **181** | **35** | open — real-specification witness search remains open |
+| 16 | `oneof-discriminated-union` | `schemas` | **1** | **153** | **95** | owned — first-pass search record below |
+| 17 | `additional-properties-schema` | `schemas` | **1** | **119** | **275** | open — real-specification witness search remains open |
 | 18 | `anyof-oneof-variant` | `schemas` | **1** | **97** | **17** | owned — first-pass search record below |
 | 19 | `oneof-array-variant-anyof-item` | `schemas` | **1** | **55** | **1** | open — real-specification witness search remains open |
 | 20 | `anyof-map-variant-anyof-value` | `schemas` | **1** | **48** | **5** | open — real-specification witness search remains open |
@@ -3348,14 +3350,14 @@ why. The changes that took the arm off:
 <!-- BEGIN GENERATED ARM TABLE: run `just golden-reach-arms` -->
 | rank | key | unreached site | regions | search verdict | hand-written cover |
 |---|---|---|---|---|---|
-| 1 | `ref-pointer-composition-index` | `src/ir.rs::ref_to_class[while index < parts.len\(\) \{]` | 19 | `exhausted` | `composition-index-pointer` |
-| 1 | `ref-pointer-composition-index` | `src/ir.rs::resolve_schema_pointer[^\s*"allOf" => \{]` | 11 | `exhausted` | `ref-pointer-walk` |
-| 1 | `ref-pointer-composition-index` | `src/ir.rs::resolve_schema_pointer[^\s*"oneOf" => \{]` | 11 | `exhausted` | `ref-pointer-walk` |
-| 1 | `ref-pointer-composition-index` | `src/ir.rs::resolve_schema_pointer[^\s*"anyOf" => \{]` | 11 | `exhausted` | `ref-pointer-walk` |
-| 2 | `request-body-content` | `src/ir.rs::resolve_request_body[if is_optional\(target\) \&\&]` | 1 | `exhausted` | `json-request-shapes` |
-| 2 | `request-body-content` | `src/ir.rs::request_media_variants[let mut view = op\.clone\(\);]` | 4 | `exhausted` | `request-media-methods` |
-| 2 | `request-body-content` | `src/openapi.rs::Operation::with_sdk_method_name` | 8 | `exhausted` | `request-media-methods` |
-| 2 | `request-body-content` | `src/ir.rs::append_parent_body_fields[if let Some\(own\) = fields$]` | 5 | `exhausted` | `inline-body-readonly-own-overlap` |
+| 1 | `request-body-content` | `src/ir.rs::resolve_request_body[if is_optional\(target\) \&\&]` | 1 | `exhausted` | `json-request-shapes` |
+| 1 | `request-body-content` | `src/ir.rs::request_media_variants[let mut view = op\.clone\(\);]` | 4 | `exhausted` | `request-media-methods` |
+| 1 | `request-body-content` | `src/openapi.rs::Operation::with_sdk_method_name` | 8 | `exhausted` | `request-media-methods` |
+| 1 | `request-body-content` | `src/ir.rs::append_parent_body_fields[if let Some\(own\) = fields$]` | 20 | `exhausted` | `inline-body-readonly-own-overlap` |
+| 2 | `ref-pointer-composition-index` | `src/ir.rs::ref_to_class[while index < parts.len\(\) \{]` | 19 | `exhausted` | `composition-index-pointer` |
+| 2 | `ref-pointer-composition-index` | `src/ir.rs::resolve_schema_pointer[^\s*"allOf" => \{]` | 11 | `exhausted` | `ref-pointer-walk` |
+| 2 | `ref-pointer-composition-index` | `src/ir.rs::resolve_schema_pointer[^\s*"oneOf" => \{]` | 11 | `exhausted` | `ref-pointer-walk` |
+| 2 | `ref-pointer-composition-index` | `src/ir.rs::resolve_schema_pointer[^\s*"anyOf" => \{]` | 11 | `exhausted` | `ref-pointer-walk` |
 | 3 | `oneof-anyof-variant` | `src/ir.rs::InlineHoister::hoist_union_variant[if let Some\(members\) = variant\.one_of\.as_ref\(\)\.or\(variant\.any_of\.as_ref\(\)\) \{]` | 97 | `exhausted` | `inline-oneof-variants` |
 | 3 | `oneof-anyof-variant` | `src/ir.rs::InlineHoister::prop_type_ref[=return self.prop_type_ref\(parent\x2c prop\x2c &union\);]` | 5 | `exhausted` | `kiln-nested-reason` |
 | 3 | `oneof-anyof-variant` | `src/ir.rs::Builder::field_type_ref[=(?<=\.map\(\x7cvalues\x7c )\(items\x2c values\)]` | 2 | `exhausted` | `kiln-array-mode` |
@@ -3372,10 +3374,10 @@ why. The changes that took the arm off:
 | 8 | `parameter-schema` | `src/ir.rs::InlineHoister::hoist_param_enum[if composition_admits_null\(item, members\) \{]` | 2 | `search-incomplete` | `sensor-batch-query` |
 | 9 | `ref-pointer-undeclared-component-head` | `src/ir.rs::resolve_schema_pointer[=(?<=schemas\.get\(parts\.next\(\)\?\))\?;$]` | 1 | `search-incomplete` | `ref-pointer-ignored-head` |
 | 9 | `ref-pointer-undeclared-component-head` | `src/ir.rs::Builder::discriminated_union[if all_dangling \{]` | 28 | `search-incomplete` | `ferry-mapping-outside-schemas` |
-| 10 | `parameter-in-path` | `src/ir.rs::lifted_client_path_parameters[\.map\(\x7cparameter\x7c ClientPathParameter \{]` | 4 | `search-incomplete` | `base-path-client-argument` |
-| 10 | `parameter-in-path` | `src/ir.rs::lifted_client_path_parameters[if let Some\(variable\) = parameter\.sdk_variable]` | 7 | `search-incomplete` | `observatory-client-variable` |
-| 11 | `media-type-multipart` | `src/ir.rs::resolve_form_object_alias[=^ {8}resolved$]` | 1 | `exhausted` | `multipart-alias-object` |
-| 11 | `media-type-multipart` | `src/emit.rs::Imports::json_module[=^ {12}self\.json_module_alias = true;$]` | 1 | `exhausted` | `multipart-json-module` |
+| 10 | `media-type-multipart` | `src/ir.rs::resolve_form_object_alias[=^ {8}resolved$]` | 1 | `exhausted` | `multipart-alias-object` |
+| 10 | `media-type-multipart` | `src/emit.rs::Imports::json_module[=^ {12}self\.json_module_alias = true;$]` | 1 | `exhausted` | `multipart-json-module` |
+| 11 | `parameter-in-path` | `src/ir.rs::lifted_client_path_parameters[\.map\(\x7cparameter\x7c ClientPathParameter \{]` | 4 | `search-incomplete` | `base-path-client-argument` |
+| 11 | `parameter-in-path` | `src/ir.rs::lifted_client_path_parameters[if let Some\(variable\) = parameter\.sdk_variable]` | 7 | `search-incomplete` | `observatory-client-variable` |
 | 12 | `ref-pointer-nested-items` | `src/ir.rs::ref_to_class["items" => \{]` | 3 | `exhausted` | `ref-pointer-walk` |
 | 12 | `ref-pointer-nested-items` | `src/ir.rs::resolve_schema_pointer[^\s*"items" => \{]` | 3 | `exhausted` | `ref-pointer-walk` |
 | 13 | `anyof-discriminated-union` | `src/ir.rs::Builder::nested_array_element[^\s*\) \{$]` | 5 | `exhausted` | `nested-array-discriminated-unions` |
@@ -3646,9 +3648,9 @@ ledger, so a registration that adds a second witness removes the row here.
 | `parameter-style-pipedelimited-query-scalar` | `parameters` | `loris-dataquery` |
 | `parameter-style-label-path-scalar` | `parameters` | `slurmdb-rest` |
 | `single-operation-required-header` | `parameters` | `aws-mobileanalytics` |
+| `is-beta-extension` | `oas31-extensions` | `squareup.com` |
 | `media-type-octet-stream` | `bodies-media` | `apache.org-qakka` |
 | `enum-digit-word-member` | `schemas` | `reverb.com` |
-| `is-beta-extension` | `oas31-extensions` | `squareup.com` |
 | `oneof-array-variant-composed-item` | `schemas` | `hse` |
 | `oneof-array-variant-empty-object-item` | `schemas` | `milvus-vector-operations` |
 | `camel-case-tag-group-and-prefix` | `document-paths` | `kompaz-web-frontend` |
@@ -3715,28 +3717,28 @@ to the golden output and generator inputs. Missing or stale attribution refuses
 by key and names `just residual-attribution` to remeasure it; repin never generates
 an SDK to invent an attribution cell.
 
-Two golden tests byte-compare their golden with a measured `unmatched`
-residual: `komga` (corpus row 130, 16 files) and `webflow-v2` (row 132, 119
-files); `short-io` (row 131), the third until fern-python-sdk 5.41.3, now
-byte-matches whole. Each is a registered golden source, and every file of its
-golden outside that list is byte-compared. A row whose only golden-only
-witnesses are among the two is proven only where the code it emits sits in a
-byte-matched file, so
+No golden test byte-compares its golden with a measured `unmatched` residual
+any more: `komga` (corpus row 130) and `webflow-v2` (row 132) reached full parity
+at Fern CLI 5.216.0 / fern-python-sdk 5.42.0, as `short-io` (row 131) did at
+fern-python-sdk 5.41.3. A residual golden is a registered golden source whose
+golden is byte-compared everywhere outside its `unmatched` list; a row whose
+only golden-only witnesses are residual goldens is proven only where the code it
+emits sits in a byte-matched file, so
 [`residual-attribution.py`](../tools/surface-census/residual-attribution.py) (`just
 residual-attribution`) answers that from crozier itself: it renders the witness
 with the feature's declaring nodes perturbed, generates both documents, and
-splits the files that move by whether the golden test compares them. **2** golden rows rest only on residual golden witnesses. `boolean-schema-true` lands in
-byte-matched files only, including `src/fern/collections/__init__.py` after the
-package-export repair, so its disposition is `byte-matched`. `format-idn-hostname` and
+splits the files that move by whether the golden test compares them. **0** golden rows rest only on residual golden witnesses, so the script measures no case.
+`boolean-schema-true` rested on `webflow-v2` until it byte-matched whole; its
+last measurement there moved thirteen generated files, all byte-compared, so
+`webflow-v2` is an ordinary golden-only witness of it. `format-idn-hostname` and
 `format-iri` rested on `short-io` until it reached full parity, and
 `extension-server` on `webflow-v2` until corpus row 2800, `vocode-core`, gave it
-a byte-matched golden-only witness. `schema-example-null` moves no generated file
-in `webflow-v2`, nor in `rs-server` (corpus row 3477), which declares it inside a
-golden that byte-matches whole but whose
+a byte-matched golden-only witness. `schema-example-null` is no such row: its
 [paired removal](openapi-surface/witness-search-unproven-features/paired-removal-comparisons.json)
-moves no file in either generator, so it is an output-insensitive declarer, not
-a witness; so are `registered-literals-bytedance-sandboxfusion-0b64b21d` (corpus row
-5524) and `registered-literals-medizininformatik-initiative-dataportal-backend-4d419c8a`
+in `webflow-v2` moves no file in either generator, so `webflow-v2` is an
+output-insensitive declarer of it, not a witness, as are `rs-server` (corpus row
+3477), `registered-literals-bytedance-sandboxfusion-0b64b21d` (corpus row 5524)
+and `registered-literals-medizininformatik-initiative-dataportal-backend-4d419c8a`
 (corpus row 5550). Its renewed bounded search found no real witness whose null
 example moves a file. The authored `harbor-signal-null` tree instead proves the
 null argument's absence in byte-matched sync and async request snippets. This is
@@ -3745,7 +3747,6 @@ counts it among hand-written proofs, never real-specification matches.
 
 | key | residual witness | files the feature moves | verdict |
 |---|---|---|---|
-| `boolean-schema-true` | `webflow-v2` | `src/fern/__init__.py`, `src/fern/collections/__init__.py`, `src/fern/collections/fields/__init__.py`, `src/fern/collections/fields/types/__init__.py`, `src/fern/collections/fields/types/update_fields_response_validations_additional_properties.py`, `src/fern/collections/fields/types/update_fields_response_validations_additional_properties_additional_properties.py`, `src/fern/collections/types/__init__.py`, `src/fern/collections/types/create_collections_response_fields_item_validations_additional_properties.py`, `src/fern/collections/types/create_collections_response_fields_item_validations_additional_properties_additional_properties.py`, `src/fern/collections/types/get_collections_response_fields_item_validations_additional_properties.py`, `src/fern/collections/types/get_collections_response_fields_item_validations_additional_properties_additional_properties.py`, `src/fern/collections/types/patch_collections_response_fields_item_validations_additional_properties.py`, `src/fern/collections/types/patch_collections_response_fields_item_validations_additional_properties_additional_properties.py` | `byte-matched` |
 
 #### Residual-only golden rows with hand-written proofs
 
