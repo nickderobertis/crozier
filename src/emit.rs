@@ -9970,6 +9970,18 @@ impl<'a> ExampleCtx<'a> {
         }
     }
 
+    /// Whether `t` is a model whose own schema declares an example.
+    fn object_declares_example(&self, t: &TypeRef) -> bool {
+        match t {
+            TypeRef::Optional(inner) => self.object_declares_example(inner),
+            TypeRef::Named(name) => match self.find(name) {
+                Some(TypeDecl::Object(object)) => !object.example_fields.is_empty(),
+                _ => false,
+            },
+            _ => false,
+        }
+    }
+
     fn example_is_temporal(&self, t: &TypeRef) -> bool {
         match t {
             TypeRef::Optional(inner) => self.example_is_temporal(inner),
@@ -13845,8 +13857,12 @@ fn build_example_inner(
                             // model: Webflow's SKU update declares `sku: {type:
                             // object, example: {fieldData: {name: …}}}` beside no
                             // body example, and the certified pair's call builds
-                            // `UpdateSkuProductsRequestSku` from it.
-                            || example.starts_with('{') && ctx.example_is_object(&f.type_ref)
+                            // `UpdateSkuProductsRequestSku` from it. Only a model
+                            // whose own schema declares that example: a `$ref`
+                            // property's sibling `example` is not the model's,
+                            // and the certified pair ignores it (the
+                            // `schema-example-on-ref-to-object` probe).
+                            || example.starts_with('{') && ctx.object_declares_example(&f.type_ref)
                         {
                             ctx.value_from_example(&f.type_ref, example)
                         } else {

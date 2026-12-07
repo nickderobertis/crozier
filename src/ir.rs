@@ -6294,34 +6294,32 @@ fn parameter_example_value<'a>(
         .schema
         .as_ref()
         .and_then(|schema| schema.ty.as_ref()?.primary());
-    // A schema's own `example` outranks the parameter's: Webflow's traffic
-    // report declares `bucketTimeZone` with `example: UTC` beside a schema
-    // `example: America/New_York`, and the certified pair's call passes the
-    // schema's (the `webflow-v2` golden).
-    let own_schema_example = parameter
+    // A schema's own `example` outranks the parameter's singular `example`:
+    // Webflow's traffic report declares `bucketTimeZone` with `example: UTC`
+    // beside a schema `example: America/New_York`, and the certified pair's
+    // call passes the schema's (the `webflow-v2` golden). The parameter's
+    // `examples` map still comes first, by design-review ruling 5 (the
+    // `declared-examples-array-parameter-value` departure).
+    let schema_declares_example = parameter
         .schema
         .as_ref()
-        .filter(|schema| schema.example.is_some())
-        .and_then(typed_schema_example);
-    let parameter_level = || {
-        parameter
-            .example
-            .as_ref()
-            .or_else(|| {
-                parameter
-                    .examples
-                    .values()
-                    .find_map(|example| component_example_value(doc, example))
-            })
-            // So does an array parameter, for an array example: a required
-            // `codes` declaring `example: [PLY, FAL]` passes `codes=["PLY", "FAL"]`
-            // (measured in docs/fern-measurements/handed-off/example-values/example-value-source/).
-            .filter(|example| {
-                declared == Some("string") || declared == Some("array") && example.is_array()
-            })
-    };
-    own_schema_example
-        .or_else(parameter_level)
+        .is_some_and(|schema| schema.example.is_some());
+    parameter
+        .example
+        .as_ref()
+        .filter(|_| !schema_declares_example)
+        .or_else(|| {
+            parameter
+                .examples
+                .values()
+                .find_map(|example| component_example_value(doc, example))
+        })
+        // So does an array parameter, for an array example: a required
+        // `codes` declaring `example: [PLY, FAL]` passes `codes=["PLY", "FAL"]`
+        // (measured in docs/fern-measurements/handed-off/example-values/example-value-source/).
+        .filter(|example| {
+            declared == Some("string") || declared == Some("array") && example.is_array()
+        })
         .or_else(|| parameter.schema.as_ref().and_then(typed_schema_example))
         .or_else(|| {
             parameter
