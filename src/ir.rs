@@ -19751,6 +19751,20 @@ impl Builder<'_> {
         if let Some(member) = lone_inline_string_enum(prop_schema) {
             return self.field_type_ref(owner, prop, member);
         }
+        // A `oneOf` of typed one-value string enums is one enum of their values,
+        // as a component's is (see [`Builder::add_named_shape`]): oatyp's
+        // `SerializedRole.companyId` (`oneOf: [{enum: [foo]}, {enum: [bar]}]`)
+        // is the certified pair's `SerializedRoleCompanyId`, no `…Zero` hoisted.
+        if let Some(values) = merged_string_enum_union_values(prop_schema) {
+            let hoisted = format!("{owner}{}", naming::class_name(prop));
+            self.types.push(TypeDecl::Enum(build_enum(
+                prop_schema,
+                &hoisted,
+                values,
+                inline_enum_doc(prop_schema.description.as_deref()),
+            )));
+            return TypeRef::Named(hoisted);
+        }
         if let Some(declaration) = scalar_narrowed_enum_type(
             format!("{owner}{}", naming::class_name(prop)),
             prop_schema,
