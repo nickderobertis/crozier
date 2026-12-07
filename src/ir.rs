@@ -3408,6 +3408,8 @@ pub fn build(doc: &OpenApi, config: &GenerateConfig) -> Ir {
                 })
         })
         .collect();
+    // Types a dropped body's `readOnly` field alone reached (pruned below).
+    let mut read_only_reached = std::collections::HashSet::new();
     for endpoint in &mut endpoints {
         let body_schema = doc
             .paths
@@ -3468,6 +3470,12 @@ pub fn build(doc: &OpenApi, config: &GenerateConfig) -> Ir {
             if let (Some(source), Some(RequestBody::Inline(fields))) =
                 (source, &mut endpoint.request_body)
             {
+                for field in fields
+                    .iter()
+                    .filter(|field| schema_property_is_read_only(doc, source, &field.wire_name))
+                {
+                    collect_named(&field.type_ref, &mut read_only_reached);
+                }
                 fields.retain(|field| !schema_property_is_read_only(doc, source, &field.wire_name));
                 // A body Fern drops from the type layer sends a field renamed for a
                 // parameter collision from its renamed argument; one it keeps as a type
@@ -3513,6 +3521,32 @@ pub fn build(doc: &OpenApi, config: &GenerateConfig) -> Ir {
         .map(|tag_type| tag_type.decl)
         .collect();
     builder.types.extend(root_moved);
+
+    // A type hoisted for a dropped body's `readOnly` field is no argument's
+    // once the field is gone, and no other type or endpoint names it: oatyp's
+    // `Partial_SerializedUser_` (the `update-user` body) declares a `readOnly`
+    // inline `connection` object, and the certified pair declares no
+    // `PartialSerializedUserConnection`.
+    if !read_only_reached.is_empty() {
+        let components: std::collections::HashSet<String> = doc
+            .components
+            .schemas
+            .keys()
+            .map(|name| ref_to_class(&format!("#/components/schemas/{name}")))
+            .collect();
+        let every: Vec<TypeDecl> = builder
+            .types
+            .iter()
+            .chain(tag_types.iter().map(|tagged| &tagged.decl))
+            .cloned()
+            .collect();
+        let referenced = referenced_type_names(&every, &endpoints);
+        read_only_reached.retain(|name| !components.contains(name) && !referenced.contains(name));
+        builder
+            .types
+            .retain(|decl| !read_only_reached.contains(decl.name()));
+        tag_types.retain(|tagged| !read_only_reached.contains(tagged.decl.name()));
+    }
 
     // Fern also emits a standalone package-root type for each error response whose
     // body is an inline object, named `{ErrorClassName}Body` (bunq's 400
