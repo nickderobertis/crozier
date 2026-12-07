@@ -1959,6 +1959,9 @@ pub struct Endpoint {
     /// Whether a referenced request schema is composed with `allOf`, and whether
     /// it is itself an `allOf` parent.
     pub body_composition: BodyComposition,
+    /// Whether `reference.md` passes the body's fields in signature order where
+    /// the docstring keeps the example's (see [`reference_signature_order`]).
+    pub body_reference_signature_order: bool,
     /// What the body's schema demands of a worked call beyond its required
     /// properties (the `unsatisfied-body-example-arguments` departure).
     pub body_demands: crate::example_values::BodyDemands,
@@ -5769,6 +5772,7 @@ fn build_endpoint(
             .and_then(|schema| schema.reference.as_deref())
             .and_then(|reference| resolve_ref(doc, reference))
             .is_some_and(|target| target.reference.is_some());
+    let body_reference_signature_order = reference_signature_order(doc, op, &request_body);
     Endpoint {
         openapi_31: doc.openapi.starts_with("3.1"),
         module,
@@ -6099,6 +6103,7 @@ fn build_endpoint(
             })
             .is_some_and(|schema| schema.ty.is_none() && !schema.properties.is_empty()),
         body_composition: request_body_composition(doc, op),
+        body_reference_signature_order,
         body_demands,
         body_rejection,
         field_demanded_objects,
@@ -10126,6 +10131,52 @@ pub(crate) fn fern_json_media(
         .iter()
         .find(|(media_type, _)| is_fern_json_media_key(media_type))
         .map(|(media_type, media)| (media_type.as_str(), media))
+}
+
+/// Whether `reference.md` works a body in signature order rather than in its
+/// example's: a body naming an alias of a model (a component that is only a
+/// one-member `allOf` of it) whose worked example is not one the model's own
+/// example backs with declared names alone. Measured on Grace's alias bodies:
+/// `PopulateParameters` (its model declares no example), `IsEmptyParameters`
+/// (its media example names the undeclared `ObjectStorageProvider`) and
+/// `GetLibraryCatalogParameters` (no media example) pass `owner_id` first and
+/// the inherited `correlation_id` last, where `UndeleteOwnerParameters`, whose
+/// media example names declared properties of an exampled model, keeps the
+/// example's `correlation_id` first.
+fn reference_signature_order(doc: &OpenApi, op: &Operation, body: &Option<RequestBody>) -> bool {
+    let Some(RequestBody::Inline(fields)) = body else {
+        return false;
+    };
+    let Some((_, media)) = op.request_body.as_ref().and_then(selected_json_request_media) else {
+        return false;
+    };
+    let Some(alias) = media
+        .schema
+        .as_ref()
+        .and_then(|schema| schema.reference.as_deref())
+        .and_then(|reference| resolve_ref(doc, reference))
+    else {
+        return false;
+    };
+    let mut model = alias;
+    for _ in 0..8 {
+        match annotated_sole_all_of_ref(model).and_then(|reference| resolve_ref(doc, reference)) {
+            Some(next) => model = next,
+            None => break,
+        }
+    }
+    if std::ptr::eq(model, alias) {
+        return false;
+    }
+    match media_example(doc, media).and_then(serde_json::Value::as_object) {
+        None => true,
+        Some(example) => {
+            schema_example(model).is_none()
+                || example
+                    .keys()
+                    .any(|key| fields.iter().all(|field| field.wire_name != *key))
+        }
+    }
 }
 
 /// `op` with its JSON body's examples replaced by the request of its first

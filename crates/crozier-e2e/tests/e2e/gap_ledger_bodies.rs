@@ -466,3 +466,27 @@ fn a_body_naming_an_alias_of_an_alias_takes_the_model_fields() {
     );
     assert!(read(&out, "src/fern/client.py").contains("def libraries(self)"));
 }
+
+/// Row `alias-body-reference-kwarg-order` (Grace Server API): `reference.md`
+/// passes an alias body's fields in signature order where its model declares
+/// no example or the call has no media example, while the docstring keeps the
+/// example's order.
+#[test]
+fn reference_md_passes_an_alias_body_in_signature_order() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let out = generate(dir.path(), "grace.yml", ALIAS_CHAIN_BODIES);
+    let diffs = read(&out, "src/fern/diffs/client.py");
+    assert!(
+        method_body(&diffs, "populate_diff").contains(
+            "            correlation_id=\"c-1\",\n            principal=\"alice\",\n            owner_id=\"o-1\",\n            diff_id=\"d-1\",\n"
+        ),
+        "{diffs}"
+    );
+    let reference = read(&out, "reference.md");
+    for call in [
+        "client.diffs.populate_diff(\n    owner_id=\"o-1\",\n    diff_id=\"d-1\",\n    correlation_id=\"c-1\",\n    principal=\"alice\",\n)",
+        "client.libraries.get_library_catalog(\n    owner_id=\"o-1\",\n    correlation_id=\"c-1\",\n    principal=\"alice\",\n)",
+    ] {
+        assert!(reference.contains(call), "{call}\n{reference}");
+    }
+}

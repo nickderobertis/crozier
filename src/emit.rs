@@ -13729,6 +13729,22 @@ fn build_example_inner(
                     example_fields.sort_by_key(|field| field.declaration_order);
                 }
             }
+            // `reference.md` passes a body naming an alias of a model in
+            // signature order: Grace's `PopulateParameters` is `allOf: [$ref
+            // DiffParameters]`, and the certified pair's reference call passes
+            // `owner_id` first and the inherited `correlation_id` last, where
+            // its docstring keeps the example's order. The signature takes the
+            // body's fields in order, required ones first.
+            if reference && ep.body_reference_signature_order {
+                example_fields.sort_by_key(|field| {
+                    (
+                        field.optional,
+                        fields
+                            .iter()
+                            .position(|candidate| candidate.wire_name == field.wire_name),
+                    )
+                });
+            }
             // The field a stream condition fixes is no argument, so no example
             // passes it, even where the schema's own example writes it.
             example_fields.retain(|field| {
@@ -17579,6 +17595,7 @@ mod tests {
             body_schema_is_open: false,
             body_schema_implicit_object: false,
             body_composition: crate::ir::BodyComposition::Plain,
+            body_reference_signature_order: false,
             body_demands: Default::default(),
             body_rejection: None,
             field_demanded_objects: Vec::new(),
