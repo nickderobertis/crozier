@@ -211,7 +211,8 @@ def linked_repository(root: Path, *written: str) -> Path:
     The whole-tree proof gate reads far more than a test could copy. `target` is
     linked too, so a `cargo build` there reuses this checkout's built dependencies.
     """
-    copied = {"tools/surface-census", *written}
+    # `written` may be OS-spelled (a `Path`'s `str` on Windows); compare POSIX spellings.
+    copied = {"tools/surface-census", *(Path(path).as_posix() for path in written)}
 
     def stage(source: Path, target: Path) -> None:
         relative = source.relative_to(REPO).as_posix()

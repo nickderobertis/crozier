@@ -67,10 +67,22 @@ CASES: dict[str, tuple[str, Callable[[Any], int]]] = {
 '''
 
 
+def _scratch_copy(root: Path, relative: Path) -> Path:
+    """`root / relative`, refused if it or any directory above it under `root` is a link.
+
+    A write through a linked parent directory would land in this checkout, not
+    the scratch tree.
+    """
+    path = root
+    for part in relative.parts:
+        path = path / part
+        assert not path.is_symlink(), f"{relative} must be a copy in the scratch tree, but {path} is a link"
+    return path
+
+
 def seed_cases(root: Path) -> None:
     """Restore the residual cases in `root`'s copy of the script (a copy, never a link)."""
-    script = root / SCRIPT
-    assert not script.is_symlink(), f"{SCRIPT} must be a copy in the scratch tree"
+    script = _scratch_copy(root, SCRIPT)
     text = script.read_text(encoding="utf-8")
     empty = "CASES: dict[str, tuple[str, Callable[[Any], int]]] = {}\n"
     assert text.count(empty) == 1, "residual-attribution.py's empty CASES moved; update residual_seed.py"
@@ -79,8 +91,7 @@ def seed_cases(root: Path) -> None:
 
 def register_residual(root: Path) -> None:
     """Give komga and webflow-v2 an `unmatched` file in `root`'s copy of the e2e registry."""
-    registry = root / REGISTRY
-    assert not registry.is_symlink(), f"{REGISTRY} must be a copy in the scratch tree"
+    registry = _scratch_copy(root, REGISTRY)
     text = registry.read_text(encoding="utf-8")
     for api in RESIDUAL_GOLDENS:
         literal = re.compile(
