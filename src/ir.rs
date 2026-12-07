@@ -17288,6 +17288,30 @@ impl Builder<'_> {
                     if let Some(items) = value.items.as_deref() {
                         if let Some(variants) = items.one_of.as_ref().or(items.any_of.as_ref()) {
                             let item_name = format!("{name}ValueItem");
+                            // Members a selector tags are the discriminated union
+                            // they are under a property: Ergo's `InputHints` maps
+                            // to arrays of a `objectType`-mapped `oneOf`, and the
+                            // certified pair declares
+                            // `InputHintsValueItem_CmtWithSecret`….
+                            let item_module = naming::module_name(&item_name);
+                            if let Some(decl) = self.discriminated_union(
+                                &item_name,
+                                &item_module,
+                                items,
+                                clean_doc(items.description.as_deref()),
+                            ) {
+                                self.types.push(TypeDecl::DiscriminatedUnion(decl));
+                                self.push_alias(
+                                    name,
+                                    module,
+                                    TypeRef::Dict(
+                                        Box::new(TypeRef::Primitive(Prim::Str)),
+                                        Box::new(sequence_of(value, TypeRef::Named(item_name))),
+                                    ),
+                                    docstring,
+                                );
+                                return;
+                            }
                             let members: Vec<TypeRef> = variants
                                 .iter()
                                 .enumerate()
