@@ -150,7 +150,8 @@ value Fern or crozier chose:
   one. Validated on 2026-12-07 with `worked_calls_validate.py` (jsonschema
   4.26.0) over crozier's tree in both modes: the three calls of `POST /commands`
   are rejected with `{'key': 'value'} is valid under each of {'type': 'object'},
-  {'type': 'object'}`.
+  {'type': 'object'}`. Re-validated at `4e0ef9d82f`, the three are still the
+  only rejected calls, and the other 98 are accepted.
 - AssemblyAI's `TranscriptParams` (`registered-literals-atacan-assemblyai-b306bf44`)
   is an `allOf` of two branches that each set `additionalProperties: false`
   over different properties. The required `audio_url` is then a property the

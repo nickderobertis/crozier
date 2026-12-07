@@ -421,6 +421,23 @@ The fixed, mock-artefact and unsatisfiable rows were re-taken at `2fe7643605`
 (`cargo build`) in every mode their golden is registered in (31
 golden×mode runs over 20 goldens, raybot excepted). Every gap's operation
 was accepted, except where its row says otherwise.
+raybot, and assemblyai's `b306bf44` golden again, were then validated at
+`4e0ef9d82f` (`cargo build --release`; `src/`, `templates/`, `assets/` and
+`Cargo.lock` equal `2fe7643605`'s) in python-enums and literals. raybot's
+source was bundled into one document by inlining each path item and turning
+every other cross-file `$ref` into a component. In each mode the validator
+rejects only the gap's operation and accepts every other call:
+- raybot: 98 calls accepted. The three `POST /commands` calls are rejected
+  with `['inputs']: {'key': 'value'} is valid under each of
+  {'$ref': '#/components/schemas/ScanLocationInputs'},
+  {'$ref': '#/components/schemas/StopInputs'}`.
+- assemblyai: 27 calls accepted. The five `POST /v2/transcript` calls are
+  rejected with `Additional properties are not allowed ('audio_url',
+  'speech_models' were unexpected)`.
+
+In both goldens, a run with `--unsatisfiable` naming that operation exits 0
+(`98 worked-call requests validate against their full schema, 3 unsatisfiable
+ones are rejected`; for assemblyai, `27 … 5 …`).
 Other rejections in those runs are all on operations outside these gaps, in
 goldens the branch did not change. Each one is either a row already
 classified as u1, `fern-defect` or `unsatisfiable-schema`, or one of three
