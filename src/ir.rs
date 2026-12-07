@@ -9562,6 +9562,28 @@ fn resolve_request_body(
         }
         return Some(body);
     }
+    // A nullable inline object with properties is one model too, passed whole
+    // as an optional `request`: the GitHub REST subset's `PUT
+    // /repos/{owner}/{repo}/pulls/{pull_number}/merge` body is `{type: object,
+    // nullable: true, properties: {commit_title, …}}`, and the certified pair
+    // declares `PullsMergeRequestBody` and takes `request:
+    // typing.Optional[PullsMergeRequestBody] = None`.
+    if schema.ty.as_ref().and_then(|ty| ty.primary()) == Some("object")
+        && !schema.properties.is_empty()
+        && is_optional(schema)
+        && schema.all_of.is_none()
+        && schema.one_of.is_none()
+        && schema.any_of.is_none()
+    {
+        let name = format!("{request_ctx}Body");
+        hoister.hoist_object(&name, schema);
+        let mut body = single(TypeRef::Named(name), required, true, true);
+        if let RequestBody::Single(single) = &mut body {
+            single.example =
+                (media_example(doc, media).and_then(example_literal)).map(BodyExample::Literal);
+        }
+        return Some(body);
+    }
     if schema.ty.as_ref().and_then(|ty| ty.primary()) == Some("object")
         && schema.properties.is_empty()
         && schema.properties.declared()

@@ -529,6 +529,65 @@ fn an_inline_redeclaration_keeps_its_parents_place() {
     );
 }
 
+/// An optional body that is a nullable inline object declaring properties,
+/// one of them an inline enum.
+const NULLABLE_INLINE_OBJECT_BODY: &str = r#"openapi: 3.0.3
+info: {title: T, version: "1"}
+paths:
+  /pulls/{pull_number}/merge:
+    put:
+      tags: [pulls]
+      operationId: pulls/merge
+      parameters:
+        - {name: pull_number, in: path, required: true, schema: {type: integer}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              nullable: true
+              properties:
+                commit_title: {type: string}
+                merge_method: {type: string, enum: [merge, squash]}
+            example: {commit_title: Expand enum}
+      responses:
+        "200": {description: ok}
+"#;
+
+/// Row `nullable-inline-object-body-wrapped` (fastergh's GitHub REST subset):
+/// a nullable inline object body is a `{Ctx}RequestBody` model passed whole as
+/// an optional `request`, its inline enum named under it.
+#[test]
+fn a_nullable_inline_object_body_is_one_optional_model() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let out = generate(dir.path(), "pulls.yml", NULLABLE_INLINE_OBJECT_BODY);
+    let client = read(&out, "src/fern/pulls/client.py");
+    let method = method_body(&client, "merge");
+    assert!(
+        method.contains("        request: typing.Optional[PullsMergeRequestBody] = None,\n"),
+        "{method}"
+    );
+    assert!(
+        method.contains(
+            "            request=PullsMergeRequestBody(\n                commit_title=\"Expand enum\",\n            ),\n"
+        ),
+        "{method}"
+    );
+    let raw = read(&out, "src/fern/pulls/raw_client.py");
+    assert!(
+        method_body(&raw, "merge").contains(
+            "object_=request, annotation=typing.Optional[PullsMergeRequestBody], direction=\"write\""
+        ),
+        "{raw}"
+    );
+    let model = read(&out, "src/fern/pulls/types/pulls_merge_request_body.py");
+    assert!(
+        model.contains("    merge_method: typing.Optional[PullsMergeRequestBodyMergeMethod] = None\n"),
+        "{model}"
+    );
+}
+
 /// Row `alias-body-reference-kwarg-order` (Grace Server API): `reference.md`
 /// passes an alias body's fields in signature order where its model declares
 /// no example or the call has no media example, while the docstring keeps the
