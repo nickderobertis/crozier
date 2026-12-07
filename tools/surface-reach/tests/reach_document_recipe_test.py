@@ -16,6 +16,7 @@ from typing import Any
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "surface-census"))
 import reach_document
 import residual_attribution_record as attribution
+import residual_seed
 
 REPO = Path(__file__).resolve().parents[3]
 
@@ -86,6 +87,9 @@ def test_recipe_restores_every_ledger_derived_section_before_measurement(tmp_pat
     cells[5] = str(int(cells[5]) + 1)
     lines[2] = "\t".join(cells)
     ledger.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    # No golden is residual any more; the population they last formed is seeded.
+    residual_seed.register_residual(tmp_path)
+    residual_seed.seed_record(tmp_path)
     repin = load("document_repin", "census-repin.py")
     path = tmp_path / reach_document.INDEX
     reach_document.rewrite(tmp_path, repin.REACH, repin._load("census_repin_handwritten", "handwritten-fixtures.py"))
@@ -134,13 +138,17 @@ def test_recipe_restores_every_ledger_derived_section_before_measurement(tmp_pat
     assert f"**{len(one)}** golden rows rest on one document" in expected
     saved_attribution = json.loads((tmp_path / attribution.RECORD).read_text(encoding="utf-8"))["rows"]
     residual_cells = cells(expected, "#### Golden rows resting only on residual goldens")
-    supplements, errors = repin._load("census_repin_handwritten", "handwritten-fixtures.py").read_residual_proofs(
-        tmp_path
-    )
+    handwritten = repin._load("census_repin_handwritten", "handwritten-fixtures.py")
+    supplements, errors = handwritten.read_residual_proofs(tmp_path)
     assert not errors
-    assert (
-        f"**{len(residual_cells) + len(supplements)}** golden rows rest only on residual golden witnesses" in expected
-    )
+    insensitive, errors = handwritten.output_insensitive_declarers(tmp_path)
+    assert not errors
+    witnesses = {row["key"]: {name for name in row["witnesses"].split(",") if name != "-"} for row in records}
+    # A supplemental proof whose every golden declarer is output-insensitive on
+    # both sides rests on no witness at all, residual or otherwise.
+    resting = [proof for proof in supplements if witnesses[proof.key] - insensitive.get(proof.key, frozenset())]
+    assert len(resting) < len(supplements), "the seeded population keeps an output-insensitive supplement"
+    assert f"**{len(residual_cells) + len(resting)}** golden rows rest only on residual golden witnesses" in expected
     assert [row[0].strip("`") for row in residual_cells] == [row["key"] for row in saved_attribution]
     for row, measured in zip(residual_cells, saved_attribution, strict=True):
         assert row[1] == f"`{measured['fixture']}`"

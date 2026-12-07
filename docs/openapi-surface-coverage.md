@@ -3717,28 +3717,28 @@ to the golden output and generator inputs. Missing or stale attribution refuses
 by key and names `just residual-attribution` to remeasure it; repin never generates
 an SDK to invent an attribution cell.
 
-Two golden tests byte-compare their golden with a measured `unmatched`
-residual: `komga` (corpus row 130, 16 files) and `webflow-v2` (row 132, 119
-files); `short-io` (row 131), the third until fern-python-sdk 5.41.3, now
-byte-matches whole. Each is a registered golden source, and every file of its
-golden outside that list is byte-compared. A row whose only golden-only
-witnesses are among the two is proven only where the code it emits sits in a
-byte-matched file, so
+No golden test byte-compares its golden with a measured `unmatched` residual
+any more: `komga` (corpus row 130) and `webflow-v2` (row 132) reached full parity
+at Fern CLI 5.216.0 / fern-python-sdk 5.42.0, as `short-io` (row 131) did at
+fern-python-sdk 5.41.3. A residual golden is a registered golden source whose
+golden is byte-compared everywhere outside its `unmatched` list; a row whose
+only golden-only witnesses are residual goldens is proven only where the code it
+emits sits in a byte-matched file, so
 [`residual-attribution.py`](../tools/surface-census/residual-attribution.py) (`just
 residual-attribution`) answers that from crozier itself: it renders the witness
 with the feature's declaring nodes perturbed, generates both documents, and
-splits the files that move by whether the golden test compares them. **0** golden rows rest only on residual golden witnesses. `boolean-schema-true` lands in
-byte-matched files only, including `src/fern/collections/__init__.py` after the
-package-export repair, so its disposition is `byte-matched`. `format-idn-hostname` and
+splits the files that move by whether the golden test compares them. **0** golden rows rest only on residual golden witnesses, so the script measures no case.
+`boolean-schema-true` rested on `webflow-v2` until it byte-matched whole; its
+last measurement there moved thirteen generated files, all byte-compared, so
+`webflow-v2` is an ordinary golden-only witness of it. `format-idn-hostname` and
 `format-iri` rested on `short-io` until it reached full parity, and
 `extension-server` on `webflow-v2` until corpus row 2800, `vocode-core`, gave it
-a byte-matched golden-only witness. `schema-example-null` moves no generated file
-in `webflow-v2`, nor in `rs-server` (corpus row 3477), which declares it inside a
-golden that byte-matches whole but whose
+a byte-matched golden-only witness. `schema-example-null` is no such row: its
 [paired removal](openapi-surface/witness-search-unproven-features/paired-removal-comparisons.json)
-moves no file in either generator, so it is an output-insensitive declarer, not
-a witness; so are `registered-literals-bytedance-sandboxfusion-0b64b21d` (corpus row
-5524) and `registered-literals-medizininformatik-initiative-dataportal-backend-4d419c8a`
+in `webflow-v2` moves no file in either generator, so `webflow-v2` is an
+output-insensitive declarer of it, not a witness, as are `rs-server` (corpus row
+3477), `registered-literals-bytedance-sandboxfusion-0b64b21d` (corpus row 5524)
+and `registered-literals-medizininformatik-initiative-dataportal-backend-4d419c8a`
 (corpus row 5550). Its renewed bounded search found no real witness whose null
 example moves a file. The authored `harbor-signal-null` tree instead proves the
 null argument's absence in byte-matched sync and async request snippets. This is
