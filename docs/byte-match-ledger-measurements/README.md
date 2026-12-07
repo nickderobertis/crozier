@@ -380,6 +380,72 @@ the row stays u1.
 reads `not-measured`. The rest are classified: 38 `known-fern-matching-bug`, 32
 `valid-difference-to-fix`, 7 `fern-defect` and 2 `unsatisfiable-schema`.
 
+## Fix node (2026-12-07)
+
+Manager rulings a18 and a19 hand closeout's `valid-difference-to-fix` rows to a
+fix node. That node's finished tree was re-measured here, against the same
+certified-tree store, with one Fern run (below) and no other.
+
+**Comparisons.** Every `comparisons.tsv` row with a stored pair tree (325
+document×mode rows) was re-compared with `crozier compare` (crozier at
+`6a69ac710b`, `cargo build --release`), in the closeout's setup. 26 rows
+changed, 13 documents in both modes, and none of the other 299 did. Seven
+documents now `match` in both modes (`30d1f6be63dd`, `68028386d898`,
+`8b192e3c8762`, `9aa05adffa32`, `ce1a891079fe`, `d27889ac89b5`,
+`f6ee743e78f9`). The other six still differ, but only in the hunks of rows
+classified otherwise:
+`13674fa8b33c` (`nullable-member-discriminated-wrapper`), `3e72b04d9e7d` and
+`61ee364c4204` (`form-reference-documents-whole-request`), `4e828cf153c4` (the
+two dangling-mapping unions), `bddbfed903ec` (`tuple-min-items-anyof-items`)
+and `e69dca9a046e` (`allof-inline-required-override`, which also keeps the
+two required arguments first). The causes the fix node closed in those six
+documents read `fixed` in `causes.tsv`. Three population-screen documents
+(`30d1f6be63dd`, `f6ee743e78f9`, `68028386d898`) now byte-match, so their
+`settlement.tsv` rows read `byte-matched`. Each one's key already has a
+registered witness.
+
+**Golden request validation.** For every gap of `golden-request-validation.tsv`
+the fix node closed or reclassified, the golden's committed source was
+generated with the same binary in both modes. Then
+`crates/crozier-e2e/tests/e2e/worked_calls_validate.py`, the sdk_env
+full-schema lane's validator (jsonschema 4.26.0, in the lane's
+`crozier-worked-calls-validate` environment), ran each documented call and
+validated the request it sent against its operation's whole schema. This
+validator stands in for the spike's Prism harness, which is not committed.
+raybot's multi-file source was bundled into one document first, because the
+validator does not follow a path item's cross-file `$ref`.
+
+- **Fixed (finished_rejected 0).** Every call of the gap's operation is
+  accepted in both modes. Each row's `cause` says so.
+  - Fixed by the fix node: tamoss `frame-rate-required-by-if-then` and
+    `timerange-placeholder-fails-pattern` (3 calls each).
+  - Already valid on the finished tree before the fix node: loonfs, get-a-room,
+    malach, fergus (both rows), nussknacker `POST /api/migrate`, the seekstorm
+    tuple body, rd-alliance's `PATCH` items and both free5gc `GlobalRanNodeId`
+    calls.
+- <a id="fix-node-mock-artefacts"></a>**Mock artefacts (no-change-owed,
+  `docs/byte-match-ledger-decisions.tsv`).** crozier's bytes for these calls
+  did not change, and the validator accepts the request they send in both modes:
+  - gambitcomm's nested-array path value (Prism splits no nested array from a
+    path).
+  - The JSON multipart parts of ft-aslan-downite (`files`), gravitlauncher
+    (`secrets`) and openparser-ocr (`request`). Prism 5.14.2 reads an untyped
+    part as text, where OpenAPI's default content type for an object or array
+    part is `application/json`.
+  - komga's array `Accept` header parameter, which OpenAPI says SHALL be
+    ignored.
+  - sftpgo's `filenames`, svix's `event_types` and torrentarr's `kind`.
+  - teldrive's `uploadId`: neither SDK documents a worked call for
+    `putPublicShareUploadPart` (only the `(...)` form), and the rejected
+    `string` value was the live-e2e driver's substitute.
+- **Known Fern bugs matched (u1).** Each still rejected in both modes, with
+  the same value in Fern's tree. Their causes are listed under
+  [Known Fern bugs matched](#known-fern-bugs-matched-user-ruling-u1).
+- **Unsatisfiable (no-change-owed).** raybot's `CommandInputs` `oneOf` lists
+  bare `{type: object}` branches, and assemblyai's `TranscriptParams` `allOf`
+  closes both branches with `additionalProperties: false`. See
+  [the contradictory schemas](../departures/evidence/invalid-example-values/README.md#the-contradictory-schemas).
+
 ## Known Fern bugs matched (user ruling u1)
 
 The user ruled (u1): *log these as known bugs where fern still matches crozier, and accept matching the bug for now*. Each is a documented call of a registered golden whose required input the generated SDK — Fern's and crozier's alike — cannot send, so Prism's full request validation rejects it. No signature or model changes for them. Each is a `residual-ruled` row of [`docs/byte-match-ledger.tsv`](../byte-match-ledger.tsv) with the ruling "user u1: known Fern bug, matched for now", and [`golden-request-validation.tsv`](golden-request-validation.tsv) classifies it `known Fern bug matched (user ruling u1)` — never an example-value gap, never fixed. Grouped by cause:
@@ -430,6 +496,27 @@ The user ruled (u1): *log these as known bugs where fern still matches crozier, 
 - `output:b73096c45484/global-apikey-header-unset` (`registered-literals-seekstorm-seekstorm-b73096c4`): required apikey header is hoisted to an optional client-constructor arg
 - `output:b9dbaaa79cc4/content-type-header-param-dropped` (`fergus`): Body-less POST declares a required Content-Type: text/plain header param
 - `output:d33548174dfc/lifted-required-notion-version-header` (`notion-mcp-server`): Per-operation required Notion-Version header is lifted to an optional client global (notion_version, Literal 2025-09-03)
+
+**A `oneOf` branch requires a property only its parent declares** (5, fix node):
+the branch's model has no field for it, in Fern's SDK and crozier's alike, so
+no worked call can send it.
+
+- `example-value:1b408ec81711/policy-patch-placeholders` (`qredence-fleet-rlm`): the settings patch branch requires `revision`, which only the parent declares; `SettingsPolicyPatchRequestPath` has no such field (3 calls rejected per mode)
+- `example-value:2e988128433b/fulfillment-option-missing-variant-object` and `example-value:cea60d723dd9/fulfillment-option-missing-variant-object` (the two agentic-commerce-protocol goldens): the `type: shipping` branch requires `shipping`, declared only on the parent, so `SelectedFulfillmentOptionZero` has no `shipping` field (3 per mode each)
+- `example-value:6024a778ac86/jwt-verifier-required-undeclared-type` and `example-value:6024a778ac86/ldap-required-undeclared-metadatafield` (`maif.local-otoroshi`): `GlobalJwtVerifier` requires `type` and `LdapAuthModuleConfig` requires `metadataField`, neither declared; `InQueryParam` and `InCookie` are also identical shapes, so no source value matches one `oneOf` branch alone (6 per mode each)
+
+**Overlapping `oneOf` branches** (4, fix node): every natural value matches
+more than one branch. The only values that match exactly one deliberately send
+an out-of-range value for another branch's own property, for example
+paloalto's `{seconds: 180, minutes: 0, hours: 0, days: 0}`. Fern's worked
+value and crozier's are the same, and no departure touches it or the
+operation's signature or models. Each golden byte-matches whole
+(`unmatched: &[]`).
+
+- `example-value:2e2e9a872f06/empty-lifetime-oneof` (`paloalto-remote-networks`): `Lifetime` is a `oneOf` of four objects with one optional property each; `lifetime={}` (6 calls per mode)
+- `example-value:9c5b2b63a991/empty-alert-route-oneof` (`registered-literals-blues-notehub-js-9c5b2b63`): three all-optional open notification objects (3 per mode)
+- `example-value:flowdapt/config-body-oneof-ambiguous` (`flowdapt`): `V1Alpha1ConfigResourceCreateRequest` and `V1Alpha2…` differ only in an optional `spec.new` and selector type (3 per mode)
+- `example-value:cf7b3e6ef5a6/overlapping-oneof-compressed-full` (`openepcis-dpp-ready`): `Compressed` admits any property (`additionalProperties: true`), so every `Full` value also matches it (3 per mode)
 
 ## Witness 60cc3990
 

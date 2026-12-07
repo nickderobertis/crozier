@@ -1185,7 +1185,7 @@ def golden_rows(root: Path, cited: dict[str, str]) -> list[Row]:
             rows.append(classified_row(row, gap.classification, validation))
         elif gap.finished_rejected == 0:
             rows.append(
-                closed_row(row, cited, "the finished tree's calls pass Prism's full request validation", validation)
+                closed_row(row, cited, "the finished tree's calls pass full request validation", validation)
             )
         else:
             rejected = "not-measured" if gap.finished_rejected is None else gap.finished_rejected
