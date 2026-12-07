@@ -213,7 +213,7 @@ when the two differ.
 
 | Kind | Entries | Meaning |
 | --- | --- | --- |
-| `fern-defect` | 73 | Fern's output is wrong under the defect rule; crozier writes the correct output. |
+| `fern-defect` | 75 | Fern's output is wrong under the defect rule; crozier writes the correct output. |
 | `branding` | 1 | crozier names itself where Fern names itself. |
 | `packaging` | 1 | crozier writes the packaged SDK's publishing details from its own settings. |
 | `provenance` | 1 | crozier writes a fixed record of how the SDK was generated. |
@@ -617,6 +617,15 @@ when the two differ.
 - **Why:** A path parameter typed as an array of integers reaches the server as `[1]`, which its schema rejects (Prism 5.14.2: `path id.0 must be integer`), a runtime failure of the certified SDK's own client under the defect rule. crozier's path is the parameter's declared serialization.
 - **Evidence:** [`docs/departures/evidence/list-path-parameter-simple-style.md`](../../docs/departures/evidence/list-path-parameter-simple-style.md)
 
+### `markdown-omitted-required-argument`
+
+- **Kind:** `fern-defect`
+- **Trigger:** A worked call in README.md or reference.md whose method requires an argument (Webflow's `collections.items.create_item`, `request: CreateItemItemsRequestBody`, a `oneOf` body) that the method's client.py docstring passes but the Markdown call leaves out.
+- **Fern writes:** The call without that argument (`client.collections.items.create_item(collection_id="580e…")`), and without the import the argument's value needs.
+- **crozier writes:** The call passing the argument as the docstring works it (`request=SingleItem(is_archived=False, …)`), with the import of the types it constructs. Every other argument and line of the block is Fern's.
+- **Why:** Binding Fern's documented call to the generated signature raises TypeError for the missing required keyword argument, so the example does not match the code; crozier's call binds.
+- **Evidence:** [`docs/departures/evidence/markdown-omitted-required-argument.md`](../../docs/departures/evidence/markdown-omitted-required-argument.md)
+
 ### `minimal-worked-call-optional-parameter`
 
 - **Kind:** `usefulness`
@@ -967,6 +976,15 @@ when the two differ.
 - **crozier writes:** Constructors pass the lifted field by keyword and method documentation follows the generated signature.
 - **Why:** Constructor examples fail to bind because their required field is missing; method examples pass an argument the generated method does not accept.
 - **Evidence:** [`docs/departures/evidence/sdk-variable-docs-examples.md`](../../docs/departures/evidence/sdk-variable-docs-examples.md)
+
+### `self-aliased-variant-value`
+
+- **Kind:** `fern-defect`
+- **Trigger:** A discriminated `oneOf` whose mapping names, for a value, a component that is nothing but `allOf: [$ref <the union itself>]` (Komga's `SearchOperatorBoolean` maps `isTrue` to `SearchOperatorIsTrue`): the union's types module.
+- **Fern writes:** The value's wrapper holds a required `value: "SearchOperatorIsTrue"` ahead of its `Literal` tag, typed by the alias, that is by the union itself, so a payload carrying only the tag fails to parse and no finite value builds the wrapper; the module closes with the aliases' imports and an `update_forward_refs` call per such wrapper.
+- **crozier writes:** The tag-only wrapper, which keeps any other property the payload carries (`extra="allow"`), with no `value`, no alias import and no `update_forward_refs` call for it. Every other wrapper and line is Fern's.
+- **Why:** The certified SDK cannot read the payload its own document declares for that variant: validating `{"operator": "isTrue"}` against the pair's `SearchOperatorBoolean` raises a ValidationError on the missing `value`, and building one needs a `value` that itself needs one, without end. crozier's wrapper parses it and sends it back unchanged.
+- **Evidence:** [`docs/departures/evidence/self-aliased-variant-value.md`](../../docs/departures/evidence/self-aliased-variant-value.md)
 
 ### `sibling-bound-variant-value`
 

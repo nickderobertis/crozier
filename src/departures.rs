@@ -29,11 +29,13 @@ mod enum_members;
 mod example_variant;
 mod kept_types;
 mod object_union_argument;
+mod omitted_required_argument;
 mod optional_array_body;
 mod quoted_names;
 mod read_only;
 mod rejected_examples;
 mod required_nullable;
+mod self_aliased_variant;
 mod sibling_bound;
 mod unlisted_variant;
 mod wire_serialization;
@@ -2698,7 +2700,7 @@ pub struct Rule {
 }
 
 /// Every rule's id, in catalog order — the order the engine tries them in.
-pub const RULE_IDS: [&str; 94] = [
+pub const RULE_IDS: [&str; 96] = [
     "alias-quoted-forward-names",
     "anyof-path-param-schema-example",
     "binary-body-example",
@@ -2743,6 +2745,7 @@ pub const RULE_IDS: [&str; 94] = [
     "lifted-base-path-docs-examples",
     "list-path-parameter-example",
     "list-path-parameter-simple-style",
+    "markdown-omitted-required-argument",
     "minimal-worked-call-optional-parameter",
     "multipart-object-required-file-example",
     "multipart-related-content-type",
@@ -2782,6 +2785,7 @@ pub const RULE_IDS: [&str; 94] = [
     "sdk-identity-header-prefix",
     "sdk-name-version-headers",
     "sdk-variable-docs-examples",
+    "self-aliased-variant-value",
     "sibling-bound-variant-value",
     "stream-reference-return-type",
     "text-response-optional-query-examples",
@@ -2823,6 +2827,14 @@ pub fn rule(id: &str) -> Option<Rule> {
         },
         "unlisted-union-variant-example" => Rule {
             line: Some(unlisted_variant::line),
+            ..none
+        },
+        "markdown-omitted-required-argument" => Rule {
+            region: Some(omitted_required_argument::region),
+            ..none
+        },
+        "self-aliased-variant-value" => Rule {
+            region: Some(self_aliased_variant::region),
             ..none
         },
         "anyof-path-param-schema-example" => Rule {

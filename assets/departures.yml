@@ -1032,6 +1032,27 @@
     crozier's path is the parameter's declared serialization.
   evidence: docs/departures/evidence/list-path-parameter-simple-style.md
 
+- id: markdown-omitted-required-argument
+  kind: fern-defect
+  trigger: >-
+    A worked call in README.md or reference.md whose method requires an
+    argument (Webflow's `collections.items.create_item`, `request:
+    CreateItemItemsRequestBody`, a `oneOf` body) that the method's client.py
+    docstring passes but the Markdown call leaves out.
+  fern: >-
+    The call without that argument
+    (`client.collections.items.create_item(collection_id="580e…")`), and
+    without the import the argument's value needs.
+  crozier: >-
+    The call passing the argument as the docstring works it
+    (`request=SingleItem(is_archived=False, …)`), with the import of the
+    types it constructs. Every other argument and line of the block is Fern's.
+  reason: >-
+    Binding Fern's documented call to the generated signature raises TypeError
+    for the missing required keyword argument, so the example does not match
+    the code; crozier's call binds.
+  evidence: docs/departures/evidence/markdown-omitted-required-argument.md
+
 - id: minimal-worked-call-optional-parameter
   kind: usefulness
   trigger: >-
@@ -1857,6 +1878,31 @@
     Constructor examples fail to bind because their required field is missing;
     method examples pass an argument the generated method does not accept.
   evidence: docs/departures/evidence/sdk-variable-docs-examples.md
+
+- id: self-aliased-variant-value
+  kind: fern-defect
+  trigger: >-
+    A discriminated `oneOf` whose mapping names, for a value, a component that
+    is nothing but `allOf: [$ref <the union itself>]` (Komga's
+    `SearchOperatorBoolean` maps `isTrue` to `SearchOperatorIsTrue`): the
+    union's types module.
+  fern: >-
+    The value's wrapper holds a required `value: "SearchOperatorIsTrue"` ahead
+    of its `Literal` tag, typed by the alias, that is by the union itself, so
+    a payload carrying only the tag fails to parse and no finite value builds
+    the wrapper; the module closes with the aliases' imports and an
+    `update_forward_refs` call per such wrapper.
+  crozier: >-
+    The tag-only wrapper, which keeps any other property the payload carries
+    (`extra="allow"`), with no `value`, no alias import and no
+    `update_forward_refs` call for it. Every other wrapper and line is Fern's.
+  reason: >-
+    The certified SDK cannot read the payload its own document declares for
+    that variant: validating `{"operator": "isTrue"}` against the pair's
+    `SearchOperatorBoolean` raises a ValidationError on the missing `value`,
+    and building one needs a `value` that itself needs one, without end.
+    crozier's wrapper parses it and sends it back unchanged.
+  evidence: docs/departures/evidence/self-aliased-variant-value.md
 
 - id: sibling-bound-variant-value
   kind: fern-defect

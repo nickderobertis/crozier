@@ -17116,6 +17116,8 @@ tests/fixtures/komga/expected	src/fern/types/search_condition_complete.py	25	cyc
 tests/fixtures/komga/expected	src/fern/types/search_condition_deleted.py	25	cyclic-alias-forward-ref
 tests/fixtures/komga/expected	src/fern/types/search_condition_one_shot.py	29	cyclic-alias-forward-ref
 tests/fixtures/komga/expected	src/fern/types/search_condition_release_date.py	29	cyclic-alias-forward-ref
+tests/fixtures/komga/expected	src/fern/types/search_operator_boolean.py	1	self-aliased-variant-value
+tests/fixtures/komga/expected	src/fern/types/search_operator_date.py	1	self-aliased-variant-value
 tests/fixtures/kompaz-web-frontend/expected	reference.md	373	schema-rejected-name-example
 tests/fixtures/kompaz-web-frontend/expected	reference.md	431	schema-rejected-name-example
 tests/fixtures/kompaz-web-frontend/expected	reference.md	498	schema-rejected-name-example
@@ -31111,6 +31113,13 @@ tests/fixtures/waylay-queries/expected	src/fern/core/pydantic_utilities.py	336	x
 tests/fixtures/waylay-queries/expected	src/fern/core/query_encoder.py	5	object-query-parameter-form-style
 tests/fixtures/waylay-queries/expected	src/fern/execute/raw_client.py	177	body-query-parameter-value
 tests/fixtures/webflow-v2/expected	README.md	59	readme-environment-constructor-arguments
+tests/fixtures/webflow-v2/expected	reference.md	3999	reference-anchor-follows-corrected-client
+tests/fixtures/webflow-v2/expected	reference.md	4039	unsatisfied-body-example-arguments
+tests/fixtures/webflow-v2/expected	reference.md	4119	reference-anchor-follows-corrected-client
+tests/fixtures/webflow-v2/expected	reference.md	4234	reference-anchor-follows-corrected-client
+tests/fixtures/webflow-v2/expected	reference.md	4342	reference-anchor-follows-corrected-client
+tests/fixtures/webflow-v2/expected	reference.md	8485	markdown-omitted-required-argument
+tests/fixtures/webflow-v2/expected	reference.md	9128	markdown-omitted-required-argument
 tests/fixtures/webflow-v2/expected	src/fern/core/client_wrapper.py	37	sdk-identity-header-prefix
 tests/fixtures/webflow-v2/expected	src/fern/core/client_wrapper.py	38	sdk-identity-header-prefix
 tests/fixtures/webflow-v2/expected	src/fern/core/client_wrapper.py	39	sdk-identity-header-prefix
@@ -31129,6 +31138,13 @@ tests/fixtures/webflow-v2/expected	src/fern/sites/__init__.py	44	init-type-check
 tests/fixtures/webflow-v2/expected	src/fern/sites/well_known/client.py	87	docstring-example-escapes
 tests/fixtures/webflow-v2/expected	src/fern/sites/well_known/client.py	222	docstring-example-escapes
 tests/fixtures/webflow-v2/expected-literals	.fern/metadata.json	5	fern-metadata-generator-config
+tests/fixtures/webflow-v2/expected-literals	reference.md	3998	reference-anchor-follows-corrected-client
+tests/fixtures/webflow-v2/expected-literals	reference.md	4038	unsatisfied-body-example-arguments
+tests/fixtures/webflow-v2/expected-literals	reference.md	4118	reference-anchor-follows-corrected-client
+tests/fixtures/webflow-v2/expected-literals	reference.md	4233	reference-anchor-follows-corrected-client
+tests/fixtures/webflow-v2/expected-literals	reference.md	4341	reference-anchor-follows-corrected-client
+tests/fixtures/webflow-v2/expected-literals	reference.md	8479	markdown-omitted-required-argument
+tests/fixtures/webflow-v2/expected-literals	reference.md	9122	markdown-omitted-required-argument
 tests/fixtures/webflow-v2/expected-literals	src/fern/custom_fonts/client.py	304	unsatisfied-body-example-arguments
 tests/fixtures/webflow-v2/expected-literals	src/fern/custom_fonts/client.py	824	unsatisfied-body-example-arguments
 tests/fixtures/webflow-v2/expected-literals	src/fern/sites/well_known/client.py	85	docstring-example-escapes

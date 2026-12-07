@@ -9751,8 +9751,10 @@ tests/fixtures/vocode-core/expected-literals	src/fern/webhooks/client.py	57	id	"
 tests/fixtures/vocode-core/expected-literals	src/fern/webhooks/client.py	183	id	"id"	format=uuid	schema-rejected-name-example	repaired
 tests/fixtures/vocode-core/expected-literals	src/fern/webhooks/client.py	234	id	"id"	format=uuid	schema-rejected-name-example	repaired
 tests/fixtures/vocode-core/expected-literals	src/fern/webhooks/client.py	384	id	"id"	format=uuid	schema-rejected-name-example	repaired
+tests/fixtures/webflow-v2/expected	reference.md	10333	request	ItemIDs(item_ids=["643fd856d66b6528195ee2ca", "643fd856d66b6528195ee2cb", "643fd856d66b6528195ee2cc"])	oneOf=2	-	unsatisfiable-schema
 tests/fixtures/webflow-v2/expected	src/fern/collections/items/client.py	1513	request	ItemIDs(item_ids=["643fd856d66b6528195ee2ca", "643fd856d66b6528195ee2cb", "643fd856d66b6528195ee2cc"])	oneOf=2	-	unsatisfiable-schema
 tests/fixtures/webflow-v2/expected	src/fern/collections/items/client.py	3117	request	ItemIDs(item_ids=["643fd856d66b6528195ee2ca", "643fd856d66b6528195ee2cb", "643fd856d66b6528195ee2cc"])	oneOf=2	-	unsatisfiable-schema
+tests/fixtures/webflow-v2/expected-literals	reference.md	10327	request	ItemIDs(item_ids=["643fd856d66b6528195ee2ca", "643fd856d66b6528195ee2cb", "643fd856d66b6528195ee2cc"])	oneOf=2	-	unsatisfiable-schema
 tests/fixtures/worldcoin-signup-sequencer/expected	README.md	46	commitment	"commitment"	pattern=^(0x)?[a-fA-F0-9]{1,64}$	schema-rejected-name-example	repaired
 tests/fixtures/worldcoin-signup-sequencer/expected	README.md	80	commitment	"commitment"	pattern=^(0x)?[a-fA-F0-9]{1,64}$	schema-rejected-name-example	repaired
 tests/fixtures/worldcoin-signup-sequencer/expected	reference.md	43	commitment	"commitment"	pattern=^(0x)?[a-fA-F0-9]{1,64}$	schema-rejected-name-example	repaired

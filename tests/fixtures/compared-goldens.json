@@ -1858,14 +1858,7 @@
     },
     "tests/fixtures/k8s-container-service-provider/expected": {},
     "tests/fixtures/khoainats/expected": {},
-    "tests/fixtures/komga/expected": {
-      "carve_outs": {
-        "unmatched": [
-          "src/fern/types/search_operator_boolean.py",
-          "src/fern/types/search_operator_date.py"
-        ]
-      }
-    },
+    "tests/fixtures/komga/expected": {},
     "tests/fixtures/kompaz-web-frontend/expected": {},
     "tests/fixtures/kompaz-web-frontend/expected-literals": {
       "excluded": [
@@ -2909,22 +2902,11 @@
     },
     "tests/fixtures/vtex-pricing/expected": {},
     "tests/fixtures/waylay-queries/expected": {},
-    "tests/fixtures/webflow-v2/expected": {
-      "carve_outs": {
-        "unmatched": [
-          "reference.md"
-        ]
-      }
-    },
+    "tests/fixtures/webflow-v2/expected": {},
     "tests/fixtures/webflow-v2/expected-literals": {
       "excluded": [
         ".crozier-overlay.json"
-      ],
-      "carve_outs": {
-        "unmatched": [
-          "reference.md"
-        ]
-      }
+      ]
     },
     "tests/fixtures/wiim-httpapi/expected": {},
     "tests/fixtures/wiim-httpapi/expected-literals": {
