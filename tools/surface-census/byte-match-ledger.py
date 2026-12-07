@@ -1184,9 +1184,7 @@ def golden_rows(root: Path, cited: dict[str, str]) -> list[Row]:
         if gap.classification is Classification.KNOWN_FERN_MATCHING_BUG:
             rows.append(classified_row(row, gap.classification, validation))
         elif gap.finished_rejected == 0:
-            rows.append(
-                closed_row(row, cited, "the finished tree's calls pass full request validation", validation)
-            )
+            rows.append(closed_row(row, cited, "the finished tree's calls pass full request validation", validation))
         else:
             rejected = "not-measured" if gap.finished_rejected is None else gap.finished_rejected
             what = f"; {rejected} call(s) still rejected over the finished tree"
