@@ -1,5 +1,29 @@
 # example-missing-required-property: refuse
 
+## Gap-ledger shapes at Fern CLI 5.216.0 / fern-python-sdk 5.42.0
+
+Decision: **refuse**, widened by two shapes the certified-pair gap ledger
+found on documents the pair refuses at `fern check` and crozier generated:
+
+- Vercel's v0 `MessageStreamEvent` (`9426188fbb7e…`, `Example is missing
+  required property "response.body.usage.id"`): a component union of inline
+  objects Fern reads as discriminated, whose first variant's required inline
+  object property is named (variant + property) like a later variant
+  (`{union}{tag}`: the `message` variant's `usage` and the `message.usage`
+  variant are both `MessageStreamEventMessageUsage`). The later variant takes
+  the name, as in crozier's own types, and Fern's stream example of the first
+  variant fails it. A response's JSON or event-stream body reaches it.
+- Kibana's detections API (`ca635139ee9b…`, `cdc088246888…`, `Example is
+  missing required property "response.body.error"`): a written `4xx`/`5xx`
+  example that no member of its undiscriminated `oneOf` of `$ref`'d objects
+  accepts. Fern's check accepts an undiscriminated union's example when any
+  member does, and otherwise reports the first member's errors. Judged only
+  where every operation declaring the status code declares the same body.
+
+The journeys are `gap_ledger_refusals`'s, each beside a near miss that keeps
+generating (distinct variant names; an example the second member accepts). No
+population document's strict verdict moved.
+
 ## Component collisions retired at Fern CLI 5.216.0 / fern-python-sdk 5.42.0 (#991)
 
 Decision: **refuse**, narrowed. Two components Fern names alike (`Thing_Item` and `ThingItem`) are one type to
