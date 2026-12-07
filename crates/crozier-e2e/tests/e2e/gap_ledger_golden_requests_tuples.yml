@@ -1,0 +1,34 @@
+openapi: 3.0.3
+info:
+  title: Golden worked tuples
+  version: "1.0"
+paths:
+  /links/{linkId}/tags:
+    put:
+      operationId: setLinkTags
+      tags: [links]
+      parameters:
+        - name: linkId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example: ["title", "My title"]
+            schema:
+              type: array
+              items:
+                type: array
+                prefixItems:
+                  - type: string
+                    enum: [title, type, image]
+                  - type: string
+                    examples: ["My Link Title"]
+                items: false
+                minItems: 2
+      responses:
+        "204":
+          description: Stored.

@@ -304,6 +304,11 @@ mod gap_ledger_unions;
 /// measured on unregistered documents, over small documents written for them.
 #[path = "e2e/gap_ledger_example_order.rs"]
 mod gap_ledger_example_order;
+/// Worked requests of registered goldens a full-schema validation rejects:
+/// a properties-only `if`'s `then`, a union's list member's items, and an
+/// empty declared `prefixItems` tuple.
+#[path = "e2e/gap_ledger_golden_requests.rs"]
+mod gap_ledger_golden_requests;
 /// Worked values nested in a body that its schema demands beyond the certified
 /// pair's: a `minProperties` or `anyOf` object's first property, and the
 /// first of a `oneOf`'s satisfied alternatives.

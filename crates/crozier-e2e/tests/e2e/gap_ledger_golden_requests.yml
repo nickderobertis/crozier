@@ -1,0 +1,93 @@
+openapi: 3.1.0
+info:
+  title: Golden worked requests
+  version: "1.0"
+paths:
+  /flows/{flowId}:
+    put:
+      operationId: putFlow
+      tags: [flows]
+      parameters:
+        - name: flowId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VideoFlow"
+      responses:
+        "204":
+          description: Stored.
+  /flows/{flowId}/segments:
+    post:
+      operationId: postSegments
+      tags: [segments]
+      parameters:
+        - name: flowId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example:
+              $ref: examples/segment-post.json
+            schema:
+              oneOf:
+                - $ref: "#/components/schemas/Segment"
+                - type: array
+                  items:
+                    $ref: "#/components/schemas/Segment"
+      responses:
+        "204":
+          description: Stored.
+components:
+  schemas:
+    VideoFlow:
+      type: object
+      required: [label, essence_parameters]
+      properties:
+        label:
+          type: string
+        essence_parameters:
+          type: object
+          required: [frame_width]
+          properties:
+            frame_width:
+              type: integer
+            frame_rate:
+              type: object
+              required: [numerator]
+              properties:
+                numerator:
+                  type: integer
+                  exclusiveMinimum: 0
+            vfr:
+              type: boolean
+              default: false
+          if:
+            properties:
+              vfr:
+                enum: [false, null]
+          then:
+            required: [frame_rate]
+          else:
+            not:
+              required: [frame_rate]
+    Timerange:
+      type: string
+      pattern: ^(\[|\()?(-?(0|[1-9][0-9]*):(0|[1-9][0-9]{0,8}))?(_(-?(0|[1-9][0-9]*):(0|[1-9][0-9]{0,8}))?)?(\]|\))?$
+    Segment:
+      type: object
+      required: [object_id, timerange]
+      properties:
+        object_id:
+          type: string
+        timerange:
+          $ref: "#/components/schemas/Timerange"

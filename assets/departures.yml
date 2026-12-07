@@ -1690,7 +1690,9 @@
     first item, or, beneath `uniqueItems: true`, with pairwise-distinct items
     the item schema accepts. Where Fern writes the list empty, with no item
     to copy (a tuple's `prefixItems`, a nullable item an executable docstring
-    leaves out), the items the schema's own shape builds: each `prefixItems`
+    leaves out, or a declared item of another shape: short.io's
+    `request=[[], []]` for a declared `["title", "My title"]` beneath a list
+    of `prefixItems` tuples), the items the schema's own shape builds: each `prefixItems`
     member's value, or `minItems` copies of its items' (`None` for a nullable
     item), or, where the list's schema is an `anyOf` or `oneOf` of tuples
     each rejecting the empty list, the first one's (rs-server's
@@ -2085,7 +2087,8 @@
     that requires properties — or an object whose worked value satisfies
     several alternatives of such a `oneOf`, or the first alternative of a
     `oneOf` of open objects requiring nothing, which `{}` satisfies all at
-    once, in the worked calls of `README.md`, `reference.md` and each client
+    once, or an object whose `if` names nothing but `properties` and whose
+    `then` requires names, in the worked calls of `README.md`, `reference.md` and each client
     docstring. The comparison has the parsed source document.
   fern: >-
     The call passing only the body's required fields, or the bare call where
@@ -2105,7 +2108,10 @@
     `{nullable: true}`), which sends no body; or a body whose `else` applies
     to the call, which lacks a name its `if` requires, and whose required
     names the call lacks (Fergus's job, `CreateNonDraftJob` unless
-    `isDraft`).
+    `isDraft`); or an object passing none of the properties its `if` names,
+    which that `if` therefore holds for, without a name its `then` requires
+    (tamoss's video essence parameters, without `frame_rate` unless `vfr`
+    is passed).
   crozier: >-
     The same call also passing the fields the schema demands: the first
     alternative's required fields where the call meets none, then the first
@@ -2124,8 +2130,10 @@
     a required `Optional[Any]` body, `request` passed Fern's
     `{"key": "value"}` placeholder, beside the container path parameter
     `list-path-parameter-example` passes in the same Markdown call; and the
-    `else`'s required names where the call lacks a name the `if` requires.
-    Every other argument and line is retained.
+    `else`'s required names where the call lacks a name the `if` requires,
+    and a properties-only `if`'s `then`'s required names where the call
+    passes none of the names the `if` reads. Every other argument and line
+    is retained.
   reason: >-
     An example the API rejects is a defect under the defect rule: Fern's call
     sends `{}` to a body that must hold a property, or no body at all where
