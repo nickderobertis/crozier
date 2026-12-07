@@ -1168,14 +1168,18 @@ def measured_rows(root: Path, screen: Path) -> tuple[list[Row], set[str]]:
     return rows, set(outcomes) | attributed
 
 
+# The later measurements a golden rejection's cause can name, in the words it names them by.
+MEASURED_AT = ("at closeout", "at the fix node")
+
+
 def golden_rows(root: Path, cited: dict[str, str]) -> list[Row]:
     """The registered goldens' measured gaps: rejected worked calls, runtime failures, unmatched files."""
     base = root / MEASUREMENTS
     rows: list[Row] = []
     validation = (MEASUREMENTS / "golden-request-validation.tsv").as_posix()
     for gap in read_records(base / "golden-request-validation.tsv", RequestValidation):
-        # A gap measured at closeout, first or again, says so in its cause; the rest are the spike's.
-        measured_at = "at closeout" if "at closeout" in gap.cause else "at 99b13e932e"
+        # A gap measured at closeout or by the fix node says so in its cause; the rest are the spike's.
+        measured_at = next((when for when in MEASURED_AT if when in gap.cause), "at 99b13e932e")
         subject = (
             f"golden {gap.golden}: {gap.calls} documented call(s) the full schema rejected {measured_at} "
             f"({gap.keywords}, {gap.category}): {gap.cause}"

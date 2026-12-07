@@ -426,7 +426,12 @@ goldens the branch did not change. Each one is either a row already
 classified as u1, `fern-defect` or `unsatisfiable-schema`, or one of three
 calls no row names (rd-alliance's adjacent `{level}{int}` path variables,
 nussknacker's undeclared `processProperties`, teldrive's unexposed
-`teldrive_refresh` cookie), which were handed off as a follow-up.
+`teldrive_refresh` cookie). Under user ruling u1 (manager ruling c99.0)
+each of those three is now its own `known-fern-matching-bug` row
+(`output:c5da87bb95be/adjacent-path-variables-ambiguous`,
+`output:895f35189bd7/undeclared-required-processproperties`,
+`output:bb74a9e2/refresh-cookie-unexposed`), so the ledger names every
+rejection. Any later fix is a follow-up.
 
 - **Fixed (finished_rejected 0).** Every call of the gap's operation is
   accepted in both modes. Each row's `cause` says so.
