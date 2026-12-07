@@ -9374,7 +9374,25 @@ fn resolve_request_body(
                     // the component's example. Keep property-level fallbacks, but
                     // do not splice component-only fields into that request.
                     if media_example(doc, media).is_none() {
-                        apply_body_example(&mut fields, schema_example(target), false);
+                        // An alias of an alias without one of its own takes
+                        // the example of the model it names: Grace's
+                        // `GetLibraryCatalogParameters` is worked from
+                        // `RepositoryParameters`' example.
+                        let mut example_source = target;
+                        for _ in 0..8 {
+                            if schema_example(example_source).is_some()
+                                || !example_source.properties.is_empty()
+                            {
+                                break;
+                            }
+                            match sole_all_of_ref(example_source)
+                                .and_then(|reference| resolve_ref(doc, reference))
+                            {
+                                Some(next) => example_source = next,
+                                None => break,
+                            }
+                        }
+                        apply_body_example(&mut fields, schema_example(example_source), false);
                     }
                     apply_body_example(&mut fields, media_example(doc, media), true);
                     RequestBody::Inline(fields)
@@ -13004,16 +13022,26 @@ fn hoist_fields_with_component_examples(
     // `AdminTOTPConfig` is `allOf: [$ref BaseTOTPConfig]` and nothing else, so it
     // is an alias in the type layer, and `save_admin_totp_config` still takes
     // `BaseTOTPConfig`'s own `enabled`/`config_name`/`secret` field by field.
-    let class = types
-        .iter()
-        .find_map(|decl| match decl {
+    // An alias of an alias is followed to the model too: Grace's
+    // `GetLibraryCatalogParameters` aliases `LibraryParameters`, which aliases
+    // `RepositoryParameters`, and the certified pair's `get_library_catalog`
+    // takes `RepositoryParameters`' fields.
+    let alias_target = |class: &str| {
+        types.iter().find_map(|decl| match decl {
             TypeDecl::Alias(alias) if alias.name == class => match &alias.target {
                 TypeRef::Named(target) => Some(target.as_str()),
                 _ => None,
             },
             _ => None,
         })
-        .unwrap_or(class);
+    };
+    let mut class = class;
+    for _ in 0..8 {
+        match alias_target(class) {
+            Some(target) if target != class => class = target,
+            _ => break,
+        }
+    }
     let obj = types.iter().find_map(|d| match d {
         TypeDecl::Object(o) if o.name == class => Some(o),
         _ => None,

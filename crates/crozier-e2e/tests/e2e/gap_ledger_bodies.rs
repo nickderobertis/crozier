@@ -383,3 +383,86 @@ fn scalar_component_examples_work_array_map_and_nested_list_values() {
         "{reference}"
     );
 }
+
+/// Bodies naming a one-member `allOf` alias of a one-member `allOf` alias of
+/// an exampled object that extends another, and one naming a single alias of
+/// it with its own media example.
+const ALIAS_CHAIN_BODIES: &str = r#"openapi: 3.0.1
+info: {title: T, version: "1"}
+paths:
+  /libraries/catalog:
+    post:
+      tags: [libraries]
+      operationId: get_library_catalog
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/GetLibraryCatalogParameters'}
+      responses:
+        "200": {description: ok}
+  /diffs/populate:
+    post:
+      tags: [diffs]
+      operationId: populate_diff
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PopulateParameters'}
+            example: {CorrelationId: c-1, Principal: alice, OwnerId: o-1, DiffId: d-1}
+      responses:
+        "200": {description: ok}
+components:
+  schemas:
+    CommonParameters:
+      type: object
+      properties:
+        CorrelationId: {type: string}
+        Principal: {type: string}
+    RepositoryParameters:
+      type: object
+      allOf:
+        - $ref: '#/components/schemas/CommonParameters'
+      properties:
+        OwnerId: {type: string}
+      example: {CorrelationId: c-1, Principal: alice, OwnerId: o-1}
+    LibraryParameters:
+      allOf:
+        - $ref: '#/components/schemas/RepositoryParameters'
+    GetLibraryCatalogParameters:
+      allOf:
+        - $ref: '#/components/schemas/LibraryParameters'
+    DiffParameters:
+      type: object
+      allOf:
+        - $ref: '#/components/schemas/CommonParameters'
+      properties:
+        OwnerId: {type: string}
+        DiffId: {type: string}
+    PopulateParameters:
+      allOf:
+        - $ref: '#/components/schemas/DiffParameters'
+"#;
+
+/// Row `two-level-allof-alias-body-unemittable` (Grace Server API): a body
+/// naming an alias of an alias of a model takes the model's fields, worked
+/// from its example, so the `libraries` client is written.
+#[test]
+fn a_body_naming_an_alias_of_an_alias_takes_the_model_fields() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let out = generate(dir.path(), "grace.yml", ALIAS_CHAIN_BODIES);
+    let client = read(&out, "src/fern/libraries/client.py");
+    let method = method_body(&client, "get_library_catalog");
+    assert!(
+        method.contains("        owner_id: typing.Optional[str] = OMIT,\n"),
+        "{method}"
+    );
+    assert!(
+        method.contains(
+            "        client.libraries.get_library_catalog(\n            correlation_id=\"c-1\",\n            principal=\"alice\",\n            owner_id=\"o-1\",\n        )\n"
+        ),
+        "{method}"
+    );
+    assert!(read(&out, "src/fern/client.py").contains("def libraries(self)"));
+}
