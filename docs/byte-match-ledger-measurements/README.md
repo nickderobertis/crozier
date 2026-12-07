@@ -388,7 +388,7 @@ certified-tree store, with one Fern run (below) and no other.
 
 **Comparisons.** Every `comparisons.tsv` row with a stored pair tree (325
 document×mode rows) was re-compared with `crozier compare` (crozier at
-`6a69ac710b`, `cargo build --release`), in the closeout's setup. 26 rows
+`6a69ac710b` and again at `c76d12b872`, which gave the same 337 rows, `cargo build --release`), in the closeout's setup. 26 rows
 changed, 13 documents in both modes, and none of the other 299 did. Seven
 documents now `match` in both modes (`30d1f6be63dd`, `68028386d898`,
 `8b192e3c8762`, `9aa05adffa32`, `ce1a891079fe`, `d27889ac89b5`,
@@ -445,6 +445,27 @@ validator does not follow a path item's cross-file `$ref`.
   bare `{type: object}` branches, and assemblyai's `TranscriptParams` `allOf`
   closes both branches with `additionalProperties: false`. See
   [the contradictory schemas](../departures/evidence/invalid-example-values/README.md#the-contradictory-schemas).
+
+<a id="fix-node-pair-refusals"></a>**The six documents the pair refuses (manager ruling a19).**
+- Five are now refused the way the pair refuses them, in both modes. The
+  `example-*` classes' status is `refuse` in both modes, and
+  `--fern-strict` only marks the message. Each refused shape has a journey in
+  `crates/crozier-e2e/tests/e2e/gap_ledger_refusals.rs`, and each class's
+  `evaluation.md` records it:
+  - `6c0d8bb2e634`: `example-unexpected-property`. An inline union is named
+    like a later component, and the first member's example is validated
+    against that component.
+  - `9426188fbb7e`: `example-missing-required-property`. A variant property
+    is named like a later variant.
+  - `b597b5e6664a`: `example-not-enum-value`. A required discriminant string
+    shadows a later `allOf` member's enum.
+  - `ca635139ee9b` and `cdc088246888`: `example-missing-required-property`.
+    No `oneOf` member of the error body accepts the `400` example.
+  The re-measure above, at `c76d12b872`, shows no document the pair generates
+  newly refused.
+- `ef93a2b8eeaa` is refused by the pair only for colliding component names
+  (`ApiResultOfObject` beside `ApiResultOfObject[]`, and nine more). crozier
+  generates it on purpose: that is departure `colliding-component-own-class`.
 
 ## Known Fern bugs matched (user ruling u1)
 

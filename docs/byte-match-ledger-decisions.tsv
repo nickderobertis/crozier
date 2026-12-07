@@ -61,3 +61,9 @@ output:svix-webhooks/event-types-array-query-python-enums	no-change-owed	docs/by
 output:torrentarr/kind-enum-path-param-python-enums	no-change-owed	docs/byte-match-ledger-measurements/README.md#fix-node-mock-artefacts		
 example-value:tests/fixtures/short-io/expected/src/fern/link_management/client.py:96:request[0]	departure	schema-rejected-array-length-example		`request[0]` = [] is rejected by minItems=2 (short-io's opengraph PUT, client.py:96 at closeout): crozier now builds the declared two-item tuple from its prefixItems, request=[["title", "string"], ["title", "string"]], which validates in both modes; the invalid-example inventory records it repaired by departure schema-rejected-array-length-example
 example-value:tests/fixtures/short-io/expected/src/fern/link_management/client.py:1479:request[0]	departure	schema-rejected-array-length-example		`request[0]` = [] is rejected by minItems=2 (short-io's opengraph PUT, client.py:1479 at closeout): crozier now builds the declared two-item tuple from its prefixItems, request=[["title", "string"], ["title", "string"]], which validates in both modes; the invalid-example inventory records it repaired by departure schema-rejected-array-length-example
+output:6c0d8bb2e634/pair-refuses-crozier-generates	fixed	crates/crozier-e2e/tests/e2e/gap_ledger_refusals.rs		
+output:9426188fbb7e/pair-refuses-crozier-generates	fixed	crates/crozier-e2e/tests/e2e/gap_ledger_refusals.rs		
+output:b597b5e6664a/pair-refuses-crozier-generates	fixed	crates/crozier-e2e/tests/e2e/gap_ledger_refusals.rs		
+output:ca635139ee9b/pair-refuses-crozier-generates	fixed	crates/crozier-e2e/tests/e2e/gap_ledger_refusals.rs		
+output:cdc088246888/pair-refuses-crozier-generates	fixed	crates/crozier-e2e/tests/e2e/gap_ledger_refusals.rs		
+output:ef93a2b8eeaa/pair-refuses-crozier-generates	departure	colliding-component-own-class		
