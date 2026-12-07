@@ -83,6 +83,12 @@ components:
           required: [id]
           properties:
             id: {type: integer, format: int64}
+    Dog:
+      allOf:
+        - $ref: '#/components/schemas/Pet'
+        - type: object
+          properties:
+            bark: {type: boolean}
 "#;
 
 /// Row `single-ref-allof-urlencoded-body-dropped` (couriourc, swagger-faker):
@@ -113,9 +119,9 @@ fn a_lone_allof_ref_urlencoded_body_sends_the_model_fields() {
 }
 
 /// Row `allof-chain-reference-keyword-order` (fireblocks): `reference.md`
-/// constructs a model extending another with its own fields first (`Pet`'s
-/// `id` ahead of the `name` it extends), where the docstring passes the
-/// inherited `name` first.
+/// constructs a model extending another, and extended by a third, with its own
+/// fields first (`Pet`'s `id` ahead of the `name` it extends; `Dog` extends
+/// `Pet`), where the docstring passes the inherited `name` first.
 #[test]
 fn reference_md_lists_a_models_own_fields_before_the_ones_it_extends() {
     let dir = tempfile::tempdir().expect("tempdir");

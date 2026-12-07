@@ -12470,11 +12470,20 @@ impl<'a> ExampleCtx<'a> {
             });
         }
         // The Markdown writers list a model's own fields ahead of those it
-        // extends, as they do a base's: fireblocks' `PublicBlockchainAddress`
-        // is `allOf: [$ref PublicBlockchainCapability, {address, …}]`, and its
-        // `reference.md` passes `address` before `asset`, where the docstring
-        // passes the inherited fields first.
-        if self.documentation && !obj.bases.is_empty() {
+        // extends where another model extends it in turn, as they do a base's:
+        // fireblocks' `PublicBlockchainAddress` is `allOf: [$ref
+        // PublicBlockchainCapability, {address, …}]` and the base of
+        // `PublicBlockchainTransactionDestination`, and its `reference.md`
+        // passes `address` before `asset`, where the docstring passes the
+        // inherited fields first. A model nothing extends keeps its bases'
+        // first (`Terms` in
+        // docs/fern-measurements/worked-examples/composed-reference-order/).
+        let extended = || {
+            self.types.iter().any(|decl| {
+                matches!(decl, TypeDecl::Object(other) if other.bases.contains(&obj.name))
+            })
+        };
+        if self.documentation && !obj.bases.is_empty() && extended() {
             out.sort_by_key(|field| !obj.fields.iter().any(|own| own.wire_name == field.wire_name));
         }
         out
