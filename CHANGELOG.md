@@ -6,6 +6,12 @@ Commit messages; do not edit released sections by hand.
 
 ## [Unreleased]
 
+## [0.0.183](https://github.com/nickderobertis/crozier/compare/v0.0.182...v0.0.183) - 2026-12-07
+
+### Fixed
+
+- *(parity)* close the certified pair's valid byte-match differences ([#1046](https://github.com/nickderobertis/crozier/pull/1046))
+
 ## [0.0.182](https://github.com/nickderobertis/crozier/compare/v0.0.181...v0.0.182) - 2026-12-06
 
 ### Added
