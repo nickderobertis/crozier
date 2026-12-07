@@ -33,6 +33,10 @@ const INSIGHTS: &str = include_str!("gap_ledger_unions_insights.yml");
 #[cfg(unix)]
 const SELECTORS: &str = include_str!("gap_ledger_unions_selectors.yml");
 
+/// The OpenAI responses document's nullable components and its
+/// `CompactionBody`, a selector member the pair's plain unions also list.
+const NULLABLE_COMPONENTS: &str = include_str!("gap_ledger_unions_nullable_components.yml");
+
 /// Generate `spec` in `mode` into a fresh directory under `dir`.
 fn generate(dir: &Path, spec: &str, mode: &str) -> PathBuf {
     std::fs::write(dir.join("openapi.yml"), spec).expect("write spec");
@@ -638,4 +642,66 @@ fn a_composed_union_lends_only_the_base_properties_every_branch_extends() {
     assert_lacks(&instructions, "asset");
     let feature = read(&out, "src/fern/types/ramp_feature.py");
     assert_has(&feature, "    id: typing.Optional[str] = None\n");
+}
+
+#[test]
+fn a_sole_member_beside_null_is_the_component_and_a_plain_unions_member_keeps_its_tag() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let out = generate(dir.path(), NULLABLE_COMPONENTS, "python-enums");
+    let types = out.join("src/fern/types");
+    // A lone string enum beside `null` is the enum, under the member's
+    // description, with no `…Zero`.
+    let effort = read(&types, "reasoning_effort.py");
+    assert_has(&effort, "class ReasoningEffort(enum.StrEnum):");
+    assert_has(&effort, "    Constrains effort on reasoning.\n");
+    assert!(!types.join("reasoning_effort_zero.py").exists());
+    // An object beside `null` requiring nothing is the model itself.
+    let options = read(&types, "response_stream_options.py");
+    assert_has(&options, "class ResponseStreamOptions(UniversalBaseModel):");
+    assert_has(
+        &options,
+        "    include_obfuscation: typing.Optional[bool] = pydantic.Field(default=None)",
+    );
+    assert!(!types
+        .join("response_stream_options_include_obfuscation.py")
+        .exists());
+    // A map beside `null` has optional values, any value, is documented by the
+    // map, and names an inline value `{Name}Value`.
+    let metadata = read(&types, "metadata.py");
+    assert_has(
+        &metadata,
+        "Metadata = typing.Optional[typing.Dict[str, typing.Optional[str]]]\n\"\"\"\nSet of 16 key-value pairs attached to an object.\n\"\"\"",
+    );
+    let variables = read(&types, "response_prompt_variables.py");
+    assert_has(
+        &variables,
+        "ResponsePromptVariables = typing.Optional[typing.Dict[str, typing.Optional[ResponsePromptVariablesValue]]]\n\"\"\"\nValues substituted into the prompt.\n\"\"\"",
+    );
+    assert!(types.join("response_prompt_variables_value.py").exists());
+    assert!(!types
+        .join("response_prompt_variables_zero_value.py")
+        .exists());
+    // `OutputItem` reads no tag off `CallOutputResource`'s own `allOf` member, so
+    // it stays a plain union and `CompactionBody` keeps the `type` that
+    // `ItemField`'s selector would otherwise consume.
+    assert_has(
+        &read(&types, "output_item.py"),
+        "OutputItem = typing.Union[CallOutputResource, CompactionBody]",
+    );
+    let compaction = read(&types, "compaction_body.py");
+    assert_has(
+        &compaction,
+        "    type: CompactionBodyType = pydantic.Field()",
+    );
+    assert_has(
+        &read(&types, "item_field.py"),
+        "class ItemField_Message(UniversalBaseModel):",
+    );
+    assert_lacks(&read(&types, "message.py"), "    type:");
+
+    let out = generate(dir.path(), NULLABLE_COMPONENTS, "literals");
+    assert_has(
+        &read(&out.join("src/fern/types"), "reasoning_effort.py"),
+        "ReasoningEffort = typing.Union[typing.Literal[\"none\", \"low\", \"high\"], typing.Any]",
+    );
 }

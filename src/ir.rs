@@ -15007,6 +15007,41 @@ fn repeated_member_tags(
     })
 }
 
+/// Whether some member of a union declares no readable tag on `property` in its
+/// last composed member, which leaves an unmapped selector's union plain (see
+/// [`Builder::discriminated_union`]): the OpenAI responses document's
+/// `OutputItem` names `type` over `FunctionToolCallOutputResource`, an `allOf`
+/// whose own member declares no `type`, and the certified pair's `OutputItem` is
+/// the plain `Union` of its models, `CompactionBody` keeping its `type`.
+fn unreadable_member_tag(
+    variants: &[Schema],
+    property: &str,
+    schemas: &IndexMap<String, Schema>,
+) -> bool {
+    variants.iter().any(|variant| {
+        let Some(target) = variant
+            .reference
+            .as_deref()
+            .map_or(Some(variant), |reference| {
+                resolve_ref_from_schemas(schemas, reference)
+            })
+        else {
+            return true;
+        };
+        last_composed_variant(target)
+            .properties
+            .get(property)
+            .map(|tag| {
+                tag.reference
+                    .as_deref()
+                    .and_then(|reference| resolve_ref_from_schemas(schemas, reference))
+                    .unwrap_or(tag)
+            })
+            .and_then(discriminant_value)
+            .is_none()
+    })
+}
+
 /// Whether every member of a union is a `$ref` whose target tags itself on
 /// `property` with an [`untyped_const_tag`] (see [`Builder::discriminated_union`]).
 fn untyped_const_tagged_references(
@@ -15322,7 +15357,8 @@ fn strips_members(schema: &Schema, schemas: &IndexMap<String, Schema>) -> bool {
         schema.one_of.as_deref().or(schema.any_of.as_deref()),
     ) {
         if discriminator.mapping.is_empty()
-            && repeated_member_tags(variants, &discriminator.property_name, schemas)
+            && (repeated_member_tags(variants, &discriminator.property_name, schemas)
+                || unreadable_member_tag(variants, &discriminator.property_name, schemas))
         {
             return false;
         }
@@ -16934,18 +16970,31 @@ impl Builder<'_> {
                     self.add_named(name, member);
                     return;
                 }
-                // One inline object requiring properties beside `type: null` is
+                // …and so is one beside `type: null`, its nullability left to the
+                // use sites: the OpenAI responses document's `ReasoningEffort` is
+                // `anyOf: [{type: string, enum, description}, {type: null}]`, and
+                // the certified pair declares the enum `ReasoningEffort` under the
+                // member's description, with no `ReasoningEffortZero`.
+                if let Some(member) = nullable_lone_inline_string_enum(schema) {
+                    self.add_named(name, member);
+                    return;
+                }
+                // One inline object beside `type: null` is
                 // the component itself, its nullability left to the use sites:
                 // the hand-written `harbor-nullable-inline-object` fixture's
                 // `Mooring` is `oneOf: [{required: [anchor], …}, null]`, and Fern
                 // declares the model `Mooring` and returns `Optional[Mooring]`.
+                // Requiring nothing changes nothing: the OpenAI responses
+                // document's `ResponseStreamOptions` is `anyOf: [{properties:
+                // {include_obfuscation}}, null]`, the certified pair's model
+                // `ResponseStreamOptions`.
                 if let [only] = variants
                     .iter()
                     .filter(|variant| !is_null_variant(variant))
                     .collect::<Vec<_>>()
                     .as_slice()
                 {
-                    if variants.len() > 1 && is_inline_object(only) && !only.required.is_empty() {
+                    if variants.len() > 1 && is_inline_object(only) {
                         self.add_object(
                             name,
                             module,
@@ -16995,6 +17044,50 @@ impl Builder<'_> {
                         self.field_type_ref(name, prop, prop_schema);
                     }
                 }
+                // One inline map beside `null` is the component itself, a
+                // nullable map whose values are optional too, its value named
+                // `{Name}Value` and the alias documented by the map: the OpenAI
+                // responses document's `Metadata` (`anyOf: [{additionalProperties:
+                // {type: string}, description}, null]`) is the certified pair's
+                // `Optional[Dict[str, Optional[str]]]` under the map's
+                // description, and its `ResponsePromptVariables`, mapping to a
+                // `oneOf`, `Optional[Dict[str, Optional[ResponsePromptVariablesValue]]]`;
+                // the `type-lowering/nullable-map-wrappers` measurement's
+                // `JobResults` (`anyOf: [{additionalProperties: $ref
+                // ResultValue}, null]`) is `Optional[Dict[str, Optional[ResultValue]]]`
+                // (#902, Swoop's `/jobs/{jobID}/results` body).
+                let sole_map = variants
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, variant)| !is_null_variant(variant))
+                    .collect::<Vec<_>>();
+                if let [(index, map)] = sole_map.as_slice() {
+                    if dropped_null && map.reference.is_none() && is_map(map) {
+                        let (index, map) = (*index, *map);
+                        let lowered = match self.map_member_type(name, map) {
+                            Some(lowered) => lowered,
+                            None => self.variant_ref(name, index, map, variants),
+                        };
+                        let target = match lowered {
+                            TypeRef::Dict(key, value) => {
+                                TypeRef::Dict(key, Box::new(optional_type_ref(*value)))
+                            }
+                            other => other,
+                        };
+                        let docstring = docstring.or_else(|| clean_doc(map.description.as_deref()));
+                        self.types.push(TypeDecl::Alias(AliasType {
+                            constraints: None,
+                            reach_refs,
+                            name: name.to_string(),
+                            module,
+                            target: optional_type_ref(target),
+                            docstring,
+                            min_length: None,
+                            max_length: None,
+                        }));
+                        return;
+                    }
+                }
                 let bound = sibling_bound_variants(schema, variants);
                 let variants = bound.as_deref().unwrap_or(variants);
                 let members: Vec<TypeRef> = variants
@@ -17016,28 +17109,8 @@ impl Builder<'_> {
                         .and_then(|member| clean_doc(member.description.as_deref())),
                     _ => None,
                 });
-                // A map beside `null` is a nullable map, whose values are
-                // optional too: the `type-lowering/nullable-map-wrappers`
-                // measurement's `JobResults` is `anyOf: [{additionalProperties:
-                // $ref ResultValue}, null]`, and the certified alias is
-                // `Optional[Dict[str, Optional[ResultValue]]]` (#902, Swoop's
-                // `/jobs/{jobID}/results` body).
-                let nullable_map = sole_non_null_member(schema)
-                    .filter(|member| member.reference.is_none() && is_map(member))
-                    .filter(|_| dropped_null && members.len() == 1)
-                    .and_then(|map| match (map_value(map), &members[0]) {
-                        (Some(value), TypeRef::Dict(key, lowered)) if value.reference.is_some() => {
-                            Some(TypeRef::Dict(
-                                key.clone(),
-                                Box::new(optional_type_ref(*lowered.clone())),
-                            ))
-                        }
-                        _ => None,
-                    });
                 let target = match (dropped_null, members.len()) {
-                    (true, 1) => {
-                        optional_type_ref(nullable_map.unwrap_or_else(|| members.remove(0)))
-                    }
+                    (true, 1) => optional_type_ref(members.remove(0)),
                     (true, _) => TypeRef::Union(members),
                     // A composition the DOCUMENT writes with exactly one member
                     // is an alias to that member, not a one-armed `Union`:
@@ -25397,6 +25470,22 @@ fn lone_inline_string_enum(schema: &Schema) -> Option<&Schema> {
         && member.all_of.is_none()
         && string_enum_values(member).is_some())
     .then_some(member)
+}
+
+/// [`lone_inline_string_enum`] for a `oneOf`/`anyOf` of exactly that member
+/// beside one `{type: null}` alternative.
+fn nullable_lone_inline_string_enum(schema: &Schema) -> Option<&Schema> {
+    let members = schema.one_of.as_deref().or(schema.any_of.as_deref())?;
+    if members.len() != 2 || !members.iter().any(is_null_variant) {
+        return None;
+    }
+    let member = members.iter().find(|member| !is_null_variant(member))?;
+    let lone = Schema {
+        one_of: schema.one_of.as_ref().map(|_| vec![member.clone()]),
+        any_of: schema.any_of.as_ref().map(|_| vec![member.clone()]),
+        ..schema.clone()
+    };
+    lone_inline_string_enum(&lone).map(|_| member)
 }
 
 /// The string values of a string enum schema, if it is one. Public specs sometimes
