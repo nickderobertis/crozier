@@ -473,6 +473,62 @@ fn a_body_naming_an_alias_of_an_alias_takes_the_model_fields() {
     assert!(read(&out, "src/fern/client.py").contains("def libraries(self)"));
 }
 
+/// An inline `allOf` body restating one of its `$ref` parent's read-only
+/// properties as writable.
+const REDECLARED_PARENT_FIELD: &str = r#"openapi: 3.0.1
+info: {title: T, version: "1"}
+paths:
+  /users:
+    post:
+      tags: [user]
+      operationId: create-user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/Account'
+                - type: object
+                  properties:
+                    roleId: {type: string}
+      responses:
+        "200": {description: ok}
+components:
+  schemas:
+    Account:
+      type: object
+      properties:
+        companyId: {type: string, readOnly: true}
+        roleId: {type: string, readOnly: true}
+        email: {type: string}
+"#;
+
+/// Row `allof-inline-override-field-order` (entity-manager): a property the
+/// inline member restates keeps its parent's place, in the body it sends and
+/// the arguments it documents.
+#[test]
+fn an_inline_redeclaration_keeps_its_parents_place() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let out = generate(dir.path(), "users.yml", REDECLARED_PARENT_FIELD);
+    let raw = read(&out, "src/fern/user/raw_client.py");
+    let call = method_body(&raw, "create_user");
+    assert!(
+        call.contains(
+            "                \"companyId\": company_id,\n                \"roleId\": role_id,\n                \"email\": email,\n"
+        ),
+        "{call}"
+    );
+    let client = read(&out, "src/fern/user/client.py");
+    let method = method_body(&client, "create_user");
+    assert!(
+        method.contains(
+            "        company_id: typing.Optional[str] = OMIT,\n        role_id: typing.Optional[str] = OMIT,\n        email: typing.Optional[str] = OMIT,\n"
+        ),
+        "{method}"
+    );
+}
+
 /// Row `alias-body-reference-kwarg-order` (Grace Server API): `reference.md`
 /// passes an alias body's fields in signature order where its model declares
 /// no example or the call has no media example, while the docstring keeps the

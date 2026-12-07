@@ -13139,7 +13139,9 @@ fn hoist_fields_with_component_examples(
 /// requires `name`, which its `$ref` parent leaves optional, and the certified
 /// pair's method takes `name` first.
 fn append_parent_body_fields(schema: &Schema, types: &[TypeDecl], fields: &mut Vec<BodyField>) {
-    let own_count = fields.len();
+    let mut own_count = fields.len();
+    // Own writable redeclarations of a parent's field, moved to its place.
+    let mut relocated: Vec<String> = Vec::new();
     for reference in schema
         .all_of
         .iter()
@@ -13159,9 +13161,23 @@ fn append_parent_body_fields(schema: &Schema, types: &[TypeDecl], fields: &mut V
                     .find(|own| own.wire_name == field.wire_name)
                 {
                     if field.docstring.is_some() {
-                        own.docstring = field.docstring;
+                        own.docstring = field.docstring.clone();
                     }
-                    continue;
+                    // A writable redeclaration takes the parent's place:
+                    // entity-manager's create-user body restates `roleId` and
+                    // `resourceGroupIds` beside `$ref User`, and the certified
+                    // pair sends and documents them where `User` declares them,
+                    // after `companyId`.
+                    let writable = schema
+                        .properties
+                        .get(&field.wire_name)
+                        .is_some_and(|property| property.read_only != Some(true));
+                    if !writable || relocated.contains(&field.wire_name) {
+                        continue;
+                    }
+                    // The parent's field holds the place until the own one
+                    // is swapped into it below.
+                    relocated.push(field.wire_name.clone());
                 }
                 let inherited_order = fields.len() - own_count;
                 field.reference_order = inherited_order;
@@ -13169,6 +13185,38 @@ fn append_parent_body_fields(schema: &Schema, types: &[TypeDecl], fields: &mut V
                 field.markdown_order = inherited_order;
                 fields.push(field);
             }
+        }
+    }
+    // Swap each relocated own field into its parent's place, then drop the
+    // parent's from the own fields, renumbering the rest.
+    for name in &relocated {
+        let own = fields.iter().take(own_count).position(|field| field.wire_name == *name);
+        let placed = fields
+            .iter()
+            .skip(own_count)
+            .position(|field| field.wire_name == *name)
+            .map(|index| index + own_count);
+        if let (Some(own), Some(placed)) = (own, placed) {
+            fields[own].reference_order = fields[placed].reference_order;
+            fields[own].declaration_order = fields[placed].declaration_order;
+            fields[own].markdown_order = fields[placed].markdown_order;
+            fields.swap(own, placed);
+        }
+    }
+    let mut index = 0;
+    while index < own_count {
+        if relocated.contains(&fields[index].wire_name) {
+            fields.remove(index);
+            own_count -= 1;
+        } else {
+            index += 1;
+        }
+    }
+    if !relocated.is_empty() {
+        for (order, field) in fields.iter_mut().take(own_count).enumerate() {
+            field.reference_order = order;
+            field.declaration_order = order;
+            field.markdown_order = order;
         }
     }
     let inherited_count = fields.len() - own_count;
