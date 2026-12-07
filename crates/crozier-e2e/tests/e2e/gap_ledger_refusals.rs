@@ -84,9 +84,9 @@ components:
                 model: {type: string}
 ";
 
-/// Bosch Rexroth's networkmanager v1.12.2 `TaskPing`: `Task` requires `action`
-/// as a plain string, `TaskPingFields` declares it `enum: [ping]`, and Fern's
-/// example takes `Task`'s, the property's own name.
+/// Bosch Rexroth's networkmanager v1.12.2 `TaskPing`: `Task` discriminates on
+/// and requires `action` as a plain string, `TaskPingFields` declares it
+/// `enum: [ping]`, and Fern's example takes `Task`'s, the property's own name.
 const SHADOWED_ENUM: &str = "\
 openapi: 3.0.3
 info: {title: Tasks, version: \"1\"}
@@ -106,6 +106,7 @@ components:
   schemas:
     Task:
       type: object
+      discriminator: {propertyName: action}
       required: [action]
       properties:
         action: {type: string}
@@ -235,7 +236,7 @@ fn a_variant_property_named_like_a_later_variant_is_refused_by_its_missing_prope
 }
 
 #[test]
-fn a_required_string_shadowing_a_later_members_enum_is_refused() {
+fn a_required_discriminant_string_shadowing_a_later_members_enum_is_refused() {
     let dir = tempfile::tempdir().unwrap();
     assert_refused(
         dir.path(),
@@ -251,8 +252,17 @@ fn a_required_string_shadowing_a_later_members_enum_is_refused() {
         dir.path(),
         "shadowed-enum-optional",
         SHADOWED_ENUM,
-        "      required: [action]\n      properties:\n        action: {type: string}\n",
-        "      properties:\n        action: {type: string}\n",
+        "      required: [action]\n",
+        "",
+    );
+    // So is the `union-inheritance` measurement's `KilnPlate`, whose base
+    // requires the string but discriminates on nothing.
+    assert_generated(
+        dir.path(),
+        "shadowed-enum-undiscriminated",
+        SHADOWED_ENUM,
+        "      discriminator: {propertyName: action}\n",
+        "",
     );
 }
 
