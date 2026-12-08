@@ -23,6 +23,7 @@ repo_root="$(cd "$script_dir/../.." && pwd)" || {
   exit 1
 }
 
+invocation=("$@")
 scope=""
 out_dir="$repo_root/.local/fixtures-coverage"
 
@@ -85,6 +86,14 @@ PATH, then re-run" \
 need "ruff is not on PATH — 'crozier generate' shells out to it, so every tier would \
 fail to generate. Run 'just bootstrap'" \
   command -v ruff
+
+# Everything below builds, runs or clears instrumented binaries, so it runs under
+# the host's measurement lease: once the invocation is known to be runnable, the
+# script starts itself again beneath the lease holder, which marks its children.
+lease="${CROZIER_INSTRUMENTED_MEASUREMENT_LEASE:-}"
+if [ "${lease%%:*}" != "$PPID" ]; then
+  exec python3 "$script_dir/measurement-lease.py" fixtures-coverage "$BASH" "$0" ${invocation[@]+"${invocation[@]}"}
+fi
 
 mkdir -p "$out_dir" || {
   echo "fixtures-coverage: cannot create the output directory $out_dir — pass a writable" \
@@ -163,6 +172,14 @@ corpus_next_action="A byte-match test failed or a corpus spec is unfetched. Run 
 step "clearing stale coverage profiles and workspace binaries" \
   "Remove target/llvm-cov-target by hand and retry." \
   cargo llvm-cov clean --workspace
+
+# The e2e suite keeps a copy of crozier per nextest run beside the build profile
+# and prunes it by age alone, so one another branch built is still instrumented
+# and still read by every export; the clean above does not know the directory.
+pinned="${CARGO_LLVM_COV_TARGET_DIR:-${CARGO_TARGET_DIR:-$repo_root/target}/llvm-cov-target}/debug/crozier-e2e-pinned"
+step "clearing pinned end-to-end binaries" \
+  "Remove $pinned by hand and retry." \
+  rm -rf "$pinned"
 
 step "measuring the non-e2e tier" \
   "Run 'just test' to see the failure on its own." \

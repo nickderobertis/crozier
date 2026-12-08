@@ -218,6 +218,54 @@ class RecipeEndToEndTests(unittest.TestCase):
         self.scoped_run()
         self.assertFalse(STALE_BINARY.exists(), f"{STALE_BINARY} survived the recipe's clean")
 
+    def test_a_pinned_end_to_end_binary_another_tree_left_is_cleared_by_the_real_run(self) -> None:
+        """The directory the recipe clears is the one the e2e suite pins into under cargo-llvm-cov."""
+        self.scoped_run()
+        self.assertFalse(STALE_PINNED.exists(), f"{STALE_PINNED} survived the recipe's clean")
+        runs = [entry.name for entry in STALE_PINNED.parent.parent.iterdir()]
+        self.assertTrue(runs, "the golden tier pinned no crozier where the recipe cleared the stale one")
+
+    def test_pinned_end_to_end_binaries_are_gone_before_the_first_tier_is_measured(self) -> None:
+        """A stand-in `cargo` reads the pinned directory at each call, so the order is observed
+        and no build is paid for: the directory is there for the clean and gone for the measurement."""
+        scratch = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        pinned = scratch / "target" / "llvm-cov-target" / "debug" / "crozier-e2e-pinned"
+        (pinned / "another-branch").mkdir(parents=True)
+        (pinned / "another-branch" / "crozier").write_bytes(b"a crozier another branch built\n")
+        seen = scratch / "seen"
+        stand_in = scratch / "bin" / "cargo"
+        stand_in.parent.mkdir()
+        stand_in.write_text(
+            textwrap.dedent(
+                f"""\
+                #!/bin/sh
+                case "$*" in
+                  *--version*) exit 0 ;;
+                  "nextest list"*) echo "crozier::bin/crozier a_test"; exit 0 ;;
+                esac
+                if [ -e "{pinned}" ]; then state=present; else state=absent; fi
+                echo "$state: $*" >> "{seen}"
+                case "$*" in *"--no-report nextest"*) exit 1 ;; esac
+                """
+            ),
+            encoding="utf-8",
+        )
+        stand_in.chmod(0o755)
+        env = {
+            **os.environ,
+            "PATH": f"{stand_in.parent}{os.pathsep}{os.environ['PATH']}",
+            "CARGO_TARGET_DIR": str(scratch / "target"),
+            "XDG_CACHE_HOME": str(scratch / "cache"),
+        }
+        env.pop("CARGO_LLVM_COV_TARGET_DIR", None)
+        completed = self.run_script("--out", str(scratch / "out"), env=env)
+        self.assertEqual(1, completed.returncode, completed.stdout + completed.stderr)
+        self.assertIn("measuring the non-e2e tier failed", completed.stderr)
+        calls = seen.read_text(encoding="utf-8").splitlines()
+        self.assertEqual("present: llvm-cov clean --workspace", calls[0], calls)
+        self.assertRegex(calls[1], r"^absent: llvm-cov --locked --no-report nextest ", calls)
+        self.assertFalse(pinned.exists(), "the pinned binaries survived the recipe's clean")
+
     def test_cfg_test_regions_are_excluded_from_the_denominator(self) -> None:
         _completed, out = self.scoped_run()
 
@@ -478,6 +526,8 @@ class RecipeEndToEndTests(unittest.TestCase):
         fixtures = REPO / "tests" / "fixtures"
         for relative in (
             "tools/surface-census/fixtures-coverage.sh",
+            "tools/surface-census/measurement-lease.py",
+            "tools/surface-census/reach_store.py",
             "tools/corpus/corpus_sources.py",
             "tools/corpus/corpus_remote_ref_pins.py",
         ):
@@ -517,6 +567,110 @@ class RecipeEndToEndTests(unittest.TestCase):
         self.assertIn("recorded but missing", completed.stderr)
         self.assertIn("frankfurter", completed.stderr)
         self.assertFalse(out.exists() and any(out.glob("*.json")), "a tier was measured past the refusal")
+
+
+@unittest.skipIf(os.name == "nt", "the report script and its `cargo` stand-in are POSIX shell")
+class FixtureReportProfileTests(unittest.TestCase):
+    """`just fixtures-gaps` / `just fixtures-diff` (crates/crozier-e2e/fixtures-report.sh).
+
+    `cargo` is stood in, recording each call and its directory: the real reporters
+    replay the whole corpus, and building the e2e suite on a second profile here
+    would add minutes to a gate that already pays for one instrumented build. What
+    the script itself decides — which profile, which generator, what it prints and
+    when it fails — is real; crozier-e2e's own `report_scripts` cases hold the rest.
+    """
+
+    REPORTS = (
+        ("gaps", "report_fixture_gaps", "file(s) still unmatched across all corpora", "CROZIER_GAPS_CORPUS"),
+        ("diff", "report_fixture_diffs", "differing file(s) across the reported corpora", "CROZIER_DIFF_CORPUS"),
+    )
+
+    def report(self, mode: str, reporter_body: str, env: dict[str, str] | None = None):
+        """(the finished script, the `cargo` calls it made as `<directory>: <arguments>` lines)."""
+        scratch = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        calls = scratch / "calls"
+        stand_in = scratch / "bin" / "cargo"
+        stand_in.parent.mkdir()
+        stand_in.write_text(
+            f'#!/bin/sh\necho "$PWD: $*" >> "{calls}"\n[ "$1" != build ] || exit 0\n{reporter_body}\n',
+            encoding="utf-8",
+        )
+        stand_in.chmod(0o755)
+        completed = subprocess.run(
+            ["bash", str(REPO / "crates" / "crozier-e2e" / "fixtures-report.sh"), mode],
+            cwd=scratch,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            env={
+                **os.environ,
+                "PATH": f"{stand_in.parent}{os.pathsep}{os.environ['PATH']}",
+                "TMPDIR": str(scratch),
+                **(env or {}),
+            },
+        )
+        return completed, calls.read_text(encoding="utf-8").splitlines() if calls.exists() else []
+
+    def test_both_reporters_build_this_trees_generator_and_run_on_the_e2e_profile(self) -> None:
+        for mode, reporter_name, summary, _scope in self.REPORTS:
+            with self.subTest(report=mode):
+                completed, calls = self.report(mode, f"printf '=== petstore\\n  a.py\\n1 {summary}.\\n'")
+                self.assertEqual(0, completed.returncode, completed.stderr)
+                self.assertEqual(f"=== petstore\n  a.py\n1 {summary}.\n", completed.stdout)
+                # Both run from this checkout's root on one profile, the build first, so the
+                # binary the reporter finds beside itself is the one this tree just built.
+                self.assertEqual(
+                    [
+                        f"{REPO}: build --locked --profile e2e -p crozier --bin crozier",
+                        f"{REPO}: test --locked --profile e2e -p crozier-e2e --test e2e "
+                        f"-- --ignored --nocapture {reporter_name}",
+                    ],
+                    calls,
+                )
+
+    def test_a_report_filter_still_narrows_the_report(self) -> None:
+        for mode, _reporter, summary, scope in self.REPORTS:
+            with self.subTest(report=mode):
+                body = f"printf '=== %s\\n1 {summary}.\\n' \"${{{scope}:-every-corpus}}\""
+                whole, _calls = self.report(mode, body)
+                narrowed, _calls = self.report(mode, body, env={scope: "petstore"})
+                self.assertEqual(f"=== every-corpus\n1 {summary}.\n", whole.stdout, whole.stderr)
+                self.assertEqual(f"=== petstore\n1 {summary}.\n", narrowed.stdout, narrowed.stderr)
+
+    def test_a_failing_comparison_still_fails_the_command(self) -> None:
+        for mode, reporter_name, summary, _scope in self.REPORTS:
+            with self.subTest(report=mode):
+                completed, calls = self.report(
+                    mode, f"printf '=== x\\n1 {summary}.\\nself-check failed: stale unmatched entry\\n'; exit 101"
+                )
+                self.assertEqual(1, completed.returncode, completed.stdout)
+                self.assertEqual("", completed.stdout)
+                self.assertIn("self-check failed: stale unmatched entry", completed.stderr)
+                self.assertIn(f"fixtures-report: no report from {reporter_name} (output above)", completed.stderr)
+                self.assertEqual(2, len(calls), calls)
+
+    def test_a_generator_that_does_not_build_fails_before_any_reporter_runs(self) -> None:
+        scratch = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        stand_in = scratch / "cargo"
+        stand_in.write_text(
+            f'#!/bin/sh\necho "$*" >> "{scratch / "calls"}"\necho "error: could not compile crozier" >&2\nexit 101\n',
+            encoding="utf-8",
+        )
+        stand_in.chmod(0o755)
+        completed = subprocess.run(
+            ["bash", str(REPO / "crates" / "crozier-e2e" / "fixtures-report.sh"), "diff"],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            env={**os.environ, "PATH": f"{scratch}{os.pathsep}{os.environ['PATH']}", "TMPDIR": str(scratch)},
+        )
+        self.assertEqual(1, completed.returncode, completed.stdout)
+        self.assertIn("error: could not compile crozier", completed.stderr)
+        self.assertIn("could not build crozier on the e2e profile (output above)", completed.stderr)
+        self.assertEqual(
+            ["build --locked --profile e2e -p crozier --bin crozier"],
+            (scratch / "calls").read_text(encoding="utf-8").splitlines(),
+        )
 
 
 class CfgTestSpanTests(unittest.TestCase):
@@ -620,6 +774,10 @@ STALE_BINARY = (
 )
 
 
+# A crozier the e2e suite pinned for an earlier nextest run (crates/crozier-e2e/AGENTS.md).
+STALE_PINNED = STALE_BINARY.parent.parent / "crozier-e2e-pinned" / "another-branch" / STALE_BINARY.name
+
+
 def _scoped_run():
     """One offline-scoped run of the real recipe, shared by every case that reads
     its exports — the recipe is deterministic here, and re-running it per test
@@ -631,6 +789,8 @@ def _scoped_run():
         STALE_BINARY.parent.mkdir(parents=True, exist_ok=True)
         STALE_BINARY.write_bytes(b"a binary an earlier build of crozier left behind\n")
         STALE_BINARY.chmod(0o755)
+        STALE_PINNED.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(STALE_BINARY, STALE_PINNED)
         directory = tempfile.TemporaryDirectory()
         atexit.register(directory.cleanup)
         out = Path(directory.name) / "out"

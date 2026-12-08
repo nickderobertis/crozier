@@ -642,7 +642,7 @@ class GoldenReachInteractionTest(unittest.TestCase):
         self.assertEqual(f"{CONTAINING[1]}[", INTERACTION[: len(CONTAINING[1]) + 1], "the branch is not inside it")
         reach = _module("golden_reach_interaction", "golden-reach.py")
         handwritten = _module("handwritten_fixtures_interaction", "handwritten-fixtures.py")
-        crozier = handwritten.instrumented_crozier(REPO, reach)
+        crozier = self.enterContext(handwritten.instrumented_crozier(REPO, reach))
         profdata, llvm_cov = reach._llvm_tool("llvm-profdata"), reach._llvm_tool("llvm-cov")
         with tempfile.TemporaryDirectory() as temporary:
             out = Path(temporary) / "measurement"
@@ -2910,7 +2910,7 @@ class CooccurrenceOutcomeTest(unittest.TestCase):
             self.assertEqual(1, len(sites))
             reach.resolve_site(sites[0])
         census = _module("census_interaction_arms", "openapi-surface-census.py")
-        crozier = handwritten.instrumented_crozier(REPO, reach)
+        crozier = self.enterContext(handwritten.instrumented_crozier(REPO, reach))
         for key, arm in INTERACTION_ARMS.items():
             selector = table[key].selectors[0]
             conjunctions = {selector: census.compile_conjunction(selector)}
@@ -2931,7 +2931,7 @@ class CooccurrenceOutcomeTest(unittest.TestCase):
         audit, failures = reach.read_cooccurrence()
         self.assertEqual([], failures)
         table = reach.read_sites_table()
-        crozier = handwritten.instrumented_crozier(REPO, reach)
+        crozier = self.enterContext(handwritten.instrumented_crozier(REPO, reach))
         for key in INTERACTION_ARMS:
             self.assertEqual("interaction", audit[key].proof_class, key)
             with self.subTest(key=key, witness=audit[key].witness), tempfile.TemporaryDirectory() as temporary:
@@ -2960,7 +2960,7 @@ class CooccurrenceOutcomeTest(unittest.TestCase):
         branch = sites[0]
         # Resolve before building, so a removed or pooled branch fails directly.
         reach.resolve_site(branch)
-        crozier = handwritten.instrumented_crozier(REPO, reach)
+        crozier = self.enterContext(handwritten.instrumented_crozier(REPO, reach))
         cases = (
             ("both", craft_query("Rig"), True),
             ("query alone", craft_query("Tag"), False),
@@ -2989,7 +2989,7 @@ class CooccurrenceOutcomeTest(unittest.TestCase):
     def test_registered_query_enum_witness_executes_its_interaction_region(self) -> None:
         reach = golden_reach()
         handwritten = _module("handwritten_query_enum_witness", "handwritten-fixtures.py")
-        crozier = handwritten.instrumented_crozier(REPO, reach)
+        crozier = self.enterContext(handwritten.instrumented_crozier(REPO, reach))
         source = REPO / "tests/fixtures/corpus-sources/adyen-capital/openapi.json"
         with tempfile.TemporaryDirectory() as temporary:
             _package, universe, hit = self.generate(Path(temporary), source.read_text(encoding="utf-8"), reach, crozier)
@@ -3013,7 +3013,7 @@ class CooccurrenceOutcomeTest(unittest.TestCase):
         self.assertEqual(4, len(reports), "each completed failed-union experiment is replayed")
         audit, failures = reach.read_cooccurrence()
         self.assertEqual([], failures)
-        crozier = handwritten.instrumented_crozier(REPO, reach)
+        crozier = self.enterContext(handwritten.instrumented_crozier(REPO, reach))
         for path, expected in reports:
             with self.subTest(key=expected.key):
                 # A union that fails is what an exclusive arm predicts, so a key since proven at
@@ -3058,7 +3058,7 @@ class CooccurrenceOutcomeTest(unittest.TestCase):
     def test_each_outcome_proven_cooccurrence_reaches_its_outcome_only_with_both_features(self) -> None:
         reach = _module("golden_reach_outcomes", "golden-reach.py")
         handwritten = _module("handwritten_fixtures_outcomes", "handwritten-fixtures.py")
-        crozier = handwritten.instrumented_crozier(REPO, reach)
+        crozier = self.enterContext(handwritten.instrumented_crozier(REPO, reach))
         audited, _failures = reach.read_cooccurrence()
         for outcome in OUTCOMES:
             self.assertIn(outcome.key, audited, "an outcome-proven row is not a co-occurrence row")
@@ -3096,7 +3096,7 @@ class CooccurrenceOutcomeTest(unittest.TestCase):
         required = {key for key, row in audited.items() if key in owned and row.proof_class == "interaction"}
         self.assertLessEqual(required, {record.key for record in controls})
         self.assertLessEqual({record.key for record in controls}, owned)
-        crozier = handwritten.instrumented_crozier(REPO, reach)
+        crozier = self.enterContext(handwritten.instrumented_crozier(REPO, reach))
         for record in controls:
             self.assertIn(record.region, sites[record.key].sites)
             for role, relative in record.documents.items():
@@ -3128,7 +3128,7 @@ class CooccurrenceOutcomeTest(unittest.TestCase):
         handwritten = _module("nullable_success_handwritten", "handwritten-fixtures.py")
         census = _module("nullable_success_census", "openapi-surface-census.py")
         sites = reach.read_sites_table()
-        crozier = handwritten.instrumented_crozier(REPO, reach)
+        crozier = self.enterContext(handwritten.instrumented_crozier(REPO, reach))
         for keyword, key, region, other in (
             ("oneOf", "combo-success-oneof-nullable", NULLABLE_SUCCESS_ONE_OF, NULLABLE_SUCCESS_ANY_OF),
             ("anyOf", "combo-success-anyof-nullable", NULLABLE_SUCCESS_ANY_OF, NULLABLE_SUCCESS_ONE_OF),
@@ -3170,7 +3170,7 @@ class CooccurrenceOutcomeTest(unittest.TestCase):
     def test_maps_beside_unions_reach_a_keyword_specific_region_only_with_both_features(self) -> None:
         reach = golden_reach()
         handwritten = _module("map_union_handwritten", "handwritten-fixtures.py")
-        crozier = handwritten.instrumented_crozier(REPO, reach)
+        crozier = self.enterContext(handwritten.instrumented_crozier(REPO, reach))
         for keyword, region, other in (("oneOf", MAP_ONE_OF, MAP_ANY_OF), ("anyOf", MAP_ANY_OF, MAP_ONE_OF)):
             union = PICK.replace("anyOf", keyword)
             for label, document in (
@@ -3213,7 +3213,7 @@ class CooccurrenceOutcomeTest(unittest.TestCase):
         self.assertEqual(0, census.census_document(document).get("schema.anyOf", 0))
         reach = golden_reach()
         handwritten = _module("synthesized_union_handwritten", "handwritten-fixtures.py")
-        crozier = handwritten.instrumented_crozier(REPO, reach)
+        crozier = self.enterContext(handwritten.instrumented_crozier(REPO, reach))
         with tempfile.TemporaryDirectory() as temporary:
             _package, universe, hit = self.generate(Path(temporary), json.dumps(document), reach, crozier)
             self.assertTrue(self.ran(reach, "src/ir.rs::prefer_map_to_union", universe, hit))
@@ -3473,7 +3473,7 @@ class CooccurrenceOpenUnionTest(unittest.TestCase):
         sites_table = reach.read_sites_table()
         census = _module("open_union_census", "openapi-surface-census.py")
         handwritten = _module("open_union_handwritten", "handwritten-fixtures.py")
-        crozier = handwritten.instrumented_crozier(REPO, reach)
+        crozier = self.enterContext(handwritten.instrumented_crozier(REPO, reach))
         runner = CooccurrenceOutcomeTest()
         updated = []
         for record in evidence:
@@ -3547,7 +3547,7 @@ class IndependentCombinationTest(unittest.TestCase):
         if not records:
             return
         handwritten = _module("handwritten_independence", "handwritten-fixtures.py")
-        crozier = handwritten.instrumented_crozier(REPO, reach)
+        crozier = self.enterContext(handwritten.instrumented_crozier(REPO, reach))
         driver = CooccurrenceOutcomeTest()
         for key, proof in records.items():
             handlers = reach.handler_specs(independent[key].handlers)

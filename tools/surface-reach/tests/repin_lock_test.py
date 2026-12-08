@@ -1,18 +1,22 @@
-"""At most one instrumented measurement runs on a host: every entry point waits for the lock.
+"""At most one instrumented measurement runs on a host: every entry point takes the one lease.
 
-The test holds the host-wide lock (`${XDG_CACHE_HOME}/crozier/instrumented-measurement.lock`,
-with `XDG_CACHE_HOME` pointed at a scratch directory) and starts each supported
-entry point that measures, all at once — the `census-repin`, `golden-reach`,
-`handwritten-reach` and `golden-reach-base` (CI's command) recipes, and the two
-scripts' `measure` — over a real scratch clone of this repository. A `cargo` on
-PATH records that it was called, so the case shows each entry point reports it is
-waiting and starts no instrumented build until the lock is released, then starts
-one.
+`ENTRY_POINTS` is the inventory of everything that builds or runs an instrumented
+binary, and `INSTRUMENTED_SOURCES` holds it to the tooling's own source, so a new
+one cannot be added without being listed. The first case holds the host-wide lock
+(`${XDG_CACHE_HOME}/crozier/instrumented-measurement.lock`, with `XDG_CACHE_HOME`
+pointed at a scratch directory) and starts every entry point at once over a real
+scratch clone of this repository. A `cargo` on PATH records that it was called, so
+the case shows each entry point reports it is waiting and starts no instrumented
+build until the lock is released, then starts one.
+
+A journey that runs one of those commands is the other kind (`DELEGATING`): it must
+hold no lease of its own, because the command under it would wait for it forever.
 """
 
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -115,6 +119,46 @@ def clone(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Path]:
     yield root
 
 
+OUTCOME_MEASUREMENT = (
+    "tools/surface-reach/tests/handwritten_reach_test.py::CooccurrenceOutcomeTest"
+    "::test_each_outcome_proven_cooccurrence_reaches_its_outcome_only_with_both_features"
+)
+BUILD_HELPER = textwrap.dedent(
+    """\
+    import importlib.util, sys
+    from pathlib import Path
+
+    def load(name, script):
+        spec = importlib.util.spec_from_file_location(name, Path("tools/surface-census") / script)
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[name] = module
+        spec.loader.exec_module(module)
+        return module
+
+    reach = load("lock_golden_reach", "golden-reach.py")
+    with load("lock_handwritten", "handwritten-fixtures.py").instrumented_crozier(Path.cwd(), reach) as crozier:
+        print(crozier)
+    """
+)
+
+
+def pytest_case(case: str) -> list[str]:
+    """One case of this project's suites as its own process, its output unbuffered and uncaptured.
+
+    It runs over this checkout, not the scratch clone: those suites read the committed
+    tables as they are imported, which the clone replaces. `CARGO_TARGET_DIR` keeps
+    what such a case plants out of this checkout's build directory.
+    """
+    return [sys.executable, "-m", "pytest", "-s", "-q", "-p", "no:cacheprovider", str(REPO / case)]
+
+
+def _started(command: list[str], clone: Path, scratch: Path) -> tuple[Path, dict[str, str]]:
+    """(where the command runs, what its environment adds): the clone, unless it is a `pytest_case`."""
+    if command[:3] == [sys.executable, "-m", "pytest"]:
+        return REPO, {"CARGO_TARGET_DIR": str(scratch / "target")}
+    return clone, {}
+
+
 ENTRY_POINTS = {
     "census-repin recipe": ["just", "census-repin"],
     "golden-reach recipe": ["just", "golden-reach"],
@@ -122,16 +166,68 @@ ENTRY_POINTS = {
     "golden-reach.py measure": [sys.executable, "tools/surface-census/golden-reach.py", "measure"],
     "handwritten-fixtures.py measure": [sys.executable, "tools/surface-census/handwritten-fixtures.py", "measure"],
     "the base-publishing CI job's command": ["just", "golden-reach-base", "{package}"],
+    "fixtures-coverage recipe": ["just", "fixtures-coverage", "--out", "{package}"],
+    "the instrumented build helper": [sys.executable, "-c", BUILD_HELPER],
+    "the raw outcome measurement": pytest_case(OUTCOME_MEASUREMENT),
+    "golden-reach-search.py probe": [
+        *(sys.executable, "tools/surface-census/golden-reach-search.py", "probe"),
+        *("--source", "lock", "--key", "type"),
+    ],
+}
+
+# These run the crozier an earlier measurement built and build none, so the clone,
+# which holds no measurement, has them refuse once they are let past the lock.
+RUNS_A_BUILT_BINARY = frozenset({"golden-reach-search.py probe"})
+
+# Journeys that reach an instrumented build only through a command of `ENTRY_POINTS`.
+DELEGATING = {
+    "the hand-written reach recipe's journey": pytest_case(
+        "tools/surface-reach/tests/handwritten_reach_test.py::HandwrittenReachRecipeTest"
+        "::test_the_recipe_measures_each_fixture_alone"
+    ),
+    "the coverage recipe's journey": pytest_case(
+        "tools/surface-reach/tests/fixtures_coverage_test.py::RecipeEndToEndTests"
+        "::test_a_stale_workspace_binary_is_cleared_before_any_export"
+    ),
+}
+
+# What marks a file as building or running an instrumented binary itself, and the
+# inventory entries that drive each such file. `tools/` is the whole of the
+# measurement tooling; the crate's own coverage gate (`crozier:test`) is no
+# measurement and profiles into a directory of its own (`target/llvm-cov-gate`).
+INSTRUMENTED = re.compile(
+    r"LLVM_PROFILE_FILE\s*=|\binstrumented_build\(|\binstrumented_crozier\(|cargo llvm-cov --locked --no-report"
+)
+INSTRUMENTED_SOURCES = {
+    "tools/surface-census/golden-reach.py": (
+        "golden-reach recipe",
+        "golden-reach.py measure",
+        "the base-publishing CI job's command",
+        "census-repin recipe",
+    ),
+    "tools/surface-census/handwritten-fixtures.py": (
+        "handwritten-reach recipe",
+        "handwritten-fixtures.py measure",
+        "the instrumented build helper",
+    ),
+    "tools/surface-census/fixtures-coverage.sh": ("fixtures-coverage recipe",),
+    "tools/surface-census/golden-reach-search.py": ("golden-reach-search.py probe",),
+    "tools/surface-reach/tests/handwritten_reach_test.py": ("the raw outcome measurement",),
 }
 
 
 def _stand_in_cargo(shims: Path, marker: Path) -> None:
+    """A `cargo` that answers the recipes' preflights and records, then fails, anything that would build."""
     shims.mkdir(parents=True)
     cargo = shims / "cargo"
     cargo.write_text(
         textwrap.dedent(
             f"""\
             #!/bin/sh
+            case "$*" in
+              *--version*) exit 0 ;;
+              "nextest list"*) echo "crozier::bin/crozier a_test"; exit 0 ;;
+            esac
             echo "$@" >> {marker}
             echo "cargo stand-in: no build in this test" >&2
             exit 1
@@ -200,7 +296,7 @@ def _wait_line(process: subprocess.Popen[str], deadline: float) -> list[str]:
 
 
 def test_every_entry_point_waits_for_the_lock_and_builds_only_once_it_is_released(clone: Path, tmp_path: Path) -> None:
-    """All six start together against one held lock, so the case costs one entry point's wait, not six."""
+    """All start together against one held lock, so the case costs one entry point's wait, not one each."""
     if sys.platform == "win32":
         pytest.skip("the holder takes the lock with fcntl")
 
@@ -223,8 +319,11 @@ def test_every_entry_point_waits_for_the_lock_and_builds_only_once_it_is_release
                 "PATH": f"{scratch / 'bin'}{os.pathsep}{base_env['PATH']}",
             }
             argv = [part.replace("{package}", str(scratch / "package")) for part in command]
+            cwd, added = _started(command, clone, scratch)
             processes[entry] = (
-                subprocess.Popen(argv, cwd=clone, env=env, stderr=subprocess.PIPE, stdout=subprocess.PIPE, text=True),
+                subprocess.Popen(
+                    argv, cwd=cwd, env=env | added, stderr=subprocess.PIPE, stdout=subprocess.PIPE, text=True
+                ),
                 marker,
             )
         deadline = time.monotonic() + 600
@@ -238,9 +337,90 @@ def test_every_entry_point_waits_for_the_lock_and_builds_only_once_it_is_release
         fcntl.flock(held.fileno(), fcntl.LOCK_UN)
     for entry, (process, marker) in processes.items():
         _out, err = process.communicate(timeout=600)
-        assert marker.exists(), f"{entry} never started its build once the lock was free:\n{err[-2000:]}"
-        assert "llvm-cov" in marker.read_text(encoding="utf-8"), entry
         assert process.returncode != 0, (
             f"{entry}: the cargo stand-in fails the build, so the entry point must report it"
         )
+        if entry in RUNS_A_BUILT_BINARY:
+            assert not marker.exists(), f"{entry} built, so it belongs with the entry points that do"
+            continue
+        assert marker.exists(), f"{entry} never started its build once the lock was free:\n{err[-2000:]}"
+        assert "llvm-cov" in marker.read_text(encoding="utf-8"), entry
     assert not (tmp_path / "bus-guard/dbus-launch.called").exists(), "an entry point's gh autolaunched a session bus"
+
+
+def _entry(
+    tmp_path: Path, name: str, command: list[str], xdg: Path, clone: Path
+) -> tuple[list[str], Path, dict[str, str], Path]:
+    """(argv, directory, environment, the stand-in cargo's call record) for one command."""
+    scratch = tmp_path / name
+    marker = scratch / "cargo-called"
+    _stand_in_cargo(scratch / "bin", marker)
+    base_env = _base_env(scratch)
+    env = base_env | {
+        "XDG_CACHE_HOME": str(xdg),
+        "CROZIER_GOLDEN_REACH_BASE_CACHE": str(scratch / "bases"),
+        "PATH": f"{scratch / 'bin'}{os.pathsep}{base_env['PATH']}",
+    }
+    cwd, added = _started(command, clone, scratch)
+    return [part.replace("{package}", str(scratch / "package")) for part in command], cwd, env | added, marker
+
+
+def test_the_inventory_names_every_source_that_builds_or_runs_an_instrumented_binary() -> None:
+    """Read off the tooling's source, so an instrumented build added anywhere under `tools/` fails here until
+    it is listed. Structural because nothing a run could observe tells a file that was never listed."""
+    found = {
+        path.relative_to(REPO).as_posix()
+        for path in (REPO / "tools").rglob("*")
+        if path.suffix in {".py", ".sh"} and path != Path(__file__).resolve() and path.is_file()
+        if INSTRUMENTED.search(path.read_text(encoding="utf-8"))
+    }
+    assert found == set(INSTRUMENTED_SOURCES), (
+        "list each of these in INSTRUMENTED_SOURCES with the ENTRY_POINTS that drive it (and remove any it no "
+        f"longer names): {sorted(found ^ set(INSTRUMENTED_SOURCES))}"
+    )
+    unlisted = {entry for entries in INSTRUMENTED_SOURCES.values() for entry in entries} - set(ENTRY_POINTS)
+    assert not unlisted, f"INSTRUMENTED_SOURCES names entry points ENTRY_POINTS does not start: {sorted(unlisted)}"
+    assert set(ENTRY_POINTS) == {entry for entries in INSTRUMENTED_SOURCES.values() for entry in entries}
+
+
+def test_an_entry_point_started_under_an_outer_lease_is_refused_instead_of_waiting(clone: Path, tmp_path: Path) -> None:
+    """The outer hold is the real lease, taken here as a journey would take it around a command."""
+    sys.path.insert(0, str(REPO / "tools" / "surface-census"))
+    try:
+        import reach_store
+    finally:
+        sys.path.pop(0)
+    xdg = tmp_path / "xdg"
+    ambient = os.environ.get("XDG_CACHE_HOME")
+    os.environ["XDG_CACHE_HOME"] = str(xdg)
+    try:
+        with reach_store.instrumented_lock("an outer journey"):
+            command = ENTRY_POINTS["handwritten-fixtures.py measure"]
+            argv, cwd, env, marker = _entry(tmp_path, "refused", command, xdg, clone)
+            nested = subprocess.run(argv, cwd=cwd, env=env, capture_output=True, text=True, timeout=120)
+    finally:
+        if ambient is None:
+            del os.environ["XDG_CACHE_HOME"]
+        else:
+            os.environ["XDG_CACHE_HOME"] = ambient
+    del env[reach_store.LEASE_ENV]
+    assert nested.returncode != 0, nested.stderr
+    assert f"process {os.getpid()}, which started this one, already holds" in nested.stderr, nested.stderr
+    assert "drop the outer hold and re-run" in nested.stderr
+    assert not marker.exists(), "the refused entry point still started a build"
+    free = subprocess.run(argv, cwd=cwd, env=env, capture_output=True, text=True, timeout=600)
+    assert marker.exists(), f"with no outer lease the same command never reached its build:\n{free.stderr[-2000:]}"
+
+
+def test_a_journey_that_runs_a_leased_command_holds_no_lease_of_its_own(clone: Path, tmp_path: Path) -> None:
+    """With the lock free, each journey's command must reach its build: one that took the lease around the
+    command would have it refused (above), and one holding the lock file some other way would never finish."""
+    xdg = tmp_path / "xdg"
+    for index, (journey, command) in enumerate(DELEGATING.items()):
+        argv, cwd, env, marker = _entry(tmp_path, f"journey-{index}", command, xdg, clone)
+        run = subprocess.run(argv, cwd=cwd, env=env, capture_output=True, text=True, timeout=600)
+        said = run.stdout + run.stderr
+        assert "already holds the instrumented-measurement lock" not in said, f"{journey}:\n{said[-2000:]}"
+        assert marker.exists(), f"{journey} never reached its command's build:\n{said[-2000:]}"
+        assert "llvm-cov" in marker.read_text(encoding="utf-8"), journey
+        assert run.returncode != 0, f"{journey}: the cargo stand-in fails the build, so the journey must fail"
