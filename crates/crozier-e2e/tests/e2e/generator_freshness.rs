@@ -128,3 +128,9 @@ fn a_direct_run_refuses_a_generator_older_than_its_build_inputs() {
     std::fs::remove_file(binary.with_extension("d")).unwrap();
     assert!(direct_run(&binary).status.success());
 }
+
+sdk_env_full_schema!("generator_freshness.rs";
+    ;
+    "it generates no SDK (a refusal, another command or a repository tool), so it documents no worked call":
+    a_direct_run_refuses_a_generator_older_than_its_build_inputs,
+);

@@ -617,3 +617,23 @@ fn union_modelling_document_sub_rules_match_the_certified_pair() {
     );
 }
 // llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
+
+sdk_env_full_schema!("union_modelling.rs";
+    ;
+    "it replays committed golden sources, whose worked calls the registered goldens' request validation measures":
+    a_nullable_union_keeps_its_members_and_a_nullable_target_its_optional,
+    a_reference_beside_a_union_and_a_pattern_only_member_read_as_fern_reads_them,
+    map_values_take_the_certified_pairs_types_rather_than_hoisted_value_models,
+    bare_const_tags_leave_a_reference_union_undiscriminated,
+    an_open_base_s_union_lends_its_first_branch_s_properties,
+    a_query_one_of_two_like_arrays_is_one_or_many,
+    a_query_any_of_nullable_scalar_or_array_is_a_named_union,
+    inline_unions_are_written_as_the_certified_pair_writes_them,
+    a_constraint_only_union_names_its_variants_as_fern_does,
+    object_member_items_are_a_named_union_of_models,
+    an_undecidable_discriminator_names_the_property_union,
+    a_nullable_query_array_of_an_inline_enum_names_its_item,
+    a_query_union_s_object_alternatives_keep_their_models,
+    union_modelling_sub_rules_match_the_certified_pair,
+    union_modelling_document_sub_rules_match_the_certified_pair,
+);

@@ -577,3 +577,16 @@ fn a_missing_measurement_document_writes_no_sdk() {
     assert!(!out.exists(), "a missing document must write no SDK");
 }
 // llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
+
+sdk_env_full_schema!("handed_off_example_values.rs";
+    ;
+    "it generates no SDK (a refusal, another command or a repository tool), so it documents no worked call":
+    every_handed_off_example_value_measurement_is_complete,
+    declared_value_departures_hold_only_their_lines,
+    a_missing_measurement_document_writes_no_sdk,
+    ;
+    "it replays committed golden sources, whose worked calls the registered goldens' request validation measures":
+    handed_off_example_value_measurements_match_fern,
+    handed_off_example_value_literals_overlays_match_fern,
+    ruled_example_values_are_what_crozier_writes,
+);

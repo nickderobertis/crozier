@@ -468,3 +468,11 @@ fn compare_matches_fern_s_contradicted_union_variant_through_its_departure_alone
     let other = result("OtherState");
     assert_eq!(other["status"], "mismatched", "{other:#}");
 }
+
+sdk_env_full_schema!("invalid_example_compare.rs";
+    compare_admits_a_free_form_object_s_declared_example_only_over_fern_s_placeholder,
+    ;
+    "it generates no SDK (a refusal, another command or a repository tool), so it documents no worked call":
+    compare_matches_fern_s_invalid_examples_through_their_departures_and_nothing_else,
+    compare_matches_fern_s_contradicted_union_variant_through_its_departure_alone,
+);

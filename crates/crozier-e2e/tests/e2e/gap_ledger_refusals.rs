@@ -153,3 +153,12 @@ fn an_error_example_no_union_member_accepts_is_refused() {
         "message: Duplicate tags were found",
     );
 }
+
+sdk_env_full_schema!("gap_ledger_refusals.rs";
+    ;
+    "it generates no SDK (a refusal, another command or a repository tool), so it documents no worked call":
+    an_inline_union_named_like_a_later_component_is_refused_by_its_first_members_example,
+    a_variant_property_named_like_a_later_variant_is_refused_by_its_missing_property,
+    a_required_discriminant_string_shadowing_a_later_members_enum_is_refused,
+    an_error_example_no_union_member_accepts_is_refused,
+);

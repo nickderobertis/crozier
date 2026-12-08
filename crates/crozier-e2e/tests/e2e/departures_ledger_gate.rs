@@ -990,3 +990,28 @@ fn the_documented_ledger_format_is_the_loaders() {
     assert!(script.contains(departures_ledger::RECORD_ENV));
     assert!(script.contains("write_departures_ledger"));
 }
+
+sdk_env_full_schema!("departures_ledger_gate.rs";
+    ;
+    "it generates no SDK (a refusal, another command or a repository tool), so it documents no worked call":
+    departure_ledger_holds_to_its_contract,
+    a_recorded_departure_passes_and_any_other_difference_fails,
+    a_stale_row_fails_naming_it,
+    an_unrecorded_departure_fails_naming_it,
+    rows_naming_an_unknown_departure_golden_or_file_are_refused,
+    duplicate_or_unsorted_rows_are_refused,
+    a_malformed_ledger_is_refused,
+    a_file_also_carved_out_at_file_level_is_refused,
+    a_carve_out_the_inventory_records_is_refused_at_load,
+    the_corpus_gate_holds_its_golden_to_the_ledger,
+    the_flat_and_reporter_comparison_holds_the_ledger,
+    an_overlay_is_held_to_its_own_rows_on_the_files_it_inherits,
+    recorded_departures_merge_into_the_ledger_comparison_by_comparison,
+    the_ledger_has_exactly_its_five_columns,
+    a_regenerated_ledger_passes_when_an_overlay_observes_a_departure_on_a_base_file,
+    the_gate_fails_when_an_observation_is_removed_from_the_comparison_that_observed_it,
+    the_gate_fails_when_a_committed_row_is_edited_by_hand,
+    compared_goldens_inventory_is_current,
+    the_inventory_regeneration_command_selects_the_inventory_test,
+    the_documented_ledger_format_is_the_loaders,
+);

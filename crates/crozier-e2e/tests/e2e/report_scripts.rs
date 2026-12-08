@@ -849,3 +849,27 @@ fn a_changed_or_copied_golden_is_refused_as_a_rename() {
         );
     }
 }
+
+sdk_env_full_schema!("report_scripts.rs";
+    ;
+    "it generates no SDK (a refusal, another command or a repository tool), so it documents no worked call":
+    each_report_prints_only_from_its_first_corpus_through_its_summary,
+    a_report_of_any_size_survives_the_temporary_file,
+    a_reporter_that_prints_no_summary_fails_with_its_log_and_the_fix,
+    a_failing_reporter_fails_with_its_log,
+    an_unknown_report_is_refused_with_the_usage,
+    a_report_given_extra_arguments_is_refused_with_the_usage,
+    the_ledger_is_recorded_then_merged_and_its_rows_reported,
+    a_selection_records_only_its_goldens_contributors,
+    a_golden_no_inventoried_test_records_is_refused_before_cargo,
+    a_missing_contributor_inventory_names_how_to_derive_it,
+    a_malformed_contributor_inventory_is_refused_before_cargo,
+    discovery_runs_the_whole_suite_and_rederives_the_inventory,
+    a_run_the_inventory_does_not_describe_stops_before_the_merge,
+    a_stale_compared_goldens_inventory_is_refused_before_anything_records,
+    a_generator_that_does_not_build_stops_before_anything_records,
+    a_comparison_that_fails_while_recording_stops_before_the_merge,
+    a_refused_merge_fails_with_its_log_and_the_fix,
+    a_moved_golden_is_renamed_before_anything_records,
+    a_changed_or_copied_golden_is_refused_as_a_rename,
+);

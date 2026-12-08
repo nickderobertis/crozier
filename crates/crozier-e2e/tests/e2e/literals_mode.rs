@@ -385,3 +385,15 @@ fn a_manifest_without_a_removed_list_is_refused() {
         );
     }
 }
+
+sdk_env_full_schema!("literals_mode.rs";
+    ;
+    "it replays committed golden sources, whose worked calls the registered goldens' request validation measures":
+    literals_mode_measurements_match_fern,
+    a_literals_case_refuses_python_enums_output,
+    an_unexplained_literal_mismatch_fails,
+    ;
+    "it generates no SDK (a refusal, another command or a repository tool), so it documents no worked call":
+    an_overlay_case_carries_only_the_files_literals_changes,
+    a_manifest_without_a_removed_list_is_refused,
+);

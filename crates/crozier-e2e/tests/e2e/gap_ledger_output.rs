@@ -1000,3 +1000,32 @@ fn colliding_sub_client_classes_are_aliased_in_the_root_client() {
         assert!(root.contains(line), "{line:?} in\n{root}");
     }
 }
+
+sdk_env_full_schema!("gap_ledger_output.rs";
+    schemaless_and_format_only_shapes_type_as_the_pair_does,
+    a_bracketed_operation_id_names_its_method_and_response_without_brackets,
+    a_group_spelled_two_ways_is_headed_by_its_declared_tag,
+    self_module_null_body_member_and_nullable_cells_match_the_pair,
+    collapsed_and_nullable_aliases_are_named_and_typed_as_the_pair_does,
+    an_optional_nullable_ref_body_sends_no_explicit_content_type,
+    a_query_array_of_inline_objects_names_its_item_model,
+    a_core_group_keeps_the_runtime_exports_beside_its_types,
+    an_overlong_argumentless_stream_call_is_parenthesized_in_its_docstring,
+    a_text_plain_error_union_declares_its_body_alias,
+    deduped_scalar_item_alternatives_are_the_scalar,
+    an_all_zero_uuid_enum_member_is_spelled_zero,
+    a_sequence_composition_member_is_any,
+    single_letters_split_by_case_stay_apart_in_enum_members,
+    // Known defect, emitted by the certified pair too: a multipart date part is sent JSON-quoted.
+    a_multipart_datetime_part_is_json_encoded [
+        "POST /assets": "is not a 'date'",
+    ],
+    // Known defect, emitted by the certified pair too: a multipart date part is sent JSON-quoted.
+    an_octet_stream_content_media_type_body_is_bytes [
+        "POST /assets": "is not a 'date'",
+    ],
+    // Known defect, emitted by the certified pair too: a multipart date part is sent JSON-quoted.
+    colliding_sub_client_classes_are_aliased_in_the_root_client [
+        "POST /assets": "is not a 'date'",
+    ],
+);

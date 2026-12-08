@@ -513,6 +513,10 @@ fn a_variant_extending_its_base_and_extras_keeps_the_bases_declared_enum() {
 #[cfg(unix)]
 #[test]
 fn a_required_selectors_properties_stay_arguments_as_the_selector_departure() {
+    // Each body composes the selector, which requires one of its two
+    // properties, with a closed object that admits neither, so no value
+    // satisfies it: the full-schema twin must see both requests rejected.
+    crate::full_schema::unsatisfiable(&["POST /multisig/approve", "POST /multisig/proposal"]);
     let dir = tempfile::tempdir().expect("tempdir");
     let out = generate(dir.path(), SELECTORS, "python-enums");
     let client = read(&out, "src/fern/multisig/client.py");
@@ -782,3 +786,25 @@ fn length_alternatives_composed_unions_and_mapped_members_lower_as_the_pair_does
         "SerializedRoleCompanyId = typing.Union[typing.Literal[\"foo\", \"bar\"], typing.Any]",
     );
 }
+
+sdk_env_full_schema!("gap_ledger_unions.rs";
+    an_array_of_arrays_of_discriminated_items_keeps_its_tagged_leaf,
+    binary_and_same_type_alternatives_convert_as_the_pair_reads_them,
+    map_values_beside_null_and_nested_unions_lower_as_the_pair_does,
+    response_and_body_compositions_lower_as_the_pair_does,
+    component_compositions_lower_as_the_pair_does,
+    a_required_enum_union_query_parameter_converts_and_a_shared_base_drops_the_tag,
+    // Known defect, emitted by the certified pair too: the first variant is built without the property its parent requires.
+    #[cfg(unix)]
+    a_variant_named_as_its_sibling_enum_property_is_the_colliding_class_departure [
+        "POST /rules": "'redaction_type' is a required property",
+    ],
+    a_restated_base_discriminant_sits_at_its_last_declaration,
+    #[cfg(unix)]
+    a_variant_extending_its_base_and_extras_keeps_the_bases_declared_enum,
+    #[cfg(unix)]
+    a_required_selectors_properties_stay_arguments_as_the_selector_departure,
+    a_composed_union_lends_only_the_base_properties_every_branch_extends,
+    a_sole_member_beside_null_is_the_component_and_a_plain_unions_member_keeps_its_tag,
+    length_alternatives_composed_unions_and_mapped_members_lower_as_the_pair_does,
+);

@@ -282,3 +282,13 @@ fn sdk_env_output_defect_journeys_hold_for_crozier_and_fern() {
     }
 }
 // llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
+
+sdk_env_full_schema!("output_defects.rs";
+    ;
+    "it replays committed golden sources, whose worked calls the registered goldens' request validation measures":
+    an_empty_composition_member_keeps_the_referenced_model,
+    an_annotated_inherited_union_keeps_its_variant_wrappers,
+    ;
+    "it generates no SDK (a refusal, another command or a repository tool), so it documents no worked call":
+    a_missing_measurement_document_fails_without_writing,
+);

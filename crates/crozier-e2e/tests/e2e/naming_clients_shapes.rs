@@ -196,3 +196,19 @@ fn a_binary_stream_docstring_keeps_its_indent() {
     }
 }
 // llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
+
+sdk_env_full_schema!("naming_clients_shapes.rs";
+    ;
+    "it generates no SDK (a refusal, another command or a repository tool), so it documents no worked call":
+    a_missing_naming_clients_document_writes_nothing,
+    ;
+    "it replays committed golden sources, whose worked calls the registered goldens' request validation measures":
+    a_root_docstring_keeps_its_indent_in_a_3_0_document,
+    a_grouped_docstring_keeps_its_indent,
+    a_raw_stream_docstring_writes_its_empty_description_indented,
+    an_anonymous_only_requirement_keeps_the_token_required,
+    an_unnamed_stream_condition_operation_is_one_buffered_method,
+    a_stream_condition_field_is_documented_in_its_declared_place,
+    a_basic_scheme_without_a_requirement_keeps_optional_credentials,
+    a_binary_stream_docstring_keeps_its_indent,
+);

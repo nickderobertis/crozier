@@ -21,5 +21,13 @@
   for nothing.
 - `#[ignore]` is not a tiering mechanism here; the `sdk_env_*` journeys (PyPI)
   are the one exception, run by the `sdk-env` and `runtime` projects.
+- **Every un-ignored journey is named in its file's `sdk_env_full_schema!`**
+  (`tests/e2e/full_schema.rs`), last in the file: as a twin, which reruns it in
+  the `sdk-env` tier with every SDK it generates from a document it wrote
+  validated request by request, or under the reason it documents no worked
+  call. A twin fails for a rejection it does not pin
+  (`journey ["POST /path": "validator message"]`) and for a pin nothing meets;
+  an operation whose schema admits no value is named by
+  `full_schema::unsatisfiable` instead.
 - Tooling surfaces with no golden behind them belong in `crates/crozier-tool-journeys`, so an
   edit to them does not pay for this suite.

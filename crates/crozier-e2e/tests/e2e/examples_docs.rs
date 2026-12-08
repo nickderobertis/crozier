@@ -419,3 +419,13 @@ fn examples_docs_cases_fail_on_an_adjacent_unexplained_byte() {
     }
 }
 // llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
+
+sdk_env_full_schema!("examples_docs.rs";
+    ;
+    "it replays committed golden sources, whose worked calls the registered goldens' request validation measures":
+    examples_docs_measurements_match_fern,
+    int64_example_correction_explains_only_the_out_of_range_rounding,
+    dollar_docstring_correction_explains_only_the_declared_const,
+    plain_multipart_file_correction_explains_only_the_placeholder,
+    examples_docs_cases_fail_on_an_adjacent_unexplained_byte,
+);

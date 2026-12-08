@@ -1091,3 +1091,30 @@ fn a_length_bounded_datetime_query_keeps_its_utc_offset_as_a_catalogued_departur
         edit(raw, at, &format!("\"at\": serialize_datetime(at){offset},")),
     );
 }
+
+sdk_env_full_schema!("gap_ledger_departures_c2.rs";
+    a_nullable_path_parameter_stays_required_as_a_catalogued_departure,
+    an_unrequired_typeless_object_body_stays_optional_as_a_catalogued_departure,
+    a_nullable_map_keeps_its_declared_values_as_a_catalogued_departure,
+    a_typeless_nested_map_keeps_its_value_type_as_a_catalogued_departure,
+    a_sole_reference_members_description_is_kept_as_a_catalogued_departure,
+    a_summary_named_methods_identifier_is_kept_in_the_reference_as_a_catalogued_departure,
+    a_nested_union_list_padded_to_its_length_is_the_array_length_departure,
+    // Known defect, emitted by the certified pair too: a multipart date-time part is sent JSON-quoted.
+    a_multipart_datetime_example_composes_with_the_required_file_argument [
+        "POST /assets": "is not a 'date-time'",
+    ],
+    // Known defect, emitted by the certified pair too: a multipart date-time part is sent JSON-quoted.
+    a_multipart_datetime_example_is_kept_in_a_wrapped_docstring_call [
+        "POST /assets": "is not a 'date-time'",
+    ],
+    // Known defect, crozier's alone (`form-object-field-exploded`): a urlencoded object field is sent exploded, so its own name is missing.
+    a_flattened_urlencoded_forms_reference_rows_are_the_request_alias_departure [
+        "POST /forms/url-encoded": "'data' is a required property",
+    ],
+    an_inline_members_required_override_stays_required_as_a_catalogued_departure,
+    an_array_item_union_with_no_declared_mapping_target_keeps_its_members_fields,
+    an_inline_property_unions_undeclared_mapping_target_keeps_its_members_fields,
+    a_nullable_tagged_member_keeps_the_pairs_wrapper_with_a_flat_wire,
+    a_length_bounded_datetime_query_keeps_its_utc_offset_as_a_catalogued_departure,
+);

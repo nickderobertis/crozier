@@ -1227,3 +1227,30 @@ fn the_binary_body_departure_explains_only_the_declared_text_as_bytes() {
     );
 }
 // llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
+
+sdk_env_full_schema!("worked_examples.rs";
+    ;
+    "it replays committed golden sources, whose worked calls the registered goldens' request validation measures":
+    documentation_maps_spread_every_pair,
+    readme_list_map_items_spread_as_the_reference_does,
+    fenced_docstrings_leave_blank_lines_empty_unless_a_line_continues,
+    field_description_literals_escape_their_tabs,
+    kept_description_blank_lines_follow_the_body_schema,
+    restated_and_typeless_fields_use_their_own_descriptions,
+    docstring_examples_keep_their_string_escapes,
+    narrowed_enum_examples_take_a_member_the_constraints_admit,
+    declared_dates_are_the_worked_values,
+    reference_compositions_list_the_later_member_first,
+    union_examples_take_the_member_declaring_one,
+    unexampled_operations_omit_their_optional_bodies,
+    optional_enum_query_arrays_are_left_out_of_worked_calls,
+    reference_lists_the_flattened_body_after_the_queries,
+    typeless_body_values_keep_required_arguments,
+    datetime_or_constant_unions_are_worked_from_the_constant,
+    declared_examples_construct_the_alternative_they_satisfy,
+    required_selector_properties_stay_arguments,
+    composite_path_parameters_keep_valid_worked_values,
+    binary_body_examples_are_bytes_in_every_writer,
+    worked_call_arguments_count_their_comma_in_the_width,
+    the_binary_body_departure_explains_only_the_declared_text_as_bytes,
+);

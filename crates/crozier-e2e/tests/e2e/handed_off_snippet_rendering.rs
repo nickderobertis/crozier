@@ -489,3 +489,21 @@ fn sdk_env_snippet_defect_journeys_hold_for_crozier_and_fern() {
     }
 }
 // llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
+
+sdk_env_full_schema!("handed_off_snippet_rendering.rs";
+    // Known defect, emitted by the certified pair too: the document's own example alert is valid under both of its variant's alternatives.
+    unusable_sourced_union_examples_recover_to_synthesized_calls [
+        "POST /boards:": "'levels': ['high', 'critical']} is not valid under any of the given schemas",
+        "POST /boards/preview:": "'levels': ['high', 'critical']} is not valid under any of the given schemas",
+    ],
+    ;
+    "it generates no SDK (a refusal, another command or a repository tool), so it documents no worked call":
+    every_handed_off_snippet_rendering_measurement_is_complete,
+    snippet_departures_and_repairs_hold_only_their_lines,
+    ;
+    "it replays committed golden sources, whose worked calls the registered goldens' request validation measures":
+    handed_off_snippet_rendering_measurements_match_fern,
+    handed_off_snippet_rendering_literals_overlays_match_fern,
+    an_invalid_sourced_union_list_item_matches_the_certified_tree,
+    catalogued_snippet_defects_are_what_crozier_writes,
+);

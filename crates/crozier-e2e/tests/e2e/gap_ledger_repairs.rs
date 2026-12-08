@@ -423,3 +423,14 @@ fn sdk_env_an_optional_array_body_may_be_omitted() {
     );
 }
 // llmlint: ignore-end[e2e_not_mocked]
+
+sdk_env_full_schema!("gap_ledger_repairs.rs";
+    a_flow_value_against_its_plain_key_generates_in_both_modes,
+    merged_properties_stand_where_their_merge_key_does,
+    a_list_of_merged_mappings_gives_the_earlier_its_shared_key_and_a_scalar_source_fails,
+    a_one_member_scalar_union_on_an_inline_variant_is_its_member,
+    a_response_header_naming_a_header_parameter_generates,
+    ;
+    "the SDK it generates documents no call that sends a request":
+    a_mapping_that_replaces_its_cyclic_members_generates_wrapped_variants,
+);

@@ -912,3 +912,13 @@ fn fixture_only_real_witnesses_declare_their_shapes() {
         .collect();
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
+
+sdk_env_full_schema!("real_witnesses.rs";
+    ;
+    "it generates no SDK (a refusal, another command or a repository tool), so it documents no worked call":
+    prove_matches_real_witnesses_declare_their_shapes,
+    a_witness_that_stops_declaring_its_shape_fails,
+    examples_docs_real_witnesses_declare_their_shapes,
+    schemas_fixture_only_real_witnesses_declare_their_shapes,
+    fixture_only_real_witnesses_declare_their_shapes,
+);

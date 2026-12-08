@@ -735,3 +735,14 @@ fn every_refusal_probe_reaches_the_same_strict_verdict_with_one_and_zero() {
     assert!(mismatches.is_empty(), "{}", mismatches.join("\n"));
 }
 // llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
+
+sdk_env_full_schema!("document_booleans.rs";
+    one_and_zero_generate_what_true_and_false_generate,
+    a_yaml_boolean_keeps_the_spellings_it_read_before,
+    xml_flags_written_as_one_reach_the_xml_model,
+    an_explicit_null_generates_what_the_absent_key_does,
+    ;
+    "it generates no SDK (a refusal, another command or a repository tool), so it documents no worked call":
+    any_other_value_in_a_boolean_place_is_refused,
+    every_refusal_probe_reaches_the_same_strict_verdict_with_one_and_zero,
+);

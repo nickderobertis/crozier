@@ -684,3 +684,15 @@ fn overlay_goldens_match_fern_output() {
         failures.join("\n\n")
     );
 }
+
+sdk_env_full_schema!("overlay_goldens.rs";
+    ;
+    "it generates no SDK (a refusal, another command or a repository tool), so it documents no worked call":
+    overlay_goldens_are_exactly_the_targeted_sets,
+    the_literals_golden_is_expected_minus_removed_plus_overlay,
+    the_default_max_retries_golden_changes_only_the_clients,
+    overlay_goldens_match_fern_output,
+    ;
+    "it replays committed golden sources, whose worked calls the registered goldens' request validation measures":
+    webflow_ticket_export_ownership_matches_fern_in_literals,
+);

@@ -1111,3 +1111,18 @@ fn the_recipe_runs_only_the_selected_goldens_contributors() {
         "a selection of {recording} contributor test(s) changed the committed ledger or inventory"
     );
 }
+
+sdk_env_full_schema!("departure_contributors.rs";
+    ;
+    "it generates no SDK (a refusal, another command or a repository tool), so it documents no worked call":
+    a_moved_golden_breaks_the_ledger_until_it_is_renamed,
+    a_refused_rename_writes_nothing,
+    a_batch_of_renames_applies_whole_or_not_at_all,
+    the_rename_step_reads_its_renames_as_the_script_passes_them,
+    the_script_names_the_variables_and_steps_these_constants_declare,
+    a_selection_closes_over_every_test_its_goldens_share,
+    the_contributor_check_holds_a_run_to_the_inventory,
+    discovery_rewrites_the_inventory_from_what_the_run_recorded,
+    the_contributor_check_refuses_an_inventory_or_notes_that_are_not_ones,
+    every_compared_golden_has_a_contributor_or_is_journey_only,
+);

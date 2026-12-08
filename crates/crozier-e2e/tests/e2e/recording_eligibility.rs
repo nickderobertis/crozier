@@ -456,3 +456,11 @@ fn a_recorder_destination_that_is_no_scratch_directory_is_refused_before_writing
         "the scratch outlived its owner"
     );
 }
+
+sdk_env_full_schema!("recording_eligibility.rs";
+    ;
+    "it generates no SDK (a refusal, another command or a repository tool), so it documents no worked call":
+    a_perturbed_comparison_records_nothing_beside_an_ordinary_one,
+    eligibility_survives_nested_and_unwound_perturbed_comparisons,
+    a_recorder_destination_that_is_no_scratch_directory_is_refused_before_writing,
+);

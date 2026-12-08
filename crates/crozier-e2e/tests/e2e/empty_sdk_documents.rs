@@ -526,3 +526,18 @@ fn other_missing_or_unreadable_references_still_fail() {
     assert!(!out.exists());
 }
 // llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
+
+sdk_env_full_schema!("empty_sdk_documents.rs";
+    a_null_media_type_is_refused_in_both_modes,
+    ;
+    "it generates no SDK (a refusal, another command or a repository tool), so it documents no worked call":
+    a_response_or_parameter_pointer_into_paths_is_refused_in_both_modes,
+    the_record_s_other_false_successes_are_refused_in_both_modes,
+    an_undeclared_response_component_is_refused_in_both_modes,
+    other_missing_or_unreadable_references_still_fail,
+    ;
+    "it replays committed golden sources, whose worked calls the registered goldens' request validation measures":
+    a_required_self_reference_keeps_generating_under_the_valid_openapi_exception,
+    a_header_pointer_into_paths_generates_fern_s_sdk,
+    a_missing_relative_schema_file_is_unknown_with_a_warning,
+);

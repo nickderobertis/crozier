@@ -417,3 +417,20 @@ fn sdk_env_wire_aliases_are_literal_data_in_crozier_and_not_in_the_certified_pai
     );
 }
 // llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
+
+sdk_env_full_schema!("follow_up_tickets.rs";
+    follow_up_ticket_alias_refusal_recovers_with_safe_wire_names,
+    follow_up_ticket_nested_null_identity_keeps_an_occupied_target,
+    ;
+    "it generates no SDK (a refusal, another command or a repository tool), so it documents no worked call":
+    follow_up_ticket_index_loader_rejects_bad_files_and_recovers,
+    follow_up_ticket_index_holds_every_ticket_once,
+    follow_up_ticket_refusals_hold_in_default_and_strict_modes,
+    follow_up_ticket_invalid_aliases_refuse_with_the_class_in_both_modes,
+    follow_up_ticket_alias_validation_reports_missing_ruff,
+    follow_up_ticket_alias_validation_reports_ruff_process_failures,
+    ;
+    "it replays committed golden sources, whose worked calls the registered goldens' request validation measures":
+    follow_up_ticket_matching_outputs_hold_against_the_certified_pair,
+    follow_up_ticket_escaped_quote_alias_still_matches_the_certified_pair,
+);

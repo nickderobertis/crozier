@@ -590,3 +590,25 @@ fn composed_reference_bodies_spread_both_parents() {
     literals_match(case);
 }
 // llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
+
+sdk_env_full_schema!("bodies_responses.rs";
+    ;
+    "it replays committed golden sources, whose worked calls the registered goldens' request validation measures":
+    single_member_union_body_spreads_the_member_fields,
+    inline_union_body_keeps_its_content_type_only_when_described,
+    titled_shared_single_body_keeps_its_content_type,
+    request_body_requiredness_follows_the_measured_shapes,
+    error_bodies_read_their_first_declared_media,
+    inline_error_models_leave_component_models_alone,
+    superseded_error_bodies_keep_their_nested_types,
+    multipart_only_body_collisions_declare_no_model,
+    composed_form_bodies_send_every_field,
+    multipart_binary_references_are_sent_as_their_value,
+    required_binary_reference_part_is_exampled_as_bytes,
+    header_and_body_sharing_a_name_keep_their_own_arguments,
+    header_body_departure_needs_the_header_to_map_that_variable,
+    request_conversion_follows_the_body_classification,
+    unknown_success_alias_keeps_the_empty_body_guard,
+    unresolved_non_component_body_reference_is_any,
+    composed_reference_bodies_spread_both_parents,
+);

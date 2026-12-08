@@ -490,3 +490,18 @@ fn sdk_env_promoted_array_header_examples_have_the_declared_type() {
     assert_eq!(run(&certified), expect("rejected"));
 }
 // llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
+
+sdk_env_full_schema!("documentation_audit.rs";
+    the_audit_reports_each_defect_class_on_its_line_and_nothing_in_crozier_s_tree,
+    a_docstring_example_is_audited_as_python_evaluates_it,
+    the_audit_finds_fern_s_undefined_client_import,
+    a_forward_reference_that_does_not_parse_is_an_unknown_annotation,
+    ;
+    "it generates no SDK (a refusal, another command or a repository tool), so it documents no worked call":
+    the_audit_writes_utf8_under_a_legacy_code_page,
+    the_audit_refuses_a_path_that_is_not_a_directory,
+    the_audit_prints_its_usage_for_no_tree_and_for_help,
+    ;
+    "it replays committed golden sources, whose worked calls the registered goldens' request validation measures":
+    a_promoted_array_header_is_constructed_from_a_list_in_every_docstring_example,
+);

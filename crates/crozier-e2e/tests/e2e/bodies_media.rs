@@ -460,3 +460,27 @@ fn sdk_env_bodies_media_wire_journeys_hold_for_crozier_and_fern() {
     }
 }
 // llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
+
+sdk_env_full_schema!("bodies_media.rs";
+    ;
+    "it replays committed golden sources, whose worked calls the registered goldens' request validation measures":
+    response_types_follow_the_entry_fern_reads,
+    response_types_follow_the_entry_fern_reads_under_literals,
+    an_events_only_success_streams_the_method,
+    a_text_json_body_is_sent_under_its_key,
+    json_bodies_send_the_content_type_fern_decides,
+    a_vendor_range_declared_first_sends_no_content_type,
+    a_geo_json_success_is_parsed_as_its_model,
+    a_binary_alternative_hoists_no_response_model,
+    a_multi_status_only_operation_returns_nothing,
+    a_nullable_error_component_is_an_optional_body,
+    multipart_parts_take_fern_encodings,
+    a_path_union_outside_the_data_primitives_is_converted,
+    a_bytes_body_documents_bytes,
+    a_single_use_wildcard_body_is_inlined,
+    an_optional_closed_empty_body_is_required,
+    an_any_of_all_of_member_adds_no_body_property,
+    ;
+    "it generates no SDK (a refusal, another command or a repository tool), so it documents no worked call":
+    a_missing_measurement_document_fails_without_writing,
+);

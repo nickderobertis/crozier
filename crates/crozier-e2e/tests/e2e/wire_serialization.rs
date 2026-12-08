@@ -106,3 +106,9 @@ fn sdk_env_requests_reach_the_wire_as_their_schemas_declare() {
         .code(2)
         .stderr(predicate::str::contains("no generated `fern` package here"));
 }
+
+sdk_env_full_schema!("wire_serialization.rs";
+    ;
+    "it replays committed golden sources, whose worked calls the registered goldens' request validation measures":
+    request_calls_carry_their_declared_serialization,
+);
