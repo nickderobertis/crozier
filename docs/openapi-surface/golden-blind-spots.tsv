@@ -1,0 +1,30 @@
+# Regions of each `src/` file that a non-golden test tier executes and no
+# committed Fern golden does: one column per tier, and `union` counting a
+# region once however many tiers reach it. `restate-coverage.py` writes the
+# coverage index's tier join from this record, and is its only writer:
+# `just fixtures-coverage`, then
+# `python3 tools/surface-census/restate-coverage.py --write --blind-spots-from .local/fixtures-coverage`.
+file	all-e2e	non-e2e	union
+src/settings.rs	654	658	678
+src/departures.rs	567	737	743
+src/document_refusals/examples.rs	619	623	623
+src/document_refusals.rs	603	635	637
+src/ir.rs	573	665	753
+src/compare/mod.rs	568	638	639
+src/emit.rs	355	557	573
+src/openapi.rs	335	407	410
+src/name_refusals.rs	347	327	347
+src/document_refusals/type_not_defined.rs	296	305	305
+src/compare/report.rs	260	336	336
+src/parity.rs	199	223	223
+src/compare/discover.rs	203	205	206
+src/cli.rs	178	214	217
+src/refs.rs	159	182	199
+src/compare/reference.rs	116	149	149
+src/lib.rs	38	100	107
+src/compare/color.rs	55	55	55
+src/schema.rs	23	43	43
+src/naming.rs	12	30	30
+src/pyfmt.rs	14	24	24
+src/config.rs	11	16	16
+src/main.rs	6	0	6

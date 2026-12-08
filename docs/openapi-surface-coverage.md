@@ -4433,6 +4433,12 @@ non-golden tiers, so a region both tiers reach counts twice — the report's own
 `total 7319 region(s) across 23 file(s)` line is the de-duplicated union, and the
 functions named in each verdict are counted from that union.
 
+The measured cells are not transcribed. `tools/surface-census/restate-coverage.py`
+writes **printed**, **by tier**, each verdict's measured union and the total line
+from [`openapi-surface/golden-blind-spots.tsv`](openapi-surface/golden-blind-spots.tsv),
+and its drift check holds them to that record with no coverage export present;
+the record's header names the command that rebuilds it from one.
+
 | `src/` file | printed | by tier | ranked gaps pointing at it | verdict |
 |---|---:|---:|---|---|
 | `src/settings.rs` | 1312 | all-e2e 654, non-e2e 658 | none | **Neither.** Generator settings and source precedence are held by configuration journeys, outside the OpenAPI feature census. Measured union: 678 regions. Largest function contributions: `explain` 233, `merge` 46, `resolve` 44. |
