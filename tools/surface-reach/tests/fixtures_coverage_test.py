@@ -205,11 +205,13 @@ class RecipeEndToEndTests(unittest.TestCase):
         self.assertEqual(0, proof["non-e2e"], report)
 
         # Quiet on success: one line naming the report, which is written beside
-        # the exports; cargo's build/test scaffolding stays in the log file.
+        # the exports; cargo's build/test scaffolding stays in the log file. The
+        # lease says so when another measurement holds the host, which is the
+        # host's state, not the recipe's output.
         self.assertEqual("", completed.stdout)
         self.assertEqual(
             [f"fixtures-coverage: wrote the report to {out / 'report.txt'} (per-tier llvm-cov exports beside it)"],
-            completed.stderr.splitlines(),
+            [line for line in completed.stderr.splitlines() if "the instrumented-measurement lock" not in line],
         )
         self.assertTrue((out / "golden-only.json").is_file())
 
