@@ -521,6 +521,9 @@
       "linux",
       "macos",
       "windows"
+    ],
+    "request-validation:test": [
+      "linux"
     ]
   },
   "nonCheckWorkflows": {
