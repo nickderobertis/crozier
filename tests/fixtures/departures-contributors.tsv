@@ -495,6 +495,7 @@ docs/fern-measurements/superseded-fixtures/pottery-commission/fern-expected	croz
 docs/fern-measurements/superseded-fixtures/request-alias/fern-expected	crozier-e2e::e2e	alias_object_request_matches_certified_output_in_both_enum_modes
 docs/fern-measurements/superseded-fixtures/reservoir-ledger/fern-expected	crozier-e2e::e2e	property_metadata_shapes_match_the_certified_fern_trees
 docs/fern-measurements/superseded-fixtures/undiscriminated-ref-oneof-sibling-properties-dropped/fern-expected	crozier-e2e::e2e	literals_mode::literals_mode_measurements_match_fern
+docs/fern-measurements/superseded-fixtures/vineyard-cellar-glossary/fern-expected	crozier-e2e::e2e	clients_extensions_measurements_match_fern
 docs/fern-measurements/type-lowering/anyof-discriminators/expected-literals/fern-expected	crozier-e2e::e2e	type_lowering::any_of_mappings_and_lone_references_match_the_certified_pair
 docs/fern-measurements/type-lowering/anyof-discriminators/fern-expected	crozier-e2e::e2e	type_lowering::any_of_mappings_and_lone_references_match_the_certified_pair
 docs/fern-measurements/type-lowering/array-composition-aliases/expected-literals/fern-expected	crozier-e2e::e2e	type_lowering::constrained_array_references_and_lone_item_alternatives_are_the_array
@@ -865,7 +866,6 @@ docs/openapi-surface/handwritten/union-sample/fern-expected	crozier-e2e::e2e	rem
 docs/openapi-surface/handwritten/verified-seal/fern-expected	crozier-e2e::e2e	handwritten_fixtures_match_fern_goldens
 docs/openapi-surface/handwritten/verified-seal/fern-expected	crozier-e2e::e2e	property_extensions_accept_aliases_and_crozier_precedence
 docs/openapi-surface/handwritten/verified-seal/fern-expected	crozier-e2e::e2e	property_metadata_shapes_match_the_certified_fern_trees
-docs/openapi-surface/handwritten/vineyard-cellar-glossary/fern-expected	crozier-e2e::e2e	handwritten_fixtures_match_fern_goldens
 docs/openapi-surface/handwritten/water-pump-station/fern-expected	crozier-e2e::e2e	handwritten_fixtures_match_fern_goldens
 docs/openapi-surface/handwritten/water-pump-station/fern-expected	crozier-e2e::e2e	literals_mode::literals_mode_measurements_match_fern
 docs/openapi-surface/handwritten/weather-radar-stream/fern-expected	crozier-e2e::e2e	handwritten_fixtures_match_fern_goldens

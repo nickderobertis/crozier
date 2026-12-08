@@ -2623,6 +2623,11 @@ use output_defects::OUTPUT_DEFECTS_DIR;
 /// than its document's own gate uses.
 const CLIENTS_EXTENSIONS_DIR: &str = "docs/fern-measurements/clients-extensions";
 
+/// Superseded fixtures a `CLIENTS_EXTENSIONS_CASES` literals case overlays: the
+/// same test holds each one's own python-enums tree, under
+/// `SUPERSEDED_FIXTURES_DIR`, so the overlay keeps a compared base.
+const CLIENTS_EXTENSIONS_SUPERSEDED: &[&str] = &["vineyard-cellar-glossary"];
+
 /// Each `CLIENTS_EXTENSIONS_DIR` case: its directory, the document crozier
 /// generates it from, and the setting Fern's tree was measured under.
 const CLIENTS_EXTENSIONS_CASES: &[(&str, &str, &[&str])] = &[
@@ -7356,14 +7361,31 @@ fn clients_extensions_measurements_match_fern() {
         "{CLIENTS_EXTENSIONS_DIR}: every case directory needs a CLIENTS_EXTENSIONS_CASES row"
     );
     let mut failures = Vec::new();
-    for (case, spec, setting) in CLIENTS_EXTENSIONS_CASES {
-        let expected = root
-            .join(CLIENTS_EXTENSIONS_DIR)
-            .join(case)
-            .join("fern-expected");
+    let empty: &[&str] = &[];
+    let measured = CLIENTS_EXTENSIONS_CASES
+        .iter()
+        .map(|(case, spec, setting)| {
+            let expected = root
+                .join(CLIENTS_EXTENSIONS_DIR)
+                .join(case)
+                .join("fern-expected");
+            (*case, (*spec).to_string(), *setting, expected)
+        });
+    let superseded = CLIENTS_EXTENSIONS_SUPERSEDED.iter().map(|fixture| {
+        let directory = format!("{SUPERSEDED_FIXTURES_DIR}/{fixture}");
+        let expected = root.join(&directory).join("fern-expected");
+        (
+            *fixture,
+            format!("{directory}/openapi.yml"),
+            empty,
+            expected,
+        )
+    });
+    for (case, spec, setting, expected) in measured.chain(superseded) {
+        let spec = spec.as_str();
         let out = tempfile::tempdir().expect("case output tempdir");
         let result = probe_command(&root.join(spec), out.path())
-            .args(*setting)
+            .args(setting)
             .output()
             .expect("run crozier");
         if !result.status.success() {
