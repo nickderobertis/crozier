@@ -23,7 +23,11 @@ alternative and a `prefixItems` tuple as Draft 4's array `items`, and a request'
 stands for a number, a boolean or a list is read as its schema types it before
 it is validated, as such a server reads a query string. An empty `oneOf`,
 `anyOf` or `allOf`, which no JSON Schema draft admits, is read as absent, as
-crozier and the certified pair read it.
+crozier and the certified pair read it, and a `readOnly` or `nullable` the
+document writes as `1` is read as `true`. So is an `allOf` member whose `$ref`
+leads back to the component holding it, which constrains a value by itself;
+and a local `$ref` to a node the document does not declare is read as
+accepting anything, as they type it.
 
 One rejection is no example value and is reported apart, on stdout: a
 required body the generated method declares no parameter for (the pair's
@@ -36,6 +40,12 @@ validate.
 An operation named by `--unsatisfiable` is one whose schema no value
 satisfies (`unsatisfiable-schema`): its requests must be rejected, which proves
 the schema admits nothing the call could send, and are not failures.
+
+A `pattern` Python's `re` cannot compile (ECMA 262's `\\p{...}` classes) is
+reported as a rejection of the value it would have checked, not skipped.
+
+`--rejections FILE` also writes the rejections to FILE, a JSON list of the
+lines stderr holds, for a caller holding them to the ones it expects.
 
 Exit 0 prints how many requests were accepted; exit 1 lists each rejection on
 stderr; exit 2 reports a tree documenting no call that sends a request.
@@ -98,6 +108,11 @@ METHODS = ("get", "put", "post", "delete", "options", "head", "patch", "trace")
 #: `in: header`): the transport, not the operation, owns them. httpx sends its
 #: own `Accept: */*` whatever an operation declares, as every client does.
 IGNORED_HEADERS = frozenset({"accept", "content-type", "authorization"})
+
+
+def flag(value: object) -> bool:
+    """Whether `value` is a boolean keyword's `true`, as `true` or as `1`."""
+    return value is True or (type(value) is int and value == 1)
 
 
 def escape(token: str) -> str:
@@ -164,18 +179,59 @@ class Document:
             raise SystemExit(f"{path}: OpenAPI {version or '(no version)'} is not 3.0 or 3.1, which this validates")
         self.raw: dict = raw
         self.v31 = version.startswith("3.1")
-        self.prepared = self.prepare(json.loads(json.dumps(self.raw)))
+        self.prepared = self.prepare(self.without_all_of_cycles(json.loads(json.dumps(self.raw))))
         specification = referencing.jsonschema.DRAFT202012 if self.v31 else referencing.jsonschema.DRAFT4
         resource = referencing.Resource.from_contents(self.prepared, default_specification=specification)
         self.registry = referencing.Registry().with_resource("urn:source", resource)
         self.validator_class = jsonschema.Draft202012Validator if self.v31 else jsonschema.Draft4Validator
         self.checker = formats.format_checker(self.validator_class)
 
+    @staticmethod
+    def without_all_of_cycles(document: dict) -> dict:
+        """`document` without each component `allOf` member whose `$ref` leads
+        back, through `allOf` members, to the component holding it."""
+        components = document.get("components")
+        schemas = components.get("schemas") if isinstance(components, dict) else None
+        if not isinstance(schemas, dict):
+            return document
+        prefix = "#/components/schemas/"
+        settled: set[str] = set()
+
+        def settle(name: str, holders: frozenset[str]) -> None:
+            schema = schemas.get(name)
+            members = schema.get("allOf") if isinstance(schema, dict) else None
+            kept = []
+            for member in members if isinstance(members, list) else []:
+                ref = member.get("$ref") if isinstance(member, dict) else None
+                target = ref.removeprefix(prefix) if isinstance(ref, str) and ref.startswith(prefix) else None
+                if target in holders:
+                    continue
+                if target is not None and target not in settled:
+                    settle(target, holders | {target})
+                kept.append(member)
+            if isinstance(members, list):
+                schema["allOf"] = kept
+            settled.add(name)
+
+        for name in schemas:
+            if name not in settled:
+                settle(name, frozenset({name}))
+        return document
+
+    def declares(self, ref: str) -> bool:
+        """Whether the local `$ref` `ref` names a node of the document."""
+        try:
+            self.at(ref.removeprefix("#"), self.raw)
+        except (KeyError, IndexError, ValueError, TypeError):
+            return False
+        return True
+
     def prepare(self, node: object) -> object:
         """`node` with 3.0's `nullable` read as a `null` alternative, a 3.0
         tuple's `prefixItems` (as crozier and the certified pair read it) as
-        Draft 4's array `items` beside `additionalItems`, and every `readOnly`
-        property left out of its object's `required`."""
+        Draft 4's array `items` beside `additionalItems`, every `readOnly`
+        property left out of its object's `required`, and a local `$ref` to
+        nothing as the schema accepting anything."""
         match node:
             case list():
                 return [self.prepare(item) for item in node]
@@ -183,6 +239,9 @@ class Document:
                 pass
             case _:
                 return node
+        ref = node.get("$ref")
+        if isinstance(ref, str) and ref.startswith("#") and not self.declares(ref):
+            return {}
         node = {
             key: self.prepare(value)
             for key, value in node.items()
@@ -193,7 +252,7 @@ class Document:
             read_only = {
                 name
                 for name, schema in properties.items()
-                if isinstance(schema, dict) and self.deref_raw(schema).get("readOnly") is True
+                if isinstance(schema, dict) and flag(self.deref_raw(schema).get("readOnly"))
             }
             node["required"] = [name for name in node["required"] if name not in read_only]
         if not self.v31 and isinstance(node.get("prefixItems"), list):
@@ -203,7 +262,7 @@ class Document:
                 node["additionalItems"] = rest
         elif not self.v31 and isinstance(node.get("items"), bool):
             node["items"] = {} if node["items"] else {"not": {}}
-        if not self.v31 and node.get("nullable") is True:
+        if not self.v31 and flag(node.get("nullable")):
             node.pop("nullable")
             if isinstance(node.get("type"), str):
                 node["type"] = [node["type"], "null"]
@@ -218,6 +277,8 @@ class Document:
         seen = set()
         while isinstance(schema, dict) and isinstance(schema.get("$ref"), str) and schema["$ref"] not in seen:
             seen.add(schema["$ref"])
+            if not self.declares(schema["$ref"]):
+                return {}
             schema = self.at(schema["$ref"].removeprefix("#"), self.raw)
         return schema if isinstance(schema, dict) else {}
 
@@ -259,7 +320,12 @@ class Document:
     def errors(self, pointer: Pointer, value: object) -> str | None:
         """Why the schema at `pointer` rejects `value`, or `None`."""
         validator = self.validator({"$ref": "urn:source#" + urllib.parse.quote(pointer, safe="/~")})
-        error = jsonschema.exceptions.best_match(validator.iter_errors(value))
+        try:
+            error = jsonschema.exceptions.best_match(validator.iter_errors(value))
+        except re.error as unread:
+            return (
+                f"value: a `pattern` of its schema is no Python regular expression ({unread}), so it is not validated"
+            )
         if error is None:
             return None
         where = "".join(f"[{part!r}]" for part in error.absolute_path)
@@ -715,6 +781,7 @@ def main(argv: list[str]) -> int:
     parser.add_argument("spec", type=Path)
     parser.add_argument("--unsatisfiable", action="append", default=[])
     parser.add_argument("--list-accepted", action="store_true")
+    parser.add_argument("--rejections", type=Path)
     arguments = parser.parse_args(argv)
     root = arguments.root.resolve()
     sys.path.insert(0, str(root / "src"))
@@ -749,6 +816,8 @@ def main(argv: list[str]) -> int:
     for label, count in proven.items():
         if count == 0:
             rejections.add(label, "is named unsatisfiable, but no worked call sent it")
+    if arguments.rejections is not None:
+        arguments.rejections.write_text(json.dumps(rejections), encoding="utf-8")
     if rejections:
         print("\n".join(rejections), file=sys.stderr)
         return 1
