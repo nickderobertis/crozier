@@ -11,7 +11,6 @@
     "platform:linux"
   ],
   "implicitDependencies": [
-    "live-e2e",
     "corpus"
   ],
   "targets": {
