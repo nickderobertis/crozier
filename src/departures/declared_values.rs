@@ -2258,6 +2258,71 @@ mod tests {
     }
 
     #[test]
+    fn a_multipart_datetime_part_keeps_only_the_valid_instant_it_declares() {
+        // ImmichFrame's upload: `fileCreatedAt` declares a valid instant,
+        // `fileModifiedAt` one its own pattern rejects, `takenAt` none.
+        let part = |extra: serde_json::Value| {
+            let mut schema = serde_json::json!({"type": "string", "format": "date-time"});
+            schema
+                .as_object_mut()
+                .unwrap()
+                .extend(extra.as_object().unwrap().clone());
+            schema
+        };
+        let context = context(
+            serde_json::json!({"openapi": "3.0.3", "paths": {"/assets": {"post": {
+                "operationId": "uploadAsset",
+                "requestBody": {"content": {"multipart/form-data": {"schema": {
+                    "type": "object",
+                    "properties": {
+                        "fileCreatedAt": part(serde_json::json!({"example": "2024-01-01T00:00:00.000Z"})),
+                        "fileModifiedAt": part(serde_json::json!({
+                            "example": "2024-01-01T00:00:00.000Z", "pattern": "^\\d{4}$"
+                        })),
+                        "takenAt": part(serde_json::json!({}))
+                    }
+                }}}},
+                "responses": {"204": {"description": "Stored."}}
+            }}}}),
+        );
+        let source = context.source_document.as_ref().expect("a source");
+        let declared = "datetime.datetime.fromisoformat(\"2024-01-01T00:00:00+00:00\")";
+        assert!(multipart_datetime_example(
+            source,
+            "file_created_at",
+            FERN_DATETIME,
+            declared
+        ));
+        // A wrapped docstring call's compacted string, on both sides.
+        assert!(multipart_datetime_example(
+            source,
+            "file_created_at",
+            "datetime.datetime.fromisoformat(\"2024-01-15 09:30:00+00:00\",)",
+            "datetime.datetime.fromisoformat(\"2024-01-01 00:00:00+00:00\",)"
+        ));
+        // Any other instant, a rejected example, a part declaring none, and a
+        // reference side that is not the pair's placeholder are all refused.
+        assert!(!multipart_datetime_example(
+            source,
+            "file_created_at",
+            FERN_DATETIME,
+            "datetime.datetime.fromisoformat(\"2024-01-02T00:00:00+00:00\")"
+        ));
+        for name in ["file_modified_at", "taken_at"] {
+            assert!(
+                !multipart_datetime_example(source, name, FERN_DATETIME, declared),
+                "{name}"
+            );
+        }
+        assert!(!multipart_datetime_example(
+            source,
+            "file_created_at",
+            "datetime.datetime.fromisoformat(\"2023-06-01T00:00:00+00:00\")",
+            declared
+        ));
+    }
+
+    #[test]
     fn a_typeless_restatement_keeps_the_scalar_its_all_of_parent_declares() {
         let context = context(
             serde_json::json!({"openapi": "3.0.3", "paths": {}, "components": {"schemas": {

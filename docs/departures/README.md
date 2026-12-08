@@ -674,9 +674,9 @@ when the two differ.
 ### `nested-discriminator-flat-wire`
 
 - **Kind:** `fern-defect`
-- **Trigger:** A discriminated union mapping to another discriminated union, whose public variant holds the inner union in value.
-- **Fern writes:** Serializes a kind/value envelope that fails the source schema, rejects the schema-valid flat provider payload for missing value, and writes an empty argument in the README and reference examples.
-- **crozier writes:** Retains Fern's public classes, fields and value constructors, flattens the wire payload and parses flat responses under Pydantic v1 and v2. Worked examples construct the inner variant through value.
+- **Trigger:** A discriminated union mapping to another discriminated union, whose public variant holds the inner union in value; or a union inferred over members tagged by a one-value property, one of them an object the document also lets be null, whose public variant holds that member in an optional value (OGC Moving Features' crs and trs, #1059).
+- **Fern writes:** Serializes a kind/value envelope that fails the source schema, rejects the schema-valid flat provider payload for missing value (or, around a nullable member, parses it into a wrapper holding no value), and writes an empty argument in the README and reference examples.
+- **crozier writes:** Retains Fern's public classes, fields and value constructors, flattens the wire payload and parses flat responses under Pydantic v1 and v2. Worked examples construct the inner variant through value. Around a nullable member the wrapper keeps Fern's optional value and the member's model its tag; the tag alone still builds a wrapper holding no value.
 - **Why:** The certified SDK cannot exchange the payload its own OpenAPI document declares. Runtime schema validation demonstrates the serialization failure and the rejection of a valid provider response in both Pydantic majors.
 - **Evidence:** [`docs/departures/evidence/nested-discriminator-flat-wire.md`](../../docs/departures/evidence/nested-discriminator-flat-wire.md)
 

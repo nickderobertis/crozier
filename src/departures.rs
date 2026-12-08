@@ -10987,6 +10987,26 @@ mod tests {
                 "{from}"
             );
         }
+        // The same body sent as a URL-encoded form is flattened the same way
+        // (#1055); `data={` under any other content type, above, is not.
+        let form: Vec<_> = sources
+            .iter()
+            .map(|(path, text)| {
+                (
+                    path.clone(),
+                    text.replace(
+                        "            json={",
+                        "            headers={\n                \"content-type\": \"application/x-www-form-urlencoded\",\n            },\n            data={",
+                    ),
+                )
+            })
+            .collect();
+        let form_context = Context::from_sources(
+            [],
+            form.iter()
+                .map(|(path, text)| (path.as_str(), text.as_str())),
+        );
+        assert!(region_of(rule, "reference.md", &fern, &corrected, &form_context).is_some());
         assert!(region_of(rule, "client.py", &fern, &corrected, &context).is_none());
         assert!(region_of(rule, "reference.md", &fern, &corrected, &Context::default()).is_none());
         assert!(

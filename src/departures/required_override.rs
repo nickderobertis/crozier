@@ -348,3 +348,181 @@ pub(super) fn region(pair: &Pair<'_>) -> Result<Option<Region>, String> {
         None
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::departures::Context;
+
+    /// `POST /users` composing `User` with an inline member that redeclares
+    /// and requires `roleId`; `PUT /users` composing it with one that only
+    /// adds `note`.
+    fn context() -> Context {
+        let body = |inline: serde_json::Value| {
+            serde_json::json!({"content": {"application/json": {"schema": {"allOf": [
+                {"$ref": "#/components/schemas/User"},
+                inline
+            ]}}}})
+        };
+        let document = serde_json::json!({
+            "openapi": "3.0.3",
+            "info": {"title": "Users", "version": "1"},
+            "paths": {"/users": {
+                "post": {
+                    "operationId": "createUser",
+                    "requestBody": body(serde_json::json!({
+                        "type": "object",
+                        "required": ["roleId"],
+                        "properties": {"roleId": {"type": "string"}}
+                    })),
+                    "responses": {"204": {"description": "Created."}}
+                },
+                "put": {
+                    "operationId": "replaceUser",
+                    "requestBody": body(serde_json::json!({
+                        "type": "object",
+                        "required": ["note"],
+                        "properties": {"note": {"type": "string"}}
+                    })),
+                    "responses": {"204": {"description": "Replaced."}}
+                }
+            }},
+            "components": {"schemas": {"User": {
+                "type": "object",
+                "required": ["email"],
+                "properties": {
+                    "email": {"type": "string"},
+                    "roleId": {"type": "string", "readOnly": true}
+                }
+            }}}
+        });
+        Context::default().with_source_document(serde_json::from_value(document).expect("a source"))
+    }
+
+    const FERN_METHOD: &[&str] = &[
+        "    def create_user(",
+        "        self,",
+        "        *,",
+        "        email: str,",
+        "        role_id: typing.Optional[str] = OMIT,",
+        "    ) -> None:",
+        "        \"\"\"",
+        "        email : str",
+        "",
+        "        role_id : typing.Optional[str]",
+        "",
+        "        client.create_user(",
+        "            email=\"email\",",
+        "        )",
+        "        \"\"\"",
+        "        self._raw_client.create_user(email=email, role_id=role_id)",
+    ];
+
+    const CROZIER_METHOD: &[&str] = &[
+        "    def create_user(",
+        "        self,",
+        "        *,",
+        "        role_id: str,",
+        "        email: str,",
+        "    ) -> None:",
+        "        \"\"\"",
+        "        role_id : str",
+        "",
+        "        email : str",
+        "",
+        "        client.create_user(",
+        "            role_id=\"roleId\",",
+        "            email=\"email\",",
+        "        )",
+        "        \"\"\"",
+        "        self._raw_client.create_user(email=email, role_id=role_id)",
+    ];
+
+    #[test]
+    fn only_a_property_an_inline_member_redeclares_and_requires_is_overridden() {
+        let context = context();
+        let source = context.source_document.as_ref().expect("a source");
+        assert_eq!(overridden(source), BTreeSet::from(["roleId".to_string()]));
+    }
+
+    #[test]
+    fn a_method_differing_by_the_overridden_argument_alone_is_the_departure() {
+        let context = context();
+        let region_of = |rel, fern: &[&str], crozier: &[&str]| {
+            region(&Pair {
+                rel,
+                fern,
+                crozier,
+                context: &context,
+            })
+            .unwrap()
+        };
+        assert_eq!(
+            region_of("src/fern/client.py", FERN_METHOD, CROZIER_METHOD),
+            Some(Region {
+                fern: 3..12,
+                crozier: 3..13
+            })
+        );
+        // Another argument made required, or another line changed, is none.
+        let mut other_argument = CROZIER_METHOD.to_vec();
+        other_argument[4] = "        email: bytes,";
+        assert_eq!(
+            region_of("src/fern/client.py", FERN_METHOD, &other_argument),
+            None
+        );
+        let mut other_row = CROZIER_METHOD.to_vec();
+        other_row[9] = "        email : bytes";
+        assert_eq!(
+            region_of("src/fern/client.py", FERN_METHOD, &other_row),
+            None
+        );
+        // The pair's own optional argument on crozier's side is no departure.
+        let mut still_optional = CROZIER_METHOD.to_vec();
+        still_optional[3] = "        role_id: typing.Optional[str] = OMIT,";
+        assert_eq!(
+            region_of("src/fern/client.py", FERN_METHOD, &still_optional),
+            None
+        );
+        // Outside a client module, and without a source document, nothing holds.
+        assert_eq!(
+            region_of("src/fern/types/user.py", FERN_METHOD, CROZIER_METHOD),
+            None
+        );
+        let bare = Context::default();
+        assert_eq!(
+            region(&Pair {
+                rel: "src/fern/client.py",
+                fern: FERN_METHOD,
+                crozier: CROZIER_METHOD,
+                context: &bare,
+            })
+            .unwrap(),
+            None
+        );
+    }
+
+    #[test]
+    fn a_property_the_inline_member_only_adds_is_no_departure() {
+        let context = context();
+        let rename = |lines: &[&str]| -> Vec<String> {
+            lines
+                .iter()
+                .map(|line| line.replace("role_id", "note").replace("roleId", "note"))
+                .collect()
+        };
+        let (fern, crozier) = (rename(FERN_METHOD), rename(CROZIER_METHOD));
+        let fern: Vec<&str> = fern.iter().map(String::as_str).collect();
+        let crozier: Vec<&str> = crozier.iter().map(String::as_str).collect();
+        assert_eq!(
+            region(&Pair {
+                rel: "src/fern/client.py",
+                fern: &fern,
+                crozier: &crozier,
+                context: &context,
+            })
+            .unwrap(),
+            None
+        );
+    }
+}
