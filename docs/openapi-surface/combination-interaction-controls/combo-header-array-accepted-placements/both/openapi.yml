@@ -1,0 +1,30 @@
+openapi: 3.0.3
+info:
+  title: sample
+  version: 1.0.0
+paths:
+  /tallies:
+    get:
+      operationId: getTally
+      parameters:
+        - name: X-Flags
+          in: header
+          required: true
+          schema:
+            type: array
+            items:
+              type: string
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Tally"
+components:
+  schemas:
+    Tally:
+      type: object
+      properties:
+        count:
+          type: integer

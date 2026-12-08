@@ -39,3 +39,20 @@ Its controls are retained here outside the registered-interaction manifest,
 and its exact branch specification and zero-hit real-specification diagnostic
 are in the bounded search. Its formal ledger site stays `co-occurrence` while
 the audit is open: no golden declaration is counted as an interaction match.
+
+`combo-map-of-nullable-values`, `combo-property-ref-to-nullable-target`,
+`combo-property-ref-to-read-only-target` and `combo-allof-nullable-member` are in
+the manifest over dedicated arms (`base_type_ref`'s `if nullable_value {`,
+`Builder::collect_fields`' `referenced_nullable` and `spec_required` arms, and
+`is_optional`'s nullability-only `allOf` member arm), each split from a pooled
+condition with output unchanged. Their combination selectors nest the second
+feature inside the first, so the nested selector alone cannot be written; each
+`second` document instead writes the nested keyword (`nullable`, `readOnly`)
+outside the container, which the combination selector counts zero times and the
+arm does not run for. `combo-header-array-accepted-placements` is an
+operation-owned key in the same manifest, over `header_py_type`'s array arm: its
+`first` document declares a scalar header, its `second` an array query parameter,
+and its `both` a required array header, the placement both generators accept.
+Each key's registered witness is named in the co-occurrence audit, or for the
+header key in its region row.
+

@@ -2,6 +2,15 @@
   "schema_version": 1,
   "combinations": [
     {
+      "key": "combo-allof-nullable-member",
+      "region": "src/ir.rs::is_optional[if schema\\.all_of\\.iter\\(\\)\\.flatten\\(\\)\\.any\\(is_nullable_annotation\\) \\{]",
+      "documents": {
+        "first": "docs/openapi-surface/combination-interaction-controls/combo-allof-nullable-member/first/openapi.yml",
+        "second": "docs/openapi-surface/combination-interaction-controls/combo-allof-nullable-member/second/openapi.yml",
+        "both": "docs/openapi-surface/combination-interaction-controls/combo-allof-nullable-member/both/openapi.yml"
+      }
+    },
+    {
       "key": "combo-allof-schema-example",
       "region": "src/ir.rs::Builder::add_object[if !members\\.is_empty\\(\\) \\{]",
       "documents": {
@@ -29,6 +38,15 @@
       }
     },
     {
+      "key": "combo-header-array-accepted-placements",
+      "region": "src/ir.rs::header_py_type[\\.map_or\\(HeaderType::Str, \\x7citems\\x7c \\{]",
+      "documents": {
+        "first": "docs/openapi-surface/combination-interaction-controls/combo-header-array-accepted-placements/first/openapi.yml",
+        "second": "docs/openapi-surface/combination-interaction-controls/combo-header-array-accepted-placements/second/openapi.yml",
+        "both": "docs/openapi-surface/combination-interaction-controls/combo-header-array-accepted-placements/both/openapi.yml"
+      }
+    },
+    {
       "key": "combo-map-beside-anyof",
       "region": "src/ir.rs::prefer_map_to_union[if schema\\.any_of\\.is_some\\(\\)]",
       "documents": {
@@ -47,6 +65,15 @@
       }
     },
     {
+      "key": "combo-map-of-nullable-values",
+      "region": "src/ir.rs::base_type_ref[if nullable_value \\{]",
+      "documents": {
+        "first": "docs/openapi-surface/combination-interaction-controls/combo-map-of-nullable-values/first/openapi.yml",
+        "second": "docs/openapi-surface/combination-interaction-controls/combo-map-of-nullable-values/second/openapi.yml",
+        "both": "docs/openapi-surface/combination-interaction-controls/combo-map-of-nullable-values/both/openapi.yml"
+      }
+    },
+    {
       "key": "combo-properties-beside-additional-properties",
       "region": "src/ir.rs::Builder::field_type_ref[let inline_value = if !prop_schema\\.properties\\.is_empty\\(\\)]",
       "documents": {
@@ -62,6 +89,24 @@
         "first": "docs/openapi-surface/combination-interaction-controls/combo-property-anyof-composed-sibling/first/openapi.yml",
         "second": "docs/openapi-surface/combination-interaction-controls/combo-property-anyof-composed-sibling/second/openapi.yml",
         "both": "docs/openapi-surface/combination-interaction-controls/combo-property-anyof-composed-sibling/both/openapi.yml"
+      }
+    },
+    {
+      "key": "combo-property-ref-to-nullable-target",
+      "region": "src/ir.rs::Builder::collect_fields[let referenced_nullable = if prop_schema\\.reference\\.is_some\\(\\)]",
+      "documents": {
+        "first": "docs/openapi-surface/combination-interaction-controls/combo-property-ref-to-nullable-target/first/openapi.yml",
+        "second": "docs/openapi-surface/combination-interaction-controls/combo-property-ref-to-nullable-target/second/openapi.yml",
+        "both": "docs/openapi-surface/combination-interaction-controls/combo-property-ref-to-nullable-target/both/openapi.yml"
+      }
+    },
+    {
+      "key": "combo-property-ref-to-read-only-target",
+      "region": "src/ir.rs::Builder::collect_fields[let spec_required = if referenced_read_only \\{]",
+      "documents": {
+        "first": "docs/openapi-surface/combination-interaction-controls/combo-property-ref-to-read-only-target/first/openapi.yml",
+        "second": "docs/openapi-surface/combination-interaction-controls/combo-property-ref-to-read-only-target/second/openapi.yml",
+        "both": "docs/openapi-surface/combination-interaction-controls/combo-property-ref-to-read-only-target/both/openapi.yml"
       }
     },
     {

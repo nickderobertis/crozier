@@ -45,3 +45,188 @@ condition = "schema.explicitly_nullable()"
 first = {document = "docs/fern-measurements/schema-independence/annotated-ref-nullable-target-first/openapi.yml", python_enums = "docs/fern-measurements/schema-independence/annotated-ref-nullable-target-first/fern-expected", literals = "docs/fern-measurements/schema-independence/annotated-ref-nullable-target-first/expected-literals/fern-expected"}
 second = {document = "docs/fern-measurements/schema-independence/annotated-ref-nullable-target-second/openapi.yml", python_enums = "docs/fern-measurements/schema-independence/annotated-ref-nullable-target-second/fern-expected", literals = "docs/fern-measurements/schema-independence/annotated-ref-nullable-target-second/expected-literals/fern-expected"}
 both = {document = "docs/fern-measurements/schema-independence/annotated-ref-nullable-target-both/openapi.yml", python_enums = "docs/fern-measurements/schema-independence/annotated-ref-nullable-target-both/fern-expected", literals = "docs/fern-measurements/schema-independence/annotated-ref-nullable-target-both/expected-literals/fern-expected"}
+
+# Annotated $ref (first) beside example (second).
+[[combinations]]
+key = "combo-annotated-ref-property-example"
+modes = ["python_enums", "literals"]
+
+[[combinations.conditions]]
+feature = "first"
+handler = "src/ir.rs::described_all_of_ref"
+condition = "if members.len() < 2 {"
+
+[[combinations.conditions]]
+feature = "first"
+handler = "src/ir.rs::described_all_of_ref"
+condition = "} else if is_unknown(member) {"
+
+[[combinations.conditions]]
+feature = "first"
+handler = "src/ir.rs::Builder::annotated_ref_type"
+condition = "described_all_of_ref(schema)?"
+
+[[combinations.conditions]]
+feature = "second"
+handler = "src/ir.rs::Builder::collect_fields"
+condition = ".or_else(|| resolved_schema_example_literal(prop_schema, Some(self.schemas)))"
+
+[[combinations.conditions]]
+feature = "second"
+handler = "src/ir.rs::resolved_schema_example_literal_at"
+condition = "typed_schema_example(schema)"
+
+[[combinations.conditions]]
+feature = "second"
+handler = "src/ir.rs::schema_example"
+condition = "schema.example.as_ref().or_else("
+
+[combinations.documents]
+first = {document = "docs/fern-measurements/schema-independence/annotated-ref-property-example-first/openapi.yml", python_enums = "docs/fern-measurements/schema-independence/annotated-ref-property-example-first/fern-expected", literals = "docs/fern-measurements/schema-independence/annotated-ref-property-example-first/expected-literals/fern-expected"}
+second = {document = "docs/fern-measurements/schema-independence/annotated-ref-property-example-second/openapi.yml", python_enums = "docs/fern-measurements/schema-independence/annotated-ref-property-example-second/fern-expected", literals = "docs/fern-measurements/schema-independence/annotated-ref-property-example-second/expected-literals/fern-expected"}
+both = {document = "docs/fern-measurements/schema-independence/annotated-ref-property-example-both/openapi.yml", python_enums = "docs/fern-measurements/schema-independence/annotated-ref-property-example-both/fern-expected", literals = "docs/fern-measurements/schema-independence/annotated-ref-property-example-both/expected-literals/fern-expected"}
+
+# Pagination (first) beside group (second).
+[[combinations]]
+key = "combo-paginated-grouped-operation"
+modes = ["python_enums", "literals"]
+
+[[combinations.conditions]]
+feature = "first"
+handler = "src/ir.rs::endpoint_pagination"
+condition = "let declared = op.pagination()?;"
+
+[[combinations.conditions]]
+feature = "first"
+handler = "src/emit.rs::raw_body"
+condition = "} else if let Some(pagination) = ep.pagination.as_ref() {"
+
+[[combinations.conditions]]
+feature = "first"
+handler = "src/emit.rs::pager_return_type"
+condition = "let pagination = ep.pagination.as_ref()?;"
+
+[[combinations.conditions]]
+feature = "first"
+handler = "src/emit.rs::raw_client_file"
+condition = "if endpoints.iter().any(|ep| ep.pagination.is_none()) {"
+
+[[combinations.conditions]]
+feature = "second"
+handler = "src/ir.rs::declared_group"
+condition = "Some(op.sdk_group_name().unwrap_or_default())"
+
+[[combinations.conditions]]
+feature = "second"
+handler = "src/ir.rs::endpoint_module"
+condition = "if let Some(segments) = declared_group(op) {"
+
+[combinations.documents]
+first = {document = "docs/fern-measurements/operation-independence/paginated-grouped-operation-first/openapi.yml", python_enums = "docs/fern-measurements/operation-independence/paginated-grouped-operation-first/fern-expected", literals = "docs/fern-measurements/operation-independence/paginated-grouped-operation-first/expected-literals/fern-expected"}
+second = {document = "docs/fern-measurements/operation-independence/paginated-grouped-operation-second/openapi.yml", python_enums = "docs/fern-measurements/operation-independence/paginated-grouped-operation-second/fern-expected", literals = "docs/fern-measurements/operation-independence/paginated-grouped-operation-second/expected-literals/fern-expected"}
+both = {document = "docs/fern-measurements/operation-independence/paginated-grouped-operation-both/openapi.yml", python_enums = "docs/fern-measurements/operation-independence/paginated-grouped-operation-both/fern-expected", literals = "docs/fern-measurements/operation-independence/paginated-grouped-operation-both/expected-literals/fern-expected"}
+
+# AllOf (first) beside media example (second).
+[[combinations]]
+key = "combo-media-example-on-inline-allof-body"
+modes = ["python_enums", "literals"]
+
+[[combinations.conditions]]
+feature = "first"
+handler = "src/ir.rs::resolve_request_body"
+condition = ".filter_map(|member| member.reference.as_deref())"
+
+[[combinations.conditions]]
+feature = "first"
+handler = "src/ir.rs::hoist_inline_object"
+condition = "let optional = is_optional(prop_schema) || !spec_required;"
+
+[[combinations.conditions]]
+feature = "second"
+handler = "src/ir.rs::resolve_request_body"
+condition = "apply_body_example(&mut fields, media_example(doc, media), true);"
+
+[[combinations.conditions]]
+feature = "second"
+handler = "src/ir.rs::media_example"
+condition = "media.example.as_ref().or_else(|| {"
+
+[combinations.documents]
+first = {document = "docs/fern-measurements/schema-independence/media-example-on-inline-allof-body-first/openapi.yml", python_enums = "docs/fern-measurements/schema-independence/media-example-on-inline-allof-body-first/fern-expected", literals = "docs/fern-measurements/schema-independence/media-example-on-inline-allof-body-first/expected-literals/fern-expected"}
+second = {document = "docs/fern-measurements/schema-independence/media-example-on-inline-allof-body-second/openapi.yml", python_enums = "docs/fern-measurements/schema-independence/media-example-on-inline-allof-body-second/fern-expected", literals = "docs/fern-measurements/schema-independence/media-example-on-inline-allof-body-second/expected-literals/fern-expected"}
+both = {document = "docs/fern-measurements/schema-independence/media-example-on-inline-allof-body-both/openapi.yml", python_enums = "docs/fern-measurements/schema-independence/media-example-on-inline-allof-body-both/fern-expected", literals = "docs/fern-measurements/schema-independence/media-example-on-inline-allof-body-both/expected-literals/fern-expected"}
+
+# Referenced allOf (first) beside media example (second).
+[[combinations]]
+key = "combo-media-example-on-ref-allof-body"
+modes = ["python_enums", "literals"]
+
+[[combinations.conditions]]
+feature = "first"
+handler = "src/ir.rs::resolve_request_body"
+condition = "if target.properties.declared() || target.all_of.is_some() {"
+
+[[combinations.conditions]]
+feature = "second"
+handler = "src/ir.rs::resolve_request_body"
+condition = "Some(_) => ComponentExamplePolicy::PropertyFallbacksOnly,"
+
+[[combinations.conditions]]
+feature = "second"
+handler = "src/ir.rs::media_example"
+condition = "media.example.as_ref().or_else(|| {"
+
+[combinations.documents]
+first = {document = "docs/fern-measurements/schema-independence/media-example-on-ref-allof-body-first/openapi.yml", python_enums = "docs/fern-measurements/schema-independence/media-example-on-ref-allof-body-first/fern-expected", literals = "docs/fern-measurements/schema-independence/media-example-on-ref-allof-body-first/expected-literals/fern-expected"}
+second = {document = "docs/fern-measurements/schema-independence/media-example-on-ref-allof-body-second/openapi.yml", python_enums = "docs/fern-measurements/schema-independence/media-example-on-ref-allof-body-second/fern-expected", literals = "docs/fern-measurements/schema-independence/media-example-on-ref-allof-body-second/expected-literals/fern-expected"}
+both = {document = "docs/fern-measurements/schema-independence/media-example-on-ref-allof-body-both/openapi.yml", python_enums = "docs/fern-measurements/schema-independence/media-example-on-ref-allof-body-both/fern-expected", literals = "docs/fern-measurements/schema-independence/media-example-on-ref-allof-body-both/expected-literals/fern-expected"}
+
+# Referenced oneOf (first) beside media example (second).
+[[combinations]]
+key = "combo-media-example-on-ref-union-body"
+modes = ["python_enums", "literals"]
+
+[[combinations.conditions]]
+feature = "first"
+handler = "src/ir.rs::resolve_request_body"
+condition = "if target.one_of.is_some()"
+
+[[combinations.conditions]]
+feature = "second"
+handler = "src/ir.rs::resolve_request_body"
+condition = "single.example = (media_example(doc, media).map(serde_json::Value::to_string))"
+
+[[combinations.conditions]]
+feature = "second"
+handler = "src/ir.rs::media_example"
+condition = "media.example.as_ref().or_else(|| {"
+
+[combinations.documents]
+first = {document = "docs/fern-measurements/schema-independence/media-example-on-ref-union-body-first/openapi.yml", python_enums = "docs/fern-measurements/schema-independence/media-example-on-ref-union-body-first/fern-expected", literals = "docs/fern-measurements/schema-independence/media-example-on-ref-union-body-first/expected-literals/fern-expected"}
+second = {document = "docs/fern-measurements/schema-independence/media-example-on-ref-union-body-second/openapi.yml", python_enums = "docs/fern-measurements/schema-independence/media-example-on-ref-union-body-second/fern-expected", literals = "docs/fern-measurements/schema-independence/media-example-on-ref-union-body-second/expected-literals/fern-expected"}
+both = {document = "docs/fern-measurements/schema-independence/media-example-on-ref-union-body-both/openapi.yml", python_enums = "docs/fern-measurements/schema-independence/media-example-on-ref-union-body-both/fern-expected", literals = "docs/fern-measurements/schema-independence/media-example-on-ref-union-body-both/expected-literals/fern-expected"}
+
+# Example (first) beside schema $ref (second).
+[[combinations]]
+key = "combo-param-example-beside-ref-schema"
+modes = ["python_enums", "literals"]
+
+[[combinations.conditions]]
+feature = "first"
+handler = "src/ir.rs::parameter_example_value"
+condition = 'declared == Some("string") || declared == Some("array") && example.is_array()'
+
+[[combinations.conditions]]
+feature = "second"
+handler = "src/ir.rs::parameter_example_value"
+condition = ".and_then(|schema| schema.reference.as_deref())"
+
+[[combinations.conditions]]
+feature = "second"
+handler = "src/ir.rs::resolve_ref"
+condition = "doc.components.schemas.get(key)"
+
+[combinations.documents]
+first = {document = "docs/fern-measurements/schema-independence/param-example-beside-ref-schema-first/openapi.yml", python_enums = "docs/fern-measurements/schema-independence/param-example-beside-ref-schema-first/fern-expected", literals = "docs/fern-measurements/schema-independence/param-example-beside-ref-schema-first/expected-literals/fern-expected"}
+second = {document = "docs/fern-measurements/schema-independence/param-example-beside-ref-schema-second/openapi.yml", python_enums = "docs/fern-measurements/schema-independence/param-example-beside-ref-schema-second/fern-expected", literals = "docs/fern-measurements/schema-independence/param-example-beside-ref-schema-second/expected-literals/fern-expected"}
+both = {document = "docs/fern-measurements/schema-independence/param-example-beside-ref-schema-both/openapi.yml", python_enums = "docs/fern-measurements/schema-independence/param-example-beside-ref-schema-both/fern-expected", literals = "docs/fern-measurements/schema-independence/param-example-beside-ref-schema-both/expected-literals/fern-expected"}

@@ -2803,7 +2803,7 @@ const CLIENTS_EXTENSIONS_CASES: &[(&str, &str, &[&str])] = &[
     ),
     (
         "vineyard-cellar-glossary-literals",
-        "docs/openapi-surface/handwritten/vineyard-cellar-glossary/openapi.yml",
+        "docs/fern-measurements/superseded-fixtures/vineyard-cellar-glossary/openapi.yml",
         &["--enum-type", "literals"],
     ),
     (

@@ -19027,14 +19027,26 @@ impl Builder<'_> {
                 .and_then(|reference| reference.rsplit('/').next())
                 .and_then(|key| self.schemas.get(key))
                 .is_some_and(|schema| schema.read_only == Some(true));
-            let spec_required = required.contains(&prop.as_str())
-                && prop_schema.read_only != Some(true)
-                && !referenced_read_only;
-            let referenced_nullable = prop_schema.reference.is_some()
+            // A `$ref` to a `readOnly` target reads apart from the property's own
+            // `readOnly`, so the reach ledger measures it on its own; neither is
+            // a required input.
+            let spec_required = if referenced_read_only {
+                false
+            } else {
+                required.contains(&prop.as_str()) && prop_schema.read_only != Some(true)
+            };
+            // A plain `$ref` to a nullable target reads apart from an annotated
+            // one, so the reach ledger measures it on its own; both make the
+            // field nullable.
+            let referenced_nullable = if prop_schema.reference.is_some()
                 && referenced_schema_accepts_none(prop_schema, self.schemas)
-                || described_all_of_ref(prop_schema)
+            {
+                true
+            } else {
+                described_all_of_ref(prop_schema)
                     .and_then(|(reference, _)| resolve_ref_from_schemas(self.schemas, reference))
-                    .is_some_and(|target| schema_accepts_none(target, self.schemas));
+                    .is_some_and(|target| schema_accepts_none(target, self.schemas))
+            };
             // Fern's unknown type for a union mapping into another document is
             // written bare, `holder: typing.Any`, required or not (the
             // `discriminator-tag-reach` measurement's `Share.holder`).
@@ -24359,7 +24371,14 @@ fn base_type_ref(schema: &Schema) -> TypeRef {
                 // svix's `EndpointHeadersPatchIn.headers` declares
                 // `additionalProperties: {type: string, nullable: true}` and its
                 // golden types it `typing.Dict[str, typing.Optional[str]]`.
-                if is_optional(schema) || is_optional(value) {
+                // The value's own nullability reads apart from the map's, so the
+                // reach ledger measures a map of nullable values on its own;
+                // either makes the value optional.
+                let nullable_value = is_optional(value);
+                if nullable_value {
+                    val = optional_type_ref(val);
+                }
+                if !nullable_value && is_optional(schema) {
                     val = optional_type_ref(val);
                 }
                 TypeRef::Dict(Box::new(TypeRef::Primitive(Prim::Str)), Box::new(val))
@@ -25812,9 +25831,17 @@ fn own_deprecated(schema: &Schema) -> bool {
 /// an unknown (untyped) schema is bare `Any` and a containing field separately
 /// models whether the property may be absent.
 fn is_optional(schema: &Schema) -> bool {
-    (schema.reference.is_none() || schema.reference_nullable) && is_explicitly_nullable(schema)
+    if (schema.reference.is_none() || schema.reference_nullable) && is_explicitly_nullable(schema)
         || is_null_variant(schema)
-        || schema.all_of.iter().flatten().any(is_nullable_annotation)
+    {
+        return true;
+    }
+    // An `allOf` holding a nullability-only member reads apart from the
+    // schema's own nullability, so the reach ledger measures it on its own.
+    if schema.all_of.iter().flatten().any(is_nullable_annotation) {
+        return true;
+    }
+    false
 }
 
 /// An `allOf` element that adds nothing but nullability — `{type: [object,

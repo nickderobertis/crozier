@@ -3,12 +3,6 @@ fern_python_sdk_version = "5.42.0"
 digest = "2091f0fa793195ae878f9ea5e1f6285483f6292d18a4f41f2757d7e08665d5c7"
 
 [[covers]]
-key = "property-oneof-sole-string-enum-member"
-search = "docs/openapi-surface/witness-search-fixture-only-schemas-continuation/README.md#target-90-property-oneof-sole-string-enum-member"
-verdict = "search-incomplete"
-renewed = "docs/openapi-surface/witness-search-fixture-only-schemas-continuation/README.md"
-
-[[covers]]
 key = "property-anyof-sole-string-enum-member"
 search = "docs/openapi-surface/witness-search-fixture-only-schemas-continuation/README.md#target-87-property-anyof-sole-string-enum-member"
 verdict = "exhausted"
