@@ -1115,6 +1115,11 @@
       ]
     },
     "docs/fern-measurements/worked-examples/contradicted-union-variant/fern-expected": {},
+    "docs/fern-measurements/worked-examples/datetime-const-union/expected-literals/fern-expected": {
+      "excluded": [
+        ".crozier-overlay.json"
+      ]
+    },
     "docs/fern-measurements/worked-examples/datetime-const-union/fern-expected": {},
     "docs/fern-measurements/worked-examples/declared-date-examples/expected-literals/fern-expected": {
       "excluded": [

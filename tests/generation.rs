@@ -4950,7 +4950,7 @@ fn wrapper_rows() -> String {
         .filter(|(_, line)| line.trim_start().starts_with("\"X-Crozier-"))
         .map(|(index, _)| {
             format!(
-                "{LEDGER_GOLDEN}\t{WRAPPER}\t{}\tsdk-identity-header-prefix\n",
+                "{LEDGER_GOLDEN}\t{LEDGER_GOLDEN}\t{WRAPPER}\t{}\tsdk-identity-header-prefix\n",
                 index + 1
             )
         })
@@ -5062,7 +5062,7 @@ fn every_ledger_failure_is_fatal_in_process() {
     std::fs::write(
         root.path().join(departures_ledger::LEDGER),
         format!(
-            "{}\n{rows}{LEDGER_GOLDEN}\t{extra}\t1\tsdk-identity-header-prefix\n",
+            "{}\n{rows}{LEDGER_GOLDEN}\t{LEDGER_GOLDEN}\t{extra}\t1\tsdk-identity-header-prefix\n",
             departures_ledger::HEADER
         ),
     )

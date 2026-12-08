@@ -349,7 +349,10 @@ pub fn rename_goldens(root: &Path, renames: &[(String, String)]) -> Result<(), S
                 golden.clone_from(new);
             }
         };
-        ledger.iter_mut().for_each(|row| renamed(&mut row.golden));
+        ledger.iter_mut().for_each(|row| {
+            renamed(&mut row.comparison);
+            renamed(&mut row.golden);
+        });
         examples.iter_mut().for_each(|row| renamed(&mut row.golden));
         contributors = contributors
             .into_iter()
@@ -427,8 +430,9 @@ fn moved() -> tempfile::TempDir {
             "headers = {}\n",
         );
     }
-    let row =
-        |golden: &str| format!("{golden}\tcore/client_wrapper.py\t1\tsdk-identity-header-prefix\n");
+    let row = |golden: &str| {
+        format!("{golden}\t{golden}\tcore/client_wrapper.py\t1\tsdk-identity-header-prefix\n")
+    };
     write(
         departures_ledger::LEDGER,
         &format!("{}\n{}{}", departures_ledger::HEADER, row(KEPT), row(OLD)),
@@ -491,8 +495,8 @@ fn a_moved_golden_breaks_the_ledger_until_it_is_renamed() {
     assert_eq!(
         ledger,
         format!(
-            "{}\n{NEW}\tcore/client_wrapper.py\t1\tsdk-identity-header-prefix\n\
-             {KEPT}\tcore/client_wrapper.py\t1\tsdk-identity-header-prefix\n",
+            "{}\n{NEW}\t{NEW}\tcore/client_wrapper.py\t1\tsdk-identity-header-prefix\n\
+             {KEPT}\t{KEPT}\tcore/client_wrapper.py\t1\tsdk-identity-header-prefix\n",
             departures_ledger::HEADER
         )
     );

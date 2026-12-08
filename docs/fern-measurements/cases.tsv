@@ -587,6 +587,7 @@ worked-examples/nested-argument-widths/expected-literals	docs/fern-measurements/
 worked-examples/contradicted-union-variant	docs/fern-measurements/worked-examples/contradicted-union-variant/openapi.yml	python-enums	packaged	-
 worked-examples/contradicted-union-variant/expected-literals	docs/fern-measurements/worked-examples/contradicted-union-variant/openapi.yml	literals	packaged	fern-expected:docs/fern-measurements/worked-examples/contradicted-union-variant/fern-expected
 worked-examples/datetime-const-union	docs/fern-measurements/worked-examples/datetime-const-union/openapi.yml	python-enums	packaged	-
+worked-examples/datetime-const-union/expected-literals	docs/fern-measurements/worked-examples/datetime-const-union/openapi.yml	literals	packaged	fern-expected:docs/fern-measurements/worked-examples/datetime-const-union/fern-expected
 worked-examples/required-selector-arguments	docs/fern-measurements/worked-examples/required-selector-arguments/openapi.yml	python-enums	packaged	-
 worked-examples/required-selector-arguments/expected-literals	docs/fern-measurements/worked-examples/required-selector-arguments/openapi.yml	literals	packaged	fern-expected:docs/fern-measurements/worked-examples/required-selector-arguments/fern-expected
 naming-acceptance/required-only-members	docs/fern-measurements/naming-acceptance/required-only-members/openapi.yml	python-enums	packaged	-

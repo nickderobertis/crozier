@@ -1,10 +1,10 @@
-//! The per-golden ledger of intended departures,
-//! `tests/fixtures/departures-ledger.tsv`: for each committed Fern golden, every
-//! `(file, line, catalog id)` the comparison engine reports applying when it
-//! compares crozier's output with that golden. Every golden comparison in both
-//! test binaries holds the departures it observes to the golden's rows, so a
-//! departure that stops applying fails as stale and one that newly applies
-//! fails as unrecorded. The catalog itself is `assets/departures.yml`; the
+//! The per-comparison ledger of intended departures,
+//! `tests/fixtures/departures-ledger.tsv`: for each comparison of crozier's
+//! output with a committed Fern golden, every `(file, line, catalog id)` the
+//! comparison engine reports applying, with the golden that owns the file. Every
+//! golden comparison in both test binaries holds the departures it observes to
+//! its own rows, so a departure that stops applying fails as stale and one that
+//! newly applies fails as unrecorded. The catalog itself is `assets/departures.yml`; the
 //! contract and the regeneration command are in `docs/departures/README.md`.
 
 use std::cell::Cell;
@@ -16,8 +16,9 @@ use serde::{Deserialize, Serialize};
 /// The ledger, relative to the repository root.
 pub const LEDGER: &str = "tests/fixtures/departures-ledger.tsv";
 
-/// The ledger's first line.
-pub const HEADER: &str = "golden\tfile\tline\tdeparture";
+/// The ledger's first line, and the one place its columns are named: every
+/// other reader takes them from here or from the file's own first line.
+pub const HEADER: &str = "comparison\tgolden\tfile\tline\tdeparture";
 
 /// The inventory of compared goldens, relative to the repository root.
 pub const INVENTORY: &str = "tests/fixtures/compared-goldens.json";
@@ -253,9 +254,13 @@ fn carve_out_kind(slug: &str) -> Option<&'static str> {
         .map(|(_, kind)| *kind)
 }
 
-/// One ledger row.
+/// One ledger row. `comparison` is the reference tree of the comparison that
+/// observed the departure, a base golden or an overlay; `golden` is the
+/// reference tree that owns `file`, which for a file an overlay inherits is its
+/// base.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Row {
+    pub comparison: String,
     pub golden: String,
     pub file: String,
     pub line: usize,
@@ -266,8 +271,8 @@ impl Row {
     /// The row as the ledger spells it.
     pub fn render(&self) -> String {
         format!(
-            "{}\t{}\t{}\t{}",
-            self.golden, self.file, self.line, self.departure
+            "{}\t{}\t{}\t{}\t{}",
+            self.comparison, self.golden, self.file, self.line, self.departure
         )
     }
 }
@@ -291,8 +296,9 @@ impl Ledger {
         Self::load_filtered(root, None)
     }
 
-    /// Read one golden's ledger without walking any other golden's tree.
-    /// `None` retains the whole-inventory validation used by aggregate gates.
+    /// Read one comparison's ledger, walking only its golden's tree and the
+    /// trees its rows' files belong to. `None` retains the whole-inventory
+    /// validation used by aggregate gates.
     pub fn load_filtered(root: &Path, golden: Option<&str>) -> Result<Self, Vec<String>> {
         let mut inventory = Inventory::read(root).map_err(|error| vec![error])?;
         let text = std::fs::read_to_string(root.join(LEDGER))
@@ -304,8 +310,10 @@ impl Ledger {
                     "{INVENTORY}: {golden} is not a registered golden"
                 )]);
             }
-            inventory.goldens.retain(|name, _| name == golden);
-            rows.retain(|row| row.golden == golden);
+            rows.retain(|row| row.comparison == golden);
+            inventory
+                .goldens
+                .retain(|name, _| name == golden || rows.iter().any(|row| &row.golden == name));
         }
         let failures = validation_failures(root, &inventory, &rows);
         if failures.is_empty() {
@@ -337,8 +345,8 @@ impl Ledger {
             .unwrap_or_default()
     }
 
-    /// The rows for `golden`, refused when one names a file the comparison
-    /// carves out at file level: each `(slug, files)` pair is one such
+    /// The rows the comparison against `golden` observed, refused when one
+    /// names a file the comparison carves out at file level: each `(slug, files)` pair is one such
     /// carve-out, of a kind in [`CARVE_OUT_KINDS`].
     pub fn golden(
         &self,
@@ -348,7 +356,7 @@ impl Ledger {
         let rows: Vec<Row> = self
             .rows
             .iter()
-            .filter(|row| row.golden == golden)
+            .filter(|row| row.comparison == golden)
             .cloned()
             .collect();
         let failures: Vec<String> = rows
@@ -392,17 +400,18 @@ pub struct GoldenLedger {
     /// departures are recorded, never a scratch tree's.
     known: bool,
     rows: Vec<Row>,
-    /// For an overlay golden: its base golden's rows, and the files the
-    /// overlay carries itself (every other file is the base's).
+    /// For an overlay golden: its base golden, and the files the overlay
+    /// carries itself (every other file is the base's).
     base: Option<(Box<GoldenLedger>, BTreeSet<String>)>,
     /// For an overlay golden: the base files it leaves out.
     removed: BTreeSet<String>,
 }
 
 impl GoldenLedger {
-    /// Take `base`'s rows for every file this tree takes from its base golden
-    /// unchanged: every file neither in `own`, the files the tree carries
-    /// itself, nor in `removed`, the base files the tree leaves out.
+    /// Name `base` as the owner of every file this tree takes from its base
+    /// golden unchanged: every file neither in `own`, the files the tree
+    /// carries itself, nor in `removed`, the base files the tree leaves out.
+    /// The rows stay this comparison's own; `base`'s rows are its comparison's.
     pub fn inherit(
         mut self,
         base: GoldenLedger,
@@ -414,7 +423,7 @@ impl GoldenLedger {
         self
     }
 
-    /// The golden whose rows account for `file`.
+    /// The golden that owns `file`.
     fn owner(&self, file: &str) -> &GoldenLedger {
         match &self.base {
             Some((base, own)) if !own.contains(file) => base,
@@ -422,25 +431,27 @@ impl GoldenLedger {
         }
     }
 
-    /// The `(file, line, departure)` rows that account for the files `scope`
-    /// admits.
-    fn expected(&self, scope: &dyn Fn(&str) -> bool) -> BTreeSet<Observed> {
-        let own = self
-            .rows
+    /// This comparison's rows in the files `scope` admits.
+    fn expected(&self, scope: &dyn Fn(&str) -> bool) -> BTreeSet<Row> {
+        self.rows
             .iter()
-            .filter(|row| self.owner(&row.file).golden == self.golden);
-        let inherited = self.base.iter().flat_map(|(base, own)| {
-            base.rows
-                .iter()
-                .filter(move |row| !own.contains(&row.file) && !self.removed.contains(&row.file))
-        });
-        own.chain(inherited)
             .filter(|row| scope(&row.file))
-            .map(|row| (row.file.clone(), row.line, row.departure.clone()))
+            .cloned()
             .collect()
     }
 
-    /// The golden whose rows account for `file`, as the ledger spells it, and
+    /// The row that records this comparison observing `found`.
+    fn row(&self, (file, line, departure): &Observed) -> Row {
+        Row {
+            comparison: self.golden.clone(),
+            golden: self.owner(file).golden.clone(),
+            file: file.clone(),
+            line: *line,
+            departure: departure.clone(),
+        }
+    }
+
+    /// The golden that owns `file`, as the ledger spells it, and
     /// whether the inventory of compared goldens records it.
     #[allow(
         dead_code,
@@ -451,8 +462,8 @@ impl GoldenLedger {
         (&owner.golden, owner.known)
     }
 
-    /// Every golden this comparison's rows can belong to — its own, then its
-    /// base's — with whether the inventory of compared goldens records it.
+    /// Every golden this comparison's files can belong to — its own, then its
+    /// base — with whether the inventory of compared goldens records it.
     #[allow(
         dead_code,
         reason = "only crozier-e2e's inventory of example values asks; the module is shared"
@@ -473,18 +484,18 @@ impl GoldenLedger {
         reason = "only tests/generation.rs's in-process comparison asks; the module is shared"
     )]
     pub fn names(&self, file: &str) -> bool {
-        !self.expected(&|rel| rel == file).is_empty()
+        self.rows.iter().any(|row| row.file == file)
     }
 
     /// Hold `observed`, every departure a comparison applied in the files
-    /// `scope` admits, to the rows: one failure per stale row (the engine no
-    /// longer applies it) and per unrecorded departure (no row records it).
-    /// A row on a file an overlay inherits is stale only by its base golden's
-    /// own comparison: crozier may depart there in the base's enum mode alone
+    /// `scope` admits, to this comparison's own rows: one failure per stale row
+    /// (the engine no longer applies it) and per unrecorded departure (no row
+    /// records it); a row naming another golden as its file's owner than this
+    /// comparison finds is both. An overlay's rows on the files it inherits are its own
+    /// observations, so crozier departing there in the base's enum mode alone
     /// (transcript-format-part's `from fern import CaptionFormat, FernApi`,
-    /// where the literals call passes `format="txt"` beside Fern's import), and
-    /// the base comparison, which always runs, still fails a row nothing
-    /// applies. Every comparison still fails an unrecorded departure.
+    /// where the literals call passes `format="txt"` beside Fern's import) is a
+    /// row of the base comparison and none of the overlay's.
     /// Under [`RECORD_ENV`], record `observed` there instead and pass; a
     /// [`perturbed`] comparison records nothing and passes.
     pub fn check(&self, observed: &[Observed], scope: &dyn Fn(&str) -> bool) -> Vec<String> {
@@ -500,41 +511,37 @@ impl GoldenLedger {
                 Err(error) => vec![error],
             };
         }
-        let observed: BTreeSet<Observed> = observed.iter().cloned().collect();
+        let observed: BTreeSet<Row> = observed.iter().map(|found| self.row(found)).collect();
         let expected = self.expected(scope);
-        let row = |(file, line, departure): &Observed| Row {
-            golden: self.owner(file).golden.clone(),
-            file: file.clone(),
-            line: *line,
-            departure: departure.clone(),
-        };
-        let stale = expected
-            .difference(&observed)
-            .filter(|(file, _, _)| self.owner(file).golden == self.golden)
-            .map(|found| {
-                format!(
-                    "{LEDGER}: `{}` is stale: the comparison no longer applies that departure \
-                     there — if that is intended, regenerate the ledger with `{REGENERATE}`; \
-                     otherwise fix the generator",
-                    row(found).render()
-                )
-            });
-        let unrecorded = observed.difference(&expected).map(|found| {
+        let stale = expected.difference(&observed).map(|row| {
+            format!(
+                "{LEDGER}: `{}` is stale: the comparison no longer applies that departure \
+                 there — if that is intended, regenerate the ledger with `{REGENERATE}`; \
+                 otherwise fix the generator",
+                row.render()
+            )
+        });
+        let unrecorded = observed.difference(&expected).map(|row| {
             format!(
                 "{LEDGER}: `{}` is unrecorded: the comparison applies that departure, but the \
                  ledger has no such row — if the departure is intended, regenerate the ledger \
                  with `{REGENERATE}`; otherwise fix the generator",
-                row(found).render()
+                row.render()
             )
         });
         stale.chain(unrecorded).collect()
     }
 
-    /// Write `observed` under `dir`, one file per golden it belongs to, beside
-    /// any other comparison's records of the same golden — this golden's and
-    /// its base's even when empty, so a golden whose departures all stopped
-    /// applying loses its rows at the merge. `dir` must be a
-    /// [`scratch_destination`]; a [`perturbed`] comparison writes nothing.
+    /// Write `observed` under `dir` as this comparison's record, beside any
+    /// other record of the same comparison — even when empty, so a comparison
+    /// whose departures all stopped applying loses its rows at the merge. An
+    /// overlay also leaves an empty record for its base comparison and is noted
+    /// as recording it: the example inventory keeps an overlay's values in
+    /// inherited files under the base golden, so a selected run must close
+    /// over the base's own comparisons, whose records hold the base's rows.
+    /// A comparison against a tree the inventory does not record writes
+    /// nothing of its own. `dir` must be a [`scratch_destination`]; a
+    /// [`perturbed`] comparison writes nothing.
     pub fn record_to(&self, dir: &Path, observed: &[Observed]) -> Result<(), String> {
         if !recording_eligible() {
             return Ok(());
@@ -545,29 +552,24 @@ impl GoldenLedger {
         if let Some(noted) = std::env::var_os(CONTRIBUTOR_ENV) {
             scratch_destination(CONTRIBUTOR_ENV, Path::new(&noted))?;
         }
-        let mut by_golden: BTreeMap<&str, Vec<&Observed>> = BTreeMap::new();
-        by_golden.entry(&self.golden).or_default();
-        if let Some((base, _)) = &self.base {
-            by_golden.entry(&base.golden).or_default();
-        }
-        for found in observed {
-            by_golden
-                .entry(&self.owner(&found.0).golden)
-                .or_default()
-                .push(found);
-        }
-        let known = |golden: &str| match &self.base {
-            Some((base, _)) if base.golden == golden => base.known,
-            _ => self.known,
-        };
-        for (golden, found) in by_golden.into_iter().filter(|(golden, _)| known(golden)) {
-            let target = dir.join(golden.replace('/', "%"));
+        let own: String = observed
+            .iter()
+            .map(|found| {
+                let row = self.row(found);
+                format!(
+                    "{}\t{}\t{}\t{}\n",
+                    row.golden, row.file, row.line, row.departure
+                )
+            })
+            .collect();
+        let base = self.base.iter().map(|(base, _)| (&**base, String::new()));
+        for (comparison, text) in std::iter::once((self, own))
+            .chain(base)
+            .filter(|(comparison, _)| comparison.known)
+        {
+            let target = dir.join(comparison.golden.replace('/', "%"));
             std::fs::create_dir_all(&target)
                 .map_err(|error| format!("{RECORD_ENV}: {}: {error}", target.display()))?;
-            let text: String = found
-                .iter()
-                .map(|(file, line, departure)| format!("{file}\t{line}\t{departure}\n"))
-                .collect();
             let mut file = tempfile::Builder::new()
                 .suffix(".tsv")
                 .tempfile_in(&target)
@@ -576,13 +578,14 @@ impl GoldenLedger {
                 .map_err(|error| format!("{RECORD_ENV}: {error}"))?;
             file.keep()
                 .map_err(|error| format!("{RECORD_ENV}: {error}"))?;
-            note_contributor(golden, dir, RECORD_ENV)?;
+            note_contributor(&comparison.golden, dir, RECORD_ENV)?;
         }
         Ok(())
     }
 }
 
-/// Parse the ledger's text: the header, then four tab-separated fields per row.
+/// Parse the ledger's text: the header, then one tab-separated field per
+/// header column in each row.
 pub fn parse(text: &str) -> Result<Vec<Row>, Vec<String>> {
     let mut lines = text.lines();
     if lines.next() != Some(HEADER) {
@@ -596,7 +599,7 @@ pub fn parse(text: &str) -> Result<Vec<Row>, Vec<String>> {
     for (index, line) in lines.enumerate() {
         let fields: Vec<&str> = line.split('\t').collect();
         match fields[..] {
-            [golden, file, number, departure] => match number.parse::<usize>() {
+            [comparison, golden, file, number, departure] => match number.parse::<usize>() {
                 // Line 0 is a whole file only one side has, which only a file
                 // rule accounts for.
                 Ok(number)
@@ -605,6 +608,7 @@ pub fn parse(text: &str) -> Result<Vec<Row>, Vec<String>> {
                             .is_some_and(|rule| rule.file.is_some()) =>
                 {
                     rows.push(Row {
+                        comparison: comparison.to_string(),
                         golden: golden.to_string(),
                         file: file.to_string(),
                         line: number,
@@ -618,9 +622,9 @@ pub fn parse(text: &str) -> Result<Vec<Row>, Vec<String>> {
                 )),
             },
             _ => failures.push(format!(
-                "{LEDGER}:{}: `{line}` is not four tab-separated fields: golden, file, line, \
-                 departure",
-                index + 2
+                "{LEDGER}:{}: `{line}` is not the tab-separated fields {}",
+                index + 2,
+                HEADER.replace('\t', ", ")
             )),
         }
     }
@@ -667,9 +671,10 @@ fn validation_failures(root: &Path, inventory: &Inventory, rows: &[Row]) -> Vec<
             ));
         } else if previous > row {
             failures.push(format!(
-                "{LEDGER}: `{}` follows `{}`; rows are sorted by golden, file, line and departure",
+                "{LEDGER}: `{}` follows `{}`; rows are sorted by {}",
                 row.render(),
-                previous.render()
+                previous.render(),
+                HEADER.replace('\t', ", ")
             ));
         }
     }
@@ -682,11 +687,17 @@ fn validation_failures(root: &Path, inventory: &Inventory, rows: &[Row]) -> Vec<
                 row.departure
             ));
         }
-        let Some(golden) = inventory.goldens.get(&row.golden) else {
-            failures.push(format!(
-                "{LEDGER}: `{shown}` names golden `{}`, which no comparison reads",
-                row.golden
-            ));
+        let (Some(comparison), Some(golden)) = (
+            inventory.goldens.get(&row.comparison),
+            inventory.goldens.get(&row.golden),
+        ) else {
+            for named in BTreeSet::from([&row.comparison, &row.golden]) {
+                if !inventory.goldens.contains_key(named) {
+                    failures.push(format!(
+                        "{LEDGER}: `{shown}` names golden `{named}`, which no comparison reads"
+                    ));
+                }
+            }
             continue;
         };
         if !is_plain_relative(&row.file) {
@@ -697,7 +708,7 @@ fn validation_failures(root: &Path, inventory: &Inventory, rows: &[Row]) -> Vec<
             ));
             continue;
         }
-        let carved: Vec<String> = golden
+        let carved: Vec<String> = comparison
             .carve_outs
             .iter()
             .filter(|(_, files)| files.contains(&row.file))
@@ -733,9 +744,9 @@ fn validation_failures(root: &Path, inventory: &Inventory, rows: &[Row]) -> Vec<
     failures
 }
 
-/// Merge the records under `dir` into `root`'s ledger: each recorded golden's
-/// rows become exactly the union of what its comparisons recorded; every other
-/// golden keeps its rows. Returns the merged ledger's text.
+/// Merge the records under `dir` into `root`'s ledger: each recorded
+/// comparison's rows become exactly the union of what its runs recorded; every
+/// other comparison keeps its rows. Returns the merged ledger's text.
 pub fn merge_records(root: &Path, dir: &Path) -> Result<String, String> {
     let text = std::fs::read_to_string(root.join(LEDGER)).unwrap_or_else(|_| format!("{HEADER}\n"));
     let current = parse(&text).map_err(|failures| failures.join("\n"))?;
@@ -743,8 +754,8 @@ pub fn merge_records(root: &Path, dir: &Path) -> Result<String, String> {
     let entries = std::fs::read_dir(dir).map_err(|error| format!("{}: {error}", dir.display()))?;
     for entry in entries {
         let entry = entry.map_err(|error| format!("{}: {error}", dir.display()))?;
-        let golden = entry.file_name().to_string_lossy().replace('%', "/");
-        let rows = recorded.entry(golden.clone()).or_default();
+        let comparison = entry.file_name().to_string_lossy().replace('%', "/");
+        let rows = recorded.entry(comparison.clone()).or_default();
         let files = std::fs::read_dir(entry.path())
             .map_err(|error| format!("{}: {error}", entry.path().display()))?;
         for file in files {
@@ -754,11 +765,13 @@ pub fn merge_records(root: &Path, dir: &Path) -> Result<String, String> {
             let text = std::fs::read_to_string(&path)
                 .map_err(|error| format!("{}: {error}", path.display()))?;
             for line in text.lines() {
-                let [file, number, departure] = line.split('\t').collect::<Vec<_>>()[..] else {
+                let [golden, file, number, departure] = line.split('\t').collect::<Vec<_>>()[..]
+                else {
                     return Err(format!("{}: `{line}` is not a record", path.display()));
                 };
                 rows.insert(Row {
-                    golden: golden.clone(),
+                    comparison: comparison.clone(),
+                    golden: golden.to_string(),
                     file: file.to_string(),
                     line: number
                         .parse()
@@ -770,7 +783,7 @@ pub fn merge_records(root: &Path, dir: &Path) -> Result<String, String> {
     }
     let mut merged: BTreeSet<Row> = current
         .into_iter()
-        .filter(|row| !recorded.contains_key(&row.golden))
+        .filter(|row| !recorded.contains_key(&row.comparison))
         .collect();
     merged.extend(recorded.into_values().flatten());
     Ok(render(&merged))

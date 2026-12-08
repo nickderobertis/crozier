@@ -120,42 +120,59 @@ applied`, as `file:line id`, and in the JSON report's `comparison.departures` as
 departures is `matched`; any other difference makes it `mismatched`, naming the
 file.
 
-## The per-golden ledger
+## The per-comparison ledger
 
 [`tests/fixtures/departures-ledger.tsv`](../../tests/fixtures/departures-ledger.tsv)
-records, for each committed Fern golden, every departure the engine applies when
-it compares crozier's output with that golden. Its first line is the header, and
-each row is four tab-separated fields: `golden`, `file`, `line`, `departure` —
-the golden's repository-relative path, the file inside it, crozier's line and
-the catalog id. Rows are sorted and unique.
+records, for each comparison of crozier's output with a committed Fern golden,
+every departure the engine applies. Its first line is the header, and each row
+is five tab-separated fields,
+`comparison`, `golden`, `file`, `line`, `departure`:
+
+- `comparison`: the repository-relative path of the reference tree of the
+  comparison that observed the departure, a base golden or an overlay golden;
+- `golden`: the reference tree that owns the file. It is the comparison itself,
+  except for a file an overlay comparison inherits from its base golden, where
+  it is the base;
+- `file`, `line`, `departure`: the file inside that tree, crozier's line and the
+  catalog id.
+
+Rows are sorted and unique. The header is declared once, by the recorder
+(`HEADER` in [`tests/support/departures_ledger.rs`](../../tests/support/departures_ledger.rs));
+a reader takes its columns from there or from the file's own first line.
 
 Every golden comparison — the corpus byte-match with `fern-strict` off and on,
 the overlay and flat goldens, the hand-written fixtures, the probes and authored
 probes, the in-process generation comparison of `tests/generation.rs`, and the
 `crozier compare` journey over a departure's evidence tree — holds the
-departures it observes to its golden's rows, exactly. It fails, quoting the row,
-when:
+departures it observes to its own rows, those naming it as `comparison`,
+exactly. It fails, quoting the row, when:
 
-- a row is **stale**: the engine no longer applies that departure there;
-- a departure is **unrecorded**: the engine applies it and no row records it;
-- a row names a departure the catalog does not hold, a golden no comparison
-  reads, a file that is not a plain relative path inside its golden, or (at a
-  line other than 0) a file no comparison of that golden reads;
+- a row is **stale**: the comparison no longer applies that departure there;
+- a departure is **unrecorded**: the comparison applies it and none of its rows
+  records it — a row naming another `golden` as the file's owner than the
+  comparison finds is both;
+- a row names a departure the catalog does not hold, a `comparison` or `golden`
+  no comparison reads, a file that is not a plain relative path inside its
+  golden, or (at a line other than 0) a file no comparison of that golden reads;
 - a row names a file the comparison also carves out at file level (an
   `unmatched` entry, a crozier-only file, a file pinned to crozier's own bytes);
 - a row repeats the one before it, or is out of order;
-- the ledger is not the header and four-field rows with a positive line, or
+- the ledger is not the header and five-field rows with a positive line, or
   line 0 for a file rule's departure: a whole file only one side has, which may
   be one only crozier writes.
 
-An overlay golden takes its base golden's rows for every file it inherits
-unchanged. [`tests/fixtures/compared-goldens.json`](../../tests/fixtures/compared-goldens.json)
+An overlay comparison records its own rows for the files it inherits from its
+base golden, so the base's comparison and the overlay's are each held to what
+each observed there: crozier may depart in an inherited file in one enum mode
+alone, or at a different line in each. [`tests/fixtures/compared-goldens.json`](../../tests/fixtures/compared-goldens.json)
 is the inventory of compared goldens the rows are validated against.
 
 **Regenerate the ledger** with `just departures-ledger`. It runs every golden
 comparison with `CROZIER_RECORD_DEPARTURES` set, so each records the departures
 it applies instead of holding them to the ledger, then merges the records: each
-golden's rows become exactly what its comparisons recorded. Review the diff
+comparison's rows become exactly what its runs recorded. Run directly
+(`crates/crozier-e2e/departures-ledger.sh`), the script builds the generator
+before anything records. Review the diff
 before committing it — every new row is a line where crozier now writes
 something other than Fern.
 
@@ -170,8 +187,9 @@ lists as recording a golden, not the whole e2e suite, and refuses to merge a
 run that did not record exactly the `(golden, test)` pairs it lists, or that
 left a compared golden unrecorded. Its optional arguments:
 
-- `just departures-ledger GOLDEN...` records only those goldens — closed over
-  every other golden their tests record — and keeps every other golden's rows.
+- `just departures-ledger GOLDEN...` records only the comparisons against those
+  goldens — closed over every other golden their tests record — and keeps every
+  other comparison's rows.
 - `just departures-ledger --rename OLD=NEW` follows a golden tree moved without
   a byte changed: it checks the tree and its source document against `HEAD`,
   renames the golden in the ledger, both inventories and the contributor list,

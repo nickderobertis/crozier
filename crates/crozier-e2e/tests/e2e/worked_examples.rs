@@ -25,11 +25,6 @@ type Check = (&'static str, &'static str, &'static str);
 /// Generate `case` in both enum modes, hold each SDK whole to its certified
 /// tree, and assert every check's bytes in the python-enums SDK.
 fn holds(case: &str, checks: &[Check]) {
-    holds_in(case, checks, true);
-}
-
-/// [`holds`], comparing the literals SDK with its overlay only where `literals`.
-fn holds_in(case: &str, checks: &[Check], literals: bool) {
     let temp = tempfile::tempdir().expect("output tempdir");
     let out = temp.path().join("sdk");
     generate_in(DIR, case, "python-enums", &out);
@@ -43,11 +38,9 @@ fn holds_in(case: &str, checks: &[Check], literals: bool) {
             ));
         }
     }
-    if literals {
-        let overlay = temp.path().join("literals");
-        generate_in(DIR, case, "literals", &overlay);
-        failures.extend(literals_failures_in(DIR, case, &overlay));
-    }
+    let overlay = temp.path().join("literals");
+    generate_in(DIR, case, "literals", &overlay);
+    failures.extend(literals_failures_in(DIR, case, &overlay));
     assert!(failures.is_empty(), "{}", failures.join("\n\n"));
 }
 
@@ -411,11 +404,12 @@ fn typeless_body_values_keep_required_arguments() {
 /// a date-time string and the constant `now` is worked from the constant's
 /// member in every writer, where the pair's `reference.md` passes
 /// `datetime.datetime.fromisoformat("now")`, which raises before any request.
-/// Held in python-enums mode alone: the literals overlay inherits the base's
-/// README, whose literals alignment the ledger cannot hold to the base's rows.
+/// The literals overlay inherits the base's README, where crozier's literals
+/// output departs at other lines than its python-enums output does; the ledger
+/// holds each comparison to its own rows there (issue #1060).
 #[test]
 fn datetime_or_constant_unions_are_worked_from_the_constant() {
-    holds_in(
+    holds(
         "datetime-const-union",
         &[
             (
@@ -434,7 +428,6 @@ fn datetime_or_constant_unions_are_worked_from_the_constant() {
                 "            expire_after=ExpiryExpireAfterOne.NOW,\n",
             ),
         ],
-        false,
     );
 }
 

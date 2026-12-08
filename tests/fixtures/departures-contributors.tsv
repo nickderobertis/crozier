@@ -596,6 +596,7 @@ docs/fern-measurements/worked-examples/composite-path-parameters/expected-litera
 docs/fern-measurements/worked-examples/composite-path-parameters/fern-expected	crozier-e2e::e2e	worked_examples::composite_path_parameters_keep_valid_worked_values
 docs/fern-measurements/worked-examples/contradicted-union-variant/expected-literals/fern-expected	crozier-e2e::e2e	worked_examples::declared_examples_construct_the_alternative_they_satisfy
 docs/fern-measurements/worked-examples/contradicted-union-variant/fern-expected	crozier-e2e::e2e	worked_examples::declared_examples_construct_the_alternative_they_satisfy
+docs/fern-measurements/worked-examples/datetime-const-union/expected-literals/fern-expected	crozier-e2e::e2e	worked_examples::datetime_or_constant_unions_are_worked_from_the_constant
 docs/fern-measurements/worked-examples/datetime-const-union/fern-expected	crozier-e2e::e2e	worked_examples::datetime_or_constant_unions_are_worked_from_the_constant
 docs/fern-measurements/worked-examples/declared-date-examples/expected-literals/fern-expected	crozier-e2e::e2e	worked_examples::declared_dates_are_the_worked_values
 docs/fern-measurements/worked-examples/declared-date-examples/fern-expected	crozier-e2e::e2e	worked_examples::declared_dates_are_the_worked_values

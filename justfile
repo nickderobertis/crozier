@@ -343,7 +343,7 @@ fixtures-candidates corpus="":
 fixtures-diff corpus="" file="":
     @CROZIER_DIFF_CORPUS="{{corpus}}" CROZIER_DIFF_FILE="{{file}}" just nx run crozier-e2e:fixtures-diff
 
-# Regenerate the per-golden departure ledger, tests/fixtures/departures-ledger.tsv
+# Regenerate the per-comparison departure ledger, tests/fixtures/departures-ledger.tsv
 # (crates/crozier-e2e/departures-ledger.sh says how). Run it after a change that
 # adds, moves or removes a departure, and review the diff before committing; see
 # docs/departures/README.md. Optional args: GOLDEN... to record only those
