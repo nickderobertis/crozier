@@ -33,8 +33,7 @@ const GENERATE_PHASES: [&str; 7] = [
 /// `compare`'s own phases.
 const COMPARE_PHASES: [&str; 3] = ["reference", "generate", "parity"];
 
-/// What the wrapper adds to every `ruff` invocation in the delayed run: one
-/// `ruff format` per generation, so it alone must stand clear of a run's jitter.
+/// What the wrapper adds to every `ruff` invocation it stands in for.
 const DELAY: Duration = Duration::from_millis(400);
 
 fn fixture() -> PathBuf {
@@ -223,10 +222,20 @@ fn install_wrapper(dir: &Path) -> OsString {
         .unwrap()
 }
 
-/// One profiled generation through the wrapper at `delay`: its profile, how many
-/// `ruff` invocations the wrapper logged, and the wall time around the process.
-fn wrapped_generation(root: &Path, delay: Duration) -> (Profile, usize, f64) {
+/// What one profiled generation through the delaying wrapper was measured to do.
+struct WrappedGeneration {
+    profile: Profile,
+    /// How many `ruff` invocations the wrapper logged.
+    invocations: usize,
+    /// The seconds each invocation's sleep took, by the wrapper's own clock.
+    slept: Vec<f64>,
+    /// The wall time around the whole process.
+    wall: f64,
+}
+
+fn wrapped_generation(root: &Path) -> WrappedGeneration {
     let log = root.join("ruff.log");
+    let slept = root.join("ruff.slept");
     let profile_dir = root.join("profiles");
     let path = install_wrapper(&root.join("bin"));
     let (output, wall) = timed(
@@ -235,7 +244,8 @@ fn wrapped_generation(root: &Path, delay: Duration) -> (Profile, usize, f64) {
             .env("CROZIER_PROFILE", &profile_dir)
             .env("PATH", path)
             .env("WRAPPER_LOG", &log)
-            .env("WRAPPER_DELAY_MS", delay.as_millis().to_string())
+            .env("WRAPPER_SLEPT", &slept)
+            .env("WRAPPER_DELAY_MS", DELAY.as_millis().to_string())
             .env("WRAPPER_REAL", on_path("ruff")),
     );
     assert!(
@@ -248,62 +258,88 @@ fn wrapped_generation(root: &Path, delay: Duration) -> (Profile, usize, f64) {
         .lines()
         .filter(|line| line.starts_with("run "))
         .count();
-    (only_profile(&profile_dir), invocations, wall)
+    let slept = std::fs::read_to_string(&slept)
+        .unwrap()
+        .lines()
+        .map(|line| line.parse::<f64>().expect("whole milliseconds") / 1000.0)
+        .collect();
+    WrappedGeneration {
+        profile: only_profile(&profile_dir),
+        invocations,
+        slept,
+        wall,
+    }
 }
 
 #[test]
 fn a_generation_profile_times_every_phase_and_each_ruff_spawn() {
-    let plain = tempfile::tempdir().unwrap();
-    let delayed = tempfile::tempdir().unwrap();
-    let (fast, fast_spawns, _) = wrapped_generation(plain.path(), Duration::ZERO);
-    let (slow, spawned, wall) = wrapped_generation(delayed.path(), DELAY);
+    let root = tempfile::tempdir().unwrap();
+    let WrappedGeneration {
+        profile,
+        invocations,
+        slept,
+        wall,
+    } = wrapped_generation(root.path());
 
-    assert_eq!(slow.command, "generate");
+    assert_eq!(profile.command, "generate");
     assert_eq!(
-        slow.phases
+        profile
+            .phases
             .keys()
             .map(String::as_str)
             .collect::<BTreeSet<_>>(),
         BTreeSet::from(GENERATE_PHASES),
-        "{slow:?}"
+        "{profile:?}"
     );
     for name in GENERATE_PHASES {
-        let (seconds, count) = slow.phase(name);
-        assert!(seconds > 0.0 && count >= 1, "{name}: {slow:?}");
+        let (seconds, count) = profile.phase(name);
+        assert!(seconds > 0.0 && count >= 1, "{name}: {profile:?}");
     }
-    let (emit, format) = (slow.seconds("emit"), slow.seconds("format"));
-    assert!(format <= emit, "format is inside emit: {slow:?}");
+    let (emit, format) = (profile.seconds("emit"), profile.seconds("format"));
+    assert!(format <= emit, "format is inside emit: {profile:?}");
     let top_level: f64 = GENERATE_PHASES
         .iter()
         .filter(|name| **name != "format")
-        .map(|name| slow.seconds(name))
+        .map(|name| profile.seconds(name))
         .sum();
-    assert!(top_level <= slow.total, "{top_level} > total: {slow:?}");
-    assert!(slow.total <= wall, "total {} > wall {wall}", slow.total);
-
-    // The wrapper's own log is the count; its sleeps are the floor on every timer
-    // that contains them.
-    // One `ruff format` formats the whole generation, on every platform.
-    assert_eq!(spawned, 1, "one ruff process per generation");
-    assert_eq!(slow.phase("format").1, 1, "{slow:?}");
-    assert_eq!(
-        fast_spawns, spawned,
-        "the same document, the same ruff runs"
+    assert!(
+        top_level <= profile.total,
+        "{top_level} > total: {profile:?}"
     );
-    let (ruff_spawns, ruff_seconds) = slow.spawns["ruff"];
-    assert_eq!(ruff_spawns, spawned as u64, "{slow:?}");
-    assert_eq!(slow.spawns.keys().collect::<Vec<_>>(), ["ruff"], "{slow:?}");
-    let floor = DELAY.as_secs_f64() * spawned as f64;
-    assert!(ruff_seconds >= floor && ruff_seconds <= emit, "{slow:?}");
-    for (name, seconds) in [("format", format), ("emit", emit), ("total", slow.total)] {
-        assert!(seconds >= floor, "{name} {seconds} < {floor}: {slow:?}");
-    }
-    // Without the delay the same timers record less: they measure that work.
-    assert!(fast.spawns["ruff"].1 < ruff_seconds, "{fast:?}");
-    for name in ["format", "emit"] {
-        assert!(fast.seconds(name) < slow.seconds(name), "{name}: {fast:?}");
-    }
-    assert!(fast.total < slow.total, "{fast:?}");
+    assert!(
+        profile.total <= wall,
+        "total {} > wall {wall}",
+        profile.total
+    );
+
+    // One `ruff format` formats the whole generation, on every platform.
+    assert_eq!(invocations, 1, "one ruff process per generation");
+    assert_eq!(profile.phase("format").1, 1, "{profile:?}");
+    let (ruff_spawns, ruff_seconds) = profile.spawns["ruff"];
+    assert_eq!(ruff_spawns, invocations as u64, "{profile:?}");
+    assert_eq!(
+        profile.spawns.keys().collect::<Vec<_>>(),
+        ["ruff"],
+        "{profile:?}"
+    );
+
+    // Every bound is causal and inside this one run: the wrapper slept while it was
+    // the spawned `ruff`, which ran inside `format`. Nothing is compared with another
+    // run, whose scheduling says nothing about this one's timers.
+    assert_eq!(slept.len(), invocations, "one sleep per invocation");
+    let delay: f64 = slept.iter().sum();
+    assert!(
+        delay >= DELAY.as_secs_f64() * invocations as f64,
+        "the injected delay did not occur: slept {slept:?}"
+    );
+    assert!(
+        ruff_seconds >= delay,
+        "the ruff spawn {ruff_seconds} does not contain its {delay} sleep: {profile:?}"
+    );
+    assert!(
+        format >= ruff_seconds,
+        "format {format} does not contain its ruff spawn {ruff_seconds}: {profile:?}"
+    );
 }
 
 /// The phases `docs/configuration.md` tables are the ones crozier declares, and the
