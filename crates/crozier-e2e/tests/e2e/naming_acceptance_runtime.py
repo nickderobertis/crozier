@@ -477,7 +477,7 @@ def length_bounded_datetime_queries() -> None:
     zone is sent as it always was."""
     import datetime
 
-    utc = datetime.datetime(2024, 1, 15, 9, 30, tzinfo=datetime.timezone.utc)
+    utc = datetime.datetime(2024, 1, 15, 9, 30, tzinfo=datetime.UTC)
     east = utc.astimezone(datetime.timezone(datetime.timedelta(hours=5)))
     server = Server({})
     try:
