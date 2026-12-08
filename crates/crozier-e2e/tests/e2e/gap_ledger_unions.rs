@@ -513,10 +513,6 @@ fn a_variant_extending_its_base_and_extras_keeps_the_bases_declared_enum() {
 #[cfg(unix)]
 #[test]
 fn a_required_selectors_properties_stay_arguments_as_the_selector_departure() {
-    // Each body composes the selector, which requires one of its two
-    // properties, with a closed object that admits neither, so no value
-    // satisfies it: the full-schema twin must see both requests rejected.
-    crate::full_schema::unsatisfiable(&["POST /multisig/approve", "POST /multisig/proposal"]);
     let dir = tempfile::tempdir().expect("tempdir");
     let out = generate(dir.path(), SELECTORS, "python-enums");
     let client = read(&out, "src/fern/multisig/client.py");
@@ -803,7 +799,16 @@ sdk_env_full_schema!("gap_ledger_unions.rs";
     #[cfg(unix)]
     a_variant_extending_its_base_and_extras_keeps_the_bases_declared_enum,
     #[cfg(unix)]
-    a_required_selectors_properties_stay_arguments_as_the_selector_departure,
+    // Known defect: each body composes the selector, which requires one of
+    // its two properties, with a closed object that admits neither, so no
+    // value satisfies it. crozier's calls send the selector's property (a
+    // value crozier alone writes, under `required-selector-body-arguments`);
+    // the pair's shape, which this journey also generates, sends none.
+    a_required_selectors_properties_stay_arguments_as_the_selector_departure [
+        "POST /multisig/approve": "Additional properties are not allowed ('signer_account_id' was unexpected)",
+        "POST /multisig/proposal": "Additional properties are not allowed ('multisig_account_id' was unexpected)",
+        "POST /multisig/proposal": "{} is not valid under any of the given schemas",
+    ],
     a_composed_union_lends_only_the_base_properties_every_branch_extends,
     a_sole_member_beside_null_is_the_component_and_a_plain_unions_member_keeps_its_tag,
     length_alternatives_composed_unions_and_mapped_members_lower_as_the_pair_does,
