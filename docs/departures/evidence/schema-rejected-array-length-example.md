@@ -126,3 +126,28 @@ declares for that argument is `uniqueItems` and crozier's items are Fern's
 with the repeats dropped, followed by exactly that padding. Its inventory rows name
 the constraint `uniqueItems=true`.
 `a_list_beneath_unique_items_drops_its_repeated_items` drives it.
+
+## A list nested in a list (#1058)
+
+Ergo's request bodies hold lists of two-item pairs whose items are a `oneOf`
+or `anyOf`: `targetAssets` is a list of lists, each `minItems: 2`,
+`maxItems: 2`. Fern writes the inner list with its one item; crozier pads it
+to its own bounds, at any depth, on one line or wrapped. The certified pair
+(Fern CLI 5.216.0, `fernapi/fern-python-sdk` 5.42.0, through
+`tools/fern-goldens/fern-references.py generate departure-evidence`) generated
+the crozier-authored `NESTED_UNION_PAIRS` document of
+[`gap_ledger_departures_c2.rs`](../../../crates/crozier-e2e/tests/e2e/gap_ledger_departures_c2.rs);
+`crates/crozier-e2e/tests/e2e/worked_calls_validate.py` (jsonschema 4.26.0)
+rejects each of its five worked calls and accepts crozier's:
+
+```text
+docstring_0 POST /boxes/collect: body {"targetAssets": [["targetAssets"]], "targetBalance": 1}: ['targetAssets'][0]: ['targetAssets'] is too short
+…
+5 worked-call requests validate against their full schema, 0 unsatisfiable ones are rejected
+```
+
+`crozier compare` against that tree, and against Ergo's certified tree in both
+enum modes, matches. The cases are
+`a_nested_list_on_one_line_is_padded_to_its_own_bounds` in `src/departures.rs`
+and the journey
+`a_nested_union_list_padded_to_its_length_is_the_array_length_departure`.

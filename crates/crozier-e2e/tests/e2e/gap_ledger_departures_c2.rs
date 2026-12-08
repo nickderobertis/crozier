@@ -1,8 +1,10 @@
 //! The certified-pair gap ledger's rows (`spike-gap-ledger`, Fern CLI 5.216.0 /
 //! fern-python-sdk 5.42.0) where crozier keeps its own output as a catalogued
 //! departure: four `usefulness` entries the planner's ruling grants
-//! ("crozier-more-useful rows become catalogued departures"), and two widened
-//! entries. Each journey writes one small document for its shape, builds the
+//! ("crozier-more-useful rows become catalogued departures"), two widened
+//! entries, and the output tickets #1048, #1051, #1052, #1055, #1056, #1057,
+//! #1058 and #1059, each of which also shows an unrelated difference in the
+//! same file still mismatching. Each journey writes one small document for its shape, builds the
 //! pair's side as crozier's own SDK carrying exactly the lines the pair writes
 //! there, and runs `crozier compare` over the two as a migrating user does: the
 //! comparison passes only because the departure explains every such line, and
