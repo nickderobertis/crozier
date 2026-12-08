@@ -1183,6 +1183,12 @@ def probe(args: argparse.Namespace) -> int:
     `.local/golden-reach-search/probe-cache/`, so the copy of a document another
     source walked is not generated twice either.
     """
+    with REACH.RS.instrumented_lock("golden-reach-search probe"):
+        return _probe_leased(args)
+
+
+def _probe_leased(args: argparse.Namespace) -> int:
+    """`probe`, inside the host's measurement lease: its runs fill the build's profile directory."""
     build = measured_build()
     e2e, crozier = REACH._instrumented_binaries(REPO)
     del e2e
@@ -1983,25 +1989,39 @@ def _outstanding(tally: dict[str, int]) -> int:
     )
 
 
-def src_commits_since(build: str) -> list[str]:
-    """Commits touching `src/` after the measured build, newest first, each cut to eight characters.
+def _git_src(*argv: str, stdin: str | None = None) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(["git", *argv], cwd=REPO, capture_output=True, text=True, encoding="utf-8", input=stdin)
 
-    Not `%h`: git lengthens that abbreviation as the object store grows, so the
-    same history would render differently in a clone that has fetched more.
+
+def src_content_identity() -> str:
+    """The checked tree's `src/` content as one digest: `sha256:` over each tracked file's path and blob.
+
+    Content, never history: a squash merge rewrites every commit id and leaves
+    this unchanged, and a clone computes it without holding any earlier build.
     """
-    run = subprocess.run(
-        ["git", "log", "--format=%H", f"{build}..HEAD", "--", *SRC_PATHSPEC],
-        cwd=REPO,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-    )
-    if run.returncode != 0:
+    listed = _git_src("ls-files", "-z", "--", *SRC_PATHSPEC)
+    if listed.returncode != 0:
+        fail(f"cannot list src/ in this checkout: {listed.stderr.strip()} — run it from a git checkout of crozier")
+    paths = [path for path in listed.stdout.split("\0") if path and (REPO / path).is_file()]
+    # `hash-object` applies the checkout's clean filters, so a CRLF working copy
+    # gives the blob ids the commit holds.
+    hashed = _git_src("hash-object", "--stdin-paths", stdin="".join(f"{path}\n" for path in paths))
+    if hashed.returncode != 0:
+        fail(f"cannot hash src/ in this checkout: {hashed.stderr.strip()} — make src/ readable and re-run")
+    blobs = hashed.stdout.split()
+    digest = hashlib.sha256("".join(f"{blob} {path}\n" for path, blob in zip(paths, blobs, strict=True)).encode())
+    return f"sha256:{digest.hexdigest()}"
+
+
+def src_moved_since(build: str) -> bool:
+    """Whether the checked tree's `src/` content differs from the measured build's."""
+    run = _git_src("diff", "--quiet", build, "--", *SRC_PATHSPEC)
+    if run.returncode not in (0, 1):
         fail(
-            f"cannot read src/'s history since {build}: {run.stderr.strip()} — "
+            f"cannot compare src/ with build {build}: {run.stderr.strip()} — "
             "fetch that commit, or re-run `just golden-reach` on this checkout"
         )
-    return [commit[:8] for commit in run.stdout.split()]
+    return run.returncode == 1
 
 
 def _outcome(tallies: dict[str, dict[str, int]], src_moved: bool = False) -> str:
@@ -2071,11 +2091,11 @@ def render(args: argparse.Namespace) -> int:
             else (SEARCHED_FOR + ", ".join(f"`{_cell(s)}`" for s in unreached_sites(key)) + ".")
         )
         tallies = {source: _tally(key, source, build) for source in DECLARED_SOURCES}
-        moved = src_commits_since(build)
+        moved = src_moved_since(build)
         outcome = (
             args.outcome
             if args.outcome != "auto"
-            else ("witness-found" if reached and not args.build else _outcome(tallies, bool(moved)))
+            else ("witness-found" if reached and not args.build else _outcome(tallies, moved))
         )
         lines = [
             f"# Arm search: `{key}`",
@@ -2173,7 +2193,7 @@ def render(args: argparse.Namespace) -> int:
             lines += [
                 "",
                 f"When this record was rendered, `src/` had moved since that build "
-                f"({', '.join(f'`{c}`' for c in moved)}), so every probe counted here must be",
+                f"(to content `{src_content_identity()}`), so every probe counted here must be",
                 "re-taken on a fresh `just golden-reach` measurement before it is reused.",
             ]
         lines += [
@@ -2372,7 +2392,10 @@ def restate(args: argparse.Namespace) -> int:
 
 
 OUTSTANDING = EVIDENCE / "outstanding.tsv"
-OUTSTANDING_FIELDS = ("key", "source", "item", "blocker", "build", "src_moved_since")
+OUTSTANDING_FIELDS = ("key", "source", "item", "blocker", "build", "src_content")
+#: A `src_content` cell: whether the tree's `src/` matched the record's build when
+#: the list was written, and that tree's [`src_content_identity`].
+SRC_CONTENT_CELL = re.compile(r"(same|moved) (sha256:[0-9a-f]{64})")
 RECORD_BUILD = re.compile(r"^build `([0-9a-f]+)` only\.", re.M)
 # A record whose arm only a generation setting reaches: no search ran, so it
 # counts no probe build and owes no item (`RankedBacklogTests` gates its form).
@@ -2396,19 +2419,13 @@ def record_build(text: str, path: Path) -> str:
     return found.group(1)
 
 
-def outstanding(args: argparse.Namespace) -> int:
-    """Every item each committed arm search still owes, one line each, into `outstanding.tsv`.
-
-    A record's `outstanding` column is a count; this is the list it counts, with
-    what blocks each item, for whoever continues the search. Each record is read
-    as of the build it states, and `src_moved_since` names the commits that make
-    every probe of that build owe a fresh `just golden-reach` before reuse.
-    """
-    del args
+def outstanding_rows() -> list[dict[str, str]]:
+    """Every item each committed arm search still owes, each read as of the build its record states."""
+    content = src_content_identity()
     rows: list[dict[str, str]] = []
     for path in probed_records():
         build = record_build(path.read_text(encoding="utf-8"), path)
-        moved = " ".join(src_commits_since(build))
+        drift = f"{'moved' if src_moved_since(build) else 'same'} {content}"
         for source in DECLARED_SOURCES:
             rows += [
                 {
@@ -2417,17 +2434,89 @@ def outstanding(args: argparse.Namespace) -> int:
                     "item": item,
                     "blocker": blocker,
                     "build": build,
-                    "src_moved_since": moved,
+                    "src_content": drift,
                 }
                 for item, blocker in outstanding_items(path.stem, source, build)
             ]
-    with OUTSTANDING.open("w", encoding="utf-8", newline="") as handle:
-        # Split on tabs and nothing else, as `records.tsv` is: a quote is text.
-        writer = csv.DictWriter(
-            handle, OUTSTANDING_FIELDS, delimiter="\t", lineterminator="\n", quoting=csv.QUOTE_NONE, quotechar=None
-        )
-        writer.writeheader()
-        writer.writerows(rows)
+    return rows
+
+
+def _outstanding_text(rows: list[dict[str, str]]) -> str:
+    text = io.StringIO(newline="")
+    # Split on tabs and nothing else, as `records.tsv` is: a quote is text.
+    writer = csv.DictWriter(
+        text, OUTSTANDING_FIELDS, delimiter="\t", lineterminator="\n", quoting=csv.QUOTE_NONE, quotechar=None
+    )
+    writer.writeheader()
+    writer.writerows(rows)
+    return text.getvalue()
+
+
+def _history_gap(builds: list[str]) -> str | None:
+    """Why this clone cannot regenerate the list from its records' builds, or `None` when it can."""
+    for build in builds:
+        if _git_src("rev-parse", "--verify", "-q", f"{build}^{{commit}}").returncode != 0:
+            return f"this clone holds no build {build}"
+        if _git_src("merge-base", "--is-ancestor", build, "HEAD").returncode != 0:
+            return f"build {build} is not an ancestor of the checked tree"
+    return None
+
+
+def check_outstanding() -> int:
+    """Hold the committed `outstanding.tsv` to the tree it is checked in.
+
+    The source content it was written against is compared in every clone, since
+    that needs no history. The byte comparison with a regenerated list needs each
+    record's build in this tree's own history, and is reported inapplicable
+    without it rather than read against a build the tree never descended from.
+    """
+    if not OUTSTANDING.is_file():
+        fail(f"{OUTSTANDING} is missing; run `just census-repin`, which regenerates it")
+    with OUTSTANDING.open(encoding="utf-8", newline="") as handle:
+        reader = csv.DictReader(handle, delimiter="\t", quoting=csv.QUOTE_NONE)
+        if tuple(reader.fieldnames or ()) != OUTSTANDING_FIELDS:
+            fail(
+                f"{OUTSTANDING} has columns {reader.fieldnames}, not {list(OUTSTANDING_FIELDS)}; "
+                "run `just census-repin`, which regenerates it"
+            )
+        cells = sorted({row["src_content"] for row in reader})
+    content = src_content_identity()
+    for cell in cells:
+        found = SRC_CONTENT_CELL.fullmatch(cell)
+        if not found:
+            fail(
+                f"{OUTSTANDING} has the src_content cell {cell!r}, not `same|moved sha256:<digest>`; "
+                "run `just census-repin`, which regenerates it"
+            )
+        if found.group(2) != content:
+            fail(
+                f"{OUTSTANDING} was written against src/ content {found.group(2)}, and this tree's is "
+                f"{content}; run `just census-repin`, which regenerates it"
+            )
+    records = probed_records()
+    gap = _history_gap(sorted({record_build(path.read_text(encoding="utf-8"), path) for path in records}))
+    if gap:
+        print(f"golden-reach-search: outstanding list comparison inapplicable: {gap}")
+        return 0
+    if OUTSTANDING.read_text(encoding="utf-8") != _outstanding_text(outstanding_rows()):
+        fail(f"{OUTSTANDING} is stale; run `just census-repin`, which regenerates it")
+    print("golden-reach-search: outstanding list is current")
+    return 0
+
+
+def outstanding(args: argparse.Namespace) -> int:
+    """Every item each committed arm search still owes, one line each, into `outstanding.tsv`.
+
+    A record's `outstanding` column is a count; this is the list it counts, with
+    what blocks each item, for whoever continues the search. `src_content` reads
+    `moved` when the tree's `src/` differs from the record's build, so every probe
+    of that build owes a fresh `just golden-reach` before reuse. `--check` holds
+    the committed list to the tree instead of writing it.
+    """
+    if args.check:
+        return check_outstanding()
+    rows = outstanding_rows()
+    OUTSTANDING.write_text(_outstanding_text(rows), encoding="utf-8", newline="")
     print(
         f"golden-reach-search: {len(rows)} outstanding item(s) across "
         f"{len({row['key'] for row in rows})} arm search(es)"
@@ -3079,7 +3168,12 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--build", help="re-render a committed record as of the earlier build its probes ran on")
     rs = sub.add_parser("restate", help="restate a committed record's screens and counts from moved evidence")
     rs.add_argument("--key", action="append", help="default: every probed record")
-    sub.add_parser("outstanding")
+    listing = sub.add_parser("outstanding")
+    listing.add_argument(
+        "--check",
+        action="store_true",
+        help="hold the committed list to this tree instead of writing it (exit 1 when stale)",
+    )
     for name in ("refuse", "recensus"):
         x = sub.add_parser(name)
         x.add_argument("--source", required=True)
