@@ -14,6 +14,8 @@ because an ancestor already holds it exits 1 with the reason.
 
 from __future__ import annotations
 
+import io
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -32,6 +34,14 @@ def main(argv: list[str]) -> int:
         )
         return 2
     label, command = argv[0], argv[1:]
+    # Refused before the lease is taken, so a mistyped command never waits out another holder.
+    if shutil.which(command[0]) is None:
+        print(
+            f"measurement-lease: {command[0]} is not an executable on PATH or at that path; "
+            "pass a command that is, then re-run",
+            file=sys.stderr,
+        )
+        return 2
     with reach_store.instrumented_lock(label):
         try:
             status = subprocess.run(command, check=False).returncode
@@ -45,4 +55,7 @@ def main(argv: list[str]) -> int:
 
 
 if __name__ == "__main__":
+    for stream in (sys.stdout, sys.stderr):
+        if isinstance(stream, io.TextIOWrapper):
+            stream.reconfigure(encoding="utf-8", errors="backslashreplace")
     raise SystemExit(main(sys.argv[1:]))
