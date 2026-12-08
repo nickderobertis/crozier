@@ -41,7 +41,7 @@ import subprocess
 import sys
 import tempfile
 import tomllib
-from collections.abc import Iterator, Mapping
+from collections.abc import Generator, Mapping
 from pathlib import Path
 from typing import IO, TYPE_CHECKING, Any, Final, Literal, NamedTuple, NewType, Protocol, get_args
 
@@ -1434,7 +1434,7 @@ def measure(args: argparse.Namespace) -> int:
 
 
 @contextlib.contextmanager
-def instrumented_crozier(repo_root: Path, reach: Any) -> Iterator[Path]:
+def instrumented_crozier(repo_root: Path, reach: Any) -> Generator[Path]:
     """Lend the instrumented crozier every measurement runs (golden-reach.py's own build).
 
     The host's measurement lease is held from before the build until the block
