@@ -213,7 +213,8 @@ fn a_report_given_extra_arguments_is_refused_with_the_usage() {
     }
 }
 
-/// The stand-in for `cargo nextest`: the recording run leaves one record per
+/// The stand-in for `cargo`: the generator's build fails as `$BUILD_FAILS`
+/// says; the recording run leaves one record per
 /// golden under `$CROZIER_RECORD_DEPARTURES` and one example-value row under
 /// `$CROZIER_RECORD_EXAMPLE_INVENTORY`; the merge (`write_departures_ledger` and
 /// `write_example_values_inventory`, one run) writes the ledger and the
@@ -222,6 +223,8 @@ fn a_report_given_extra_arguments_is_refused_with_the_usage() {
 /// as `$RENAME_FAILS` and `$VERIFY_FAILS` say.
 // llmlint: ignore[e2e_not_mocked] A real `cargo nextest` here would rebuild and rerun this whole suite inside itself, as line 39 states; only that boundary is stood in. The recording, rename, contributor check and merge it stands in for run for real in every golden comparison, in `departure_contributors`' tests (the rename over a scratch repository, the check as this suite's own ignored step) and in `example_values_inventory::the_merge_replaces_recorded_goldens_and_keeps_every_other`, which drives the real `merge_records`.
 const NEXTEST: &str = r#"case "$*" in
+  build\ *)
+    [ -z "${BUILD_FAILS:-}" ] || { echo "build failed: $BUILD_FAILS"; exit 101; } ;;
   *compared_goldens_inventory_is_current*)
     [ -z "${INVENTORY_STALE:-}" ] || { echo "inventory is stale: $INVENTORY_STALE"; exit 100; } ;;
   *rename_departure_goldens*)
@@ -233,14 +236,15 @@ const NEXTEST: &str = r#"case "$*" in
     [ -z "${VERIFY_FAILS:-}" ] || { echo "contributors refused: $VERIFY_FAILS"; exit 100; } ;;
   *write_departures_ledger*write_example_values_inventory*)
     [ -z "${MERGE_FAILS:-}" ] || { echo "ledger refused: $MERGE_FAILS"; exit 100; }
-    { printf 'golden\tfile\tline\tdeparture\n'; cat "$CROZIER_RECORD_DEPARTURES"/*; } > tests/fixtures/departures-ledger.tsv
+    header=$(head -n 1 tests/fixtures/departures-ledger.tsv)
+    { printf '%s\n' "$header"; cat "$CROZIER_RECORD_DEPARTURES"/*; } > tests/fixtures/departures-ledger.tsv
     { printf 'golden\tfile\tline\targument\tfern_value\tconstraint\tmechanism\tdisposition\n'; cat "$CROZIER_RECORD_EXAMPLE_INVENTORY"/*; } > docs/departures/evidence/invalid-example-values/inventory.tsv ;;
   *)
     [ "${CROZIER_REQUIRE_CORPUS:-}" = 1 ] || { echo "recorded without CROZIER_REQUIRE_CORPUS"; exit 100; }
     [ -d "${CROZIER_RECORD_CONTRIBUTORS:-}" ] || { echo "recorded without CROZIER_RECORD_CONTRIBUTORS"; exit 100; }
     [ -z "${RECORD_FAILS:-}" ] || { echo "comparison failed: $RECORD_FAILS"; exit 100; }
-    printf 'petstore\tREADME.md\t1\tbranding\n' > "$CROZIER_RECORD_DEPARTURES/petstore"
-    printf 'plantstore\tREADME.md\t1\tbranding\n' > "$CROZIER_RECORD_DEPARTURES/plantstore"
+    printf 'petstore\tpetstore\tREADME.md\t1\tbranding\n' > "$CROZIER_RECORD_DEPARTURES/petstore"
+    printf 'plantstore\tplantstore\tREADME.md\t1\tbranding\n' > "$CROZIER_RECORD_DEPARTURES/plantstore"
     printf 'petstore\tREADME.md\t9\tpet_id\t"pet_id"\tformat=uuid\tschema-rejected-name-example\trepaired\n' > "$CROZIER_RECORD_EXAMPLE_INVENTORY/petstore" ;;
 esac
 "#;
@@ -265,7 +269,7 @@ fn ledger_checkout(root: &Path, contributors: Option<&str>) {
     std::fs::create_dir_all(root.join("tests/fixtures")).unwrap();
     std::fs::write(
         root.join("tests/fixtures/departures-ledger.tsv"),
-        "golden\tfile\tline\tdeparture\n",
+        format!("{}\n", super::departures_ledger::HEADER),
     )
     .unwrap();
     if let Some(contributors) = contributors {
@@ -326,7 +330,10 @@ fn the_ledger_is_recorded_then_merged_and_its_rows_reported() {
     assert_eq!(run.status, 0, "{}", run.stderr);
     assert_eq!(
         std::fs::read_to_string(run.root.path().join("tests/fixtures/departures-ledger.tsv")).unwrap(),
-        "golden\tfile\tline\tdeparture\npetstore\tREADME.md\t1\tbranding\nplantstore\tREADME.md\t1\tbranding\n"
+        format!(
+            "{}\npetstore\tpetstore\tREADME.md\t1\tbranding\nplantstore\tplantstore\tREADME.md\t1\tbranding\n",
+            super::departures_ledger::HEADER
+        )
     );
     assert_eq!(
         std::fs::read_to_string(
@@ -344,7 +351,10 @@ fn the_ledger_is_recorded_then_merged_and_its_rows_reported() {
          docs/departures/evidence/invalid-example-values/inventory.tsv (1 rows)\n"
     );
     let calls: Vec<_> = run.calls.lines().collect();
-    assert_eq!(calls.len(), 4, "{}", run.calls);
+    assert_eq!(calls.len(), 5, "{}", run.calls);
+    // Issue #601: the generator every later step drives is built first.
+    assert_eq!(calls[0], "build --locked -p crozier --bin crozier");
+    let calls = &calls[1..];
     // Issue #605: the compared-goldens inventory is checked before anything records.
     assert_eq!(
         calls[0],
@@ -531,7 +541,7 @@ fn a_run_the_inventory_does_not_describe_stops_before_the_merge() {
     let run = departures_ledger("VERIFY_FAILS=unattributed\n");
     assert_eq!(run.status, 1);
     assert_eq!(run.stdout, "");
-    assert_eq!(run.calls.lines().count(), 3, "the merge ran: {}", run.calls);
+    assert_eq!(run.calls.lines().count(), 4, "the merge ran: {}", run.calls);
     assert!(
         run.stderr.contains("contributors refused: unattributed")
             && run.stderr.contains(
@@ -555,7 +565,7 @@ fn a_stale_compared_goldens_inventory_is_refused_before_anything_records() {
     assert_eq!(run.stdout, "");
     assert_eq!(
         run.calls.lines().count(),
-        1,
+        2,
         "recorded after a stale inventory: {}",
         run.calls
     );
@@ -577,8 +587,34 @@ fn a_stale_compared_goldens_inventory_is_refused_before_anything_records() {
     assert_eq!(
         std::fs::read_to_string(run.root.path().join("tests/fixtures/departures-ledger.tsv"))
             .unwrap(),
-        "golden\tfile\tline\tdeparture\n",
+        format!("{}\n", super::departures_ledger::HEADER),
         "the committed ledger changed"
+    );
+}
+
+/// Issue #601: the script builds the generator before any step drives it, and
+/// a build that fails stops it with the build's output and nothing recorded.
+// llmlint: ignore[e2e_not_mocked] A real `cargo build` here would rebuild the workspace inside this suite's own run, as the stand-in's note where this file writes `bin/cargo` says; only that boundary is stood in. That the built binary is the one the suite then drives, and that a stale one is refused, is generator_freshness.rs's journey over the real harness.
+#[test]
+fn a_generator_that_does_not_build_stops_before_anything_records() {
+    let run = departures_ledger("BUILD_FAILS=syntax\n");
+    assert_eq!(run.status, 1);
+    assert_eq!(run.stdout, "");
+    assert_eq!(
+        run.calls, "build --locked -p crozier --bin crozier\n",
+        "a step ran after a failed build"
+    );
+    assert!(
+        run.stderr.contains("build failed: syntax")
+            && run.stderr.contains(
+                "departures-ledger: the generator did not build (above), so nothing was recorded"
+            )
+            && run.stderr.contains(
+                "fix the build, checking it with cargo build --locked -p crozier --bin crozier, \
+                 then rerun just departures-ledger"
+            ),
+        "{}",
+        run.stderr
     );
 }
 
@@ -589,7 +625,7 @@ fn a_comparison_that_fails_while_recording_stops_before_the_merge() {
     assert_eq!(run.stdout, "");
     assert_eq!(
         run.calls.lines().count(),
-        2,
+        3,
         "the merge ran after a failed recording"
     );
     assert!(
@@ -681,7 +717,7 @@ fn a_moved_golden_is_renamed_before_anything_records() {
     });
     assert_eq!(run.status, 0, "{}", run.stderr);
     let calls: Vec<_> = run.calls.lines().collect();
-    assert_eq!(calls.len(), 5, "{}", run.calls);
+    assert_eq!(calls.len(), 6, "{}", run.calls);
     assert!(
         calls[0].contains("--run-ignored only")
             && calls[0].contains("test(=departure_contributors::rename_departure_goldens)"),

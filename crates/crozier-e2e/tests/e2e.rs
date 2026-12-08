@@ -524,7 +524,7 @@ fn every_sdk_env_journey_is_selected_by_the_sdk_env_tier() {
     );
 }
 
-/// The per-golden ledger of intended departures every golden comparison holds
+/// The per-comparison ledger of intended departures every golden comparison holds
 /// its observed departures to.
 #[path = "../../../tests/support/departures_ledger.rs"]
 mod departures_ledger;
@@ -554,6 +554,10 @@ mod departure_contributors;
 /// through a real recording comparison.
 #[path = "e2e/recording_eligibility.rs"]
 mod recording_eligibility;
+
+/// A direct run refuses a generator older than its build inputs (issue #601).
+#[path = "e2e/generator_freshness.rs"]
+mod generator_freshness;
 
 /// `fixtures-report.sh` and `departures-ledger.sh`, run as their recipes run them.
 #[cfg(unix)]
@@ -1588,7 +1592,10 @@ fn repo_root() -> &'static Path {
 /// holding this test executable. `crozier-e2e:test` depends on `crozier:build`,
 /// so through `just test-e2e` that is always a freshly built artifact. A
 /// `CARGO_BIN_EXE_crozier` set in the environment overrides the lookup, and is
-/// held to the same check: it must name a file.
+/// held to the same checks: it must name a file, and either binary must be
+/// [`current`](assert_current) — a run started without that build (a bare
+/// `cargo nextest run -p crozier-e2e`) is refused rather than left to prove a
+/// source edit against the generator built before it.
 fn crozier_bin() -> PathBuf {
     if let Some(explicit) = std::env::var_os("CARGO_BIN_EXE_crozier") {
         let binary = PathBuf::from(explicit);
@@ -1598,6 +1605,7 @@ fn crozier_bin() -> PathBuf {
              `crozier:build` leaves beside this suite, or point it at a built crozier",
             binary.display()
         );
+        assert_current(&binary);
         return binary;
     }
     let exe = std::env::current_exe().expect("the test executable has a path");
@@ -1616,8 +1624,80 @@ fn crozier_bin() -> PathBuf {
         }
         _ => {
             assert_built(&binary);
+            assert_current(&binary);
             binary
         }
+    }
+}
+
+/// The command that rebuilds the `crozier` binary cargo left in `profile`, a
+/// profile's directory under the target directory.
+fn rebuild_command(profile: &Path) -> String {
+    match profile.file_name().and_then(|name| name.to_str()) {
+        Some("debug") | None => "cargo build --locked -p crozier --bin crozier".to_string(),
+        Some(name) => format!("cargo build --locked --profile {name} -p crozier --bin crozier"),
+    }
+}
+
+/// The build input of `binary` that is newer than it, if any: the files cargo
+/// recorded building it from, in the dep-info file (`crozier.d`) it writes
+/// beside every binary. Cargo rebuilds when one of exactly these changes, so a
+/// rebuild always clears the answer. A binary with no dep-info beside it (an
+/// installed one) declares no inputs and is never stale.
+fn stale_build_input(binary: &Path) -> Result<Option<PathBuf>, String> {
+    let dep_info = binary.with_extension("d");
+    let Ok(recorded) = std::fs::read_to_string(&dep_info) else {
+        return Ok(None);
+    };
+    let (_, inputs) = recorded.split_once(": ").ok_or_else(|| {
+        format!(
+            "{} is not cargo dep-info (`<binary>: <input>...`)",
+            dep_info.display()
+        )
+    })?;
+    let built = std::fs::metadata(binary)
+        .and_then(|found| found.modified())
+        .map_err(|error| format!("{}: {error}", binary.display()))?;
+    // Dep-info escapes a space inside a path as `\ `.
+    let mut path = String::new();
+    let mut paths = Vec::new();
+    for part in inputs.trim_end().split(' ') {
+        path.push_str(part);
+        if let Some(open) = path.strip_suffix('\\') {
+            path = format!("{open} ");
+        } else {
+            paths.push(PathBuf::from(std::mem::take(&mut path)));
+        }
+    }
+    // An input that no longer exists was removed or renamed after the build.
+    Ok(paths.into_iter().find(|input| {
+        std::fs::metadata(input)
+            .and_then(|found| found.modified())
+            .map_or(true, |modified| modified > built)
+    }))
+}
+
+/// Refuse to drive a `binary` older than one of its build inputs
+/// ([`stale_build_input`]), naming the input and the command that rebuilds it.
+/// Checked once per process, since every journey asks for the binary.
+fn assert_current(binary: &Path) {
+    static CHECKED: std::sync::OnceLock<Result<(), String>> = std::sync::OnceLock::new();
+    let checked = CHECKED.get_or_init(|| match stale_build_input(binary) {
+        Ok(None) => Ok(()),
+        Ok(Some(input)) => Err(format!(
+            "the crozier binary at {} is older than its build input {}, so this run would \
+             prove nothing about the current source: rebuild it with `{}` — or run the suite \
+             through `just test-e2e`, which builds it first",
+            binary.display(),
+            input.display(),
+            rebuild_command(binary.parent().unwrap_or(Path::new("")))
+        )),
+        Err(error) => Err(format!(
+            "cannot tell whether the crozier binary is current: {error}"
+        )),
+    });
+    if let Err(refusal) = checked {
+        panic!("{refusal}");
     }
 }
 
@@ -1656,6 +1736,9 @@ fn pinned_crozier_bin(profile: &Path, built: &Path, run: &str) -> PathBuf {
                 std::thread::sleep(std::time::Duration::from_millis(200));
             }
             assert_built(built);
+            // Held at the pin alone: the run's later tests drive the copy, which a source
+            // edit made while they run does not age.
+            assert_current(built);
             if let Ok(entries) = std::fs::read_dir(&runs) {
                 let day = std::time::Duration::from_secs(24 * 60 * 60);
                 for entry in entries.flatten() {

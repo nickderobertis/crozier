@@ -7,7 +7,9 @@
   `crozier_bin()` looks there). Under nextest the run's first test copies it to
   `crozier-e2e-pinned/<NEXTEST_RUN_ID>/`, and every test of the run drives that copy,
   so a rebuild mid-run cannot reach it. A bare `cargo nextest run -p crozier-e2e`
-  (dev profile) drives whatever dev binary was built last. `sdk-env`, `runtime` and
+  (dev profile) drives the dev binary and builds nothing: it refuses one older
+  than a file cargo built it from (its `crozier.d`), naming the `cargo build`
+  to run first. `departures-ledger.sh` runs that build itself. `sdk-env`, `runtime` and
   the corpus recipes use the same profile, so the job compiles the suite once.
 - **Paths are repository-relative**: read the tree through `repo_root()`;
   `include_str!` paths are relative to this crate (`../../../docs/...`).
