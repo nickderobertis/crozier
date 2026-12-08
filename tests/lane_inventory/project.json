@@ -28,6 +28,7 @@
       "options": {
         "commands": [
           "node tools/ci/lane-inventory.mjs",
+          "python3 tools/fern-goldens/certified_pair.py delegations",
           "node scripts/check-project-boundaries.mjs lane-inventory"
         ],
         "parallel": false
@@ -39,6 +40,9 @@
         "{workspaceRoot}/tools/ci/lanes.json",
         "{workspaceRoot}/justfile",
         "{workspaceRoot}/tools/ci/lane-inventory.mjs",
+        "{workspaceRoot}/tools/fern-goldens/certified_pair.py",
+        "{workspaceRoot}/tests/**/.certified-pair-delegated",
+        "{workspaceRoot}/tools/release-packaging/.certified-pair-delegated",
         "{workspaceRoot}/.github/workflows/*.yml",
         "{workspaceRoot}/tests/**/project.json",
         "{workspaceRoot}/tools/release-packaging/project.json",
