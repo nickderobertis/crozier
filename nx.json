@@ -78,6 +78,7 @@
     ],
     "pythonTooling": [
       "{workspaceRoot}/pyproject.toml",
+      "{workspaceRoot}/conftest.py",
       "{workspaceRoot}/uv.lock"
     ],
     "boundaries": [
