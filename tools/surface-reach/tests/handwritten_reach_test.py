@@ -26,9 +26,11 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from dataclasses import asdict, dataclass, fields
 from enum import StrEnum
@@ -319,6 +321,74 @@ def cooccurrence_handlers(key: str) -> list[str]:
     return reach.handler_specs(audit[key].handlers)
 
 
+LEASE_WAITING = "waiting for the instrumented-measurement lock"
+LEASE_TAKEN = "took the instrumented-measurement lock"
+
+
+def run_bounded_once_leased(
+    argv: list[str], *, timeout: float, cwd: Path | None = None, poll: float = 1.0
+) -> subprocess.CompletedProcess[str]:
+    """Run a command that takes the measurement lease, bounding only its time off the queue.
+
+    The lease is host-wide, so how long a journey queues behind another worktree's
+    measurement says nothing about the code under test; `timeout` counts the seconds
+    the command is not waiting for the lease, and a command that outlives it is
+    stopped with everything it started.
+    """
+    with tempfile.TemporaryDirectory() as scratch:
+        out_path, err_path = Path(scratch) / "stdout", Path(scratch) / "stderr"
+        with out_path.open("w", encoding="utf-8") as out, err_path.open("w", encoding="utf-8") as err:
+            process = subprocess.Popen(argv, cwd=cwd, stdout=out, stderr=err, text=True, start_new_session=True)
+            spent, last = 0.0, time.monotonic()
+            while process.poll() is None:
+                time.sleep(poll)
+                now = time.monotonic()
+                said = err_path.read_text(encoding="utf-8", errors="replace")
+                if said.count(LEASE_WAITING) <= said.count(LEASE_TAKEN):
+                    spent += now - last
+                last = now
+                if spent > timeout:
+                    if os.name == "posix":
+                        os.killpg(process.pid, signal.SIGKILL)
+                    else:
+                        process.kill()
+                    process.wait()
+                    raise subprocess.TimeoutExpired(argv, timeout, stderr=said)
+        return subprocess.CompletedProcess(
+            argv,
+            process.returncode,
+            out_path.read_text(encoding="utf-8", errors="replace"),
+            err_path.read_text(encoding="utf-8", errors="replace"),
+        )
+
+
+class LeasedBoundTest(unittest.TestCase):
+    """The journeys' bound is on the command's own work, never on its place in the host's queue."""
+
+    def stand_in(self, body: str) -> list[str]:
+        return [sys.executable, "-c", "import sys, time\n" + body]
+
+    def test_time_queued_for_the_lease_is_not_spent_from_the_bound(self) -> None:
+        queued = (
+            f"print({LEASE_WAITING!r}, file=sys.stderr, flush=True)\n"
+            "time.sleep(3)\n"
+            f"print({LEASE_TAKEN!r}, file=sys.stderr, flush=True)\n"
+            "print('measured')\n"
+        )
+        run = run_bounded_once_leased(self.stand_in(queued), timeout=1.5, poll=0.1)
+        self.assertEqual((0, "measured\n"), (run.returncode, run.stdout), run.stderr)
+
+    def test_a_command_that_stalls_holding_the_lease_is_stopped_at_the_bound(self) -> None:
+        stalled = (
+            f"print({LEASE_WAITING!r}, file=sys.stderr, flush=True)\n"
+            f"print({LEASE_TAKEN!r}, file=sys.stderr, flush=True)\n"
+            "time.sleep(600)\n"
+        )
+        with self.assertRaises(subprocess.TimeoutExpired) as stopped:
+            run_bounded_once_leased(self.stand_in(stalled), timeout=0.5, poll=0.1)
+        self.assertIn(LEASE_TAKEN, str(stopped.exception.stderr))
+
+
 class HandwrittenReachRecipeTest(unittest.TestCase):
     def fixture(self, base: Path, name: str, email: bool, arm: str = ARM) -> None:
         directory = base / name
@@ -329,7 +399,7 @@ class HandwrittenReachRecipeTest(unittest.TestCase):
 
     def run_recipe(self, base: Path, ledger: Path) -> subprocess.CompletedProcess[str]:
         gates = ledger.with_name("gates.tsv")
-        return subprocess.run(
+        return run_bounded_once_leased(
             [
                 "just",
                 "handwritten-reach",
@@ -341,8 +411,6 @@ class HandwrittenReachRecipeTest(unittest.TestCase):
                 str(gates),
             ],
             cwd=REPO,
-            capture_output=True,
-            text=True,
             timeout=3600,
         )
 
@@ -544,7 +612,7 @@ class HandwrittenReachRecipeTest(unittest.TestCase):
         (directory / "evidence.toml").write_text(
             COMBINATION_ONLY_EVIDENCE.format(zero="0" * 64, key=COMBINATION), encoding="utf-8"
         )
-        run = subprocess.run(
+        run = run_bounded_once_leased(
             [
                 sys.executable,
                 str(REPO / "tools" / "surface-census" / "handwritten-fixtures.py"),
@@ -558,8 +626,6 @@ class HandwrittenReachRecipeTest(unittest.TestCase):
                 "--gates",
                 str(ledger.with_name("gates.tsv")),
             ],
-            capture_output=True,
-            text=True,
             timeout=600,
         )
         return run, ledger
