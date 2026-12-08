@@ -1513,23 +1513,23 @@ fn trees_hold(index: &Index, passed: &str, fern: &[Tree<'_>], crozier: &[Tree<'_
             })
 }
 
-/// Whether, at any depth, a list Fern writes empty stands where crozier's
-/// holds items.
-fn seeds_a_nested_list(fern: &[Tree<'_>], crozier: &[Tree<'_>]) -> bool {
+/// Whether, at any depth, a list stands where crozier's holds another count
+/// of items: one Fern writes empty that crozier seeds, or one crozier cuts or
+/// pads to its own schema's bounds.
+fn resizes_a_nested_list(fern: &[Tree<'_>], crozier: &[Tree<'_>]) -> bool {
     fern.len() == crozier.len()
         && fern.iter().zip(crozier).any(|pair| match pair {
             (Tree::Group(Bracket::Square, left), Tree::Group(Bracket::Square, right)) => {
-                (left.is_empty() && !right.is_empty())
-                    || left.len() == right.len()
-                        && left
-                            .iter()
-                            .zip(right)
-                            .any(|(l, r)| seeds_a_nested_list(l, r))
+                left.len() != right.len()
+                    || left
+                        .iter()
+                        .zip(right)
+                        .any(|(l, r)| resizes_a_nested_list(l, r))
             }
             (Tree::Group(_, left), Tree::Group(_, right)) if left.len() == right.len() => left
                 .iter()
                 .zip(right)
-                .any(|(l, r)| seeds_a_nested_list(l, r)),
+                .any(|(l, r)| resizes_a_nested_list(l, r)),
             _ => false,
         })
 }
@@ -1693,13 +1693,15 @@ fn array_regions(pair: &Pair<'_>, counterpart: &[Option<usize>]) -> Vec<Region> 
             continue;
         };
         let holds = if count == target {
-            // Same count, but an item is itself a list padded from nothing:
-            // `windows=[[]]` beside `windows=[[None, None]]`.
+            // Same count, but an item is itself a list of another count:
+            // padded from nothing (`windows=[[]]` beside `windows=[[None,
+            // None]]`) or to its own `minItems` (`pairs=[["a"]]` beside
+            // `pairs=[["a", "a"]]`).
             fern_items != crozier_items
                 && fern_items
                     .iter()
                     .zip(&crozier_items)
-                    .any(|(f, c)| seeds_a_nested_list(f, c))
+                    .any(|(f, c)| resizes_a_nested_list(f, c))
                 && fern_items
                     .iter()
                     .zip(&crozier_items)

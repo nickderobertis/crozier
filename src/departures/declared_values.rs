@@ -106,6 +106,9 @@ struct Declared<'a> {
     value: &'a Value,
     /// The constraint-sized fallback the pair writes for this form part.
     sample: Option<String>,
+    /// For a `format: date-time` form part whose schema accepts its declared
+    /// example: the instant crozier's worked call passes for it.
+    instant: Option<String>,
 }
 
 // llmlint: ignore[changed_behavior_has_e2e] A rule-level boundary: its rejections need a reference tree Fern never writes, so its unit tests feed this rule the crafted input, parity.rs's a_difference_no_rule_explains_still_fails_beside_a_departure proves the comparison reports what a rule declines, and the registered corpus rows prove its acceptance through real SDK trees.
@@ -129,6 +132,7 @@ fn kept_declared_values(source: &OpenApi) -> Vec<Declared<'_>> {
                     wire: &parameter.name,
                     value,
                     sample: None,
+                    instant: None,
                 });
             }
             let Some(value) = parameter.example.as_ref() else {
@@ -146,6 +150,7 @@ fn kept_declared_values(source: &OpenApi) -> Vec<Declared<'_>> {
                     wire: &parameter.name,
                     value,
                     sample: None,
+                    instant: None,
                 });
             }
         }
@@ -196,6 +201,7 @@ fn multipart_examples<'a>(
                 value,
                 sample: crate::ir::fallback_string_sample(property.min_length, property.max_length)
                     .map(|sample| format!("{sample:?}")),
+                instant: declared_instant(source, property, value),
             });
         }
         if !property.properties.is_empty() {
@@ -205,6 +211,58 @@ fn multipart_examples<'a>(
 }
 
 /// Whether a declared value is falsy: `""` or zero.
+/// The instant a worked call passes for the `format: date-time` schema
+/// `property` declaring the example `value`, where the whole schema (its
+/// format and any `pattern` or length bound) accepts that example and the
+/// instant is not the pair's own placeholder.
+fn declared_instant(source: &OpenApi, property: &Schema, value: &Value) -> Option<String> {
+    if property.format.as_deref() != Some("date-time") {
+        return None;
+    }
+    let constraints =
+        crate::example_values::ValueConstraints::of(property, &source.components.schemas)?;
+    if matches!(
+        constraints.verdict(value),
+        crate::example_values::Verdict::Rejected(_)
+    ) {
+        return None;
+    }
+    let instant = crate::emit::datetime_example(value.as_str()?);
+    (datetime_call(&instant) != FERN_DATETIME).then_some(instant)
+}
+
+/// The one-line `fromisoformat` call passing `instant`.
+fn datetime_call(instant: &str) -> String {
+    format!("datetime.datetime.fromisoformat({instant:?})")
+}
+
+/// The instant a `fromisoformat` call passes, in either layout a worked call
+/// writes it: one line (`"…T…"`), or a wrapped docstring call compacted
+/// (`"… …",`, a space for the `T` and a trailing comma).
+fn datetime_call_instant(value: &str) -> Option<String> {
+    let literal = value
+        .strip_prefix("datetime.datetime.fromisoformat(")?
+        .strip_suffix(')')?;
+    let literal = literal.strip_suffix(',').unwrap_or(literal);
+    let text = literal.strip_prefix('"')?.strip_suffix('"')?;
+    (!text.contains(['"', '\\'])).then(|| text.replacen(' ', "T", 1))
+}
+
+/// Whether Fern's date-time placeholder `fern_value` stands where crozier's
+/// `value` passes the valid example a multipart date-time part named `name`
+/// declares (ImmichFrame's `fileCreatedAt`: `2024-01-01T00:00:00.000Z`).
+fn multipart_datetime_example(source: &OpenApi, name: &str, fern_value: &str, value: &str) -> bool {
+    let (Some(fern_instant), Some(instant)) =
+        (datetime_call_instant(fern_value), datetime_call_instant(value))
+    else {
+        return false;
+    };
+    datetime_call(&fern_instant) == FERN_DATETIME
+        && kept_declared_values(source).iter().any(|declared| {
+            argument_names(declared.wire, name) && declared.instant.as_deref() == Some(&instant)
+        })
+}
+
 fn falsy(value: &Value) -> bool {
     value.as_str() == Some("") || value.as_f64() == Some(0.0)
 }
@@ -1259,6 +1317,18 @@ pub(super) fn declared_example_over_placeholder(
     if declared_enum_member(pair, fern, crozier) || kept_wrapped_list(pair, fern, crozier) {
         return true;
     }
+    // The string line of a wrapped `fromisoformat` call, which names no
+    // argument: any multipart date-time part's declared instant.
+    if fern.trim_start() == FERN_DATETIME_WRAPPED {
+        let indent = &fern[..fern.len() - fern.trim_start().len()];
+        return pair.context.source_document.as_ref().is_some_and(|source| {
+            kept_declared_values(source).iter().any(|declared| {
+                declared.instant.as_deref().is_some_and(|instant| {
+                    crozier == format!("{indent}{:?},", instant.replacen('T', " ", 1))
+                })
+            })
+        });
+    }
     let (Some((fern_indent, fern_name, fern_value)), Some((indent, name, value))) =
         (keyword_argument_line(fern), keyword_argument_line(crozier))
     else {
@@ -1270,6 +1340,9 @@ pub(super) fn declared_example_over_placeholder(
     let Some(source) = pair.context.source_document.as_ref() else {
         return false;
     };
+    if multipart_datetime_example(source, name, fern_value, value) {
+        return true;
+    }
     if fern_value == "None" {
         return required_nullable_example(source, name, value);
     }

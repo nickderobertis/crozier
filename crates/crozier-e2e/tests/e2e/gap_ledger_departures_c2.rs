@@ -434,3 +434,298 @@ fn a_summary_named_methods_identifier_is_kept_in_the_reference_as_a_catalogued_d
         "emoji-tag-reference-identifiers",
     );
 }
+
+/// `compare` fails over `edits` plus one more edit of `file` that no departure
+/// explains, naming `file`: a departure applied in a file excuses nothing else
+/// in it.
+fn assert_unrelated_difference_reported(spec: &str, edits: &[Edit], unrelated: Edit) {
+    let file = unrelated.file;
+    let mut all: Vec<Edit> = edits
+        .iter()
+        .map(|Edit { file, from, to }| edit(file, from, to))
+        .collect();
+    all.push(unrelated);
+    let (code, said) = compare(spec, &all);
+    assert_eq!(code, Some(3), "{said}");
+    assert!(said.contains(&format!("      {file}\n")), "{said}");
+}
+
+/// Ergo's `POST /wallet/boxes/collect` (#1058): `targetAssets` is a list of
+/// two-item lists whose items are a union; the pair writes the inner list with
+/// one item, which its `minItems: 2` rejects, and crozier pads it.
+const NESTED_UNION_PAIRS: &str = "\
+openapi: 3.0.3
+info: {title: Wallet, version: \"1\"}
+paths:
+  /boxes/collect:
+    post:
+      operationId: collect_boxes
+      tags: [wallet]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/BoxesRequest'}
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: {type: array, items: {type: string}}
+components:
+  schemas:
+    BoxesRequest:
+      type: object
+      required: [targetAssets, targetBalance]
+      properties:
+        targetAssets:
+          type: array
+          items:
+            type: array
+            minItems: 2
+            maxItems: 2
+            items:
+              anyOf:
+                - {type: string}
+                - {type: integer}
+        targetBalance: {type: integer}
+";
+
+#[test]
+fn a_nested_union_list_padded_to_its_length_is_the_array_length_departure() {
+    let client = "src/fern/wallet/client.py";
+    let mut edits = vec![edit(
+        client,
+        "target_assets=[[\"targetAssets\", \"targetAssets\"]],",
+        "target_assets=[[\"targetAssets\"]],",
+    )];
+    // The Markdown pages spread the list over lines, at each snippet's indent.
+    for (file, indent) in [
+        ("reference.md", "            "),
+        ("README.md", "            "),
+        ("README.md", "                "),
+    ] {
+        edits.push(edit(
+            file,
+            &format!("[\n{indent}\"targetAssets\",\n{indent}\"targetAssets\"\n"),
+            &format!("[\n{indent}\"targetAssets\"\n"),
+        ));
+    }
+    assert_departure(
+        NESTED_UNION_PAIRS,
+        &edits,
+        "schema-rejected-array-length-example",
+    );
+    assert_unrelated_difference_reported(
+        NESTED_UNION_PAIRS,
+        &edits,
+        edit(client, "target_balance=1,", "target_balance=2,"),
+    );
+}
+
+/// ImmichFrame's `POST /assets` (#1052): a multipart form with a required file
+/// part and date-time parts declaring a valid example. The pair writes its own
+/// date-time placeholder for those parts and leaves the required file out of
+/// its docstrings; crozier passes the declared instants and the file.
+const MULTIPART_DATETIME_PARTS: &str = "\
+openapi: 3.0.3
+info: {title: Photos, version: \"1\"}
+paths:
+  /assets:
+    post:
+      operationId: upload_asset
+      tags: [assets]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: {$ref: '#/components/schemas/AssetUpload'}
+      responses:
+        '201':
+          description: created
+          content:
+            application/json:
+              schema: {type: object, properties: {id: {type: string}}}
+components:
+  schemas:
+    AssetUpload:
+      type: object
+      required: [assetData, fileCreatedAt, fileModifiedAt]
+      properties:
+        assetData: {type: string, format: binary}
+        fileCreatedAt:
+          type: string
+          format: date-time
+          pattern: '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$'
+          example: '2024-01-01T00:00:00.000Z'
+        fileModifiedAt:
+          type: string
+          format: date-time
+          example: '2024-01-01T00:00:00.000Z'
+";
+
+/// The pair's placeholder in place of the declared instant, in the one-line
+/// spelling of the Markdown pages and the wrapped one of a docstring.
+fn datetime_placeholder_edits(client: &'static str) -> Vec<Edit> {
+    let mut edits = vec![edit(
+        client,
+        "\"2024-01-01 00:00:00+00:00\",",
+        "\"2024-01-15 09:30:00+00:00\",",
+    )];
+    for file in ["README.md", "reference.md"] {
+        edits.push(edit(
+            file,
+            "fromisoformat(\"2024-01-01T00:00:00+00:00\")",
+            "fromisoformat(\"2024-01-15T09:30:00+00:00\")",
+        ));
+    }
+    edits
+}
+
+#[test]
+fn a_multipart_datetime_example_composes_with_the_required_file_argument() {
+    let client = "src/fern/assets/client.py";
+    let mut edits = datetime_placeholder_edits(client);
+    for indent in ["            ", "                "] {
+        edits.push(edit(
+            client,
+            &format!("(\n{indent}asset_data=\"example_assetData\",\n"),
+            "(\n",
+        ));
+    }
+    let (code, said) = compare(MULTIPART_DATETIME_PARTS, &edits);
+    assert_eq!(code, Some(0), "{said}");
+    // The Markdown pages keep the file argument on both sides, so only the
+    // instants depart there; the docstring call carries both corrections.
+    for applied in [
+        "reference.md:25 declared-example-over-placeholder",
+        "reference.md:26 declared-example-over-placeholder",
+        "src/fern/assets/client.py:67 multipart-object-required-file-example",
+    ] {
+        assert!(said.contains(applied), "{applied} not applied:\n{said}");
+    }
+    assert_unrelated_difference_reported(
+        MULTIPART_DATETIME_PARTS,
+        &edits,
+        edit(client, "client = FernApi(", "client = OtherApi("),
+    );
+    // Beside any reference instant but the pair's placeholder, the declared
+    // instant is a difference.
+    let redeclared = MULTIPART_DATETIME_PARTS.replace(
+        "example: '2024-01-01T00:00:00.000Z'",
+        "example: '2024-02-02T00:00:00.000Z'",
+    );
+    let other_reference: Vec<Edit> = edits
+        .iter()
+        .map(|Edit { file, from, to }| {
+            edit(
+                file,
+                &from.replace("2024-01-01", "2024-02-02"),
+                &to.replace("2024-01-15", "2024-03-15"),
+            )
+        })
+        .collect();
+    let (code, said) = compare(&redeclared, &other_reference);
+    assert_eq!(code, Some(3), "{said}");
+}
+
+#[test]
+fn a_multipart_datetime_example_is_kept_in_a_wrapped_docstring_call() {
+    let client = "src/fern/assets/client.py";
+    // No file part: the wrapped call's string line stands alone.
+    let spec = MULTIPART_DATETIME_PARTS
+        .replace(
+            "required: [assetData, fileCreatedAt, fileModifiedAt]",
+            "required: [fileCreatedAt, fileModifiedAt]",
+        )
+        .replace("        assetData: {type: string, format: binary}\n", "");
+    let edits = datetime_placeholder_edits(client);
+    let (code, said) = compare(&spec, &edits);
+    assert_eq!(code, Some(0), "{said}");
+    assert!(
+        said.contains("src/fern/assets/client.py:")
+            && !said.contains("multipart-object-required-file-example"),
+        "{said}"
+    );
+    assert!(said.contains("declared-example-over-placeholder"), "{said}");
+    assert_unrelated_difference_reported(
+        &spec,
+        &edits,
+        edit(client, "client = FernApi(", "client = OtherApi("),
+    );
+}
+
+/// couriourc's and swagger-faker's `POST /demo/forms/url-encoded` (#1055): a
+/// URL-encoded body `allOf: [$ref RequestForm]`. The pair's `reference.md`
+/// documents one `request: RequestForm` argument, which the method it
+/// generates does not take; crozier documents the three fields it does.
+const URLENCODED_FORM_REFERENCE: &str = "\
+openapi: 3.0.3
+info: {title: Forms, version: \"1\"}
+paths:
+  /forms/url-encoded:
+    post:
+      operationId: submit_form
+      tags: [forms]
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              allOf:
+                - {$ref: '#/components/schemas/RequestForm'}
+      responses:
+        '204': {description: accepted}
+components:
+  schemas:
+    Pet:
+      type: object
+      required: [name]
+      properties:
+        name: {type: string}
+    RequestForm:
+      type: object
+      required: [data, slice, string]
+      properties:
+        data: {$ref: '#/components/schemas/Pet'}
+        slice: {type: array, items: {type: string}}
+        string: {type: string}
+";
+
+#[test]
+fn a_flattened_urlencoded_forms_reference_rows_are_the_request_alias_departure() {
+    let block = |row: &str| format!("**{row} \n    \n");
+    let between = "</dd>\n</dl>\n\n<dl>\n<dd>\n\n";
+    let flattened = [
+        block("data:** `Pet`"),
+        block("slice:** `typing.List[str]`"),
+        block("string:** `str`"),
+    ]
+    .join(between);
+    let edits = [edit(
+        "reference.md",
+        &flattened,
+        &block("request:** `RequestForm`"),
+    )];
+    assert_departure(
+        URLENCODED_FORM_REFERENCE,
+        &edits,
+        "request-alias-reference-parameters",
+    );
+    assert_unrelated_difference_reported(
+        URLENCODED_FORM_REFERENCE,
+        &edits,
+        edit(
+            "reference.md",
+            "**request_options:** `typing.Optional[RequestOptions]`",
+            "**request_options:** `RequestOptions`",
+        ),
+    );
+    // A whole-request row naming a model whose fields the method does not
+    // take is a difference.
+    let (code, said) = compare(
+        URLENCODED_FORM_REFERENCE,
+        &[edit("reference.md", &flattened, &block("request:** `Pet`"))],
+    );
+    assert_eq!(code, Some(3), "{said}");
+}

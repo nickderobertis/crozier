@@ -1060,6 +1060,10 @@ struct RequestExampleContext {
         std::collections::BTreeMap<String, GeneratedParameter>,
     >,
     json_object_methods: BTreeSet<MethodKey>,
+    /// Methods whose raw request spreads fields into a URL-encoded form: a
+    /// `data={` object sent under the `application/x-www-form-urlencoded`
+    /// content type.
+    urlencoded_object_methods: BTreeSet<MethodKey>,
     /// Models with no field of their own or from a base; only the runtime base.
     fieldless_models: BTreeSet<String>,
     /// Methods whose raw request sends the literal `json={}`.
@@ -1310,6 +1314,8 @@ fn request_example_context<'a>(
     let mut bytes_methods = BTreeSet::new();
     let mut json_methods = BTreeSet::new();
     let mut json_headers = BTreeSet::new();
+    let mut data_object_methods = BTreeSet::new();
+    let mut urlencoded_headers = BTreeSet::new();
     let resolves_to_bytes = |annotation: &str| {
         let mut current = annotation
             .strip_prefix("typing.Optional[")
@@ -1374,6 +1380,12 @@ fn request_example_context<'a>(
             if line.trim() == "json={" {
                 out.json_object_methods.insert(key.clone());
             }
+            if line.trim() == "data={" {
+                data_object_methods.insert(key.clone());
+            }
+            if line.trim() == "\"content-type\": \"application/x-www-form-urlencoded\"," {
+                urlencoded_headers.insert(key.clone());
+            }
             if line.trim() == "json={}," {
                 out.empty_json_methods.insert(key.clone());
             }
@@ -1413,8 +1425,16 @@ fn request_example_context<'a>(
                 continue;
             }
             let value = value.trim_end_matches(',');
+            // A model-typed field's converter call written on one line:
+            // `"data": convert_and_respect_annotation_metadata(object_=data,
+            // annotation=Pet, direction="write")`.
             let variable = value
                 .split_once("file=")
+                .or_else(|| {
+                    value
+                        .strip_prefix("convert_and_respect_annotation_metadata(object_=")
+                        .map(|rest| ("", rest))
+                })
                 .and_then(|(_, rest)| rest.split_once(',').map(|(name, _)| name))
                 .unwrap_or(value);
             if python_identifier(variable) {
@@ -1425,6 +1445,10 @@ fn request_example_context<'a>(
             }
         }
     }
+    out.urlencoded_object_methods = data_object_methods
+        .into_iter()
+        .filter(|key| urlencoded_headers.contains(key))
+        .collect();
     out.binary_json_methods = bytes_methods
         .into_iter()
         .filter(|key| json_methods.contains(key) && json_headers.contains(key))
@@ -2223,7 +2247,9 @@ fn alias_reference_parameters(pair: &Pair<'_>) -> Result<Option<Region>, String>
         if let Some(region) = fieldless_model_request_block(pair, &key, &blocks, actual, context) {
             return Ok(Some(region));
         }
-        if !context.json_object_methods.contains(&key) {
+        if !(context.json_object_methods.contains(&key)
+            || context.urlencoded_object_methods.contains(&key))
+        {
             continue;
         }
         for (start, end) in blocks {
@@ -15097,6 +15123,65 @@ mod tests {
             .all(|found| found.id == "schema-rejected-array-length-example"));
         assert!(!compare("[\"p\", \"q\"]").matches());
         assert!(!compare("[\"p\"]").matches());
+    }
+
+    /// A list written on one line whose item is itself a list short of its
+    /// own `minItems`, the item schema a union (Ergo's `targetAssets`): the
+    /// outer count is unchanged, and the inner list is padded to its bound
+    /// with copies of its first item, and with nothing else.
+    #[test]
+    fn a_nested_list_on_one_line_is_padded_to_its_own_bounds() {
+        let source = serde_json::json!({
+            "openapi": "3.0.3",
+            "info": {"title": "Api", "version": "1"},
+            "paths": {},
+            "components": {"schemas": {"Holder": {"type": "object", "properties": {
+                "pairs": {"type": "array", "items": {
+                    "type": "array", "minItems": 2, "maxItems": 2,
+                    "items": {"anyOf": [{"type": "string"}, {"type": "integer"}]}}},
+                "names": {"type": "array", "items": {
+                    "type": "array", "items": {"type": "string"}}}
+            }}}}
+        });
+        let page = |argument: &str| {
+            [
+                "```python",
+                "client.collect(",
+                &format!("    {argument},"),
+                ")",
+                "```",
+                "",
+            ]
+            .join("\n")
+        };
+        let context = Context::default()
+            .with_source_document(serde_json::from_value(source).expect("a source"));
+        let compare = |crozier: &str, fern: &str| {
+            crate::parity::compare_file(&context, "reference.md", &page(crozier), &page(fern))
+                .expect("the comparison runs")
+        };
+        let padded = compare("pairs=[[\"pairs\", \"pairs\"]]", "pairs=[[\"pairs\"]]");
+        assert!(padded.matches(), "{:?}", padded.diff());
+        assert_eq!(
+            padded
+                .departures
+                .iter()
+                .map(|d| (d.line.get(), d.id))
+                .collect::<Vec<_>>(),
+            [(3, "schema-rejected-array-length-example")]
+        );
+        // Padding past the bound, padding with another item, and the same
+        // change beneath a list no schema bounds are each still a difference.
+        for (crozier, fern) in [
+            (
+                "pairs=[[\"pairs\", \"pairs\", \"pairs\"]]",
+                "pairs=[[\"pairs\"]]",
+            ),
+            ("pairs=[[\"pairs\", \"other\"]]", "pairs=[[\"pairs\"]]"),
+            ("names=[[\"names\", \"names\"]]", "names=[[\"names\"]]"),
+        ] {
+            assert!(!compare(crozier, fern).matches(), "{crozier}");
+        }
     }
 
     /// A repair the source indexes for one argument excuses the same change at
