@@ -864,3 +864,148 @@ fn an_inline_members_required_override_stays_required_as_a_catalogued_departure(
         ),
     );
 }
+
+/// private-gpt's `MessageInput.content` and `BinaryBlock.source`: an array's
+/// item union whose every mapping target is undeclared beside members that
+/// resolve, and an inline property union with one such target.
+const DANGLING_INLINE_UNIONS: &str = "\
+openapi: 3.0.3
+info: {title: Chat, version: '1'}
+paths:
+  /messages:
+    post:
+      operationId: send_message
+      tags: [messages]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Message'}
+      responses:
+        '200':
+          description: echoed
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Message'}
+components:
+  schemas:
+    Message:
+      type: object
+      required: [role]
+      properties:
+        role: {type: string}
+        content:
+          anyOf:
+            - {type: string}
+            - type: array
+              items:
+                oneOf:
+                  - {$ref: '#/components/schemas/TextBlock'}
+                  - {$ref: '#/components/schemas/ImageBlock'}
+                discriminator:
+                  propertyName: type
+                  mapping:
+                    text: '#/components/schemas/TextBlock-Input'
+                    image: '#/components/schemas/ImageBlock-Input'
+        attachment:
+          oneOf:
+            - {$ref: '#/components/schemas/TextBlock'}
+            - {$ref: '#/components/schemas/ImageBlock'}
+          discriminator:
+            propertyName: type
+            mapping:
+              text: '#/components/schemas/TextBlock'
+              image: '#/components/schemas/ImageBlock-Input'
+    TextBlock:
+      type: object
+      required: [type, text]
+      properties:
+        type: {type: string, enum: [text]}
+        text: {type: string}
+    ImageBlock:
+      type: object
+      required: [type, url]
+      properties:
+        type: {type: string, enum: [image]}
+        url: {type: string}
+        width: {type: integer}
+";
+
+/// The edit turning crozier's recovered `class_name` wrapper, with its member's
+/// `fields`, into the pair's `value: typing.Any` one.
+fn dangling_wrapper_edit(file: &'static str, class_name: &str, tag: &str, fields: &str) -> Edit {
+    let head = format!("class {class_name}(UniversalBaseModel):\n");
+    let literal = format!("    type: typing.Literal[\"{tag}\"] = \"{tag}\"\n");
+    let config = |extra: &str, legacy: &str| {
+        format!(
+            "\n    if IS_PYDANTIC_V2:\n        model_config: typing.ClassVar[pydantic.ConfigDict] = \
+             pydantic.ConfigDict({extra}frozen=True)  # type: ignore # Pydantic v2\n    else:\n\n        \
+             class Config:\n            frozen = True\n            smart_union = True\n{legacy}"
+        )
+    };
+    edit(
+        file,
+        &format!(
+            "{head}{literal}{fields}{}",
+            config(
+                "extra=\"allow\", ",
+                "            extra = pydantic.Extra.allow\n"
+            )
+        ),
+        &format!("{head}    value: typing.Any\n{literal}{}", config("", "")),
+    )
+}
+
+const IMAGE_FIELDS: &str = "    url: str\n    width: typing.Optional[int] = None\n";
+
+#[test]
+fn an_array_item_union_with_no_declared_mapping_target_keeps_its_members_fields() {
+    let file = "src/fern/types/message_content_one_item.py";
+    let edits = [
+        dangling_wrapper_edit(
+            file,
+            "MessageContentOneItem_Text",
+            "text",
+            "    text: str\n",
+        ),
+        dangling_wrapper_edit(file, "MessageContentOneItem_Image", "image", IMAGE_FIELDS),
+    ];
+    assert_departure(
+        DANGLING_INLINE_UNIONS,
+        &edits,
+        "dangling-mapping-variant-fields",
+    );
+    assert_unrelated_difference_reported(
+        DANGLING_INLINE_UNIONS,
+        &edits,
+        edit(file, "discriminator=\"type\"", "discriminator=\"kind\""),
+    );
+}
+
+#[test]
+fn an_inline_property_unions_undeclared_mapping_target_keeps_its_members_fields() {
+    let file = "src/fern/types/message_attachment.py";
+    let edits = [dangling_wrapper_edit(
+        file,
+        "MessageAttachment_Image",
+        "image",
+        IMAGE_FIELDS,
+    )];
+    assert_departure(
+        DANGLING_INLINE_UNIONS,
+        &edits,
+        "dangling-mapping-variant-fields",
+    );
+    // The member whose mapping target is declared carries its fields on both
+    // sides, so the pair's wrapper shape there is a difference.
+    let mut declared = Vec::from(edits);
+    declared.push(dangling_wrapper_edit(
+        file,
+        "MessageAttachment_Text",
+        "text",
+        "    text: str\n",
+    ));
+    let (code, said) = compare(DANGLING_INLINE_UNIONS, &declared);
+    assert_eq!(code, Some(3), "{said}");
+    assert!(said.contains(&format!("      {file}\n")), "{said}");
+}

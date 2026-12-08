@@ -342,6 +342,7 @@ pub struct Context {
     source_rejected_examples: OnceLock<rejected_examples::Index>,
     source_demanded_arguments: OnceLock<DemandedArguments>,
     source_empty_object_queries: OnceLock<BTreeSet<String>>,
+    source_dangling_wrappers: OnceLock<Vec<(String, String, Vec<String>)>>,
     declared_example_substitutions: declared_examples::Substitutions,
     rejected_example_repairs: std::sync::Mutex<BTreeMap<String, rejected_examples::Repairs>>,
     roots: Option<(std::path::PathBuf, std::path::PathBuf)>,
@@ -438,6 +439,7 @@ impl Context {
             source_rejected_examples: OnceLock::new(),
             source_demanded_arguments: OnceLock::new(),
             source_empty_object_queries: OnceLock::new(),
+            source_dangling_wrappers: OnceLock::new(),
             declared_example_substitutions: declared_examples::Substitutions::default(),
             rejected_example_repairs: std::sync::Mutex::default(),
             roots: None,
@@ -585,6 +587,7 @@ impl Context {
         self.source_rejected_examples = OnceLock::new();
         self.source_demanded_arguments = OnceLock::new();
         self.source_empty_object_queries = OnceLock::new();
+        self.source_dangling_wrappers = OnceLock::new();
         self.declared_example_substitutions = declared_examples::Substitutions::default();
         self
     }
@@ -3349,10 +3352,19 @@ fn dangling_mapping_variant_fields(pair: &Pair<'_>) -> Result<Option<Region>, St
     if !pair.rel.ends_with(".py") {
         return Ok(None);
     }
+    // Fern's side of the departure is a wrapper holding an unknown `value`;
+    // without one the source is not modelled at all.
+    if !pair.fern.contains(&"    value: typing.Any") {
+        return Ok(None);
+    }
+    let wrappers = pair
+        .context
+        .source_dangling_wrappers
+        .get_or_init(|| crate::ir::dangling_mapping_wrappers(source));
     let mut lines: Vec<String> = pair.crozier.iter().map(|line| (*line).to_owned()).collect();
     let mut removed = Vec::new();
-    for (wrapper, value, fields) in crate::ir::dangling_mapping_wrappers(source) {
-        removed.extend(any_valued_wrapper(&mut lines, &wrapper, &value, &fields));
+    for (wrapper, value, fields) in wrappers {
+        removed.extend(any_valued_wrapper(&mut lines, wrapper, value, fields));
     }
     if removed.is_empty() {
         return Ok(None);
@@ -3475,7 +3487,8 @@ fn any_valued_wrapper(
     taken
 }
 
-/// Drop each single-name import whose name only `removed` lines used.
+/// Drop each single-name import whose name only `removed` lines used: a
+/// module's alias (`import datetime as dt`) is the name it binds.
 fn drop_unused_imports(lines: &mut Vec<String>, removed: &[String]) {
     let used_by = |text: &str, name: &str| {
         text.split(|character: char| !character.is_ascii_alphanumeric() && character != '_')
@@ -3484,7 +3497,10 @@ fn drop_unused_imports(lines: &mut Vec<String>, removed: &[String]) {
     let imported = |line: &str| -> Option<String> {
         let name = match line.strip_prefix("from ") {
             Some(rest) => rest.split_once(" import ")?.1,
-            None => line.strip_prefix("import ")?,
+            None => {
+                let module = line.strip_prefix("import ")?;
+                module.split_once(" as ").map_or(module, |(_, alias)| alias)
+            }
         };
         (!name.is_empty()
             && name

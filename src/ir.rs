@@ -2582,6 +2582,11 @@ pub struct UnionMember {
     /// field written *ahead* of the discriminant and drops the `extra` member from
     /// the wrapper's pydantic config.
     pub layout: UnionMemberLayout,
+    /// Whether the wrapper stands for a mapping value whose target names no
+    /// component and carries the fields of the union member tagged with that
+    /// value, where Fern's holds `value: typing.Any` (the
+    /// `dangling-mapping-variant-fields` departure).
+    pub recovered: bool,
 }
 
 /// How a member's declared tag appears in Markdown worked examples.
@@ -16039,7 +16044,12 @@ fn collect_discriminant_strips(
                     if !reference.contains('/')
                         || resolve_ref_from_schemas(schemas, reference).is_none()
                             && schema.one_of.as_deref().is_some_and(|variants| {
-                                reads_dangling_targets(variants, &discriminator.mapping, schemas)
+                                reads_dangling_targets(
+                                    variants,
+                                    &discriminator.mapping,
+                                    &discriminator.property_name,
+                                    schemas,
+                                )
                             })
                     {
                         continue;
@@ -16308,117 +16318,84 @@ fn names_no_component(reference: &str, schemas: &IndexMap<String, Schema>) -> bo
 }
 
 /// Whether a discriminated `oneOf` reads a mapping target naming no component
-/// as a variant of its own: only where every member resolves and some target
-/// does name a component, the shape ingef/conquery's `Query` measured. Any
-/// other dangling mapping keeps crozier's undiscriminated union.
+/// as a variant of its own: only where every member resolves and either some
+/// target names a component (ingef/conquery's `Query`) or none does and each
+/// value is the tag of its own member (private-gpt's `MessageInput.content`
+/// items, every target a missing `*-Input`). Any other dangling mapping keeps
+/// crozier's undiscriminated union.
 fn reads_dangling_targets(
     variants: &[Schema],
     mapping: &IndexMap<String, String>,
+    property: &str,
     schemas: &IndexMap<String, Schema>,
 ) -> bool {
-    mapping
+    let resolve = variants.iter().all(|variant| {
+        !variant.unresolved_reference()
+            && variant
+                .reference
+                .as_deref()
+                .is_none_or(|reference| resolve_ref_from_schemas(schemas, reference).is_some())
+    });
+    let some_target_declared = mapping
         .values()
-        .any(|target| !names_no_component(target, schemas))
-        && variants.iter().all(|variant| {
-            !variant.unresolved_reference()
-                && variant
-                    .reference
-                    .as_deref()
-                    .is_none_or(|reference| resolve_ref_from_schemas(schemas, reference).is_some())
-        })
+        .any(|target| !names_no_component(target, schemas));
+    resolve
+        && (some_target_declared
+            || mapping.len() == variants.len()
+                && mapping.keys().all(|value| {
+                    dangling_target_member(variants, mapping, property, value, schemas).is_some()
+                }))
 }
 
-/// Every component union's wrapper that carries a `oneOf` member's fields in
-/// place of Fern's `value: typing.Any` (see [`dangling_target_member`]): the
-/// wrapper's class name, its discriminant value and its fields' Python names. The
+/// Every union wrapper that carries a member's fields in place of Fern's
+/// `value: typing.Any` (see [`dangling_target_member`]): the wrapper's class
+/// name, its discriminant value and its fields' Python names. The
 /// `dangling-mapping-variant-fields` departure's rule reads them off the source
-/// document.
+/// document. They come from the generator's own model of the document, so a
+/// union declared inline — a property's, an array's items — is found under the
+/// name the generator gives it (private-gpt's `BinaryBlock.source` is
+/// `BinaryBlockSource_Url`).
 pub(crate) fn dangling_mapping_wrappers(
     doc: &crate::openapi::OpenApi,
 ) -> Vec<(String, String, Vec<String>)> {
-    let schemas = &doc.components.schemas;
-    let mut wrappers = Vec::new();
-    for (name, schema) in schemas {
-        if is_inheritance_union_base(schema) {
-            wrappers.extend(inheritance_dangling_wrappers(name, schema, schemas));
-            continue;
-        }
-        let (Some(discriminator), Some(variants)) = (&schema.discriminator, &schema.one_of) else {
-            continue;
-        };
-        if !reads_dangling_targets(variants, &discriminator.mapping, schemas) {
-            continue;
-        }
-        for (value, reference) in &discriminator.mapping {
-            if !names_no_component(reference, schemas) {
-                continue;
-            }
-            let Some((class, member)) = dangling_target_member(
-                variants,
-                &discriminator.mapping,
-                &discriminator.property_name,
-                value,
-                schemas,
-            ) else {
-                continue;
-            };
-            let fields = member_fields(member, &discriminator.property_name, schemas, Some(&class))
-                .into_iter()
-                .map(|field| field.py_name)
-                .collect();
-            wrappers.push((
-                format!(
-                    "{}_{}",
-                    naming::class_name(name),
-                    discriminant_class_name(value)
-                ),
-                value.clone(),
-                fields,
-            ));
-        }
-    }
-    wrappers
-}
-
-/// [`dangling_mapping_wrappers`] for an inheritance base: each wrapper of a
-/// mapping value whose target names no component and which one subtype tags,
-/// with that subtype's own fields' Python names in the order
-/// [`Builder::variant_own_fields`] collects them, the tag left out.
-fn inheritance_dangling_wrappers(
-    key: &str,
-    schema: &Schema,
-    schemas: &IndexMap<String, Schema>,
-) -> Vec<(String, String, Vec<String>)> {
-    let Some(discriminator) = &schema.discriminator else {
+    // Fixed labels: no wrapper's name or field reads the package or client
+    // name, and a supplied package name skips the title-derived default, the
+    // one input the constructor can refuse.
+    let Ok(config) = GenerateConfig::new(
+        std::path::PathBuf::new(),
+        std::path::PathBuf::new(),
+        Some("parity".into()),
+        Some("parity".into()),
+        Some("ParityClient".into()),
+        crate::settings::ExtraFields::Allow,
+        &doc.info.title,
+    ) else {
         return Vec::new();
     };
-    let name = naming::class_name(key);
-    let property = &discriminator.property_name;
-    let mut wrappers = Vec::new();
-    for (value, reference) in &discriminator.mapping {
-        if !names_no_component(reference, schemas) {
-            continue;
-        }
-        let Some((_, subtype)) =
-            inheritance_dangling_member(&name, &discriminator.mapping, property, value, schemas)
-        else {
+    let ir = build(doc, &config);
+    let mut wrappers: Vec<(String, String, Vec<String>)> = Vec::new();
+    let declarations = ir
+        .types
+        .iter()
+        .chain(ir.tag_types.iter().map(|hoisted| &hoisted.decl));
+    for declaration in declarations {
+        let TypeDecl::DiscriminatedUnion(union) = declaration else {
             continue;
         };
-        let fields = subtype
-            .all_of
-            .iter()
-            .flatten()
-            .filter(|member| member.reference.is_none())
-            .chain(std::iter::once(subtype))
-            .flat_map(|member| member.properties.keys())
-            .filter(|wire| *wire != property)
-            .map(|wire| naming::field_name(wire))
-            .collect();
-        wrappers.push((
-            format!("{name}_{}", discriminant_class_name(value)),
-            value.clone(),
-            fields,
-        ));
+        for member in union.members.iter().filter(|member| member.recovered) {
+            let wrapper = (
+                member.class_name.clone(),
+                member.discriminant.clone(),
+                member
+                    .fields
+                    .iter()
+                    .map(|field| field.py_name.clone())
+                    .collect(),
+            );
+            if !wrappers.contains(&wrapper) {
+                wrappers.push(wrapper);
+            }
+        }
     }
     wrappers
 }
@@ -19370,6 +19347,7 @@ impl Builder<'_> {
                             source: None,
                             docstring: docstring.clone(),
                             layout: UnionMemberLayout::Wrapped,
+                            recovered: false,
                         });
                         continue;
                     }
@@ -19432,6 +19410,7 @@ impl Builder<'_> {
                         source: target_name.clone(),
                         docstring: docstring.clone(),
                         layout: crate::ir::UnionMemberLayout::Flattened,
+                        recovered: false,
                     });
                 }
                 // Properties written beside inline members are the `Base` every
@@ -19501,6 +19480,7 @@ impl Builder<'_> {
                             source: None,
                             docstring: docstring.clone(),
                             layout: crate::ir::UnionMemberLayout::Wrapped,
+                            recovered: false,
                         })
                         .collect(),
                     variant_targets,
@@ -19511,7 +19491,7 @@ impl Builder<'_> {
                 });
             }
             let context = if mapping.values().any(|reference| dangling(reference))
-                && reads_dangling_targets(variants, mapping, self.schemas)
+                && reads_dangling_targets(variants, mapping, &property_name, self.schemas)
             {
                 DiscriminantContext::RecoveredMapping
             } else {
@@ -19560,6 +19540,7 @@ impl Builder<'_> {
                                     source: Some(class),
                                     docstring: docstring.clone(),
                                     layout: UnionMemberLayout::Flattened,
+                                    recovered: true,
                                 }
                             }
                             // Fern writes the union's description on no wrapper
@@ -19573,6 +19554,7 @@ impl Builder<'_> {
                                 source: None,
                                 docstring: None,
                                 layout: UnionMemberLayout::Wrapped,
+                                recovered: false,
                             },
                         },
                     );
@@ -19609,6 +19591,7 @@ impl Builder<'_> {
                         source: Some(merged_name.clone()),
                         docstring: docstring.clone(),
                         layout: crate::ir::UnionMemberLayout::Flattened,
+                        recovered: false,
                     });
                     variant_targets.push(merged_name);
                     continue;
@@ -19651,6 +19634,7 @@ impl Builder<'_> {
                         source: None,
                         docstring: None,
                         layout: UnionMemberLayout::Wrapped,
+                        recovered: false,
                     });
                     variant_targets.push(target_class);
                     continue;
@@ -19692,6 +19676,7 @@ impl Builder<'_> {
                                 property: discriminator.property_name.clone(),
                             },
                         ),
+                        recovered: false,
                     });
                     variant_targets.push(target_class);
                     continue;
@@ -19717,6 +19702,7 @@ impl Builder<'_> {
                     source: Some(naming::class_name(target_key)),
                     docstring: docstring.clone(),
                     layout: crate::ir::UnionMemberLayout::Flattened,
+                    recovered: false,
                 });
                 variant_targets.push(naming::class_name(target_key));
             }
@@ -19831,6 +19817,7 @@ impl Builder<'_> {
                     source: None,
                     docstring: None,
                     layout: crate::ir::UnionMemberLayout::Wrapped,
+                    recovered: false,
                 });
                 variant_targets.push(target_class);
                 continue;
@@ -19871,6 +19858,7 @@ impl Builder<'_> {
                             source: Some(class),
                             docstring: docstring.clone(),
                             layout: crate::ir::UnionMemberLayout::Flattened,
+                            recovered: true,
                         }
                     }
                     None => UnionMember {
@@ -19881,6 +19869,7 @@ impl Builder<'_> {
                         source: None,
                         docstring: None,
                         layout: crate::ir::UnionMemberLayout::Wrapped,
+                        recovered: false,
                     },
                 };
                 members.push(member);
@@ -19907,6 +19896,7 @@ impl Builder<'_> {
                 source: Some(target_class.clone()),
                 docstring: docstring.clone(),
                 layout: crate::ir::UnionMemberLayout::Flattened,
+                recovered: false,
             });
             variant_targets.push(target_class);
         }
@@ -38242,7 +38232,7 @@ components:
     }
 
     #[test]
-    fn a_dangling_mapping_reads_as_before_unless_its_members_resolve_beside_a_named_target() {
+    fn a_dangling_mapping_reads_as_before_unless_its_members_resolve_and_carry_its_tags() {
         let undiscriminated = |schemas: serde_json::Value| {
             let (ir, _) = generate(observed_document(
                 schemas,
@@ -38260,11 +38250,35 @@ components:
         let mut schemas = dangling_mapping_schemas("#/components/schemas/meteor-reading", "METEOR");
         schemas["Reading"]["discriminator"]["mapping"]["STAR"] =
             serde_json::json!("#/components/schemas/star-reading");
+        schemas["MeteorReading"]["properties"]["kind"]["enum"] =
+            serde_json::json!(["SHOOTING_STAR"]);
         assert!(undiscriminated(schemas.clone()));
-        let document: OpenApi =
-            serde_json::from_value(observed_document(schemas, serde_json::json!({})))
-                .expect("document deserializes");
-        assert!(dangling_mapping_wrappers(&document).is_empty());
+        let wrappers = |schemas: serde_json::Value| {
+            let document: OpenApi =
+                serde_json::from_value(observed_document(schemas, serde_json::json!({})))
+                    .expect("document deserializes");
+            dangling_mapping_wrappers(&document)
+        };
+        assert!(wrappers(schemas.clone()).is_empty());
+        // Every target naming no component, each value its own member's tag:
+        // private-gpt's shape, read like the measured one.
+        schemas["MeteorReading"]["properties"]["kind"]["enum"] = serde_json::json!(["METEOR"]);
+        assert!(!undiscriminated(schemas.clone()));
+        assert_eq!(
+            wrappers(schemas),
+            [
+                (
+                    "Reading_Star".to_string(),
+                    "STAR".to_string(),
+                    vec!["magnitude".to_string()]
+                ),
+                (
+                    "Reading_Meteor".to_string(),
+                    "METEOR".to_string(),
+                    vec!["trail".to_string(), "brightness".to_string()]
+                ),
+            ]
+        );
         // The member a dangling target stands for keeps its tag only in the
         // measured shape; beside a member that resolves to nothing, the strip
         // reads the target as it always did.
