@@ -129,3 +129,5 @@ the journey is
 `a_flattened_urlencoded_forms_reference_rows_are_the_request_alias_departure`.
 `crozier compare` against that tree, and against both documents' certified
 trees in both enum modes, matches.
+
+The committed measurement for #1055 is `docs/fern-measurements/worked-examples/urlencoded-form-reference/`: the certified pair's tree in both enum modes (Fern CLI 5.216.0, fern-python-sdk 5.42.0), held whole by the `worked_examples` journey of that case and recorded in the departures ledger.

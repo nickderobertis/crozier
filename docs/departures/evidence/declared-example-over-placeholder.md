@@ -303,3 +303,5 @@ docstring_0: raised before it sent a request: TypeError: AssetsClient.upload_ass
 in both enum modes, matches. The journeys are
 `a_multipart_datetime_example_composes_with_the_required_file_argument` and
 `a_multipart_datetime_example_is_kept_in_a_wrapped_docstring_call`.
+
+The committed measurement for #1052 is `docs/fern-measurements/worked-examples/multipart-datetime-parts/`: the certified pair's tree in both enum modes (Fern CLI 5.216.0, fern-python-sdk 5.42.0), held whole by the `worked_examples` journey of that case and recorded in the departures ledger.

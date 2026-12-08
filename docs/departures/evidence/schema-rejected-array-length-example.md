@@ -151,3 +151,5 @@ enum modes, matches. The cases are
 `a_nested_list_on_one_line_is_padded_to_its_own_bounds` in `src/departures.rs`
 and the journey
 `a_nested_union_list_padded_to_its_length_is_the_array_length_departure`.
+
+The committed measurement for #1058 is `docs/fern-measurements/worked-examples/nested-union-pairs/`: the certified pair's tree in both enum modes (Fern CLI 5.216.0, fern-python-sdk 5.42.0), held whole by the `worked_examples` journey of that case and recorded in the departures ledger.

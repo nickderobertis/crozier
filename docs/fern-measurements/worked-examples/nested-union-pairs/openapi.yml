@@ -1,0 +1,35 @@
+openapi: 3.0.3
+info: {title: Wallet, version: "1"}
+paths:
+  /boxes/collect:
+    post:
+      operationId: collect_boxes
+      tags: [wallet]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/BoxesRequest'}
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: {type: array, items: {type: string}}
+components:
+  schemas:
+    BoxesRequest:
+      type: object
+      required: [targetAssets, targetBalance]
+      properties:
+        targetAssets:
+          type: array
+          items:
+            type: array
+            minItems: 2
+            maxItems: 2
+            items:
+              anyOf:
+                - {type: string}
+                - {type: integer}
+        targetBalance: {type: integer}

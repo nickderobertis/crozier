@@ -148,6 +148,11 @@ docs/fern-measurements/worked-examples/inline-enum-constraints/fern-expected	src
 docs/fern-measurements/worked-examples/inline-enum-constraints/fern-expected	src/fern/client.py	366	pilot	PassagePilot.HARBOUR	format=email	pattern-narrowed-enum-example	unsatisfiable-schema
 docs/fern-measurements/worked-examples/inline-enum-constraints/fern-expected	src/fern/client.py	367	window	PassageWindow.SLACK	pattern=^(?!slack$).*$	pattern-narrowed-enum-example	repaired
 docs/fern-measurements/worked-examples/inline-enum-constraints/fern-expected	src/fern/client.py	409	tide	BookMooringRequestTide.SLACK	pattern=^(?!slack$).*$	pattern-narrowed-enum-example	repaired
+docs/fern-measurements/worked-examples/nested-union-pairs/fern-expected	README.md	45	target_assets[0]	["targetAssets"]	minItems=2	schema-rejected-array-length-example	repaired
+docs/fern-measurements/worked-examples/nested-union-pairs/fern-expected	README.md	70	target_assets[0]	["targetAssets"]	minItems=2	schema-rejected-array-length-example	repaired
+docs/fern-measurements/worked-examples/nested-union-pairs/fern-expected	reference.md	24	target_assets[0]	["targetAssets"]	minItems=2	schema-rejected-array-length-example	repaired
+docs/fern-measurements/worked-examples/nested-union-pairs/fern-expected	src/fern/wallet/client.py	59	target_assets[0]	["targetAssets"]	minItems=2	schema-rejected-array-length-example	repaired
+docs/fern-measurements/worked-examples/nested-union-pairs/fern-expected	src/fern/wallet/client.py	119	target_assets[0]	["targetAssets"]	minItems=2	schema-rejected-array-length-example	repaired
 docs/fern-measurements/worked-examples/required-selector-arguments/fern-expected	README.md	43	request.signer_id	"signer_id"	allOf=2	-	unsatisfiable-schema
 docs/fern-measurements/worked-examples/required-selector-arguments/fern-expected	README.md	74	request.signer_id	"signer_id"	allOf=2	-	unsatisfiable-schema
 docs/fern-measurements/worked-examples/required-selector-arguments/fern-expected	reference.md	24	request.signer_id	"signer_id"	allOf=2	-	unsatisfiable-schema

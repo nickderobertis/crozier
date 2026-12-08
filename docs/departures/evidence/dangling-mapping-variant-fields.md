@@ -192,3 +192,5 @@ sends, and that the response parses back into the wrappers. A mapping any of
 whose values no member tags keeps crozier's undiscriminated union
 (`a_dangling_mapping_reads_as_before_unless_its_members_resolve_and_carry_its_tags`
 in `src/ir.rs`).
+
+The committed measurement for #1048, #1056 is `docs/fern-measurements/worked-examples/dangling-inline-unions/`: the certified pair's tree in both enum modes (Fern CLI 5.216.0, fern-python-sdk 5.42.0), held whole by the `worked_examples` journey of that case and recorded in the departures ledger.

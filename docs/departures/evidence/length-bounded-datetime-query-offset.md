@@ -60,3 +60,5 @@ already satisfies the bound, and above it neither spelling of a whole-second
 instant does. Path and header parameters, body fields and the vendored runtime
 are unchanged, so every other golden's `core/datetime_utils.py` still matches
 the pair's byte for byte.
+
+The committed measurement for #1051 is `docs/fern-measurements/worked-examples/length-bounded-datetime-queries/`: the certified pair's tree in both enum modes (Fern CLI 5.216.0, fern-python-sdk 5.42.0), held whole by the `worked_examples` journey of that case and recorded in the departures ledger.

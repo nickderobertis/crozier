@@ -85,3 +85,5 @@ a member the document lets be `null`, in a union with no written
 discriminator, is held this way
 (`a_nullable_member_of_an_inferred_union_is_held_whole_and_keeps_its_tag` in
 `src/ir.rs`).
+
+The committed measurement for #1059 is `docs/fern-measurements/worked-examples/nullable-tagged-members/`: the certified pair's tree in both enum modes (Fern CLI 5.216.0, fern-python-sdk 5.42.0), held whole by the `worked_examples` journey of that case and recorded in the departures ledger.

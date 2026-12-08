@@ -53,3 +53,5 @@ the `reference.md` parameter block. Its unit tests refuse another argument made
 required, another changed row, and a property the inline member only adds; the
 journey `an_inline_members_required_override_stays_required_as_a_catalogued_departure`
 shows an unrelated difference in the same files still mismatching.
+
+The committed measurement for #1057 is `docs/fern-measurements/worked-examples/inline-required-override/`: the certified pair's tree in both enum modes (Fern CLI 5.216.0, fern-python-sdk 5.42.0), held whole by the `worked_examples` journey of that case and recorded in the departures ledger.

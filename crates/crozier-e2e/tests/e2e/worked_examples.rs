@@ -477,6 +477,121 @@ fn required_selector_properties_stay_arguments() {
     );
 }
 
+/// #1057: an inline `allOf` member's `required` overrides the base it
+/// composes, so the flattened body's argument stays required and every worked
+/// call passes it (`inline-allof-required-override`), where the pair's is
+/// optional and its calls omit a property the schema requires.
+#[test]
+fn inline_member_required_overrides_stay_required_arguments() {
+    holds(
+        "inline-required-override",
+        &[
+            (
+                "#1057",
+                "src/fern/user/client.py",
+                "        password: str,\n        role_id: str,\n",
+            ),
+            (
+                "#1057",
+                "src/fern/user/client.py",
+                "            role_id=\"roleId\",\n",
+            ),
+        ],
+    );
+}
+
+/// #1058: a list whose items are themselves lists bounded by `minItems` pads
+/// the inner list to its own bound (`schema-rejected-array-length-example`).
+#[test]
+fn nested_bounded_lists_are_padded_to_their_own_length() {
+    holds(
+        "nested-union-pairs",
+        &[(
+            "#1058",
+            "README.md",
+            "            \"targetAssets\",\n            \"targetAssets\"\n",
+        )],
+    );
+}
+
+/// #1052: a multipart `date-time` part's worked value is the valid instant it
+/// declares (`declared-example-over-placeholder`), beside the required file.
+#[test]
+fn multipart_datetime_parts_keep_their_declared_instant() {
+    holds(
+        "multipart-datetime-parts",
+        &[(
+            "#1052",
+            "README.md",
+            "    file_created_at=datetime.datetime.fromisoformat(\"2024-01-01T00:00:00+00:00\"),\n",
+        )],
+    );
+}
+
+/// #1055: a flattened URL-encoded form's reference rows name the arguments
+/// the method takes (`request-alias-reference-parameters`), where the pair
+/// documents a `request` the signature does not have.
+#[test]
+fn urlencoded_form_reference_rows_name_the_methods_arguments() {
+    holds(
+        "urlencoded-form-reference",
+        &[("#1055", "reference.md", "**data:** `Pet` \n")],
+    );
+}
+
+/// #1048 and #1056: an inline property or array-item union whose mapping
+/// names no declared component keeps the pair's tagged wrappers, each filled
+/// with the fields of the member its tag recovers
+/// (`dangling-mapping-variant-fields`).
+#[test]
+fn undeclared_mapping_targets_keep_their_members_fields() {
+    holds(
+        "dangling-inline-unions",
+        &[(
+            "#1048",
+            "src/fern/types/message_content_one_item.py",
+            "class MessageContentOneItem_Image(UniversalBaseModel):\n    type: typing.Literal[\"image\"] = \"image\"\n    url: str\n",
+        )],
+    );
+}
+
+/// #1059: a nullable member of a tagged union keeps the pair's wrapper class
+/// and optional `value`, read from and written to the flat wire object
+/// (`nested-discriminator-flat-wire`).
+#[test]
+fn nullable_tagged_members_keep_the_wrapper_on_a_flat_wire() {
+    holds(
+        "nullable-tagged-members",
+        &[
+            (
+                "#1059",
+                "src/fern/types/trs.py",
+                "    value: typing.Optional[LinkedCrs] = None\n",
+            ),
+            (
+                "#1059",
+                "src/fern/types/trs.py",
+                "        def _unflatten_value(cls, data: typing.Any) -> typing.Any:\n",
+            ),
+        ],
+    );
+}
+
+/// #1051: a `date-time` query whose `minLength` no `Z`-suffixed instant
+/// reaches is sent with its UTC offset spelled out
+/// (`length-bounded-datetime-query-offset`).
+#[test]
+fn length_bounded_datetime_queries_spell_their_utc_offset() {
+    holds(
+        "length-bounded-datetime-queries",
+        &[(
+            "#1051",
+            "src/fern/raw_client.py",
+            "\"until\": serialize_datetime(until).replace(\"Z\", \"+00:00\"),",
+        )],
+    );
+}
+
 /// #945 and #947: list, map and union path parameters keep crozier's worked
 /// values that bind to the signature (the `list-path-parameter-example`
 /// departure), and the README anchors on the first operation the certified pair
@@ -1249,6 +1364,13 @@ sdk_env_full_schema!("worked_examples.rs";
     datetime_or_constant_unions_are_worked_from_the_constant,
     declared_examples_construct_the_alternative_they_satisfy,
     required_selector_properties_stay_arguments,
+    inline_member_required_overrides_stay_required_arguments,
+    nested_bounded_lists_are_padded_to_their_own_length,
+    multipart_datetime_parts_keep_their_declared_instant,
+    urlencoded_form_reference_rows_name_the_methods_arguments,
+    undeclared_mapping_targets_keep_their_members_fields,
+    nullable_tagged_members_keep_the_wrapper_on_a_flat_wire,
+    length_bounded_datetime_queries_spell_their_utc_offset,
     composite_path_parameters_keep_valid_worked_values,
     binary_body_examples_are_bytes_in_every_writer,
     worked_call_arguments_count_their_comma_in_the_width,
