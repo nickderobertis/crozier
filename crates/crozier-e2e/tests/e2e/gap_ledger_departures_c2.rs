@@ -729,3 +729,138 @@ fn a_flattened_urlencoded_forms_reference_rows_are_the_request_alias_departure()
     );
     assert_eq!(code, Some(3), "{said}");
 }
+
+/// entity-manager's `create-user` (#1057): the body composes `$ref User`,
+/// whose `roleId` and `resourceGroupIds` are read-only, with an inline member
+/// redeclaring and requiring both. The pair keeps them optional and its worked
+/// calls leave them out; crozier requires and passes them.
+const INLINE_REQUIRED_OVERRIDE: &str = "\
+openapi: 3.0.3
+info: {title: Accounts, version: \"1\"}
+paths:
+  /users:
+    post:
+      operationId: create_user
+      tags: [user]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/User'
+                - type: object
+                  required: [roleId, resourceGroupIds]
+                  properties:
+                    roleId: {type: string}
+                    resourceGroupIds: {type: array, items: {type: string}}
+      responses:
+        '204': {description: created}
+components:
+  schemas:
+    User:
+      type: object
+      required: [email, password, roleId, resourceGroupIds]
+      properties:
+        email: {type: string}
+        password: {type: string}
+        companyId: {type: string}
+        roleId: {type: string, readOnly: true}
+        resourceGroupIds: {type: array, readOnly: true, items: {type: string}}
+";
+
+#[test]
+fn an_inline_members_required_override_stays_required_as_a_catalogued_departure() {
+    let (client, raw) = ("src/fern/user/client.py", "src/fern/user/raw_client.py");
+    let mut edits = Vec::new();
+    for file in [client, raw] {
+        edits.push(edit(
+            file,
+            "        role_id: str,\n        resource_group_ids: typing.Sequence[str],\n        \
+             company_id: typing.Optional[str] = OMIT,\n",
+            "        company_id: typing.Optional[str] = OMIT,\n        \
+             role_id: typing.Optional[str] = OMIT,\n        \
+             resource_group_ids: typing.Optional[typing.Sequence[str]] = OMIT,\n",
+        ));
+        edits.push(edit(
+            file,
+            "        role_id : str\n\n        resource_group_ids : typing.Sequence[str]\n\n        \
+             company_id : typing.Optional[str]\n",
+            "        company_id : typing.Optional[str]\n\n        \
+             role_id : typing.Optional[str]\n\n        \
+             resource_group_ids : typing.Optional[typing.Sequence[str]]\n",
+        ));
+    }
+    edits.push(edit(
+        client,
+        "            role_id=role_id,\n            resource_group_ids=resource_group_ids,\n            \
+         company_id=company_id,\n",
+        "            company_id=company_id,\n            role_id=role_id,\n            \
+         resource_group_ids=resource_group_ids,\n",
+    ));
+    for indent in ["            ", "                "] {
+        edits.push(edit(
+            client,
+            &format!(
+                "{indent}role_id=\"roleId\",\n{indent}resource_group_ids=[\"resourceGroupIds\"],\n"
+            ),
+            "",
+        ));
+    }
+    let block = |row: &str| format!("**{row} \n    \n</dd>\n</dl>\n\n<dl>\n<dd>\n\n");
+    edits.push(edit(
+        "reference.md",
+        &[
+            block("role_id:** `str`"),
+            block("resource_group_ids:** `typing.List[str]`"),
+            block("company_id:** `typing.Optional[str]`"),
+        ]
+        .concat(),
+        &[
+            block("company_id:** `typing.Optional[str]`"),
+            block("role_id:** `typing.Optional[str]`"),
+            block("resource_group_ids:** `typing.Optional[typing.List[str]]`"),
+        ]
+        .concat(),
+    ));
+    // The Markdown worked calls leave the two arguments out as well, which
+    // `markdown-omitted-required-argument` accounts for.
+    for (file, indent) in [
+        ("reference.md", "    "),
+        ("README.md", "    "),
+        ("README.md", "        "),
+    ] {
+        edits.push(edit(
+            file,
+            &format!(
+                "\n{indent}role_id=\"roleId\",\n{indent}resource_group_ids=[\n{indent}    \
+                 \"resourceGroupIds\"\n{indent}],\n"
+            ),
+            "\n",
+        ));
+    }
+    let (code, said) = compare(INLINE_REQUIRED_OVERRIDE, &edits);
+    assert_eq!(code, Some(0), "{said}");
+    for file in [client, raw, "reference.md"] {
+        assert!(
+            said.lines().any(
+                |line| line.contains(file) && line.ends_with(" inline-allof-required-override")
+            ),
+            "{file}: not applied:\n{said}"
+        );
+    }
+    assert_unrelated_difference_reported(
+        INLINE_REQUIRED_OVERRIDE,
+        &edits,
+        edit(client, "        email : str\n", "        email : bytes\n"),
+    );
+    assert_unrelated_difference_reported(
+        INLINE_REQUIRED_OVERRIDE,
+        &edits,
+        edit(
+            "reference.md",
+            "**email:** `str` ",
+            "**email:** `typing.Optional[str]` ",
+        ),
+    );
+}

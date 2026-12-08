@@ -946,6 +946,31 @@
     collection order.
   evidence: docs/departures/evidence/init-type-checking-import-order.md
 
+- id: inline-allof-required-override
+  kind: fern-defect
+  trigger: >-
+    A JSON request body whose `allOf` composes a `$ref` parent with an inline
+    member that redeclares one of the parent's properties and lists it in its
+    own `required` (entity-manager's `create-user`: `roleId` and
+    `resourceGroupIds`, read-only in the parent `User`), in the method's
+    client.py and raw_client.py signature, docstring and worked call, and in
+    its reference.md parameter blocks. The comparison has the parsed source
+    document.
+  fern: >-
+    The parent's lowered argument, optional and after the required ones
+    (`role_id: typing.Optional[str] = OMIT`), documented
+    `typing.Optional[str]`, and a worked call that leaves it out.
+  crozier: >-
+    The argument required, ahead of the parent's (`role_id: str`), documented
+    `str`, forwarded in that order, and passed by the worked call. Every
+    other line of the method and every other parameter block is Fern's.
+  reason: >-
+    The body schema requires the property, so the request Fern's worked call
+    sends is rejected by its own schema, and its signature lets every caller
+    send that request. crozier's call validates against the body schema and
+    binds to crozier's signature.
+  evidence: docs/departures/evidence/inline-allof-required-override.md
+
 - id: int64-example-rounded-out-of-range
   kind: fern-defect
   trigger: >-

@@ -252,9 +252,10 @@ fn datetime_call_instant(value: &str) -> Option<String> {
 /// `value` passes the valid example a multipart date-time part named `name`
 /// declares (ImmichFrame's `fileCreatedAt`: `2024-01-01T00:00:00.000Z`).
 fn multipart_datetime_example(source: &OpenApi, name: &str, fern_value: &str, value: &str) -> bool {
-    let (Some(fern_instant), Some(instant)) =
-        (datetime_call_instant(fern_value), datetime_call_instant(value))
-    else {
+    let (Some(fern_instant), Some(instant)) = (
+        datetime_call_instant(fern_value),
+        datetime_call_instant(value),
+    ) else {
         return false;
     };
     datetime_call(&fern_instant) == FERN_DATETIME

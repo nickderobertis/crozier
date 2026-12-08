@@ -35,6 +35,7 @@ mod quoted_names;
 mod read_only;
 mod rejected_examples;
 mod required_nullable;
+mod required_override;
 mod self_aliased_variant;
 mod sibling_bound;
 mod unlisted_variant;
@@ -2726,7 +2727,7 @@ pub struct Rule {
 }
 
 /// Every rule's id, in catalog order — the order the engine tries them in.
-pub const RULE_IDS: [&str; 96] = [
+pub const RULE_IDS: [&str; 97] = [
     "alias-quoted-forward-names",
     "anyof-path-param-schema-example",
     "binary-body-example",
@@ -2767,6 +2768,7 @@ pub const RULE_IDS: [&str; 96] = [
     "form-json-encoded-field",
     "form-object-field-exploded",
     "init-type-checking-import-order",
+    "inline-allof-required-override",
     "int64-example-rounded-out-of-range",
     "lifted-base-path-docs-examples",
     "list-path-parameter-example",
@@ -3157,6 +3159,10 @@ pub fn rule(id: &str) -> Option<Rule> {
         },
         "multipart-object-required-file-example" => Rule {
             region: Some(multipart_object_required_file_example),
+            ..none
+        },
+        "inline-allof-required-override" => Rule {
+            region: Some(required_override::region),
             ..none
         },
         "init-type-checking-import-order" => Rule {
