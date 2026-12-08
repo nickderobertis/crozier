@@ -597,6 +597,88 @@ fn sdk_env_aliased_discriminated_unions_parse_under_both_pydantic_majors() {
         runtime_journey("aliased-union-discriminator", mode, "aliased-discriminator");
     }
 }
+
+/// [`runtime_journey`] over a document of the journey's own rather than a
+/// measurement's, written as `openapi.yml` beside the SDK so the script
+/// validates what it sends against the very document the SDK came from.
+fn document_runtime_journey(document: &str, mode: &str, journey: &str) {
+    let temp = tempfile::tempdir().expect("output tempdir");
+    let spec = temp.path().join("openapi.yml");
+    std::fs::write(&spec, document).expect("write the document");
+    let out = temp.path().join("sdk");
+    probe_command(&spec, &out)
+        .args(["--enum-type", mode])
+        .assert()
+        .success();
+    for pydantic in PYDANTIC_MAJORS {
+        let mut command = Command::new("uv");
+        command.args(["run", "--no-project", "--python", "3.11"]);
+        for dependency in [
+            format!("pydantic=={pydantic}"),
+            "httpx==0.28.1".to_string(),
+            "typing_extensions==4.16.0".to_string(),
+            "jsonschema==4.26.0".to_string(),
+            "PyYAML==6.0.3".to_string(),
+        ] {
+            command.args(["--with", &dependency]);
+        }
+        command
+            .arg(repo_root().join(RUNTIME))
+            .arg(journey)
+            .arg(out.join("src"))
+            .env("PYTHONDONTWRITEBYTECODE", "1")
+            .assert()
+            .success();
+    }
+}
+
+/// #1048: through the generated client, under both Pydantic majors and both
+/// enum modes, a union whose every mapping target is undeclared is built
+/// through the pair's wrapper names from its members' fields, sent as the
+/// document's schema accepts, and parsed back into those wrappers.
+#[test]
+#[ignore = "SDK Python-environment tier (builds Pydantic 1 and 2 environments from PyPI with uv); run via `just test-sdk-env`"]
+fn sdk_env_undeclared_mapping_targets_send_and_parse_their_members_fields() {
+    for mode in ["python-enums", "literals"] {
+        document_runtime_journey(
+            include_str!("output_dangling_inline_unions.yml"),
+            mode,
+            "dangling-mapping-wrappers",
+        );
+    }
+}
+
+/// #1059: through the generated client, under both Pydantic majors and both
+/// enum modes, a wrapper holding a nullable tagged member is built through
+/// `value`, sent as the flat object the document's schema accepts, and parsed
+/// back from it.
+#[test]
+#[ignore = "SDK Python-environment tier (builds Pydantic 1 and 2 environments from PyPI with uv); run via `just test-sdk-env`"]
+fn sdk_env_nullable_tagged_members_send_and_parse_a_flat_object() {
+    for mode in ["python-enums", "literals"] {
+        document_runtime_journey(
+            include_str!("output_nullable_tagged_members.yml"),
+            mode,
+            "nullable-tagged-members",
+        );
+    }
+}
+
+/// #1051: through the generated client, under both Pydantic majors and both
+/// enum modes, a UTC instant reaches a required and an optional date-time
+/// query parameter bounded to 25 characters with its offset, and an unbounded
+/// one with `Z`.
+#[test]
+#[ignore = "SDK Python-environment tier (builds Pydantic 1 and 2 environments from PyPI with uv); run via `just test-sdk-env`"]
+fn sdk_env_length_bounded_datetime_queries_keep_their_utc_offset() {
+    for mode in ["python-enums", "literals"] {
+        document_runtime_journey(
+            include_str!("output_length_bounded_datetime_queries.yml"),
+            mode,
+            "length-bounded-datetime-queries",
+        );
+    }
+}
 // llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
 // llmlint: ignore-block[expensive_tests_stay_behind_their_own_edge] These journeys generate one small SDK per measurement in each enum mode, comparing each whole against its certified tree, on the crozier-e2e edge every other golden comparison shares; a narrower edge for generator-replay journeys is the drafted follow-up "Give crozier-e2e's generator-replay journeys an Nx edge narrower than e2eReads".
 

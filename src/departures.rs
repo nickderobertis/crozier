@@ -343,6 +343,7 @@ pub struct Context {
     source_demanded_arguments: OnceLock<DemandedArguments>,
     source_empty_object_queries: OnceLock<BTreeSet<String>>,
     source_dangling_wrappers: OnceLock<Vec<(String, String, Vec<String>)>>,
+    source_nullable_wrappers: OnceLock<Vec<crate::ir::NullableObjectWrapper>>,
     declared_example_substitutions: declared_examples::Substitutions,
     rejected_example_repairs: std::sync::Mutex<BTreeMap<String, rejected_examples::Repairs>>,
     roots: Option<(std::path::PathBuf, std::path::PathBuf)>,
@@ -440,6 +441,7 @@ impl Context {
             source_demanded_arguments: OnceLock::new(),
             source_empty_object_queries: OnceLock::new(),
             source_dangling_wrappers: OnceLock::new(),
+            source_nullable_wrappers: OnceLock::new(),
             declared_example_substitutions: declared_examples::Substitutions::default(),
             rejected_example_repairs: std::sync::Mutex::default(),
             roots: None,
@@ -588,6 +590,7 @@ impl Context {
         self.source_demanded_arguments = OnceLock::new();
         self.source_empty_object_queries = OnceLock::new();
         self.source_dangling_wrappers = OnceLock::new();
+        self.source_nullable_wrappers = OnceLock::new();
         self.declared_example_substitutions = declared_examples::Substitutions::default();
         self
     }
@@ -2730,7 +2733,7 @@ pub struct Rule {
 }
 
 /// Every rule's id, in catalog order — the order the engine tries them in.
-pub const RULE_IDS: [&str; 97] = [
+pub const RULE_IDS: [&str; 98] = [
     "alias-quoted-forward-names",
     "anyof-path-param-schema-example",
     "binary-body-example",
@@ -2773,6 +2776,7 @@ pub const RULE_IDS: [&str; 97] = [
     "init-type-checking-import-order",
     "inline-allof-required-override",
     "int64-example-rounded-out-of-range",
+    "length-bounded-datetime-query-offset",
     "lifted-base-path-docs-examples",
     "list-path-parameter-example",
     "list-path-parameter-simple-style",
@@ -3082,6 +3086,11 @@ pub fn rule(id: &str) -> Option<Rule> {
         },
         "fern-metadata-generator-config" => Rule {
             region: Some(metadata_generator_config),
+            ..none
+        },
+        "length-bounded-datetime-query-offset" => Rule {
+            region: Some(wire_serialization::length_bounded_datetime_query_wrapped),
+            line: Some(wire_serialization::length_bounded_datetime_query_offset),
             ..none
         },
         "boolean-header-wire-text" => Rule {
@@ -3569,6 +3578,28 @@ fn nested_discriminator_flat_wire(pair: &Pair<'_>) -> Result<Option<Region>, Str
             }
         }
     }
+    // A wrapper holding a nullable object member carries the same adapters
+    // (OGC Moving Features' `Crs_Name`); only a file that has them reads the
+    // generator's model of the source.
+    if pair.rel.ends_with(".py")
+        && pair
+            .crozier
+            .iter()
+            .any(|line| line.contains("_unflatten_value"))
+    {
+        let wrappers = pair
+            .context
+            .source_nullable_wrappers
+            .get_or_init(|| crate::ir::nullable_object_wrappers(source));
+        for wrapper in wrappers {
+            let expected = crate::emit::nullable_object_methods(
+                &wrapper.tag,
+                &wrapper.tag_field,
+                wrapper.required_property.as_deref(),
+            );
+            changed |= wire_adapter(&mut normalized, &wrapper.class_name, &expected);
+        }
+    }
     Ok((changed
         && normalized
             .iter()
@@ -3582,6 +3613,16 @@ fn nested_discriminator_flat_wire(pair: &Pair<'_>) -> Result<Option<Region>, Str
 
 /// Match the exact adapter body, leaving the original fields and config intact.
 fn nested_wire_adapter(lines: &mut Vec<String>, wrapper: &str, tag: &str, inner_tag: &str) -> bool {
+    let expected = crate::emit::nested_discriminator_methods(
+        tag,
+        &crate::naming::model_field_name(tag),
+        inner_tag,
+    );
+    wire_adapter(lines, wrapper, &expected)
+}
+
+/// Drop `wrapper`'s adapter methods where they are exactly `expected`.
+fn wire_adapter(lines: &mut Vec<String>, wrapper: &str, expected: &str) -> bool {
     let Some(class) = lines
         .iter()
         .position(|line| line == &format!("class {wrapper}(UniversalBaseModel):"))
@@ -3606,11 +3647,6 @@ fn nested_wire_adapter(lines: &mut Vec<String>, wrapper: &str, tag: &str, inner_
         return false;
     };
     let actual: Vec<&str> = lines[begin..=last].iter().map(String::as_str).collect();
-    let expected = crate::emit::nested_discriminator_methods(
-        tag,
-        &crate::naming::model_field_name(tag),
-        inner_tag,
-    );
     if compact_python(&actual) != compact_python(&expected.lines().collect::<Vec<_>>()) {
         return false;
     }

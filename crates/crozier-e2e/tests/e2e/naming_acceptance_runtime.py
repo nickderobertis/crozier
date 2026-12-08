@@ -4,10 +4,13 @@ Usage: naming_acceptance_runtime.py JOURNEY SDK_SRC
 
 JOURNEY is one of `colliding-request`, `colliding-responses`,
 `colliding-control` (#944), `recursive-alias-dependents` (#922),
-`aliased-discriminator` (#983) or `request-options-body-property` (#981);
-SDK_SRC is
+`aliased-discriminator` (#983), `request-options-body-property` (#981),
+`dangling-mapping-wrappers` (#1048), `nullable-tagged-members` (#1059) or
+`length-bounded-datetime-queries` (#1051); SDK_SRC is
 the generated SDK's `src/` directory. Each request goes over real HTTP to a
-server this script runs on a free local port.
+server this script runs on a free local port. The last three validate what
+the server received against the SDK's own document, `openapi.yml` beside the
+SDK's root, and need `jsonschema` and `PyYAML` importable.
 
 Exit status: 0 when the journey holds; 1 with the failing check's message;
 2 on a usage error.
@@ -356,6 +359,150 @@ def other_sources(options: SdkOptions) -> None:
         raise SystemExit(f"request-options-body-property: the options' header reached {traces!r}")
 
 
+def schema_errors(name: str, instance: object) -> list[str]:
+    """What the component schema `name` of the SDK's own document rejects in
+    `instance`, by JSON Schema validation (`nullable` and `discriminator`,
+    OpenAPI's own keywords, bind nothing here)."""
+    import jsonschema
+    import yaml
+
+    document = yaml.safe_load((Path(sys.argv[2]).resolve().parents[1] / "openapi.yml").read_text())
+    schema = {"$ref": f"#/components/schemas/{name}", "components": document["components"]}
+    return sorted(error.message for error in jsonschema.Draft202012Validator(schema).iter_errors(instance))
+
+
+def dangling_mapping_wrappers() -> None:
+    """A union whose every mapping target is undeclared, and one with a single
+    such target, are built through the pair's wrapper names from their members'
+    own fields, sent as the document's schema accepts, and parsed back into the
+    same wrappers."""
+    from fern import (
+        Message,
+        MessageAttachment_Image,
+        MessageContentOneItem_Image,
+        MessageContentOneItem_Text,
+    )
+
+    wire = {
+        "role": "user",
+        "content": [
+            {"type": "text", "text": "hello"},
+            {"type": "image", "url": "https://example.com/a.png", "width": 3},
+        ],
+        "attachment": {"type": "image", "url": "https://example.com/b.png"},
+    }
+    server = Server({"/messages": wire})
+    try:
+        answer = asyncio.run(
+            server.client().messages.send_message(
+                role="user",
+                content=[
+                    MessageContentOneItem_Text(text="hello"),
+                    MessageContentOneItem_Image(url="https://example.com/a.png", width=3),
+                ],
+                attachment=MessageAttachment_Image(url="https://example.com/b.png"),
+            )
+        )
+    finally:
+        server.close()
+    if server.received != [wire]:
+        raise SystemExit(f"dangling-mapping-wrappers: sent {server.received!r}")
+    if errors := schema_errors("Message", server.received[0]):
+        raise SystemExit(f"dangling-mapping-wrappers: the request fails its schema: {errors}")
+    # The certified wrapper's payload, an unknown `value`, is no member of the union.
+    if not schema_errors("Message", {"role": "user", "attachment": {"type": "image", "value": {"url": "u"}}}):
+        raise SystemExit("dangling-mapping-wrappers: the schema accepts a `value` envelope")
+    kinds = [type(item) for item in answer.content]
+    if not isinstance(answer, Message) or kinds != [MessageContentOneItem_Text, MessageContentOneItem_Image]:
+        raise SystemExit(f"dangling-mapping-wrappers: parsed {answer!r}")
+    if answer.content[1].width != 3 or not isinstance(answer.attachment, MessageAttachment_Image):
+        raise SystemExit(f"dangling-mapping-wrappers: parsed {answer!r}")
+    if answer.attachment.url != "https://example.com/b.png":
+        raise SystemExit(f"dangling-mapping-wrappers: parsed {answer!r}")
+
+
+def nullable_tagged_members() -> None:
+    """A wrapper holding a nullable tagged member is built through `value` as
+    the pair's is, sent as the member's flat object, which the document's schema
+    accepts where the `value` envelope fails it, and parsed back from that flat
+    object; the tag alone still builds a wrapper around no value."""
+    from fern import (
+        Crs_Name,
+        Feature,
+        NamedCrs,
+        NamedCrsProperties,
+        Trs_Link,
+        Trs_Name,
+        TrsName,
+        TrsNameProperties,
+    )
+
+    crs = {"type": "Name", "properties": {"name": "urn:ogc:def:crs:OGC:1.3:CRS84"}}
+    trs = {"type": "Name", "properties": {"name": "urn:ogc:data:time:iso8601"}}
+    link = {"type": "Link", "properties": {"href": "https://example.com/trs"}}
+    server = Server({"/features": {"id": "f-2", "crs": crs, "trs": link}})
+    try:
+        answer = asyncio.run(
+            server.client().features.create_feature(
+                id="f-1",
+                crs=Crs_Name(
+                    value=NamedCrs(type="Name", properties=NamedCrsProperties(name=crs["properties"]["name"]))
+                ),
+                trs=Trs_Name(value=TrsName(properties=TrsNameProperties(name=trs["properties"]["name"]))),
+            )
+        )
+    finally:
+        server.close()
+    if server.received != [{"id": "f-1", "crs": crs, "trs": trs}]:
+        raise SystemExit(f"nullable-tagged-members: sent {server.received!r}")
+    if errors := schema_errors("Feature", server.received[0]):
+        raise SystemExit(f"nullable-tagged-members: the request fails its schema: {errors}")
+    if not schema_errors("Feature", {"id": "f-1", "crs": {"type": "Name", "value": crs}}):
+        raise SystemExit("nullable-tagged-members: the schema accepts a `value` envelope")
+    if not isinstance(answer, Feature) or not isinstance(answer.crs, Crs_Name) or not isinstance(answer.trs, Trs_Link):
+        raise SystemExit(f"nullable-tagged-members: parsed {answer!r}")
+    if answer.crs.value is None or answer.crs.value.properties.name != crs["properties"]["name"]:
+        raise SystemExit(f"nullable-tagged-members: parsed crs {answer.crs!r}")
+    if answer.trs.value is None or answer.trs.value.properties.href != link["properties"]["href"]:
+        raise SystemExit(f"nullable-tagged-members: parsed trs {answer.trs!r}")
+    bare = Crs_Name()
+    if bare.value is not None or bare.type != "Name":
+        raise SystemExit(f"nullable-tagged-members: the tag alone built {bare!r}")
+
+
+def length_bounded_datetime_queries() -> None:
+    """A UTC instant passed to a date-time query parameter bounded to 25
+    characters, required or optional, goes out with its offset, satisfying the
+    bound; an unbounded one keeps the runtime's `Z`, and an instant in another
+    zone is sent as it always was."""
+    import datetime
+
+    utc = datetime.datetime(2024, 1, 15, 9, 30, tzinfo=datetime.timezone.utc)
+    east = utc.astimezone(datetime.timezone(datetime.timedelta(hours=5)))
+    server = Server({})
+    try:
+        api = server.client()
+        asyncio.run(api.list_visits(until=utc, at=utc, since=utc, seen=utc, last_seen_by_any_registered_visitor=utc))
+        asyncio.run(api.list_visits(until=east, at=east))
+    finally:
+        server.close()
+    sent = [dict(urllib.parse.parse_qsl(request.target.split("?", 1)[1])) for request in server.requests]
+    offset, zulu = "2024-01-15T09:30:00+00:00", "2024-01-15T09:30:00Z"
+    expected = [
+        {"until": offset, "since": offset, "lastSeenByAnyRegisteredVisitor": offset, "at": zulu, "seen": zulu},
+        {"until": "2024-01-15T14:30:00+05:00", "at": "2024-01-15T14:30:00+05:00"},
+    ]
+    if sent != expected:
+        raise SystemExit(f"length-bounded-datetime-queries: sent {sent!r}")
+    for name in ("until", "since"):
+        if len(sent[0][name]) != 25:
+            raise SystemExit(f"length-bounded-datetime-queries: {name} is {len(sent[0][name])} characters")
+    if errors := schema_errors("Instant", sent[0]["lastSeenByAnyRegisteredVisitor"]):
+        raise SystemExit(f"length-bounded-datetime-queries: the bounded value fails its schema: {errors}")
+    if not schema_errors("Instant", zulu):
+        raise SystemExit("length-bounded-datetime-queries: the schema accepts the `Z` spelling")
+
+
 JOURNEYS: dict[str, Callable[[], None]] = {
     "aliased-discriminator": aliased_discriminator,
     "colliding-request": colliding_request,
@@ -363,6 +510,9 @@ JOURNEYS: dict[str, Callable[[], None]] = {
     "colliding-control": colliding_control,
     "recursive-alias-dependents": recursive_alias_dependents,
     "request-options-body-property": request_options_body_property,
+    "dangling-mapping-wrappers": dangling_mapping_wrappers,
+    "nullable-tagged-members": nullable_tagged_members,
+    "length-bounded-datetime-queries": length_bounded_datetime_queries,
 }
 
 

@@ -213,7 +213,7 @@ when the two differ.
 
 | Kind | Entries | Meaning |
 | --- | --- | --- |
-| `fern-defect` | 75 | Fern's output is wrong under the defect rule; crozier writes the correct output. |
+| `fern-defect` | 77 | Fern's output is wrong under the defect rule; crozier writes the correct output. |
 | `branding` | 1 | crozier names itself where Fern names itself. |
 | `packaging` | 1 | crozier writes the packaged SDK's publishing details from its own settings. |
 | `provenance` | 1 | crozier writes a fixed record of how the SDK was generated. |
@@ -581,6 +581,15 @@ when the two differ.
 - **Why:** The block exists only for type checkers and is never executed, and the reordered statements import exactly the same names: sorted with ruff's isort, the two blocks are identical, or, where they differ in another way, the window of statements that moves is one permutation of identical statements and every other difference in the block remains a difference. crozier emits a deterministic sorted order rather than reproducing Fern's collection order.
 - **Evidence:** [`docs/departures/evidence/init-type-checking-import-order.md`](../../docs/departures/evidence/init-type-checking-import-order.md)
 
+### `inline-allof-required-override`
+
+- **Kind:** `fern-defect`
+- **Trigger:** A JSON request body whose `allOf` composes a `$ref` parent with an inline member that redeclares one of the parent's properties and lists it in its own `required` (entity-manager's `create-user`: `roleId` and `resourceGroupIds`, read-only in the parent `User`), in the method's client.py and raw_client.py signature, docstring and worked call, and in its reference.md parameter blocks. The comparison has the parsed source document.
+- **Fern writes:** The parent's lowered argument, optional and after the required ones (`role_id: typing.Optional[str] = OMIT`), documented `typing.Optional[str]`, and a worked call that leaves it out.
+- **crozier writes:** The argument required, ahead of the parent's (`role_id: str`), documented `str`, forwarded in that order, and passed by the worked call. Every other line of the method and every other parameter block is Fern's.
+- **Why:** The body schema requires the property, so the request Fern's worked call sends is rejected by its own schema, and its signature lets every caller send that request. crozier's call validates against the body schema and binds to crozier's signature.
+- **Evidence:** [`docs/departures/evidence/inline-allof-required-override.md`](../../docs/departures/evidence/inline-allof-required-override.md)
+
 ### `int64-example-rounded-out-of-range`
 
 - **Kind:** `fern-defect`
@@ -589,6 +598,15 @@ when the two differ.
 - **crozier writes:** The declared example exactly. An example whose rounding stays inside the range keeps Fern's rounded spelling.
 - **Why:** Validating the documented value against the property's declared int64 bounds rejects Fern's value; the declared example is a valid int64 and satisfies them.
 - **Evidence:** [`docs/departures/evidence/int64-example-rounded-out-of-range.md`](../../docs/departures/evidence/int64-example-rounded-out-of-range.md)
+
+### `length-bounded-datetime-query-offset`
+
+- **Kind:** `fern-defect`
+- **Trigger:** A date-time query parameter whose schema sets a minLength of 21 to 25, in the params entry of a raw_client.py request: the 25-character offset spelling of a whole-second UTC instant meets it and the 20-character Z spelling does not.
+- **Fern writes:** serialize_datetime(<name>), which writes a UTC instant with Z (2024-01-15T09:30:00Z), shorter than the parameter's minLength.
+- **crozier writes:** serialize_datetime(<name>).replace("Z", "+00:00"), which keeps the instant's explicit UTC offset (2024-01-15T09:30:00+00:00); where ruff wraps the longer entry, its three lines for the pair's one. A date-time query parameter without such a bound keeps the Z spelling, and the vendored runtime is unchanged.
+- **Why:** The certified request carries a value its own parameter schema rejects: PACER's 25-character date parameters, required and optional, are sent 20 characters long (#1051). The method's accepted datetime arguments are unchanged.
+- **Evidence:** [`docs/departures/evidence/length-bounded-datetime-query-offset.md`](../../docs/departures/evidence/length-bounded-datetime-query-offset.md)
 
 ### `lifted-base-path-docs-examples`
 

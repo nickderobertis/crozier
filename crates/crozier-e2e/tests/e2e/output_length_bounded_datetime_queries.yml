@@ -1,0 +1,29 @@
+openapi: 3.0.3
+info: {title: Visits, version: '1'}
+paths:
+  /visits:
+    get:
+      operationId: list_visits
+      parameters:
+        - name: until
+          in: query
+          required: true
+          schema: {type: string, format: date-time, minLength: 25, maxLength: 25}
+        - name: since
+          in: query
+          schema: {type: string, format: date-time, minLength: 25, maxLength: 25}
+        - name: at
+          in: query
+          required: true
+          schema: {type: string, format: date-time}
+        - name: seen
+          in: query
+          schema: {type: string, format: date-time}
+        - name: lastSeenByAnyRegisteredVisitor
+          in: query
+          schema: {$ref: '#/components/schemas/Instant'}
+      responses:
+        '204': {description: Listed.}
+components:
+  schemas:
+    Instant: {type: string, format: date-time, minLength: 25}

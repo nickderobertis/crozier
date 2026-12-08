@@ -868,68 +868,7 @@ fn an_inline_members_required_override_stays_required_as_a_catalogued_departure(
 /// private-gpt's `MessageInput.content` and `BinaryBlock.source`: an array's
 /// item union whose every mapping target is undeclared beside members that
 /// resolve, and an inline property union with one such target.
-const DANGLING_INLINE_UNIONS: &str = "\
-openapi: 3.0.3
-info: {title: Chat, version: '1'}
-paths:
-  /messages:
-    post:
-      operationId: send_message
-      tags: [messages]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {$ref: '#/components/schemas/Message'}
-      responses:
-        '200':
-          description: echoed
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/Message'}
-components:
-  schemas:
-    Message:
-      type: object
-      required: [role]
-      properties:
-        role: {type: string}
-        content:
-          anyOf:
-            - {type: string}
-            - type: array
-              items:
-                oneOf:
-                  - {$ref: '#/components/schemas/TextBlock'}
-                  - {$ref: '#/components/schemas/ImageBlock'}
-                discriminator:
-                  propertyName: type
-                  mapping:
-                    text: '#/components/schemas/TextBlock-Input'
-                    image: '#/components/schemas/ImageBlock-Input'
-        attachment:
-          oneOf:
-            - {$ref: '#/components/schemas/TextBlock'}
-            - {$ref: '#/components/schemas/ImageBlock'}
-          discriminator:
-            propertyName: type
-            mapping:
-              text: '#/components/schemas/TextBlock'
-              image: '#/components/schemas/ImageBlock-Input'
-    TextBlock:
-      type: object
-      required: [type, text]
-      properties:
-        type: {type: string, enum: [text]}
-        text: {type: string}
-    ImageBlock:
-      type: object
-      required: [type, url]
-      properties:
-        type: {type: string, enum: [image]}
-        url: {type: string}
-        width: {type: integer}
-";
+const DANGLING_INLINE_UNIONS: &str = include_str!("output_dangling_inline_unions.yml");
 
 /// The edit turning crozier's recovered `class_name` wrapper, with its member's
 /// `fields`, into the pair's `value: typing.Any` one.
@@ -1008,4 +947,145 @@ fn an_inline_property_unions_undeclared_mapping_target_keeps_its_members_fields(
     let (code, said) = compare(DANGLING_INLINE_UNIONS, &declared);
     assert_eq!(code, Some(3), "{said}");
     assert!(said.contains(&format!("      {file}\n")), "{said}");
+}
+
+/// OGC Moving Features' `crs` and `trs`: unions inferred over members tagged by
+/// a one-value `type`, each member an object the document also lets be `null`.
+const NULLABLE_TAGGED_MEMBERS: &str = include_str!("output_nullable_tagged_members.yml");
+
+/// The adapters crozier writes on a wrapper holding a nullable member, which
+/// the pair's wrapper lacks.
+const NULLABLE_MEMBER_ADAPTERS: &str = r#"
+    if IS_PYDANTIC_V2:
+
+        @pydantic.model_validator(mode="before")
+        @classmethod
+        def _unflatten_value(cls, data: typing.Any) -> typing.Any:
+            if isinstance(data, dict) and "properties" in data:
+                return {"value": data, "type": data.get("type")}
+            return data
+
+        @pydantic.model_serializer(mode="wrap")
+        def serialize_model(self, handler: typing.Any) -> typing.Any:
+            data = handler(self)
+            value = data.pop("value", {}) or {}
+            return {**value, **data, "type": self.type}
+    else:
+
+        @pydantic.root_validator(pre=True)
+        def _unflatten_value(cls, data: typing.Any) -> typing.Any:
+            if isinstance(data, dict) and "properties" in data:
+                return {"value": data, "type": data.get("type")}
+            return data
+
+        def _iter(self, *args: typing.Any, **kwargs: typing.Any) -> typing.Any:
+            if not kwargs.get("to_dict", False):
+                yield from super()._iter(*args, **kwargs)
+                return
+            data = dict(super()._iter(*args, **kwargs))
+            value = data.pop("value", {}) or {}
+            if isinstance(value, pydantic.BaseModel):
+                value = value.dict(by_alias=kwargs.get("by_alias", False))
+            yield from {**value, **data, "type": self.type}.items()
+"#;
+
+#[test]
+fn a_nullable_tagged_member_keeps_the_pairs_wrapper_with_a_flat_wire() {
+    let (crs, trs) = ("src/fern/types/crs.py", "src/fern/types/trs.py");
+    // The pair's surface, which crozier's files must hold for the edits to apply.
+    let named = "    value: typing.Optional[NamedCrs] = None\n";
+    let inline = "    value: typing.Optional[TrsName] = None\n";
+    let tag = "    type: NamedCrsType\n";
+    let surface = [
+        edit(crs, named, named),
+        edit(trs, inline, inline),
+        edit("src/fern/types/named_crs.py", tag, tag),
+    ];
+    let mut edits = vec![
+        edit(crs, NULLABLE_MEMBER_ADAPTERS, ""),
+        edit(trs, NULLABLE_MEMBER_ADAPTERS, ""),
+    ];
+    edits.extend(surface);
+    let (code, said) = compare(NULLABLE_TAGGED_MEMBERS, &edits);
+    assert_eq!(code, Some(0), "{said}");
+    for file in [crs, trs] {
+        assert!(
+            said.lines().any(
+                |line| line.contains(file) && line.ends_with(" nested-discriminator-flat-wire")
+            ),
+            "{file}: not applied:\n{said}"
+        );
+    }
+    assert_unrelated_difference_reported(
+        NULLABLE_TAGGED_MEMBERS,
+        &edits,
+        edit(
+            crs,
+            "    value: typing.Optional[LinkedCrs] = None\n",
+            "    value: LinkedCrs\n",
+        ),
+    );
+    // The adapters are the departure only as crozier writes them.
+    assert_unrelated_difference_reported(
+        NULLABLE_TAGGED_MEMBERS,
+        &edits[1..],
+        edit(
+            crs,
+            "            value = data.pop(\"value\", {}) or {}\n            \
+             return {**value, **data, \"type\": self.type}\n",
+            "            return {**data, \"type\": self.type}\n",
+        ),
+    );
+}
+
+/// PACER's `date` and `requestedDate`: date-time query parameters the document
+/// bounds to the 25 characters of an offset spelling, beside unbounded ones.
+const LENGTH_BOUNDED_DATETIME_QUERIES: &str =
+    include_str!("output_length_bounded_datetime_queries.yml");
+
+#[test]
+fn a_length_bounded_datetime_query_keeps_its_utc_offset_as_a_catalogued_departure() {
+    let raw = "src/fern/raw_client.py";
+    let offset = ".replace(\"Z\", \"+00:00\")";
+    // The unbounded parameters keep the runtime's `Z` on both sides.
+    let (at, seen) = (
+        "\"at\": serialize_datetime(at),",
+        "\"seen\": serialize_datetime(seen) if seen",
+    );
+    let edits = [
+        edit(
+            raw,
+            &format!("\"until\": serialize_datetime(until){offset},"),
+            "\"until\": serialize_datetime(until),",
+        ),
+        edit(
+            raw,
+            &format!("\"since\": serialize_datetime(since){offset} if since"),
+            "\"since\": serialize_datetime(since) if since",
+        ),
+        // ruff wraps the longer entry inside the call, where the pair's own
+        // wraps at its conditional.
+        edit(
+            raw,
+            "serialize_datetime(last_seen_by_any_registered_visitor).replace(\n                    \
+             \"Z\", \"+00:00\"\n                )\n",
+            "serialize_datetime(last_seen_by_any_registered_visitor)\n",
+        ),
+        edit(raw, at, at),
+        edit(raw, seen, seen),
+    ];
+    let (code, said) = compare(LENGTH_BOUNDED_DATETIME_QUERIES, &edits);
+    assert_eq!(code, Some(0), "{said}");
+    assert!(
+        said.lines()
+            .any(|line| line.contains(raw)
+                && line.ends_with(" length-bounded-datetime-query-offset")),
+        "not applied:\n{said}"
+    );
+    // The offset on an unbounded parameter is no departure.
+    assert_unrelated_difference_reported(
+        LENGTH_BOUNDED_DATETIME_QUERIES,
+        &edits,
+        edit(raw, at, &format!("\"at\": serialize_datetime(at){offset},")),
+    );
 }

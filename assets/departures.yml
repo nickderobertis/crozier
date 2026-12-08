@@ -990,6 +990,29 @@
     satisfies them.
   evidence: docs/departures/evidence/int64-example-rounded-out-of-range.md
 
+- id: length-bounded-datetime-query-offset
+  kind: fern-defect
+  trigger: >-
+    A date-time query parameter whose schema sets a minLength of 21 to 25, in
+    the params entry of a raw_client.py request: the 25-character offset
+    spelling of a whole-second UTC instant meets it and the 20-character Z
+    spelling does not.
+  fern: >-
+    serialize_datetime(<name>), which writes a UTC instant with Z
+    (2024-01-15T09:30:00Z), shorter than the parameter's minLength.
+  crozier: >-
+    serialize_datetime(<name>).replace("Z", "+00:00"), which keeps the instant's
+    explicit UTC offset (2024-01-15T09:30:00+00:00); where ruff wraps the
+    longer entry, its three lines for the pair's one. A date-time query
+    parameter without such a bound keeps the Z spelling, and the vendored
+    runtime is unchanged.
+  reason: >-
+    The certified request carries a value its own parameter schema rejects:
+    PACER's 25-character date parameters, required and optional, are sent 20
+    characters long (#1051). The method's accepted datetime arguments are
+    unchanged.
+  evidence: docs/departures/evidence/length-bounded-datetime-query-offset.md
+
 - id: lifted-base-path-docs-examples
   kind: fern-defect
   trigger: >-
