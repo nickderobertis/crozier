@@ -3614,7 +3614,7 @@ class IndependentCombinationTest(unittest.TestCase):
                         compared = compare_with_tree(
                             Path(temporary), crozier, REPO / document.document, REPO / document.trees[mode], mode
                         )
-                        self.assertEqual(0, compared.returncode, f"{key} {label} ({mode}): {compared.stdout[-2000:]}")
+                        self.assertEqual(0, compared.returncode, f"{key} {label} ({mode}): {compared.stderr[-2000:]}")
 
     def test_a_document_bound_to_another_documents_tree_fails_the_tree_comparison(self) -> None:
         independence = _module("combination_independence_binding", "combination-independence.py")
@@ -3630,12 +3630,12 @@ class IndependentCombinationTest(unittest.TestCase):
                 swapped = compare_with_tree(
                     Path(temporary) / "swapped", crozier, REPO / first.document, REPO / second.trees[mode], mode
                 )
-                self.assertEqual(3, swapped.returncode, swapped.stdout[-2000:])
-                self.assertIn("1 mismatched", swapped.stdout)
+                self.assertEqual(3, swapped.returncode, swapped.stderr[-2000:])
+                self.assertIn("1 mismatched", swapped.stderr)
                 restored = compare_with_tree(
                     Path(temporary) / "restored", crozier, REPO / first.document, REPO / first.trees[mode], mode
                 )
-                self.assertEqual(0, restored.returncode, restored.stdout[-2000:])
+                self.assertEqual(0, restored.returncode, restored.stderr[-2000:])
 
 
 def compare_with_tree(
