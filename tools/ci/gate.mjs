@@ -56,6 +56,8 @@ const TOOL = "gate";
 const PROMOTED_TAG = "tier:promoted";
 const DEFAULT_BASE_REF = "origin/main";
 const NX_PANIC = "Panic in async function";
+// Nx's own words when a self-hosted cache request fails at the connection rather than by status.
+const NX_CACHE_TRANSFER = /Failed to send request: error sending request for url \(\S*\/v1\/cache\//;
 
 function die(message, action, code = 1) {
   console.error(`${TOOL}: ${message}`);
@@ -384,7 +386,7 @@ async function main() {
   // Set by CI's lanes: results earlier runners left, which this run may replay and add to.
   const results = process.env.CROZIER_RESULT_CACHE && !options.sweep ? await serveResults(resolve(ROOT, process.env.CROZIER_RESULT_CACHE)) : undefined;
   // Asynchronous, unlike every other child here: this process serves the cache Nx calls.
-  const nxRun = () => runCaptured(nxBin(), args, { cwd: ROOT, env: { ...NX_ENV, ...results?.env, NX_PROFILE: profile }, shell: process.platform === "win32" });
+  const nxRun = (cache = results?.env) => runCaptured(nxBin(), args, { cwd: ROOT, env: { ...NX_ENV, ...cache, NX_PROFILE: profile }, shell: process.platform === "win32" });
   let run = await nxRun();
   // Nx 23's tracing layer can panic inside a native async call, cache calls included, and then
   // Nx exits 1 whatever its targets did: lint saw it print success first. It says nothing about
@@ -396,7 +398,16 @@ async function main() {
     run = await nxRun();
   }
   await results?.stop();
-  writeFileSync(log, `${toolchain}$ nx ${args.join(" ")}\n${panicked}${run.stdout}${run.stderr}`);
+  // A result-cache transfer that fails at the connection makes Nx exit 1 whatever its targets
+  // did (a failed status is already a miss to Nx). The carried results only save work, so it
+  // counts as a miss: one rerun without them, replaying from Nx's local cache, decides.
+  let missed = "";
+  if (results && run.status !== 0 && NX_CACHE_TRANSFER.test(`${run.stdout}${run.stderr}`)) {
+    console.error(`${TOOL}: a result-cache transfer failed; rerunning once without the carried results, and that run's status decides`);
+    missed = `${run.stdout}${run.stderr}\n${TOOL}: a result-cache transfer failed; the rerun follows\n`;
+    run = await nxRun({});
+  }
+  writeFileSync(log, `${toolchain}$ nx ${args.join(" ")}\n${panicked}${missed}${run.stdout}${run.stderr}`);
   let timing;
   let timingError = false;
   try {
