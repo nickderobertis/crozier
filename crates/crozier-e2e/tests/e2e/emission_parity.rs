@@ -833,8 +833,6 @@ sdk_env_full_schema!("emission_parity.rs";
         "POST /readings": "is valid under each of",
     ],
     a_cyclic_all_of_base_chain_generates_each_field_once,
-    ;
-    "it replays committed golden sources, whose worked calls the registered goldens' request validation measures":
     a_variant_inherits_fields_through_an_all_of_only_base,
     a_mapping_target_naming_no_schema_keeps_fern_s_union_but_its_wrapper_s_fields,
     dangling_mapping_departure_respects_source_scope_and_wrapper_structure,

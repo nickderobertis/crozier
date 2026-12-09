@@ -618,8 +618,6 @@ fn repaired_documents_write_the_certified_pair_s_methods() {
 
 sdk_env_full_schema!("document_acceptance.rs";
     narrowed_refusals_still_fire_on_their_controls,
-    ;
-    "it replays committed golden sources, whose worked calls the registered goldens' request validation measures":
     each_repaired_cause_generates_its_certified_pair_tree,
     enum_bearing_repairs_generate_the_literals_tree_too,
     first_letter_case_twins_merge_unless_an_operation_answers_the_earlier,

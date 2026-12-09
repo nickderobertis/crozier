@@ -34213,8 +34213,11 @@ sdk_env_full_schema!("e2e.rs";
         "POST /organizations/{organizationId}/users": "is no Python regular expression",
     ],
     residual_null_example_is_absent_from_matching_request_snippets,
+    // Known defects pinned under ruling a3, exposed by validating this journey's committed or compared documents. Certified pair: pair not measured.
     #[cfg(unix)]
-    declared_reference_example_restrictions_hold_through_compare,
+    declared_reference_example_restrictions_hold_through_compare [
+        "POST /parcels": "17 is not of type 'string'",
+    ],
     schema_shape_arms_match_complete_certified_trees,
     material_register_matches_certified_fern_tree,
     object_union_extension_generates_every_union_base_and_keeps_a_scalar_base_refused,
@@ -34374,6 +34377,69 @@ sdk_env_full_schema!("e2e.rs";
     ],
     remote_external_component_control_keeps_nested_document_inlining,
     response_component_collision_keeps_the_existing_schema_identity,
+    #[cfg(unix)]
+    scenario_proof_index_reads_the_diff_crozier_compare_writes,
+    // Known defects pinned under ruling a3, exposed by validating this journey's committed or compared documents. Certified pair: Fern matches.
+    witness_supply_probes_match_fern_measurements [
+        "client.export_bytes(": "NameError: name 'client' is not defined",
+        "POST /tickets": "'grill' is not one of ['pastry']",
+        "GET /probe": "required cookie parameter 'probeParam' is not sent",
+        "GET /probe/{probeParam}": "'probeParam' is not of type 'object'",
+        "GET /probe/{probeParam}": "{'role': 'string'}",
+        "GET /probe/{probeParam}": "'probeParam' is not the JSON its `content` declares",
+        "client.export_lanterns(": "NameError: name 'client' is not defined",
+    ],
+    zero_led_enum_value_names_its_member_as_fern_does,
+    naming_authored_probes_match_pinned_fern,
+    // Known defects pinned under ruling a3, exposed by validating this journey's committed or compared documents. Certified pair: Fern matches; pair rejected differently.
+    authored_probe_measurements_match_fern [
+        "GET /colonies/summary": "required query parameter 'castes' is not sent",
+        "GET /colonies/search": "'labels' is not of type 'object'",
+        "GET /colonies/search": "required query parameter 'castes' is not sent",
+    ],
+    unresolved_nested_pointers_import_only_written_modules,
+    // Known defects pinned under ruling a3, exposed by validating this journey's committed or compared documents. Certified pair: Fern matches; pair tree unparseable.
+    handwritten_fixtures_match_fern_goldens [
+        "client.prints.order_print(": "AttributeError: 'ellipsis' object has no attribute 'read'",
+        "client.sweeps.complex_(": "PydanticSchemaGenerationError: Unable to generate pydantic-core schema for FieldInfo(annotation=NoneType, requ",
+        "client.sweeps.calibrate(": "PydanticSchemaGenerationError: Unable to generate pydantic-core schema for FieldInfo(annotation=NoneType, requ",
+        "client.sweeps.get_range(": "PydanticSchemaGenerationError: Unable to generate pydantic-core schema for FieldInfo(annotation=NoneType, requ",
+        "POST /observations": "is valid under each of {'$ref': '#/components/schemas/GalaxyTarget'}, {'$ref': '#/components/schemas/StarTarge",
+        "POST /pools/{poolId}/entries": "is not valid under any of the given schemas",
+        "GET /batches": "required query parameter 'probes' is not sent",
+        "POST /charters": "'slack' is too long",
+    ],
+    declared_map_examples_validate_values_and_nullable_controls_keep_the_same_fallback,
+    composed_model_shapes_match_the_certified_fern_trees,
+    property_metadata_shapes_match_the_certified_fern_trees,
+    remaining_model_shapes_match_the_certified_fern_trees,
+    // Known defects pinned under ruling a3, exposed by validating this journey's committed or compared documents. Certified pair: Fern matches.
+    byte_text_response_dispatch_controls_match_certified_output [
+        "client.export_bytes(": "NameError: name 'client' is not defined",
+    ],
+    worked_date_time_examples_always_parse,
+    clients_extensions_measurements_match_fern,
+    // Known defects pinned under ruling a3, exposed by validating this journey's committed or compared documents. Certified pair: Fern matches.
+    parameter_lowering_measurements_match_fern [
+        "POST /entries": "required header parameter 'X-Book' is not sent",
+        "POST /entries/void": "required header parameter 'X-Book' is not sent",
+        "POST /entries/reconcile": "required header parameter 'X-Book' is not sent",
+        "GET /beds": "required query parameter 'rows' is not sent",
+        "GET /beds": "required query parameter 'trays' is not sent",
+    ],
+    output_defect_measurements_match_fern,
+    parameter_extension_shapes_match_complete_goldens_in_both_enum_modes,
+    // Known defects pinned under ruling a3, exposed by validating this journey's committed or compared documents. Certified pair: pair tree unparseable.
+    wrapped_union_member_departure_rejects_unexplained_complete_tree_differences [
+        "POST /pools/{poolId}/entries": "is not valid under any of the given schemas",
+    ],
+    body_names_colliding_with_path_names_rename_the_path_parameter_in_both_modes,
+    nullable_inherited_property_redeclarations_generate_in_both_modes,
+    // Known defects pinned under ruling a3, exposed by validating this journey's committed or compared documents. Certified pair: Fern matches.
+    enclosing_constraints_choose_a_fully_valid_example_and_match_certified_fern [
+        "POST /charters": "'slack' is too long",
+    ],
+    fern_strict_resolves_through_every_layer_through_the_binary,
     ;
     "it generates no SDK (a refusal, another command or a repository tool), so it documents no worked call":
     every_sdk_env_journey_is_selected_by_the_sdk_env_tier,
@@ -34383,7 +34449,6 @@ sdk_env_full_schema!("e2e.rs";
     inline_declared_type_name_collisions_refuse_and_identical_ones_merge,
     unwritten_module_imports_names_a_missing_module,
     declared_reference_examples_reject_an_adjacent_unexplained_argument,
-    scenario_proof_index_reads_the_diff_crozier_compare_writes,
     material_register_scalar_controls_reject_an_unexplained_mismatch,
     byte_text_response_matches_certified_output_in_both_enum_modes,
     referenced_byte_text_response_streams_and_plain_text_recovers,
@@ -34541,25 +34606,7 @@ sdk_env_full_schema!("e2e.rs";
     narrowing_evidence_command_validates_inputs_before_importing_sdk,
     github_corpus_retains_its_refusal_with_parser_budgets,
     ;
-    "it replays committed golden sources, whose worked calls the registered goldens' request validation measures":
-    witness_supply_probes_match_fern_measurements,
-    zero_led_enum_value_names_its_member_as_fern_does,
-    naming_authored_probes_match_pinned_fern,
-    authored_probe_measurements_match_fern,
-    unresolved_nested_pointers_import_only_written_modules,
-    handwritten_fixtures_match_fern_goldens,
-    declared_map_examples_validate_values_and_nullable_controls_keep_the_same_fallback,
-    problem_json_component_responses_match_registered_museum_golden,
-    composed_model_shapes_match_the_certified_fern_trees,
-    property_metadata_shapes_match_the_certified_fern_trees,
-    remaining_model_shapes_match_the_certified_fern_trees,
-    byte_text_response_dispatch_controls_match_certified_output,
-    worked_date_time_examples_always_parse,
-    clients_extensions_measurements_match_fern,
-    parameter_lowering_measurements_match_fern,
-    output_defect_measurements_match_fern,
-    parameter_extension_shapes_match_complete_goldens_in_both_enum_modes,
-    wrapped_union_member_departure_rejects_unexplained_complete_tree_differences,
+    "it generates only from registered goldens' sources (tests/fixtures, or a staged corpus copy), which no twin validates":
     apideck_crm_matches_fern_output,
     bunq_matches_fern_output,
     bungie_matches_fern_output,
@@ -34588,7 +34635,6 @@ sdk_env_full_schema!("e2e.rs";
     apideck_file_storage_matches_fern_output,
     apideck_hris_matches_fern_output,
     apideck_accounting_matches_fern_output,
-    calorieninjas_reproduces_the_exact_known_fern_failure_boundary,
     eos_matches_fern_output,
     apideck_sms_matches_fern_output,
     apideck_ecosystem_matches_fern_output,
@@ -34740,9 +34786,6 @@ sdk_env_full_schema!("e2e.rs";
     deepsearch_ds_v2_matches_fern_output,
     mindee_ocr_matches_fern_output,
     opencodeui_matches_fern_output,
-    marimo_output_is_valid_python,
-    audience_filter_prunes_through_the_binary_and_stays_valid,
-    strict_audience_excludes_unannotated_ops_through_the_binary,
     paypal_catalog_products_matches_fern_output,
     truefoundry_trueforge_5adde28_matches_fern_output,
     fergus_matches_fern_output,
@@ -34797,7 +34840,6 @@ sdk_env_full_schema!("e2e.rs";
     ummaya_agent_delegation_matches_fern_output,
     amrc_acs_directory_matches_fern_output,
     rgb_lightning_node_matches_fern_output,
-    compare_reports_original_lines_after_a_real_length_changing_example_departure,
     hse_matches_fern_output,
     milvus_vector_operations_matches_fern_output,
     mistle_control_plane_matches_fern_output,
@@ -34850,9 +34892,6 @@ sdk_env_full_schema!("e2e.rs";
     docu_goapiserver_matches_fern_output,
     onevoice_matches_fern_output,
     xfsc_oidc_identity_resolver_matches_fern_output,
-    body_names_colliding_with_path_names_rename_the_path_parameter_in_both_modes,
-    nullable_inherited_property_redeclarations_generate_in_both_modes,
-    enclosing_constraints_choose_a_fully_valid_example_and_match_certified_fern,
     remeasured_grafikart_filemanager_element_e36a74ce_matches_fern_output,
     remeasured_arawa_workspace_0c8259f6_matches_fern_output,
     remeasured_clencyc_mozillafestivalbackend_b2264b38_matches_fern_output,
@@ -34973,6 +35012,13 @@ sdk_env_full_schema!("e2e.rs";
     meow_sci_gatos_sim_matches_fern_output,
     pythinker_cli_web_matches_fern_output,
     geoserver_oseo_stac_matches_fern_output,
+    problem_json_component_responses_match_registered_museum_golden,
+    calorieninjas_reproduces_the_exact_known_fern_failure_boundary,
+    marimo_output_is_valid_python,
+    audience_filter_prunes_through_the_binary_and_stays_valid,
+    strict_audience_excludes_unannotated_ops_through_the_binary,
+    compare_reports_original_lines_after_a_real_length_changing_example_departure,
+    the_env_layer_filters_audiences_like_the_flags_do,
     ;
     "the SDK it generates documents no call that sends a request":
     a_path_parameter_object_with_a_model_field_documents_no_example_at_all,
@@ -34986,17 +35032,15 @@ sdk_env_full_schema!("e2e.rs";
     default_naming_sanitizes_title_punctuation,
     regeneration_prunes_stale_modules_and_stays_valid,
     a_named_but_missing_config_file_exits_nonzero,
-    ;
-    "it generates through a config file or default paths, naming no --spec and --output for the twin to read":
     config_file_is_discovered_in_the_working_directory,
     env_var_overrides_config_and_cli_overrides_env,
     crozier_config_env_var_names_the_file_through_the_binary,
     every_discovered_config_filename_is_loaded_in_priority_order,
-    the_env_layer_filters_audiences_like_the_flags_do,
     a_field_resolves_cli_then_env_then_generator_then_shared_then_default,
     a_generator_overrides_the_shared_top_level_field_by_field,
     config_flag_beats_crozier_config_env_which_beats_discovery,
     generators_run_in_declaration_order_not_sorted_order,
+    ;
+    "it generates only a flat module tree, which no documented call can import":
     layout_resolves_flag_then_env_then_generator_then_shared_then_default,
-    fern_strict_resolves_through_every_layer_through_the_binary,
 );

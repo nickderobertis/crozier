@@ -221,8 +221,6 @@ fn the_schema_documents_enum_type() {
 }
 
 sdk_env_full_schema!("literals.rs";
-    ;
-    "it generates through a config file or default paths, naming no --spec and --output for the twin to read":
     enum_type_resolves_through_every_layer_through_the_binary,
     ;
     "it generates no SDK (a refusal, another command or a repository tool), so it documents no worked call":

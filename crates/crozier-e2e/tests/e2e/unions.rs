@@ -494,10 +494,12 @@ sdk_env_full_schema!("unions.rs";
     discriminator_property_names_are_trimmed_and_blanks_declare_nothing [
         "POST /observations": "is valid under each of",
     ],
-    ;
-    "it replays committed golden sources, whose worked calls the registered goldens' request validation measures":
     retired_parameter_reference_matches_complete_golden,
-    union_shapes_match_complete_goldens_in_both_enum_modes,
+    // Known defects pinned under ruling a3, exposed by validating this journey's committed or compared documents. Certified pair: Fern matches.
+    union_shapes_match_complete_goldens_in_both_enum_modes [
+        "POST /tickets": "'grill' is not one of ['pastry']",
+        "POST /observations": "is valid under each of {'$ref': '#/components/schemas/GalaxyTarget'}, {'$ref': '#/components/schemas/StarTarge",
+    ],
     ;
     "it generates no SDK (a refusal, another command or a repository tool), so it documents no worked call":
     union_literals_overlays_are_exactly_the_fixtures,

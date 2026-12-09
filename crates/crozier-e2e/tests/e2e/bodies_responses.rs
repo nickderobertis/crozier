@@ -592,11 +592,15 @@ fn composed_reference_bodies_spread_both_parents() {
 // llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
 
 sdk_env_full_schema!("bodies_responses.rs";
-    ;
-    "it replays committed golden sources, whose worked calls the registered goldens' request validation measures":
     single_member_union_body_spreads_the_member_fields,
     inline_union_body_keeps_its_content_type_only_when_described,
-    titled_shared_single_body_keeps_its_content_type,
+    // Known defects pinned under ruling a3, exposed by validating this journey's committed or compared documents. Certified pair: Fern matches.
+    titled_shared_single_body_keeps_its_content_type [
+        "PUT /account": "is not valid under any of the given schemas",
+        "PUT /accounts/{accountId}": "is not valid under any of the given schemas",
+        "PUT /ledger": "is not valid under any of the given schemas",
+        "PUT /ledgers/{ledgerId}": "is not valid under any of the given schemas",
+    ],
     request_body_requiredness_follows_the_measured_shapes,
     error_bodies_read_their_first_declared_media,
     inline_error_models_leave_component_models_alone,

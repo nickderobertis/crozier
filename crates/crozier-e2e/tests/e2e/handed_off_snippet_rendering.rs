@@ -496,14 +496,28 @@ sdk_env_full_schema!("handed_off_snippet_rendering.rs";
         "POST /boards:": "'levels': ['high', 'critical']} is not valid under any of the given schemas",
         "POST /boards/preview:": "'levels': ['high', 'critical']} is not valid under any of the given schemas",
     ],
+    // Known defects pinned under ruling a3, exposed by validating this journey's committed or compared documents. Certified pair: Fern matches.
+    handed_off_snippet_rendering_measurements_match_fern [
+        "POST /checkouts/{checkoutId}": "is not valid under any of the given schemas",
+        "client.darkroom.get_archive(": "NameError: name 'client' is not defined",
+        "POST /boards": "is not valid under any of the given schemas",
+        "POST /boards/preview": "is not valid under any of the given schemas",
+        "DELETE /tiles": "required query parameter 'criteria' is not sent",
+    ],
+    // Known defects pinned under ruling a3, exposed by validating this journey's committed or compared documents. Certified pair: Fern matches.
+    handed_off_snippet_rendering_literals_overlays_match_fern [
+        "POST /boards": "is not valid under any of the given schemas",
+        "POST /boards/preview": "is not valid under any of the given schemas",
+        "POST /checkouts/{checkoutId}": "is not valid under any of the given schemas",
+    ],
+    // Known defects pinned under ruling a3, exposed by validating this journey's committed or compared documents. Certified pair: Fern matches.
+    an_invalid_sourced_union_list_item_matches_the_certified_tree [
+        "POST /boards": "is not valid under any of the given schemas",
+        "POST /boards/preview": "is not valid under any of the given schemas",
+    ],
+    catalogued_snippet_defects_are_what_crozier_writes,
     ;
     "it generates no SDK (a refusal, another command or a repository tool), so it documents no worked call":
     every_handed_off_snippet_rendering_measurement_is_complete,
     snippet_departures_and_repairs_hold_only_their_lines,
-    ;
-    "it replays committed golden sources, whose worked calls the registered goldens' request validation measures":
-    handed_off_snippet_rendering_measurements_match_fern,
-    handed_off_snippet_rendering_literals_overlays_match_fern,
-    an_invalid_sourced_union_list_item_matches_the_certified_tree,
-    catalogued_snippet_defects_are_what_crozier_writes,
 );

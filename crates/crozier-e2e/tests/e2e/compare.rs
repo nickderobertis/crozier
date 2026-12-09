@@ -2327,31 +2327,58 @@ fn compare_holds_each_reference_link_departure_to_its_own_shape() {
 }
 
 sdk_env_full_schema!("compare.rs";
+    #[cfg(unix)]
+    compare_checks_every_generator_and_reports_each_status,
+    #[cfg(unix)]
+    compare_narrows_to_a_directory_or_a_file,
+    #[cfg(unix)]
+    compare_hands_the_config_files_settings_to_the_reference_command,
+    #[cfg(unix)]
+    compare_colours_statuses_only_when_the_rule_says_so,
+    #[cfg(unix)]
+    compare_with_no_paths_searches_the_whole_repository,
+    #[cfg(unix)]
+    compare_normalizes_the_generator_config_of_fern_metadata_only,
+    #[cfg(unix)]
+    compare_refuses_an_unwritable_json_target_before_any_reference_runs,
+    #[cfg(unix)]
+    compare_still_checks_and_reports_when_a_diff_file_cannot_be_written,
+    #[cfg(unix)]
+    compare_names_every_diff_file_within_the_component_limit_for_a_deep_config,
+    #[cfg(unix)]
+    compare_reports_the_closed_empty_object_departure_and_fails_on_any_other_difference,
+    #[cfg(unix)]
+    compare_reports_whole_file_departures_at_line_zero_and_fails_on_an_edited_moved_file,
+    #[cfg(unix)]
+    compare_reports_the_lifted_base_path_departures_and_fails_on_any_other_difference,
+    // Known defects pinned under ruling a3, exposed by validating this journey's committed or compared documents. Certified pair: pair not measured.
+    #[cfg(unix)]
+    compare_reports_the_parameter_docs_departures_and_fails_on_any_other_difference [
+        "GET /beds": "required query parameter 'rows' is not sent",
+        "GET /beds": "required query parameter 'trays' is not sent",
+    ],
+    #[cfg(unix)]
+    compare_applies_the_packaging_and_metadata_departures_exactly,
+    #[cfg(unix)]
+    compare_reports_the_body_query_departure_and_rejects_another_changed_line,
+    #[cfg(unix)]
+    compare_validates_pattern_narrowed_examples_and_rejects_adjacent_changes,
+    #[cfg(unix)]
+    compare_holds_each_reference_link_departure_to_its_own_shape,
+    ;
+    "it generates only from registered goldens' sources (tests/fixtures, or a staged corpus copy), which no twin validates":
+    compare_over_the_action_fixture_layout_gives_one_of_each_status,
+    ;
+    "it runs crozier where no document and output can be read (a usage error, an empty search or a failed generation)":
+    compare_with_nothing_found_or_a_missing_path,
+    compare_usage_errors_exit_2,
+    compare_reports_a_crozier_failure_after_a_good_reference_as_mismatched,
     ;
     "it generates no SDK (a refusal, another command or a repository tool), so it documents no worked call":
-    compare_over_the_action_fixture_layout_gives_one_of_each_status,
-    compare_checks_every_generator_and_reports_each_status,
-    compare_narrows_to_a_directory_or_a_file,
-    compare_on_windows_runs_no_reference_command,
-    compare_with_nothing_found_or_a_missing_path,
-    compare_hands_the_config_files_settings_to_the_reference_command,
-    compare_colours_statuses_only_when_the_rule_says_so,
     the_schema_checker_rejects_a_report_that_breaks_the_contract,
-    compare_with_no_paths_searches_the_whole_repository,
-    compare_normalizes_the_generator_config_of_fern_metadata_only,
-    compare_refuses_an_unwritable_json_target_before_any_reference_runs,
-    compare_still_checks_and_reports_when_a_diff_file_cannot_be_written,
-    compare_names_every_diff_file_within_the_component_limit_for_a_deep_config,
-    compare_reports_a_crozier_failure_after_a_good_reference_as_mismatched,
-    compare_usage_errors_exit_2,
+    compare_on_windows_runs_no_reference_command,
+    ;
+    "it generates only a flat module tree, which no documented call can import":
     compare_reports_the_readme_casing_departure_and_fails_on_any_other_difference,
     compare_reports_the_readme_casing_departure_on_the_mixed_case_organization_golden,
-    compare_reports_the_closed_empty_object_departure_and_fails_on_any_other_difference,
-    compare_reports_whole_file_departures_at_line_zero_and_fails_on_an_edited_moved_file,
-    compare_reports_the_lifted_base_path_departures_and_fails_on_any_other_difference,
-    compare_reports_the_parameter_docs_departures_and_fails_on_any_other_difference,
-    compare_applies_the_packaging_and_metadata_departures_exactly,
-    compare_reports_the_body_query_departure_and_rejects_another_changed_line,
-    compare_validates_pattern_narrowed_examples_and_rejects_adjacent_changes,
-    compare_holds_each_reference_link_departure_to_its_own_shape,
 );

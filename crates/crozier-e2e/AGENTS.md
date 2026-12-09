@@ -23,9 +23,11 @@
   are the one exception, run by the `sdk-env` and `runtime` projects.
 - **Every un-ignored journey is named in its file's `sdk_env_full_schema!`**
   (`tests/e2e/full_schema.rs`), last in the file: as a twin, which reruns it in
-  the `sdk-env` tier with every SDK it generates from a document it wrote
-  validated request by request, or under the reason it documents no worked
-  call. A twin fails for a rejection it does not pin
+  the `sdk-env` tier with every SDK it generates validated request by request
+  (named on the command line, through a config file, or by `crozier compare`,
+  whose removed tree is generated again; only a registered golden's source
+  under `tests/fixtures/` is left as a replay), or under the reason it
+  validates none. A twin fails for a rejection it does not pin
   (`journey ["POST /path": "validator message"]`) and for a pin nothing meets;
   an operation whose schema admits no value is named by
   `full_schema::unsatisfiable` instead.

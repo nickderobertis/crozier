@@ -693,6 +693,6 @@ sdk_env_full_schema!("overlay_goldens.rs";
     the_default_max_retries_golden_changes_only_the_clients,
     overlay_goldens_match_fern_output,
     ;
-    "it replays committed golden sources, whose worked calls the registered goldens' request validation measures":
+    "it generates only from registered goldens' sources (tests/fixtures, or a staged corpus copy), which no twin validates":
     webflow_ticket_export_ownership_matches_fern_in_literals,
 );

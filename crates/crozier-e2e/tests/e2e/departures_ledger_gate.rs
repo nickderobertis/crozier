@@ -995,9 +995,6 @@ sdk_env_full_schema!("departures_ledger_gate.rs";
     ;
     "it generates no SDK (a refusal, another command or a repository tool), so it documents no worked call":
     departure_ledger_holds_to_its_contract,
-    a_recorded_departure_passes_and_any_other_difference_fails,
-    a_stale_row_fails_naming_it,
-    an_unrecorded_departure_fails_naming_it,
     rows_naming_an_unknown_departure_golden_or_file_are_refused,
     duplicate_or_unsorted_rows_are_refused,
     a_malformed_ledger_is_refused,
@@ -1014,4 +1011,7 @@ sdk_env_full_schema!("departures_ledger_gate.rs";
     compared_goldens_inventory_is_current,
     the_inventory_regeneration_command_selects_the_inventory_test,
     the_documented_ledger_format_is_the_loaders,
+    a_recorded_departure_passes_and_any_other_difference_fails,
+    a_stale_row_fails_naming_it,
+    an_unrecorded_departure_fails_naming_it,
 );

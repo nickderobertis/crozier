@@ -619,8 +619,6 @@ fn union_modelling_document_sub_rules_match_the_certified_pair() {
 // llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
 
 sdk_env_full_schema!("union_modelling.rs";
-    ;
-    "it replays committed golden sources, whose worked calls the registered goldens' request validation measures":
     a_nullable_union_keeps_its_members_and_a_nullable_target_its_optional,
     a_reference_beside_a_union_and_a_pattern_only_member_read_as_fern_reads_them,
     map_values_take_the_certified_pairs_types_rather_than_hoisted_value_models,

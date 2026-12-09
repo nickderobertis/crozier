@@ -413,11 +413,12 @@ fn remeasure_unused_multipart_fields_do_not_refuse_a_selected_bytes_body() {
 sdk_env_full_schema!("remeasure.rs";
     remeasure_datetime_override_preserves_the_declared_temporal_type,
     remeasure_declared_enum_casing_preserves_digit_separators,
-    ;
-    "it replays committed golden sources, whose worked calls the registered goldens' request validation measures":
     remeasure_collapsed_body_keeps_the_shared_model_and_documents_accepted_fields,
     remeasure_split_media_body_writes_no_unreferenced_json_model,
-    remeasure_nullable_union_keeps_response_names_and_unknown_body_omits_header,
+    // Known defects pinned under ruling a3, exposed by validating this journey's committed or compared documents. Certified pair: Fern matches.
+    remeasure_nullable_union_keeps_response_names_and_unknown_body_omits_header [
+        "POST /dispatch": "is valid under each of {'$ref': '#/components/schemas/Notice'}, {'$ref': '#/components/schemas/Parcel'}",
+    ],
     remeasure_parent_examples_keep_valid_map_values_and_replace_invalid_ones,
     remeasure_group_placement_carries_synthetic_children_but_not_other_components,
     remeasure_typed_single_reference_allof_is_an_alias_without_own_fields,

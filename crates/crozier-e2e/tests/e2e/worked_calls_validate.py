@@ -73,6 +73,7 @@ from typing import Any, NamedTuple, TypeAlias, cast
 import httpx
 import jsonschema
 import referencing
+import referencing.exceptions
 import referencing.jsonschema
 import yaml
 
@@ -326,6 +327,10 @@ class Document:
             return (
                 f"value: a `pattern` of its schema is no Python regular expression ({unread}), so it is not validated"
             )
+        except jsonschema.exceptions.UnknownType as unread:
+            return f"value: its schema declares the type {unread.type!r}, which JSON Schema does not have, so it is not validated"
+        except referencing.exceptions.Unresolvable as unread:
+            return f"value: a `$ref` of its schema names {unread.ref!r}, which is not there to read, so it is not validated"
         if error is None:
             return None
         where = "".join(f"[{part!r}]" for part in error.absolute_path)
@@ -616,7 +621,16 @@ def validate_request(
             if media is None:
                 continue
             schema_at = f"{at}/content/{escape(media)}/schema"
-            value = json.loads(raw) if isinstance(raw, str) else raw
+            value = raw
+            if isinstance(raw, str) and "json" in media:
+                try:
+                    value = json.loads(raw)
+                except json.JSONDecodeError:
+                    rejections.add(
+                        f"{where} {label}",
+                        f"{location} parameter {name!r}={raw!r} is not the JSON its `content` declares",
+                    )
+                    continue
         reason = document.errors(schema_at, value)
         if reason is not None:
             rejections.add(f"{where} {label}", f"{location} parameter {name!r}={value!r}: {reason}")

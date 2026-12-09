@@ -387,9 +387,11 @@ fn a_manifest_without_a_removed_list_is_refused() {
 }
 
 sdk_env_full_schema!("literals_mode.rs";
-    ;
-    "it replays committed golden sources, whose worked calls the registered goldens' request validation measures":
-    literals_mode_measurements_match_fern,
+    // Known defects pinned under ruling a3, exposed by validating this journey's committed or compared documents. Certified pair: Fern matches.
+    literals_mode_measurements_match_fern [
+        "GET /batches": "required query parameter 'probes' is not sent",
+        "client.prints.order_print(": "AttributeError: 'ellipsis' object has no attribute 'read'",
+    ],
     a_literals_case_refuses_python_enums_output,
     an_unexplained_literal_mismatch_fails,
     ;

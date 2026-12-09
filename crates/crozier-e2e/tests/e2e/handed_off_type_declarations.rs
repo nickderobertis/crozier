@@ -380,8 +380,6 @@ fn orphan_types_match_the_certified_pair_but_one_attributed_line() {
 // llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
 
 sdk_env_full_schema!("handed_off_type_declarations.rs";
-    ;
-    "it replays committed golden sources, whose worked calls the registered goldens' request validation measures":
     handed_off_type_declarations_match_the_certified_pair,
     orphan_types_match_the_certified_pair_but_one_attributed_line,
 );

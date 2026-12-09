@@ -502,8 +502,6 @@ sdk_env_full_schema!("refusal_parity.rs";
     valid_multi_line_scalars_read_as_before,
     a_plain_timestamp_after_a_repaired_scalar_keeps_its_exemption,
     an_anchored_and_tagged_continuation_reads_folded,
-    ;
-    "it replays committed golden sources, whose worked calls the registered goldens' request validation measures":
     a_quoted_continuation_at_its_keys_column_generates_fern_s_sdk,
     a_null_only_discriminant_generates_where_the_same_enum_beside_it_is_refused,
     ;

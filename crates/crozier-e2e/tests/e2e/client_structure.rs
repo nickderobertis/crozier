@@ -634,8 +634,6 @@ fn sdk_env_a_reused_body_s_worked_call_runs_with_the_renamed_keyword() {
 // llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
 
 sdk_env_full_schema!("client_structure.rs";
-    ;
-    "it replays committed golden sources, whose worked calls the registered goldens' request validation measures":
     a_method_name_without_a_group_lands_on_the_root_client,
     nested_sub_clients_follow_their_first_own_operation,
     path_item_servers_build_the_multi_url_environment,
@@ -648,7 +646,10 @@ sdk_env_full_schema!("client_structure.rs";
     a_union_and_its_variants_share_one_import,
     a_body_naming_an_ignored_component_is_typed_any,
     a_core_group_shares_the_runtime_package,
-    required_framing_headers_are_no_arguments,
+    // Known defects pinned under ruling a3, exposed by validating this journey's committed or compared documents. Certified pair: Fern matches.
+    required_framing_headers_are_no_arguments [
+        "POST /orders": "required header parameter 'x-forwarded-for' is not sent",
+    ],
     a_query_clash_on_a_reused_body_keeps_the_renamed_keyword,
     ;
     "it generates no SDK (a refusal, another command or a repository tool), so it documents no worked call":

@@ -1043,15 +1043,20 @@ sdk_env_full_schema!("naming_acceptance.rs";
     colliding_components_take_the_first_free_ordinal_of_their_own_path,
     a_renamed_colliding_component_names_its_hoisted_types_from_the_shared_class,
     a_reference_section_is_titled_by_its_first_operation_with_an_id,
-    ;
-    "it replays committed golden sources, whose worked calls the registered goldens' request validation measures":
     naming_acceptance_repairs_match_the_certified_pair,
-    naming_acceptance_documents_generate_as_the_certified_pair_does,
+    // Known defects pinned under ruling a3, exposed by validating this journey's committed or compared documents. Certified pair: Fern matches.
+    naming_acceptance_documents_generate_as_the_certified_pair_does [
+        "POST /messages": "'text' is a required property",
+        "POST /oligos": "Additional properties are not allowed ('name' was unexpected)",
+    ],
     invalid_response_examples_generate_and_reach_no_generated_file,
     colliding_response_components_each_keep_their_own_class,
     the_colliding_component_departure_explains_only_the_renamed_class,
     single_letter_component_words_use_the_certified_casing,
-    required_only_members_and_repeated_parents_decide_the_certified_requiredness,
+    // Known defects pinned under ruling a3, exposed by validating this journey's committed or compared documents. Certified pair: Fern matches.
+    required_only_members_and_repeated_parents_decide_the_certified_requiredness [
+        "POST /packets": "'binId' is a required property",
+    ],
     the_request_options_and_wire_key_departures_explain_only_their_own_change,
     ;
     "it generates no SDK (a refusal, another command or a repository tool), so it documents no worked call":
