@@ -1196,13 +1196,19 @@ sdk_env_full_schema!("gap_ledger_departures_c2.rs";
     a_multipart_datetime_example_is_kept_in_a_wrapped_docstring_call [
         "POST /assets": "is not a 'date-time'",
     ],
+    // Known defect, emitted by the certified pair too: a multipart date-time part is sent JSON-quoted.
+    a_multipart_datetime_example_its_own_pattern_rejects_is_not_the_departure [
+        "POST /assets": "is not a 'date-time'",
+    ],
     // Known defect, crozier's alone (`form-object-field-exploded`): a urlencoded object field is sent exploded, so its own name is missing.
     a_flattened_urlencoded_forms_reference_rows_are_the_request_alias_departure [
         "POST /forms/url-encoded": "'data' is a required property",
     ],
     an_inline_members_required_override_stays_required_as_a_catalogued_departure,
     an_array_item_union_with_no_declared_mapping_target_keeps_its_members_fields,
+    an_array_item_union_whose_members_miss_its_mapping_tags_stays_a_plain_union,
     an_inline_property_unions_undeclared_mapping_target_keeps_its_members_fields,
     a_nullable_tagged_member_keeps_the_pairs_wrapper_with_a_flat_wire,
+    a_nullable_tagged_member_requiring_only_its_tag_keeps_the_flat_wire_departure,
     a_length_bounded_datetime_query_keeps_its_utc_offset_as_a_catalogued_departure,
 );
