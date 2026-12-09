@@ -120,42 +120,59 @@ applied`, as `file:line id`, and in the JSON report's `comparison.departures` as
 departures is `matched`; any other difference makes it `mismatched`, naming the
 file.
 
-## The per-golden ledger
+## The per-comparison ledger
 
 [`tests/fixtures/departures-ledger.tsv`](../../tests/fixtures/departures-ledger.tsv)
-records, for each committed Fern golden, every departure the engine applies when
-it compares crozier's output with that golden. Its first line is the header, and
-each row is four tab-separated fields: `golden`, `file`, `line`, `departure` —
-the golden's repository-relative path, the file inside it, crozier's line and
-the catalog id. Rows are sorted and unique.
+records, for each comparison of crozier's output with a committed Fern golden,
+every departure the engine applies. Its first line is the header, and each row
+is five tab-separated fields,
+`comparison`, `golden`, `file`, `line`, `departure`:
+
+- `comparison`: the repository-relative path of the reference tree of the
+  comparison that observed the departure, a base golden or an overlay golden;
+- `golden`: the reference tree that owns the file. It is the comparison itself,
+  except for a file an overlay comparison inherits from its base golden, where
+  it is the base;
+- `file`, `line`, `departure`: the file inside that tree, crozier's line and the
+  catalog id.
+
+Rows are sorted and unique. The header is declared once, by the recorder
+(`HEADER` in [`tests/support/departures_ledger.rs`](../../tests/support/departures_ledger.rs));
+a reader takes its columns from there or from the file's own first line.
 
 Every golden comparison — the corpus byte-match with `fern-strict` off and on,
 the overlay and flat goldens, the hand-written fixtures, the probes and authored
 probes, the in-process generation comparison of `tests/generation.rs`, and the
 `crozier compare` journey over a departure's evidence tree — holds the
-departures it observes to its golden's rows, exactly. It fails, quoting the row,
-when:
+departures it observes to its own rows, those naming it as `comparison`,
+exactly. It fails, quoting the row, when:
 
-- a row is **stale**: the engine no longer applies that departure there;
-- a departure is **unrecorded**: the engine applies it and no row records it;
-- a row names a departure the catalog does not hold, a golden no comparison
-  reads, a file that is not a plain relative path inside its golden, or (at a
-  line other than 0) a file no comparison of that golden reads;
+- a row is **stale**: the comparison no longer applies that departure there;
+- a departure is **unrecorded**: the comparison applies it and none of its rows
+  records it — a row naming another `golden` as the file's owner than the
+  comparison finds is both;
+- a row names a departure the catalog does not hold, a `comparison` or `golden`
+  no comparison reads, a file that is not a plain relative path inside its
+  golden, or (at a line other than 0) a file no comparison of that golden reads;
 - a row names a file the comparison also carves out at file level (an
   `unmatched` entry, a crozier-only file, a file pinned to crozier's own bytes);
 - a row repeats the one before it, or is out of order;
-- the ledger is not the header and four-field rows with a positive line, or
+- the ledger is not the header and five-field rows with a positive line, or
   line 0 for a file rule's departure: a whole file only one side has, which may
   be one only crozier writes.
 
-An overlay golden takes its base golden's rows for every file it inherits
-unchanged. [`tests/fixtures/compared-goldens.json`](../../tests/fixtures/compared-goldens.json)
+An overlay comparison records its own rows for the files it inherits from its
+base golden, so the base's comparison and the overlay's are each held to what
+each observed there: crozier may depart in an inherited file in one enum mode
+alone, or at a different line in each. [`tests/fixtures/compared-goldens.json`](../../tests/fixtures/compared-goldens.json)
 is the inventory of compared goldens the rows are validated against.
 
 **Regenerate the ledger** with `just departures-ledger`. It runs every golden
 comparison with `CROZIER_RECORD_DEPARTURES` set, so each records the departures
 it applies instead of holding them to the ledger, then merges the records: each
-golden's rows become exactly what its comparisons recorded. Review the diff
+comparison's rows become exactly what its runs recorded. Run directly
+(`crates/crozier-e2e/departures-ledger.sh`), the script builds the generator
+before anything records. Review the diff
 before committing it — every new row is a line where crozier now writes
 something other than Fern.
 
@@ -170,8 +187,9 @@ lists as recording a golden, not the whole e2e suite, and refuses to merge a
 run that did not record exactly the `(golden, test)` pairs it lists, or that
 left a compared golden unrecorded. Its optional arguments:
 
-- `just departures-ledger GOLDEN...` records only those goldens — closed over
-  every other golden their tests record — and keeps every other golden's rows.
+- `just departures-ledger GOLDEN...` records only the comparisons against those
+  goldens — closed over every other golden their tests record — and keeps every
+  other comparison's rows.
 - `just departures-ledger --rename OLD=NEW` follows a golden tree moved without
   a byte changed: it checks the tree and its source document against `HEAD`,
   renames the golden in the ledger, both inventories and the contributor list,
@@ -213,7 +231,7 @@ when the two differ.
 
 | Kind | Entries | Meaning |
 | --- | --- | --- |
-| `fern-defect` | 75 | Fern's output is wrong under the defect rule; crozier writes the correct output. |
+| `fern-defect` | 77 | Fern's output is wrong under the defect rule; crozier writes the correct output. |
 | `branding` | 1 | crozier names itself where Fern names itself. |
 | `packaging` | 1 | crozier writes the packaged SDK's publishing details from its own settings. |
 | `provenance` | 1 | crozier writes a fixed record of how the SDK was generated. |
@@ -581,6 +599,15 @@ when the two differ.
 - **Why:** The block exists only for type checkers and is never executed, and the reordered statements import exactly the same names: sorted with ruff's isort, the two blocks are identical, or, where they differ in another way, the window of statements that moves is one permutation of identical statements and every other difference in the block remains a difference. crozier emits a deterministic sorted order rather than reproducing Fern's collection order.
 - **Evidence:** [`docs/departures/evidence/init-type-checking-import-order.md`](../../docs/departures/evidence/init-type-checking-import-order.md)
 
+### `inline-allof-required-override`
+
+- **Kind:** `fern-defect`
+- **Trigger:** A JSON request body whose `allOf` composes a `$ref` parent with an inline member that redeclares one of the parent's properties and lists it in its own `required` (entity-manager's `create-user`: `roleId` and `resourceGroupIds`, read-only in the parent `User`), in the method's client.py and raw_client.py signature, docstring and worked call, and in its reference.md parameter blocks. The comparison has the parsed source document.
+- **Fern writes:** The parent's lowered argument, optional and after the required ones (`role_id: typing.Optional[str] = OMIT`), documented `typing.Optional[str]`, and a worked call that leaves it out.
+- **crozier writes:** The argument required, ahead of the parent's (`role_id: str`), documented `str`, forwarded in that order, and passed by the worked call. Every other line of the method and every other parameter block is Fern's.
+- **Why:** The body schema requires the property, so the request Fern's worked call sends is rejected by its own schema, and its signature lets every caller send that request. crozier's call validates against the body schema and binds to crozier's signature.
+- **Evidence:** [`docs/departures/evidence/inline-allof-required-override.md`](../../docs/departures/evidence/inline-allof-required-override.md)
+
 ### `int64-example-rounded-out-of-range`
 
 - **Kind:** `fern-defect`
@@ -589,6 +616,15 @@ when the two differ.
 - **crozier writes:** The declared example exactly. An example whose rounding stays inside the range keeps Fern's rounded spelling.
 - **Why:** Validating the documented value against the property's declared int64 bounds rejects Fern's value; the declared example is a valid int64 and satisfies them.
 - **Evidence:** [`docs/departures/evidence/int64-example-rounded-out-of-range.md`](../../docs/departures/evidence/int64-example-rounded-out-of-range.md)
+
+### `length-bounded-datetime-query-offset`
+
+- **Kind:** `fern-defect`
+- **Trigger:** A date-time query parameter whose schema sets a minLength of 21 to 25, in the params entry of a raw_client.py request: the 25-character offset spelling of a whole-second UTC instant meets it and the 20-character Z spelling does not.
+- **Fern writes:** serialize_datetime(<name>), which writes a UTC instant with Z (2024-01-15T09:30:00Z), shorter than the parameter's minLength.
+- **crozier writes:** serialize_datetime(<name>).replace("Z", "+00:00"), which keeps the instant's explicit UTC offset (2024-01-15T09:30:00+00:00); where ruff wraps the longer entry, its three lines for the pair's one. A date-time query parameter without such a bound keeps the Z spelling, and the vendored runtime is unchanged.
+- **Why:** The certified request carries a value its own parameter schema rejects: PACER's 25-character date parameters, required and optional, are sent 20 characters long (#1051). The method's accepted datetime arguments are unchanged.
+- **Evidence:** [`docs/departures/evidence/length-bounded-datetime-query-offset.md`](../../docs/departures/evidence/length-bounded-datetime-query-offset.md)
 
 ### `lifted-base-path-docs-examples`
 
@@ -656,9 +692,9 @@ when the two differ.
 ### `nested-discriminator-flat-wire`
 
 - **Kind:** `fern-defect`
-- **Trigger:** A discriminated union mapping to another discriminated union, whose public variant holds the inner union in value.
-- **Fern writes:** Serializes a kind/value envelope that fails the source schema, rejects the schema-valid flat provider payload for missing value, and writes an empty argument in the README and reference examples.
-- **crozier writes:** Retains Fern's public classes, fields and value constructors, flattens the wire payload and parses flat responses under Pydantic v1 and v2. Worked examples construct the inner variant through value.
+- **Trigger:** A discriminated union mapping to another discriminated union, whose public variant holds the inner union in value; or a union inferred over members tagged by a one-value property, one of them an object the document also lets be null, whose public variant holds that member in an optional value (OGC Moving Features' crs and trs, #1059).
+- **Fern writes:** Serializes a kind/value envelope that fails the source schema, rejects the schema-valid flat provider payload for missing value (or, around a nullable member, parses it into a wrapper holding no value), and writes an empty argument in the README and reference examples.
+- **crozier writes:** Retains Fern's public classes, fields and value constructors, flattens the wire payload and parses flat responses under Pydantic v1 and v2. Worked examples construct the inner variant through value. Around a nullable member the wrapper keeps Fern's optional value and the member's model its tag; the tag alone still builds a wrapper holding no value.
 - **Why:** The certified SDK cannot exchange the payload its own OpenAPI document declares. Runtime schema validation demonstrates the serialization failure and the rejection of a valid provider response in both Pydantic majors.
 - **Evidence:** [`docs/departures/evidence/nested-discriminator-flat-wire.md`](../../docs/departures/evidence/nested-discriminator-flat-wire.md)
 

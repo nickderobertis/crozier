@@ -497,3 +497,17 @@ fn pointer_mapped_discriminant_refusals_hold_beside_the_bare_name_controls() {
     }
 }
 // llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
+
+sdk_env_full_schema!("refusal_parity.rs";
+    valid_multi_line_scalars_read_as_before,
+    a_plain_timestamp_after_a_repaired_scalar_keeps_its_exemption,
+    an_anchored_and_tagged_continuation_reads_folded,
+    a_quoted_continuation_at_its_keys_column_generates_fern_s_sdk,
+    a_null_only_discriminant_generates_where_the_same_enum_beside_it_is_refused,
+    ;
+    "it generates no SDK (a refusal, another command or a repository tool), so it documents no worked call":
+    yaml_fern_s_reader_refuses_stays_refused,
+    a_malformed_scalar_after_a_repairable_one_is_the_one_named,
+    bare_name_mapped_discriminants_match_fern_in_both_enum_modes,
+    pointer_mapped_discriminant_refusals_hold_beside_the_bare_name_controls,
+);

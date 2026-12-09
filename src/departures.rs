@@ -35,6 +35,7 @@ mod quoted_names;
 mod read_only;
 mod rejected_examples;
 mod required_nullable;
+mod required_override;
 mod self_aliased_variant;
 mod sibling_bound;
 mod unlisted_variant;
@@ -341,6 +342,8 @@ pub struct Context {
     source_rejected_examples: OnceLock<rejected_examples::Index>,
     source_demanded_arguments: OnceLock<DemandedArguments>,
     source_empty_object_queries: OnceLock<BTreeSet<String>>,
+    source_dangling_wrappers: OnceLock<Vec<(String, String, Vec<String>)>>,
+    source_nullable_wrappers: OnceLock<Vec<crate::ir::NullableObjectWrapper>>,
     declared_example_substitutions: declared_examples::Substitutions,
     rejected_example_repairs: std::sync::Mutex<BTreeMap<String, rejected_examples::Repairs>>,
     roots: Option<(std::path::PathBuf, std::path::PathBuf)>,
@@ -437,6 +440,8 @@ impl Context {
             source_rejected_examples: OnceLock::new(),
             source_demanded_arguments: OnceLock::new(),
             source_empty_object_queries: OnceLock::new(),
+            source_dangling_wrappers: OnceLock::new(),
+            source_nullable_wrappers: OnceLock::new(),
             declared_example_substitutions: declared_examples::Substitutions::default(),
             rejected_example_repairs: std::sync::Mutex::default(),
             roots: None,
@@ -584,6 +589,8 @@ impl Context {
         self.source_rejected_examples = OnceLock::new();
         self.source_demanded_arguments = OnceLock::new();
         self.source_empty_object_queries = OnceLock::new();
+        self.source_dangling_wrappers = OnceLock::new();
+        self.source_nullable_wrappers = OnceLock::new();
         self.declared_example_substitutions = declared_examples::Substitutions::default();
         self
     }
@@ -1060,6 +1067,10 @@ struct RequestExampleContext {
         std::collections::BTreeMap<String, GeneratedParameter>,
     >,
     json_object_methods: BTreeSet<MethodKey>,
+    /// Methods whose raw request spreads fields into a URL-encoded form: a
+    /// `data={` object sent under the `application/x-www-form-urlencoded`
+    /// content type.
+    urlencoded_object_methods: BTreeSet<MethodKey>,
     /// Models with no field of their own or from a base; only the runtime base.
     fieldless_models: BTreeSet<String>,
     /// Methods whose raw request sends the literal `json={}`.
@@ -1310,6 +1321,8 @@ fn request_example_context<'a>(
     let mut bytes_methods = BTreeSet::new();
     let mut json_methods = BTreeSet::new();
     let mut json_headers = BTreeSet::new();
+    let mut data_object_methods = BTreeSet::new();
+    let mut urlencoded_headers = BTreeSet::new();
     let resolves_to_bytes = |annotation: &str| {
         let mut current = annotation
             .strip_prefix("typing.Optional[")
@@ -1374,6 +1387,12 @@ fn request_example_context<'a>(
             if line.trim() == "json={" {
                 out.json_object_methods.insert(key.clone());
             }
+            if line.trim() == "data={" {
+                data_object_methods.insert(key.clone());
+            }
+            if line.trim() == "\"content-type\": \"application/x-www-form-urlencoded\"," {
+                urlencoded_headers.insert(key.clone());
+            }
             if line.trim() == "json={}," {
                 out.empty_json_methods.insert(key.clone());
             }
@@ -1413,8 +1432,16 @@ fn request_example_context<'a>(
                 continue;
             }
             let value = value.trim_end_matches(',');
+            // A model-typed field's converter call written on one line:
+            // `"data": convert_and_respect_annotation_metadata(object_=data,
+            // annotation=Pet, direction="write")`.
             let variable = value
                 .split_once("file=")
+                .or_else(|| {
+                    value
+                        .strip_prefix("convert_and_respect_annotation_metadata(object_=")
+                        .map(|rest| ("", rest))
+                })
                 .and_then(|(_, rest)| rest.split_once(',').map(|(name, _)| name))
                 .unwrap_or(value);
             if python_identifier(variable) {
@@ -1425,6 +1452,10 @@ fn request_example_context<'a>(
             }
         }
     }
+    out.urlencoded_object_methods = data_object_methods
+        .into_iter()
+        .filter(|key| urlencoded_headers.contains(key))
+        .collect();
     out.binary_json_methods = bytes_methods
         .into_iter()
         .filter(|key| json_methods.contains(key) && json_headers.contains(key))
@@ -2223,7 +2254,9 @@ fn alias_reference_parameters(pair: &Pair<'_>) -> Result<Option<Region>, String>
         if let Some(region) = fieldless_model_request_block(pair, &key, &blocks, actual, context) {
             return Ok(Some(region));
         }
-        if !context.json_object_methods.contains(&key) {
+        if !(context.json_object_methods.contains(&key)
+            || context.urlencoded_object_methods.contains(&key))
+        {
             continue;
         }
         for (start, end) in blocks {
@@ -2700,7 +2733,7 @@ pub struct Rule {
 }
 
 /// Every rule's id, in catalog order — the order the engine tries them in.
-pub const RULE_IDS: [&str; 96] = [
+pub const RULE_IDS: [&str; 98] = [
     "alias-quoted-forward-names",
     "anyof-path-param-schema-example",
     "binary-body-example",
@@ -2741,7 +2774,9 @@ pub const RULE_IDS: [&str; 96] = [
     "form-json-encoded-field",
     "form-object-field-exploded",
     "init-type-checking-import-order",
+    "inline-allof-required-override",
     "int64-example-rounded-out-of-range",
+    "length-bounded-datetime-query-offset",
     "lifted-base-path-docs-examples",
     "list-path-parameter-example",
     "list-path-parameter-simple-style",
@@ -3053,6 +3088,11 @@ pub fn rule(id: &str) -> Option<Rule> {
             region: Some(metadata_generator_config),
             ..none
         },
+        "length-bounded-datetime-query-offset" => Rule {
+            region: Some(wire_serialization::length_bounded_datetime_query_wrapped),
+            line: Some(wire_serialization::length_bounded_datetime_query_offset),
+            ..none
+        },
         "boolean-header-wire-text" => Rule {
             region: Some(wire_serialization::boolean_header_wrapped),
             line: Some(wire_serialization::boolean_header_wire_text),
@@ -3131,6 +3171,10 @@ pub fn rule(id: &str) -> Option<Rule> {
         },
         "multipart-object-required-file-example" => Rule {
             region: Some(multipart_object_required_file_example),
+            ..none
+        },
+        "inline-allof-required-override" => Rule {
+            region: Some(required_override::region),
             ..none
         },
         "init-type-checking-import-order" => Rule {
@@ -3317,10 +3361,19 @@ fn dangling_mapping_variant_fields(pair: &Pair<'_>) -> Result<Option<Region>, St
     if !pair.rel.ends_with(".py") {
         return Ok(None);
     }
+    // Fern's side of the departure is a wrapper holding an unknown `value`;
+    // without one the source is not modelled at all.
+    if !pair.fern.contains(&"    value: typing.Any") {
+        return Ok(None);
+    }
+    let wrappers = pair
+        .context
+        .source_dangling_wrappers
+        .get_or_init(|| crate::ir::dangling_mapping_wrappers(source));
     let mut lines: Vec<String> = pair.crozier.iter().map(|line| (*line).to_owned()).collect();
     let mut removed = Vec::new();
-    for (wrapper, value, fields) in crate::ir::dangling_mapping_wrappers(source) {
-        removed.extend(any_valued_wrapper(&mut lines, &wrapper, &value, &fields));
+    for (wrapper, value, fields) in wrappers {
+        removed.extend(any_valued_wrapper(&mut lines, wrapper, value, fields));
     }
     if removed.is_empty() {
         return Ok(None);
@@ -3443,7 +3496,8 @@ fn any_valued_wrapper(
     taken
 }
 
-/// Drop each single-name import whose name only `removed` lines used.
+/// Drop each single-name import whose name only `removed` lines used: a
+/// module's alias (`import datetime as dt`) is the name it binds.
 fn drop_unused_imports(lines: &mut Vec<String>, removed: &[String]) {
     let used_by = |text: &str, name: &str| {
         text.split(|character: char| !character.is_ascii_alphanumeric() && character != '_')
@@ -3452,7 +3506,10 @@ fn drop_unused_imports(lines: &mut Vec<String>, removed: &[String]) {
     let imported = |line: &str| -> Option<String> {
         let name = match line.strip_prefix("from ") {
             Some(rest) => rest.split_once(" import ")?.1,
-            None => line.strip_prefix("import ")?,
+            None => {
+                let module = line.strip_prefix("import ")?;
+                module.split_once(" as ").map_or(module, |(_, alias)| alias)
+            }
         };
         (!name.is_empty()
             && name
@@ -3521,6 +3578,28 @@ fn nested_discriminator_flat_wire(pair: &Pair<'_>) -> Result<Option<Region>, Str
             }
         }
     }
+    // A wrapper holding a nullable object member carries the same adapters
+    // (OGC Moving Features' `Crs_Name`); only a file that has them reads the
+    // generator's model of the source.
+    if pair.rel.ends_with(".py")
+        && pair
+            .crozier
+            .iter()
+            .any(|line| line.contains("_unflatten_value"))
+    {
+        let wrappers = pair
+            .context
+            .source_nullable_wrappers
+            .get_or_init(|| crate::ir::nullable_object_wrappers(source));
+        for wrapper in wrappers {
+            let expected = crate::emit::nullable_object_methods(
+                &wrapper.tag,
+                &wrapper.tag_field,
+                wrapper.required_property.as_deref(),
+            );
+            changed |= wire_adapter(&mut normalized, &wrapper.class_name, &expected);
+        }
+    }
     Ok((changed
         && normalized
             .iter()
@@ -3534,6 +3613,16 @@ fn nested_discriminator_flat_wire(pair: &Pair<'_>) -> Result<Option<Region>, Str
 
 /// Match the exact adapter body, leaving the original fields and config intact.
 fn nested_wire_adapter(lines: &mut Vec<String>, wrapper: &str, tag: &str, inner_tag: &str) -> bool {
+    let expected = crate::emit::nested_discriminator_methods(
+        tag,
+        &crate::naming::model_field_name(tag),
+        inner_tag,
+    );
+    wire_adapter(lines, wrapper, &expected)
+}
+
+/// Drop `wrapper`'s adapter methods where they are exactly `expected`.
+fn wire_adapter(lines: &mut Vec<String>, wrapper: &str, expected: &str) -> bool {
     let Some(class) = lines
         .iter()
         .position(|line| line == &format!("class {wrapper}(UniversalBaseModel):"))
@@ -3558,11 +3647,6 @@ fn nested_wire_adapter(lines: &mut Vec<String>, wrapper: &str, tag: &str, inner_
         return false;
     };
     let actual: Vec<&str> = lines[begin..=last].iter().map(String::as_str).collect();
-    let expected = crate::emit::nested_discriminator_methods(
-        tag,
-        &crate::naming::model_field_name(tag),
-        inner_tag,
-    );
     if compact_python(&actual) != compact_python(&expected.lines().collect::<Vec<_>>()) {
         return false;
     }
@@ -10903,6 +10987,26 @@ mod tests {
                 "{from}"
             );
         }
+        // The same body sent as a URL-encoded form is flattened the same way
+        // (#1055); `data={` under any other content type, above, is not.
+        let form: Vec<_> = sources
+            .iter()
+            .map(|(path, text)| {
+                (
+                    path.clone(),
+                    text.replace(
+                        "            json={",
+                        "            headers={\n                \"content-type\": \"application/x-www-form-urlencoded\",\n            },\n            data={",
+                    ),
+                )
+            })
+            .collect();
+        let form_context = Context::from_sources(
+            [],
+            form.iter()
+                .map(|(path, text)| (path.as_str(), text.as_str())),
+        );
+        assert!(region_of(rule, "reference.md", &fern, &corrected, &form_context).is_some());
         assert!(region_of(rule, "client.py", &fern, &corrected, &context).is_none());
         assert!(region_of(rule, "reference.md", &fern, &corrected, &Context::default()).is_none());
         assert!(
@@ -15097,6 +15201,65 @@ mod tests {
             .all(|found| found.id == "schema-rejected-array-length-example"));
         assert!(!compare("[\"p\", \"q\"]").matches());
         assert!(!compare("[\"p\"]").matches());
+    }
+
+    /// A list written on one line whose item is itself a list short of its
+    /// own `minItems`, the item schema a union (Ergo's `targetAssets`): the
+    /// outer count is unchanged, and the inner list is padded to its bound
+    /// with copies of its first item, and with nothing else.
+    #[test]
+    fn a_nested_list_on_one_line_is_padded_to_its_own_bounds() {
+        let source = serde_json::json!({
+            "openapi": "3.0.3",
+            "info": {"title": "Api", "version": "1"},
+            "paths": {},
+            "components": {"schemas": {"Holder": {"type": "object", "properties": {
+                "pairs": {"type": "array", "items": {
+                    "type": "array", "minItems": 2, "maxItems": 2,
+                    "items": {"anyOf": [{"type": "string"}, {"type": "integer"}]}}},
+                "names": {"type": "array", "items": {
+                    "type": "array", "items": {"type": "string"}}}
+            }}}}
+        });
+        let page = |argument: &str| {
+            [
+                "```python",
+                "client.collect(",
+                &format!("    {argument},"),
+                ")",
+                "```",
+                "",
+            ]
+            .join("\n")
+        };
+        let context = Context::default()
+            .with_source_document(serde_json::from_value(source).expect("a source"));
+        let compare = |crozier: &str, fern: &str| {
+            crate::parity::compare_file(&context, "reference.md", &page(crozier), &page(fern))
+                .expect("the comparison runs")
+        };
+        let padded = compare("pairs=[[\"pairs\", \"pairs\"]]", "pairs=[[\"pairs\"]]");
+        assert!(padded.matches(), "{:?}", padded.diff());
+        assert_eq!(
+            padded
+                .departures
+                .iter()
+                .map(|d| (d.line.get(), d.id))
+                .collect::<Vec<_>>(),
+            [(3, "schema-rejected-array-length-example")]
+        );
+        // Padding past the bound, padding with another item, and the same
+        // change beneath a list no schema bounds are each still a difference.
+        for (crozier, fern) in [
+            (
+                "pairs=[[\"pairs\", \"pairs\", \"pairs\"]]",
+                "pairs=[[\"pairs\"]]",
+            ),
+            ("pairs=[[\"pairs\", \"other\"]]", "pairs=[[\"pairs\"]]"),
+            ("names=[[\"names\", \"names\"]]", "names=[[\"names\"]]"),
+        ] {
+            assert!(!compare(crozier, fern).matches(), "{crozier}");
+        }
     }
 
     /// A repair the source indexes for one argument excuses the same change at

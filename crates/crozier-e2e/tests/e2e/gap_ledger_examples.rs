@@ -5,13 +5,7 @@
 //! value it passes satisfies its whole schema, beside a control where Fern's
 //! own value is valid and so stays.
 
-/// Generate `spec` as `super::generate_ok` does; under the journey's
-/// full-schema twin, validate every worked call it documents.
-fn generate_ok(spec: &str) -> (tempfile::TempDir, std::path::PathBuf) {
-    let (dir, out) = super::generate_ok(spec);
-    crate::full_schema::check(&dir.path().join("api.yml"), &out);
-    (dir, out)
-}
+use super::generate_ok;
 
 fn read(out: &std::path::Path, rel: &str) -> String {
     std::fs::read_to_string(out.join(rel)).unwrap_or_else(|error| panic!("{rel}: {error}"))
@@ -616,6 +610,9 @@ fn an_object_no_natural_value_satisfies_keeps_fern_s_value_and_is_recorded_unsat
     let out = dir.path().join("out");
     let records = dir.path().join("records");
     std::fs::create_dir(&records).unwrap();
+    // Neither body admits any value, so the full-schema twin must see both
+    // requests rejected.
+    crate::full_schema::unsatisfiable(&["POST /tunnels", "POST /transcripts"]);
     super::crozier()
         .env("CROZIER_RECORD_EXAMPLE_VALUES", &records)
         .args(["generate", "--spec"])
@@ -625,10 +622,6 @@ fn an_object_no_natural_value_satisfies_keeps_fern_s_value_and_is_recorded_unsat
         .args(["--package-name", "acme"])
         .assert()
         .success();
-    // Neither body admits any value, so the full-schema twin must see both
-    // requests rejected.
-    crate::full_schema::unsatisfiable(&["POST /tunnels", "POST /transcripts"]);
-    crate::full_schema::check(&path, &out);
     let reference = read(&out, "reference.md");
     assert_eq!(
         call(&reference, "create_tunnel"),

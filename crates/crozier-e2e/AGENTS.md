@@ -7,7 +7,9 @@
   `crozier_bin()` looks there). Under nextest the run's first test copies it to
   `crozier-e2e-pinned/<NEXTEST_RUN_ID>/`, and every test of the run drives that copy,
   so a rebuild mid-run cannot reach it. A bare `cargo nextest run -p crozier-e2e`
-  (dev profile) drives whatever dev binary was built last. `sdk-env`, `runtime` and
+  (dev profile) drives the dev binary and builds nothing: it refuses one older
+  than a file cargo built it from (its `crozier.d`), naming the `cargo build`
+  to run first. `departures-ledger.sh` runs that build itself. `sdk-env`, `runtime` and
   the corpus recipes use the same profile, so the job compiles the suite once.
 - **Paths are repository-relative**: read the tree through `repo_root()`;
   `include_str!` paths are relative to this crate (`../../../docs/...`).
@@ -19,5 +21,15 @@
   for nothing.
 - `#[ignore]` is not a tiering mechanism here; the `sdk_env_*` journeys (PyPI)
   are the one exception, run by the `sdk-env` and `runtime` projects.
+- **Every un-ignored journey is named in its file's `sdk_env_full_schema!`**
+  (`tests/e2e/full_schema.rs`), last in the file: as a twin, which reruns it in
+  the `sdk-env` tier with every SDK it generates validated request by request
+  (named on the command line, through a config file, or by `crozier compare`,
+  whose removed tree is generated again; only a registered golden's source
+  under `tests/fixtures/` is left as a replay), or under the reason it
+  validates none. A twin fails for a rejection it does not pin
+  (`journey ["POST /path": "validator message"]`) and for a pin nothing meets;
+  an operation whose schema admits no value is named by
+  `full_schema::unsatisfiable` instead.
 - Tooling surfaces with no golden behind them belong in `crates/crozier-tool-journeys`, so an
   edit to them does not pay for this suite.

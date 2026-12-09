@@ -2624,6 +2624,11 @@ pub struct DeclaredDiscriminant {
 pub enum UnionMemberLayout {
     /// An object variant's fields are declared directly on the wrapper.
     Flattened,
+    /// Flattened, for a mapping value whose target names no component: the
+    /// wrapper carries the fields of the union member tagged with that value,
+    /// where Fern's holds `value: typing.Any` (the
+    /// `dangling-mapping-variant-fields` departure).
+    Recovered,
     /// A non-object payload is held whole as `value` on Python and on the wire.
     Wrapped,
     /// Python retains `value`, while the inner discriminator selects a flat wire object.
@@ -2631,13 +2636,20 @@ pub enum UnionMemberLayout {
         /// The inner discriminator's wire property.
         property: String,
     },
+    /// Python retains an optional `value` holding a nullable object member,
+    /// while the wire is that member's own flat object.
+    NullableObject {
+        /// A property the member requires beside the tag, which tells a flat
+        /// wire object from a `value` holding one.
+        required_property: Option<String>,
+    },
 }
 
 impl UnionMemberLayout {
     /// Whether the public constructor takes its payload through `value`.
     #[must_use]
     pub fn is_wrapped(&self) -> bool {
-        !matches!(self, Self::Flattened)
+        !matches!(self, Self::Flattened | Self::Recovered)
     }
 }
 
@@ -3731,7 +3743,7 @@ fn align_flattened_member_types(types: &mut [TypeDecl], tag_types: &mut [TagType
         });
     for union in unions {
         for member in &mut union.members {
-            if !matches!(member.layout, UnionMemberLayout::Flattened) {
+            if member.layout.is_wrapped() {
                 continue;
             }
             let Some(model) = member.source.as_ref().and_then(|source| models.get(source)) else {
@@ -15982,6 +15994,14 @@ fn collect_discriminant_strips(
                         // document references on its own, and Fern's standalone
                         // model still declares `type`.
                         let class = ref_to_class(reference);
+                        // …and so does a nullable member, which the wrapper
+                        // holds whole in `value` (see `nullable_object_member`).
+                        if discriminator.is_none()
+                            && resolve_ref_from_schemas(schemas, reference)
+                                .is_some_and(nullable_object_member)
+                        {
+                            continue;
+                        }
                         if !standalone.contains(&class)
                             && !matches!(
                                 class.as_str(),
@@ -16039,7 +16059,12 @@ fn collect_discriminant_strips(
                     if !reference.contains('/')
                         || resolve_ref_from_schemas(schemas, reference).is_none()
                             && schema.one_of.as_deref().is_some_and(|variants| {
-                                reads_dangling_targets(variants, &discriminator.mapping, schemas)
+                                reads_dangling_targets(
+                                    variants,
+                                    &discriminator.mapping,
+                                    &discriminator.property_name,
+                                    schemas,
+                                )
                             })
                     {
                         continue;
@@ -16308,119 +16333,140 @@ fn names_no_component(reference: &str, schemas: &IndexMap<String, Schema>) -> bo
 }
 
 /// Whether a discriminated `oneOf` reads a mapping target naming no component
-/// as a variant of its own: only where every member resolves and some target
-/// does name a component, the shape ingef/conquery's `Query` measured. Any
-/// other dangling mapping keeps crozier's undiscriminated union.
+/// as a variant of its own: only where every member resolves and either some
+/// target names a component (ingef/conquery's `Query`) or none does and each
+/// value is the tag of its own member (private-gpt's `MessageInput.content`
+/// items, every target a missing `*-Input`). Any other dangling mapping keeps
+/// crozier's undiscriminated union.
 fn reads_dangling_targets(
     variants: &[Schema],
     mapping: &IndexMap<String, String>,
+    property: &str,
     schemas: &IndexMap<String, Schema>,
 ) -> bool {
-    mapping
+    let resolve = variants.iter().all(|variant| {
+        !variant.unresolved_reference()
+            && variant
+                .reference
+                .as_deref()
+                .is_none_or(|reference| resolve_ref_from_schemas(schemas, reference).is_some())
+    });
+    let some_target_declared = mapping
         .values()
-        .any(|target| !names_no_component(target, schemas))
-        && variants.iter().all(|variant| {
-            !variant.unresolved_reference()
-                && variant
-                    .reference
-                    .as_deref()
-                    .is_none_or(|reference| resolve_ref_from_schemas(schemas, reference).is_some())
-        })
+        .any(|target| !names_no_component(target, schemas));
+    resolve
+        && (some_target_declared
+            || mapping.len() == variants.len()
+                && mapping.keys().all(|value| {
+                    dangling_target_member(variants, mapping, property, value, schemas).is_some()
+                }))
 }
 
-/// Every component union's wrapper that carries a `oneOf` member's fields in
-/// place of Fern's `value: typing.Any` (see [`dangling_target_member`]): the
-/// wrapper's class name, its discriminant value and its fields' Python names. The
+/// Every union wrapper that carries a member's fields in place of Fern's
+/// `value: typing.Any` (see [`dangling_target_member`]): the wrapper's class
+/// name, its discriminant value and its fields' Python names. The
 /// `dangling-mapping-variant-fields` departure's rule reads them off the source
-/// document.
+/// document. They come from the generator's own model of the document, so a
+/// union declared inline — a property's, an array's items — is found under the
+/// name the generator gives it (private-gpt's `BinaryBlock.source` is
+/// `BinaryBlockSource_Url`).
 pub(crate) fn dangling_mapping_wrappers(
     doc: &crate::openapi::OpenApi,
 ) -> Vec<(String, String, Vec<String>)> {
-    let schemas = &doc.components.schemas;
-    let mut wrappers = Vec::new();
-    for (name, schema) in schemas {
-        if is_inheritance_union_base(schema) {
-            wrappers.extend(inheritance_dangling_wrappers(name, schema, schemas));
-            continue;
-        }
-        let (Some(discriminator), Some(variants)) = (&schema.discriminator, &schema.one_of) else {
-            continue;
-        };
-        if !reads_dangling_targets(variants, &discriminator.mapping, schemas) {
-            continue;
-        }
-        for (value, reference) in &discriminator.mapping {
-            if !names_no_component(reference, schemas) {
-                continue;
+    let mut wrappers: Vec<(String, String, Vec<String>)> = Vec::new();
+    for union in source_unions(doc) {
+        for member in union
+            .members
+            .iter()
+            .filter(|member| matches!(member.layout, UnionMemberLayout::Recovered))
+        {
+            let wrapper = (
+                member.class_name.clone(),
+                member.discriminant.clone(),
+                member
+                    .fields
+                    .iter()
+                    .map(|field| field.py_name.clone())
+                    .collect(),
+            );
+            if !wrappers.contains(&wrapper) {
+                wrappers.push(wrapper);
             }
-            let Some((class, member)) = dangling_target_member(
-                variants,
-                &discriminator.mapping,
-                &discriminator.property_name,
-                value,
-                schemas,
-            ) else {
-                continue;
-            };
-            let fields = member_fields(member, &discriminator.property_name, schemas, Some(&class))
-                .into_iter()
-                .map(|field| field.py_name)
-                .collect();
-            wrappers.push((
-                format!(
-                    "{}_{}",
-                    naming::class_name(name),
-                    discriminant_class_name(value)
-                ),
-                value.clone(),
-                fields,
-            ));
         }
     }
     wrappers
 }
 
-/// [`dangling_mapping_wrappers`] for an inheritance base: each wrapper of a
-/// mapping value whose target names no component and which one subtype tags,
-/// with that subtype's own fields' Python names in the order
-/// [`Builder::variant_own_fields`] collects them, the tag left out.
-fn inheritance_dangling_wrappers(
-    key: &str,
-    schema: &Schema,
-    schemas: &IndexMap<String, Schema>,
-) -> Vec<(String, String, Vec<String>)> {
-    let Some(discriminator) = &schema.discriminator else {
-        return Vec::new();
-    };
-    let name = naming::class_name(key);
-    let property = &discriminator.property_name;
+/// Every union wrapper holding a nullable object member in an optional
+/// `value` (see [`nullable_object_member`]): the wrapper's class name, the
+/// union's tag property and that property's Python field name, and the
+/// property that tells the member's flat wire object. The
+/// `nested-discriminator-flat-wire` departure's rule reads them off the source
+/// document.
+pub(crate) fn nullable_object_wrappers(
+    doc: &crate::openapi::OpenApi,
+) -> Vec<NullableObjectWrapper> {
     let mut wrappers = Vec::new();
-    for (value, reference) in &discriminator.mapping {
-        if !names_no_component(reference, schemas) {
-            continue;
+    for union in source_unions(doc) {
+        for member in &union.members {
+            let UnionMemberLayout::NullableObject { required_property } = &member.layout else {
+                continue;
+            };
+            let wrapper = NullableObjectWrapper {
+                class_name: member.class_name.clone(),
+                tag: union.discriminant_property.clone(),
+                tag_field: naming::model_field_name(
+                    union
+                        .discriminant_name
+                        .as_deref()
+                        .unwrap_or(&union.discriminant_property),
+                ),
+                required_property: required_property.clone(),
+            };
+            if !wrappers.contains(&wrapper) {
+                wrappers.push(wrapper);
+            }
         }
-        let Some((_, subtype)) =
-            inheritance_dangling_member(&name, &discriminator.mapping, property, value, schemas)
-        else {
-            continue;
-        };
-        let fields = subtype
-            .all_of
-            .iter()
-            .flatten()
-            .filter(|member| member.reference.is_none())
-            .chain(std::iter::once(subtype))
-            .flat_map(|member| member.properties.keys())
-            .filter(|wire| *wire != property)
-            .map(|wire| naming::field_name(wire))
-            .collect();
-        wrappers.push((
-            format!("{name}_{}", discriminant_class_name(value)),
-            value.clone(),
-            fields,
-        ));
     }
     wrappers
+}
+
+/// One wrapper [`nullable_object_wrappers`] names.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct NullableObjectWrapper {
+    pub class_name: String,
+    pub tag: String,
+    pub tag_field: String,
+    pub required_property: Option<String>,
+}
+
+/// The discriminated unions of the generator's own model of `doc`, component
+/// and hoisted alike, so a departure rule names an inline union's wrappers as
+/// the generator does.
+fn source_unions(doc: &crate::openapi::OpenApi) -> Vec<DiscriminatedUnion> {
+    // Fixed labels: no wrapper's name or field reads the package or client
+    // name, and a supplied package name skips the title-derived default, the
+    // one input the constructor can refuse.
+    let Ok(config) = GenerateConfig::new(
+        std::path::PathBuf::new(),
+        std::path::PathBuf::new(),
+        Some("parity".into()),
+        Some("parity".into()),
+        Some("ParityClient".into()),
+        crate::settings::ExtraFields::Allow,
+        &doc.info.title,
+    ) else {
+        return Vec::new();
+    };
+    let ir = build(doc, &config);
+    ir.types
+        .iter()
+        .chain(ir.tag_types.iter().map(|hoisted| &hoisted.decl))
+        .filter_map(|declaration| match declaration {
+            TypeDecl::DiscriminatedUnion(union) => Some(union.clone()),
+            _ => None,
+        })
+        .collect()
 }
 
 /// The `oneOf` member a discriminator mapping entry whose target names no
@@ -16929,6 +16975,15 @@ fn declared_discriminant_name(schema: &Schema) -> Option<String> {
         .as_ref()
         .and_then(Discriminator::declared_property_name)
         .map(str::to_string)
+}
+
+/// Whether an inferred union's member is an object the document also lets be
+/// `null`. Fern holds such a member whole in an optional `value` and leaves
+/// its model the tag: OGC Moving Features' `crs` is `oneOf` the nullable
+/// `namedCRS` and `linkedCRS`, and the certified pair's `Crs_Name` is `value:
+/// typing.Optional[NamedCrs] = None` beside `NamedCrs.type: NamedCrsType`.
+fn nullable_object_member(member: &Schema) -> bool {
+    member.nullable == Some(true) && !is_composed_member(member)
 }
 
 /// The one field of a discriminated-union wrapper that holds its payload
@@ -19424,6 +19479,34 @@ impl Builder<'_> {
                             });
                         }
                     }
+                    if schema.discriminator.is_none() && nullable_object_member(target) {
+                        // The wrapper's wire stays the member's flat object (the
+                        // `nested-discriminator-flat-wire` departure): Fern's
+                        // `{"type": …, "value": {…}}` fails the member schema.
+                        let required_property = target
+                            .required
+                            .iter()
+                            .find(|required| {
+                                **required != property_name && required.as_str() != "value"
+                            })
+                            .cloned();
+                        members.push(UnionMember {
+                            class_name: format!("{name}_{}", discriminant_class_name(&value)),
+                            discriminant: value,
+                            fields: vec![Field {
+                                optional: true,
+                                spec_required: false,
+                                ..wrapped_value_field(TypeRef::Named(
+                                    target_name.unwrap_or(variant_name),
+                                ))
+                            }],
+                            declared_discriminant: None,
+                            source: None,
+                            docstring: None,
+                            layout: UnionMemberLayout::NullableObject { required_property },
+                        });
+                        continue;
+                    }
                     members.push(UnionMember {
                         class_name: format!("{name}_{}", discriminant_class_name(&value)),
                         discriminant: value,
@@ -19523,7 +19606,7 @@ impl Builder<'_> {
                 });
             }
             let context = if mapping.values().any(|reference| dangling(reference))
-                && reads_dangling_targets(variants, mapping, self.schemas)
+                && reads_dangling_targets(variants, mapping, &property_name, self.schemas)
             {
                 DiscriminantContext::RecoveredMapping
             } else {
@@ -19571,7 +19654,7 @@ impl Builder<'_> {
                                     ),
                                     source: Some(class),
                                     docstring: docstring.clone(),
-                                    layout: UnionMemberLayout::Flattened,
+                                    layout: UnionMemberLayout::Recovered,
                                 }
                             }
                             // Fern writes the union's description on no wrapper
@@ -19882,7 +19965,7 @@ impl Builder<'_> {
                             ),
                             source: Some(class),
                             docstring: docstring.clone(),
-                            layout: crate::ir::UnionMemberLayout::Flattened,
+                            layout: crate::ir::UnionMemberLayout::Recovered,
                         }
                     }
                     None => UnionMember {
@@ -38204,7 +38287,7 @@ components:
         let meteor = &reading.members[1];
         assert_eq!(meteor.discriminant, "METEOR");
         assert_eq!(wire_names(&meteor.fields), ["trail", "brightness"]);
-        assert!(matches!(meteor.layout, UnionMemberLayout::Flattened));
+        assert!(matches!(meteor.layout, UnionMemberLayout::Recovered));
         assert_eq!(meteor.source.as_deref(), Some("MeteorReading"));
         assert_eq!(
             meteor.declared_discriminant,
@@ -38269,7 +38352,7 @@ components:
     }
 
     #[test]
-    fn a_dangling_mapping_reads_as_before_unless_its_members_resolve_beside_a_named_target() {
+    fn a_dangling_mapping_reads_as_before_unless_its_members_resolve_and_carry_its_tags() {
         let undiscriminated = |schemas: serde_json::Value| {
             let (ir, _) = generate(observed_document(
                 schemas,
@@ -38287,11 +38370,35 @@ components:
         let mut schemas = dangling_mapping_schemas("#/components/schemas/meteor-reading", "METEOR");
         schemas["Reading"]["discriminator"]["mapping"]["STAR"] =
             serde_json::json!("#/components/schemas/star-reading");
+        schemas["MeteorReading"]["properties"]["kind"]["enum"] =
+            serde_json::json!(["SHOOTING_STAR"]);
         assert!(undiscriminated(schemas.clone()));
-        let document: OpenApi =
-            serde_json::from_value(observed_document(schemas, serde_json::json!({})))
-                .expect("document deserializes");
-        assert!(dangling_mapping_wrappers(&document).is_empty());
+        let wrappers = |schemas: serde_json::Value| {
+            let document: OpenApi =
+                serde_json::from_value(observed_document(schemas, serde_json::json!({})))
+                    .expect("document deserializes");
+            dangling_mapping_wrappers(&document)
+        };
+        assert!(wrappers(schemas.clone()).is_empty());
+        // Every target naming no component, each value its own member's tag:
+        // private-gpt's shape, read like the measured one.
+        schemas["MeteorReading"]["properties"]["kind"]["enum"] = serde_json::json!(["METEOR"]);
+        assert!(!undiscriminated(schemas.clone()));
+        assert_eq!(
+            wrappers(schemas),
+            [
+                (
+                    "Reading_Star".to_string(),
+                    "STAR".to_string(),
+                    vec!["magnitude".to_string()]
+                ),
+                (
+                    "Reading_Meteor".to_string(),
+                    "METEOR".to_string(),
+                    vec!["trail".to_string(), "brightness".to_string()]
+                ),
+            ]
+        );
         // The member a dangling target stands for keeps its tag only in the
         // measured shape; beside a member that resolves to nothing, the strip
         // reads the target as it always did.
@@ -38311,6 +38418,98 @@ components:
             strips(beside_gone).get("MeteorReading").map(String::as_str),
             Some("kind")
         );
+    }
+
+    #[test]
+    fn a_nullable_member_of_an_inferred_union_is_held_whole_and_keeps_its_tag() {
+        // OGC Moving Features' `crs` and `trs`: members tagged by a one-value
+        // `type`, the document letting each be `null`.
+        let member = |tag: &str, nullable: bool, own: &str| {
+            let mut schema = serde_json::json!({
+                "type": "object",
+                "required": ["type", own],
+                "properties": {
+                    "type": {"type": "string", "enum": [tag]},
+                    own: {"type": "string"}
+                }
+            });
+            if nullable {
+                schema["nullable"] = serde_json::json!(true);
+            }
+            schema
+        };
+        let schemas = |nullable: bool| {
+            serde_json::json!({
+                "Crs": {"oneOf": [
+                    {"$ref": "#/components/schemas/NamedCrs"},
+                    {"$ref": "#/components/schemas/LinkedCrs"}
+                ]},
+                "NamedCrs": member("Name", nullable, "name"),
+                "LinkedCrs": member("Link", false, "href"),
+                "Trs": {"oneOf": [
+                    {"$ref": "#/components/schemas/LinkedCrs"},
+                    member("Name", nullable, "value")
+                ]}
+            })
+        };
+        let body = serde_json::json!({
+            "crs": {"$ref": "#/components/schemas/Crs"},
+            "trs": {"$ref": "#/components/schemas/Trs"}
+        });
+        let (ir, _) = generate(observed_document(schemas(true), body.clone()));
+        let crs = union_named(&ir, "Crs");
+        let named = &crs.members[0];
+        assert_eq!(named.class_name, "Crs_Name");
+        assert!(matches!(
+            &named.layout,
+            UnionMemberLayout::NullableObject { required_property: Some(property) }
+                if property == "name"
+        ));
+        assert!(
+            named.fields[0].optional
+                && matches!(&named.fields[0].type_ref, TypeRef::Named(name) if name == "NamedCrs")
+        );
+        assert_eq!(named.docstring, None);
+        // The member's model keeps the tag the wrapper does not flatten…
+        assert_eq!(object_field_names(&ir, "NamedCrs"), ["type", "name"]);
+        // …while the member beside it, never `null`, is flattened as before.
+        assert!(matches!(
+            crs.members[1].layout,
+            UnionMemberLayout::Flattened
+        ));
+        assert_eq!(object_field_names(&ir, "LinkedCrs"), ["href"]);
+        // An inline member is held the same way; a required property named
+        // `value` cannot tell its flat object from the wrapper's own field.
+        let inline = &union_named(&ir, "Trs").members[1];
+        assert!(matches!(
+            &inline.layout,
+            UnionMemberLayout::NullableObject {
+                required_property: None
+            }
+        ));
+        assert!(matches!(&inline.fields[0].type_ref, TypeRef::Named(name) if name == "TrsName"));
+        let document: OpenApi =
+            serde_json::from_value(observed_document(schemas(true), body.clone()))
+                .expect("document deserializes");
+        let wrappers: Vec<(String, Option<String>)> = super::nullable_object_wrappers(&document)
+            .into_iter()
+            .map(|wrapper| (wrapper.class_name, wrapper.required_property))
+            .collect();
+        assert_eq!(
+            wrappers,
+            [
+                ("Crs_Name".to_string(), Some("name".to_string())),
+                ("Trs_Name".to_string(), None)
+            ]
+        );
+
+        // Without `nullable` every member is flattened and loses its tag.
+        let (ir, _) = generate(observed_document(schemas(false), body));
+        assert!(union_named(&ir, "Crs")
+            .members
+            .iter()
+            .all(|member| matches!(member.layout, UnionMemberLayout::Flattened)));
+        assert_eq!(object_field_names(&ir, "NamedCrs"), ["name"]);
     }
 
     #[test]

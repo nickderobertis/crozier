@@ -273,3 +273,35 @@ object there keeps the placeholder. The cases are
 `a_typeless_restatement_keeps_the_scalar_its_all_of_parent_declares` in
 `src/departures/declared_values.rs` and the journey
 `gap_ledger_examples::a_typeless_restatement_passes_the_scalar_its_all_of_parent_declares`.
+
+## A multipart date-time part's declared instant (#1052)
+
+ImmichFrame's asset upload declares `fileCreatedAt` and `fileModifiedAt`,
+`format: date-time` parts with the example `2024-01-01T00:00:00.000Z`. The
+certified pair (Fern CLI 5.216.0, `fernapi/fern-python-sdk` 5.42.0, through
+`tools/fern-goldens/fern-references.py generate departure-evidence`) writes its
+placeholder for the crozier-authored `MULTIPART_DATETIME_PARTS` document of
+[`gap_ledger_departures_c2.rs`](../../../crates/crozier-e2e/tests/e2e/gap_ledger_departures_c2.rs),
+`datetime.datetime.fromisoformat("2024-01-15T09:30:00+00:00")`, wrapped over
+three lines in a docstring; crozier passes the declared instant, in either
+layout. Both values are valid date-times, so this is ruling 2's usefulness
+departure, not a correction. A part whose own `pattern` or length bound rejects
+its example keeps the placeholder
+(`a_multipart_datetime_part_keeps_only_the_valid_instant_it_declares` in
+`src/departures/declared_values.rs`).
+
+The same calls leave out the required file part on the pair's side, which
+`multipart-object-required-file-example` accounts for, and the two compose on
+one call. `crates/crozier-e2e/tests/e2e/worked_calls_validate.py` shows the
+pair's docstring calls do not bind and crozier's do:
+
+```text
+docstring_0: raised before it sent a request: TypeError: AssetsClient.upload_asset() missing 1 required keyword-only argument: 'asset_data'
+```
+
+`crozier compare` against that tree, and against ImmichFrame's certified tree
+in both enum modes, matches. The journeys are
+`a_multipart_datetime_example_composes_with_the_required_file_argument` and
+`a_multipart_datetime_example_is_kept_in_a_wrapped_docstring_call`.
+
+The committed measurement for #1052 is `docs/fern-measurements/worked-examples/multipart-datetime-parts/`: the certified pair's tree in both enum modes (Fern CLI 5.216.0, fern-python-sdk 5.42.0), held whole by the `worked_examples` journey of that case and recorded in the departures ledger.

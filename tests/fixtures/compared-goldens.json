@@ -1116,6 +1116,17 @@
       ]
     },
     "docs/fern-measurements/worked-examples/contradicted-union-variant/fern-expected": {},
+    "docs/fern-measurements/worked-examples/dangling-inline-unions/expected-literals/fern-expected": {
+      "excluded": [
+        ".crozier-overlay.json"
+      ]
+    },
+    "docs/fern-measurements/worked-examples/dangling-inline-unions/fern-expected": {},
+    "docs/fern-measurements/worked-examples/datetime-const-union/expected-literals/fern-expected": {
+      "excluded": [
+        ".crozier-overlay.json"
+      ]
+    },
     "docs/fern-measurements/worked-examples/datetime-const-union/fern-expected": {},
     "docs/fern-measurements/worked-examples/declared-date-examples/expected-literals/fern-expected": {
       "excluded": [
@@ -1147,18 +1158,48 @@
       ]
     },
     "docs/fern-measurements/worked-examples/inline-enum-constraints/fern-expected": {},
+    "docs/fern-measurements/worked-examples/inline-required-override/expected-literals/fern-expected": {
+      "excluded": [
+        ".crozier-overlay.json"
+      ]
+    },
+    "docs/fern-measurements/worked-examples/inline-required-override/fern-expected": {},
     "docs/fern-measurements/worked-examples/kept-blank-descriptions/expected-literals/fern-expected": {
       "excluded": [
         ".crozier-overlay.json"
       ]
     },
     "docs/fern-measurements/worked-examples/kept-blank-descriptions/fern-expected": {},
+    "docs/fern-measurements/worked-examples/length-bounded-datetime-queries/expected-literals/fern-expected": {
+      "excluded": [
+        ".crozier-overlay.json"
+      ]
+    },
+    "docs/fern-measurements/worked-examples/length-bounded-datetime-queries/fern-expected": {},
+    "docs/fern-measurements/worked-examples/multipart-datetime-parts/expected-literals/fern-expected": {
+      "excluded": [
+        ".crozier-overlay.json"
+      ]
+    },
+    "docs/fern-measurements/worked-examples/multipart-datetime-parts/fern-expected": {},
     "docs/fern-measurements/worked-examples/nested-argument-widths/expected-literals/fern-expected": {
       "excluded": [
         ".crozier-overlay.json"
       ]
     },
     "docs/fern-measurements/worked-examples/nested-argument-widths/fern-expected": {},
+    "docs/fern-measurements/worked-examples/nested-union-pairs/expected-literals/fern-expected": {
+      "excluded": [
+        ".crozier-overlay.json"
+      ]
+    },
+    "docs/fern-measurements/worked-examples/nested-union-pairs/fern-expected": {},
+    "docs/fern-measurements/worked-examples/nullable-tagged-members/expected-literals/fern-expected": {
+      "excluded": [
+        ".crozier-overlay.json"
+      ]
+    },
+    "docs/fern-measurements/worked-examples/nullable-tagged-members/fern-expected": {},
     "docs/fern-measurements/worked-examples/numeric-dict-pairs/expected-literals/fern-expected": {
       "excluded": [
         ".crozier-overlay.json"
@@ -1207,6 +1248,12 @@
       ]
     },
     "docs/fern-measurements/worked-examples/unresolved-response-optional-body/fern-expected": {},
+    "docs/fern-measurements/worked-examples/urlencoded-form-reference/expected-literals/fern-expected": {
+      "excluded": [
+        ".crozier-overlay.json"
+      ]
+    },
+    "docs/fern-measurements/worked-examples/urlencoded-form-reference/fern-expected": {},
     "docs/openapi-surface/authored-probes/353-method-optional-array/fern-expected": {},
     "docs/openapi-surface/authored-probes/353-method-required-array/fern-expected": {},
     "docs/openapi-surface/authored-probes/353-promoted-required-array/fern-expected": {},

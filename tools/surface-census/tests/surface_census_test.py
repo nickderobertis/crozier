@@ -21244,8 +21244,8 @@ class ScenarioProofIndexTests(unittest.TestCase):
         root = self.mirror()
         (root / module.INVENTORY).write_text('{"other": {}}', encoding="utf-8")
         self.assert_fails(root, f"{module.INVENTORY}: holds no `goldens` object")
-        self.rewrite(root / module.LEDGER, "golden\tfile\tline\tdeparture", "golden\tfile\tdeparture")
-        self.assert_fails(root, f"{module.LEDGER}: header must be the tab-separated golden, file, line, departure")
+        self.rewrite(root / module.LEDGER, "\tgolden\t", "\t")
+        self.assert_fails(root, f"{module.LEDGER}: header must name the tab-separated columns golden, departure")
         (root / module.CATALOG).write_text("- kind: fern-defect\n", encoding="utf-8")
         self.assert_fails(root, f"{module.CATALOG}: is not a list of entries each with a string `id` and `kind`")
         golden = self.row("handwritten")["goldens"].split(";")[0]

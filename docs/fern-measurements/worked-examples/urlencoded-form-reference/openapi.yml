@@ -1,0 +1,30 @@
+openapi: 3.0.3
+info: {title: Forms, version: "1"}
+paths:
+  /forms/url-encoded:
+    post:
+      operationId: submit_form
+      tags: [forms]
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              allOf:
+                - {$ref: '#/components/schemas/RequestForm'}
+      responses:
+        '204': {description: accepted}
+components:
+  schemas:
+    Pet:
+      type: object
+      required: [name]
+      properties:
+        name: {type: string}
+    RequestForm:
+      type: object
+      required: [data, slice, string]
+      properties:
+        data: {$ref: '#/components/schemas/Pet'}
+        slice: {type: array, items: {type: string}}
+        string: {type: string}

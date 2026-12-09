@@ -5873,12 +5873,25 @@ fn render_discriminated_union(
             .collect();
         let member_extra = (!member.layout.is_wrapped()).then_some(extra);
         let mut body = render_class_body(env, member.docstring.clone(), fields, member_extra)?;
-        if let crate::ir::UnionMemberLayout::NestedDiscriminator { property } = &member.layout {
-            body.push_str(&nested_discriminator_methods(
-                &union.discriminant_property,
-                &discriminant_field_name(union),
-                property,
-            ));
+        let tag_field = discriminant_field_name(union);
+        match &member.layout {
+            crate::ir::UnionMemberLayout::NestedDiscriminator { property } => {
+                body.push_str(&nested_discriminator_methods(
+                    &union.discriminant_property,
+                    &tag_field,
+                    property,
+                ));
+            }
+            crate::ir::UnionMemberLayout::NullableObject { required_property } => {
+                body.push_str(&nullable_object_methods(
+                    &union.discriminant_property,
+                    &tag_field,
+                    required_property.as_deref(),
+                ));
+            }
+            crate::ir::UnionMemberLayout::Flattened
+            | crate::ir::UnionMemberLayout::Recovered
+            | crate::ir::UnionMemberLayout::Wrapped => {}
         }
         classes.push(format!(
             "class {}({base_class}):\n{}",
@@ -5951,6 +5964,32 @@ pub(crate) fn nested_discriminator_methods(tag: &str, field: &str, inner_tag: &s
             serde_json::to_string(inner_tag).expect("a string is JSON serializable")
         )
     };
+    flat_wire_methods(tag, field, &flat_input, "")
+}
+
+/// [`nested_discriminator_methods`] for a wrapper whose optional `value` holds
+/// a nullable object member. A flat wire object is known by the property the
+/// member requires, else by any key that is neither the tag nor `value`, so
+/// the tag alone still constructs the wrapper around no value.
+pub(crate) fn nullable_object_methods(
+    tag: &str,
+    field: &str,
+    required_property: Option<&str>,
+) -> String {
+    let quoted = |name: &str| serde_json::to_string(name).expect("a string is JSON serializable");
+    let flat_input = match required_property {
+        Some(property) => format!("{} in data", quoted(property)),
+        None => format!(
+            "\"value\" not in data and any(key != {} for key in data)",
+            quoted(tag)
+        ),
+    };
+    flat_wire_methods(tag, field, &flat_input, " or {}")
+}
+
+/// The validators and serializers both wrapper kinds share. `absent` follows
+/// the dumped `value` where it is read, for a payload that may be `None`.
+fn flat_wire_methods(tag: &str, field: &str, flat_input: &str, absent: &str) -> String {
     let tag = serde_json::to_string(tag).expect("a string is JSON serializable");
     format!(
         r#"
@@ -5966,7 +6005,7 @@ pub(crate) fn nested_discriminator_methods(tag: &str, field: &str, inner_tag: &s
         @pydantic.model_serializer(mode="wrap")
         def serialize_model(self, handler: typing.Any) -> typing.Any:
             data = handler(self)
-            value = data.pop("value", {{}})
+            value = data.pop("value", {{}}){absent}
             return {{**value, **data, {tag}: self.{field}}}
     else:
         @pydantic.root_validator(pre=True)
@@ -5980,12 +6019,13 @@ pub(crate) fn nested_discriminator_methods(tag: &str, field: &str, inner_tag: &s
                 yield from super()._iter(*args, **kwargs)
                 return
             data = dict(super()._iter(*args, **kwargs))
-            value = data.pop("value", {{}})
+            value = data.pop("value", {{}}){absent}
             if isinstance(value, pydantic.BaseModel):
                 value = value.dict(by_alias=kwargs.get("by_alias", False))
             yield from {{**value, **data, {tag}: self.{field}}}.items()
 "#,
-        field = field
+        field = field,
+        absent = absent
     )
 }
 
@@ -6928,6 +6968,17 @@ fn retries_disabled_preamble(ep: &Endpoint) -> Vec<String> {
     ]
 }
 
+/// What follows `serialize_datetime(<name>)` to write a UTC instant with its
+/// offset where the runtime writes `Z`. The runtime's text holds no other `Z`.
+pub(crate) const UTC_OFFSET_SPELLING: &str = ".replace(\"Z\", \"+00:00\")";
+
+/// Whether a date-time's `minLength` admits a whole-second UTC instant only
+/// in its offset spelling (`2024-01-15T09:30:00+00:00`, 25 characters), not
+/// the `Z` one (20).
+pub(crate) fn utc_offset_spelling_required(min_length: u64) -> bool {
+    (21..=25).contains(&min_length)
+}
+
 /// Append an endpoint's httpx call arguments (indent 12) to `lines` — the query
 /// `params` dict, the serialized request body, the `headers` dict,
 /// `request_options`, and the `omit`/`force_multipart` sentinels. Shared by the
@@ -6984,11 +7035,27 @@ fn append_request_call_args(lines: &mut Vec<String>, ep: &Endpoint, imports: &mu
                 || qp.aliased_datetime == Some(Prim::Datetime)
             {
                 imports.add_core("datetime_utils", "serialize_datetime");
+                // The runtime writes a UTC instant with `Z`, five characters
+                // short of its offset spelling: a `minLength` only the offset
+                // meets keeps the offset (`length-bounded-datetime-query-offset`).
+                let offset = if qp.constraints.as_deref().is_some_and(|constraints| {
+                    constraints.keywords.iter().any(|keyword| {
+                        matches!(
+                            keyword,
+                            crate::example_values::Keyword::MinLength(least)
+                                if utc_offset_spelling_required(*least)
+                        )
+                    })
+                }) {
+                    UTC_OFFSET_SPELLING
+                } else {
+                    ""
+                };
                 let value = if qp.argument_required() {
-                    format!("serialize_datetime({})", qp.py_name)
+                    format!("serialize_datetime({}){offset}", qp.py_name)
                 } else {
                     format!(
-                        "serialize_datetime({}) if {} is not None else None",
+                        "serialize_datetime({}){offset} if {} is not None else None",
                         qp.py_name, qp.py_name
                     )
                 };

@@ -1,0 +1,32 @@
+openapi: 3.0.3
+info: {title: Accounts, version: "1"}
+paths:
+  /users:
+    post:
+      operationId: create_user
+      tags: [user]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/User'
+                - type: object
+                  required: [roleId, resourceGroupIds]
+                  properties:
+                    roleId: {type: string}
+                    resourceGroupIds: {type: array, items: {type: string}}
+      responses:
+        '204': {description: created}
+components:
+  schemas:
+    User:
+      type: object
+      required: [email, password, roleId, resourceGroupIds]
+      properties:
+        email: {type: string}
+        password: {type: string}
+        companyId: {type: string}
+        roleId: {type: string, readOnly: true}
+        resourceGroupIds: {type: array, readOnly: true, items: {type: string}}

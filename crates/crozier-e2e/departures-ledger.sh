@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# Regenerate the per-golden departure ledger, tests/fixtures/departures-ledger.tsv,
+# Regenerate the per-comparison departure ledger, tests/fixtures/departures-ledger.tsv,
 # and the inventory of example values Fern writes that their own schema rejects,
 # docs/departures/evidence/invalid-example-values/inventory.tsv: run the golden
 # comparisons with CROZIER_RECORD_DEPARTURES and CROZIER_RECORD_EXAMPLE_INVENTORY
 # set, so each records the departures the engine applies and the rejected values
 # it finds instead of holding them to the committed files, then merge the records
 # (`write_departures_ledger`, `write_example_values_inventory`). Run it (`just
-# departures-ledger`, the crozier-e2e project's target, which builds crozier
-# first) after a change that adds, moves or removes a departure, and review the
+# departures-ledger`, the crozier-e2e project's target; the script builds
+# crozier itself before anything records) after a change that adds, moves or removes a departure, and review the
 # diff before committing; see docs/departures/README.md. CROZIER_REQUIRE_CORPUS
 # makes a missing committed source fail rather than skip, so no golden's rows
 # are lost.
@@ -135,6 +135,15 @@ else
   esac
   filter=$(paste -sd'|' - <<< "$filter") \
     || fail "cannot join the selected tests into one nextest filter" "check that paste(1) is installed, then rerun"
+fi
+
+# Every nextest run below drives the generator cargo left in the dev profile,
+# which nextest itself never builds, so it is built here: a direct run of this
+# script records the current source's departures, not the last build's.
+build="cargo build --locked -p crozier --bin crozier"
+if ! $build >"$log" 2>&1; then
+  cat "$log" >&2 || echo "departures-ledger: could not read the build log $log" >&2
+  fail "the generator did not build (above), so nothing was recorded" "fix the build, checking it with $build, then rerun just departures-ledger"
 fi
 
 # The comparisons record against the committed inventory of compared goldens

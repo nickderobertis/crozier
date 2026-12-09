@@ -624,6 +624,7 @@ worked-examples/nested-argument-widths/expected-literals	docs/fern-measurements/
 worked-examples/contradicted-union-variant	docs/fern-measurements/worked-examples/contradicted-union-variant/openapi.yml	python-enums	packaged	-
 worked-examples/contradicted-union-variant/expected-literals	docs/fern-measurements/worked-examples/contradicted-union-variant/openapi.yml	literals	packaged	fern-expected:docs/fern-measurements/worked-examples/contradicted-union-variant/fern-expected
 worked-examples/datetime-const-union	docs/fern-measurements/worked-examples/datetime-const-union/openapi.yml	python-enums	packaged	-
+worked-examples/datetime-const-union/expected-literals	docs/fern-measurements/worked-examples/datetime-const-union/openapi.yml	literals	packaged	fern-expected:docs/fern-measurements/worked-examples/datetime-const-union/fern-expected
 worked-examples/required-selector-arguments	docs/fern-measurements/worked-examples/required-selector-arguments/openapi.yml	python-enums	packaged	-
 worked-examples/required-selector-arguments/expected-literals	docs/fern-measurements/worked-examples/required-selector-arguments/openapi.yml	literals	packaged	fern-expected:docs/fern-measurements/worked-examples/required-selector-arguments/fern-expected
 naming-acceptance/required-only-members	docs/fern-measurements/naming-acceptance/required-only-members/openapi.yml	python-enums	packaged	-
@@ -634,3 +635,17 @@ type-lowering/discriminator-tag-reach	docs/fern-measurements/type-lowering/discr
 type-lowering/discriminator-tag-reach/expected-literals	docs/fern-measurements/type-lowering/discriminator-tag-reach/openapi.yml	literals	packaged	fern-expected:docs/fern-measurements/type-lowering/discriminator-tag-reach/fern-expected
 type-lowering/inheritance-dangling-target	docs/fern-measurements/type-lowering/inheritance-dangling-target/openapi.yml	python-enums	packaged	-
 type-lowering/inheritance-dangling-target/expected-literals	docs/fern-measurements/type-lowering/inheritance-dangling-target/openapi.yml	literals	packaged	fern-expected:docs/fern-measurements/type-lowering/inheritance-dangling-target/fern-expected
+worked-examples/inline-required-override	docs/fern-measurements/worked-examples/inline-required-override/openapi.yml	python-enums	packaged	-
+worked-examples/inline-required-override/expected-literals	docs/fern-measurements/worked-examples/inline-required-override/openapi.yml	literals	packaged	fern-expected:docs/fern-measurements/worked-examples/inline-required-override/fern-expected
+worked-examples/multipart-datetime-parts	docs/fern-measurements/worked-examples/multipart-datetime-parts/openapi.yml	python-enums	packaged	-
+worked-examples/multipart-datetime-parts/expected-literals	docs/fern-measurements/worked-examples/multipart-datetime-parts/openapi.yml	literals	packaged	fern-expected:docs/fern-measurements/worked-examples/multipart-datetime-parts/fern-expected
+worked-examples/nested-union-pairs	docs/fern-measurements/worked-examples/nested-union-pairs/openapi.yml	python-enums	packaged	-
+worked-examples/nested-union-pairs/expected-literals	docs/fern-measurements/worked-examples/nested-union-pairs/openapi.yml	literals	packaged	fern-expected:docs/fern-measurements/worked-examples/nested-union-pairs/fern-expected
+worked-examples/dangling-inline-unions	docs/fern-measurements/worked-examples/dangling-inline-unions/openapi.yml	python-enums	packaged	-
+worked-examples/dangling-inline-unions/expected-literals	docs/fern-measurements/worked-examples/dangling-inline-unions/openapi.yml	literals	packaged	fern-expected:docs/fern-measurements/worked-examples/dangling-inline-unions/fern-expected
+worked-examples/length-bounded-datetime-queries	docs/fern-measurements/worked-examples/length-bounded-datetime-queries/openapi.yml	python-enums	packaged	-
+worked-examples/length-bounded-datetime-queries/expected-literals	docs/fern-measurements/worked-examples/length-bounded-datetime-queries/openapi.yml	literals	packaged	fern-expected:docs/fern-measurements/worked-examples/length-bounded-datetime-queries/fern-expected
+worked-examples/nullable-tagged-members	docs/fern-measurements/worked-examples/nullable-tagged-members/openapi.yml	python-enums	packaged	-
+worked-examples/nullable-tagged-members/expected-literals	docs/fern-measurements/worked-examples/nullable-tagged-members/openapi.yml	literals	packaged	fern-expected:docs/fern-measurements/worked-examples/nullable-tagged-members/fern-expected
+worked-examples/urlencoded-form-reference	docs/fern-measurements/worked-examples/urlencoded-form-reference/openapi.yml	python-enums	packaged	-
+worked-examples/urlencoded-form-reference/expected-literals	docs/fern-measurements/worked-examples/urlencoded-form-reference/openapi.yml	literals	packaged	fern-expected:docs/fern-measurements/worked-examples/urlencoded-form-reference/fern-expected

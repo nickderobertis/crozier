@@ -173,3 +173,16 @@ fn an_all_of_around_one_array_is_that_array() {
     );
 }
 // llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
+
+sdk_env_full_schema!("pottery_studio_shapes.rs";
+    a_self_tagged_union_body_keeps_the_content_type_header,
+    a_discriminator_beside_any_of_strips_the_typed_member_tags,
+    a_lone_tagged_member_is_a_plain_model,
+    a_lone_member_unions_description_is_lost_on_the_required_field,
+    a_lone_scalar_reference_aliases_the_component,
+    a_several_line_operation_description_keeps_its_indentation,
+    an_all_of_around_one_array_is_that_array,
+    ;
+    "it generates no SDK (a refusal, another command or a repository tool), so it documents no worked call":
+    pottery_studio_shapes_evidence_pins_the_certified_tree,
+);

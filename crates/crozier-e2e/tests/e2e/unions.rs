@@ -484,3 +484,25 @@ fn discriminator_property_names_are_trimmed_and_blanks_declare_nothing() {
         }
     }
 }
+
+sdk_env_full_schema!("unions.rs";
+    // Known defect, emitted by the certified pair too: the first variant's value is also valid under its open sibling.
+    union_extension_aliases_match_and_win [
+        "POST /observations": "is valid under each of",
+    ],
+    // Known defect, emitted by the certified pair too: the first variant's value is also valid under its open sibling.
+    discriminator_property_names_are_trimmed_and_blanks_declare_nothing [
+        "POST /observations": "is valid under each of",
+    ],
+    retired_parameter_reference_matches_complete_golden,
+    // Known defects pinned under ruling a3, exposed by validating this journey's committed or compared documents. Certified pair: Fern matches.
+    union_shapes_match_complete_goldens_in_both_enum_modes [
+        "POST /tickets": "'grill' is not one of ['pastry']",
+        "POST /observations": "is valid under each of {'$ref': '#/components/schemas/GalaxyTarget'}, {'$ref': '#/components/schemas/StarTarge",
+    ],
+    ;
+    "it generates no SDK (a refusal, another command or a repository tool), so it documents no worked call":
+    union_literals_overlays_are_exactly_the_fixtures,
+    union_extensions_are_documented_under_both_spellings,
+    union_refusal_controls_hold_beside_the_generating_shapes,
+);

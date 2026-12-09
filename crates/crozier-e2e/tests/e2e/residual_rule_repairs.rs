@@ -308,3 +308,13 @@ fn an_optional_raw_body_with_code_samples_is_worked_and_without_them_is_not() {
     let reference = read(&out, "reference.md");
     assert!(!reference.contains("request=b\"string\","), "{reference}");
 }
+
+sdk_env_full_schema!("residual_rule_repairs.rs";
+    an_array_alias_docstring_keeps_the_descriptions_trailing_space,
+    a_nullable_object_member_extends_the_parent_while_a_type_array_flattens_it,
+    a_referenced_one_of_branch_orders_the_fields_it_lends,
+    an_open_success_object_with_its_own_example_declines_the_request_example,
+    a_union_property_is_worked_from_its_first_members_example_and_a_lone_enum_loses_its_docs,
+    an_error_union_naming_a_response_schema_leaves_the_declaration_to_the_earlier_body,
+    an_optional_raw_body_with_code_samples_is_worked_and_without_them_is_not,
+);

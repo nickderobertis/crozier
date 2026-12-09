@@ -13,7 +13,8 @@
 //! - at a generated request's call site, each a line pair or a line only
 //!   crozier writes (`boolean-header-wire-text`,
 //!   `object-query-parameter-form-style`, `form-json-encoded-field`,
-//!   `multipart-related-content-type`, `required-null-json-body`).
+//!   `multipart-related-content-type`, `required-null-json-body`,
+//!   `length-bounded-datetime-query-offset`).
 
 use super::{Pair, Region};
 
@@ -457,6 +458,149 @@ pub(super) fn boolean_header_wrapped(pair: &Pair<'_>) -> Result<Option<Region>, 
             fern: index..index + 1,
             crozier: start..start + 3,
         }));
+    }
+    Ok(None)
+}
+
+/// Whether `source` declares a query parameter named `wire` whose date-time
+/// schema sets a `minLength` only a UTC instant's offset spelling meets.
+fn length_bounded_datetime_query(source: &crate::openapi::OpenApi, wire: &str) -> bool {
+    super::source_operations(source).any(|(_, parameters)| {
+        parameters.iter().any(|parameter| {
+            parameter.name == wire
+                && super::is_query(parameter)
+                && parameter.schema.as_ref().is_some_and(|schema| {
+                    let schema = schema
+                        .reference
+                        .as_deref()
+                        .and_then(|reference| reference.rsplit('/').next())
+                        .and_then(|name| source.components.schemas.get(name))
+                        .unwrap_or(schema);
+                    schema.format.as_deref() == Some("date-time")
+                        && schema
+                            .min_length
+                            .is_some_and(crate::emit::utc_offset_spelling_required)
+                })
+        })
+    })
+}
+
+/// The wire name and argument of a `params` entry's head that crozier writes
+/// with the offset spelling: `"<wire>": serialize_datetime(<name>)` once
+/// [`crate::emit::UTC_OFFSET_SPELLING`] is taken off its end.
+fn offset_spelled_entry(head: &str) -> Option<(&str, &str)> {
+    let (wire, name) = head
+        .trim_start()
+        .strip_prefix('"')?
+        .split_once("\": serialize_datetime(")?;
+    let name = name
+        .strip_suffix(crate::emit::UTC_OFFSET_SPELLING)?
+        .strip_suffix(')')?;
+    (!wire.contains('"') && is_python_name(name)).then_some((wire, name))
+}
+
+/// `length-bounded-datetime-query-offset`: crozier's `params` entry is Fern's
+/// with the offset spelling after its `serialize_datetime(<name>)`, in a raw
+/// client, for a query parameter the document bounds so.
+pub(super) fn length_bounded_datetime_query_offset(
+    pair: &Pair<'_>,
+    fern: &str,
+    crozier: &str,
+) -> bool {
+    let Some(source) = pair.context.source_document.as_ref() else {
+        return false;
+    };
+    if !is_raw_client(pair.rel) {
+        return false;
+    }
+    // The entry alone, or with its `if <name> is not None else None` on the line.
+    let (head, tail) = match crozier.split_once(" if ") {
+        Some((head, tail)) => (head, format!(" if {tail}")),
+        None => match crozier.strip_suffix(',') {
+            Some(head) => (head, ",".to_owned()),
+            None => (crozier, String::new()),
+        },
+    };
+    offset_spelled_entry(head).is_some_and(|(wire, name)| {
+        let indent = &crozier[..crozier.len() - crozier.trim_start().len()];
+        fern == format!("{indent}\"{wire}\": serialize_datetime({name}){tail}")
+            && length_bounded_datetime_query(source, wire)
+    })
+}
+
+/// The lines of the `params` entry opening at `start`, through the first one
+/// a comma ends, and their text with all whitespace dropped.
+fn params_entry(lines: &[&str], start: usize) -> Option<(usize, String)> {
+    let length = lines[start..].iter().position(|line| line.ends_with(','))? + 1;
+    let text = lines[start..start + length]
+        .iter()
+        .flat_map(|line| line.chars())
+        .filter(|c| !c.is_whitespace())
+        .collect();
+    Some((length, text))
+}
+
+/// `length-bounded-datetime-query-offset` where ruff wraps crozier's longer
+/// entry over more lines than Fern's: the region pairs the n-th entry of a
+/// bounded parameter in crozier's file with the n-th in Fern's, where the two
+/// differ only by the offset spelling and how they are wrapped.
+pub(super) fn length_bounded_datetime_query_wrapped(
+    pair: &Pair<'_>,
+) -> Result<Option<Region>, String> {
+    let Some(source) = pair.context.source_document.as_ref() else {
+        return Ok(None);
+    };
+    if !is_raw_client(pair.rel) {
+        return Ok(None);
+    }
+    let offset: String = crate::emit::UTC_OFFSET_SPELLING
+        .chars()
+        .filter(|c| !c.is_whitespace())
+        .collect();
+    for start in 0..pair.crozier.len() {
+        let opening = pair.crozier[start];
+        let Some((wire, _)) = opening
+            .trim_start()
+            .strip_prefix('"')
+            .and_then(|rest| rest.split_once("\": serialize_datetime("))
+        else {
+            continue;
+        };
+        let opens = |line: &str| {
+            line.split_once("serialize_datetime(")
+                .zip(opening.split_once("serialize_datetime("))
+                .is_some_and(|((head, _), (expected, _))| head == expected)
+        };
+        if wire.contains('"') || !length_bounded_datetime_query(source, wire) {
+            continue;
+        }
+        let nth = pair.crozier[..start]
+            .iter()
+            .filter(|line| opens(line))
+            .count();
+        let Some(index) = pair
+            .fern
+            .iter()
+            .enumerate()
+            .filter(|(_, line)| opens(line))
+            .map(|(index, _)| index)
+            .nth(nth)
+        else {
+            continue;
+        };
+        let (Some((length, text)), Some((fern_length, fern_text))) = (
+            params_entry(pair.crozier, start),
+            params_entry(pair.fern, index),
+        ) else {
+            continue;
+        };
+        if length != fern_length && text.replacen(&offset, "", 1) == fern_text && text != fern_text
+        {
+            return Ok(Some(Region {
+                fern: index..index + fern_length,
+                crozier: start..start + length,
+            }));
+        }
     }
     Ok(None)
 }
@@ -1285,5 +1429,147 @@ mod tests {
             "            json=body,",
             NULL_BODY
         ));
+    }
+
+    /// A document whose `GET /visits` takes `since` and `until`, date-times
+    /// bounded to 25 characters, and `seen`, an unbounded one.
+    fn bounded_datetime_context() -> Context {
+        let bounded = serde_json::json!({"type": "string", "format": "date-time", "minLength": 25, "maxLength": 25});
+        let query = |name: &str, schema: serde_json::Value| serde_json::json!({"name": name, "in": "query", "schema": schema});
+        let document = serde_json::json!({
+            "openapi": "3.0.3",
+            "info": {"title": "Visits", "version": "1"},
+            "paths": {"/visits": {"get": {
+                "operationId": "listVisits",
+                "parameters": [
+                    query("since", bounded.clone()),
+                    query("until", serde_json::json!({"$ref": "#/components/schemas/Instant"})),
+                    query("seen", serde_json::json!({"type": "string", "format": "date-time"})),
+                    query("ticket", serde_json::json!({"type": "string", "minLength": 25}))
+                ],
+                "responses": {"204": {"description": "None."}}
+            }}},
+            "components": {"schemas": {"Instant": bounded}}
+        });
+        Context::default().with_source_document(serde_json::from_value(document).expect("a source"))
+    }
+
+    #[test]
+    fn a_length_bounded_datetime_query_keeps_its_offset_and_no_other_entry_does() {
+        let context = bounded_datetime_context();
+        let pair = |rel| Pair {
+            rel,
+            fern: &[],
+            crozier: &[],
+            context: &context,
+        };
+        let raw = pair("src/fern/raw_client.py");
+        let entry = |name: &str, offset: &str, tail: &str| {
+            format!("                \"{name}\": serialize_datetime({name}){offset}{tail}")
+        };
+        let offset = crate::emit::UTC_OFFSET_SPELLING;
+        for name in ["since", "until"] {
+            for tail in [",", " if since is not None else None,", ""] {
+                assert!(
+                    length_bounded_datetime_query_offset(
+                        &raw,
+                        &entry(name, "", tail),
+                        &entry(name, offset, tail)
+                    ),
+                    "{name}{tail}"
+                );
+            }
+        }
+        // An unbounded date-time, a bounded string that is no date-time, and a
+        // name the document does not declare keep Fern's entry.
+        for name in ["seen", "ticket", "elsewhere"] {
+            assert!(!length_bounded_datetime_query_offset(
+                &raw,
+                &entry(name, "", ","),
+                &entry(name, offset, ",")
+            ));
+        }
+        // Only the offset spelling, only in a raw client, and nothing else on the line.
+        assert!(!length_bounded_datetime_query_offset(
+            &raw,
+            &entry("since", "", ","),
+            &entry("since", ".replace(\"Z\", \"\")", ",")
+        ));
+        assert!(!length_bounded_datetime_query_offset(
+            &pair("src/fern/client.py"),
+            &entry("since", "", ","),
+            &entry("since", offset, ",")
+        ));
+        assert!(!length_bounded_datetime_query_offset(
+            &raw,
+            &entry("since", "", ","),
+            &entry("since", offset, " if since else None,")
+        ));
+    }
+
+    #[test]
+    fn a_wrapped_length_bounded_datetime_query_pairs_with_ferns_one_line() {
+        let context = bounded_datetime_context();
+        let fern = [
+            "            params={",
+            "                \"since\": serialize_datetime(since) if since is not None else None,",
+            "            },",
+        ];
+        let crozier = [
+            "            params={",
+            "                \"since\": serialize_datetime(since).replace(\"Z\", \"+00:00\")",
+            "                if since is not None",
+            "                else None,",
+            "            },",
+        ];
+        let region = |fern: &[&str], crozier: &[&str]| {
+            length_bounded_datetime_query_wrapped(&Pair {
+                rel: "src/fern/raw_client.py",
+                fern,
+                crozier,
+                context: &context,
+            })
+            .unwrap()
+        };
+        assert_eq!(
+            region(&fern, &crozier),
+            Some(Region {
+                fern: 1..2,
+                crozier: 1..4
+            })
+        );
+        // ruff's wrap inside the call, against Fern's own three lines.
+        let long_fern = [
+            "                \"until\": serialize_datetime(until_the_last_registered_visit)",
+            "                if until_the_last_registered_visit is not None",
+            "                else None,",
+        ];
+        let long_crozier = [
+            "                \"until\": serialize_datetime(until_the_last_registered_visit).replace(",
+            "                    \"Z\", \"+00:00\"",
+            "                )",
+            "                if until_the_last_registered_visit is not None",
+            "                else None,",
+        ];
+        assert_eq!(
+            region(&long_fern, &long_crozier),
+            Some(Region {
+                fern: 0..3,
+                crozier: 0..5
+            })
+        );
+        let mut guarded_otherwise = crozier;
+        guarded_otherwise[2] = "                if since";
+        assert_eq!(region(&fern, &guarded_otherwise), None);
+        let mut unbounded = crozier;
+        unbounded[1] =
+            "                \"seen\": serialize_datetime(seen).replace(\"Z\", \"+00:00\")";
+        unbounded[2] = "                if seen is not None";
+        let fern_unbounded = [
+            "            params={",
+            "                \"seen\": serialize_datetime(seen) if seen is not None else None,",
+            "            },",
+        ];
+        assert_eq!(region(&fern_unbounded, &unbounded), None);
     }
 }

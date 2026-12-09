@@ -3582,6 +3582,71 @@ paths:
     );
 }
 
+/// A property `$ref` naming a sibling property by JSON Pointer
+/// (`#/properties/...`) inside an inline body resolves to nothing, since the
+/// document has no root `properties`. It degrades to `Any`; no type is named
+/// after the pointer's last segment and imported from a module never written
+/// (issue #90).
+#[test]
+fn property_ref_outside_components_schemas_degrades_to_any() {
+    let spec = r##"{
+  "openapi": "3.0.3",
+  "info": { "title": "Widget API", "version": "1.0.0" },
+  "paths": {
+    "/widgets": {
+      "post": {
+        "operationId": "createWidget",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "gadget": {
+                    "type": "object",
+                    "properties": {
+                      "primary_color": { "type": "object", "properties": { "hex": { "type": "string" } } },
+                      "accent_color": { "$ref": "#/properties/gadget/properties/primary_color" }
+                    }
+                  },
+                  "backup_color": { "$ref": "#/properties/gadget/properties/primary_color" }
+                }
+              }
+            }
+          }
+        },
+        "responses": { "200": { "description": "OK" } }
+      }
+    }
+  }
+}"##;
+    let files = render_json(spec);
+    let gadget = &files["src/acme/types/create_widget_request_gadget.py"];
+    assert!(
+        gadget.contains("accent_color: typing.Optional[typing.Any] = None"),
+        "the nested reference is the unknown type:\n{gadget}"
+    );
+    let raw = &files["src/acme/raw_client.py"];
+    assert!(
+        raw.contains("backup_color: typing.Optional[typing.Any] = OMIT,"),
+        "the body-level reference is the unknown type:\n{raw}"
+    );
+    assert!(
+        !files.contains_key("src/acme/types/primary_color.py"),
+        "no module is written for the pointer's last segment"
+    );
+    for (path, contents) in &files {
+        for line in contents.lines().filter(|line| line.contains("import")) {
+            assert!(
+                !line
+                    .split(|c: char| !c.is_alphanumeric() && c != '_')
+                    .any(|word| word == "PrimaryColor" || word == "primary_color"),
+                "{path} imports a type named after the reference's last segment: {line}"
+            );
+        }
+    }
+}
+
 /// A root-operation nested type reaches the package-root `core` package at the
 /// correct relative depth from `{pkg}/types/…` (issue #85).
 #[test]
@@ -4885,7 +4950,7 @@ fn wrapper_rows() -> String {
         .filter(|(_, line)| line.trim_start().starts_with("\"X-Crozier-"))
         .map(|(index, _)| {
             format!(
-                "{LEDGER_GOLDEN}\t{WRAPPER}\t{}\tsdk-identity-header-prefix\n",
+                "{LEDGER_GOLDEN}\t{LEDGER_GOLDEN}\t{WRAPPER}\t{}\tsdk-identity-header-prefix\n",
                 index + 1
             )
         })
@@ -4997,7 +5062,7 @@ fn every_ledger_failure_is_fatal_in_process() {
     std::fs::write(
         root.path().join(departures_ledger::LEDGER),
         format!(
-            "{}\n{rows}{LEDGER_GOLDEN}\t{extra}\t1\tsdk-identity-header-prefix\n",
+            "{}\n{rows}{LEDGER_GOLDEN}\t{LEDGER_GOLDEN}\t{extra}\t1\tsdk-identity-header-prefix\n",
             departures_ledger::HEADER
         ),
     )

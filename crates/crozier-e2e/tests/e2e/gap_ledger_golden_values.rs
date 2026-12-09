@@ -27,7 +27,6 @@ fn generate(dir: &Path) -> PathBuf {
         .args(["--package-name", "fern", "--no-config"])
         .assert()
         .success();
-    crate::full_schema::check(&dir.join("openapi.yml"), &out);
     out
 }
 

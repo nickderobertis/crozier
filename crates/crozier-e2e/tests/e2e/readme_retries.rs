@@ -188,3 +188,9 @@ fn sdk_env_client_retries_exactly_what_its_readme_lists() {
         ));
 }
 // llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
+
+sdk_env_full_schema!("readme_retries.rs";
+    ;
+    "it generates no SDK (a refusal, another command or a repository tool), so it documents no worked call":
+    readme_retries_section_is_fern_text_in_every_layout,
+);

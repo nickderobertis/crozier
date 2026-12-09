@@ -183,3 +183,16 @@ fn an_async_readme_imports_in_first_use_order() {
     );
 }
 // llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
+
+sdk_env_full_schema!("adme_seismic_shapes.rs";
+    an_untyped_enum_tag_leaves_a_one_of_undiscriminated,
+    an_untyped_enum_tag_is_passed_in_the_readme_example,
+    an_all_of_property_takes_its_last_declaration,
+    an_empty_example_on_an_unknown_map_is_the_placeholder,
+    a_readme_example_string_holding_quotes_is_json_spelled,
+    a_hyphenated_tag_prefix_groups_by_the_word_it_spells,
+    an_async_readme_imports_in_first_use_order,
+    ;
+    "it generates no SDK (a refusal, another command or a repository tool), so it documents no worked call":
+    adme_seismic_shapes_evidence_pins_the_certified_tree,
+);
