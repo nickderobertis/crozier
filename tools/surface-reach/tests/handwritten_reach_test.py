@@ -192,7 +192,8 @@ verdict = "exhausted"
 )
 # A combination whose site cell reads `co-occurrence`: no measured branch joins both
 # features, so a fixture covering it is measured at each handling function the
-# committed audit names, over a document whose body property is a map of nullable values.
+# committed audit names, over a document whose body property annotates, through `allOf`,
+# a `$ref` to a nullable target.
 COOCCURRING = "combo-annotated-ref-to-nullable-target"
 ANNOTATED_NULLABLE_TARGET_DOCUMENT = """openapi: 3.0.3
 info:
