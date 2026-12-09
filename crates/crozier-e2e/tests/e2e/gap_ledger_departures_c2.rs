@@ -632,6 +632,28 @@ fn a_multipart_datetime_example_composes_with_the_required_file_argument() {
 }
 
 #[test]
+fn a_multipart_datetime_example_its_own_pattern_rejects_is_not_the_departure() {
+    let client = "src/fern/assets/client.py";
+    // `fileModifiedAt`'s own pattern rejects the instant it declares, which
+    // crozier still passes: the pair's placeholder beside it stays a
+    // difference, while `fileCreatedAt`'s valid instant is still explained.
+    let spec = MULTIPART_DATETIME_PARTS
+        .replace(
+            "required: [assetData, fileCreatedAt, fileModifiedAt]",
+            "required: [fileCreatedAt, fileModifiedAt]",
+        )
+        .replace("        assetData: {type: string, format: binary}\n", "")
+        .replace(
+            "        fileModifiedAt:\n          type: string\n          format: date-time\n",
+            "        fileModifiedAt:\n          type: string\n          format: date-time\n          pattern: '^\\d{4}$'\n",
+        );
+    assert!(spec.contains("pattern: '^\\d{4}$'"), "{spec}");
+    let (code, said) = compare(&spec, &datetime_placeholder_edits(client));
+    assert_eq!(code, Some(3), "{said}");
+    assert!(said.contains("declared-example-over-placeholder"), "{said}");
+}
+
+#[test]
 fn a_multipart_datetime_example_is_kept_in_a_wrapped_docstring_call() {
     let client = "src/fern/assets/client.py";
     // No file part: the wrapped call's string line stands alone.
