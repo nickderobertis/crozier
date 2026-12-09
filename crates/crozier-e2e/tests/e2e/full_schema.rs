@@ -362,7 +362,7 @@ fn unregistered_files(root: &Path) -> Vec<String> {
 /// twin or a stated reason; a file without one is found here.
 #[test]
 fn every_journey_file_registers_its_full_schema_twins() {
-    let missing = unregistered_files(&super::repo_root());
+    let missing = unregistered_files(super::repo_root());
     assert!(
         missing.is_empty(),
         "these files hold journeys but invoke no `sdk_env_full_schema!(\"<file>\"; ...)` naming \
