@@ -98,3 +98,36 @@ model with no field of its own or from a base, a method sending the literal
 `json={}`, and a following parameter block written unchanged:
 `alias_reference_correction_drops_a_fieldless_models_request_block` keeps those
 controls failing when a model gains a field or the following block changes.
+
+## A URL-encoded form body (#1055)
+
+couriourc's and swagger-faker's form operations send a shared object schema as
+`application/x-www-form-urlencoded`, which the generated method flattens into
+arguments exactly as it does a JSON body. The certified pair (Fern CLI
+5.216.0, `fernapi/fern-python-sdk` 5.42.0, through
+`tools/fern-goldens/fern-references.py generate departure-evidence`) generated
+the crozier-authored `URLENCODED_FORM_REFERENCE` document of
+[`gap_ledger_departures_c2.rs`](../../../crates/crozier-e2e/tests/e2e/gap_ledger_departures_c2.rs).
+Binding the parameters each tree's `reference.md` documents for `submit_form`
+to the generated method with `inspect.signature(...).bind`:
+
+```text
+== the pair
+reference.md documents: ['request']
+the method accepts:     ['data', 'slice', 'string']
+bind: TypeError: got an unexpected keyword argument 'request'
+== crozier
+reference.md documents: ['data', 'slice', 'string']
+the method accepts:     ['data', 'slice', 'string']
+bind: ok
+```
+
+The rule holds for a `data={` body only under the
+`application/x-www-form-urlencoded` content type
+(`alias_reference_correction_requires_the_actual_alias_signature_json_and_descriptions`);
+the journey is
+`a_flattened_urlencoded_forms_reference_rows_are_the_request_alias_departure`.
+`crozier compare` against that tree, and against both documents' certified
+trees in both enum modes, matches.
+
+The committed measurement for #1055 is `docs/fern-measurements/worked-examples/urlencoded-form-reference/`: the certified pair's tree in both enum modes (Fern CLI 5.216.0, fern-python-sdk 5.42.0), held whole by the `worked_examples` journey of that case and recorded in the departures ledger.

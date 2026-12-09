@@ -58,7 +58,7 @@ sync and async: query=query-value, body=body-value; 400 raises and next request 
 The deterministic golden comparison and the real `crozier compare` journey
 accept only this catalogued substitution. The comparison journey also changes
 one more line in the same raw client and must fail; its departure is reported by
-id, file and line. The per-golden ledger pins every application.
+id, file and line. The per-comparison ledger pins every application.
 
 ## Header collisions
 

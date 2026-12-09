@@ -45,3 +45,45 @@ this was checked with both majors before accepting the repaired output.
 The offline golden journey compares this fixture through the shared departure
 engine and ledger. The rule admits only the added wrapper adapters and the
 repaired example constructs and imports; all other text must match Fern.
+
+## A nullable tagged member (#1059)
+
+Measured at the current certified pair, Fern CLI 5.216.0 /
+`fernapi/fern-python-sdk` 5.42.0. OGC Moving Features' `crs` is `oneOf` the
+`namedCRS` and `linkedCRS` objects, each tagged by a one-value `type` and each
+`nullable: true`; `trs` holds one such member inline. The pair's `Crs_Name` is
+`value: typing.Optional[NamedCrs] = None` beside the tag, and `NamedCrs` keeps
+`type: NamedCrsType`. crozier keeps both and adds the adapters. Through each
+tree's own `jsonable_encoder` and `parse_obj_as`, under Pydantic 1.10.26 and
+2.14.1 alike, the pair's tree for the document:
+
+```text
+sent:   {"type": "Name", "value": {"properties": {"name": "urn:ogc:def:crs:OGC:1.3:CRS84"}, "type": "Name"}}
+parsed: Crs_Name value = None
+```
+
+and crozier's:
+
+```text
+sent:   {"properties": {"name": "urn:ogc:def:crs:OGC:1.3:CRS84"}, "type": "Name"}
+parsed: Crs_Name value = NamedCrs(type=<NamedCrsType.NAME: 'Name'>, properties=NamedCrsProperties(name='urn:ogc:def…
+```
+
+The pair's request nests the member under `value`, which `namedCRS` (requiring
+`properties`) rejects, and a valid response parses into a wrapper that has
+dropped its payload. The pair also generated the crozier-authored
+[`output_nullable_tagged_members.yml`](../../../crates/crozier-e2e/tests/e2e/output_nullable_tagged_members.yml)
+through `tools/fern-goldens/fern-references.py generate departure-evidence`;
+`crozier compare` against that tree matches with `nested-discriminator-flat-wire`
+on `crs.py` and `trs.py`, and against the Moving Features certified tree in
+both enum modes. `sdk_env_nullable_tagged_members_send_and_parse_a_flat_object`
+(`crates/crozier-e2e/tests/e2e/naming_acceptance.rs`) drives construction,
+schema validation of the request (jsonschema 4.26.0) and response parsing
+through the generated client under both Pydantic majors and enum modes. A
+wrapper built from the tag alone holds no value and sends the tag alone; only
+a member the document lets be `null`, in a union with no written
+discriminator, is held this way
+(`a_nullable_member_of_an_inferred_union_is_held_whole_and_keeps_its_tag` in
+`src/ir.rs`).
+
+The committed measurement for #1059 is `docs/fern-measurements/worked-examples/nullable-tagged-members/`: the certified pair's tree in both enum modes (Fern CLI 5.216.0, fern-python-sdk 5.42.0), held whole by the `worked_examples` journey of that case and recorded in the departures ledger.

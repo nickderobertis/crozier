@@ -615,3 +615,18 @@ fn repaired_documents_write_the_certified_pair_s_methods() {
     }
 }
 // llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
+
+sdk_env_full_schema!("document_acceptance.rs";
+    narrowed_refusals_still_fire_on_their_controls,
+    each_repaired_cause_generates_its_certified_pair_tree,
+    enum_bearing_repairs_generate_the_literals_tree_too,
+    first_letter_case_twins_merge_unless_an_operation_answers_the_earlier,
+    repaired_documents_write_the_certified_pair_s_methods,
+    ;
+    "it generates no SDK (a refusal, another command or a repository tool), so it documents no worked call":
+    each_refused_cause_is_refused_in_both_modes,
+    the_refusals_are_the_triage_s_refusal_kept_rows,
+    ;
+    "the SDK it generates documents no call that sends a request":
+    a_missing_info_refuses_and_an_info_object_recovers,
+);

@@ -990,3 +990,17 @@ components:
           deleted: "#/components/schemas/events/deleted"
 "##;
 // llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
+
+sdk_env_full_schema!("union_inheritance.rs";
+    slash_named_components_resolve_from_every_reference_spelling,
+    // Known defects pinned under ruling a3, exposed by validating this journey's committed or compared documents. Certified pair: Fern matches.
+    union_inheritance_repairs_match_the_certified_pair [
+        "POST /firings": "is not valid under any of the given schemas",
+        "POST /glazes": "is not valid under any of the given schemas",
+    ],
+    list_item_nested_union_markdown_lists_match_the_certified_pair,
+    literal_enum_docstring_quotes_match_the_certified_pair,
+    declared_scalar_union_members_stay_inline_and_structured_ones_stay_named,
+    #[cfg(unix)]
+    list_item_nested_union_compare_reports_the_departure_and_holds_the_list,
+);

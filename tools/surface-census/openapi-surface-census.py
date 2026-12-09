@@ -3148,7 +3148,7 @@ PORT_PINS = (
         "inheritance_union",
         "src/ir.rs::inheritance_discriminated_union",
         "that a discriminator base with a non-empty mapping, its targets resolving or naming no component, is still the inheritance union",
-        "51b006b090cf770a",
+        "8809e117f0a7671d",
     ),
 )
 

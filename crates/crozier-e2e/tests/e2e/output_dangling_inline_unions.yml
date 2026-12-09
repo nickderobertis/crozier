@@ -1,0 +1,60 @@
+openapi: 3.0.3
+info: {title: Chat, version: '1'}
+paths:
+  /messages:
+    post:
+      operationId: send_message
+      tags: [messages]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Message'}
+      responses:
+        '200':
+          description: echoed
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Message'}
+components:
+  schemas:
+    Message:
+      type: object
+      required: [role]
+      properties:
+        role: {type: string}
+        content:
+          anyOf:
+            - {type: string}
+            - type: array
+              items:
+                oneOf:
+                  - {$ref: '#/components/schemas/TextBlock'}
+                  - {$ref: '#/components/schemas/ImageBlock'}
+                discriminator:
+                  propertyName: type
+                  mapping:
+                    text: '#/components/schemas/TextBlock-Input'
+                    image: '#/components/schemas/ImageBlock-Input'
+        attachment:
+          oneOf:
+            - {$ref: '#/components/schemas/TextBlock'}
+            - {$ref: '#/components/schemas/ImageBlock'}
+          discriminator:
+            propertyName: type
+            mapping:
+              text: '#/components/schemas/TextBlock'
+              image: '#/components/schemas/ImageBlock-Input'
+    TextBlock:
+      type: object
+      required: [type, text]
+      properties:
+        type: {type: string, enum: [text]}
+        text: {type: string}
+    ImageBlock:
+      type: object
+      required: [type, url]
+      properties:
+        type: {type: string, enum: [image]}
+        url: {type: string}
+        width: {type: integer}

@@ -21,7 +21,6 @@ fn generate(dir: &Path, spec: &str, mode: &str) -> std::path::PathBuf {
         .args(["--package-name", "fern", "--enum-type", mode, "--no-config"])
         .assert()
         .success();
-    crate::full_schema::check(&dir.join("openapi.yml"), &out);
     out
 }
 

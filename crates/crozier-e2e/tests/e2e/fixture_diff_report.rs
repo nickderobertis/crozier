@@ -363,3 +363,14 @@ fn growing_reports_keep_peak_memory_bounded() {
     assert!(peaks[2] < peaks[0] * 3 + 32 * 1024, "{peaks:?}");
     eprintln!("reporter peak RSS (KiB), 2x5000 / 8x20000 / 20x50000: {peaks:?}");
 }
+
+sdk_env_full_schema!("fixture_diff_report.rs";
+    ;
+    "it generates no SDK (a refusal, another command or a repository tool), so it documents no worked call":
+    small_report_preserves_text_and_names_missing_files,
+    byte_limit_reports_omitted_long_lines,
+    source_aware_report_generates_and_recovers,
+    disappearing_file_reports_error_and_continues,
+    failed_reporter_surfaces_its_status_and_error_output,
+    growing_reports_keep_peak_memory_bounded,
+);

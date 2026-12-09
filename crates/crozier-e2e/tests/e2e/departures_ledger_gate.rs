@@ -33,9 +33,16 @@ const CROZIER_WRAPPER: &str =
 /// A module both sides write identically.
 const CLIENT: &str = "class Demo:\n    pass\n";
 
-/// The row that records crozier's header departure in [`GOLDEN`].
+/// The row that records the comparison against `golden` observing crozier's
+/// header departure in the wrapper `golden` owns.
 fn wrapper_row(golden: &str) -> String {
-    format!("{golden}\t{WRAPPER}\t3\tsdk-identity-header-prefix\n")
+    observed_row(golden, golden, WRAPPER, 3)
+}
+
+/// The row that records the comparison against `comparison` observing
+/// crozier's header departure at `line` of `file`, which `golden` owns.
+fn observed_row(comparison: &str, golden: &str, file: &str, line: usize) -> String {
+    format!("{comparison}\t{golden}\t{file}\t{line}\tsdk-identity-header-prefix\n")
 }
 
 /// A ledger holding `rows`, after the header.
@@ -220,20 +227,24 @@ fn an_unrecorded_departure_fails_naming_it() {
 // llmlint: ignore-block[tests_mirror_real_usage] The departure-ledger gate is code of this e2e binary, not of crozier: `load_departure_ledger`, `corpus_golden_ledger` and the tree comparisons are the entry points the golden gates themselves call, and neither the CLI nor src/ exposes one, so this test drives them directly over a scratch repository it authors.
 #[test]
 fn rows_naming_an_unknown_departure_golden_or_file_are_refused() {
-    let unknown_id = format!("{GOLDEN}\t{WRAPPER}\t3\tno-such-departure");
+    let unknown_id = format!("{GOLDEN}\t{GOLDEN}\t{WRAPPER}\t3\tno-such-departure");
     assert_names(
         &load_failures(repository(&ledger_text(&format!("{unknown_id}\n"))).path()),
         &unknown_id,
         "which is no entry of the departure catalog",
     );
-    let unknown_golden =
-        format!("tests/fixtures/nowhere/expected\t{WRAPPER}\t3\tsdk-identity-header-prefix");
-    assert_names(
-        &load_failures(repository(&ledger_text(&format!("{unknown_golden}\n"))).path()),
-        &unknown_golden,
-        "which no comparison reads",
-    );
-    let unknown_file = format!("{GOLDEN}\tcore/absent.py\t3\tsdk-identity-header-prefix");
+    // Neither the observing comparison nor the file's owner may be a tree no
+    // comparison reads.
+    const NOWHERE: &str = "tests/fixtures/nowhere/expected";
+    for (comparison, golden) in [(NOWHERE, NOWHERE), (NOWHERE, GOLDEN), (GOLDEN, NOWHERE)] {
+        let unknown_golden = observed_row(comparison, golden, WRAPPER, 3);
+        assert_names(
+            &load_failures(repository(&ledger_text(&unknown_golden)).path()),
+            unknown_golden.trim_end(),
+            &format!("names golden `{NOWHERE}`, which no comparison reads"),
+        );
+    }
+    let unknown_file = format!("{GOLDEN}\t{GOLDEN}\tcore/absent.py\t3\tsdk-identity-header-prefix");
     assert_names(
         &load_failures(repository(&ledger_text(&format!("{unknown_file}\n"))).path()),
         &unknown_file,
@@ -245,7 +256,7 @@ fn rows_naming_an_unknown_departure_golden_or_file_are_refused() {
         "core//x.py",
         "core\\x.py",
     ] {
-        let row = format!("{GOLDEN}\t{escaping}\t3\tsdk-identity-header-prefix");
+        let row = format!("{GOLDEN}\t{GOLDEN}\t{escaping}\t3\tsdk-identity-header-prefix");
         assert_names(
             &load_failures(repository(&ledger_text(&format!("{row}\n"))).path()),
             &row,
@@ -255,7 +266,7 @@ fn rows_naming_an_unknown_departure_golden_or_file_are_refused() {
     // The provenance record and an overlay's manifest sit in their goldens,
     // but no comparison reads them.
     let root = repository(&ledger_text(&format!(
-        "{GOLDEN}\t.crozier-fern-golden.json\t1\tsdk-identity-header-prefix\n"
+        "{GOLDEN}\t{GOLDEN}\t.crozier-fern-golden.json\t1\tsdk-identity-header-prefix\n"
     )));
     write(
         root.path(),
@@ -265,7 +276,7 @@ fn rows_naming_an_unknown_departure_golden_or_file_are_refused() {
     assert_eq!(load_failures(root.path()).len(), 1);
     let overlay = format!("tests/fixtures/{}/expected-literals", OPENFIGI.api);
     let root = repository(&ledger_text(&format!(
-        "{overlay}\t.crozier-overlay.json\t1\tsdk-identity-header-prefix\n"
+        "{overlay}\t{overlay}\t.crozier-overlay.json\t1\tsdk-identity-header-prefix\n"
     )));
     write(
         root.path(),
@@ -286,7 +297,7 @@ fn duplicate_or_unsorted_rows_are_refused() {
     assert_names(
         &failures,
         row.trim_end(),
-        "rows are sorted by golden, file, line and departure",
+        "rows are sorted by comparison, golden, file, line, departure",
     );
 }
 
@@ -294,14 +305,20 @@ fn duplicate_or_unsorted_rows_are_refused() {
 fn a_malformed_ledger_is_refused() {
     let root = repository("golden\tfile\n");
     assert!(load_failures(root.path())[0].contains("the first line is the header"));
-    let short = format!("{GOLDEN}\t{WRAPPER}\t3");
-    assert_names(
-        &load_failures(repository(&ledger_text(&format!("{short}\n"))).path()),
-        &short,
-        "is not four tab-separated fields",
-    );
+    // One field short of the header's columns, and the four-column row the
+    // ledger held before each row named its observing comparison.
+    for short in [
+        format!("{GOLDEN}\t{GOLDEN}\t{WRAPPER}\t3"),
+        format!("{GOLDEN}\t{WRAPPER}\t3\tsdk-identity-header-prefix"),
+    ] {
+        assert_names(
+            &load_failures(repository(&ledger_text(&format!("{short}\n"))).path()),
+            &short,
+            "is not the tab-separated fields comparison, golden, file, line, departure",
+        );
+    }
     for line in ["0", "x", "-1"] {
-        let row = format!("{GOLDEN}\t{WRAPPER}\t{line}\tsdk-identity-header-prefix");
+        let row = format!("{GOLDEN}\t{GOLDEN}\t{WRAPPER}\t{line}\tsdk-identity-header-prefix");
         assert_names(
             &load_failures(repository(&ledger_text(&format!("{row}\n"))).path()),
             &row,
@@ -310,7 +327,7 @@ fn a_malformed_ledger_is_refused() {
     }
     // A file rule's departure records a whole file at line 0.
     // llmlint: ignore-block[tests_mirror_real_usage] The departure-ledger gate is code of this e2e binary, not of crozier: `load_departure_ledger`, `corpus_golden_ledger` and the tree comparisons are the entry points the golden gates themselves call, and neither the CLI nor src/ exposes one, so this test drives them directly over a scratch repository it authors.
-    let whole = format!("{GOLDEN}\t{WRAPPER}\t0\tempty-namespace-package");
+    let whole = format!("{GOLDEN}\t{GOLDEN}\t{WRAPPER}\t0\tempty-namespace-package");
     loaded(repository(&ledger_text(&format!("{whole}\n"))).path());
     // llmlint: ignore-end[tests_mirror_real_usage]
     let missing = tempfile::tempdir().unwrap();
@@ -327,7 +344,7 @@ fn a_malformed_ledger_is_refused() {
 fn corpus_repository(api: &str, file: &str) -> (tempfile::TempDir, String) {
     let golden_path = format!("tests/fixtures/{api}/expected");
     let root = repository(&ledger_text(&format!(
-        "{golden_path}\t{file}\t3\tsdk-identity-header-prefix\n"
+        "{golden_path}\t{golden_path}\t{file}\t3\tsdk-identity-header-prefix\n"
     )));
     golden(root.path(), &golden_path);
     write(root.path(), &format!("{golden_path}/{file}"), FERN_WRAPPER);
@@ -349,7 +366,7 @@ fn a_file_also_carved_out_at_file_level_is_refused() {
     };
     let (root, golden) = corpus_repository(OPENFIGI.api, "README.md");
     let ledger = loaded(root.path());
-    let row = format!("{golden}\tREADME.md\t3\tsdk-identity-header-prefix");
+    let row = format!("{golden}\t{golden}\tREADME.md\t3\tsdk-identity-header-prefix");
     assert_names(
         &carve_out_failures(&ledger, &golden, &UNMATCHED),
         &row,
@@ -371,7 +388,7 @@ fn a_carve_out_the_inventory_records_is_refused_at_load() {
     );
     assert_names(
         &load_failures(root.path()),
-        &format!("{golden}\tREADME.md"),
+        &format!("{golden}\t{golden}\tREADME.md"),
         "also an `unmatched` entry",
     );
     write(
@@ -471,59 +488,17 @@ fn the_flat_and_reporter_comparison_holds_the_ledger() {
 
 // llmlint: ignore-block[tests_mirror_real_usage] The departure-ledger gate is code of this e2e binary, not of crozier: `load_departure_ledger`, `corpus_golden_ledger` and the tree comparisons are the entry points the golden gates themselves call, and neither the CLI nor src/ exposes one, so this test drives them directly over a scratch repository it authors.
 #[test]
-fn an_overlay_takes_base_rows_only_for_the_files_it_inherits() {
+fn an_overlay_is_held_to_its_own_rows_on_the_files_it_inherits() {
     let base = format!("tests/fixtures/{}/expected", OPENFIGI.api);
     let overlay = format!("tests/fixtures/{}/expected-literals", OPENFIGI.api);
+    // The base comparison observes the wrapper's departure at line 3, the
+    // overlay comparison at line 4 of the same inherited file, and the overlay
+    // one more on the client it carries itself.
     let root = repository(&ledger_text(&format!(
-        "{}{}",
+        "{}{}{}",
         wrapper_row(&base),
-        format_args!("{overlay}\tclient.py\t1\tsdk-identity-header-prefix\n")
-    )));
-    golden(root.path(), &base);
-    write(root.path(), &format!("{overlay}/client.py"), CLIENT);
-    let ledger = loaded(root.path());
-    let own: BTreeSet<String> = ["client.py".to_string()].into_iter().collect();
-    let tree = ledger.golden(&overlay, &[]).unwrap().inherit(
-        ledger.golden(&base, &[]).unwrap(),
-        own.clone(),
-        &[],
-    );
-    // The wrapper's departure is the base golden's row; the overlay's own row
-    // on client.py is stale, since nothing departs there.
-    let observed = vec![(
-        WRAPPER.to_string(),
-        3,
-        "sdk-identity-header-prefix".to_string(),
-    )];
-    let failures = tree.check(&observed, &|_| true);
-    assert!(
-        failures.len() == 1
-            && failures[0].contains(&format!("{overlay}\tclient.py\t1"))
-            && failures[0].contains("is stale"),
-        "{failures:#?}"
-    );
-    // A base file the overlay removes takes no base row.
-    let tree = ledger.golden(&overlay, &[]).unwrap().inherit(
-        ledger.golden(&base, &[]).unwrap(),
-        own,
-        &[WRAPPER.to_string()],
-    );
-    let failures = tree.check(&[], &|rel| rel != "client.py");
-    assert!(failures.is_empty(), "{failures:#?}");
-}
-// llmlint: ignore-end[tests_mirror_real_usage]
-
-// llmlint: ignore-block[tests_mirror_real_usage] The departure-ledger gate is code of this e2e binary, not of crozier: `load_departure_ledger`, `corpus_golden_ledger` and the tree comparisons are the entry points the golden gates themselves call, and neither the CLI nor src/ exposes one, so this test drives them directly over a scratch repository it authors.
-#[test]
-fn an_overlay_leaves_its_inherited_rows_staleness_to_the_base() {
-    let base = format!("tests/fixtures/{}/expected", OPENFIGI.api);
-    let overlay = format!("tests/fixtures/{}/expected-literals", OPENFIGI.api);
-    // The base golden records a departure on the wrapper, which the overlay
-    // inherits, and the overlay its own row on the client it carries.
-    let root = repository(&ledger_text(&format!(
-        "{}{}",
-        wrapper_row(&base),
-        format_args!("{overlay}\tclient.py\t1\tsdk-identity-header-prefix\n")
+        observed_row(&overlay, &base, WRAPPER, 4),
+        observed_row(&overlay, &overlay, "client.py", 1),
     )));
     golden(root.path(), &base);
     write(root.path(), &format!("{overlay}/client.py"), CLIENT);
@@ -536,43 +511,57 @@ fn an_overlay_leaves_its_inherited_rows_staleness_to_the_base() {
             &[],
         )
     };
-    let client = (
-        "client.py".to_string(),
-        1,
-        "sdk-identity-header-prefix".to_string(),
-    );
-    // crozier departs on the inherited wrapper only in the base's mode: the
-    // overlay's comparison does not apply that row, and does not fail on it.
-    let failures = tree().check(std::slice::from_ref(&client), &|_| true);
+    let at = |file: &str, line| {
+        (
+            file.to_string(),
+            line,
+            "sdk-identity-header-prefix".to_string(),
+        )
+    };
+    // Each comparison passes on exactly what it observed; neither is held to
+    // the other's row on the shared file.
+    let failures = tree().check(&[at(WRAPPER, 4), at("client.py", 1)], &|_| true);
     assert!(failures.is_empty(), "{failures:#?}");
-    // A departure the overlay applies on the inherited file that no row
-    // records still fails.
-    let extra = (
-        WRAPPER.to_string(),
-        4,
-        "sdk-identity-header-prefix".to_string(),
-    );
-    let failures = tree().check(&[client.clone(), extra], &|_| true);
+    let failures = ledger
+        .golden(&base, &[])
+        .unwrap()
+        .check(&[at(WRAPPER, 3)], &|_| true);
+    assert!(failures.is_empty(), "{failures:#?}");
+    // The base's observation is not the overlay's: applied by the overlay, it
+    // is unrecorded there, and the overlay's own row on that file is stale.
+    let failures = tree().check(&[at(WRAPPER, 3), at("client.py", 1)], &|_| true);
     assert!(
-        failures.len() == 1
-            && failures[0].contains(&format!("{base}\t{WRAPPER}\t4"))
-            && failures[0].contains("is unrecorded"),
+        failures.len() == 2
+            && failures[0].contains(observed_row(&overlay, &base, WRAPPER, 4).trim_end())
+            && failures[0].contains("is stale")
+            && failures[1].contains(observed_row(&overlay, &base, WRAPPER, 3).trim_end())
+            && failures[1].contains("is unrecorded"),
         "{failures:#?}"
     );
-    // A stale row on a file the overlay carries itself still fails.
-    let failures = tree().check(&[], &|_| true);
-    assert!(
-        failures.len() == 1
-            && failures[0].contains(&format!("{overlay}\tclient.py\t1"))
-            && failures[0].contains("is stale"),
-        "{failures:#?}"
+    // A row on a file the overlay carries itself is stale the same way.
+    let failures = tree().check(&[at(WRAPPER, 4)], &|_| true);
+    assert_names(
+        &failures,
+        observed_row(&overlay, &overlay, "client.py", 1).trim_end(),
+        "is stale",
     );
-    // The base's own comparison still fails the row nothing applies.
-    let failures = ledger.golden(&base, &[]).unwrap().check(&[], &|_| true);
+    // A row naming the base as owner of a file the overlay carries itself
+    // records no observation this comparison can make.
+    let misowned = repository(&ledger_text(&observed_row(&overlay, &base, "client.py", 1)));
+    golden(misowned.path(), &base);
+    write(misowned.path(), &format!("{overlay}/client.py"), CLIENT);
+    let ledger = loaded(misowned.path());
+    let failures = ledger
+        .golden(&overlay, &[])
+        .unwrap()
+        .inherit(ledger.golden(&base, &[]).unwrap(), own.clone(), &[])
+        .check(&[at("client.py", 1)], &|_| true);
     assert!(
-        failures.len() == 1
-            && failures[0].contains(&format!("{base}\t{WRAPPER}\t3"))
-            && failures[0].contains("is stale"),
+        failures.len() == 2
+            && failures[0].contains(observed_row(&overlay, &base, "client.py", 1).trim_end())
+            && failures[0].contains("is stale")
+            && failures[1].contains(observed_row(&overlay, &overlay, "client.py", 1).trim_end())
+            && failures[1].contains("is unrecorded"),
         "{failures:#?}"
     );
 }
@@ -580,7 +569,7 @@ fn an_overlay_leaves_its_inherited_rows_staleness_to_the_base() {
 
 // llmlint: ignore-block[tests_mirror_real_usage] The departure-ledger gate is code of this e2e binary, not of crozier: `load_departure_ledger`, `corpus_golden_ledger` and the tree comparisons are the entry points the golden gates themselves call, and neither the CLI nor src/ exposes one, so this test drives them directly over a scratch repository it authors.
 #[test]
-fn recorded_departures_merge_into_the_ledger_golden_by_golden() {
+fn recorded_departures_merge_into_the_ledger_comparison_by_comparison() {
     let base = format!("tests/fixtures/{}/expected", OPENFIGI.api);
     let root = repository(&ledger_text(&format!(
         "{}{}",
@@ -590,8 +579,8 @@ fn recorded_departures_merge_into_the_ledger_golden_by_golden() {
     golden(root.path(), &base);
     let ledger = loaded(root.path());
     let records = tempfile::tempdir().unwrap();
-    // Two comparisons of GOLDEN record one departure each; nothing records the
-    // base golden, so its row stays.
+    // Two runs of the comparison against GOLDEN record one departure each;
+    // nothing records the comparison against the base golden, so its row stays.
     let tree = ledger.golden(GOLDEN, &[]).unwrap();
     for observed in [
         (
@@ -617,7 +606,7 @@ fn recorded_departures_merge_into_the_ledger_golden_by_golden() {
             wrapper_row(&base).trim_end().to_string(),
         ]
     );
-    // A golden recorded with nothing loses its rows.
+    // A comparison recorded with nothing loses its rows.
     let empty = tempfile::tempdir().unwrap();
     tree.record_to(empty.path(), &[]).unwrap();
     let merged = departures_ledger::merge_records(root.path(), empty.path()).unwrap();
@@ -627,13 +616,262 @@ fn recorded_departures_merge_into_the_ledger_golden_by_golden() {
     write(
         broken.path(),
         &format!("{}/x.tsv", GOLDEN.replace('/', "%")),
-        "README.md\n",
+        "README.md\t3\tsdk-identity-header-prefix\n",
     );
     assert!(departures_ledger::merge_records(root.path(), broken.path())
         .unwrap_err()
         .contains("is not a record"));
 }
 // llmlint: ignore-end[tests_mirror_real_usage]
+
+/// The scratch repository [`scratch_comparisons`] compares.
+const SCRATCH_ENV: &str = "CROZIER_LEDGER_GATE_SCRATCH";
+
+/// Where a scratch repository keeps crozier's authored output for each of its
+/// two comparisons.
+const BASE_OUTPUT: &str = "crozier-output/base";
+const OVERLAY_OUTPUT: &str = "crozier-output/overlay";
+
+/// The overlay's own client, which differs from the base's.
+const OVERLAY_CLIENT: &str = "class Demo:\n    mode = \"literals\"\n";
+
+fn scratch_goldens() -> (String, String) {
+    (
+        format!("tests/fixtures/{}/expected", OPENFIGI.api),
+        format!("tests/fixtures/{}/expected-literals", OPENFIGI.api),
+    )
+}
+
+/// The two contributing comparisons of the scratch repository [`SCRATCH_ENV`]
+/// names, as a golden gate makes them: crozier's base output against the base
+/// golden, and its overlay output against the overlay golden, which carries
+/// its own client and inherits the base's wrapper. Under
+/// [`departures_ledger::RECORD_ENV`] each records instead of checking.
+#[test]
+#[ignore = "the comparisons the regeneration-gate tests run as a subprocess"]
+fn scratch_comparisons() {
+    let root = std::path::PathBuf::from(
+        std::env::var_os(SCRATCH_ENV).unwrap_or_else(|| panic!("set {SCRATCH_ENV}")),
+    );
+    assert!(
+        root.is_absolute() && root.join(departures_ledger::LEDGER).is_file(),
+        "{SCRATCH_ENV}: {} is no scratch repository holding a ledger",
+        root.display()
+    );
+    let (base, overlay) = scratch_goldens();
+    let ledger = loaded(&root);
+    let mut failures = golden_tree_failures(
+        "base",
+        "the authored document",
+        &ledger.golden(&base, &[]).expect("the base rows"),
+        &root.join(&base),
+        &root.join(BASE_OUTPUT),
+    );
+    // The overlay's reference tree: the base's files under its own.
+    let reference = tempfile::tempdir().expect("the overlay's reference tree");
+    for (rel, from) in [(WRAPPER, &base), ("client.py", &overlay)] {
+        let text = std::fs::read_to_string(root.join(from).join(rel)).expect("a golden file");
+        write(reference.path(), rel, &text);
+    }
+    let own = ["client.py".to_string()].into_iter().collect();
+    failures.extend(golden_tree_failures(
+        "overlay",
+        "the authored document",
+        &ledger
+            .golden(&overlay, &[])
+            .expect("the overlay rows")
+            .inherit(ledger.golden(&base, &[]).expect("the base rows"), own, &[]),
+        reference.path(),
+        &root.join(OVERLAY_OUTPUT),
+    ));
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+/// A scratch repository whose base comparison observes no departure and whose
+/// overlay comparison observes one in the wrapper its base golden owns, with
+/// `ledger` committed.
+fn overlay_repository(ledger: &str) -> tempfile::TempDir {
+    let (base, overlay) = scratch_goldens();
+    let root = repository(ledger);
+    golden(root.path(), &base);
+    write(root.path(), &format!("{overlay}/client.py"), OVERLAY_CLIENT);
+    let fern_wrapper = FERN_WRAPPER.replacen('\n', "# crozier\n", 1);
+    for (output, wrapper, client) in [
+        (BASE_OUTPUT, fern_wrapper.as_str(), CLIENT),
+        (OVERLAY_OUTPUT, CROZIER_WRAPPER, OVERLAY_CLIENT),
+    ] {
+        write(root.path(), &format!("{output}/{WRAPPER}"), wrapper);
+        write(root.path(), &format!("{output}/client.py"), client);
+    }
+    root
+}
+
+/// [`scratch_comparisons`] over `root`, recording under `records` when given.
+fn run_scratch_comparisons(root: &Path, records: Option<&Path>) -> std::process::Output {
+    let mut command = std::process::Command::new(std::env::current_exe().expect("this suite"));
+    command
+        .args([
+            "departures_ledger_gate::scratch_comparisons",
+            "--exact",
+            "--ignored",
+            "--nocapture",
+        ])
+        .env(SCRATCH_ENV, root)
+        .env_remove(departures_ledger::CONTRIBUTOR_ENV)
+        .env_remove(departures_ledger::EXAMPLE_INVENTORY_ENV)
+        .env_remove(departures_ledger::RECORD_ENV);
+    if let Some(records) = records {
+        command.env(departures_ledger::RECORD_ENV, records);
+    }
+    command.output().expect("run the scratch comparisons")
+}
+
+/// The ledger gate over `root`, as `just departures-ledger` followed by the
+/// golden gates is: regenerate the ledger from what the contributing
+/// comparisons record, hold it to the committed file, then hold every
+/// comparison to the committed rows. `Err` says which half failed.
+fn regeneration_gate(root: &Path) -> Result<(), String> {
+    let records = tempfile::tempdir().expect("records");
+    let recording = run_scratch_comparisons(root, Some(records.path()));
+    if !recording.status.success() {
+        return Err(format!(
+            "the recording run failed:\n{}{}",
+            String::from_utf8_lossy(&recording.stdout),
+            String::from_utf8_lossy(&recording.stderr)
+        ));
+    }
+    let regenerated = departures_ledger::merge_records(root, records.path())?;
+    let committed = std::fs::read_to_string(root.join(departures_ledger::LEDGER))
+        .map_err(|error| error.to_string())?;
+    if regenerated != committed {
+        return Err(format!(
+            "the regenerated ledger is not the committed one:\n{regenerated}"
+        ));
+    }
+    let checking = run_scratch_comparisons(root, None);
+    if checking.status.success() {
+        Ok(())
+    } else {
+        Err(format!(
+            "a comparison does not hold to the committed ledger:\n{}{}",
+            String::from_utf8_lossy(&checking.stdout),
+            String::from_utf8_lossy(&checking.stderr)
+        ))
+    }
+}
+
+/// The ledger's contract is five tab-separated columns, named in this order.
+#[test]
+fn the_ledger_has_exactly_its_five_columns() {
+    let columns = ["comparison", "golden", "file", "line", "departure"];
+    assert_eq!(
+        departures_ledger::HEADER.split('\t').collect::<Vec<_>>(),
+        columns
+    );
+    let text = std::fs::read_to_string(crate::repo_root().join(departures_ledger::LEDGER))
+        .expect("the committed ledger");
+    for (index, line) in text.lines().enumerate() {
+        assert_eq!(
+            line.split('\t').count(),
+            columns.len(),
+            "{}:{}: `{line}`",
+            departures_ledger::LEDGER,
+            index + 1
+        );
+    }
+    assert_eq!(text.lines().next(), Some(departures_ledger::HEADER));
+}
+
+/// Issue #1060: the overlay comparison alone observes a departure in the
+/// wrapper its base golden owns. The regenerated ledger records it as the
+/// overlay's observation of the base's file, and passes its own gate: the base
+/// comparison, which observes nothing there, is not held to that row.
+#[test]
+fn a_regenerated_ledger_passes_when_an_overlay_observes_a_departure_on_a_base_file() {
+    let (base, overlay) = scratch_goldens();
+    let regenerated = ledger_text(&observed_row(&overlay, &base, WRAPPER, 3));
+    let root = overlay_repository(&regenerated);
+    assert_eq!(regeneration_gate(root.path()), Ok(()));
+    // Regenerating from an empty ledger writes that same row.
+    let fresh = overlay_repository(&ledger_text(""));
+    let said = regeneration_gate(fresh.path()).expect_err("the committed ledger lacks the row");
+    assert!(
+        said.contains("the regenerated ledger is not the committed one")
+            && said.ends_with(&regenerated),
+        "{said}"
+    );
+}
+
+/// The overlay's output stops departing in the inherited wrapper: the row is
+/// stale in the overlay comparison that observed it, and the gate fails.
+#[test]
+fn the_gate_fails_when_an_observation_is_removed_from_the_comparison_that_observed_it() {
+    let (base, overlay) = scratch_goldens();
+    let row = observed_row(&overlay, &base, WRAPPER, 3);
+    let root = overlay_repository(&ledger_text(&row));
+    write(
+        root.path(),
+        &format!("{OVERLAY_OUTPUT}/{WRAPPER}"),
+        &FERN_WRAPPER.replacen('\n', "# crozier\n", 1),
+    );
+    let said = regeneration_gate(root.path()).expect_err("the observation is gone");
+    assert_eq!(
+        said,
+        format!(
+            "the regenerated ledger is not the committed one:\n{}",
+            ledger_text("")
+        )
+    );
+    let checking = run_scratch_comparisons(root.path(), None);
+    let output = String::from_utf8_lossy(&checking.stderr);
+    assert!(
+        !checking.status.success()
+            && output.contains(&format!("overlay: {}", departures_ledger::LEDGER))
+            && output.contains(&format!("`{}` is stale", row.trim_end()))
+            && !output.contains("base: "),
+        "{output}"
+    );
+}
+
+/// One committed row edited by hand — its observing comparison, its line or
+/// its file's owner — is no longer what the comparisons record.
+#[test]
+fn the_gate_fails_when_a_committed_row_is_edited_by_hand() {
+    let (base, overlay) = scratch_goldens();
+    let recorded = observed_row(&overlay, &base, WRAPPER, 3);
+    for edited in [
+        observed_row(&base, &base, WRAPPER, 3),
+        observed_row(&overlay, &base, WRAPPER, 4),
+    ] {
+        let root = overlay_repository(&ledger_text(&edited));
+        let said = regeneration_gate(root.path()).expect_err("an edited row");
+        assert!(
+            said.starts_with("the regenerated ledger is not the committed one")
+                && said.ends_with(&ledger_text(&recorded)),
+            "{edited:?}: {said}"
+        );
+        let checking = run_scratch_comparisons(root.path(), None);
+        let output = String::from_utf8_lossy(&checking.stderr);
+        assert!(
+            !checking.status.success()
+                && output.contains(&format!("`{}` is stale", edited.trim_end()))
+                && output.contains(&format!("`{}` is unrecorded", recorded.trim_end())),
+            "{edited:?}: {output}"
+        );
+    }
+    // An owner the file does not belong to is refused when the ledger loads,
+    // before any comparison records.
+    let misowned = observed_row(&overlay, &overlay, WRAPPER, 3);
+    let root = overlay_repository(&ledger_text(&misowned));
+    let said = regeneration_gate(root.path()).expect_err("a misowned row");
+    assert!(
+        said.starts_with("the recording run failed")
+            && said.contains(&format!(
+                "names file `{WRAPPER}`, which no comparison of golden `{overlay}` reads"
+            )),
+        "{said}"
+    );
+}
 
 /// `just departures-ledger`'s second half: merge what its first half recorded
 /// under [`departures_ledger::RECORD_ENV`] into the committed ledger, then
@@ -727,14 +965,17 @@ fn the_documented_ledger_format_is_the_loaders() {
         departures_ledger::LEDGER,
         departures_ledger::REGENERATE,
         departures_ledger::RECORD_ENV,
-        "`golden`, `file`, `line`, `departure`",
+        &departures_ledger::HEADER
+            .split('\t')
+            .map(|column| format!("`{column}`"))
+            .collect::<Vec<_>>()
+            .join(", "),
     ] {
         assert!(
             page.contains(said),
             "docs/departures/README.md does not say {said:?}"
         );
     }
-    assert_eq!(departures_ledger::HEADER, "golden\tfile\tline\tdeparture");
     let justfile = std::fs::read_to_string(root.join("justfile")).unwrap();
     let recipe = departures_ledger::REGENERATE.trim_start_matches("just ");
     assert!(
@@ -749,3 +990,28 @@ fn the_documented_ledger_format_is_the_loaders() {
     assert!(script.contains(departures_ledger::RECORD_ENV));
     assert!(script.contains("write_departures_ledger"));
 }
+
+sdk_env_full_schema!("departures_ledger_gate.rs";
+    ;
+    "it generates no SDK (a refusal, another command or a repository tool), so it documents no worked call":
+    departure_ledger_holds_to_its_contract,
+    rows_naming_an_unknown_departure_golden_or_file_are_refused,
+    duplicate_or_unsorted_rows_are_refused,
+    a_malformed_ledger_is_refused,
+    a_file_also_carved_out_at_file_level_is_refused,
+    a_carve_out_the_inventory_records_is_refused_at_load,
+    the_corpus_gate_holds_its_golden_to_the_ledger,
+    the_flat_and_reporter_comparison_holds_the_ledger,
+    an_overlay_is_held_to_its_own_rows_on_the_files_it_inherits,
+    recorded_departures_merge_into_the_ledger_comparison_by_comparison,
+    the_ledger_has_exactly_its_five_columns,
+    a_regenerated_ledger_passes_when_an_overlay_observes_a_departure_on_a_base_file,
+    the_gate_fails_when_an_observation_is_removed_from_the_comparison_that_observed_it,
+    the_gate_fails_when_a_committed_row_is_edited_by_hand,
+    compared_goldens_inventory_is_current,
+    the_inventory_regeneration_command_selects_the_inventory_test,
+    the_documented_ledger_format_is_the_loaders,
+    a_recorded_departure_passes_and_any_other_difference_fails,
+    a_stale_row_fails_naming_it,
+    an_unrecorded_departure_fails_naming_it,
+);

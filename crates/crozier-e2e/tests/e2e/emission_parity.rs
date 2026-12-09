@@ -825,3 +825,25 @@ fn an_array_declaring_properties_is_a_list_of_its_items() {
     );
 }
 // llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
+
+sdk_env_full_schema!("emission_parity.rs";
+    a_dangling_target_no_single_member_tags_keeps_fern_s_value_wrapper,
+    // Known defect: beside a member the document does not declare, read as accepting anything, every declared member's value is valid under two alternatives (crozier's untagged `{}` and the pair's tagged one alike).
+    a_dangling_mapping_outside_the_measured_shape_reads_as_before [
+        "POST /readings": "is valid under each of",
+    ],
+    a_cyclic_all_of_base_chain_generates_each_field_once,
+    a_variant_inherits_fields_through_an_all_of_only_base,
+    a_mapping_target_naming_no_schema_keeps_fern_s_union_but_its_wrapper_s_fields,
+    dangling_mapping_departure_respects_source_scope_and_wrapper_structure,
+    a_document_neither_cause_touches_generates_the_base_tree_byte_for_byte,
+    ;
+    "it generates no SDK (a refusal, another command or a repository tool), so it documents no worked call":
+    inlined_variants_tags_and_body_siblings_match_fern,
+    nullable_items_two_arrays_deep_match_fern,
+    an_empty_root_security_list_departs_only_on_the_credential,
+    worked_examples_keep_parameter_declaration_order,
+    framing_headers_leave_the_method,
+    framing_headers_on_every_operation_stay_off_the_client,
+    an_array_declaring_properties_is_a_list_of_its_items,
+);

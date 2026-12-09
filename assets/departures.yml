@@ -946,6 +946,31 @@
     collection order.
   evidence: docs/departures/evidence/init-type-checking-import-order.md
 
+- id: inline-allof-required-override
+  kind: fern-defect
+  trigger: >-
+    A JSON request body whose `allOf` composes a `$ref` parent with an inline
+    member that redeclares one of the parent's properties and lists it in its
+    own `required` (entity-manager's `create-user`: `roleId` and
+    `resourceGroupIds`, read-only in the parent `User`), in the method's
+    client.py and raw_client.py signature, docstring and worked call, and in
+    its reference.md parameter blocks. The comparison has the parsed source
+    document.
+  fern: >-
+    The parent's lowered argument, optional and after the required ones
+    (`role_id: typing.Optional[str] = OMIT`), documented
+    `typing.Optional[str]`, and a worked call that leaves it out.
+  crozier: >-
+    The argument required, ahead of the parent's (`role_id: str`), documented
+    `str`, forwarded in that order, and passed by the worked call. Every
+    other line of the method and every other parameter block is Fern's.
+  reason: >-
+    The body schema requires the property, so the request Fern's worked call
+    sends is rejected by its own schema, and its signature lets every caller
+    send that request. crozier's call validates against the body schema and
+    binds to crozier's signature.
+  evidence: docs/departures/evidence/inline-allof-required-override.md
+
 - id: int64-example-rounded-out-of-range
   kind: fern-defect
   trigger: >-
@@ -964,6 +989,29 @@
     bounds rejects Fern's value; the declared example is a valid int64 and
     satisfies them.
   evidence: docs/departures/evidence/int64-example-rounded-out-of-range.md
+
+- id: length-bounded-datetime-query-offset
+  kind: fern-defect
+  trigger: >-
+    A date-time query parameter whose schema sets a minLength of 21 to 25, in
+    the params entry of a raw_client.py request: the 25-character offset
+    spelling of a whole-second UTC instant meets it and the 20-character Z
+    spelling does not.
+  fern: >-
+    serialize_datetime(<name>), which writes a UTC instant with Z
+    (2024-01-15T09:30:00Z), shorter than the parameter's minLength.
+  crozier: >-
+    serialize_datetime(<name>).replace("Z", "+00:00"), which keeps the instant's
+    explicit UTC offset (2024-01-15T09:30:00+00:00); where ruff wraps the
+    longer entry, its three lines for the pair's one. A date-time query
+    parameter without such a bound keeps the Z spelling, and the vendored
+    runtime is unchanged.
+  reason: >-
+    The certified request carries a value its own parameter schema rejects:
+    PACER's 25-character date parameters, required and optional, are sent 20
+    characters long (#1051). The method's accepted datetime arguments are
+    unchanged.
+  evidence: docs/departures/evidence/length-bounded-datetime-query-offset.md
 
 - id: lifted-base-path-docs-examples
   kind: fern-defect
@@ -1118,15 +1166,21 @@
   kind: fern-defect
   trigger: >-
     A discriminated union mapping to another discriminated union, whose public
-    variant holds the inner union in value.
+    variant holds the inner union in value; or a union inferred over members
+    tagged by a one-value property, one of them an object the document also
+    lets be null, whose public variant holds that member in an optional value
+    (OGC Moving Features' crs and trs, #1059).
   fern: >-
     Serializes a kind/value envelope that fails the source schema, rejects the
-    schema-valid flat provider payload for missing value, and writes an empty
-    argument in the README and reference examples.
+    schema-valid flat provider payload for missing value (or, around a
+    nullable member, parses it into a wrapper holding no value), and writes an
+    empty argument in the README and reference examples.
   crozier: >-
     Retains Fern's public classes, fields and value constructors, flattens the
     wire payload and parses flat responses under Pydantic v1 and v2. Worked
-    examples construct the inner variant through value.
+    examples construct the inner variant through value. Around a nullable
+    member the wrapper keeps Fern's optional value and the member's model its
+    tag; the tag alone still builds a wrapper holding no value.
   reason: >-
     The certified SDK cannot exchange the payload its own OpenAPI document
     declares. Runtime schema validation demonstrates the serialization failure

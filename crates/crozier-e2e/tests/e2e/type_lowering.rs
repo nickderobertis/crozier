@@ -839,3 +839,31 @@ fn type_array_null_members_keep_their_nullability() {
     );
 }
 // llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
+
+sdk_env_full_schema!("type_lowering.rs";
+    parameter_union_members_keep_their_type_array_nullability,
+    any_of_mappings_and_lone_references_match_the_certified_pair,
+    const_tags_are_stripped_and_discriminated_by_the_schema,
+    inferred_tags_discriminate_and_name_the_variant_field,
+    recursive_json_aliases_are_named,
+    recursive_alias_cycles_are_named,
+    // Known defects pinned under ruling a3, exposed by validating this journey's committed or compared documents. Certified pair: Fern matches.
+    inherited_tags_stay_on_flattened_subtypes [
+        "POST /pets": "{} is not valid under any of the given schemas",
+    ],
+    nullable_components_keep_and_lose_optional_as_declared,
+    json_binary_and_base64_strings_take_the_certified_types,
+    nullable_map_wrappers_keep_value_discrimination_and_optionality,
+    reference_compositions_match_the_certified_pair,
+    // Known defects pinned under ruling a3, exposed by validating this journey's committed or compared documents. Certified pair: Fern matches.
+    flattened_union_branches_keep_fields_and_first_branch_precedence [
+        "POST /ramps": "is not valid under any of the given schemas",
+    ],
+    union_members_lower_dedupe_merge_and_hoist_as_the_certified_pair,
+    string_compositions_keep_the_certified_scalar_type,
+    enum_components_keep_their_own_description,
+    discriminator_tags_reach_only_the_members_fern_resolves,
+    an_inheritance_base_with_a_dangling_target_is_a_union_of_wrappers,
+    constrained_array_references_and_lone_item_alternatives_are_the_array,
+    type_array_null_members_keep_their_nullability,
+);

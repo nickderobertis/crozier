@@ -898,3 +898,12 @@ fn the_documented_inventory_format_is_the_loaders() {
         "the README does not name `{RECORD_ENV}`"
     );
 }
+
+sdk_env_full_schema!("example_values_inventory.rs";
+    ;
+    "it generates no SDK (a refusal, another command or a repository tool), so it documents no worked call":
+    the_inventory_holds_to_its_format_and_names_only_compared_goldens,
+    the_inventory_format_refuses_broken_rows,
+    the_merge_replaces_recorded_goldens_and_keeps_every_other,
+    the_documented_inventory_format_is_the_loaders,
+);

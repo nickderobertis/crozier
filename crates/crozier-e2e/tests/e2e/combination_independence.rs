@@ -231,3 +231,10 @@ fn replay_proofs(root: &Path, proofs: Vec<Proof>) {
         }
     }
 }
+
+sdk_env_full_schema!("combination_independence.rs";
+    ;
+    "it generates no SDK (a refusal, another command or a repository tool), so it documents no worked call":
+    a_populated_independence_manifest_crosses_the_python_rust_boundary,
+    independent_combination_documents_match_certified_trees,
+);

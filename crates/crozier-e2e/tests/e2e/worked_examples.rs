@@ -25,11 +25,6 @@ type Check = (&'static str, &'static str, &'static str);
 /// Generate `case` in both enum modes, hold each SDK whole to its certified
 /// tree, and assert every check's bytes in the python-enums SDK.
 fn holds(case: &str, checks: &[Check]) {
-    holds_in(case, checks, true);
-}
-
-/// [`holds`], comparing the literals SDK with its overlay only where `literals`.
-fn holds_in(case: &str, checks: &[Check], literals: bool) {
     let temp = tempfile::tempdir().expect("output tempdir");
     let out = temp.path().join("sdk");
     generate_in(DIR, case, "python-enums", &out);
@@ -43,11 +38,9 @@ fn holds_in(case: &str, checks: &[Check], literals: bool) {
             ));
         }
     }
-    if literals {
-        let overlay = temp.path().join("literals");
-        generate_in(DIR, case, "literals", &overlay);
-        failures.extend(literals_failures_in(DIR, case, &overlay));
-    }
+    let overlay = temp.path().join("literals");
+    generate_in(DIR, case, "literals", &overlay);
+    failures.extend(literals_failures_in(DIR, case, &overlay));
     assert!(failures.is_empty(), "{}", failures.join("\n\n"));
 }
 
@@ -411,11 +404,12 @@ fn typeless_body_values_keep_required_arguments() {
 /// a date-time string and the constant `now` is worked from the constant's
 /// member in every writer, where the pair's `reference.md` passes
 /// `datetime.datetime.fromisoformat("now")`, which raises before any request.
-/// Held in python-enums mode alone: the literals overlay inherits the base's
-/// README, whose literals alignment the ledger cannot hold to the base's rows.
+/// The literals overlay inherits the base's README, where crozier's literals
+/// output departs at other lines than its python-enums output does; the ledger
+/// holds each comparison to its own rows there (issue #1060).
 #[test]
 fn datetime_or_constant_unions_are_worked_from_the_constant() {
-    holds_in(
+    holds(
         "datetime-const-union",
         &[
             (
@@ -434,7 +428,6 @@ fn datetime_or_constant_unions_are_worked_from_the_constant() {
                 "            expire_after=ExpiryExpireAfterOne.NOW,\n",
             ),
         ],
-        false,
     );
 }
 
@@ -481,6 +474,121 @@ fn required_selector_properties_stay_arguments() {
                 "\"vault_id\": vault_id,",
             ),
         ],
+    );
+}
+
+/// #1057: an inline `allOf` member's `required` overrides the base it
+/// composes, so the flattened body's argument stays required and every worked
+/// call passes it (`inline-allof-required-override`), where the pair's is
+/// optional and its calls omit a property the schema requires.
+#[test]
+fn inline_member_required_overrides_stay_required_arguments() {
+    holds(
+        "inline-required-override",
+        &[
+            (
+                "#1057",
+                "src/fern/user/client.py",
+                "        password: str,\n        role_id: str,\n",
+            ),
+            (
+                "#1057",
+                "src/fern/user/client.py",
+                "            role_id=\"roleId\",\n",
+            ),
+        ],
+    );
+}
+
+/// #1058: a list whose items are themselves lists bounded by `minItems` pads
+/// the inner list to its own bound (`schema-rejected-array-length-example`).
+#[test]
+fn nested_bounded_lists_are_padded_to_their_own_length() {
+    holds(
+        "nested-union-pairs",
+        &[(
+            "#1058",
+            "README.md",
+            "            \"targetAssets\",\n            \"targetAssets\"\n",
+        )],
+    );
+}
+
+/// #1052: a multipart `date-time` part's worked value is the valid instant it
+/// declares (`declared-example-over-placeholder`), beside the required file.
+#[test]
+fn multipart_datetime_parts_keep_their_declared_instant() {
+    holds(
+        "multipart-datetime-parts",
+        &[(
+            "#1052",
+            "README.md",
+            "    file_created_at=datetime.datetime.fromisoformat(\"2024-01-01T00:00:00+00:00\"),\n",
+        )],
+    );
+}
+
+/// #1055: a flattened URL-encoded form's reference rows name the arguments
+/// the method takes (`request-alias-reference-parameters`), where the pair
+/// documents a `request` the signature does not have.
+#[test]
+fn urlencoded_form_reference_rows_name_the_methods_arguments() {
+    holds(
+        "urlencoded-form-reference",
+        &[("#1055", "reference.md", "**data:** `Pet` \n")],
+    );
+}
+
+/// #1048 and #1056: an inline property or array-item union whose mapping
+/// names no declared component keeps the pair's tagged wrappers, each filled
+/// with the fields of the member its tag recovers
+/// (`dangling-mapping-variant-fields`).
+#[test]
+fn undeclared_mapping_targets_keep_their_members_fields() {
+    holds(
+        "dangling-inline-unions",
+        &[(
+            "#1048",
+            "src/fern/types/message_content_one_item.py",
+            "class MessageContentOneItem_Image(UniversalBaseModel):\n    type: typing.Literal[\"image\"] = \"image\"\n    url: str\n",
+        )],
+    );
+}
+
+/// #1059: a nullable member of a tagged union keeps the pair's wrapper class
+/// and optional `value`, read from and written to the flat wire object
+/// (`nested-discriminator-flat-wire`).
+#[test]
+fn nullable_tagged_members_keep_the_wrapper_on_a_flat_wire() {
+    holds(
+        "nullable-tagged-members",
+        &[
+            (
+                "#1059",
+                "src/fern/types/trs.py",
+                "    value: typing.Optional[LinkedCrs] = None\n",
+            ),
+            (
+                "#1059",
+                "src/fern/types/trs.py",
+                "        def _unflatten_value(cls, data: typing.Any) -> typing.Any:\n",
+            ),
+        ],
+    );
+}
+
+/// #1051: a `date-time` query whose `minLength` no `Z`-suffixed instant
+/// reaches is sent with its UTC offset spelled out
+/// (`length-bounded-datetime-query-offset`).
+#[test]
+fn length_bounded_datetime_queries_spell_their_utc_offset() {
+    holds(
+        "length-bounded-datetime-queries",
+        &[(
+            "#1051",
+            "src/fern/raw_client.py",
+            "\"until\": serialize_datetime(until).replace(\"Z\", \"+00:00\"),",
+        )],
     );
 }
 
@@ -1234,3 +1342,55 @@ fn the_binary_body_departure_explains_only_the_declared_text_as_bytes() {
     );
 }
 // llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
+
+sdk_env_full_schema!("worked_examples.rs";
+    documentation_maps_spread_every_pair,
+    readme_list_map_items_spread_as_the_reference_does,
+    fenced_docstrings_leave_blank_lines_empty_unless_a_line_continues,
+    field_description_literals_escape_their_tabs,
+    kept_description_blank_lines_follow_the_body_schema,
+    restated_and_typeless_fields_use_their_own_descriptions,
+    docstring_examples_keep_their_string_escapes,
+    // Known defects pinned under ruling a3, exposed by validating this journey's committed or compared documents. Certified pair: pair rejected differently.
+    narrowed_enum_examples_take_a_member_the_constraints_admit [
+        "POST /passages": "'port' does not match '^x'",
+    ],
+    declared_dates_are_the_worked_values,
+    reference_compositions_list_the_later_member_first,
+    union_examples_take_the_member_declaring_one,
+    // Known defects pinned under ruling a3, exposed by validating this journey's committed or compared documents. Certified pair: Fern matches.
+    unexampled_operations_omit_their_optional_bodies [
+        "POST /firings/plan": "the required request body is not sent",
+    ],
+    optional_enum_query_arrays_are_left_out_of_worked_calls,
+    reference_lists_the_flattened_body_after_the_queries,
+    typeless_body_values_keep_required_arguments,
+    datetime_or_constant_unions_are_worked_from_the_constant,
+    declared_examples_construct_the_alternative_they_satisfy,
+    // Known defects pinned under ruling a3, exposed by validating this journey's committed or compared documents. Certified pair: Fern matches.
+    required_selector_properties_stay_arguments [
+        "POST /ballots/approve": "Additional properties are not allowed ('signer_id' was unexpected)",
+    ],
+    inline_member_required_overrides_stay_required_arguments,
+    nested_bounded_lists_are_padded_to_their_own_length,
+    // Known defects pinned under ruling a3, exposed by validating this journey's committed or compared documents. Certified pair: Fern matches.
+    multipart_datetime_parts_keep_their_declared_instant [
+        "POST /assets": "is not a 'date-time'",
+    ],
+    // Known defects pinned under ruling a3, exposed by validating this journey's committed or compared documents. Certified pair: pair rejected differently.
+    urlencoded_form_reference_rows_name_the_methods_arguments [
+        "POST /forms/url-encoded": "'data' is a required property",
+    ],
+    undeclared_mapping_targets_keep_their_members_fields,
+    nullable_tagged_members_keep_the_wrapper_on_a_flat_wire,
+    length_bounded_datetime_queries_spell_their_utc_offset,
+    // Known defects pinned under ruling a3, exposed by validating this journey's committed or compared documents. Certified pair: Fern matches; crozier only.
+    composite_path_parameters_keep_valid_worked_values [
+        "GET /berths/{berth}": "is not valid under any of the given schemas",
+        "GET /tides/{marks}": "is not of type 'object'",
+        "GET /logs/{stamps}": "is not of type 'object'",
+    ],
+    binary_body_examples_are_bytes_in_every_writer,
+    worked_call_arguments_count_their_comma_in_the_width,
+    the_binary_body_departure_explains_only_the_declared_text_as_bytes,
+);

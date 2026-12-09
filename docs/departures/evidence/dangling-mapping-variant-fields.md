@@ -164,3 +164,33 @@ holds both trees under the ledger.
 `fernapi/fern-python-sdk` 5.41.3, the pair certified when it was taken; where it
 says "the certified pair" it means that pair. It has not been re-measured at
 the current certified pair, Fern CLI 5.216.0 / fern-python-sdk 5.42.0.
+
+## Every target undeclared, and inline unions (#1048, #1056)
+
+Measured at the current certified pair, Fern CLI 5.216.0 /
+`fernapi/fern-python-sdk` 5.42.0. private-gpt's `MessageInput.content` items
+are a `oneOf` of 18 block schemas whose every mapping target is a missing
+`*-Input` name, each value the tag of its own member; its `BinaryBlock.source`
+is an inline property union with one such target. The pair generated the
+crozier-authored
+[`output_dangling_inline_unions.yml`](../../../crates/crozier-e2e/tests/e2e/output_dangling_inline_unions.yml)
+through `tools/fern-goldens/fern-references.py generate departure-evidence`:
+its `MessageContentOneItem_Text`, `MessageContentOneItem_Image` and
+`MessageAttachment_Image` each hold `value: typing.Any` ahead of the tag.
+crozier writes the same wrapper names carrying their members' fields, found
+under the name the generator gives an inline union. `crozier compare` against
+that tree matches with `dangling-mapping-variant-fields` on the two modules,
+and against private-gpt's certified tree in both enum modes.
+
+`sdk_env_undeclared_mapping_targets_send_and_parse_their_members_fields`
+(`crates/crozier-e2e/tests/e2e/naming_acceptance.rs`, run by `just
+test-sdk-env`) builds each wrapper from its member's fields through the
+generated client under Pydantic 1.10.26 and 2.14.1 in both enum modes, checks
+the request validates against the document's `Message` schema (jsonschema
+4.26.0), that the schema rejects the `value` envelope the pair's wrapper
+sends, and that the response parses back into the wrappers. A mapping any of
+whose values no member tags keeps crozier's undiscriminated union
+(`a_dangling_mapping_reads_as_before_unless_its_members_resolve_and_carry_its_tags`
+in `src/ir.rs`).
+
+The committed measurement for #1048, #1056 is `docs/fern-measurements/worked-examples/dangling-inline-unions/`: the certified pair's tree in both enum modes (Fern CLI 5.216.0, fern-python-sdk 5.42.0), held whole by the `worked_examples` journey of that case and recorded in the departures ledger.

@@ -489,3 +489,35 @@ fn sdk_env_snippet_defect_journeys_hold_for_crozier_and_fern() {
     }
 }
 // llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
+
+sdk_env_full_schema!("handed_off_snippet_rendering.rs";
+    // Known defect, emitted by the certified pair too: the document's own example alert is valid under both of its variant's alternatives.
+    unusable_sourced_union_examples_recover_to_synthesized_calls [
+        "POST /boards:": "'levels': ['high', 'critical']} is not valid under any of the given schemas",
+        "POST /boards/preview:": "'levels': ['high', 'critical']} is not valid under any of the given schemas",
+    ],
+    // Known defects pinned under ruling a3, exposed by validating this journey's committed or compared documents. Certified pair: Fern matches.
+    handed_off_snippet_rendering_measurements_match_fern [
+        "POST /checkouts/{checkoutId}": "is not valid under any of the given schemas",
+        "client.darkroom.get_archive(": "NameError: name 'client' is not defined",
+        "POST /boards": "is not valid under any of the given schemas",
+        "POST /boards/preview": "is not valid under any of the given schemas",
+        "DELETE /tiles": "required query parameter 'criteria' is not sent",
+    ],
+    // Known defects pinned under ruling a3, exposed by validating this journey's committed or compared documents. Certified pair: Fern matches.
+    handed_off_snippet_rendering_literals_overlays_match_fern [
+        "POST /boards": "is not valid under any of the given schemas",
+        "POST /boards/preview": "is not valid under any of the given schemas",
+        "POST /checkouts/{checkoutId}": "is not valid under any of the given schemas",
+    ],
+    // Known defects pinned under ruling a3, exposed by validating this journey's committed or compared documents. Certified pair: Fern matches.
+    an_invalid_sourced_union_list_item_matches_the_certified_tree [
+        "POST /boards": "is not valid under any of the given schemas",
+        "POST /boards/preview": "is not valid under any of the given schemas",
+    ],
+    catalogued_snippet_defects_are_what_crozier_writes,
+    ;
+    "it generates no SDK (a refusal, another command or a repository tool), so it documents no worked call":
+    every_handed_off_snippet_rendering_measurement_is_complete,
+    snippet_departures_and_repairs_hold_only_their_lines,
+);

@@ -1,0 +1,66 @@
+openapi: 3.0.3
+info: {title: Charts, version: '1'}
+paths:
+  /features:
+    post:
+      operationId: create_feature
+      tags: [features]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Feature'}
+      responses:
+        '200':
+          description: stored
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Feature'}
+components:
+  schemas:
+    Feature:
+      type: object
+      required: [id]
+      properties:
+        id: {type: string}
+        crs: {$ref: '#/components/schemas/Crs'}
+        trs: {$ref: '#/components/schemas/Trs'}
+    Crs:
+      oneOf:
+        - {$ref: '#/components/schemas/NamedCrs'}
+        - {$ref: '#/components/schemas/LinkedCrs'}
+    Trs:
+      oneOf:
+        - {$ref: '#/components/schemas/LinkedCrs'}
+        - type: object
+          nullable: true
+          required: [type, properties]
+          properties:
+            type: {type: string, enum: [Name]}
+            properties:
+              type: object
+              required: [name]
+              properties:
+                name: {type: string}
+    NamedCrs:
+      type: object
+      nullable: true
+      required: [type, properties]
+      properties:
+        type: {type: string, enum: [Name]}
+        properties:
+          type: object
+          required: [name]
+          properties:
+            name: {type: string}
+    LinkedCrs:
+      type: object
+      nullable: true
+      required: [type, properties]
+      properties:
+        type: {type: string, enum: [Link]}
+        properties:
+          type: object
+          required: [href]
+          properties:
+            href: {type: string}

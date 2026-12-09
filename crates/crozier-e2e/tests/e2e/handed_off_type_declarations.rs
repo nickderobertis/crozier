@@ -378,3 +378,8 @@ fn orphan_types_match_the_certified_pair_but_one_attributed_line() {
         .any(|failure| failure.contains("get_archive_path_response.py")));
 }
 // llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
+
+sdk_env_full_schema!("handed_off_type_declarations.rs";
+    handed_off_type_declarations_match_the_certified_pair,
+    orphan_types_match_the_certified_pair_but_one_attributed_line,
+);

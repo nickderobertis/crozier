@@ -8,19 +8,19 @@
 #[path = "../../../src/yaml.rs"]
 mod yaml;
 
+// llmlint: ignore-block[expensive_tests_stay_behind_their_own_edge] Every journey this module adds is an `sdk_env_*` one (the twins its macro writes and the validator's own), run only by the `sdk-env` project (tests/sdk_env/project.json: `tier:promoted`), which AGENTS.md promotes out of the affected tier; `#[ignore]` is the one mechanism crates/crozier-e2e/AGENTS.md gives for routing a journey there.
+/// Full-schema validation of the journeys' worked calls, and the
+/// `sdk_env_full_schema!` twins that run it (declared first: every journey
+/// file below invokes its macro).
+#[macro_use]
+#[path = "e2e/full_schema.rs"]
+mod full_schema;
+// llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
+
 // llmlint: ignore-block[expensive_tests_stay_behind_their_own_edge] Every binary-driving journey runs in this one suite by the project's design (crates/crozier-e2e/AGENTS.md); a separate Nx edge for these would be a graph change for the whole family, outside this repair.
 /// Journeys for the generator rules the residual-differences repair corrected.
 #[path = "e2e/residual_rule_repairs.rs"]
 mod residual_rule_repairs;
-// llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
-
-// llmlint: ignore-block[expensive_tests_stay_behind_their_own_edge] Every journey this module adds is an `sdk_env_*` one (the twins its macro writes and the validator's own), run only by the `sdk-env` project (tests/sdk_env/project.json: `tier:promoted`), which AGENTS.md promotes out of the affected tier; `#[ignore]` is the one mechanism crates/crozier-e2e/AGENTS.md gives for routing a journey there.
-/// Full-schema validation of the example-value journeys' worked calls, and
-/// the `sdk_env_full_schema!` twins that run it (declared first: the journeys
-/// below invoke its macro).
-#[macro_use]
-#[path = "e2e/full_schema.rs"]
-mod full_schema;
 // llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
 
 // llmlint: ignore-block[expensive_tests_stay_behind_their_own_edge] Each of these journeys generates one small SDK and reads it, on the crozier-e2e edge every other binary-driving journey shares; splitting that edge is the drafted follow-up "Give crozier-e2e's generator-replay journeys an Nx edge narrower than e2eReads".
@@ -524,7 +524,7 @@ fn every_sdk_env_journey_is_selected_by_the_sdk_env_tier() {
     );
 }
 
-/// The per-golden ledger of intended departures every golden comparison holds
+/// The per-comparison ledger of intended departures every golden comparison holds
 /// its observed departures to.
 #[path = "../../../tests/support/departures_ledger.rs"]
 mod departures_ledger;
@@ -554,6 +554,10 @@ mod departure_contributors;
 /// through a real recording comparison.
 #[path = "e2e/recording_eligibility.rs"]
 mod recording_eligibility;
+
+/// A direct run refuses a generator older than its build inputs (issue #601).
+#[path = "e2e/generator_freshness.rs"]
+mod generator_freshness;
 
 /// `fixtures-report.sh` and `departures-ledger.sh`, run as their recipes run them.
 #[cfg(unix)]
@@ -1588,7 +1592,10 @@ fn repo_root() -> &'static Path {
 /// holding this test executable. `crozier-e2e:test` depends on `crozier:build`,
 /// so through `just test-e2e` that is always a freshly built artifact. A
 /// `CARGO_BIN_EXE_crozier` set in the environment overrides the lookup, and is
-/// held to the same check: it must name a file.
+/// held to the same checks: it must name a file, and either binary must be
+/// [`current`](assert_current) — a run started without that build (a bare
+/// `cargo nextest run -p crozier-e2e`) is refused rather than left to prove a
+/// source edit against the generator built before it.
 fn crozier_bin() -> PathBuf {
     if let Some(explicit) = std::env::var_os("CARGO_BIN_EXE_crozier") {
         let binary = PathBuf::from(explicit);
@@ -1598,6 +1605,7 @@ fn crozier_bin() -> PathBuf {
              `crozier:build` leaves beside this suite, or point it at a built crozier",
             binary.display()
         );
+        assert_current(&binary);
         return binary;
     }
     let exe = std::env::current_exe().expect("the test executable has a path");
@@ -1616,8 +1624,80 @@ fn crozier_bin() -> PathBuf {
         }
         _ => {
             assert_built(&binary);
+            assert_current(&binary);
             binary
         }
+    }
+}
+
+/// The command that rebuilds the `crozier` binary cargo left in `profile`, a
+/// profile's directory under the target directory.
+fn rebuild_command(profile: &Path) -> String {
+    match profile.file_name().and_then(|name| name.to_str()) {
+        Some("debug") | None => "cargo build --locked -p crozier --bin crozier".to_string(),
+        Some(name) => format!("cargo build --locked --profile {name} -p crozier --bin crozier"),
+    }
+}
+
+/// The build input of `binary` that is newer than it, if any: the files cargo
+/// recorded building it from, in the dep-info file (`crozier.d`) it writes
+/// beside every binary. Cargo rebuilds when one of exactly these changes, so a
+/// rebuild always clears the answer. A binary with no dep-info beside it (an
+/// installed one) declares no inputs and is never stale.
+fn stale_build_input(binary: &Path) -> Result<Option<PathBuf>, String> {
+    let dep_info = binary.with_extension("d");
+    let Ok(recorded) = std::fs::read_to_string(&dep_info) else {
+        return Ok(None);
+    };
+    let (_, inputs) = recorded.split_once(": ").ok_or_else(|| {
+        format!(
+            "{} is not cargo dep-info (`<binary>: <input>...`)",
+            dep_info.display()
+        )
+    })?;
+    let built = std::fs::metadata(binary)
+        .and_then(|found| found.modified())
+        .map_err(|error| format!("{}: {error}", binary.display()))?;
+    // Dep-info escapes a space inside a path as `\ `.
+    let mut path = String::new();
+    let mut paths = Vec::new();
+    for part in inputs.trim_end().split(' ') {
+        path.push_str(part);
+        if let Some(open) = path.strip_suffix('\\') {
+            path = format!("{open} ");
+        } else {
+            paths.push(PathBuf::from(std::mem::take(&mut path)));
+        }
+    }
+    // An input that no longer exists was removed or renamed after the build.
+    Ok(paths.into_iter().find(|input| {
+        std::fs::metadata(input)
+            .and_then(|found| found.modified())
+            .map_or(true, |modified| modified > built)
+    }))
+}
+
+/// Refuse to drive a `binary` older than one of its build inputs
+/// ([`stale_build_input`]), naming the input and the command that rebuilds it.
+/// Checked once per process, since every journey asks for the binary.
+fn assert_current(binary: &Path) {
+    static CHECKED: std::sync::OnceLock<Result<(), String>> = std::sync::OnceLock::new();
+    let checked = CHECKED.get_or_init(|| match stale_build_input(binary) {
+        Ok(None) => Ok(()),
+        Ok(Some(input)) => Err(format!(
+            "the crozier binary at {} is older than its build input {}, so this run would \
+             prove nothing about the current source: rebuild it with `{}` — or run the suite \
+             through `just test-e2e`, which builds it first",
+            binary.display(),
+            input.display(),
+            rebuild_command(binary.parent().unwrap_or(Path::new("")))
+        )),
+        Err(error) => Err(format!(
+            "cannot tell whether the crozier binary is current: {error}"
+        )),
+    });
+    if let Err(refusal) = checked {
+        panic!("{refusal}");
     }
 }
 
@@ -1656,6 +1736,9 @@ fn pinned_crozier_bin(profile: &Path, built: &Path, run: &str) -> PathBuf {
                 std::thread::sleep(std::time::Duration::from_millis(200));
             }
             assert_built(built);
+            // Held at the pin alone: the run's later tests drive the copy, which a source
+            // edit made while they run does not age.
+            assert_current(built);
             if let Ok(entries) = std::fs::read_dir(&runs) {
                 let day = std::time::Duration::from_secs(24 * 60 * 60);
                 for entry in entries.flatten() {
@@ -1693,7 +1776,8 @@ fn pinned_crozier_bin(profile: &Path, built: &Path, run: &str) -> PathBuf {
 
 /// Fresh `crozier` command bound to the built binary.
 fn crozier() -> Command {
-    let mut command = Command::new(crozier_bin());
+    let mut command = full_schema::validating_command(&crozier_bin())
+        .unwrap_or_else(|| Command::new(crozier_bin()));
     // Every generation records the worked-example values a schema rejects, for
     // the comparison of its tree to hold the inventory's rows to.
     command.env(
@@ -10014,6 +10098,7 @@ fn corpus_command(c: &Corpus, output: &Path) -> (Command, tempfile::TempDir) {
     let (spec, staged) = prepare_corpus_source(c);
     let mut command = crozier();
     command
+        .env(full_schema::GOLDEN_REPLAY_ENV, c.api)
         .args(["generate", "--spec"])
         .arg(spec)
         .arg("--output")
@@ -34118,3 +34203,844 @@ fn geoserver_oseo_stac_matches_fern_output() {
     overlay_goldens::assert_literals_match(&GEOSERVER_OSEO_STAC);
 }
 // llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
+
+sdk_env_full_schema!("e2e.rs";
+    canonical_type_name_hint_names_components_like_fern_spelling,
+    inline_type_names_read_crozier_spelling_over_fern,
+    authored_probe_gate_names_a_broken_case,
+    // A limit of the validator, not a value: Python's `re` compiles no ECMA 262 `\p{...}` class, so the pattern's value is not validated.
+    remaining_witnesses_have_output_sensitive_examples_and_enum_alternatives [
+        "POST /organizations/{organizationId}/users": "is no Python regular expression",
+    ],
+    residual_null_example_is_absent_from_matching_request_snippets,
+    // Known defects pinned under ruling a3, exposed by validating this journey's committed or compared documents. Certified pair: pair not measured.
+    #[cfg(unix)]
+    declared_reference_example_restrictions_hold_through_compare [
+        "POST /parcels": "17 is not of type 'string'",
+    ],
+    schema_shape_arms_match_complete_certified_trees,
+    material_register_matches_certified_fern_tree,
+    object_union_extension_generates_every_union_base_and_keeps_a_scalar_base_refused,
+    a_retry_with_response_raises_its_named_error,
+    property_extensions_accept_aliases_and_crozier_precedence,
+    server_extensions_read_crozier_spelling_over_fern,
+    additional_header_scheme_names_read_crozier_spelling_over_fern,
+    extension_values_crozier_cannot_emit_are_refused_and_keywords_are_escaped,
+    operation_server_names_read_crozier_spelling_over_fern,
+    http_scheme_names_read_case_insensitively_and_unimported_schemes_still_refuse,
+    security_scheme_naming_extensions_read_crozier_spelling_over_fern,
+    sdk_method_name_sequence_reads_either_spelling_and_malformed_forms_are_refused,
+    parameter_extension_aliases_match_and_win,
+    global_header_wire_names_match_certified_pass_through_for_both_aliases,
+    inherited_parameter_ignore_and_operation_overrides_match_complete_golden,
+    parameter_departures_reject_unexplained_complete_tree_differences,
+    crozier_base_path_alias_matches_and_wins,
+    handwritten_gate_accepts_a_well_formed_fixture,
+    handwritten_gate_generates_a_fixture_for_its_declared_audiences,
+    handwritten_gate_refuses_a_malformed_or_orphaned_configuration_gate_ledger,
+    handwritten_gate_refuses_a_fixture_whose_fern_tree_is_missing_or_moved,
+    handwritten_gate_refuses_a_tree_crozier_diverges_from,
+    handwritten_gate_refuses_a_cover_its_search_record_does_not_support,
+    handwritten_gate_refuses_an_arm_cover_the_reach_ledgers_do_not_support,
+    handwritten_gate_holds_fixtures_and_rows_to_each_other,
+    handwritten_gate_keeps_fixtures_out_of_every_real_specification_count,
+    handwritten_gate_refuses_a_malformed_fixture_directory_or_evidence,
+    handwritten_gate_refuses_a_row_its_covers_do_not_describe,
+    handwritten_gate_refuses_each_remaining_contract_breakage,
+    #[cfg(unix)]
+    handwritten_gate_refuses_a_census_source_read_from_a_fixture,
+    probe_manifest_accepts_a_valid_differential_pair_and_refusal,
+    probe_manifest_refuses_an_undeclared_or_missing_artifact,
+    probe_manifest_refuses_an_artifact_whose_digest_moved,
+    probe_manifest_refuses_an_implements_verdict,
+    probe_manifest_refuses_a_malformed_refusal_record,
+    probe_manifest_refuses_a_refusal_crozier_does_not_share,
+    probe_manifest_refuses_a_tree_crozier_diverges_from,
+    probe_manifest_refuses_a_differential_pair_that_does_not_isolate_its_feature,
+    arbitrary_spec_generates_valid_python,
+    a_security_scheme_reference_emits_the_credential_it_names,
+    a_pure_ref_component_names_the_response_it_types,
+    // Known defect, emitted by the certified pair too: an object path parameter is sent as its name or its Python repr.
+    an_object_typed_path_parameter_is_converted_into_the_url_and_documented_by_its_type [
+        "GET /probe/{probeParam}": "is not of type 'object'",
+    ],
+    hyphenated_operation_id_generates_valid_python,
+    paths_level_extension_generates_valid_python,
+    spaced_operation_id_generates_valid_python,
+    empty_dotted_operation_namespace_is_an_underscore_package_beside_the_root_client,
+    digit_leading_property_gets_f_prefix_and_alias,
+    digit_leading_schema_name_generates_valid_python,
+    digit_leading_enum_values_spelling_one_name_keep_the_first,
+    numeric_field_segments_collapse_and_keep_wire_aliases,
+    bracketed_property_names_generate_valid_python,
+    enum_sanitization_generates_valid_python,
+    omitted_schema_type_infers_enum_and_open_map_shapes,
+    unknown_metadata_fields_are_single_optional,
+    slash_only_server_url_generates_empty_default_environment,
+    examples_use_one_line_client_constructor_when_no_args_are_needed,
+    mixed_error_body_shapes_downgrade_status_class_to_any,
+    conflicting_error_body_types_downgrade_status_class_to_any,
+    endpoint_docstrings_preserve_literal_backslashes,
+    unknown_array_items_are_bare_any_elements,
+    array_item_enums_hoist_to_tag_types,
+    path_parameter_enums_hoist_to_tag_types,
+    referenced_parameter_examples_populate_worked_calls,
+    referenced_query_examples_populate_worked_calls,
+    declared_tag_labels_are_preserved_in_reference_headings,
+    reference_preserves_terminal_description_paragraphs,
+    readme_skips_binary_endpoints_for_worked_examples,
+    readme_marks_referenced_object_bodies_as_complex,
+    inline_response_array_objects_hoist_through_the_cli,
+    openapi_31_null_types_generate_optional_fields,
+    openapi_31_null_only_array_items_collapse_to_bare_any,
+    arrays_without_items_use_bare_any_elements,
+    inline_request_enums_generate_emittable_clients,
+    multipart_request_enums_hoist_through_the_cli,
+    non_json_multipart_part_serializes_value_through_the_cli,
+    non_json_multipart_array_part_keeps_encoded_list_through_the_cli,
+    responses_extension_beside_status_code_is_ignored_through_the_cli,
+    short_multiple_request_enum_imports_stay_flat,
+    multipart_unknown_fields_model_only_field_absence_through_the_cli,
+    request_array_examples_are_used_through_the_cli,
+    top_level_inline_response_array_items_hoist_through_the_cli,
+    closed_empty_inline_objects_hoist_through_the_cli,
+    operation_id_equal_to_tag_generates_on_root_client,
+    header_parameter_enums_hoist_to_tag_types,
+    referenced_unknown_response_keeps_empty_body_guard,
+    binary_success_responses_stream_bytes,
+    // Known defect, written by the certified pair too: a streamed byte response's reference block constructs no client.
+    referenced_binary_success_responses_stream_bytes [
+        "client.widgets.export_widgets()": "name 'client' is not defined",
+    ],
+    binary_response_examples_use_neutral_path_placeholders,
+    // Known defect, sent by the certified pair too: a wildcard binary body beside a JSON media type is sent as a JSON string.
+    binary_request_media_types_are_preserved [
+        "POST /create": "is not of type 'object'",
+    ],
+    wildcard_binary_requests_with_path_params_omit_json_content_type,
+    a_form_field_sharing_a_path_parameter_name_suffixes_the_path_argument,
+    a_referenced_union_body_under_wildcard_media_sends_no_content_type,
+    tag_prefixed_multi_segment_operation_ids_drop_the_tag_segment,
+    file_only_multipart_requests_include_empty_data,
+    inline_json_bodies_matching_response_schema_omit_content_type,
+    colliding_query_and_body_fields_serialize_from_body_argument,
+    camel_case_tags_generate_snake_case_client_packages,
+    inline_all_of_responses_preserve_component_bases,
+    all_of_request_bodies_flatten_inherited_fields,
+    pathless_single_use_all_of_bodies_send_the_content_type,
+    single_use_request_component_enums_move_to_tag_types,
+    shared_request_component_enums_remain_root_types,
+    enums_referenced_by_retained_models_remain_root_types,
+    body_conversion_ignores_ref_nullable_siblings_and_preserves_nullable_inline_and_array_types,
+    request_media_examples_populate_optional_body_fields,
+    first_referenced_request_example_drives_typed_worked_examples,
+    date_query_examples_use_dates_while_wire_values_use_str,
+    referenced_request_examples_force_json_content_type_for_composed_bodies,
+    schema_examples_arrays_populate_worked_calls,
+    component_examples_populate_inlined_body_fields,
+    component_examples_populate_composite_body_fields,
+    readme_marks_composed_object_bodies_as_complex,
+    globally_optional_basic_auth_generates_optional_credentials,
+    relative_server_paths_use_the_default_environment_member,
+    server_url_variables_are_exposed_by_the_root_client,
+    multiline_parameter_docs_remain_indented,
+    multiline_parameter_docs_use_reference_paragraphs,
+    multiline_path_parameter_docs_remain_indented,
+    path_parameters_follow_url_template_order,
+    string_examples_on_boolean_and_numeric_schemas_leave_the_worked_call,
+    array_ref_request_body_generates_single_named_request_argument,
+    component_request_body_refs_generate_through_the_cli,
+    text_plain_request_bodies_are_ignored_for_python_generation,
+    get_request_bodies_are_ignored_through_the_cli,
+    vendor_json_bare_object_request_body_is_open_map,
+    missing_operation_id_generates_valid_python,
+    default_naming_derives_package_from_title,
+    a_configured_project_name_is_written_as_fern_writes_a_distribution,
+    ignore_extension_prunes_marked_ops_through_the_binary_and_stays_valid,
+    a_remote_url_ref_is_fetched_and_generates_against_the_referenced_document,
+    remote_model_components_match_the_certified_fern_tree,
+    a_missing_relative_path_item_is_discarded_without_losing_other_endpoints,
+    // A limit of the validator, not a value: it does not fetch the remote document a path item's `$ref` names.
+    an_absolute_path_item_ref_fetches_its_relative_parameter_sibling [
+        "GET https://yourhost.com/path/to/api/version": "matches no operation of the document",
+    ],
+    relative_schema_refs_report_missing_files_pointers_and_wrong_shapes,
+    paypal_catalog_products_recovers_from_missing_and_malformed_source,
+    component_group_names_read_crozier_spelling_over_fern,
+    paginated_nullable_response_refuses_in_both_modes_beside_a_generating_control,
+    pagination_boolean_form_takes_the_root_contract_in_crozier_spelling,
+    webhook_marks_read_crozier_spelling_over_fern,
+    idempotency_and_retry_extensions_read_crozier_spelling_over_fern,
+    // No value satisfies `standing` where its length bound stays visible, so the pair's `draft` is kept and rejected.
+    composed_narrowing_declines_the_example_correction_and_matches_certified_fern [
+        "POST /dossiers": "'draft' does not match",
+    ],
+    remote_external_component_control_keeps_nested_document_inlining,
+    response_component_collision_keeps_the_existing_schema_identity,
+    #[cfg(unix)]
+    scenario_proof_index_reads_the_diff_crozier_compare_writes,
+    // Known defects pinned under ruling a3, exposed by validating this journey's committed or compared documents. Certified pair: Fern matches.
+    witness_supply_probes_match_fern_measurements [
+        "client.export_bytes(": "NameError: name 'client' is not defined",
+        "POST /tickets": "'grill' is not one of ['pastry']",
+        "GET /probe": "required cookie parameter 'probeParam' is not sent",
+        "GET /probe/{probeParam}": "'probeParam' is not of type 'object'",
+        "GET /probe/{probeParam}": "{'role': 'string'}",
+        "GET /probe/{probeParam}": "'probeParam' is not the JSON its `content` declares",
+        "client.export_lanterns(": "NameError: name 'client' is not defined",
+    ],
+    zero_led_enum_value_names_its_member_as_fern_does,
+    naming_authored_probes_match_pinned_fern,
+    // Known defects pinned under ruling a3, exposed by validating this journey's committed or compared documents. Certified pair: Fern matches; pair rejected differently.
+    authored_probe_measurements_match_fern [
+        "GET /colonies/summary": "required query parameter 'castes' is not sent",
+        "GET /colonies/search": "'labels' is not of type 'object'",
+        "GET /colonies/search": "required query parameter 'castes' is not sent",
+    ],
+    unresolved_nested_pointers_import_only_written_modules,
+    // Known defects pinned under ruling a3, exposed by validating this journey's committed or compared documents. Certified pair: Fern matches; pair tree unparseable.
+    handwritten_fixtures_match_fern_goldens [
+        "client.prints.order_print(": "AttributeError: 'ellipsis' object has no attribute 'read'",
+        "client.sweeps.complex_(": "PydanticSchemaGenerationError: Unable to generate pydantic-core schema for FieldInfo(annotation=NoneType, requ",
+        "client.sweeps.calibrate(": "PydanticSchemaGenerationError: Unable to generate pydantic-core schema for FieldInfo(annotation=NoneType, requ",
+        "client.sweeps.get_range(": "PydanticSchemaGenerationError: Unable to generate pydantic-core schema for FieldInfo(annotation=NoneType, requ",
+        "POST /observations": "is valid under each of {'$ref': '#/components/schemas/GalaxyTarget'}, {'$ref': '#/components/schemas/StarTarge",
+        "POST /pools/{poolId}/entries": "is not valid under any of the given schemas",
+        "GET /batches": "required query parameter 'probes' is not sent",
+        "POST /charters": "'slack' is too long",
+    ],
+    declared_map_examples_validate_values_and_nullable_controls_keep_the_same_fallback,
+    composed_model_shapes_match_the_certified_fern_trees,
+    property_metadata_shapes_match_the_certified_fern_trees,
+    remaining_model_shapes_match_the_certified_fern_trees,
+    // Known defects pinned under ruling a3, exposed by validating this journey's committed or compared documents. Certified pair: Fern matches.
+    byte_text_response_dispatch_controls_match_certified_output [
+        "client.export_bytes(": "NameError: name 'client' is not defined",
+    ],
+    worked_date_time_examples_always_parse,
+    clients_extensions_measurements_match_fern,
+    // Known defects pinned under ruling a3, exposed by validating this journey's committed or compared documents. Certified pair: Fern matches.
+    parameter_lowering_measurements_match_fern [
+        "POST /entries": "required header parameter 'X-Book' is not sent",
+        "POST /entries/void": "required header parameter 'X-Book' is not sent",
+        "POST /entries/reconcile": "required header parameter 'X-Book' is not sent",
+        "GET /beds": "required query parameter 'rows' is not sent",
+        "GET /beds": "required query parameter 'trays' is not sent",
+    ],
+    output_defect_measurements_match_fern,
+    parameter_extension_shapes_match_complete_goldens_in_both_enum_modes,
+    // Known defects pinned under ruling a3, exposed by validating this journey's committed or compared documents. Certified pair: pair tree unparseable.
+    wrapped_union_member_departure_rejects_unexplained_complete_tree_differences [
+        "POST /pools/{poolId}/entries": "is not valid under any of the given schemas",
+    ],
+    body_names_colliding_with_path_names_rename_the_path_parameter_in_both_modes,
+    nullable_inherited_property_redeclarations_generate_in_both_modes,
+    // Known defects pinned under ruling a3, exposed by validating this journey's committed or compared documents. Certified pair: Fern matches.
+    enclosing_constraints_choose_a_fully_valid_example_and_match_certified_fern [
+        "POST /charters": "'slack' is too long",
+    ],
+    fern_strict_resolves_through_every_layer_through_the_binary,
+    ;
+    "it generates no SDK (a refusal, another command or a repository tool), so it documents no worked call":
+    every_sdk_env_journey_is_selected_by_the_sdk_env_tier,
+    refused_probe_inputs_report_the_unsupported_shape,
+    sha256_matches_the_fips_180_4_test_vectors,
+    webhook_payload_references_follow_a_declared_type_name,
+    inline_declared_type_name_collisions_refuse_and_identical_ones_merge,
+    unwritten_module_imports_names_a_missing_module,
+    declared_reference_examples_reject_an_adjacent_unexplained_argument,
+    material_register_scalar_controls_reject_an_unexplained_mismatch,
+    byte_text_response_matches_certified_output_in_both_enum_modes,
+    referenced_byte_text_response_streams_and_plain_text_recovers,
+    slashless_json_response_matches_certified_output_in_both_enum_modes,
+    multipart_object_encoding_matches_certified_output_in_both_enum_modes,
+    inline_request_parent_overlap_refuses_and_disjoint_fields_recover_through_the_cli,
+    inline_request_read_only_parent_overlap_refuses_and_disjoint_fields_recover_through_the_cli,
+    inline_body_read_only_own_overlap_matches_certified_output_and_refuses_a_required_parent,
+    multipart_object_alias_cycles_and_unknown_refs_recover_through_the_cli,
+    mixed_named_request_media_keep_the_single_operation_through_the_cli,
+    alias_reference_scope_controls_keep_their_reference_body_through_the_cli,
+    named_request_media_match_certified_output_and_canonical_extensions,
+    multipart_nullable_and_array_body_shapes_match_certified_output_in_both_enum_modes,
+    multipart_request_component_name_matches_certified_output_in_both_enum_modes,
+    alias_object_request_matches_certified_output_in_both_enum_modes,
+    error_body_shapes_match_certified_output_in_both_enum_modes,
+    json_request_shapes_match_certified_output_in_both_enum_modes,
+    a_handwritten_check_answer_that_is_malformed_is_one_failure,
+    parameter_header_refusals_keep_adjacent_controls_generating,
+    wrapped_union_member_evidence_shows_the_certified_examples_do_not_compile,
+    the_handwritten_contract_states_the_corpus_pin,
+    every_unmatched_entry_exists_in_its_own_golden,
+    deeply_nested_spec_generates_under_a_small_main_thread_stack,
+    digit_leading_method_departure_rejects_adjacent_unexplained_bytes,
+    every_feature_target_has_its_own_golden_test,
+    flat_goldens_are_the_declared_set,
+    the_fixtures_report_script_requires_the_reporters_own_summaries,
+    exact_comparison_scope_reports_unregistered_managed_fixtures,
+    missing_golden_is_allowed_only_for_a_validated_known_fern_failure,
+    a_known_fern_failure_registration_cannot_excuse_anything_else,
+    fixture_new_names_the_registration_this_suite_reads,
+    every_registered_corpus_is_wired_into_the_gate,
+    corpus_registration_readers_accept_rustfmt_wrapping,
+    fixture_alias_readers_agree_on_validation_and_resolution,
+    corpus_fixture_aliases_resolve_to_registered_goldens,
+    every_existing_manifest_golden_is_registered_for_aggregate_comparison,
+    missing_spec_fails_with_actionable_message,
+    unsupported_extension_fails,
+    non_openapi_document_fails_clearly,
+    unsupported_openapi_version_fails,
+    help_lists_generate,
+    a_rebuild_mid_run_does_not_reach_the_runs_later_tests,
+    a_runs_pin_survives_concurrent_first_tests_a_late_binary_and_stale_runs,
+    a_binary_override_must_name_a_file,
+    version_flag_reports_crate_version,
+    generate_all_runs_every_configured_generator_through_the_binary,
+    init_then_config_round_trips_through_the_binary,
+    config_flag_selects_one_generator_through_the_binary,
+    unknown_generator_exits_nonzero_with_an_actionable_message,
+    per_generation_flags_with_multiple_generators_exit_nonzero,
+    init_force_overwrites_and_refuses_without_it_through_the_binary,
+    config_selects_one_generator_and_honors_no_config_through_the_binary,
+    schema_command_prints_the_config_json_schema,
+    multiple_config_files_layer_later_wins_through_the_binary,
+    client_class_name_is_configurable_via_the_config_file,
+    the_cleared_env_list_covers_every_variable_the_settings_surface_reads,
+    the_env_layer_supplies_the_naming_and_output_settings,
+    a_malformed_env_override_exits_nonzero_with_an_actionable_message,
+    no_config_ignores_the_discovered_file_and_the_env_layer,
+    config_labels_the_layer_every_field_came_from,
+    a_bad_layout_is_refused_naming_the_value_and_its_layer,
+    a_malformed_config_file_exits_nonzero_naming_the_file,
+    init_writes_a_config_a_later_run_generates_from,
+    init_starter_carries_fern_strict_and_the_schema_documents_it,
+    remote_model_controls_reject_an_unexplained_dependency_mismatch,
+    a_remote_ref_that_cannot_be_fetched_fails_with_an_actionable_message,
+    relative_path_item_refs_report_missing_pointers_and_wrong_shapes,
+    relative_parameter_refs_report_missing_pointers_and_wrong_shapes,
+    rgb_example_departures_reject_an_adjacent_unexplained_value,
+    declared_union_example_restrictions_hold_through_compare,
+    rgb_declared_examples_reject_synthesized_fields_and_array_items_through_compare,
+    rgb_declared_examples_reject_bad_imports_and_duplicate_arguments,
+    fern_refusal_classes_hold,
+    head_request_body_refuses_then_recovers,
+    service_auth_refusal_recovers_when_security_is_removed,
+    unsupported_version_refusal_recovers_with_openapi_31,
+    endpoint_auth_refusal_recovers_when_security_is_removed,
+    inherited_auth_in_a_mixed_service_names_the_private_endpoint,
+    only_the_sdk_env_tier_builds_the_sdk_python_environment,
+    pyproject_requirements_translate_poetry_constraints,
+    fern_refusal_gate_accepts_a_registry_whose_classes_hold,
+    fern_refusal_gate_names_each_class_and_condition_it_breaks,
+    fern_refusal_gate_reports_a_refusal_that_wrote_output,
+    fern_refusal_gate_holds_an_unsettled_class_only_to_a_complete_record,
+    fern_refusal_gate_holds_a_retiring_class_to_generating,
+    unresolved_security_reference_recovers_with_inline_scheme,
+    noncomponent_response_reference_recovers_when_inlined,
+    ignored_security_reference_uses_canonical_precedence_through_cli,
+    path_without_leading_slash_recovers_with_valid_path,
+    unreferenced_path_parameter_recovers_when_placeholder_is_added,
+    shared_referenced_path_parameter_recovers_with_placeholder,
+    missing_parameter_component_recovers_when_definition_is_added,
+    nested_named_example_reference_recovers_with_example_component,
+    response_parameter_reference_recovers_with_inline_response,
+    response_component_fragment_is_refused_only_on_a_success_response,
+    undeclared_error_response_component_is_refused_until_declared,
+    security_reference_recovers_when_the_referenced_document_is_present,
+    primitive_default_refusal_recovers_with_declared_types,
+    list_default_refusal_recovers_with_an_array,
+    object_extension_refusal_preserves_scalar_aliases_and_object_bases,
+    inline_header_enum_refusal_recovers_with_a_named_schema,
+    named_default_refusal_preserves_declared_aliases_and_recovers_without_a_default,
+    two_parents_sharing_an_inherited_property_are_refused_on_a_component_and_a_request_body,
+    digit_led_sub_client_refusal_preserves_a_tag_led_by_a_letter,
+    extension_cycle_refusal_preserves_ordinary_recursive_schemas,
+    unresolved_schema_refusal_preserves_optional_and_response_root_references,
+    recursive_inline_union_refusal_preserves_named_recursion,
+    a_date_example_is_judged_by_its_own_yaml_style_through_aliases_and_merges,
+    a_plain_copy_of_a_quoted_date_example_in_an_example_or_prose_exempts_nothing,
+    a_nullable_string_property_generates_beside_the_name_collisions_fern_refuses,
+    type_not_defined_refuses_api_file_references_and_body_member_unions,
+    missing_discriminant_refusal_follows_fern_examples_and_recovers_with_a_mapped_variant,
+    every_committed_shape_follows_its_measured_role_through_the_cli,
+    example_type_mismatch_refusal_covers_measured_shapes,
+    fractional_integer_event_stream_refusal_recovers_with_integral_examples,
+    example_not_enum_value_refusal_covers_measured_shapes,
+    example_unexpected_property_refusal_covers_measured_shapes,
+    example_missing_required_property_refusal_covers_measured_shapes,
+    a_schema_invalid_example_beside_colliding_components_is_still_refused,
+    enum_default_refusal_recovers_with_a_retained_default,
+    global_header_constructor_name_refusals_accept_both_aliases_and_canonical_precedence,
+    idempotency_argument_refusals_accept_both_aliases_and_canonical_precedence,
+    generator_lint_refusals_name_each_shape_and_spare_measured_near_misses,
+    duplicate_example_name_refusal_follows_the_examples_fern_names,
+    example_query_parameter_refusal_follows_the_examples_fern_checks,
+    unnameable_enum_refusal_preserves_output_and_recovers_with_declared_name,
+    inline_unnameable_enums_report_their_operation_and_recover,
+    non_string_and_mixed_enums_generate_without_name_refusals,
+    discriminant_refusals_recover_with_a_valid_document_name,
+    scalar_singleton_body_enum_needs_no_member_but_nested_enums_do,
+    repeated_path_names_refuse_and_distinct_positions_recover,
+    normalized_parameter_collisions_refuse_and_renamed_parameters_recover,
+    inferred_path_and_body_parameter_names_share_collision_validation,
+    declared_parameter_names_deconflict_refusals_and_generation,
+    parameters_in_different_locations_refuse_and_declared_names_recover_classification,
+    parameters_with_different_wire_names_but_one_declared_name_refuse_as_name_collisions,
+    x_prefixed_headers_collide_under_fern_header_naming_and_recover_when_renamed,
+    inherited_body_properties_an_allof_member_redeclares_generate_and_own_ones_refuse,
+    body_name_refusal_survives_an_unrelated_parse_failure_and_preserves_recovery,
+    read_only_body_properties_and_oversized_json_integers_do_not_change_name_refusals,
+    name_refusals_escape_line_breaks_in_offending_schema_names,
+    explicit_sdk_method_collisions_refuse_and_distinct_names_recover,
+    type_names_across_namespaces_refuse_and_distinct_contexts_recover,
+    numeric_type_names_refuse_and_valid_declared_names_recover,
+    oversized_generated_names_refuse_without_writes_and_shorter_names_recover,
+    unnamed_legacy_object_references_refuse_and_component_references_recover,
+    recursive_inline_property_names_refuse_and_named_recursion_recovers,
+    named_components_and_virtual_requests_refuse_their_measured_collisions,
+    inline_request_names_are_checked_against_the_emitted_naming_contract,
+    dropped_body_enum_names_refuse_and_distinct_component_names_recover,
+    unavailable_relative_type_aliases_refuse_and_available_files_recover,
+    webhook_local_object_names_refuse_and_component_names_recover,
+    namespaced_enum_collisions_follow_the_parameter_location,
+    stream_split_request_name_collisions_refuse_in_both_modes,
+    narrowing_evidence_command_validates_inputs_before_importing_sdk,
+    github_corpus_retains_its_refusal_with_parser_budgets,
+    ;
+    "it generates only from registered goldens' sources (tests/fixtures, or a staged corpus copy), which no twin validates":
+    apideck_crm_matches_fern_output,
+    bunq_matches_fern_output,
+    bungie_matches_fern_output,
+    anchore_matches_fern_output,
+    apache_airflow_matches_fern_output,
+    discourse_matches_fern_output,
+    appwrite_server_matches_fern_output,
+    apicurio_matches_fern_output,
+    gambitcomm_mimic_matches_fern_output,
+    dnd5eapi_matches_fern_output,
+    apache_qakka_matches_fern_output,
+    authentiqio_matches_fern_output,
+    etsi_mec010_2_matches_fern_output,
+    apideck_webhook_matches_fern_output,
+    apideck_vault_matches_fern_output,
+    airbyte_config_matches_fern_output,
+    bintable_matches_fern_output,
+    apis_guru_matches_fern_output,
+    color_pizza_matches_fern_output,
+    byautomata_io_matches_fern_output,
+    apideck_proxy_matches_fern_output,
+    apideck_connector_matches_fern_output,
+    apideck_ecommerce_matches_fern_output,
+    apideck_issue_tracking_matches_fern_output,
+    appwrite_client_matches_fern_output,
+    apideck_file_storage_matches_fern_output,
+    apideck_hris_matches_fern_output,
+    apideck_accounting_matches_fern_output,
+    eos_matches_fern_output,
+    apideck_sms_matches_fern_output,
+    apideck_ecosystem_matches_fern_output,
+    apideck_customer_support_matches_fern_output,
+    apideck_lead_matches_fern_output,
+    apache_org_airflow_matches_fern_output,
+    openfigi_com_matches_fern_output,
+    twilio_voice_v1_matches_fern_output,
+    microcks_local_matches_fern_output,
+    redhat_catalog_inventory_matches_fern_output,
+    xero_payroll_au_matches_fern_output,
+    traccar_matches_fern_output,
+    reverb_com_matches_fern_output,
+    maif_otoroshi_matches_fern_output,
+    portfoliooptimizer_io_matches_fern_output,
+    openbanking_org_uk_account_info_openapi_matches_fern_output,
+    netbox_dev_matches_fern_output,
+    aws_mobileanalytics_matches_fern_output,
+    apideck_ats_matches_fern_output,
+    buildrelay_matches_fern_output,
+    tlon_notes_matches_fern_output,
+    twilio_messaging_v1_matches_fern_output,
+    livepeer_ai_runner_matches_fern_output,
+    eos_extra_fields_forbid_matches_fern_output,
+    med_anvisa_price_matches_fern_output,
+    sac_backend_matches_fern_output,
+    kytos_sdntrace_cp_matches_fern_output,
+    withsecure_gdpr_subject_rights_matches_fern_output,
+    prometheus_x_edge_computing_matches_fern_output,
+    exa_gate_matches_fern_output,
+    amazonaws_com_cloudfront_matches_fern_output,
+    khoainats_matches_fern_output,
+    helios_verifiable_api_matches_fern_output,
+    eozilla_matches_fern_output,
+    openepcis_dpp_ready_matches_fern_output,
+    ndw_accessibility_map_matches_fern_output,
+    marimo_matches_fern_output,
+    marimo_client_class_name_matches_fern_output,
+    blackadi_oauth2_matches_fern_output,
+    mosip_esignet_matches_fern_output,
+    openbankingproject_ch_kundenbeziehung_matches_fern_output,
+    cyberark_conjur_api_matches_fern_output,
+    adyen_report_notification_matches_fern_output,
+    adyen_managed_risk_notification_matches_fern_output,
+    go_kratos_casbin_admin_matches_fern_output,
+    descope_authzcache_matches_fern_output,
+    swagger_petstore_matches_fern_output,
+    cyclonedx_transparency_exchange_matches_fern_output,
+    adyen_capital_matches_fern_output,
+    apivideo_android_uploader_matches_fern_output,
+    truefoundry_trueforge_matches_fern_output,
+    volview_backend_contract_matches_fern_output,
+    osparc_simcore_webserver_matches_fern_output,
+    helixdb_http_api_matches_fern_output,
+    flowdapt_matches_fern_output,
+    k8s_container_service_provider_matches_fern_output,
+    daniweb_connect_matches_fern_output,
+    stellastra_com_matches_fern_output,
+    contribly_com_matches_fern_output,
+    openapi_generator_oneof_two_primitives_matches_fern_output,
+    sourcefuse_bpmn_service_matches_fern_output,
+    readme_api_application_json_matches_fern_output,
+    konfig_lucca_organization_matches_fern_output,
+    ably_sdk_test_proxy_matches_fern_output,
+    dipjyotimetia_friday_matches_fern_output,
+    openapi_generator_model_deprecated_matches_fern_output,
+    nvke_controller_matches_fern_output,
+    andreychh_coopera_matches_fern_output,
+    chrome_webstatus_backend_matches_fern_output,
+    canonical_test_observer_matches_fern_output,
+    psychic_spec_helpers_testapp_matches_fern_output,
+    openapi_generator_allof_extension_parent_matches_fern_output,
+    trpc_openapi_app_router_matches_fern_output,
+    azure_databox_management_matches_fern_output,
+    chaingateway_io_matches_fern_output,
+    hubspot_events_matches_fern_output,
+    paloalto_remote_networks_matches_fern_output,
+    openintegrationhub_secret_service_matches_fern_output,
+    strapi_rest_api_matches_fern_output,
+    listennotes_matches_fern_output,
+    vtex_pricing_matches_fern_output,
+    aws_importexport_matches_fern_output,
+    openbanking_brasil_directory_matches_fern_output,
+    api_openverse_org_matches_fern_output,
+    discord_com_matches_fern_output,
+    braintrust_dev_matches_fern_output,
+    agco_ats_matches_fern_output,
+    torrentarr_matches_fern_output,
+    svix_webhooks_matches_fern_output,
+    komga_matches_fern_output,
+    short_io_matches_fern_output,
+    webflow_v2_matches_fern_output,
+    loris_dataquery_matches_fern_output,
+    sftpgo_matches_fern_output,
+    googleapis_servicebroker_matches_fern_output,
+    audiobookshelf_matches_fern_output,
+    steaminputdb_matches_fern_output,
+    squareup_com_matches_fern_output,
+    amazonaws_com_cloudformation_matches_fern_output,
+    redocly_com_museum_matches_fern_output,
+    http_toolkit_matches_fern_output,
+    folio_mod_authtoken_matches_fern_output,
+    raybot_matches_fern_output,
+    paloalto_cspm_alerts_matches_fern_output,
+    paloalto_cspm_reports_matches_fern_output,
+    paloalto_cspm_search_manager_matches_fern_output,
+    thrivecart_matches_fern_output,
+    frankfurter_matches_fern_output,
+    worldcoin_signup_sequencer_matches_fern_output,
+    electric_sql_matches_fern_output,
+    tamoss_matches_fern_output,
+    slurmdb_rest_matches_fern_output,
+    nimisampo_matches_fern_output,
+    free5gc_pdu_session_matches_fern_output,
+    sigstore_rekor_matches_fern_output,
+    confluent_kafka_connect_matches_fern_output,
+    netgsm_sms_matches_fern_output,
+    mermade_openapi_converter_matches_fern_output,
+    googleapis_speech_v2beta1_matches_fern_output,
+    googleapis_youtubeanalytics_v1_matches_fern_output,
+    zylon_private_gpt_matches_fern_output,
+    vocode_core_matches_fern_output,
+    dystore_api_matches_fern_output,
+    langchain_agent_server_matches_fern_output,
+    rice_shower_matches_fern_output,
+    supabase_api_v1_matches_fern_output,
+    rta_in_japan_twitter_matches_fern_output,
+    microsoft_adme_seismic_matches_fern_output,
+    panoptes_matches_fern_output,
+    fletch_mcp_matches_fern_output,
+    formbricks_matches_fern_output,
+    onmyshelf_api_matches_fern_output,
+    waylay_queries_matches_fern_output,
+    offchain_metadata_tools_matches_fern_output,
+    subsloth_matches_fern_output,
+    notion_mcp_server_matches_fern_output,
+    laposta_matches_fern_output,
+    mcp_handle_matches_fern_output,
+    microsoft_adme_crs_converter_matches_fern_output,
+    wiim_httpapi_matches_fern_output,
+    loonfs_matches_fern_output,
+    happy_hamster_matches_fern_output,
+    seldon_wrapper_matches_fern_output,
+    letta_matches_fern_output,
+    free5gc_namf_communication_matches_fern_output,
+    openlinksw_osdb_matches_fern_output,
+    ziptax_node_matches_fern_output,
+    nexmo_messages_matches_fern_output,
+    deepsearch_ds_v2_matches_fern_output,
+    mindee_ocr_matches_fern_output,
+    opencodeui_matches_fern_output,
+    paypal_catalog_products_matches_fern_output,
+    truefoundry_trueforge_5adde28_matches_fern_output,
+    fergus_matches_fern_output,
+    groupe_psa_matches_fern_output,
+    timelyapp_matches_fern_output,
+    nextgen_matches_fern_output,
+    auto_agent_protocol_matches_fern_output,
+    skool_matches_fern_output,
+    spendesk_matches_fern_output,
+    billie_matches_fern_output,
+    alma_france_matches_fern_output,
+    outreach_matches_fern_output,
+    tally_matches_fern_output,
+    billie_entry_matches_fern_output,
+    skool_entry_matches_fern_output,
+    timelyapp_entry_matches_fern_output,
+    cradl_matches_fern_output,
+    zulip_matches_fern_output,
+    zulip_jentic_matches_fern_output,
+    zulip_jentic_entry_matches_fern_output,
+    milvus_restful_v2_3_matches_fern_output,
+    milvus_restful_v2_4_matches_fern_output,
+    ramu_shogi_matches_fern_output,
+    langchain_agent_protocol_matches_fern_output,
+    dashy_route_api_matches_fern_output,
+    farmvibes_ai_matches_fern_output,
+    ahasend_api_matches_fern_output,
+    rapidata_identity_matches_fern_output,
+    ecommerce_ai_skills_runtime_matches_fern_output,
+    get_a_room_matches_fern_output,
+    grantly_matches_fern_output,
+    ebusd_matches_fern_output,
+    openapitools_csharp_allof_matches_fern_output,
+    swagger_parser_null_types_matches_fern_output,
+    tooljet_microsoft_teams_matches_fern_output,
+    openapi_generator_composed_schema_lowering_matches_fern_output,
+    rs_server_matches_fern_output,
+    ingef_conquery_matches_fern_output,
+    vtex_marketplace_protocol_matches_fern_output,
+    nixtla_timegpt_matches_fern_output,
+    ollama_api_matches_fern_output,
+    osparc_director_v2_matches_fern_output,
+    tuxedo_dapp_matches_fern_output,
+    blufiles_api_matches_fern_output,
+    parcelis_api_matches_fern_output,
+    synthwerk_llm_matches_fern_output,
+    kompaz_web_frontend_matches_fern_output,
+    jobster_api_matches_fern_output,
+    openparser_ocr_matches_fern_output,
+    openiap_opencore_matches_fern_output,
+    speech_ai_forge_matches_fern_output,
+    ummaya_agent_delegation_matches_fern_output,
+    amrc_acs_directory_matches_fern_output,
+    rgb_lightning_node_matches_fern_output,
+    hse_matches_fern_output,
+    milvus_vector_operations_matches_fern_output,
+    mistle_control_plane_matches_fern_output,
+    osparc_payments_matches_fern_output,
+    huatuo_node_matches_fern_output,
+    huatuo_server_matches_fern_output,
+    huatuo_node_tree_matches_fern_output,
+    lootlog_battlelog_matches_fern_output,
+    ego_microservices_matches_fern_output,
+    viskit_studio_matches_fern_output,
+    embedpdf_cloudpdf_matches_fern_output,
+    npq_registration_matches_fern_output,
+    sim_logs_matches_fern_output,
+    sim_tables_matches_fern_output,
+    vellum_gateway_matches_fern_output,
+    dot_ai_matches_fern_output,
+    paloalto_code_technologies_matches_fern_output,
+    marimo_plugins_matches_fern_output,
+    otoroshi_matches_fern_output,
+    standrig_matches_fern_output,
+    mockserver_matches_fern_output,
+    ideaconsult_enanomapper_matches_fern_output,
+    openaire_graph_matches_fern_output,
+    qredence_fleet_rlm_matches_fern_output,
+    fiware_context_generator_matches_fern_output,
+    hasura_metadata_matches_fern_output,
+    zoonk_matches_fern_output,
+    openfoodfacts_taxonomy_editor_matches_fern_output,
+    qontract_api_matches_fern_output,
+    oal_example_matches_fern_output,
+    millenium_falcon_challenge_matches_fern_output,
+    maximo_wxo_integration_matches_fern_output,
+    mi_music_matches_fern_output,
+    g4brym_download_manager_matches_fern_output,
+    opentosca_license_engine_matches_fern_output,
+    chat_rest_api_matches_fern_output,
+    esp32_streamline_bridge_matches_fern_output,
+    cphos_ai_question_matches_fern_output,
+    flask_example_heroku_matches_fern_output,
+    oip_web_api_matches_fern_output,
+    breizhsport_catalogue_matches_fern_output,
+    protoform_conformance_matches_fern_output,
+    ere_ps_app_matches_fern_output,
+    typescript_service_template_matches_fern_output,
+    apideck_ecosystem_client_class_name_matches_fern_output,
+    yourbrand_ticketing_matches_fern_output,
+    peopledatalabs_matches_fern_output,
+    adyen_acs_notification_matches_fern_output,
+    googleapis_monitoring_v1_matches_fern_output,
+    docu_goapiserver_matches_fern_output,
+    onevoice_matches_fern_output,
+    xfsc_oidc_identity_resolver_matches_fern_output,
+    remeasured_grafikart_filemanager_element_e36a74ce_matches_fern_output,
+    remeasured_arawa_workspace_0c8259f6_matches_fern_output,
+    remeasured_clencyc_mozillafestivalbackend_b2264b38_matches_fern_output,
+    remeasured_hashicorp_terraform_plugin_codegen_openapi_1f6aea4c_matches_fern_output,
+    remeasured_membrane_api_gateway_8340f5da_matches_fern_output,
+    eqivo_apostrophe_enums_matches_fern_output,
+    registered_literals_amrc_factoryplus_documentation_be5e3789_matches_fern_output,
+    registered_literals_apis_guru_openapi_directory_2f8c36b9_matches_fern_output,
+    registered_literals_apis_guru_openapi_directory_9031af6a_matches_fern_output,
+    registered_literals_apis_guru_openapi_directory_7edd79be_matches_fern_output,
+    registered_literals_apis_guru_openapi_directory_72fccf73_matches_fern_output,
+    registered_literals_apis_guru_openapi_directory_468bf5ef_matches_fern_output,
+    registered_literals_apis_guru_openapi_directory_cdcf7865_matches_fern_output,
+    registered_literals_apis_guru_openapi_directory_a0bd29a9_matches_fern_output,
+    registered_literals_cryptotyson_n8n_skyvern_117c4acb_matches_fern_output,
+    registered_literals_gravitlauncher_launcher_e883f698_matches_fern_output,
+    registered_literals_hardonian_reach_f36ad5db_matches_fern_output,
+    registered_literals_jhuapl_dtnma_dtnma_tools_de4dc81f_matches_fern_output,
+    registered_literals_observation_management_service_ewms_workflow_management_service_2b4dea85_matches_fern_output,
+    registered_literals_openapitools_openapi_generator_3d039741_matches_fern_output,
+    registered_literals_openapitools_openapi_generator_98d94419_matches_fern_output,
+    registered_literals_openapitools_openapi_generator_83482829_matches_fern_output,
+    registered_literals_openbanking_brasil_areadesenvolvedor_7fb4ca57_matches_fern_output,
+    registered_literals_seekstorm_seekstorm_b73096c4_matches_fern_output,
+    registered_literals_skyvern_ai_skyvern_7989ab3e_matches_fern_output,
+    registered_literals_skyvern_ai_skyvern_a61ee2be_matches_fern_output,
+    registered_literals_touk_nussknacker_895f3518_matches_fern_output,
+    registered_literals_trueblocks_trueblocks_core_2a176f14_matches_fern_output,
+    registered_literals_ballerina_platform_openapi_connectors_97a587f5_matches_fern_output,
+    registered_literals_bytedance_sandboxfusion_0b64b21d_matches_fern_output,
+    registered_literals_codosseum_org_backend_9fa232be_matches_fern_output,
+    registered_literals_confluentinc_schema_registry_sdk_go_aa65c204_matches_fern_output,
+    registered_literals_core_ncsrd_katana_7ddfc420_matches_fern_output,
+    registered_literals_craftgodotdev_craftgo_d6e4a55a_matches_fern_output,
+    registered_literals_darwin_studios_darwin_cli_ee5e2a21_matches_fern_output,
+    registered_literals_debezium_debezium_platform_043f3a5f_matches_fern_output,
+    registered_literals_fern_api_docs_5aa6dbf5_matches_fern_output,
+    registered_literals_fern_api_docs_74ff1c45_matches_fern_output,
+    registered_literals_geoserver_geoserver_b34cf587_matches_fern_output,
+    registered_literals_gleez_nats_http_gateway_e8767ae7_matches_fern_output,
+    registered_literals_halo_dev_halo_7e48a553_matches_fern_output,
+    registered_literals_halo_dev_halo_6e341cac_matches_fern_output,
+    registered_literals_hey_api_hey_api_30fbd0e5_matches_fern_output,
+    registered_literals_i_am_bee_agentstack_7d68b3f8_matches_fern_output,
+    registered_literals_ihulsbus_cookbook_0ac7df49_matches_fern_output,
+    registered_literals_jentic_jentic_public_apis_a96f8580_matches_fern_output,
+    registered_literals_koala73_worldmonitor_35041bfc_matches_fern_output,
+    registered_literals_konfig_dev_konfig_1115ef92_matches_fern_output,
+    registered_literals_konfig_dev_konfig_614a2b05_matches_fern_output,
+    registered_literals_konfig_sdks_openapi_examples_63042193_matches_fern_output,
+    registered_literals_landing_ai_ade_cli_d11fa644_matches_fern_output,
+    registered_literals_malach_it_boruta_server_26683af5_matches_fern_output,
+    registered_literals_marcelo_earth_generative_manim_8e1e6b29_matches_fern_output,
+    registered_literals_medizininformatik_initiative_dataportal_backend_4d419c8a_matches_fern_output,
+    registered_literals_msgbyte_tianji_1843a239_matches_fern_output,
+    registered_literals_neilthomas89440_crypto_inferna_next_24442375_matches_fern_output,
+    registered_literals_neo773_macgamingdb_2af442ce_matches_fern_output,
+    registered_literals_nextcloud_client_sdks_adbf3118_matches_fern_output,
+    registered_literals_opengeospatial_t17_api_d166_ffbd86a7_matches_fern_output,
+    registered_literals_openresponses_openresponses_ee8c96e1_matches_fern_output,
+    registered_literals_openresponses_openresponses_d598753c_matches_fern_output,
+    registered_literals_radio_aktywne_jasmine_bf07beed_matches_fern_output,
+    registered_literals_radio_aktywne_magnolia_f02e99f9_matches_fern_output,
+    registered_literals_rd_alliance_metadata_catalog_v2_c5da87bb_matches_fern_output,
+    registered_literals_resemble_ai_resemble_mcp_48c5814b_matches_fern_output,
+    registered_literals_stripe_sync_engine_7f4c6ed5_matches_fern_output,
+    registered_literals_stripe_sync_engine_0fb02347_matches_fern_output,
+    registered_literals_sumup_sumup_openapi_b1d4ab06_matches_fern_output,
+    registered_literals_teunmooij_payload_tools_ecbf9ccc_matches_fern_output,
+    registered_literals_teunmooij_payload_tools_7296685e_matches_fern_output,
+    registered_literals_tranphita_skyvern_0f3a701b_matches_fern_output,
+    registered_literals_truefoundry_trueforge_09fcb1c2_matches_fern_output,
+    registered_literals_truefoundry_trueforge_e259dee6_matches_fern_output,
+    registered_literals_webr0m_teldrive_nodejs_bb74a9e2_matches_fern_output,
+    registered_literals_whatwatt_ch_whatwatt_go_documentation_29ffa265_matches_fern_output,
+    registered_literals_whatwatt_ch_whatwatt_go_documentation_4cd56f72_matches_fern_output,
+    registered_literals_zalando_incubator_agentic_identity_broker_c7fb9242_matches_fern_output,
+    registered_literals_apis_guru_openapi_directory_d8d536ea_matches_fern_output,
+    registered_literals_azure_samples_digitization_4f917fb1_matches_fern_output,
+    registered_literals_cyoda_cyoda_go_5ce9d613_matches_fern_output,
+    registered_literals_gk0wk_openapi_thrift_cc8bee73_matches_fern_output,
+    registered_literals_kong_developer_konghq_com_d58ac8e1_matches_fern_output,
+    registered_literals_siafoundation_walletd_f03d7dc2_matches_fern_output,
+    registered_literals_agentic_commerce_protocol_agentic_commerce_protocol_2e988128_matches_fern_output,
+    registered_literals_agentic_commerce_protocol_agentic_commerce_protocol_cea60d72_matches_fern_output,
+    registered_literals_arpicato_messie_messenger_aa02af8d_matches_fern_output,
+    registered_literals_atacan_assemblyai_10ca68af_matches_fern_output,
+    registered_literals_blues_notehub_js_9c5b2b63_matches_fern_output,
+    registered_literals_crate_works_ro_crate_api_f2457da3_matches_fern_output,
+    registered_literals_crystalshards_monorepo_b29a3a4e_matches_fern_output,
+    registered_literals_dcp_ai_protocol_dcp_ai_669c2ccb_matches_fern_output,
+    registered_literals_fossology_fossology_rest_dotnet_7da1db69_matches_fern_output,
+    registered_literals_jentic_jentic_public_apis_2011299d_matches_fern_output,
+    registered_literals_konfig_dev_konfig_75888823_matches_fern_output,
+    registered_literals_revertinc_revert_698ea54a_matches_fern_output,
+    registered_literals_apis_guru_openapi_directory_608e22dc_matches_fern_output,
+    registered_literals_apis_guru_openapi_directory_79291d99_matches_fern_output,
+    registered_literals_atacan_assemblyai_b306bf44_matches_fern_output,
+    registered_literals_mithileshchellappan_pushboy_4ff65943_matches_fern_output,
+    registered_literals_pai_os_paios_413656b4_matches_fern_output,
+    registered_literals_tryagi_assemblyai_215ec23d_matches_fern_output,
+    registered_literals_workera_ai_langfuse_sdk_61c2ac58_matches_fern_output,
+    registered_literals_hashgraph_guardian_63ba2735_matches_fern_output,
+    registered_literals_samepage_network_openai_samepage_bea1554a_matches_fern_output,
+    registered_literals_francineo_easa_dxcomponents_fc03fd3c_matches_fern_output,
+    registered_literals_ai_riksarkivet_rask_672f1ef2_matches_fern_output,
+    api_evangelist_pinecone_inference_matches_fern_output,
+    mnahkies_openapi_code_generator_e2e_matches_fern_output,
+    go_kratos_examples_blog_matches_fern_output,
+    benchling_api_v2_alpha_matches_fern_output,
+    f5_appsvcs_templates_matches_fern_output,
+    ft_aslan_downite_matches_fern_output,
+    openbanking_brasil_financings_rc8_8_matches_fern_output,
+    spezillm_openai_matches_fern_output,
+    tryagi_assemblyai_matches_fern_output,
+    scaleapi_llm_engine_matches_fern_output,
+    spdustin_nws_api_matches_fern_output,
+    meow_sci_gatos_sim_matches_fern_output,
+    pythinker_cli_web_matches_fern_output,
+    geoserver_oseo_stac_matches_fern_output,
+    problem_json_component_responses_match_registered_museum_golden,
+    calorieninjas_reproduces_the_exact_known_fern_failure_boundary,
+    marimo_output_is_valid_python,
+    audience_filter_prunes_through_the_binary_and_stays_valid,
+    strict_audience_excludes_unannotated_ops_through_the_binary,
+    compare_reports_original_lines_after_a_real_length_changing_example_departure,
+    the_env_layer_filters_audiences_like_the_flags_do,
+    ;
+    "the SDK it generates documents no call that sends a request":
+    a_path_parameter_object_with_a_model_field_documents_no_example_at_all,
+    inherited_union_discriminants_are_not_duplicated_in_wrappers,
+    binary_requests_ignore_declared_operation_headers,
+    pydantic_model_api_fields_are_aliased,
+    model_field_docs_trim_terminal_line_breaks,
+    declared_empty_schema_descriptions_emit_class_docstrings,
+    overlapping_all_of_fields_flatten_the_base_model,
+    nested_nullability_is_preserved_and_a_nullable_scalar_union_stays_bare,
+    default_naming_sanitizes_title_punctuation,
+    regeneration_prunes_stale_modules_and_stays_valid,
+    a_named_but_missing_config_file_exits_nonzero,
+    config_file_is_discovered_in_the_working_directory,
+    env_var_overrides_config_and_cli_overrides_env,
+    crozier_config_env_var_names_the_file_through_the_binary,
+    every_discovered_config_filename_is_loaded_in_priority_order,
+    a_field_resolves_cli_then_env_then_generator_then_shared_then_default,
+    a_generator_overrides_the_shared_top_level_field_by_field,
+    config_flag_beats_crozier_config_env_which_beats_discovery,
+    generators_run_in_declaration_order_not_sorted_order,
+    ;
+    "it generates only a flat module tree, which no documented call can import":
+    layout_resolves_flag_then_env_then_generator_then_shared_then_default,
+);

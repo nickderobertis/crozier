@@ -102,7 +102,8 @@ CLASSES_HEADER = (
 )
 INVENTORY = PurePosixPath("tests/fixtures/compared-goldens.json")
 LEDGER = PurePosixPath("tests/fixtures/departures-ledger.tsv")
-LEDGER_HEADER = ("golden", "file", "line", "departure")
+# The ledger columns this index reads, by the names the ledger's own header gives them.
+LEDGER_COLUMNS = ("golden", "departure")
 CATALOG = PurePosixPath("assets/departures.yml")
 CORPUS = PurePosixPath("tests/fixtures/CORPUS.md")
 NONE = "—"
@@ -642,8 +643,15 @@ def read_defects(root: Path) -> tuple[frozenset[DepartureId], list[str]]:
 
 
 def read_ledger(root: Path) -> tuple[dict[str, set[str]], list[str]]:
-    """Each golden's departures, from the line-pinned ledger."""
-    rows, failures = read_tsv(root / LEDGER, LEDGER_HEADER)
+    """Each golden's departures, from the line-pinned ledger: every departure a
+    comparison observed in a file the golden owns. The ledger's recorder declares
+    its header (`tests/support/departures_ledger.rs`), so the columns are taken
+    from the file's own first line, which must name the two read here."""
+    path = root / LEDGER
+    header = tuple(path.read_text(encoding="utf-8").split("\n", 1)[0].split("\t")) if path.is_file() else ()
+    if path.is_file() and not set(LEDGER_COLUMNS) <= set(header):
+        return {}, [f"{path.as_posix()}: header must name the tab-separated columns {', '.join(LEDGER_COLUMNS)}"]
+    rows, failures = read_tsv(path, header)
     ledger: dict[str, set[str]] = defaultdict(set)
     for row in rows:
         ledger[row["golden"]].add(row["departure"])

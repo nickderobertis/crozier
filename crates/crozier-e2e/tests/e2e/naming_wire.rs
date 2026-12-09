@@ -410,3 +410,12 @@ fn the_root_imports_are_written_in_the_certified_pair_s_order() {
     let compared = compare(&swapped);
     assert!(!compared.matches() && compared.departures.is_empty());
 }
+
+sdk_env_full_schema!("naming_wire.rs";
+    naming_wire_measurements_match_fern_under_python_enums,
+    naming_wire_array_control_matches_fern_in_both_modes,
+    naming_wire_shapes_fail_on_an_unexplained_byte,
+    ;
+    "it generates only from registered goldens' sources (tests/fixtures, or a staged corpus copy), which no twin validates":
+    the_root_imports_are_written_in_the_certified_pair_s_order,
+);
