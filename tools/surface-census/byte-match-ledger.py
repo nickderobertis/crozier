@@ -1387,7 +1387,8 @@ def registered(root: Path, rows: list[Row], path: Path) -> tuple[list[Row], list
 
     A hand-written-only feature or a search-incomplete combination becomes `witness`;
     a combination already witnessed but not independently proven keeps its a19
-    ruling and names its real witness. The region row's own category follows the
+    ruling and names its real witness, as does a key whose region row the witness's
+    reach already moved to `golden`. The region row's own category follows the
     document's reach measurement, which this record does not wait for.
     """
     corpus = (root / CORPUS).read_text(encoding="utf-8")
@@ -1425,7 +1426,8 @@ def registered(root: Path, rows: list[Row], path: Path) -> tuple[list[Row], list
                 )
             )
         else:
-            credited.append(row)
+            # Its region row already reads `golden` on the registered document's reach.
+            credited.append(replace(row, subject=f"{row.subject}; its registered witness is {witness}"))
     failures += [f"{REGISTRATIONS}: {key} names no ledger row" for key in sorted(by_key)]
     return credited, failures
 
