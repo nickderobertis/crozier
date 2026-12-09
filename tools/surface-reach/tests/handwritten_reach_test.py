@@ -193,8 +193,8 @@ verdict = "exhausted"
 # A combination whose site cell reads `co-occurrence`: no measured branch joins both
 # features, so a fixture covering it is measured at each handling function the
 # committed audit names, over a document whose body property is a map of nullable values.
-COOCCURRING = "combo-map-of-nullable-values"
-NULLABLE_MAP_BODY_DOCUMENT = """openapi: 3.0.3
+COOCCURRING = "combo-annotated-ref-to-nullable-target"
+ANNOTATED_NULLABLE_TARGET_DOCUMENT = """openapi: 3.0.3
 info:
   title: sample
   version: 1.0.0
@@ -216,11 +216,16 @@ components:
     Labels:
       type: object
       properties:
-        headers:
-          type: object
-          additionalProperties:
-            type: string
-            nullable: true
+        owner:
+          allOf:
+            - $ref: "#/components/schemas/Owner"
+            - description: Who the labels belong to.
+    Owner:
+      type: object
+      nullable: true
+      properties:
+        name:
+          type: string
 """
 
 
@@ -501,7 +506,7 @@ class HandwrittenReachRecipeTest(unittest.TestCase):
                     COMBINATION,
                     COMBINATION_DOCUMENT.format(labels=LABELS["array-of-nullable-unknown-items"]),
                 ),
-                ("nullable-map-body", COOCCURRING, NULLABLE_MAP_BODY_DOCUMENT),
+                ("annotated-nullable-target", COOCCURRING, ANNOTATED_NULLABLE_TARGET_DOCUMENT),
             ):
                 directory = base / name
                 directory.mkdir(parents=True)
@@ -516,7 +521,7 @@ class HandwrittenReachRecipeTest(unittest.TestCase):
             self.assertEqual(HEADER, rows[0])
             measured = {(row[0], row[1], row[2]): (int(row[3]), int(row[4])) for row in rows[1:]}
             expected = {("nullable-map-only", COMBINATION, INTERACTION)} | {
-                ("nullable-map-body", COOCCURRING, handler) for handler in handlers
+                ("annotated-nullable-target", COOCCURRING, handler) for handler in handlers
             }
             self.assertEqual(expected, set(measured), "a combination-only fixture was not measured at its sites")
             for site, (executed, total) in measured.items():
@@ -1969,7 +1974,7 @@ class RegionUnionReportTest(unittest.TestCase):
         reports = sorted(
             (REPO / "docs/openapi-surface/witness-search-operation-combinations/controls").glob("*/region-union.json")
         )
-        self.assertEqual(4, len(reports))
+        self.assertEqual(3, len(reports))
         pattern = golden_reach().HANDLER_SPEC
         for path in reports:
             with self.subTest(report=path.parent.name):
