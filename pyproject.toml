@@ -158,6 +158,9 @@ extra-paths = [
     "tools/surface-census",
     "tools/surface-census/tests",
     "tools/witness-search/tests",
+    # The live harness's suites import their own `conftest`, a name the
+    # repository root's conftest.py would otherwise take as first-party.
+    "tests/live_e2e",
 ]
 
 [tool.ty.analysis]

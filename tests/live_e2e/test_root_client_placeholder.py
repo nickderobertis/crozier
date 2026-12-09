@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import ClassVar, NamedTuple
 
 import pytest
+
 from conftest import Fixture, _crozier_bin, _drive, _generate_sdk, _require
 
 SPEC = """\
