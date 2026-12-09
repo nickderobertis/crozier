@@ -2830,6 +2830,10 @@ class WeeklyRunTests(unittest.TestCase):
             ],
             stopped,
         )
+        # A heartbeat can fall between a rerun's start and its end on a slow
+        # runner (run 48226406678's macOS lane); it records no comparison
+        # event, so adjacency is read over the event lines alone.
+        lines = [line for line in lines if "decide: running " not in line]
         ended = [i for i, line in enumerate(lines) if re.search(r"comparison [0-9]/8 .*\) ended: ", line)]
         self.assertEqual(8, len(ended), "each comparison ends once: a stopped one only on its rerun")
         reruns = [
