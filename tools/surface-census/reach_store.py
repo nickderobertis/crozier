@@ -1698,21 +1698,40 @@ def lock_path() -> Path:
 # How deeply this process holds the lock: the verb nests both measurements inside one hold.
 _HELD = {"depth": 0}
 
+# Set to `<pid>:<lock path>` while a process holds the lock, so a command started
+# under that hold refuses at once where it would otherwise wait on its own ancestor.
+LEASE_ENV = "CROZIER_INSTRUMENTED_MEASUREMENT_LEASE"
+
+
+def _lease_holder(path: Path) -> int | None:
+    """The process the inherited marker names as holding `path`, if it names one."""
+    pid, _, held = os.environ.get(LEASE_ENV, "").partition(":")
+    return int(pid) if pid.isdigit() and held == str(path) else None
+
 
 @contextlib.contextmanager
 def instrumented_lock(label: str) -> Generator[None]:
     """Hold the host-wide lock around an instrumented build or run; say so while waiting.
 
     Re-entrant within one process, so the verb holds it across both measurements.
+    A process started under another's hold never waits for it: the hold belongs
+    to an ancestor that is waiting for this process, so it is refused instead.
     """
-    if _HELD["depth"]:
+    path = lock_path()
+    holder = _lease_holder(path)
+    if _HELD["depth"] or holder == os.getpid():
         _HELD["depth"] += 1
         try:
             yield
         finally:
             _HELD["depth"] -= 1
         return
-    path = lock_path()
+    if holder is not None:
+        raise SystemExit(
+            f"{label}: process {holder}, which started this one, already holds the instrumented-measurement "
+            f"lock {path}, so waiting for it would never end; a journey that runs a command taking the lock "
+            "holds none of its own — drop the outer hold and re-run"
+        )
     path.parent.mkdir(parents=True, exist_ok=True)
     handle = path.open("a+")
     try:
@@ -1726,10 +1745,16 @@ def instrumented_lock(label: str) -> Generator[None]:
             _lock(handle)
             print(f"{label}: took the instrumented-measurement lock", file=sys.stderr, flush=True)
         _HELD["depth"] = 1
+        inherited = os.environ.get(LEASE_ENV)
+        os.environ[LEASE_ENV] = f"{os.getpid()}:{path}"
         try:
             yield
         finally:
             _HELD["depth"] = 0
+            if inherited is None:
+                del os.environ[LEASE_ENV]
+            else:
+                os.environ[LEASE_ENV] = inherited
             _unlock(handle)
     finally:
         handle.close()

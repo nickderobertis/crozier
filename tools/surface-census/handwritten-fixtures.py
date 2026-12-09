@@ -30,6 +30,7 @@ category and its ledger — is stated once, in
 from __future__ import annotations
 
 import argparse
+import contextlib
 import csv
 import importlib.util
 import io
@@ -40,7 +41,7 @@ import subprocess
 import sys
 import tempfile
 import tomllib
-from collections.abc import Mapping
+from collections.abc import Generator, Mapping
 from pathlib import Path
 from typing import IO, TYPE_CHECKING, Any, Final, Literal, NamedTuple, NewType, Protocol, get_args
 
@@ -1432,10 +1433,17 @@ def measure(args: argparse.Namespace) -> int:
     return 0
 
 
-def instrumented_crozier(repo_root: Path, reach: Any) -> Path:
-    """Build the instrumented crozier every measurement runs (golden-reach.py's own build), and return it."""
-    _e2e, crozier = reach.instrumented_build(repo_root)
-    return crozier
+@contextlib.contextmanager
+def instrumented_crozier(repo_root: Path, reach: Any) -> Generator[Path]:
+    """Lend the instrumented crozier every measurement runs (golden-reach.py's own build).
+
+    The host's measurement lease is held from before the build until the block
+    ends, so the caller's runs of the binary are inside it. A caller that goes on
+    to run a command taking the lease itself leaves the block first.
+    """
+    with reach.RS.instrumented_lock("instrumented crozier"):
+        _e2e, crozier = reach.instrumented_build(repo_root)
+        yield crozier
 
 
 class CoverageTools(Protocol):

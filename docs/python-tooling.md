@@ -20,12 +20,14 @@ failing on any finding.
   into the tooling venv. No member publishes anything (no `[build-system]`,
   `package = false`), so none needs typed packaging.
   `tools/python-workspace/tests/workspace_test.py` holds both.
-- **Tooling projects** (`type:tooling`): every `tools/*` project holding Python,
+- **Tooling projects** (`type:tooling`): every `tools/*` project holding Python
+  that is not a promoted tier,
   `screenshots`, and `python-workspace`. Each declares `format` (`ruff format
   --check`), `lint` (its existing lints plus `lint-ruff`: `ruff check`),
   `typecheck` (`ty check`) and `test` (pytest with coverage on).
 - **Promoted tiers** (`census-fallback`, `corpus-match`,
-  `corpus-match-selection`, `live-e2e`, `runtime`) are workspace members with
+  `corpus-match-selection`, `live-e2e`, `runtime`, and `request-validation`
+  under `tools/`) are workspace members with
   `format`, `lint` and `typecheck` only; see the departures below.
 
 ## Tests and the coverage floor

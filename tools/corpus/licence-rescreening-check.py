@@ -28,9 +28,12 @@ document and a dropped row all fail.
 **And it holds each line to the whole contract.** Every line must carry:
 
 * one document and no more, named the way its region row names it;
-* a `source` citation `<region>.md:<line>` per region row it answers, which
-  must be a real table row in that region's witness search naming that
-  document;
+* a `source` citation `<region>.md#row-<id>` per region row it answers, which
+  must be a table row of that region file naming that document. The id is the
+  row's content identity (`row_identity`), so a row that only moves keeps its
+  citations and one that is edited or removed loses them; `--identities` lists
+  the in-scope rows' ids, and a physical line number appears in diagnostics
+  only;
 * the reference it was screened at — a fetch URL with the byte count and MD5 of
   what came back, and either a 40-character commit, an APIs.guru version
   reference, or an explicit `no immutable ref — <why the world offers none>`;
@@ -43,11 +46,13 @@ document and a dropped row all fail.
   tables, or an explicit `none`. Only a coverage-row key may be written in
   backticks in that column.
 
-Run: `just lint-licence-rescreening` (part of `just check`).
+Run: `just lint-licence-rescreening` (part of `just check`). Exit status: 0
+when the record holds, 1 when it does not, 2 for an unknown argument.
 """
 
 from __future__ import annotations
 
+import hashlib
 import re
 import sys
 from pathlib import Path
@@ -107,7 +112,19 @@ FETCH = re.compile(r"https?://\S+")
 MD5 = re.compile(r"MD5 `[0-9a-f]{32}`")
 BYTES = re.compile(r"[\d,]+ bytes")
 EXIT = re.compile(r"exit\*{0,2}\s*\*{0,2}(-?\d+)")
-SOURCE = re.compile(r"\[?`?([a-z0-9-]+)\.md`?\]?[^:]*:(\d+)")
+SOURCE = re.compile(r"\b([a-z0-9-]+)\.md#(row-[0-9a-f]{12})\b")
+LINE_CITATION = re.compile(r"\b([a-z0-9-]+)\.md:(\d+)")
+
+
+def row_identity(row: str) -> str:
+    """A region row's identity: a digest of its text, so it survives a move and not an edit."""
+    return "row-" + hashlib.sha256(row.strip().encode("utf-8")).hexdigest()[:12]
+
+
+def region_rows(root: Path, region: str) -> dict[str, tuple[int, str]]:
+    """`identity -> (line number, text)` for every table row of a region file."""
+    lines = (root / REGION_DIR / f"{region}.md").read_text(encoding="utf-8").split("\n")
+    return {row_identity(line): (number, line) for number, line in enumerate(lines, 1) if line.startswith("| ")}
 
 
 def documents_in(cell: str) -> list[str]:
@@ -151,7 +168,7 @@ def documents_in(cell: str) -> list[str]:
 
 
 def region_tables(root: Path, region: str):
-    """`(line number, kind, cells)` for every table row of a region's search."""
+    """`(line number, kind, cells, identity)` for every table row of a region's search."""
     lines = (root / REGION_DIR / f"{region}.md").read_text(encoding="utf-8").split("\n")
     try:
         start = next(index for index, line in enumerate(lines) if line.strip() == WITNESS_HEADING)
@@ -172,22 +189,26 @@ def region_tables(root: Path, region: str):
             kind = {"key": "witness", "candidate": "ledger"}.get(cells[0])
             continue
         if kind:
-            yield offset, kind, cells
+            yield offset, kind, cells, row_identity(line)
 
 
 def authoritative(root: Path) -> tuple[dict[str, str], dict[str, str]]:
-    """The candidate set: `document -> where`, and `region:line -> where`."""
+    """The candidate set: `document -> where`, and `region.md#row-<id> -> where`.
+
+    `where` is the row's physical location, for diagnostics only.
+    """
     documents: dict[str, str] = {}
     rows: dict[str, str] = {}
     for region in REGIONS:
-        for line, kind, cells in region_tables(root, region):
+        for line, kind, cells, identity in region_tables(root, region):
             where = f"{region}.md:{line}"
+            cite = f"{region}.md#{identity}"
             if kind == "ledger":
                 if len(cells) < 5:
                     continue
                 if not (LICENCE_OBSTACLE.search(cells[2]) or LICENCE_OBSTACLE.search(cells[-1])):
                     continue
-                rows[where] = where
+                rows[cite] = where
                 for document in documents_in(cells[0]):
                     documents.setdefault(document, where)
             else:
@@ -196,7 +217,7 @@ def authoritative(root: Path) -> tuple[dict[str, str], dict[str, str]]:
                 licence = cells[4] if len(cells) == 7 else cells[3]
                 if licence.strip() in ("—", "-", ""):
                     continue
-                rows[where] = where
+                rows[cite] = where
     return documents, rows
 
 
@@ -326,26 +347,32 @@ def check(root: Path) -> list[str]:
         seen[document] = line
         citations = SOURCE.findall(source)
         if not citations:
+            stale = LINE_CITATION.search(source)
             problems.append(
-                f"{where} — no `<region>.md:<line>` source citation, so nothing"
+                f"{where} — no `<region>.md#row-<id>` source citation, so nothing"
                 " ties the line to the region ledger it answers"
+                + (
+                    f"; `{stale.group(0)}` cites a physical line, which moves — cite the row's id from `--identities`"
+                    if stale
+                    else ""
+                )
             )
-        for region, cited_line in citations:
-            place = f"{region}.md:{cited_line}"
+        for region, identity in citations:
+            place = f"{region}.md#{identity}"
             cited.add(place)
             if region not in REGIONS:
                 problems.append(f"{where} — {place} is not a region file")
                 continue
-            body = (root / REGION_DIR / f"{region}.md").read_text(encoding="utf-8")
-            body_lines = body.split("\n")
-            index = int(cited_line) - 1
-            if index < 0 or index >= len(body_lines):
-                problems.append(f"{where} — {place} is past the end of that file")
+            found_row = region_rows(root, region).get(identity)
+            if found_row is None:
+                problems.append(
+                    f"{where} — {place} is no table row of that file: the row was removed or its text"
+                    " changed, so re-screen the document against the row as it now reads and cite its"
+                    " id from `--identities`"
+                )
                 continue
-            row = body_lines[index]
-            if not row.startswith("| "):
-                problems.append(f"{where} — {place} is not a table row")
-                continue
+            cited_line, row = found_row
+            place = f"{place} ({region}.md:{cited_line})"
             # The cited row must name this document's repository: a region row
             # records its witnesses by repository, and a bare file name is one
             # any other repository's document can share. The repository is
@@ -378,13 +405,37 @@ def check(root: Path) -> list[str]:
     for document, place in sorted(derived.items()):
         if not any(covers(recorded, document) for recorded in seen):
             problems.append(f"{RECORD}:0 — {place} names {document}, which no line of the record screens")
-    for place in sorted(in_scope):
+    for place, located in sorted(in_scope.items()):
         if place not in cited:
-            problems.append(f"{RECORD}:0 — {place} is blocked on a licence and no line of the record cites it")
+            problems.append(
+                f"{RECORD}:0 — {place} ({located}) is blocked on a licence and no line of the record cites it"
+            )
     return problems
 
 
-def main() -> int:
+def identities(root: Path) -> list[str]:
+    """`<citation>\t<physical location>\t<first cell>` for every in-scope region row."""
+    listed: list[str] = []
+    in_scope = authoritative(root)[1]
+    for region in REGIONS:
+        for line, _, cells, identity in region_tables(root, region):
+            cite = f"{region}.md#{identity}"
+            if cite in in_scope:
+                listed.append(f"{cite}\t{region}.md:{line}\t{cells[0]}")
+    return listed
+
+
+def main(argv: list[str]) -> int:
+    if argv == ["--identities"]:
+        print("\n".join(identities(REPO)))
+        return 0
+    if argv:
+        print(
+            f"licence-rescreening: unknown argument(s) {' '.join(argv)} — run it with no argument to"
+            " check the record, or with --identities to list each in-scope region row's citation",
+            file=sys.stderr,
+        )
+        return 2
     problems = check(REPO)
     if not problems:
         return 0
@@ -402,4 +453,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))

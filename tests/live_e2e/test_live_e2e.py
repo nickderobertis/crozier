@@ -16,6 +16,7 @@ its recording, one reported case per endpoint.
 """
 
 import pytest
+
 from conftest import FIXTURES, reference_methods
 
 

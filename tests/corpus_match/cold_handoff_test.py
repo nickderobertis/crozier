@@ -23,6 +23,9 @@ import unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
+# Every child here starts in the scratch copy, where a `sys.executable` relative to
+# this process's own starting directory (a `.venv/bin` PATH entry) names nothing.
+INTERPRETER = os.path.abspath(sys.executable)
 COPIED = (
     "Cargo.toml",
     "Cargo.lock",
@@ -121,7 +124,7 @@ class ColdRegistryHandoff(unittest.TestCase):
         )
 
     def proof(self) -> str:
-        return self.run_in_scratch(sys.executable, str(self.script), CASE).stderr
+        return self.run_in_scratch(INTERPRETER, str(self.script), CASE).stderr
 
     def edit_source(self, value: int) -> None:
         with (self.root / "src/lib.rs").open("a", encoding="utf-8") as handle:
@@ -136,7 +139,7 @@ class ColdRegistryHandoff(unittest.TestCase):
         return hashlib.sha256((self.root / "target/e2e/crozier").read_bytes()).hexdigest()
 
     def test_later_steps_reuse_the_denied_build_and_a_changed_source_is_rebuilt_or_rejected(self) -> None:
-        self.run_in_scratch(sys.executable, str(self.script), "--cold-registry-build")
+        self.run_in_scratch(INTERPRETER, str(self.script), "--cold-registry-build")
         self.assertTrue(self.record.is_file(), "the cold build recorded nothing to hand off")
         self.assertTrue((self.root / "cold-home/registry/src").is_dir(), "the job's own CARGO_HOME holds the registry")
         built = self.binary_digest()
@@ -153,7 +156,7 @@ class ColdRegistryHandoff(unittest.TestCase):
 
         # A second cold-registry step only builds the binary: the record stands.
         recorded = self.record.read_bytes()
-        self.run_in_scratch(sys.executable, str(self.script), "--cold-registry-build")
+        self.run_in_scratch(INTERPRETER, str(self.script), "--cold-registry-build")
         self.assertEqual(recorded, self.record.read_bytes())
 
         # A changed source reaching the proof first is compiled there, with sockets denied.

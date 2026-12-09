@@ -24,6 +24,7 @@ members = [
     "crozier-nested-discriminator-runtime",
     "crozier-python-workspace",
     "crozier-repin-cost",
+    "crozier-request-validation",
     "crozier-runtime",
     "crozier-screenshots",
     "crozier-surface-census",
@@ -487,6 +488,29 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [{ name = "crozier-witness-search", virtual = "tools/witness-search" }]
+
+[[package]]
+name = "crozier-request-validation"
+version = "0.0.0"
+source = { virtual = "tools/request-validation" }
+dependencies = [
+    { name = "crozier-corpus" },
+    { name = "crozier-live-e2e" },
+    { name = "httpx" },
+    { name = "pydantic" },
+    { name = "pytest" },
+    { name = "pyyaml" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "crozier-corpus", virtual = "tools/corpus" },
+    { name = "crozier-live-e2e", virtual = "tests/live_e2e" },
+    { name = "httpx", specifier = ">=0.28" },
+    { name = "pydantic", specifier = ">=2" },
+    { name = "pytest", specifier = ">=8.4" },
+    { name = "pyyaml", specifier = ">=6" },
+]
 
 [[package]]
 name = "crozier-runtime"

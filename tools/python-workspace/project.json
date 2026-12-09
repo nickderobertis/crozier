@@ -55,7 +55,7 @@
     "test": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "uv run --locked --all-packages pytest --cov --cov-report= tools/python-workspace/tests/coverage_gate_test.py tools/python-workspace/tests/workspace_test.py",
+        "command": "uv run --locked --all-packages pytest --cov --cov-report= tools/python-workspace/tests/coverage_gate_test.py tools/python-workspace/tests/workspace_test.py tools/python-workspace/tests/owned_tmp_root_test.py",
         "env": {
           "COVERAGE_FILE": ".coverage-data/python-workspace/test/.coverage"
         }
@@ -111,11 +111,11 @@
     "format": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "uv run --locked --all-packages ruff format --check tools/python-workspace"
+        "command": "uv run --locked --all-packages ruff format --check tools/python-workspace conftest.py"
       },
       "configurations": {
         "write": {
-          "command": "uv run --locked --all-packages ruff format tools/python-workspace"
+          "command": "uv run --locked --all-packages ruff format tools/python-workspace conftest.py"
         }
       },
       "cache": true,
@@ -127,7 +127,7 @@
     "lint-ruff": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "uv run --locked --all-packages ruff check tools/python-workspace"
+        "command": "uv run --locked --all-packages ruff check tools/python-workspace conftest.py"
       },
       "cache": true,
       "inputs": [
@@ -155,7 +155,7 @@
     "typecheck": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "uv run --locked --all-packages ty check tools/python-workspace"
+        "command": "uv run --locked --all-packages ty check tools/python-workspace conftest.py"
       },
       "cache": true,
       "inputs": [

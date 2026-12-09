@@ -19,24 +19,33 @@ else is exempt.
 A target's inputs are its cache key and affected trigger, and nx.json's
 `boundaries` let the project running the whole-tree check (`fern-goldens-git`)
 take no input from the promoted tiers, the release-packaging suite or the
-workspace aggregate. So `check` scans every tracked file outside those
-`DELEGATED` roots, and each of those projects runs `check --within <its root>`
-as its own `lint-certified-pair` target: together they cover the tree. `--within`
-takes only a `DELEGATED` root, and holds that root's own `project.json` to the
-wiring: a `lint-certified-pair` target running exactly that command, which its
-`lint` depends on.
+workspace aggregate. So such a project checks itself, and says so with a tracked
+`.certified-pair-delegated` file at its root: `check` scans every tracked file
+outside the roots holding one, and each of those projects runs
+`check --within <its root>` as its own `lint-certified-pair` target. Together
+they cover the tree. `--within` takes only a root holding a tracked marker, and
+holds that root's own `project.json` to the wiring: a `lint-certified-pair`
+target running exactly that command, which its `lint` depends on.
+
+A project that drops that target and its `lint` dependency together runs no
+`--within` to say so. `delegations` holds every tracked marker's root to the
+same wiring, and `lane-inventory`'s `lint` runs it: the one project an edit to
+a tier's definition selects, and one the boundary rule lets read them.
 
 `restate` is the repair a move of the pair makes: it rewrites every statement
 `check` would report, in every scanned file and every delegated root alike, to
 the declared pair, so moving `metadata.json` and restating leaves `check` green.
 
 Usage: certified_pair.py check [ROOT] [--within DIR]
+       certified_pair.py delegations [ROOT]
        certified_pair.py restate [ROOT]
 
-Exit status: 0 when every statement names the declared pair (`check`) or was
-restated (`restate`); 1 when one names another (each printed on stderr), the
+Exit status: 0 when every statement names the declared pair (`check`), every
+marker's root is wired (`delegations`) or every statement was restated
+(`restate`); 1 when one names another (each printed on stderr), the
 declaration is unreadable or malformed, a file cannot be rewritten, or a
-`--within` root is not delegated or not wired; 2 on a usage error.
+delegated root is not wired or a `--within` root holds no marker; 2 on a usage
+error.
 """
 
 from __future__ import annotations
@@ -54,36 +63,9 @@ METADATA = Path("assets") / "scaffolding" / "metadata.json"
 # the pair.
 HISTORY_DIRS = ("tests/fixtures/", "docs/")
 HISTORY_FILES = ("CHANGELOG.md",)
-# Roots whose own project checks them with `--within` (see the docstring). The
-# whole-tree check may not read those projects' definitions (nx.json's
-# `boundaries`), so each `--within` run reconciles its own project's wiring
-# (`wiring_failures`); a project whose target is dropped together with its
-# `lint` dependency is beyond any check this project may run.
-# llmlint: ignore-block[contracts_have_one_source_or_a_drift_gate] Each delegated project's own lint reconciles its wiring to this tuple (`wiring_failures`), and the tuple to the tracked tree is tested; a gate catching a target removed together with its lint dependency would have to read the promoted tiers' and the workspace aggregate's project definitions, an edge nx.json's `boundaries` forbid this tooling project and every project those definitions may be read from.
-DELEGATED = (
-    "tests/census_fallback/",
-    "tests/corpus_match/",
-    "tests/corpus_match_selection/",
-    # llmlint: ignore-block[code_lands_in_the_domain_that_owns_it] Delegation is declared here, as for every root in this tuple: corpus-offline-tools is a type:tier project whose definition the whole-tree check may not read (nx.json's boundaries), so it cannot discover the delegation there.
-    "tests/corpus_offline_tools/",
-    # llmlint: ignore-end[code_lands_in_the_domain_that_owns_it]
-    # llmlint: ignore-block[code_lands_in_the_domain_that_owns_it] Delegation is declared here, as for every root in this tuple: lane-inventory is a type:tier project whose definition the whole-tree check may not read (nx.json's boundaries), so it cannot discover the delegation there.
-    "tests/lane_inventory/",
-    # llmlint: ignore-end[code_lands_in_the_domain_that_owns_it]
-    "tests/live_e2e/",
-    # llmlint: ignore-block[code_lands_in_the_domain_that_owns_it] Delegation is declared here, as for every root in this tuple: migration-options is a type:tier, cost:expensive project whose definition the whole-tree check may not read (nx.json's boundaries), so it cannot discover the delegation there.
-    "tests/migration_options/",
-    # llmlint: ignore-end[code_lands_in_the_domain_that_owns_it]
-    # llmlint: ignore-block[code_lands_in_the_domain_that_owns_it] Delegation is declared here, as for every root above: the whole-tree check may not read the delegated projects' definitions (nx.json's boundaries), so it cannot discover them there.
-    "tests/nested-discriminator/golden/",
-    "tests/nested-discriminator/runtime/",
-    # llmlint: ignore-end[code_lands_in_the_domain_that_owns_it]
-    "tests/runtime/",
-    "tests/sdk_env/",
-    "tools/release-packaging/",
-    "tools/workspace/",
-)
-# llmlint: ignore-end[contracts_have_one_source_or_a_drift_gate]
+# A tracked file of this name at a project's root delegates that root to the
+# project's own `--within` check (see the docstring).
+DELEGATION = ".certified-pair-delegated"
 MARKER = "certified-pair: stand-in"
 COMMENT = ("//", "#", "/*", "* ")
 
@@ -173,23 +155,35 @@ def certified(root: Path) -> Pair:
     return Pair(cli=cli, sdk=sdk)
 
 
-def scanned(root: Path, within: str | None = None, *, delegated: bool = False) -> list[str]:
-    """The tracked files under `root` that may state the pair: those under
-    `within` when it is given, else every one outside the `DELEGATED` roots
-    (inside them too when `delegated`)."""
+def tracked(root: Path) -> list[str]:
     listed = subprocess.run(
         ["git", "-C", str(root), "ls-files", "-z"], capture_output=True, check=False, text=True, encoding="utf-8"
     )
     if listed.returncode != 0:
         raise SystemExit(f"certified-pair: git ls-files failed in {root}: {listed.stderr.strip()}; run it in a clone")
+    return [path for path in listed.stdout.split("\0") if path]
+
+
+def delegated_roots(root: Path, paths: Iterable[str] | None = None) -> tuple[str, ...]:
+    """Each root under `root` holding a tracked delegation marker, as `dir/`, sorted."""
+    suffix = "/" + DELEGATION
+    listed = tracked(root) if paths is None else paths
+    return tuple(sorted(path.removesuffix(DELEGATION) for path in listed if path.endswith(suffix)))
+
+
+def scanned(root: Path, within: str | None = None, *, delegated: bool = False) -> list[str]:
+    """The tracked files under `root` that may state the pair: those under
+    `within` when it is given, else every one outside the delegated roots
+    (inside them too when `delegated`)."""
+    paths = tracked(root)
     prefix = within.strip("/") + "/" if within is not None else None
+    roots = delegated_roots(root, paths)
     return [
         path
-        for path in listed.stdout.split("\0")
-        if path
-        and not path.startswith(HISTORY_DIRS)
+        for path in paths
+        if not path.startswith(HISTORY_DIRS)
         and path not in HISTORY_FILES
-        and (path.startswith(prefix) if prefix is not None else delegated or not path.startswith(DELEGATED))
+        and (path.startswith(prefix) if prefix is not None else delegated or not path.startswith(roots))
     ]
 
 
@@ -276,6 +270,11 @@ def wiring_failures(root: Path, within: str) -> list[str]:
     return wrong
 
 
+def unwired(root: Path) -> list[str]:
+    """Each wiring failure of a root holding a tracked delegation marker."""
+    return [line for delegated in delegated_roots(root) for line in wiring_failures(root, delegated.rstrip("/"))]
+
+
 def check(root: Path, within: str | None = None) -> list[Drift]:
     pair = certified(root)
     found: list[Drift] = []
@@ -300,18 +299,34 @@ def main(argv: list[str]) -> int:
             f"Fern CLI {pair.cli}, fern-python-sdk {pair.sdk}"
         )
         return 0
+    if argv[:1] == ["delegations"] and len(argv) <= 2:
+        root = Path(argv[1]) if len(argv) == 2 else Path(__file__).resolve().parents[2]
+        wiring = unwired(root)
+        for line in wiring:
+            print(f"certified-pair: {line}", file=sys.stderr)
+        if wiring:
+            print(
+                f"certified-pair: a root holding {DELEGATION} checks itself; restore its wiring, or remove "
+                "the marker (git rm) so the whole-tree check covers it",
+                file=sys.stderr,
+            )
+        return 1 if wiring else 0
     within = None
     if len(argv) >= 2 and argv[-2] == "--within":
         within, argv = argv[-1].removeprefix("./").strip("/"), argv[:-2]
     if not argv or argv[0] != "check" or len(argv) > 2 or within == "":
-        print("usage: certified_pair.py check [ROOT] [--within DIR] | restate [ROOT]", file=sys.stderr)
+        print(
+            "usage: certified_pair.py check [ROOT] [--within DIR] | delegations [ROOT] | restate [ROOT]",
+            file=sys.stderr,
+        )
         return 2
     root = Path(argv[1]) if len(argv) == 2 else Path(__file__).resolve().parents[2]
     if within is not None:
-        if f"{within}/" not in DELEGATED:
+        if f"{within}/" not in delegated_roots(root):
             print(
-                f"certified-pair: --within {within} is no delegated root ({', '.join(DELEGATED)}); "
-                "the whole-tree check covers every other path",
+                f"certified-pair: --within {within} is no delegated root: it holds no tracked {DELEGATION}; "
+                f"add one (git add {within}/{DELEGATION}) for a project that checks itself, or drop --within, "
+                "since the whole-tree check covers every other path",
                 file=sys.stderr,
             )
             return 1
