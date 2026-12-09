@@ -2582,11 +2582,6 @@ pub struct UnionMember {
     /// field written *ahead* of the discriminant and drops the `extra` member from
     /// the wrapper's pydantic config.
     pub layout: UnionMemberLayout,
-    /// Whether the wrapper stands for a mapping value whose target names no
-    /// component and carries the fields of the union member tagged with that
-    /// value, where Fern's holds `value: typing.Any` (the
-    /// `dangling-mapping-variant-fields` departure).
-    pub recovered: bool,
 }
 
 /// How a member's declared tag appears in Markdown worked examples.
@@ -2629,6 +2624,11 @@ pub struct DeclaredDiscriminant {
 pub enum UnionMemberLayout {
     /// An object variant's fields are declared directly on the wrapper.
     Flattened,
+    /// Flattened, for a mapping value whose target names no component: the
+    /// wrapper carries the fields of the union member tagged with that value,
+    /// where Fern's holds `value: typing.Any` (the
+    /// `dangling-mapping-variant-fields` departure).
+    Recovered,
     /// A non-object payload is held whole as `value` on Python and on the wire.
     Wrapped,
     /// Python retains `value`, while the inner discriminator selects a flat wire object.
@@ -2649,7 +2649,7 @@ impl UnionMemberLayout {
     /// Whether the public constructor takes its payload through `value`.
     #[must_use]
     pub fn is_wrapped(&self) -> bool {
-        !matches!(self, Self::Flattened)
+        !matches!(self, Self::Flattened | Self::Recovered)
     }
 }
 
@@ -3743,7 +3743,7 @@ fn align_flattened_member_types(types: &mut [TypeDecl], tag_types: &mut [TagType
         });
     for union in unions {
         for member in &mut union.members {
-            if !matches!(member.layout, UnionMemberLayout::Flattened) {
+            if member.layout.is_wrapped() {
                 continue;
             }
             let Some(model) = member.source.as_ref().and_then(|source| models.get(source)) else {
@@ -16375,7 +16375,11 @@ pub(crate) fn dangling_mapping_wrappers(
 ) -> Vec<(String, String, Vec<String>)> {
     let mut wrappers: Vec<(String, String, Vec<String>)> = Vec::new();
     for union in source_unions(doc) {
-        for member in union.members.iter().filter(|member| member.recovered) {
+        for member in union
+            .members
+            .iter()
+            .filter(|member| matches!(member.layout, UnionMemberLayout::Recovered))
+        {
             let wrapper = (
                 member.class_name.clone(),
                 member.discriminant.clone(),
@@ -19421,7 +19425,6 @@ impl Builder<'_> {
                             source: None,
                             docstring: docstring.clone(),
                             layout: UnionMemberLayout::Wrapped,
-                            recovered: false,
                         });
                         continue;
                     }
@@ -19489,7 +19492,6 @@ impl Builder<'_> {
                             source: None,
                             docstring: None,
                             layout: UnionMemberLayout::NullableObject { required_property },
-                            recovered: false,
                         });
                         continue;
                     }
@@ -19513,7 +19515,6 @@ impl Builder<'_> {
                         source: target_name.clone(),
                         docstring: docstring.clone(),
                         layout: crate::ir::UnionMemberLayout::Flattened,
-                        recovered: false,
                     });
                 }
                 // Properties written beside inline members are the `Base` every
@@ -19583,7 +19584,6 @@ impl Builder<'_> {
                             source: None,
                             docstring: docstring.clone(),
                             layout: crate::ir::UnionMemberLayout::Wrapped,
-                            recovered: false,
                         })
                         .collect(),
                     variant_targets,
@@ -19642,8 +19642,7 @@ impl Builder<'_> {
                                     ),
                                     source: Some(class),
                                     docstring: docstring.clone(),
-                                    layout: UnionMemberLayout::Flattened,
-                                    recovered: true,
+                                    layout: UnionMemberLayout::Recovered,
                                 }
                             }
                             // Fern writes the union's description on no wrapper
@@ -19657,7 +19656,6 @@ impl Builder<'_> {
                                 source: None,
                                 docstring: None,
                                 layout: UnionMemberLayout::Wrapped,
-                                recovered: false,
                             },
                         },
                     );
@@ -19694,7 +19692,6 @@ impl Builder<'_> {
                         source: Some(merged_name.clone()),
                         docstring: docstring.clone(),
                         layout: crate::ir::UnionMemberLayout::Flattened,
-                        recovered: false,
                     });
                     variant_targets.push(merged_name);
                     continue;
@@ -19737,7 +19734,6 @@ impl Builder<'_> {
                         source: None,
                         docstring: None,
                         layout: UnionMemberLayout::Wrapped,
-                        recovered: false,
                     });
                     variant_targets.push(target_class);
                     continue;
@@ -19779,7 +19775,6 @@ impl Builder<'_> {
                                 property: discriminator.property_name.clone(),
                             },
                         ),
-                        recovered: false,
                     });
                     variant_targets.push(target_class);
                     continue;
@@ -19805,7 +19800,6 @@ impl Builder<'_> {
                     source: Some(naming::class_name(target_key)),
                     docstring: docstring.clone(),
                     layout: crate::ir::UnionMemberLayout::Flattened,
-                    recovered: false,
                 });
                 variant_targets.push(naming::class_name(target_key));
             }
@@ -19920,7 +19914,6 @@ impl Builder<'_> {
                     source: None,
                     docstring: None,
                     layout: crate::ir::UnionMemberLayout::Wrapped,
-                    recovered: false,
                 });
                 variant_targets.push(target_class);
                 continue;
@@ -19960,8 +19953,7 @@ impl Builder<'_> {
                             ),
                             source: Some(class),
                             docstring: docstring.clone(),
-                            layout: crate::ir::UnionMemberLayout::Flattened,
-                            recovered: true,
+                            layout: crate::ir::UnionMemberLayout::Recovered,
                         }
                     }
                     None => UnionMember {
@@ -19972,7 +19964,6 @@ impl Builder<'_> {
                         source: None,
                         docstring: None,
                         layout: crate::ir::UnionMemberLayout::Wrapped,
-                        recovered: false,
                     },
                 };
                 members.push(member);
@@ -19999,7 +19990,6 @@ impl Builder<'_> {
                 source: Some(target_class.clone()),
                 docstring: docstring.clone(),
                 layout: crate::ir::UnionMemberLayout::Flattened,
-                recovered: false,
             });
             variant_targets.push(target_class);
         }
@@ -38270,7 +38260,7 @@ components:
         let meteor = &reading.members[1];
         assert_eq!(meteor.discriminant, "METEOR");
         assert_eq!(wire_names(&meteor.fields), ["trail", "brightness"]);
-        assert!(matches!(meteor.layout, UnionMemberLayout::Flattened));
+        assert!(matches!(meteor.layout, UnionMemberLayout::Recovered));
         assert_eq!(meteor.source.as_deref(), Some("MeteorReading"));
         assert_eq!(
             meteor.declared_discriminant,

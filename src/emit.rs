@@ -5889,7 +5889,9 @@ fn render_discriminated_union(
                     required_property.as_deref(),
                 ));
             }
-            crate::ir::UnionMemberLayout::Flattened | crate::ir::UnionMemberLayout::Wrapped => {}
+            crate::ir::UnionMemberLayout::Flattened
+            | crate::ir::UnionMemberLayout::Recovered
+            | crate::ir::UnionMemberLayout::Wrapped => {}
         }
         classes.push(format!(
             "class {}({base_class}):\n{}",
@@ -18809,7 +18811,6 @@ mod tests {
                 discriminant_property: "message_type".to_string(),
                 members: vec![UnionMember {
                     layout: crate::ir::UnionMemberLayout::Flattened,
-                    recovered: false,
                     class_name: "ModifyMessageRequestBody_SystemMessage".to_string(),
                     discriminant: "system_message".to_string(),
                     declared_discriminant: None,
@@ -19914,7 +19915,6 @@ mod tests {
             discriminant_property: "kind".to_string(),
             members: vec![UnionMember {
                 layout: crate::ir::UnionMemberLayout::Flattened,
-                recovered: false,
                 class_name: "Cargo_Crate".to_string(),
                 discriminant: "crate".to_string(),
                 declared_discriminant: None,
@@ -19994,7 +19994,6 @@ mod tests {
             discriminant_property: "kind".to_string(),
             members: vec![UnionMember {
                 layout: crate::ir::UnionMemberLayout::Flattened,
-                recovered: false,
                 class_name: "Shape_Circle".to_string(),
                 discriminant: "circle".to_string(),
                 declared_discriminant: None,
@@ -20823,7 +20822,6 @@ mod tests {
             discriminant_property: "type".to_string(),
             members: vec![UnionMember {
                 layout: crate::ir::UnionMemberLayout::Flattened,
-                recovered: false,
                 class_name: "Content_Text".to_string(),
                 discriminant: "text".to_string(),
                 declared_discriminant: None,
