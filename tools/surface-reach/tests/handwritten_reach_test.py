@@ -3575,6 +3575,13 @@ class CooccurrenceOpenUnionTest(unittest.TestCase):
             )
 
 
+# `crozier compare` runs its reference command under `sh -c`, which it refuses on
+# Windows (exit 4, could_not_check), so the committed-tree comparison is POSIX-only;
+# the reach-union half of the independence proof still runs there.
+COMPARE_RUNS_REFERENCE_COMMANDS = os.name != "nt"
+COMPARE_SKIP_REASON = "`crozier compare` does not run reference commands on Windows"
+
+
 class IndependentCombinationTest(unittest.TestCase):
     def test_each_independent_combination_is_the_union_of_its_feature_only_runs(self) -> None:
         independence = _module("combination_independence", "combination-independence.py")
@@ -3614,6 +3621,8 @@ class IndependentCombinationTest(unittest.TestCase):
                             if site.holds(tuple(region))
                         }
                 self.assertEqual(hits["first"] | hits["second"], hits["both"], f"{key} ({mode}) has an interaction")
+                if not COMPARE_RUNS_REFERENCE_COMMANDS:
+                    continue
                 for label, document in proof.documents.items():
                     with self.subTest(key=key, mode=mode, tree=label), tempfile.TemporaryDirectory() as temporary:
                         compared = compare_with_tree(
@@ -3621,6 +3630,7 @@ class IndependentCombinationTest(unittest.TestCase):
                         )
                         self.assertEqual(0, compared.returncode, f"{key} {label} ({mode}): {compared.stderr[-2000:]}")
 
+    @unittest.skipUnless(COMPARE_RUNS_REFERENCE_COMMANDS, COMPARE_SKIP_REASON)
     def test_a_document_bound_to_another_documents_tree_fails_the_tree_comparison(self) -> None:
         independence = _module("combination_independence_binding", "combination-independence.py")
         reach = golden_reach()
