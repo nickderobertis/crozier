@@ -230,7 +230,9 @@ fn declared_instant(source: &OpenApi, property: &Schema, value: &Value) -> Optio
     (datetime_call(&instant) != FERN_DATETIME).then_some(instant)
 }
 
-/// The one-line `fromisoformat` call passing `instant`.
+/// `instant` respelled in [`FERN_DATETIME`]'s one-line layout, so an instant
+/// read from either layout a call writes is compared to the pair's
+/// placeholder in a single spelling.
 fn datetime_call(instant: &str) -> String {
     format!("datetime.datetime.fromisoformat({instant:?})")
 }
