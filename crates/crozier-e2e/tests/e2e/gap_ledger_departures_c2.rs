@@ -973,6 +973,39 @@ fn an_inline_property_unions_undeclared_mapping_target_keeps_its_members_fields(
     assert!(said.contains(&format!("      {file}\n")), "{said}");
 }
 
+#[test]
+fn an_array_item_union_whose_members_miss_its_mapping_tags_stays_a_plain_union() {
+    let generated = |spec: &str| {
+        let dir = tempfile::tempdir().expect("tempdir");
+        std::fs::write(dir.path().join("openapi.yml"), spec).expect("write the spec");
+        crozier()
+            .current_dir(dir.path())
+            .args(["generate", "python", "--spec", "openapi.yml"])
+            .args(["--output", "sdk", "--package-name", "fern", "--no-config"])
+            .assert()
+            .success();
+        std::fs::read_to_string(
+            dir.path()
+                .join("sdk/src/fern/types/message_content_one_item.py"),
+        )
+        .expect("the item union's module")
+    };
+    assert!(generated(DANGLING_INLINE_UNIONS).contains("class MessageContentOneItem_Image("));
+    // `ImageBlock` tags itself `picture`, which no mapping value names, so no
+    // member stands for the dangling `image` target: the union is read as it
+    // was before any recovery, without tagged wrappers.
+    let tagged = "        type: {type: string, enum: [image]}\n";
+    assert_eq!(DANGLING_INLINE_UNIONS.matches(tagged).count(), 1);
+    let untagged = generated(
+        &DANGLING_INLINE_UNIONS.replace(tagged, "        type: {type: string, enum: [picture]}\n"),
+    );
+    assert!(
+        untagged.contains("MessageContentOneItem = typing.Union[TextBlock, ImageBlock]")
+            && !untagged.contains("class MessageContentOneItem_"),
+        "{untagged}"
+    );
+}
+
 /// OGC Moving Features' `crs` and `trs`: unions inferred over members tagged by
 /// a one-value `type`, each member an object the document also lets be `null`.
 const NULLABLE_TAGGED_MEMBERS: &str = include_str!("output_nullable_tagged_members.yml");
@@ -1060,6 +1093,39 @@ fn a_nullable_tagged_member_keeps_the_pairs_wrapper_with_a_flat_wire() {
             "            return {**data, \"type\": self.type}\n",
         ),
     );
+}
+
+#[test]
+fn a_nullable_tagged_member_requiring_only_its_tag_keeps_the_flat_wire_departure() {
+    let trs = "src/fern/types/trs.py";
+    // The inline member requires nothing beside its tag, so no property tells
+    // its flat wire object from a `value` holding one: the adapters read a
+    // flat object as one without `value` and with a key besides the tag.
+    let held = "          nullable: true\n          required: [type, properties]\n";
+    assert_eq!(NULLABLE_TAGGED_MEMBERS.matches(held).count(), 1);
+    let spec = NULLABLE_TAGGED_MEMBERS.replace(
+        held,
+        "          nullable: true\n          required: [type]\n",
+    );
+    let tag_only_adapters = NULLABLE_MEMBER_ADAPTERS.replace(
+        "\"properties\" in data",
+        "\"value\" not in data and any(key != \"type\" for key in data)",
+    );
+    let inline = "    value: typing.Optional[TrsName] = None\n";
+    let edits = [
+        edit("src/fern/types/crs.py", NULLABLE_MEMBER_ADAPTERS, ""),
+        edit(trs, NULLABLE_MEMBER_ADAPTERS, ""),
+        edit(trs, &tag_only_adapters, ""),
+        edit(trs, inline, inline),
+    ];
+    let (code, said) = compare(&spec, &edits);
+    assert_eq!(code, Some(0), "{said}");
+    assert!(
+        said.lines()
+            .any(|line| line.contains(trs) && line.ends_with(" nested-discriminator-flat-wire")),
+        "{trs}: not applied:\n{said}"
+    );
+    assert_unrelated_difference_reported(&spec, &edits, edit(trs, inline, "    value: TrsName\n"));
 }
 
 /// PACER's `date` and `requestedDate`: date-time query parameters the document
