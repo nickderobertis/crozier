@@ -1,0 +1,124 @@
+{
+  "name": "request-validation",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "application",
+  "tags": [
+    "type:e2e",
+    "cost:expensive",
+    "tier:promoted",
+    "lang:python",
+    "lane:live",
+    "platform:linux"
+  ],
+  "implicitDependencies": [
+    "corpus"
+  ],
+  "targets": {
+    "test": {
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": [
+          "cargo build --release --locked --bin crozier",
+          "uv run --locked --all-packages pytest -q tools/request-validation/tests/request_validation_test.py"
+        ],
+        "parallel": false,
+        "env": {
+          "CROZIER_BIN": "target/release/crozier"
+        }
+      },
+      "cache": false,
+      "inputs": [
+        "default",
+        "crateSource",
+        "generator",
+        "{workspaceRoot}/tests/fixtures/*.*",
+        "{workspaceRoot}/docs/byte-match-ledger-measurements/golden-request-validation.tsv",
+        "{workspaceRoot}/tests/live_e2e/_driver.py",
+        "{workspaceRoot}/tests/live_e2e/conftest.py",
+        "{workspaceRoot}/tests/fixtures/anchore.io/expected/**/*",
+        "{workspaceRoot}/tests/fixtures/bungie.net/expected/**/*",
+        "{workspaceRoot}/tests/fixtures/crozier-sdk-extensions/expected/**/*",
+        "{workspaceRoot}/tests/fixtures/dystore-api/expected/**/*",
+        "{workspaceRoot}/tools/corpus/corpus_sources.py",
+        "{workspaceRoot}/tools/corpus/corpus_remote_ref_pins.py",
+        "pythonTooling"
+      ],
+      "dependsOn": [
+        {
+          "projects": [
+            "corpus-match"
+          ],
+          "target": "cold-registry-build"
+        }
+      ]
+    },
+    "lint-boundaries": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node scripts/check-project-boundaries.mjs request-validation"
+      },
+      "cache": true,
+      "inputs": [
+        "boundaries"
+      ]
+    },
+    "format": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "uv run --locked --all-packages ruff format --check tools/request-validation"
+      },
+      "configurations": {
+        "write": {
+          "command": "uv run --locked --all-packages ruff format tools/request-validation"
+        }
+      },
+      "cache": true,
+      "inputs": [
+        "{projectRoot}/**/*.py",
+        "pythonTooling"
+      ]
+    },
+    "lint-ruff": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "uv run --locked --all-packages ruff check tools/request-validation"
+      },
+      "cache": true,
+      "inputs": [
+        "{projectRoot}/**/*.py",
+        "pythonTooling"
+      ]
+    },
+    "lint-certified-pair": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "python3 tools/fern-goldens/certified_pair.py check --within tools/request-validation"
+      },
+      "cache": true,
+      "inputs": [
+        "default",
+        "{workspaceRoot}/assets/scaffolding/metadata.json",
+        "{workspaceRoot}/tools/fern-goldens/certified_pair.py"
+      ]
+    },
+    "lint": {
+      "executor": "nx:noop",
+      "dependsOn": [
+        "lint-certified-pair",
+        "lint-boundaries",
+        "lint-ruff"
+      ]
+    },
+    "typecheck": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "uv run --locked --all-packages ty check tools/request-validation"
+      },
+      "cache": true,
+      "inputs": [
+        "{projectRoot}/**/*.py",
+        "pythonTooling"
+      ]
+    }
+  }
+}

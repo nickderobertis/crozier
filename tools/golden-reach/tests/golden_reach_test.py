@@ -49,6 +49,7 @@ import threading
 import time
 import unittest
 import urllib.parse
+from collections.abc import Callable
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, ClassVar
@@ -1792,62 +1793,64 @@ class ArmSearchOutcomeTests(unittest.TestCase):
             golden_reach_search._outcome({"jentic": dict(self.SETTLED)}, src_moved=True),
         )
 
-    def test_the_commits_since_a_build_are_read_off_git(self) -> None:
+    def test_a_build_this_checkout_lacks_is_refused_with_the_measurement_to_run(self) -> None:
         head = subprocess.run(
             ["git", "rev-parse", "HEAD"], cwd=REPO, capture_output=True, text=True, check=True, encoding="utf-8"
         ).stdout.strip()
-        self.assertEqual([], golden_reach_search.src_commits_since(head))
+        golden_reach_search.src_moved_since(head)
         with self.assertRaises(SystemExit) as refused:
-            golden_reach_search.src_commits_since("0" * 40)
+            golden_reach_search.src_moved_since("0" * 40)
         self.assertIn("just golden-reach", str(refused.exception))
 
-    def test_only_a_commit_to_compiled_src_moves_a_build(self) -> None:
-        """`src/`'s Nx metadata is no build input; a Rust source change is.
+    def test_only_a_change_to_compiled_src_content_moves_a_build(self) -> None:
+        """`src/`'s Nx metadata is no build input; Rust source content is.
 
         Real git over a scratch history: commits that edit only `src/AGENTS.md`
-        or `src/project.json` leave the build current, and the one that edits a
-        `.rs` file is the only commit named.
+        or `src/project.json` leave the build current and the content identity
+        unchanged, a `.rs` edit moves both, and restoring the build's bytes in a
+        later commit restores both, since content is compared and never history.
         """
-        directory = tempfile.TemporaryDirectory(prefix="golden-reach-search-src-")
-        self.addCleanup(directory.cleanup)
-        repo = Path(directory.name)
-
-        def git(*argv: str) -> str:
-            return subprocess.run(
-                [
-                    "git",
-                    "-C",
-                    str(repo),
-                    "-c",
-                    "user.name=t",
-                    "-c",
-                    "user.email=t@t",
-                    "-c",
-                    "commit.gpgsign=false",
-                    *argv,
-                ],
-                capture_output=True,
-                text=True,
-                check=True,
-                encoding="utf-8",
-            ).stdout.strip()
-
-        def commit(path: str, text: str) -> str:
-            (repo / path).parent.mkdir(parents=True, exist_ok=True)
-            (repo / path).write_text(text, encoding="utf-8")
-            git("add", path)
-            git("commit", "-q", "-m", path)
-            return git("rev-parse", "HEAD")
-
-        git("init", "-q")
+        repo, git, commit = scratch_history(self)
         build = commit("src/lib.rs", "pub fn a() {}\n")
         commit("src/AGENTS.md", "# src\n")
         commit("src/project.json", "{}\n")
         with mock.patch.object(golden_reach_search, "REPO", repo):
-            self.assertEqual([], golden_reach_search.src_commits_since(build))
-            moved = commit("src/lib.rs", "pub fn b() {}\n")
+            measured = golden_reach_search.src_content_identity()
+            self.assertRegex(measured, r"^sha256:[0-9a-f]{64}$")
+            self.assertFalse(golden_reach_search.src_moved_since(build))
+            commit("src/lib.rs", "pub fn b() {}\n")
             commit("src/project.json", '{"name": "crozier"}\n')
-            self.assertEqual([moved[:8]], golden_reach_search.src_commits_since(build))
+            self.assertTrue(golden_reach_search.src_moved_since(build))
+            self.assertNotEqual(measured, golden_reach_search.src_content_identity())
+            commit("src/lib.rs", "pub fn a() {}\n")
+            self.assertFalse(golden_reach_search.src_moved_since(build))
+            self.assertEqual(measured, golden_reach_search.src_content_identity())
+
+
+def scratch_history(case: unittest.TestCase) -> tuple[Path, Callable[..., str], Callable[[str, str], str]]:
+    """A scratch git repository, with `git(*argv)` and `commit(path, text)` over it."""
+    directory = tempfile.TemporaryDirectory(prefix="golden-reach-search-src-")
+    case.addCleanup(directory.cleanup)
+    repo = Path(directory.name)
+
+    def git(*argv: str) -> str:
+        return subprocess.run(
+            ["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", *argv],
+            capture_output=True,
+            text=True,
+            check=True,
+            encoding="utf-8",
+        ).stdout.strip()
+
+    def commit(path: str, text: str) -> str:
+        (repo / path).parent.mkdir(parents=True, exist_ok=True)
+        (repo / path).write_text(text, encoding="utf-8", newline="\n")
+        git("add", path)
+        git("commit", "-q", "-m", path)
+        return git("rev-parse", "HEAD")
+
+    git("init", "-q", "-b", "main")
+    return repo, git, commit
 
 
 class _StageScratch(unittest.TestCase):
@@ -2443,7 +2446,10 @@ class ArmSearchStageTests(_StageScratch):
                 for r in rows
             ],
         )
-        self.assertEqual({(self.KEY, build, "")}, {(r["key"], r["build"], r["src_moved_since"]) for r in rows})
+        self.assertEqual(
+            {(self.KEY, build, f"same {golden_reach_search.src_content_identity()}")},
+            {(r["key"], r["build"], r["src_content"]) for r in rows},
+        )
         record = (golden_reach_search.EVIDENCE / "searches" / f"{self.KEY}.md").read_text(encoding="utf-8")
         self.assertIn("| `jentic` | 1 | 1 | 0 | 0 | 1 | 0 | 0 | 0 | 0 | 2 |", record)
         # A probe that timed out stays outstanding, now with its probe's status as the blocker.
@@ -2641,36 +2647,149 @@ class ArmSearchStageTests(_StageScratch):
                     "a census-refused document is listed as outstanding",
                 )
 
+    def check_the_list(self) -> tuple[int | str | None, str]:
+        """`outstanding --check`'s exit (a refusal's message when it refuses) and what it printed."""
+        with contextlib.redirect_stdout(io.StringIO()) as printed:
+            try:
+                return golden_reach_search.main(["outstanding", "--check"]), printed.getvalue()
+            except SystemExit as refused:
+                return refused.code, printed.getvalue()
+
     def test_the_committed_outstanding_list_is_what_the_committed_evidence_gives(self) -> None:
-        """`outstanding.tsv` is regenerated from the records and probes beside it, byte for byte."""
+        """`outstanding.tsv` holds no commit list and is the list this tree's `src/` and evidence give.
+
+        Its `src/` content is compared in every clone. The byte comparison with a
+        regenerated list is the tool's to call inapplicable, where a record's
+        build is missing from this clone or is no ancestor of the checked tree.
+        """
         committed = REPO / "docs" / "openapi-surface" / "golden-reach-witnesses" / "outstanding.tsv"
-        builds = set(
-            re.findall(
-                r"(?m)^build `([0-9a-f]+)` only\.",
-                "".join(p.read_text(encoding="utf-8") for p in committed.parent.glob("searches/*.md")),
+        with committed.open(encoding="utf-8", newline="") as handle:
+            reader = csv.DictReader(handle, delimiter="\t", quoting=csv.QUOTE_NONE)
+            rows = list(reader)
+        self.assertEqual(list(golden_reach_search.OUTSTANDING_FIELDS), reader.fieldnames)
+        self.assertNotIn("src_moved_since", reader.fieldnames or ())
+        for row in rows:
+            # The record's own build is the one commit a row may name; the drift
+            # cell names content, which no squash merge rewrites.
+            self.assertRegex(row["src_content"], r"^(same|moved) sha256:[0-9a-f]{64}$")
+            self.assertEqual(
+                set(),
+                set(re.findall(r"\b[0-9a-f]{7,40}\b", row["blocker"] + " " + row["src_content"])) - {row["build"]},
+                f"{row['key']} names a commit beside its record's build",
             )
-        )
-        for build in builds:
-            if (
-                subprocess.run(
-                    ["git", "rev-parse", "--verify", "-q", f"{build}^{{commit}}"], cwd=REPO, capture_output=True
-                ).returncode
-                != 0
-            ):
-                self.skipTest(f"a shallow clone holds no build {build} to read src/'s history since")
         for module, name, value in (
             (golden_reach_search, "SURFACE", committed.parent.parent),
             (golden_reach_search, "EVIDENCE", committed.parent),
-            (golden_reach_search, "OUTSTANDING", self.scratch / "outstanding.tsv"),
+            (golden_reach_search, "OUTSTANDING", committed),
         ):
             setattr(module, name, value)
+        code, printed = self.check_the_list()
+        self.assertEqual(0, code, "the arm searches' outstanding list is stale; run `just census-repin`")
+        self.assertRegex(
+            printed,
+            r"^golden-reach-search: outstanding list (is current|comparison inapplicable: "
+            r"(this clone holds no build [0-9a-f]+|build [0-9a-f]+ is not an ancestor of the checked tree))\n$",
+        )
+
+    def list_in_a_scratch_clone(self) -> tuple[Path, Callable[..., str], Callable[[str, str], str], str]:
+        """A rendered record and its written list over a scratch history, whose head is the measured build."""
+        repo, git, commit = scratch_history(self)
+        self.head = commit("src/lib.rs", "pub fn a() {}\n")
+        (golden_reach_search.REACH.DEFAULT_OUT / "provenance.json").write_text(
+            json.dumps({"commit": self.head}), encoding="utf-8", newline="\n"
+        )
+        patched = mock.patch.object(golden_reach_search, "REPO", repo)
+        patched.start()
+        self.addCleanup(patched.stop)
+        self.walk()
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(0, golden_reach_search.main(["render", "--key", self.KEY]))
+            self.assertEqual(0, golden_reach_search.main(["outstanding"]))
+        self.assertIn("\tsame sha256:", golden_reach_search.OUTSTANDING.read_text(encoding="utf-8"))
+        return repo, git, commit, self.head
+
+    def test_a_list_checked_in_its_builds_own_history_is_compared_byte_for_byte(self) -> None:
+        _repo, _git, commit, _build = self.list_in_a_scratch_clone()
+        self.assertEqual((0, "golden-reach-search: outstanding list is current\n"), self.check_the_list())
+        # Metadata beside the crate is no source input: the list still holds.
+        commit("src/project.json", "{}\n")
+        self.assertEqual((0, "golden-reach-search: outstanding list is current\n"), self.check_the_list())
+        listed = golden_reach_search.OUTSTANDING.read_text(encoding="utf-8")
+        golden_reach_search.OUTSTANDING.write_text(
+            listed.replace("unprobed on build", "probed on build"), encoding="utf-8", newline=""
+        )
+        code, _printed = self.check_the_list()
+        self.assertIn("outstanding.tsv is stale; run `just census-repin`", str(code))
+
+    def test_a_squash_merged_build_leaves_the_list_holding_and_its_comparison_inapplicable(self) -> None:
+        """The build survives in the clone, off the checked tree's history, as after a squash merge."""
+        _repo, git, _commit, build = self.list_in_a_scratch_clone()
+        git("checkout", "-q", "--orphan", "squashed")
+        git("commit", "-q", "-m", "squash")
+        self.assertEqual(
+            (
+                0,
+                "golden-reach-search: outstanding list comparison inapplicable: "
+                f"build {build[:12]} is not an ancestor of the checked tree\n",
+            ),
+            self.check_the_list(),
+        )
+
+    def test_a_clone_without_the_build_leaves_the_list_holding_and_its_comparison_inapplicable(self) -> None:
+        repo, git, _commit, build = self.list_in_a_scratch_clone()
+        fresh = tempfile.TemporaryDirectory(prefix="golden-reach-search-fresh-")
+        self.addCleanup(fresh.cleanup)
+        # The same tree under a root commit of its own: no object of the build's history.
+        shutil.copytree(repo / "src", Path(fresh.name) / "src")
+        subprocess.run(["git", "init", "-q", "-b", "main", fresh.name], check=True, capture_output=True)
+        with mock.patch.object(golden_reach_search, "REPO", Path(fresh.name)):
+            for argv in (("add", "src"), ("commit", "-q", "-m", "fresh")):
+                subprocess.run(
+                    ["git", "-C", fresh.name, "-c", "user.name=t", "-c", "user.email=t@t", *argv],
+                    check=True,
+                    capture_output=True,
+                )
+            self.assertEqual(
+                (
+                    0,
+                    "golden-reach-search: outstanding list comparison inapplicable: "
+                    f"this clone holds no build {build[:12]}\n",
+                ),
+                self.check_the_list(),
+            )
+        del git
+
+    def test_a_list_written_against_other_src_content_is_stale_in_every_clone(self) -> None:
+        """The content check needs no history, so it fails with the build in, off, or absent from the tree."""
+        _repo, git, commit, _build = self.list_in_a_scratch_clone()
+        written = golden_reach_search.src_content_identity()
+        commit("src/lib.rs", "pub fn b() {}\n")
+        now = golden_reach_search.src_content_identity()
+        expected = f"was written against src/ content {written}, and this tree's is {now}; run `just census-repin`"
+        self.assertIn(expected, str(self.check_the_list()[0]))
+        git("checkout", "-q", "--orphan", "squashed")
+        git("commit", "-q", "-m", "squash")
+        self.assertIn(expected, str(self.check_the_list()[0]))
+        # Regenerated on the moved tree, the list says so and holds again.
+        git("checkout", "-q", "main")
         with contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(0, golden_reach_search.main(["outstanding"]))
-        self.assertEqual(
-            committed.read_bytes(),
-            (self.scratch / "outstanding.tsv").read_bytes(),
-            "the arm searches' outstanding list is stale; run `just census-repin`, which regenerates it",
+        self.assertIn(f"\tmoved {now}\n", golden_reach_search.OUTSTANDING.read_text(encoding="utf-8"))
+        self.assertEqual((0, "golden-reach-search: outstanding list is current\n"), self.check_the_list())
+
+    def test_a_list_in_the_commit_list_shape_is_refused_with_the_regeneration_to_run(self) -> None:
+        self.list_in_a_scratch_clone()
+        listed = golden_reach_search.OUTSTANDING.read_text(encoding="utf-8")
+        golden_reach_search.OUTSTANDING.write_text(
+            listed.replace("src_content", "src_moved_since"), encoding="utf-8", newline=""
         )
+        self.assertIn("run `just census-repin`", str(self.check_the_list()[0]))
+        golden_reach_search.OUTSTANDING.write_text(
+            re.sub(r"same sha256:[0-9a-f]{64}", "bba3a32b c76d12b8", listed), encoding="utf-8", newline=""
+        )
+        self.assertIn("not `same|moved sha256:<digest>`", str(self.check_the_list()[0]))
+        golden_reach_search.OUTSTANDING.unlink()
+        self.assertIn("is missing; run `just census-repin`", str(self.check_the_list()[0]))
 
     def test_a_screened_candidate_only_holds_a_search_open_while_this_builds_probe_reaches_the_arm(self) -> None:
         self.walk()

@@ -827,6 +827,77 @@ class FernReferencesTests(unittest.TestCase):
         self.assertEqual(self.find_entry(document, "python-enums").stdout.strip(), str(entry))
         self.assertTrue((entry / "tree/src/fern/client.py").is_file())
 
+    def test_checkout_provenance_is_refused_at_publication_and_in_a_stored_entry(self) -> None:
+        """Issue #885: the key names no checkout, so a tree Fern stamped with the
+        commit or dirty state of the work tree it ran in is not published, a
+        stored entry carrying them is not read, and neither is removed."""
+        document = "docs/fern-measurements/kept/chi/openapi.yml"
+        self.write(document, "openapi: 3.0.3\ninfo: {title: chi}\n")
+        clean = {
+            "cliVersion": CLI,
+            "generatorName": "fernapi/fern-python-sdk",
+            "generatorVersion": SDK,
+            "generatorConfig": {"pydantic_config": {"enum_type": "python_enums"}},
+        }
+        commit = "2814d3e4c9cdcda5e8c780cb08d0c3f8e78cfa37"
+        tree = self.root / "tree"
+        self.write("tree/src/fern/client.py", "CLIENT = 1\n")
+        entry = self.store_entry(document, "python_enums")
+        stamps = (
+            ({"originGitCommit": commit}, f'originGitCommit="{commit}"'),
+            ({"originGitCommitIsDirty": False}, "originGitCommitIsDirty=false"),
+            (
+                {"originGitCommit": commit, "originGitCommitIsDirty": True},
+                f'originGitCommit="{commit}", originGitCommitIsDirty=true',
+            ),
+        )
+        for stamp, named in stamps:
+            with self.subTest(published=named):
+                self.write("tree/.fern/metadata.json", json.dumps({**clean, **stamp}))
+                refused = self.publish(document, tree)
+                self.assertEqual((1, ""), (refused.returncode, refused.stdout), refused.stderr)
+                self.assertIn(
+                    f"certified-tree: not published: {tree / '.fern' / 'metadata.json'} records {named}", refused.stderr
+                )
+                self.assertIn("generate outside a checkout", refused.stderr)
+                self.assertNotIn("Traceback", refused.stderr)
+                self.assertFalse(entry.exists())
+
+        # An entry stored before the refusal existed, complete in every other way.
+        for stamp, named in stamps:
+            with self.subTest(stored=named):
+                self.write(
+                    str((entry / "tree/.fern/metadata.json").relative_to(self.root)), json.dumps({**clean, **stamp})
+                )
+                self.write(str((entry / "tree/src/fern/client.py").relative_to(self.root)), "STAMPED = 1\n")
+                for name, text in (("document.sha256", entry.parent.name + "\n"), ("exit-code", "0\n")):
+                    self.write(str((entry / name).relative_to(self.root)), text)
+                stored = sorted(path.relative_to(entry).as_posix() for path in entry.rglob("*"))
+                found = self.find_entry(document, "python-enums")
+                self.assertEqual((1, ""), (found.returncode, found.stdout), found.stderr)
+                self.assertIn(f"certified-tree: not read: the entry at {entry} records {named}", found.stderr)
+                self.assertIn("generate outside a checkout", found.stderr)
+                self.assertNotIn("Traceback", found.stderr)
+                # A clean generation does not win over it silently, and deletes nothing.
+                self.write("tree/.fern/metadata.json", json.dumps(clean))
+                refused = self.publish(document, tree)
+                self.assertEqual((1, ""), (refused.returncode, refused.stdout), refused.stderr)
+                self.assertIn(f"certified-tree: not published: the entry at {entry} records {named}", refused.stderr)
+                self.assertEqual(stored, sorted(path.relative_to(entry).as_posix() for path in entry.rglob("*")))
+                self.assertEqual("STAMPED = 1\n", (entry / "tree/src/fern/client.py").read_text(encoding="utf-8"))
+
+        # Once its owner moves the stamped entry aside, the clean tree publishes and reads as before.
+        entry.rename(entry.with_name("python_enums.set-aside"))
+        kept = self.publish(document, tree)
+        self.assertEqual((0, f"{entry}\n", ""), (kept.returncode, kept.stdout, kept.stderr))
+        found = self.find_entry(document, "python-enums")
+        self.assertEqual((0, f"{entry}\n", ""), (found.returncode, found.stdout, found.stderr))
+        self.assertEqual("CLIENT = 1\n", (entry / "tree/src/fern/client.py").read_text(encoding="utf-8"))
+        self.assertTrue(entry.with_name("python_enums.set-aside").is_dir())
+        # A stored record that is no object names no checkout: the entry reads as it did.
+        self.write(str((entry / "tree/.fern/metadata.json").relative_to(self.root)), "[]")
+        self.assertEqual(f"{entry}\n", self.find_entry(document, "python-enums").stdout)
+
     def test_the_store_lives_under_the_home_cache_unless_an_absolute_xdg_cache_home_moves_it(self) -> None:
         """XDG_CACHE_HOME places the store only when absolute, as XDG asks; otherwise ~/.cache."""
         document = "docs/fern-measurements/kept/phi/openapi.yml"

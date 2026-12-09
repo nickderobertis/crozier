@@ -6,7 +6,8 @@ measurement. `tools/surface-census/byte-match-ledger.py` reads them. They are
 point-in-time: they describe crozier `main` at `99b13e932e` (v0.0.180, built
 with `cargo build --release`) against the certified pair, Fern CLI 5.216.0 /
 fern-python-sdk 5.42.0 (`assets/scaffolding/metadata.json`), on 2026-12-01.
-No script in this repository rebuilds them. A later generator change makes a
+No script in this repository rebuilds them, the request-validation sweep apart
+([its command](#rebuilding-the-request-validation-sweep)). A later generator change makes a
 row stale, so `closeout` re-measured them over the finished tree before it
 landed the ledger: see [the closeout re-measurement](#closeout-re-measurement-2026-12-04),
 which supersedes the spike's figures where the two differ, and
@@ -739,3 +740,65 @@ record's verdict. The first five are settled by a specification that reaches
 the arm; the last two need a census selector for the shape before any witness
 can be counted.
 
+## Rebuilding the request-validation sweep
+
+The golden request-validation sweep is one committed command
+(`tools/request-validation/sweep.py`, whose docstring is its contract). The
+invocation behind the published sweep is:
+
+```text
+uv run --locked --all-packages python tools/request-validation/sweep.py \
+  --goldens all --modes registered --mock-security stripped --output <directory>
+```
+
+`uv run --locked --all-packages` supplies the interpreter the generated SDKs run
+in (httpx, pydantic) and the pinned ruff. The command builds crozier itself
+(`cargo build --release`, or `CROZIER_BIN`) and runs the Prism that
+`tests/live_e2e/conftest.py` pins (`PRISM_PKG`, 5.14.2), refusing any other
+version.
+
+- **What is swept.** Every `tests/fixtures/<golden>/` with an `expected/` tree,
+  in `python-enums`, and in `literals` where it has an `expected-literals/`
+  tree, with the flags of its `tests/fixtures/fern-generator-config.txt` row.
+  The SDK is generated from the committed source
+  (`tools/corpus/corpus_sources.py prepare`, which picks a multi-file corpus's
+  root document and points remote references at their committed copies).
+- **What a call is.** Every fenced snippet of the generated `reference.md`:
+  root-client calls (`client.<method>(…)`), grouped calls at any depth
+  (`client.<group>.<group>.<method>(…)`), and placeholder snippets, resolved
+  into real calls as the live suite resolves them. `calls.jsonl` holds exactly
+  one record per snippet, in the reference's order. A golden that cannot be
+  generated or served still gets one `harness-error` record per snippet of its
+  committed reference, so a run cannot read as 0 calls.
+- **What the mock serves.** A separate copy of the source, served with request
+  validation on and seeded dynamic responses (`prism mock -d --seed 1`).
+  `--mock-security stripped` removes the root and per-operation `security` from
+  that copy only, so a call Prism would answer `401` reaches parameter and body
+  validation; `original` leaves them. Either way a `$ref` that names nothing
+  (a missing internal pointer, a sibling file the corpus does not hold) is
+  emptied to `{}`, or dropped where it is a path item, a parameter or a named
+  example, because Prism refuses the whole document otherwise. `run.json` lists
+  each copy's changes (`served_changes`).
+- **What counts.** A call is `rejected` when Prism reports a violation on the
+  `request` location, in its `sl-violations` header (including the truncated
+  `Too many violations!` form) or in its generated `application/problem+json`
+  body, and for a problem that says the request does not fit the document
+  (`UNAUTHORIZED`, no path or method matched, an unsupported content type, an
+  unacceptable `Accept`). A violation on the `response` location is the mock's
+  own and the call is `accepted`. `sdk-error` is the SDK raising before a
+  request left; `harness-error` is the measurement failing, and is never a
+  rejection.
+- **What it writes.** `calls.jsonl`; `summary.tsv`, the counts of those records
+  per golden and mode with a `total` row; `rejections.tsv`, the rejected calls
+  per golden and operation in `golden-request-validation.tsv`'s columns, where
+  `calls` and `finished_rejected` are counts of those records and the
+  attribution columns read `-`; and `run.json`, with the Prism version and each
+  source document's SHA-256. Two runs over the same goldens write the same
+  `calls.jsonl`.
+
+Rows of `golden-request-validation.tsv` are still attributed by reading the
+document; the sweep supplies their counts. The figures above this section were
+taken with the earlier uncommitted harness and stand until a re-take with this
+command replaces them. `--mock-start-seconds` raises the bound on one Prism
+start (default 400; ere-ps-app needed 1,800), and `--jobs` sweeps several
+goldens at once.

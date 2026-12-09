@@ -28,6 +28,14 @@ names nothing else. A caller generating with a setting the metadata does not
 record — audiences, a non-default organization, the flat layout, a document whose
 remote refs were served from a scratch port — does not publish at all.
 
+Nor is a tree whose metadata records the checkout Fern ran in
+(`originGitCommit`, `originGitCommitIsDirty`): the key names no checkout, so
+that tree would hand one clone's commit and dirty state to every reader as a
+spurious difference. Publication refuses it, saying to generate outside a
+checkout, and an entry already stored with those fields is not read: `find` and
+a later publication both refuse it, naming the entry. Nothing is ever removed
+from the store; clearing a refused entry is its owner's decision.
+
 Publication is atomic (the entry is assembled beside its final name and renamed
 into place) and first-wins: an existing entry is kept, so two publications of
 one key never need a lock between them, and this module takes none. The Fern
@@ -38,8 +46,9 @@ Usage: certified_tree.py publish DOCUMENT TREE --enum-type python-enums|literals
        certified_tree.py find DOCUMENT --enum-type python-enums|literals [--cli V --generator V]
 
 Exit status: `publish` 0 when the entry is in place (printing its path), 1 when the
-tree is refused (the reason on stderr); `find` 0 printing the entry's path, 1 when
-there is none; 2 on a usage error.
+tree or the entry already stored is refused (the reason on stderr); `find` 0
+printing the entry's path, 1 when there is none or the one stored is refused (the
+reason on stderr); 2 on a usage error.
 """
 
 from __future__ import annotations
@@ -65,6 +74,12 @@ VERSION = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+
 GENERATOR = "fernapi/fern-python-sdk"
 REMEDY = "regenerate with the certified pair and no setting the key does not name, then re-run"
 METADATA = Path("assets/scaffolding/metadata.json")
+# What Fern adds to `.fern/metadata.json` when it runs inside a git work tree.
+CHECKOUT_FIELDS = ("originGitCommit", "originGitCommitIsDirty")
+OUTSIDE_A_CHECKOUT = (
+    "generate outside a checkout (in a scratch workspace under no git work tree, as "
+    "tools/fern-goldens/fern-references.py does), then re-run"
+)
 RECORD_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 
 
@@ -88,6 +103,14 @@ RECORDED_CONFIG = {
 
 class RefusedTree(ValueError):
     """A tree that does not describe itself as the key it would be published under."""
+
+    remedy = REMEDY
+
+
+class CheckoutProvenance(RefusedTree):
+    """A tree or stored entry whose metadata records the checkout Fern ran in."""
+
+    remedy = OUTSIDE_A_CHECKOUT
 
 
 @dataclass(frozen=True)
@@ -128,6 +151,11 @@ def tree_key(document: Path, tree: Path, mode: EnumMode) -> Key:
         isinstance(cli, str) and VERSION.fullmatch(cli) and isinstance(generator, str) and VERSION.fullmatch(generator)
     ):
         raise RefusedTree(f"{path} records no exact cliVersion and generatorVersion ({cli!r}, {generator!r})")
+    stamped = checkout_fields(record)
+    if stamped:
+        raise CheckoutProvenance(
+            f"{path} records {stamped}, the checkout Fern ran in, which the store's key does not name"
+        )
     config = record.get("generatorConfig", {})
     if config != RECORDED_CONFIG[mode]:
         raise RefusedTree(
@@ -143,6 +171,30 @@ def tree_key(document: Path, tree: Path, mode: EnumMode) -> Key:
             f"is never published under it: {REMEDY}"
         )
     return Key(cli, generator, document_digest(document), mode)
+
+
+def checkout_fields(record: Mapping[str, object]) -> str:
+    """The checkout fields `record` carries, as `name=value, …`; empty when it carries none."""
+    return ", ".join(f"{name}={json.dumps(record[name])}" for name in CHECKOUT_FIELDS if name in record)
+
+
+def stored_checkout_fields(entry: Path) -> str:
+    """The checkout fields the tree stored at `entry` records; empty for none or no readable record."""
+    try:
+        record = json.loads((entry / "tree" / ".fern" / "metadata.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return ""
+    return checkout_fields(record) if isinstance(record, dict) else ""
+
+
+def refuse_stored_checkout(entry: Path) -> None:
+    """Refuse `entry`, naming it, when its tree records a checkout; the entry is left as it is."""
+    stamped = stored_checkout_fields(entry)
+    if stamped:
+        raise CheckoutProvenance(
+            f"the entry at {entry} records {stamped}, the checkout it was generated in, so it is not read; "
+            "move that directory aside if its owner agrees"
+        )
 
 
 def generated_files(tree: Path) -> bool:
@@ -212,6 +264,7 @@ def publish(
 
 def kept(entry: Path) -> Path:
     """An entry already in place, which first-wins publication keeps; refused unless it is whole."""
+    refuse_stored_checkout(entry)
     incomplete = entry_failure(entry)
     if incomplete:
         raise RefusedTree(
@@ -245,9 +298,15 @@ def entry_failure(entry: Path) -> str | None:
 
 
 def find(document: Path, cli: str, generator: str, mode: EnumMode, root: Path | None = None) -> Path | None:
-    """The whole published entry for `document` at the pair and mode, or None."""
+    """The whole published entry for `document` at the pair and mode, or None.
+
+    Raises `CheckoutProvenance`, naming the entry, for one that records a checkout.
+    """
     entry = Key(cli, generator, document_digest(document), mode).entry(root or store_root())
-    return entry if entry.is_dir() and entry_failure(entry) is None else None
+    if not entry.is_dir() or entry_failure(entry) is not None:
+        return None
+    refuse_stored_checkout(entry)
+    return entry
 
 
 class Pair(NamedTuple):
@@ -299,7 +358,8 @@ def main(argv: list[str] | None = None) -> int:
             parser.error("--cli and --generator are exact versions")
         entry = find(args.document, cli, generator, mode)
     except RefusedTree as error:
-        print(f"certified-tree: not published: {error}; {REMEDY}", file=sys.stderr)
+        outcome = "not published" if args.command == "publish" else "not read"
+        print(f"certified-tree: {outcome}: {error}; {error.remedy}", file=sys.stderr)
         return 1
     except (OSError, ValueError) as error:
         print(

@@ -648,3 +648,58 @@ process.exit(real.status ?? 1);
   assert.equal(noPanic.status, 1, noPanic.output);
   assert.equal(noPanic.calls, 1, "an ordinary failure is not rerun");
 });
+
+test("a result-cache transfer that fails at the connection is a miss, not a failed lane", (t) => {
+  const root = scratchWorkspace(t);
+  // The real gate serves its real result cache; only the first `run-many` is pointed at a loopback
+  // port that drops every connection, so the real Nx meets a real transfer error there.
+  rmSync(join(root, "node_modules"), { recursive: true, force: true });
+  mkdirSync(join(root, "node_modules/.bin"), { recursive: true });
+  for (const entry of readdirSync(join(REPO, "node_modules"))) {
+    if (entry !== ".bin") symlinkSync(join(REPO, "node_modules", entry), join(root, "node_modules", entry), "junction");
+  }
+  const stub = join(root, "node_modules/.bin/nx-stub.cjs");
+  writeFileSync(stub, `const fs = require("fs");
+const net = require("net");
+const { spawn } = require("child_process");
+const args = process.argv.slice(2);
+const real = (env) => spawn(process.execPath, [${JSON.stringify(join(REPO, "node_modules/nx/dist/bin/nx.js"))}, ...args], { stdio: "inherit", env }).on("close", (code) => process.exit(code ?? 1));
+const first = args[0] === "run-many" && !fs.existsSync("nx-calls");
+if (args[0] === "run-many") fs.appendFileSync("nx-calls", process.env.NX_SELF_HOSTED_REMOTE_CACHE_SERVER ? "c" : "-");
+if (!first) real(process.env);
+else {
+  const dropping = net.createServer((socket) => socket.destroy()).listen(0, "127.0.0.1", () => {
+    dropping.unref();
+    real({ ...process.env, NX_SELF_HOSTED_REMOTE_CACHE_SERVER: "http://127.0.0.1:" + dropping.address().port });
+  });
+}
+`);
+  if (process.platform === "win32") {
+    writeFileSync(join(root, "node_modules/.bin/nx.cmd"), `@"${process.execPath}" "${stub}" %*\r\n`);
+  } else {
+    writeFileSync(join(root, "node_modules/.bin/nx"), `#!/bin/sh\nexec "${process.execPath}" "${stub}" "$@"\n`);
+    chmodSync(join(root, "node_modules/.bin/nx"), 0o755);
+  }
+  write(root, { ".gitignore": "/node_modules\n/.nx\nran-*\nnx-calls\n.results\n" });
+  const scenario = (projectJson) => {
+    rmSync(join(root, "nx-calls"), { force: true });
+    rmSync(join(root, "ran-a"), { force: true });
+    write(root, { "a/project.json": projectJson });
+    const run = just(root, ["check", "--every-project", "--projects=a"], { CROZIER_RESULT_CACHE: ".results" });
+    return { ...run, calls: readFileSync(join(root, "nx-calls"), "utf8") };
+  };
+
+  const cached = (command) => project("a", { targets: { test: { command, cache: true } } });
+  const recovered = scenario(cached(`node -e "require('fs').writeFileSync('ran-a', '')"`));
+  assert.equal(recovered.status, 0, recovered.output);
+  const log = /gate: ok \(.*; output in (\S+)\)/.exec(recovered.stdout)[1];
+  assert.match(readFileSync(log, "utf8"), /Failed to send request: error sending request for url \(http:\/\/127\.0\.0\.1:\d+\/v1\/cache\//, "the first run met a real transfer error");
+  assert.equal(recovered.calls, "c-", "one rerun, without the carried results");
+  assert.match(recovered.stderr, /gate: a result-cache transfer failed; rerunning once/);
+  assert.ok(ran(root, "a"), recovered.output);
+
+  const realFailure = scenario(cached(`node -e "console.error('the real failure'); process.exit(3)"`));
+  assert.equal(realFailure.status, 1, "the rerun's real failure stands");
+  assert.match(realFailure.output, /the real failure/);
+  assert.match(realFailure.output, /gate: a target failed/);
+});

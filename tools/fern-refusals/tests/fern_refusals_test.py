@@ -1885,33 +1885,49 @@ class MeasuredAtThePair(unittest.TestCase):
         self.assertEqual(self.script("build").returncode, 0)
 
     def test_crozier_runs_in_lanes_of_its_own_beside_one_fern_lane(self) -> None:
-        # A stand-in crozier that holds each run open long enough for lanes to overlap.
-        spans = self.root / "crozier-spans"
-        (self.root / "target" / "release" / "crozier").write_text(
-            "#!/bin/sh\n"
-            f'echo "start $(date +%s.%N)" >> {shlex.quote(str(spans))}\n'
-            "sleep 0.5\n"
-            f'echo "end $(date +%s.%N)" >> {shlex.quote(str(spans))}\n'
-            "exit 1\n",
-            encoding="utf-8",
-        )
+        gate = self.root / "crozier-gate"
+        stand_in = self.root / "target" / "release" / "crozier"
 
-        def widest(lanes: str) -> int:
-            spans.unlink(missing_ok=True)
-            self.measure("--crozier-jobs", lanes, "--crozier-again")
-            open_runs, most = 0, 0
-            events = sorted(
-                (float(at), kind) for kind, at in (line.split() for line in spans.read_text("utf-8").splitlines())
+        def rendezvous(lanes: str, wait_polls: int) -> tuple[bool, int, int]:
+            """Run every document through a stand-in crozier that stays open until a
+            second run is open beside it, or `wait_polls` polls pass with none.
+            Returns whether two runs met, how many gave up alone, and how many ran."""
+            shutil.rmtree(gate, ignore_errors=True)
+            (gate / "open").mkdir(parents=True)
+            quoted = shlex.quote(str(gate))
+            stand_in.write_text(
+                "#!/bin/sh\n"
+                f"gate={quoted}\n"
+                "trap 'rm -f \"$gate/open/$$\"' EXIT\n"
+                ': > "$gate/open/$$"\n'
+                'echo run >> "$gate/runs"\n'
+                "polls=0\n"
+                # `met` outlives the pair that wrote it, so later runs do not wait for a partner.
+                'until [ -e "$gate/met" ] || [ "$(ls "$gate/open" | wc -l)" -ge 2 ]; do\n'
+                "  polls=$((polls + 1))\n"
+                f'  [ "$polls" -lt {wait_polls} ] || {{ echo alone >> "$gate/alone"; exit 1; }}\n'
+                "  sleep 0.05\n"
+                "done\n"
+                ': > "$gate/met"\n'
+                "exit 1\n",
+                encoding="utf-8",
             )
-            for _at, kind in events:
-                open_runs += 1 if kind == "start" else -1
-                most = max(most, open_runs)
-            self.assertEqual(sum(kind == "start" for _at, kind in events), len(self.documents))
-            return most
+            self.measure("--crozier-jobs", lanes, "--crozier-again")
+            alone = gate / "alone"
+            return (
+                (gate / "met").exists(),
+                len(alone.read_text("utf-8").splitlines()) if alone.exists() else 0,
+                len((gate / "runs").read_text("utf-8").splitlines()),
+            )
 
         # Fern keeps its one `--jobs` lane while crozier takes `--crozier-jobs` of its own.
-        self.assertEqual(widest("2"), 2)
-        self.assertEqual(widest("1"), 1)
+        # Two lanes: the first two runs can only finish together, so the wait is a
+        # deadlock bound (two minutes) that a loaded host never reaches.
+        met, alone, runs = rendezvous("2", wait_polls=2400)
+        self.assertEqual((met, alone, runs), (True, 0, len(self.documents)))
+        # One lane: no partner ever arrives, so every run gives up alone whatever the load.
+        met, alone, runs = rendezvous("1", wait_polls=5)
+        self.assertEqual((met, alone, runs), (False, len(self.documents), len(self.documents)))
 
     def test_a_check_past_the_time_bound_is_recorded_unmeasured_and_not_generated(self) -> None:
         self.env["FERN_STUB_HANG"] = str(self.root / "fern-pids")

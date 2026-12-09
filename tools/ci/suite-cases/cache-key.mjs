@@ -22,7 +22,7 @@ print(sys.implementation.name, sys.version.replace("\\n", " "), sys.implementati
 `;
 
 // `uv run --locked --all-packages` reads every workspace member's manifest, and an
-// edit to one can make it reject the lock. These six are type:tier, so nx.json's
+// edit to one can make it reject the lock. These seven are promoted tiers (type:tier or cost:expensive), so nx.json's
 // boundary rule forbids a type:tooling target from declaring them as inputs (the
 // other members' manifests are declared in `project.json`). Hashing them here keeps
 // a cached success from being replayed; it does not make these targets affected by
@@ -34,6 +34,7 @@ const TIER_MANIFESTS = [
   "tests/live_e2e/pyproject.toml",
   "tests/runtime/pyproject.toml",
   "tests/nested-discriminator/runtime/pyproject.toml",
+  "tools/request-validation/pyproject.toml",
 ];
 
 const isWindows = process.platform === "win32";

@@ -100,6 +100,9 @@
         "{workspaceRoot}/.github/**/*",
         "{workspaceRoot}/justfile",
         "{workspaceRoot}/action.yml",
+        {
+          "runtime": "git ls-files -- \":(glob)**/.certified-pair-delegated\" || echo unlisted"
+        },
         "pythonTooling"
       ],
       "outputs": [

@@ -573,6 +573,18 @@ class Journey:
         return "failure" if failed else "success"
 
 
+LIFECYCLE = re.compile(
+    r"fern-goldens-weekly: (comparison [0-9]+/[0-9]+ \(.*?\)(?: \(again, alone\))?) (started|ended): "
+)
+
+
+def lifecycle_events(lines: list[str]) -> list[tuple[str, str]]:
+    """Each comparison's `started` and `ended` line as `(label, moment)`, in
+    log order. Ordering is asserted over these alone: a heartbeat or a stop is
+    progress a slow runner may print between any two of them."""
+    return [(found[1], found[2]) for found in map(LIFECYCLE.search, lines) if found]
+
+
 def planned_jobs(path: Path) -> dict[str, Any]:
     """The plan at `path`, its `shards` list split into the shards and the
     isolated jobs recorded after them, each marked `isolated`."""
@@ -2685,6 +2697,26 @@ class WeeklyRunTests(unittest.TestCase):
     def test_memory_under_the_floor_mid_comparison_stops_the_newest_which_reruns_alone(self) -> None:
         self.assert_guarded_decision()
 
+    def test_rerun_ordering_reads_lifecycle_events_and_ignores_progress_between_them(self) -> None:
+        def line(text: str) -> str:
+            return f"fern-goldens-weekly: {text}"
+
+        first = "comparison 1/2 (corpus `alpha`)"
+        rerun = "comparison 2/2 (corpus `beta`) (again, alone)"
+        serial = [(first, "ended"), (rerun, "started"), (rerun, "ended")]
+        adjacent = [
+            line(f"{first} ended: pass in 0.1s; disk free 9.0 GiB"),
+            line(f"{rerun} started: `sh gate.sh beta`; disk free 9.0 GiB"),
+            line(f"{rerun} ended: pass in 0.1s; disk free 9.0 GiB"),
+        ]
+        heartbeat = line(f"decide: running {rerun}; memory available 32.0 GiB")
+        stop = line("comparison 2/2 (corpus `beta`) stopped: memory available 0.5 GiB is under the 1.0 GiB floor")
+        self.assertEqual(serial, lifecycle_events(adjacent))
+        self.assertEqual(serial, lifecycle_events([stop, adjacent[0], adjacent[1], heartbeat, heartbeat, adjacent[2]]))
+        # An end before its start, or a rerun started before the rest ended, still differs.
+        self.assertNotEqual(serial, lifecycle_events([adjacent[0], adjacent[2], heartbeat, adjacent[1]]))
+        self.assertNotEqual(serial, lifecycle_events([adjacent[1], heartbeat, adjacent[0], adjacent[2]]))
+
     def test_a_platform_without_proc_finds_a_stopped_comparisons_processes_through_ps(self) -> None:
         """macOS has no `/proc`: the processes a stopped comparison started are
         found through `ps`, and end with it all the same."""
@@ -2721,7 +2753,17 @@ class WeeklyRunTests(unittest.TestCase):
         write_executable(
             self.seed / "gates/block.sh",
             '#!/bin/sh\necho "$1" >> "$BLOCK_DIR/started"\n'
-            'case "$1" in alpha|beta|lantern) sh "$(dirname "$0")/hold.sh" "$1" child ;; esac\nexit 0\n',
+            'case "$1" in alpha|beta|lantern) sh "$(dirname "$0")/hold.sh" "$1" child ;; esac\n'
+            # A rerun stays open until a heartbeat has named it (bounded, so a missing
+            # one fails the ordering check below instead of hanging), which puts a
+            # progress line between its start and its end on every host.
+            'if [ "$(grep -cx "$1" "$BLOCK_DIR/started")" -ge 2 ]; then\n'
+            "  polls=0\n"
+            '  until grep -q "decide: running comparison [0-9]/8 (.*\\`$1\\`) (again, alone)" "$BLOCK_LOG"; do\n'
+            '    polls=$((polls + 1)); [ "$polls" -lt 600 ] || break; sleep 0.1\n'
+            "  done\n"
+            "fi\n"
+            "exit 0\n",
         )
         write_executable(
             self.seed / "gates/hold.sh",
@@ -2760,7 +2802,13 @@ class WeeklyRunTests(unittest.TestCase):
                     *("--jobs", "3", "--reserve-gib", "1", "--floor-gib", "1", "--heartbeat-seconds", "1"),
                 ],
                 cwd=decider,
-                env=self.environment(decider, BLOCK_DIR=str(block), CROZIER_FERN_WEEKLY_CGROUP=str(cgroup), **env),
+                env=self.environment(
+                    decider,
+                    BLOCK_DIR=str(block),
+                    BLOCK_LOG=str(log),
+                    CROZIER_FERN_WEEKLY_CGROUP=str(cgroup),
+                    **env,
+                ),
                 stdout=written,
                 stderr=subprocess.STDOUT,
                 start_new_session=True,
@@ -2837,11 +2885,20 @@ class WeeklyRunTests(unittest.TestCase):
         ended = [i for i, line in enumerate(lines) if re.search(r"comparison [0-9]/8 .*\) ended: ", line)]
         self.assertEqual(8, len(ended), "each comparison ends once: a stopped one only on its rerun")
         reruns = [
-            next(i for i, line in enumerate(lines) if f"comparison {label} (again, alone) started" in line)
-            for label in ("2/8 (corpus `beta`)", "3/8 (handwritten `lantern`)")
+            f"comparison {label} (again, alone)" for label in ("2/8 (corpus `beta`)", "3/8 (handwritten `lantern`)")
         ]
-        self.assertEqual([again + 1 for again in reruns], ended[-2:], "each reruns alone, after every other ended")
-        self.assertTrue(all("(again, alone) ended: pass" in lines[i] for i in ended[-2:]))
+        self.assertEqual(
+            [(rerun, moment) for rerun in reruns for moment in ("started", "ended")],
+            lifecycle_events(lines)[-4:],
+            "each reruns alone, after every other ended",
+        )
+        for rerun in reruns:
+            start = next(i for i, line in enumerate(lines) if f"{rerun} started: " in line)
+            end = next(i for i, line in enumerate(lines) if f"{rerun} ended: pass" in line)
+            self.assertTrue(
+                any(f"decide: running {rerun}; " in line for line in lines[start + 1 : end]),
+                f"a heartbeat names {rerun} between its start and its end:\n" + "\n".join(lines[start : end + 1]),
+            )
         for item in ("beta", "lantern"):
             self.assertEqual(2, started.read_text(encoding="utf-8").split().count(item))
         recorded = json.loads((state.artifacts / "decision/decision.json").read_text(encoding="utf-8"))

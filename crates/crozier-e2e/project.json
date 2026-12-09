@@ -77,20 +77,14 @@
       "options": {
         "command": "bash crates/crozier-e2e/fixtures-report.sh gaps"
       },
-      "cache": false,
-      "dependsOn": [
-        "^build"
-      ]
+      "cache": false
     },
     "fixtures-diff": {
       "executor": "nx:run-commands",
       "options": {
         "command": "bash crates/crozier-e2e/fixtures-report.sh diff"
       },
-      "cache": false,
-      "dependsOn": [
-        "^build"
-      ]
+      "cache": false
     },
     "departures-ledger": {
       "executor": "nx:run-commands",

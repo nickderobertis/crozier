@@ -20610,6 +20610,7 @@ class LegacyLocaleEncodingTests(unittest.TestCase):
         "census-repin.py": ("--tests", "("),
         "port_pins.py": ("\u2014",),
         "byte-match-ledger.py": ("\u2014",),
+        "measurement-lease.py": ("label", "\u2014"),
     }
     LEGACY: ClassVar[dict[str, str]] = {"PYTHONIOENCODING": "cp1252", "PYTHONUTF8": "0"}
 
@@ -21872,6 +21873,7 @@ def stage_restatement_population(root: Path) -> None:
     # so the copy carries it with every record and comparison its rows cite.
     table = REPO / "docs/openapi-surface/output-insensitive.tsv"
     shutil.copyfile(table, surface / table.name)
+    shutil.copyfile(REPO / "docs/openapi-surface/golden-blind-spots.tsv", surface / "golden-blind-spots.tsv")
     pair = root / "assets/scaffolding/metadata.json"
     if not pair.exists():
         pair.parent.mkdir(parents=True, exist_ok=True)
@@ -21961,6 +21963,151 @@ class CoverageRestatementTests(unittest.TestCase):
             encoding="utf-8",
             check=False,
         )
+
+    def tier_join_row(self, name: str) -> str:
+        rows = [
+            line for line in self.index.read_text(encoding="utf-8").splitlines() if line.startswith(f"| `{name}` |")
+        ]
+        self.assertEqual(1, len(rows), f"the tier join has no single row for {name}")
+        return rows[0]
+
+    def test_a_tier_join_cell_that_is_not_the_blind_spot_record_is_drift_with_no_export(self) -> None:
+        """Issue #464: `printed` and `by tier` are the writer's, from the committed record alone."""
+        self.assertFalse((self.root / ".local").exists(), "a local coverage export would stand in for the record")
+        self.assertEqual(0, self.run_restater().returncode)
+        committed = self.index.read_text(encoding="utf-8")
+        row = self.tier_join_row("src/main.rs")
+        cells = row.split("|")
+        printed, by_tier = cells[2].strip(), cells[3].strip()
+        for label, stale in (
+            ("printed", row.replace(f"| {printed} |", f"| {int(printed) + 1} |", 1)),
+            ("by tier", row.replace(by_tier, by_tier + "1", 1)),
+            ("union", re.sub(r"Measured union: (\d+)", lambda found: f"Measured union: {int(found[1]) + 1}", row)),
+        ):
+            with self.subTest(cell=label):
+                self.assertNotEqual(row, stale)
+                self.index.write_text(committed.replace(row, stale, 1), encoding="utf-8")
+                drift = self.run_restater()
+                self.assertEqual(1, drift.returncode)
+                self.assertIn("derived tables differ", drift.stderr)
+                self.assertEqual(0, self.run_restater("--write").returncode)
+                self.assertEqual(committed, self.index.read_text(encoding="utf-8"))
+
+    def test_the_tier_join_follows_the_blind_spot_record(self) -> None:
+        record = self.root / "docs/openapi-surface/golden-blind-spots.tsv"
+        restater = load_script("tools/surface-census/restate-coverage.py")
+        spots = restater.read_blind_spots(self.root)
+        before = spots.printed("src/main.rs"), sum(spots.union.values())
+        spots.files["src/main.rs"][spots.tiers[-1]] += 2
+        spots.union["src/main.rs"] += 2
+        record.write_text(restater.render_blind_spots(spots), encoding="utf-8", newline="\n")
+        self.assertEqual(1, self.run_restater().returncode)
+        self.assertEqual(0, self.run_restater("--write").returncode)
+        self.assertIn(
+            f"| `src/main.rs` | {before[0] + 2} | {spots.by_tier('src/main.rs')} |", self.tier_join_row("src/main.rs")
+        )
+        self.assertIn(f"Measured union: {spots.union['src/main.rs']} regions", self.tier_join_row("src/main.rs"))
+        text = self.index.read_text(encoding="utf-8")
+        self.assertIn(f"`total {before[1] + 2} region(s) across {len(spots.files)} file(s)`", text)
+        block = sum(spots.printed(name) for name in spots.files)
+        self.assertIn(f"of the block's {block:,} printed regions", text)
+        self.assertEqual(0, self.run_restater().returncode)
+
+    def test_a_blind_spot_record_the_join_cannot_be_written_from_is_refused(self) -> None:
+        record = self.root / "docs/openapi-surface/golden-blind-spots.tsv"
+        committed = record.read_text(encoding="utf-8")
+        main = next(line for line in committed.splitlines() if line.startswith("src/main.rs\t"))
+        cases = (
+            (None, "golden-blind-spots.tsv is missing"),
+            (committed.replace(main + "\n", ""), "src/main.rs: the tier join lists a file"),
+            (committed + "src/unlisted.rs\t1\t1\t1\n", "the tier join has no row for src/unlisted.rs"),
+            (committed + main + "\n", "malformed or duplicate record"),
+            (committed.replace(main, main.rsplit("\t", 1)[0] + "\tmany"), "carries a count that is not a number"),
+            (committed.replace(main, main.rsplit("\t", 1)[0] + "\t9999"), "cannot be the union of"),
+            (committed.replace("file\t", "path\t", 1), "the header is not `file`"),
+        )
+        for content, message in cases:
+            with self.subTest(message=message):
+                if content is None:
+                    record.unlink()
+                else:
+                    record.write_text(content, encoding="utf-8", newline="\n")
+                result = self.run_restater("--write")
+                self.assertEqual(1, result.returncode)
+                self.assertIn(message, result.stderr)
+        record.write_text(committed, encoding="utf-8", newline="\n")
+        self.assertEqual(0, self.run_restater().returncode)
+
+    def stage_coverage_exports(self, bump: int) -> Path:
+        """llvm-cov exports whose blind spots are the committed record's, `src/main.rs` plus `bump`.
+
+        Each tier's export also holds one region a golden reaches, which must not count.
+        """
+        restater = load_script("tools/surface-census/restate-coverage.py")
+        spots = restater.read_blind_spots(self.root)
+        first, last = spots.tiers[0], spots.tiers[-1]
+        self.assertEqual(2, len(spots.tiers), "the staged exports model two non-golden tiers")
+        reached: dict[str, list[dict[str, object]]] = {"golden-only": [], first: [], last: []}
+        for name in spots.files:
+            source = self.root / name
+            source.parent.mkdir(parents=True, exist_ok=True)
+            source.write_text("fn main() {}\n", encoding="utf-8")
+            extra = bump if name == "src/main.rs" else 0
+            shared = spots.files[name][first] + spots.files[name][last] - spots.union[name]
+            lines = iter(range(1, 10**6))
+            regions = {
+                first: [next(lines) for _ in range(spots.files[name][first] - shared)],
+                last: [next(lines) for _ in range(spots.files[name][last] - shared + extra)],
+            }
+            both = [next(lines) for _ in range(shared)]
+            golden = next(lines)
+            for tier in reached:
+                held = [golden] if tier == "golden-only" else [golden, *both, *regions[tier]]
+                reached[tier].append(
+                    {"filenames": [str(source)], "regions": [[line, 1, line, 2, 1, 0, 0, 0] for line in held]}
+                )
+        exports = self.root / "exports"
+        exports.mkdir(exist_ok=True)
+        for tier, functions in reached.items():
+            (exports / f"{tier}.json").write_text(json.dumps({"data": [{"functions": functions}]}), encoding="utf-8")
+        return exports
+
+    def test_the_blind_spot_record_is_written_from_the_coverage_exports(self) -> None:
+        record = self.root / "docs/openapi-surface/golden-blind-spots.tsv"
+        committed = record.read_text(encoding="utf-8")
+        same = self.stage_coverage_exports(0)
+        held = self.run_restater("--blind-spots-from", str(same))
+        self.assertEqual((0, ""), (held.returncode, held.stderr), "exports equal to the record are no drift")
+        moved = self.stage_coverage_exports(3)
+        drift = self.run_restater("--blind-spots-from", str(moved))
+        self.assertEqual(1, drift.returncode)
+        self.assertIn("is not the blind spots of", drift.stderr)
+        self.assertEqual(committed, record.read_text(encoding="utf-8"))
+        self.assertEqual(0, self.run_restater("--write", "--blind-spots-from", str(moved)).returncode)
+        restater = load_script("tools/surface-census/restate-coverage.py")
+        before = restater.read_blind_spots(REPO)
+        after = restater.read_blind_spots(self.root)
+        last = before.tiers[-1]
+        self.assertEqual(before.files["src/main.rs"][last] + 3, after.files["src/main.rs"][last])
+        self.assertEqual(before.union["src/main.rs"] + 3, after.union["src/main.rs"])
+        self.assertIn(
+            f"| `src/main.rs` | {after.printed('src/main.rs')} | {after.by_tier('src/main.rs')} |",
+            self.tier_join_row("src/main.rs"),
+        )
+        self.assertEqual(0, self.run_restater().returncode, "the written record and index are not settled")
+
+    def test_blind_spot_exports_that_cannot_be_read_are_refused(self) -> None:
+        exports = self.stage_coverage_exports(0)
+        golden = exports / "golden-only.json"
+        golden.write_text("{}", encoding="utf-8")
+        unreadable = self.run_restater("--write", "--blind-spots-from", str(exports))
+        self.assertEqual(1, unreadable.returncode)
+        self.assertIn("is not the llvm-cov export this report understands", unreadable.stderr)
+        golden.unlink()
+        missing = self.run_restater("--write", "--blind-spots-from", str(exports))
+        self.assertEqual(1, missing.returncode)
+        self.assertIn("no golden-only export", missing.stderr)
+        self.assertIn("just fixtures-coverage", missing.stderr)
 
     def test_a_cooccurrence_is_unproven_until_its_audit_records_a_proof_class(self) -> None:
         restater = load_script("tools/surface-census/restate-coverage.py")
@@ -23140,6 +23287,11 @@ class CoverageRestatementTests(unittest.TestCase):
         self.index.write_text(
             "\n".join(line for line in text.splitlines() if not line.startswith("| `src/naming.rs` |")) + "\n",
             encoding="utf-8",
+        )
+        record = self.root / "docs/openapi-surface/golden-blind-spots.tsv"
+        measured = record.read_text(encoding="utf-8").splitlines(keepends=True)
+        record.write_text(
+            "".join(line for line in measured if not line.startswith("src/naming.rs\t")), encoding="utf-8", newline="\n"
         )
         before = self.index.read_bytes()
         result = self.run_restater("--write")

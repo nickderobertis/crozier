@@ -220,6 +220,13 @@ def fixture(root: Path) -> None:
         "docs/openapi-surface/witness-search-portal-plan.tsv",
     ):
         write(root, name, (REPO / name).read_text(encoding="utf-8").splitlines()[0] + "\n")
+    # The refresh writer restates the tier join's cells from this record; the
+    # synthetic crate's one source file has no golden blind spot in any tier.
+    blind_spots = (REPO / "docs/openapi-surface/golden-blind-spots.tsv").read_text(encoding="utf-8")
+    header = next(line for line in blind_spots.splitlines() if line.startswith("file\t"))
+    comments = "".join(line + "\n" for line in blind_spots.splitlines() if line.startswith("#"))
+    zeros = "\t".join("0" for _ in header.split("\t")[1:])
+    write(root, "docs/openapi-surface/golden-blind-spots.tsv", f"{comments}{header}\nsrc/lib.rs\t{zeros}\n")
     index = (REPO / "docs/openapi-surface-coverage.md").read_text(encoding="utf-8")
     blind_header = "| `src/` file | printed | by tier | ranked gaps pointing at it | verdict |"
     before, separator, rest = index.partition(blind_header)

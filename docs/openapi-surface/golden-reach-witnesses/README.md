@@ -128,8 +128,13 @@ files it here.
 - `outstanding.tsv` — every item a record's `outstanding` column counts, one
   line each: the row, the source, the document, what blocks it (unprobed on the
   record's build, a probe that timed out or left no profile, or the census's
-  reason it could not read a document no full parser refused), the build, and the `src/` commits since
-  that build that make every probe of it owe a fresh `just golden-reach`. It is
+  reason it could not read a document no full parser refused), the build, and `src_content`:
+  `same` or `moved` beside the `sha256:` content identity of the `src/` the list
+  was written against, where `moved` makes every probe of that build owe a fresh
+  `just golden-reach`. The cell names content and never commits, so a squash
+  merge leaves it standing; `outstanding --check` fails once `src/` holds other
+  content, and reports the byte comparison inapplicable where a record's build
+  is missing from the clone or is no ancestor of the checked tree. It is
   the continuation node `thin-goldens-continue`'s work list. `outstanding`
   regenerates it from the records and probes; `RankedBacklogTests` holds each
   `(row, source)` group to its record's count.

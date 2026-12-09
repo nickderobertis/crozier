@@ -1457,6 +1457,22 @@ class ReaderTests(ScreenHarness):
             {"combo-tag-only-operation-id": 1}, dict(SCREEN.pending_counts(SCREEN.read_screen(self.table(GOOD))))
         )
 
+    def test_bytes_a_registered_row_holds_are_cited_where_the_corpus_manifest_records_them(self) -> None:
+        # A publisher that left GitHub: the corpus manifest records where each of its documents is served now.
+        moved = sorted(pair for pair in SCREEN.registered_sources() if SCREEN.pinned_raw_failure(pair[1]))
+        (sha256, url), (other, _) = moved[0], next(pair for pair in moved if pair[0] != moved[0][0])
+        row = (*GOOD[:3], url, sha256, *GOOD[5:])
+        entry = ["github", GOOD[2], url, sha256, f"repository:acme/shop@{COMMIT}", "-", "-"]
+        self.assertEqual([row], [tuple(read) for read in SCREEN.read_screen(self.table(row))])
+        self.assertEqual([entry], [list(read) for read in SCREEN.read_manifest(self.manifest([entry]))])
+        refusal = "no raw.githubusercontent.com URL pinned at a full commit"
+        for name, source, digest in (("digest", url, other), ("url", url + ".bak", sha256)):
+            with self.subTest(mismatched=name):
+                with self.assertRaisesRegex(SCREEN.ScreenError, refusal):
+                    SCREEN.read_screen(self.table((*GOOD[:3], source, digest, *GOOD[5:])))
+                with self.assertRaisesRegex(SCREEN.ScreenError, refusal):
+                    SCREEN.read_manifest(self.manifest([[*entry[:2], source, digest, *entry[4:]]]))
+
     def test_each_malformed_or_duplicate_row_is_refused_naming_what_is_wrong(self) -> None:
         def changed(**cells: str) -> tuple[str, ...]:
             return tuple(cells.get(column, value) for column, value in zip(SCREEN.COLUMNS, GOOD, strict=True))

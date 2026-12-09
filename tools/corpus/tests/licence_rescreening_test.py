@@ -68,7 +68,7 @@ def ledger_row(candidate: str) -> str:
 
 def record_line(
     candidate: str = "`example/one` `openapi.yaml`",
-    source: str = "`schemas.md:{row}`",
+    source: str = "`schemas.md#{row}`",
     ref: str = (
         "commit `" + SHA + "`, at"
         " `https://raw.githubusercontent.com/example/one/" + SHA + "/openapi.yaml`"
@@ -95,15 +95,19 @@ def record_line(
     return "| " + " | ".join(cells) + " |"
 
 
-def schemas_row_number(prefix: str) -> int:
-    """The 1-based line of the one `schemas.md` row whose first cell starts with `prefix`.
+def region_row(region: str, prefix: str, root: Path = REPO) -> tuple[int, str]:
+    """The 1-based line and text of the one row of a region file whose first cell starts with `prefix`.
 
     Found by content, so an edit above the row moves it without breaking the test.
     """
-    lines = (REPO / "docs/openapi-surface/schemas.md").read_text(encoding="utf-8").split("\n")
-    matches = [number for number, line in enumerate(lines, 1) if line.startswith(f"| {prefix}")]
-    assert len(matches) == 1, f"expected one schemas.md row starting {prefix!r}, found {matches}"
+    lines = (root / f"docs/openapi-surface/{region}.md").read_text(encoding="utf-8").split("\n")
+    matches = [(number, line) for number, line in enumerate(lines, 1) if line.startswith(f"| {prefix}")]
+    assert len(matches) == 1, f"expected one {region}.md row starting {prefix!r}, found {matches}"
     return matches[0]
+
+
+def citation(region: str, prefix: str) -> str:
+    return f"{region}.md#{load_gate().row_identity(region_row(region, prefix)[1])}"
 
 
 def load_gate():
@@ -162,15 +166,17 @@ class TheAuthoritativeSetComesFromTheRegionLedgers(unittest.TestCase):
             "curedao/curedao-monorepo",
         ):
             self.assertIn(expected, documents, f"{expected} fell out of the set")
-        mparticle = f"schemas.md:{schemas_row_number('`api-evangelist/mparticle`')}"
-        for expected in ("security.md:515", "parameters.md:438", mparticle):
+        for expected in (
+            citation("security", "`http-hoba` | `witness-blocked`"),
+            citation("parameters", "`parameter-style-spacedelimited-query-scalar` | witness-blocked"),
+            citation("schemas", "`api-evangelist/mparticle`"),
+        ):
             self.assertIn(expected, rows, f"{expected} fell out of the in-scope rows")
 
     def test_a_pooled_region_row_splits_into_its_members(self) -> None:
         """The ten SwaggerHub documents of one `schemas.md` row are ten."""
         gate = load_gate()
-        lines = (REPO / "docs/openapi-surface/schemas.md").read_text(encoding="utf-8").split("\n")
-        row = lines[schemas_row_number("SwaggerHub `frank-kilcommins/") - 1]
+        row = region_row("schemas", "SwaggerHub `frank-kilcommins/")[1]
         candidate = row.strip().strip("|").split(" | ")[0]
         self.assertEqual(len(gate.documents_in(candidate)), 10)
 
@@ -178,7 +184,14 @@ class TheAuthoritativeSetComesFromTheRegionLedgers(unittest.TestCase):
         """`witness-found` rows are answers, not blocked candidates."""
         gate = load_gate()
         _, rows = gate.authoritative(REPO)
-        self.assertNotIn("bodies-media.md:284", rows)
+        settled = [
+            line
+            for line in (REPO / "docs/openapi-surface/bodies-media.md").read_text(encoding="utf-8").split("\n")
+            if line.startswith("| `") and "| `witness-found` |" in line
+        ]
+        self.assertTrue(settled, "bodies-media.md lost its settled witness rows, so this proves nothing")
+        for line in settled:
+            self.assertNotIn(f"bodies-media.md#{gate.row_identity(line)}", rows)
 
 
 class TheGateStillDiscriminates(unittest.TestCase):
@@ -205,10 +218,10 @@ class TheGateStillDiscriminates(unittest.TestCase):
             (surface / f"{region}.md").write_text(text, encoding="utf-8", newline="\n")
         rows = {}
         schemas = (surface / "schemas.md").read_text(encoding="utf-8").split("\n")
-        for index, line in enumerate(schemas, start=1):
+        for line in schemas:
             if line in ledger:
-                rows[ledger.index(line)] = index
-        rendered = [line.format(**{f"row{n}": rows[n] for n in rows}, row=rows.get(0, 0)) for line in lines]
+                rows[ledger.index(line)] = gate.row_identity(line)
+        rendered = [line.format(**{f"row{n}": rows[n] for n in rows}, row=rows.get(0, "")) for line in lines]
         (root / RECORD).write_text(
             "# probe\n\n## The record\n\n" + RECORD_HEADER + "\n" + "\n".join(rendered) + "\n",
             encoding="utf-8",
@@ -283,8 +296,8 @@ class TheGateStillDiscriminates(unittest.TestCase):
             ledger_row("`example/two` `api.json`"),
         ]
         lines = [
-            record_line(source="`schemas.md:{row1}`"),
-            record_line(candidate="`example/two` `api.json`", source="`schemas.md:{row1}`"),
+            record_line(source="`schemas.md#{row1}`"),
+            record_line(candidate="`example/two` `api.json`", source="`schemas.md#{row1}`"),
         ]
         result = self.gate_over(ledger, lines)
         self.assertEqual(result.returncode, 1)
@@ -294,8 +307,8 @@ class TheGateStillDiscriminates(unittest.TestCase):
         """Another repository's document of the same name is not this one."""
         ledger = [ledger_row("`example/one` `openapi.yaml`"), ledger_row("`example/two` `api.json`")]
         lines = [
-            record_line(source="`schemas.md:{row1}`"),
-            record_line(candidate="`other/repo` `openapi.yaml`", source="`schemas.md:{row1}`"),
+            record_line(source="`schemas.md#{row1}`"),
+            record_line(candidate="`other/repo` `openapi.yaml`", source="`schemas.md#{row1}`"),
         ]
         result = self.gate_over(ledger, lines)
         self.assertEqual(result.returncode, 1)
@@ -305,8 +318,8 @@ class TheGateStillDiscriminates(unittest.TestCase):
         """`example/one` is a different repository from `example/one-extra`."""
         ledger = [ledger_row("`example/one-extra` `openapi.yaml`")]
         lines = [
-            record_line(candidate="`example/one-extra` `openapi.yaml`", source="`schemas.md:{row}`"),
-            record_line(source="`schemas.md:{row}`"),
+            record_line(candidate="`example/one-extra` `openapi.yaml`", source="`schemas.md#{row}`"),
+            record_line(source="`schemas.md#{row}`"),
         ]
         result = self.gate_over(ledger, lines)
         self.assertEqual(result.returncode, 1)
@@ -319,8 +332,8 @@ class TheGateStillDiscriminates(unittest.TestCase):
             " not a witness — nothing grants redistribution, unlike example/one |"
         ]
         lines = [
-            record_line(candidate="`example/two` `api.json`", source="`schemas.md:{row}`"),
-            record_line(source="`schemas.md:{row}`"),
+            record_line(candidate="`example/two` `api.json`", source="`schemas.md#{row}`"),
+            record_line(source="`schemas.md#{row}`"),
         ]
         result = self.gate_over(ledger, lines)
         self.assertEqual(result.returncode, 1)
@@ -334,12 +347,12 @@ class TheGateStillDiscriminates(unittest.TestCase):
             f" not a witness — nothing grants redistribution; mirrored at `{address}` |"
         ]
         lines = [
-            record_line(source="`schemas.md:{row}`"),
-            record_line(candidate="SwaggerHub `owner/query/1.0.0`", source="`schemas.md:{row}`"),
+            record_line(source="`schemas.md#{row}`"),
+            record_line(candidate="SwaggerHub `owner/query/1.0.0`", source="`schemas.md#{row}`"),
         ]
         passed = self.gate_over(ledger, lines)
         self.assertEqual(0, passed.returncode, passed.stderr)
-        lines[1] = record_line(candidate="SwaggerHub `owner/query/1.0`", source="`schemas.md:{row}`")
+        lines[1] = record_line(candidate="SwaggerHub `owner/query/1.0`", source="`schemas.md#{row}`")
         result = self.gate_over(ledger, lines)
         self.assertEqual(result.returncode, 1)
         self.assertIn("does not name owner/query/1.0", result.stderr)
@@ -350,8 +363,8 @@ class TheGateStillDiscriminates(unittest.TestCase):
             " not a witness — nothing grants redistribution; mirrored at `http://[::1/owner/query/1.0.0` |"
         ]
         lines = [
-            record_line(source="`schemas.md:{row}`"),
-            record_line(candidate="SwaggerHub `owner/query/2.0.0`", source="`schemas.md:{row}`"),
+            record_line(source="`schemas.md#{row}`"),
+            record_line(candidate="SwaggerHub `owner/query/2.0.0`", source="`schemas.md#{row}`"),
         ]
         result = self.gate_over(ledger, lines)
         self.assertEqual(result.returncode, 1, result.stderr)
@@ -361,12 +374,23 @@ class TheGateStillDiscriminates(unittest.TestCase):
     def test_a_missing_source_citation_fails(self) -> None:
         result = self.gate_over(*self.one(source="the schemas ledger"))
         self.assertEqual(result.returncode, 1)
-        self.assertIn("no `<region>.md:<line>` source citation", result.stderr)
+        self.assertIn("no `<region>.md#row-<id>` source citation", result.stderr)
 
-    def test_a_citation_that_is_not_a_table_row_fails(self) -> None:
-        result = self.gate_over(*self.one(source="`schemas.md:1`"))
+    def test_a_citation_by_physical_line_fails_and_says_what_to_cite(self) -> None:
+        result = self.gate_over(*self.one(source="`schemas.md:9`"))
         self.assertEqual(result.returncode, 1)
-        self.assertIn("is not a table row", result.stderr)
+        self.assertIn("no `<region>.md#row-<id>` source citation", result.stderr)
+        self.assertIn("`schemas.md:9` cites a physical line", result.stderr)
+
+    def test_a_citation_naming_no_row_fails(self) -> None:
+        result = self.gate_over(*self.one(source="`schemas.md#row-000000000000`"))
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("schemas.md#row-000000000000 is no table row of that file", result.stderr)
+
+    def test_a_citation_into_a_file_that_is_no_region_fails(self) -> None:
+        result = self.gate_over(*self.one(source="`corpus.md#row-000000000000`"))
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("corpus.md#row-000000000000 is not a region file", result.stderr)
 
     def test_a_verdict_outside_the_two_words_fails(self) -> None:
         result = self.gate_over(*self.one(verdict="maybe"))
@@ -443,6 +467,98 @@ class TheGateStillDiscriminates(unittest.TestCase):
         result = self.gate_over(ledger, [lines[0].replace(" | none declared |", " |", 1)])
         self.assertEqual(result.returncode, 1)
         self.assertIn("cells, not 9", result.stderr)
+
+
+class ACitationFollowsItsRowAndNotItsLine(unittest.TestCase):
+    """Issue #371, over a copy of the REAL record and the REAL six region files."""
+
+    def copy(self) -> Path:
+        root = Path(tempfile.mkdtemp(prefix="licence-rescreening-probe-"))
+        self.addCleanup(shutil.rmtree, root, ignore_errors=True)
+        gate = load_gate()
+        for relative in [RECORD, SCRIPT.relative_to(REPO).as_posix()] + [
+            f"docs/openapi-surface/{region}.md" for region in gate.REGIONS
+        ]:
+            (root / relative).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(REPO / relative, root / relative)
+        return root
+
+    def gate(self, root: Path, *arguments: str):
+        script = root / SCRIPT.relative_to(REPO)
+        return subprocess.run(
+            [sys.executable, str(script), *arguments], cwd=root, capture_output=True, text=True, encoding="utf-8"
+        )
+
+    def cited(self) -> list[tuple[str, str]]:
+        gate = load_gate()
+        _, rows = gate.record_rows((REPO / RECORD).read_text(encoding="utf-8"))
+        return [found for _, cells in rows for found in gate.SOURCE.findall(cells[1])]
+
+    def test_every_committed_citation_is_a_row_identity_and_none_is_a_line(self) -> None:
+        gate = load_gate()
+        _, rows = gate.record_rows((REPO / RECORD).read_text(encoding="utf-8"))
+        self.assertGreater(len(rows), 60, "the record lost most of its lines")
+        for line, cells in rows:
+            self.assertIsNone(gate.LINE_CITATION.search(cells[1]), f"{RECORD}:{line} cites a physical line")
+            self.assertTrue(gate.SOURCE.findall(cells[1]), f"{RECORD}:{line} cites no row identity")
+        for region, identity in self.cited():
+            self.assertIn(identity, gate.region_rows(REPO, region), f"{region}.md#{identity} resolves to no row")
+
+    def test_unrelated_lines_above_every_cited_row_leave_the_record_passing(self) -> None:
+        root = self.copy()
+        for region in load_gate().REGIONS:
+            path = root / f"docs/openapi-surface/{region}.md"
+            path.write_text(
+                "# moved\n\nA paragraph nobody cites.\n\n| an | uncited |\n|---|---|\n| table | row |\n\n"
+                + path.read_text(encoding="utf-8"),
+                encoding="utf-8",
+                newline="\n",
+            )
+        result = self.gate(root)
+        self.assertEqual((result.returncode, result.stderr), (0, ""))
+
+    def test_removing_a_cited_row_fails_naming_the_citation(self) -> None:
+        root = self.copy()
+        region, identity = self.cited()[0]
+        path = root / f"docs/openapi-surface/{region}.md"
+        _, row = load_gate().region_rows(REPO, region)[identity]
+        text = path.read_text(encoding="utf-8")
+        self.assertIn(row + "\n", text)
+        path.write_text(text.replace(row + "\n", ""), encoding="utf-8", newline="\n")
+        result = self.gate(root)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn(f"{region}.md#{identity} is no table row of that file", result.stderr)
+
+    def test_changing_a_cited_row_fails_and_reports_where_the_row_now_is(self) -> None:
+        root = self.copy()
+        region, identity = self.cited()[0]
+        path = root / f"docs/openapi-surface/{region}.md"
+        line, row = load_gate().region_rows(REPO, region)[identity]
+        changed = row.rstrip("|").rstrip() + " (re-measured) |"
+        path.write_text(path.read_text(encoding="utf-8").replace(row, changed), encoding="utf-8", newline="\n")
+        result = self.gate(root)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn(f"{region}.md#{identity} is no table row of that file", result.stderr)
+        # The edited row is still in scope under its new identity, and the
+        # diagnostic carries its physical line so the author can find it.
+        new = f"{region}.md#{load_gate().row_identity(changed)} ({region}.md:{line})"
+        self.assertIn(f"{new} is blocked on a licence and no line of the record cites it", result.stderr)
+
+    def test_identities_lists_each_in_scope_row_by_citation_and_line(self) -> None:
+        result = self.gate(self.copy(), "--identities")
+        self.assertEqual((result.returncode, result.stderr), (0, ""))
+        listed = [line.split("\t") for line in result.stdout.splitlines()]
+        gate = load_gate()
+        _, in_scope = gate.authoritative(REPO)
+        self.assertEqual({cells[0]: cells[1] for cells in listed}, in_scope)
+        line, row = region_row("schemas", "`api-evangelist/mparticle`")
+        self.assertIn([f"schemas.md#{gate.row_identity(row)}", f"schemas.md:{line}"], [c[:2] for c in listed])
+
+    def test_an_unknown_argument_is_a_usage_error_on_stderr(self) -> None:
+        result = self.gate(self.copy(), "--rows")
+        self.assertEqual((result.returncode, result.stdout), (2, ""))
+        self.assertIn("unknown argument(s) --rows", result.stderr)
+        self.assertIn("--identities", result.stderr)
 
 
 class TheRecordIsWhereTheGateSaysItIs(unittest.TestCase):
