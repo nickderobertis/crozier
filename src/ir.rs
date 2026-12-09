@@ -16973,8 +16973,6 @@ fn declared_discriminant_name(schema: &Schema) -> Option<String> {
         .map(str::to_string)
 }
 
-/// The one field of a discriminated-union wrapper that holds its payload
-/// whole rather than flattening it.
 /// Whether an inferred union's member is an object the document also lets be
 /// `null`. Fern holds such a member whole in an optional `value` and leaves
 /// its model the tag: OGC Moving Features' `crs` is `oneOf` the nullable
@@ -16984,6 +16982,8 @@ fn nullable_object_member(member: &Schema) -> bool {
     member.nullable == Some(true) && !is_composed_member(member)
 }
 
+/// The one field of a discriminated-union wrapper that holds its payload
+/// whole rather than flattening it.
 fn wrapped_value_field(type_ref: TypeRef) -> Field {
     Field {
         constraints: None,

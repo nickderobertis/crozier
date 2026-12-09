@@ -210,7 +210,6 @@ fn multipart_examples<'a>(
     }
 }
 
-/// Whether a declared value is falsy: `""` or zero.
 /// The instant a worked call passes for the `format: date-time` schema
 /// `property` declaring the example `value`, where the whole schema (its
 /// format and any `pattern` or length bound) accepts that example and the
@@ -264,6 +263,7 @@ fn multipart_datetime_example(source: &OpenApi, name: &str, fern_value: &str, va
         })
 }
 
+/// Whether a declared value is falsy: `""` or zero.
 fn falsy(value: &Value) -> bool {
     value.as_str() == Some("") || value.as_f64() == Some(0.0)
 }
