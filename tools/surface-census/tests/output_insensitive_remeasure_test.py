@@ -4,10 +4,12 @@ Fern and crozier are stand-in executables at the subprocess boundary the script
 drives (as the weekly journeys stand Fern in): each writes a tree derived from
 the document it is given, so two documents with the same `info.title` generate
 the same tree and two that differ do not. A document titled `Broken` makes the
-stand-in Fern exit 1, one titled `Slow` makes it outlast a short `--timeout`, and
+stand-in Fern exit 1, one titled `Slow` makes it stall, and
 one titled `Flat` makes it exit 0 without a packaged SDK. The stand-in crozier
-writes nothing for `Empty`, exits 1 for `Unbuildable` and outlasts the timeout
-for `Stalled`. Only the stand-in
+writes nothing for `Empty`, exits 1 for `Unbuildable` and stalls
+for `Stalled`. A stalling stand-in first writes the title to `<name>.stalled`
+beside it, so a timeout is read against a stand-in known to have reached its
+stall and never against one still starting. Only the stand-in
 crozier reads `info.summary` and `info.x-extra-file` (which adds a second file),
 so a document differing there alone moves crozier and not Fern. Each stand-in appends one line per run to `<name>.calls` beside it.
 Each stand-in refuses any argv but the one measured (Fern's local preview into
@@ -62,7 +64,8 @@ FERN = textwrap.dedent(
         sys.exit(1)
     if title == "Slow":
         import time
-        time.sleep(30)
+        pathlib.Path(__file__).with_name("fern.stalled").write_text(title)
+        time.sleep(600)
     if title == "Flat":
         out.mkdir(parents=True)
         (out / "client.py").write_text(title)
@@ -93,7 +96,8 @@ CROZIER = textwrap.dedent(
         sys.exit(1)
     if title == "Stalled":
         import time
-        time.sleep(30)
+        pathlib.Path(__file__).with_name("crozier.stalled").write_text(title)
+        time.sleep(600)
     out.mkdir(parents=True)
     if title != "Empty":
         (out / "src" / "fern").mkdir(parents=True)
@@ -103,6 +107,10 @@ CROZIER = textwrap.dedent(
     """
 )
 STALE = '{"stale": true}\n'
+# The `--timeout` of the two runs holding a stalling stand-in. Every generation of
+# such a run gets it, the healthy ones too, so it is an allowance for a stand-in
+# starting on a loaded host; only the stand-in that stalls is meant to spend it.
+STALL_TIMEOUT_SECONDS = 15
 
 
 def document(title: str, **info: str) -> dict[str, object]:
@@ -219,6 +227,11 @@ class RemeasureTests(unittest.TestCase):
             env={**(os.environ if env is None else env), "ONEPIPELINE_NODE_SCRATCH_DIR": str(self.root / "logs")},
             check=False,
         )
+
+    def stalled(self, generator: str) -> list[str]:
+        """The title `generator`'s stand-in reached its stall on, if it reached one."""
+        marker = self.tools / f"{generator}.stalled"
+        return [marker.read_text(encoding="utf-8")] if marker.exists() else []
 
     # A comparison record read back from disk: JSON whose shape is what each test asserts.
     def read(self, record: str) -> dict[str, Any]:
@@ -411,18 +424,25 @@ class RemeasureTests(unittest.TestCase):
 
     @POSIX_ONLY
     def test_a_generator_that_fails_or_stalls_keeps_its_record_and_row(self) -> None:
-        for name, title, reason in (
-            ("flat", "Flat", "without a packaged SDK"),
-            ("unbuildable", "Unbuildable", "crozier exited 1"),
-            ("stalled", "Stalled", "timed out after 2 seconds"),
+        for name, title, reason, timeout in (
+            ("flat", "Flat", "without a packaged SDK", ()),
+            ("unbuildable", "Unbuildable", "crozier exited 1", ()),
+            (
+                "stalled",
+                "Stalled",
+                f"timed out after {STALL_TIMEOUT_SECONDS} seconds",
+                ("--timeout", str(STALL_TIMEOUT_SECONDS)),
+            ),
         ):
             with self.subTest(name):
                 self.add_feature(name, title, title)
                 record = (
                     f"docs/openapi-surface/witness-search-unproven-features/{name}-attribution/fern-comparison.json"
                 )
-                result = self.run_script("--timeout", "2", "--only", record)
+                result = self.run_script(*timeout, "--only", record)
                 self.assertEqual(1, result.returncode, result.stderr)
+                self.assertEqual(["Stalled"] if timeout else [], self.stalled("crozier"), result.stderr)
+                self.assertEqual([], self.stalled("fern"), result.stderr)
                 self.assertIn(f"{name}-attribution/fern-comparison.json: ", result.stderr)
                 self.assertIn(reason, result.stderr)
                 for generator in ("fern", "crozier"):
@@ -462,10 +482,12 @@ class RemeasureTests(unittest.TestCase):
     @POSIX_ONLY
     def test_a_generation_past_the_timeout_keeps_that_record_and_measures_the_rest(self) -> None:
         self.add_feature("slow", "Slow", "Slow")
-        result = self.run_script("--timeout", "2")
+        result = self.run_script("--timeout", str(STALL_TIMEOUT_SECONDS))
         self.assertEqual(1, result.returncode, result.stderr)
+        self.assertEqual(["Slow"], self.stalled("fern"), result.stderr)
+        self.assertEqual([], self.stalled("crozier"), result.stderr)
         self.assertIn("slow-attribution/fern-comparison.json: ", result.stderr)
-        self.assertIn("timed out after 2 seconds", result.stderr)
+        self.assertEqual(1, result.stderr.count(f"timed out after {STALL_TIMEOUT_SECONDS} seconds"), result.stderr)
         self.assertEqual({"stale": True}, self.feature_record("slow", "fern"))
         self.assertIn("slow-key", (self.surface / "output-insensitive.tsv").read_text(encoding="utf-8"))
         self.assertEqual("9.9.9", self.feature_record("steady", "fern")["fern_cli_version"])

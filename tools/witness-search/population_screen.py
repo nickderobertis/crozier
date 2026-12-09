@@ -1026,8 +1026,9 @@ class ScreenRow(NamedTuple):
     # Its corpus name, `owner/repo/path`, `<provider>[/<service>]/<version>`, the handed-off id, or
     # `sha256:<hex>` for a candidate an earlier census recorded by digest alone.
     document: DocumentId
-    # The commit-pinned raw.githubusercontent.com URL of its bytes; `-` for a registered document; or, for a
-    # digest-only candidate, the same `sha256:<hex>` as its document (an unfetchable row only).
+    # The commit-pinned raw.githubusercontent.com URL of its bytes; `-` for a registered document; for a
+    # digest-only candidate, the same `sha256:<hex>` as its document (an unfetchable row only); or, where its
+    # bytes are a registered corpus row's, the URL `corpus-sources.tsv` records for them (`registered_relocation`).
     source: str
     sha256: Sha256
     licence: str
@@ -1226,11 +1227,20 @@ def authored_failure(population: str, document: str, source: str) -> str | None:
     return None
 
 
-def source_failure(population: str, source: str) -> str | None:
-    if population == "registered":
-        return None if source == "-" else "a registered document's source is `-` (its bytes are in the tree)"
-    if DIGEST_ONLY.fullmatch(source):
-        return None
+@functools.lru_cache(maxsize=1)
+def registered_sources() -> frozenset[tuple[str, str]]:
+    """The `(sha256, source URL)` of every committed source document, as `corpus-sources.tsv` records it."""
+    found = set()
+    with (REPO / "tests" / "fixtures" / "corpus-sources.tsv").open(encoding="utf-8") as handle:
+        for line in handle:
+            cells = line.rstrip("\n").split("\t")
+            if not line.startswith("#") and len(cells) == 4:
+                found.add((cells[3], cells[2]))
+    return frozenset(found)
+
+
+def pinned_raw_failure(source: str) -> str | None:
+    """Why `source` is no raw.githubusercontent.com URL pinned at a full commit SHA, or None when it is one."""
     # raw.githubusercontent.com/<owner>/<repo>/<commit>/<path>: the revision segment is a full commit SHA.
     parts = urllib.parse.urlsplit(source)
     segments = parts.path.split("/")[1:]
@@ -1248,10 +1258,34 @@ def source_failure(population: str, source: str) -> str | None:
     return None
 
 
-def identity_failure(population: str, document: str, source: str) -> str | None:
+def registered_relocation(source: str, sha256: str) -> bool:
+    """Whether `source` is where a registered corpus row's publisher now serves these exact bytes.
+
+    A publisher that moves its documents off GitHub leaves a candidate's pinned
+    raw URL unfetchable. Where the candidate's bytes are a registered corpus
+    row's, its `source` may instead be exactly the URL `corpus-sources.tsv`
+    records beside that digest, which that manifest's own audit re-fetches and
+    compares. Such a source pins no repository, path or commit, so the checks
+    that read them from it do not apply; the row's `document` and licence
+    evidence keep naming what was screened. A pinned raw URL is never one.
+    """
+    return pinned_raw_failure(source) is not None and (sha256, source) in registered_sources()
+
+
+def source_failure(population: str, source: str, sha256: str = "") -> str | None:
+    if population == "registered":
+        return None if source == "-" else "a registered document's source is `-` (its bytes are in the tree)"
+    if DIGEST_ONLY.fullmatch(source) or registered_relocation(source, sha256):
+        return None
+    return pinned_raw_failure(source)
+
+
+def identity_failure(population: str, document: str, source: str, sha256: str = "") -> str | None:
     """Why the document a row names is not the file its source pins, or None (a malformed source is reported apart)."""
     if DIGEST_ONLY.fullmatch(source) or DIGEST_ONLY.fullmatch(document):
         return None if document == source else f"document {document!r} and source {source!r} name different digests"
+    if registered_relocation(source, sha256):
+        return None
     segments = urllib.parse.urlsplit(source).path.split("/")[1:]
     if population in (Population.REGISTERED, Population.ARCHIVE) or len(segments) < 4:
         return None
@@ -1288,8 +1322,8 @@ def row_failures(row: ScreenRow) -> list[str]:
     read_from = origin(row.population, row.document, row.source)
     for failure in (
         document_failure(read_from, row.document),
-        source_failure(read_from, row.source) if row.population in POPULATIONS else None,
-        identity_failure(read_from, row.document, row.source),
+        source_failure(read_from, row.source, row.sha256) if row.population in POPULATIONS else None,
+        identity_failure(read_from, row.document, row.source, row.sha256),
         authored_failure(row.population, row.document, row.source) if row.population in POPULATIONS else None,
     ):
         if failure:
@@ -1507,8 +1541,8 @@ def entry_failures(entry: Entry) -> list[str]:
         failure
         for failure in (
             document_failure(read_from, entry.document),
-            source_failure(read_from, entry.source),
-            identity_failure(read_from, entry.document, entry.source),
+            source_failure(read_from, entry.source, entry.sha256),
+            identity_failure(read_from, entry.document, entry.source, entry.sha256),
             authored_failure(entry.population, entry.document, entry.source),
         )
         if failure
@@ -1524,9 +1558,10 @@ def entry_failures(entry: Entry) -> list[str]:
         # A repository's licence file is read at the repository and commit the candidate's own source names.
         segments = urllib.parse.urlsplit(entry.source).path.split("/")[1:]
         named = ("/".join(segments[:2]), segments[2]) if len(segments) >= 3 else None
-        if evidence.kind in (EvidenceKind.REPOSITORY, EvidenceKind.AGGREGATION) and named != (
-            evidence.repository,
-            evidence.commit,
+        if (
+            evidence.kind in (EvidenceKind.REPOSITORY, EvidenceKind.AGGREGATION)
+            and named != (evidence.repository, evidence.commit)
+            and not registered_relocation(entry.source, entry.sha256)
         ):
             wrong.append(
                 f"evidence {entry.evidence!r} names another repository or commit than its source {entry.source!r}"

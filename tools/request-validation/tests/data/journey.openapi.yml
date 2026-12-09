@@ -1,0 +1,157 @@
+# The request-validation journey's document (tools/request-validation/tests).
+# Untagged operations are root-client calls and tagged ones grouped-client calls.
+# `NewNote` and `NewWidget` each require a property they never declare, which no
+# SDK argument can supply, so the mock rejects those calls: POST /notes declares
+# no validation response (Prism answers with a problem+json body), POST /widgets
+# declares a 422 (Prism answers with it and an sl-violations header). POST /vault
+# requires two schemes at once and its worked call supplies one. GET /status
+# refers to a schema that does not exist, which Prism refuses to serve as written.
+# POST /files takes raw bytes, so its reference snippet is a placeholder the
+# driver has to resolve into a real call.
+openapi: 3.0.3
+info:
+  title: Request validation journey
+  version: 1.0.0
+servers:
+  - url: https://journey.invalid
+paths:
+  /status:
+    get:
+      operationId: getStatus
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Status"
+        "404":
+          description: a response whose schema the document never defines
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Missing"
+  /notes:
+    post:
+      operationId: createNote
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewNote"
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Status"
+  /files:
+    post:
+      operationId: uploadFile
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema:
+              type: string
+              format: binary
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Status"
+  /widgets:
+    get:
+      tags: [widgets]
+      operationId: listWidgets
+      parameters:
+        - name: color
+          in: query
+          schema:
+            $ref: "#/components/schemas/Color"
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Status"
+    post:
+      tags: [widgets]
+      operationId: createWidget
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewWidget"
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Status"
+        "422":
+          description: invalid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Status"
+  /vault:
+    post:
+      tags: [vault]
+      operationId: storeSecret
+      security:
+        - session: []
+          bearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewNote"
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Status"
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: header
+      name: X-Session
+    bearer:
+      type: http
+      scheme: bearer
+  schemas:
+    Color:
+      type: string
+      enum: [red, blue]
+    Status:
+      type: object
+      required: [state]
+      properties:
+        state:
+          type: string
+    NewNote:
+      type: object
+      required: [text, author]
+      properties:
+        text:
+          type: string
+    NewWidget:
+      type: object
+      required: [name, owner]
+      properties:
+        name:
+          type: string
+        color:
+          $ref: "#/components/schemas/Color"

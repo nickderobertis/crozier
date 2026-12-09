@@ -15,6 +15,7 @@
   project). It is its own target so the many paths it reads never rerun the
   lifecycle suite, and it reads `crates/crozier-e2e/` without running it —
   hence the `measures:crozier-e2e` tag. The roots `boundaries` forbid it to
-  read (the promoted tiers, release-packaging, the workspace aggregate) are its
-  `DELEGATED` list: each of those projects runs `check --within <its root>` as
-  its own `lint-certified-pair`. A new such project joins both.
+  read (the promoted tiers, release-packaging, the workspace aggregate) each
+  track a `.certified-pair-delegated` marker and run `check --within <its root>`
+  as their own `lint-certified-pair`. A new such project adds both; nothing here
+  lists it.

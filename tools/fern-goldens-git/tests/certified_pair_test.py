@@ -83,12 +83,16 @@ def wired(within: str) -> str:
     )
 
 
-WIRED = {f"{delegated}project.json": wired(delegated) for delegated in certified_pair.DELEGATED}
+# Roots the synthetic trees delegate, none of them a root the real tree
+# delegates: a root is delegated by the marker it tracks and by nothing else.
+ROOTS = ("tests/first_tier/", "tests/nested/second-tier/", "tools/aggregate/")
+MARKED = {f"{delegated}{certified_pair.DELEGATION}": "" for delegated in ROOTS}
+WIRED = {**MARKED, **{f"{delegated}project.json": wired(delegated) for delegated in ROOTS}}
 
 
-def run_check(root: Path, *options: str) -> subprocess.CompletedProcess[str]:
+def run_check(root: Path, *options: str, command: str = "check") -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        [sys.executable, str(SCRIPT), "check", str(root), *options],
+        [sys.executable, str(SCRIPT), command, str(root), *options],
         capture_output=True,
         text=True,
         encoding="utf-8",
@@ -151,7 +155,7 @@ class CheckTests(unittest.TestCase):
         patterns = [
             pattern.removeprefix("{workspaceRoot}/")
             for pattern in project["targets"]["test-certified-pair"]["inputs"]
-            if pattern.startswith("{workspaceRoot}/")
+            if isinstance(pattern, str) and pattern.startswith("{workspaceRoot}/")
         ]
         own = PROJECT.relative_to(REPO).as_posix() + "/"
 
@@ -223,7 +227,7 @@ class CheckTests(unittest.TestCase):
             "screenshots/capture.py": statement,
             "pool-maintenance/measure.sh": f"FERN_CLI_VERSION=${{FERN_CLI_VERSION:-{OTHER_CLI}}}\n",
             "templates/pin.j2": f"fern-api@{OTHER_CLI}\n",
-            **{f"{delegated}probe.py": statement for delegated in certified_pair.DELEGATED},
+            **{f"{delegated}probe.py": statement for delegated in ROOTS},
             **WIRED,
         }
         root = self.tree(planted)
@@ -233,7 +237,7 @@ class CheckTests(unittest.TestCase):
             ["pool-maintenance/measure.sh", "screenshots/capture.py", "templates/pin.j2"],
             [line.split(":", 1)[0] for line in result.stderr.splitlines()[:-1]],
         )
-        for delegated in certified_pair.DELEGATED:
+        for delegated in ROOTS:
             with self.subTest(within=delegated):
                 result = run_check(root, "--within", delegated.rstrip("/"))
                 self.assertEqual(1, result.returncode, result.stderr)
@@ -243,38 +247,39 @@ class CheckTests(unittest.TestCase):
                 )
         clean = self.tree(
             {
-                **{f"{delegated}probe.py": f'FERN_PYTHON_SDK = "{SDK}"\n' for delegated in certified_pair.DELEGATED},
+                **{f"{delegated}probe.py": f'FERN_PYTHON_SDK = "{SDK}"\n' for delegated in ROOTS},
                 **WIRED,
             }
         )
-        for delegated in certified_pair.DELEGATED:
+        for delegated in ROOTS:
             with self.subTest(clean=delegated):
                 self.assertEqual(0, run_check(clean, "--within", delegated).returncode)
                 self.assertEqual(0, run_check(clean, "--within", f"./{delegated}").returncode)
 
     def test_a_within_root_that_is_not_delegated_or_not_wired_is_refused(self) -> None:
-        delegated = certified_pair.DELEGATED[0].rstrip("/")
+        delegated = ROOTS[0].rstrip("/")
         probe = {f"{delegated}/probe.py": f'FERN_PYTHON_SDK = "{SDK}"\n'}
         cases: tuple[tuple[str, dict[str, str], str, str], ...] = (
             ("a typo", {**probe, **WIRED}, "tests/runtme", "is no delegated root"),
             ("not delegated", {**probe, **WIRED, "tools/probe/x.py": ""}, "tools/probe", "is no delegated root"),
             (
                 "the target dropped",
-                {**probe, f"{delegated}/project.json": json.dumps({"targets": {"lint": {"dependsOn": []}}})},
+                {**probe, **MARKED, f"{delegated}/project.json": json.dumps({"targets": {"lint": {"dependsOn": []}}})},
                 delegated,
                 "lint-certified-pair target must run",
             ),
             (
                 "another root checked",
-                {**probe, f"{delegated}/project.json": wired("tests/elsewhere")},
+                {**probe, **MARKED, f"{delegated}/project.json": wired("tests/elsewhere")},
                 delegated,
                 "lint-certified-pair target must run",
             ),
-            ("no definition", probe, delegated, "is no readable project definition"),
+            ("no definition", {**probe, **MARKED}, delegated, "is no readable project definition"),
             (
                 "options no object",
                 {
                     **probe,
+                    **MARKED,
                     f"{delegated}/project.json": json.dumps({"targets": {"lint-certified-pair": {"options": []}}}),
                 },
                 delegated,
@@ -284,6 +289,7 @@ class CheckTests(unittest.TestCase):
                 "dependsOn a string",
                 {
                     **probe,
+                    **MARKED,
                     f"{delegated}/project.json": json.dumps(
                         {
                             "targets": {
@@ -305,6 +311,98 @@ class CheckTests(unittest.TestCase):
                 self.assertNotIn("Traceback", result.stderr)
                 self.assertIn(message, result.stderr)
 
+    def test_a_root_is_delegated_by_its_tracked_marker_and_by_nothing_else(self) -> None:
+        """Delegation is discovered, not listed: a root joins by tracking the
+        marker, leaves by dropping it, and an untracked marker delegates nothing."""
+        statement = f'FERN_PYTHON_SDK = "{OTHER_SDK}"\n'
+        marker = f"tests/brand_new/{certified_pair.DELEGATION}"
+        files = {"tests/brand_new/probe.py": statement, "tests/brand_new/project.json": wired("tests/brand_new")}
+        unmarked = self.tree(files)
+        self.assertEqual((), certified_pair.delegated_roots(unmarked))
+        self.assertEqual(1, run_check(unmarked).returncode)
+        refused = run_check(unmarked, "--within", "tests/brand_new")
+        self.assertEqual(1, refused.returncode)
+        self.assertIn(f"holds no tracked {certified_pair.DELEGATION}", refused.stderr)
+        self.assertIn(f"git add {marker}", refused.stderr)
+
+        (unmarked / marker).write_text("", encoding="utf-8")
+        self.assertEqual((), certified_pair.delegated_roots(unmarked), "an untracked marker delegates nothing")
+        self.assertEqual(1, run_check(unmarked).returncode)
+
+        marked = self.tree({**files, marker: ""})
+        self.assertEqual(("tests/brand_new/",), certified_pair.delegated_roots(marked))
+        self.assertEqual((0, ""), (run_check(marked).returncode, run_check(marked).stderr))
+        self.assertEqual(1, run_check(marked, "--within", "tests/brand_new").returncode)
+
+        subprocess.run(["git", "-C", str(marked), "rm", "-q", "--cached", marker], check=True, capture_output=True)
+        self.assertEqual(
+            1, run_check(marked).returncode, "a root that drops its marker is the whole-tree check's again"
+        )
+
+    def test_the_tool_lists_no_delegated_root_of_its_own(self) -> None:
+        """Every delegated root of the real tree is one a tracked marker names,
+        and the tool's source names none of them."""
+        source = SCRIPT.read_text(encoding="utf-8")
+        self.assertFalse(hasattr(certified_pair, "DELEGATED"))
+        roots = certified_pair.delegated_roots(REPO)
+        self.assertTrue(roots)
+        for delegated in roots:
+            with self.subTest(delegated=delegated):
+                self.assertNotIn(delegated.rstrip("/"), source)
+
+    def test_a_marker_whose_root_does_not_run_its_own_check_fails_delegations(self) -> None:
+        """`delegations` is what catches a project that stops checking itself
+        and keeps its marker, since that project then runs no `--within`."""
+        first, second = ROOTS[0], ROOTS[1]
+        cases: tuple[tuple[str, str | None, str], ...] = (
+            ("the check removed with its lint dependency", json.dumps({"targets": {"lint": {}}}), "must run"),
+            ("the target runs another root's check", wired(second), "must run"),
+            ("the definition removed", None, "is no readable project definition"),
+        )
+        self.assertEqual((0, ""), self.delegations(self.tree(WIRED)))
+        for label, definition, message in cases:
+            with self.subTest(label):
+                files = {**WIRED, f"{first}project.json": definition}
+                root = self.tree({path: text for path, text in files.items() if text is not None})
+                status, stderr = self.delegations(root)
+                self.assertEqual(1, status, stderr)
+                self.assertNotIn("Traceback", stderr)
+                lines = stderr.splitlines()
+                self.assertTrue(all(f"{first}project.json" in line for line in lines[:-1]), stderr)
+                self.assertIn(message, lines[0])
+                self.assertIn(f"a root holding {certified_pair.DELEGATION} checks itself", lines[-1])
+                self.assertIn("remove the marker (git rm)", lines[-1])
+                # The whole-tree check reads no project definition, so it is not what fails.
+                self.assertEqual(0, run_check(root).returncode)
+
+    def delegations(self, root: Path) -> tuple[int, str]:
+        result = run_check(root, command="delegations")
+        self.assertEqual("", result.stdout)
+        return result.returncode, result.stderr
+
+    def test_the_whole_tree_check_reruns_when_the_set_of_markers_moves(self) -> None:
+        """The markers lie under roots this project may name no input from, so
+        the tracked set of them is a runtime input of the target."""
+        project = json.loads((PROJECT / "project.json").read_text(encoding="utf-8"))
+        commands = [
+            entry["runtime"]
+            for entry in project["targets"]["test-certified-pair"]["inputs"]
+            if isinstance(entry, dict) and "runtime" in entry
+        ]
+        pathspec = f":(glob)**/{certified_pair.DELEGATION}"
+        self.assertEqual([f'git ls-files -- "{pathspec}" || echo unlisted'], commands)
+        listed = subprocess.run(
+            ["git", "-C", str(REPO), "ls-files", "--", pathspec],
+            capture_output=True,
+            check=True,
+            text=True,
+            encoding="utf-8",
+        )
+        self.assertEqual(
+            sorted(f"{delegated}{certified_pair.DELEGATION}" for delegated in certified_pair.delegated_roots(REPO)),
+            sorted(listed.stdout.split()),
+        )
+
     def test_the_whole_tree_and_the_delegated_roots_cover_every_tracked_file_but_history(self) -> None:
         listed = subprocess.run(
             ["git", "-C", str(REPO), "ls-files", "-z"], capture_output=True, check=True, text=True, encoding="utf-8"
@@ -316,9 +414,10 @@ class CheckTests(unittest.TestCase):
             if path and not path.startswith(history) and path not in certified_pair.HISTORY_FILES
         }
         covered = set(certified_pair.scanned(REPO))
-        for delegated in certified_pair.DELEGATED:
+        delegated_roots = certified_pair.delegated_roots(REPO)
+        self.assertTrue(delegated_roots)
+        for delegated in delegated_roots:
             within = certified_pair.scanned(REPO, delegated)
-            self.assertTrue(within, f"{delegated} lists no tracked file; drop it from DELEGATED")
             self.assertFalse(covered & set(within), delegated)
             covered |= set(within)
         self.assertEqual(sorted(tracked), sorted(covered))
@@ -379,7 +478,7 @@ class CheckTests(unittest.TestCase):
         scanned file or a delegated root, names the new pair, and the check is
         green again; a comment, a stand-in and history keep what they said."""
         statements = "".join(form.format(cli=CLI, sdk=SDK) + "\n" for form, _members in FORMS)
-        delegated = certified_pair.DELEGATED[0]
+        delegated = ROOTS[0]
         kept = {
             "tools/probe/notes.py": f"# measured at Fern CLI {CLI}, python-sdk {SDK}\n"
             f'FERN_CLI = "{CLI}"  # certified-pair: stand-in\n',
@@ -486,6 +585,7 @@ class CheckTests(unittest.TestCase):
         self.assertEqual(2, certified_pair.main(["check", "--within", "/"]))
         self.assertEqual(2, certified_pair.main(["check", "a", "b", "--within", "tests"]))
         self.assertEqual(2, certified_pair.main(["restate", "a", "b"]))
+        self.assertEqual(2, certified_pair.main(["delegations", "a", "b"]))
 
 
 if __name__ == "__main__":

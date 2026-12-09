@@ -78,6 +78,7 @@
     ],
     "pythonTooling": [
       "{workspaceRoot}/pyproject.toml",
+      "{workspaceRoot}/conftest.py",
       "{workspaceRoot}/uv.lock"
     ],
     "boundaries": [
@@ -156,6 +157,7 @@
       "{workspaceRoot}/tools/surface-census/golden-reach.py",
       "{workspaceRoot}/tools/surface-census/handed-off-combination-verdicts.py",
       "{workspaceRoot}/tools/surface-census/handwritten-fixtures.py",
+      "{workspaceRoot}/tools/surface-census/measurement-lease.py",
       "{workspaceRoot}/tools/surface-census/openapi-surface-census.py",
       "{workspaceRoot}/tools/surface-census/output-insensitive.py",
       "{workspaceRoot}/tools/surface-census/port_pins.py",

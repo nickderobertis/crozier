@@ -1,5 +1,11 @@
 #!/usr/bin/env python3
-"""Restate category totals and the FIXTURE ranking without re-measuring coverage.
+"""Restate category totals, the FIXTURE ranking and the tier join without re-measuring coverage.
+
+The tier join's `printed` and `by tier` cells come from the committed
+`docs/openapi-surface/golden-blind-spots.tsv`, so the drift check needs no
+coverage export. `--blind-spots-from DIR` is the one writer of that record: it
+reads the exports `just fixtures-coverage` left in DIR through the report's own
+reader.
 
 Exit status: 0 on success, 1 on drift or input/write failure, 2 on usage errors.
 """
@@ -73,6 +79,31 @@ class Reach(NamedTuple):
     unreached_sites: int
 
 
+class BlindSpots(NamedTuple):
+    """What the non-golden tiers reach that no golden does, per `src/` file."""
+
+    tiers: tuple[str, ...]
+    files: dict[str, dict[str, int]]
+    union: dict[str, int]
+
+    def printed(self, path: str) -> int:
+        return sum(self.files[path].values())
+
+    def by_tier(self, path: str) -> str:
+        return ", ".join(f"{tier} {self.files[path][tier]}" for tier in self.tiers)
+
+
+BLIND_SPOTS = Path("docs/openapi-surface/golden-blind-spots.tsv")
+BLIND_SPOTS_HEADER = """\
+# Regions of each `src/` file that a non-golden test tier executes and no
+# committed Fern golden does: one column per tier, and `union` counting a
+# region once however many tiers reach it. `restate-coverage.py` writes the
+# coverage index's tier join from this record, and is its only writer:
+# `just fixtures-coverage`, then
+# `python3 tools/surface-census/restate-coverage.py --write --blind-spots-from .local/fixtures-coverage`.
+"""
+JOIN_HEADER = "| `src/` file | printed | by tier | ranked gaps pointing at it | verdict |"
+JOIN_END = "**Where the two backlogs agree."
 ARTIFACTS = ("types/", "client.py", "raw_client.py", "errors/", "reference.md", "core/")
 SOURCE = r"src/(?:[a-z_]+/)*[a-z_]+\.rs"
 
@@ -108,6 +139,124 @@ def decided_keys(root: Path) -> set[str]:
     if failures:
         raise ValueError("; ".join(failures))
     return {key for key, context in records if context == "-"}
+
+
+def read_blind_spots(root: Path) -> BlindSpots:
+    path = root / BLIND_SPOTS
+    if not path.is_file():
+        raise ValueError(
+            f"{BLIND_SPOTS.as_posix()} is missing; restore it from git, or rebuild it with --blind-spots-from"
+        )
+    with path.open(encoding="utf-8", newline="") as handle:
+        rows = list(csv.reader((line for line in handle if not line.startswith("#")), delimiter="\t"))
+    if not rows or len(rows[0]) < 3 or rows[0][0] != "file" or rows[0][-1] != "union":
+        raise ValueError(f"{BLIND_SPOTS.as_posix()}: the header is not `file`, one column per tier, `union`")
+    tiers = tuple(rows[0][1:-1])
+    files: dict[str, dict[str, int]] = {}
+    union: dict[str, int] = {}
+    for row in rows[1:]:
+        name = row[0] if row else ""
+        if len(row) != len(rows[0]) or not re.fullmatch(SOURCE, name) or name in files:
+            raise ValueError(f"{BLIND_SPOTS.as_posix()}: malformed or duplicate record {row}")
+        if not all(cell.isascii() and cell.isdigit() for cell in row[1:]):
+            raise ValueError(f"{BLIND_SPOTS.as_posix()}: {name} carries a count that is not a number")
+        *counts, whole = map(int, row[1:])
+        if not max(counts) <= whole <= sum(counts):
+            raise ValueError(f"{BLIND_SPOTS.as_posix()}: {name}'s union {whole} cannot be the union of {counts}")
+        files[name] = dict(zip(tiers, counts, strict=True))
+        union[name] = whole
+    if not files:
+        raise ValueError(f"{BLIND_SPOTS.as_posix()} records no file")
+    return BlindSpots(tiers, files, union)
+
+
+def render_blind_spots(spots: BlindSpots) -> str:
+    rows = [
+        "\t".join([name, *(str(spots.files[name][tier]) for tier in spots.tiers), str(spots.union[name])])
+        for name in sorted(spots.files, key=lambda name: (-spots.printed(name), name))
+    ]
+    return BLIND_SPOTS_HEADER + "\t".join(["file", *spots.tiers, "union"]) + "\n" + "\n".join(rows) + "\n"
+
+
+def measured_blind_spots(root: Path, exports: Path) -> BlindSpots:
+    """The blind spots of the exports `just fixtures-coverage` wrote, read as its report reads them."""
+    recipe = Path(__file__).with_name("fixtures-coverage.sh").read_text(encoding="utf-8")
+    golden = re.search(r"^  --golden-tier (\S+)", recipe, re.M)
+    names = re.findall(r'--output-path "\$out_dir/([a-z0-9-]+)\.json"', recipe)
+    if golden is None or golden[1] not in names:
+        raise ValueError("tools/surface-census/fixtures-coverage.sh no longer names its golden tier and exports")
+    others = tuple(sorted(name for name in names if name != golden[1]))
+    missing = [name for name in (golden[1], *others) if not (exports / f"{name}.json").is_file()]
+    if missing:
+        raise ValueError(f"no {', '.join(missing)} export in {exports}; run `just fixtures-coverage` first")
+    report = reader("fixtures-coverage-report.py")
+    try:
+        tiers = {name: report.load_tier(exports / f"{name}.json", root) for name in (golden[1], *others)}
+        report.drop_test_regions(tiers, root)
+    except SystemExit as error:
+        raise ValueError(str(error)) from error
+    reached = {
+        name: {(path, region) for path, counts in tier.items() for region, count in counts.items() if count > 0}
+        for name, tier in tiers.items()
+    }
+    files: dict[str, dict[str, int]] = {}
+    union: Counter[str] = Counter()
+    for tier in others:
+        for path, _region in reached[tier] - reached[golden[1]]:
+            files.setdefault(path, dict.fromkeys(others, 0))[tier] += 1
+    for path, _region in set().union(*(reached[tier] for tier in others)) - reached[golden[1]]:
+        union[path] += 1
+    spots = BlindSpots(others, files, dict(union))
+    # Held to the report's own block, so this reading cannot drift from what the recipe prints.
+    printed = {
+        match[1]: (int(match[2]), match[3])
+        for line in report.blind_spots(tiers, golden[1], (golden[1], *others))
+        if (match := re.match(r"  (src/\S+)\s+(\d+)\s+\((.+)\)$", line))
+    }
+    if printed != {path: (spots.printed(path), spots.by_tier(path)) for path in files}:
+        raise ValueError("the fixtures-coverage report's blind-spot block no longer parses; update this reader")
+    return spots
+
+
+def restate_tier_join(text: str, spots: BlindSpots) -> str:
+    """Write the join's measured cells, refusing a table whose files are not the record's."""
+    lines = text.splitlines()
+    in_join = False
+    seen: list[str] = []
+    for index, line in enumerate(lines):
+        if line == JOIN_HEADER:
+            in_join = True
+        elif line.startswith(JOIN_END):
+            in_join = False
+        match = re.match(rf"^\| `({SOURCE})` \|", line)
+        if not (in_join and match):
+            continue
+        cells = line.split("|")
+        if len(cells) != 7:
+            raise ValueError(f"{match[1]}: truncated blind-spot table row")
+        if match[1] not in spots.files:
+            raise ValueError(
+                f"{match[1]}: the tier join lists a file {BLIND_SPOTS.as_posix()} does not measure; remove its row"
+            )
+        seen.append(match[1])
+        cells[2] = f" {spots.printed(match[1])} "
+        cells[3] = f" {spots.by_tier(match[1])} "
+        cells[5] = re.sub(r"Measured union: \d+ regions", f"Measured union: {spots.union[match[1]]} regions", cells[5])
+        lines[index] = "|".join(cells)
+    unlisted = sorted(set(spots.files) - set(seen))
+    if unlisted:
+        raise ValueError(
+            f"the tier join has no row for {', '.join(unlisted)}, which {BLIND_SPOTS.as_posix()} measures; "
+            "add each row with its verdict"
+        )
+    if seen != sorted(seen, key=lambda name: (-spots.printed(name), seen.index(name))):
+        raise ValueError("the tier join is not in descending `printed` order, the report's own; reorder its rows")
+    text = "\n".join(lines) + "\n"
+    return substitute(
+        text,
+        r"`total \d+ region\(s\) across \d+ file\(s\)`",
+        f"`total {sum(spots.union.values())} region(s) across {len(spots.files)} file(s)`",
+    )
 
 
 def substitute(text: str, pattern: str, replacement: str) -> str:
@@ -680,11 +829,11 @@ def restate(root: Path) -> str:
         f"**{golden}** `golden`, **{limitations}** `limitations`, **{handwritten}** `handwritten`, **{gap}** `gap`. "
         f"The `gap` column splits by\nsettlement class into **{fixture}** `FIXTURE`, **{probe}** `PROBE` and **{unreachable}** `UNREACHABLE`.",
     )
-    join_header = "| `src/` file | printed | by tier | ranked gaps pointing at it | verdict |"
-    join = text.partition(join_header)[2].partition("**Where the two backlogs agree.")[0]
-    blind = {match[0]: int(match[1]) for match in re.findall(rf"^\| `({SOURCE})` \| (\d+) \|", join, re.M)}
-    if not blind:
+    if JOIN_HEADER not in text:
         raise ValueError("the committed blind-spot table is missing")
+    spots = read_blind_spots(root)
+    text = restate_tier_join(text, spots)
+    blind = {path: spots.printed(path) for path in spots.files}
     ranked: list[Ranked] = []
     pointing: Counter[str] = Counter()
     for key in gaps["FIXTURE"]:
@@ -754,15 +903,13 @@ def restate(root: Path) -> str:
     lines = []
     in_join = False
     for line in text.splitlines():
-        if line == join_header:
+        if line == JOIN_HEADER:
             in_join = True
-        elif line.startswith("**Where the two backlogs agree."):
+        elif line.startswith(JOIN_END):
             in_join = False
         match = re.match(rf"^\| `({SOURCE})` \|", line)
         if in_join and match:
             cells = line.split("|")
-            if len(cells) != 7:
-                raise ValueError(f"{match[1]}: truncated blind-spot table row")
             cells[4] = f" {pointing[match[1]]} (ranked `FIXTURE` gaps) " if pointing[match[1]] else " none "
             cells[5] = re.sub(
                 r"(?:Seven|\d+) (?:named example|ranked feature) gaps point here;",
@@ -772,6 +919,15 @@ def restate(root: Path) -> str:
             line = "|".join(cells)
         lines.append(line)
     text = "\n".join(lines) + "\n"
+    unranked = sorted((spots.printed(path), path) for path in spots.files if not pointing[path])
+    if len(unranked) >= 2:
+        (second, runner_up), (first, largest) = unranked[-2:]
+        text = substitute(
+            text,
+            rf"`{SOURCE}` and `{SOURCE}`,\s+together [\d,]+ of the block's [\d,]+ printed regions",
+            f"`{runner_up}` and `{largest}`,\ntogether {first + second:,} of the block's "
+            f"{sum(blind.values()):,} printed regions",
+        )
     sources = (
         ", ".join(f"{n} gaps point at `{path}`" for path, n in sorted(pointing.items())) or "no ranked gaps remain"
     )
@@ -1294,9 +1450,24 @@ def main() -> int:
     modes.add_argument(
         "--snapshot-json", type=Path, help="restate document snapshot from native surface-census --json output"
     )
+    modes.add_argument(
+        "--blind-spots-from",
+        type=Path,
+        metavar="DIR",
+        help="first hold (or with --write, rewrite) the blind-spot record to the `just fixtures-coverage` exports in DIR",
+    )
     args = parser.parse_args()
     path = args.repo_root / "docs/openapi-surface-coverage.md"
     try:
+        if args.blind_spots_from is not None:
+            record = args.repo_root / BLIND_SPOTS
+            measured = render_blind_spots(measured_blind_spots(args.repo_root, args.blind_spots_from))
+            if not record.is_file() or measured != record.read_text(encoding="utf-8"):
+                if not args.write:
+                    raise ValueError(
+                        f"{BLIND_SPOTS.as_posix()} is not the blind spots of {args.blind_spots_from}; rerun with --write"
+                    )
+                record.write_text(measured, encoding="utf-8", newline="\n")
         if args.snapshot_json is not None:
             outputs = document_snapshot(args.repo_root, json.loads(args.snapshot_json.read_text(encoding="utf-8")))
             for target, content in outputs.items():

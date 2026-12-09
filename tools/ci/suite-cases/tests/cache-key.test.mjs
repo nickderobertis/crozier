@@ -62,7 +62,11 @@ function members() {
   const manifest = readFileSync(join(ROOT, "pyproject.toml"), "utf8");
   const list = manifest.match(/\[tool\.uv\.workspace\]\s*members = \[([\s\S]*?)\n\]/)[1];
   const all = [...list.replace(/#.*$/gm, "").matchAll(/"([^"]+)"/g)].map((match) => match[1]);
-  const isTier = (member) => JSON.parse(readFileSync(join(ROOT, member, "project.json"), "utf8")).tags.includes("type:tier");
+  // The members a tooling target may not name as an input: a tier, or an expensive suite outside one.
+  const isTier = (member) => {
+    const { tags } = JSON.parse(readFileSync(join(ROOT, member, "project.json"), "utf8"));
+    return tags.includes("type:tier") || tags.includes("cost:expensive");
+  };
   return { tooling: all.filter((member) => !isTier(member)), tier: all.filter(isTier) };
 }
 
@@ -272,7 +276,7 @@ for (const [project, target] of TARGETS) {
     const { root, run } = scratchWorkspace(t, project, target);
     const { tooling, tier } = members();
     assert.equal(tooling.length, 20);
-    assert.equal(tier.length, 6);
+    assert.equal(tier.length, 7);
     const manifests = [...tooling, ...tier].map((member) => `${member}/pyproject.toml`);
     for (const manifest of manifests) write(root, manifest, "[project]\n");
     let runs = run();

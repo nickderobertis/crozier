@@ -97,11 +97,26 @@ fn run_script_with(
     }
 }
 
+/// A `cargo` whose generator build succeeds silently, so `reporter` is what its
+/// `cargo test` call alone prints and exits with.
+fn after_the_build(reporter: &str) -> String {
+    format!("[ \"$1\" != build ] || exit 0\n{reporter}")
+}
+
 /// What `cargo test` prints around a reporter's report: build lines before,
 /// the harness's verdict after.
 fn reporter_output(report: &str) -> String {
-    format!(
+    after_the_build(&format!(
         "printf '%s\\n' '   Compiling crozier-e2e' 'running 1 test' {report} 'test result: ok. 1 passed'\n"
+    ))
+}
+
+/// The two calls every report makes: the current tree's generator on the `e2e`
+/// profile, then `reporter` on that same profile, which drives it.
+fn report_calls(reporter: &str) -> String {
+    format!(
+        "build --locked --profile e2e -p crozier --bin crozier\n\
+         test --locked --profile e2e -p crozier-e2e --test e2e -- --ignored --nocapture {reporter}\n"
     )
 }
 
@@ -120,20 +135,58 @@ fn each_report_prints_only_from_its_first_corpus_through_its_summary() {
             run.stdout,
             format!("=== petstore\n  unmatched: a.py\n2 {summary}.\n")
         );
-        assert_eq!(
-            run.calls,
-            format!(
-                "test --locked -p crozier-e2e --test e2e -- --ignored --nocapture {reporter}\n"
-            )
-        );
+        assert_eq!(run.calls, report_calls(reporter));
     }
 }
 
 #[test]
-fn a_report_of_any_size_survives_the_temporary_file() {
-    let body = format!(
-        "printf '=== big\\n'\nyes 'line of a long diff' | head -n 200000\nprintf '1 {GAPS_SUMMARY}.\\n'\n"
+fn a_generator_that_does_not_build_fails_before_any_reporter_runs() {
+    let body = "echo 'error[E0425]: cannot find value' >&2\nexit 101\n";
+    let run = run_script("fixtures-report.sh", &["gaps"], body, |_| {});
+    assert_eq!(run.status, 1);
+    assert_eq!(run.stdout, "");
+    assert_eq!(
+        run.calls,
+        "build --locked --profile e2e -p crozier --bin crozier\n"
     );
+    assert!(
+        run.stderr.contains("error[E0425]: cannot find value")
+            && run
+                .stderr
+                .contains("could not build crozier on the e2e profile (output above)")
+            && run.stderr.contains("fix the build error it names"),
+        "{}",
+        run.stderr
+    );
+}
+
+#[test]
+fn a_report_scoped_by_its_recipe_reaches_the_reporter_and_stays_scoped() {
+    // The stand-in reports only the corpus the recipe's variable names, as the reporters do.
+    let body = after_the_build(&format!(
+        "printf '=== %s\\n1 {DIFFS_SUMMARY}.\\n' \"${{CROZIER_DIFF_CORPUS:-every-corpus}}\"\n"
+    ));
+    let scoped = run_script_with(
+        "fixtures-report.sh",
+        &["diff"],
+        &[("CROZIER_DIFF_CORPUS", "petstore")],
+        &body,
+        |_| {},
+    );
+    assert_eq!(scoped.status, 0, "{}", scoped.stderr);
+    assert_eq!(scoped.stdout, format!("=== petstore\n1 {DIFFS_SUMMARY}.\n"));
+    let whole = run_script("fixtures-report.sh", &["diff"], &body, |_| {});
+    assert_eq!(
+        whole.stdout,
+        format!("=== every-corpus\n1 {DIFFS_SUMMARY}.\n")
+    );
+}
+
+#[test]
+fn a_report_of_any_size_survives_the_temporary_file() {
+    let body = after_the_build(&format!(
+        "printf '=== big\\n'\nyes 'line of a long diff' | head -n 200000\nprintf '1 {GAPS_SUMMARY}.\\n'\n"
+    ));
     let run = run_script("fixtures-report.sh", &["gaps"], &body, |_| {});
     assert_eq!(run.status, 0, "{}", run.stderr);
     assert_eq!(run.stdout.lines().count(), 200_002);
@@ -142,8 +195,8 @@ fn a_report_of_any_size_survives_the_temporary_file() {
 #[test]
 fn a_reporter_that_prints_no_summary_fails_with_its_log_and_the_fix() {
     // `cargo test <name>` exits 0 when the name matches no test.
-    let body = "printf 'running 0 tests\\ntest result: ok. 0 passed\\n'\n";
-    let run = run_script("fixtures-report.sh", &["gaps"], body, |_| {});
+    let body = after_the_build("printf 'running 0 tests\\ntest result: ok. 0 passed\\n'\n");
+    let run = run_script("fixtures-report.sh", &["gaps"], &body, |_| {});
     assert_eq!(run.status, 1);
     assert_eq!(run.stdout, "");
     assert!(run.stderr.contains("running 0 tests"), "{}", run.stderr);
@@ -163,11 +216,13 @@ fn a_reporter_that_prints_no_summary_fails_with_its_log_and_the_fix() {
 
 #[test]
 fn a_failing_reporter_fails_with_its_log() {
-    let body =
-        format!("printf '=== x\\n1 {DIFFS_SUMMARY}.\\npanicked at corpus missing\\n'\nexit 101\n");
+    let body = after_the_build(&format!(
+        "printf '=== x\\n1 {DIFFS_SUMMARY}.\\npanicked at corpus missing\\n'\nexit 101\n"
+    ));
     let run = run_script("fixtures-report.sh", &["diff"], &body, |_| {});
     assert_eq!(run.status, 1);
     assert_eq!(run.stdout, "");
+    assert_eq!(run.calls, report_calls("report_fixture_diffs"));
     assert!(
         run.stderr.contains("panicked at corpus missing"),
         "{}",
@@ -857,6 +912,8 @@ sdk_env_full_schema!("report_scripts.rs";
     a_report_of_any_size_survives_the_temporary_file,
     a_reporter_that_prints_no_summary_fails_with_its_log_and_the_fix,
     a_failing_reporter_fails_with_its_log,
+    a_generator_that_does_not_build_fails_before_any_reporter_runs,
+    a_report_scoped_by_its_recipe_reaches_the_reporter_and_stays_scoped,
     an_unknown_report_is_refused_with_the_usage,
     a_report_given_extra_arguments_is_refused_with_the_usage,
     the_ledger_is_recorded_then_merged_and_its_rows_reported,

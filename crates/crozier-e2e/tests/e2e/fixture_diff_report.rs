@@ -287,6 +287,12 @@ fn growing_reports_keep_peak_memory_bounded() {
         .unwrap_or_else(|| PathBuf::from(std::env::var_os("HOME").unwrap()).join(".cache"));
     let lock = cache.join("crozier/instrumented-measurement.lock");
     std::fs::create_dir_all(lock.parent().unwrap()).unwrap();
+    // A measurement this suite runs inside (`just fixtures-coverage`) already holds that
+    // lock and says so (tools/surface-census/reach_store.py); `flock` would wait on it forever.
+    let leased = std::env::var("CROZIER_INSTRUMENTED_MEASUREMENT_LEASE")
+        .ok()
+        .and_then(|lease| lease.split_once(':').map(|(_, held)| held.to_owned()))
+        .is_some_and(|held| Path::new(&held) == lock);
     let mut peaks = Vec::new();
     for (files, lines) in [(2, 5_000), (8, 20_000), (20, 50_000)] {
         let root = tempfile::tempdir().unwrap();
@@ -307,10 +313,15 @@ fn growing_reports_keep_peak_memory_bounded() {
             }
         }
         let peak = root.path().join("peak");
-        let mut command = std::process::Command::new("flock");
+        let mut command = if leased {
+            std::process::Command::new("/usr/bin/time")
+        } else {
+            let mut flock = std::process::Command::new("flock");
+            flock.arg(&lock).arg("/usr/bin/time");
+            flock
+        };
         command
-            .arg(&lock)
-            .args(["/usr/bin/time", "-f", "%M", "-o"])
+            .args(["-f", "%M", "-o"])
             .arg(&peak)
             .arg(std::env::current_exe().unwrap())
             .args([

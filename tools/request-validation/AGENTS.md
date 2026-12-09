@@ -1,0 +1,24 @@
+# request-validation
+
+- `sweep.py` is the golden request-validation measurement; its docstring is the
+  contract (invocation, outputs, outcomes, exit codes) and `CALL_FIELDS` the
+  one declaration of a `calls.jsonl` record. `closeout` publishes from its
+  output; the published invocation is in
+  [`docs/byte-match-ledger-measurements/README.md`](../../docs/byte-match-ledger-measurements/README.md#rebuilding-the-request-validation-sweep).
+- **A promoted tier** (`lane:live`, Linux): the journey boots real Prism, which
+  comes from npm, so it runs with `live-e2e` and stays out of the affected tier
+  and the Python coverage floor. Format, lint and typecheck run with the rest.
+- **Discovery is the sweep's own, driving is the live suite's.** Every fenced
+  snippet of a generated `reference.md` is a documented call, including nested
+  groups and groups the live driver's `\w+` key does not match; repointing,
+  placeholder resolution and argument synthesis come from
+  `tests/live_e2e/_driver.py`.
+- **The Prism pin is `tests/live_e2e/conftest.py`'s `PRISM_PKG`**; the sweep
+  refuses any other version on PATH.
+- The journey runs a copy of the tool in a scratch checkout, because the sweep
+  reads its registry (the fixture directories holding `expected/`, with
+  `tests/fixtures/fern-generator-config.txt`'s flags), sources and pin from the checkout it sits in. A file the sweep starts to read
+  is copied there and added to the `test` target's inputs.
+- **`type:e2e`, not `type:tier`**: the workspace aggregate reads everything under
+  `tools/` and may not depend on a tier, while this project must depend on one
+  (`live-e2e`, for its driver and Prism pin).

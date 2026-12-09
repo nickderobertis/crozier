@@ -1428,6 +1428,7 @@ crozier-e2e::e2e report_fixture_gaps
 crozier-e2e::e2e report_scripts::a_changed_or_copied_golden_is_refused_as_a_rename
 crozier-e2e::e2e report_scripts::a_comparison_that_fails_while_recording_stops_before_the_merge
 crozier-e2e::e2e report_scripts::a_failing_reporter_fails_with_its_log
+crozier-e2e::e2e report_scripts::a_generator_that_does_not_build_fails_before_any_reporter_runs
 crozier-e2e::e2e report_scripts::a_generator_that_does_not_build_stops_before_anything_records
 crozier-e2e::e2e report_scripts::a_golden_no_inventoried_test_records_is_refused_before_cargo
 crozier-e2e::e2e report_scripts::a_malformed_contributor_inventory_is_refused_before_cargo
@@ -1436,6 +1437,7 @@ crozier-e2e::e2e report_scripts::a_moved_golden_is_renamed_before_anything_recor
 crozier-e2e::e2e report_scripts::a_refused_merge_fails_with_its_log_and_the_fix
 crozier-e2e::e2e report_scripts::a_report_given_extra_arguments_is_refused_with_the_usage
 crozier-e2e::e2e report_scripts::a_report_of_any_size_survives_the_temporary_file
+crozier-e2e::e2e report_scripts::a_report_scoped_by_its_recipe_reaches_the_reporter_and_stays_scoped
 crozier-e2e::e2e report_scripts::a_reporter_that_prints_no_summary_fails_with_its_log_and_the_fix
 crozier-e2e::e2e report_scripts::a_run_the_inventory_does_not_describe_stops_before_the_merge
 crozier-e2e::e2e report_scripts::a_selection_records_only_its_goldens_contributors

@@ -101,7 +101,7 @@ const every = (ran, names) => names.filter((name) => !ran.has(name));
 const JOURNEYS = ["crozier:test", "crozier-e2e:test", "nested-discriminator-golden:test", "surface-census:test-census", "golden-reach:test-reach", "golden-reach:test-reach-portable"];
 const PROMOTED = {
   "tag:lane:sdk-env": ["sdk-env:test", "runtime:test", "nested-discriminator-runtime:test"],
-  "tag:lane:live": ["live-e2e:test", "corpus-match:test-offline", "corpus-offline-tools:test", "corpus-match-selection:test"],
+  "tag:lane:live": ["live-e2e:test", "request-validation:test", "corpus-match:test-offline", "corpus-offline-tools:test", "corpus-match-selection:test"],
 };
 
 test("a generator, template, lockfile or toolchain edit executes every dependent full journey", (t) => {

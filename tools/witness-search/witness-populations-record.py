@@ -395,7 +395,10 @@ def render(record: Path, root: Path = REPO) -> str:
         "certified-pair generation and complete comparison are the proof nodes' work. The exact bytes of every "
         "such row are kept on this host in `${XDG_CACHE_HOME:-$HOME/.cache}/crozier/witness-populations/<sha256>` "
         "(`population_screen.py cached <sha256>` prints the path); elsewhere they are re-fetched from the row's "
-        "`source`.\n"
+        "`source`. That is a raw.githubusercontent.com URL pinned at a commit, except where the publisher has "
+        "moved a registered corpus row's bytes off GitHub: such a row's `source` is the URL "
+        "`tests/fixtures/corpus-sources.tsv` records for the same SHA-256, and its `document` and licence keep "
+        "naming the repository, path and commit that were screened.\n"
     )
     if settled:
         w("### Settlement at closeout\n")
