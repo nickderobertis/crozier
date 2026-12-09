@@ -6,6 +6,12 @@ Commit messages; do not edit released sections by hand.
 
 ## [Unreleased]
 
+## [0.0.184](https://github.com/nickderobertis/crozier/compare/v0.0.183...v0.0.184) - 2026-12-09
+
+### Fixed
+
+- *(parity)* catalogue or fix the known Fern-defect output differences and validate every worked call's request ([#1072](https://github.com/nickderobertis/crozier/pull/1072))
+
 ## [0.0.183](https://github.com/nickderobertis/crozier/compare/v0.0.182...v0.0.183) - 2026-12-07
 
 ### Fixed
