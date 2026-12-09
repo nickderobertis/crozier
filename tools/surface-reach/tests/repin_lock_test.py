@@ -15,6 +15,7 @@ hold no lease of its own, because the command under it would wait for it forever
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import shutil
@@ -116,6 +117,15 @@ def clone(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Path]:
     git(root, "add", "-A")
     git(root, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "tooling")
     git(root, "remote", "remove", "origin")
+    # A probe refuses a missing or stale build before it asks for the lease. Naming
+    # this commit as the measured one, with no binary built, lets it reach the lease
+    # and refuse past it; every building entry point rebuilds whatever this says.
+    head = subprocess.run(
+        ["git", "rev-parse", "HEAD"], cwd=root, check=True, capture_output=True, text=True
+    ).stdout.strip()
+    provenance = root / ".local/golden-reach/provenance.json"
+    provenance.parent.mkdir(parents=True, exist_ok=True)
+    provenance.write_text(json.dumps({"commit": head}), encoding="utf-8")
     yield root
 
 

@@ -1183,13 +1183,14 @@ def probe(args: argparse.Namespace) -> int:
     `.local/golden-reach-search/probe-cache/`, so the copy of a document another
     source walked is not generated twice either.
     """
-    with REACH.RS.instrumented_lock("golden-reach-search probe"):
-        return _probe_leased(args)
-
-
-def _probe_leased(args: argparse.Namespace) -> int:
-    """`probe`, inside the host's measurement lease: its runs fill the build's profile directory."""
+    # A stale or missing build is refused before the lease, so it never waits out another holder.
     build = measured_build()
+    with REACH.RS.instrumented_lock("golden-reach-search probe"):
+        return _probe_leased(args, build)
+
+
+def _probe_leased(args: argparse.Namespace, build: str) -> int:
+    """`probe`, inside the host's measurement lease: its runs fill the build's profile directory."""
     e2e, crozier = REACH._instrumented_binaries(REPO)
     del e2e
     profdata, llvm_cov = REACH._llvm_tool("llvm-profdata"), REACH._llvm_tool("llvm-cov")
