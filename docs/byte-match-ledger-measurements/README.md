@@ -1093,6 +1093,32 @@ The 58 `residual-awaiting-ruling` rows are 40 spec-pool and 18
 population-candidate rows, each awaiting the user's ruling.
 `byte_match_ledger_test.py` holds the ledger to the script's output.
 
+### The combined tree
+
+The closeout tree was proved after its records were committed. Each check
+below ran on that tree, and none of them changed it.
+
+- **Weekly comparison.** `weekly.py apply` and `decide` ran on a fresh copy
+  of the cached closeout bundle. The bundle's files equal the tree's, and its
+  base was repointed to the closeout commit.
+  - `apply` laid 1,440 items at the certified pair and regenerated the
+    departures ledger and the invalid-example inventory in 4,212 s.
+  - `decide` passed all 427 gates: 0 failing and 0 not checked. Among them
+    are the `komga` and `webflow-v2` byte-match comparisons, and the
+    whole-suite gate, where 1,386 tests passed and 616 were skipped.
+  - The decision reads `diff` only for what the bundle carries, not for any
+    comparison: CalorieNinjas' known Fern failure, the unsettled
+    `heap-exhausted` refusal, and three corpus specs the bundle never
+    fetched.
+- **Census tests.** The `surface-census:test-census` suite passed: 834
+  tests and their subtests, `byte_match_ledger_test.py` among them. The
+  host's load (about 75) pushed the full run past its time limit at 551
+  passed. The 283 tests it had not reached were then run on their own, and
+  all passed.
+- **Coverage headline.** `tools/surface-census/restate-coverage.py` reports
+  no drift (exit 0), and
+  `tools/witness-search/witness-populations-record.py --check` passes.
+
 ### Ticket evidence
 
 - **#84, #85 and #86**: their fixtures (`recursive-types`,
