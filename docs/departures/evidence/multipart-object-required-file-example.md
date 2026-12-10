@@ -160,3 +160,19 @@ Example: AutoGPT's store API (`v2/client.py`). The method
 The case is
 `a_required_file_argument_is_claimed_beside_another_difference_in_the_module`
 in `src/departures.rs`.
+
+## Byte-match ledger gaps it closes at the certified pair
+
+Closeout re-took each gap below on crozier at `e6dedc24d9` (`cargo build
+--release`) against the certified-tree store's Fern tree at Fern CLI 5.216.0 /
+fern-python-sdk 5.42.0, from a scratch directory outside the checkout whose
+`crozier.yml` names the retained document and whose `reference.command` copies
+the stored tree: `crozier compare crozier.yml --diff-dir diffs --json
+report.json`. Each mode now matches, and this departure accounts for the lines
+that differed ([the closeout
+record](../../byte-match-ledger-measurements/README.md#closeout-at-the-finished-tree-2026-12-10)).
+
+| gap | document | mode | exit | files compared | differing | this departure's occurrences |
+| --- | --- | --- | --- | --- | --- | --- |
+| `example-value:d4160960180c/required-file-part-docstring-argument` | immichFrame/ImmichFrame/ImmichFrame.Core/OpenAPIs/immich-openapi-specs.json (`d4160960180c`) | python-enums | 0 | 444 | 0 | 2 (src/fern/assets/client.py:124, src/fern/users/client.py:528) |
+| `example-value:d4160960180c/required-file-part-docstring-argument` | immichFrame/ImmichFrame/ImmichFrame.Core/OpenAPIs/immich-openapi-specs.json (`d4160960180c`) | literals | 0 | 443 | 0 | 2 (src/fern/assets/client.py:124, src/fern/users/client.py:528) |

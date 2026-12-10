@@ -131,3 +131,21 @@ the journey is
 trees in both enum modes, matches.
 
 The committed measurement for #1055 is `docs/fern-measurements/worked-examples/urlencoded-form-reference/`: the certified pair's tree in both enum modes (Fern CLI 5.216.0, fern-python-sdk 5.42.0), held whole by the `worked_examples` journey of that case and recorded in the departures ledger.
+
+## Byte-match ledger gaps it closes at the certified pair
+
+Closeout re-took each gap below on crozier at `e6dedc24d9` (`cargo build
+--release`) against the certified-tree store's Fern tree at Fern CLI 5.216.0 /
+fern-python-sdk 5.42.0, from a scratch directory outside the checkout whose
+`crozier.yml` names the retained document and whose `reference.command` copies
+the stored tree: `crozier compare crozier.yml --diff-dir diffs --json
+report.json`. Each mode now matches, and this departure accounts for the lines
+that differed ([the closeout
+record](../../byte-match-ledger-measurements/README.md#closeout-at-the-finished-tree-2026-12-10)).
+
+| gap | document | mode | exit | files compared | differing | this departure's occurrences |
+| --- | --- | --- | --- | --- | --- | --- |
+| `output:3e72b04d9e7d/form-reference-documents-whole-request` | couriourc/openapi-server/openapi.json (`3e72b04d9e7d`) | python-enums | 0 | 82 | 0 | 1 (reference.md:764) |
+| `output:3e72b04d9e7d/form-reference-documents-whole-request` | couriourc/openapi-server/openapi.json (`3e72b04d9e7d`) | literals | 0 | 81 | 0 | 1 (reference.md:764) |
+| `output:61ee364c4204/form-reference-documents-whole-request` | reeli/swagger-faker/source/openapi.json (`61ee364c4204`) | python-enums | 0 | 82 | 0 | 1 (reference.md:764) |
+| `output:61ee364c4204/form-reference-documents-whole-request` | reeli/swagger-faker/source/openapi.json (`61ee364c4204`) | literals | 0 | 81 | 0 | 1 (reference.md:764) |

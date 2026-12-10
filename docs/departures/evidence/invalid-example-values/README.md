@@ -157,6 +157,14 @@ value Fern or crozier chose:
   over different properties. The required `audio_url` is then a property the
   other branch forbids. The five calls of `POST /v2/transcript` are rejected
   in both modes (`Additional properties are not allowed`).
+- portfoliooptimizer.io's alpha and beta request bodies
+  (`example-value:01a45aac0be5/overlapping-oneof-risk-free`) are a `oneOf`
+  whose two branches differ only in an optional property (`riskFreeRate` or
+  `riskFreeReturns`) and neither closes its properties, so every valid value
+  matches both. At the closeout re-take (2026-12-10, crozier `e6dedc24d9`, the
+  committed sweep with security stripped) its 2 calls are rejected in
+  `python-enums` and `literals` for that cause; the golden byte-matches, so the
+  call is the pair's.
 
 The object rows, one proof each (members as `name {required} (declared)`;
 every member is open unless marked closed):

@@ -12,6 +12,9 @@ row stale, so `closeout` re-measured them over the finished tree before it
 landed the ledger: see [the closeout re-measurement](#closeout-re-measurement-2026-12-04),
 which supersedes the spike's figures where the two differ, and
 [its confirmation at the finished tree](#confirmed-at-the-finished-tree-2026-12-06).
+Every record was last re-confirmed on one build, crozier `e6dedc24d9`:
+[the closeout at the finished tree](#closeout-at-the-finished-tree-2026-12-10)
+supersedes every earlier figure where they differ.
 
 Every pair tree used came from the certified-tree store
 (`~/.cache/crozier/certified-trees/fern-5.216.0_python-5.42.0/`) or was
@@ -545,7 +548,7 @@ paths fall into two groups:
 
 The user ruled (u1): *log these as known bugs where fern still matches crozier, and accept matching the bug for now*. Each is a documented call of a registered golden whose required input the generated SDK — Fern's and crozier's alike — cannot send, so Prism's full request validation rejects it. No signature or model changes for them. Each is a `residual-ruled` row of [`docs/byte-match-ledger.tsv`](../byte-match-ledger.tsv) with the ruling "user u1: known Fern bug, matched for now", and [`golden-request-validation.tsv`](golden-request-validation.tsv) classifies it `known Fern bug matched (user ruling u1)` — never an example-value gap, never fixed. Grouped by cause:
 
-**`required` names an undeclared property** (12):
+**`required` names an undeclared property** (14):
 
 - `output:1001c992f9e5/undeclared-required-location-ids` (`squareup.com`): Spec quirk: SearchSubscriptionsRequest requires location_ids, which it never declares (it lives under query.filter), so the SDK has no such argument
 - `output:3a77d217bb1a/required-names-empty-undeclared-property` (`ft-aslan-downite`): the multipart body of POST /meta/file requires a property named '' that it never declares, so the SDK exposes no argument for it
@@ -559,6 +562,8 @@ The user ruled (u1): *log these as known bugs where fern still matches crozier, 
 - `output:a96f8580c841/required-names-undeclared-status` (`registered-literals-jentic-jentic-public-apis-a96f8580`): required lists status, which is not in properties
 - `output:cabb790bb6f9/required-names-undeclared-message` (`nexmo-messages`): baseMessageType requires `message`, which no member of any message arm declares, so the SDK exposes no argument for it
 - `output:ea13f9366724/required-names-undeclared-property` (`airbyte.local-config`): Spec defect, not Prism: required lists 'dockerImageag' (typo of dockerImageTag), a property the schema never declares, so no typed SDK call can satisfy it
+- `example-value:01a45aac0be5/required-undeclared-factorreturns` (`portfoliooptimizer.io`): the factor-exposures body requires `factorReturns`, which it never declares, so `factor_exposures(factors=[...], portfolios=[...])` cannot send it (manager ruling a10, 1 call)
+- `example-value:01a45aac0be5/required-undeclared-benchmark-sharpe` (`portfoliooptimizer.io`): the `benchmarkValues` branch of the minimum-track-record-length body requires `benchmarkSharpeRatio` without declaring it, and the worked call picks that branch (manager ruling a10, 1 call)
 
 **Required body not exposed** (16):
 
@@ -612,6 +617,72 @@ operation's signature or models. Each golden byte-matches whole
 - `example-value:9c5b2b63a991/empty-alert-route-oneof` (`registered-literals-blues-notehub-js-9c5b2b63`): three all-optional open notification objects (3 per mode)
 - `example-value:flowdapt/config-body-oneof-ambiguous` (`flowdapt`): `V1Alpha1ConfigResourceCreateRequest` and `V1Alpha2…` differ only in an optional `spec.new` and selector type (3 per mode)
 - `example-value:cf7b3e6ef5a6/overlapping-oneof-compressed-full` (`openepcis-dpp-ready`): `Compressed` admits any property (`additionalProperties: true`), so every `Full` value also matches it (3 per mode)
+
+### Known Fern bugs matched with no ledger row
+
+Manager rulings a9 and a10 log these as known Fern bugs that crozier
+matches. They get no ledger row and no fix. Each instance was found by the
+closeout sweep (crozier `e6dedc24d9`, the committed sweep with security
+stripped, Prism 5.14.2), and each is given with its golden, its operation and
+the call evidence. Calls count both modes.
+
+**A `#` fragment in the path template (C(i), 149 calls).** AWS documents
+write operation selectors into the path after a `#`. The generated SDK,
+Fern's and crozier's alike, puts that text into the request path, so the
+HTTP client treats it as a fragment and never sends it. Prism then answers
+`Route not resolved, no path matched`. A hand-made `GET /` against such a
+path gets 404.
+
+- `amazonaws.com-cloudformation`, 132 calls, every `GET /#Action=…`
+  operation (first: `GET /#Action=ActivateType`, call 1).
+- `aws-importexport`, 12 calls, `GET`/`POST /#Operation=…&Action=…` (first:
+  `GET /#Operation=CancelJob&Action=CancelJob`, call 1).
+- `amazonaws.com-cloudfront`, 3 calls: `GET /2016-11-25/tagging#Resource`
+  (call 25) and the two `POST …tagging#Operation=…&Resource`.
+- `aws-mobileanalytics`, 2 calls: `POST /2014-06-05/events#x-amz-Client-Context`
+  (call 1).
+
+**A path value holding `/`, sent unencoded (C(ii), 120 calls).** The pair's
+runtime `encode_path_param`, which crozier reproduces, leaves `/` unencoded.
+A worked value containing one then splits into extra path segments, and no
+template matches (`Route not resolved, no path matched`). In
+osparc-simcore-webserver's own document, the unencoded value gets 404 and the
+percent-encoded value 200. A minimal `items/a/b` gets 404, and `a%2Fb` gets
+204.
+
+| golden | calls | first call |
+|---|---|---|
+| `registered-literals-konfig-sdks-openapi-examples-63042193` | 58 | `GET /insights/pages/{project-slug}/summary`, call 11 |
+| `registered-literals-crate-works-ro-crate-api-f2457da3` | 16 | `GET /entity/{id}`, call 3 |
+| `osparc-simcore-webserver` | 13 | `GET /v0/catalog/services/{service_key}/{service_version}`, call 107 |
+| `openepcis-dpp-ready` | 7 | `GET /v1/dpps/{dppId}`, call 1 |
+| `zulip` | 6 | `GET /thumbnail/status/{realm_id_str}/{filename}`, call 58 |
+| `vtex-marketplace-protocol` | 4 | `POST /{fulfillmentEndpoint}/pvt/orders`, call 9 (an encoded value routes, while `/https://…/pvt/orders` gets 404) |
+| `wiim-httpapi` | 4 | `GET /EQGetLV2Band:{pluginURI}`, call 66 |
+| `zulip-jentic`, `zulip-jentic-entry` | 3 each | `GET /thumbnail/status/{realm_id_str}/{filename}`, call 57 |
+| `braintrust-dev` | 2 | `POST /v1/proxy/{path+}`, call 151 |
+| `meow-sci-gatos-sim` | 2 | `POST /fs/{path}`, call 15 |
+| `nimisampo` | 2 | `POST /{resultClass}/page/{uri}`, call 6 |
+
+**Existing u1 causes at calls with no row (11 calls).** The cause is the same
+as a u1 group above, but at an operation no row names:
+
+- `huatuo-server` (4 calls, python-enums): `POST
+  /v1/profiling/flamegraph/querier.v1.QuerierService/{LabelNames,LabelValues,ProfileTypes,SelectMergeStacktraces}`
+  (calls 6–9). The body is a protobuf media type, not exposed (`Body
+  parameter is required`).
+- `get-a-room` (2): `POST /v1/rooms/{roomId}/attachments`, call 9. The
+  required `X-Get-A-Room-Filename` and `X-Get-A-Room-Size` headers are not
+  exposed.
+- `registered-literals-touk-nussknacker-895f3518` (2): `POST
+  /api/processes/{scenarioName}/{versionId}/activity/attachments`, call 37.
+  The required `Content-Disposition` header is not exposed.
+- `registered-literals-fossology-fossology-rest-dotnet-7da1db69` (2): `POST
+  /users/tokens`, call 81. The `allOf` branch's required `username` and
+  `password` are not exposed, the cause of
+  `allof-branch-credentials-not-exposed`.
+- `microcks.local` (1, python-enums): `GET /export`, call 13. The required
+  `serviceIds` query parameter is typed optional and left out.
 
 ## Witness 60cc3990
 
@@ -739,6 +810,321 @@ The seven rows not promoted keep their hand-written cover and their search
 record's verdict. The first five are settled by a specification that reaches
 the arm; the last two need a census selector for the shape before any witness
 can be counted.
+
+## Closeout at the finished tree (2026-12-10)
+
+Every record here was re-confirmed on one build: crozier `e6dedc24d9`
+(`cargo build --release`), against the certified pair, Fern CLI 5.216.0 /
+fern-python-sdk 5.42.0. `src/`, `templates/`, `assets/`, `crates/`,
+`Cargo.toml` and `Cargo.lock` are unchanged between that commit and the
+closeout tree, so the build measures the tree that lands. Only crozier's
+side was regenerated. Every pair tree came from the certified-tree store,
+and no Fern generation ran (`fern-generations.tsv` is unchanged). Where a
+figure here differs from an earlier section, this one supersedes it.
+
+**What each record re-confirmed.**
+
+- [`comparisons.tsv`](comparisons.tsv): all 337 document×mode rows were
+  re-compared with `crozier compare`, and 25 changed. 311 `match`,
+  12 `fern-refuses`, 10 `crozier-refuses` (8 `unresolved-reference`,
+  2 `unparseable-document`) and 4 `not-measured-sibling-missing`. None
+  `differs`: all 14 rows that still differed at the fix node now match,
+  through the departures listed under [the 16](#the-16-a18-rows) below.
+  `nocodb-meta`/`nocodb-data` (`56bfc05b8704`, `83370e017e97`) read past
+  `info.version: null` and refuse at the dangling response reference, as
+  [`crozier-refusal-causes.tsv`](crozier-refusal-causes.tsv) already states.
+  Their ledger gap is now `crozier-refuses-unresolved-reference`, still under
+  the empty-sdk-refused ruling. The two `crozier-refusal-causes.tsv`
+  documents whose python-enums refusal is gone (`d0b3d3045ec6`,
+  `ecbf8491bee6`) now match.
+- [`causes.tsv`](causes.tsv) and
+  [`crozier-refusal-causes.tsv`](crozier-refusal-causes.tsv): every cause of a
+  comparison that still refuses reads as recorded. Every cause of a
+  comparison that now matches is closed by the comparison.
+- [`golden-request-validation.tsv`](golden-request-validation.tsv):
+  `finished_rejected` is re-counted from the committed sweep
+  ([below](#request-validation-at-the-finished-tree)).
+- [`golden-runtime-failures.tsv`](golden-runtime-failures.tsv): all 7 were
+  re-run on crozier's freshly generated trees under pydantic 2.14.0, and each
+  `finished_tree` cell reads `passes:`. Each still fails on the golden's
+  committed Fern tree.
+- [`example-combination-controls.tsv`](example-combination-controls.tsv),
+  11 controls. Nine store-backed documents were rebuilt to their recorded
+  SHA-256. The three `after` documents rebuilt by their recorded removal, the
+  two harbor reconstructions, and the committed `before` documents of
+  dashy-route-api, farmvibes-ai, harbor and supabase-api-v1 were each
+  re-compared against their stored pair tree. Every one gave the recorded
+  exit and file count, 0 differing files and the recorded departure count.
+  `before-mockserver` is the registered golden, re-proved by the golden
+  suite. **`after-mockserver` (document `c509381e19dc`) is unconfirmed**
+  (manager rulings a1 and a8). Its perturbed bytes and their base
+  (`8f76e024762c`) are on no host path, and the committed source with its
+  remote-ref pin reversed hashes to `db67b21611bc`. It therefore keeps its
+  measurement at crozier `2cef5bd340` (2026-12-05: exit 0, 505 files,
+  0 differing, 42 departures). It backs no ledger row:
+  `combo-media-example-on-ref-union-body` is `witness` on its independent
+  proof in `combination-cooccurrence.tsv`.
+- [`registered-unmatched.tsv`](registered-unmatched.tsv), 61 files: komga's
+  16 (2 `fern-defect`, 14 `valid-difference-to-fix`) and webflow-v2's 45.
+  Both goldens are registered with `unmatched: &[]`, and their byte-match
+  tests pass.
+- [`registrations.tsv`](registrations.tsv), 10 keys: each registered source's
+  SHA-256 equals the recorded digest.
+
+**Unconfirmed at the finished tree** (counted in the headline). There are 7
+rows, plus 2 partial measurements:
+
+| record | row | why | value kept |
+|---|---|---|---|
+| `example-combination-controls.tsv` | `after-mockserver` | input bytes unavailable (rulings a1, a8) | crozier `2cef5bd340`, 0 differing |
+| `golden-request-validation.tsv` | the 4 `webflow-v2` (`a765cfec420d`) gaps | the client takes no `base_url` (a multi-URL environment), so no call reaches the mock (ruling a9) | 0 |
+| `golden-request-validation.tsv` | `a0bd29a9…/integer-enum-of-strings-unsatisfiable` | its `PUT /Pool` call is a `harness-error` in both modes (Prism stopped answering) | 2 |
+| `golden-request-validation.tsv` | `output:bb74a9e2…/refresh-cookie-unexposed` (teldrive) | Prism stopped answering before the call | 3 |
+
+The partial measurements:
+
+- `25903f3bc462` (langchain-agent-server) is measured in python-enums only,
+  because its literals run is a `harness-error`.
+- vtex-pricing's `GET /pricing/tables` is a `harness-error`, so the u1 count
+  of `7313a0c63d5f` is a lower bound.
+
+resemble-ai has no gap row. Its 218 calls are listed in the not-measured
+table below.
+
+### Request validation at the finished tree
+
+The committed sweep
+([its command](#rebuilding-the-request-validation-sweep)) ran with
+`CROZIER_BIN` at `e6dedc24d9`, `--mock-security stripped` and Prism 5.14.2.
+It ran over all 436 goldens and both registered modes, and exited 3
+(`harness-error` records present). The 12 goldens where Prism stopped
+answering were swept again on their own. The re-run reproduced every crash,
+and its records replace the first run's for those goldens. The merged result
+is 25,067 calls: 22,564 `accepted`, 1,025 `rejected`, 1,008
+`harness-error` and 470 `sdk-error`.
+
+**Counting rule (manager ruling a9).** A gap's `finished_rejected` counts
+the calls of its operation that are still rejected *for the gap's own
+cause*. A `known Fern bug matched (user ruling u1)` row takes the full count
+of its cause, wherever that cause appears in the golden. The other 602
+rejected calls belong to no row. Each is attributed below to a class, and
+each class is backed by a Prism probe built by hand: a security-stripped
+copy of the document, or a minimal one, sent requests written by hand.
+None of the 1,025 is left unattributed. 423 count toward a gap.
+
+| class | calls | goldens (operations) | why, and the probe |
+|---|---|---|---|
+| `form-container-not-deserialized` | 93 | ft-aslan-downite (1), laposta (1), openparser-ocr (6), registered-literals-gravitlauncher-launcher-e883f698 (1), registered-literals-hashgraph-guardian-63ba2735 (1), registered-literals-malach-it-boruta-server-26683af5 (1), rgb-lightning-node (1), sftpgo (2), supabase-api-v1 (1), twilio.com-twilio_messaging_v1 (2), volview-backend-contract (1), zulip (17), zulip-jentic (14), zulip-jentic-entry (14) | Prism reads a form or query array as a string. `tags=a&tags=b`, `tags=a` and the JSON text `ids=[1,2]` each get 422 `must be array` |
+| `form-scalar-matches-both-oneof-branches` | 4 | zulip (1), zulip-jentic (1), zulip-jentic-entry (1) | a form value is a string to Prism. `value=true` against a `boolean`/`string` `oneOf` gets 422 (both branches match), while `ff0000` gets 204 |
+| `binary-body-read-as-text` | 107 | apache.org-qakka (1), loonfs (1), maif.local-otoroshi (4), otoroshi (100) | a non-JSON body is validated as text. An `application/octet-stream` `[1,2]` against an array schema gets 422 |
+| `prefixitems-ignored` | 9 | marimo (1), marimo-client-class-name (1), marimo-plugins (6), short-io (1) | Prism's validator does not apply `prefixItems`, and rejects a valid tuple against the trailing `items` |
+| `null-body-read-as-absent` | 4 | marimo-plugins (4) | a JSON `null` body is read as no body (`Body parameter is required`) |
+| `multipart-related-not-parsed` | 2 | free5gc-namf-communication (1), free5gc-pdu-session (1) | Prism does not parse `multipart/related`, so the JSON part gets 422 `must be object` |
+| `accept-header-parameter-checked` | 3 | komga (1), registered-literals-medizininformatik-initiative-dataportal-backend-4d419c8a (1) | a declared `Accept` parameter is validated against httpx's default. `Accept: */*` gets 422, while `application/json` gets 204 |
+| `templates-matching-one-url` | 38 | registered-literals-hashgraph-guardian-63ba2735 (1), registered-literals-rd-alliance-metadata-catalog-v2-c5da87bb (9), vtex-marketplace-protocol (1), wiim-httpapi (4), zulip (2), zulip-jentic (2), zulip-jentic-entry (2) | Prism routes to the wrong template. In rd-alliance's own document, `/api2/datatype1` gets 422 `must have required property 'int'`, and an adjacent `{table}{int}` gets 422. In zulip's, `/users/iago@zulip.com` gets `user_id must be integer`, encoded or not. In vtex's, a valid cancel body gets 422 `reason` (from the sibling template) |
+| `optional-exploded-object-query-absent` | 2 | happy-hamster (1) | an optional exploded object parameter left out is still required. A bare `/locations/search/x` gets 422 `coordinates` required |
+| `styleless-object-query-read-by-name` | 8 | seldon-wrapper (4) | Prism accepts only `json=<JSON text>` for an object query parameter with no `style`. `reward=1.1` and `json[reward]=1.1` get 422, and `json={…}` gets 200. crozier's request is correct form/explode, departure [`empty-object-query-example`](../departures/evidence/empty-object-query-example.md) |
+| `bracketed-query-name` | 4 | remeasured-arawa-workspace-0c8259f6 (2) | `uids[]` is matched to `uids%5b%5d`. Encoded or not, it gets 422 `required 'uids%5b%5d'` |
+| `comma-in-path-value` | 2 | spdustin-nws-api (2) | a comma in a path value is split as an array |
+| `nested-array-path-value` | 2 | gambitcomm.local-mimic (2) | a path parameter that is an array of arrays has no serialization Prism parses |
+| `documented-fix-node-mock-artefact` | 6 | svix-webhooks (4), torrentarr (2) | the fix node's recorded mock artefacts (svix `event_types`, torrentarr `kind`) |
+| `deprecation-warning-counted` | 3 | electric-sql (3) | a deprecated parameter gets 204 with a `Warning`-severity violation, which the sweep counts as a rejection |
+| `driver-synthesized-placeholder-value` | 31 | registered-literals-amrc-factoryplus-documentation-be5e3789 (1), registered-literals-confluentinc-schema-registry-sdk-go-aa65c204 (14), registered-literals-webr0m-teldrive-nodejs-bb74a9e2 (1) | the call's value is the sweep driver's placeholder for a snippet argument, not a worked value |
+| `fern-fragment-path` | 149 | amazonaws.com-cloudformation (132), amazonaws.com-cloudfront (3), aws-importexport (12), aws-mobileanalytics (1) | known Fern bug crozier matches ([below](#known-fern-bugs-matched-with-no-ledger-row)) |
+| `fern-path-value-slash-unencoded` | 120 | braintrust-dev (1), meow-sci-gatos-sim (1), nimisampo (1), openepcis-dpp-ready (7), osparc-simcore-webserver (13), registered-literals-crate-works-ro-crate-api-f2457da3 (8), registered-literals-konfig-sdks-openapi-examples-63042193 (29), vtex-marketplace-protocol (2), wiim-httpapi (2), zulip (3), zulip-jentic (3), zulip-jentic-entry (3) | known Fern bug crozier matches ([below](#known-fern-bugs-matched-with-no-ledger-row)) |
+| `u1-cause-no-row` | 11 | get-a-room (1), huatuo-server (4), microcks.local (1), registered-literals-fossology-fossology-rest-dotnet-7da1db69 (1), registered-literals-touk-nussknacker-895f3518 (1) | the cause of an existing u1 row, at a call no row names ([below](#known-fern-bugs-matched-with-no-ledger-row)) |
+| `unsatisfiable-cause-no-row` | 4 | registered-literals-atacan-assemblyai-10ca68af (1), registered-literals-jentic-jentic-public-apis-2011299d (1) | AssemblyAI's contradictory `TranscriptParams`, in two copies of the document that have no row ([the contradictory schemas](../departures/evidence/invalid-example-values/README.md#the-contradictory-schemas)) |
+
+The goldens (operations) column counts operations. `calls` counts both
+modes.
+
+**Calls not measured.** 1,478 calls over 32 goldens never reached a verdict
+(`harness-error` or `sdk-error`), and none of them counts toward any row:
+
+| golden | calls not measured | why |
+|---|---|---|
+| bungie.net | 134 | Prism never listened |
+| crozier-sdk-extensions | 2 | the mock answers a server-sent-events call with `application/json` |
+| ere-ps-app | 9 | the mock timed out |
+| helios-verifiable-api | 12 | Prism exited before listening |
+| langchain-agent-protocol | 1 | the mock answered with a protocol upgrade |
+| langchain-agent-server | 71 | Prism stopped answering mid-run (connection refused), and the re-run reproduced it |
+| loris-dataquery | 5 | Prism stopped answering mid-run (connection refused), and the re-run reproduced it |
+| mockserver | 2 | Prism stopped answering mid-run (connection refused), and the re-run reproduced it |
+| osparc-director-v2 | 4 | the worked call's base URL has no scheme |
+| qredence-fleet-rlm | 1 | the mock answered with a bad `Content-Length` |
+| registered-literals-apis-guru-openapi-directory-a0bd29a9 | 220 | Prism stopped answering mid-run (connection refused), and the re-run reproduced it |
+| registered-literals-azure-samples-digitization-4f917fb1 | 16 | Prism stopped answering mid-run (connection refused), and the re-run reproduced it |
+| registered-literals-blues-notehub-js-9c5b2b63 | 4 | the driver cannot synthesize an enum argument of a placeholder snippet |
+| registered-literals-malach-it-boruta-server-26683af5 | 22 | the worked call names an absolute host the driver does not repoint |
+| registered-literals-marcelo-earth-generative-manim-8e1e6b29 | 2 | the mock answers a server-sent-events call with `application/json` |
+| registered-literals-pai-os-paios-413656b4 | 2 | the driver cannot synthesize an enum argument of a placeholder snippet |
+| registered-literals-radio-aktywne-jasmine-bf07beed | 2 | the mock answered with a bad `Content-Length` |
+| registered-literals-radio-aktywne-magnolia-f02e99f9 | 2 | the mock answered with a bad `Content-Length` |
+| registered-literals-resemble-ai-resemble-mcp-48c5814b | 218 | the client takes no `base_url` (multi-URL environment), so the driver cannot point it at the mock (`sdk-error`) |
+| registered-literals-siafoundation-walletd-f03d7dc2 | 2 | the driver cannot synthesize an enum argument of a placeholder snippet |
+| registered-literals-truefoundry-trueforge-09fcb1c2 | 4 | the mock answers a server-sent-events call with `application/json` |
+| registered-literals-truefoundry-trueforge-e259dee6 | 4 | the mock answers a server-sent-events call with `application/json` |
+| registered-literals-webr0m-teldrive-nodejs-bb74a9e2 | 222 | Prism stopped answering mid-run (connection refused), and the re-run reproduced it (216); the mock answered with a bad `Content-Length` (6) |
+| registered-literals-zalando-incubator-agentic-identity-broker-c7fb9242 | 6 | the worked call names an absolute host the driver does not repoint |
+| slurmdb-rest | 30 | Prism stopped answering mid-run (connection refused), and the re-run reproduced it |
+| spdustin-nws-api | 73 | Prism stopped answering mid-run (connection refused), and the re-run reproduced it |
+| spezillm-openai | 2 | the driver cannot synthesize an enum argument of a placeholder snippet |
+| trpc-openapi-app-router | 140 | Prism stopped answering mid-run (connection refused), and the re-run reproduced it |
+| truefoundry-trueforge | 2 | the mock answers a server-sent-events call with `application/json` |
+| truefoundry-trueforge-5adde28 | 2 | the mock answers a server-sent-events call with `application/json` |
+| vtex-pricing | 10 | Prism stopped answering mid-run (connection refused), and the re-run reproduced it |
+| webflow-v2 | 252 | the client takes no `base_url` (multi-URL environment), so the driver cannot point it at the mock (`sdk-error`) |
+
+**Rows the re-take changed.** 145 rows. Every row of the gap classes reads
+0, apart from the unconfirmed ones above: 60 unclassified, 21 `fixed` and
+7 `fern-defect`. Every `known Fern bug matched (user ruling u1)` row reads
+the full count of its cause. 51 are nonzero and one,
+`allof-branch-credentials-not-exposed`, is 0 (fossology's `/users/tokens`
+rejections are its own `u1-cause-no-row` calls). The largest are nextcloud
+`adbf311837cc` (226), seekstorm `apikey` (34), katana `tenantname` (22),
+hashgraph's octet-stream body (18), subsloth (10), cloudfront's XML bodies
+(9) and nussknacker's `text/plain` comment (6). Manager ruling a10 moved
+portfoliooptimizer's three rows:
+
+- `overlapping-oneof-risk-free` is now `unsatisfiable-schema` (2), recorded
+  under [the contradictory schemas](../departures/evidence/invalid-example-values/README.md#the-contradictory-schemas).
+- `required-undeclared-factorreturns` and
+  `required-undeclared-benchmark-sharpe` are now u1 (1 each).
+
+Ruling a10 also asked that seldon's two `5126e1a45f30` rows become u1. **That
+part was declined**, through the decline channel, with this evidence. The
+generated SDK sends `GET /send-feedback?reward=1.1` and
+`/route?binData=c3RyaW5n`, which was checked against a local server, and that
+is the correct form/explode request. Prism accepts only `json=<JSON text>`
+for an object query parameter with no `style`. So those rows read 0 and close
+as departure `empty-object-query-example`, and the calls fall under
+`styleless-object-query-read-by-name`.
+
+### The 16 a18 rows
+
+Every row closed as a `departure`. Its comparison now matches, and its
+request-validation gap, where one exists, reads 0. The departure's evidence
+file cites the gap.
+
+| gap | departure |
+|---|---|
+| `example-value:bddbfed903ec/tuple-min-items-anyof-items` | [`schema-rejected-array-length-example`](../departures/evidence/schema-rejected-array-length-example.md) |
+| `example-value:d4160960180c/declared-datetime-form-part-example` | [`declared-example-over-placeholder`](../departures/evidence/declared-example-over-placeholder.md) |
+| `example-value:d4160960180c/required-file-part-docstring-argument` | [`multipart-object-required-file-example`](../departures/evidence/multipart-object-required-file-example.md) |
+| `output:13674fa8b33c/nullable-member-discriminated-wrapper` | [`nested-discriminator-flat-wire`](../departures/evidence/nested-discriminator-flat-wire.md) |
+| `output:3e72b04d9e7d/form-reference-documents-whole-request` | [`request-alias-reference-parameters`](../departures/evidence/request-alias-reference-parameters.md) |
+| `output:61ee364c4204/form-reference-documents-whole-request` | [`request-alias-reference-parameters`](../departures/evidence/request-alias-reference-parameters.md) |
+| `output:481043a3e30d/object-query-deepobject-encoding` | [`object-query-parameter-form-style`](../departures/evidence/object-query-parameter-form-style.md) |
+| `output:4e828cf153c4/all-dangling-mapping-item-union` | [`dangling-mapping-variant-fields`](../departures/evidence/dangling-mapping-variant-fields.md) |
+| `output:4e828cf153c4/dangling-mapping-inline-property-union-unexplained` | [`dangling-mapping-variant-fields`](../departures/evidence/dangling-mapping-variant-fields.md) |
+| `output:6024a778ac86/root-field-model-unwrapped` | [`root-field-model-wire-object`](../departures/evidence/root-field-model-wire-object.md) |
+| `output:6a22f318010b/form-object-field-python-repr` | [`form-object-field-exploded`](../departures/evidence/form-object-field-exploded.md) |
+| `output:99913b59c5d1/multipart-related-sent-as-form-data` | [`multipart-related-content-type`](../departures/evidence/multipart-related-content-type.md) |
+| `output:aca024baae23/multipart-related-sent-as-form-data` | [`multipart-related-content-type`](../departures/evidence/multipart-related-content-type.md) |
+| `output:d8d536ea8dac/utc-datetime-serialized-shorter-than-minlength` | [`length-bounded-datetime-query-offset`](../departures/evidence/length-bounded-datetime-query-offset.md) |
+| `output:d8d536ea8dac/utc-datetime-serialized-shorter-than-minlength-required` | [`length-bounded-datetime-query-offset`](../departures/evidence/length-bounded-datetime-query-offset.md) |
+| `output:e69dca9a046e/allof-inline-required-override` | [`inline-allof-required-override`](../departures/evidence/inline-allof-required-override.md) |
+
+The sweep's facts behind them:
+
+- happy-hamster `GET /locations` is accepted in both modes.
+- maif's `POST /api/import` and `/api/otoroshi.json` are accepted
+  (python-enums only).
+- `d8d536ea8dac`'s 158 + 158 calls are all accepted.
+- laposta `POST /campaign` (one call per mode, `list_ids`) and free5gc (one
+  per mode, `must be object`) are rejected only for the mock classes
+  `form-container-not-deserialized` and `multipart-related-not-parsed`.
+
+### The 15 a19 rows
+
+Ten are `witness` (#1073 settled them, and this tree re-derives them):
+
+- `combo-allof-nullable-member`, `combo-map-of-nullable-values`,
+  `combo-property-ref-to-nullable-target` and
+  `combo-property-ref-to-read-only-target` are witnessed on golden reach.
+- `combo-annotated-ref-property-example`,
+  `combo-media-example-on-inline-allof-body`,
+  `combo-media-example-on-ref-allof-body`,
+  `combo-media-example-on-ref-union-body`,
+  `combo-paginated-grouped-operation` and
+  `combo-param-example-beside-ref-schema` are witnessed on an independent
+  proof in `combination-cooccurrence.tsv`.
+
+The five still open are `residual-ruled`, each re-attributed. Its ruling
+opens with the attribution, and the ledger script refuses an open
+combination without one:
+
+| combination | attribution |
+|---|---|
+| `combo-anyof-schema-example` | `no feature-specific region:` the only arm that reads both features is a general union-example match |
+| `combo-body-property-named-as-header-param` | `needs a new-spec search` |
+| `combo-success-anyof-nullable` | `needs a new-spec search` |
+| `combo-success-oneof-nullable` | `needs a new-spec search` |
+| `combo-errors-shared-ref` | `entailment: co-occurrence only` |
+
+### Ledger before and after
+
+[`docs/byte-match-ledger.tsv`](../byte-match-ledger.tsv) was regenerated by
+its script and has 1,721 rows. "Plan base" is `83fe79097b` (1,720 rows);
+"start" is `e6dedc24d9`, after #1071–#1073.
+
+| state | plan base | start | closeout |
+|---|---|---|---|
+| `fixed` | 637 | 637 | 632 |
+| `departure` | 31 | 31 | 49 |
+| `witness` | 628 | 638 | 638 |
+| `no-change-owed` | 96 | 96 | 97 |
+| `exhausted` | 142 | 142 | 142 |
+| `stale` | 43 | 43 | 43 |
+| `residual-ruled` | 86 | 76 | 62 |
+| `residual-awaiting-ruling` | 57 | 58 | 58 |
+
+The moves from start to closeout:
+
+- 16 a18 rows go from `residual-ruled` to `departure`.
+- seldon's 2 rows go from `fixed` to `departure`.
+- portfoliooptimizer's overlapping `oneOf` goes from `fixed` to
+  `no-change-owed`, and its other 2 rows from `fixed` to u1
+  `residual-ruled`.
+
+Every residual ruling now opens with one of the six permitted attributions.
+The 58 `residual-awaiting-ruling` rows are 40 spec-pool and 18
+population-candidate rows, each awaiting the user's ruling.
+`byte_match_ledger_test.py` holds the ledger to the script's output.
+
+### Ticket evidence
+
+- **#84, #85 and #86**: their fixtures (`recursive-types`,
+  `nested-core-imports`, `malformed-property-schema`) are registered goldens
+  that byte-match in the golden suite.
+- **#91**: its repro shapes were re-run on the finished binary: a shared
+  parameter `$ref`, a shared `requestBody` `$ref`, and `oneOf`, `anyOf` and
+  empty-object bodies. It generates 44 files, with a method for each of
+  `shared_param`, `shared_body`, `one_of_body`, `any_of_body` and
+  `empty_body`.
+- **#78**: `x-crozier-ignore`/`x-fern-ignore` with the dual-header policy
+  (`src/openapi.rs`, #80).
+- **#188**: the census selectors `operation.tags:multiple`,
+  `operation.operationId:duplicate` and `openapi.paths:normalized-collision`
+  are present, and their three rows are golden
+  (`docs/openapi-surface/document-paths.md`).
+- **#993**: no identity carries an `<owner>--<repo>/` prefix in any of the
+  five population or outstanding-candidate indexes, re-counted on this tree
+  (0, 0, 0, 0, 0; the record [above](#issue-993) has 15, 15, 13, 15, 0).
+- **#1025**: `sdk_env_aliased_discriminated_unions_parse_under_both_pydantic_majors`
+  (`crates/crozier-e2e/tests/e2e/naming_acceptance.rs`).
+
+### Left out of this plan
+
+- #786, #787 and #788: the measuring process.
+- #459 and #476: dev-loop speed and the local coverage gate.
+- #817, #822 and #1019–#1022: CI time and profiling.
+- #83: Overlays.
+- The remainder of #148, which needs a new-spec search.
+- #60: Swagger 2.0, out of scope by standing ruling.
+- The 11 population-screen documents of #1039.
+- Every item that needs a new specification.
 
 ## Rebuilding the request-validation sweep
 

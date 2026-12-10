@@ -87,3 +87,19 @@ discriminator, is held this way
 `src/ir.rs`).
 
 The committed measurement for #1059 is `docs/fern-measurements/worked-examples/nullable-tagged-members/`: the certified pair's tree in both enum modes (Fern CLI 5.216.0, fern-python-sdk 5.42.0), held whole by the `worked_examples` journey of that case and recorded in the departures ledger.
+
+## Byte-match ledger gaps it closes at the certified pair
+
+Closeout re-took each gap below on crozier at `e6dedc24d9` (`cargo build
+--release`) against the certified-tree store's Fern tree at Fern CLI 5.216.0 /
+fern-python-sdk 5.42.0, from a scratch directory outside the checkout whose
+`crozier.yml` names the retained document and whose `reference.command` copies
+the stored tree: `crozier compare crozier.yml --diff-dir diffs --json
+report.json`. Each mode now matches, and this departure accounts for the lines
+that differed ([the closeout
+record](../../byte-match-ledger-measurements/README.md#closeout-at-the-finished-tree-2026-12-10)).
+
+| gap | document | mode | exit | files compared | differing | this departure's occurrences |
+| --- | --- | --- | --- | --- | --- | --- |
+| `output:13674fa8b33c/nullable-member-discriminated-wrapper` | OGC API - Moving Features Part 1 Core (`13674fa8b33c`) | python-enums | 0 | 123 | 0 | 2 (src/fern/types/crs.py:1, src/fern/types/trs.py:1) |
+| `output:13674fa8b33c/nullable-member-discriminated-wrapper` | OGC API - Moving Features Part 1 Core (`13674fa8b33c`) | literals | 0 | 122 | 0 | 2 (src/fern/types/crs.py:1, src/fern/types/trs.py:1) |

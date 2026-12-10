@@ -37,3 +37,13 @@ Pydantic major.
 
 The spike's full request validation of the registered goldens (Prism 5.14.2)
 rejected `output:6024a778ac86/root-field-model-unwrapped` (maif.local-otoroshi, 2 calls). Its row reads `serviceDescriptors.0 must be object`.
+
+Closeout re-took it on crozier at `e6dedc24d9` (`cargo build --release`) with
+the committed sweep, `tools/request-validation/sweep.py --goldens all --modes
+registered --mock-security stripped` (Prism 5.14.2; [the closeout
+record](../../byte-match-ledger-measurements/README.md#closeout-at-the-finished-tree-2026-12-10)):
+`output:6024a778ac86/root-field-model-unwrapped`'s operations, `POST
+/api/import` and `POST /api/otoroshi.json`, are accepted (maif.local-otoroshi
+is registered in python-enums only), so it reads `finished_rejected` 0. The
+golden's other rejections belong to its two u1 rows and to its
+`application/ndjson` bulk bodies, which Prism reads as text.
