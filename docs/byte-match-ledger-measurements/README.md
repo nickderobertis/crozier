@@ -12,7 +12,10 @@ row stale, so `closeout` re-measured them over the finished tree before it
 landed the ledger: see [the closeout re-measurement](#closeout-re-measurement-2026-12-04),
 which supersedes the spike's figures where the two differ, and
 [its confirmation at the finished tree](#confirmed-at-the-finished-tree-2026-12-06).
-Every record was last re-confirmed on one build, crozier `e6dedc24d9`:
+The closeout re-measured the records on one build, crozier `e6dedc24d9`,
+apart from the rows
+[it names as unconfirmed or partial](#unconfirmed-at-the-finished-tree), each
+with the earlier commit its count comes from:
 [the closeout at the finished tree](#closeout-at-the-finished-tree-2026-12-10)
 supersedes every earlier figure where they differ.
 
@@ -34,6 +37,7 @@ generated in this spike through `tools/fern-goldens/fern-references.py`'s
 | [`example-combination-controls.tsv`](example-combination-controls.tsv) | control | before/after removal controls of the open example combinations, re-taken at closeout |
 | [`fern-generations.tsv`](fern-generations.tsv) | Fern generation | every Fern generation the spike ran, and the two closeout ran for the reconstructed harbor controls, with its exit, UTC window, generation time and lock wait |
 | [`registered-unmatched.tsv`](registered-unmatched.tsv) | file a registered golden lists `unmatched` | its cause and classification (manager ruling c19.0) |
+| [`unconfirmed.tsv`](unconfirmed.tsv) | request-validation gap (`gap_id`) | a row the closeout's sweep could not re-measure (`unconfirmed`) or measured only in part (`partial`), the commit its count was measured at and why; the ledger states it on the row |
 
 `assessment` reads `fern-more-useful` (match Fern), `crozier-more-useful`
 (keep crozier as a catalogued departure), `fern-defect` (keep crozier,
@@ -813,83 +817,218 @@ can be counted.
 
 ## Closeout at the finished tree (2026-12-10)
 
-Every record here was re-confirmed on one build: crozier `e6dedc24d9`
-(`cargo build --release`), against the certified pair, Fern CLI 5.216.0 /
+The records were re-measured on one build: crozier `e6dedc24d9` (v0.0.185,
+`cargo build --release`), against the certified pair, Fern CLI 5.216.0 /
 fern-python-sdk 5.42.0. `src/`, `templates/`, `assets/`, `crates/`,
-`Cargo.toml` and `Cargo.lock` are unchanged between that commit and the
-closeout tree, so the build measures the tree that lands. Only crozier's
-side was regenerated. Every pair tree came from the certified-tree store,
-and no Fern generation ran (`fern-generations.tsv` is unchanged). Where a
-figure here differs from an earlier section, this one supersedes it.
+`Cargo.toml` and `Cargo.lock` are unchanged from that commit to the closeout
+tree, so the build measures the tree that lands. Only crozier's side was
+regenerated. Every pair tree came from the certified-tree store, and no Fern
+generation ran (`fern-generations.tsv` is unchanged).
 
-**What each record re-confirmed.**
+**The bounded result.** Each measurement record (comparisons,
+request-validation, runtime failures, example-combination controls,
+registered-unmatched, registrations) was re-measured at `e6dedc24d9` row by
+row, with these exceptions:
 
-- [`comparisons.tsv`](comparisons.tsv): all 337 document×mode rows were
-  re-compared with `crozier compare`, and 25 changed. 311 `match`,
-  12 `fern-refuses`, 10 `crozier-refuses` (8 `unresolved-reference`,
-  2 `unparseable-document`) and 4 `not-measured-sibling-missing`. None
-  `differs`: all 14 rows that still differed at the fix node now match,
-  through the departures listed under [the 16](#the-16-a18-rows) below.
-  `nocodb-meta`/`nocodb-data` (`56bfc05b8704`, `83370e017e97`) read past
-  `info.version: null` and refuse at the dangling response reference, as
-  [`crozier-refusal-causes.tsv`](crozier-refusal-causes.tsv) already states.
-  Their ledger gap is now `crozier-refuses-unresolved-reference`, still under
-  the empty-sdk-refused ruling. The two `crozier-refusal-causes.tsv`
-  documents whose python-enums refusal is gone (`d0b3d3045ec6`,
-  `ecbf8491bee6`) now match.
-- [`causes.tsv`](causes.tsv) and
-  [`crozier-refusal-causes.tsv`](crozier-refusal-causes.tsv): every cause of a
-  comparison that still refuses reads as recorded. Every cause of a
-  comparison that now matches is closed by the comparison.
-- [`golden-request-validation.tsv`](golden-request-validation.tsv):
-  `finished_rejected` is re-counted from the committed sweep
-  ([below](#request-validation-at-the-finished-tree)).
-- [`golden-runtime-failures.tsv`](golden-runtime-failures.tsv): all 7 were
-  re-run on crozier's freshly generated trees under pydantic 2.14.0, and each
-  `finished_tree` cell reads `passes:`. Each still fails on the golden's
-  committed Fern tree.
-- [`example-combination-controls.tsv`](example-combination-controls.tsv),
-  11 controls. Nine store-backed documents were rebuilt to their recorded
-  SHA-256. The three `after` documents rebuilt by their recorded removal, the
-  two harbor reconstructions, and the committed `before` documents of
-  dashy-route-api, farmvibes-ai, harbor and supabase-api-v1 were each
-  re-compared against their stored pair tree. Every one gave the recorded
-  exit and file count, 0 differing files and the recorded departure count.
-  `before-mockserver` is the registered golden, re-proved by the golden
-  suite. **`after-mockserver` (document `c509381e19dc`) is unconfirmed**
-  (manager rulings a1 and a8). Its perturbed bytes and their base
-  (`8f76e024762c`) are on no host path, and the committed source with its
-  remote-ref pin reversed hashes to `db67b21611bc`. It therefore keeps its
-  measurement at crozier `2cef5bd340` (2026-12-05: exit 0, 505 files,
-  0 differing, 42 departures). It backs no ledger row:
-  `combo-media-example-on-ref-union-body` is `witness` on its independent
-  proof in `combination-cooccurrence.tsv`.
-- [`registered-unmatched.tsv`](registered-unmatched.tsv), 61 files: komga's
-  16 (2 `fern-defect`, 14 `valid-difference-to-fix`) and webflow-v2's 45.
-  Both goldens are registered with `unmatched: &[]`, and their byte-match
-  tests pass.
-- [`registrations.tsv`](registrations.tsv), 10 keys: each registered source's
-  SHA-256 equals the recorded digest.
+- one example-combination control, `after-mockserver`, whose input no longer
+  exists;
+- nine request-validation rows: six unconfirmed and three partial.
 
-**Unconfirmed at the finished tree** (counted in the headline). There are 7
-rows, plus 2 partial measurements:
+They are listed with the commit their count comes from
+[below](#unconfirmed-at-the-finished-tree), and the ledger says so on each of
+those rows. `causes.tsv` and `crozier-refusal-causes.tsv` are not
+measurements of their own: each is read against the re-taken comparisons.
+Where a figure here differs from an earlier section, this one supersedes it.
 
-| record | row | why | value kept |
-|---|---|---|---|
-| `example-combination-controls.tsv` | `after-mockserver` | input bytes unavailable (rulings a1, a8) | crozier `2cef5bd340`, 0 differing |
-| `golden-request-validation.tsv` | the 4 `webflow-v2` (`a765cfec420d`) gaps | the client takes no `base_url` (a multi-URL environment), so no call reaches the mock (ruling a9) | 0 |
-| `golden-request-validation.tsv` | `a0bd29a9…/integer-enum-of-strings-unsatisfiable` | its `PUT /Pool` call is a `harness-error` in both modes (Prism stopped answering) | 2 |
-| `golden-request-validation.tsv` | `output:bb74a9e2…/refresh-cookie-unexposed` (teldrive) | Prism stopped answering before the call | 3 |
+The commands below ran from the run's scratch directory (`$S`), with
+`$S/bin/crozier` the release build of `e6dedc24d9` and `R` this checkout.
+The helper scripts named there (`retake_comparisons.py`,
+`finalize_comparisons.py`, `controls/build.py`, `rt/run.sh`, `rt/checks.py`,
+`attribute.py`, `apply_counts.py`) are this run's own and are not committed.
+What each does is stated beside it.
 
-The partial measurements:
+### Each record: command, result, rows changed
 
-- `25903f3bc462` (langchain-agent-server) is measured in python-enums only,
-  because its literals run is a `harness-error`.
-- vtex-pricing's `GET /pricing/tables` is a `harness-error`, so the u1 count
-  of `7313a0c63d5f` is a lower bound.
+Rows changed are counted against `e6dedc24d9` (`git diff e6dedc24d9 --
+<record>`).
 
-resemble-ai has no gap row. Its 218 calls are listed in the not-measured
-table below.
+- **[`comparisons.tsv`](comparisons.tsv)** (337 rows, 25 changed).
+  `python3 $S/retake_comparisons.py $R $S/bin/crozier $S/cmp-run 6` re-ran
+  each row whose document's bytes are in the witness-populations cache. The
+  rows ran six at a time. Each runs from a scratch directory outside the
+  checkout, under a `crozier.yml` naming the document, the row's
+  `--enum-type`, `package-name: fern` and `project-name:
+  default-package-name`. Its `reference.command` copies the stored pair tree
+  (`~/.cache/crozier/certified-trees/fern-5.216.0_python-5.42.0/<sha>/<mode>/tree`).
+  - A compared row ran `crozier compare crozier.yml --diff-dir diffs --json
+    report.json`.
+  - A `fern-refuses` row ran `crozier generate --config crozier.yml`, with and
+    without `--fern-strict`.
+  - `python3 $S/finalize_comparisons.py $R $S/bin/crozier $S/cmp-run` then
+    wrote each report's `exit_code`, files compared, files differing,
+    departures applied and refusal message into the record's columns.
+  - `run.exit` was 0, and every stored tree read pair 5.216.0/5.42.0.
+  - Result: 311 `match`, 12 `fern-refuses`, 10 `crozier-refuses`
+    (8 `unresolved-reference`, 2 `unparseable-document`) and 4
+    `not-measured-sibling-missing`. None `differs`.
+  - The 25 changed rows:
+    - 14 rows moved from `differs` to `match`, through the departures listed
+      under [the 16](#the-16-a18-rows): `13674fa8b33c`, `3e72b04d9e7d`,
+      `61ee364c4204`, `4e828cf153c4`, `bddbfed903ec`, `d4160960180c` and
+      `e69dca9a046e`, each in both modes.
+    - The 4 rows of nocodb-meta/nocodb-data (`56bfc05b8704`, `83370e017e97`)
+      changed refusal class, `unparseable-document` → `unresolved-reference`:
+      crozier now reads past `info.version: null` and refuses at the
+      dangling `#/components/responses/UnauthorizedV3`.
+      [`crozier-refusal-causes.tsv`](crozier-refusal-causes.tsv) already
+      states this.
+    - 6 `crozier-refuses` rows changed only their message's wording:
+      `4ca23f50f2e3`, `8b6ec3d44cfa` and `adfa0fdf98e2`, each in both modes.
+    - 1 `not-measured-sibling-missing` row, `7aa3e80e307f` python-enums,
+      changed counts only: 11 → 7 files differing.
+  - Of the 12 `fern-refuses` rows, crozier also refuses 10 in both default and
+    `--fern-strict` mode (exit 1). The sixth document, `ef93a2b8eeaa`, generates
+    (exit 0) in both of its modes.
+- **[`causes.tsv`](causes.tsv)** (204 rows, 0 changed) and
+  **[`crozier-refusal-causes.tsv`](crozier-refusal-causes.tsv)** (7 rows,
+  0 changed).
+  - No command of their own: each cause was read against its re-taken
+    comparison.
+  - The causes of the 14 comparisons that now match are closed by those
+    comparisons.
+  - The 5 refusal causes whose documents still refuse read as recorded.
+  - The 2 whose python-enums refusal is gone (`d0b3d3045ec6`,
+    `ecbf8491bee6`) now match.
+- **[`golden-request-validation.tsv`](golden-request-validation.tsv)**
+  (145 rows, 53 changed).
+  - The sweep: `PATH=<Prism 5.14.2 bin>:$PATH CROZIER_BIN=$S/bin/crozier uv
+    run --locked --all-packages python tools/request-validation/sweep.py
+    --goldens all --modes registered --mock-security stripped --output
+    $S/sweep-out --mock-start-seconds 1800 --jobs 4`. It exited 3: "1010 of
+    25067 documented calls were not measured (harness-error)".
+  - The re-run: the same command with `--goldens <the 12 goldens Prism stopped
+    answering on> --output $S/sweep-rerun --jobs 2`. It exited 3: "810 of
+    1254 … not measured". Its records replace the first run's for those
+    goldens.
+  - Attribution: `python3 $S/attribute.py . $S/sweep-merged/calls.jsonl
+    $S/attr2` labelled every rejected call with its gap or its class:
+    1,025 rejected, 423 to a gap, 602 to a class, 0 unlabelled.
+  - Counting: `python3 $S/apply_counts.py . $S/sweep-merged/calls.jsonl
+    $S/attr2/gaps.tsv` wrote `finished_rejected` by
+    [ruling a9's rule](#request-validation-at-the-finished-tree). It kept the
+    recorded count of each row named
+    [below](#unconfirmed-at-the-finished-tree).
+  - The 53 changed rows:
+    - 50 changed only `finished_rejected`:
+      - 7 `fern-defect` rows dropped to 0, all a18: `481043a3e30d` 1→0,
+        `6024a778ac86/root-field-model-unwrapped` 8→0, `6a22f318010b` 1→0,
+        `99913b59c5d1` and `aca024baae23` 1→0, and both `d8d536ea8dac` rows
+        20→0.
+      - 2 `unsatisfiable-schema` rows: `b306bf445544` 5→2 and `e2f76bafaae4`
+        3→1.
+      - 41 u1 rows now carry their cause's full count, for example
+        `adbf311837cc` 0→226, `b73096c45484/global-apikey-header-unset` 1→34,
+        `7ddfc4202f39/required-names-undeclared-tenantname` 11→22,
+        `63ba2735ef53` 9→18 and `36c6ed02169d` 0→10. Others fell where the
+        committed sweep counts per call rather than per operation, for example
+        `895f35189bd7/undeclared-required-processproperties` 9→2 and the
+        `oneOf` u1 rows 6→2.
+    - 3 portfoliooptimizer rows also changed `cause` and `classification`
+      (manager ruling a10): `overlapping-oneof-risk-free` 0→2
+      `unsatisfiable-schema`, and `required-undeclared-factorreturns` and
+      `required-undeclared-benchmark-sharpe` 0→1 u1.
+- **[`golden-runtime-failures.tsv`](golden-runtime-failures.tsv)** (7 rows,
+  2 changed: the petstore and npq-registration `finished_tree` cells, which
+  now quote the observed output). Each row's command and output on both
+  trees are [below](#runtime-checks-on-both-trees).
+- **[`example-combination-controls.tsv`](example-combination-controls.tsv)**
+  (11 rows, 0 changed).
+  - Rebuilding the documents: `python3 $S/controls/build.py $S/controls/docs`
+    rebuilt the nine store-backed documents from committed sources. The three
+    `after` documents lose every `example` at the combination's anchors, the
+    two harbor reconstructions are rebuilt from the committed harbor
+    diagnostic, and the four `before` documents are the committed sources.
+    Each `sha256sum` equals its recorded digest.
+  - Comparing them: for each one, `crozier compare crozier.yml --diff-dir diffs
+    --json report.json` ran in python-enums, with the stored pair tree as the
+    reference command. Each exited 0 with 0 differing files and the recorded
+    count of files compared and departures applied:
+
+    | control | files | departures |
+    |---|---|---|
+    | dashy-route-api (`after`, `before`) | 81 | 13 |
+    | farmvibes-ai (`after`, `before`) | 55 | 24 |
+    | the two harbor `after` controls | 39 | 17 |
+    | `before-harbor` | 39 | 22 |
+    | supabase-api-v1 (`after`, `before`) | 612 | 72 |
+
+  - `before-mockserver` is the registered golden, which the weekly decision's
+    `mockserver` gate passed.
+  - `after-mockserver` is [unconfirmed](#unconfirmed-at-the-finished-tree).
+- **[`registered-unmatched.tsv`](registered-unmatched.tsv)** (61 rows,
+  0 changed). Both goldens are registered with `unmatched: &[]`
+  (`crates/crozier-e2e/tests/e2e.rs`): komga's 16 files (2 `fern-defect`,
+  14 `valid-difference-to-fix`) and webflow-v2's 45. Their byte-match gates
+  passed in the weekly decision (`corpus komga` and `corpus webflow-v2`,
+  comparisons 331 and 268 of 427). The ledger reads each file `fixed`.
+- **[`registrations.tsv`](registrations.tsv)** (10 rows, 0 changed). For
+  each key, `sha256sum` of the source `tests/fixtures/corpus-sources.tsv`
+  names for its fixture equals the recorded digest: 10 of 10 `equal`.
+- **[`unconfirmed.tsv`](unconfirmed.tsv)** (new, 9 rows): the request-validation
+  rows below, which the ledger script qualifies.
+
+### Unconfirmed at the finished tree
+
+These rows keep a count measured before the finished tree, as manager rulings
+a1, a8 and a9 require. Each names the commit that count was measured at. The
+headline counts 7 unconfirmed rows: `after-mockserver` and the six
+request-validation rows marked `unconfirmed`. The three marked `partial` are
+not in that count. A partial row's count is the finished tree's, over the calls that
+reached a verdict. [`unconfirmed.tsv`](unconfirmed.tsv) holds the
+request-validation rows. From it, `byte-match-ledger.py` writes this section
+as each row's evidence and states the qualification in the row's subject.
+Neither the row's state nor its ruling changes.
+
+| record | row | extent | measured at | why | count kept |
+|---|---|---|---|---|---|
+| `example-combination-controls.tsv` | `after-mockserver` (document `c509381e19dc`) | unconfirmed | crozier `2cef5bd340` (2026-12-05) | its perturbed bytes and their base (`8f76e024762c`) are on no host path; the committed source with its remote-ref pin reversed hashes to `db67b21611bc` (rulings a1, a8). It backs no ledger row: `combo-media-example-on-ref-union-body` is `witness` on its independent proof | exit 0, 505 files, 0 differing, 42 departures |
+| `golden-request-validation.tsv` | `example-value:a765cfec420d/custom-font-empty-body-minproperties`, `…/node-required-properties-missing`, `…/product-sku-required-properties-missing`, `…/publish-item-oneof-ambiguous` (webflow-v2) | unconfirmed | crozier `24a828bf98` (the 2026-12-06 re-take) | the client takes no `base_url` (a multi-URL environment), so all 252 calls are `sdk-error` (ruling a9) | 0 each |
+| `golden-request-validation.tsv` | `example-value:a0bd29a9ae19/integer-enum-of-strings-unsatisfiable` | unconfirmed | crozier `24a828bf98` | `PUT /api/v1/tenant/{tenantId}/Pool/{poolName}` is a `harness-error` in both modes: Prism stopped answering, and the re-run reproduced it | 2 |
+| `golden-request-validation.tsv` | `output:bb74a9e2/refresh-cookie-unexposed` (teldrive) | unconfirmed | crozier `2fe7643605` (the fix node, `worked_calls_validate.py`, jsonschema 4.26.0) | `POST /v1/auth/cookie/refresh` is a `harness-error` in both modes: Prism stopped answering before it | 3 |
+| `golden-request-validation.tsv` | `example-value:25903f3bc462/empty-body-oneof-required` (langchain-agent-server) | partial | last whole measurement at crozier `24a828bf98` | 55 python-enums calls accepted; all 63 literals calls and 8 python-enums calls are `harness-error` | 0 |
+| `golden-request-validation.tsv` | `output:7313a0c63d5f/content-type-header-unexposed`, `…/get-content-type-header-omitted` (vtex-pricing) | partial | last whole measurement at crozier `24a828bf98` | `GET /pricing/tables` and 9 other calls are `harness-error`, so each count is a lower bound | 1 and 3 |
+
+resemble-ai has no gap row. Its 218 calls are in the not-measured table below.
+
+### Runtime checks on both trees
+
+`bash $S/rt/run.sh $R $S/bin/crozier` ran each row of
+[`golden-runtime-failures.tsv`](golden-runtime-failures.tsv) against two
+trees, in the row's mode:
+
+- **crozier's tree:** the golden's committed source, prepared by `python3
+  tools/corpus/corpus_sources.py prepare --fixture <golden>` and generated by
+  `crozier generate --no-config --spec <source> --output crozier
+  --package-name fern --project-name default_package_name --enum-type
+  <mode>`. All 7 generations exited 0.
+- **the pair's tree:** the committed `tests/fixtures/<golden>/expected`,
+  with its `expected-literals` overlay applied in literals mode.
+
+Each side then ran `python $S/rt/checks.py <gap> src [<mock URL>]` from its
+tree, under the checkout's venv (pydantic 2.14.0). The check is the row's
+stated one: the import, parse or worked call the record names. Petstore's
+check sent its call to a Prism 5.14.2 mock of the source with security
+removed. Observed, verbatim from the logs:
+
+| gap | golden (mode) | check | crozier `e6dedc24d9` | committed pair tree |
+|---|---|---|---|---|
+| `output:168b8aaa6948/client-package-shadows-client-module` | rapidata-identity (python-enums) | `from fern import FernApi` | passes: `from fern import FernApi` imports | fails: `ImportError: cannot import name 'FernApi' from 'fern'` |
+| `output:c44f6890e394/circular-import-profit-and-loss-records` | apideck.com-accounting (python-enums) | `from fern.types import ProfitAndLossRecords` | passes: imports | fails: `ImportError: … cannot import name 'ProfitAndLossRecords' from partially initialized module 'fern.types.profit_and_loss_records' (most likely due to a circular import)` |
+| `output:895f35189bd7/circular-import-map-typing-result` | nussknacker (literals) | `from fern.types import MapTypingResult` | passes: imports | fails: `ImportError: … cannot import name 'MapTypingResult' from partially initialized module 'fern.types.map_typing_result' (most likely due to a circular import)` |
+| `output:57c5f7cf776d/typeadapter-not-fully-defined-documents` | cradl (python-enums) | `parse_obj_as(Documents, {"documents": []})` | passes: returns a `Documents` | fails: ``PydanticUserError: `TypeAdapter[<class 'fern.types.documents.Documents'>]` is not fully defined`` |
+| `output:b31aecaefae2/model-not-fully-defined-query-request` | helixdb-http-api (python-enums) | `parse_obj_as(QueryRequest, {"request_type": "read", "query": {}})` | passes: reaches field validation (1 field error); `QueryRequest_Read` is fully defined | fails: ``PydanticUserError: `TypeAdapter[typing.Annotated[… QueryRequest_Read \| … QueryRequest_Write, …discriminator='request_type'…]]` is not fully defined`` |
+| `output:754c42c97b30/enum-member-collision-created-at` | npq-registration (python-enums) | `import fern.types`, resolve every name of `__all__` | passes: imports, and all 77 names of its `__all__` resolve | fails: `TypeError: 'CREATED_AT' already defined as 'created_at'` |
+| `example-value:e1a2480ffa44/pet-example-omits-required-photo-urls` | swagger-petstore (python-enums) | run `reference.md`'s `add_pet` worked example against the mock | passes: the worked example sends its request and returns a `Pet` | fails: `TypeError: Pet.__init__() missing 1 required keyword-only argument: 'photo_urls'` |
 
 ### Request validation at the finished tree
 
@@ -976,8 +1115,10 @@ modes.
 | vtex-pricing | 10 | Prism stopped answering mid-run (connection refused), and the re-run reproduced it |
 | webflow-v2 | 252 | the client takes no `base_url` (multi-URL environment), so the driver cannot point it at the mock (`sdk-error`) |
 
-**Rows the re-take changed.** 145 rows. Every row of the gap classes reads
-0, apart from the unconfirmed ones above: 60 unclassified, 21 `fixed` and
+**Each row's count after the re-take.** Of the record's 145 rows, 53
+changed ([listed above](#each-record-command-result-rows-changed)). Every row
+of the gap classes reads 0, the unconfirmed and partial ones
+[above](#unconfirmed-at-the-finished-tree) apart: 60 unclassified, 21 `fixed` and
 7 `fern-defect`. Every `known Fern bug matched (user ruling u1)` row reads
 the full count of its cause. 51 are nonzero and one,
 `allof-branch-credentials-not-exposed`, is 0 (fossology's `/users/tokens`
@@ -1080,6 +1221,32 @@ its script and has 1,721 rows. "Plan base" is `83fe79097b` (1,720 rows);
 | `residual-ruled` | 86 | 76 | 62 |
 | `residual-awaiting-ruling` | 57 | 58 | 58 |
 
+By kind and state:
+
+| kind | state | plan base | start | closeout |
+|---|---|---|---|---|
+| `example-value` | `fixed` | 324 | 324 | 321 |
+| `example-value` | `departure` | 10 | 10 | 13 |
+| `example-value` | `no-change-owed` | 9 | 9 | 10 |
+| `example-value` | `residual-ruled` | 12 | 12 | 11 |
+| `output` | `fixed` | 196 | 196 | 194 |
+| `output` | `departure` | 21 | 21 | 36 |
+| `output` | `no-change-owed` | 4 | 4 | 4 |
+| `output` | `residual-ruled` | 59 | 59 | 46 |
+| `output` | `residual-awaiting-ruling` | 3 | 3 | 3 |
+| `combination` | `witness` | 70 | 80 | 80 |
+| `combination` | `no-change-owed` | 13 | 13 | 13 |
+| `combination` | `residual-ruled` | 15 | 5 | 5 |
+| `combination` | `residual-awaiting-ruling` | 27 | 27 | 27 |
+| `feature` | `witness` | 558 | 558 | 558 |
+| `feature` | `no-change-owed` | 70 | 70 | 70 |
+| `feature` | `exhausted` | 142 | 142 | 142 |
+| `feature` | `residual-awaiting-ruling` | 27 | 28 | 28 |
+| `rescreen` | `fixed` | 114 | 114 | 114 |
+| `ticket` | `fixed` | 3 | 3 | 3 |
+| `ticket` | `stale` | 43 | 43 | 43 |
+| all | all | 1720 | 1721 | 1721 |
+
 The moves from start to closeout:
 
 - 16 a18 rows go from `residual-ruled` to `departure`.
@@ -1087,6 +1254,33 @@ The moves from start to closeout:
 - portfoliooptimizer's overlapping `oneOf` goes from `fixed` to
   `no-change-owed`, and its other 2 rows from `fixed` to u1
   `residual-ruled`.
+
+**Rows outside the plan keep their state and ruling.** Comparing every row
+at `e6dedc24d9` with the closeout ledger on `state` and `ruling`:
+
+- 1,719 gap ids are in both.
+- 21 changed state. They are exactly the 16 a18 rows, seldon's 2 and
+  portfoliooptimizer's 3 above.
+- 5 changed only their ruling. They are exactly the five open a19
+  combinations, re-attributed [below](#the-15-a19-rows).
+- The other 1,693 rows have the same state and ruling. All 50 rows ruled
+  `user u1:` at `e6dedc24d9` are among them, and stay matched.
+- Two gap ids were renamed with the refusal class their comparison now
+  reads, `output:56bfc05b8704/crozier-refuses-unparseable-document` and
+  `output:83370e017e97/…` → `…/crozier-refuses-unresolved-reference`. Each
+  keeps its state (`residual-ruled`) and its empty-sdk-refused ruling.
+
+Of the 1,693 unchanged rows, 33 differ in other columns:
+
+- 9 now carry the [unconfirmed qualification](#unconfirmed-at-the-finished-tree)
+  in their subject and evidence.
+- 17 `fixed` causes now cite `comparisons.tsv`, whose row now matches,
+  instead of `causes.tsv`.
+- 7 restate a re-taken measurement in their subject: two
+  `unsatisfiable-schema` request-validation counts (`b306bf445544`,
+  `e2f76bafaae4`), two runtime cells (petstore and npq-registration) and
+  three refusal messages (`4ca23f50f2e3`, `8b6ec3d44cfa` and
+  `adfa0fdf98e2`).
 
 Every residual ruling now opens with one of the six permitted attributions.
 The 58 `residual-awaiting-ruling` rows are 40 spec-pool and 18
@@ -1150,7 +1344,60 @@ below ran on that tree, and none of them changed it.
 - The remainder of #148, which needs a new-spec search.
 - #60: Swagger 2.0, out of scope by standing ruling.
 - The 11 population-screen documents of #1039.
-- Every item that needs a new specification.
+- Every item that needs a new specification. There are 61, each a ledger row:
+  - **Ruled `needs a new-spec search`** (3 combinations):
+    `combo-body-property-named-as-header-param`,
+    `combo-success-anyof-nullable` and `combo-success-oneof-nullable`.
+  - **Awaiting the user's answer on the 40-hour spec-pool re-download**
+    (manager ruling a0, 40 rows).
+    - 28 features: `additional-properties-schema@hoist_union_variant`,
+      `allof-extends-oneof-object-refused`, `allof@add_object`,
+      `allof@field_type_ref`, `allof@prop_type_ref`,
+      `anyof-array-variant-inline-enum-item@hoist_union_variant`,
+      `anyof-map-variant-anyof-value@hoist_union_variant`,
+      `component-same-primitive-union`, `enum@example_member`,
+      `format-int64@bounded_example_literal`, `nullable-query-array-items`,
+      `oneof-anyof-variant@field_type_ref`,
+      `oneof-anyof-variant@prop_type_ref`,
+      `oneof-discriminated-union@nested_array_element`,
+      `oneof@build_endpoint`, `oneof@hoist_error_body_types`,
+      `property-oneof-residual@untagged_inline_discriminator`,
+      `property-oneof-sole-string-enum-member@supplement`,
+      `ref-pointer-undeclared-component-head@discriminated_union`,
+      `ref-pointer-undeclared-component-head@resolve_schema_pointer`,
+      `remote-document-local-pointer-resolved-against-root`,
+      `remote-ref-at-use-site-inlined`, `schema-example-null@supplement`,
+      `schema-example-outside-enum@example_matches_type_through`,
+      `schema-name-builtin-complex`, `security-scheme-header-extension-named`,
+      `type-single@base_type_ref` and
+      `undiscriminated-ref-oneof-sibling-properties-dropped`.
+    - 9 combinations: `combo-allof-unresolved-nested-pointer`,
+      `combo-anyof-beside-properties`, `combo-array-defs-pointer`,
+      `combo-map-unresolved-nested-pointer`,
+      `combo-nullable-allof-parent-own-property`,
+      `combo-path-param-ref-pattern`, `combo-property-defs-pointer`,
+      `combo-property-unresolved-nested-pointer` and
+      `combo-tag-only-operation-id`.
+    - 3 outputs, each a comparison whose relative `$ref` sibling was never
+      acquired: `3a8dc3a8efd7`, `7aa3e80e307f` and `9b189eab08ff`
+      (`/not-measured-sibling-file-missing`).
+  - **Awaiting the user's decision to fund the certified generation of the
+    population screen's unsettled candidates** (manager ruling a17,
+    18 combinations, each `@unsettled-candidates`):
+    `combo-allof-unresolved-nested-pointer`,
+    `combo-array-unresolved-nested-pointer`,
+    `combo-body-property-named-as-path-param`,
+    `combo-header-array-accepted-placements`, `combo-header-string-default`,
+    `combo-map-beside-oneof`, `combo-nullable-allof-parent-own-property`,
+    `combo-property-anyof-composed-sibling`,
+    `combo-property-unresolved-nested-pointer`,
+    `combo-query-param-inline-object`,
+    `combo-request-unresolved-nested-pointer`,
+    `combo-required-query-array-enum-items`,
+    `combo-response-unresolved-nested-pointer`,
+    `combo-success-anyof-nullable`, `combo-success-oneof-nullable`,
+    `combo-tag-only-operation-id`, `combo-unrequired-tag-anyof-reference` and
+    `combo-unrequired-tag-oneof-reference`.
 
 ## Rebuilding the request-validation sweep
 
