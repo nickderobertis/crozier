@@ -6,6 +6,12 @@ Commit messages; do not edit released sections by hand.
 
 ## [Unreleased]
 
+## [0.0.185](https://github.com/nickderobertis/crozier/compare/v0.0.184...v0.0.185) - 2026-12-10
+
+### Added
+
+- *(census)* prove the witnessed combinations with independent controls and credit the registered witnesses ([#1073](https://github.com/nickderobertis/crozier/pull/1073))
+
 ## [0.0.184](https://github.com/nickderobertis/crozier/compare/v0.0.183...v0.0.184) - 2026-12-09
 
 ### Fixed
