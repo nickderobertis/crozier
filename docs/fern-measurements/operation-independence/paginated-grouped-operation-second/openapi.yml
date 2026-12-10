@@ -1,0 +1,20 @@
+openapi: 3.0.3
+info:
+  title: Stock room
+  version: 1.0.0
+paths:
+  /depot:
+    get:
+      operationId: readDepot
+      x-fern-sdk-group-name: depot
+      x-fern-sdk-method-name: read
+      responses:
+        "200":
+          description: Depot.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  name:
+                    type: string

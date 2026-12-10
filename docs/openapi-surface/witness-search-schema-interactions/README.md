@@ -127,6 +127,23 @@ and byte-matching, or an exhausted search admitting a hand-written fallback.
 The outstanding TSV names every candidate and reason; it is not a claim that
 every candidate was screened.
 
+### Settled since
+
+Rows this record lists as open that are settled at the certified pair (Fern CLI
+5.216.0 / `fernapi/fern-python-sdk` 5.42.0); the tables above stay as searched.
+combo-allof-nullable-member, combo-map-of-nullable-values,
+combo-property-ref-to-nullable-target and combo-property-ref-to-read-only-target
+are proven at an interaction branch: each pooled condition was split with output
+unchanged, a registered specification executes the dedicated arm and
+byte-matches, and three [control documents](../combination-interaction-controls/README.md)
+run it only together. The nested selector alone still cannot be written; each
+second control writes the nested keyword outside its container, where the
+combination selector counts nothing. combo-annotated-ref-property-example,
+combo-param-example-beside-ref-schema and the three combo-media-example-on-*
+rows are proven independent on the three documents of
+[combination-independence.toml](../combination-independence.toml). The
+[audit](../combination-cooccurrence.tsv) holds each row's evidence.
+
 ## Pooled anyOf example consumer
 
 `combo-anyof-schema-example` remains open. In

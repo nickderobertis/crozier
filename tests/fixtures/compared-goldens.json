@@ -787,6 +787,7 @@
     "docs/fern-measurements/superseded-fixtures/request-example-nulls/fern-expected": {},
     "docs/fern-measurements/superseded-fixtures/reservoir-ledger/fern-expected": {},
     "docs/fern-measurements/superseded-fixtures/undiscriminated-ref-oneof-sibling-properties-dropped/fern-expected": {},
+    "docs/fern-measurements/superseded-fixtures/vineyard-cellar-glossary/fern-expected": {},
     "docs/fern-measurements/type-lowering/anyof-discriminators/expected-literals/fern-expected": {
       "excluded": [
         ".crozier-overlay.json"
@@ -1407,7 +1408,6 @@
     "docs/openapi-surface/handwritten/union-of-enum-ref-const-and-string-members/fern-expected": {},
     "docs/openapi-surface/handwritten/union-sample/fern-expected": {},
     "docs/openapi-surface/handwritten/verified-seal/fern-expected": {},
-    "docs/openapi-surface/handwritten/vineyard-cellar-glossary/fern-expected": {},
     "docs/openapi-surface/handwritten/water-pump-station/fern-expected": {},
     "docs/openapi-surface/handwritten/weather-radar-stream/fern-expected": {},
     "docs/openapi-surface/handwritten/woven-thread/fern-expected": {},

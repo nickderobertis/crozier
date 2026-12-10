@@ -2959,7 +2959,7 @@ PORT_PINS = (
         "Census.same_primitive_unions",
         "src/ir.rs::base_type_ref",
         "that scalar union members still convert to the same primitive kinds",
-        "e02993731a1c320e",
+        "f41051065dd13ec5",
     ),
     PortPin(
         "last_composed_variant",

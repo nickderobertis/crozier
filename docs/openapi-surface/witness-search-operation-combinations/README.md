@@ -231,7 +231,11 @@ Ten completed, from-scratch control experiments are in `controls/`, each with
 three documents and a version-1 region report naming all handlers and both
 directions of the failed union. Their real-generator replay asserts the
 inequality and the exact report; it does not relax the independent-row union
-assertion. Regenerate those reports from the current source with:
+assertion. The paginated-group experiment is no longer among them: its grouped
+controls wrote `x-fern-sdk-group-name` without the method name a group needs to
+take effect, and with it written the union holds, so that row is proven
+independent in [`combination-independence.toml`](../combination-independence.toml)
+and its report is retired. Regenerate the remaining reports from the current source with:
 
 ```sh
 CROZIER_UPDATE_COMBINATION_CONTROLS=1 \

@@ -29,8 +29,10 @@ Every row except the `ticket` rows is derived from a committed record:
 
 A key `docs/byte-match-ledger-measurements/registrations.tsv` names was registered
 at closeout as a byte-matching corpus row (manager ruling `a18`): its feature or
-search-incomplete combination row reads `witness`, ahead of the golden-reach
-re-pin that moves its region row, and a proof-blocked combination names it.
+search-incomplete combination row reads `witness`, and a proof-blocked combination
+names it. Whether its region row moves to `golden` follows the reach measurement of
+that document at the key's handling site, recorded in
+`docs/byte-match-ledger-measurements/README.md`.
 
 A measured gap's state follows the finished tree's measurement: a cause whose
 document now byte-matches the pair in every mode it was seen in is `departure`
@@ -1385,8 +1387,9 @@ def registered(root: Path, rows: list[Row], path: Path) -> tuple[list[Row], list
 
     A hand-written-only feature or a search-incomplete combination becomes `witness`;
     a combination already witnessed but not independently proven keeps its a19
-    ruling and names its real witness. The region row's own category moves at the
-    next golden-reach re-pin, which this record does not wait for.
+    ruling and names its real witness, as does a key whose region row the witness's
+    reach already moved to `golden`. The region row's own category follows the
+    document's reach measurement, which this record does not wait for.
     """
     corpus = (root / CORPUS).read_text(encoding="utf-8")
     by_key: dict[str, Registration] = {}
@@ -1415,14 +1418,16 @@ def registered(root: Path, rows: list[Row], path: Path) -> tuple[list[Row], list
                 replace(
                     row,
                     subject=f"{UNWITNESSED.split(row.subject, 1)[0]}: registered at closeout: {witness} byte-matches it at "
-                    "the certified pair; its region row moves to `golden` at the next golden-reach re-pin",
+                    "the certified pair; its region row moves to `golden` only where its reach measurement qualifies it "
+                    "(docs/byte-match-ledger-measurements/README.md)",
                     state=State.WITNESS,
                     evidence=REGISTRATIONS.as_posix(),
                     ruling="",
                 )
             )
         else:
-            credited.append(row)
+            # Its region row already reads `golden` on the registered document's reach.
+            credited.append(replace(row, subject=f"{row.subject}; its registered witness is {witness}"))
     failures += [f"{REGISTRATIONS}: {key} names no ledger row" for key in sorted(by_key)]
     return credited, failures
 

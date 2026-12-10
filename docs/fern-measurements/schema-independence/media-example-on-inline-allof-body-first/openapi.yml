@@ -1,0 +1,31 @@
+openapi: 3.0.3
+info:
+  title: Kennel club
+  version: 1.0.0
+paths:
+  /litters:
+    post:
+      operationId: postLitter
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/Kennel"
+              required: [size]
+              properties:
+                note:
+                  type: string
+                size:
+                  type: integer
+      responses:
+        "204":
+          description: done
+components:
+  schemas:
+    Kennel:
+      type: object
+      properties:
+        name:
+          type: string

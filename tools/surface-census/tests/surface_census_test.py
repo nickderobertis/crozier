@@ -22140,7 +22140,7 @@ class CoverageRestatementTests(unittest.TestCase):
         source.write_text("openapi: 3.0.3\n", encoding="utf-8")
         digest = hashlib.sha256(source.read_bytes()).hexdigest()
         header = "schema_version\tcase\ttier\tkeys\tsource\tsha256\tsearch\n"
-        row = f"1\tcase\topen\tcombo-header-array-accepted-placements\tcase.yml\t{digest}\tsearch.md\n"
+        row = f"1\tcase\topen\tcombo-property-defs-pointer\tcase.yml\t{digest}\tsearch.md\n"
         matrix.write_text(header + row, encoding="utf-8")
         for invalid in (
             header.replace("schema_version", "wrong_header") + row,
@@ -22163,7 +22163,7 @@ class CoverageRestatementTests(unittest.TestCase):
         rendered = self.index.read_text(encoding="utf-8")
         self.assertIn("1 decided, 0 undecided", rendered)
         self.assertIn("1 combination cases remain", rendered)
-        self.assertIn("| `combo-header-array-accepted-placements` | `parameters` | `search incomplete`", rendered)
+        self.assertIn("| `combo-property-defs-pointer` | `schemas` | `search incomplete`", rendered)
         unrelated = next(line for line in rendered.splitlines() if line.startswith("| `combo-tag-only-operation-id` |"))
         matrix.write_text(header + row.replace("\topen\t", "\thandwritten\t"), encoding="utf-8")
         changed = self.run_restater("--write")
@@ -22225,13 +22225,13 @@ class CoverageRestatementTests(unittest.TestCase):
             "rows": [
                 {"selector": "openapi.paths", "fixture": "sample", "count": 1},
                 {"selector": "operation.operationId:digit-leading-method", "fixture": "sample", "count": 1},
-                {"selector": "parameter.in=header&parameter.schema>schema.type=array", "fixture": "sample", "count": 3},
+                {"selector": "schema.properties>schema.$ref:defs-member", "fixture": "sample", "count": 3},
             ],
         }
         snapshot = self.root / "snapshot.json"
         snapshot.write_text(json.dumps(payload), encoding="utf-8")
-        region = self.root / "docs/openapi-surface/parameters.md"
-        key = "| combo-header-array-accepted-placements |"
+        region = self.root / "docs/openapi-surface/schemas.md"
+        key = "| combo-property-defs-pointer |"
         original = next(line for line in region.read_text(encoding="utf-8").splitlines() if line.startswith(key))
         written = self.run_restater("--snapshot-json", str(snapshot), "--write")
         self.assertEqual(0, written.returncode, written.stderr)
@@ -22240,16 +22240,14 @@ class CoverageRestatementTests(unittest.TestCase):
         self.assertEqual(original.split("|")[:5], positive.split("|")[:5])
         self.assertEqual(original.split("|")[6:], positive.split("|")[6:])
         payload["rows"] = [
-            row
-            for row in payload["rows"]
-            if row["selector"] != "parameter.in=header&parameter.schema>schema.type=array"
+            row for row in payload["rows"] if row["selector"] != "schema.properties>schema.$ref:defs-member"
         ]
         snapshot.write_text(json.dumps(payload), encoding="utf-8")
         self.assertEqual(0, self.run_restater("--snapshot-json", str(snapshot), "--write").returncode)
         valid = region.read_text(encoding="utf-8")
         self.assertIn("0 declarations across 0 registered golden sources", valid)
         region.write_text(
-            valid.replace("census `parameter.in=header&parameter.schema>schema.type=array`", "missing selector"),
+            valid.replace("census `schema.properties>schema.$ref:defs-member`", "missing selector"),
             encoding="utf-8",
         )
         refused = self.run_restater("--snapshot-json", str(snapshot), "--write")

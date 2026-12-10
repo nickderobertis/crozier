@@ -1,0 +1,76 @@
+openapi: 3.0.3
+info:
+  title: Aviary
+  version: 1.0.0
+paths:
+  /perches:
+    post:
+      operationId: postPerch
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Perch"
+      responses:
+        "204":
+          description: done
+  /crates:
+    post:
+      operationId: postCrate
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Crate"
+            example:
+              note: tidy
+              size: 3
+      responses:
+        "204":
+          description: done
+  /roosts:
+    post:
+      operationId: postRoost
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Roost"
+            example:
+              width: 4
+      responses:
+        "204":
+          description: done
+components:
+  schemas:
+    Perch:
+      oneOf:
+        - $ref: "#/components/schemas/Hutch"
+        - $ref: "#/components/schemas/Cage"
+    Hutch:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+    Cage:
+      type: object
+      required: [width]
+      properties:
+        width:
+          type: integer
+    Crate:
+      type: object
+      required: [size]
+      properties:
+        note:
+          type: string
+        size:
+          type: integer
+    Roost:
+      oneOf:
+        - $ref: "#/components/schemas/Hutch"
+        - $ref: "#/components/schemas/Cage"

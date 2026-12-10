@@ -1,0 +1,22 @@
+openapi: 3.0.3
+info:
+  title: Parcel desk
+  version: 1.0.0
+paths:
+  /crates:
+    get:
+      operationId: findCrates
+      parameters:
+        - name: code
+          in: query
+          required: true
+          schema:
+            $ref: "#/components/schemas/Code"
+      responses:
+        "204":
+          description: done
+components:
+  schemas:
+    Code:
+      type: string
+      example: ref-sample

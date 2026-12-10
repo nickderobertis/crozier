@@ -1,0 +1,83 @@
+openapi: 3.0.3
+info:
+  title: Kennel club
+  version: 1.0.0
+paths:
+  /litters:
+    post:
+      operationId: postLitter
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Litter"
+      responses:
+        "204":
+          description: done
+  /crates:
+    post:
+      operationId: postCrate
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Crate"
+            example:
+              note: tidy
+              size: 3
+      responses:
+        "204":
+          description: done
+  /puppies:
+    post:
+      operationId: postPuppy
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Puppy"
+            example:
+              name: Rex
+              note: tidy
+              size: 3
+      responses:
+        "204":
+          description: done
+components:
+  schemas:
+    Kennel:
+      type: object
+      properties:
+        name:
+          type: string
+    Litter:
+      allOf:
+        - $ref: "#/components/schemas/Kennel"
+        - type: object
+          required: [size]
+          properties:
+            note:
+              type: string
+            size:
+              type: integer
+    Crate:
+      type: object
+      required: [size]
+      properties:
+        note:
+          type: string
+        size:
+          type: integer
+    Puppy:
+      allOf:
+        - $ref: "#/components/schemas/Kennel"
+        - type: object
+          required: [size]
+          properties:
+            note:
+              type: string
+            size:
+              type: integer

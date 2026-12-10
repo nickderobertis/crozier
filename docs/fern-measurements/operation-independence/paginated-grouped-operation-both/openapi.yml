@@ -1,0 +1,74 @@
+openapi: 3.0.3
+info:
+  title: Stock room
+  version: 1.0.0
+paths:
+  /inventory:
+    get:
+      operationId: inspectInventory
+      x-fern-pagination:
+        cursor: $request.cursor
+        next_cursor: $response.next_cursor
+        results: $response.entries
+      parameters:
+        - name: cursor
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Inventory.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  entries:
+                    type: array
+                    items:
+                      type: string
+                  next_cursor:
+                    type: string
+  /depot:
+    get:
+      operationId: readDepot
+      x-fern-sdk-group-name: depot
+      x-fern-sdk-method-name: read
+      responses:
+        "200":
+          description: Depot.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  name:
+                    type: string
+  /shelves:
+    get:
+      operationId: inspectShelves
+      x-fern-sdk-group-name: shelves
+      x-fern-sdk-method-name: inspect
+      x-fern-pagination:
+        cursor: $request.cursor
+        next_cursor: $response.next_cursor
+        results: $response.entries
+      parameters:
+        - name: cursor
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Inventory.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  entries:
+                    type: array
+                    items:
+                      type: string
+                  next_cursor:
+                    type: string

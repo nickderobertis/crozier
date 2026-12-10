@@ -713,6 +713,33 @@ The definition alone is reached by 422 tests. Its five callers
 `unresolvable_mapped_error_body`, `name_refusals::check_schema_names`) go stale
 too, because each digest covers the tokens of the name it calls.
 
+## Reach of the closeout registrations (issue 1062)
+
+Each key of [`registrations.tsv`](registrations.tsv) was registered because its
+document byte-matches; whether that document is the key's golden witness is a
+second measurement, of what the instrumented generator executes at the key's
+handling site. Each was run over the registered source at the certified pair
+(Fern CLI 5.216.0 / `fernapi/fern-python-sdk` 5.42.0), in python-enums and
+literals mode, as `executed/total` counter regions of the site.
+
+| key | witness (corpus row) | handling site | measured | outcome |
+|---|---|---|---|---|
+| `schema-sdk-group-name` | `tryagi-assemblyai` (7303) | `src/ir.rs::build[\.map\(\x7csegments\x7c \{]` | 8/8 | promoted to `golden`; the `vineyard-cellar-glossary` cover is retired to [superseded fixtures](../fern-measurements/superseded-fixtures/README.md) |
+| `combo-header-array-accepted-placements` | `spdustin-nws-api` (7305) | `src/ir.rs::header_py_type[\.map_or\(HeaderType::Str, \x7citems\x7c \{]` | 7/10, the list arm's own lines 2/2 | promoted to `golden`, with three control documents that execute the arm only where a header's schema is the array |
+| `property-oneof-sole-string-enum-member` | `spezillm-openai` (7302) | `src/ir.rs::sole_string_enum_member`'s one-member guard | 6/6 | promoted to `golden`; `dormant-sensor-unions`' cover of this key is retired (its optional property executes 0/6) |
+| `combo-success-oneof-nullable` | `meow-sci-gatos-sim` (7306) | `src/ir.rs::nullable_success_union[if schema\.one_of\.is_some\(\) \{]` | 0/2 | not promoted: its success schema is `oneOf` of one model and `null`, lowered as an optional model before the union arm |
+| `combo-success-anyof-nullable` | `pythinker-cli-web` (7307) | `src/ir.rs::nullable_success_union[if schema\.any_of\.is_some\(\) \{]` | 0/2 | not promoted: its success schema is `anyOf` of one model and `null`, lowered the same way |
+| `literal-enum-value-quote-escaping` | `ft-aslan-downite` (7300) | `src/emit.rs::escape_py_str` | no region of its own | not promoted: its only special enum values are two apostrophes (`Don't create subfolder`), with no double quote, backslash or non-ASCII character, and the escaper has no per-character arm to execute; the key's search record already rules an apostrophe-only document no witness |
+| `ref-into-component-response-schema-named-by-last-segment` | `openbanking-brasil-financings-rc8-8` (7301) | `src/openapi.rs::normalize_component_response_schema_refs[if reference\.starts_with\("#/components/responses/"\) \{]` | 0/3 | not promoted: its four `$ref`s into component responses are response header schemas, none a body schema, and the arm reads bodies (`parcel-response` executes 3/3) |
+| `schema-example-array-null-element` | `geoserver-oseo-stac` (7308) | `src/emit.rs::ExampleCtx::value_from_example[if value\.is_null\(\) \{]` | 0/9 | not promoted: it declares one array example holding a null, and its run executes neither that arm nor any of the 13 regions of `src/emit.rs::build_example_inner`'s list arm (`lunar-null-labels` executes the first) |
+| `enum-value-description-extension-dropped` | `tryagi-assemblyai` (7303) | `src/openapi.rs::Schema::enum_member_description` | 11/12 | not promoted: the document declares 109 described `x-fern-enum` entries, but that function's entry-found region runs for any `x-fern-enum` entry, described or not (`truefoundry-trueforge` executes 12/12), and the census's `schema.x-fern-enum` selector counts 33 sites in 10 sources without reading a description, so neither the reach nor the declaration count isolates a described member |
+| `ref-with-nullable-sibling-made-optional` | `scaleapi-llm-engine` (7304) | none of its own | — | not promoted: the document writes 114 `$ref`s beside a sibling `nullable` (2 on required properties), but removing the sibling from the hand-written fixture moves no executed region outside deserialization, and no census selector counts the sibling, so there is neither a site nor a declaration count for a golden row to rest on |
+
+The seven rows not promoted keep their hand-written cover and their search
+record's verdict. The first five are settled by a specification that reaches
+the arm; the last two need a census selector for the shape before any witness
+can be counted.
+
 ## Rebuilding the request-validation sweep
 
 The golden request-validation sweep is one committed command

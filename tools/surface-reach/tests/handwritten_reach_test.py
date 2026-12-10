@@ -25,6 +25,7 @@ import importlib.util
 import json
 import os
 import re
+import shlex
 import shutil
 import signal
 import subprocess
@@ -32,6 +33,7 @@ import sys
 import tempfile
 import time
 import unittest
+from collections.abc import Callable
 from dataclasses import asdict, dataclass, fields
 from enum import StrEnum
 from pathlib import Path
@@ -192,9 +194,10 @@ verdict = "exhausted"
 )
 # A combination whose site cell reads `co-occurrence`: no measured branch joins both
 # features, so a fixture covering it is measured at each handling function the
-# committed audit names, over a document whose body property is a map of nullable values.
-COOCCURRING = "combo-map-of-nullable-values"
-NULLABLE_MAP_BODY_DOCUMENT = """openapi: 3.0.3
+# committed audit names, over a document whose body property annotates, through `allOf`,
+# a `$ref` to a nullable target.
+COOCCURRING = "combo-annotated-ref-to-nullable-target"
+ANNOTATED_NULLABLE_TARGET_DOCUMENT = """openapi: 3.0.3
 info:
   title: sample
   version: 1.0.0
@@ -216,11 +219,16 @@ components:
     Labels:
       type: object
       properties:
-        headers:
-          type: object
-          additionalProperties:
-            type: string
-            nullable: true
+        owner:
+          allOf:
+            - $ref: "#/components/schemas/Owner"
+            - description: Who the labels belong to.
+    Owner:
+      type: object
+      nullable: true
+      properties:
+        name:
+          type: string
 """
 
 
@@ -567,7 +575,7 @@ class HandwrittenReachRecipeTest(unittest.TestCase):
                     COMBINATION,
                     COMBINATION_DOCUMENT.format(labels=LABELS["array-of-nullable-unknown-items"]),
                 ),
-                ("nullable-map-body", COOCCURRING, NULLABLE_MAP_BODY_DOCUMENT),
+                ("annotated-nullable-target", COOCCURRING, ANNOTATED_NULLABLE_TARGET_DOCUMENT),
             ):
                 directory = base / name
                 directory.mkdir(parents=True)
@@ -582,7 +590,7 @@ class HandwrittenReachRecipeTest(unittest.TestCase):
             self.assertEqual(HEADER, rows[0])
             measured = {(row[0], row[1], row[2]): (int(row[3]), int(row[4])) for row in rows[1:]}
             expected = {("nullable-map-only", COMBINATION, INTERACTION)} | {
-                ("nullable-map-body", COOCCURRING, handler) for handler in handlers
+                ("annotated-nullable-target", COOCCURRING, handler) for handler in handlers
             }
             self.assertEqual(expected, set(measured), "a combination-only fixture was not measured at its sites")
             for site, (executed, total) in measured.items():
@@ -915,7 +923,7 @@ JSON_BESIDE_BINARY = BINARY + r"[if declares_json && binary_schema \{]"
 FIRST_KIND_DECIDES = BINARY + r"[&& media_types\(\)\.any\(\x7cmedia_type\x7c is_text_response_media\(media_type\)\)]"
 PASSED_WHOLE = r"src/ir.rs::resolve_request_body[=^ {8}\x7c\x7c passed_whole$]"
 INLINE_MAP = r"src/ir.rs::resolve_request_body[=^ {8}\x7c\x7c is_map\(schema\)$]"
-TARGET_NULLABLE = r"src/ir.rs::Builder::collect_fields[=\.is_some_and\(\x7ctarget\x7c schema_accepts_none\(target, self\.schemas\)\);$]"
+TARGET_NULLABLE = r"src/ir.rs::Builder::collect_fields[=\.is_some_and\(\x7ctarget\x7c schema_accepts_none\(target, self\.schemas\)\)$]"
 NOT_REQUIRED = r"src/ir.rs::Builder::collect_fields[=!spec_required\)$]"
 SCHEMA_EXAMPLE = r"src/ir.rs::parameter_example_value[=parameter\.schema\.as_ref\(\)\.and_then\(typed_schema_example\)]"
 URL_SCALARS = r"src/ir.rs::build_endpoint[=^ {20}hoister\.needs_convert\(&type_ref\) && !hoister\.reaches_url_as_scalars\(&type_ref\)$]"
@@ -1012,7 +1020,7 @@ MAP_ARM = r"src/ir.rs::base_type_ref[^ {4}if is_map\(schema\) \{]"
 MAP_ANY_OF = r"src/ir.rs::prefer_map_to_union[if schema\.any_of\.is_some\(\)]"
 NULLABLE_SUCCESS_ONE_OF = r"src/ir.rs::nullable_success_union[if schema\.one_of\.is_some\(\) \{]"
 NULLABLE_SUCCESS_ANY_OF = r"src/ir.rs::nullable_success_union[if schema\.any_of\.is_some\(\) \{]"
-NULLABLE_VALUES = r"src/ir.rs::base_type_ref[if is_optional\(schema\) \x7c\x7c is_optional\(value\) \{]"
+NULLABLE_VALUES = r"src/ir.rs::base_type_ref[if nullable_value \{]"
 VALUE_HOIST = r"src/ir.rs::Builder::field_type_ref[if let Some\(value\) = inline_value\.filter]"
 VALUE_PROPERTIES = r"src/ir.rs::Builder::field_type_ref[let inline_value = if !prop_schema\.properties\.is_empty\(\)]"
 VALUE_UNREFERENCED = (
@@ -2033,7 +2041,7 @@ class RegionUnionReportTest(unittest.TestCase):
         reports = sorted(
             (REPO / "docs/openapi-surface/witness-search-operation-combinations/controls").glob("*/region-union.json")
         )
-        self.assertEqual(4, len(reports))
+        self.assertEqual(3, len(reports))
         pattern = golden_reach().HANDLER_SPEC
         for path in reports:
             with self.subTest(report=path.parent.name):
@@ -3076,7 +3084,7 @@ class CooccurrenceOutcomeTest(unittest.TestCase):
             (path, RegionUnionReport.read(path, reach.HANDLER_SPEC))
             for path in sorted(controls.glob("*/region-union.json"))
         ]
-        self.assertEqual(4, len(reports), "each completed failed-union experiment is replayed")
+        self.assertEqual(3, len(reports), "each completed failed-union experiment is replayed")
         audit, failures = reach.read_cooccurrence()
         self.assertEqual([], failures)
         crozier = self.enterContext(handwritten.instrumented_crozier(REPO, reach))
@@ -3154,14 +3162,19 @@ class CooccurrenceOutcomeTest(unittest.TestCase):
         sites = reach.read_sites_table()
         audited, failures = reach.read_cooccurrence()
         self.assertEqual([], failures)
+        selected = (REPO / "docs/openapi-surface/combinations.md").read_text(encoding="utf-8").splitlines()
         owned = {
-            line.split("|")[1].strip().strip("`")
-            for line in (REPO / "docs/openapi-surface/combinations.md").read_text(encoding="utf-8").splitlines()
-            if "| `prove-schema-combinations` |" in line
+            line.split("|")[1].strip().strip("`") for line in selected if "| `prove-schema-combinations` |" in line
         }
         required = {key for key, row in audited.items() if key in owned and row.proof_class == "interaction"}
         self.assertLessEqual(required, {record.key for record in controls})
-        self.assertLessEqual({record.key for record in controls}, owned)
+        elsewhere = {
+            key
+            for key, owner in OPERATION_OWNED_CONTROLS.items()
+            if any(line.startswith(f"| `{key}` |") and f"| `{owner}` |" in line for line in selected)
+        }
+        self.assertEqual(set(OPERATION_OWNED_CONTROLS), elsewhere)
+        self.assertLessEqual({record.key for record in controls}, owned | elsewhere)
         crozier = self.enterContext(handwritten.instrumented_crozier(REPO, reach))
         for record in controls:
             self.assertIn(record.region, sites[record.key].sites)
@@ -3331,7 +3344,16 @@ SCHEMA_CONTROL_FEATURES = {
     "combo-unrequired-tag-anyof-reference": ControlFeatures(
         "schema.anyOf>schema.$ref", "schema.properties>!schema.discriminator&schema.enum:string-valued"
     ),
+    "combo-map-of-nullable-values": ControlFeatures("schema.additionalProperties", "schema.nullable"),
+    "combo-property-ref-to-nullable-target": ControlFeatures("schema.properties>schema.$ref", "schema.nullable"),
+    "combo-property-ref-to-read-only-target": ControlFeatures("schema.properties>schema.$ref", "schema.readOnly"),
+    "combo-allof-nullable-member": ControlFeatures("schema.allOf", "schema.nullable"),
+    "combo-header-array-accepted-placements": ControlFeatures("parameter.in=header", "schema.type=array"),
 }
+
+# An interaction control outside the schema combinations' ownership, beside the owner
+# `combinations.md` gives it: its arm reads a parameter's placement, not a schema alone.
+OPERATION_OWNED_CONTROLS = {"combo-header-array-accepted-placements": "prove-operation-combinations"}
 
 
 class SourceCondition(NamedTuple):
@@ -3498,8 +3520,28 @@ class SchemaProofManifestReaderTest(unittest.TestCase):
             self.assertEqual(original["combinations"][0]["key"], records[0].key)
 
     def test_open_union_coordinates_are_validated_before_measurement_then_recover(self) -> None:
-        original = json.loads(
-            (REPO / "docs/openapi-surface/combination-open-unions/evidence.json").read_text(encoding="utf-8")
+        # The committed record holds no open union today, so the reader is driven over one
+        # written here in the committed schema.
+        original = {
+            "schema_version": 1,
+            "combinations": [
+                {
+                    "key": "combo-reader-boundary",
+                    "documents": {role.value: f"controls/{role.value}/openapi.yml" for role in DocumentRole},
+                    "conditions": [{"handler": "src/ir.rs::Builder::add_object", "condition": "if a {"}],
+                    "both_only": [],
+                    "singles_only": [["src/ir.rs::Builder::add_object", [2, 68, 2, 69]]],
+                }
+            ],
+        }
+        committed = REPO / "docs/openapi-surface/combination-open-unions/evidence.json"
+        self.assertEqual(
+            {record.key for record in open_union_evidence(committed)},
+            {
+                key
+                for key, row in golden_reach().read_cooccurrence()[0].items()
+                if f"combination-open-unions/evidence.json under {key}" in row.why_no_branch
+            },
         )
         with tempfile.TemporaryDirectory() as temporary:
             path = Path(temporary) / "evidence.json"
@@ -3600,6 +3642,13 @@ class CooccurrenceOpenUnionTest(unittest.TestCase):
             )
 
 
+# `crozier compare` runs its reference command under `sh -c`, which it refuses on
+# Windows (exit 4, could_not_check), so the committed-tree comparison is POSIX-only;
+# the reach-union half of the independence proof still runs there.
+COMPARE_RUNS_REFERENCE_COMMANDS = os.name != "nt"
+COMPARE_SKIP_REASON = "`crozier compare` does not run reference commands on Windows"
+
+
 class IndependentCombinationTest(unittest.TestCase):
     def test_each_independent_combination_is_the_union_of_its_feature_only_runs(self) -> None:
         independence = _module("combination_independence", "combination-independence.py")
@@ -3639,6 +3688,189 @@ class IndependentCombinationTest(unittest.TestCase):
                             if site.holds(tuple(region))
                         }
                 self.assertEqual(hits["first"] | hits["second"], hits["both"], f"{key} ({mode}) has an interaction")
+                if not COMPARE_RUNS_REFERENCE_COMMANDS:
+                    continue
+                for label, document in proof.documents.items():
+                    with self.subTest(key=key, mode=mode, tree=label), tempfile.TemporaryDirectory() as temporary:
+                        compared = compare_with_tree(
+                            Path(temporary), crozier, REPO / document.document, REPO / document.trees[mode], mode
+                        )
+                        self.assertEqual(0, compared.returncode, f"{key} {label} ({mode}): {compared.stderr[-2000:]}")
+
+    @unittest.skipUnless(COMPARE_RUNS_REFERENCE_COMMANDS, COMPARE_SKIP_REASON)
+    def test_a_document_bound_to_another_documents_tree_fails_the_tree_comparison(self) -> None:
+        independence = _module("combination_independence_binding", "combination-independence.py")
+        reach = golden_reach()
+        records, failures = independence.read_records(REPO)
+        self.assertEqual([], failures)
+        proof = records["combo-annotated-ref-to-nullable-target"]
+        handwritten = _module("handwritten_independence_binding", "handwritten-fixtures.py")
+        crozier = self.enterContext(handwritten.instrumented_crozier(REPO, reach))
+        first, second = proof.documents["first"], proof.documents["second"]
+        for mode in proof.modes:
+            with self.subTest(mode=mode), tempfile.TemporaryDirectory() as temporary:
+                swapped = compare_with_tree(
+                    Path(temporary) / "swapped", crozier, REPO / first.document, REPO / second.trees[mode], mode
+                )
+                self.assertEqual(3, swapped.returncode, swapped.stderr[-2000:])
+                self.assertIn("1 mismatched", swapped.stderr)
+                restored = compare_with_tree(
+                    Path(temporary) / "restored", crozier, REPO / first.document, REPO / first.trees[mode], mode
+                )
+                self.assertEqual(0, restored.returncode, restored.stderr[-2000:])
+
+
+def compare_with_tree(
+    scratch: Path, crozier: Path, document: Path, tree: Path, mode: str
+) -> subprocess.CompletedProcess[str]:
+    """`crozier compare` of one document against a committed certified tree, in one enum mode.
+
+    The real command generates the document and compares the whole output with the
+    tree through the parity engine: exit 0 is a match, 3 a mismatch.
+    """
+    scratch.mkdir(parents=True, exist_ok=True)
+    config = scratch / "crozier.yml"
+    config.write_text(
+        json.dumps(
+            {
+                "spec": str(document),
+                "package-name": "fern",
+                "project-name": "default_package_name",
+                "reference": {"command": f'cp -R {shlex.quote(str(tree))}/. "$CROZIER_REFERENCE_OUTPUT"'},
+                "generators": {"python": {"type": "python", "enum-type": mode.replace("_", "-")}},
+            }
+        ),
+        encoding="utf-8",
+    )
+    return subprocess.run(
+        [str(crozier), "compare", str(config)],
+        cwd=scratch,
+        capture_output=True,
+        text=True,
+        env=dict(os.environ, LLVM_PROFILE_FILE=str(scratch / "%p-%m.profraw")),
+    )
+
+
+NOT_PROVABLE_REASONS = ("entailment: co-occurrence only", "needs a new-spec search", "no feature-specific region:")
+
+
+class AuditRow(NamedTuple):
+    """What the consistency check reads of one audit row."""
+
+    witness: str
+    proof_class: str | None
+    search_record: str | None
+    reason: str
+
+
+def audit_consistency_failures(
+    audit: dict[str, AuditRow],
+    handwritten: set[str],
+    exhausted: Callable[[str, str], bool],
+    obstructed: set[str],
+) -> list[str]:
+    """Every audit row whose class its own cells do not support.
+
+    A row proven at an arm (`interaction`, `handwritten`) whose witness is a
+    hand-written fixture needs a search reading `exhausted`: a fixture is no
+    registered witness, and an `interaction` row cites no search at all. An
+    `independent` row is proven by its three authored documents, whatever its
+    witness cell names. An `open` row states why it is not provable here, in one
+    of `NOT_PROVABLE_REASONS`, or has a recorded obstruction (`obstructed`).
+    """
+    failures = []
+    for key, row in sorted(audit.items()):
+        match row.proof_class:
+            case "interaction" | "handwritten" if row.witness in handwritten:
+                if row.search_record is None or not exhausted(key, row.search_record):
+                    failures.append(
+                        f"{key}: classed {row.proof_class}, but its only witness `{row.witness}` is a hand-written "
+                        "fixture and its search does not read `exhausted`"
+                    )
+            case "open" if not row.reason.startswith(NOT_PROVABLE_REASONS) and key not in obstructed:
+                failures.append(
+                    f"{key}: an open row must open its reason with one of {list(NOT_PROVABLE_REASONS)} "
+                    "or carry a recorded obstruction"
+                )
+    return failures
+
+
+def search_reads_exhausted(key: str, record: str) -> bool:
+    """Whether the bounded-search record's verdict table reads `exhausted` for `key`."""
+    path = REPO / record
+    return path.is_file() and bool(
+        re.search(rf"^\| `{re.escape(key)}` \| `exhausted` \|", path.read_text(encoding="utf-8"), re.M)
+    )
+
+
+class CooccurrenceAuditConsistencyTest(unittest.TestCase):
+    def committed(self) -> tuple[dict[str, AuditRow], set[str], set[str]]:
+        rows, failures = golden_reach().read_cooccurrence()
+        self.assertEqual([], failures)
+        audit = {
+            key: AuditRow(
+                row.witness,
+                None if row.proof_class is None else str(row.proof_class),
+                row.search_record,
+                row.why_no_branch.partition("; ")[2],
+            )
+            for key, row in rows.items()
+        }
+        handwritten = {path.name for path in (REPO / "docs/openapi-surface/handwritten").iterdir() if path.is_dir()}
+        obstructed = {
+            record.key
+            for record in open_union_evidence(REPO / "docs/openapi-surface/combination-open-unions/evidence.json")
+        } | {
+            path.parent.name
+            for path in (REPO / "docs/openapi-surface/witness-search-operation-combinations/controls").glob(
+                "*/region-union.json"
+            )
+        }
+        return audit, handwritten, obstructed
+
+    def test_the_committed_audit_supports_every_class_it_declares(self) -> None:
+        audit, handwritten, obstructed = self.committed()
+        self.assertEqual([], audit_consistency_failures(audit, handwritten, search_reads_exhausted, obstructed))
+
+    def test_a_proof_resting_on_a_fixture_under_an_unexhausted_search_is_refused(self) -> None:
+        audit, handwritten, obstructed = self.committed()
+        key = "combo-body-property-named-as-header-param"
+        row = audit[key]
+        self.assertIn(row.witness, handwritten, "the journey needs a row whose witness is a hand-written fixture")
+        self.assertFalse(search_reads_exhausted(key, row.search_record or ""))
+        for claimed in (
+            row._replace(proof_class="handwritten"),
+            row._replace(proof_class="interaction", search_record=None),
+        ):
+            with self.subTest(claimed=claimed.proof_class):
+                proven = {**audit, key: claimed}
+                failures = audit_consistency_failures(proven, handwritten, search_reads_exhausted, obstructed)
+                self.assertEqual(1, len(failures), failures)
+                self.assertIn(f"{key}: classed", failures[0])
+                self.assertIn("does not read `exhausted`", failures[0])
+        # The same hand-written proof stands once its search is exhausted.
+        proven = {**audit, key: row._replace(proof_class="handwritten")}
+        self.assertEqual([], audit_consistency_failures(proven, handwritten, lambda _key, _record: True, obstructed))
+
+    def test_an_open_row_without_a_reason_or_a_recorded_obstruction_is_refused(self) -> None:
+        audit, handwritten, obstructed = self.committed()
+        key = "combo-errors-shared-ref"
+        row = audit[key]
+        self.assertEqual("open", row.proof_class)
+        self.assertTrue(row.reason.startswith(NOT_PROVABLE_REASONS))
+        self.assertNotIn(key, obstructed)
+        vague = {**audit, key: row._replace(reason="The bounded search remains incomplete.")}
+        failures = audit_consistency_failures(vague, handwritten, search_reads_exhausted, obstructed)
+        self.assertEqual(1, len(failures), failures)
+        self.assertIn(f"{key}: an open row must open its reason", failures[0])
+        # A recorded obstruction settles the same vague cell, and so does each stated reason.
+        self.assertEqual([], audit_consistency_failures(vague, handwritten, search_reads_exhausted, obstructed | {key}))
+        for stated in NOT_PROVABLE_REASONS:
+            with self.subTest(stated=stated):
+                restated = {**audit, key: row._replace(reason=f"{stated} measured.")}
+                self.assertEqual(
+                    [], audit_consistency_failures(restated, handwritten, search_reads_exhausted, obstructed)
+                )
 
 
 if __name__ == "__main__":
