@@ -30,6 +30,8 @@ LEDGER = REPO / "docs/byte-match-ledger.tsv"
 DECISIONS = REPO / "docs/byte-match-ledger-decisions.tsv"
 DEPARTURES = REPO / "assets/departures.yml"
 REGISTRATIONS = REPO / "docs/byte-match-ledger-measurements/registrations.tsv"
+UNCONFIRMED = REPO / "docs/byte-match-ledger-measurements/unconfirmed.tsv"
+UNCONFIRMED_EVIDENCE = "docs/byte-match-ledger-measurements/README.md#unconfirmed-at-the-finished-tree"
 MEASUREMENTS = "docs/byte-match-ledger-measurements"
 SETTLEMENT = "docs/openapi-surface/witness-search-combination-populations/settlement.tsv"
 VERDICTS = "docs/openapi-surface/witness-search-fixture-only-schemas-continuation/verdicts.tsv"
@@ -144,6 +146,45 @@ class CommittedLedgerTest(unittest.TestCase):
                     (when for when in ("at closeout", "at the fix node") if when in record["cause"]), "at 99b13e932e"
                 )
                 self.assertIn(f"the full schema rejected {when} (", subjects[record["gap_id"]])
+
+
+class UnconfirmedTest(unittest.TestCase):
+    """A request-validation row the finished tree could not (fully) re-measure says so on its ledger row,
+    naming the commit its count was measured at, and keeps its state and ruling (manager rulings a8, a9)."""
+
+    def test_every_unconfirmed_row_says_so_and_names_its_measurement_commit(self) -> None:
+        listed = table(UNCONFIRMED)
+        self.assertTrue(listed)
+        _, rows = committed_rows()
+        by_gap = {row["gap_id"]: row for row in rows}
+        for record in listed:
+            with self.subTest(gap=record["gap_id"]):
+                row = by_gap[record["gap_id"]]
+                self.assertEqual(row["evidence"], UNCONFIRMED_EVIDENCE)
+                self.assertIn(f"{record['extent']} at the finished tree ({record['why']})", row["subject"])
+                self.assertIn(record["measured_at"], row["subject"])
+        qualified = {row["gap_id"] for row in rows if row["evidence"] == UNCONFIRMED_EVIDENCE}
+        self.assertEqual(qualified, {record["gap_id"] for record in listed}, "only the listed rows are qualified")
+
+    def test_the_qualification_changes_no_state_or_ruling(self) -> None:
+        with tempfile.TemporaryDirectory() as scratch:
+            empty = Path(scratch) / "unconfirmed.tsv"
+            empty.write_text("gap_id\textent\tmeasured_at\twhy\n", encoding="utf-8")
+            result = run("--unconfirmed", str(empty))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        header, *body = list(csv.reader(io.StringIO(result.stdout), delimiter="\t", quoting=csv.QUOTE_NONE))
+        bare = {cells[0]: dict(zip(header, cells, strict=True)) for cells in body}
+        _, rows = committed_rows()
+        listed = {record["gap_id"] for record in table(UNCONFIRMED)}
+        for row in rows:
+            with self.subTest(gap=row["gap_id"]):
+                unqualified = bare[row["gap_id"]]
+                self.assertEqual((row["state"], row["ruling"]), (unqualified["state"], unqualified["ruling"]))
+                if row["gap_id"] in listed:
+                    self.assertNotEqual(unqualified["evidence"], UNCONFIRMED_EVIDENCE)
+                    self.assertNotIn("at the finished tree (", unqualified["subject"])
+                else:
+                    self.assertEqual(row, unqualified)
 
 
 class RegistrationTest(unittest.TestCase):
@@ -495,6 +536,36 @@ class MutatedInputTest(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 1, result.stderr)
         self.assertRegex(result.stderr, r"`combo-[^`]+` is `class:open` but its why_no_branch does not open")
+
+    def test_an_unconfirmed_list_naming_no_measured_gap_a_departure_or_a_gap_twice_is_refused(self) -> None:
+        header = UNCONFIRMED.read_text(encoding="utf-8").split("\n", 1)[0]
+        _, rows = committed_rows()
+        departure = next(
+            row["gap_id"]
+            for row in rows
+            if row["state"] == "departure"
+            and row["gap_id"]
+            in {record["gap_id"] for record in table(REPO / MEASUREMENTS / "golden-request-validation.tsv")}
+        )
+        listed = table(UNCONFIRMED)[0]
+        body = [
+            "output:000000000000/no-such-gap\tunconfirmed\t24a828bf98\tnot measured",
+            f"{departure}\tpartial\t24a828bf98\tnot measured",
+            f"{listed['gap_id']}\tunconfirmed\t24a828bf98\tonce",
+            f"{listed['gap_id']}\tunconfirmed\t24a828bf98\ttwice",
+        ]
+        result = run("--unconfirmed", str(self.written("unconfirmed.tsv", "\n".join([header, *body]) + "\n")))
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("output:000000000000/no-such-gap names no row of", result.stderr)
+        self.assertIn(f"{departure} is a departure, whose evidence must stay its catalogue id", result.stderr)
+        self.assertIn(f"{listed['gap_id']} is listed twice; keep one row", result.stderr)
+
+        malformed = run(
+            "--unconfirmed",
+            str(self.written("malformed.tsv", f"{header}\n{listed['gap_id']}\tsomewhat\tHEAD\tvague\n")),
+        )
+        self.assertEqual(malformed.returncode, 1, malformed.stderr)
+        self.assertIn("extent `somewhat`", malformed.stderr)
 
     def test_a_residual_without_a_ruling_is_refused(self) -> None:
         decided = csv.DictReader(

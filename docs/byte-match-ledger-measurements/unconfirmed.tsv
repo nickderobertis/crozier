@@ -1,0 +1,10 @@
+gap_id	extent	measured_at	why
+example-value:25903f3bc462/empty-body-oneof-required	partial	24a828bf98	measured in python-enums only, over 55 of its 63 calls: every literals call and 8 python-enums calls are harness-errors, Prism having stopped answering in the run and its re-run
+example-value:a0bd29a9ae19/integer-enum-of-strings-unsatisfiable	unconfirmed	24a828bf98	its `PUT /Pool` call is a harness-error in both modes: Prism stopped answering mid-run, and the re-run reproduced it
+example-value:a765cfec420d/custom-font-empty-body-minproperties	unconfirmed	24a828bf98	the client takes no `base_url` (a multi-URL environment), so the committed sweep cannot point a call at the mock (manager ruling a9)
+example-value:a765cfec420d/node-required-properties-missing	unconfirmed	24a828bf98	the client takes no `base_url` (a multi-URL environment), so the committed sweep cannot point a call at the mock (manager ruling a9)
+example-value:a765cfec420d/product-sku-required-properties-missing	unconfirmed	24a828bf98	the client takes no `base_url` (a multi-URL environment), so the committed sweep cannot point a call at the mock (manager ruling a9)
+example-value:a765cfec420d/publish-item-oneof-ambiguous	unconfirmed	24a828bf98	the client takes no `base_url` (a multi-URL environment), so the committed sweep cannot point a call at the mock (manager ruling a9)
+output:7313a0c63d5f/content-type-header-unexposed	partial	24a828bf98	`GET /pricing/tables` is a harness-error, Prism having stopped answering in the run and its re-run, so the count is a lower bound
+output:7313a0c63d5f/get-content-type-header-omitted	partial	24a828bf98	`GET /pricing/tables` is a harness-error, Prism having stopped answering in the run and its re-run, so the count is a lower bound
+output:bb74a9e2/refresh-cookie-unexposed	unconfirmed	2fe7643605	Prism stopped answering before the call, in the run and its re-run; the count is the fix node's, from `worked_calls_validate.py` (jsonschema 4.26.0)

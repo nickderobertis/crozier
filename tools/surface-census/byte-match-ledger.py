@@ -93,6 +93,9 @@ POPULATION_SETTLEMENT = SURFACE / "witness-search-combination-populations/settle
 DEPARTURES = Path("assets/departures.yml")
 MEASUREMENTS = Path("docs/byte-match-ledger-measurements")
 REGISTRATIONS = MEASUREMENTS / "registrations.tsv"
+UNCONFIRMED = MEASUREMENTS / "unconfirmed.tsv"
+# Where the measurements README lists every request-validation row the finished tree left unconfirmed.
+UNCONFIRMED_EVIDENCE = f"{MEASUREMENTS.as_posix()}/README.md#unconfirmed-at-the-finished-tree"
 FIXTURES = Path("tests/fixtures")
 CORPUS = FIXTURES / "CORPUS.md"
 UNWITNESSED = re.compile(r": (?:only a hand-written fixture|search-incomplete)")
@@ -397,6 +400,29 @@ class RequestValidation:
     classification: Classification = field(metadata={"parse": member(Classification)})
 
 
+class Extent(StrEnum):
+    """How much of a request-validation row the finished tree's sweep measured."""
+
+    UNCONFIRMED = "unconfirmed"
+    PARTIAL = "partial"
+
+
+def commit_of(value: str) -> str:
+    if not re.fullmatch(r"[0-9a-f]{10,40}", value):
+        raise ValueError("is no abbreviated commit name (10 to 40 lowercase hex digits)")
+    return value
+
+
+@dataclass(frozen=True)
+class Unconfirmed:
+    """A request-validation row the finished tree's sweep could not (fully) re-measure (`unconfirmed.tsv`)."""
+
+    gap_id: GapId = field(metadata={"parse": gap_id_of})
+    extent: Extent = field(metadata={"parse": member(Extent)})
+    measured_at: str = field(metadata={"parse": commit_of})
+    why: str
+
+
 @dataclass(frozen=True)
 class RuntimeFailure:
     """A golden's runtime failure and how the finished tree fares (`golden-runtime-failures.tsv`)."""
@@ -517,6 +543,7 @@ class Sources:
     verdicts: Path
     certified_screen: Path
     cooccurrence: Path
+    unconfirmed: Path
 
     @classmethod
     def at(cls, root: Path, **given: Path | None) -> Sources:
@@ -528,6 +555,7 @@ class Sources:
             "verdicts": CONTINUATION / "verdicts.tsv",
             "certified_screen": CERTIFIED_SCREEN,
             "cooccurrence": SURFACE / "combination-cooccurrence.tsv",
+            "unconfirmed": UNCONFIRMED,
         }
         return cls(**{name: given.get(name) or root / path for name, path in committed.items()})
 
@@ -1453,12 +1481,65 @@ def registered(root: Path, rows: list[Row], path: Path) -> tuple[list[Row], list
     return credited, failures
 
 
+def qualification(record: Unconfirmed) -> str:
+    """What an unconfirmed or partial row's count rests on, in the words its subject states it."""
+    if record.extent is Extent.UNCONFIRMED:
+        return f"unconfirmed at the finished tree ({record.why}): its count is the one measured at {record.measured_at}"
+    return (
+        f"partial at the finished tree ({record.why}): its count is the finished tree's, over the calls that "
+        f"reached a verdict; its last whole measurement was at {record.measured_at}"
+    )
+
+
+def qualified(root: Path, rows: list[Row], path: Path) -> tuple[list[Row], list[str]]:
+    """State on each request-validation row `path` lists that the finished tree left it unconfirmed or partial,
+    naming the commit its recorded count was measured at; its evidence becomes the README's unconfirmed table.
+    Its state and ruling stand: the record keeps the earlier count (manager rulings a8, a9)."""
+    measured = {
+        gap.gap_id for gap in read_records(root / MEASUREMENTS / "golden-request-validation.tsv", RequestValidation)
+    }
+    listed: dict[str, Unconfirmed] = {}
+    failures = []
+    for record in read_records(path, Unconfirmed):
+        if record.gap_id in listed:
+            failures.append(f"{UNCONFIRMED.as_posix()}: {record.gap_id} is listed twice; keep one row")
+        elif record.gap_id not in measured:
+            failures.append(
+                f"{UNCONFIRMED.as_posix()}: {record.gap_id} names no row of "
+                f"{(MEASUREMENTS / 'golden-request-validation.tsv').as_posix()}"
+            )
+        else:
+            listed[record.gap_id] = record
+    out = []
+    for row in rows:
+        record = listed.get(row.gap_id)
+        if record is None:
+            out.append(row)
+            continue
+        if row.state is State.DEPARTURE:
+            failures.append(
+                f"{UNCONFIRMED.as_posix()}: {row.gap_id} is a departure, whose evidence must stay its catalogue id; "
+                "a departure rests on a measurement the finished tree confirmed"
+            )
+            out.append(row)
+            continue
+        out.append(
+            replace(
+                row,
+                subject=short(f"{row.subject}; {qualification(record)}", 700),
+                evidence=UNCONFIRMED_EVIDENCE,
+            )
+        )
+    return out, failures
+
+
 def ledger(root: Path, sources: Sources | None = None) -> tuple[list[Row], list[str]]:
     sources = sources or Sources.at(root)
     gate = load("handwritten-fixtures.py")
     coverage = load("restate-coverage.py")
     region = gate.region_rows(root)
     measured, reached = measured_rows(root, sources.certified_screen)
+    measured, unconfirmed_failures = qualified(root, measured, sources.unconfirmed)
     derived = [
         *inventory_rows(root),
         *measured,
@@ -1471,6 +1552,7 @@ def ledger(root: Path, sources: Sources | None = None) -> tuple[list[Row], list[
     ]
     duplicates = [gap_id for gap_id, count in Counter(row.gap_id for row in derived).items() if count > 1]
     failures = [f"{gap_id}: derived twice; give each record's row its own name" for gap_id in duplicates]
+    failures += unconfirmed_failures
     derived, registration_failures = registered(root, derived, sources.registrations)
     failures += registration_failures
     decided, invalid_decisions = read_decisions(sources.decisions)
@@ -1545,6 +1627,11 @@ def main(argv: list[str] | None = None) -> int:
         type=Path,
         help=f"the combinations' co-occurrence audit (default: <root>/{(SURFACE / 'combination-cooccurrence.tsv').as_posix()})",
     )
+    parser.add_argument(
+        "--unconfirmed",
+        type=Path,
+        help=f"the request-validation rows the finished tree left unconfirmed (default: <root>/{UNCONFIRMED.as_posix()})",
+    )
     parser.add_argument("--check", action="store_true", help="compare with the committed ledger instead of printing")
     parser.add_argument(
         "--ledger", type=Path, help=f"with --check, the ledger to compare (default: <root>/{LEDGER.as_posix()})"
@@ -1560,6 +1647,7 @@ def main(argv: list[str] | None = None) -> int:
             verdicts=args.continuation_verdicts,
             certified_screen=args.certified_screen,
             cooccurrence=args.cooccurrence,
+            unconfirmed=args.unconfirmed,
         )
         rows, failures = ledger(root, sources)
     except (LedgerError, OSError, KeyError, ValueError) as error:
