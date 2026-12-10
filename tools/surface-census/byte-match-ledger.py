@@ -132,10 +132,16 @@ UNSETTLED_GENERATION = (
     "awaits the user's decision whether to fund the certified generation of the population screen's "
     "unsettled candidates (manager ruling a17: about 1,576 documents, 22-40 h of one-at-a-time Fern runs)"
 )
-PROOF_BLOCKED = (
-    "manager a19: witnessed, not independently proven: a byte-matching witness proves crozier matches Fern on "
-    "that document, not the combination, while the recorded obstruction leaves no independent control"
-)
+# What a combination `coverage-proof` left `class:open` is attributed to, as its
+# `why_no_branch` cell in `combination-cooccurrence.tsv` opens (after `search:<record>;`):
+# only a new specification could settle it; its features entail each other, so no
+# feature-alone control exists; or crozier reads both features only in an arm it shares
+# with other keywords (manager ruling c0.1).
+NEW_SPEC_SEARCH = "needs a new-spec search"
+ENTAILMENT = "entailment: co-occurrence only"
+NO_FEATURE_REGION = "no feature-specific region:"
+OPEN_PROOF_ATTRIBUTIONS = (NEW_SPEC_SEARCH, ENTAILMENT, NO_FEATURE_REGION)
+OPEN_PROOF_CELL = re.compile(r"class:open(?: search:\S+)?;\s*(.*)", re.S)
 PAIR_REFUSES = (
     "manager a19: decided by evidence: the document's own examples are invalid against its schema, so the pair's "
     "refusal is no mere Fern limitation; crozier's default mode generates it, as docs/fern-refusals/classes.tsv "
@@ -149,6 +155,14 @@ NOT_MEASURED = (
 EMPTY_SDK = (
     "design-review ruling empty-sdk-refused (2026-11-01): a document with an unresolvable reference is refused "
     "in both modes rather than generated as an empty SDK"
+)
+# The only attributions a row left in a `residual-*` state may open its ruling with: a
+# ruling the user gave, or a new-spec search the user has yet to fund (closeout).
+RESIDUAL_ATTRIBUTIONS = (
+    "user u1:",
+    "design-review ruling empty-sdk-refused",
+    "awaits the user's",
+    *OPEN_PROOF_ATTRIBUTIONS,
 )
 
 
@@ -502,6 +516,7 @@ class Sources:
     settlement: Path
     verdicts: Path
     certified_screen: Path
+    cooccurrence: Path
 
     @classmethod
     def at(cls, root: Path, **given: Path | None) -> Sources:
@@ -512,6 +527,7 @@ class Sources:
             "settlement": POPULATION_SETTLEMENT,
             "verdicts": CONTINUATION / "verdicts.tsv",
             "certified_screen": CERTIFIED_SCREEN,
+            "cooccurrence": SURFACE / "combination-cooccurrence.tsv",
         }
         return cls(**{name: given.get(name) or root / path for name, path in committed.items()})
 
@@ -739,13 +755,13 @@ def continuation_rows(root: Path, region: dict[str, tuple[str, list[str]]], path
             )
 
 
-def combination_rows(root: Path, coverage: ModuleType) -> Iterator[Row]:
+def combination_rows(root: Path, coverage: ModuleType, audit_path: Path) -> Iterator[Row]:
     """Each selected combination, classed as `combination_proofs` counts it."""
     parser = coverage.reader()
     reach = coverage.reader("golden-reach.py")
     surface = root / SURFACE
     ledger = {item.key: item for _rank, item in reach.read_ledger(surface / "golden-reach.tsv")}
-    audit, failures = reach.read_cooccurrence(surface / "combination-cooccurrence.tsv")
+    audit, failures = reach.read_cooccurrence(audit_path)
     audit_rows = audit
     if failures:
         raise LedgerError("; ".join(failures))
@@ -774,36 +790,29 @@ def combination_rows(root: Path, coverage: ModuleType) -> Iterator[Row]:
                     category == "golden" and cooccurrence and (proof is None or proof.proof_class is None)
                 ):
                     tally["unproven"] += 1
-                    obstruction = short(audit_rows[key].why_no_branch, 220) if key in audit_rows else "none recorded"
+                    ruling = open_proof_ruling(key, audit_rows[key].why_no_branch if key in audit_rows else "")
                     yield residual(
                         gap_id,
                         Kind.COMBINATION,
-                        f"{subject_of}: witnessed, not independently proven: a byte-matching witness lands both "
-                        f"features, and the obstruction is: {obstruction}",
+                        f"{subject_of}: a byte-matching witness lands both features, and coverage-proof left it "
+                        f"`class:open`: {next(a for a in OPEN_PROOF_ATTRIBUTIONS if ruling.startswith(a)).rstrip(':')}",
                         cooccurrence_tsv,
-                        PROOF_BLOCKED,
+                        ruling,
                         ruled=True,
                     )
                 case _ if proof is not None and proof.proof_class == "independent":
-                    shape = cooccurrence and category in {"golden", "handwritten"}
-                    tally["independent" if shape else "unproven"] += 1
-                    yield (
-                        Row(
-                            gap_id,
-                            Kind.COMBINATION,
-                            f"{subject_of}: independent handling checked against the pair",
-                            State.WITNESS,
-                            cooccurrence_tsv,
+                    if not (cooccurrence and category in {"golden", "handwritten"}):
+                        raise LedgerError(
+                            f"{cooccurrence_tsv}: `{key}` is `class:independent` without the shape that proof needs "
+                            "(a co-occurrence site and a golden or hand-written region row); prove it or class it `open`"
                         )
-                        if shape
-                        else residual(
-                            gap_id,
-                            Kind.COMBINATION,
-                            f"{subject_of}: claimed independent without the shape that proof needs",
-                            cooccurrence_tsv,
-                            PROOF_BLOCKED,
-                            ruled=True,
-                        )
+                    tally["independent"] += 1
+                    yield Row(
+                        gap_id,
+                        Kind.COMBINATION,
+                        f"{subject_of}: independent handling checked against the pair",
+                        State.WITNESS,
+                        cooccurrence_tsv,
                     )
                 case "golden" if (
                     measured is not None and measured.witnesses and measured.sites and not measured.unreached_sites
@@ -880,6 +889,18 @@ def combination_rows(root: Path, coverage: ModuleType) -> Iterator[Row]:
     theirs = {field: getattr(headline, field) for field in mine}
     if mine != theirs:
         raise LedgerError(f"combination tally {mine} disagrees with the coverage headline's {theirs}")
+
+
+def open_proof_ruling(key: str, why_no_branch: str) -> str:
+    """The ruling of a combination left `class:open`: its `why_no_branch` cell from its attribution on."""
+    found = OPEN_PROOF_CELL.match(why_no_branch)
+    attribution = found.group(1).strip() if found else ""
+    if not attribution.startswith(OPEN_PROOF_ATTRIBUTIONS):
+        raise LedgerError(
+            f"{(SURFACE / 'combination-cooccurrence.tsv').as_posix()}: `{key}` is `class:open` but its why_no_branch "
+            f"does not open (after `search:<record>;`) with one of {list(OPEN_PROOF_ATTRIBUTIONS)}"
+        )
+    return short(attribution, 300)
 
 
 def combination_reasons(root: Path) -> dict[str, CombinationReason]:
@@ -1386,8 +1407,8 @@ def registered(root: Path, rows: list[Row], path: Path) -> tuple[list[Row], list
     """Credit each key a closeout registration witnesses (manager ruling a18) with its corpus row.
 
     A hand-written-only feature or a search-incomplete combination becomes `witness`;
-    a combination already witnessed but not independently proven keeps its a19
-    ruling and names its real witness, as does a key whose region row the witness's
+    a combination coverage-proof left `class:open` keeps its attribution and names
+    its real witness, as does a key whose region row the witness's
     reach already moved to `golden`. The region row's own category follows the
     document's reach measurement, which this record does not wait for.
     """
@@ -1411,7 +1432,7 @@ def registered(root: Path, rows: list[Row], path: Path) -> tuple[list[Row], list
             credited.append(row)
             continue
         witness = f"corpus row {record.corpus_row} `{record.fixture}` ({record.licence})"
-        if row.ruling == PROOF_BLOCKED:
+        if row.kind is Kind.COMBINATION and row.ruling.startswith(OPEN_PROOF_ATTRIBUTIONS):
             credited.append(replace(row, subject=f"{row.subject}; its registered witness is {witness}"))
         elif row.state in RESIDUAL:
             credited.append(
@@ -1442,7 +1463,7 @@ def ledger(root: Path, sources: Sources | None = None) -> tuple[list[Row], list[
         *inventory_rows(root),
         *measured,
         *certified_screen_rows(sources.certified_screen, reached),
-        *combination_rows(root, coverage),
+        *combination_rows(root, coverage, sources.cooccurrence),
         *settlement_rows(root, sources.settlement),
         *feature_rows(root, gate),
         *continuation_rows(root, region, sources.verdicts),
@@ -1464,6 +1485,12 @@ def ledger(root: Path, sources: Sources | None = None) -> tuple[list[Row], list[
     ]
     unruled = [
         f"{row.gap_id}: a residual row names no ruling" for row in rows if row.state in RESIDUAL and not row.ruling
+    ]
+    unruled += [
+        f"{row.gap_id}: a residual row's ruling must open with one of {list(RESIDUAL_ATTRIBUTIONS)} (a user "
+        f"ruling or a new-spec search), not `{short(row.ruling, 60)}`"
+        for row in rows
+        if row.state in RESIDUAL and row.ruling and not row.ruling.startswith(RESIDUAL_ATTRIBUTIONS)
     ]
     return rows, failures + decision_failures + still_open + unruled + evidence_failures(root, rows, gate)
 
@@ -1513,6 +1540,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--certified-screen", type=Path, help=f"the certified screen's record (default: <root>/{CERTIFIED_SCREEN})"
     )
+    parser.add_argument(
+        "--cooccurrence",
+        type=Path,
+        help=f"the combinations' co-occurrence audit (default: <root>/{(SURFACE / 'combination-cooccurrence.tsv').as_posix()})",
+    )
     parser.add_argument("--check", action="store_true", help="compare with the committed ledger instead of printing")
     parser.add_argument(
         "--ledger", type=Path, help=f"with --check, the ledger to compare (default: <root>/{LEDGER.as_posix()})"
@@ -1527,6 +1559,7 @@ def main(argv: list[str] | None = None) -> int:
             settlement=args.settlement,
             verdicts=args.continuation_verdicts,
             certified_screen=args.certified_screen,
+            cooccurrence=args.cooccurrence,
         )
         rows, failures = ledger(root, sources)
     except (LedgerError, OSError, KeyError, ValueError) as error:

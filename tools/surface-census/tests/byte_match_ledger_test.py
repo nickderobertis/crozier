@@ -5,7 +5,8 @@ file, so the committed file must be exactly what the script prints over this tre
 The rows themselves are held to the ledger's contract here, read straight from the
 committed file: six columns, no `open` row, every departure's evidence an id of
 `assets/departures.yml`, every evidence path present, and a ruling on exactly the
-`residual-*` rows. The mutation cases hand the script an edited copy of the ledger,
+`residual-*` rows, each opening with one of the attributions that own an unproven
+row: a user ruling or a new-spec search. The mutation cases hand the script an edited copy of the ledger,
 the decisions file, the registrations or a measurement record and expect it to
 refuse, naming what is wrong.
 """
@@ -46,6 +47,16 @@ CLOSED = {
     "stale",
 }
 RESIDUAL = {"residual-ruled", "residual-awaiting-ruling"}
+# A row left unproven is owned by a ruling the user gave or by a new-spec search the
+# user has yet to fund, and its ruling opens with exactly one of these attributions.
+RESIDUAL_ATTRIBUTIONS = (
+    "user u1:",
+    "design-review ruling empty-sdk-refused",
+    "awaits the user's",
+    "needs a new-spec search",
+    "entailment: co-occurrence only",
+    "no feature-specific region:",
+)
 URL = re.compile(r"https://github\.com/nickderobertis/crozier/(issues|pull)/\d+")
 
 
@@ -110,6 +121,16 @@ class CommittedLedgerTest(unittest.TestCase):
         for row in committed_rows()[1]:
             with self.subTest(gap=row["gap_id"]):
                 self.assertEqual(bool(row["ruling"]), row["state"] in RESIDUAL)
+
+    def test_every_residual_is_attributed_to_a_user_ruling_or_a_new_spec_search(self) -> None:
+        rows = committed_rows()[1]
+        self.assertTrue(any(row["state"] in RESIDUAL for row in rows))
+        for row in rows:
+            with self.subTest(gap=row["gap_id"]):
+                self.assertNotIn("awaiting its catalogued departure", row["ruling"])
+                self.assertNotIn("witnessed, not independently proven", row["ruling"])
+                if row["state"] in RESIDUAL:
+                    self.assertTrue(row["ruling"].startswith(RESIDUAL_ATTRIBUTIONS), row["ruling"])
 
     def test_a_golden_rejection_names_when_it_was_measured(self) -> None:
         # A rejection the closeout or the fix node measured must not read as the spike's.
@@ -439,6 +460,41 @@ class MutatedInputTest(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 1, result.stderr)
         self.assertRegex(result.stderr, r"combination tally \{'real': \d+.* disagrees with the coverage headline's")
+
+    def test_a_residual_ruling_outside_the_attributions_is_refused(self) -> None:
+        residual = next(row for row in table(DECISIONS) if row["state"] in RESIDUAL)
+        for ruling in (
+            "manager a18: a Fern defect crozier departs from, awaiting its catalogued departure",
+            "manager a19: witnessed, not independently proven",
+            "the worker thinks this is fine",
+        ):
+            with self.subTest(ruling=ruling):
+                result = run("--decisions", str(self.edited(DECISIONS, residual["gap_id"], 3, ruling)))
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assertIn(f"{residual['gap_id']}: a residual row's ruling must open with one of", result.stderr)
+        edited = self.edited(DECISIONS, residual["gap_id"], 3, "needs a new-spec search: a ruling the script admits")
+        self.assertEqual(run("--decisions", str(edited)).returncode, 0)
+
+    def test_an_open_combination_without_an_attribution_is_refused(self) -> None:
+        rel = "docs/openapi-surface/combination-cooccurrence.tsv"
+
+        def unattributed(text: str) -> str:
+            lines = text.split("\n")
+            for number, line in enumerate(lines):
+                cells = line.split("\t")
+                if cells[-1].startswith("class:open"):
+                    search, _, _ = cells[-1].partition(";")
+                    cells[-1] = f"{search}; witnessed, not independently proven"
+                    lines[number] = "\t".join(cells)
+                    return "\n".join(lines)
+            self.fail(f"{rel} has no class:open row")
+
+        result = run(
+            "--cooccurrence",
+            str(self.written("combination-cooccurrence.tsv", unattributed((REPO / rel).read_text(encoding="utf-8")))),
+        )
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertRegex(result.stderr, r"`combo-[^`]+` is `class:open` but its why_no_branch does not open")
 
     def test_a_residual_without_a_ruling_is_refused(self) -> None:
         decided = csv.DictReader(
