@@ -918,25 +918,13 @@ Rows changed are counted against `e6dedc24d9` (`git diff e6dedc24d9 --
     [ruling a9's rule](#request-validation-at-the-finished-tree). It kept the
     recorded count of each row named
     [below](#unconfirmed-at-the-finished-tree).
-  - The 53 changed rows:
-    - 50 changed only `finished_rejected`:
-      - 7 `fern-defect` rows dropped to 0, all a18: `481043a3e30d` 1→0,
-        `6024a778ac86/root-field-model-unwrapped` 8→0, `6a22f318010b` 1→0,
-        `99913b59c5d1` and `aca024baae23` 1→0, and both `d8d536ea8dac` rows
-        20→0.
-      - 2 `unsatisfiable-schema` rows: `b306bf445544` 5→2 and `e2f76bafaae4`
-        3→1.
-      - 41 u1 rows now carry their cause's full count, for example
-        `adbf311837cc` 0→226, `b73096c45484/global-apikey-header-unset` 1→34,
-        `7ddfc4202f39/required-names-undeclared-tenantname` 11→22,
-        `63ba2735ef53` 9→18 and `36c6ed02169d` 0→10. Others fell where the
-        committed sweep counts per call rather than per operation, for example
-        `895f35189bd7/undeclared-required-processproperties` 9→2 and the
-        `oneOf` u1 rows 6→2.
+  - The 53 changed rows, each listed with its start and finished cells
+    [below](#request-validation-rows-changed):
+    - 50 changed only `finished_rejected`: the 7 a18 `fern-defect` rows
+      dropped to 0, 2 `unsatisfiable-schema` rows fell, and 41 u1 rows now
+      carry the count ruling a9 gives them.
     - 3 portfoliooptimizer rows also changed `cause` and `classification`
-      (manager ruling a10): `overlapping-oneof-risk-free` 0→2
-      `unsatisfiable-schema`, and `required-undeclared-factorreturns` and
-      `required-undeclared-benchmark-sharpe` 0→1 u1.
+      (manager ruling a10).
 - **[`golden-runtime-failures.tsv`](golden-runtime-failures.tsv)** (7 rows,
   2 changed: the petstore and npq-registration `finished_tree` cells, which
   now quote the observed output). Each row's command and output on both
@@ -976,6 +964,114 @@ Rows changed are counted against `e6dedc24d9` (`git diff e6dedc24d9 --
   names for its fixture equals the recorded digest: 10 of 10 `equal`.
 - **[`unconfirmed.tsv`](unconfirmed.tsv)** (new, 9 rows): the request-validation
   rows below, which the ledger script qualifies.
+
+### Rows by outcome, start and finished
+
+Each record's rows counted by outcome at the start (`e6dedc24d9`) and on the
+finished tree. A request-validation row's outcome is its `classification`
+and whether its `finished_rejected` is 0. A runtime row's is whether its
+`finished_tree` cell begins `passes`.
+
+| record | outcome | start | finished |
+|---|---|---|---|
+| `comparisons.tsv` | crozier-refuses | 10 | 10 |
+| `comparisons.tsv` | differs | 14 | 0 |
+| `comparisons.tsv` | fern-refuses | 12 | 12 |
+| `comparisons.tsv` | match | 297 | 311 |
+| `comparisons.tsv` | not-measured-sibling-missing | 4 | 4 |
+| `causes.tsv` | unclassified | 158 | 158 |
+| `causes.tsv` | fern-defect | 9 | 9 |
+| `causes.tsv` | fixed | 22 | 22 |
+| `causes.tsv` | valid-difference-to-fix | 15 | 15 |
+| `crozier-refusal-causes.tsv` | unclassified | 4 | 4 |
+| `crozier-refusal-causes.tsv` | empty-sdk-refused | 3 | 3 |
+| `golden-request-validation.tsv` | fern-defect (0) | 0 | 7 |
+| `golden-request-validation.tsv` | fern-defect (>0) | 7 | 0 |
+| `golden-request-validation.tsv` | fixed (0) | 21 | 21 |
+| `golden-request-validation.tsv` | known-fern-matching-bug (0) | 10 | 1 |
+| `golden-request-validation.tsv` | known-fern-matching-bug (>0) | 40 | 51 |
+| `golden-request-validation.tsv` | unclassified (0) | 63 | 60 |
+| `golden-request-validation.tsv` | unsatisfiable-schema (>0) | 4 | 5 |
+| `golden-runtime-failures.tsv` | finished passes | 7 | 7 |
+| `example-combination-controls.tsv` | exit 0, 0 differing | 11 | 11 |
+| `registered-unmatched.tsv` | fern-defect | 2 | 2 |
+| `registered-unmatched.tsv` | valid-difference-to-fix | 59 | 59 |
+| `registrations.tsv` | present | 10 | 10 |
+
+### Request-validation rows changed
+
+Every row of [`golden-request-validation.tsv`](golden-request-validation.tsv)
+whose cells differ from `e6dedc24d9` (`git diff e6dedc24d9 --
+golden-request-validation.tsv`), 53 in all. Each finished count is the
+committed sweep's rejected calls for the row's own cause, read from the merged
+`calls.jsonl` by [ruling a9's rule](#request-validation-at-the-finished-tree):
+
+- an a18 `fern-defect` row reads 0 because its departure removed the
+  rejection;
+- a u1 row reads the full count of its cause in the golden. It rose where that
+  cause recurs at other operations or in both modes, and fell where the
+  committed sweep counts per call rather than per operation.
+
+Re-reading the attribution of the merged `calls.jsonl` gives every one of the
+145 rows its committed `finished_rejected`, except the two `unconfirmed` rows
+whose operation the sweep never drove (`a0bd29a9ae19`, 2, and `bb74a9e2`, 3),
+which keep their recorded count. Neither is among the 53.
+
+| gap | golden | classification (start → finished) | `finished_rejected` (start → finished) | other cells |
+|---|---|---|---|---|
+| `example-value:01a45aac0be5/overlapping-oneof-risk-free` | portfoliooptimizer.io | unclassified → unsatisfiable-schema | 0 → 2 | `cause` rewritten (manager ruling a10) |
+| `example-value:01a45aac0be5/required-undeclared-benchmark-sharpe` | portfoliooptimizer.io | unclassified → known-fern-matching-bug | 0 → 1 | `cause` rewritten (manager ruling a10) |
+| `example-value:01a45aac0be5/required-undeclared-factorreturns` | portfoliooptimizer.io | unclassified → known-fern-matching-bug | 0 → 1 | `cause` rewritten (manager ruling a10) |
+| `example-value:1b408ec81711/policy-patch-placeholders` | qredence-fleet-rlm | known-fern-matching-bug | 3 → 1 | — |
+| `example-value:2e2e9a872f06/empty-lifetime-oneof` | paloalto-remote-networks | known-fern-matching-bug | 6 → 2 | — |
+| `example-value:2e988128433b/fulfillment-option-missing-variant-object` | registered-literals-agentic-commerce-protocol-agentic-commerce-protocol-2e988128 | known-fern-matching-bug | 3 → 2 | — |
+| `example-value:6024a778ac86/jwt-verifier-required-undeclared-type` | maif.local-otoroshi | known-fern-matching-bug | 6 → 2 | — |
+| `example-value:6024a778ac86/ldap-required-undeclared-metadatafield` | maif.local-otoroshi | known-fern-matching-bug | 6 → 2 | — |
+| `example-value:9c5b2b63a991/empty-alert-route-oneof` | registered-literals-blues-notehub-js-9c5b2b63 | known-fern-matching-bug | 3 → 2 | — |
+| `example-value:b306bf445544/closed-allof-branches-and-url-placeholder` | registered-literals-atacan-assemblyai-b306bf44 | unsatisfiable-schema | 5 → 2 | — |
+| `example-value:cea60d723dd9/fulfillment-option-missing-variant-object` | registered-literals-agentic-commerce-protocol-agentic-commerce-protocol-cea60d72 | known-fern-matching-bug | 3 → 2 | — |
+| `example-value:cf7b3e6ef5a6/overlapping-oneof-compressed-full` | openepcis-dpp-ready | known-fern-matching-bug | 3 → 1 | — |
+| `example-value:e2f76bafaae4/command-inputs-required-missing` | raybot | unsatisfiable-schema | 3 → 1 | — |
+| `example-value:flowdapt/config-body-oneof-ambiguous` | flowdapt | known-fern-matching-bug | 3 → 1 | — |
+| `output:1001c992f9e5/undeclared-required-location-ids` | squareup.com | known-fern-matching-bug | 0 → 1 | — |
+| `output:17325f8c34bf/content-type-header-param-dropped` | chaingateway-io | known-fern-matching-bug | 0 → 5 | — |
+| `output:1c6d0a3178ca/lifted-required-request-timeout-header` | milvus-restful-v2-4 | known-fern-matching-bug | 0 → 2 | — |
+| `output:36c6ed02169d/user-agent-header-unexposed` | subsloth | known-fern-matching-bug | 0 → 10 | — |
+| `output:3a77d217bb1a/required-names-empty-undeclared-property` | ft-aslan-downite | known-fern-matching-bug | 1 → 2 | — |
+| `output:3c3b1c22c737/binary-csv-body-not-exposed` | ecommerce-ai-skills-runtime | known-fern-matching-bug | 1 → 2 | — |
+| `output:481043a3e30d/object-query-deepobject-encoding` | happy-hamster | fern-defect | 1 → 0 | — |
+| `output:50b46856542f/get-body-dropped` | contribly-com | known-fern-matching-bug | 1 → 2 | — |
+| `output:6024a778ac86/root-field-model-unwrapped` | maif.local-otoroshi | fern-defect | 8 → 0 | — |
+| `output:614a2b05e652/required-names-undeclared-status` | registered-literals-konfig-dev-konfig-614a2b05 | known-fern-matching-bug | 1 → 2 | — |
+| `output:63ba2735ef53/nonstandard-octet-stream-body-not-exposed` | registered-literals-hashgraph-guardian-63ba2735 | known-fern-matching-bug | 9 → 18 | — |
+| `output:65a245723349/lifted-required-request-timeout-header` | milvus-restful-v2-3 | known-fern-matching-bug | 0 → 2 | — |
+| `output:6a22f318010b/form-object-field-python-repr` | laposta | fern-defect | 1 → 0 | — |
+| `output:7313a0c63d5f/content-type-header-unexposed` | vtex-pricing | known-fern-matching-bug | 0 → 1 | partial: a lower bound ([unconfirmed](#unconfirmed-at-the-finished-tree)) |
+| `output:7313a0c63d5f/get-content-type-header-omitted` | vtex-pricing | known-fern-matching-bug | 0 → 3 | partial: a lower bound ([unconfirmed](#unconfirmed-at-the-finished-tree)) |
+| `output:748ff9ba7fba/undeclared-root-required` | vtex-marketplace-protocol | known-fern-matching-bug | 0 → 4 | — |
+| `output:79291d99cc1d/required-names-undeclared-properties` | registered-literals-apis-guru-openapi-directory-79291d99 | known-fern-matching-bug | 1 → 2 | — |
+| `output:7d069e43ca10/required-names-undeclared-properties` | langchain-agent-protocol | known-fern-matching-bug | 1 → 2 | — |
+| `output:7da1db69e60d/multipart-report-file-not-exposed` | registered-literals-fossology-fossology-rest-dotnet-7da1db69 | known-fern-matching-bug | 1 → 2 | — |
+| `output:7ddfc4202f39/mixed-case-json-media-type-body-not-exposed` | registered-literals-core-ncsrd-katana-7ddfc420 | known-fern-matching-bug | 1 → 2 | — |
+| `output:7ddfc4202f39/required-names-undeclared-tenantname` | registered-literals-core-ncsrd-katana-7ddfc420 | known-fern-matching-bug | 11 → 22 | — |
+| `output:8833361ab842/text-body-not-exposed` | mnahkies-openapi-code-generator-e2e | known-fern-matching-bug | 1 → 2 | — |
+| `output:895f35189bd7/text-plain-comment-body-unexposed` | registered-literals-touk-nussknacker-895f3518 | known-fern-matching-bug | 1 → 6 | — |
+| `output:895f35189bd7/undeclared-required-processproperties` | registered-literals-touk-nussknacker-895f3518 | known-fern-matching-bug | 9 → 2 | — |
+| `output:895f35189bd7/undeclared-required-scenarioproperties` | registered-literals-touk-nussknacker-895f3518 | known-fern-matching-bug | 6 → 4 | — |
+| `output:8f76e024762c/string-body-not-exposed` | mockserver | known-fern-matching-bug | 2 → 4 | — |
+| `output:99913b59c5d1/multipart-related-sent-as-form-data` | free5gc-pdu-session | fern-defect | 1 → 0 | — |
+| `output:9c5b2b63a991/text-plain-body-not-exposed` | registered-literals-blues-notehub-js-9c5b2b63 | known-fern-matching-bug | 1 → 2 | — |
+| `output:a96f8580c841/required-names-undeclared-status` | registered-literals-jentic-jentic-public-apis-a96f8580 | known-fern-matching-bug | 1 → 2 | — |
+| `output:aca024baae23/multipart-related-sent-as-form-data` | free5gc-namf-communication | fern-defect | 1 → 0 | — |
+| `output:adbf311837cc/global-ocs-apirequest-header-unset` | registered-literals-nextcloud-client-sdks-adbf3118 | known-fern-matching-bug | 0 → 226 | — |
+| `output:b73096c45484/get-body-not-exposed` | registered-literals-seekstorm-seekstorm-b73096c4 | known-fern-matching-bug | 1 → 2 | — |
+| `output:b73096c45484/global-apikey-header-unset` | registered-literals-seekstorm-seekstorm-b73096c4 | known-fern-matching-bug | 1 → 34 | — |
+| `output:c5da87bb95be/adjacent-path-variables-ambiguous` | registered-literals-rd-alliance-metadata-catalog-v2-c5da87bb | known-fern-matching-bug | 3 → 2 | — |
+| `output:c8b2a76e799e/xml-body-not-exposed` | amazonaws.com-cloudfront | known-fern-matching-bug | 7 → 9 | — |
+| `output:d33548174dfc/lifted-required-notion-version-header` | notion-mcp-server | known-fern-matching-bug | 2 → 4 | — |
+| `output:d8d536ea8dac/utc-datetime-serialized-shorter-than-minlength` | registered-literals-apis-guru-openapi-directory-d8d536ea | fern-defect | 20 → 0 | — |
+| `output:d8d536ea8dac/utc-datetime-serialized-shorter-than-minlength-required` | registered-literals-apis-guru-openapi-directory-d8d536ea | fern-defect | 20 → 0 | — |
+| `output:de4dc81fea08/text-body-not-exposed` | registered-literals-jhuapl-dtnma-dtnma-tools-de4dc81f | known-fern-matching-bug | 2 → 4 | — |
 
 ### Unconfirmed at the finished tree
 
