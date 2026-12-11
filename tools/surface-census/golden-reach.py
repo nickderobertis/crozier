@@ -46,6 +46,7 @@ import argparse
 import concurrent.futures
 import csv
 import fnmatch
+import hashlib
 import importlib.util
 import io
 import json
@@ -62,7 +63,7 @@ from pathlib import Path
 from typing import IO, TYPE_CHECKING, Any, Literal, NamedTuple, NoReturn, TypeAlias
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Iterable, Mapping
 
     from reach_store import Entry, Inputs, Store, Tree
 
@@ -830,6 +831,149 @@ def universe_regions(e2e: Path, crozier: Path, repo_root: Path, profdata: str, l
     return universe
 
 
+CHECKPOINT = Path(".local") / "golden-reach" / "checkpoint"
+
+
+def checkpoint_key(
+    tree_id: str,
+    versions: tuple[str, str],
+    functions: dict,
+    tests: Iterable[str],
+    fixtures: Mapping[str, Iterable[str]],
+) -> dict[str, str]:
+    """What a checkpoint's results depend on: the source content measured (HEAD's tree), the toolchain,
+    the instrumentation universe (the `functions` table the build carries) and the population planned
+    (each test, and each fixture with the audiences it is generated with)."""
+
+    def digest(value: object) -> str:
+        return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+    return {
+        "source": tree_id,
+        "toolchain": digest(list(versions)),
+        "universe": digest(functions),
+        "population": digest({"tests": sorted(tests), "fixtures": {k: list(v) for k, v in sorted(fixtures.items())}}),
+    }
+
+
+class Checkpoint:
+    """The completed measurements of one planned step, each persisted atomically the moment it completes.
+
+    One checkout keeps one checkpoint, under `CHECKPOINT`: opening it with another
+    key discards what it held, so only a checkpoint of the same source content,
+    toolchain, universe and population is ever resumed. `measure_step` clears it
+    once every planned result has succeeded.
+    """
+
+    KINDS = ("tests", "fixtures")
+
+    def __init__(self, root: Path, key: Mapping[str, str]) -> None:
+        self.root, self.key = root, dict(key)
+
+    @classmethod
+    def open(cls, root: Path, key: Mapping[str, str]) -> Checkpoint:
+        checkpoint = cls(root, key)
+        manifest = root / "key.json"
+        try:
+            held = json.loads(manifest.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            held = None
+        if held != checkpoint.key:
+            shutil.rmtree(root, ignore_errors=True)
+            root.mkdir(parents=True, exist_ok=True)
+            _write_atomically(manifest, json.dumps(checkpoint.key, sort_keys=True))
+        return checkpoint
+
+    def done(self, kind: str, functions: Mapping[str, Any], head: str) -> dict[str, Entry]:
+        """The `kind` entries already measured, restamped with `head` (whose tree is the one measured).
+
+        A file that is not a whole entry over `functions` is dropped, so its run is repeated.
+        """
+        found: dict[str, Entry] = {}
+        for path in sorted((self.root / kind).glob("*.json")):
+            try:
+                entry = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                entry = None
+            if not RS.NAME.fullmatch(path.stem) or not RS._valid_entry(entry, functions):
+                path.unlink(missing_ok=True)
+                continue
+            found[path.stem] = {**entry, "commit": head}
+        return found
+
+    def record(self, kind: str, name: str, entry: Entry) -> None:
+        _write_atomically(self.root / kind / f"{name}.json", json.dumps(entry, sort_keys=True))
+
+    def clear(self) -> None:
+        shutil.rmtree(self.root, ignore_errors=True)
+
+
+def _write_atomically(path: Path, text: str) -> None:
+    """Write `text` to `path` whole or not at all: an interrupted write leaves no partial file behind."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+    temporary.write_text(text, encoding="utf-8")
+    os.replace(temporary, path)
+
+
+def measure_planned(
+    tests: Iterable[str],
+    fixtures: Iterable[str],
+    checkpoint: Checkpoint,
+    resumed: tuple[Mapping[str, Entry], Mapping[str, Entry]],
+    measure_test: Callable[[str], tuple[Entry | None, str | None]],
+    measure_fixture: Callable[[str], Entry],
+    jobs: int = 1,
+    progress: Callable[[str], None] | None = None,
+) -> tuple[dict[str, Entry], dict[str, Entry]]:
+    """Every planned test's and fixture's entry: the `resumed` ones as they are, the rest measured.
+
+    Each measurement is checkpointed the moment it completes, so an interrupted run
+    resumes from it. The entries are returned only once every planned one has
+    succeeded: a failing golden test fails the step, with the others kept.
+    """
+    planned_tests, planned_fixtures = sorted(set(tests)), sorted(set(fixtures))
+    entries: dict[str, Entry] = {name: resumed[0][name] for name in planned_tests if name in resumed[0]}
+    fixture_entries: dict[str, Entry] = {name: resumed[1][name] for name in planned_fixtures if name in resumed[1]}
+    todo = [name for name in planned_tests if name not in entries]
+    if progress is not None and (entries or fixture_entries):
+        progress(f"resumed {len(entries)} golden test(s) and {len(fixture_entries)} fixture(s) from the checkpoint")
+    failures: list[tuple[str, str | None]] = []
+    pool = concurrent.futures.ThreadPoolExecutor(max_workers=jobs)
+    try:
+        pending = {pool.submit(measure_test, test): test for test in todo}
+        for done, future in enumerate(concurrent.futures.as_completed(pending), start=1):
+            test = pending[future]
+            entry, error = future.result()
+            if progress is not None:
+                progress(f"completed golden test {test} ({done}/{len(todo)})")
+            elif done % 25 == 0 and done < len(todo) and sys.stderr.isatty():
+                print(f"golden-reach: ran {done} of {len(todo)} golden test(s)", file=sys.stderr, flush=True)
+            if entry is None:
+                failures.append((test, error))
+                continue
+            checkpoint.record("tests", test, entry)
+            entries[test] = entry
+    except BaseException:
+        pool.shutdown(wait=True, cancel_futures=True)
+        raise
+    pool.shutdown(wait=True)
+    for test, error in sorted(failures):
+        sys.stderr.write(f"--- {test} ---\n{error}\n")
+    if failures:
+        fail(
+            f"{len(failures)} golden test(s) failed under instrumentation; a failing golden measures nothing "
+            f"(the {len(entries)} that passed are checkpointed). Fix them (`just test-corpus-match`) and re-run `{REPIN}`."
+        )
+    todo_fixtures = [name for name in planned_fixtures if name not in fixture_entries]
+    for done, name in enumerate(todo_fixtures, start=1):
+        fixture_entries[name] = measure_fixture(name)
+        checkpoint.record("fixtures", name, fixture_entries[name])
+        if progress is not None:
+            progress(f"completed hand-written fixture {name} ({done}/{len(todo_fixtures)})")
+    return entries, fixture_entries
+
+
 class Step(NamedTuple):
     """What one measurement step did."""
 
@@ -861,6 +1005,7 @@ def measure_step(
     handwritten_dir: Path | None = None,
     jobs: int = 1,
     progress: Callable[[str], None] | None = None,
+    checkpoint_dir: Path | None = None,
 ) -> Step:
     """One step of the store from `base` to the tree at `repo_root`'s HEAD.
 
@@ -870,6 +1015,11 @@ def measure_step(
     carry rule allows, and dropped where it does not: nothing is carried for a
     test that executed changed code. `progress`, when given, hears each test and
     fixture the moment its run completes, with the completed and total counts.
+
+    Each completed run is checkpointed (`Checkpoint`, under `checkpoint_dir`, by
+    default `CHECKPOINT` in the checkout), so a step interrupted part-way resumes
+    from the runs it finished; the store is built only once every planned run has
+    succeeded, and the checkpoint is then cleared.
     """
     handwritten = _load_handwritten_module()
     head = RS.git(repo_root, "rev-parse", "HEAD").strip()
@@ -933,6 +1083,7 @@ def measure_step(
                 fixture_entries[name]["control"] = control
     if (run_tests or run_fixtures) and binaries is None:
         binaries = instrumented_build(repo_root)
+    checkpoint: Checkpoint | None = None
     if run_tests or run_fixtures:
         assert binaries is not None
         e2e, crozier = binaries
@@ -944,50 +1095,53 @@ def measure_step(
                 fail(f"the e2e suite registers {unknown[:3]} but its binary lists no such test; rebuild with `{REPIN}`")
         env = dict(os.environ, CROZIER_REQUIRE_CORPUS="1")
 
-        def one(test: str) -> tuple[str, dict | None, str | None]:
+        def one(test: str) -> tuple[Entry | None, str | None]:
             with tempfile.TemporaryDirectory(prefix="golden-reach-") as scratch:
                 raw = Path(scratch)
                 run = run_golden_test(
                     [str(e2e)], test, repo_root, dict(env, LLVM_PROFILE_FILE=str(raw / "%p-%m.profraw"))
                 )
                 if run.returncode != 0:
-                    return test, None, (run.stdout + run.stderr)[-3000:]
+                    return None, (run.stdout + run.stderr)[-3000:]
                 _universe, hit = _export_regions(
                     sorted(raw.glob("*.profraw")), raw, [crozier, e2e], profdata, llvm_cov, repo_root
                 )
-            return test, hit, None
+            return {"commit": head, "regions": RS.entry_regions(tree, functions, hit)}, None
 
-        failures = []
-        with concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as pool:
-            pending = [pool.submit(one, test) for test in sorted(run_tests)]
-            for done, future in enumerate(concurrent.futures.as_completed(pending), start=1):
-                test, hit, error = future.result()
-                if progress is not None:
-                    progress(f"completed golden test {test} ({done}/{len(run_tests)})")
-                elif done % 25 == 0 and done < len(run_tests) and sys.stderr.isatty():
-                    print(f"golden-reach: ran {done} of {len(run_tests)} golden test(s)", file=sys.stderr, flush=True)
-                if error is not None or hit is None:
-                    failures.append((test, error))
-                    continue
-                tests[test] = {"commit": head, "regions": RS.entry_regions(tree, functions, hit)}
-        for test, error in sorted(failures):
-            sys.stderr.write(f"--- {test} ---\n{error}\n")
-        if failures:
-            fail(
-                f"{len(failures)} golden test(s) failed under instrumentation; a failing "
-                f"golden measures nothing. Fix them (`just test-corpus-match`) and re-run `{REPIN}`."
-            )
         tools = _CoverageTools()
-        for done, name in enumerate(sorted(run_fixtures), start=1):
+
+        def fixture(name: str) -> Entry:
             spec, audiences = fixture_base / name / "openapi.yml", fixtures[name]
             _universe, hit = handwritten.scoped_run(spec, audiences, crozier, profdata, llvm_cov, repo_root, tools)
             entry: Entry = {"commit": head, "regions": RS.entry_regions(tree, functions, hit)}
             if audiences:
                 _universe, control = handwritten.scoped_run(spec, (), crozier, profdata, llvm_cov, repo_root, tools)
                 entry["control"] = RS.entry_regions(tree, functions, control)
-            fixture_entries[name] = entry
-            if progress is not None:
-                progress(f"completed hand-written fixture {name} ({done}/{len(run_fixtures)})")
+            return entry
+
+        key = checkpoint_key(
+            RS.git(repo_root, "rev-parse", "HEAD^{tree}").strip(),
+            versions,
+            functions,
+            run_tests,
+            {name: fixtures[name] for name in run_fixtures},
+        )
+        checkpoint = Checkpoint.open(checkpoint_dir or repo_root / CHECKPOINT, key)
+        measured, measured_fixtures = measure_planned(
+            run_tests,
+            run_fixtures,
+            checkpoint,
+            (checkpoint.done("tests", functions, head), checkpoint.done("fixtures", functions, head)),
+            one,
+            fixture,
+            jobs,
+            progress,
+        )
+        tests.update(measured)
+        fixture_entries.update(measured_fixtures)
+    missing = sorted((run_tests - set(tests)) | (run_fixtures - set(fixture_entries)))
+    if missing:
+        fail(f"{len(missing)} planned measurement(s) have no result ({', '.join(missing[:3])}); re-run `{REPIN}`")
     store: Store = {
         "schema": RS.SCHEMA,
         "commit": head,
@@ -1000,6 +1154,8 @@ def measure_step(
         "fixtures": dict(sorted(fixture_entries.items())),
         "functions": functions,
     }
+    if checkpoint is not None:
+        checkpoint.clear()
     return Step(
         store,
         base["commit"] if base is not None else None,

@@ -2991,15 +2991,22 @@ resolves a merge whose conflicts are all derived content.
 
 **The carry rule.** A step re-runs a test whose base entry executed a changed
 function (a different token digest, or one added, removed or renamed) or whose own
-inputs changed: its golden's fixture tree, its source document, or its own test
-or `Corpus` literal. A hand-written fixture re-runs when its `openapi.yml` or
+inputs changed: its golden's fixture tree, its source document, its own test
+or `Corpus` literal, or its own entry of a registration list (`CORPORA`,
+`FEATURE_TARGETS`, `feature_target_goldens!`): appending a registration measures
+only the new tests, and removing one drops its evidence. A hand-written fixture
+re-runs when its `openapi.yml` or
 `evidence.toml` changed. Every test re-runs for a change no function can own:
 `src/` outside function bodies, a `const fn`, an override added to a trait impl, a
 template or embedded asset, `Cargo.toml`/`Cargo.lock` beyond a release's own
 version bump, `rust-toolchain.toml`, `build.rs`, `.cargo/config.toml`, e2e-suite
-code the golden tests reach, or another compiler. Every other entry is carried and
+code the golden tests reach (a registration list changed beyond its entries
+included), or another compiler. Every other entry is carried and
 keeps the commit it last executed at; nothing is carried for a test that executed
-changed code. The ledger's first line names the measured commit, the base, and
+changed code. Each completed run is checkpointed under `.local/golden-reach/checkpoint/`,
+keyed by HEAD's tree, the toolchain, the instrumentation universe and the planned
+population, so an interrupted step resumes from the runs it finished; the store is
+written only once every planned run has succeeded. The ledger's first line names the measured commit, the base, and
 the tests run and carried.
 
 **The golden-reach base** is the one storage contract, stated here once:

@@ -4304,6 +4304,170 @@ class WithoutPosixModulesTests(unittest.TestCase):
                 self.assertFalse(any(Path(scratch, "cache").glob("*.held")), "a released lock left its marker")
 
 
+# A measurement process that dies abruptly part-way through `measure_planned`: it
+# measures stand-in entries (the instrumented runs' place), logs each run it starts,
+# and exits without cleanup on the run named by `stop`, once every earlier result is
+# checkpointed, as a killed or timed-out measurement would.
+_INTERRUPTED_MEASUREMENT = """
+import importlib.util, json, os, sys, time
+from pathlib import Path
+script, root, key, plan, log, stop = sys.argv[1:7]
+spec = importlib.util.spec_from_file_location("golden_reach", script)
+reach = importlib.util.module_from_spec(spec)
+sys.modules["golden_reach"] = reach
+spec.loader.exec_module(reach)
+plan, key = json.loads(plan), json.loads(key)
+checkpoint = reach.Checkpoint.open(Path(root), key)
+functions = plan["functions"]
+resumed = (checkpoint.done("tests", functions, "b" * 40), checkpoint.done("fixtures", functions, "b" * 40))
+
+def measured(name, kind):
+    with open(log, "a", encoding="utf-8") as handle:
+        handle.write(f"{kind} {name}\\n")
+    if name == stop:
+        earlier = [n for n in plan[kind] if n < name and n not in resumed[0 if kind == "tests" else 1]]
+        deadline = time.monotonic() + 30
+        while time.monotonic() < deadline and not all((Path(root) / kind / f"{n}.json").is_file() for n in earlier):
+            time.sleep(0.01)
+        os._exit(9)
+    return {"commit": "a" * 40, "regions": {"src/lib.rs::f": [0]}}
+
+reach.measure_planned(
+    plan["tests"], plan["fixtures"], checkpoint, resumed,
+    lambda name: (measured(name, "tests"), None), lambda name: measured(name, "fixtures"),
+)
+print("finished")
+"""
+
+
+class ResumableMeasurementTests(unittest.TestCase):
+    """An interrupted reach measurement resumes from its checkpoint and publishes nothing partial (#1085)."""
+
+    FUNCTIONS: ClassVar[dict] = {"src/lib.rs::f": {"regions": [[0, 0, 0, 1]]}}
+    TESTS: ClassVar[list[str]] = [f"t{n}_matches_fern_output" for n in range(6)]
+    FIXTURES: ClassVar[list[str]] = ["f0", "f1", "f2"]
+
+    def key(self, **change: Any) -> dict[str, str]:
+        inputs = {
+            "tree_id": "c" * 40,
+            "versions": ("1.96.0 abc host", "22.1.2"),
+            "functions": self.FUNCTIONS,
+            "tests": self.TESTS,
+            "fixtures": dict.fromkeys(self.FIXTURES, ()),
+        }
+        inputs.update(change)
+        return golden_reach.checkpoint_key(**inputs)
+
+    def interrupted(self, root: Path, log: Path, stop: str) -> subprocess.CompletedProcess[str]:
+        plan = {"tests": self.TESTS, "fixtures": self.FIXTURES, "functions": self.FUNCTIONS}
+        return subprocess.run(
+            [
+                sys.executable,
+                "-c",
+                _INTERRUPTED_MEASUREMENT,
+                str(SCRIPT),
+                str(root),
+                json.dumps(self.key()),
+                json.dumps(plan),
+                str(log),
+                stop,
+            ],
+            capture_output=True,
+            text=True,
+            timeout=120,
+        )
+
+    @staticmethod
+    def checkpointed(root: Path, kind: str) -> set[str]:
+        return {path.stem for path in (root / kind).glob("*.json")}
+
+    @staticmethod
+    def started(log: Path) -> list[str]:
+        lines = log.read_text(encoding="utf-8").splitlines() if log.is_file() else []
+        log.unlink(missing_ok=True)
+        return lines
+
+    def test_an_interrupted_measurement_re_measures_only_what_it_had_not_finished(self) -> None:
+        with tempfile.TemporaryDirectory() as scratch:
+            root, log = Path(scratch) / "checkpoint", Path(scratch) / "started.log"
+            # Killed during the golden tests: the two it finished are kept.
+            run = self.interrupted(root, log, self.TESTS[2])
+            self.assertEqual(9, run.returncode, run.stderr)
+            self.assertEqual([f"tests {t}" for t in self.TESTS[:3]], self.started(log))
+            self.assertEqual(set(self.TESTS[:2]), self.checkpointed(root, "tests"))
+            # Resumed, then killed during the fixtures: no finished test runs again.
+            run = self.interrupted(root, log, "f1")
+            self.assertEqual(9, run.returncode, run.stderr)
+            self.assertEqual([f"tests {t}" for t in self.TESTS[2:]] + ["fixtures f0", "fixtures f1"], self.started(log))
+            self.assertEqual(
+                (set(self.TESTS), {"f0"}), (self.checkpointed(root, "tests"), self.checkpointed(root, "fixtures"))
+            )
+            # Resumed again in this process: only the two missing fixtures are measured.
+            checkpoint = golden_reach.Checkpoint.open(root, self.key())
+            head = "d" * 40
+            resumed = (
+                checkpoint.done("tests", self.FUNCTIONS, head),
+                checkpoint.done("fixtures", self.FUNCTIONS, head),
+            )
+            measured: list[str] = []
+            entry = {"commit": head, "regions": {"src/lib.rs::f": [0]}}
+            tests, fixtures = golden_reach.measure_planned(
+                self.TESTS,
+                self.FIXTURES,
+                checkpoint,
+                resumed,
+                lambda name: (measured.append(name), (entry, None))[1],
+                lambda name: (measured.append(name), entry)[1],
+            )
+            self.assertEqual(["f1", "f2"], measured)
+            self.assertEqual((set(self.TESTS), set(self.FIXTURES)), (set(tests), set(fixtures)))
+            self.assertTrue(all(e["commit"] == head for e in [*tests.values(), *fixtures.values()]))
+
+    def test_a_checkpoint_of_other_inputs_is_not_resumed(self) -> None:
+        changes = {
+            "source content": {"tree_id": "e" * 40},
+            "toolchain": {"versions": ("1.97.0 def host", "22.1.2")},
+            "instrumentation universe": {"functions": {"src/lib.rs::f": {"regions": [[0, 0, 0, 2]]}}},
+            "population": {"tests": self.TESTS[:5]},
+            "fixture audiences": {"fixtures": {**dict.fromkeys(self.FIXTURES, ()), "f2": ("internal",)}},
+        }
+        entry = {"commit": "a" * 40, "regions": {"src/lib.rs::f": [0]}}
+        for component, change in changes.items():
+            with self.subTest(component=component), tempfile.TemporaryDirectory() as scratch:
+                root = Path(scratch) / "checkpoint"
+                golden_reach.Checkpoint.open(root, self.key()).record("tests", self.TESTS[0], entry)
+                other = self.key(**change)
+                self.assertNotEqual(self.key(), other)
+                checkpoint = golden_reach.Checkpoint.open(root, other)
+                self.assertEqual({}, checkpoint.done("tests", self.FUNCTIONS, "a" * 40))
+                self.assertEqual(set(), self.checkpointed(root, "tests"), "a checkpoint of other inputs is discarded")
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch) / "checkpoint"
+            golden_reach.Checkpoint.open(root, self.key()).record("tests", self.TESTS[0], entry)
+            (root / "tests" / f"{self.TESTS[1]}.json").write_text('{"commit": "a', encoding="utf-8")
+            resumed = golden_reach.Checkpoint.open(root, self.key()).done("tests", self.FUNCTIONS, "a" * 40)
+            self.assertEqual([self.TESTS[0]], list(resumed), "a matching checkpoint resumes; a torn entry is re-run")
+
+    def test_nothing_is_returned_until_every_planned_result_has_succeeded(self) -> None:
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch) / "checkpoint"
+            checkpoint = golden_reach.Checkpoint.open(root, self.key())
+            entry = {"commit": "a" * 40, "regions": {"src/lib.rs::f": [0]}}
+
+            def measure(name: str) -> tuple[dict | None, str | None]:
+                return (None, "assertion failed") if name == self.TESTS[3] else (entry, None)
+
+            fixtures: list[str] = []
+            with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as refused:
+                golden_reach.measure_planned(
+                    self.TESTS, self.FIXTURES, checkpoint, ({}, {}), measure, lambda n: fixtures.append(n) or entry
+                )
+            self.assertIn("1 golden test(s) failed", str(refused.exception))
+            self.assertIn("5 that passed are checkpointed", str(refused.exception))
+            self.assertEqual([], fixtures, "no fixture is measured past a failing golden test")
+            self.assertEqual(set(self.TESTS) - {self.TESTS[3]}, self.checkpointed(root, "tests"))
+
+
 class WorkerCountTests(unittest.TestCase):
     """A worker count or timeout below one is refused at the command line, not in an executor."""
 
