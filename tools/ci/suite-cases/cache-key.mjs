@@ -37,6 +37,11 @@ const TIER_MANIFESTS = [
   "tools/request-validation/pyproject.toml",
 ];
 
+// tests/coverage-objects.test.mjs runs the coverage report's own steps, as the aggregate's
+// manifest states them; the boundary rule forbids a type:tooling target from declaring a
+// type:aggregate project's file, so it is hashed here, as the tier manifests are.
+const AGGREGATE_MANIFEST = "tools/workspace/project.json";
+
 const isWindows = process.platform === "win32";
 const digest = (path) => createHash("sha256").update(readFileSync(path)).digest("hex");
 
@@ -86,6 +91,7 @@ if (process.argv[2] !== "python") {
     `cargo: ${ask("cargo", ["-V"])}`,
     `nextest: ${ask("cargo", ["nextest", "--version"])}`,
     `llvm-cov: ${ask("cargo", ["llvm-cov", "--version"])}`,
+    `aggregate manifest ${AGGREGATE_MANIFEST}: ${existsSync(AGGREGATE_MANIFEST) ? digest(AGGREGATE_MANIFEST) : "absent"}`,
     ...named(COMPILER_ENV),
     // By content, so moving a clone does not change the key.
     ...cargoConfigs(process.cwd()).map((path) => `cargo config: ${digest(path)}`),
