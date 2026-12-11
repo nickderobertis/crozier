@@ -2272,12 +2272,17 @@ impl Schema {
 
     /// Per-value docs read the same canonical extension map as member names.
     pub(crate) fn enum_member_description(&self, value: &str) -> Option<&str> {
-        self.enum_names_crozier
+        let entry = self
+            .enum_names_crozier
             .as_ref()
             .or(self.enum_names_fern.as_ref())?
-            .get(value)?
-            .description
-            .as_deref()
+            .get(value)?;
+        // A described member reads apart from a name-only one, so the reach
+        // ledger measures it on its own.
+        if let Some(description) = entry.description.as_deref() {
+            return Some(description);
+        }
+        None
     }
 
     /// The declared Python member name for each enum value, canonicalizing on the

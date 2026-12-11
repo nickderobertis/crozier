@@ -536,7 +536,7 @@ field was written and a valued selector says which member of a closed set it was
 written with; neither can say anything about a field's *array members*, about two
 declarations' values *compared*, or about the map keys the count rule above
 deliberately excludes as names. The predicates are themselves a closed list of
-174, declared in `tools/surface-census/openapi-surface-census.py` and restated here, with a
+176, declared in `tools/surface-census/openapi-surface-census.py` and restated here, with a
 drift gate over the pair:
 
 - `schema.$ref:unresolved-nested-local` — one per local component-schema reference with
@@ -566,6 +566,13 @@ drift gate over the pair:
   operation whose JSON body references a titled, described array component
 - `schema.enum:kwargs-member` — one per string enum containing kwargs, whose visitor
   callback is named kwargs_
+- `schema.x-fern-enum:described-member` — one per Schema Object with a string `enum`
+  member whose entry carries a string `description`, read from the `x-crozier-enum` map
+  when one is written and the `x-fern-enum` map otherwise; an entry with only a `name`
+  or `casing` is not counted
+- `schema.$ref:nullable-sibling` — one per Schema Object writing a `$ref` beside a
+  sibling `nullable: true`; a plain `$ref`, or one beside `nullable: false`, is not
+  counted
 - `pathItem.$ref:relative-file` — one per Path Item Object whose `$ref` has a non-empty
   relative file path before an optional `#` fragment; the referring Path Item counts
   even when the target lies outside the registered source tree
@@ -1126,7 +1133,7 @@ drift gate over the pair:
   A field written as JSON `null` is not written at all here, which is how `serde` reads
   one into the `Option` fields `is_unknown` tests
 
-**Ninety-seven of the 174 are node-local**, which is what makes them one family:
+**Ninety-nine of the 176 are node-local**, which is what makes them one family:
 each is decided from one object-model node's own declared fields and their
 values, with no `$ref` resolution and no document-scope comparison. The six
 `schema.$ref:` spellings that read a pointer's segment structure are node-local
