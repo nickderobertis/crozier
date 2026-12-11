@@ -125,7 +125,6 @@ discriminated-variant-date-value-snippet	schema.format=date	schemas.md	supported
 discriminator-property-name-extension	schema.discriminator.x-fern-property-name	oas31-extensions.md	supported
 empty-path-segment-double-slash-kept	openapi.paths:several-template-expressions	document-paths.md	supported
 enum-union-body-example-first-member-value	schema.enum:string-valued	bodies-media.md	supported
-enum-value-description-extension-dropped	schema.x-fern-enum:described-member	schemas.md	supported
 example-imports-case-insensitive-order	schema.$ref	bodies-media.md	supported
 example-nested-array-two-items	parameter.schema	parameters.md	supported
 fern-streaming-boolean	operation.x-fern-streaming	oas31-extensions.md	supported

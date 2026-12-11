@@ -482,6 +482,8 @@ docs/fern-measurements/schema-shapes/query-union-array-enum-member/fern-expected
 docs/fern-measurements/superseded-fixtures/artefact-catalogue/fern-expected	crozier-e2e::e2e	composed_model_shapes_match_the_certified_fern_trees
 docs/fern-measurements/superseded-fixtures/buoy-depth-response/fern-expected	crozier-e2e::e2e	literals_mode::literals_mode_measurements_match_fern
 docs/fern-measurements/superseded-fixtures/closed-empty-inline-objects/fern-expected	crozier-e2e::e2e	compare::compare_reports_the_closed_empty_object_departure_and_fails_on_any_other_difference
+docs/fern-measurements/superseded-fixtures/compass-member-notes/fern-expected	crozier-e2e::e2e	property_extensions_accept_aliases_and_crozier_precedence
+docs/fern-measurements/superseded-fixtures/compass-member-notes/fern-expected	crozier-e2e::e2e	property_metadata_shapes_match_the_certified_fern_trees
 docs/fern-measurements/superseded-fixtures/gallery-plaque-groups/fern-expected	crozier-e2e::e2e	literals_mode::literals_mode_measurements_match_fern
 docs/fern-measurements/superseded-fixtures/gallery-plaque-groups/fern-expected	crozier-e2e::e2e	naming_wire::naming_wire_shapes_fail_on_an_unexplained_byte
 docs/fern-measurements/superseded-fixtures/kiln-form-mode/fern-expected	crozier-e2e::e2e	schema_shape_arms_match_complete_certified_trees
@@ -701,9 +703,6 @@ docs/openapi-surface/handwritten/beacon-signal-results/fern-expected	crozier-e2e
 docs/openapi-surface/handwritten/cargo-hold-pallets/fern-expected	crozier-e2e::e2e	handwritten_fixtures_match_fern_goldens
 docs/openapi-surface/handwritten/circuit-readings/fern-expected	crozier-e2e::e2e	composed_model_shapes_match_the_certified_fern_trees
 docs/openapi-surface/handwritten/circuit-readings/fern-expected	crozier-e2e::e2e	handwritten_fixtures_match_fern_goldens
-docs/openapi-surface/handwritten/compass-member-notes/fern-expected	crozier-e2e::e2e	handwritten_fixtures_match_fern_goldens
-docs/openapi-surface/handwritten/compass-member-notes/fern-expected	crozier-e2e::e2e	property_extensions_accept_aliases_and_crozier_precedence
-docs/openapi-surface/handwritten/compass-member-notes/fern-expected	crozier-e2e::e2e	property_metadata_shapes_match_the_certified_fern_trees
 docs/openapi-surface/handwritten/composition-index-pointer/fern-expected	crozier-e2e::e2e	handwritten_fixtures_match_fern_goldens
 docs/openapi-surface/handwritten/courier-consignment-variants/fern-expected	crozier-e2e::e2e	handwritten_fixtures_match_fern_goldens
 docs/openapi-surface/handwritten/courier-delivery-hooks/fern-expected	crozier-e2e::e2e	handwritten_fixtures_match_fern_goldens
