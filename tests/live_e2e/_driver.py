@@ -15,6 +15,14 @@ and deserialized into exactly the type the SDK promises. A raised exception (e.g
 the SDK's `ApiError`) or a type-mismatched result is recorded as a failure rather
 than silently swallowed.
 
+A snippet's endpoint is the call it makes on the client, read from the snippet
+parsed as Python: the whole attribute chain from `client` to the method, every
+sub-client segment kept (`client.a.b.method(...)` is `a.b.method`) and every
+identifier Python accepts, non-ASCII ones included. A snippet that cannot be
+tied to a callable (it is not Python, or it calls no client method) is recorded
+under its place in the reference, `<snippet N>`, with a diagnostic saying why,
+never skipped.
+
 A handful of endpoints carry an *abbreviated* snippet instead — a bare
 `client.<sub>.<method>(...)` with no constructed client, which Fern writes when it
 cannot synthesize the arguments (a raw `application/octet-stream` body has no
@@ -27,6 +35,8 @@ Reads three environment variables set by the harness: `LIVE_SDK_SRC` (the
 generated SDK's `src/`), `LIVE_REFERENCE` (its `reference.md`), and
 `LIVE_BASE_URL` (the mock server). Prints the recording as JSON on stdout."""
 
+import ast
+import functools
 import inspect
 import json
 import os
@@ -37,13 +47,26 @@ from pathlib import Path
 
 import pydantic
 
-# A fenced ```python ... ``` block from reference.md, and the `client.<sub>.<method>`
-# (or root-client `client.<method>`) call that identifies the endpoint a snippet
-# exercises. The sub-client group is optional: an operation with no tag group is
-# a method of the root client itself, and a spec whose operations are all
-# untagged documents only root-client calls.
+# A fenced ```python ... ``` block from reference.md.
 _FENCE = re.compile(r"```python\n(.*?)```", re.DOTALL)
-_CALL = re.compile(r"^client\.(?:(\w+)\.)?(\w+)", re.MULTILINE)
+
+
+class Snippet(typing.NamedTuple):
+    """One fenced snippet of a reference, and the client call it documents:
+    `path` is every attribute after `client` (`("a", "b", "method")`, or
+    `("method",)` for a root-client call), or `None` with `diagnostic` saying
+    why no callable could be read from it."""
+
+    ordinal: int
+    path: tuple[str, ...] | None
+    source: str
+    diagnostic: str | None = None
+
+    @property
+    def key(self) -> str:
+        """Its recording key: the dotted call path, or `<snippet N>`."""
+        return endpoint_key(self.path) if self.path is not None else f"<snippet {self.ordinal}>"
+
 
 # Values used to fill a required argument whose endpoint Fern documented with an
 # abbreviated placeholder, keyed by the annotation's resolved type. Deliberately
@@ -59,15 +82,41 @@ _EXAMPLE_VALUES = {
 }
 
 
+def call_path(source):
+    """The client call a snippet makes, as `(path, diagnostic)`: the attribute
+    chain of its first call on `client` (in source order), from the snippet
+    parsed as Python, or `None` and why there is none."""
+    try:
+        tree = ast.parse(source)
+    except SyntaxError as error:
+        return (
+            None,
+            f"the snippet is not Python ({error.msg}, line {error.lineno}), so no client call can be read from it",
+        )
+    calls = []
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        chain = []
+        target = node.func
+        while isinstance(target, ast.Attribute):
+            chain.append(target.attr)
+            target = target.value
+        if isinstance(target, ast.Name) and target.id == "client" and chain:
+            calls.append((node.lineno, node.col_offset, tuple(reversed(chain))))
+    if not calls:
+        return None, "the snippet calls no method on `client`, so it names no endpoint"
+    return min(calls)[2], None
+
+
 def usage_snippets(reference_text):
-    """Yield `(sub_client, method, source)` for every endpoint snippet in a
-    generated `reference.md` — one per documented method, whether the snippet is a
-    worked example or an abbreviated placeholder (see `is_worked_example`).
-    `sub_client` is `None` for a method of the root client."""
-    for block in _FENCE.findall(reference_text):
-        call = _CALL.search(block)
-        if call:
-            yield call.group(1), call.group(2), block
+    """Yield a `Snippet` for every fenced Python block of a generated
+    `reference.md` — one per documented method, whether the snippet is a worked
+    example or an abbreviated placeholder (see `is_worked_example`) — and for one
+    no callable could be read from, with its diagnostic."""
+    for ordinal, block in enumerate(_FENCE.findall(reference_text), 1):
+        path, diagnostic = call_path(block)
+        yield Snippet(ordinal, path, block, diagnostic)
 
 
 def is_worked_example(source):
@@ -86,8 +135,9 @@ def client_preamble(reference_text):
     A placeholder snippet omits this, so it is borrowed from a worked example in
     the same file — which means the placeholder endpoint is driven against the
     same client, auth and base URL as every other endpoint, not a hand-built one."""
-    for _, _, source in usage_snippets(reference_text):
-        if not is_worked_example(source):
+    for snippet in usage_snippets(reference_text):
+        source = snippet.source
+        if snippet.path is None or not is_worked_example(source):
             continue
         lines = source.splitlines()
         for index, line in enumerate(lines):
@@ -96,16 +146,17 @@ def client_preamble(reference_text):
     return None
 
 
-def endpoint_key(sub_client, method):
-    """The recording key of an endpoint: `sub.method`, or the bare `method` of a
-    root-client call — the same text that follows `client.` in its snippet."""
-    return method if sub_client is None else f"{sub_client}.{method}"
+def endpoint_key(path):
+    """The recording key of an endpoint: its whole call path, `a.b.method`, or the
+    bare `method` of a root-client call — the text that follows `client.` in its
+    snippet."""
+    return ".".join(path)
 
 
-def _owner(client, sub_client):
-    """The client object a method is called on: the sub-client, or the root client
-    itself when the endpoint has no sub-client group."""
-    return client if sub_client is None else getattr(client, sub_client)
+def _owner(client, path):
+    """The client object a method is called on: the sub-client its path names,
+    through every nested group, or the root client itself."""
+    return functools.reduce(getattr, path[:-1], client)
 
 
 def _example_value(hint, where):
@@ -126,11 +177,11 @@ def _example_value(hint, where):
     )
 
 
-def _synthesized_arguments(client, sub_client, method):
+def _synthesized_arguments(client, path):
     """`(args, kwargs)` filling every required parameter of a placeholder endpoint
     from the method's own resolved type hints. Parameters carrying a default (and
     `request_options`) are left alone, so the call is the minimal real one."""
-    func = getattr(type(_owner(client, sub_client)), method)
+    func = getattr(type(_owner(client, path)), path[-1])
     hints = typing.get_type_hints(func)
     args, kwargs = [], {}
     for name, parameter in inspect.signature(func).parameters.items():
@@ -138,7 +189,7 @@ def _synthesized_arguments(client, sub_client, method):
             continue
         if parameter.default is not inspect.Parameter.empty:
             continue
-        value = _example_value(hints.get(name, typing.Any), f"{endpoint_key(sub_client, method)}.{name}")
+        value = _example_value(hints.get(name, typing.Any), f"{endpoint_key(path)}.{name}")
         if parameter.kind is inspect.Parameter.KEYWORD_ONLY:
             kwargs[name] = value
         else:
@@ -226,11 +277,11 @@ def _mock_side_reason(error):
     return None
 
 
-def _validate(client, sub_client, method, result):
+def _validate(client, path, result):
     """Re-validate a returned value against the method's declared return type. The
     SDK already returned an instance of it; this confirms the type is what the SDK
     promises rather than merely "something non-erroring"."""
-    func = getattr(type(_owner(client, sub_client)), method)
+    func = getattr(type(_owner(client, path)), path[-1])
     hint = typing.get_type_hints(func).get("return", typing.Any)
     pydantic.TypeAdapter(hint).validate_python(result)
     return {
@@ -240,54 +291,60 @@ def _validate(client, sub_client, method, result):
     }
 
 
-def _observe(sub_client, method, source, base_url):
+def _observe(path, source, base_url):
     namespace = {}
     # Running the SDK's own documented snippet (from the reference.md crozier
     # generated, repointed at the local Prism mock) IS what this suite proves.
-    exec(compile(_repoint(source, base_url), f"<snippet {method}>", "exec"), namespace)  # noqa: S102
-    return _validate(namespace["client"], sub_client, method, namespace.get("__result__"))
+    exec(compile(_repoint(source, base_url), f"<snippet {endpoint_key(path)}>", "exec"), namespace)  # noqa: S102
+    return _validate(namespace["client"], path, namespace.get("__result__"))
 
 
-def _observe_placeholder(sub_client, method, preamble, base_url):
+def _observe_placeholder(path, preamble, base_url):
     """Drive an endpoint Fern documented with an abbreviated placeholder: build the
     client from the shared preamble, synthesize the required arguments from the
     method's type hints, and make the call for real. The observation is marked
     `synthesized` so the suite can assert this path actually ran."""
     if preamble is None:
         raise RuntimeError(
-            f"{endpoint_key(sub_client, method)} is documented with a placeholder snippet, but "
+            f"{endpoint_key(path)} is documented with a placeholder snippet, but "
             f"the reference has no worked example to take a client from"
         )
     namespace = {}
     # The documented preamble, run for the same reason as `_observe`'s snippet.
-    exec(compile(_repoint(preamble, base_url), f"<preamble {method}>", "exec"), namespace)  # noqa: S102
+    exec(compile(_repoint(preamble, base_url), f"<preamble {endpoint_key(path)}>", "exec"), namespace)  # noqa: S102
     client = namespace["client"]
-    args, kwargs = _synthesized_arguments(client, sub_client, method)
+    args, kwargs = _synthesized_arguments(client, path)
     # llmlint: ignore[async_typed_clients_at_boundaries] The synchronous client is the generated SDK's documented client under test, the one every reference.md snippet constructs and calls; the SDK, not this driver, owns the HTTP boundary, and an async client would drive a different method.
-    result = getattr(_owner(client, sub_client), method)(*args, **kwargs)
-    return {**_validate(client, sub_client, method, result), "synthesized": True}
+    result = getattr(_owner(client, path), path[-1])(*args, **kwargs)
+    return {**_validate(client, path, result), "synthesized": True}
 
 
 def record(sdk_src, reference_path, base_url):
-    """Run every endpoint snippet and return `{"sub.method": observation}`. The key
-    is the full `sub_client.method` call path, not the bare method: real specs reuse
-    a method name (`add`, `all_`) across many sub-clients, so keying on the method
-    alone would collapse them. A root-client method is keyed by its bare name,
-    which no sub-client key (always dotted) can collide with. An endpoint that raises or type-mismatches records
+    """Run every endpoint snippet and return `{"a.b.method": observation}`. The key
+    is the full call path, not the bare method: real specs reuse a method name
+    (`add`, `all_`) across many sub-clients, and nest sub-clients, so keying on the
+    method alone, or on its first group, would collapse them. A root-client method
+    is keyed by its bare name, which no sub-client key (always dotted) can collide
+    with. An endpoint that raises or type-mismatches records
     `{"ok": False, "error": ...}`; a clean round-trip records `{"ok": True, ...}`,
     carrying `"synthesized": True` when its snippet was an abbreviated placeholder
-    the driver resolved into a real call."""
+    the driver resolved into a real call. A snippet no callable could be read
+    from records `{"ok": False, "undiscovered": True, "error": <diagnostic>}`
+    under `<snippet N>`."""
     sys.path.insert(0, sdk_src)
-    text = Path(reference_path).read_text()
+    text = Path(reference_path).read_text(encoding="utf-8")
     preamble = client_preamble(text)
     recording = {}
-    for sub_client, method, source in usage_snippets(text):
-        endpoint = endpoint_key(sub_client, method)
+    for snippet in usage_snippets(text):
+        endpoint, source, path = snippet.key, snippet.source, snippet.path
+        if path is None:
+            recording[endpoint] = {"ok": False, "undiscovered": True, "error": snippet.diagnostic}
+            continue
         try:
             observation = (
-                _observe(sub_client, method, source, base_url)
+                _observe(path, source, base_url)
                 if is_worked_example(source)
-                else _observe_placeholder(sub_client, method, preamble, base_url)
+                else _observe_placeholder(path, preamble, base_url)
             )
             recording[endpoint] = {"ok": True, **observation}
         except Exception as error:
