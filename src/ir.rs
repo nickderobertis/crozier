@@ -13117,8 +13117,10 @@ fn hoist_form_object(
                     // unknown part is JSON-encoded: Azure's PID digitization
                     // `bounding_box_inclusive_str`.
                     || resolved.format.as_deref() == Some("json-string")
-                    // A date or date-time part is JSON-encoded too, as the pair does
-                    // immich's `fileCreatedAt`; the e2e journey `gap_ledger_output::
+                    // A date or date-time part is encoded too, as the pair does
+                    // immich's `fileCreatedAt`, though `emit` writes a date-time
+                    // part as its text (`multipart-datetime-part-text`, #1082); the
+                    // e2e journey `gap_ledger_output::
                     // a_multipart_datetime_part_is_json_encoded` generates and pins it.
                     || resolved.ty.as_ref().and_then(|ty| ty.primary()) == Some("string")
                         && matches!(resolved.format.as_deref(), Some("date-time" | "date")));

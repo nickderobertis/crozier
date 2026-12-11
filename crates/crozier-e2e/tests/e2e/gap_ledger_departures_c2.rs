@@ -19,13 +19,13 @@ use super::crozier;
 
 /// One edit of crozier's SDK into the pair's: in `file`, every `from` becomes
 /// `to`, and `from` must occur.
-struct Edit {
-    file: &'static str,
-    from: String,
-    to: String,
+pub(crate) struct Edit {
+    pub(crate) file: &'static str,
+    pub(crate) from: String,
+    pub(crate) to: String,
 }
 
-fn edit(file: &'static str, from: &str, to: &str) -> Edit {
+pub(crate) fn edit(file: &'static str, from: &str, to: &str) -> Edit {
     Edit {
         file,
         from: from.to_string(),
@@ -48,7 +48,7 @@ fn copy_tree(from: &Path, to: &Path) {
 
 /// Generate `spec` with crozier, apply `edits` to a copy as the pair's side,
 /// and run `crozier compare` of the two: its exit code and what it said.
-fn compare(spec: &str, edits: &[Edit]) -> (Option<i32>, String) {
+pub(crate) fn compare(spec: &str, edits: &[Edit]) -> (Option<i32>, String) {
     let dir = tempfile::tempdir().expect("tempdir");
     let root = dir.path();
     std::fs::write(root.join("openapi.yml"), spec).expect("write the spec");
@@ -440,7 +440,7 @@ fn a_summary_named_methods_identifier_is_kept_in_the_reference_as_a_catalogued_d
 /// `compare` fails over `edits` plus one more edit of `file` that no departure
 /// explains, naming `file`: a departure applied in a file excuses nothing else
 /// in it.
-fn assert_unrelated_difference_reported(spec: &str, edits: &[Edit], unrelated: Edit) {
+pub(crate) fn assert_unrelated_difference_reported(spec: &str, edits: &[Edit], unrelated: Edit) {
     let file = unrelated.file;
     let mut all: Vec<Edit> = edits
         .iter()

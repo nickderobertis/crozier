@@ -79,7 +79,9 @@ wire-serialization departures and the widened
 `discriminated-union-v1-wire-keys` (#1025), and again after checking that only
 `core/pydantic_utilities.py` had moved, under `xml-model-response-field-names`,
 and again after checking that only that module had moved, under
-`discriminated-union-v1-wire-keys` reading a v1 model's fields through `getattr`.
+`discriminated-union-v1-wire-keys` reading a v1 model's fields through `getattr`,
+and again after checking that only `core/jsonable_encoder.py` had moved, under
+`object-path-parameter-simple-style` (#1083).
 `crates/crozier-e2e/tests/e2e/empty_sdk_documents.rs` holds the tree to that manifest, the pair's empty SDK to its log and file
 count, and the control to its generation.
 

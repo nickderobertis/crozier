@@ -937,16 +937,16 @@ paths:
 "#;
 
 /// Row `multipart-datetime-part-encoding` (immich): a date-time or date part
-/// is JSON-encoded into `data=`, which httpx can send, rather than passed raw.
+/// is encoded into `data=`, which httpx can send, rather than passed raw: a
+/// date part JSON-encoded as the pair does, a date-time part as its text (the
+/// `multipart-datetime-part-text` departure, #1082).
 #[test]
 fn a_multipart_datetime_part_is_json_encoded() {
     let dir = tempfile::tempdir().expect("tempdir");
     let out = generate(dir.path(), "bodies.yml", BODY_SHAPES);
     let raw = read(&out, "src/fern/assets/raw_client.py");
     assert!(
-        raw.contains(
-            "                \"fileCreatedAt\": json.dumps(jsonable_encoder(file_created_at)),\n"
-        ),
+        raw.contains("                \"fileCreatedAt\": jsonable_encoder(file_created_at),\n"),
         "{raw}"
     );
     assert!(

@@ -4558,9 +4558,12 @@ components:
         .split("def create(")
         .nth(1)
         .expect("wildcard request method");
+    let create = create.split("\n    def ").next().unwrap_or(create);
     assert!(
-        create.contains("json=request,") && !create.contains("\"content-type\": \"*/*\""),
-        "wildcard selection uses the JSON-compatible request path: {create}"
+        create.contains("content=request,")
+            && create.contains("\"content-type\": \"*/*\"")
+            && !create.contains("json=request,"),
+        "a wildcard binary alternative beside JSON sends its bytes raw under `*/*` (the `wildcard-binary-body-raw-content` departure, #1086): {create}"
     );
     let raw_upload = raw
         .split("def raw(")

@@ -292,6 +292,14 @@ mod gap_ledger_bodies;
 mod gap_ledger_departures_c2;
 // llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
 
+// llmlint: ignore-block[expensive_tests_stay_behind_their_own_edge] Each of these journeys generates one small document through the binary and runs `crozier compare` over it, on the crozier-e2e edge every other golden comparison shares; splitting that edge is the drafted follow-up "Give crozier-e2e's generator-replay journeys an Nx edge narrower than e2eReads".
+/// The SDK runtime defects the certified pair ships and crozier corrects as
+/// catalogued departures (#1080, #1082, #1083, #1086), each proven through
+/// `crozier compare` and, in the SDK environment tier, through the client.
+#[path = "e2e/sdk_runtime.rs"]
+mod sdk_runtime;
+// llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
+
 // llmlint: ignore-block[expensive_tests_stay_behind_their_own_edge] Each of these journeys generates one small document through the binary, on the crozier-e2e edge every other golden comparison shares; splitting that edge is the drafted follow-up "Give crozier-e2e's generator-replay journeys an Nx edge narrower than e2eReads".
 /// The union, discriminator and composition gaps the certified-pair gap ledger
 /// measured on unregistered documents, over small documents written for them.
@@ -19196,8 +19204,9 @@ fn binary_request_media_types_are_preserved() {
     assert!(
         raw.contains("content=request,\n            headers={\n                \"content-type\": \"application/zip\"")
             && raw.contains("def create_widget(\n        self, *, request: typing.Optional[FileContent] = None")
-            && raw.contains("json=request,"),
-        "binary request media selection should preserve ZIP and wildcard semantics: {raw}"
+            && raw.contains("content=request,\n            headers={\n                \"content-type\": \"*/*\"")
+            && !raw.contains("json=request,"),
+        "binary request media selection should preserve ZIP and send the wildcard alternative's bytes raw (the `wildcard-binary-body-raw-content` departure, #1086): {raw}"
     );
     let client = std::fs::read_to_string(out.join("src/acme/widgets/client.py"))
         .expect("widgets client is generated");
