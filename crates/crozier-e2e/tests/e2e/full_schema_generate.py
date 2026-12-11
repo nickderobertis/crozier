@@ -19,7 +19,7 @@ twin reads once the journey returns:
   command checks is generated again, from the same config and as `compare`
   reads it (no `CROZIER_*` setting), into a scratch directory.
 
-    accepted          every worked call's request validates
+    accepted          no worked call sends a request its schema rejects
     rejected          a worked call sends a request its schema rejects; the
                       record lists each rejection, for the twin to hold to
                       the ones it pins
@@ -33,6 +33,9 @@ twin reads once the journey returns:
     flat-layout       a bare module tree, which no documented call can import
     unlocated         no `spec` and `output` could be read for the run
     ungenerated       `compare` checked a generator crozier does not generate
+
+Each record also lists, under `results`, every other result the validator
+reported (its `--results`: `{"kind", "line"}`, a kind of its `RESULT_KINDS`).
 
 `CROZIER_FULL_SCHEMA_UNSATISFIABLE` holds, one per line, the operations
 (`METHOD /path`) whose schema admits no value; each is passed to the validator
@@ -131,7 +134,9 @@ def validate_tree(checkout: Path, spec: Path, output: Path, flat: bool) -> dict[
     labels = os.environ.get("CROZIER_FULL_SCHEMA_UNSATISFIABLE", "").splitlines()
     with tempfile.TemporaryDirectory() as scratch:
         listed = Path(scratch) / "rejections.json"
+        reported = Path(scratch) / "results.json"
         command = [sys.executable, str(VALIDATOR), str(output), str(spec), "--rejections", str(listed)]
+        command += ["--results", str(reported)]
         for label in declared(spec, labels):
             command += ["--unsatisfiable", label]
         environment = {key: value for key, value in os.environ.items() if key != "PYTHONPATH"}
@@ -141,8 +146,15 @@ def validate_tree(checkout: Path, spec: Path, output: Path, flat: bool) -> dict[
         # list it stopped on an error of its own, whatever its exit code.
         finished = listed.is_file()
         rejections = json.loads(listed.read_text(encoding="utf-8")) if finished else []
+        results = json.loads(reported.read_text(encoding="utf-8")) if reported.is_file() else []
     status = STATUS.get(run.returncode, "validator-error") if finished else "validator-error"
-    return record | {"status": status, "stdout": run.stdout, "stderr": run.stderr, "rejections": rejections}
+    return record | {
+        "status": status,
+        "stdout": run.stdout,
+        "stderr": run.stderr,
+        "rejections": rejections,
+        "results": results,
+    }
 
 
 def read_config(path: Path) -> dict[str, object] | None:

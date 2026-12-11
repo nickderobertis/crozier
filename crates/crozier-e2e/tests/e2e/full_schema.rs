@@ -14,7 +14,13 @@
 //! A twin whose journey documents a call its schema rejects, a known defect
 //! this run does not correct, pins each such rejection by its operation and
 //! the validator's message; it passes only while exactly those rejections
-//! occur, so the defect neither spreads nor is corrected unnoticed.
+//! occur, so the defect neither spreads nor is corrected unnoticed. A result
+//! that is a limit of the validation rather than of the call (a `pattern` the
+//! ECMA 262 engine cannot compile, a document it cannot fetch) is pinned the
+//! same way, by its kind's name in its line. A request whose schema admits no
+//! value is no example defect: the validator classifies it `unsatisfiable`,
+//! and the twin holds it to the operations its journey names
+//! [`unsatisfiable`], apart from its pins.
 //!
 //! Every file of this suite names each of its journeys in one
 //! `sdk_env_full_schema!` invocation, as a twin or under the reason it
@@ -45,26 +51,44 @@ const UNSATISFIABLE_ENV: &str = "CROZIER_FULL_SCHEMA_UNSATISFIABLE";
 pub(crate) const GOLDEN_REPLAY_ENV: &str = "CROZIER_FULL_SCHEMA_GOLDEN_REPLAY";
 
 /// Name operations (`"POST /path"`) whose schema no value satisfies: under the
-/// twin, the validator must reject their requests rather than accept them.
-/// Called before the generations that document them.
+/// twin, the validator must find their requests unsatisfiable rather than
+/// accept them, and an `unsatisfiable` result the journey names no operation
+/// of fails the twin. Called before the generations that document them.
 pub(crate) fn unsatisfiable(labels: &[&str]) {
     UNSATISFIABLE
         .with_borrow_mut(|held| held.extend(labels.iter().map(|label| (*label).to_string())));
 }
 
-/// The interpreter of the environment the validator runs in.
+/// The result kinds `worked_calls_validate.py` declares (`RESULT_KINDS`), in
+/// its order; `the_validator_declares_the_result_kinds_this_suite_reads`
+/// holds the two to each other.
+pub(crate) const RESULT_KINDS: &[&str] = &[
+    "rejected",
+    "unsatisfiable",
+    "unsupported-pattern",
+    "validation-unavailable",
+    "fixture-substituted",
+];
+
+/// The kinds a twin pins as it pins a rejection: limits of the validation,
+/// named by the line's own prefix.
+const PINNED_KINDS: &[&str] = &["unsupported-pattern", "validation-unavailable"];
+
+/// The interpreter of the environment the validator runs in. `regress` is
+/// the ECMA 262 engine it evaluates `pattern` with.
 fn validator_python() -> PathBuf {
     super::python_env_with(
-        "crozier-worked-calls-validate",
+        "crozier-worked-calls-validate-v2",
         &[
             "httpx",
             "pydantic",
             "pytest",
             "jsonschema==4.26.0",
             "PyYAML==6.0.3",
+            "regress==2026.9.1",
         ],
     )
-    .expect("an environment holding httpx, pydantic, jsonschema and PyYAML")
+    .expect("an environment holding httpx, pydantic, jsonschema, PyYAML and regress")
 }
 
 /// Run the validator over the tree `out` generated from `spec`.
@@ -113,6 +137,17 @@ struct Generation {
     /// Each request the validator rejected, as it reports it.
     #[serde(default)]
     rejections: Vec<String>,
+    /// Each other result the validator reported (`--results`).
+    #[serde(default)]
+    results: Vec<Found>,
+}
+
+/// One result `worked_calls_validate.py` reports that is no acceptance or
+/// rejection: its kind (one of [`RESULT_KINDS`]) and its line.
+#[derive(serde::Deserialize, Clone)]
+struct Found {
+    kind: String,
+    line: String,
 }
 
 /// A rejection a twin expects: the operation that sends the request and a
@@ -162,7 +197,8 @@ pub(crate) fn run_validated(journey: fn(), pins: &[Pin]) {
     journey();
     drop(report);
     let generations = generations();
-    if let Err(failure) = verdict(&generations, pins) {
+    let declared = UNSATISFIABLE.with_borrow(Clone::clone);
+    if let Err(failure) = verdict(&generations, pins, &declared) {
         panic!("{failure}\n{}", described(&generations));
     }
 }
@@ -171,7 +207,10 @@ pub(crate) fn run_validated(journey: fn(), pins: &[Pin]) {
 fn described(generations: &[Generation]) -> String {
     generations
         .iter()
-        .filter(|generation| matches!(generation.status.as_str(), "rejected" | "validator-error"))
+        .filter(|generation| {
+            matches!(generation.status.as_str(), "rejected" | "validator-error")
+                || !generation.results.is_empty()
+        })
         .map(|generation| {
             format!(
                 "crozier {}: {}\n{}{}",
@@ -185,13 +224,45 @@ fn described(generations: &[Generation]) -> String {
         .join("\n")
 }
 
-/// Whether `generations` are what a twin pinning `pins` accepts, or why not.
-fn verdict(generations: &[Generation], pins: &[Pin]) -> Result<(), String> {
+/// Whether `generations` are what a twin pinning `pins`, whose journey names
+/// the operations `unsatisfiable` admit no value, accepts, or why not.
+fn verdict(
+    generations: &[Generation],
+    pins: &[Pin],
+    unsatisfiable: &[String],
+) -> Result<(), String> {
     if generations
         .iter()
         .any(|generation| generation.status == "validator-error")
     {
         return Err("the validator could not read a generation".to_string());
+    }
+    let results = || {
+        generations
+            .iter()
+            .flat_map(|generation| &generation.results)
+    };
+    if let Some(unknown) = results().find(|found| !RESULT_KINDS.contains(&found.kind.as_str())) {
+        return Err(format!(
+            "the validator reported a result of a kind this suite does not read: {}",
+            unknown.line
+        ));
+    }
+    let undeclared: Vec<&str> = results()
+        .filter(|found| found.kind == "unsatisfiable")
+        .filter(|found| {
+            !unsatisfiable
+                .iter()
+                .any(|label| found.line.contains(&format!(" {label}: ")))
+        })
+        .map(|found| found.line.as_str())
+        .collect();
+    if !undeclared.is_empty() {
+        return Err(format!(
+            "a worked call's schema admits no value, and its journey names no such operation with \
+             `full_schema::unsatisfiable`:\n{}",
+            undeclared.join("\n")
+        ));
     }
     let pinned = |rejection: &str, (operation, message): &Pin| {
         rejection.contains(operation) && rejection.contains(message)
@@ -199,6 +270,11 @@ fn verdict(generations: &[Generation], pins: &[Pin]) -> Result<(), String> {
     let rejections: Vec<&String> = generations
         .iter()
         .flat_map(|generation| &generation.rejections)
+        .chain(
+            results()
+                .filter(|found| PINNED_KINDS.contains(&found.kind.as_str()))
+                .map(|found| &found.line),
+        )
         .collect();
     let unpinned: Vec<&str> = rejections
         .iter()
@@ -453,6 +529,7 @@ fn a_twin_passes_only_with_exactly_its_pinned_rejections() {
         stdout: String::new(),
         stderr: String::new(),
         rejections: rejections.iter().map(|line| (*line).to_string()).collect(),
+        results: Vec::new(),
     };
     let quoted = "reference_2 POST /assets: body {\"takenOn\": \"\\\"2023-01-15\\\"\"}: ['takenOn']: '\"2023-01-15\"' is not a 'date'";
     let pin: &[Pin] = &[("POST /assets", "is not a 'date'")];
@@ -460,30 +537,116 @@ fn a_twin_passes_only_with_exactly_its_pinned_rejections() {
         generation("accepted", &[]),
         generation("rejected", &[quoted, quoted]),
     ];
-    assert_eq!(verdict(&rejected, pin), Ok(()));
-    let said = verdict(&rejected, &[]).expect_err("a rejection no pin names");
+    assert_eq!(verdict(&rejected, pin, &[]), Ok(()));
+    let said = verdict(&rejected, &[], &[]).expect_err("a rejection no pin names");
     assert!(
         said.starts_with("a worked call sends a request its schema rejects")
             && said.contains(quoted),
         "{said}"
     );
-    let said = verdict(&rejected, &[("POST /assets", "is a required property")])
-        .expect_err("a rejection whose message changed under its pin");
+    let said = verdict(
+        &rejected,
+        &[("POST /assets", "is a required property")],
+        &[],
+    )
+    .expect_err("a rejection whose message changed under its pin");
     assert!(said.contains(quoted), "{said}");
-    let said = verdict(&rejected, &[pin[0], ("POST /albums", "is too short")])
+    let said = verdict(&rejected, &[pin[0], ("POST /albums", "is too short")], &[])
         .expect_err("a second pin nothing is rejected under");
     assert!(
         said.contains("no worked call is rejected as pinned") && said.contains("POST /albums"),
         "{said}"
     );
-    let said = verdict(&[generation("accepted", &[])], pin).expect_err("the defect is corrected");
+    let said =
+        verdict(&[generation("accepted", &[])], pin, &[]).expect_err("the defect is corrected");
     assert!(
         said.contains("no worked call is rejected as pinned"),
         "{said}"
     );
-    let said = verdict(&[generation("validator-error", &[])], &[]).expect_err("a crash");
+    let said = verdict(&[generation("validator-error", &[])], &[], &[]).expect_err("a crash");
     assert!(said.contains("could not read a generation"), "{said}");
-    assert!(verdict(&[generation("golden-replay", &[])], &[]).is_err());
+    assert!(verdict(&[generation("golden-replay", &[])], &[], &[]).is_err());
+}
+
+/// A twin over the results that are no rejection: an `unsatisfiable` one
+/// passes only where the journey names its operation, a validation limit
+/// (`unsupported-pattern`, `validation-unavailable`) only under a pin like a
+/// rejection's, a substituted file fixture needs neither, and a kind the
+/// suite does not read fails.
+#[test]
+fn a_twin_holds_each_result_kind_apart_from_its_rejections() {
+    let with = |results: &[(&str, &str)]| {
+        vec![Generation {
+            status: "accepted".to_string(),
+            arguments: Vec::new(),
+            stdout: String::new(),
+            stderr: String::new(),
+            rejections: Vec::new(),
+            results: results
+                .iter()
+                .map(|(kind, line)| Found {
+                    kind: (*kind).to_string(),
+                    line: (*line).to_string(),
+                })
+                .collect(),
+        }]
+    };
+    let impossible = with(&[(
+        "unsatisfiable",
+        "unsatisfiable: reference_2 POST /charters: body {}: no value satisfies its schema",
+    )]);
+    let named = ["POST /charters".to_string()];
+    assert_eq!(verdict(&impossible, &[], &named), Ok(()));
+    let said = verdict(&impossible, &[], &[]).expect_err("an unsatisfiable schema nobody named");
+    assert!(
+        said.contains("names no such operation") && said.contains("POST /charters"),
+        "{said}"
+    );
+    let said = verdict(&impossible, &[("POST /charters", "unsatisfiable")], &[])
+        .expect_err("an unsatisfiable schema pinned as a defect instead");
+    assert!(said.contains("names no such operation"), "{said}");
+    let limit = "unsupported-pattern: reference_2 POST /crews: query parameter 'flag'='Blue': value: a `pattern` of its schema is no ECMA 262 regular expression";
+    let unread = with(&[("unsupported-pattern", limit)]);
+    let said = verdict(&unread, &[], &[]).expect_err("an unpinned validation limit");
+    assert!(said.contains(limit), "{said}");
+    assert_eq!(
+        verdict(&unread, &[("POST /crews", "unsupported-pattern")], &[]),
+        Ok(())
+    );
+    let fetched = with(&[(
+        "validation-unavailable",
+        "validation-unavailable: reference_2: GET /version: the path item of /version could not be fetched",
+    )]);
+    assert!(verdict(&fetched, &[], &[]).is_err());
+    assert_eq!(
+        verdict(&fetched, &[("GET /version", "validation-unavailable")], &[]),
+        Ok(())
+    );
+    let fixture = with(&[(
+        "fixture-substituted",
+        "fixture-substituted: docstring_0: negative left at the SDK's `OMIT` (`...`), sent negative.bin",
+    )]);
+    assert_eq!(verdict(&fixture, &[], &[]), Ok(()));
+    let said = verdict(&with(&[("skipped", "skipped: reference_2")]), &[], &[])
+        .expect_err("a kind the suite does not read");
+    assert!(said.contains("does not read"), "{said}");
+}
+
+/// The result kinds this suite reads are the ones the validator declares, in
+/// its order: a kind added, renamed or dropped on one side fails here.
+#[test]
+fn the_validator_declares_the_result_kinds_this_suite_reads() {
+    let source = std::fs::read_to_string(super::repo_root().join(SCRIPT)).expect("the validator");
+    let declared = source
+        .split_once("RESULT_KINDS = (\n")
+        .and_then(|(_, rest)| rest.split_once("\n)"))
+        .map(|(body, _)| {
+            body.lines()
+                .map(|line| line.trim().trim_end_matches(',').trim_matches('"'))
+                .collect::<Vec<_>>()
+        })
+        .expect("`RESULT_KINDS = (` … `)` in the validator");
+    assert_eq!(declared, RESULT_KINDS);
 }
 
 /// What a twin holds a journey to: one that generates an SDK from a document
@@ -1034,10 +1197,415 @@ components:
     );
 }
 
+/// Run the validator as [`validate`] does, and read the results it writes
+/// (`--results`): every finding other than a rejection, by kind.
+fn validate_with_results(
+    spec: &Path,
+    out: &Path,
+    unsatisfiable: &[String],
+) -> (std::process::Output, Vec<Found>) {
+    let results = tempfile::NamedTempFile::new().expect("a results file");
+    let mut command = std::process::Command::new(validator_python());
+    command
+        .arg(super::repo_root().join(SCRIPT))
+        .arg(out)
+        .arg(spec)
+        .arg("--results")
+        .arg(results.path())
+        .env("PYTHONDONTWRITEBYTECODE", "1")
+        .env_remove("PYTHONPATH");
+    for label in unsatisfiable {
+        command.arg("--unsatisfiable").arg(label);
+    }
+    let run = command.output().expect("run the worked-call validator");
+    let found = std::fs::read_to_string(results.path())
+        .ok()
+        .filter(|text| !text.is_empty())
+        .map(|text| serde_json::from_str(&text).expect("the results the validator writes"))
+        .unwrap_or_default();
+    (run, found)
+}
+
+/// The lines of `found` of one result kind.
+fn of_kind<'a>(found: &'a [Found], kind: &str) -> Vec<&'a str> {
+    found
+        .iter()
+        .filter(|found| found.kind == kind)
+        .map(|found| found.line.as_str())
+        .collect()
+}
+
+/// #1094: an object property of an `application/x-www-form-urlencoded` body
+/// is sent exploded, one pair per property (`captain=captain`), as the
+/// encoding's default `form` style writes it. The validator decodes it back
+/// into the object, so every worked call validates; an object missing its
+/// required property, or holding a value its schema rejects, is rejected.
+#[test]
+#[ignore = "SDK Python-environment tier (builds a venv from PyPI); run via `just test-sdk-env`"]
+fn sdk_env_full_schema_validator_decodes_exploded_form_body_objects() {
+    let spec = "\
+openapi: 3.0.3
+info: {title: Harbor, version: '1'}
+paths:
+  /crews:
+    post:
+      operationId: muster
+      tags: [crews]
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [vessel, crew]
+              properties:
+                vessel: {type: string}
+                crew:
+                  type: object
+                  required: [captain]
+                  properties:
+                    captain: {type: string, minLength: 2}
+                    berth: {type: integer}
+      responses:
+        '204': {description: ok}
+";
+    let (dir, out) = super::generate_ok(spec);
+    let spec = dir.path().join("api.yml");
+    let run = validate(&spec, &out, &[]);
+    let stdout = String::from_utf8_lossy(&run.stdout).into_owned();
+    assert!(
+        run.status.success(),
+        "{stdout}{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+    assert!(
+        stdout.starts_with("5 worked-call requests validate"),
+        "every worked call sends its form body's object exploded and validates: {stdout}"
+    );
+    let reference = out.join("reference.md");
+    let valid = std::fs::read_to_string(&reference).expect("reference.md");
+    let crew = "crew=MusterRequestCrew(\n        captain=\"captain\",\n    ),";
+    for (to, says) in [
+        (
+            "crew={\"berth\": 2},",
+            "body {\"vessel\": \"vessel\", \"crew\": {\"berth\": 2}}: ['crew']: 'captain' is a required property",
+        ),
+        (
+            "crew={\"captain\": \"c\"},",
+            "['crew']['captain']: 'c' is too short",
+        ),
+    ] {
+        assert!(valid.contains(crew), "{valid}");
+        std::fs::write(&reference, valid.replacen(crew, to, 1)).expect("break the call");
+        let run = validate(&spec, &out, &[]);
+        let stderr = String::from_utf8_lossy(&run.stderr);
+        assert_eq!(run.status.code(), Some(1), "{to}: {stderr}");
+        assert!(
+            stderr.contains("reference_") && stderr.contains(says),
+            "{to}: {stderr}"
+        );
+    }
+}
+
+/// The two documents a path item's absolute `$ref` reaches: the path item,
+/// and the parameter it names relative to itself.
+const REMOTE_PATH_ITEM: &[(&str, &str)] = &[
+    (
+        "/path.yaml",
+        "item:\n  get:\n    operationId: getVersion\n    tags: [versions]\n    parameters:\n      - $ref: './params.yaml#/param'\n    responses:\n      '204': {description: ok}\n",
+    ),
+    (
+        "/params.yaml",
+        "param:\n  name: filter\n  in: query\n  required: true\n  schema: {type: string, minLength: 3, example: abcd}\n",
+    ),
+];
+
+/// #1095: a path item another document holds, named by absolute URL, is
+/// fetched (once, within bounds) with the document its own relative `$ref`
+/// names, so its worked calls validate against the operation they call and a
+/// value its parameter's schema rejects is rejected. Where that document can
+/// no longer be fetched, the calls are reported `validation-unavailable`, not
+/// accepted and not rejected as matching no operation.
+#[test]
+#[ignore = "SDK Python-environment tier (builds a venv from PyPI); run via `just test-sdk-env`"]
+fn sdk_env_full_schema_validator_fetches_a_remote_path_item_and_reports_one_it_cannot() {
+    let server = super::LocalDocumentServer::start(REMOTE_PATH_ITEM);
+    let document = |base: &str| {
+        format!(
+            "openapi: 3.0.3\ninfo: {{title: Remote Path, version: '1'}}\npaths:\n  /version:\n    $ref: '{base}/path.yaml#/item'\n"
+        )
+    };
+    let (dir, out) = super::generate_ok(&document(&server.base_url));
+    let spec = dir.path().join("api.yml");
+    let (run, found) = validate_with_results(&spec, &out, &[]);
+    let stdout = String::from_utf8_lossy(&run.stdout).into_owned();
+    assert!(
+        run.status.success() && found.is_empty(),
+        "{stdout}{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+    assert!(
+        stdout.starts_with("5 worked-call requests validate"),
+        "{stdout}"
+    );
+    let reference = out.join("reference.md");
+    let valid = std::fs::read_to_string(&reference).expect("reference.md");
+    let from = "filter=\"abcd\",";
+    assert!(valid.contains(from), "{valid}");
+    std::fs::write(&reference, valid.replacen(from, "filter=\"ab\",", 1)).expect("break the call");
+    let run = validate(&spec, &out, &[]);
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    assert_eq!(run.status.code(), Some(1), "{stderr}");
+    assert!(
+        stderr.contains("GET /version: query parameter 'filter'='ab': value: 'ab' is too short"),
+        "{stderr}"
+    );
+    std::fs::write(&reference, &valid).expect("restore the call");
+
+    let closed = std::net::TcpListener::bind("127.0.0.1:0").expect("bind a loopback port");
+    let gone = format!("http://{}", closed.local_addr().expect("the bound address"));
+    drop(closed);
+    std::fs::write(&spec, document(&gone)).expect("name a server that is gone");
+    let (run, found) = validate_with_results(&spec, &out, &[]);
+    let stdout = String::from_utf8_lossy(&run.stdout).into_owned();
+    assert!(
+        run.status.success(),
+        "an unfetchable document rejects nothing: {stdout}{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+    let unavailable = of_kind(&found, "validation-unavailable");
+    assert_eq!(unavailable.len(), 5, "{stdout}");
+    assert!(
+        unavailable
+            .iter()
+            .all(|line| line.contains("the path item of /version could not be fetched")),
+        "{unavailable:?}"
+    );
+    assert!(
+        stdout.starts_with(unavailable[0]) && !stdout.contains("matches no operation"),
+        "{stdout}"
+    );
+}
+
+/// #1097: a schema `pattern` is an ECMA 262 regular expression, evaluated by
+/// one (`regress`): `\p{Lu}\p{Ll}+` admits `Zoë` and rejects `zoë`. A pattern
+/// ECMA 262 does not define (`(?i)`, an inline modifier) is reported
+/// `unsupported-pattern`, neither accepted nor rejected.
+#[test]
+#[ignore = "SDK Python-environment tier (builds a venv from PyPI); run via `just test-sdk-env`"]
+fn sdk_env_full_schema_validator_evaluates_ecma_patterns_and_names_unsupported_syntax() {
+    let spec = "\
+openapi: 3.0.3
+info: {title: Harbor, version: '1'}
+paths:
+  /crews:
+    post:
+      operationId: muster
+      tags: [crews]
+      parameters:
+        - {name: captain, in: query, required: true, schema: {type: string, pattern: '^\\p{Lu}\\p{Ll}+$', example: Zoë}}
+      responses:
+        '204': {description: ok}
+  /flags:
+    post:
+      operationId: hoist
+      tags: [flags]
+      parameters:
+        - {name: flag, in: query, required: true, schema: {type: string, pattern: '(?i)^blue', example: Blue}}
+      responses:
+        '204': {description: ok}
+";
+    let (dir, out) = super::generate_ok(spec);
+    let spec = dir.path().join("api.yml");
+    let (run, found) = validate_with_results(&spec, &out, &[]);
+    let stdout = String::from_utf8_lossy(&run.stdout).into_owned();
+    assert!(
+        run.status.success(),
+        "{stdout}{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+    assert!(
+        stdout.contains("5 worked-call requests validate"),
+        "every `captain=\"Zoë\"` call validates: {stdout}"
+    );
+    let unsupported = of_kind(&found, "unsupported-pattern");
+    assert_eq!(
+        unsupported.len(),
+        3,
+        "both docstring examples and the reference call hoist a flag: {stdout}"
+    );
+    assert!(
+        unsupported.iter().all(|line| line.contains("POST /flags")
+            && line.contains("no ECMA 262 regular expression ('(?i)^blue'")),
+        "{unsupported:?}"
+    );
+    let reference = out.join("reference.md");
+    let valid = std::fs::read_to_string(&reference).expect("reference.md");
+    let from = "captain=\"Zoë\",";
+    assert!(valid.contains(from), "{valid}");
+    std::fs::write(&reference, valid.replacen(from, "captain=\"zoë\",", 1))
+        .expect("break the call");
+    let run = validate(&spec, &out, &[]);
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    assert_eq!(run.status.code(), Some(1), "{stderr}");
+    assert!(
+        stderr.contains(
+            "query parameter 'captain'='zoë': value: 'zoë' does not match '^\\\\p{Lu}\\\\p{Ll}+$'"
+        ),
+        "{stderr}"
+    );
+}
+
+/// #1096: a docstring example that leaves an optional upload at the SDK's
+/// `OMIT` (`...`), which the SDK hands its part's declared content type
+/// (`core.with_content_type`) and so raises on, is sent with an in-memory
+/// file in its place, so its request
+/// is validated rather than raising before it is sent, and the substitution
+/// is reported `fixture-substituted`. The reference's call, which passes the
+/// upload, is sent as written.
+#[test]
+#[ignore = "SDK Python-environment tier (builds a venv from PyPI); run via `just test-sdk-env`"]
+fn sdk_env_full_schema_validator_substitutes_and_records_an_omitted_upload() {
+    let spec = "\
+openapi: 3.0.3
+info: {title: Darkroom Lab, version: '1'}
+paths:
+  /prints:
+    post:
+      operationId: orderPrint
+      tags: [prints]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [copies]
+              properties:
+                negative: {type: string, format: binary}
+                copies: {type: integer, minimum: 1}
+            encoding:
+              negative: {contentType: image/tiff}
+      responses:
+        '204': {description: ok}
+";
+    let (dir, out) = super::generate_ok(spec);
+    let spec = dir.path().join("api.yml");
+    let (run, found) = validate_with_results(&spec, &out, &[]);
+    let stdout = String::from_utf8_lossy(&run.stdout).into_owned();
+    assert!(
+        run.status.success(),
+        "{stdout}{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+    let substituted = of_kind(&found, "fixture-substituted");
+    assert_eq!(
+        substituted,
+        [
+            "fixture-substituted: docstring_0: negative left at the SDK's `OMIT` (`...`), sent negative.bin",
+            "fixture-substituted: docstring_1: negative left at the SDK's `OMIT` (`...`), sent negative.bin",
+        ],
+        "{stdout}"
+    );
+    assert!(
+        stdout.contains("5 worked-call requests validate"),
+        "the two docstring examples send their requests with the fixture: {stdout}"
+    );
+    let reference = out.join("reference.md");
+    let valid = std::fs::read_to_string(&reference).expect("reference.md");
+    let from = "copies=1,";
+    assert!(valid.contains(from), "{valid}");
+    std::fs::write(&reference, valid.replacen(from, "copies=0,", 1)).expect("break the call");
+    let run = validate(&spec, &out, &[]);
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    assert_eq!(run.status.code(), Some(1), "{stderr}");
+    assert!(
+        stderr.contains("0 is less than the minimum of 1"),
+        "{stderr}"
+    );
+}
+
+/// #1090: a body whose schema no value satisfies (it requires `signer_id`,
+/// which a closed `allOf` member does not declare) is reported
+/// `unsatisfiable` with the reason, not as a value its worked call got
+/// wrong, while the same selector without its closures is satisfiable and
+/// its worked call validates. Naming the unsatisfiable operation proves it;
+/// naming the satisfiable one fails, since its schema accepts the request.
+#[test]
+#[ignore = "SDK Python-environment tier (builds a venv from PyPI); run via `just test-sdk-env`"]
+fn sdk_env_full_schema_validator_classifies_an_unsatisfiable_schema_beside_a_satisfiable_control() {
+    let selector = |name: &str, closed: bool| {
+        let (outer, inner) = if closed {
+            (
+                "      additionalProperties: false\n",
+                "          additionalProperties: false\n",
+            )
+        } else {
+            ("", "")
+        };
+        format!(
+            "    {name}Selector:\n      type: object\n{outer}      oneOf:\n        - required: [vault_id]\n        - required: [vault_alias]\n      properties:\n        vault_id: {{type: string}}\n        vault_alias: {{type: string}}\n    {name}Request:\n      allOf:\n        - $ref: '#/components/schemas/{name}Selector'\n        - type: object\n{inner}          required: [signer_id]\n          properties:\n            signer_id: {{type: string}}\n"
+        )
+    };
+    let operation = |path: &str, id: &str, name: &str| {
+        format!(
+            "  {path}:\n    post:\n      operationId: {id}\n      tags: [ballots]\n      requestBody:\n        required: true\n        content:\n          application/json:\n            schema: {{$ref: '#/components/schemas/{name}Request'}}\n      responses:\n        '204': {{description: ok}}\n"
+        )
+    };
+    let spec = format!(
+        "openapi: 3.0.3\ninfo: {{title: Quorum Vault, version: '1'}}\npaths:\n{}{}components:\n  schemas:\n{}{}",
+        operation("/ballots/approve", "approveBallot", "Approve"),
+        operation("/ballots/open", "openBallot", "Open"),
+        selector("Approve", true),
+        selector("Open", false),
+    );
+    let (dir, out) = super::generate_ok(&spec);
+    let spec = dir.path().join("api.yml");
+    let (run, found) = validate_with_results(&spec, &out, &[]);
+    let stdout = String::from_utf8_lossy(&run.stdout).into_owned();
+    assert!(
+        run.status.success(),
+        "{stdout}{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+    assert!(
+        stdout.contains("3 worked-call requests validate"),
+        "the satisfiable control's calls validate: {stdout}"
+    );
+    let unsatisfiable = of_kind(&found, "unsatisfiable");
+    assert_eq!(unsatisfiable.len(), 5, "{stdout}");
+    assert!(
+        unsatisfiable.iter().all(|line| line.contains(" POST /ballots/approve: ")
+            && line.contains("no value satisfies its schema: it requires 'signer_id', which a closed member of its `allOf` does not declare")),
+        "{unsatisfiable:?}"
+    );
+    let named = validate(&spec, &out, &["POST /ballots/approve".to_string()]);
+    let stdout = String::from_utf8_lossy(&named.stdout);
+    assert!(named.status.success(), "{stdout}");
+    assert!(
+        stdout.contains("3 worked-call requests validate against their full schema, 5 unsatisfiable ones are rejected"),
+        "{stdout}"
+    );
+    let wrong = validate(&spec, &out, &["POST /ballots/open".to_string()]);
+    let stderr = String::from_utf8_lossy(&wrong.stderr);
+    assert_eq!(wrong.status.code(), Some(1), "{stderr}");
+    assert_eq!(
+        stderr
+            .matches(
+                "POST /ballots/open: is named unsatisfiable, but its schema accepts the request"
+            )
+            .count(),
+        3,
+        "{stderr}"
+    );
+}
+
 sdk_env_full_schema!("full_schema.rs";
     ;
     "it holds the inventory itself to source text it writes, and generates nothing":
     a_journey_file_without_an_invocation_is_named,
     a_journey_named_nowhere_fails_its_files_inventory,
     a_twin_passes_only_with_exactly_its_pinned_rejections,
+    a_twin_holds_each_result_kind_apart_from_its_rejections,
+    the_validator_declares_the_result_kinds_this_suite_reads,
 );
