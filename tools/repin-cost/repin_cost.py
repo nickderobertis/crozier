@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Measure what repinning cost crozier changes in a window.
 
-    python3 tools/repin-cost/repin_cost.py --window runs:<run>[,<run>...] [--until <ISO>] --out <dir>
-    python3 tools/repin-cost/repin_cost.py --window base-carries:<sha>[,<sha>...] [--until <ISO>] --out <dir>
+    python3 tools/repin-cost/repin_cost.py --window runs:<run>[,<run>...] [--until <ISO>] [--census-tier N] --out <dir>
+    python3 tools/repin-cost/repin_cost.py --window base-carries:<sha>[,<sha>...] [--until <ISO>] [--census-tier N] --out <dir>
 
 `runs:` takes the crozier changes the named runs produced; `base-carries:` scans every
 run under the runs root that worked crozier and keeps the changes whose *base* -- the
@@ -41,6 +41,7 @@ import datetime as dt
 import json
 import os
 import re
+import secrets
 import subprocess
 import sys
 import urllib.parse
@@ -56,8 +57,23 @@ from public_id import opaque, public_window, redactor  # noqa: E402 -- as above.
 
 IDENTITY = "github.com/nickderobertis/crozier"
 ORCH = Path(os.environ.get("ONEPIPELINE_ORCHESTRATOR_ROOT", "/home/whoop/ai-orchestrator"))
-# llmlint: ignore[contracts_have_one_source_or_a_drift_gate] The census tier is the spike method's fixed definition, frozen so a re-take stays comparable with the baseline; following a later target rename here would change what is counted, and `comparison.md` states the one target this leaves out.
-CENSUS_TASKS = ("surface-census:test-census", "surface-census:test-reach", "surface-census:test-reach-portable")
+# llmlint: ignore[contracts_have_one_source_or_a_drift_gate] Each census tier is a frozen, versioned definition, so a re-take states which one it counted and `compare` refuses two different ones; following a later target rename here would silently change what a version counts. Version 1 is the spike's; version 2 adds the port-pin target 8cbca1f51 split out of the census (crozier#788).
+CENSUS_TIERS: dict[int, tuple[tuple[str, ...], str]] = {
+    1: (
+        ("surface-census:test-census", "surface-census:test-reach", "surface-census:test-reach-portable"),
+        r"FAILED tools/surface-census/tests/surface_census_test\.py",
+    ),
+    2: (
+        (
+            "surface-census:test-census",
+            "surface-census:test-reach",
+            "surface-census:test-reach-portable",
+            "surface-reach:test-ports",
+        ),
+        r"FAILED tools/surface-(census/tests/surface_census|reach/tests/(naming_port|port_pins|reach_document_recipe))_test\.py",
+    ),
+}
+CENSUS_TIER = 2
 # llmlint: ignore[contracts_have_one_source_or_a_drift_gate] GitHub's REST documentation is the source and offers nothing an offline gate could read; a conclusion GitHub adds stops the run rather than being counted as a pass, so drift cannot pass unseen.
 CONCLUSIONS = (
     None,
@@ -74,6 +90,8 @@ CONCLUSIONS = (
 # llmlint: ignore[contracts_have_one_source_or_a_drift_gate] As with the journal's other fields, the orchestrator owns these names, outside this repository; a verdict not listed stops the run rather than being misread.
 VERDICTS = ("passed", "failed", "no-verdict", "passed-with-skipped")
 UNAVAILABLE_OUTCOME = "unavailable (node retired; not in current results)"
+# GitHub's answer for a job log past its retention: evidence that is gone, which is marked, never read as no failure.
+LOG_EXPIRED = 410
 COMMIT_RE = re.compile(r"[0-9a-f]{40}")
 KINDS = ("site-anchor", "port-digest", "measured-count", "derived-conflict")
 
@@ -181,12 +199,11 @@ def error_text(log: str) -> str:
     return "\n".join(keep)
 
 
-def classify_failure(log: str) -> dict:
+def classify_failure(log: str, tier: int = CENSUS_TIER) -> dict:
+    targets, tests = CENSUS_TIERS[tier]
     tasks = failed_tasks(log)
     errors = error_text(log)
-    census = any(t in CENSUS_TASKS for t in tasks) or bool(
-        re.search(r"FAILED tools/surface-census/tests/surface_census_test\.py", log)
-    )
+    census = any(t in targets for t in tasks) or bool(re.search(tests, log))
     kinds: list[str] = []
     if census:
         if SITE_RE.search(errors):
@@ -491,7 +508,7 @@ def ci_runs(hub: gh.GitHub, branch: str, until: dt.datetime) -> list[dict]:
     return sorted(out, key=lambda r: aware(r["run_started_at"]))
 
 
-def analyse_run(hub: gh.GitHub, run: dict) -> dict:
+def analyse_run(hub: gh.GitHub, run: dict, tier: int = CENSUS_TIER) -> dict:
     jobs = hub.paged(
         f"/repos/{gh.OWNER_REPO}/actions/runs/{run['id']}/jobs?filter=latest",
         "jobs",
@@ -528,6 +545,7 @@ def analyse_run(hub: gh.GitHub, run: dict) -> dict:
         "artifacts": [],
         "tasks": [],
         "failed_jobs": [],
+        "unavailable_jobs": [],
         "excerpt": "",
     }
     if run["conclusion"] != "failure":
@@ -539,9 +557,13 @@ def analyse_run(hub: gh.GitHub, run: dict) -> dict:
             continue
         info["failed_jobs"].append(job["name"])
         status, body = hub.get(f"/repos/{gh.OWNER_REPO}/actions/jobs/{job['id']}/logs")
+        if status == LOG_EXPIRED:
+            # Gone for good: whether this job failed in the census tier is unknown, and stays marked so.
+            info["unavailable_jobs"].append(job["name"])
+            continue
         if status != 200:
             raise SystemExit(f"GitHub answered {status} for job {job['id']}'s log; re-run the harness")
-        found = classify_failure(clean_log(body))
+        found = classify_failure(clean_log(body), tier)
         info["census"] |= found["census"]
         info["stale"] |= found["stale"]
         info["kinds"] = sorted(set(info["kinds"]) | set(found["kinds"]))
@@ -553,8 +575,8 @@ def analyse_run(hub: gh.GitHub, run: dict) -> dict:
 
 
 # llmlint: ignore-block[async_typed_clients_at_boundaries] git is this harness's git client and these fetches run one at a time, so an async wrapper would add nothing; AGENTS.md keeps the tooling stdlib-only.
-def fetch_pr(pr: int) -> str | None:
-    ref = f"refs/repin-cost/pull/{pr}"
+def fetch_pr(pr: int, namespace: str) -> str | None:
+    ref = f"{namespace}/pull/{pr}"
     done = subprocess.run(
         ["git", "-C", str(REPO_ROOT), "fetch", "--quiet", "--no-tags", "origin", f"+refs/pull/{pr}/head:{ref}"],
         capture_output=True,
@@ -681,6 +703,13 @@ def main() -> int:
     )
     parser.add_argument("--out", required=True, type=Path)
     parser.add_argument("--runs-root", type=Path, default=Path(os.environ.get("ONEPIPELINE_RUNS_DIR", ORCH / "runs")))
+    parser.add_argument(
+        "--census-tier",
+        type=int,
+        choices=sorted(CENSUS_TIERS),
+        default=CENSUS_TIER,
+        help=f"the census-tier version to count (default {CENSUS_TIER}); compare needs one version on both sides",
+    )
     args = parser.parse_args()
     if not args.runs_root.is_dir():
         parser.error(f"--runs-root {args.runs_root} is not a directory")
@@ -717,13 +746,59 @@ def main() -> int:
             else:
                 branches[name] = data
 
+    # This invocation's own temporary refs: another measurement in this checkout owns a namespace of its own,
+    # and each deletes only its own when it finishes (crozier#786).
+    namespace = f"refs/repin-cost/{os.getpid()}-{secrets.token_hex(6)}"
+    try:
+        changes, events, excluded, exposure = measure(args, hub, branches, runs, outcomes, carries, until, namespace)
+    finally:
+        for ref in git("for-each-ref", "--format=%(refname)", f"{namespace}/", check=False).split():
+            git("update-ref", "-d", ref, check=False)
+    totals = summarise(changes, events)
+    totals["census_tier"] = {"version": args.census_tier, "targets": list(CENSUS_TIERS[args.census_tier][0])}
+    if exposure is not None:
+        totals["exposure"] = exposure
+    totals["window"] = {
+        "spec": public_window(args.window),
+        "until": until.isoformat(),
+        "runs": [opaque(r) for r in runs],
+        "base_carries": carries,
+    }
+    totals["github"] = {"uncached_calls": hub.calls, "cache_hits": hub.hits}
+    totals["excluded"] = excluded
+    write_outputs(out, changes, events, totals)
+    xcols = ["pr", "branch", "reason", "base", "head", "attempts", "redispatches", "conflicts", "nodes"]
+    with (out / "excluded.tsv").open("w", encoding="utf-8") as handle:
+        handle.write("\t".join(xcols) + "\n")
+        for x in excluded:
+            handle.write("\t".join(str(x[k]) for k in xcols) + "\n")
+    print(
+        f"repin-cost: {len(changes)} changes ({len(excluded)} examined and excluded), {totals['census']['failures']} census-tier CI failures, "
+        f"{totals['conflicts']['derived']} derived-table conflicts; {hub.calls} uncached GitHub calls -> {out}/summary.md"
+    )
+    return 0
+
+
+def measure(
+    args: argparse.Namespace,
+    hub: gh.GitHub,
+    branches: dict[str, dict],
+    runs: list[str],
+    outcomes: dict[str, str],
+    carries: list[str],
+    until: dt.datetime,
+    namespace: str,
+) -> tuple[list[dict], list[dict], list[dict], dict | None]:
+    """Each change's row, the events, the exclusions, and (for a base-carries window) each change's exposure."""
+    main_ref = f"{namespace}/main"
     # llmlint: ignore-block[async_typed_clients_at_boundaries] One synchronous fetch before any reading starts; git is the client, as in fetch_pr.
     try:
-        git("fetch", "--quiet", "--no-tags", "origin", "+refs/heads/main:refs/repin-cost/main")
+        git("fetch", "--quiet", "--no-tags", "origin", f"+refs/heads/main:{main_ref}")
     except RuntimeError as error:
         raise SystemExit(f"{error}; a base cannot be read without main") from error
     # llmlint: ignore-end[async_typed_clients_at_boundaries]
     changes, events, excluded = [], [], []
+    started: dict[int, str] = {}
     redact = redactor([*branches, *runs, *(node for b in branches.values() for node in b["nodes"])])
     for name, b in sorted(branches.items(), key=lambda kv: (kv[1]["pr"] or 10**9, kv[0])):
         examined = {
@@ -739,7 +814,7 @@ def main() -> int:
         if not b["pr"]:
             excluded.append({**examined, "reason": "no pull request: not a change"})
             continue
-        head = fetch_pr(b["pr"])
+        head = fetch_pr(b["pr"], namespace)
         if carries:
             # The head as of --until: the last push the journals recorded before it, when git holds it.
             pushed = [h for _, h in sorted(b["pushes"]) if has_commit(h)]
@@ -747,7 +822,7 @@ def main() -> int:
             if not head:
                 excluded.append({**examined, "reason": f"refs/pull/{b['pr']}/head not fetchable"})
                 continue
-            base = git("merge-base", "refs/repin-cost/main", head).strip()
+            base = git("merge-base", main_ref, head).strip()
             examined.update(base=base[:12], head=head[:12])
             missing = [c for c in carries if not is_ancestor(c, base)]
             if missing:
@@ -757,7 +832,15 @@ def main() -> int:
                     why += f" (the branch's own commits carry {','.join(o[:12] for o in own)})"
                 excluded.append({**examined, "reason": why})
                 continue
-        runs_ci = [analyse_run(hub, r) for r in ci_runs(hub, name, until)]
+            # Exposed from its start when the first head the journals recorded already sat on both landings;
+            # a first head git no longer holds leaves the start unknown, never counted as exposed (crozier#787).
+            first = sorted(b["pushes"])[0][1] if b["pushes"] else None
+            if first is None or not has_commit(first):
+                started[b["pr"]] = "start-unavailable"
+            else:
+                start = git("merge-base", main_ref, first).strip()
+                started[b["pr"]] = "from-start" if all(is_ancestor(c, start) for c in carries) else "late"
+        runs_ci = [analyse_run(hub, r, args.census_tier) for r in ci_runs(hub, name, until)]
         gates = sorted(b["gates"].values(), key=lambda g: g["start"])
         conflicts = sorted(b["conflicts"].values(), key=lambda c: c["at"])
         dispatches = sorted(b["dispatches"], key=lambda d: d["at"])
@@ -790,6 +873,7 @@ def main() -> int:
             "census_ci_unresolved": 0,
             "census_kinds": [],
             "rewrote": [],
+            "evidence_unavailable": 0,
         }
         failure_marks: list[tuple[dt.datetime, str, tuple[str, ...]]] = []
         run_kinds: dict[int, list[str]] = {}
@@ -835,7 +919,38 @@ def main() -> int:
                     "task:" + ",".join(t for t in run["tasks"] if not t.startswith("surface-census:")) or "unnamed"
                 ]
                 kinds = ["other-artifact:" + a for a in artifacts]
-            tier = "census" if run["census"] else ("artifact" if run["stale"] else "other")
+            # A failed job whose log is gone may have been the census tier's: unknown, and marked so.
+            unavailable = not run["census"] and bool(run["unavailable_jobs"])
+            tier = (
+                "census"
+                if run["census"]
+                else "unavailable"
+                if unavailable
+                else ("artifact" if run["stale"] else "other")
+            )
+            if unavailable:
+                row["evidence_unavailable"] += 1
+                failure_marks.append((run["end"], tier, ()))
+                run_kinds[run["id"]] = []
+                events.append(
+                    {
+                        "ci_next_run": "observed" if ci_resolved else "unresolved",
+                        "pr": b["pr"],
+                        "branch": opaque(name),
+                        "source": "ci",
+                        "at": run["end"].isoformat(),
+                        "kind": "evidence-unavailable",
+                        "tier": tier,
+                        "ci_run": run["id"],
+                        "runner_min": run["runner_min"],
+                        "elapsed_min": run["elapsed_min"],
+                        "wait_min": wait,
+                        "fix_files": ";".join(sorted(fix)),
+                        "tasks": ";".join(run["unavailable_jobs"]),
+                        "excerpt": "log expired: census classification unknown",
+                    }
+                )
+                continue
             if run["census"]:
                 row["census_failures"] += 1
                 row["census_runner_min"] += run["runner_min"]
@@ -955,7 +1070,7 @@ def main() -> int:
         if landed:
             row["rewrote"] = sorted(pinned_changes(None, landed))
         elif head:
-            base = git("merge-base", "refs/repin-cost/main", head).strip() or None
+            base = git("merge-base", main_ref, head).strip() or None
             row["rewrote"] = sorted(pinned_changes(base, head)) if base else []
         for key in (
             "census_runner_min",
@@ -966,29 +1081,18 @@ def main() -> int:
         ):
             row[key] = round(row[key], 1)
         changes.append(row)
-
-    for ref in git("for-each-ref", "--format=%(refname)", "refs/repin-cost/", check=False).split():
-        git("update-ref", "-d", ref, check=False)
-    totals = summarise(changes, events)
-    totals["window"] = {
-        "spec": public_window(args.window),
-        "until": until.isoformat(),
-        "runs": [opaque(r) for r in runs],
-        "base_carries": carries,
+    if not carries:
+        return changes, events, excluded, None
+    status = {c["pr"]: started[c["pr"]] for c in changes}
+    exposure = {
+        "eligible": len(changes),
+        "from_start": sum(1 for v in status.values() if v == "from-start"),
+        "late": sum(1 for v in status.values() if v == "late"),
+        "start_unavailable": sum(1 for v in status.values() if v == "start-unavailable"),
+        "from_start_prs": sorted(pr for pr, v in status.items() if v == "from-start"),
+        "start_unavailable_prs": sorted(pr for pr, v in status.items() if v == "start-unavailable"),
     }
-    totals["github"] = {"uncached_calls": hub.calls, "cache_hits": hub.hits}
-    totals["excluded"] = excluded
-    write_outputs(out, changes, events, totals)
-    xcols = ["pr", "branch", "reason", "base", "head", "attempts", "redispatches", "conflicts", "nodes"]
-    with (out / "excluded.tsv").open("w", encoding="utf-8") as handle:
-        handle.write("\t".join(xcols) + "\n")
-        for x in excluded:
-            handle.write("\t".join(str(x[k]) for k in xcols) + "\n")
-    print(
-        f"repin-cost: {len(changes)} changes ({len(excluded)} examined and excluded), {totals['census']['failures']} census-tier CI failures, "
-        f"{totals['conflicts']['derived']} derived-table conflicts; {hub.calls} uncached GitHub calls -> {out}/summary.md"
-    )
-    return 0
+    return changes, events, excluded, exposure
 
 
 def median(values: list[float]) -> float:
@@ -1036,6 +1140,8 @@ def summarise(changes: list[dict], events: list[dict]) -> dict:
         "pub_unresolved": sum(c["census_pub_unresolved"] for c in changes),
         "pub_observed": sum(c["census_pub_failures"] - c["census_pub_unresolved"] for c in changes),
         "median_pub_wait_min": median(list(pub_waits.values())),
+        # Failed CI runs whose census classification is unknown because a failed job's log is gone.
+        "unavailable": sum(c.get("evidence_unavailable", 0) for c in changes),
     }
     conflicts = {
         "derived": sum(c["derived_conflicts"] for c in changes),
@@ -1188,15 +1294,19 @@ def write_outputs(out: Path, changes: list[dict], events: list[dict], totals: di
     (out / "totals.json").write_text(json.dumps(totals, indent=2, default=str) + "\n", encoding="utf-8")
     c, k = totals["census"], totals["conflicts"]
     n = max(totals["changes"], 1)
+    tier = totals["census_tier"]
     lines = [
         f"# Repin cost — `{totals['window']['spec']}` until {totals['window']['until']}",
         "",
+        f"- Census tier version {tier['version']}: {', '.join(f'`{t}`' for t in tier['targets'])}.",
         f"- Changes: {totals['changes']} ({totals['changes_with_pr']} with a PR, {totals['merged']} merged); "
         f"CI runs {totals['ci_runs']}, failed {totals['ci_failed']}.",
         f"- Census-tier CI failures: {c['failures']} ({c['failures'] / n:.2f} per change, {c['changes_hit']} changes hit); "
         f"runner {c['runner_min']} min, elapsed {c['elapsed_min']} min, CI retry wait (failed run's end to the branch's next CI run's start) "
         f"{c['wait_min']} min, {c['ci_retry_unresolved']} with no next CI run by the cutoff (unresolved, not counted) "
         f"(cycle {round(c['elapsed_min'] + c['wait_min'], 1)} min, median {c['median_cycle_min']} per failure).",
+        f"- Failed CI runs whose census classification is unavailable (a failed job's log expired): {c['unavailable']}; "
+        "they are not counted as census failures, nor as no failure.",
         f"- Census-failed journal publications: {c['publications']} (the attempt's recorded end to the branch's next attempt's recorded start): "
         f"{c['pub_observed']} observed, {c['pub_wait_min']} min (median {c['median_pub_wait_min']}); {c['pub_unresolved']} unresolved "
         f"(no next publication by the cutoff); {c['failures'] - c['publications']} census failures had no journal publication.",
@@ -1205,6 +1315,15 @@ def write_outputs(out: Path, changes: list[dict], events: list[dict], totals: di
         f"- Derived-table conflicts: {k['derived']} ({k['changes_hit']} changes), wait to next attempt {k['wait_min']} min "
         f"(median {k['median_wait_min']} per conflict), {k['mixed']} of them also conflicting in code; "
         f"code-only conflicts {k['code']}.",
+        *(
+            [
+                f"- Exposure: {e['eligible']} eligible changes; {e['from_start']} exposed to every landing from their start "
+                f"({', '.join(f'#{pr}' for pr in e['from_start_prs']) or 'none'}), {e['late']} adopting late, "
+                f"{e['start_unavailable']} whose start is unavailable.",
+            ]
+            if (e := totals.get("exposure"))
+            else []
+        ),
         "",
         "Per kind (a failure naming several kinds counts once under each; its minutes are split evenly between them):",
         "",
