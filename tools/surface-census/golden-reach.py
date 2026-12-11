@@ -916,17 +916,13 @@ def measure_step(
     fixture_entries: dict[str, Entry] = {}
     if carry:
         assert base is not None
-        for name, entry in base["tests"].items():
-            if name not in population or name in run_tests or name in plan.tests:
-                continue
+        for name, entry in RS.carried_entries(base["tests"], population, run_tests | plan.tests).items():
             moved = RS.remap(entry["regions"], base["functions"], functions)
             if moved is None:
                 run_tests.add(name) if include_tests else None
                 continue
             tests[name] = {"commit": entry["commit"], "regions": moved}
-        for name, entry in base["fixtures"].items():
-            if name not in fixtures or name in run_fixtures or name in plan.fixtures:
-                continue
+        for name, entry in RS.carried_entries(base["fixtures"], fixtures, run_fixtures | plan.fixtures).items():
             moved = RS.remap(entry["regions"], base["functions"], functions)
             control = RS.remap(entry.get("control", {}), base["functions"], functions)
             if moved is None or control is None:

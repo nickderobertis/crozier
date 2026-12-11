@@ -1,0 +1,30 @@
+# The surface-census project's budgets, checked by `nx run surface-census:budgets`
+# (`bunx onebudgetspec check tools/surface-census/budgets.yaml`), which `just budgets`
+# selects when a change reaches this project. Each figure is read from telemetry
+# a committed test records; nothing here measures afresh.
+schema_version: 1
+budgets:
+  - id: unchanged-comparison-reruns
+    description: >-
+      Unchanged comparisons re-measured per reach refresh: previously measured golden
+      tests and hand-written fixtures whose inputs and registrations did not change, yet
+      which one incremental reach refresh selects for re-measurement after the
+      registration list changes, summed over the three registration changes
+      reach_store_test.py drives over a saved base of 373 comparisons (319 golden tests
+      and 54 fixtures, the population the November 2026 refresh carried): an append of
+      2 new comparisons, the modification of 1 entry and the removal of 1 entry. The
+      detail gives, per scenario, the saved population, the comparisons selected, which
+      of them were unchanged, and the entries added, modified or removed. An inner
+      measure of a reach refresh's wall clock, which re-measures every selected
+      comparison for hours over the full corpus on a shared host: each unchanged
+      comparison selected is one wasted re-measurement. Basis: design — a comparison
+      whose inputs and registration are unchanged never needs re-measuring
+      (ai-orchestrator#2448 recorded all 373 re-measured after two corpora were
+      appended). Telemetry: `.telemetry/reach-carry.json`, recorded by
+      surface-census:test-census.
+    measure: reported
+    command: [python3, reach-carry-budget.py, --telemetry, .telemetry/reach-carry.json]
+    unit: comparisons
+    direction: max
+    threshold: 0
+    timeout_seconds: 30
