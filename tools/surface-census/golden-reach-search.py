@@ -85,7 +85,7 @@ from collections.abc import Callable, Generator, Iterable
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from pathlib import Path
 from types import ModuleType
-from typing import Any, Literal, NoReturn
+from typing import Any, Literal, NoReturn, TypeVar
 
 try:
     import fcntl
@@ -367,6 +367,59 @@ def declared(counts: dict[str, int], selectors: tuple[str, ...]) -> int:
     return sum(counts.get(selector, 0) for selector in selectors)
 
 
+# Inside `evidence_snapshot`, each evidence file read is read from disk once and
+# its reading reused: path -> reading, and (path, "by-key") -> its rows by key.
+_SNAPSHOT: dict[Any, Any] | None = None
+#: Disk reads of each evidence file, as (its directory's name, its file name) ->
+#: count: what the `arm-search-evidence-loads` budget's regression case counts.
+EVIDENCE_LOADS: Counter[tuple[str, str]] = Counter()
+
+
+@contextlib.contextmanager
+def evidence_snapshot() -> Generator[None, None, None]:
+    """Read each evidence file at most once while the block runs, and reuse that reading across keys.
+
+    A read-only report (`render`, `restate`, `outstanding`) reads the same
+    sources' evidence for every key it reports; the stages that file evidence
+    run outside any snapshot, so each of their reads sees what was just
+    written, and the next invocation reads afresh.
+    """
+    global _SNAPSHOT
+    outer = _SNAPSHOT
+    _SNAPSHOT = {} if outer is None else outer
+    try:
+        yield
+    finally:
+        _SNAPSHOT = outer
+
+
+_Reading = TypeVar("_Reading")
+
+
+def _evidence(path: Path, read: Callable[[], _Reading]) -> _Reading:
+    """`read()`'s reading of one evidence file: from disk, or the snapshot's when one is held."""
+    if _SNAPSHOT is not None and path in _SNAPSHOT:
+        return _SNAPSHOT[path]
+    value = read()
+    if path.is_file():
+        EVIDENCE_LOADS[(path.parent.name, path.name)] += 1
+    if _SNAPSHOT is not None:
+        _SNAPSHOT[path] = value
+    return value
+
+
+def _by_key(path: Path, rows: Callable[[], Iterable[dict[str, Any]]]) -> dict[str, list[dict[str, Any]]]:
+    """An evidence file's rows grouped by their `key`, each group in file order (indexed once per snapshot)."""
+    if _SNAPSHOT is not None and (path, "by-key") in _SNAPSHOT:
+        return _SNAPSHOT[(path, "by-key")]
+    index: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for row in rows():
+        index[row["key"]].append(row)
+    if _SNAPSHOT is not None:
+        _SNAPSHOT[(path, "by-key")] = index
+    return index
+
+
 def source_dir(source: str) -> Path:
     if source not in DECLARED_SOURCES:
         fail(f"{source} is not a declared source; it is one of {', '.join(DECLARED_SOURCES)}")
@@ -403,14 +456,23 @@ def read_exact_tsv(path: Path, fields: tuple[str, ...], remedy: str) -> list[dic
 
 def read_records(source: str) -> list[dict[str, str]]:
     path = source_dir(source) / "records.tsv"
+    return list(_evidence(path, lambda: _read_records(path)))
+
+
+def _read_records(path: Path) -> tuple[dict[str, str], ...]:
     if not path.is_file():
-        return []
+        return ()
     rows = read_exact_tsv(
         path, RECORD_FIELDS, f"restore it from git (`git checkout -- {path}`) or re-file the source's stages"
     )
     for row in rows:
         opaque_candidate(row["subject"].split(" ", 1)[0])
-    return rows
+    return tuple(rows)
+
+
+def records_of(source: str, key: str) -> list[dict[str, str]]:
+    """One key's rows of a source's `records.tsv`, in file order."""
+    return list(_by_key(source_dir(source) / "records.tsv", lambda: read_records(source)).get(key, ()))
 
 
 def write_records(source: str, keys: set[str], rows: list[dict[str, str]]) -> None:
@@ -1418,14 +1480,43 @@ def append_probe_cache(build: str, digest: str, result: dict[str, Any]) -> None:
 
 def read_probes(source: str) -> list[dict[str, Any]]:
     path = source_dir(source) / "probe.jsonl"
-    if not path.is_file():
-        return []
-    return read_jsonl(
-        path,
-        ("key", "candidate", "status", "reached"),
-        "restore it from git, or re-run `probe` for the source",
-        kinds={"reached": list},
+    return list(
+        _evidence(
+            path,
+            lambda: tuple(
+                read_jsonl(
+                    path,
+                    ("key", "candidate", "status", "reached"),
+                    "restore it from git, or re-run `probe` for the source",
+                    kinds={"reached": list},
+                )
+                if path.is_file()
+                else ()
+            ),
+        )
     )
+
+
+def probes_of(source: str, key: str) -> list[dict[str, Any]]:
+    """One key's rows of a source's `probe.jsonl`, in file order."""
+    return list(_by_key(source_dir(source) / "probe.jsonl", lambda: read_probes(source)).get(key, ()))
+
+
+def screens_of(directory: Path, key: str) -> list[dict[str, Any]]:
+    """One key's rows of an evidence directory's `screens.jsonl`, in file order."""
+    path = directory / "screens.jsonl"
+
+    def rows() -> tuple[dict[str, Any], ...]:
+        return _evidence(
+            path,
+            lambda: tuple(
+                read_jsonl(path, ("key", "candidate"), "restore it from git; `screen` appends to it")
+                if path.is_file()
+                else ()
+            ),
+        )
+
+    return list(_by_key(path, rows).get(key, ()))
 
 
 @contextlib.contextmanager
@@ -1508,13 +1599,7 @@ FIXTURE_DECLINE = "not a real-world specification: a test fixture written to exe
 
 def fixture_declined(key: str, source: str) -> set[str]:
     """The candidates of one key's search whose latest screen declines them as a test fixture."""
-    screens = source_dir(source) / "screens.jsonl"
-    if not screens.is_file():
-        return set()
-    latest: dict[str, dict[str, Any]] = {}
-    for row in read_jsonl(screens, ("key", "candidate"), "restore it from git; `screen` appends to it"):
-        if row["key"] == key:
-            latest[row["candidate"]] = row
+    latest = {row["candidate"]: row for row in screens_of(source_dir(source), key)}
     return {c for c, row in latest.items() if str(row.get("declined", "")).startswith(FIXTURE_DECLINE)}
 
 
@@ -1534,7 +1619,7 @@ def tooling_resources(key: str, source: str) -> set[str]:
     """
     if source not in QUERY_SOURCES:
         return set()
-    subjects = {r["subject"] for r in read_records(source) if r["key"] == key and r["kind"] == "document"}
+    subjects = {r["subject"] for r in records_of(source, key) if r["kind"] == "document"}
     return {
         subject
         for subject in subjects
@@ -1754,7 +1839,7 @@ def _dispositions(key: str, build: str) -> list[str]:
     out: list[str] = []
     handoff = EVIDENCE / "handoff.tsv"
     if handoff.is_file():
-        for row in read_tsv(handoff, HANDOFF_FIELDS, "restore it from git"):
+        for row in _evidence(handoff, lambda: tuple(read_tsv(handoff, HANDOFF_FIELDS, "restore it from git"))):
             if row["golden_key"] == key:
                 gaps = "" if row["gap_keys"] in ("", "-") else f", declaring `gap` row(s) {row['gap_keys']}"
                 out.append(
@@ -1762,13 +1847,7 @@ def _dispositions(key: str, build: str) -> list[str]:
                     f"{row['fern_screen']} — disposition: {row['disposition']}"
                 )
     for source in DECLARED_SOURCES:
-        screens = source_dir(source) / "screens.jsonl"
-        if not screens.is_file():
-            continue
-        latest: dict[str, dict[str, Any]] = {}
-        for row in read_jsonl(screens, ("key", "candidate"), "restore it from git; `screen` appends to it"):
-            if row["key"] == key:
-                latest[row["candidate"]] = row
+        latest = {row["candidate"]: row for row in screens_of(source_dir(source), key)}
         for candidate, row in sorted(latest.items()):
             if row.get("registered"):
                 out.append(f"- **Registered** (`{source}`): `{candidate}` — {row['registered']}")
@@ -1788,26 +1867,29 @@ def _unread(key: str, source: str) -> list[tuple[str, str, str]]:
     if source in WALKS and enumeration.is_file():
         # A walked document the census could not read may declare the row; the
         # walk's enumeration, not a per-key row, is where that is recorded.
-        rows = read_enumeration(enumeration, f"restore it from git, or re-run `walk --source {source}`")
-        repeated = repeated_documents(rows)
-        return [
-            (document_subject(row, repeated), row["status"], row["sha256"])
-            for row in rows
-            if row["status"] != "readable"
-        ]
+        return list(_evidence(enumeration, lambda: _unread_walked(source, enumeration)))
     return [
         (r["subject"], r["result"], "")
-        for r in read_records(source)
-        if r["key"] == key
-        and r["kind"] == "document"
-        and r["result"] != INDEX.EXCLUDED_CENSUS
-        and not r["result"].startswith("census ")
+        for r in records_of(source, key)
+        if r["kind"] == "document" and r["result"] != INDEX.EXCLUDED_CENSUS and not r["result"].startswith("census ")
     ]
+
+
+def _unread_walked(source: str, enumeration: Path) -> tuple[tuple[str, str, str], ...]:
+    rows = read_enumeration(enumeration, f"restore it from git, or re-run `walk --source {source}`")
+    repeated = repeated_documents(rows)
+    return tuple(
+        (document_subject(row, repeated), row["status"], row["sha256"]) for row in rows if row["status"] != "readable"
+    )
 
 
 def read_refused(source: str) -> dict[str, dict[str, str]]:
     """One source's census-refused documents by name, as `refuse` filed them."""
     path = source_dir(source) / REFUSED_FILE
+    return dict(_evidence(path, lambda: _read_refused(source, path)))
+
+
+def _read_refused(source: str, path: Path) -> dict[str, dict[str, str]]:
     if not path.is_file():
         return {}
     rows = read_exact_tsv(path, REFUSED_FIELDS, f"restore it from git or re-run `refuse --source {source}`")
@@ -1867,25 +1949,24 @@ def screen_states_in(directory: Path, key: str) -> dict[str, str]:
     measured stage, readable, and never read as a measurement: the candidate it
     names is still owed its screens.
     """
-    screens = directory / "screens.jsonl"
-    if not screens.is_file():
+    latest = {row["candidate"]: row for row in screens_of(directory, key)}
+    if not latest:
         return {}
-    latest: dict[str, dict[str, Any]] = {}
-    for row in read_jsonl(screens, ("key", "candidate"), "restore it from git; `screen` appends to it"):
-        if row["key"] == key:
-            latest[row["candidate"]] = row
     rescreen = directory / RESCREEN_FILE
     # A candidate `fern-rescreen` ran pinned Fern over and saw refused: that run,
     # not the wording its screen row was filed with, is the measurement.
-    measured_refusals = {
-        row["candidate"]
-        for row in (
-            read_jsonl(rescreen, ("sha256", "candidate", "check_exit"), "restore it from git")
-            if rescreen.is_file()
-            else []
-        )
-        if str(fern_verdict(row)).startswith("failed: ")
-    }
+    measured_refusals = _evidence(
+        rescreen,
+        lambda: frozenset(
+            row["candidate"]
+            for row in (
+                read_jsonl(rescreen, ("sha256", "candidate", "check_exit"), "restore it from git")
+                if rescreen.is_file()
+                else []
+            )
+            if str(fern_verdict(row)).startswith("failed: ")
+        ),
+    )
     states = {}
     for candidate, row in latest.items():
         if "measured" in row and not SCREEN.measured_failures(row["measured"], directory):
@@ -1906,13 +1987,13 @@ def outstanding_items(key: str, source: str, build: str) -> list[tuple[str, str]
     whose only screen is historical, and every document the census could not
     read that no full standard parser refused.
     """
-    records = [r for r in read_records(source) if r["key"] == key]
+    records = records_of(source, key)
     declarers = {
         r["subject"]
         for r in records
         if r["kind"] == "document" and r["result"].startswith("census ") and r["result"] != "census 0"
     }
-    probes = {row["candidate"]: row for row in read_probes(source) if row["key"] == key and row.get("build") == build}
+    probes = {row["candidate"]: row for row in probes_of(source, key) if row.get("build") == build}
     items = [(c, f"unprobed on build {build}") for c in sorted(declarers - set(probes))]
     items += [
         (c, f"probe on build {build}: {probes[c]['status']}")
@@ -1928,7 +2009,7 @@ def outstanding_items(key: str, source: str, build: str) -> list[tuple[str, str]
 
 def _tally(key: str, source: str, build: str) -> dict[str, int]:
     """What one source's evidence says about one key: declarers, and how each fared."""
-    records = [r for r in read_records(source) if r["key"] == key]
+    records = records_of(source, key)
     declarers = {
         r["subject"]
         for r in records
@@ -1937,7 +2018,7 @@ def _tally(key: str, source: str, build: str) -> dict[str, int]:
     refused, unreadable = _refused_split(key, source)
     # Only a probe of the measured build counts; one run while `src/` differed from
     # it read another arm's regions (see [`measured_build`]) and says nothing.
-    probes = {row["candidate"]: row for row in read_probes(source) if row["key"] == key and row.get("build") == build}
+    probes = {row["candidate"]: row for row in probes_of(source, key) if row.get("build") == build}
     states = screen_states(key, source)
     declined = ineligible(key, source)
     # A historical screen settles nothing: only a measured one, a fixture
@@ -1971,11 +2052,7 @@ def _tally(key: str, source: str, build: str) -> dict[str, int]:
 
 def _reaching(key: str, source: str, build: str) -> set[str]:
     """The declarers of one source whose probe of `build` executes an unreached site."""
-    return {
-        row["candidate"]
-        for row in read_probes(source)
-        if row["key"] == key and row.get("build") == build and row["reached"]
-    }
+    return {row["candidate"] for row in probes_of(source, key) if row.get("build") == build and row["reached"]}
 
 
 def _outstanding(tally: dict[str, int]) -> int:
@@ -2158,7 +2235,7 @@ def render(args: argparse.Namespace) -> int:
                 "",
             ]
         for source in DECLARED_SOURCES:
-            records = [r for r in read_records(source) if r["key"] == key]
+            records = records_of(source, key)
             queries = (
                 "; ".join(f"`{_cell(r['subject'])}` → {_cell(r['result'])}" for r in records if r["kind"] == "query")
                 or "—"
@@ -2345,7 +2422,7 @@ def restate(args: argparse.Namespace) -> int:
             if line.startswith(prefix):
                 cells = CELL_BREAK.split(line)
                 source = cells[1].strip("`")
-                records = [r for r in read_records(source) if r["key"] == key]
+                records = records_of(source, key)
                 candidates, screens = _candidate_cells(records)
                 line = " | ".join([*cells[:2], f"`{outcome}`", cells[3], cells[4], candidates, screens]) + " |"
             elif (row := re.match(r"^\| `([\w.-]+)` \|((?: \d+ \|){10})$", line)) and row.group(1) in tallies:
@@ -3111,6 +3188,11 @@ def fern_rescreen(args: argparse.Namespace) -> int:
     return 0
 
 
+# The commands that read evidence without filing any: each reads every source's
+# evidence once per invocation (`evidence_snapshot`), however many keys it reports.
+READ_ONLY_REPORTS = ("render", "restate", "outstanding")
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
     sub = parser.add_subparsers(dest="command", required=True)
@@ -3180,7 +3262,7 @@ def main(argv: list[str] | None = None) -> int:
         x.add_argument("--source", required=True)
         x.add_argument("--root", type=Path, help="a walk's local copy of the pinned documents")
     args = parser.parse_args(argv)
-    return {
+    command = {
         "walk": walk,
         "fetch-pins": fetch_pins,
         "query": query,
@@ -3193,7 +3275,11 @@ def main(argv: list[str] | None = None) -> int:
         "outstanding": outstanding,
         "refuse": refuse,
         "recensus": recensus,
-    }[args.command](args)
+    }[args.command]
+    if args.command in READ_ONLY_REPORTS:
+        with evidence_snapshot():
+            return command(args)
+    return command(args)
 
 
 if __name__ == "__main__":

@@ -532,6 +532,11 @@
       "linux",
       "macos",
       "windows"
+    ],
+    "golden-reach:budgets": [
+      "linux",
+      "macos",
+      "windows"
     ]
   },
   "nonCheckWorkflows": {

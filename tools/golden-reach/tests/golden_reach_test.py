@@ -3744,6 +3744,186 @@ class _Loopback(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
 
+class ArmSearchEvidenceSnapshotTests(_StageScratch):
+    """A read-only arm-search report reads each source's evidence once, whatever its keys (#459).
+
+    Five keys' evidence for one source is filed through the stages' own writers;
+    the real `outstanding` report then runs through `main`, and the script's own
+    `EVIDENCE_LOADS` counts each evidence file it reads from disk. With
+    `GOLDEN_REACH_LOAD_TELEMETRY` set (only `golden-reach:test-reach` sets it),
+    the counts are written there for the `arm-search-evidence-loads` budget
+    (tools/golden-reach/budgets.yaml).
+    """
+
+    SOURCE = "sourcegraph"
+    KEYS = tuple(f"snapshot-arm-{n}" for n in range(5))
+    FILES = ("census-refused.tsv", "probe.jsonl", "records.tsv", "screens.jsonl")
+
+    @staticmethod
+    def candidate(key: str, name: str) -> str:
+        return f"github.com/publisher/{key}:{name}.yaml@{'a' * 40}"
+
+    def file_evidence(self) -> None:
+        build = self.head[:12]
+        records, probes, refused = [], {}, []
+        for key in self.KEYS:
+            (golden_reach_search.EVIDENCE / "searches").mkdir(parents=True, exist_ok=True)
+            (golden_reach_search.EVIDENCE / "searches" / f"{key}.md").write_text(
+                f"# {key}\n\nbuild `{build}` only.\n", encoding="utf-8", newline="\n"
+            )
+            records += [
+                {"key": key, "kind": "document", "subject": self.candidate(key, "unprobed"), "result": "census 2"},
+                {"key": key, "kind": "document", "subject": self.candidate(key, "reaching"), "result": "census 1"},
+                {"key": key, "kind": "document", "subject": self.candidate(key, "broken"), "result": "unreadable: x"},
+                {"key": key, "kind": "document", "subject": self.candidate(key, "refused"), "result": "unreadable: y"},
+            ]
+            probes[key] = [
+                {
+                    "key": key,
+                    "candidate": self.candidate(key, "reaching"),
+                    "status": "generated",
+                    "build": build,
+                    "reached": ["src/ir.rs::a_site"],
+                }
+            ]
+            refused.append(f"{self.candidate(key, 'refused')}\t{'b' * 64}\truamel.yaml\tsyntax\tline 1")
+        golden_reach_search.replace_records(self.SOURCE, [{**row, "file": "candidates.jsonl"} for row in records])
+        golden_reach_search.file_probes_many(self.SOURCE, probes)
+        for key in self.KEYS:
+            golden_reach_search.file_screen(
+                self.SOURCE,
+                key,
+                self.candidate(key, "reaching"),
+                {"licence": "passed", "ref": "passed", "fern": "passed", "gap_keys": "", "evidence": "by hand"},
+            )
+        header = "\t".join(golden_reach_search.REFUSED_FIELDS)
+        (golden_reach_search.EVIDENCE / self.SOURCE / golden_reach_search.REFUSED_FILE).write_text(
+            "\n".join([header, *refused]) + "\n", encoding="utf-8", newline="\n"
+        )
+
+    def loads(self) -> dict[str, int]:
+        return {f: n for (source, f), n in golden_reach_search.EVIDENCE_LOADS.items() if source == self.SOURCE}
+
+    def report(self) -> tuple[str, dict[str, int]]:
+        """One `outstanding` invocation through `main`: the list it wrote, and the evidence loads it made."""
+        golden_reach_search.EVIDENCE_LOADS.clear()
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(0, golden_reach_search.main(["outstanding"]))
+        return golden_reach_search.OUTSTANDING.read_text(encoding="utf-8"), self.loads()
+
+    def test_a_report_loads_each_source_s_evidence_once_and_writes_the_per_key_bytes(self) -> None:
+        self.file_evidence()
+        # What the per-key reads give: every key reading its source's evidence afresh.
+        golden_reach_search.EVIDENCE_LOADS.clear()
+        per_key = golden_reach_search._outstanding_text(golden_reach_search.outstanding_rows())
+        self.assertTrue(all(n >= len(self.KEYS) for n in self.loads().values()), self.loads())
+        text, loads = self.report()
+        self.assertEqual(dict.fromkeys(self.FILES, 1), loads, "each evidence file is read once per report")
+        self.assertEqual(per_key, text, "the snapshot changes no byte of the report")
+        items = [line.split("\t")[:3] for line in text.splitlines()[1:]]
+        build = self.head[:12]
+        self.assertEqual(
+            [
+                row
+                for key in self.KEYS
+                for row in (
+                    [key, self.SOURCE, self.candidate(key, "unprobed")],
+                    [key, self.SOURCE, self.candidate(key, "reaching")],
+                    [key, self.SOURCE, self.candidate(key, "broken")],
+                )
+            ],
+            items,
+        )
+        self.assertIn(f"\tunprobed on build {build}\t", text)
+        self.assertIn(f"\t{golden_reach_search.HISTORICAL_SCREEN}\t", text)
+        telemetry = os.environ.get("GOLDEN_REACH_LOAD_TELEMETRY")
+        if telemetry:
+            Path(telemetry).parent.mkdir(parents=True, exist_ok=True)
+            Path(telemetry).write_text(
+                json.dumps({"schema": 1, "keys": len(self.KEYS), "sources": {self.SOURCE: loads}}, sort_keys=True)
+                + "\n",
+                encoding="utf-8",
+                newline="\n",
+            )
+
+    def test_a_later_report_reads_the_evidence_as_it_changed(self) -> None:
+        self.file_evidence()
+        before, _loads = self.report()
+        key = self.KEYS[0]
+        golden_reach_search.file_probes(
+            self.SOURCE,
+            key,
+            [
+                {
+                    "key": key,
+                    "candidate": self.candidate(key, name),
+                    "status": "generated",
+                    "build": self.head[:12],
+                    "reached": [],
+                }
+                for name in ("unprobed", "reaching")
+            ],
+        )
+        after, loads = self.report()
+        self.assertIn(self.candidate(key, "unprobed"), before)
+        self.assertNotIn(self.candidate(key, "unprobed"), after, "the next report reads the probe just filed")
+        self.assertNotIn(golden_reach_search.HISTORICAL_SCREEN + "\t", after.split(self.KEYS[1], 1)[0])
+        self.assertEqual(dict.fromkeys(self.FILES, 1), loads)
+        self.assertEqual(golden_reach_search._outstanding_text(golden_reach_search.outstanding_rows()), after)
+
+
+_budget_spec = importlib.util.spec_from_file_location(
+    "arm_search_loads_budget", REPO / "tools" / "golden-reach" / "arm-search-loads-budget.py"
+)
+assert _budget_spec and _budget_spec.loader
+arm_search_loads_budget = importlib.util.module_from_spec(_budget_spec)
+_budget_spec.loader.exec_module(arm_search_loads_budget)
+
+
+class ArmSearchLoadsBudgetTests(unittest.TestCase):
+    """`arm-search-loads-budget.py` reports the telemetry it is given, and refuses telemetry it cannot trust."""
+
+    FILES: ClassVar[dict[str, int]] = {"records.tsv": 1, "probe.jsonl": 1, "screens.jsonl": 1, "census-refused.tsv": 1}
+
+    def run_budget(self, telemetry: object | None) -> tuple[dict, str]:
+        with tempfile.TemporaryDirectory() as scratch:
+            path, result = Path(scratch) / "loads.json", Path(scratch) / "result.json"
+            if telemetry is not None:
+                path.write_text(json.dumps(telemetry), encoding="utf-8", newline="\n")
+            with (
+                mock.patch.dict(os.environ, {"ONEBUDGETSPEC_RESULT": str(result)}),
+                contextlib.redirect_stdout(io.StringIO()) as printed,
+            ):
+                self.assertEqual(0, arm_search_loads_budget.main(["--telemetry", str(path)]))
+            return json.loads(result.read_text(encoding="utf-8")), printed.getvalue()
+
+    def test_the_figure_is_the_most_reads_of_any_source_s_evidence_file(self) -> None:
+        reported, printed = self.run_budget({"schema": 1, "keys": 5, "sources": {"sourcegraph": self.FILES}})
+        self.assertEqual(1, reported["value"])
+        self.assertEqual({"keys": 5, "loads": {"sourcegraph": self.FILES}}, json.loads(reported["detail"]))
+        self.assertEqual("arm-search-evidence-loads: 1\n", printed)
+        per_key = {"records.tsv": 15, "probe.jsonl": 10, "screens.jsonl": 5, "census-refused.tsv": 5}
+        reported, _printed = self.run_budget({"schema": 1, "keys": 5, "sources": {"sourcegraph": per_key}})
+        self.assertEqual(15, reported["value"])
+
+    def test_missing_or_incomplete_telemetry_names_the_target_that_records_it(self) -> None:
+        for telemetry, message in (
+            (None, "is missing"),
+            ({"schema": 1, "keys": 5, "sources": {}}, "incomplete telemetry"),
+            ({"schema": 1, "keys": 5, "sources": {"sourcegraph": {"records.tsv": 1}}}, "incomplete telemetry"),
+            ({"schema": 1, "keys": 215, "sources": {"sourcegraph": self.FILES}}, "one report of 5 keys"),
+            ({"schema": 2}, "not schema-1"),
+        ):
+            with self.subTest(message=message), tempfile.TemporaryDirectory() as scratch:
+                path = Path(scratch) / "loads.json"
+                if telemetry is not None:
+                    path.write_text(json.dumps(telemetry), encoding="utf-8", newline="\n")
+                with self.assertRaises(SystemExit) as refused:
+                    arm_search_loads_budget.main(["--telemetry", str(path)])
+                self.assertIn(message, str(refused.exception))
+                self.assertIn("golden-reach:test-reach", str(refused.exception))
+
+
 class ArmSearchNetworkStageTests(_StageScratch):
     """`query` and `fetch-pins` through the real guarded acquirer, against a loopback server."""
 

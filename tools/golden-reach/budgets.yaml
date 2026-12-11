@@ -1,0 +1,26 @@
+# The golden-reach project's budgets, checked by `nx run golden-reach:budgets`
+# (`bunx onebudgetspec check tools/golden-reach/budgets.yaml`), which `just budgets`
+# selects when a change reaches this project. Each figure is read from telemetry
+# a committed test records; nothing here measures afresh.
+schema_version: 1
+budgets:
+  - id: arm-search-evidence-loads
+    description: >-
+      Evidence loads per source per arm-search report: the most times any one source's
+      evidence (its search records, its probes, its screen states and its
+      unreadable-document list) is read from disk within one read-only arm-search report
+      invocation of tools/surface-census/golden-reach-search.py, over 5 witness keys of 1
+      source as golden_reach_test.py's #459 regression case files them (the registered
+      corpus carries 215 keys; the count per source does not depend on the number of
+      keys). The detail gives the reads counted per source and evidence file, and the
+      number of keys reported. An inner measure of the report's wall clock, over seven
+      minutes for the recorded regeneration on a shared, variably loaded host, whose cause
+      was re-reading the same evidence once per key. Basis: design — each source's
+      evidence is loaded once per invocation (crozier#459). Telemetry:
+      `.telemetry/arm-search-loads.json`, recorded by golden-reach:test-reach.
+    measure: reported
+    command: [python3, arm-search-loads-budget.py, --telemetry, .telemetry/arm-search-loads.json]
+    unit: loads
+    direction: max
+    threshold: 1
+    timeout_seconds: 30
