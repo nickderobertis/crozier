@@ -162,7 +162,8 @@ def multipart_datetime(server: Server) -> None:
 
 def object_path(server: Server) -> None:
     """#1083: an object path parameter reaches the URL in the `simple` style,
-    as `name,value` pairs or, exploded, as `name=value` pairs."""
+    as `name,value` pairs or, exploded, as `name=value` pairs; an object with
+    no property keeps a non-empty segment, so the path stays on its route."""
     probe_param = importlib.import_module("fern.types.probe_param").ProbeParam
     probes = client(server).probes
     for call, value, expected in (
@@ -174,6 +175,7 @@ def object_path(server: Server) -> None:
             "/exploded/role=admin,level=5,active=false",
         ),
         (probes.probe_exploded, probe_param(role="viewer"), "/exploded/role=viewer"),
+        (probes.probe, {}, "/probes/%7B%7D"),
     ):
         result = call(probe_param=value)
         target = only(server).target

@@ -34413,7 +34413,6 @@ sdk_env_full_schema!("e2e.rs";
         "POST /tickets": "'grill' is not one of ['pastry']",
         "GET /probe": "required cookie parameter 'probeParam' is not sent",
         "GET /probe/{probeParam}": "'probeParam' is not of type 'object'",
-        "GET /probe/{probeParam}": "{'role': 'string'}",
         "GET /probe/{probeParam}": "'probeParam' is not the JSON its `content` declares",
         "client.export_lanterns(": "NameError: name 'client' is not defined",
     ],
@@ -34429,9 +34428,6 @@ sdk_env_full_schema!("e2e.rs";
     // Known defects pinned under ruling a3, exposed by validating this journey's committed or compared documents. Certified pair: Fern matches; pair tree unparseable.
     handwritten_fixtures_match_fern_goldens [
         "client.prints.order_print(": "AttributeError: 'ellipsis' object has no attribute 'read'",
-        "client.sweeps.complex_(": "PydanticSchemaGenerationError: Unable to generate pydantic-core schema for FieldInfo(annotation=NoneType, requ",
-        "client.sweeps.calibrate(": "PydanticSchemaGenerationError: Unable to generate pydantic-core schema for FieldInfo(annotation=NoneType, requ",
-        "client.sweeps.get_range(": "PydanticSchemaGenerationError: Unable to generate pydantic-core schema for FieldInfo(annotation=NoneType, requ",
         "POST /observations": "is valid under each of {'$ref': '#/components/schemas/GalaxyTarget'}, {'$ref': '#/components/schemas/StarTarge",
         "POST /pools/{poolId}/entries": "is not valid under any of the given schemas",
         "GET /batches": "required query parameter 'probes' is not sent",

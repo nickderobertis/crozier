@@ -81,7 +81,8 @@ wire-serialization departures and the widened
 and again after checking that only that module had moved, under
 `discriminated-union-v1-wire-keys` reading a v1 model's fields through `getattr`,
 and again after checking that only `core/jsonable_encoder.py` had moved, under
-`object-path-parameter-simple-style` (#1083).
+`object-path-parameter-simple-style` (#1083), twice: again when an object with
+no property kept its prior encoding.
 `crates/crozier-e2e/tests/e2e/empty_sdk_documents.rs` holds the tree to that manifest, the pair's empty SDK to its log and file
 count, and the control to its generation.
 

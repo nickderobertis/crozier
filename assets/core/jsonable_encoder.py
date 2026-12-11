@@ -136,7 +136,8 @@ def _simple_style_pairs(obj: Any, explode: bool) -> Optional[str]:
     """An object path parameter as OpenAPI's `simple` style writes it: each
     property's name and value joined by commas (`role,admin,level,5`), or, with
     `explode`, each as `name=value` (`role=admin,level=5`), a property holding
-    None left out and a boolean as `true`/`false`; None where `obj` is no object."""
+    None left out and a boolean as `true`/`false`; None where `obj` is no object
+    or holds no property, whose empty segment would leave the path's route."""
     if not isinstance(obj, (dict, pydantic.BaseModel)):
         return None
     encoded = jsonable_encoder(obj)
@@ -147,6 +148,8 @@ def _simple_style_pairs(obj: Any, explode: bool) -> Optional[str]:
         for name, value in encoded.items()
         if value is not None
     ]
+    if not pairs:
+        return None
     return ",".join(f"{name}={value}" if explode else f"{name},{value}" for name, value in pairs)
 
 
