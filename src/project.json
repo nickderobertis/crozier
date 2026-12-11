@@ -57,6 +57,7 @@
       "options": {
         "commands": [
           "node scripts/share-instrumented-build.mjs",
+          "node scripts/prune-instrumented-objects.mjs collect -- cargo llvm-cov --locked --no-report nextest -p crozier",
           "cargo llvm-cov clean --profraw-only",
           "cargo llvm-cov --locked --no-report nextest -p crozier"
         ],
@@ -68,7 +69,8 @@
       "cache": true,
       "inputs": [
         "crateTestRun",
-        "{workspaceRoot}/scripts/share-instrumented-build.mjs"
+        "{workspaceRoot}/scripts/share-instrumented-build.mjs",
+        "{workspaceRoot}/scripts/prune-instrumented-objects.mjs"
       ]
     },
     "lint-windows": {

@@ -4,10 +4,29 @@ Run from the repository root with the orchestrator checkout available through
 `ONEPIPELINE_ORCHESTRATOR_ROOT` and journals through `ONEPIPELINE_RUNS_DIR`:
 
 ```sh
-python3 tools/repin-cost/repin_cost.py --window runs:<run>[,<run>] --runs-root "$ONEPIPELINE_RUNS_DIR" --until <ISO-cutoff> --out <dir>
-python3 tools/repin-cost/repin_cost.py --window base-carries:<sha>[,<sha>] --runs-root "$ONEPIPELINE_RUNS_DIR" --until <ISO-cutoff> --out <dir>
-python3 tools/repin-cost/repin_cost.py compare tools/repin-cost/baseline tools/repin-cost/after
+python3 tools/repin-cost/repin_cost.py --window runs:<run>[,<run>] --runs-root "$ONEPIPELINE_RUNS_DIR" --until <ISO-cutoff> [--census-tier N] --out <dir>
+python3 tools/repin-cost/repin_cost.py --window base-carries:<sha>[,<sha>] --runs-root "$ONEPIPELINE_RUNS_DIR" --until <ISO-cutoff> [--census-tier N] --out <dir>
+python3 tools/repin-cost/repin_cost.py compare tools/repin-cost/baseline-tier-2 tools/repin-cost/after
 ```
+
+The census tier is versioned (`CENSUS_TIERS`): version 1 is the spike's three
+`surface-census` targets, version 2 adds `surface-reach:test-ports`, where port-pin
+enforcement moved (crozier#788). A measurement records the version it counted
+(`census_tier` in `totals.json`; one recording none counted version 1), and `compare`
+refuses two different versions. `baseline/` is the spike's version-1 measurement, kept
+as it was; `baseline-tier-2/` re-takes its window under version 2 from the same evidence.
+
+A failed job whose log GitHub no longer keeps (`410`) leaves that run's census
+classification unknown: it is counted as `census.unavailable`, never as a census
+failure nor as no failure, and `compare` marks every figure resting on the
+classification `unavailable` on that side, with the lower bound the read evidence sets.
+
+A `base-carries:` window records each eligible change's exposure (`exposure` in
+`totals.json`): exposed from its start when the first head the journals recorded already
+sat on every landing commit, late when it adopted them later, and unavailable when git no
+longer holds that first head. `compare` states the eligible and fully exposed counts and
+labels the efficacy conclusion provisional until at least five changes were exposed from
+their start (crozier#787).
 
 The base is the merge base with main of the last head pushed before the cutoff;
 a branch introducing a required commit itself does not qualify. The five output
@@ -36,7 +55,8 @@ provider; the default is the orchestrator checkout's `node_modules/.bin/onepipel
 
 All REST reads use [the shared guard](../witness-search/rate_limit_guard.py) and
 its response cache through `gh.py`. A non-200 response, including a missing job
-log, stops the measurement. Cache evidence is ignored under `github-evidence/`.
+log, stops the measurement; the one exception is an expired job log (`410`), marked as above. Cache evidence is ignored under `github-evidence/`.
 
-Run measurements serially within one checkout: the inherited harness reserves
-`refs/repin-cost/` and deletes those temporary refs when it finishes.
+Each invocation fetches into a namespace of its own, `refs/repin-cost/<pid>-<random>/`,
+and deletes only that namespace when it finishes or stops, so measurements may run at once
+in one checkout and classify exactly as serial runs do (crozier#786).

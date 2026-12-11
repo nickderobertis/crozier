@@ -28,6 +28,13 @@
 //     exception, for a suite that measures another;
 //   * the `implicitDependencies` graph is acyclic.
 //
+// One edge `allow` does not list is admitted here, and only in one form
+// (crozier#1098): `lane-inventory:lint` validates the certified-pair delegation of
+// every root holding a marker, the workspace aggregate's among them, so it names
+// the aggregate's manifest — that one file — so that an edit to it alone selects
+// the validation. Any other route from lane-inventory into the aggregate (a glob,
+// another file, a `dependsOn`, an implicit dependency) is still refused.
+//
 // Quiet on success (one line); on failure, one line per violation naming the
 // rule and the edge, then the fix. Exits 0 when every edge holds, 1 on a
 // violation or a graph it cannot read, and 2 on an invocation it does not take
@@ -328,11 +335,25 @@ function workspacePaths(name, inputs, seen = new Set()) {
   return paths;
 }
 
+// The admitted manifest edge (see the header): its source, its target, and the one file it may name.
+const MANIFEST_EDGE = { source: "lane-inventory", target: "workspace" };
+const manifestOf = (name) => (Object.hasOwn(projects, name) ? `${projects[name].data.root.replace(/\/+$/, "")}/project.json` : undefined);
+
+// Each edge keeps every route that draws it, so an admitted route cannot hide another one.
 const edges = new Map();
-function addEdge(source, target, how) {
+function addEdge(source, target, how, read) {
   if (!source || !target || source === target) return;
   const key = `${source} -> ${target}`;
-  if (!edges.has(key)) edges.set(key, { source, target, how });
+  if (!edges.has(key)) edges.set(key, { source, target, routes: [] });
+  edges.get(key).routes.push({ how, read });
+}
+/** Whether every route of this edge is the admitted read of the aggregate's manifest alone. */
+function admittedManifestEdge({ source, target, routes }) {
+  return (
+    source === MANIFEST_EDGE.source &&
+    target === MANIFEST_EDGE.target &&
+    routes.every(({ read }) => read !== undefined && !read.descends && read.path === manifestOf(target))
+  );
 }
 for (const [source, deps] of Object.entries(graph.dependencies)) {
   for (const dep of deps) {
@@ -354,7 +375,7 @@ for (const [name, node] of Object.entries(projects)) {
       for (const [other, projectRoot] of roots) {
         if (descends && (path === "" || projectRoot.startsWith(`${path}/`))) owners.add(other);
       }
-      for (const owner of owners) addEdge(name, owner, `${name}:${targetName} input {workspaceRoot}/${path}`);
+      for (const owner of owners) addEdge(name, owner, `${name}:${targetName} input {workspaceRoot}/${path}`, { path, descends });
     }
   }
 }
@@ -374,11 +395,13 @@ function cargoOwner(dir) {
   return undefined;
 }
 
-for (const { source, target, how } of edges.values()) {
+for (const edge of edges.values()) {
+  const { source, target, routes } = edge;
   if (source !== subject && target !== subject) continue;
+  const how = routes.map((route) => route.how).join("; ");
   const sourceType = typeOf[source];
   const targetType = typeOf[target];
-  if (sourceType && targetType && !allow[sourceType].includes(targetType)) {
+  if (sourceType && targetType && !allow[sourceType].includes(targetType) && !admittedManifestEdge(edge)) {
     problems.push(
       `type-allow: ${source} (${sourceType}) may not depend on ${target} (${targetType}) — via ${how}; nx.json boundaries.allow["${sourceType}"] lists ${allow[sourceType].join(", ") || "nothing"}`,
     );

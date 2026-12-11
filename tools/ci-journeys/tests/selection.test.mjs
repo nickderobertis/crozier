@@ -348,6 +348,43 @@ test("a change to a tier manifest alone selects the inventory check, which fails
   assert.ok(!unrelated.projects.includes("lane-inventory"), "an unrelated edit does not pay for it");
 });
 
+test("a change to the aggregate's manifest alone selects the delegation check, which refuses its broken wiring (crozier#1098)", (t) => {
+  const AGGREGATE = "tools/workspace/project.json";
+  const MARKER = "tools/workspace/.certified-pair-delegated";
+  // The validation as the selected target runs it: its own command, read from its real manifest.
+  const command = readProject("tests/lane_inventory/project.json").targets.lint.options.commands.find((line) => / delegations$/.test(line));
+  assert.equal(command, "python3 tools/fern-goldens/certified_pair.py delegations", "lane-inventory:lint runs the delegation check");
+  assert.ok(tracked().includes(AGGREGATE) && existsSync(join(REPO, MARKER)), "the aggregate delegates its certified-pair check");
+  const graph = realGraph(t);
+  const kept = lane(graph, editManifest(AGGREGATE, (p) => { p.metadata = { note: "no wiring changed" }; }), "lane-lint");
+  assert.ok(kept.projects.includes("lane-inventory"), `an edit to the aggregate's manifest alone did not select the check:\n${kept.output}`);
+  assert.equal(kept.status, 0, kept.output);
+  // The check over the aggregate's real manifest and marker, in a repository of their own.
+  const root = mkdtempSync(join(process.env.ONEPIPELINE_NODE_SCRATCH_DIR ?? tmpdir(), "crozier-delegation-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  for (const path of [AGGREGATE, MARKER, "tools/fern-goldens/certified_pair.py"]) {
+    mkdirSync(dirname(join(root, path)), { recursive: true });
+    cpSync(join(REPO, path), join(root, path));
+  }
+  gitIn(root, "init", "--quiet");
+  gitIn(root, "add", "-A");
+  const [program, ...args] = command.split(" ");
+  const validate = () => spawnSync(program, args, { cwd: root, encoding: "utf8", shell: process.platform === "win32" });
+  const wired = validate();
+  assert.equal(wired.status, 0, `the aggregate's real wiring passes:\n${wired.stderr}`);
+  const manifest = readProject(AGGREGATE);
+  for (const [what, broken, message] of [
+    ["its lint no longer depends on the check", { ...manifest, targets: { ...manifest.targets, lint: { ...manifest.targets.lint, dependsOn: [] } } }, /tools\/workspace\/project\.json's lint target must depend on lint-certified-pair/],
+    ["the check scans another root", { ...manifest, targets: { ...manifest.targets, "lint-certified-pair": { ...manifest.targets["lint-certified-pair"], options: { command: "python3 tools/fern-goldens/certified_pair.py check --within tests/runtime" } } } }, /tools\/workspace\/project\.json's lint-certified-pair target must run `python3 tools\/fern-goldens\/certified_pair\.py check --within tools\/workspace`/],
+    ["the manifest is not JSON", "{broken", /tools\/workspace\/project\.json is no readable project definition/],
+  ]) {
+    write(root, { [AGGREGATE]: typeof broken === "string" ? broken : JSON.stringify(broken) });
+    const run = validate();
+    assert.equal(run.status, 1, `${what}: ${run.stderr}`);
+    assert.match(run.stderr, message, what);
+  }
+});
+
 test("a workflow on push to main must be declared as gating nothing, and stay that", (t) => {
   const graph = realGraph(t);
   const rewrite = (path, change) => (root) => write(root, { [path]: change(readFileSync(join(root, path), "utf8")) });

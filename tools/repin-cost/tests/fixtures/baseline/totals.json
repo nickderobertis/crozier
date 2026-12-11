@@ -118,5 +118,14 @@
     "until": "2026-01-02T00:00:00Z",
     "runs": [],
     "base_carries": []
+  },
+  "census_tier": {
+    "version": 2,
+    "targets": [
+      "surface-census:test-census",
+      "surface-census:test-reach",
+      "surface-census:test-reach-portable",
+      "surface-reach:test-ports"
+    ]
   }
 }

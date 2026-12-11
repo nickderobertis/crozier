@@ -68,6 +68,7 @@
         "{workspaceRoot}/package.json",
         "{workspaceRoot}/bun.lock",
         "{workspaceRoot}/scripts/check-project-boundaries.mjs",
+        "{workspaceRoot}/tools/fern-goldens/certified_pair.py",
         "{workspaceRoot}/tests/fixtures/openbanking.org.uk-account-info-openapi/**/*",
         "{workspaceRoot}/src/yaml.rs",
         "{workspaceRoot}/.github/workflows/*.yml",
