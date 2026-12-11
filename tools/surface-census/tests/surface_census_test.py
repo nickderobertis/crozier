@@ -6497,6 +6497,9 @@ class NodeLocalSelectorDiscriminationTests(unittest.TestCase):
             "schema.oneOf:properties-copy-inferred-type",
             "schema.oneOf:properties-copy-type-variant",
             "parameter.example:optional-nontemporal-yaml-timestamp",
+            # WitnessedShapeSelectorTests discriminates each against its decoys.
+            "schema.x-fern-enum:described-member",
+            "schema.$ref:nullable-sibling",
         }
     )
 
@@ -20611,6 +20614,7 @@ class LegacyLocaleEncodingTests(unittest.TestCase):
         "port_pins.py": ("\u2014",),
         "byte-match-ledger.py": ("\u2014",),
         "measurement-lease.py": ("label", "\u2014"),
+        "reach-carry-budget.py": ("--telemetry", "\u2014"),
     }
     LEGACY: ClassVar[dict[str, str]] = {"PYTHONIOENCODING": "cp1252", "PYTHONUTF8": "0"}
 

@@ -13,6 +13,7 @@ onebudgetspec's reporter contract.
 from __future__ import annotations
 
 import argparse
+import io
 import json
 import os
 import sys
@@ -86,4 +87,7 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
+    for stream in (sys.stdout, sys.stderr):
+        if isinstance(stream, io.TextIOWrapper):
+            stream.reconfigure(encoding="utf-8", errors="backslashreplace")
     sys.exit(main())
