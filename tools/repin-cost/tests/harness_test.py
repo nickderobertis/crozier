@@ -1498,24 +1498,20 @@ class HarnessTest(unittest.TestCase):
     def test_exposure_counts_changes_that_started_on_every_landing(self):
         # Started on both landings.
         self.change(1, self.main)
-        # Started before them, then merged main: eligible by its last head, but late.
+        # Started before them, then merged main: eligible by its last head, but late, though the journal
+        # recorded only that last head.
         branch, _ = self.change(2, self.initial)
         self.git("checkout", branch)
         self.git("merge", "--no-ff", "main", "-m", "adopt the tooling")
         late = self.commit("late")
         self.git("checkout", "main")
         self.git("update-ref", "refs/pull/2/head", late)
+        self.journal = [e for e in self.journal if not (e["kind"] == "push" and e["payload"]["branch"] == branch)]
         self.event("push", branch, {"accepted": True, "head": late}, "2026-01-01T02:00:00Z")
-        # Its first recorded head is gone from git: the start is unknown, not exposed.
+        # A head with no commit of its own: where it started is unknown, and not counted as exposed.
         branch, _ = self.change(3, self.main)
-        self.journal.insert(
-            0,
-            {
-                **self.journal[-1],
-                "ts": "2026-01-01T00:30:00Z",
-                "payload": {"branch": branch, "accepted": True, "head": "f" * 40},
-            },
-        )
+        self.git("update-ref", "refs/pull/3/head", self.main)
+        self.event("push", branch, {"accepted": True, "head": self.main}, "2026-01-01T02:00:00Z")
         out = self.invoke()
         self.assertEqual([r["pr"] for r in self.rows(out, "changes.tsv")], ["1", "2", "3"])
         totals = json.loads((out / "totals.json").read_text())

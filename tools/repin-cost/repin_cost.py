@@ -601,6 +601,16 @@ def is_ancestor(ancestor: str, descendant: str) -> bool:
     return done.returncode == 0
 
 
+def fork_point(main_ref: str, head: str) -> str | None:
+    """The commit a branch started from: the first parent of the oldest commit of its own on its first-parent
+    chain (merges of main into it stay off that chain). None when the head holds no commit main lacks."""
+    own = git("rev-list", "--first-parent", f"{main_ref}..{head}").split()
+    if not own:
+        return None
+    parents = git("rev-list", "--parents", "-n", "1", own[-1]).split()
+    return parents[1] if len(parents) > 1 else None
+
+
 def has_commit(sha: str) -> bool:
     return (
         subprocess.run(
@@ -832,13 +842,12 @@ def measure(
                     why += f" (the branch's own commits carry {','.join(o[:12] for o in own)})"
                 excluded.append({**examined, "reason": why})
                 continue
-            # Exposed from its start when the first head the journals recorded already sat on both landings;
-            # a first head git no longer holds leaves the start unknown, never counted as exposed (crozier#787).
-            first = sorted(b["pushes"])[0][1] if b["pushes"] else None
-            if first is None or not has_commit(first):
+            # Exposed from its start when the commit the branch forked from already carried every landing; a
+            # branch with no commit of its own leaves the start unknown, never counted as exposed (crozier#787).
+            start = fork_point(main_ref, head)
+            if start is None:
                 started[b["pr"]] = "start-unavailable"
             else:
-                start = git("merge-base", main_ref, first).strip()
                 started[b["pr"]] = "from-start" if all(is_ancestor(c, start) for c in carries) else "late"
         runs_ci = [analyse_run(hub, r, args.census_tier) for r in ci_runs(hub, name, until)]
         gates = sorted(b["gates"].values(), key=lambda g: g["start"])
