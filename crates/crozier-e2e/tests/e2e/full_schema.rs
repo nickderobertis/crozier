@@ -1239,7 +1239,8 @@ fn of_kind<'a>(found: &'a [Found], kind: &str) -> Vec<&'a str> {
 /// is sent exploded, one pair per property (`captain=captain`), as the
 /// encoding's default `form` style writes it. The validator decodes it back
 /// into the object, so every worked call validates; an object missing its
-/// required property, or holding a value its schema rejects, is rejected.
+/// required property, or holding a value its schema rejects, is rejected, and
+/// so is a body whose required object is absent (no field sent for it).
 #[test]
 #[ignore = "SDK Python-environment tier (builds a venv from PyPI); run via `just test-sdk-env`"]
 fn sdk_env_full_schema_validator_decodes_exploded_form_body_objects() {
@@ -1293,6 +1294,13 @@ paths:
         (
             "crew={\"captain\": \"c\"},",
             "['crew']['captain']: 'c' is too short",
+        ),
+        // `...` is the SDK's OMIT sentinel, so the body sends no `crew`
+        // field at all: the decoder must leave the object absent rather than
+        // build an empty one, and the body is rejected for lacking it.
+        (
+            "crew=...,",
+            "body {\"vessel\": \"vessel\"}: value: 'crew' is a required property",
         ),
     ] {
         assert!(valid.contains(crew), "{valid}");
