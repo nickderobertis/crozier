@@ -1381,12 +1381,7 @@ sdk_env_full_schema!("worked_examples.rs";
     undeclared_mapping_targets_keep_their_members_fields,
     nullable_tagged_members_keep_the_wrapper_on_a_flat_wire,
     length_bounded_datetime_queries_spell_their_utc_offset,
-    // Known defects pinned under ruling a3, exposed by validating this journey's committed or compared documents. Certified pair: Fern matches; crozier only.
-    composite_path_parameters_keep_valid_worked_values [
-        "GET /berths/{berth}": "is not valid under any of the given schemas",
-        "GET /tides/{marks}": "is not of type 'object'",
-        "GET /logs/{stamps}": "is not of type 'object'",
-    ],
+    composite_path_parameters_keep_valid_worked_values,
     binary_body_examples_are_bytes_in_every_writer,
     worked_call_arguments_count_their_comma_in_the_width,
     the_binary_body_departure_explains_only_the_declared_text_as_bytes,

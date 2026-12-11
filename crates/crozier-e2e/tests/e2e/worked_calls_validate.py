@@ -464,11 +464,21 @@ def simple_object(document: Document, parameter: dict, raw: str) -> dict | None:
     """An object path parameter's value in the `simple` style, a path
     parameter's only one: its properties' names and values joined by commas
     (`role,admin,level,5`), or, exploded, each `name=value` (`role=admin,level=5`).
-    `None` where the parameter is no object or the segment spells none."""
+    `None` where the parameter is no object or the segment spells none. An
+    `anyOf`/`oneOf` whose every member is an object (a union of key objects)
+    is an object too: its value is decoded the same way, and the union checks
+    which member the pairs satisfy."""
     if parameter.get("style", "simple") != "simple" or "schema" not in parameter:
         return None
-    schema = document.deref_raw(parameter["schema"])
-    if schema.get("type", "object" if "properties" in schema else None) != "object":
+
+    def is_object(schema: dict) -> bool:
+        schema = document.deref_raw(schema)
+        members = schema.get("anyOf") or schema.get("oneOf")
+        if isinstance(members, list) and members:
+            return all(isinstance(member, dict) and is_object(member) for member in members)
+        return schema.get("type", "object" if "properties" in schema else None) == "object"
+
+    if not is_object(parameter["schema"]):
         return None
     parts = raw.split(",")
     if parameter.get("explode", False):
