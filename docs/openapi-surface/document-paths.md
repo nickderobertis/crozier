@@ -268,7 +268,7 @@ re-deriving which keys that ledger owns — holds each `golden` row to a reach c
 and each `gap` row to a site count, and fails if one spec location is classified
 in two region files.
 
-**Snapshot digest:** `a142c19bc3f076729e946307f850e5944c72015402a9cc6e0998c3e5873be828`, over **436** registered golden sources (31 original fixtures, 405 corpus sources), reproduced from native census JSON. The check reconciles
+**Snapshot digest:** `b40b07b2ced8c913a4bc17584d3611da650a6a5503e2fa5f7fd17ee9c0b19aba`, over **436** registered golden sources (31 original fixtures, 405 corpus sources), reproduced from native census JSON. The check reconciles
 `document-paths evidence: ok (72 census rows, 7 ledger keys, 0 gap rows)`.
 
 A registration, a withdrawal or a grammar change that moves the census fails the
