@@ -2105,6 +2105,12 @@ pub struct PathParam {
     /// which a worked example's value must satisfy
     /// ([`crate::example_values`]); `None` when it declares none.
     pub constraints: Option<Box<crate::example_values::ValueConstraints>>,
+    /// Whether the value is an object in the `simple` style (a path
+    /// parameter's only one) declaring `explode: true`: its properties reach
+    /// the segment as `name=value` pairs (`role=admin,level=5`) rather than the
+    /// default's `role,admin,level,5` (`object-path-parameter-simple-style`,
+    /// #1083).
+    pub simple_object_exploded: bool,
 }
 
 /// How an object-valued query parameter in the `form` style goes onto the URL.
@@ -2322,6 +2328,12 @@ pub struct SingleBody {
     /// properties (`demanded_object`; the
     /// `unsatisfied-body-example-arguments` departure).
     pub demanded_object: Option<serde_json::Value>,
+    /// Whether the body is sent as raw bytes under its own media type
+    /// (`content=request` with that `content-type`), where Fern sends it as
+    /// JSON: the selected `*/*` alternative types it as a binary string beside a
+    /// JSON alternative, whose media the JSON transport would otherwise claim
+    /// (`wildcard-binary-body-raw-content`, #1086).
+    pub raw_content: bool,
 }
 
 /// A rendered body example, with the bare-schema context that changes rendering.
@@ -3219,6 +3231,117 @@ pub enum Prim {
     Any,
 }
 
+/// The names a model field's annotation reads from its class body's scope:
+/// the builtin or module each [`TypeRef`] leaf spells, `typing` for every
+/// wrapper, and the class a [`TypeRef::Named`] names.
+fn annotation_names(type_ref: &TypeRef, names: &mut std::collections::BTreeSet<String>) {
+    match type_ref {
+        TypeRef::Primitive(prim) => {
+            names.insert(
+                match prim {
+                    Prim::Str => "str",
+                    Prim::Bytes => "bytes",
+                    Prim::Int | Prim::Long => "int",
+                    Prim::Float => "float",
+                    Prim::Bool => "bool",
+                    Prim::Datetime | Prim::Date => "dt",
+                    Prim::LiteralBool(_) | Prim::Any => "typing",
+                }
+                .to_string(),
+            );
+        }
+        TypeRef::Named(name) => {
+            names.insert(name.split('.').next().unwrap_or(name).to_string());
+        }
+        TypeRef::Optional(inner) | TypeRef::List(inner) | TypeRef::Set(inner) => {
+            names.insert("typing".to_string());
+            annotation_names(inner, names);
+        }
+        TypeRef::Dict(key, value) => {
+            names.insert("typing".to_string());
+            annotation_names(key, names);
+            annotation_names(value, names);
+        }
+        TypeRef::Union(members) => {
+            names.insert("typing".to_string());
+            for member in members {
+                annotation_names(member, names);
+            }
+        }
+        TypeRef::Literal(_) => {
+            names.insert("typing".to_string());
+        }
+    }
+}
+
+/// Escape each field of one model class whose class attribute would shadow a
+/// name an annotation of that class reads (#1080): the impedance fixture's
+/// `str: typing.Optional[str] = pydantic.Field(default=None)` binds `str` to
+/// the `FieldInfo` in the class body, and Pydantic resolves the annotation's
+/// `str` there, so under 1.10 and 2.x alike the model cannot build its schema.
+/// Only a field the class body assigns (a documented or optional field without
+/// an alias; see `emit::field_default`) binds its name. It takes the name
+/// followed by `_` (more where that is taken) and keeps its wire name as its
+/// alias, so the wire key is unchanged (`escaped-type-shadowing-field`).
+fn escape_fields_of_one_class(fields: &mut [Field], extra: &[&Field]) {
+    // Every model body's `model_config: typing.ClassVar[pydantic.ConfigDict]`
+    // reads `typing` and `pydantic`; an aliased field's annotation reads
+    // `typing_extensions` and `pydantic`.
+    let mut names: std::collections::BTreeSet<String> =
+        ["typing", "pydantic"].map(str::to_string).into();
+    for field in fields.iter().chain(extra.iter().copied()) {
+        annotation_names(&field.type_ref, &mut names);
+        if field.optional {
+            names.insert("typing".to_string());
+        }
+        if field.needs_alias() {
+            names.insert("typing_extensions".to_string());
+        }
+    }
+    let shadows = |field: &Field| {
+        !field.needs_alias()
+            && (field.optional || field.docstring.is_some())
+            && names.contains(&field.py_name)
+    };
+    if !fields.iter().any(&shadows) {
+        return;
+    }
+    let mut taken: std::collections::BTreeSet<String> = fields
+        .iter()
+        .chain(extra.iter().copied())
+        .map(|field| field.py_name.clone())
+        .collect();
+    for field in fields.iter_mut() {
+        if !shadows(field) {
+            continue;
+        }
+        let mut escaped = format!("{}_", field.py_name);
+        while taken.contains(&escaped) {
+            escaped.push('_');
+        }
+        taken.insert(escaped.clone());
+        field.py_name = escaped;
+    }
+}
+
+/// [`escape_fields_of_one_class`] over every model class `decl` declares: an
+/// object's own fields, and a discriminated union's shared base and each of its
+/// variant wrappers (whose annotations the base's fields join).
+fn escape_type_shadowing_fields(decl: &mut TypeDecl) {
+    match decl {
+        TypeDecl::Object(object) => escape_fields_of_one_class(&mut object.fields, &[]),
+        TypeDecl::DiscriminatedUnion(union) => {
+            escape_fields_of_one_class(&mut union.base_fields, &[]);
+            let base = union.base_fields.clone();
+            let base: Vec<&Field> = base.iter().collect();
+            for member in &mut union.members {
+                escape_fields_of_one_class(&mut member.fields, &base);
+            }
+        }
+        TypeDecl::Alias(_) | TypeDecl::Enum(_) => {}
+    }
+}
+
 /// Build the IR from a parsed document and config.
 #[must_use]
 pub fn build(doc: &OpenApi, config: &GenerateConfig) -> Ir {
@@ -3667,6 +3790,12 @@ pub fn build(doc: &OpenApi, config: &GenerateConfig) -> Ir {
     }
 
     align_flattened_member_types(&mut types, &mut tag_types);
+    for decl in types
+        .iter_mut()
+        .chain(tag_types.iter_mut().map(|tagged| &mut tagged.decl))
+    {
+        escape_type_shadowing_fields(decl);
+    }
     mark_separating_members(
         doc,
         types
@@ -4488,7 +4617,19 @@ fn build_endpoint(
             } else {
                 TypeRef::Optional(Box::new(type_ref))
             };
+            let simple_object_exploded = p.explode == Some(true)
+                && p.style.as_deref().is_none_or(|style| style == "simple")
+                && p.schema.as_ref().is_some_and(|declared| {
+                    let schema = declared
+                        .reference
+                        .as_deref()
+                        .and_then(|reference| resolve_ref(doc, reference))
+                        .unwrap_or(declared);
+                    schema.ty.as_ref().and_then(TypeField::primary) == Some("object")
+                        || (schema.ty.is_none() && !schema.properties.is_empty())
+                });
             PathParam {
+                simple_object_exploded,
                 constraints: crate::example_values::ValueConstraints::of_parameter(p, doc),
                 wire_name: p.name.clone(),
                 py_name: naming::path_param_name(p.sdk_name()),
@@ -4604,6 +4745,7 @@ fn build_endpoint(
             pattern_constrained: false,
             quoted_date_example: false,
             convert: false,
+            simple_object_exploded: false,
         });
     }
     path_params.sort_by(|a, b| {
@@ -5455,6 +5597,11 @@ fn build_endpoint(
             )
         })
     };
+    if let (Some(RequestBody::Single(single)), Some(rb)) =
+        (request_body.as_mut(), op.request_body.as_ref())
+    {
+        single.raw_content = wildcard_binary_beside_json(doc, rb);
+    }
     if matches!(request_body, Some(RequestBody::Bytes { .. })) {
         // A bytes body's method takes no header arguments: `get-a-room`'s
         // attachment upload declares an `X-Filename` header beside its
@@ -13123,7 +13270,33 @@ fn single_with_override(
         constraints: None,
         admits_only_empty_object: false,
         demanded_object: None,
+        raw_content: false,
     })
+}
+
+/// Whether a request body's selected JSON media is the `*/*` wildcard over a
+/// binary string, beside another JSON media alternative (#1086): the body is
+/// typed as bytes from the wildcard, so it travels as those bytes under that
+/// media type rather than as JSON, which the neighbouring alternative's schema
+/// would read and reject.
+pub(crate) fn wildcard_binary_beside_json(doc: &OpenApi, rb: &crate::openapi::RequestBody) -> bool {
+    let Some(("*/*", media)) = fern_json_media(&rb.content) else {
+        return false;
+    };
+    let binary = media.schema.as_ref().is_some_and(|schema| {
+        let schema = schema
+            .reference
+            .as_deref()
+            .and_then(|reference| resolve_ref(doc, reference))
+            .unwrap_or(schema);
+        schema.ty.as_ref().and_then(TypeField::primary) == Some("string")
+            && schema.format.as_deref() == Some("binary")
+    });
+    binary
+        && rb
+            .content
+            .keys()
+            .any(|media_type| media_type != "*/*" && is_fern_json_media_key(media_type))
 }
 
 /// Hoist a plain object's fields (already resolved in the type layer) into request

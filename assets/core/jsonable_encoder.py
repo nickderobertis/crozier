@@ -132,13 +132,34 @@ def jsonable_encoder(obj: Any, custom_encoder: Optional[Dict[Any, Callable[[Any]
     return to_jsonable_with_fallback(obj, fallback_serializer)
 
 
-def encode_path_param(obj: Any) -> str:
+def _simple_style_pairs(obj: Any, explode: bool) -> Optional[str]:
+    """An object path parameter as OpenAPI's `simple` style writes it: each
+    property's name and value joined by commas (`role,admin,level,5`), or, with
+    `explode`, each as `name=value` (`role=admin,level=5`), a property holding
+    None left out and a boolean as `true`/`false`; None where `obj` is no object."""
+    if not isinstance(obj, (dict, pydantic.BaseModel)):
+        return None
+    encoded = jsonable_encoder(obj)
+    if not isinstance(encoded, dict):
+        return None
+    pairs = [
+        (str(name), ("true" if value else "false") if isinstance(value, bool) else str(value))
+        for name, value in encoded.items()
+        if value is not None
+    ]
+    return ",".join(f"{name}={value}" if explode else f"{name},{value}" for name, value in pairs)
+
+
+def encode_path_param(obj: Any, explode: bool = False) -> str:
     """Encode a value for use in a URL path segment.
 
     Ensures proper string conversion for all types, including
     booleans which need lowercase 'true'/'false' rather than
     Python's 'True'/'False'.
     """
+    pairs = _simple_style_pairs(obj, explode)
+    if pairs is not None:
+        return pairs
     if isinstance(obj, bool):
         return "true" if obj else "false"
     items = _simple_style_items(obj)

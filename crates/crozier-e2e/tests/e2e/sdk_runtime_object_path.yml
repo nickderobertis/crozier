@@ -1,0 +1,41 @@
+openapi: 3.0.3
+info: {title: Probes, version: "1"}
+paths:
+  /probes/{probeParam}:
+    get:
+      operationId: probe
+      tags: [probes]
+      parameters:
+        - {name: probeParam, in: path, required: true, style: simple, schema: {$ref: '#/components/schemas/ProbeParam'}}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProbeResult'}
+  /exploded/{probeParam}:
+    get:
+      operationId: probe_exploded
+      tags: [probes]
+      parameters:
+        - {name: probeParam, in: path, required: true, style: simple, explode: true, schema: {$ref: '#/components/schemas/ProbeParam'}}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProbeResult'}
+components:
+  schemas:
+    ProbeParam:
+      type: object
+      required: [role]
+      properties:
+        role: {type: string}
+        level: {type: integer}
+        active: {type: boolean}
+    ProbeResult:
+      type: object
+      required: [ok]
+      properties:
+        ok: {type: boolean}

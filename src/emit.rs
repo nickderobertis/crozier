@@ -1084,6 +1084,16 @@ fn field_default(field: &Field, imports: &mut Imports) -> String {
     }
 }
 
+/// Whether a form part's type is a scalar date-time, optional or not: the
+/// part's value is the instant's encoded text (#1082).
+fn is_datetime_part(type_ref: &TypeRef) -> bool {
+    match type_ref {
+        TypeRef::Primitive(Prim::Datetime) => true,
+        TypeRef::Optional(inner) => matches!(inner.as_ref(), TypeRef::Primitive(Prim::Datetime)),
+        _ => false,
+    }
+}
+
 /// Build the minijinja environment with the embedded templates.
 fn environment() -> Environment<'static> {
     let mut env = Environment::new();
@@ -6167,9 +6177,17 @@ fn url_arg(ep: &Endpoint, imports: &mut Imports) -> String {
             } else {
                 pp.py_name.clone()
             };
+            // An exploded `simple` object writes its properties as `name=value`
+            // pairs, where Fern's segment is the object's Python text
+            // (`object-path-parameter-simple-style`, #1083).
+            let explode = if pp.simple_object_exploded {
+                ", explode=True"
+            } else {
+                ""
+            };
             rendered = rendered.replace(
                 &format!("{{{}}}", pp.wire_name),
-                &format!("{{encode_path_param({value})}}"),
+                &format!("{{encode_path_param({value}{explode})}}"),
             );
         }
         format!("f\"{rendered}\"")
@@ -7094,6 +7112,11 @@ fn append_request_call_args(lines: &mut Vec<String>, ep: &Endpoint, imports: &mu
         Some(RequestBody::Single(_)) if ep.request_body_json_null => {
             lines.push("            content=b\"null\",".to_string());
         }
+        // A wildcard binary alternative's bytes go out as they are
+        // (`wildcard-binary-body-raw-content`, #1086).
+        Some(RequestBody::Single(s)) if s.raw_content => {
+            lines.push("            content=request,".to_string());
+        }
         Some(RequestBody::Single(s)) if s.convert => {
             imports.add_core("serialization", "convert_and_respect_annotation_metadata");
             let annotation_type = if s.required {
@@ -7186,7 +7209,9 @@ fn append_request_call_args(lines: &mut Vec<String>, ep: &Endpoint, imports: &mu
                         imports.add_core("jsonable_encoder", "jsonable_encoder");
                         let array_part = matches!(&f.type_ref, TypeRef::List(_))
                             || matches!(&f.type_ref, TypeRef::Optional(inner) if matches!(inner.as_ref(), TypeRef::List(_)));
-                        let encoded = if array_part && !is_json_like_media_type(content_type) {
+                        let encoded = if (array_part || is_datetime_part(&f.type_ref))
+                            && !is_json_like_media_type(content_type)
+                        {
                             format!("jsonable_encoder({})", f.py_name)
                         } else {
                             let module = imports.json_module(json_shadowed);
@@ -7229,7 +7254,19 @@ fn append_request_call_args(lines: &mut Vec<String>, ep: &Endpoint, imports: &mu
                 // goes into the form as JSON text, where Fern's passes the value
                 // to httpx as is (`form-json-encoded-field`).
                 let urlencoded_json = f.urlencoded_json && !form.multipart;
-                let value = if f.form_json || urlencoded_json {
+                // A multipart date-time part is its encoded date-time text, where
+                // Fern's sends that text as a JSON string, quotes included
+                // (`multipart-datetime-part-text`, #1082).
+                let datetime_text = form.multipart && f.form_json && is_datetime_part(&f.type_ref);
+                let value = if datetime_text {
+                    imports.add_core("jsonable_encoder", "jsonable_encoder");
+                    let encoded = format!("jsonable_encoder({})", f.py_name);
+                    if f.optional {
+                        format!("{encoded} if {} is not OMIT else OMIT", f.py_name)
+                    } else {
+                        encoded
+                    }
+                } else if f.form_json || urlencoded_json {
                     let module = imports.json_module(json_shadowed);
                     imports.add_core("jsonable_encoder", "jsonable_encoder");
                     let encoded = format!("{module}.dumps(jsonable_encoder({}))", f.py_name);
@@ -7358,6 +7395,7 @@ fn append_request_call_args(lines: &mut Vec<String>, ep: &Endpoint, imports: &mu
     let content_type: Option<String> = match &ep.request_body {
         Some(_) if ep.body_content_type_override.is_some() => ep.body_content_type_override.clone(),
         Some(RequestBody::Bytes { content_type }) => Some(content_type.clone()),
+        Some(RequestBody::Single(body)) if body.raw_content => Some("*/*".to_string()),
         // A multipart form uses `force_multipart=True` (no content-type header);
         // a urlencoded form carries its own content-type.
         Some(RequestBody::Form(form)) => {
@@ -17256,6 +17294,7 @@ mod tests {
             constraints: None,
             admits_only_empty_object: false,
             demanded_object: None,
+            raw_content: false,
         }));
         let mut lines = Vec::new();
         let mut imports = Imports::default();
@@ -17321,6 +17360,7 @@ mod tests {
             constraints: None,
             admits_only_empty_object: false,
             demanded_object: None,
+            raw_content: false,
         }));
         let auth = Auth::None;
         let mut ctx = example_ctx(&[], &[], &auth);
@@ -17778,6 +17818,7 @@ mod tests {
             constraints: None,
             admits_only_empty_object: false,
             demanded_object: None,
+            raw_content: false,
         }));
 
         let ir = ir_with(vec![first_get, put_with_body]);
@@ -17792,6 +17833,7 @@ mod tests {
         let mut first_get = endpoint(
             "/one/{id}",
             vec![PathParam {
+                simple_object_exploded: false,
                 constraints: None,
                 wire_name: "id".to_string(),
                 py_name: "id".to_string(),
@@ -17855,6 +17897,7 @@ mod tests {
             constraints: None,
             admits_only_empty_object: false,
             demanded_object: None,
+            raw_content: false,
         }));
 
         let ir = ir_with(vec![no_arg_post, body]);
@@ -18067,6 +18110,7 @@ mod tests {
         let interp = endpoint(
             "/things/{id}",
             vec![PathParam {
+                simple_object_exploded: false,
                 constraints: None,
                 wire_name: "id".to_string(),
                 py_name: "id".to_string(),
@@ -18090,6 +18134,7 @@ mod tests {
         let converted = endpoint(
             "/things/{id}",
             vec![PathParam {
+                simple_object_exploded: false,
                 constraints: None,
                 wire_name: "id".to_string(),
                 py_name: "id".to_string(),
@@ -18454,6 +18499,7 @@ mod tests {
         let mut ep = endpoint(
             "/upload/{id}",
             vec![PathParam {
+                simple_object_exploded: false,
                 constraints: None,
                 wire_name: "id".to_string(),
                 py_name: "id".to_string(),
@@ -19795,6 +19841,7 @@ mod tests {
         });
         let types = vec![inner, renderable, unrenderable];
         let path_param = |type_ref: TypeRef| PathParam {
+            simple_object_exploded: false,
             constraints: None,
             wire_name: "id".to_string(),
             py_name: "id".to_string(),
@@ -20073,6 +20120,7 @@ mod tests {
         let mut ep = endpoint(
             "/widgets/{id}",
             vec![PathParam {
+                simple_object_exploded: false,
                 constraints: None,
                 wire_name: "id".to_string(),
                 py_name: "id".to_string(),
@@ -20144,6 +20192,7 @@ mod tests {
             constraints: None,
             admits_only_empty_object: false,
             demanded_object: None,
+            raw_content: false,
         }));
         ep.response_doc = Some("Created widget.".to_string());
 
@@ -20269,6 +20318,7 @@ mod tests {
             let mut ep = endpoint(
                 "/conversations/{id}/schedules",
                 vec![PathParam {
+                    simple_object_exploded: false,
                     constraints: None,
                     wire_name: "id".to_string(),
                     py_name: "id".to_string(),
@@ -20660,6 +20710,7 @@ mod tests {
         let mut ep = endpoint(
             "/events/{id}",
             vec![PathParam {
+                simple_object_exploded: false,
                 constraints: None,
                 wire_name: "id".to_string(),
                 py_name: "id".to_string(),

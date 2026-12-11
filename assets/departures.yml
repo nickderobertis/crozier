@@ -808,6 +808,35 @@
     its declared wire name.
   evidence: docs/departures/evidence/escaped-field-alias-literal.md
 
+- id: escaped-type-shadowing-field
+  kind: fern-defect
+  trigger: >-
+    A model field the class body assigns (one that is optional or described)
+    whose name is a name its class's annotations read: a builtin type one of
+    them names (str, bytes, int, float, bool), dt, typing or pydantic (the
+    impedance reading's `str` beside `typing.Optional[str]`): the model's
+    statement for that field in its types module, and the imports that
+    statement needs.
+  fern: >-
+    The field under its wire name, assigned in the class body
+    (`str: typing.Optional[str] = pydantic.Field(default=None)`), which binds
+    the name to the field's default before Pydantic resolves the annotations
+    that read it.
+  crozier: >-
+    The field escaped with a trailing underscore and aliased to its wire name,
+    as crozier writes any aliased field (`str_: typing_extensions.Annotated[typing.Optional[str],
+    FieldMetadata(alias="str"), pydantic.Field(alias="str", description=...)] = None`),
+    with the `typing_extensions` and `FieldMetadata` imports it needs. The wire
+    key, the field's docstring and every other line are Fern's.
+  reason: >-
+    Pydantic resolves the annotation's `str` in the class namespace, where it
+    is the field's FieldInfo: under Pydantic 1.10.26 the model raises
+    RuntimeError and under 2.14.1 PydanticSchemaGenerationError when its class
+    is built, so the generated package cannot be imported and every call of its
+    client fails, a defect under the defect rule. A run of the pair's tree fails
+    identically (#1080).
+  evidence: docs/departures/evidence/escaped-type-shadowing-field.md
+
 - id: example-contradicted-union-variant
   kind: fern-defect
   trigger: >-
@@ -1121,6 +1150,27 @@
     recorded in the note.
   evidence: docs/departures/evidence/minimal-worked-call-optional-parameter.md
 
+- id: multipart-datetime-part-text
+  kind: fern-defect
+  trigger: >-
+    A multipart form part whose schema is a date-time string, required or
+    optional, with no encoding content type or a non-JSON one: its entry in the
+    raw client's `data` (or `files`) mapping, and the `import json` only those
+    entries used.
+  fern: >-
+    The instant as a JSON string, `"takenAt": json.dumps(jsonable_encoder(taken_at))`,
+    so the part's text is `"2024-01-02T03:04:05Z"`, quotation marks included.
+  crozier: >-
+    The instant's encoded date-time text, `"takenAt": jsonable_encoder(taken_at)`,
+    so the part reads `2024-01-02T03:04:05Z`. A part whose encoding declares
+    JSON, an object part and every other line are Fern's.
+  reason: >-
+    The quoted text is no date-time: a server validating the part against its
+    `format: date-time` schema rejects every valid instant the certified SDK's
+    own client sends, a runtime failure under the defect rule. crozier's part is
+    the declared serialization (#1082).
+  evidence: docs/departures/evidence/multipart-datetime-part-text.md
+
 - id: multipart-object-required-file-example
   kind: fern-defect
   trigger: >-
@@ -1270,6 +1320,30 @@
     crozier-more-useful rows become catalogued departures (row
     nullable-path-param-optional).
   evidence: docs/departures/evidence/nullable-path-parameter-required.md
+
+- id: object-path-parameter-simple-style
+  kind: fern-defect
+  trigger: >-
+    Every SDK: `core/jsonable_encoder.py`'s `encode_path_param`, through which
+    every path parameter reaches the URL, for an object value; and the raw
+    client's URL line of a path parameter over an object schema that declares
+    `explode: true`.
+  fern: >-
+    The `str()` of the object's JSON form, so `ProbeParam(role="admin", level=5)`
+    requests `/probes/{'role': 'admin', 'level': 5}`, percent-encoded, whatever
+    `explode` declares.
+  crozier: >-
+    OpenAPI's `simple` style, a path parameter's only one: the properties' names
+    and values joined by commas (`/probes/role,admin,level,5`), or with
+    `explode: true` each as `name=value` (`/exploded/role=admin,level=5`), which
+    the raw client asks for with `encode_path_param(..., explode=True)`. Every
+    other value and line is Fern's.
+  reason: >-
+    The certified SDK's own client sends the Python text of a dict where the
+    parameter declares an object, so the request reaches a URL no server of the
+    document routes as that object, a runtime failure under the defect rule.
+    crozier's segment is the parameter's declared serialization (#1083).
+  evidence: docs/departures/evidence/object-path-parameter-simple-style.md
 
 - id: object-query-parameter-form-style
   kind: fern-defect
@@ -2195,6 +2269,27 @@
     that admits exactly one, and a validating server refuses it. crozier's
     call sends a body the schema accepts.
   evidence: docs/departures/evidence/unsatisfied-body-example-arguments.md
+
+- id: wildcard-binary-body-raw-content
+  kind: fern-defect
+  trigger: >-
+    A request body whose first JSON-read media type is `*/*` over a binary
+    string beside another JSON media type (`application/vnd.create+json` over
+    an object): the request call of its method in the raw client.
+  fern: >-
+    The bytes argument the method takes from the `*/*` alternative sent as
+    `json=request`: base64 text as a JSON string, under `application/json`.
+  crozier: >-
+    The same argument sent as those bytes, `content=request`, with the
+    `content-type` header `*/*`, the media type it was typed from. The
+    signature, its annotation and every other line are Fern's.
+  reason: >-
+    The JSON transport claims the neighbouring JSON alternative, whose object
+    schema rejects the string the certified SDK sends, and no server receives
+    the caller's bytes: a runtime failure under the defect rule. crozier keeps
+    the body's type, content type and transport on one media alternative
+    (#1086).
+  evidence: docs/departures/evidence/wildcard-binary-body-raw-content.md
 
 - id: wrapped-union-member-docs-example
   kind: fern-defect

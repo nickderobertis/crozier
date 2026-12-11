@@ -460,6 +460,23 @@ def form_object(document: Document, parameter: dict, items: list[tuple[str, str]
     return found or None
 
 
+def simple_object(document: Document, parameter: dict, raw: str) -> dict | None:
+    """An object path parameter's value in the `simple` style, a path
+    parameter's only one: its properties' names and values joined by commas
+    (`role,admin,level,5`), or, exploded, each `name=value` (`role=admin,level=5`).
+    `None` where the parameter is no object or the segment spells none."""
+    if parameter.get("style", "simple") != "simple" or "schema" not in parameter:
+        return None
+    schema = document.deref_raw(parameter["schema"])
+    if schema.get("type", "object" if "properties" in schema else None) != "object":
+        return None
+    parts = raw.split(",")
+    if parameter.get("explode", False):
+        pairs = [part.split("=", 1) for part in parts]
+        return dict(pairs) if all(len(pair) == 2 for pair in pairs) else None
+    return dict(zip(parts[::2], parts[1::2], strict=True)) if len(parts) % 2 == 0 else None
+
+
 class Rejections(list):
     def add(self, where: str, reason: str) -> None:
         self.append(f"{where}: {reason}")
@@ -598,6 +615,8 @@ def validate_request(
         match location:
             case "path":
                 raw = path_values.get(name)
+                if isinstance(raw, str):
+                    raw = simple_object(document, parameter, raw) or raw
             case "query":
                 # A joined object's one `name=key,value,...` pair is read as
                 # the object it spells; an exploded one's properties only
