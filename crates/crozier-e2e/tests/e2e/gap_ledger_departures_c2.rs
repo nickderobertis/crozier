@@ -1188,17 +1188,11 @@ sdk_env_full_schema!("gap_ledger_departures_c2.rs";
     a_sole_reference_members_description_is_kept_as_a_catalogued_departure,
     a_summary_named_methods_identifier_is_kept_in_the_reference_as_a_catalogued_departure,
     a_nested_union_list_padded_to_its_length_is_the_array_length_departure,
-    // Known defect, emitted by the certified pair too: a multipart date-time part is sent JSON-quoted.
-    a_multipart_datetime_example_composes_with_the_required_file_argument [
-        "POST /assets": "is not a 'date-time'",
-    ],
-    // Known defect, emitted by the certified pair too: a multipart date-time part is sent JSON-quoted.
-    a_multipart_datetime_example_is_kept_in_a_wrapped_docstring_call [
-        "POST /assets": "is not a 'date-time'",
-    ],
-    // Known defect, emitted by the certified pair too: a multipart date-time part is sent JSON-quoted.
+    a_multipart_datetime_example_composes_with_the_required_file_argument,
+    a_multipart_datetime_example_is_kept_in_a_wrapped_docstring_call,
+    // The journey's own document: `fileModifiedAt` declares an instant its own pattern rejects, which crozier still passes.
     a_multipart_datetime_example_its_own_pattern_rejects_is_not_the_departure [
-        "POST /assets": "is not a 'date-time'",
+        "POST /assets": "does not match",
     ],
     // Known defect, crozier's alone (`form-object-field-exploded`): a urlencoded object field is sent exploded, so its own name is missing.
     a_flattened_urlencoded_forms_reference_rows_are_the_request_alias_departure [

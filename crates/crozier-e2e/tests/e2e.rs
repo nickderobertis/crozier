@@ -34344,10 +34344,7 @@ sdk_env_full_schema!("e2e.rs";
         "client.widgets.export_widgets()": "name 'client' is not defined",
     ],
     binary_response_examples_use_neutral_path_placeholders,
-    // Known defect, sent by the certified pair too: a wildcard binary body beside a JSON media type is sent as a JSON string.
-    binary_request_media_types_are_preserved [
-        "POST /create": "is not of type 'object'",
-    ],
+    binary_request_media_types_are_preserved,
     wildcard_binary_requests_with_path_params_omit_json_content_type,
     a_form_field_sharing_a_path_parameter_name_suffixes_the_path_argument,
     a_referenced_union_body_under_wildcard_media_sends_no_content_type,

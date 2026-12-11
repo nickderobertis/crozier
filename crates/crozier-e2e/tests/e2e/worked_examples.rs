@@ -1373,10 +1373,7 @@ sdk_env_full_schema!("worked_examples.rs";
     ],
     inline_member_required_overrides_stay_required_arguments,
     nested_bounded_lists_are_padded_to_their_own_length,
-    // Known defects pinned under ruling a3, exposed by validating this journey's committed or compared documents. Certified pair: Fern matches.
-    multipart_datetime_parts_keep_their_declared_instant [
-        "POST /assets": "is not a 'date-time'",
-    ],
+    multipart_datetime_parts_keep_their_declared_instant,
     // Known defects pinned under ruling a3, exposed by validating this journey's committed or compared documents. Certified pair: pair rejected differently.
     urlencoded_form_reference_rows_name_the_methods_arguments [
         "POST /forms/url-encoded": "'data' is a required property",
