@@ -131,6 +131,45 @@ test("the recorded exceptions admit an edge onto an expensive suite", (t) => {
   assert.equal(check(root, "a").status, 1);
 });
 
+test("the delegation check may name the aggregate's manifest, and nothing else of it (crozier#1098)", (t) => {
+  // The real names and roots: the admission is for this one edge, not for a tier reading an aggregate.
+  const aggregate = (root, inputs, extra = {}, other = false) => {
+    write(root, {
+      "nx.json": JSON.stringify({
+        namedInputs: { default: ["{projectRoot}/**/*"] },
+        boundaries: { allow: { "type:tier": ["type:tier"], "type:aggregate": ["type:tier"] }, unreachable: {} },
+      }),
+      "tools/workspace/project.json": JSON.stringify({ name: "workspace", tags: ["type:aggregate"], targets: { lint: { command: "true" } } }),
+      "tools/workspace/other.json": "{}\n",
+      "tests/lane_inventory/project.json": JSON.stringify({ name: "lane-inventory", tags: ["type:tier"], targets: { lint: { command: "true", inputs } }, ...extra }),
+      ...(other ? { "tests/other_tier/project.json": JSON.stringify({ name: "other-tier", tags: ["type:tier"], targets: { lint: { command: "true", inputs } } }) } : {}),
+    });
+  };
+  const root = scratchWorkspace(t);
+  aggregate(root, ["default", "{workspaceRoot}/tools/workspace/project.json"]);
+  for (const name of ["lane-inventory", "workspace"]) {
+    const run = check(root, name);
+    assert.equal(run.status, 0, `${name}: ${run.stderr}`);
+  }
+  // Another tier naming the same file is still refused.
+  aggregate(root, ["default", "{workspaceRoot}/tools/workspace/project.json"], {}, true);
+  const other = check(root, "other-tier");
+  assert.equal(other.status, 1, other.stdout);
+  assert.match(other.stderr, /type-allow: other-tier \(type:tier\) may not depend on workspace \(type:aggregate\)/);
+  for (const [what, inputs, extra] of [
+    ["another file of the aggregate", ["{workspaceRoot}/tools/workspace/other.json"], {}],
+    ["a glob over the aggregate", ["{workspaceRoot}/tools/workspace/*.json"], {}],
+    ["the manifest beside another file", ["{workspaceRoot}/tools/workspace/project.json", "{workspaceRoot}/tools/workspace/other.json"], {}],
+    ["the manifest beside an implicit dependency", ["{workspaceRoot}/tools/workspace/project.json"], { implicitDependencies: ["workspace"] }],
+  ]) {
+    const scratch = scratchWorkspace(t);
+    aggregate(scratch, inputs, extra);
+    const run = check(scratch, "lane-inventory");
+    assert.equal(run.status, 1, `${what}: ${run.stdout}`);
+    assert.match(run.stderr, /type-allow: lane-inventory \(type:tier\) may not depend on workspace \(type:aggregate\)/, what);
+  }
+});
+
 test("a cycle in the implicit graph fails both projects on it; an acyclic chain passes", (t) => {
   const root = graph(t, { implicitDependencies: ["c"] });
   write(root, { "c/project.json": JSON.stringify({ name: "c", tags: ["type:tooling"], targets: {} }) });

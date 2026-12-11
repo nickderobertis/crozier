@@ -120,5 +120,14 @@
     "base_carries": [
       "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
     ]
+  },
+  "census_tier": {
+    "version": 2,
+    "targets": [
+      "surface-census:test-census",
+      "surface-census:test-reach",
+      "surface-census:test-reach-portable",
+      "surface-reach:test-ports"
+    ]
   }
 }
