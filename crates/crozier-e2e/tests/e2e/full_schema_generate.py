@@ -141,7 +141,10 @@ def validate_tree(checkout: Path, spec: Path, output: Path, flat: bool) -> dict[
             command += ["--unsatisfiable", label]
         environment = {key: value for key, value in os.environ.items() if key != "PYTHONPATH"}
         environment["PYTHONDONTWRITEBYTECODE"] = "1"
-        run = subprocess.run(command, capture_output=True, text=True, env=environment, check=False)
+        # The validator writes UTF-8 whatever the platform's code page.
+        run = subprocess.run(
+            command, capture_output=True, encoding="utf-8", errors="replace", env=environment, check=False
+        )
         # The validator lists its rejections before it exits; without the
         # list it stopped on an error of its own, whatever its exit code.
         finished = listed.is_file()

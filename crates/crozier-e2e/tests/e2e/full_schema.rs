@@ -99,6 +99,10 @@ pub(crate) fn validate(spec: &Path, out: &Path, unsatisfiable: &[String]) -> std
         .arg(out)
         .arg(spec)
         .env("PYTHONDONTWRITEBYTECODE", "1")
+        // A piped stream takes the locale's code page on Windows (cp1252);
+        // forced everywhere, so a validator that does not emit UTF-8 itself
+        // fails here rather than only on Windows.
+        .env("PYTHONIOENCODING", "cp1252")
         .env_remove("PYTHONPATH");
     for label in unsatisfiable {
         command.arg("--unsatisfiable").arg(label);
@@ -1213,6 +1217,10 @@ fn validate_with_results(
         .arg("--results")
         .arg(results.path())
         .env("PYTHONDONTWRITEBYTECODE", "1")
+        // A piped stream takes the locale's code page on Windows (cp1252);
+        // forced everywhere, so a validator that does not emit UTF-8 itself
+        // fails here rather than only on Windows.
+        .env("PYTHONIOENCODING", "cp1252")
         .env_remove("PYTHONPATH");
     for label in unsatisfiable {
         command.arg("--unsatisfiable").arg(label);

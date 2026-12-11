@@ -1413,4 +1413,9 @@ def main(argv: list[str]) -> int:
 
 
 if __name__ == "__main__":
+    # The findings quote request values, so they are UTF-8 even where a
+    # Windows pipe defaults to the locale's code page (cp1252).
+    for stream in (sys.stdout, sys.stderr):
+        if isinstance(stream, io.TextIOWrapper):
+            stream.reconfigure(encoding="utf-8", errors="backslashreplace")
     sys.exit(main(sys.argv[1:]))
