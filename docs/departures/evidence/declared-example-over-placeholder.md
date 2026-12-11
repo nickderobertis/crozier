@@ -305,3 +305,25 @@ in both enum modes, matches. The journeys are
 `a_multipart_datetime_example_is_kept_in_a_wrapped_docstring_call`.
 
 The committed measurement for #1052 is `docs/fern-measurements/worked-examples/multipart-datetime-parts/`: the certified pair's tree in both enum modes (Fern CLI 5.216.0, fern-python-sdk 5.42.0), held whole by the `worked_examples` journey of that case and recorded in the departures ledger.
+
+## Byte-match ledger gaps it closes at the certified pair
+
+Closeout re-took each gap below on crozier at `e6dedc24d9` (`cargo build
+--release`) against the certified-tree store's Fern tree at Fern CLI 5.216.0 /
+fern-python-sdk 5.42.0, from a scratch directory outside the checkout whose
+`crozier.yml` names the retained document and whose `reference.command` copies
+the stored tree: `crozier compare crozier.yml --diff-dir diffs --json
+report.json`. Each mode now matches, and this departure accounts for the lines
+that differed ([the closeout
+record](../../byte-match-ledger-measurements/README.md#closeout-at-the-finished-tree-2026-12-10)).
+
+| gap | document | mode | exit | files compared | differing | this departure's occurrences |
+| --- | --- | --- | --- | --- | --- | --- |
+| `example-value:d4160960180c/declared-datetime-form-part-example` | immichFrame/ImmichFrame/ImmichFrame.Core/OpenAPIs/immich-openapi-specs.json (`d4160960180c`) | python-enums | 0 | 444 | 0 | 2 (reference.md:4376, reference.md:4377) |
+| `example-value:d4160960180c/declared-datetime-form-part-example` | immichFrame/ImmichFrame/ImmichFrame.Core/OpenAPIs/immich-openapi-specs.json (`d4160960180c`) | literals | 0 | 443 | 0 | 2 (reference.md:4376, reference.md:4377) |
+
+The same two arguments also differ in `src/fern/assets/client.py`'s
+`upload_asset` docstring call (lines 125-130). That call is the region
+`multipart-object-required-file-example` claims (line 124), whose rule admits a
+kept declared example beside the added file as the call's one other
+difference, so those lines are this departure as well.

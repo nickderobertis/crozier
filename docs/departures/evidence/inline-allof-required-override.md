@@ -55,3 +55,19 @@ journey `an_inline_members_required_override_stays_required_as_a_catalogued_depa
 shows an unrelated difference in the same files still mismatching.
 
 The committed measurement for #1057 is `docs/fern-measurements/worked-examples/inline-required-override/`: the certified pair's tree in both enum modes (Fern CLI 5.216.0, fern-python-sdk 5.42.0), held whole by the `worked_examples` journey of that case and recorded in the departures ledger.
+
+## Byte-match ledger gaps it closes at the certified pair
+
+Closeout re-took each gap below on crozier at `e6dedc24d9` (`cargo build
+--release`) against the certified-tree store's Fern tree at Fern CLI 5.216.0 /
+fern-python-sdk 5.42.0, from a scratch directory outside the checkout whose
+`crozier.yml` names the retained document and whose `reference.command` copies
+the stored tree: `crozier compare crozier.yml --diff-dir diffs --json
+report.json`. Each mode now matches, and this departure accounts for the lines
+that differed ([the closeout
+record](../../byte-match-ledger-measurements/README.md#closeout-at-the-finished-tree-2026-12-10)).
+
+| gap | document | mode | exit | files compared | differing | this departure's occurrences |
+| --- | --- | --- | --- | --- | --- | --- |
+| `output:e69dca9a046e/allof-inline-required-override` | entity-manager (`e69dca9a046e`) | python-enums | 0 | 132 | 0 | 5 (reference.md:743, src/fern/user/client.py:74, src/fern/user/client.py:341, src/fern/user/raw_client.py:87, …) |
+| `output:e69dca9a046e/allof-inline-required-override` | entity-manager (`e69dca9a046e`) | literals | 0 | 131 | 0 | 5 (reference.md:743, src/fern/user/client.py:74, src/fern/user/client.py:341, src/fern/user/raw_client.py:87, …) |

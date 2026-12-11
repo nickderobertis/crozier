@@ -37,3 +37,14 @@ Pydantic major.
 
 The spike's full request validation of the registered goldens (Prism 5.14.2)
 rejected `output:6a22f318010b/form-object-field-python-repr` (laposta, 1 call: `list_ids must be object`) and `output:c2dba85d94e7/form-object-field-python-repr` (mosip-esignet, 1 call: `claims must be object`). Prism deserializes no urlencoded object property whose `encoding` declares no `style` (`deserializeFormBody`, `@stoplight/prism-http/dist/validator/validators/body.js`), so it rejects every encoding of one. Probed with hand-made requests against a document with an object property `claims`: the flattened `latitude=1&longitude=2` gets 422 `must have required property 'claims'`, the JSON text `claims={...}` gets 422 `Request body property claims must be object`, and deepObject `claims[latitude]=1` gets 422 `must have required property 'claims'`. Manager ruling a2 records Prism's rejection of the corrected request as Prism's limitation.
+
+Closeout re-took it on crozier at `e6dedc24d9` (`cargo build --release`) with
+the committed sweep, `tools/request-validation/sweep.py --goldens all --modes
+registered --mock-security stripped` (Prism 5.14.2; [the closeout
+record](../../byte-match-ledger-measurements/README.md#closeout-at-the-finished-tree-2026-12-10)):
+laposta's `POST /campaign` is still rejected once per mode, now with `Request
+body must have required property 'list_ids'`: the flattened request this
+departure sends, which the probe above shows Prism rejects whatever the
+encoding (manager ruling a2). No call is rejected for the Python repr, so
+`output:6a22f318010b/form-object-field-python-repr` reads
+`finished_rejected` 0.

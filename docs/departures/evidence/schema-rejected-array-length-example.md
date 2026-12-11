@@ -153,3 +153,19 @@ and the journey
 `a_nested_union_list_padded_to_its_length_is_the_array_length_departure`.
 
 The committed measurement for #1058 is `docs/fern-measurements/worked-examples/nested-union-pairs/`: the certified pair's tree in both enum modes (Fern CLI 5.216.0, fern-python-sdk 5.42.0), held whole by the `worked_examples` journey of that case and recorded in the departures ledger.
+
+## Byte-match ledger gaps it closes at the certified pair
+
+Closeout re-took each gap below on crozier at `e6dedc24d9` (`cargo build
+--release`) against the certified-tree store's Fern tree at Fern CLI 5.216.0 /
+fern-python-sdk 5.42.0, from a scratch directory outside the checkout whose
+`crozier.yml` names the retained document and whose `reference.command` copies
+the stored tree: `crozier compare crozier.yml --diff-dir diffs --json
+report.json`. Each mode now matches, and this departure accounts for the lines
+that differed ([the closeout
+record](../../byte-match-ledger-measurements/README.md#closeout-at-the-finished-tree-2026-12-10)).
+
+| gap | document | mode | exit | files compared | differing | this departure's occurrences |
+| --- | --- | --- | --- | --- | --- | --- |
+| `example-value:bddbfed903ec/tuple-min-items-anyof-items` | Ergo Node API (`bddbfed903ec`) | python-enums | 0 | 230 | 0 | 3 (reference.md:4214, src/fern/wallet/client.py:645, src/fern/wallet/client.py:2008) |
+| `example-value:bddbfed903ec/tuple-min-items-anyof-items` | Ergo Node API (`bddbfed903ec`) | literals | 0 | 229 | 0 | 3 (reference.md:4214, src/fern/wallet/client.py:645, src/fern/wallet/client.py:2008) |

@@ -61,4 +61,22 @@ instant does. Path and header parameters, body fields and the vendored runtime
 are unchanged, so every other golden's `core/datetime_utils.py` still matches
 the pair's byte for byte.
 
+## Prism
+
+The spike's full request validation of the registered goldens (Prism 5.14.2)
+rejected `output:d8d536ea8dac/utc-datetime-serialized-shorter-than-minlength`
+(17 calls, the `pacer_api` operations' optional bounded date-time queries) and
+`output:d8d536ea8dac/utc-datetime-serialized-shorter-than-minlength-required`
+(3 calls, `get_primary_documents_for_docket_entries`' required ones), each a
+`minLength` violation: the record's example is `2012-12-20T12:54:24Z`, 20
+characters against a declared `minLength` of 25. Closeout re-took it on
+crozier at `e6dedc24d9` (`cargo build --release`) with the committed sweep,
+`tools/request-validation/sweep.py --goldens all --modes registered
+--mock-security stripped` (Prism 5.14.2; [the closeout
+record](../../byte-match-ledger-measurements/README.md#closeout-at-the-finished-tree-2026-12-10)):
+all 158 documented calls of
+`registered-literals-apis-guru-openapi-directory-d8d536ea` are accepted in
+python-enums and in literals (316 calls, none rejected), so both gaps read
+`finished_rejected` 0.
+
 The committed measurement for #1051 is `docs/fern-measurements/worked-examples/length-bounded-datetime-queries/`: the certified pair's tree in both enum modes (Fern CLI 5.216.0, fern-python-sdk 5.42.0), held whole by the `worked_examples` journey of that case and recorded in the departures ledger.

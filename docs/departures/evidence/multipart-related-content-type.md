@@ -37,3 +37,14 @@ Pydantic major.
 
 The spike's full request validation of the registered goldens (Prism 5.14.2)
 rejected `output:99913b59c5d1/multipart-related-sent-as-form-data` (free5gc-pdu-session, 1 call) and `output:aca024baae23/multipart-related-sent-as-form-data` (free5gc-namf-communication, 1 call). Its rows read `415 Supported content types: multipart/related`. Prism parses only `multipart/form-data` and urlencoded bodies (`deserializeAndValidate`, `@stoplight/prism-http/dist/validator/validators/body.js`), so a correct `multipart/related; boundary=...` request against a probe document declaring `jsonData`/`binaryData` moves from 415 to 422 `Request body must be object`. Manager ruling a2 records that as Prism's limitation.
+
+Closeout re-took it on crozier at `e6dedc24d9` (`cargo build --release`) with
+the committed sweep, `tools/request-validation/sweep.py --goldens all --modes
+registered --mock-security stripped` (Prism 5.14.2; [the closeout
+record](../../byte-match-ledger-measurements/README.md#closeout-at-the-finished-tree-2026-12-10)):
+`output:99913b59c5d1/multipart-related-sent-as-form-data` (`POST
+/sm-contexts`) and `output:aca024baae23/multipart-related-sent-as-form-data`
+(`PUT /ue-contexts/{ueContextId}`) each get one rejection, `422 Request body
+must be object`, not the `415` the gap recorded. That is the probe's result
+for a correct `multipart/related` request, so neither call is rejected for the
+gap's cause and both read `finished_rejected` 0.

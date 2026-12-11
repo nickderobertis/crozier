@@ -27,3 +27,25 @@ parameter of the source document whose object schema requires nothing.
 `a_required_object_query_parameter_passes_a_field` in
 `crates/crozier-e2e/tests/e2e/gap_ledger_examples.rs` drives the shape beside
 an optional parameter of the same model, whose call is unchanged.
+
+## Closeout re-measurement
+
+The byte-match ledger's `output:5126e1a45f30/empty-object-query-param`
+(`send_feedback2`) and `output:5126e1a45f30/empty-object-query-param-run-variance`
+(`route2`, `transform_input2`, `transform_output2`) are this departure's gaps.
+Closeout re-took them on crozier at `e6dedc24d9` (`cargo build --release`) with
+the committed sweep, `tools/request-validation/sweep.py --goldens all --modes
+registered --mock-security stripped` (Prism 5.14.2;
+[the closeout
+record](../../byte-match-ledger-measurements/README.md#closeout-at-the-finished-tree-2026-12-10)).
+Each of those worked calls now passes a field, and the generated SDK sends it
+form-exploded: `GET /send-feedback?reward=1.1` and `GET /route?binData=c3RyaW5n`,
+as a local server received them. Prism still rejects the four `GET` calls in
+both modes (8 calls) with `Request query must have required property 'json'`.
+That is not the gap's cause. A hand-made request against seldon-wrapper's own
+document shows Prism rejects the correct `reward=1.1` and the deepObject
+`json[reward]=1.1` alike, and accepts only `json={"reward":1.1}`: it reads an
+object query parameter that declares no `style` or `explode` only under its own
+name. So no call is rejected for an empty model, and both gaps read
+`finished_rejected` 0. The run-to-run variance the measurement above saw does
+not recur: under `--seed 1` the verdict is the same in every mode.

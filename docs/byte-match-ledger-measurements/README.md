@@ -12,6 +12,12 @@ row stale, so `closeout` re-measured them over the finished tree before it
 landed the ledger: see [the closeout re-measurement](#closeout-re-measurement-2026-12-04),
 which supersedes the spike's figures where the two differ, and
 [its confirmation at the finished tree](#confirmed-at-the-finished-tree-2026-12-06).
+The closeout re-measured the records on one build, crozier `e6dedc24d9`,
+apart from the rows
+[it names as unconfirmed or partial](#unconfirmed-at-the-finished-tree), each
+with the earlier commit its count comes from:
+[the closeout at the finished tree](#closeout-at-the-finished-tree-2026-12-10)
+supersedes every earlier figure where they differ.
 
 Every pair tree used came from the certified-tree store
 (`~/.cache/crozier/certified-trees/fern-5.216.0_python-5.42.0/`) or was
@@ -31,6 +37,7 @@ generated in this spike through `tools/fern-goldens/fern-references.py`'s
 | [`example-combination-controls.tsv`](example-combination-controls.tsv) | control | before/after removal controls of the open example combinations, re-taken at closeout |
 | [`fern-generations.tsv`](fern-generations.tsv) | Fern generation | every Fern generation the spike ran, and the two closeout ran for the reconstructed harbor controls, with its exit, UTC window, generation time and lock wait |
 | [`registered-unmatched.tsv`](registered-unmatched.tsv) | file a registered golden lists `unmatched` | its cause and classification (manager ruling c19.0) |
+| [`unconfirmed.tsv`](unconfirmed.tsv) | request-validation gap (`gap_id`) | a row the closeout's sweep could not re-measure (`unconfirmed`) or measured only in part (`partial`), the commit its count was measured at and why; the ledger states it on the row |
 
 `assessment` reads `fern-more-useful` (match Fern), `crozier-more-useful`
 (keep crozier as a catalogued departure), `fern-defect` (keep crozier,
@@ -545,7 +552,7 @@ paths fall into two groups:
 
 The user ruled (u1): *log these as known bugs where fern still matches crozier, and accept matching the bug for now*. Each is a documented call of a registered golden whose required input the generated SDK — Fern's and crozier's alike — cannot send, so Prism's full request validation rejects it. No signature or model changes for them. Each is a `residual-ruled` row of [`docs/byte-match-ledger.tsv`](../byte-match-ledger.tsv) with the ruling "user u1: known Fern bug, matched for now", and [`golden-request-validation.tsv`](golden-request-validation.tsv) classifies it `known Fern bug matched (user ruling u1)` — never an example-value gap, never fixed. Grouped by cause:
 
-**`required` names an undeclared property** (12):
+**`required` names an undeclared property** (14):
 
 - `output:1001c992f9e5/undeclared-required-location-ids` (`squareup.com`): Spec quirk: SearchSubscriptionsRequest requires location_ids, which it never declares (it lives under query.filter), so the SDK has no such argument
 - `output:3a77d217bb1a/required-names-empty-undeclared-property` (`ft-aslan-downite`): the multipart body of POST /meta/file requires a property named '' that it never declares, so the SDK exposes no argument for it
@@ -559,6 +566,8 @@ The user ruled (u1): *log these as known bugs where fern still matches crozier, 
 - `output:a96f8580c841/required-names-undeclared-status` (`registered-literals-jentic-jentic-public-apis-a96f8580`): required lists status, which is not in properties
 - `output:cabb790bb6f9/required-names-undeclared-message` (`nexmo-messages`): baseMessageType requires `message`, which no member of any message arm declares, so the SDK exposes no argument for it
 - `output:ea13f9366724/required-names-undeclared-property` (`airbyte.local-config`): Spec defect, not Prism: required lists 'dockerImageag' (typo of dockerImageTag), a property the schema never declares, so no typed SDK call can satisfy it
+- `example-value:01a45aac0be5/required-undeclared-factorreturns` (`portfoliooptimizer.io`): the factor-exposures body requires `factorReturns`, which it never declares, so `factor_exposures(factors=[...], portfolios=[...])` cannot send it (manager ruling a10, 1 call)
+- `example-value:01a45aac0be5/required-undeclared-benchmark-sharpe` (`portfoliooptimizer.io`): the `benchmarkValues` branch of the minimum-track-record-length body requires `benchmarkSharpeRatio` without declaring it, and the worked call picks that branch (manager ruling a10, 1 call)
 
 **Required body not exposed** (16):
 
@@ -612,6 +621,72 @@ operation's signature or models. Each golden byte-matches whole
 - `example-value:9c5b2b63a991/empty-alert-route-oneof` (`registered-literals-blues-notehub-js-9c5b2b63`): three all-optional open notification objects (3 per mode)
 - `example-value:flowdapt/config-body-oneof-ambiguous` (`flowdapt`): `V1Alpha1ConfigResourceCreateRequest` and `V1Alpha2…` differ only in an optional `spec.new` and selector type (3 per mode)
 - `example-value:cf7b3e6ef5a6/overlapping-oneof-compressed-full` (`openepcis-dpp-ready`): `Compressed` admits any property (`additionalProperties: true`), so every `Full` value also matches it (3 per mode)
+
+### Known Fern bugs matched with no ledger row
+
+Manager rulings a9 and a10 log these as known Fern bugs that crozier
+matches. They get no ledger row and no fix. Each instance was found by the
+closeout sweep (crozier `e6dedc24d9`, the committed sweep with security
+stripped, Prism 5.14.2), and each is given with its golden, its operation and
+the call evidence. Calls count both modes.
+
+**A `#` fragment in the path template (C(i), 149 calls).** AWS documents
+write operation selectors into the path after a `#`. The generated SDK,
+Fern's and crozier's alike, puts that text into the request path, so the
+HTTP client treats it as a fragment and never sends it. Prism then answers
+`Route not resolved, no path matched`. A hand-made `GET /` against such a
+path gets 404.
+
+- `amazonaws.com-cloudformation`, 132 calls, every `GET /#Action=…`
+  operation (first: `GET /#Action=ActivateType`, call 1).
+- `aws-importexport`, 12 calls, `GET`/`POST /#Operation=…&Action=…` (first:
+  `GET /#Operation=CancelJob&Action=CancelJob`, call 1).
+- `amazonaws.com-cloudfront`, 3 calls: `GET /2016-11-25/tagging#Resource`
+  (call 25) and the two `POST …tagging#Operation=…&Resource`.
+- `aws-mobileanalytics`, 2 calls: `POST /2014-06-05/events#x-amz-Client-Context`
+  (call 1).
+
+**A path value holding `/`, sent unencoded (C(ii), 120 calls).** The pair's
+runtime `encode_path_param`, which crozier reproduces, leaves `/` unencoded.
+A worked value containing one then splits into extra path segments, and no
+template matches (`Route not resolved, no path matched`). In
+osparc-simcore-webserver's own document, the unencoded value gets 404 and the
+percent-encoded value 200. A minimal `items/a/b` gets 404, and `a%2Fb` gets
+204.
+
+| golden | calls | first call |
+|---|---|---|
+| `registered-literals-konfig-sdks-openapi-examples-63042193` | 58 | `GET /insights/pages/{project-slug}/summary`, call 11 |
+| `registered-literals-crate-works-ro-crate-api-f2457da3` | 16 | `GET /entity/{id}`, call 3 |
+| `osparc-simcore-webserver` | 13 | `GET /v0/catalog/services/{service_key}/{service_version}`, call 107 |
+| `openepcis-dpp-ready` | 7 | `GET /v1/dpps/{dppId}`, call 1 |
+| `zulip` | 6 | `GET /thumbnail/status/{realm_id_str}/{filename}`, call 58 |
+| `vtex-marketplace-protocol` | 4 | `POST /{fulfillmentEndpoint}/pvt/orders`, call 9 (an encoded value routes, while `/https://…/pvt/orders` gets 404) |
+| `wiim-httpapi` | 4 | `GET /EQGetLV2Band:{pluginURI}`, call 66 |
+| `zulip-jentic`, `zulip-jentic-entry` | 3 each | `GET /thumbnail/status/{realm_id_str}/{filename}`, call 57 |
+| `braintrust-dev` | 2 | `POST /v1/proxy/{path+}`, call 151 |
+| `meow-sci-gatos-sim` | 2 | `POST /fs/{path}`, call 15 |
+| `nimisampo` | 2 | `POST /{resultClass}/page/{uri}`, call 6 |
+
+**Existing u1 causes at calls with no row (11 calls).** The cause is the same
+as a u1 group above, but at an operation no row names:
+
+- `huatuo-server` (4 calls, python-enums): `POST
+  /v1/profiling/flamegraph/querier.v1.QuerierService/{LabelNames,LabelValues,ProfileTypes,SelectMergeStacktraces}`
+  (calls 6–9). The body is a protobuf media type, not exposed (`Body
+  parameter is required`).
+- `get-a-room` (2): `POST /v1/rooms/{roomId}/attachments`, call 9. The
+  required `X-Get-A-Room-Filename` and `X-Get-A-Room-Size` headers are not
+  exposed.
+- `registered-literals-touk-nussknacker-895f3518` (2): `POST
+  /api/processes/{scenarioName}/{versionId}/activity/attachments`, call 37.
+  The required `Content-Disposition` header is not exposed.
+- `registered-literals-fossology-fossology-rest-dotnet-7da1db69` (2): `POST
+  /users/tokens`, call 81. The `allOf` branch's required `username` and
+  `password` are not exposed, the cause of
+  `allof-branch-credentials-not-exposed`.
+- `microcks.local` (1, python-enums): `GET /export`, call 13. The required
+  `serviceIds` query parameter is typed optional and left out.
 
 ## Witness 60cc3990
 
@@ -739,6 +814,686 @@ The seven rows not promoted keep their hand-written cover and their search
 record's verdict. The first five are settled by a specification that reaches
 the arm; the last two need a census selector for the shape before any witness
 can be counted.
+
+## Closeout at the finished tree (2026-12-10)
+
+The records were re-measured on one build: crozier `e6dedc24d9` (v0.0.185,
+`cargo build --release`), against the certified pair, Fern CLI 5.216.0 /
+fern-python-sdk 5.42.0. `src/`, `templates/`, `assets/`, `crates/`,
+`Cargo.toml` and `Cargo.lock` are unchanged from that commit to the closeout
+tree, so the build measures the tree that lands. Only crozier's side was
+regenerated. Every pair tree came from the certified-tree store, and no Fern
+generation ran (`fern-generations.tsv` is unchanged).
+
+**The bounded result.** Each measurement record (comparisons,
+request-validation, runtime failures, example-combination controls,
+registered-unmatched, registrations) was re-measured at `e6dedc24d9` row by
+row, with these exceptions:
+
+- one example-combination control, `after-mockserver`, whose input no longer
+  exists;
+- nine request-validation rows: six unconfirmed and three partial.
+
+They are listed with the commit their count comes from
+[below](#unconfirmed-at-the-finished-tree), and the ledger says so on each of
+those rows. `causes.tsv` and `crozier-refusal-causes.tsv` are not
+measurements of their own: each is read against the re-taken comparisons.
+Where a figure here differs from an earlier section, this one supersedes it.
+
+The commands below ran from the run's scratch directory (`$S`), with
+`$S/bin/crozier` the release build of `e6dedc24d9` and `R` this checkout.
+The helper scripts named there (`retake_comparisons.py`,
+`finalize_comparisons.py`, `controls/build.py`, `rt/run.sh`, `rt/checks.py`,
+`attribute.py`, `apply_counts.py`) are this run's own and are not committed.
+What each does is stated beside it.
+
+### Each record: command, result, rows changed
+
+Rows changed are counted against `e6dedc24d9` (`git diff e6dedc24d9 --
+<record>`).
+
+- **[`comparisons.tsv`](comparisons.tsv)** (337 rows, 25 changed).
+  `python3 $S/retake_comparisons.py $R $S/bin/crozier $S/cmp-run 6` re-ran
+  each row whose document's bytes are in the witness-populations cache. The
+  rows ran six at a time. Each runs from a scratch directory outside the
+  checkout, under a `crozier.yml` naming the document, the row's
+  `--enum-type`, `package-name: fern` and `project-name:
+  default-package-name`. Its `reference.command` copies the stored pair tree
+  (`~/.cache/crozier/certified-trees/fern-5.216.0_python-5.42.0/<sha>/<mode>/tree`).
+  - A compared row ran `crozier compare crozier.yml --diff-dir diffs --json
+    report.json`.
+  - A `fern-refuses` row ran `crozier generate --config crozier.yml`, with and
+    without `--fern-strict`.
+  - `python3 $S/finalize_comparisons.py $R $S/bin/crozier $S/cmp-run` then
+    wrote each report's `exit_code`, files compared, files differing,
+    departures applied and refusal message into the record's columns.
+  - `run.exit` was 0, and every stored tree read pair 5.216.0/5.42.0.
+  - Result: 311 `match`, 12 `fern-refuses`, 10 `crozier-refuses`
+    (8 `unresolved-reference`, 2 `unparseable-document`) and 4
+    `not-measured-sibling-missing`. None `differs`.
+  - The 25 changed rows:
+    - 14 rows moved from `differs` to `match`, through the departures listed
+      under [the 16](#the-16-a18-rows): `13674fa8b33c`, `3e72b04d9e7d`,
+      `61ee364c4204`, `4e828cf153c4`, `bddbfed903ec`, `d4160960180c` and
+      `e69dca9a046e`, each in both modes.
+    - The 4 rows of nocodb-meta/nocodb-data (`56bfc05b8704`, `83370e017e97`)
+      changed refusal class, `unparseable-document` → `unresolved-reference`:
+      crozier now reads past `info.version: null` and refuses at the
+      dangling `#/components/responses/UnauthorizedV3`.
+      [`crozier-refusal-causes.tsv`](crozier-refusal-causes.tsv) already
+      states this.
+    - 6 `crozier-refuses` rows changed only their message's wording:
+      `4ca23f50f2e3`, `8b6ec3d44cfa` and `adfa0fdf98e2`, each in both modes.
+    - 1 `not-measured-sibling-missing` row, `7aa3e80e307f` python-enums,
+      changed counts only: 11 → 7 files differing.
+  - Of the 12 `fern-refuses` rows, crozier also refuses 10 in both default and
+    `--fern-strict` mode (exit 1). The sixth document, `ef93a2b8eeaa`, generates
+    (exit 0) in both of its modes.
+- **[`causes.tsv`](causes.tsv)** (204 rows, 0 changed) and
+  **[`crozier-refusal-causes.tsv`](crozier-refusal-causes.tsv)** (7 rows,
+  0 changed).
+  - No command of their own: each cause was read against its re-taken
+    comparison.
+  - The causes of the 14 comparisons that now match are closed by those
+    comparisons.
+  - The 5 refusal causes whose documents still refuse read as recorded.
+  - The 2 whose python-enums refusal is gone (`d0b3d3045ec6`,
+    `ecbf8491bee6`) now match.
+- **[`golden-request-validation.tsv`](golden-request-validation.tsv)**
+  (145 rows, 53 changed).
+  - The sweep: `PATH=<Prism 5.14.2 bin>:$PATH CROZIER_BIN=$S/bin/crozier uv
+    run --locked --all-packages python tools/request-validation/sweep.py
+    --goldens all --modes registered --mock-security stripped --output
+    $S/sweep-out --mock-start-seconds 1800 --jobs 4`. It exited 3: "1010 of
+    25067 documented calls were not measured (harness-error)".
+  - The re-run: the same command with `--goldens <the 12 goldens Prism stopped
+    answering on> --output $S/sweep-rerun --jobs 2`. It exited 3: "810 of
+    1254 … not measured". Its records replace the first run's for those
+    goldens.
+  - Attribution: `python3 $S/attribute.py . $S/sweep-merged/calls.jsonl
+    $S/attr2` labelled every rejected call with its gap or its class:
+    1,025 rejected, 423 to a gap, 602 to a class, 0 unlabelled.
+  - Counting: `python3 $S/apply_counts.py . $S/sweep-merged/calls.jsonl
+    $S/attr2/gaps.tsv` wrote `finished_rejected` by
+    [ruling a9's rule](#request-validation-at-the-finished-tree). It kept the
+    recorded count of each row named
+    [below](#unconfirmed-at-the-finished-tree).
+  - The 53 changed rows, each listed with its start and finished cells
+    [below](#request-validation-rows-changed):
+    - 50 changed only `finished_rejected`: the 7 a18 `fern-defect` rows
+      dropped to 0, 2 `unsatisfiable-schema` rows fell, and 41 u1 rows now
+      carry the count ruling a9 gives them.
+    - 3 portfoliooptimizer rows also changed `cause` and `classification`
+      (manager ruling a10).
+- **[`golden-runtime-failures.tsv`](golden-runtime-failures.tsv)** (7 rows,
+  2 changed: the petstore and npq-registration `finished_tree` cells, which
+  now quote the observed output). Each row's command and output on both
+  trees are [below](#runtime-checks-on-both-trees).
+- **[`example-combination-controls.tsv`](example-combination-controls.tsv)**
+  (11 rows, 0 changed).
+  - Rebuilding the documents: `python3 $S/controls/build.py $S/controls/docs`
+    rebuilt the nine store-backed documents from committed sources. The three
+    `after` documents lose every `example` at the combination's anchors, the
+    two harbor reconstructions are rebuilt from the committed harbor
+    diagnostic, and the four `before` documents are the committed sources.
+    Each `sha256sum` equals its recorded digest.
+  - Comparing them: for each one, `crozier compare crozier.yml --diff-dir diffs
+    --json report.json` ran in python-enums, with the stored pair tree as the
+    reference command. Each exited 0 with 0 differing files and the recorded
+    count of files compared and departures applied:
+
+    | control | files | departures |
+    |---|---|---|
+    | dashy-route-api (`after`, `before`) | 81 | 13 |
+    | farmvibes-ai (`after`, `before`) | 55 | 24 |
+    | the two harbor `after` controls | 39 | 17 |
+    | `before-harbor` | 39 | 22 |
+    | supabase-api-v1 (`after`, `before`) | 612 | 72 |
+
+  - `before-mockserver` is the registered golden, which the weekly decision's
+    `mockserver` gate passed.
+  - `after-mockserver` is [unconfirmed](#unconfirmed-at-the-finished-tree).
+- **[`registered-unmatched.tsv`](registered-unmatched.tsv)** (61 rows,
+  0 changed). Both goldens are registered with `unmatched: &[]`
+  (`crates/crozier-e2e/tests/e2e.rs`): komga's 16 files (2 `fern-defect`,
+  14 `valid-difference-to-fix`) and webflow-v2's 45. Their byte-match gates
+  passed in the weekly decision (`corpus komga` and `corpus webflow-v2`,
+  comparisons 331 and 268 of 427). The ledger reads each file `fixed`.
+- **[`registrations.tsv`](registrations.tsv)** (10 rows, 0 changed). For
+  each key, `sha256sum` of the source `tests/fixtures/corpus-sources.tsv`
+  names for its fixture equals the recorded digest: 10 of 10 `equal`.
+- **[`unconfirmed.tsv`](unconfirmed.tsv)** (new, 9 rows): the request-validation
+  rows below, which the ledger script qualifies.
+
+### Rows by outcome, start and finished
+
+Each record's rows counted by outcome at the start (`e6dedc24d9`) and on the
+finished tree. A request-validation row's outcome is its `classification`
+and whether its `finished_rejected` is 0. A runtime row's is whether its
+`finished_tree` cell begins `passes`.
+
+| record | outcome | start | finished |
+|---|---|---|---|
+| `comparisons.tsv` | crozier-refuses | 10 | 10 |
+| `comparisons.tsv` | differs | 14 | 0 |
+| `comparisons.tsv` | fern-refuses | 12 | 12 |
+| `comparisons.tsv` | match | 297 | 311 |
+| `comparisons.tsv` | not-measured-sibling-missing | 4 | 4 |
+| `causes.tsv` | unclassified | 158 | 158 |
+| `causes.tsv` | fern-defect | 9 | 9 |
+| `causes.tsv` | fixed | 22 | 22 |
+| `causes.tsv` | valid-difference-to-fix | 15 | 15 |
+| `crozier-refusal-causes.tsv` | unclassified | 4 | 4 |
+| `crozier-refusal-causes.tsv` | empty-sdk-refused | 3 | 3 |
+| `golden-request-validation.tsv` | fern-defect (0) | 0 | 7 |
+| `golden-request-validation.tsv` | fern-defect (>0) | 7 | 0 |
+| `golden-request-validation.tsv` | fixed (0) | 21 | 21 |
+| `golden-request-validation.tsv` | known-fern-matching-bug (0) | 10 | 1 |
+| `golden-request-validation.tsv` | known-fern-matching-bug (>0) | 40 | 51 |
+| `golden-request-validation.tsv` | unclassified (0) | 63 | 60 |
+| `golden-request-validation.tsv` | unsatisfiable-schema (>0) | 4 | 5 |
+| `golden-runtime-failures.tsv` | finished passes | 7 | 7 |
+| `example-combination-controls.tsv` | exit 0, 0 differing | 11 | 11 |
+| `registered-unmatched.tsv` | fern-defect | 2 | 2 |
+| `registered-unmatched.tsv` | valid-difference-to-fix | 59 | 59 |
+| `registrations.tsv` | present | 10 | 10 |
+
+### Request-validation rows changed
+
+Every row of [`golden-request-validation.tsv`](golden-request-validation.tsv)
+whose cells differ from `e6dedc24d9` (`git diff e6dedc24d9 --
+golden-request-validation.tsv`), 53 in all. Each finished count is the
+committed sweep's rejected calls for the row's own cause, read from the merged
+`calls.jsonl` by [ruling a9's rule](#request-validation-at-the-finished-tree):
+
+- an a18 `fern-defect` row reads 0 because its departure removed the
+  rejection;
+- a u1 row reads the full count of its cause in the golden. It rose where that
+  cause recurs at other operations or in both modes, and fell where the
+  committed sweep counts per call rather than per operation.
+
+Re-reading the attribution of the merged `calls.jsonl` gives every one of the
+145 rows its committed `finished_rejected`, except the two `unconfirmed` rows
+whose operation the sweep never drove (`a0bd29a9ae19`, 2, and `bb74a9e2`, 3),
+which keep their recorded count. Neither is among the 53.
+
+| gap | golden | classification (start → finished) | `finished_rejected` (start → finished) | other cells |
+|---|---|---|---|---|
+| `example-value:01a45aac0be5/overlapping-oneof-risk-free` | portfoliooptimizer.io | unclassified → unsatisfiable-schema | 0 → 2 | `cause` rewritten (manager ruling a10) |
+| `example-value:01a45aac0be5/required-undeclared-benchmark-sharpe` | portfoliooptimizer.io | unclassified → known-fern-matching-bug | 0 → 1 | `cause` rewritten (manager ruling a10) |
+| `example-value:01a45aac0be5/required-undeclared-factorreturns` | portfoliooptimizer.io | unclassified → known-fern-matching-bug | 0 → 1 | `cause` rewritten (manager ruling a10) |
+| `example-value:1b408ec81711/policy-patch-placeholders` | qredence-fleet-rlm | known-fern-matching-bug | 3 → 1 | — |
+| `example-value:2e2e9a872f06/empty-lifetime-oneof` | paloalto-remote-networks | known-fern-matching-bug | 6 → 2 | — |
+| `example-value:2e988128433b/fulfillment-option-missing-variant-object` | registered-literals-agentic-commerce-protocol-agentic-commerce-protocol-2e988128 | known-fern-matching-bug | 3 → 2 | — |
+| `example-value:6024a778ac86/jwt-verifier-required-undeclared-type` | maif.local-otoroshi | known-fern-matching-bug | 6 → 2 | — |
+| `example-value:6024a778ac86/ldap-required-undeclared-metadatafield` | maif.local-otoroshi | known-fern-matching-bug | 6 → 2 | — |
+| `example-value:9c5b2b63a991/empty-alert-route-oneof` | registered-literals-blues-notehub-js-9c5b2b63 | known-fern-matching-bug | 3 → 2 | — |
+| `example-value:b306bf445544/closed-allof-branches-and-url-placeholder` | registered-literals-atacan-assemblyai-b306bf44 | unsatisfiable-schema | 5 → 2 | — |
+| `example-value:cea60d723dd9/fulfillment-option-missing-variant-object` | registered-literals-agentic-commerce-protocol-agentic-commerce-protocol-cea60d72 | known-fern-matching-bug | 3 → 2 | — |
+| `example-value:cf7b3e6ef5a6/overlapping-oneof-compressed-full` | openepcis-dpp-ready | known-fern-matching-bug | 3 → 1 | — |
+| `example-value:e2f76bafaae4/command-inputs-required-missing` | raybot | unsatisfiable-schema | 3 → 1 | — |
+| `example-value:flowdapt/config-body-oneof-ambiguous` | flowdapt | known-fern-matching-bug | 3 → 1 | — |
+| `output:1001c992f9e5/undeclared-required-location-ids` | squareup.com | known-fern-matching-bug | 0 → 1 | — |
+| `output:17325f8c34bf/content-type-header-param-dropped` | chaingateway-io | known-fern-matching-bug | 0 → 5 | — |
+| `output:1c6d0a3178ca/lifted-required-request-timeout-header` | milvus-restful-v2-4 | known-fern-matching-bug | 0 → 2 | — |
+| `output:36c6ed02169d/user-agent-header-unexposed` | subsloth | known-fern-matching-bug | 0 → 10 | — |
+| `output:3a77d217bb1a/required-names-empty-undeclared-property` | ft-aslan-downite | known-fern-matching-bug | 1 → 2 | — |
+| `output:3c3b1c22c737/binary-csv-body-not-exposed` | ecommerce-ai-skills-runtime | known-fern-matching-bug | 1 → 2 | — |
+| `output:481043a3e30d/object-query-deepobject-encoding` | happy-hamster | fern-defect | 1 → 0 | — |
+| `output:50b46856542f/get-body-dropped` | contribly-com | known-fern-matching-bug | 1 → 2 | — |
+| `output:6024a778ac86/root-field-model-unwrapped` | maif.local-otoroshi | fern-defect | 8 → 0 | — |
+| `output:614a2b05e652/required-names-undeclared-status` | registered-literals-konfig-dev-konfig-614a2b05 | known-fern-matching-bug | 1 → 2 | — |
+| `output:63ba2735ef53/nonstandard-octet-stream-body-not-exposed` | registered-literals-hashgraph-guardian-63ba2735 | known-fern-matching-bug | 9 → 18 | — |
+| `output:65a245723349/lifted-required-request-timeout-header` | milvus-restful-v2-3 | known-fern-matching-bug | 0 → 2 | — |
+| `output:6a22f318010b/form-object-field-python-repr` | laposta | fern-defect | 1 → 0 | — |
+| `output:7313a0c63d5f/content-type-header-unexposed` | vtex-pricing | known-fern-matching-bug | 0 → 1 | partial: a lower bound ([unconfirmed](#unconfirmed-at-the-finished-tree)) |
+| `output:7313a0c63d5f/get-content-type-header-omitted` | vtex-pricing | known-fern-matching-bug | 0 → 3 | partial: a lower bound ([unconfirmed](#unconfirmed-at-the-finished-tree)) |
+| `output:748ff9ba7fba/undeclared-root-required` | vtex-marketplace-protocol | known-fern-matching-bug | 0 → 4 | — |
+| `output:79291d99cc1d/required-names-undeclared-properties` | registered-literals-apis-guru-openapi-directory-79291d99 | known-fern-matching-bug | 1 → 2 | — |
+| `output:7d069e43ca10/required-names-undeclared-properties` | langchain-agent-protocol | known-fern-matching-bug | 1 → 2 | — |
+| `output:7da1db69e60d/multipart-report-file-not-exposed` | registered-literals-fossology-fossology-rest-dotnet-7da1db69 | known-fern-matching-bug | 1 → 2 | — |
+| `output:7ddfc4202f39/mixed-case-json-media-type-body-not-exposed` | registered-literals-core-ncsrd-katana-7ddfc420 | known-fern-matching-bug | 1 → 2 | — |
+| `output:7ddfc4202f39/required-names-undeclared-tenantname` | registered-literals-core-ncsrd-katana-7ddfc420 | known-fern-matching-bug | 11 → 22 | — |
+| `output:8833361ab842/text-body-not-exposed` | mnahkies-openapi-code-generator-e2e | known-fern-matching-bug | 1 → 2 | — |
+| `output:895f35189bd7/text-plain-comment-body-unexposed` | registered-literals-touk-nussknacker-895f3518 | known-fern-matching-bug | 1 → 6 | — |
+| `output:895f35189bd7/undeclared-required-processproperties` | registered-literals-touk-nussknacker-895f3518 | known-fern-matching-bug | 9 → 2 | — |
+| `output:895f35189bd7/undeclared-required-scenarioproperties` | registered-literals-touk-nussknacker-895f3518 | known-fern-matching-bug | 6 → 4 | — |
+| `output:8f76e024762c/string-body-not-exposed` | mockserver | known-fern-matching-bug | 2 → 4 | — |
+| `output:99913b59c5d1/multipart-related-sent-as-form-data` | free5gc-pdu-session | fern-defect | 1 → 0 | — |
+| `output:9c5b2b63a991/text-plain-body-not-exposed` | registered-literals-blues-notehub-js-9c5b2b63 | known-fern-matching-bug | 1 → 2 | — |
+| `output:a96f8580c841/required-names-undeclared-status` | registered-literals-jentic-jentic-public-apis-a96f8580 | known-fern-matching-bug | 1 → 2 | — |
+| `output:aca024baae23/multipart-related-sent-as-form-data` | free5gc-namf-communication | fern-defect | 1 → 0 | — |
+| `output:adbf311837cc/global-ocs-apirequest-header-unset` | registered-literals-nextcloud-client-sdks-adbf3118 | known-fern-matching-bug | 0 → 226 | — |
+| `output:b73096c45484/get-body-not-exposed` | registered-literals-seekstorm-seekstorm-b73096c4 | known-fern-matching-bug | 1 → 2 | — |
+| `output:b73096c45484/global-apikey-header-unset` | registered-literals-seekstorm-seekstorm-b73096c4 | known-fern-matching-bug | 1 → 34 | — |
+| `output:c5da87bb95be/adjacent-path-variables-ambiguous` | registered-literals-rd-alliance-metadata-catalog-v2-c5da87bb | known-fern-matching-bug | 3 → 2 | — |
+| `output:c8b2a76e799e/xml-body-not-exposed` | amazonaws.com-cloudfront | known-fern-matching-bug | 7 → 9 | — |
+| `output:d33548174dfc/lifted-required-notion-version-header` | notion-mcp-server | known-fern-matching-bug | 2 → 4 | — |
+| `output:d8d536ea8dac/utc-datetime-serialized-shorter-than-minlength` | registered-literals-apis-guru-openapi-directory-d8d536ea | fern-defect | 20 → 0 | — |
+| `output:d8d536ea8dac/utc-datetime-serialized-shorter-than-minlength-required` | registered-literals-apis-guru-openapi-directory-d8d536ea | fern-defect | 20 → 0 | — |
+| `output:de4dc81fea08/text-body-not-exposed` | registered-literals-jhuapl-dtnma-dtnma-tools-de4dc81f | known-fern-matching-bug | 2 → 4 | — |
+
+### Unconfirmed at the finished tree
+
+These rows keep a count measured before the finished tree, as manager rulings
+a1, a8 and a9 require. Each names the commit that count was measured at. The
+headline counts 7 unconfirmed rows: `after-mockserver` and the six
+request-validation rows marked `unconfirmed`. The three marked `partial` are
+not in that count. A partial row's count is the finished tree's, over the calls that
+reached a verdict. [`unconfirmed.tsv`](unconfirmed.tsv) holds the
+request-validation rows. From it, `byte-match-ledger.py` writes this section
+as each row's evidence and states the qualification in the row's subject.
+Neither the row's state nor its ruling changes.
+
+| record | row | extent | measured at | why | count kept |
+|---|---|---|---|---|---|
+| `example-combination-controls.tsv` | `after-mockserver` (document `c509381e19dc`) | unconfirmed | crozier `2cef5bd340` (2026-12-05) | its perturbed bytes and their base (`8f76e024762c`) are on no host path; the committed source with its remote-ref pin reversed hashes to `db67b21611bc` (rulings a1, a8). It backs no ledger row: `combo-media-example-on-ref-union-body` is `witness` on its independent proof | exit 0, 505 files, 0 differing, 42 departures |
+| `golden-request-validation.tsv` | `example-value:a765cfec420d/custom-font-empty-body-minproperties`, `…/node-required-properties-missing`, `…/product-sku-required-properties-missing`, `…/publish-item-oneof-ambiguous` (webflow-v2) | unconfirmed | crozier `24a828bf98` (the 2026-12-06 re-take) | the client takes no `base_url` (a multi-URL environment), so all 252 calls are `sdk-error` (ruling a9) | 0 each |
+| `golden-request-validation.tsv` | `example-value:a0bd29a9ae19/integer-enum-of-strings-unsatisfiable` | unconfirmed | crozier `24a828bf98` | `PUT /api/v1/tenant/{tenantId}/Pool/{poolName}` is a `harness-error` in both modes: Prism stopped answering, and the re-run reproduced it | 2 |
+| `golden-request-validation.tsv` | `output:bb74a9e2/refresh-cookie-unexposed` (teldrive) | unconfirmed | crozier `2fe7643605` (the fix node, `worked_calls_validate.py`, jsonschema 4.26.0) | `POST /v1/auth/cookie/refresh` is a `harness-error` in both modes: Prism stopped answering before it | 3 |
+| `golden-request-validation.tsv` | `example-value:25903f3bc462/empty-body-oneof-required` (langchain-agent-server) | partial | last whole measurement at crozier `24a828bf98` | 55 python-enums calls accepted; all 63 literals calls and 8 python-enums calls are `harness-error` | 0 |
+| `golden-request-validation.tsv` | `output:7313a0c63d5f/content-type-header-unexposed`, `…/get-content-type-header-omitted` (vtex-pricing) | partial | last whole measurement at crozier `24a828bf98` | `GET /pricing/tables` and 9 other calls are `harness-error`, so each count is a lower bound | 1 and 3 |
+
+resemble-ai has no gap row. Its 218 calls are in the not-measured table below.
+
+### Runtime checks on both trees
+
+`bash $S/rt/run.sh $R $S/bin/crozier` ran each row of
+[`golden-runtime-failures.tsv`](golden-runtime-failures.tsv) against two
+trees, in the row's mode:
+
+- **crozier's tree:** the golden's committed source, prepared by `python3
+  tools/corpus/corpus_sources.py prepare --fixture <golden>` and generated by
+  `crozier generate --no-config --spec <source> --output crozier
+  --package-name fern --project-name default_package_name --enum-type
+  <mode>`. All 7 generations exited 0.
+- **the pair's tree:** the committed `tests/fixtures/<golden>/expected`,
+  with its `expected-literals` overlay applied in literals mode.
+
+Each side then ran `python $S/rt/checks.py <gap> src [<mock URL>]` from its
+tree, under the checkout's venv (pydantic 2.14.0). The check is the row's
+stated one: the import, parse or worked call the record names. Petstore's
+check sent its call to a Prism 5.14.2 mock of the source with security
+removed. Observed, verbatim from the logs:
+
+| gap | golden (mode) | check | crozier `e6dedc24d9` | committed pair tree |
+|---|---|---|---|---|
+| `output:168b8aaa6948/client-package-shadows-client-module` | rapidata-identity (python-enums) | `from fern import FernApi` | passes: `from fern import FernApi` imports | fails: `ImportError: cannot import name 'FernApi' from 'fern'` |
+| `output:c44f6890e394/circular-import-profit-and-loss-records` | apideck.com-accounting (python-enums) | `from fern.types import ProfitAndLossRecords` | passes: imports | fails: `ImportError: … cannot import name 'ProfitAndLossRecords' from partially initialized module 'fern.types.profit_and_loss_records' (most likely due to a circular import)` |
+| `output:895f35189bd7/circular-import-map-typing-result` | nussknacker (literals) | `from fern.types import MapTypingResult` | passes: imports | fails: `ImportError: … cannot import name 'MapTypingResult' from partially initialized module 'fern.types.map_typing_result' (most likely due to a circular import)` |
+| `output:57c5f7cf776d/typeadapter-not-fully-defined-documents` | cradl (python-enums) | `parse_obj_as(Documents, {"documents": []})` | passes: returns a `Documents` | fails: ``PydanticUserError: `TypeAdapter[<class 'fern.types.documents.Documents'>]` is not fully defined`` |
+| `output:b31aecaefae2/model-not-fully-defined-query-request` | helixdb-http-api (python-enums) | `parse_obj_as(QueryRequest, {"request_type": "read", "query": {}})` | passes: reaches field validation (1 field error); `QueryRequest_Read` is fully defined | fails: ``PydanticUserError: `TypeAdapter[typing.Annotated[… QueryRequest_Read \| … QueryRequest_Write, …discriminator='request_type'…]]` is not fully defined`` |
+| `output:754c42c97b30/enum-member-collision-created-at` | npq-registration (python-enums) | `import fern.types`, resolve every name of `__all__` | passes: imports, and all 77 names of its `__all__` resolve | fails: `TypeError: 'CREATED_AT' already defined as 'created_at'` |
+| `example-value:e1a2480ffa44/pet-example-omits-required-photo-urls` | swagger-petstore (python-enums) | run `reference.md`'s `add_pet` worked example against the mock | passes: the worked example sends its request and returns a `Pet` | fails: `TypeError: Pet.__init__() missing 1 required keyword-only argument: 'photo_urls'` |
+
+### Request validation at the finished tree
+
+The committed sweep
+([its command](#rebuilding-the-request-validation-sweep)) ran with
+`CROZIER_BIN` at `e6dedc24d9`, `--mock-security stripped` and Prism 5.14.2.
+It ran over all 436 goldens and both registered modes, and exited 3
+(`harness-error` records present). The 12 goldens where Prism stopped
+answering were swept again on their own. The re-run reproduced every crash,
+and its records replace the first run's for those goldens. The merged result
+is 25,067 calls: 22,564 `accepted`, 1,025 `rejected`, 1,008
+`harness-error` and 470 `sdk-error`.
+
+**Counting rule (manager ruling a9).** A gap's `finished_rejected` counts
+the calls of its operation that are still rejected *for the gap's own
+cause*. A `known Fern bug matched (user ruling u1)` row takes the full count
+of its cause, wherever that cause appears in the golden. The other 602
+rejected calls belong to no row. Each is attributed below to a class, and
+each class is backed by a Prism probe built by hand: a security-stripped
+copy of the document, or a minimal one, sent requests written by hand.
+None of the 1,025 is left unattributed. 423 count toward a gap.
+
+| class | calls | goldens (operations) | why, and the probe |
+|---|---|---|---|
+| `form-container-not-deserialized` | 93 | ft-aslan-downite (1), laposta (1), openparser-ocr (6), registered-literals-gravitlauncher-launcher-e883f698 (1), registered-literals-hashgraph-guardian-63ba2735 (1), registered-literals-malach-it-boruta-server-26683af5 (1), rgb-lightning-node (1), sftpgo (2), supabase-api-v1 (1), twilio.com-twilio_messaging_v1 (2), volview-backend-contract (1), zulip (17), zulip-jentic (14), zulip-jentic-entry (14) | Prism reads a form or query array as a string. `tags=a&tags=b`, `tags=a` and the JSON text `ids=[1,2]` each get 422 `must be array` |
+| `form-scalar-matches-both-oneof-branches` | 4 | zulip (1), zulip-jentic (1), zulip-jentic-entry (1) | a form value is a string to Prism. `value=true` against a `boolean`/`string` `oneOf` gets 422 (both branches match), while `ff0000` gets 204 |
+| `binary-body-read-as-text` | 107 | apache.org-qakka (1), loonfs (1), maif.local-otoroshi (4), otoroshi (100) | a non-JSON body is validated as text. An `application/octet-stream` `[1,2]` against an array schema gets 422 |
+| `prefixitems-ignored` | 9 | marimo (1), marimo-client-class-name (1), marimo-plugins (6), short-io (1) | Prism's validator does not apply `prefixItems`, and rejects a valid tuple against the trailing `items` |
+| `null-body-read-as-absent` | 4 | marimo-plugins (4) | a JSON `null` body is read as no body (`Body parameter is required`) |
+| `multipart-related-not-parsed` | 2 | free5gc-namf-communication (1), free5gc-pdu-session (1) | Prism does not parse `multipart/related`, so the JSON part gets 422 `must be object` |
+| `accept-header-parameter-checked` | 3 | komga (1), registered-literals-medizininformatik-initiative-dataportal-backend-4d419c8a (1) | a declared `Accept` parameter is validated against httpx's default. `Accept: */*` gets 422, while `application/json` gets 204 |
+| `templates-matching-one-url` | 38 | registered-literals-hashgraph-guardian-63ba2735 (1), registered-literals-rd-alliance-metadata-catalog-v2-c5da87bb (9), vtex-marketplace-protocol (1), wiim-httpapi (4), zulip (2), zulip-jentic (2), zulip-jentic-entry (2) | Prism routes to the wrong template. In rd-alliance's own document, `/api2/datatype1` gets 422 `must have required property 'int'`, and an adjacent `{table}{int}` gets 422. In zulip's, `/users/iago@zulip.com` gets `user_id must be integer`, encoded or not. In vtex's, a valid cancel body gets 422 `reason` (from the sibling template) |
+| `optional-exploded-object-query-absent` | 2 | happy-hamster (1) | an optional exploded object parameter left out is still required. A bare `/locations/search/x` gets 422 `coordinates` required |
+| `styleless-object-query-read-by-name` | 8 | seldon-wrapper (4) | Prism accepts only `json=<JSON text>` for an object query parameter with no `style`. `reward=1.1` and `json[reward]=1.1` get 422, and `json={…}` gets 200. crozier's request is correct form/explode, departure [`empty-object-query-example`](../departures/evidence/empty-object-query-example.md) |
+| `bracketed-query-name` | 4 | remeasured-arawa-workspace-0c8259f6 (2) | `uids[]` is matched to `uids%5b%5d`. Encoded or not, it gets 422 `required 'uids%5b%5d'` |
+| `comma-in-path-value` | 2 | spdustin-nws-api (2) | a comma in a path value is split as an array |
+| `nested-array-path-value` | 2 | gambitcomm.local-mimic (2) | a path parameter that is an array of arrays has no serialization Prism parses |
+| `documented-fix-node-mock-artefact` | 6 | svix-webhooks (4), torrentarr (2) | the fix node's recorded mock artefacts (svix `event_types`, torrentarr `kind`) |
+| `deprecation-warning-counted` | 3 | electric-sql (3) | a deprecated parameter gets 204 with a `Warning`-severity violation, which the sweep counts as a rejection |
+| `driver-synthesized-placeholder-value` | 31 | registered-literals-amrc-factoryplus-documentation-be5e3789 (1), registered-literals-confluentinc-schema-registry-sdk-go-aa65c204 (14), registered-literals-webr0m-teldrive-nodejs-bb74a9e2 (1) | the call's value is the sweep driver's placeholder for a snippet argument, not a worked value |
+| `fern-fragment-path` | 149 | amazonaws.com-cloudformation (132), amazonaws.com-cloudfront (3), aws-importexport (12), aws-mobileanalytics (1) | known Fern bug crozier matches ([below](#known-fern-bugs-matched-with-no-ledger-row)) |
+| `fern-path-value-slash-unencoded` | 120 | braintrust-dev (1), meow-sci-gatos-sim (1), nimisampo (1), openepcis-dpp-ready (7), osparc-simcore-webserver (13), registered-literals-crate-works-ro-crate-api-f2457da3 (8), registered-literals-konfig-sdks-openapi-examples-63042193 (29), vtex-marketplace-protocol (2), wiim-httpapi (2), zulip (3), zulip-jentic (3), zulip-jentic-entry (3) | known Fern bug crozier matches ([below](#known-fern-bugs-matched-with-no-ledger-row)) |
+| `u1-cause-no-row` | 11 | get-a-room (1), huatuo-server (4), microcks.local (1), registered-literals-fossology-fossology-rest-dotnet-7da1db69 (1), registered-literals-touk-nussknacker-895f3518 (1) | the cause of an existing u1 row, at a call no row names ([below](#known-fern-bugs-matched-with-no-ledger-row)) |
+| `unsatisfiable-cause-no-row` | 4 | registered-literals-atacan-assemblyai-10ca68af (1), registered-literals-jentic-jentic-public-apis-2011299d (1) | AssemblyAI's contradictory `TranscriptParams`, in two copies of the document that have no row ([the contradictory schemas](../departures/evidence/invalid-example-values/README.md#the-contradictory-schemas)) |
+
+The goldens (operations) column counts operations. `calls` counts both
+modes.
+
+**Calls not measured.** 1,478 calls over 32 goldens never reached a verdict
+(`harness-error` or `sdk-error`), and none of them counts toward any row:
+
+| golden | calls not measured | why |
+|---|---|---|
+| bungie.net | 134 | Prism never listened |
+| crozier-sdk-extensions | 2 | the mock answers a server-sent-events call with `application/json` |
+| ere-ps-app | 9 | the mock timed out |
+| helios-verifiable-api | 12 | Prism exited before listening |
+| langchain-agent-protocol | 1 | the mock answered with a protocol upgrade |
+| langchain-agent-server | 71 | Prism stopped answering mid-run (connection refused), and the re-run reproduced it |
+| loris-dataquery | 5 | Prism stopped answering mid-run (connection refused), and the re-run reproduced it |
+| mockserver | 2 | Prism stopped answering mid-run (connection refused), and the re-run reproduced it |
+| osparc-director-v2 | 4 | the worked call's base URL has no scheme |
+| qredence-fleet-rlm | 1 | the mock answered with a bad `Content-Length` |
+| registered-literals-apis-guru-openapi-directory-a0bd29a9 | 220 | Prism stopped answering mid-run (connection refused), and the re-run reproduced it |
+| registered-literals-azure-samples-digitization-4f917fb1 | 16 | Prism stopped answering mid-run (connection refused), and the re-run reproduced it |
+| registered-literals-blues-notehub-js-9c5b2b63 | 4 | the driver cannot synthesize an enum argument of a placeholder snippet |
+| registered-literals-malach-it-boruta-server-26683af5 | 22 | the worked call names an absolute host the driver does not repoint |
+| registered-literals-marcelo-earth-generative-manim-8e1e6b29 | 2 | the mock answers a server-sent-events call with `application/json` |
+| registered-literals-pai-os-paios-413656b4 | 2 | the driver cannot synthesize an enum argument of a placeholder snippet |
+| registered-literals-radio-aktywne-jasmine-bf07beed | 2 | the mock answered with a bad `Content-Length` |
+| registered-literals-radio-aktywne-magnolia-f02e99f9 | 2 | the mock answered with a bad `Content-Length` |
+| registered-literals-resemble-ai-resemble-mcp-48c5814b | 218 | the client takes no `base_url` (multi-URL environment), so the driver cannot point it at the mock (`sdk-error`) |
+| registered-literals-siafoundation-walletd-f03d7dc2 | 2 | the driver cannot synthesize an enum argument of a placeholder snippet |
+| registered-literals-truefoundry-trueforge-09fcb1c2 | 4 | the mock answers a server-sent-events call with `application/json` |
+| registered-literals-truefoundry-trueforge-e259dee6 | 4 | the mock answers a server-sent-events call with `application/json` |
+| registered-literals-webr0m-teldrive-nodejs-bb74a9e2 | 222 | Prism stopped answering mid-run (connection refused), and the re-run reproduced it (216); the mock answered with a bad `Content-Length` (6) |
+| registered-literals-zalando-incubator-agentic-identity-broker-c7fb9242 | 6 | the worked call names an absolute host the driver does not repoint |
+| slurmdb-rest | 30 | Prism stopped answering mid-run (connection refused), and the re-run reproduced it |
+| spdustin-nws-api | 73 | Prism stopped answering mid-run (connection refused), and the re-run reproduced it |
+| spezillm-openai | 2 | the driver cannot synthesize an enum argument of a placeholder snippet |
+| trpc-openapi-app-router | 140 | Prism stopped answering mid-run (connection refused), and the re-run reproduced it |
+| truefoundry-trueforge | 2 | the mock answers a server-sent-events call with `application/json` |
+| truefoundry-trueforge-5adde28 | 2 | the mock answers a server-sent-events call with `application/json` |
+| vtex-pricing | 10 | Prism stopped answering mid-run (connection refused), and the re-run reproduced it |
+| webflow-v2 | 252 | the client takes no `base_url` (multi-URL environment), so the driver cannot point it at the mock (`sdk-error`) |
+
+**Each row's count after the re-take.** Of the record's 145 rows, 53
+changed ([listed above](#each-record-command-result-rows-changed)). Every row
+of the gap classes reads 0, the unconfirmed and partial ones
+[above](#unconfirmed-at-the-finished-tree) apart: 60 unclassified, 21 `fixed` and
+7 `fern-defect`. Every `known Fern bug matched (user ruling u1)` row reads
+the full count of its cause. 51 are nonzero and one,
+`allof-branch-credentials-not-exposed`, is 0 (fossology's `/users/tokens`
+rejections are its own `u1-cause-no-row` calls). The largest are nextcloud
+`adbf311837cc` (226), seekstorm `apikey` (34), katana `tenantname` (22),
+hashgraph's octet-stream body (18), subsloth (10), cloudfront's XML bodies
+(9) and nussknacker's `text/plain` comment (6). Manager ruling a10 moved
+portfoliooptimizer's three rows:
+
+- `overlapping-oneof-risk-free` is now `unsatisfiable-schema` (2), recorded
+  under [the contradictory schemas](../departures/evidence/invalid-example-values/README.md#the-contradictory-schemas).
+- `required-undeclared-factorreturns` and
+  `required-undeclared-benchmark-sharpe` are now u1 (1 each).
+
+Ruling a10 also asked that seldon's two `5126e1a45f30` rows become u1. **That
+part was declined**, through the decline channel, with this evidence. The
+generated SDK sends `GET /send-feedback?reward=1.1` and
+`/route?binData=c3RyaW5n`, which was checked against a local server, and that
+is the correct form/explode request. Prism accepts only `json=<JSON text>`
+for an object query parameter with no `style`. So those rows read 0 and close
+as departure `empty-object-query-example`, and the calls fall under
+`styleless-object-query-read-by-name`.
+
+### The 16 a18 rows
+
+Every row closed as a `departure`. Its comparison now matches, and its
+request-validation gap, where one exists, reads 0. The departure's evidence
+file cites the gap.
+
+| gap | departure |
+|---|---|
+| `example-value:bddbfed903ec/tuple-min-items-anyof-items` | [`schema-rejected-array-length-example`](../departures/evidence/schema-rejected-array-length-example.md) |
+| `example-value:d4160960180c/declared-datetime-form-part-example` | [`declared-example-over-placeholder`](../departures/evidence/declared-example-over-placeholder.md) |
+| `example-value:d4160960180c/required-file-part-docstring-argument` | [`multipart-object-required-file-example`](../departures/evidence/multipart-object-required-file-example.md) |
+| `output:13674fa8b33c/nullable-member-discriminated-wrapper` | [`nested-discriminator-flat-wire`](../departures/evidence/nested-discriminator-flat-wire.md) |
+| `output:3e72b04d9e7d/form-reference-documents-whole-request` | [`request-alias-reference-parameters`](../departures/evidence/request-alias-reference-parameters.md) |
+| `output:61ee364c4204/form-reference-documents-whole-request` | [`request-alias-reference-parameters`](../departures/evidence/request-alias-reference-parameters.md) |
+| `output:481043a3e30d/object-query-deepobject-encoding` | [`object-query-parameter-form-style`](../departures/evidence/object-query-parameter-form-style.md) |
+| `output:4e828cf153c4/all-dangling-mapping-item-union` | [`dangling-mapping-variant-fields`](../departures/evidence/dangling-mapping-variant-fields.md) |
+| `output:4e828cf153c4/dangling-mapping-inline-property-union-unexplained` | [`dangling-mapping-variant-fields`](../departures/evidence/dangling-mapping-variant-fields.md) |
+| `output:6024a778ac86/root-field-model-unwrapped` | [`root-field-model-wire-object`](../departures/evidence/root-field-model-wire-object.md) |
+| `output:6a22f318010b/form-object-field-python-repr` | [`form-object-field-exploded`](../departures/evidence/form-object-field-exploded.md) |
+| `output:99913b59c5d1/multipart-related-sent-as-form-data` | [`multipart-related-content-type`](../departures/evidence/multipart-related-content-type.md) |
+| `output:aca024baae23/multipart-related-sent-as-form-data` | [`multipart-related-content-type`](../departures/evidence/multipart-related-content-type.md) |
+| `output:d8d536ea8dac/utc-datetime-serialized-shorter-than-minlength` | [`length-bounded-datetime-query-offset`](../departures/evidence/length-bounded-datetime-query-offset.md) |
+| `output:d8d536ea8dac/utc-datetime-serialized-shorter-than-minlength-required` | [`length-bounded-datetime-query-offset`](../departures/evidence/length-bounded-datetime-query-offset.md) |
+| `output:e69dca9a046e/allof-inline-required-override` | [`inline-allof-required-override`](../departures/evidence/inline-allof-required-override.md) |
+
+The sweep's facts behind them:
+
+- happy-hamster `GET /locations` is accepted in both modes.
+- maif's `POST /api/import` and `/api/otoroshi.json` are accepted
+  (python-enums only).
+- `d8d536ea8dac`'s 158 + 158 calls are all accepted.
+- laposta `POST /campaign` (one call per mode, `list_ids`) and free5gc (one
+  per mode, `must be object`) are rejected only for the mock classes
+  `form-container-not-deserialized` and `multipart-related-not-parsed`.
+
+### The 15 a19 rows
+
+Ten are `witness` (#1073 settled them, and this tree re-derives them):
+
+- `combo-allof-nullable-member`, `combo-map-of-nullable-values`,
+  `combo-property-ref-to-nullable-target` and
+  `combo-property-ref-to-read-only-target` are witnessed on golden reach.
+- `combo-annotated-ref-property-example`,
+  `combo-media-example-on-inline-allof-body`,
+  `combo-media-example-on-ref-allof-body`,
+  `combo-media-example-on-ref-union-body`,
+  `combo-paginated-grouped-operation` and
+  `combo-param-example-beside-ref-schema` are witnessed on an independent
+  proof in `combination-cooccurrence.tsv`.
+
+The five still open are `residual-ruled`, each re-attributed. Its ruling
+opens with the attribution, and the ledger script refuses an open
+combination without one:
+
+| combination | attribution |
+|---|---|
+| `combo-anyof-schema-example` | `no feature-specific region:` the only arm that reads both features is a general union-example match |
+| `combo-body-property-named-as-header-param` | `needs a new-spec search` |
+| `combo-success-anyof-nullable` | `needs a new-spec search` |
+| `combo-success-oneof-nullable` | `needs a new-spec search` |
+| `combo-errors-shared-ref` | `entailment: co-occurrence only` |
+
+### Ledger before and after
+
+[`docs/byte-match-ledger.tsv`](../byte-match-ledger.tsv) was regenerated by
+its script and has 1,721 rows. "Plan base" is `83fe79097b` (1,720 rows);
+"start" is `e6dedc24d9`, after #1071–#1073.
+
+| state | plan base | start | closeout |
+|---|---|---|---|
+| `fixed` | 637 | 637 | 632 |
+| `departure` | 31 | 31 | 49 |
+| `witness` | 628 | 638 | 638 |
+| `no-change-owed` | 96 | 96 | 97 |
+| `exhausted` | 142 | 142 | 142 |
+| `stale` | 43 | 43 | 43 |
+| `residual-ruled` | 86 | 76 | 62 |
+| `residual-awaiting-ruling` | 57 | 58 | 58 |
+
+By kind and state:
+
+| kind | state | plan base | start | closeout |
+|---|---|---|---|---|
+| `example-value` | `fixed` | 324 | 324 | 321 |
+| `example-value` | `departure` | 10 | 10 | 13 |
+| `example-value` | `no-change-owed` | 9 | 9 | 10 |
+| `example-value` | `residual-ruled` | 12 | 12 | 11 |
+| `output` | `fixed` | 196 | 196 | 194 |
+| `output` | `departure` | 21 | 21 | 36 |
+| `output` | `no-change-owed` | 4 | 4 | 4 |
+| `output` | `residual-ruled` | 59 | 59 | 46 |
+| `output` | `residual-awaiting-ruling` | 3 | 3 | 3 |
+| `combination` | `witness` | 70 | 80 | 80 |
+| `combination` | `no-change-owed` | 13 | 13 | 13 |
+| `combination` | `residual-ruled` | 15 | 5 | 5 |
+| `combination` | `residual-awaiting-ruling` | 27 | 27 | 27 |
+| `feature` | `witness` | 558 | 558 | 558 |
+| `feature` | `no-change-owed` | 70 | 70 | 70 |
+| `feature` | `exhausted` | 142 | 142 | 142 |
+| `feature` | `residual-awaiting-ruling` | 27 | 28 | 28 |
+| `rescreen` | `fixed` | 114 | 114 | 114 |
+| `ticket` | `fixed` | 3 | 3 | 3 |
+| `ticket` | `stale` | 43 | 43 | 43 |
+| all | all | 1720 | 1721 | 1721 |
+
+The moves from start to closeout:
+
+- 16 a18 rows go from `residual-ruled` to `departure`.
+- seldon's 2 rows go from `fixed` to `departure`.
+- portfoliooptimizer's overlapping `oneOf` goes from `fixed` to
+  `no-change-owed`, and its other 2 rows from `fixed` to u1
+  `residual-ruled`.
+
+**Rows outside the plan keep their state and ruling.** Comparing every row
+at `e6dedc24d9` with the closeout ledger on `state` and `ruling`:
+
+- 1,719 gap ids are in both.
+- 21 changed state. They are exactly the 16 a18 rows, seldon's 2 and
+  portfoliooptimizer's 3 above.
+- 5 changed only their ruling. They are exactly the five open a19
+  combinations, re-attributed [below](#the-15-a19-rows).
+- The other 1,693 rows have the same state and ruling. All 50 rows ruled
+  `user u1:` at `e6dedc24d9` are among them, and stay matched.
+- Two gap ids were renamed with the refusal class their comparison now
+  reads, `output:56bfc05b8704/crozier-refuses-unparseable-document` and
+  `output:83370e017e97/…` → `…/crozier-refuses-unresolved-reference`. Each
+  keeps its state (`residual-ruled`) and its empty-sdk-refused ruling.
+
+Of the 1,693 unchanged rows, 33 differ in other columns:
+
+- 9 now carry the [unconfirmed qualification](#unconfirmed-at-the-finished-tree)
+  in their subject and evidence.
+- 17 `fixed` causes now cite `comparisons.tsv`, whose row now matches,
+  instead of `causes.tsv`.
+- 7 restate a re-taken measurement in their subject: two
+  `unsatisfiable-schema` request-validation counts (`b306bf445544`,
+  `e2f76bafaae4`), two runtime cells (petstore and npq-registration) and
+  three refusal messages (`4ca23f50f2e3`, `8b6ec3d44cfa` and
+  `adfa0fdf98e2`).
+
+Every residual ruling now opens with one of the six permitted attributions.
+The 58 `residual-awaiting-ruling` rows are 40 spec-pool and 18
+population-candidate rows, each awaiting the user's ruling.
+`byte_match_ledger_test.py` holds the ledger to the script's output.
+
+### The combined tree
+
+The closeout tree was proved after its records were committed. Each check
+below ran on that tree, and none of them changed it.
+
+- **Weekly comparison.** `weekly.py apply` and `decide` ran on a fresh copy
+  of the cached closeout bundle. The bundle's files equal the tree's, and its
+  base was repointed to the closeout commit.
+  - `apply` laid 1,440 items at the certified pair and regenerated the
+    departures ledger and the invalid-example inventory in 4,212 s.
+  - `decide` passed all 427 gates: 0 failing and 0 not checked. Among them
+    are the `komga` and `webflow-v2` byte-match comparisons, and the
+    whole-suite gate, where 1,386 tests passed and 616 were skipped.
+  - The decision reads `diff` only for what the bundle carries, not for any
+    comparison: CalorieNinjas' known Fern failure, the unsettled
+    `heap-exhausted` refusal, and three corpus specs the bundle never
+    fetched.
+- **Census tests.** The `surface-census:test-census` suite passed: 834
+  tests and their subtests, `byte_match_ledger_test.py` among them. The
+  host's load (about 75) pushed the full run past its time limit at 551
+  passed. The 283 tests it had not reached were then run on their own, and
+  all passed.
+- **Coverage headline.** `tools/surface-census/restate-coverage.py` reports
+  no drift (exit 0), and
+  `tools/witness-search/witness-populations-record.py --check` passes.
+
+### Ticket evidence
+
+- **#84, #85 and #86**: their fixtures (`recursive-types`,
+  `nested-core-imports`, `malformed-property-schema`) are registered goldens
+  that byte-match in the golden suite.
+- **#91**: its repro shapes were re-run on the finished binary: a shared
+  parameter `$ref`, a shared `requestBody` `$ref`, and `oneOf`, `anyOf` and
+  empty-object bodies. It generates 44 files, with a method for each of
+  `shared_param`, `shared_body`, `one_of_body`, `any_of_body` and
+  `empty_body`.
+- **#78**: `x-crozier-ignore`/`x-fern-ignore` with the dual-header policy
+  (`src/openapi.rs`, #80).
+- **#188**: the census selectors `operation.tags:multiple`,
+  `operation.operationId:duplicate` and `openapi.paths:normalized-collision`
+  are present, and their three rows are golden
+  (`docs/openapi-surface/document-paths.md`).
+- **#993**: no identity carries an `<owner>--<repo>/` prefix in any of the
+  five population or outstanding-candidate indexes, re-counted on this tree
+  (0, 0, 0, 0, 0; the record [above](#issue-993) has 15, 15, 13, 15, 0).
+- **#1025**: `sdk_env_aliased_discriminated_unions_parse_under_both_pydantic_majors`
+  (`crates/crozier-e2e/tests/e2e/naming_acceptance.rs`).
+
+### Left out of this plan
+
+- #786, #787 and #788: the measuring process.
+- #459 and #476: dev-loop speed and the local coverage gate.
+- #817, #822 and #1019–#1022: CI time and profiling.
+- #83: Overlays.
+- The remainder of #148, which needs a new-spec search.
+- #60: Swagger 2.0, out of scope by standing ruling.
+- The 11 population-screen documents of #1039.
+- Every item that needs a new specification. There are 61, each a ledger row:
+  - **Ruled `needs a new-spec search`** (3 combinations):
+    `combo-body-property-named-as-header-param`,
+    `combo-success-anyof-nullable` and `combo-success-oneof-nullable`.
+  - **Awaiting the user's answer on the 40-hour spec-pool re-download**
+    (manager ruling a0, 40 rows).
+    - 28 features: `additional-properties-schema@hoist_union_variant`,
+      `allof-extends-oneof-object-refused`, `allof@add_object`,
+      `allof@field_type_ref`, `allof@prop_type_ref`,
+      `anyof-array-variant-inline-enum-item@hoist_union_variant`,
+      `anyof-map-variant-anyof-value@hoist_union_variant`,
+      `component-same-primitive-union`, `enum@example_member`,
+      `format-int64@bounded_example_literal`, `nullable-query-array-items`,
+      `oneof-anyof-variant@field_type_ref`,
+      `oneof-anyof-variant@prop_type_ref`,
+      `oneof-discriminated-union@nested_array_element`,
+      `oneof@build_endpoint`, `oneof@hoist_error_body_types`,
+      `property-oneof-residual@untagged_inline_discriminator`,
+      `property-oneof-sole-string-enum-member@supplement`,
+      `ref-pointer-undeclared-component-head@discriminated_union`,
+      `ref-pointer-undeclared-component-head@resolve_schema_pointer`,
+      `remote-document-local-pointer-resolved-against-root`,
+      `remote-ref-at-use-site-inlined`, `schema-example-null@supplement`,
+      `schema-example-outside-enum@example_matches_type_through`,
+      `schema-name-builtin-complex`, `security-scheme-header-extension-named`,
+      `type-single@base_type_ref` and
+      `undiscriminated-ref-oneof-sibling-properties-dropped`.
+    - 9 combinations: `combo-allof-unresolved-nested-pointer`,
+      `combo-anyof-beside-properties`, `combo-array-defs-pointer`,
+      `combo-map-unresolved-nested-pointer`,
+      `combo-nullable-allof-parent-own-property`,
+      `combo-path-param-ref-pattern`, `combo-property-defs-pointer`,
+      `combo-property-unresolved-nested-pointer` and
+      `combo-tag-only-operation-id`.
+    - 3 outputs, each a comparison whose relative `$ref` sibling was never
+      acquired: `3a8dc3a8efd7`, `7aa3e80e307f` and `9b189eab08ff`
+      (`/not-measured-sibling-file-missing`).
+  - **Awaiting the user's decision to fund the certified generation of the
+    population screen's unsettled candidates** (manager ruling a17,
+    18 combinations, each `@unsettled-candidates`):
+    `combo-allof-unresolved-nested-pointer`,
+    `combo-array-unresolved-nested-pointer`,
+    `combo-body-property-named-as-path-param`,
+    `combo-header-array-accepted-placements`, `combo-header-string-default`,
+    `combo-map-beside-oneof`, `combo-nullable-allof-parent-own-property`,
+    `combo-property-anyof-composed-sibling`,
+    `combo-property-unresolved-nested-pointer`,
+    `combo-query-param-inline-object`,
+    `combo-request-unresolved-nested-pointer`,
+    `combo-required-query-array-enum-items`,
+    `combo-response-unresolved-nested-pointer`,
+    `combo-success-anyof-nullable`, `combo-success-oneof-nullable`,
+    `combo-tag-only-operation-id`, `combo-unrequired-tag-anyof-reference` and
+    `combo-unrequired-tag-oneof-reference`.
 
 ## Rebuilding the request-validation sweep
 

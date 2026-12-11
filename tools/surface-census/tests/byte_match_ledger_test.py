@@ -5,7 +5,8 @@ file, so the committed file must be exactly what the script prints over this tre
 The rows themselves are held to the ledger's contract here, read straight from the
 committed file: six columns, no `open` row, every departure's evidence an id of
 `assets/departures.yml`, every evidence path present, and a ruling on exactly the
-`residual-*` rows. The mutation cases hand the script an edited copy of the ledger,
+`residual-*` rows, each opening with one of the attributions that own an unproven
+row: a user ruling or a new-spec search. The mutation cases hand the script an edited copy of the ledger,
 the decisions file, the registrations or a measurement record and expect it to
 refuse, naming what is wrong.
 """
@@ -29,6 +30,8 @@ LEDGER = REPO / "docs/byte-match-ledger.tsv"
 DECISIONS = REPO / "docs/byte-match-ledger-decisions.tsv"
 DEPARTURES = REPO / "assets/departures.yml"
 REGISTRATIONS = REPO / "docs/byte-match-ledger-measurements/registrations.tsv"
+UNCONFIRMED = REPO / "docs/byte-match-ledger-measurements/unconfirmed.tsv"
+UNCONFIRMED_EVIDENCE = "docs/byte-match-ledger-measurements/README.md#unconfirmed-at-the-finished-tree"
 MEASUREMENTS = "docs/byte-match-ledger-measurements"
 SETTLEMENT = "docs/openapi-surface/witness-search-combination-populations/settlement.tsv"
 VERDICTS = "docs/openapi-surface/witness-search-fixture-only-schemas-continuation/verdicts.tsv"
@@ -46,6 +49,16 @@ CLOSED = {
     "stale",
 }
 RESIDUAL = {"residual-ruled", "residual-awaiting-ruling"}
+# A row left unproven is owned by a ruling the user gave or by a new-spec search the
+# user has yet to fund, and its ruling opens with exactly one of these attributions.
+RESIDUAL_ATTRIBUTIONS = (
+    "user u1:",
+    "design-review ruling empty-sdk-refused",
+    "awaits the user's",
+    "needs a new-spec search",
+    "entailment: co-occurrence only",
+    "no feature-specific region:",
+)
 URL = re.compile(r"https://github\.com/nickderobertis/crozier/(issues|pull)/\d+")
 
 
@@ -111,6 +124,16 @@ class CommittedLedgerTest(unittest.TestCase):
             with self.subTest(gap=row["gap_id"]):
                 self.assertEqual(bool(row["ruling"]), row["state"] in RESIDUAL)
 
+    def test_every_residual_is_attributed_to_a_user_ruling_or_a_new_spec_search(self) -> None:
+        rows = committed_rows()[1]
+        self.assertTrue(any(row["state"] in RESIDUAL for row in rows))
+        for row in rows:
+            with self.subTest(gap=row["gap_id"]):
+                self.assertNotIn("awaiting its catalogued departure", row["ruling"])
+                self.assertNotIn("witnessed, not independently proven", row["ruling"])
+                if row["state"] in RESIDUAL:
+                    self.assertTrue(row["ruling"].startswith(RESIDUAL_ATTRIBUTIONS), row["ruling"])
+
     def test_a_golden_rejection_names_when_it_was_measured(self) -> None:
         # A rejection the closeout or the fix node measured must not read as the spike's.
         subjects = {row["gap_id"]: row["subject"] for row in committed_rows()[1]}
@@ -123,6 +146,45 @@ class CommittedLedgerTest(unittest.TestCase):
                     (when for when in ("at closeout", "at the fix node") if when in record["cause"]), "at 99b13e932e"
                 )
                 self.assertIn(f"the full schema rejected {when} (", subjects[record["gap_id"]])
+
+
+class UnconfirmedTest(unittest.TestCase):
+    """A request-validation row the finished tree could not (fully) re-measure says so on its ledger row,
+    naming the commit its count was measured at, and keeps its state and ruling (manager rulings a8, a9)."""
+
+    def test_every_unconfirmed_row_says_so_and_names_its_measurement_commit(self) -> None:
+        listed = table(UNCONFIRMED)
+        self.assertTrue(listed)
+        _, rows = committed_rows()
+        by_gap = {row["gap_id"]: row for row in rows}
+        for record in listed:
+            with self.subTest(gap=record["gap_id"]):
+                row = by_gap[record["gap_id"]]
+                self.assertEqual(row["evidence"], UNCONFIRMED_EVIDENCE)
+                self.assertIn(f"{record['extent']} at the finished tree ({record['why']})", row["subject"])
+                self.assertIn(record["measured_at"], row["subject"])
+        qualified = {row["gap_id"] for row in rows if row["evidence"] == UNCONFIRMED_EVIDENCE}
+        self.assertEqual(qualified, {record["gap_id"] for record in listed}, "only the listed rows are qualified")
+
+    def test_the_qualification_changes_no_state_or_ruling(self) -> None:
+        with tempfile.TemporaryDirectory() as scratch:
+            empty = Path(scratch) / "unconfirmed.tsv"
+            empty.write_text("gap_id\textent\tmeasured_at\twhy\n", encoding="utf-8")
+            result = run("--unconfirmed", str(empty))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        header, *body = list(csv.reader(io.StringIO(result.stdout), delimiter="\t", quoting=csv.QUOTE_NONE))
+        bare = {cells[0]: dict(zip(header, cells, strict=True)) for cells in body}
+        _, rows = committed_rows()
+        listed = {record["gap_id"] for record in table(UNCONFIRMED)}
+        for row in rows:
+            with self.subTest(gap=row["gap_id"]):
+                unqualified = bare[row["gap_id"]]
+                self.assertEqual((row["state"], row["ruling"]), (unqualified["state"], unqualified["ruling"]))
+                if row["gap_id"] in listed:
+                    self.assertNotEqual(unqualified["evidence"], UNCONFIRMED_EVIDENCE)
+                    self.assertNotIn("at the finished tree (", unqualified["subject"])
+                else:
+                    self.assertEqual(row, unqualified)
 
 
 class RegistrationTest(unittest.TestCase):
@@ -439,6 +501,71 @@ class MutatedInputTest(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 1, result.stderr)
         self.assertRegex(result.stderr, r"combination tally \{'real': \d+.* disagrees with the coverage headline's")
+
+    def test_a_residual_ruling_outside_the_attributions_is_refused(self) -> None:
+        residual = next(row for row in table(DECISIONS) if row["state"] in RESIDUAL)
+        for ruling in (
+            "manager a18: a Fern defect crozier departs from, awaiting its catalogued departure",
+            "manager a19: witnessed, not independently proven",
+            "the worker thinks this is fine",
+        ):
+            with self.subTest(ruling=ruling):
+                result = run("--decisions", str(self.edited(DECISIONS, residual["gap_id"], 3, ruling)))
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assertIn(f"{residual['gap_id']}: a residual row's ruling must open with one of", result.stderr)
+        edited = self.edited(DECISIONS, residual["gap_id"], 3, "needs a new-spec search: a ruling the script admits")
+        self.assertEqual(run("--decisions", str(edited)).returncode, 0)
+
+    def test_an_open_combination_without_an_attribution_is_refused(self) -> None:
+        rel = "docs/openapi-surface/combination-cooccurrence.tsv"
+
+        def unattributed(text: str) -> str:
+            lines = text.split("\n")
+            for number, line in enumerate(lines):
+                cells = line.split("\t")
+                if cells[-1].startswith("class:open"):
+                    search, _, _ = cells[-1].partition(";")
+                    cells[-1] = f"{search}; witnessed, not independently proven"
+                    lines[number] = "\t".join(cells)
+                    return "\n".join(lines)
+            self.fail(f"{rel} has no class:open row")
+
+        result = run(
+            "--cooccurrence",
+            str(self.written("combination-cooccurrence.tsv", unattributed((REPO / rel).read_text(encoding="utf-8")))),
+        )
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertRegex(result.stderr, r"`combo-[^`]+` is `class:open` but its why_no_branch does not open")
+
+    def test_an_unconfirmed_list_naming_no_measured_gap_a_departure_or_a_gap_twice_is_refused(self) -> None:
+        header = UNCONFIRMED.read_text(encoding="utf-8").split("\n", 1)[0]
+        _, rows = committed_rows()
+        departure = next(
+            row["gap_id"]
+            for row in rows
+            if row["state"] == "departure"
+            and row["gap_id"]
+            in {record["gap_id"] for record in table(REPO / MEASUREMENTS / "golden-request-validation.tsv")}
+        )
+        listed = table(UNCONFIRMED)[0]
+        body = [
+            "output:000000000000/no-such-gap\tunconfirmed\t24a828bf98\tnot measured",
+            f"{departure}\tpartial\t24a828bf98\tnot measured",
+            f"{listed['gap_id']}\tunconfirmed\t24a828bf98\tonce",
+            f"{listed['gap_id']}\tunconfirmed\t24a828bf98\ttwice",
+        ]
+        result = run("--unconfirmed", str(self.written("unconfirmed.tsv", "\n".join([header, *body]) + "\n")))
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("output:000000000000/no-such-gap names no row of", result.stderr)
+        self.assertIn(f"{departure} is a departure, whose evidence must stay its catalogue id", result.stderr)
+        self.assertIn(f"{listed['gap_id']} is listed twice; keep one row", result.stderr)
+
+        malformed = run(
+            "--unconfirmed",
+            str(self.written("malformed.tsv", f"{header}\n{listed['gap_id']}\tsomewhat\tHEAD\tvague\n")),
+        )
+        self.assertEqual(malformed.returncode, 1, malformed.stderr)
+        self.assertIn("extent `somewhat`", malformed.stderr)
 
     def test_a_residual_without_a_ruling_is_refused(self) -> None:
         decided = csv.DictReader(

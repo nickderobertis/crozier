@@ -194,3 +194,21 @@ whose values no member tags keeps crozier's undiscriminated union
 in `src/ir.rs`).
 
 The committed measurement for #1048, #1056 is `docs/fern-measurements/worked-examples/dangling-inline-unions/`: the certified pair's tree in both enum modes (Fern CLI 5.216.0, fern-python-sdk 5.42.0), held whole by the `worked_examples` journey of that case and recorded in the departures ledger.
+
+## Byte-match ledger gaps it closes at the certified pair
+
+Closeout re-took each gap below on crozier at `e6dedc24d9` (`cargo build
+--release`) against the certified-tree store's Fern tree at Fern CLI 5.216.0 /
+fern-python-sdk 5.42.0, from a scratch directory outside the checkout whose
+`crozier.yml` names the retained document and whose `reference.command` copies
+the stored tree: `crozier compare crozier.yml --diff-dir diffs --json
+report.json`. Each mode now matches, and this departure accounts for the lines
+that differed ([the closeout
+record](../../byte-match-ledger-measurements/README.md#closeout-at-the-finished-tree-2026-12-10)).
+
+| gap | document | mode | exit | files compared | differing | this departure's occurrences |
+| --- | --- | --- | --- | --- | --- | --- |
+| `output:4e828cf153c4/all-dangling-mapping-item-union` | zylon-ai/private-gpt:fern/openapi/openapi.json (`4e828cf153c4`) | python-enums | 0 | 306 | 0 | 5 (src/fern/types/binary_block_source.py:1, src/fern/types/content_source_content_one_item.py:1, src/fern/types/document_block_source.py:1, src/fern/types/message_input_content_one_item.py:1, …) |
+| `output:4e828cf153c4/all-dangling-mapping-item-union` | zylon-ai/private-gpt:fern/openapi/openapi.json (`4e828cf153c4`) | literals | 0 | 305 | 0 | 5 (src/fern/types/binary_block_source.py:1, src/fern/types/content_source_content_one_item.py:1, src/fern/types/document_block_source.py:1, src/fern/types/message_input_content_one_item.py:1, …) |
+| `output:4e828cf153c4/dangling-mapping-inline-property-union-unexplained` | zylon-ai/private-gpt:fern/openapi/openapi.json (`4e828cf153c4`) | python-enums | 0 | 306 | 0 | 5 (src/fern/types/binary_block_source.py:1, src/fern/types/content_source_content_one_item.py:1, src/fern/types/document_block_source.py:1, src/fern/types/message_input_content_one_item.py:1, …) |
+| `output:4e828cf153c4/dangling-mapping-inline-property-union-unexplained` | zylon-ai/private-gpt:fern/openapi/openapi.json (`4e828cf153c4`) | literals | 0 | 305 | 0 | 5 (src/fern/types/binary_block_source.py:1, src/fern/types/content_source_content_one_item.py:1, src/fern/types/document_block_source.py:1, src/fern/types/message_input_content_one_item.py:1, …) |

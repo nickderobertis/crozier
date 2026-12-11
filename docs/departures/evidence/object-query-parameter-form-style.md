@@ -37,3 +37,16 @@ Pydantic major.
 
 The spike's full request validation of the registered goldens (Prism 5.14.2)
 rejected `output:481043a3e30d/object-query-deepobject-encoding` (happy-hamster, 1 call: `query coordinates must have 'latitude'`) and `output:8833361ab842/object-query-style-ignored` (mnahkies-openapi-code-generator-e2e, 2 calls). Probed with hand-made requests: for a `form`/exploded object parameter (declared or by default) `latitude=1.1&longitude=2` passes and `coords[latitude]=...` gets 422; for `explode: false`, `coords=latitude,1.1,longitude,2` passes.
+
+Closeout re-took it on crozier at `e6dedc24d9` (`cargo build --release`) with
+the committed sweep, `tools/request-validation/sweep.py --goldens all --modes
+registered --mock-security stripped` (Prism 5.14.2; [the closeout
+record](../../byte-match-ledger-measurements/README.md#closeout-at-the-finished-tree-2026-12-10)):
+`output:481043a3e30d/object-query-deepobject-encoding`'s `GET /locations` call
+is accepted in python-enums and literals, so the gap's cause is gone
+(`finished_rejected` 0). happy-hamster's two remaining rejections are `GET
+/locations/search/{query}`, whose worked call sends no `Coordinates` at all
+(the parameter is optional). A hand-made `GET /locations/search/x` with no
+query string gets the same `coordinates must have required property
+'latitude'` from Prism, which validates an absent optional exploded object as
+an empty one.
