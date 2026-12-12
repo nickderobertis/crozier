@@ -36,6 +36,7 @@ mod read_only;
 mod rejected_examples;
 mod required_nullable;
 mod required_override;
+mod sdk_runtime;
 mod self_aliased_variant;
 mod sibling_bound;
 mod unlisted_variant;
@@ -2733,7 +2734,7 @@ pub struct Rule {
 }
 
 /// Every rule's id, in catalog order — the order the engine tries them in.
-pub const RULE_IDS: [&str; 98] = [
+pub const RULE_IDS: [&str; 102] = [
     "alias-quoted-forward-names",
     "anyof-path-param-schema-example",
     "binary-body-example",
@@ -2768,6 +2769,7 @@ pub const RULE_IDS: [&str; 98] = [
     "empty-root-security-optional-credential",
     "escaped-discriminator-field-name",
     "escaped-field-alias-literal",
+    "escaped-type-shadowing-field",
     "example-contradicted-union-variant",
     "fern-metadata-generator-config",
     "flat-reference-link-target",
@@ -2782,6 +2784,7 @@ pub const RULE_IDS: [&str; 98] = [
     "list-path-parameter-simple-style",
     "markdown-omitted-required-argument",
     "minimal-worked-call-optional-parameter",
+    "multipart-datetime-part-text",
     "multipart-object-required-file-example",
     "multipart-related-content-type",
     "nested-discriminator-flat-wire",
@@ -2789,6 +2792,7 @@ pub const RULE_IDS: [&str; 98] = [
     "nullable-items-docs",
     "nullable-map-value-declared",
     "nullable-path-parameter-required",
+    "object-path-parameter-simple-style",
     "object-query-parameter-form-style",
     "optional-array-request-body",
     "optional-lowered-required-query-array-example",
@@ -2830,6 +2834,7 @@ pub const RULE_IDS: [&str; 98] = [
     "unquoted-timestamp-parameter-example",
     "unrequired-typeless-object-body-optional",
     "unsatisfied-body-example-arguments",
+    "wildcard-binary-body-raw-content",
     "wrapped-union-member-docs-example",
     "xml-model-response-field-names",
 ];
@@ -3106,6 +3111,27 @@ pub fn rule(id: &str) -> Option<Rule> {
         },
         "form-object-field-exploded" => Rule {
             region: Some(wire_serialization::form_object_field_exploded),
+            ..none
+        },
+        "escaped-type-shadowing-field" => Rule {
+            region: Some(sdk_runtime::escaped_type_shadowing_field),
+            line: Some(sdk_runtime::escaped_type_shadowing_import_line),
+            added: Some(sdk_runtime::escaped_type_shadowing_import),
+            ..none
+        },
+        "multipart-datetime-part-text" => Rule {
+            region: Some(sdk_runtime::multipart_datetime_unused_json),
+            line: Some(sdk_runtime::multipart_datetime_part_text),
+            ..none
+        },
+        "object-path-parameter-simple-style" => Rule {
+            region: Some(wire_serialization::object_path_parameter_simple_style),
+            line: Some(sdk_runtime::object_path_parameter_explode),
+            ..none
+        },
+        "wildcard-binary-body-raw-content" => Rule {
+            line: Some(sdk_runtime::wildcard_binary_transport),
+            added_at: Some(sdk_runtime::wildcard_binary_header),
             ..none
         },
         "list-path-parameter-simple-style" => Rule {

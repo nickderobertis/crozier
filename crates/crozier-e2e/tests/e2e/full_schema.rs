@@ -93,6 +93,24 @@ fn validator_python() -> PathBuf {
 
 /// Run the validator over the tree `out` generated from `spec`.
 pub(crate) fn validate(spec: &Path, out: &Path, unsatisfiable: &[String]) -> std::process::Output {
+    validator(spec, out, unsatisfiable)
+        .output()
+        .expect("run the worked-call validator")
+}
+
+/// Run the validator over the tree `out` generated from `spec`, printing an
+/// `accepted: <where> <operation>` line for each worked call it accepts.
+/// Unix-only like its one caller, the `sdk_runtime` module.
+#[cfg(unix)]
+pub(crate) fn validate_listing_accepted(spec: &Path, out: &Path) -> std::process::Output {
+    validator(spec, out, &[])
+        .arg("--list-accepted")
+        .output()
+        .expect("run the worked-call validator")
+}
+
+/// The validator's command over the tree `out` generated from `spec`.
+fn validator(spec: &Path, out: &Path, unsatisfiable: &[String]) -> std::process::Command {
     let mut command = std::process::Command::new(validator_python());
     command
         .arg(super::repo_root().join(SCRIPT))
@@ -107,7 +125,7 @@ pub(crate) fn validate(spec: &Path, out: &Path, unsatisfiable: &[String]) -> std
     for label in unsatisfiable {
         command.arg("--unsatisfiable").arg(label);
     }
-    command.output().expect("run the worked-call validator")
+    command
 }
 
 /// Under a twin, the command that runs `crozier` and validates what it
@@ -717,16 +735,20 @@ fn sdk_env_full_schema_twin_passes_only_a_journey_whose_generation_it_validated(
 /// directory it removes. Each runs whole-operation validation over the tree:
 /// a document every worked call of which is valid passes, which a twin does
 /// only on a generation the validator read; and the measurement whose
-/// multipart date-time part is sent JSON-quoted (a pinned known defect) fails
-/// naming the operation and the keyword, and passes only with that pin.
+/// unexampled operation leaves its required body unsent (a pinned known
+/// defect Fern shares) fails naming the operation and the reason, and passes
+/// only with that pin.
 #[cfg(unix)]
 #[test]
 #[ignore = "SDK Python-environment tier (builds a venv from PyPI); run via `just test-sdk-env`"]
 fn sdk_env_full_schema_twin_validates_checkout_documents_config_generations_and_compare() {
     const VALID: &str = "openapi: 3.0.3\ninfo: {title: Harbor, version: '1'}\npaths:\n  /berths:\n    post:\n      operationId: moor\n      parameters:\n        - {name: slip, in: query, required: true, schema: {type: integer, minimum: 3}}\n      responses:\n        '204': {description: ok}\n";
     const REJECTED: &str =
-        "docs/fern-measurements/worked-examples/multipart-datetime-parts/openapi.yml";
-    const PIN: &[Pin] = &[("POST /assets", "is not a 'date-time'")];
+        "docs/fern-measurements/worked-examples/unresolved-response-optional-body/openapi.yml";
+    const PIN: &[Pin] = &[(
+        "POST /firings/plan",
+        "the required request body is not sent",
+    )];
     /// A repository holding `spec` and a config naming it and an output.
     fn repository(spec: &str) -> tempfile::TempDir {
         let dir = tempfile::tempdir().expect("tempdir");
@@ -819,8 +841,8 @@ fn sdk_env_full_schema_twin_validates_checkout_documents_config_generations_and_
         let said = twin(invalid, &[]).expect_err("an invalid request is detected");
         assert!(
             said.contains("a worked call sends a request its schema rejects")
-                && said.contains("POST /assets")
-                && said.contains("is not a 'date-time'"),
+                && said.contains("POST /firings/plan")
+                && said.contains("the required request body is not sent"),
             "{path}: {said}"
         );
         assert_eq!(twin(invalid, PIN), Ok(()), "{path}: the pinned rejection");

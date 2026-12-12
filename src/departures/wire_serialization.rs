@@ -87,6 +87,55 @@ const LIST_PATH_PARAMETER: &[Hunk] = &[
     ),
 ];
 
+/// `object-path-parameter-simple-style`, in `core/jsonable_encoder.py`.
+const OBJECT_PATH_PARAMETER: &[Hunk] = &[
+    (
+        &[
+            "    return to_jsonable_with_fallback(obj, fallback_serializer)",
+            "",
+            "",
+            "def encode_path_param(obj: Any) -> str:",
+        ],
+        &[
+            "    return to_jsonable_with_fallback(obj, fallback_serializer)",
+            "",
+            "",
+            "def _simple_style_pairs(obj: Any, explode: bool) -> Optional[str]:",
+            "    \"\"\"An object path parameter as OpenAPI's `simple` style writes it: each",
+            "    property's name and value joined by commas (`role,admin,level,5`), or, with",
+            "    `explode`, each as `name=value` (`role=admin,level=5`), a property holding",
+            "    None left out and a boolean as `true`/`false`; None where `obj` is no object",
+            "    or holds no property, whose empty segment would leave the path's route.\"\"\"",
+            "    if not isinstance(obj, (dict, pydantic.BaseModel)):",
+            "        return None",
+            "    encoded = jsonable_encoder(obj)",
+            "    if not isinstance(encoded, dict):",
+            "        return None",
+            "    pairs = [",
+            "        (str(name), (\"true\" if value else \"false\") if isinstance(value, bool) else str(value))",
+            "        for name, value in encoded.items()",
+            "        if value is not None",
+            "    ]",
+            "    if not pairs:",
+            "        return None",
+            "    return \",\".join(f\"{name}={value}\" if explode else f\"{name},{value}\" for name, value in pairs)",
+            "",
+            "",
+            "def encode_path_param(obj: Any, explode: bool = False) -> str:",
+        ],
+    ),
+    (
+        &["    \"\"\"", "    if isinstance(obj, bool):"],
+        &[
+            "    \"\"\"",
+            "    pairs = _simple_style_pairs(obj, explode)",
+            "    if pairs is not None:",
+            "        return pairs",
+            "    if isinstance(obj, bool):",
+        ],
+    ),
+];
+
 /// `object-query-parameter-form-style`, in `core/query_encoder.py`.
 const FORM_OBJECT_QUERY: &[Hunk] = &[
     (
@@ -346,6 +395,17 @@ pub(super) fn list_path_parameter_simple_style(pair: &Pair<'_>) -> Result<Option
         pair,
         "jsonable_encoder.py",
         LIST_PATH_PARAMETER,
+    ))
+}
+
+/// `object-path-parameter-simple-style`'s runtime region.
+pub(super) fn object_path_parameter_simple_style(
+    pair: &Pair<'_>,
+) -> Result<Option<Region>, String> {
+    Ok(runtime_region(
+        pair,
+        "jsonable_encoder.py",
+        OBJECT_PATH_PARAMETER,
     ))
 }
 

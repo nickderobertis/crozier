@@ -155,7 +155,11 @@ digests per mode, the vendored runtime's `core/http_client.py`,
 `core/pydantic_utilities.py`'s, which now dealiases the input of a model with
 its own `__init__`; it was re-recorded the same way. Reading a v1 model's fields
 through `getattr`, so the generated SDK type-checks under Pydantic v2, moved
-that digest again; it was re-recorded the same way.
+that digest again; it was re-recorded the same way. The
+`object-path-parameter-simple-style` departure (#1083) moved one digest per
+mode, `core/jsonable_encoder.py`'s, which now writes an object path
+parameter's property pairs; it was re-recorded the same way, and again when
+an object with no property kept its prior encoding.
 
 `crates/crozier-e2e/tests/e2e/emission_parity.rs` holds each tree whole
 through the parity engine and the departures ledger. Each test then induces a

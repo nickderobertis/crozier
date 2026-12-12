@@ -19,13 +19,13 @@ use super::crozier;
 
 /// One edit of crozier's SDK into the pair's: in `file`, every `from` becomes
 /// `to`, and `from` must occur.
-struct Edit {
-    file: &'static str,
-    from: String,
-    to: String,
+pub(crate) struct Edit {
+    pub(crate) file: &'static str,
+    pub(crate) from: String,
+    pub(crate) to: String,
 }
 
-fn edit(file: &'static str, from: &str, to: &str) -> Edit {
+pub(crate) fn edit(file: &'static str, from: &str, to: &str) -> Edit {
     Edit {
         file,
         from: from.to_string(),
@@ -48,7 +48,7 @@ fn copy_tree(from: &Path, to: &Path) {
 
 /// Generate `spec` with crozier, apply `edits` to a copy as the pair's side,
 /// and run `crozier compare` of the two: its exit code and what it said.
-fn compare(spec: &str, edits: &[Edit]) -> (Option<i32>, String) {
+pub(crate) fn compare(spec: &str, edits: &[Edit]) -> (Option<i32>, String) {
     let dir = tempfile::tempdir().expect("tempdir");
     let root = dir.path();
     std::fs::write(root.join("openapi.yml"), spec).expect("write the spec");
@@ -440,7 +440,7 @@ fn a_summary_named_methods_identifier_is_kept_in_the_reference_as_a_catalogued_d
 /// `compare` fails over `edits` plus one more edit of `file` that no departure
 /// explains, naming `file`: a departure applied in a file excuses nothing else
 /// in it.
-fn assert_unrelated_difference_reported(spec: &str, edits: &[Edit], unrelated: Edit) {
+pub(crate) fn assert_unrelated_difference_reported(spec: &str, edits: &[Edit], unrelated: Edit) {
     let file = unrelated.file;
     let mut all: Vec<Edit> = edits
         .iter()
@@ -1188,17 +1188,11 @@ sdk_env_full_schema!("gap_ledger_departures_c2.rs";
     a_sole_reference_members_description_is_kept_as_a_catalogued_departure,
     a_summary_named_methods_identifier_is_kept_in_the_reference_as_a_catalogued_departure,
     a_nested_union_list_padded_to_its_length_is_the_array_length_departure,
-    // Known defect, emitted by the certified pair too: a multipart date-time part is sent JSON-quoted.
-    a_multipart_datetime_example_composes_with_the_required_file_argument [
-        "POST /assets": "is not a 'date-time'",
-    ],
-    // Known defect, emitted by the certified pair too: a multipart date-time part is sent JSON-quoted.
-    a_multipart_datetime_example_is_kept_in_a_wrapped_docstring_call [
-        "POST /assets": "is not a 'date-time'",
-    ],
-    // Known defect, emitted by the certified pair too: a multipart date-time part is sent JSON-quoted.
+    a_multipart_datetime_example_composes_with_the_required_file_argument,
+    a_multipart_datetime_example_is_kept_in_a_wrapped_docstring_call,
+    // The journey's own document: `fileModifiedAt` declares an instant its own pattern rejects, which crozier still passes.
     a_multipart_datetime_example_its_own_pattern_rejects_is_not_the_departure [
-        "POST /assets": "is not a 'date-time'",
+        "POST /assets": "does not match",
     ],
     a_flattened_urlencoded_forms_reference_rows_are_the_request_alias_departure,
     an_inline_members_required_override_stays_required_as_a_catalogued_departure,

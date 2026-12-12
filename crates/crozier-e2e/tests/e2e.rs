@@ -292,6 +292,14 @@ mod gap_ledger_bodies;
 mod gap_ledger_departures_c2;
 // llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
 
+// llmlint: ignore-block[expensive_tests_stay_behind_their_own_edge] Each of these journeys generates one small document through the binary and runs `crozier compare` over it, on the crozier-e2e edge every other golden comparison shares; splitting that edge is the drafted follow-up "Give crozier-e2e's generator-replay journeys an Nx edge narrower than e2eReads".
+/// The SDK runtime defects the certified pair ships and crozier corrects as
+/// catalogued departures (#1080, #1082, #1083, #1086), each proven through
+/// `crozier compare` and, in the SDK environment tier, through the client.
+#[path = "e2e/sdk_runtime.rs"]
+mod sdk_runtime;
+// llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
+
 // llmlint: ignore-block[expensive_tests_stay_behind_their_own_edge] Each of these journeys generates one small document through the binary, on the crozier-e2e edge every other golden comparison shares; splitting that edge is the drafted follow-up "Give crozier-e2e's generator-replay journeys an Nx edge narrower than e2eReads".
 /// The union, discriminator and composition gaps the certified-pair gap ledger
 /// measured on unregistered documents, over small documents written for them.
@@ -19199,8 +19207,9 @@ fn binary_request_media_types_are_preserved() {
     assert!(
         raw.contains("content=request,\n            headers={\n                \"content-type\": \"application/zip\"")
             && raw.contains("def create_widget(\n        self, *, request: typing.Optional[FileContent] = None")
-            && raw.contains("json=request,"),
-        "binary request media selection should preserve ZIP and wildcard semantics: {raw}"
+            && raw.contains("content=request,\n            headers={\n                \"content-type\": \"*/*\"")
+            && !raw.contains("json=request,"),
+        "binary request media selection should preserve ZIP and send the wildcard alternative's bytes raw (the `wildcard-binary-body-raw-content` departure, #1086): {raw}"
     );
     let client = std::fs::read_to_string(out.join("src/acme/widgets/client.py"))
         .expect("widgets client is generated");
@@ -34339,10 +34348,7 @@ sdk_env_full_schema!("e2e.rs";
         "client.widgets.export_widgets()": "name 'client' is not defined",
     ],
     binary_response_examples_use_neutral_path_placeholders,
-    // Known defect, sent by the certified pair too: a wildcard binary body beside a JSON media type is sent as a JSON string.
-    binary_request_media_types_are_preserved [
-        "POST /create": "is not of type 'object'",
-    ],
+    binary_request_media_types_are_preserved,
     wildcard_binary_requests_with_path_params_omit_json_content_type,
     a_form_field_sharing_a_path_parameter_name_suffixes_the_path_argument,
     a_referenced_union_body_under_wildcard_media_sends_no_content_type,
@@ -34405,7 +34411,6 @@ sdk_env_full_schema!("e2e.rs";
         "POST /tickets": "'grill' is not one of ['pastry']",
         "GET /probe": "required cookie parameter 'probeParam' is not sent",
         "GET /probe/{probeParam}": "'probeParam' is not of type 'object'",
-        "GET /probe/{probeParam}": "{'role': 'string'}",
         "GET /probe/{probeParam}": "'probeParam' is not the JSON its `content` declares",
         "client.export_lanterns(": "NameError: name 'client' is not defined",
     ],
@@ -34420,9 +34425,6 @@ sdk_env_full_schema!("e2e.rs";
     unresolved_nested_pointers_import_only_written_modules,
     // Known defects pinned under ruling a3, exposed by validating this journey's committed or compared documents. Certified pair: Fern matches; pair tree unparseable.
     handwritten_fixtures_match_fern_goldens [
-        "client.sweeps.complex_(": "PydanticSchemaGenerationError: Unable to generate pydantic-core schema for FieldInfo(annotation=NoneType, requ",
-        "client.sweeps.calibrate(": "PydanticSchemaGenerationError: Unable to generate pydantic-core schema for FieldInfo(annotation=NoneType, requ",
-        "client.sweeps.get_range(": "PydanticSchemaGenerationError: Unable to generate pydantic-core schema for FieldInfo(annotation=NoneType, requ",
         "POST /observations": "is valid under each of {'$ref': '#/components/schemas/GalaxyTarget'}, {'$ref': '#/components/schemas/StarTarge",
         "POST /pools/{poolId}/entries": "is not valid under any of the given schemas",
         "GET /batches": "required query parameter 'probes' is not sent",

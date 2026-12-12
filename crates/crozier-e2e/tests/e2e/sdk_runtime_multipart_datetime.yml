@@ -1,0 +1,47 @@
+openapi: 3.0.3
+info: {title: Photos, version: "1"}
+paths:
+  /assets:
+    post:
+      operationId: upload_asset
+      tags: [assets]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [assetData, takenAt, stampedAt, details]
+              properties:
+                assetData: {type: string, format: binary}
+                takenAt: {type: string, format: date-time}
+                editedAt: {type: string, format: date-time}
+                stampedAt: {type: string, format: date-time}
+                details:
+                  type: object
+                  properties:
+                    camera: {type: string}
+            encoding:
+              stampedAt: {contentType: application/json}
+      responses:
+        '201':
+          description: created
+          content:
+            application/json:
+              schema: {type: object, properties: {id: {type: string}}}
+  /thumbnails:
+    post:
+      operationId: upload_thumbnail
+      tags: [thumbnails]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [image, capturedAt]
+              properties:
+                image: {type: string, format: binary}
+                capturedAt: {type: string, format: date-time}
+      responses:
+        '204': {description: stored}
