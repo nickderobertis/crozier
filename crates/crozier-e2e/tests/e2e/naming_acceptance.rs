@@ -359,6 +359,9 @@ fn naming_acceptance_repairs_match_the_certified_pair() {
 /// it with before.
 #[test]
 fn naming_acceptance_documents_generate_as_the_certified_pair_does() {
+    // `repeated-inherited-properties` requires `name` of an `Oligo` whose
+    // closed `allOf` member does not declare it, so no value satisfies it.
+    crate::full_schema::unsatisfiable(&["POST /oligos"]);
     let mut failures = Vec::new();
     for (ticket, case, refusal, file, certified) in ACCEPTED {
         let temp = tempfile::tempdir().expect("output tempdir");
@@ -1047,7 +1050,6 @@ sdk_env_full_schema!("naming_acceptance.rs";
     // Known defects pinned under ruling a3, exposed by validating this journey's committed or compared documents. Certified pair: Fern matches.
     naming_acceptance_documents_generate_as_the_certified_pair_does [
         "POST /messages": "'text' is a required property",
-        "POST /oligos": "Additional properties are not allowed ('name' was unexpected)",
     ],
     invalid_response_examples_generate_and_reach_no_generated_file,
     colliding_response_components_each_keep_their_own_class,

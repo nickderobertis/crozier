@@ -5,7 +5,9 @@ The sweep reads its registry, sources and Prism pin from the checkout it sits in
 so the journey lays out a scratch checkout holding one registered golden (the
 document beside this file, in both enum modes) and runs a copy of the tool there.
 SDKs come from the real `crozier` binary; a wrapper around it records the digest
-of every document it is asked to generate from.
+of every document it is asked to generate from. Prism is started through a
+wrapper too, one that keeps a child process (as `npx` does) and marks every
+process it starts, so the journey can see that none outlives the sweep.
 
 Needs `CROZIER_BIN` (the project's `test` target builds and names it), Node with
 Prism or npx, and ruff. A missing one skips locally and fails under `CI`, the
@@ -20,9 +22,12 @@ import importlib.util
 import json
 import os
 import shutil
+import signal
 import stat
 import subprocess
 import sys
+import time
+import uuid
 from pathlib import Path
 
 import pytest
@@ -49,16 +54,45 @@ DOCUMENTED_CALLS = [
     "GET /widgets",  # client.widgets.list_widgets()
     "POST /widgets",  # client.widgets.create_widget(...)
     "POST /vault",  # client.vault.store_secret(...)
+    "GET /gauges",  # client.gauges.read_gauge(...), a deprecated parameter
 ]
 BODY = {"location": "request", "pointer": "/body"}
 REJECTED_EVERYWHERE = {
-    "POST /notes": ("problem+json", [{**BODY, "message": "Request body must have required property 'author'"}]),
-    "POST /widgets": ("sl-violations", [{**BODY, "message": "Request body must have required property 'owner'"}]),
+    "POST /notes": (
+        "problem+json",
+        [{**BODY, "message": "Request body must have required property 'author'", "severity": "Error"}],
+    ),
+    "POST /widgets": (
+        "sl-violations",
+        [{**BODY, "message": "Request body must have required property 'owner'", "severity": "Error"}],
+    ),
+}
+WARNED_EVERYWHERE = {
+    "GET /gauges": (
+        "sl-violations",
+        [
+            {
+                "location": "request",
+                "pointer": "/query/legacy",
+                "message": "Query param legacy is deprecated",
+                "severity": "Warning",
+            }
+        ],
+    ),
 }
 VAULT = {
-    "original": ("problem+json", [{"location": "request", "pointer": "", "message": "Invalid security scheme used"}]),
-    "stripped": ("problem+json", [{**BODY, "message": "Request body must have required property 'author'"}]),
+    "original": (
+        "problem+json",
+        [{"location": "request", "pointer": "", "message": "Invalid security scheme used", "severity": "Error"}],
+    ),
+    "stripped": (
+        "problem+json",
+        [{**BODY, "message": "Request body must have required property 'author'", "severity": "Error"}],
+    ),
 }
+# The variable every process the journey's Prism wrapper starts carries, so a
+# survivor is found by what it inherited rather than by its name.
+MARK = "REQUEST_VALIDATION_JOURNEY_MARK"
 
 
 def _require(tool: str, value: str | None) -> str:
@@ -98,13 +132,64 @@ def checkout(tmp_path_factory: pytest.TempPathFactory) -> Path:
     return root
 
 
+def _real_prism() -> str:
+    """The pinned Prism's command line, as the sweep would choose it."""
+    prism = shutil.which("prism")
+    if prism:
+        return f'"{prism}"'
+    return f'"{_require("Node with Prism or npx", shutil.which("npx"))}" -y {sweep.pinned_prism_package(REPO)}'
+
+
+def _prism_wrapper(directory: Path, mark: str, mock: str) -> dict[str, str]:
+    """A `prism` first on PATH that marks itself and everything it starts with
+    `MARK=mark`, answers `--version` as the pinned Prism does, and runs `mock`
+    (a shell line) for `prism mock …` as a child it waits on: the shape of
+    `npx`, which a signal to the wrapper alone leaves serving."""
+    directory.mkdir()
+    _script(
+        directory / "prism",
+        "#!/usr/bin/env bash\n"
+        f"export {MARK}={mark}\n"
+        f'if [ "$1" = "--version" ]; then exec {_real_prism()} --version; fi\n'
+        f"{mock} &\n"
+        "wait $!\n",
+    )
+    return {"PATH": f"{directory}{os.pathsep}{os.environ['PATH']}"}
+
+
+def survivors(mark: str, settle: float = 5.0) -> list[str]:
+    """Every live process carrying `MARK=mark`, after up to `settle` seconds
+    for a process already signalled to go. A zombie keeps no environment, and
+    is already gone."""
+    deadline = time.monotonic() + settle
+    while True:
+        found = []
+        for entry in Path("/proc").iterdir():
+            if not entry.name.isdigit():
+                continue
+            try:
+                inherited = (entry / "environ").read_bytes().split(b"\0")
+                command = (entry / "cmdline").read_bytes().replace(b"\0", b" ").decode(errors="replace")
+            except OSError:
+                continue
+            if f"{MARK}={mark}".encode() in inherited:
+                found.append(f"{entry.name}: {command}")
+        if not found or time.monotonic() > deadline:
+            return found
+        time.sleep(0.2)
+
+
 @pytest.fixture(scope="module")
 def environment(tmp_path_factory: pytest.TempPathFactory) -> dict[str, str]:
     """The sweep's environment: the real crozier behind a wrapper that appends
-    the SHA-256 of each `--spec` it is given to `SPEC_DIGESTS`."""
+    the SHA-256 of each `--spec` it is given to `SPEC_DIGESTS`, and the pinned
+    Prism behind a wrapper that keeps it as a child, marked `MARK`."""
     crozier = _require("the crozier binary (CROZIER_BIN)", os.environ.get("CROZIER_BIN"))
-    _require("Node with Prism or npx", shutil.which("prism") or shutil.which("npx"))
     _require("ruff", shutil.which("ruff"))
+    if not Path("/proc/self/environ").is_file():
+        pytest.skip("the journey reads each process's environment from /proc (Linux)")
+    mark = uuid.uuid4().hex
+    wrapped = _prism_wrapper(tmp_path_factory.mktemp("prism") / "bin", mark, f'{_real_prism()} "$@"')
     tools = tmp_path_factory.mktemp("tools")
     wrapper = _script(
         tools / "crozier-recording",
@@ -117,7 +202,13 @@ def environment(tmp_path_factory: pytest.TempPathFactory) -> dict[str, str]:
         "done\n"
         f'exec "{Path(crozier).resolve()}" "$@"\n',
     )
-    return {**os.environ, "CROZIER_BIN": str(wrapper), "SPEC_DIGESTS": str(tools / "spec-digests")}
+    return {
+        **os.environ,
+        **wrapped,
+        "CROZIER_BIN": str(wrapper),
+        "SPEC_DIGESTS": str(tools / "spec-digests"),
+        "JOURNEY_MARK": mark,
+    }
 
 
 def run_sweep(
@@ -152,6 +243,9 @@ def sweeps(
         assert result.returncode == 0, result.stderr
         assert result.stdout == "" and result.stderr == "", "a clean sweep is quiet"
         outputs[security] = (output, digests.read_text(encoding="utf-8").split())
+        # The wrapper and the Prism it kept as a child both stopped with the
+        # swept golden.
+        assert survivors(environment["JOURNEY_MARK"]) == [], f"the {security} sweep left its mock running"
     return outputs
 
 
@@ -192,10 +286,12 @@ def test_each_record_has_exactly_the_contract_fields_and_value_sets(sweeps, secu
         assert sweep.check_record(record) == []
         assert record["mode"] in ("python-enums", "literals")
         assert record["mock_security"] in ("original", "stripped")
-        assert record["outcome"] in ("accepted", "rejected", "sdk-error", "harness-error")
+        assert record["outcome"] in ("accepted", "accepted-with-warnings", "rejected", "sdk-error", "harness-error")
         assert record["violation_transport"] in ("none", "sl-violations", "problem+json", "both")
         for violation in record["violations"]:
-            assert list(violation) == ["location", "pointer", "message"] and violation["location"] == "request"
+            assert list(violation) == ["location", "pointer", "message", "severity"]
+            assert violation["location"] == "request" and isinstance(violation["severity"], str)
+            assert violation["severity"], "the severity is the mock's, as it reported it"
 
 
 def test_the_record_check_refuses_what_the_contract_does_not_admit():
@@ -203,16 +299,27 @@ def test_the_record_check_refuses_what_the_contract_does_not_admit():
         zip(sweep.CALL_FIELDS, ("g", "literals", "GET /x", 1, "original", "accepted", "none", [], None), strict=True)
     )
     assert sweep.check_record(good) == []
+    warning = {"location": "request", "pointer": "/query/a", "message": "deprecated", "severity": "Warning"}
+    error = {**warning, "message": "must be integer", "severity": "Error"}
+    warned = {**good, "outcome": "accepted-with-warnings", "violation_transport": "sl-violations"}
+    assert sweep.check_record({**warned, "violations": [warning]}) == []
+    rejected = {**warned, "outcome": "rejected"}
+    assert sweep.check_record({**rejected, "violations": [warning, error]}) == []
     for field, value in (
         ("mode", "enums"),
         ("call", 0),
         ("mock_security", "relaxed"),
         ("outcome", "skipped"),
         ("violation_transport", "header"),
-        ("violations", [{"location": "response", "pointer": "", "message": "m"}]),
+        ("violations", [{"location": "response", "pointer": "", "message": "m", "severity": "Error"}]),
+        ("violations", [{"location": "request", "pointer": "", "message": "no severity"}]),
         ("error", "accepted calls carry none"),
     ):
         assert sweep.check_record({**good, field: value}), field
+    # A warning alone is no rejection, and a rejection names a rejecting severity.
+    assert sweep.check_record({**rejected, "violations": [warning]})
+    assert sweep.check_record({**warned, "violations": [warning, error]})
+    assert sweep.check_record({**warned, "violations": []})
     assert sweep.check_record({**good, "extra": 1})
     assert sweep.check_record({key: good[key] for key in sweep.CALL_FIELDS[:-1]})
 
@@ -237,6 +344,21 @@ def test_a_violation_is_rejected_whichever_transport_reports_it(sweeps, security
                 [],
                 None,
             )
+
+
+@pytest.mark.parametrize("security", sweep.MOCK_SECURITY)
+def test_a_warning_alone_is_accepted_with_warnings_and_no_rejection(sweeps, security):
+    by_operation = {(record["mode"], record["operation"]): record for record in records_of(sweeps[security][0])}
+    for mode in sweep.MODES:
+        for operation, (transport, violations) in WARNED_EVERYWHERE.items():
+            record = by_operation[mode, operation]
+            assert (record["outcome"], record["violation_transport"], record["violations"], record["error"]) == (
+                "accepted-with-warnings",
+                transport,
+                violations,
+                None,
+            )
+    assert not any(row["pointer"].startswith("GET /gauges") for row in table(sweeps[security][0] / "rejections.tsv"))
 
 
 def test_a_secured_call_meets_authentication_as_written_and_body_validation_when_stripped(sweeps):
@@ -276,9 +398,15 @@ def test_the_summary_counts_are_counts_of_the_records(sweeps, security):
     for row in rows:
         selected = [record for record in records if row["golden"] == "total" or record["mode"] == row["mode"]]
         count = {outcome: sum(1 for record in selected if record["outcome"] == outcome) for outcome in sweep.OUTCOMES}
+        assert list(row) == list(sweep.SUMMARY_COLUMNS) and list(row)[-1] == "accepted_with_warnings"
         assert row["mock_security"] == security
-        assert int(row["calls"]) == len(selected)
+        assert int(row["calls"]) == len(selected) == sum(count.values())
         assert int(row["accepted"]) == count["accepted"]
+        assert (
+            int(row["accepted_with_warnings"])
+            == count["accepted-with-warnings"]
+            == (1 if row["golden"] != "total" else 2)
+        )
         assert int(row["rejected"]) == count["rejected"] == (3 if row["golden"] != "total" else 6)
         assert int(row["sdk_errors"]) == count["sdk-error"] == 0
         assert int(row["harness_errors"]) == count["harness-error"] == 0
@@ -301,6 +429,7 @@ def test_the_rejections_table_keeps_the_published_columns_and_counts_rejected_re
 
 def test_the_output_records_the_pinned_prism_and_the_invocation(sweeps):
     run = json.loads((sweeps["stripped"][0] / "run.json").read_text(encoding="utf-8"))
+    assert next(iter(run)) == "contract_version" and run["contract_version"] == sweep.CONTRACT_VERSION == 2
     assert f"@stoplight/prism-cli@{run['prism_version']}" == run["prism_package"] == sweep.pinned_prism_package(REPO)
     assert run["invocation"] == {"goldens": "all", "modes": "registered", "mock_security": "stripped"}
     assert run["documents"][0]["document"] == f"tests/fixtures/{GOLDEN}/openapi.yml"
@@ -343,7 +472,7 @@ def test_a_mock_that_cannot_serve_is_a_harness_error_for_every_call_and_never_a_
         "original",
     )
     assert result.returncode == 3, result.stderr
-    assert "12 of 12 documented calls were not measured (harness-error)" in result.stderr
+    assert "14 of 14 documented calls were not measured (harness-error)" in result.stderr
     records = records_of(output)
     for mode in sweep.MODES:
         assert [record["operation"] for record in records if record["mode"] == mode] == DOCUMENTED_CALLS
@@ -352,8 +481,76 @@ def test_a_mock_that_cannot_serve_is_a_harness_error_for_every_call_and_never_a_
         assert (record["outcome"], record["violation_transport"], record["violations"]) == ("harness-error", "none", [])
         assert record["error"] == "Prism exited 7 before listening: prism stand-in: cannot serve"
     total = table(output / "summary.tsv")[-1]
-    assert (total["calls"], total["rejected"], total["harness_errors"]) == ("12", "0", "12")
+    assert (total["calls"], total["rejected"], total["harness_errors"]) == ("14", "0", "14")
     assert table(output / "rejections.tsv") == []
+
+
+# A Prism that never serves: one that exits at once, and one that never listens,
+# each leaving behind the child it started.
+NEVER_SERVES = {
+    "exits": ("sleep 600 & exit 7", ("--mock-start-seconds", "60"), "Prism exited 7 before listening"),
+    "never-listens": ("sleep 600", ("--mock-start-seconds", "3"), "Prism did not listen within 3 s"),
+}
+
+
+@pytest.mark.parametrize("failure", NEVER_SERVES)
+def test_a_mock_that_fails_to_start_leaves_no_process_it_started(checkout, environment, tmp_path, failure):
+    mock, bound, says = NEVER_SERVES[failure]
+    mark = uuid.uuid4().hex
+    output = tmp_path / "records"
+    result = run_sweep(
+        checkout,
+        {**environment, **_prism_wrapper(tmp_path / "bin", mark, mock)},
+        output,
+        "--goldens",
+        GOLDEN,
+        "--modes",
+        "registered",
+        "--mock-security",
+        "original",
+        *bound,
+    )
+    assert result.returncode == 3, result.stderr
+    assert {record["error"].split(":")[0] for record in records_of(output)} == {says}
+    assert survivors(mark) == [], "a mock that failed to start left a process running"
+
+
+@pytest.mark.parametrize("signum", [signal.SIGTERM, signal.SIGINT])
+def test_a_cancelled_sweep_stops_every_process_it_started(checkout, environment, tmp_path, signum):
+    mark = uuid.uuid4().hex
+    started = tmp_path / "started"
+    output = tmp_path / "records"
+    sweeping = subprocess.Popen(
+        [
+            sys.executable,
+            str(checkout / "tools/request-validation/sweep.py"),
+            *CONTRACT,
+            "--mock-security",
+            "original",
+            "--output",
+            str(output),
+        ],
+        env={**environment, **_prism_wrapper(tmp_path / "bin", mark, f"touch {started}; sleep 600")},
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+    try:
+        deadline = time.monotonic() + 300
+        while not started.exists() and sweeping.poll() is None and time.monotonic() < deadline:
+            time.sleep(0.2)
+        assert started.exists(), "the sweep never started its mock"
+        assert survivors(mark, settle=0), "the mock is running before the sweep is cancelled"
+        sweeping.send_signal(signum)
+        _, stderr = sweeping.communicate(timeout=120)
+    finally:
+        if sweeping.poll() is None:
+            sweeping.kill()
+            sweeping.wait()
+    assert sweeping.returncode == 128 + signum, stderr
+    assert "every process it started has stopped" in stderr
+    assert not output.exists() or not any(output.iterdir()), "a cancelled sweep writes no record"
+    assert survivors(mark) == [], "a cancelled sweep left its mock running"
 
 
 def test_a_prism_other_than_the_pinned_one_is_refused_before_anything_is_measured(checkout, environment, tmp_path):
@@ -509,22 +706,30 @@ def test_the_mock_copy_changes_only_security_and_what_prism_cannot_load(tmp_path
     assert json.loads((tmp_path / "paths.yaml").read_text(encoding="utf-8")) == {"a": {"post": {"responses": {}}}}
 
 
-def test_only_request_violations_and_request_problems_reject():
+def test_only_request_violations_of_a_rejecting_severity_and_request_problems_reject():
     header = json.dumps(
         [
-            {"location": ["response", "body"], "code": "required", "message": "response is the mock's own"},
-            {"location": ["request", "query", "color"], "code": "enum", "message": "bad colour"},
+            {
+                "location": ["response", "body"],
+                "severity": "Error",
+                "code": "required",
+                "message": "response is the mock's own",
+            },
+            {"location": ["request", "query", "color"], "severity": "Error", "code": "enum", "message": "bad colour"},
         ]
     )
-    colour = {"location": "request", "pointer": "/query/color", "message": "bad colour"}
+    colour = {"location": "request", "pointer": "/query/color", "message": "bad colour", "severity": "Error"}
     assert sweep.header_violations(header) == [colour]
     problem = json.dumps(
         {
             "type": "https://stoplight.io/prism/errors#UNPROCESSABLE_ENTITY",
-            "validation": [{"location": ["query", "color"], "message": "bad colour"}],
+            "validation": [{"location": ["query", "color"], "severity": "Error", "message": "bad colour"}],
         }
     )
     assert sweep.problem_violations(problem) == [colour]
+    deprecated = {"location": "request", "pointer": "/query/old", "message": "deprecated", "severity": "Warning"}
+    warning = json.dumps([{"location": ["request", "query", "old"], "severity": "Warning", "message": "deprecated"}])
+    assert sweep.header_violations(warning) == [deprecated]
 
     # Prism's form past its header size: a prefix, and the list cut mid-entry.
     cut = "Too many violations! " + header[:-1] + ',{"location":["request","bo'
@@ -539,6 +744,17 @@ def test_only_request_violations_and_request_problems_reject():
         return sweep.classify({"exchanges": list(exchanges), "raised": raised, "side": side}, "")
 
     assert observed(exchange(sl_violations=header, problem=problem)) == ("rejected", "both", [colour], None)
+    # A warning beside a normal answer is reported, and is no rejection; beside
+    # an error it is reported with the rejection it does not cause.
+    assert observed(exchange(sl_violations=warning)) == ("accepted-with-warnings", "sl-violations", [deprecated], None)
+    both = json.dumps([*json.loads(warning), *json.loads(header)])
+    assert observed(exchange(status=422, sl_violations=both)) == (
+        "rejected",
+        "sl-violations",
+        [deprecated, colour],
+        None,
+    )
+    assert observed(exchange(sl_violations=warning), exchange(status=422, sl_violations=header))[0] == "rejected"
     response_only = json.dumps([{"location": ["response", "body"], "message": "m"}])
     assert (
         observed(exchange(status=500, sl_violations=response_only), raised="ApiError: 500", side="sdk")[0] == "accepted"
@@ -554,7 +770,7 @@ def test_only_request_violations_and_request_problems_reject():
     assert observed(exchange(status=404, problem=no_path)) == (
         "rejected",
         "problem+json",
-        [{"location": "request", "pointer": "", "message": "Route not resolved, no path matched"}],
+        [{"location": "request", "pointer": "", "message": "Route not resolved, no path matched", "severity": "Error"}],
         None,
     )
     unreadable = observed(exchange(status=422, sl_violations='Too many violations! [{"loc'))

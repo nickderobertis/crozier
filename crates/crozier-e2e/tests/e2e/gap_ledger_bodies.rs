@@ -468,14 +468,8 @@ fn reference_md_passes_an_alias_body_in_signature_order() {
 }
 
 sdk_env_full_schema!("gap_ledger_bodies.rs";
-    // Known defect, crozier's alone (`form-object-field-exploded`): a urlencoded object field is sent exploded, so its own name is missing.
-    a_lone_allof_ref_urlencoded_body_sends_the_model_fields [
-        "POST /demo/forms/url-encoded": "'data' is a required property",
-    ],
-    // Known defect, crozier's alone (`form-object-field-exploded`): a urlencoded object field is sent exploded, so its own name is missing.
-    reference_md_lists_a_models_own_fields_before_the_ones_it_extends [
-        "POST /demo/forms/url-encoded": "'data' is a required property",
-    ],
+    a_lone_allof_ref_urlencoded_body_sends_the_model_fields,
+    reference_md_lists_a_models_own_fields_before_the_ones_it_extends,
     a_schemaless_multipart_beside_a_urlencoded_form_sends_the_form_fields,
     a_declared_worked_example_is_the_body_example_with_its_member_values,
     scalar_component_examples_work_array_map_and_nested_list_values,

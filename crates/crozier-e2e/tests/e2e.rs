@@ -3518,6 +3518,9 @@ const MODELS_REFS_COMPOSED_NARROWING_DIR: &str =
 // llmlint: ignore[names_match_behavior] The name is the one the contract in docs/openapi-surface/handwritten/AGENTS.md and this node's acceptance criteria give the gate, and the `cargo nextest -E 'test(handwritten_fixtures_match_fern_goldens)'` check selects it by; renaming it would silently empty that filter.
 #[test]
 fn handwritten_fixtures_match_fern_goldens() {
+    // `harbour-window`'s `Charter.window` admits no member of its enum (see
+    // `enclosing_constraints_choose_a_fully_valid_example_and_match_certified_fern`).
+    crate::full_schema::unsatisfiable(&["POST /charters"]);
     let root = repo_root();
     let (mut failures, matched) = handwritten_fixture_outcome(root);
     let derived = handwritten_byte_match_ledger(root, &matched);
@@ -31159,6 +31162,27 @@ fn composed_narrowing_declines_the_example_correction_and_matches_certified_fern
     let composition = "      allOf:\n      - maxLength: 5\n";
     let text = std::fs::read_to_string(&spec).unwrap();
     assert!(text.contains(composition));
+    let work = tempfile::tempdir().expect("composed narrowing controls");
+    let control = |changed: String, expected: &str| {
+        assert_ne!(changed, text);
+        let control = work.path().join("openapi.yml");
+        std::fs::write(&control, &changed).unwrap();
+        let out = work.path().join("sdk");
+        let _ = std::fs::remove_dir_all(&out);
+        probe_command(&control, &out).assert().success();
+        let readme = std::fs::read_to_string(out.join("README.md")).unwrap();
+        assert!(readme.contains(expected), "{expected}\n{readme}");
+    };
+
+    // The correction is declined only for the discarded composition: without
+    // it, the use-site pattern selects `sealed`, a value `standing` admits.
+    control(
+        text.replace(composition, ""),
+        "standing=DossierStanding.SEALED,",
+    );
+    // With the composition, or the constraint moved where it is visible, no
+    // value satisfies `standing`, so no `POST /dossiers` request can validate.
+    crate::full_schema::unsatisfiable(&["POST /dossiers"]);
     for (mode, golden) in [
         (
             None,
@@ -31195,32 +31219,13 @@ fn composed_narrowing_declines_the_example_correction_and_matches_certified_fern
         assert!(failures.is_empty(), "{}", failures.join("\n"));
     }
 
-    // The correction is declined only for the discarded composition: without it,
-    // or with the constraint moved where it is visible, the use-site pattern
-    // still selects `sealed` or keeps Fern's member as the constraint requires.
-    let work = tempfile::tempdir().expect("composed narrowing controls");
-    for (changed, expected) in [
-        (
-            text.replace(composition, ""),
-            "standing=DossierStanding.SEALED,",
-        ),
-        (
-            text.replace(composition, "      anyOf:\n      - maxLength: 5\n"),
-            "standing=DossierStanding.DRAFT,",
-        ),
-        (
-            text.replace(composition, "      maxLength: 5\n"),
-            "standing=DossierStanding.DRAFT,",
-        ),
+    // With the constraint moved where it is visible, the use-site pattern keeps
+    // Fern's member as the constraint requires.
+    for changed in [
+        text.replace(composition, "      anyOf:\n      - maxLength: 5\n"),
+        text.replace(composition, "      maxLength: 5\n"),
     ] {
-        assert_ne!(changed, text);
-        let control = work.path().join("openapi.yml");
-        std::fs::write(&control, &changed).unwrap();
-        let out = work.path().join("sdk");
-        let _ = std::fs::remove_dir_all(&out);
-        probe_command(&control, &out).assert().success();
-        let readme = std::fs::read_to_string(out.join("README.md")).unwrap();
-        assert!(readme.contains(expected), "{expected}\n{readme}");
+        control(changed, "standing=DossierStanding.DRAFT,");
     }
 }
 
@@ -31230,7 +31235,9 @@ fn enclosing_constraints_choose_a_fully_valid_example_and_match_certified_fern()
     // `slack` by pattern. `Crossing.window` adds `maxLength: 4` beside its
     // `allOf`, which rejects `flood`, the member the pattern alone admits first,
     // so the example is `ebb`. `Charter.window` also adds `not: {enum: [ebb,
-    // neap]}`, which leaves no member valid, so it keeps Fern's `slack`.
+    // neap]}`, which leaves no member valid, so it keeps Fern's `slack`: no
+    // value satisfies `POST /charters`.
+    crate::full_schema::unsatisfiable(&["POST /charters"]);
     let root = repo_root();
     let fixture = root.join(HANDWRITTEN_DIR).join("harbour-window");
     let spec = fixture.join("openapi.yml");
@@ -34230,10 +34237,7 @@ sdk_env_full_schema!("e2e.rs";
     canonical_type_name_hint_names_components_like_fern_spelling,
     inline_type_names_read_crozier_spelling_over_fern,
     authored_probe_gate_names_a_broken_case,
-    // A limit of the validator, not a value: Python's `re` compiles no ECMA 262 `\p{...}` class, so the pattern's value is not validated.
-    remaining_witnesses_have_output_sensitive_examples_and_enum_alternatives [
-        "POST /organizations/{organizationId}/users": "is no Python regular expression",
-    ],
+    remaining_witnesses_have_output_sensitive_examples_and_enum_alternatives,
     residual_null_example_is_absent_from_matching_request_snippets,
     // Known defects pinned under ruling a3, exposed by validating this journey's committed or compared documents. Certified pair: pair not measured.
     #[cfg(unix)]
@@ -34382,10 +34386,7 @@ sdk_env_full_schema!("e2e.rs";
     a_remote_url_ref_is_fetched_and_generates_against_the_referenced_document,
     remote_model_components_match_the_certified_fern_tree,
     a_missing_relative_path_item_is_discarded_without_losing_other_endpoints,
-    // A limit of the validator, not a value: it does not fetch the remote document a path item's `$ref` names.
-    an_absolute_path_item_ref_fetches_its_relative_parameter_sibling [
-        "GET https://yourhost.com/path/to/api/version": "matches no operation of the document",
-    ],
+    an_absolute_path_item_ref_fetches_its_relative_parameter_sibling,
     relative_schema_refs_report_missing_files_pointers_and_wrong_shapes,
     paypal_catalog_products_recovers_from_missing_and_malformed_source,
     component_group_names_read_crozier_spelling_over_fern,
@@ -34393,10 +34394,7 @@ sdk_env_full_schema!("e2e.rs";
     pagination_boolean_form_takes_the_root_contract_in_crozier_spelling,
     webhook_marks_read_crozier_spelling_over_fern,
     idempotency_and_retry_extensions_read_crozier_spelling_over_fern,
-    // No value satisfies `standing` where its length bound stays visible, so the pair's `draft` is kept and rejected.
-    composed_narrowing_declines_the_example_correction_and_matches_certified_fern [
-        "POST /dossiers": "'draft' does not match",
-    ],
+    composed_narrowing_declines_the_example_correction_and_matches_certified_fern,
     remote_external_component_control_keeps_nested_document_inlining,
     response_component_collision_keeps_the_existing_schema_identity,
     #[cfg(unix)]
@@ -34422,14 +34420,12 @@ sdk_env_full_schema!("e2e.rs";
     unresolved_nested_pointers_import_only_written_modules,
     // Known defects pinned under ruling a3, exposed by validating this journey's committed or compared documents. Certified pair: Fern matches; pair tree unparseable.
     handwritten_fixtures_match_fern_goldens [
-        "client.prints.order_print(": "AttributeError: 'ellipsis' object has no attribute 'read'",
         "client.sweeps.complex_(": "PydanticSchemaGenerationError: Unable to generate pydantic-core schema for FieldInfo(annotation=NoneType, requ",
         "client.sweeps.calibrate(": "PydanticSchemaGenerationError: Unable to generate pydantic-core schema for FieldInfo(annotation=NoneType, requ",
         "client.sweeps.get_range(": "PydanticSchemaGenerationError: Unable to generate pydantic-core schema for FieldInfo(annotation=NoneType, requ",
         "POST /observations": "is valid under each of {'$ref': '#/components/schemas/GalaxyTarget'}, {'$ref': '#/components/schemas/StarTarge",
         "POST /pools/{poolId}/entries": "is not valid under any of the given schemas",
         "GET /batches": "required query parameter 'probes' is not sent",
-        "POST /charters": "'slack' is too long",
     ],
     declared_map_examples_validate_values_and_nullable_controls_keep_the_same_fallback,
     composed_model_shapes_match_the_certified_fern_trees,
@@ -34457,10 +34453,7 @@ sdk_env_full_schema!("e2e.rs";
     ],
     body_names_colliding_with_path_names_rename_the_path_parameter_in_both_modes,
     nullable_inherited_property_redeclarations_generate_in_both_modes,
-    // Known defects pinned under ruling a3, exposed by validating this journey's committed or compared documents. Certified pair: Fern matches.
-    enclosing_constraints_choose_a_fully_valid_example_and_match_certified_fern [
-        "POST /charters": "'slack' is too long",
-    ],
+    enclosing_constraints_choose_a_fully_valid_example_and_match_certified_fern,
     fern_strict_resolves_through_every_layer_through_the_binary,
     ;
     "it generates no SDK (a refusal, another command or a repository tool), so it documents no worked call":

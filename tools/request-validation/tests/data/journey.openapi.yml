@@ -7,7 +7,9 @@
 # requires two schemes at once and its worked call supplies one. GET /status
 # refers to a schema that does not exist, which Prism refuses to serve as written.
 # POST /files takes raw bytes, so its reference snippet is a placeholder the
-# driver has to resolve into a real call.
+# driver has to resolve into a real call. GET /gauges requires a deprecated
+# query parameter: Prism answers its call normally and reports the deprecation
+# as a `Warning`-severity violation, which is no rejection.
 openapi: 3.0.3
 info:
   title: Request validation journey
@@ -115,6 +117,25 @@ paths:
           application/json:
             schema:
               $ref: "#/components/schemas/NewNote"
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Status"
+  /gauges:
+    get:
+      tags: [gauges]
+      operationId: readGauge
+      parameters:
+        - name: legacy
+          in: query
+          required: true
+          deprecated: true
+          schema:
+            type: string
+            example: old
       responses:
         "200":
           description: ok
