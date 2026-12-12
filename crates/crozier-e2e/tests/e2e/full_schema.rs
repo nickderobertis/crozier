@@ -100,6 +100,8 @@ pub(crate) fn validate(spec: &Path, out: &Path, unsatisfiable: &[String]) -> std
 
 /// Run the validator over the tree `out` generated from `spec`, printing an
 /// `accepted: <where> <operation>` line for each worked call it accepts.
+/// Unix-only like its one caller, the `sdk_runtime` module.
+#[cfg(unix)]
 pub(crate) fn validate_listing_accepted(spec: &Path, out: &Path) -> std::process::Output {
     validator(spec, out, &[])
         .arg("--list-accepted")
