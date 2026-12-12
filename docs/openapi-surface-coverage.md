@@ -3082,7 +3082,7 @@ unreached by any Fern-accepted document.
 | 8 | `parameter-schema` | `parameters` | **2** | **39** | **367** | open — real-specification witness search remains open |
 | 9 | `ref-pointer-undeclared-component-head` | `schemas` | **2** | **29** | **17** | open — real-specification witness search remains open |
 | 10 | `media-type-multipart` | `bodies-media` | **2** | **22** | **29** | open — real-specification witness search remains open |
-| 11 | `parameter-in-path` | `parameters` | **2** | **19** | **324** | open — real-specification witness search remains open |
+| 11 | `parameter-in-path` | `parameters` | **2** | **20** | **324** | open — real-specification witness search remains open |
 | 12 | `ref-pointer-nested-items` | `schemas` | **2** | **6** | **4** | open — real-specification witness search remains open |
 | 13 | `anyof-discriminated-union` | `schemas` | **1** | **273** | **32** | owned — first-pass search record below |
 | 14 | `array-item-anyof-discriminated-union` | `schemas` | **1** | **258** | **20** | open — real-specification witness search remains open |
