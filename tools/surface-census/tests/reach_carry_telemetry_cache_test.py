@@ -12,6 +12,7 @@ and holds Nx to a cache hit that puts the same bytes back.
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -21,7 +22,17 @@ import pytest
 REPO = Path(__file__).resolve().parents[3]
 TELEMETRY = REPO / "tools" / "surface-census" / ".telemetry" / "reach-carry.json"
 NX = REPO / "node_modules" / ".bin" / "nx"
-CACHE_HIT = "Nx read the output from the cache instead of running the command for 1 out of 1 tasks"
+# Nx's default output closes with this summary; under GitHub Actions it prints
+# grouped output without one, and marks the hit in the task's own header instead.
+CACHE_HIT_SUMMARY = "Nx read the output from the cache instead of running the command for 1 out of 1 tasks"
+CACHE_HIT_HEADER = re.compile(r"nx run surface-census:test-census\s+\[(?:local|remote) cache\]")
+ANSI = re.compile(r"\x1b\[[0-9;]*m")
+
+
+def served_from_cache(output: str) -> bool:
+    """Whether Nx reports the one task as a cache hit, in either output style."""
+    plain = ANSI.sub("", output)
+    return CACHE_HIT_SUMMARY in plain or CACHE_HIT_HEADER.search(plain) is not None
 
 
 @pytest.mark.skipif(
@@ -53,6 +64,8 @@ def test_a_cached_test_census_run_restores_the_telemetry_byte_for_byte() -> None
         TELEMETRY.parent.mkdir(parents=True, exist_ok=True)
         TELEMETRY.write_bytes(recorded)
     assert run.returncode == 0, output[-3000:]
-    assert CACHE_HIT in output, f"Nx ran surface-census:test-census instead of serving it from cache:\n{output[-3000:]}"
+    assert served_from_cache(output), (
+        f"Nx ran surface-census:test-census instead of serving it from cache:\n{output[-3000:]}"
+    )
     assert restored is not None, "the cache hit did not restore the telemetry the budget reads"
     assert restored == recorded, "the cache hit restored telemetry other than the run recorded"
