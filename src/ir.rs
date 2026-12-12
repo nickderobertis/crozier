@@ -40412,3 +40412,274 @@ mod document_acceptance_tests {
         }
     }
 }
+
+/// The SDK runtime corrections (#1080, #1082, #1083, #1086) lowered and
+/// emitted from small documents written for each shape: the crate's own proof,
+/// on every platform, of what the unix-only `crozier compare` journeys of
+/// `crates/crozier-e2e/tests/e2e/sdk_runtime.rs` catalogue as departures.
+#[cfg(test)]
+mod sdk_runtime_lowering_tests {
+    use super::{build, Ir, RequestBody, TypeDecl};
+
+    fn lowered(document: serde_json::Value) -> Ir {
+        let directory = tempfile::tempdir().expect("temporary spec");
+        let spec = directory.path().join("openapi.json");
+        std::fs::write(&spec, document.to_string()).expect("spec");
+        let doc = crate::openapi::load(&spec).expect("document loads");
+        let config = crate::config::GenerateConfig::new(
+            spec.clone(),
+            directory.path().join("out"),
+            Some("fern".into()),
+            None,
+            None,
+            crate::settings::ExtraFields::default(),
+            "FernApi",
+        )
+        .expect("config");
+        build(&doc, &config)
+    }
+
+    fn emitted(ir: &Ir, ending: &str) -> String {
+        crate::emit::generate(ir)
+            .expect("generates")
+            .into_iter()
+            .find(|file| {
+                file.path
+                    .to_string_lossy()
+                    .replace('\\', "/")
+                    .ends_with(ending)
+            })
+            .unwrap_or_else(|| panic!("no {ending}"))
+            .contents
+    }
+
+    fn document(paths: serde_json::Value, schemas: serde_json::Value) -> serde_json::Value {
+        serde_json::json!({
+            "openapi": "3.0.3",
+            "info": {"title": "Runtime", "version": "1"},
+            "paths": paths,
+            "components": {"schemas": schemas}
+        })
+    }
+
+    /// Each class's fields by wire name, as `(wire, python)` pairs.
+    fn fields(ir: &Ir, class: &str) -> Vec<(String, String)> {
+        let decl = ir
+            .types
+            .iter()
+            .find(|decl| decl.name() == class)
+            .unwrap_or_else(|| panic!("no {class}"));
+        let fields = match decl {
+            TypeDecl::Object(object) => &object.fields,
+            TypeDecl::DiscriminatedUnion(union) => &union.base_fields,
+            _ => panic!("{class} has no fields"),
+        };
+        fields
+            .iter()
+            .map(|field| (field.wire_name.clone(), field.py_name.clone()))
+            .collect()
+    }
+
+    #[test]
+    fn a_field_shadowing_a_type_its_class_reads_is_escaped_and_keeps_its_wire_name() {
+        let ir = lowered(document(
+            serde_json::json!({"/readings": {"post": {
+                "operationId": "record",
+                "requestBody": {"required": true, "content": {"application/json": {
+                    "schema": {"$ref": "#/components/schemas/Reading"}
+                }}},
+                "responses": {"200": {"description": "Stored", "content": {"application/json": {
+                    "schema": {"$ref": "#/components/schemas/Reading"}
+                }}}}
+            }}}),
+            serde_json::json!({
+                "Reading": {"type": "object", "required": ["label", "int"], "properties": {
+                    "label": {"type": "string"},
+                    "str": {"type": "string", "description": "As printed."},
+                    "int": {"type": "integer"},
+                    "float": {"type": "number"},
+                    "dt": {"type": "string", "format": "date"},
+                    "typing": {"type": "array", "items": {"type": "integer"}},
+                    "extras": {"type": "object", "additionalProperties": {"type": "number"}},
+                    "either": {"oneOf": [{"type": "string"}, {"type": "boolean"}]},
+                    "anything": {},
+                    "gauge": {"$ref": "#/components/schemas/Gauge"}
+                }},
+                "Gauge": {"type": "object", "properties": {"label": {"type": "string"}}},
+                "Event": {
+                    "oneOf": [{"$ref": "#/components/schemas/Started"}],
+                    "discriminator": {"propertyName": "kind", "mapping": {
+                        "started": "#/components/schemas/Started"
+                    }}
+                },
+                "Started": {"type": "object", "required": ["kind"], "properties": {
+                    "kind": {"type": "string"},
+                    "int": {"type": "integer"}
+                }}
+            }),
+        ));
+        let reading = fields(&ir, "Reading");
+        for (wire, python) in [
+            ("str", "str_"),
+            ("float", "float_"),
+            ("dt", "dt_"),
+            ("typing", "typing_"),
+            // A required field without a description assigns nothing in the
+            // class body, so it shadows nothing.
+            ("int", "int_"),
+        ] {
+            assert!(
+                reading.contains(&(wire.to_string(), python.to_string())),
+                "{wire} -> {python}: {reading:?}"
+            );
+        }
+        // A class no field of which shadows anything is left as it is.
+        assert_eq!(
+            fields(&ir, "Gauge"),
+            [("label".to_string(), "label".to_string())]
+        );
+        let model = emitted(&ir, "types/reading.py");
+        eprintln!("MODEL\n{model}");
+        assert!(
+            model.contains("FieldMetadata(alias=\"str\")"),
+            "the escaped field keeps its wire alias:\n{model}"
+        );
+        let event = emitted(&ir, "types/event.py");
+        assert!(
+            event.contains("int_"),
+            "a union member's field is escaped:\n{event}"
+        );
+    }
+
+    #[test]
+    fn only_an_exploded_simple_object_path_parameter_asks_for_name_value_pairs() {
+        let parameter = |id: &str, explode: bool, schema: serde_json::Value| {
+            serde_json::json!({"get": {
+                "operationId": id,
+                "parameters": [{"name": "probeParam", "in": "path", "required": true,
+                    "style": "simple", "explode": explode, "schema": schema}],
+                "responses": {"204": {"description": "OK"}}
+            }})
+        };
+        let ir = lowered(document(
+            serde_json::json!({
+                "/exploded/{probeParam}": parameter("exploded", true, serde_json::json!({"$ref": "#/components/schemas/ProbeParam"})),
+                "/flat/{probeParam}": parameter("flat", false, serde_json::json!({"$ref": "#/components/schemas/ProbeParam"})),
+                "/inline/{probeParam}": parameter("inline", true, serde_json::json!({"properties": {"role": {"type": "string"}}})),
+                "/scalar/{probeParam}": parameter("scalar", true, serde_json::json!({"type": "string"}))
+            }),
+            serde_json::json!({"ProbeParam": {"type": "object", "required": ["role"], "properties": {
+                "role": {"type": "string"}
+            }}}),
+        ));
+        let exploded: Vec<(String, bool)> = ir
+            .endpoints
+            .iter()
+            .map(|endpoint| {
+                (
+                    endpoint.path.clone(),
+                    endpoint
+                        .path_params
+                        .iter()
+                        .all(|param| param.simple_object_exploded),
+                )
+            })
+            .collect();
+        for (path, expected) in [
+            ("/exploded/{probeParam}", true),
+            ("/flat/{probeParam}", false),
+            ("/inline/{probeParam}", true),
+            ("/scalar/{probeParam}", false),
+        ] {
+            assert!(
+                exploded.contains(&(path.to_string(), expected)),
+                "{path}: {exploded:?}"
+            );
+        }
+        let client = emitted(&ir, "raw_client.py");
+        assert!(
+            client.contains("direction='write'), explode=True)}"),
+            "{client}"
+        );
+        assert!(
+            client.contains("f\"flat/{encode_path_param(convert_and_respect_annotation_metadata(object_=probe_param, annotation=ProbeParam, direction='write'))}"),
+            "{client}"
+        );
+    }
+
+    #[test]
+    fn a_wildcard_binary_alternative_beside_json_is_sent_as_raw_content() {
+        let body = |content: serde_json::Value, id: &str| {
+            serde_json::json!({"post": {
+                "operationId": id,
+                "requestBody": {"required": true, "content": content},
+                "responses": {"204": {"description": "Created"}}
+            }})
+        };
+        let ir = lowered(document(
+            serde_json::json!({
+                "/create": body(serde_json::json!({
+                    "*/*": {"schema": {"$ref": "#/components/schemas/FileContent"}},
+                    "application/vnd.create+json": {"schema": {"$ref": "#/components/schemas/CreateWidget"}}
+                }), "create"),
+                "/text": body(serde_json::json!({
+                    "*/*": {"schema": {"type": "string"}},
+                    "application/json": {"schema": {"$ref": "#/components/schemas/CreateWidget"}}
+                }), "text")
+            }),
+            serde_json::json!({
+                "FileContent": {"type": "string", "format": "binary"},
+                "CreateWidget": {"type": "object", "properties": {"name": {"type": "string"}}}
+            }),
+        ));
+        let raw: Vec<(String, bool)> = ir
+            .endpoints
+            .iter()
+            .map(|endpoint| {
+                (
+                    endpoint.path.clone(),
+                    matches!(&endpoint.request_body, Some(RequestBody::Single(single)) if single.raw_content),
+                )
+            })
+            .collect();
+        assert!(raw.contains(&("/create".to_string(), true)), "{raw:?}");
+        assert!(raw.contains(&("/text".to_string(), false)), "{raw:?}");
+        let client = emitted(&ir, "raw_client.py");
+        assert!(client.contains("content=request,"), "{client}");
+        assert!(client.contains("\"content-type\": \"*/*\""), "{client}");
+    }
+
+    #[test]
+    fn a_multipart_datetime_part_is_its_text_and_a_json_part_stays_json() {
+        let ir = lowered(document(
+            serde_json::json!({"/assets": {"post": {
+                "operationId": "upload",
+                "requestBody": {"required": true, "content": {"multipart/form-data": {
+                    "schema": {"type": "object", "required": ["data", "takenAt", "stampedAt"],
+                        "properties": {
+                            "data": {"type": "string", "format": "binary"},
+                            "takenAt": {"type": "string", "format": "date-time"},
+                            "editedAt": {"type": "string", "format": "date-time"},
+                            "stampedAt": {"type": "string", "format": "date-time"}
+                        }},
+                    "encoding": {"stampedAt": {"contentType": "application/json"}}
+                }}},
+                "responses": {"204": {"description": "Stored"}}
+            }}}),
+            serde_json::json!({}),
+        ));
+        let client = emitted(&ir, "raw_client.py");
+        assert!(
+            client.contains("\"takenAt\": jsonable_encoder(taken_at)"),
+            "{client}"
+        );
+        assert!(
+            client.contains("jsonable_encoder(edited_at) if edited_at is not OMIT else OMIT"),
+            "{client}"
+        );
+        assert!(
+            client.contains("json.dumps(jsonable_encoder(stamped_at))"),
+            "{client}"
+        );
+    }
+}

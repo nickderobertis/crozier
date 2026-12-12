@@ -525,4 +525,263 @@ mod tests {
             "            f\"other/{encode_path_param(probe_param, explode=True)}\","
         ));
     }
+
+    #[test]
+    fn a_shadowing_field_statement_reads_through_strings_comments_and_wrapping() {
+        let lines = [
+            "    str_: typing_extensions.Annotated[",
+            "        typing.Optional[str],  # a ] in a comment",
+            "        pydantic.Field(alias=\"str\", description=\"a ( and \\\" inside\"),",
+            "    ] = (None)",
+            "    other: int",
+        ];
+        assert_eq!(statement_end(&lines, 0), Some(4));
+        assert_eq!(statement_end(&lines[..2], 0), None);
+        assert_eq!(statement_end(&lines, 9), None);
+        assert_eq!(
+            canonical(&["    x: typing.List[", "        int,", "    ] = (None)", ""]),
+            "x: typing.List[int] = None"
+        );
+        assert!(names("typing.Optional[str]", "str"));
+        assert!(!names("typing.Optional[strings]", "str"));
+        assert!(!names("self.str", "str"));
+    }
+
+    #[test]
+    fn fern_writes_each_defaulted_or_described_shadowing_field_its_own_way() {
+        let marker = ", FieldMetadata(alias=\"int\"), pydantic.Field(alias=\"int\"";
+        let plain =
+            format!("int_: typing_extensions.Annotated[typing.Optional[int]{marker})] = None");
+        assert_eq!(
+            fern_statement(&plain, "int").as_deref(),
+            Some("int: typing.Optional[int] = None")
+        );
+        let described =
+            format!("int_: typing_extensions.Annotated[int{marker}, description=\"Count.\")]");
+        assert_eq!(
+            fern_statement(&described, "int").as_deref(),
+            Some("int: int = pydantic.Field()")
+        );
+        // A required field without a description needs no escape.
+        let required = format!("int_: typing_extensions.Annotated[int{marker})]");
+        assert_eq!(fern_statement(&required, "int"), None);
+        // Another keyword than a description is no statement crozier writes.
+        let other = format!("int_: typing_extensions.Annotated[int{marker}, ge=1)] = None");
+        assert_eq!(fern_statement(&other, "int"), None);
+        assert_eq!(fern_statement("int: int", "int"), None);
+    }
+
+    #[test]
+    fn a_typing_or_pydantic_field_always_shadows_its_class_configuration() {
+        let context = super::super::Context::default();
+        let fern = [
+            "class Settings(UniversalBaseModel):",
+            "    typing: typing.Optional[Mode] = None",
+        ];
+        let crozier = [
+            "class Settings(UniversalBaseModel):",
+            "    typing_: typing_extensions.Annotated[typing.Optional[Mode], FieldMetadata(alias=\"typing\"), pydantic.Field(alias=\"typing\")] = None",
+        ];
+        let at = pair("types/settings.py", &fern, &crozier, &context);
+        assert_eq!(
+            escaped_type_shadowing_field(&at),
+            Ok(Some(Region {
+                fern: 1..2,
+                crozier: 1..2
+            }))
+        );
+        // Another field's annotation reading the name makes it shadow too.
+        let fern = [
+            "    float: typing.Optional[Unit] = None",
+            "    scale: float",
+        ];
+        let crozier = [
+            "    float_: typing_extensions.Annotated[typing.Optional[Unit], FieldMetadata(alias=\"float\"), pydantic.Field(alias=\"float\")] = None",
+            "    scale: float",
+        ];
+        let sibling = pair("types/scale.py", &fern, &crozier, &context);
+        assert!(escaped_type_shadowing_field(&sibling).is_ok_and(|region| region.is_some()));
+        // Only a Python module holds a model field.
+        let elsewhere = pair("README.md", &fern, &crozier, &context);
+        assert_eq!(escaped_type_shadowing_field(&elsewhere), Ok(None));
+        assert!(!escaped_type_shadowing_import(
+            &elsewhere,
+            "import typing_extensions"
+        ));
+    }
+
+    #[test]
+    fn the_field_metadata_import_joins_a_line_fern_already_writes() {
+        let context = super::super::Context::default();
+        let fern = [
+            "from ..core.serialization import convert_and_respect_annotation_metadata",
+            "class Gauge(UniversalBaseModel):",
+            "    str: typing.Optional[str] = None",
+        ];
+        let crozier = [
+            "from ..core.serialization import FieldMetadata, convert_and_respect_annotation_metadata",
+            "class Gauge(UniversalBaseModel):",
+            "    str_: typing_extensions.Annotated[typing.Optional[str], FieldMetadata(alias=\"str\"), pydantic.Field(alias=\"str\")] = None",
+        ];
+        let at = pair("types/gauge.py", &fern, &crozier, &context);
+        assert!(escaped_type_shadowing_import_line(&at, fern[0], crozier[0]));
+        // Fern's line already importing it, another module, or another name
+        // added is no departure.
+        assert!(!escaped_type_shadowing_import_line(
+            &at,
+            "from ..core.serialization import FieldMetadata",
+            "from ..core.serialization import FieldMetadata, FieldMetadata",
+        ));
+        assert!(!escaped_type_shadowing_import_line(
+            &at,
+            fern[0],
+            "from ...core.serialization import FieldMetadata, convert_and_respect_annotation_metadata",
+        ));
+        assert!(!escaped_type_shadowing_import_line(
+            &at,
+            fern[0],
+            "from ..core.serialization import Other, convert_and_respect_annotation_metadata",
+        ));
+        assert!(!escaped_type_shadowing_import_line(
+            &at,
+            "import typing",
+            crozier[0]
+        ));
+        assert_eq!(
+            serialization_import("from core.serialization import X"),
+            None
+        );
+        // Without an escaped field in the module, no import is the departure's.
+        let plain = pair("types/plain.py", &fern[..1], &crozier[..1], &context);
+        assert!(!escaped_type_shadowing_import_line(
+            &plain, fern[0], crozier[0]
+        ));
+    }
+
+    #[test]
+    fn fern_s_json_import_is_crozier_s_only_where_every_use_is_a_datetime_part() {
+        let context = super::super::Context::default();
+        let fern = [
+            "import datetime as dt",
+            "import json",
+            "import typing",
+            "    def create(self, *, captured_at: dt.datetime) -> None:",
+            "                \"capturedAt\": json.dumps(jsonable_encoder(captured_at)),",
+        ];
+        let crozier = [
+            "import datetime as dt",
+            "import typing",
+            "    def create(self, *, captured_at: dt.datetime) -> None:",
+            "                \"capturedAt\": jsonable_encoder(captured_at),",
+        ];
+        let at = pair("thumbnails/raw_client.py", &fern, &crozier, &context);
+        assert_eq!(
+            multipart_datetime_unused_json(&at),
+            Ok(Some(Region {
+                fern: 1..2,
+                crozier: 1..1
+            }))
+        );
+        // Another module than a raw client keeps its import.
+        let elsewhere = pair("thumbnails/client.py", &fern, &crozier, &context);
+        assert_eq!(multipart_datetime_unused_json(&elsewhere), Ok(None));
+        // A use of `json` beside the date-time part keeps it Fern's.
+        let mut shared = fern.to_vec();
+        shared.push("                \"meta\": json.dumps(jsonable_encoder(meta)),");
+        let other_use = pair("thumbnails/raw_client.py", &shared, &crozier, &context);
+        assert_eq!(multipart_datetime_unused_json(&other_use), Ok(None));
+        // crozier still importing or using `json` keeps the line paired.
+        let mut kept = crozier.to_vec();
+        kept.insert(1, "import json");
+        let imported = pair("thumbnails/raw_client.py", &fern, &kept, &context);
+        assert_eq!(multipart_datetime_unused_json(&imported), Ok(None));
+        // An import at the file's edge has no neighbours to place it by.
+        let first = &fern[1..];
+        let edge = pair("thumbnails/raw_client.py", first, &crozier, &context);
+        assert_eq!(multipart_datetime_unused_json(&edge), Ok(None));
+        // A Fern line that is no JSON string is no date-time part.
+        assert!(!multipart_datetime_part_text(
+            &at,
+            "                json.dumps(jsonable_encoder(captured_at)),",
+            "                jsonable_encoder(captured_at),",
+        ));
+        assert!(!multipart_datetime_part_text(
+            &elsewhere,
+            "                \"capturedAt\": json.dumps(jsonable_encoder(captured_at)),",
+            "                \"capturedAt\": jsonable_encoder(captured_at),",
+        ));
+    }
+
+    fn wildcard_context(beside_json: bool) -> super::super::Context {
+        let mut content = serde_json::json!({
+            "*/*": {"schema": {"$ref": "#/components/schemas/FileContent"}}
+        });
+        if beside_json {
+            content["application/vnd.create+json"] =
+                serde_json::json!({"schema": {"type": "object"}});
+        }
+        let source: crate::openapi::OpenApi = serde_json::from_value(serde_json::json!({
+            "openapi": "3.0.3",
+            "info": {"title": "Widgets", "version": "1"},
+            "paths": {"/create": {"post": {
+                "operationId": "create_widget",
+                "requestBody": {"required": true, "content": content},
+                "responses": {"204": {"description": "Created"}}
+            }}},
+            "components": {"schemas": {"FileContent": {"type": "string", "format": "binary"}}}
+        }))
+        .expect("a document");
+        super::super::Context::from_sources([], std::iter::empty()).with_source_document(source)
+    }
+
+    #[test]
+    fn a_wildcard_binary_body_s_transport_and_header_lines_are_crozier_s() {
+        let context = wildcard_context(true);
+        let crozier = [
+            "            method=\"POST\",",
+            RAW_CONTENT,
+            "            headers={",
+            WILDCARD_HEADER,
+            "            },",
+            "            request_options=request_options,",
+        ];
+        let at = pair("widgets/raw_client.py", &[], &crozier, &context);
+        assert!(wildcard_binary_transport(
+            &at,
+            "            json=request,",
+            RAW_CONTENT
+        ));
+        assert!(!wildcard_binary_transport(
+            &at,
+            "            data=request,",
+            RAW_CONTENT
+        ));
+        assert_eq!(
+            (0..crozier.len())
+                .filter(|&line| wildcard_binary_header(&at, line))
+                .collect::<Vec<_>>(),
+            [2, 3, 4]
+        );
+        // A `*/*` binary body offered alone, or no source at all, is no
+        // departure: Fern sends it as bytes too.
+        let alone = wildcard_context(false);
+        let lone = pair("widgets/raw_client.py", &[], &crozier, &alone);
+        assert!(!wildcard_binary_transport(
+            &lone,
+            "            json=request,",
+            RAW_CONTENT
+        ));
+        assert!(!wildcard_binary_header(&lone, 3));
+        let sourceless = super::super::Context::default();
+        let unknown = pair("widgets/raw_client.py", &[], &crozier, &sourceless);
+        assert!(!wildcard_binary_header(&unknown, 2));
+        // Another module than a raw client is no transport.
+        let elsewhere = pair("widgets/client.py", &[], &crozier, &context);
+        assert!(!wildcard_binary_transport(
+            &elsewhere,
+            "            json=request,",
+            RAW_CONTENT
+        ));
+        assert!(!wildcard_binary_header(&elsewhere, 2));
+    }
 }
