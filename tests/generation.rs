@@ -416,8 +416,6 @@ fn property_metadata_survives_the_public_generation_pipeline() {
 
 /// A fixture's document: hand-written, except those a registered real specification
 /// has superseded.
-/// A hand-written fixture, or where it moved once a registered real specification
-/// superseded it.
 fn composed_model_fixture(handwritten: &Path, fixture: &str) -> std::path::PathBuf {
     let superseded = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("docs/fern-measurements/superseded-fixtures")
