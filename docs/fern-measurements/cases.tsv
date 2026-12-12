@@ -122,7 +122,7 @@ literals-mode/weather-radar-stream	docs/openapi-surface/handwritten/weather-rada
 models-refs-composed-narrowing/dossier-status	docs/fern-measurements/models-refs-composed-narrowing/dossier-status/openapi.yml	python-enums	packaged	-
 models-refs-literals/artefact-catalogue	docs/fern-measurements/superseded-fixtures/artefact-catalogue/openapi.yml	literals	packaged	-
 models-refs-literals/circuit-readings	docs/openapi-surface/handwritten/circuit-readings/openapi.yml	literals	packaged	-
-models-refs-literals/compass-member-notes	docs/openapi-surface/handwritten/compass-member-notes/openapi.yml	literals	packaged	-
+models-refs-literals/compass-member-notes	docs/fern-measurements/superseded-fixtures/compass-member-notes/openapi.yml	literals	packaged	-
 models-refs-literals/dossier-status	docs/fern-measurements/models-refs-composed-narrowing/dossier-status/openapi.yml	literals	packaged	-
 models-refs-literals/garden-crown	docs/openapi-surface/handwritten/garden-crown/openapi.yml	literals	packaged	-
 clients-extensions/gauge-public-fields	docs/fern-measurements/clients-extensions/gauge-public-fields/openapi.yml	python-enums	packaged	-
@@ -300,6 +300,7 @@ emission-parity/array-with-properties-literals	docs/fern-measurements/emission-p
 emission-parity/promoted-framing-headers	docs/fern-measurements/emission-parity/promoted-framing-headers/openapi.yml	python-enums	packaged	-
 emission-parity/promoted-framing-headers-literals	docs/fern-measurements/emission-parity/promoted-framing-headers/openapi.yml	literals	packaged	-
 superseded-fixtures/buoy-depth-response	docs/fern-measurements/superseded-fixtures/buoy-depth-response/openapi.yml	python-enums	packaged	-
+superseded-fixtures/compass-member-notes	docs/fern-measurements/superseded-fixtures/compass-member-notes/openapi.yml	python-enums	packaged	-
 superseded-fixtures/depot-bin-ledger	docs/fern-measurements/superseded-fixtures/depot-bin-ledger/openapi.yml	python-enums	packaged	-
 superseded-fixtures/described-scalar-bodies	docs/fern-measurements/superseded-fixtures/described-scalar-bodies/openapi.yml	python-enums	packaged	-
 superseded-fixtures/event-stream-event-dispatch	docs/fern-measurements/superseded-fixtures/event-stream-event-dispatch/openapi.yml	python-enums	packaged	-

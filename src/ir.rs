@@ -25914,6 +25914,15 @@ fn own_deprecated(schema: &Schema) -> bool {
 /// an unknown (untyped) schema is bare `Any` and a containing field separately
 /// models whether the property may be absent.
 fn is_optional(schema: &Schema) -> bool {
+    // A `nullable` sibling beside a `$ref` whose target is not itself nullable
+    // is ignored, as OpenAPI 3.0 ignores a reference's siblings, and Fern agrees:
+    // required-marker-point's required `point: {$ref: Point, nullable: true}` is
+    // a bare `Point`. It reads apart from the schema's own nullability, so the
+    // reach ledger measures it on its own.
+    if schema.reference.is_some() && !schema.reference_nullable && schema.nullable == Some(true) {
+        return is_null_variant(schema)
+            || schema.all_of.iter().flatten().any(is_nullable_annotation);
+    }
     if (schema.reference.is_none() || schema.reference_nullable) && is_explicitly_nullable(schema)
         || is_null_variant(schema)
     {

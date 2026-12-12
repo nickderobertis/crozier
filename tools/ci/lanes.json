@@ -524,6 +524,19 @@
     ],
     "request-validation:test": [
       "linux"
+    ],
+    "surface-census:test-census-cache": [
+      "linux"
+    ],
+    "surface-census:budgets": [
+      "linux",
+      "macos",
+      "windows"
+    ],
+    "golden-reach:budgets": [
+      "linux",
+      "macos",
+      "windows"
     ]
   },
   "nonCheckWorkflows": {

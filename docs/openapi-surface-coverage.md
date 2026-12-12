@@ -35,13 +35,13 @@ are listed there by cause.
 
 **What it says today.** *Does crozier byte-match Fern on every OpenAPI feature
 and scenario?* **No, not yet on all of them, and here is the exact remainder.**
-The walk enumerates 730 features. By category, 553 are `golden`, 56
-`limitations`, 107 `handwritten` and 14 `gap`. Taken back from the region files,
+The walk enumerates 730 features. By category, 554 are `golden`, 56
+`limitations`, 106 `handwritten` and 14 `gap`. Taken back from the region files,
 the ledger, [`MANIFEST.tsv`](openapi-surface/probe-expected/MANIFEST.tsv) and
 the [hand-written fixtures](openapi-surface/handwritten/AGENTS.md), those 730
 split five ways:
 
-- **552 carry byte-match evidence against a registered real-world
+- **553 carry byte-match evidence against a registered real-world
   specification.** At least one golden-only witness that is not a hand-authored
   feature target declares the feature, and its committed Fern golden
   byte-matches where the feature's code lands.
@@ -50,7 +50,7 @@ split five ways:
   `UNREACHABLE` `gap` rows. Each has a `MANIFEST.tsv` row whose artifact
   `witness_supply_probes_match_fern_measurements` in `crates/crozier-e2e/tests/e2e.rs` compares
   crozier against.
-- **108 rest on a hand-written fixture, a weaker proof than a real
+- **107 rest on a hand-written fixture, a weaker proof than a real
   specification.** These are the `handwritten` rows and the residual-only golden
   supplements below. For the `handwritten` rows, no registered real
   specification proves the feature: none declares it, or, for
@@ -61,7 +61,7 @@ split five ways:
   crozier byte-matches the tree Fern generated from a document written for the
   purpose. Of the `handwritten` rows,
   94 have a search record that reads `exhausted`: every candidate is decided and
-  none is registrable. 13 read `search-incomplete`. Exhaustion refers to each
+  none is registrable. 12 read `search-incomplete`. Exhaustion refers to each
   record's assigned populations; a continuation does not complete earlier
   truncated search windows. Of those,
   six read `search-incomplete`
@@ -138,7 +138,7 @@ split five ways:
   descriptions above; it makes no new code search and changes no generated output.
   [Generated shapes with no registrable witness](#generated-shapes-with-no-registrable-witness)
   gives each one's evidence and what would unblock it. They are not among the
-  552 and never count as a real-specification match.
+  553 and never count as a real-specification match.
 - **0 are decided output-insensitive.** Deleting the feature leaves both generators'
   complete trees byte-identical, as [the shared
   table](openapi-surface/output-insensitive.tsv) records for the whole key; such a `gap`
@@ -150,7 +150,7 @@ split five ways:
   rows declared only by corpus rows that carry no golden ([the
   list](#golden-rows-with-no-golden-only-witness)).
 
-552 + 70 + 108 + 0 + 0 = 730.
+553 + 70 + 107 + 0 + 0 = 730.
 
 **Feature combinations are counted apart.** 107 combinations are selected
 ([the list](openapi-surface/combinations.md)): 22 are `gap`, 82 are `golden` and 3 are `handwritten`.
@@ -174,12 +174,12 @@ these totals: each names its root cause and owner, under manager ruling a13
 ([record](openapi-surface/witness-search-combinations-schemas/README.md#what-the-attributed-rows-are-and-who-owns-them)).
 
 `golden` is still not `golden`-exhausted, so the handling sites are split the
-same way. The 635 `golden` rows declare 1138 handling sites in
+same way. The 636 `golden` rows declare 1139 handling sites in
 [the site table](openapi-surface/golden-reach-sites.tsv). The
 [ledger](openapi-surface/golden-reach.tsv) retains the base measurement's
 provenance and records scoped updates beside their rows.
 
-- **1051 are reached by a registered real specification.** Its scoped
+- **1052 are reached by a registered real specification.** Its scoped
   golden test executes the site; file-level residuals remain recorded separately.
 - **81 are reached only by a hand-written fixture.** Each arm-level
   cover executes the site and byte-matches the certified tree. Thus each of the 81 is still one of the 87 [unreached arms](#every-unreached-arm-and-its-search-verdict).
@@ -193,7 +193,7 @@ provenance and records scoped updates beside their rows.
 - **3 are named gaps**, whose outstanding evidence is in [Unproven arms, named](#unproven-arms-named):
   three arms this branch added that no arm search has yet been run for.
 
-1051 + 81 + 3 + 0 + 3 = 1138. The `format-binary` arm in `build_example_inner` left the fixture-only count when the `binary-body-example` repair (#987) let real specifications reach it, and its `json-binary-path` fixture was retired. `combo-allof-with-required` replaced `co-occurrence` with its promotion arm `promote_parent_property`, which `groupe-psa` reaches, and `combo-property-anyof-composed-sibling` and the two `combo-unrequired-tag-*-reference` rows became `golden` on the dedicated arms their registered declarers reach ([their record](openapi-surface/witness-search-combinations-schemas/README.md#keys)). Nine sites replaced `co-occurrence` with the body and response
+1052 + 81 + 3 + 0 + 3 = 1139. The `enum-value-description-extension-dropped` row became `golden` on the dedicated `enum_member_description` region its five registered declarers reach (#1077). The `format-binary` arm in `build_example_inner` left the fixture-only count when the `binary-body-example` repair (#987) let real specifications reach it, and its `json-binary-path` fixture was retired. `combo-allof-with-required` replaced `co-occurrence` with its promotion arm `promote_parent_property`, which `groupe-psa` reaches, and `combo-property-anyof-composed-sibling` and the two `combo-unrequired-tag-*-reference` rows became `golden` on the dedicated arms their registered declarers reach ([their record](openapi-surface/witness-search-combinations-schemas/README.md#keys)). Nine sites replaced `co-occurrence` with the body and response
 interaction arms [their search record](openapi-surface/witness-search-combinations-bodies-responses/README.md#dedicated-regions)
 names, `combo-allof-schema-example` replaced it with its interaction branch in `Builder::add_object`, and the two `combo-oas31-*` rows left `golden` once decided output-insensitive. Twelve more
 replaced `co-occurrence` with the parameter, security and name-collision arms
@@ -268,7 +268,7 @@ real-specification match.
   and `enum-extension-names-dropped-under-literals` retains member descriptions
   under `python_enums`. Complete certified trees and negative comparisons are
   held by the naming-wire and literals-mode gates.
-- **Features and arms resting on hand-written fixtures only (108 features, 81
+- **Features and arms resting on hand-written fixtures only (107 features, 81
   arms):** weaker proof, counted apart above; each fixture's cover cites the
   failed real-specification search that admitted it.
 - **Behaviours the Nexmo withdrawal left on a hand-written fixture alone (4):** a
@@ -536,7 +536,7 @@ field was written and a valued selector says which member of a closed set it was
 written with; neither can say anything about a field's *array members*, about two
 declarations' values *compared*, or about the map keys the count rule above
 deliberately excludes as names. The predicates are themselves a closed list of
-174, declared in `tools/surface-census/openapi-surface-census.py` and restated here, with a
+176, declared in `tools/surface-census/openapi-surface-census.py` and restated here, with a
 drift gate over the pair:
 
 - `schema.$ref:unresolved-nested-local` — one per local component-schema reference with
@@ -566,6 +566,13 @@ drift gate over the pair:
   operation whose JSON body references a titled, described array component
 - `schema.enum:kwargs-member` — one per string enum containing kwargs, whose visitor
   callback is named kwargs_
+- `schema.x-fern-enum:described-member` — one per Schema Object with a string `enum`
+  member whose entry carries a string `description`, read from the `x-crozier-enum` map
+  when one is written and the `x-fern-enum` map otherwise; an entry with only a `name`
+  or `casing` is not counted
+- `schema.$ref:nullable-sibling` — one per Schema Object writing a `$ref` beside a
+  sibling `nullable: true`; a plain `$ref`, or one beside `nullable: false`, is not
+  counted
 - `pathItem.$ref:relative-file` — one per Path Item Object whose `$ref` has a non-empty
   relative file path before an optional `#` fragment; the referring Path Item counts
   even when the target lies outside the registered source tree
@@ -1126,7 +1133,7 @@ drift gate over the pair:
   A field written as JSON `null` is not written at all here, which is how `serde` reads
   one into the `Option` fields `is_unknown` tests
 
-**Ninety-seven of the 174 are node-local**, which is what makes them one family:
+**Ninety-nine of the 176 are node-local**, which is what makes them one family:
 each is decided from one object-model node's own declared fields and their
 values, with no `$ref` resolution and no document-scope comparison. The six
 `schema.$ref:` spellings that read a pointer's segment structure are node-local
@@ -2385,7 +2392,7 @@ link and expect the named failure. The counts below are the output of
 
 ```text
 shapes: 160
-by kind: handwritten 102, measurement 7, real 46, refusal 5
+by kind: handwritten 101, measurement 7, real 47, refusal 5
 by owner: bodies-responses 20, clients-extensions 29, examples-docs 16, models-refs 21, parameters 16, prove-matches 30, streaming 13, unions 15
 by outcome: default=refuse;strict=refuse 5, departure 155
 closed with no open residual: 160
@@ -2578,15 +2585,15 @@ for either; each bullet below says where its number comes from.
 | region | features | `golden` | `limitations` | `handwritten` | `gap` | `FIXTURE` | `PROBE` | `UNREACHABLE` |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | [`parameters`](openapi-surface/parameters.md) | 93 | 57 | 19 | 17 | 0 | 0 | 0 | 0 |
-| [`schemas`](openapi-surface/schemas.md) | 348 | 285 | 18 | 43 | 2 | 0 | 0 | 2 |
+| [`schemas`](openapi-surface/schemas.md) | 348 | 286 | 18 | 42 | 2 | 0 | 0 | 2 |
 | [`bodies-media`](openapi-surface/bodies-media.md) | 78 | 56 | 5 | 17 | 0 | 0 | 0 | 0 |
 | [`security`](openapi-surface/security.md) | 56 | 44 | 9 | 3 | 0 | 0 | 0 | 0 |
 | [`document-paths`](openapi-surface/document-paths.md) | 84 | 72 | 3 | 9 | 0 | 0 | 0 | 0 |
 | [`oas31-extensions`](openapi-surface/oas31-extensions.md) | 71 | 39 | 2 | 18 | 12 | 0 | 0 | 12 |
-| **total** | **730** | **553** | **56** | **107** | **14** | **0** | **0** | **14** |
+| **total** | **730** | **554** | **56** | **106** | **14** | **0** | **0** | **14** |
 
 The walk enumerated **730** features and landed each in exactly one category:
-**553** `golden`, **56** `limitations`, **107** `handwritten`, **14** `gap`. The `gap` column splits by
+**554** `golden`, **56** `limitations`, **106** `handwritten`, **14** `gap`. The `gap` column splits by
 settlement class into **0** `FIXTURE`, **0** `PROBE` and **14** `UNREACHABLE`.
 The 35 rows the naming and example branches of #361 added are 30 `schemas`
 rows, three `bodies-media`, one `parameters` and one `document-paths`; 27 are
@@ -2991,15 +2998,22 @@ resolves a merge whose conflicts are all derived content.
 
 **The carry rule.** A step re-runs a test whose base entry executed a changed
 function (a different token digest, or one added, removed or renamed) or whose own
-inputs changed: its golden's fixture tree, its source document, or its own test
-or `Corpus` literal. A hand-written fixture re-runs when its `openapi.yml` or
+inputs changed: its golden's fixture tree, its source document, its own test
+or `Corpus` literal, or its own entry of a registration list (`CORPORA`,
+`FEATURE_TARGETS`, `feature_target_goldens!`): appending a registration measures
+only the new tests, and removing one drops its evidence. A hand-written fixture
+re-runs when its `openapi.yml` or
 `evidence.toml` changed. Every test re-runs for a change no function can own:
 `src/` outside function bodies, a `const fn`, an override added to a trait impl, a
 template or embedded asset, `Cargo.toml`/`Cargo.lock` beyond a release's own
 version bump, `rust-toolchain.toml`, `build.rs`, `.cargo/config.toml`, e2e-suite
-code the golden tests reach, or another compiler. Every other entry is carried and
+code the golden tests reach (a registration list changed beyond its entries
+included), or another compiler. Every other entry is carried and
 keeps the commit it last executed at; nothing is carried for a test that executed
-changed code. The ledger's first line names the measured commit, the base, and
+changed code. Each completed run is checkpointed under `.local/golden-reach/checkpoint/`,
+keyed by HEAD's tree, the toolchain, the instrumentation universe and the planned
+population, so an interrupted step resumes from the runs it finished; the store is
+written only once every planned run has succeeded. The ledger's first line names the measured commit, the base, and
 the tests run and carried.
 
 **The golden-reach base** is the one storage contract, stated here once:
@@ -3025,7 +3039,7 @@ the tests run and carried.
 #### The reach ranking
 
 Golden rows ranked by unreached handling sites, then unreached handling regions,
-then key. **566** golden rows reach every handling site and tie below every row
+then key. **567** golden rows reach every handling site and tie below every row
 listed here: the [ledger](openapi-surface/golden-reach.tsv)'s rows whose
 `unreached_sites` is 0, its combination rows among them. Each says so in its own cell. Unreached regions break ties and
 create no obligation of their own.
@@ -3240,7 +3254,7 @@ tree's document; each copy is its own declarer, named `<walk>:<path>`.
 #### Every unreached arm, and its search verdict
 
 <!-- BEGIN GENERATED ARM COUNTS: run `just golden-reach-arms` -->
-The golden rows split in two. **566** reach every handling site their
+The golden rows split in two. **567** reach every handling site their
 [site table](openapi-surface/golden-reach-sites.tsv) declares, and **69** carry at least one handling site no golden-only witness executes: 87 unreached arms in all. By the verdict each arm's linked record states, 61 read `exhausted`, 23 read `search-incomplete`, 0 read `config-gated`, and 3 have no arm search.
 <!-- END GENERATED ARM COUNTS -->
 Every one is named below with the verdict its linked arm-search record

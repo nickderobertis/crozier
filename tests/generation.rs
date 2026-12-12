@@ -417,11 +417,11 @@ fn property_metadata_survives_the_public_generation_pipeline() {
 /// A fixture's document: hand-written, except those a registered real specification
 /// has superseded.
 fn composed_model_fixture(handwritten: &Path, fixture: &str) -> std::path::PathBuf {
-    if matches!(fixture, "artefact-catalogue" | "nullable-observer-notes") {
-        Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("docs/fern-measurements/superseded-fixtures")
-            .join(fixture)
-            .join("openapi.yml")
+    let superseded = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("docs/fern-measurements/superseded-fixtures")
+        .join(fixture);
+    if superseded.is_dir() {
+        superseded.join("openapi.yml")
     } else {
         handwritten.join(fixture).join("openapi.yml")
     }

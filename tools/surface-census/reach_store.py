@@ -70,6 +70,7 @@ from __future__ import annotations
 import bisect
 import contextlib
 import datetime
+import difflib
 import gzip
 import hashlib
 import json
@@ -1344,6 +1345,10 @@ class _Suite(NamedTuple):
     items: dict[str, dict[str, tuple[Item, str]]]  # path -> item key -> (item, digest)
     reachable: frozenset[tuple[str, str]]  # (path, item key)
     strings: frozenset[str]  # string literals the reachable items carry
+    tokens: dict[str, list[Token]]  # path -> its tokens, which every item's span indexes
+
+    def texts(self, path: str, item: Item) -> list[str]:
+        return [t.text for t in self.tokens[path][item.first : item.last + 1]]
 
 
 _CLOSURE_OPENERS = frozenset({"(", ",", "=", "move", "{", ";", ">", "return", "["})
@@ -1488,11 +1493,164 @@ def _suite(sources: Mapping[str, bytes], roots: frozenset[str]) -> _Suite:
             leaves = {text for k, text in enumerate(texts) if k + 1 == len(texts) or texts[k + 1] != ":"}
             if "*" in texts or leaves & used[path]:
                 seen.add((path, item.key))
-    return _Suite(items, frozenset(seen), frozenset(strings))
+    return _Suite(items, frozenset(seen), frozenset(strings), {path: tokens for path, (_, tokens) in parsed.items()})
+
+
+def _corpus_api(texts: list[str]) -> str | None:
+    """The `api` a `const NAME: Corpus = Corpus { api: "…", … }` item names, or None for any other item."""
+    if texts[:1] != ["const"] or texts[2:4] != [":", "Corpus"]:
+        return None
+    return _literal_api(texts)
+
+
+def _literal_api(texts: list[str]) -> str | None:
+    """The first `api: "…"` field a token run spells, unquoted."""
+    for k in range(len(texts) - 2):
+        if texts[k] == "api" and texts[k + 1] == ":" and texts[k + 2].startswith('"'):
+            return texts[k + 2][1:-1]
+    return None
+
+
+def _list_elements(texts: list[str], kind: str) -> tuple[tuple[str, ...], list[tuple[str, ...]]] | None:
+    """A registration list's frame and its elements: the item's tokens outside its outermost bracketed list
+    (a `const`'s initializer `[…]`, a macro invocation's body), and the comma-separated runs inside it.
+
+    None for an item with no such list.
+    """
+    # A `const`'s list opens after its `=`; a macro invocation's body after its `!`.
+    marker = {"const": "=", "macro": "!"}.get(kind)
+    if marker is None or marker not in texts:
+        return None
+    brackets = ("[",) if kind == "const" else ("(", "[", "{")
+    start = texts.index(marker) + 1
+    opening = next((k for k in range(start, len(texts)) if texts[k] in brackets), None)
+    if opening is None:
+        return None
+    depth, elements, current, closing = 0, [], [], None
+    for k in range(opening + 1, len(texts)):
+        text = texts[k]
+        if depth == 0 and text in (")", "]", "}"):
+            closing = k
+            break
+        if depth == 0 and text == ",":
+            elements.append(tuple(current))
+            current = []
+            continue
+        depth += {"(": 1, "[": 1, "{": 1, ")": -1, "]": -1, "}": -1}.get(text, 0)
+        current.append(text)
+    if closing is None:
+        return None
+    if current:
+        elements.append(tuple(current))
+    return (*texts[: opening + 1], "…", *texts[closing:]), elements
+
+
+class _Registrations(NamedTuple):
+    """What a registration list's entry can name, at the base and at HEAD, and the tests each name selects."""
+
+    tests: frozenset[str]  # every golden test, registered at the base or at HEAD
+    constants: Mapping[str, str]  # `Corpus` constant (at either tree) -> its `api`
+    apis: frozenset[str]  # every registered `api` or source name, at either tree
+    select: Mapping[str, frozenset[str]]  # a test, constant or api -> HEAD's golden tests it selects
+
+
+def _registrations(
+    before: _Suite, after: _Suite, tests: Mapping[str, Inputs], constants: Mapping[str, str], base_tests: Iterable[str]
+) -> _Registrations:
+    corpus: dict[str, str] = {}
+    for suite in (before, after):
+        for path, found in suite.items.items():
+            for item, _digest in found.values():
+                if item.kind == "const" and (api := _corpus_api(suite.texts(path, item))) is not None:
+                    corpus[_item_name(item)] = api
+    select: dict[str, set[str]] = {}
+    for test, inputs in tests.items():
+        for name in {test, inputs.api} | inputs.names:
+            select.setdefault(name, set()).add(test)
+    for constant, test in constants.items():
+        select.setdefault(constant, set()).add(test)
+    for constant, api in corpus.items():
+        select.setdefault(constant, set()).update(select.get(api, ()))
+    apis = frozenset(corpus.values()) | frozenset(
+        name for inputs in tests.values() for name in {inputs.api} | inputs.names
+    )
+    return _Registrations(
+        frozenset(tests) | frozenset(base_tests),
+        corpus,
+        apis,
+        {name: frozenset(chosen) for name, chosen in select.items()},
+    )
+
+
+def _entry_selects(element: tuple[str, ...], known: _Registrations) -> frozenset[str] | None:
+    """The golden tests one registration-list entry selects, or None when it names no registration.
+
+    An entry names a registration through a golden test's name, a `Corpus`
+    constant, an inline `Corpus { api: "…" }` literal, or a registered `api` as
+    a string. A registration removed with its test selects nothing: its
+    evidence is dropped, not re-measured.
+    """
+    names = {text for text in element if text in known.tests or text in known.constants}
+    names |= {text[1:-1] for text in element if text.startswith('"') and text[1:-1] in known.apis}
+    if (api := _literal_api(list(element))) is not None:
+        names.add(api)
+    if not names:
+        return None
+    return frozenset(test for name in names for test in known.select.get(name, ()))
+
+
+def _list_change(was: list[str], now: list[str], kind: str, known: _Registrations) -> frozenset[str] | None:
+    """The golden tests a registration list's change selects: those its added, modified or removed entries
+    name. None when the change reaches beyond its entries (the list's own declaration, an entry naming no
+    registration), which every test reads.
+    """
+    old, new = _list_elements(was, kind), _list_elements(now, kind)
+    if old is None or new is None or old[0] != new[0]:
+        return None
+    selected: set[str] = set()
+    matcher = difflib.SequenceMatcher(None, old[1], new[1], autojunk=False)
+    for tag, i1, i2, j1, j2 in matcher.get_opcodes():
+        if tag == "equal":
+            continue
+        for element in (*old[1][i1:i2], *new[1][j1:j2]):
+            chosen = _entry_selects(element, known)
+            if chosen is None:
+                return None
+            selected |= chosen
+    return frozenset(selected)
+
+
+def _registration_change(
+    before: _Suite,
+    after: _Suite,
+    path: str,
+    was: tuple[Item, str] | None,
+    now: tuple[Item, str] | None,
+    known: _Registrations,
+) -> frozenset[str] | None:
+    """The golden tests a changed reachable item selects when it is a registration, else None.
+
+    A `Corpus` constant added, changed or removed selects the tests of its
+    `api`; a registration list changed in place selects what `_list_change` does.
+    """
+    texts = [before.texts(path, was[0]) if was else None, after.texts(path, now[0]) if now else None]
+    apis = {_corpus_api(t) for t in texts if t is not None}
+    if apis and None not in apis:
+        return frozenset(test for api in apis if api is not None for test in known.select.get(api, ()))
+    if was is None or now is None or was[0].kind != now[0].kind:
+        return None
+    old, new = texts
+    assert old is not None and new is not None
+    return _list_change(old, new, now[0].kind, known)
 
 
 def e2e_attribution(
-    root: Path, base: str, paths: Iterable[str], tests: Iterable[str], constants: Mapping[str, str]
+    root: Path,
+    base: str,
+    paths: Iterable[str],
+    tests: Mapping[str, Inputs],
+    constants: Mapping[str, str],
+    base_tests: Iterable[str] = (),
 ) -> tuple[set[str], str | None]:
     """The golden tests a change to the e2e suite re-runs, or the reason it re-runs every test.
 
@@ -1504,9 +1662,16 @@ def e2e_attribution(
     corpus list another test iterates, a helper of an unrelated journey), re-runs
     nothing. A changed non-Rust file under the suite re-runs every test when a
     string a reachable item carries names it.
+
+    A registration list the golden tests reach (`CORPORA`, `FEATURE_TARGETS`,
+    the `feature_target_goldens!` invocation) is attributed entry by entry: an
+    appended, modified or removed entry re-runs only the golden tests it names
+    (`_list_change`), and a `Corpus` constant re-runs the tests of its `api`. A
+    change to the list beyond its entries, or an entry naming no registration,
+    still re-runs every test. `base_tests` are the base's measured tests, so an
+    entry naming a test since removed is still recognised as a registration.
     """
-    tests = frozenset(tests)
-    roots = tests | frozenset(constants)
+    roots = frozenset(tests) | frozenset(constants)
     files = sorted(p.relative_to(root).as_posix() for p in (root / E2E_ROOT).rglob("*.rs") if p.is_file())
     changed = sorted(set(paths))
     new_sources = {path: (root / path).read_bytes() for path in files}
@@ -1520,6 +1685,7 @@ def e2e_attribution(
         else:
             old_sources[path] = old
     after, before = _suite(new_sources, roots), _suite(old_sources, roots)
+    known: _Registrations | None = None
     rerun: set[str] = set()
     for path in changed:
         if not path.endswith(".rs"):
@@ -1545,7 +1711,12 @@ def e2e_attribution(
             if item.kind == "fn" and any(a == "test" or a.startswith("test") for a in item.attributes):
                 continue
             if (path, key) in after.reachable or (path, key) in before.reachable:
-                return set(), f"{path}: `{key}` changed, and the golden tests reach it"
+                if known is None:
+                    known = _registrations(before, after, tests, constants, base_tests)
+                selected = _registration_change(before, after, path, was, now, known)
+                if selected is None:
+                    return set(), f"{path}: `{key}` changed, and the golden tests reach it"
+                rerun |= selected
     return rerun, None
 
 
@@ -1628,11 +1799,11 @@ def plan(
                     rerun_fixtures.setdefault(name, f"its fixture changed ({path})")
     suite = [path for path in paths if path.startswith(E2E)]
     if suite:
-        attributed, reason = e2e_attribution(root, base["commit"], suite, tests, golden_constants)
+        attributed, reason = e2e_attribution(root, base["commit"], suite, tests, golden_constants, base["tests"])
         if reason:
             return full(reason)
         for test in attributed:
-            rerun.setdefault(test, "its own e2e test or Corpus literal changed")
+            rerun.setdefault(test, "its own e2e test, Corpus literal or registration entry changed")
     functions = base["functions"]
     renamed = renames(tree, functions)
     carried = set(renamed) | set(renamed.values()) | carried_functions(tree, functions, renamed)
@@ -1684,6 +1855,15 @@ def plan(
             rerun_fixtures.setdefault(name, "it has no base entry")
     reasons = {**{f"test {k}": v for k, v in rerun.items()}, **{f"fixture {k}": v for k, v in rerun_fixtures.items()}}
     return Plan(None, frozenset(rerun), frozenset(rerun_fixtures), tuple(changed), reasons, renamed)
+
+
+def carried_entries(entries: Mapping[str, Entry], registered: Iterable[str], rerun: Iterable[str]) -> dict[str, Entry]:
+    """The base entries a step carries: every one still registered that the step does not re-run.
+
+    An entry whose registration was removed is dropped, so its evidence leaves the store.
+    """
+    keep, skip = set(registered), set(rerun)
+    return {name: entry for name, entry in entries.items() if name in keep and name not in skip}
 
 
 def cache_root() -> Path:

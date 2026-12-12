@@ -3744,6 +3744,186 @@ class _Loopback(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
 
+class ArmSearchEvidenceSnapshotTests(_StageScratch):
+    """A read-only arm-search report reads each source's evidence once, whatever its keys (#459).
+
+    Five keys' evidence for one source is filed through the stages' own writers;
+    the real `outstanding` report then runs through `main`, and the script's own
+    `EVIDENCE_LOADS` counts each evidence file it reads from disk. With
+    `GOLDEN_REACH_LOAD_TELEMETRY` set (only `golden-reach:test-reach` sets it),
+    the counts are written there for the `arm-search-evidence-loads` budget
+    (tools/golden-reach/budgets.yaml).
+    """
+
+    SOURCE = "sourcegraph"
+    KEYS = tuple(f"snapshot-arm-{n}" for n in range(5))
+    FILES = ("census-refused.tsv", "probe.jsonl", "records.tsv", "screens.jsonl")
+
+    @staticmethod
+    def candidate(key: str, name: str) -> str:
+        return f"github.com/publisher/{key}:{name}.yaml@{'a' * 40}"
+
+    def file_evidence(self) -> None:
+        build = self.head[:12]
+        records, probes, refused = [], {}, []
+        for key in self.KEYS:
+            (golden_reach_search.EVIDENCE / "searches").mkdir(parents=True, exist_ok=True)
+            (golden_reach_search.EVIDENCE / "searches" / f"{key}.md").write_text(
+                f"# {key}\n\nbuild `{build}` only.\n", encoding="utf-8", newline="\n"
+            )
+            records += [
+                {"key": key, "kind": "document", "subject": self.candidate(key, "unprobed"), "result": "census 2"},
+                {"key": key, "kind": "document", "subject": self.candidate(key, "reaching"), "result": "census 1"},
+                {"key": key, "kind": "document", "subject": self.candidate(key, "broken"), "result": "unreadable: x"},
+                {"key": key, "kind": "document", "subject": self.candidate(key, "refused"), "result": "unreadable: y"},
+            ]
+            probes[key] = [
+                {
+                    "key": key,
+                    "candidate": self.candidate(key, "reaching"),
+                    "status": "generated",
+                    "build": build,
+                    "reached": ["src/ir.rs::a_site"],
+                }
+            ]
+            refused.append(f"{self.candidate(key, 'refused')}\t{'b' * 64}\truamel.yaml\tsyntax\tline 1")
+        golden_reach_search.replace_records(self.SOURCE, [{**row, "file": "candidates.jsonl"} for row in records])
+        golden_reach_search.file_probes_many(self.SOURCE, probes)
+        for key in self.KEYS:
+            golden_reach_search.file_screen(
+                self.SOURCE,
+                key,
+                self.candidate(key, "reaching"),
+                {"licence": "passed", "ref": "passed", "fern": "passed", "gap_keys": "", "evidence": "by hand"},
+            )
+        header = "\t".join(golden_reach_search.REFUSED_FIELDS)
+        (golden_reach_search.EVIDENCE / self.SOURCE / golden_reach_search.REFUSED_FILE).write_text(
+            "\n".join([header, *refused]) + "\n", encoding="utf-8", newline="\n"
+        )
+
+    def loads(self) -> dict[str, int]:
+        return {f: n for (source, f), n in golden_reach_search.EVIDENCE_LOADS.items() if source == self.SOURCE}
+
+    def report(self) -> tuple[str, dict[str, int]]:
+        """One `outstanding` invocation through `main`: the list it wrote, and the evidence loads it made."""
+        golden_reach_search.EVIDENCE_LOADS.clear()
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(0, golden_reach_search.main(["outstanding"]))
+        return golden_reach_search.OUTSTANDING.read_text(encoding="utf-8"), self.loads()
+
+    def test_a_report_loads_each_source_s_evidence_once_and_writes_the_per_key_bytes(self) -> None:
+        self.file_evidence()
+        # What the per-key reads give: every key reading its source's evidence afresh.
+        golden_reach_search.EVIDENCE_LOADS.clear()
+        per_key = golden_reach_search._outstanding_text(golden_reach_search.outstanding_rows())
+        self.assertTrue(all(n >= len(self.KEYS) for n in self.loads().values()), self.loads())
+        text, loads = self.report()
+        self.assertEqual(dict.fromkeys(self.FILES, 1), loads, "each evidence file is read once per report")
+        self.assertEqual(per_key, text, "the snapshot changes no byte of the report")
+        items = [line.split("\t")[:3] for line in text.splitlines()[1:]]
+        build = self.head[:12]
+        self.assertEqual(
+            [
+                row
+                for key in self.KEYS
+                for row in (
+                    [key, self.SOURCE, self.candidate(key, "unprobed")],
+                    [key, self.SOURCE, self.candidate(key, "reaching")],
+                    [key, self.SOURCE, self.candidate(key, "broken")],
+                )
+            ],
+            items,
+        )
+        self.assertIn(f"\tunprobed on build {build}\t", text)
+        self.assertIn(f"\t{golden_reach_search.HISTORICAL_SCREEN}\t", text)
+        telemetry = os.environ.get("GOLDEN_REACH_LOAD_TELEMETRY")
+        if telemetry:
+            Path(telemetry).parent.mkdir(parents=True, exist_ok=True)
+            Path(telemetry).write_text(
+                json.dumps({"schema": 1, "keys": len(self.KEYS), "sources": {self.SOURCE: loads}}, sort_keys=True)
+                + "\n",
+                encoding="utf-8",
+                newline="\n",
+            )
+
+    def test_a_later_report_reads_the_evidence_as_it_changed(self) -> None:
+        self.file_evidence()
+        before, _loads = self.report()
+        key = self.KEYS[0]
+        golden_reach_search.file_probes(
+            self.SOURCE,
+            key,
+            [
+                {
+                    "key": key,
+                    "candidate": self.candidate(key, name),
+                    "status": "generated",
+                    "build": self.head[:12],
+                    "reached": [],
+                }
+                for name in ("unprobed", "reaching")
+            ],
+        )
+        after, loads = self.report()
+        self.assertIn(self.candidate(key, "unprobed"), before)
+        self.assertNotIn(self.candidate(key, "unprobed"), after, "the next report reads the probe just filed")
+        self.assertNotIn(golden_reach_search.HISTORICAL_SCREEN + "\t", after.split(self.KEYS[1], 1)[0])
+        self.assertEqual(dict.fromkeys(self.FILES, 1), loads)
+        self.assertEqual(golden_reach_search._outstanding_text(golden_reach_search.outstanding_rows()), after)
+
+
+_budget_spec = importlib.util.spec_from_file_location(
+    "arm_search_loads_budget", REPO / "tools" / "golden-reach" / "arm-search-loads-budget.py"
+)
+assert _budget_spec and _budget_spec.loader
+arm_search_loads_budget = importlib.util.module_from_spec(_budget_spec)
+_budget_spec.loader.exec_module(arm_search_loads_budget)
+
+
+class ArmSearchLoadsBudgetTests(unittest.TestCase):
+    """`arm-search-loads-budget.py` reports the telemetry it is given, and refuses telemetry it cannot trust."""
+
+    FILES: ClassVar[dict[str, int]] = {"records.tsv": 1, "probe.jsonl": 1, "screens.jsonl": 1, "census-refused.tsv": 1}
+
+    def run_budget(self, telemetry: object | None) -> tuple[dict, str]:
+        with tempfile.TemporaryDirectory() as scratch:
+            path, result = Path(scratch) / "loads.json", Path(scratch) / "result.json"
+            if telemetry is not None:
+                path.write_text(json.dumps(telemetry), encoding="utf-8", newline="\n")
+            with (
+                mock.patch.dict(os.environ, {"ONEBUDGETSPEC_RESULT": str(result)}),
+                contextlib.redirect_stdout(io.StringIO()) as printed,
+            ):
+                self.assertEqual(0, arm_search_loads_budget.main(["--telemetry", str(path)]))
+            return json.loads(result.read_text(encoding="utf-8")), printed.getvalue()
+
+    def test_the_figure_is_the_most_reads_of_any_source_s_evidence_file(self) -> None:
+        reported, printed = self.run_budget({"schema": 1, "keys": 5, "sources": {"sourcegraph": self.FILES}})
+        self.assertEqual(1, reported["value"])
+        self.assertEqual({"keys": 5, "loads": {"sourcegraph": self.FILES}}, json.loads(reported["detail"]))
+        self.assertEqual("arm-search-evidence-loads: 1\n", printed)
+        per_key = {"records.tsv": 15, "probe.jsonl": 10, "screens.jsonl": 5, "census-refused.tsv": 5}
+        reported, _printed = self.run_budget({"schema": 1, "keys": 5, "sources": {"sourcegraph": per_key}})
+        self.assertEqual(15, reported["value"])
+
+    def test_missing_or_incomplete_telemetry_names_the_target_that_records_it(self) -> None:
+        for telemetry, message in (
+            (None, "is missing"),
+            ({"schema": 1, "keys": 5, "sources": {}}, "incomplete telemetry"),
+            ({"schema": 1, "keys": 5, "sources": {"sourcegraph": {"records.tsv": 1}}}, "incomplete telemetry"),
+            ({"schema": 1, "keys": 215, "sources": {"sourcegraph": self.FILES}}, "one report of 5 keys"),
+            ({"schema": 2}, "not schema-1"),
+        ):
+            with self.subTest(message=message), tempfile.TemporaryDirectory() as scratch:
+                path = Path(scratch) / "loads.json"
+                if telemetry is not None:
+                    path.write_text(json.dumps(telemetry), encoding="utf-8", newline="\n")
+                with self.assertRaises(SystemExit) as refused:
+                    arm_search_loads_budget.main(["--telemetry", str(path)])
+                self.assertIn(message, str(refused.exception))
+                self.assertIn("golden-reach:test-reach", str(refused.exception))
+
+
 class ArmSearchNetworkStageTests(_StageScratch):
     """`query` and `fetch-pins` through the real guarded acquirer, against a loopback server."""
 
@@ -4302,6 +4482,170 @@ class WithoutPosixModulesTests(unittest.TestCase):
                     },
                 )
                 self.assertFalse(any(Path(scratch, "cache").glob("*.held")), "a released lock left its marker")
+
+
+# A measurement process that dies abruptly part-way through `measure_planned`: it
+# measures stand-in entries (the instrumented runs' place), logs each run it starts,
+# and exits without cleanup on the run named by `stop`, once every earlier result is
+# checkpointed, as a killed or timed-out measurement would.
+_INTERRUPTED_MEASUREMENT = """
+import importlib.util, json, os, sys, time
+from pathlib import Path
+script, root, key, plan, log, stop = sys.argv[1:7]
+spec = importlib.util.spec_from_file_location("golden_reach", script)
+reach = importlib.util.module_from_spec(spec)
+sys.modules["golden_reach"] = reach
+spec.loader.exec_module(reach)
+plan, key = json.loads(plan), json.loads(key)
+checkpoint = reach.Checkpoint.open(Path(root), key)
+functions = plan["functions"]
+resumed = (checkpoint.done("tests", functions, "b" * 40), checkpoint.done("fixtures", functions, "b" * 40))
+
+def measured(name, kind):
+    with open(log, "a", encoding="utf-8") as handle:
+        handle.write(f"{kind} {name}\\n")
+    if name == stop:
+        earlier = [n for n in plan[kind] if n < name and n not in resumed[0 if kind == "tests" else 1]]
+        deadline = time.monotonic() + 30
+        while time.monotonic() < deadline and not all((Path(root) / kind / f"{n}.json").is_file() for n in earlier):
+            time.sleep(0.01)
+        os._exit(9)
+    return {"commit": "a" * 40, "regions": {"src/lib.rs::f": [0]}}
+
+reach.measure_planned(
+    plan["tests"], plan["fixtures"], checkpoint, resumed,
+    lambda name: (measured(name, "tests"), None), lambda name: measured(name, "fixtures"),
+)
+print("finished")
+"""
+
+
+class ResumableMeasurementTests(unittest.TestCase):
+    """An interrupted reach measurement resumes from its checkpoint and publishes nothing partial (#1085)."""
+
+    FUNCTIONS: ClassVar[dict] = {"src/lib.rs::f": {"regions": [[0, 0, 0, 1]]}}
+    TESTS: ClassVar[list[str]] = [f"t{n}_matches_fern_output" for n in range(6)]
+    FIXTURES: ClassVar[list[str]] = ["f0", "f1", "f2"]
+
+    def key(self, **change: Any) -> dict[str, str]:
+        inputs = {
+            "tree_id": "c" * 40,
+            "versions": ("1.96.0 abc host", "22.1.2"),
+            "functions": self.FUNCTIONS,
+            "tests": self.TESTS,
+            "fixtures": dict.fromkeys(self.FIXTURES, ()),
+        }
+        inputs.update(change)
+        return golden_reach.checkpoint_key(**inputs)
+
+    def interrupted(self, root: Path, log: Path, stop: str) -> subprocess.CompletedProcess[str]:
+        plan = {"tests": self.TESTS, "fixtures": self.FIXTURES, "functions": self.FUNCTIONS}
+        return subprocess.run(
+            [
+                sys.executable,
+                "-c",
+                _INTERRUPTED_MEASUREMENT,
+                str(SCRIPT),
+                str(root),
+                json.dumps(self.key()),
+                json.dumps(plan),
+                str(log),
+                stop,
+            ],
+            capture_output=True,
+            text=True,
+            timeout=120,
+        )
+
+    @staticmethod
+    def checkpointed(root: Path, kind: str) -> set[str]:
+        return {path.stem for path in (root / kind).glob("*.json")}
+
+    @staticmethod
+    def started(log: Path) -> list[str]:
+        lines = log.read_text(encoding="utf-8").splitlines() if log.is_file() else []
+        log.unlink(missing_ok=True)
+        return lines
+
+    def test_an_interrupted_measurement_re_measures_only_what_it_had_not_finished(self) -> None:
+        with tempfile.TemporaryDirectory() as scratch:
+            root, log = Path(scratch) / "checkpoint", Path(scratch) / "started.log"
+            # Killed during the golden tests: the two it finished are kept.
+            run = self.interrupted(root, log, self.TESTS[2])
+            self.assertEqual(9, run.returncode, run.stderr)
+            self.assertEqual([f"tests {t}" for t in self.TESTS[:3]], self.started(log))
+            self.assertEqual(set(self.TESTS[:2]), self.checkpointed(root, "tests"))
+            # Resumed, then killed during the fixtures: no finished test runs again.
+            run = self.interrupted(root, log, "f1")
+            self.assertEqual(9, run.returncode, run.stderr)
+            self.assertEqual([f"tests {t}" for t in self.TESTS[2:]] + ["fixtures f0", "fixtures f1"], self.started(log))
+            self.assertEqual(
+                (set(self.TESTS), {"f0"}), (self.checkpointed(root, "tests"), self.checkpointed(root, "fixtures"))
+            )
+            # Resumed again in this process: only the two missing fixtures are measured.
+            checkpoint = golden_reach.Checkpoint.open(root, self.key())
+            head = "d" * 40
+            resumed = (
+                checkpoint.done("tests", self.FUNCTIONS, head),
+                checkpoint.done("fixtures", self.FUNCTIONS, head),
+            )
+            measured: list[str] = []
+            entry = {"commit": head, "regions": {"src/lib.rs::f": [0]}}
+            tests, fixtures = golden_reach.measure_planned(
+                self.TESTS,
+                self.FIXTURES,
+                checkpoint,
+                resumed,
+                lambda name: (measured.append(name), (entry, None))[1],
+                lambda name: (measured.append(name), entry)[1],
+            )
+            self.assertEqual(["f1", "f2"], measured)
+            self.assertEqual((set(self.TESTS), set(self.FIXTURES)), (set(tests), set(fixtures)))
+            self.assertTrue(all(e["commit"] == head for e in [*tests.values(), *fixtures.values()]))
+
+    def test_a_checkpoint_of_other_inputs_is_not_resumed(self) -> None:
+        changes = {
+            "source content": {"tree_id": "e" * 40},
+            "toolchain": {"versions": ("1.97.0 def host", "22.1.2")},
+            "instrumentation universe": {"functions": {"src/lib.rs::f": {"regions": [[0, 0, 0, 2]]}}},
+            "population": {"tests": self.TESTS[:5]},
+            "fixture audiences": {"fixtures": {**dict.fromkeys(self.FIXTURES, ()), "f2": ("internal",)}},
+        }
+        entry = {"commit": "a" * 40, "regions": {"src/lib.rs::f": [0]}}
+        for component, change in changes.items():
+            with self.subTest(component=component), tempfile.TemporaryDirectory() as scratch:
+                root = Path(scratch) / "checkpoint"
+                golden_reach.Checkpoint.open(root, self.key()).record("tests", self.TESTS[0], entry)
+                other = self.key(**change)
+                self.assertNotEqual(self.key(), other)
+                checkpoint = golden_reach.Checkpoint.open(root, other)
+                self.assertEqual({}, checkpoint.done("tests", self.FUNCTIONS, "a" * 40))
+                self.assertEqual(set(), self.checkpointed(root, "tests"), "a checkpoint of other inputs is discarded")
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch) / "checkpoint"
+            golden_reach.Checkpoint.open(root, self.key()).record("tests", self.TESTS[0], entry)
+            (root / "tests" / f"{self.TESTS[1]}.json").write_text('{"commit": "a', encoding="utf-8")
+            resumed = golden_reach.Checkpoint.open(root, self.key()).done("tests", self.FUNCTIONS, "a" * 40)
+            self.assertEqual([self.TESTS[0]], list(resumed), "a matching checkpoint resumes; a torn entry is re-run")
+
+    def test_nothing_is_returned_until_every_planned_result_has_succeeded(self) -> None:
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch) / "checkpoint"
+            checkpoint = golden_reach.Checkpoint.open(root, self.key())
+            entry = {"commit": "a" * 40, "regions": {"src/lib.rs::f": [0]}}
+
+            def measure(name: str) -> tuple[dict | None, str | None]:
+                return (None, "assertion failed") if name == self.TESTS[3] else (entry, None)
+
+            fixtures: list[str] = []
+            with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as refused:
+                golden_reach.measure_planned(
+                    self.TESTS, self.FIXTURES, checkpoint, ({}, {}), measure, lambda n: fixtures.append(n) or entry
+                )
+            self.assertIn("1 golden test(s) failed", str(refused.exception))
+            self.assertIn("5 that passed are checkpointed", str(refused.exception))
+            self.assertEqual([], fixtures, "no fixture is measured past a failing golden test")
+            self.assertEqual(set(self.TESTS) - {self.TESTS[3]}, self.checkpointed(root, "tests"))
 
 
 class WorkerCountTests(unittest.TestCase):

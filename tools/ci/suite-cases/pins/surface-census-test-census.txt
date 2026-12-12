@@ -123,17 +123,24 @@ tools/surface-census/tests/reach_store_test.py::test_a_release_commit_bumping_on
 tools/surface-census/tests/reach_store_test.py::test_a_rename_that_also_changes_content_is_still_stale[a caller beyond the renamed name]
 tools/surface-census/tests/reach_store_test.py::test_a_rename_that_also_changes_content_is_still_stale[the renamed function's body]
 tools/surface-census/tests/reach_store_test.py::test_a_rename_with_its_callers_carries_its_evidence_and_re_runs_nothing
+tools/surface-census/tests/reach_store_test.py::test_a_shared_input_that_changed_re_measures_every_comparison[a helper every golden test reaches]
+tools/surface-census/tests/reach_store_test.py::test_a_shared_input_that_changed_re_measures_every_comparison[a registration list's own declaration]
+tools/surface-census/tests/reach_store_test.py::test_a_shared_input_that_changed_re_measures_every_comparison[an entry naming no registration]
+tools/surface-census/tests/reach_store_test.py::test_a_shared_input_that_changed_re_measures_every_comparison[the code every comparison executes outside function bodies]
 tools/surface-census/tests/reach_store_test.py::test_a_token_change_changes_the_digest_and_a_comment_does_not
 tools/surface-census/tests/reach_store_test.py::test_an_ambiguous_rename_carries_nothing
+tools/surface-census/tests/reach_store_test.py::test_appending_registrations_measures_only_the_added_comparisons
 tools/surface-census/tests/reach_store_test.py::test_decoding_refuses_offsets_that_reverse_a_region_in_the_real_source
 tools/surface-census/tests/reach_store_test.py::test_function_keys_name_methods_trait_impls_nested_fns_and_twins_and_drop_test_code
 tools/surface-census/tests/reach_store_test.py::test_measured_at_parses_the_stamp_the_store_writes
+tools/surface-census/tests/reach_store_test.py::test_modifying_a_registration_re_measures_only_the_comparison_it_names
 tools/surface-census/tests/reach_store_test.py::test_ordinary_list_commas_stay_stable_through_reflow[pub fn a() { consume(1); }-pub fn a() { consume(\n1,\n); }]
 tools/surface-census/tests/reach_store_test.py::test_ordinary_list_commas_stay_stable_through_reflow[pub fn a() { let _ = !(consume(1)); }-pub fn a() { let _ = !(consume(\n1,\n)); }]
 tools/surface-census/tests/reach_store_test.py::test_ordinary_list_commas_stay_stable_through_reflow[pub fn a() { let _ = (1 < 2, 3); }-pub fn a() { let _ = (1 < 2, 3,); }]
 tools/surface-census/tests/reach_store_test.py::test_ordinary_list_commas_stay_stable_through_reflow[pub fn a() { let _ = (1, 2); }-pub fn a() { let _ = (\n1, 2,\n); }]
 tools/surface-census/tests/reach_store_test.py::test_ordinary_list_commas_stay_stable_through_reflow[pub fn a(x: u8) {}-pub fn a(\nx: u8,\n) {}]
 tools/surface-census/tests/reach_store_test.py::test_ordinary_list_commas_stay_stable_through_reflow[pub fn a<T>() { consume::<T>(); }-pub fn a<T,>() { consume::<T,>(); }]
+tools/surface-census/tests/reach_store_test.py::test_removing_a_registration_drops_its_evidence_and_re_measures_nothing
 tools/surface-census/tests/reach_store_test.py::test_semantic_commas_change_the_real_parsers_digest[#![custom(a,)] pub fn a() {}-#![custom(a)] pub fn a() {}-{items}]
 tools/surface-census/tests/reach_store_test.py::test_semantic_commas_change_the_real_parsers_digest[#[custom(a,)] pub fn a() {}-#[custom(a)] pub fn a() {}-{items}]
 tools/surface-census/tests/reach_store_test.py::test_semantic_commas_change_the_real_parsers_digest[macro_rules! pick { (a,) => { 1 }; }-macro_rules! pick { (a) => { 1 }; }-{items}]
@@ -147,6 +154,12 @@ tools/surface-census/tests/reach_store_test.py::test_semantic_commas_change_the_
 tools/surface-census/tests/reach_store_test.py::test_semantic_commas_change_the_real_parsers_digest[pub fn a() { pick!{1,}; }-pub fn a() { pick!{1}; }-a]
 tools/surface-census/tests/reach_store_test.py::test_semantic_commas_change_the_real_parsers_digest[pub fn a(x: (u8,)) { let (y,) = x; }-pub fn a(x: (u8,)) { let (y) = x; }-a]
 tools/surface-census/tests/reach_store_test.py::test_semantic_commas_change_the_real_parsers_digest[pub fn a(x: (u8,)) {}-pub fn a(x: (u8)) {}-a]
+tools/surface-census/tests/reach_store_test.py::test_the_budget_refuses_missing_or_incomplete_telemetry_naming_its_recorder[a scenario missing]
+tools/surface-census/tests/reach_store_test.py::test_the_budget_refuses_missing_or_incomplete_telemetry_naming_its_recorder[another workload]
+tools/surface-census/tests/reach_store_test.py::test_the_budget_refuses_missing_or_incomplete_telemetry_naming_its_recorder[malformed selection]
+tools/surface-census/tests/reach_store_test.py::test_the_budget_refuses_missing_or_incomplete_telemetry_naming_its_recorder[missing]
+tools/surface-census/tests/reach_store_test.py::test_the_budget_refuses_missing_or_incomplete_telemetry_naming_its_recorder[no change named]
+tools/surface-census/tests/reach_store_test.py::test_the_budget_reports_each_unchanged_comparison_a_scenario_selected
 tools/surface-census/tests/reach_store_test.py::test_the_coverage_index_states_the_contract_this_reader_enforces
 tools/surface-census/tests/reach_store_test.py::test_the_drift_bound_measures_fully_and_says_why[another compiler]
 tools/surface-census/tests/reach_store_test.py::test_the_drift_bound_measures_fully_and_says_why[another host]
@@ -817,6 +830,8 @@ tools/surface-census/tests/surface_census_test.py::WithdrawnWitnessSelectorTests
 tools/surface-census/tests/surface_census_test.py::WithdrawnWitnessSelectorTests::test_pointer_copies_and_inferred_type_tags
 tools/surface-census/tests/surface_census_test.py::WithdrawnWitnessSelectorTests::test_timestamp_style_requiredness_location_and_format
 tools/surface-census/tests/surface_census_test.py::WithdrawnWitnessSelectorTests::test_union_tag_conditions_are_independent
+tools/surface-census/tests/surface_census_test.py::WitnessedShapeSelectorTests::test_a_described_enum_member_is_counted_and_a_name_only_one_is_not
+tools/surface-census/tests/surface_census_test.py::WitnessedShapeSelectorTests::test_a_reference_beside_a_nullable_sibling_is_counted_and_a_plain_one_is_not
 tools/surface-census/tests/surface_census_test.py::YamlSubsetTests::test_a_block_sequence_may_sit_at_its_key_s_own_indentation
 tools/surface-census/tests/surface_census_test.py::YamlSubsetTests::test_a_hash_inside_a_quoted_scalar_is_not_a_comment
 tools/surface-census/tests/surface_census_test.py::YamlSubsetTests::test_a_json_source_is_read_as_json

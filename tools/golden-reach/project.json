@@ -21,7 +21,8 @@
         ],
         "parallel": false,
         "env": {
-          "COVERAGE_FILE": ".coverage-data/golden-reach/test-reach/.coverage"
+          "COVERAGE_FILE": ".coverage-data/golden-reach/test-reach/.coverage",
+          "GOLDEN_REACH_LOAD_TELEMETRY": "tools/golden-reach/.telemetry/arm-search-loads.json"
         }
       },
       "cache": true,
@@ -51,7 +52,8 @@
         "pythonTooling"
       ],
       "outputs": [
-        "{workspaceRoot}/.coverage-data/golden-reach/test-reach"
+        "{workspaceRoot}/.coverage-data/golden-reach/test-reach",
+        "{workspaceRoot}/tools/golden-reach/.telemetry"
       ]
     },
     "test-reach-portable": {
@@ -170,6 +172,19 @@
         "censusScripts",
         "{workspaceRoot}/tools/corpus/*.py",
         "pythonTooling"
+      ]
+    },
+    "budgets": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "bunx onebudgetspec check tools/golden-reach/budgets.yaml"
+      },
+      "dependsOn": [
+        "test-reach"
+      ],
+      "cache": false,
+      "inputs": [
+        "default"
       ]
     }
   }
