@@ -17,7 +17,11 @@ and validated the way a request-validating mock server reads it: every path,
 query and header parameter against its whole schema, every required one
 present, and the body against its media type's whole schema (JSON as sent, a
 form or multipart body read field by field), required when the request body
-is. jsonschema validates with format assertions on: an OpenAPI 3.1 document
+is. A urlencoded body's object property is rebuilt from the fields its
+`encoding` sends it as before the body is validated: in the default `form`
+style, exploded, each of its properties is a field of its own; `deepObject`
+writes `name[key]`; unexploded `form` writes one `name=key,value,...` field.
+jsonschema validates with format assertions on: an OpenAPI 3.1 document
 under Draft 2020-12, a 3.0 one under Draft 4 with `nullable` read as a `null`
 alternative and a `prefixItems` tuple as Draft 4's array `items`, and a request's `readOnly` property is never required. Text that
 stands for a number, a boolean or a list is read as its schema types it before
@@ -29,6 +33,49 @@ leads back to the component holding it, which constrains a value by itself;
 and a local `$ref` to a node the document does not declare is read as
 accepting anything, as they type it.
 
+Other documents. A `$ref` naming another document, by a path relative to the
+one holding it or by an absolute `file:`, `http:` or `https:` URL, is read
+from that document: a path item held there is an operation like any other,
+and its own relative references resolve against its URL. Each document is
+fetched once per run, and at most `MAX_DOCUMENTS` of at most `MAX_BYTES`
+each, each fetch bounded by `FETCH_SECONDS`, so a journey's validation reads
+the same resources its generation did (a local server it started). One that
+cannot be fetched makes its requests `validation-unavailable`, never a call
+matching no operation.
+
+Patterns. A `pattern` (and a `patternProperties` name) is an ECMA 262 regular
+expression, which `regress` (the version `full_schema.rs` pins) evaluates,
+with its Unicode flag where the pattern compiles under it, so `\\p{...}`
+classes are checked. One that engine cannot compile either way is reported as
+`unsupported-pattern`, never as a value the pattern rejects.
+
+File fixtures. A documented call can leave a file argument a placeholder the
+SDK cannot read: `...`, which is also the generated `OMIT` a call leaves an
+optional file at. Each client call of a worked example goes through
+`with_file_fixtures`, which replaces such a value, of a parameter its method
+types as a file, with the in-memory file `file_fixture` makes for it (the
+parameter's name and fixed bytes), and keeps every other argument as written.
+Each replacement is reported as `fixture-substituted`, so a request carrying
+one is not mistaken for the documented call unchanged.
+
+Result kinds. Beside an accepted request, each `RESULT_KINDS` names one
+result, reported one per line as `KIND: WHERE ...`:
+
+    rejected                the schema rejects a value the request sends
+                            (written on stderr without the prefix, as before)
+    unsatisfiable           the value is rejected by a schema no value
+                            satisfies (an enum none of whose members its other
+                            constraints admit, a required property a closed
+                            `allOf` member does not declare): a limit of the
+                            document, never an example defect
+    unsupported-pattern     a `pattern` the ECMA 262 engine cannot compile,
+                            so the value it constrains is not checked
+    validation-unavailable  a document holding the operation or its schema
+                            could not be fetched, so the request is not
+                            validated
+    fixture-substituted     a file placeholder was replaced by a file fixture
+                            before the call was sent
+
 One rejection is no example value and is reported apart, on stdout: a
 required body the generated method declares no parameter for (the pair's
 `text/plain` writes), which no worked call can send.
@@ -37,15 +84,14 @@ required body the generated method declares no parameter for (the pair's
 stdout, `accepted: WHERE METHOD /path`, as evidence a given operation's calls
 validate.
 
-An operation named by `--unsatisfiable` is one whose schema no value
-satisfies (`unsatisfiable-schema`): its requests must be rejected, which proves
-the schema admits nothing the call could send, and are not failures.
-
-A `pattern` Python's `re` cannot compile (ECMA 262's `\\p{...}` classes) is
-reported as a rejection of the value it would have checked, not skipped.
+An operation named by `--unsatisfiable` is one the caller holds no value
+satisfies: its requests must be rejected (each is reported `unsatisfiable`),
+and one that is accepted is a rejection.
 
 `--rejections FILE` also writes the rejections to FILE, a JSON list of the
 lines stderr holds, for a caller holding them to the ones it expects.
+`--results FILE` writes every result but an acceptance and a rejection to
+FILE, a JSON list of `{"kind": KIND, "line": LINE}`.
 
 Exit 0 prints how many requests were accepted; exit 1 lists each rejection on
 stderr; exit 2 reports a tree documenting no call that sends a request.
@@ -58,6 +104,7 @@ import ast
 import asyncio
 import contextlib
 import email.parser
+import functools
 import importlib.util
 import inspect
 import io
@@ -65,8 +112,10 @@ import json
 import re
 import sys
 import traceback
+import typing
 import urllib.parse
-from collections.abc import Awaitable
+import urllib.request
+from collections.abc import Awaitable, Callable, Iterator
 from pathlib import Path
 from typing import Any, NamedTuple, TypeAlias, cast
 
@@ -75,6 +124,7 @@ import jsonschema
 import referencing
 import referencing.exceptions
 import referencing.jsonschema
+import regress
 import yaml
 
 HERE = Path(__file__).resolve().parent
@@ -109,6 +159,81 @@ METHODS = ("get", "put", "post", "delete", "options", "head", "patch", "trace")
 #: `in: header`): the transport, not the operation, owns them. httpx sends its
 #: own `Accept: */*` whatever an operation declares, as every client does.
 IGNORED_HEADERS = frozenset({"accept", "content-type", "authorization"})
+
+#: Every result a worked call's request can have besides acceptance, named
+#: here once (`full_schema.rs` pins this tuple); the module docstring says
+#: what each means.
+RESULT_KINDS = (
+    "rejected",
+    "unsatisfiable",
+    "unsupported-pattern",
+    "validation-unavailable",
+    "fixture-substituted",
+)
+REJECTED, UNSATISFIABLE, UNSUPPORTED_PATTERN, UNAVAILABLE, FIXTURE_SUBSTITUTED = RESULT_KINDS
+
+#: The bounds on reading other documents: how many one run fetches, how
+#: large each may be, and how long one fetch may take.
+MAX_DOCUMENTS = 64
+MAX_BYTES = 16 * 1024 * 1024
+FETCH_SECONDS = 30.0
+FETCHED_SCHEMES = frozenset({"file", "http", "https"})
+
+
+class Finding(NamedTuple):
+    """One result of a request that is not its acceptance or a rejection."""
+
+    kind: str
+    line: str
+
+
+class Unavailable(Exception):
+    """A document a `$ref` names could not be fetched; its text says why."""
+
+
+class UnsupportedPattern(Exception):
+    """A `pattern` the ECMA 262 engine compiles under neither flag set."""
+
+    def __init__(self, pattern: str, reason: str) -> None:
+        super().__init__(f"{pattern!r}: {reason}")
+        self.pattern = pattern
+
+
+@functools.cache
+def ecma(pattern: str) -> regress.Regex:
+    """`pattern` compiled as ECMA 262 reads it: with the Unicode flag (which
+    `\\p{...}` needs) where it compiles so, otherwise without it."""
+    reasons = []
+    for flags in ("u", ""):
+        try:
+            return regress.Regex(pattern, flags)
+        except regress.RegressError as error:
+            reasons.append(str(error))
+    raise UnsupportedPattern(pattern, reasons[0])
+
+
+def ecma_pattern(
+    validator: Any, pattern: str, instance: object, _schema: object
+) -> Iterator[jsonschema.ValidationError]:
+    """jsonschema's `pattern`, evaluated by the ECMA 262 engine."""
+    if validator.is_type(instance, "string") and ecma(pattern).find(instance) is None:
+        yield jsonschema.ValidationError(f"{instance!r} does not match {pattern!r}")
+
+
+def ecma_pattern_properties(
+    validator: Any, properties: dict, instance: object, _schema: object
+) -> Iterator[jsonschema.ValidationError]:
+    """jsonschema's `patternProperties`, its names matched by the ECMA 262 engine."""
+    if not validator.is_type(instance, "object"):
+        return
+    for pattern, subschema in properties.items():
+        for key, value in instance.items():
+            if ecma(pattern).find(key) is not None:
+                yield from validator.descend(value, subschema, path=key, schema_path=pattern)
+
+
+def ecma_validator(base: type) -> type:
+    return jsonschema.validators.extend(base, {"pattern": ecma_pattern, "patternProperties": ecma_pattern_properties})
 
 
 def flag(value: object) -> bool:
@@ -168,8 +293,21 @@ class Rank(NamedTuple):
     fewer_parameters: int
 
 
+class Loaded(NamedTuple):
+    """One document as read: its nodes, and its nodes read for validation."""
+
+    raw: Any
+    prepared: Any
+
+
 class Document:
-    """The source document, read for request validation."""
+    """The source document, read for request validation, and every document
+    its `$ref`s name.
+
+    A location is a JSON pointer into the source document (`/paths/~1pets`),
+    or `URI#POINTER` into another one. Every `$ref` but the source document's
+    own `#...` ones is made absolute against the document holding it as that
+    document is read, so a node read anywhere names its target whole."""
 
     def __init__(self, path: Path) -> None:
         raw = yaml.load(path.read_text(encoding="utf-8"), Loader=TextLoader)  # noqa: S506 - a safe loader
@@ -178,14 +316,90 @@ class Document:
         version = str(raw.get("openapi", ""))
         if not version.startswith(("3.0", "3.1")):
             raise SystemExit(f"{path}: OpenAPI {version or '(no version)'} is not 3.0 or 3.1, which this validates")
-        self.raw: dict = raw
+        self.uri = path.resolve().as_uri()
         self.v31 = version.startswith("3.1")
+        self.fetched: dict[str, dict | Unavailable] = {}
+        self.loaded: dict[str, Loaded] = {}
+        self.raw: dict = self.absolute(raw, self.uri, keep_local=True)
         self.prepared = self.prepare(self.without_all_of_cycles(json.loads(json.dumps(self.raw))))
-        specification = referencing.jsonschema.DRAFT202012 if self.v31 else referencing.jsonschema.DRAFT4
-        resource = referencing.Resource.from_contents(self.prepared, default_specification=specification)
-        self.registry = referencing.Registry().with_resource("urn:source", resource)
-        self.validator_class = jsonschema.Draft202012Validator if self.v31 else jsonschema.Draft4Validator
-        self.checker = formats.format_checker(self.validator_class)
+        self.specification = referencing.jsonschema.DRAFT202012 if self.v31 else referencing.jsonschema.DRAFT4
+        resource = referencing.Resource.from_contents(self.prepared, default_specification=self.specification)
+        self.registry = referencing.Registry(retrieve=self.retrieve).with_resource("urn:source", resource)
+        base = jsonschema.Draft202012Validator if self.v31 else jsonschema.Draft4Validator
+        self.validator_class = ecma_validator(base)
+        self.checker = formats.format_checker(base)
+        self.unavailable_paths: list[tuple[str, str]] = []
+
+    @staticmethod
+    def absolute(node: object, base: str, keep_local: bool) -> Any:
+        """`node` with each `$ref` made absolute against `base`, but a `#...`
+        one of the source document (`keep_local`)."""
+        match node:
+            case list():
+                return [Document.absolute(item, base, keep_local) for item in node]
+            case dict():
+                found = {key: Document.absolute(value, base, keep_local) for key, value in node.items()}
+                ref = found.get("$ref")
+                if isinstance(ref, str) and not (keep_local and ref.startswith("#")):
+                    found["$ref"] = urllib.parse.urljoin(base, ref)
+                return found
+            case _:
+                return node
+
+    def raw_of(self, uri: str) -> dict:
+        """The document at `uri` (no fragment) as read, its `$ref`s made
+        absolute: fetched once and kept. The source document's own URI is the
+        source document, so a `$ref` back to it reads it again from nothing."""
+        if uri == self.uri:
+            return self.raw
+        held = self.fetched.get(uri)
+        if isinstance(held, Unavailable):
+            raise held
+        if held is not None:
+            return held
+        try:
+            raw = self.fetch(uri)
+        except Unavailable as error:
+            self.fetched[uri] = error
+            raise
+        self.fetched[uri] = raw
+        return raw
+
+    def load(self, uri: str) -> Loaded:
+        """The document at `uri` as read and as prepared. Preparing reads only
+        other documents as read, so two documents naming each other prepare."""
+        if uri == self.uri:
+            return Loaded(self.raw, self.prepared)
+        held = self.loaded.get(uri)
+        if held is None:
+            raw = self.raw_of(uri)
+            held = self.loaded[uri] = Loaded(raw, self.prepare(json.loads(json.dumps(raw))))
+        return held
+
+    def fetch(self, uri: str) -> dict:
+        scheme = urllib.parse.urlsplit(uri).scheme
+        if scheme not in FETCHED_SCHEMES:
+            raise Unavailable(f"{uri}: a `{scheme}:` document is not fetched")
+        if sum(isinstance(held, dict) for held in self.fetched.values()) >= MAX_DOCUMENTS:
+            raise Unavailable(f"{uri}: past the {MAX_DOCUMENTS} documents one run fetches")
+        try:
+            with urllib.request.urlopen(uri, timeout=FETCH_SECONDS) as response:
+                body = response.read(MAX_BYTES + 1)
+        except (OSError, ValueError) as error:
+            raise Unavailable(f"{uri}: {error}") from error
+        if len(body) > MAX_BYTES:
+            raise Unavailable(f"{uri}: larger than the {MAX_BYTES} bytes one document may be")
+        try:
+            raw = yaml.load(body.decode("utf-8"), Loader=TextLoader)  # noqa: S506 - a safe loader
+        except (UnicodeDecodeError, yaml.YAMLError) as error:
+            raise Unavailable(f"{uri}: not a YAML or JSON document ({error})") from error
+        if not isinstance(raw, dict):
+            raise Unavailable(f"{uri}: its root is no mapping")
+        return self.absolute(raw, uri, keep_local=False)
+
+    def retrieve(self, uri: str) -> referencing.Resource:
+        """The resource of another document, for jsonschema's `$ref`s."""
+        return referencing.Resource.from_contents(self.load(uri).prepared, default_specification=self.specification)
 
     @staticmethod
     def without_all_of_cycles(document: dict) -> dict:
@@ -219,11 +433,24 @@ class Document:
                 settle(name, frozenset({name}))
         return document
 
+    @staticmethod
+    def location_of(ref: str) -> str:
+        """The location a `$ref` names: a pointer of the source document for
+        its `#...` ones, the absolute `URI#POINTER` otherwise."""
+        return ref[1:] if ref.startswith("#") else ref
+
+    def node(self, location: str, prepared: bool = False) -> Any:
+        """The node at `location`, in the raw or the prepared reading."""
+        if location.startswith("/") or not location:
+            return self.at(location, self.prepared if prepared else self.raw)
+        uri, _, pointer = location.partition("#")
+        return self.at(pointer, self.load(uri).prepared if prepared else self.raw_of(uri))
+
     def declares(self, ref: str) -> bool:
-        """Whether the local `$ref` `ref` names a node of the document."""
+        """Whether the `$ref` `ref` names a node that is there to read."""
         try:
-            self.at(ref.removeprefix("#"), self.raw)
-        except (KeyError, IndexError, ValueError, TypeError):
+            self.node(self.location_of(ref))
+        except (KeyError, IndexError, ValueError, TypeError, Unavailable):
             return False
         return True
 
@@ -231,8 +458,10 @@ class Document:
         """`node` with 3.0's `nullable` read as a `null` alternative, a 3.0
         tuple's `prefixItems` (as crozier and the certified pair read it) as
         Draft 4's array `items` beside `additionalItems`, every `readOnly`
-        property left out of its object's `required`, and a local `$ref` to
-        nothing as the schema accepting anything."""
+        property left out of its object's `required`, and a `$ref` to nothing
+        in this document or another local file (a file that is not there
+        included, which crozier reads as unknown) as the schema accepting
+        anything."""
         match node:
             case list():
                 return [self.prepare(item) for item in node]
@@ -241,7 +470,7 @@ class Document:
             case _:
                 return node
         ref = node.get("$ref")
-        if isinstance(ref, str) and ref.startswith("#") and not self.declares(ref):
+        if isinstance(ref, str) and ref.startswith(("#", "file:")) and not self.declares(ref):
             return {}
         node = {
             key: self.prepare(value)
@@ -274,13 +503,13 @@ class Document:
         return node
 
     def deref_raw(self, schema: dict) -> dict:
-        """Follow `schema`'s local `$ref`s in the raw document (cycle-safe)."""
+        """Follow `schema`'s `$ref`s in the raw documents (cycle-safe)."""
         seen = set()
         while isinstance(schema, dict) and isinstance(schema.get("$ref"), str) and schema["$ref"] not in seen:
             seen.add(schema["$ref"])
             if not self.declares(schema["$ref"]):
                 return {}
-            schema = self.at(schema["$ref"].removeprefix("#"), self.raw)
+            schema = self.node(self.location_of(schema["$ref"]))
         return schema if isinstance(schema, dict) else {}
 
     @staticmethod
@@ -292,49 +521,76 @@ class Document:
             node = node[int(key)] if isinstance(node, list) else node[key]
         return node
 
-    def resolve(self, pointer: Pointer) -> Resolved:
-        """The pointer `pointer`'s node reaches through its local `$ref`s, and the node."""
-        node = self.at(pointer, self.raw)
+    def resolve(self, location: str, prepared: bool = False) -> Resolved:
+        """The location `location`'s node reaches through its `$ref`s, and the
+        node; `Unavailable` where a document on the way cannot be fetched."""
+        node = self.node(location, prepared)
         seen = set()
-        while isinstance(node, dict) and isinstance(node.get("$ref"), str) and node["$ref"].startswith("#"):
+        while isinstance(node, dict) and isinstance(node.get("$ref"), str):
             if node["$ref"] in seen:
                 break
             seen.add(node["$ref"])
-            pointer = node["$ref"][1:]
-            node = self.at(pointer, self.raw)
-        return Resolved(pointer, node)
+            location = self.location_of(node["$ref"])
+            node = self.node(location, prepared)
+        return Resolved(location, node)
 
-    def schema(self, pointer: Pointer) -> dict:
-        """The prepared schema at `pointer`, its `$ref`s followed, for coercion."""
-        node = self.at(pointer, self.prepared)
-        seen = set()
-        while isinstance(node, dict) and isinstance(node.get("$ref"), str) and node["$ref"].startswith("#"):
-            if node["$ref"] in seen:
-                break
-            seen.add(node["$ref"])
-            node = self.at(node["$ref"][1:], self.prepared)
+    def schema(self, location: str) -> dict:
+        """The prepared schema at `location`, its `$ref`s followed, for coercion."""
+        try:
+            node = self.resolve(location, prepared=True).node
+        except (KeyError, IndexError, ValueError, TypeError, Unavailable):
+            return {}
         return node if isinstance(node, dict) else {}
+
+    def lookup(self, ref: str) -> Any:
+        """The prepared node a `$ref` names, or `{}` where none can be read."""
+        try:
+            return self.node(self.location_of(ref), prepared=True)
+        except (KeyError, IndexError, ValueError, TypeError, Unavailable):
+            return {}
 
     def validator(self, schema: dict) -> jsonschema.protocols.Validator:
         return self.validator_class(schema, registry=self.registry, format_checker=self.checker)
 
-    def errors(self, pointer: Pointer, value: object) -> str | None:
-        """Why the schema at `pointer` rejects `value`, or `None`."""
-        validator = self.validator({"$ref": "urn:source#" + urllib.parse.quote(pointer, safe="/~")})
+    def reference(self, location: str) -> str:
+        """The `$ref` jsonschema reads `location` through."""
+        if location.startswith("/") or not location:
+            return "urn:source#" + urllib.parse.quote(location, safe="/~")
+        return location
+
+    def errors(self, location: str, value: object) -> Finding | None:
+        """Why the schema at `location` does not accept `value` (a rejection,
+        or the reason it could not be decided), or `None`."""
+        validator = self.validator({"$ref": self.reference(location)})
         try:
             error = jsonschema.exceptions.best_match(validator.iter_errors(value))
+        except UnsupportedPattern as unread:
+            return Finding(
+                UNSUPPORTED_PATTERN, f"value: a `pattern` of its schema is no ECMA 262 regular expression ({unread})"
+            )
         except re.error as unread:
-            return (
-                f"value: a `pattern` of its schema is no Python regular expression ({unread}), so it is not validated"
+            return Finding(
+                UNSUPPORTED_PATTERN,
+                f"value: a `pattern` of its schema is no Python regular expression ({unread}), so it is not validated",
             )
         except jsonschema.exceptions.UnknownType as unread:
-            return f"value: its schema declares the type {unread.type!r}, which JSON Schema does not have, so it is not validated"
+            return Finding(
+                REJECTED,
+                f"value: its schema declares the type {unread.type!r}, which JSON Schema does not have, so it is not validated",
+            )
         except referencing.exceptions.Unresolvable as unread:
-            return f"value: a `$ref` of its schema names {unread.ref!r}, which is not there to read, so it is not validated"
+            # jsonschema wraps the referencing error it meets in one of its own.
+            cause = getattr(unread, "_wrapped", unread)
+            if isinstance(cause, referencing.exceptions.Unretrievable):
+                return Finding(UNAVAILABLE, f"value: the document of its `$ref` {cause.ref!r} could not be fetched")
+            return Finding(
+                REJECTED,
+                f"value: a `$ref` of its schema names {unread.ref!r}, which is not there to read, so it is not validated",
+            )
         if error is None:
             return None
         where = "".join(f"[{part!r}]" for part in error.absolute_path)
-        return f"{where or 'value'}: {error.message}"
+        return Finding(REJECTED, f"{where or 'value'}: {error.message}")
 
     def schema_type(self, schema: object) -> str | None:
         """The single `type` `schema` declares, its `$ref`s followed."""
@@ -342,14 +598,111 @@ class Document:
         return kind if isinstance(kind, str) else None
 
     def operations(self) -> list[Operation]:
-        """Every operation the document declares."""
+        """Every operation the document declares, and (in `unavailable_paths`)
+        each path whose item is held in a document that cannot be fetched."""
         found = []
+        self.unavailable_paths = []
         for path in self.raw.get("paths") or {}:
-            item_pointer, item = self.resolve(f"/paths/{escape(path)}")
+            try:
+                item_pointer, item = self.resolve(f"/paths/{escape(path)}")
+            except Unavailable as error:
+                self.unavailable_paths.append((str(path), str(error)))
+                continue
+            except (KeyError, IndexError, ValueError, TypeError):
+                continue
             for method in METHODS:
                 if isinstance(item, dict) and isinstance(item.get(method), dict):
                     found.append(Operation(method.upper(), path, f"{item_pointer}/{method}", item_pointer))
         return found
+
+    def conjunction(self, location: str, depth: int = 0) -> list[Resolved]:
+        """The prepared schema at `location` and, recursively, its `allOf`
+        members: what a value of it must satisfy at once."""
+        try:
+            resolved = self.resolve(location, prepared=True)
+        except (KeyError, IndexError, ValueError, TypeError, Unavailable):
+            return []
+        found = [resolved]
+        members = resolved.node.get("allOf") if isinstance(resolved.node, dict) else None
+        if depth < 16 and isinstance(members, list):
+            for index in range(len(members)):
+                found += self.conjunction(f"{resolved.pointer}/allOf/{index}", depth + 1)
+        return found
+
+    def unsatisfiable(self, location: str, depth: int = 0) -> str | None:
+        """Why no value satisfies the schema at `location`, where that can be
+        decided from its shape, or `None`."""
+        members = self.conjunction(location)
+        if not members or depth > 12:
+            return None
+        if any(member.node is False for member in members):
+            return "its schema is `false`"
+        nodes = [member for member in members if isinstance(member.node, dict)]
+        closed = [
+            node for _, node in nodes if node.get("additionalProperties") is False and not node.get("patternProperties")
+        ]
+        allowed = set.intersection(*[set(node.get("properties") or {}) for node in closed]) if closed else None
+
+        def excluded(names: list[str]) -> str | None:
+            """The first of `names` a closed member of the `allOf` does not declare."""
+            return next((name for name in names if allowed is not None and name not in allowed), None)
+
+        required = required_of(nodes)
+        forbidden = excluded(required)
+        if forbidden is not None:
+            return f"it requires {forbidden!r}, which a closed member of its `allOf` does not declare"
+        for at, node in nodes:
+            if node.get("not") == {}:
+                return "its `not` excludes every value"
+            for keyword in ("anyOf", "oneOf"):
+                alternatives = node.get(keyword)
+                if isinstance(alternatives, list) and alternatives:
+                    reasons = []
+                    for index in range(len(alternatives)):
+                        where = f"{at}/{keyword}/{index}"
+                        reason = self.unsatisfiable(where, depth + 1)
+                        # An alternative holds beside the other members, so one
+                        # requiring a property a closed member excludes admits nothing.
+                        name = excluded(required_of(self.conjunction(where)))
+                        if reason is None and name is not None:
+                            reason = f"it requires {name!r}, which a closed member of its `allOf` does not declare"
+                        reasons.append(reason)
+                    if all(reasons):
+                        return f"no alternative of its `{keyword}` admits a value ({reasons[0]})"
+        declared = [
+            set(node["type"]) if isinstance(node["type"], list) else {node["type"]}
+            for _, node in nodes
+            if "type" in node
+        ]
+        if declared:
+            common = set.intersection(*[kinds | ({"integer"} if "number" in kinds else set()) for kinds in declared])
+            if not common:
+                return f"its `allOf` members declare no type in common ({', '.join(sorted(set().union(*declared)))})"
+        listed = [node["enum"] for _, node in nodes if isinstance(node.get("enum"), list)]
+        listed += [[node["const"]] for _, node in nodes if "const" in node]
+        if listed:
+            candidates = [value for value in listed[0] if all(value in other for other in listed[1:])]
+            if not candidates:
+                return "its enums share no member"
+            outcomes = [self.errors(location, value) for value in candidates]
+            if all(outcome is not None and outcome.kind == REJECTED for outcome in outcomes):
+                return f"no member of its enum {candidates!r} satisfies its other constraints"
+        for name in required:
+            for at, node in nodes:
+                if name in (node.get("properties") or {}):
+                    reason = self.unsatisfiable(f"{at}/properties/{escape(name)}", depth + 1)
+                    if reason is not None:
+                        return f"its required property {name!r} admits no value: {reason}"
+        return None
+
+
+def required_of(members: list[Resolved]) -> list[str]:
+    """The property names `members` (one conjunction's schemas) require, in order."""
+    required: list[str] = []
+    for member in members:
+        names = member.node.get("required") if isinstance(member.node, dict) else None
+        required += [name for name in names or [] if isinstance(name, str) and name not in required]
+    return required
 
 
 def coerce(document: Document, pointer_schema: dict, raw: object, depth: int = 0) -> object:
@@ -358,9 +711,15 @@ def coerce(document: Document, pointer_schema: dict, raw: object, depth: int = 0
     seen = set()
     while isinstance(schema, dict) and isinstance(schema.get("$ref"), str) and schema["$ref"] not in seen:
         seen.add(schema["$ref"])
-        schema = document.at(schema["$ref"][1:], document.prepared)
+        schema = document.lookup(schema["$ref"])
     if not isinstance(schema, dict) or depth > 20:
         return raw
+    if isinstance(raw, dict) and schema.get("allOf"):
+        # An object composed of `allOf` members holds every member's
+        # properties, so each is read as the member declaring it types it.
+        shape = object_shape(document, schema)
+        if shape is not None:
+            return {key: coerce(document, shape[0].get(key, {}), value, depth + 1) for key, value in raw.items()}
     for keyword in ("oneOf", "anyOf", "allOf"):
         for alternative in schema.get(keyword) or []:
             value = coerce(document, alternative, raw, depth + 1)
@@ -487,9 +846,108 @@ def simple_object(document: Document, parameter: dict, raw: str) -> dict | None:
     return dict(zip(parts[::2], parts[1::2], strict=True)) if len(parts) % 2 == 0 else None
 
 
+def object_shape(document: Document, schema: object, depth: int = 0) -> tuple[dict[str, object], bool] | None:
+    """The properties a prepared object schema declares (its `allOf` members'
+    and a nullable one's object alternative's too) and whether it admits
+    others; `None` for a schema that is no object."""
+    seen = set()
+    while isinstance(schema, dict) and isinstance(schema.get("$ref"), str) and schema["$ref"] not in seen:
+        seen.add(schema["$ref"])
+        schema = document.lookup(schema["$ref"])
+    if not isinstance(schema, dict) or depth > 8:
+        return None
+    kinds = schema.get("type")
+    kinds = [kinds] if isinstance(kinds, str) else list(kinds or [])
+    found = "object" in kinds or "properties" in schema
+    properties = dict(schema.get("properties") or {})
+    open_ended = schema.get("additionalProperties", True) is not False
+    members = list(schema.get("allOf") or [])
+    alternatives = schema.get("anyOf") or []
+    if any(alternative == {"type": "null"} for alternative in alternatives):
+        members += [alternative for alternative in alternatives if alternative != {"type": "null"}]
+    for member in members:
+        shape = object_shape(document, member, depth + 1)
+        if shape is not None:
+            found = True
+            properties.update(shape[0])
+            open_ended = open_ended and shape[1]
+    return (properties, open_ended) if found else None
+
+
+def form_body_objects(
+    document: Document, schema: dict, encoding: object, fields: dict[str, object], items: list[tuple[str, str]]
+) -> dict[str, object]:
+    """A urlencoded body's `fields` with each object-valued property rebuilt
+    from the fields its `encoding` (the default `form` style, exploded, where
+    it names none) sends it as: exploded, the fields named by its own
+    properties that are no property of the body; `deepObject`, its
+    `name[key]` fields; unexploded, its one `name=key,value,...` field. A
+    property sending none of those stays absent."""
+    shape = object_shape(document, schema)
+    if shape is None:
+        return fields
+    properties = shape[0]
+    settings = encoding if isinstance(encoding, dict) else {}
+    rebuilt = dict(fields)
+    taken: set[str] = set()
+    for name, subschema in properties.items():
+        inner = object_shape(document, subschema)
+        if inner is None:
+            continue
+        setting = settings.get(name) if isinstance(settings.get(name), dict) else {}
+        style = setting.get("style", "form")
+        explode = setting.get("explode", style == "form")
+        if name in fields:
+            sent = fields[name]
+            if style == "form" and not explode and isinstance(sent, str) and not sent.startswith("{"):
+                parts = sent.split(",")
+                if len(parts) % 2 == 0:
+                    rebuilt[name] = dict(zip(parts[::2], parts[1::2], strict=True))
+            continue
+        if style == "deepObject":
+            value = bracketed(name, items)
+            if isinstance(value, dict):
+                rebuilt[name] = value
+                taken |= {key for key, _ in items if key.startswith(name + "[")}
+        elif style == "form" and explode:
+            own, open_ended = inner
+            keys = [key for key in fields if key not in properties and (key in own or (open_ended and not own))]
+            if keys:
+                rebuilt[name] = {key: fields[key] for key in keys}
+                taken |= set(keys)
+    for key in taken:
+        rebuilt.pop(key, None)
+    return rebuilt
+
+
 class Rejections(list):
+    """A request's rejections, as lines; `findings` holds its other results."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.findings: list[Finding] = []
+
     def add(self, where: str, reason: str) -> None:
         self.append(f"{where}: {reason}")
+
+    def note(self, kind: str, where: str, reason: str) -> None:
+        self.findings.append(Finding(kind, f"{kind}: {where}: {reason}"))
+
+    def judge(self, document: Document, where: str, location: str, finding: Finding | None, subject: str) -> None:
+        """Record what `finding` (from the schema at `location`) says of
+        `subject`: a rejection, unless no value satisfies that schema."""
+        if finding is None:
+            return
+        if finding.kind == REJECTED:
+            impossible = document.unsatisfiable(location)
+            if impossible is not None:
+                self.note(
+                    UNSATISFIABLE, where, f"{subject}: {finding.line}; no value satisfies its schema: {impossible}"
+                )
+                return
+            self.add(where, f"{subject}: {finding.line}")
+            return
+        self.note(finding.kind, where, f"{subject}: {finding.line}")
 
 
 def template_pattern(template: str) -> re.Pattern[str]:
@@ -523,12 +981,22 @@ def match_operation(document: Document, request: httpx.Request) -> Matched | Non
     return matched
 
 
+def unavailable_path(document: Document, request: httpx.Request) -> str | None:
+    """Why the request's path item could not be read, where its path is one
+    whose item is held in a document that could not be fetched."""
+    raw_path = request.url.raw_path.split(b"?", 1)[0].decode("ascii")
+    for template, reason in document.unavailable_paths:
+        if template_pattern(template).match(raw_path):
+            return f"the path item of {template} could not be fetched ({reason})"
+    return None
+
+
 def parameters(document: Document, pointer: Pointer, item_pointer: Pointer) -> list[Located]:
     """Each parameter of the operation, the operation's overriding the path
     item's by name and location."""
     found: dict[tuple[object, object], Located] = {}
     for owner in (item_pointer, pointer):
-        listed = document.at(owner, document.raw).get("parameters") or []
+        listed = document.node(owner).get("parameters") or []
         for index in range(len(listed)):
             at, parameter = document.resolve(f"{owner}/parameters/{index}")
             located = Located(at, parameter)
@@ -537,7 +1005,7 @@ def parameters(document: Document, pointer: Pointer, item_pointer: Pointer) -> l
 
 
 def media_pointer(document: Document, body_pointer: Pointer, content_type: str) -> Pointer | None:
-    content = document.at(body_pointer, document.raw).get("content") or {}
+    content = document.node(body_pointer).get("content") or {}
     keys = list(content)
     for wanted in (
         lambda key: key.split(";")[0].strip() == content_type,
@@ -551,16 +1019,18 @@ def media_pointer(document: Document, body_pointer: Pointer, content_type: str) 
     return None
 
 
-def body_value(document: Document, schema: dict, request: httpx.Request, content_type: str) -> object:
+def body_value(document: Document, schema: dict, request: httpx.Request, content_type: str, encoding: object) -> object:
     content = request.content
     match content_type:
         case json_type if "json" in json_type:
             return json.loads(content)
         case "application/x-www-form-urlencoded":
-            form: dict[str, list[str]] = urllib.parse.parse_qs(content.decode(), keep_blank_values=True)
-            return coerce(
-                document, schema, {key: values if len(values) > 1 else values[0] for key, values in form.items()}
-            )
+            items = urllib.parse.parse_qsl(content.decode(), keep_blank_values=True)
+            form: dict[str, list[str]] = {}
+            for key, value in items:
+                form.setdefault(key, []).append(value)
+            fields: dict[str, object] = {key: values if len(values) > 1 else values[0] for key, values in form.items()}
+            return coerce(document, schema, form_body_objects(document, schema, encoding, fields, items))
         case "multipart/form-data":
             return multipart_value(document, schema, request)
         case _:
@@ -607,15 +1077,23 @@ def validate_request(
 ) -> str:
     """Validate `request`, sent by a call whose method takes the parameters
     `signature` (`None` where it cannot be read); return the `METHOD /template`
-    it reached."""
+    it reached. A result that is no rejection lands in `rejections.findings`."""
     matched = match_operation(document, request)
     if matched is None:
-        rejections.add(where, f"{request.method} {request.url} matches no operation of the document")
+        unavailable = unavailable_path(document, request)
+        if unavailable is not None:
+            rejections.note(UNAVAILABLE, where, f"{request.method} {request.url}: {unavailable}")
+        else:
+            rejections.add(where, f"{request.method} {request.url} matches no operation of the document")
         return "?"
     (_, template, pointer, item_pointer), path_values = matched
     label = f"{request.method} {template}"
     items = list(request.url.params.multi_items())
-    declared = parameters(document, pointer, item_pointer)
+    try:
+        declared = parameters(document, pointer, item_pointer)
+    except Unavailable as error:
+        rejections.note(UNAVAILABLE, f"{where} {label}", f"a parameter could not be fetched ({error})")
+        return label
     query_names = {located.name for located in declared if located.location == "query"}
     for at, parameter in declared:
         name, location = parameter.get("name"), parameter.get("in")
@@ -660,12 +1138,20 @@ def validate_request(
                         f"{location} parameter {name!r}={raw!r} is not the JSON its `content` declares",
                     )
                     continue
-        reason = document.errors(schema_at, value)
-        if reason is not None:
-            rejections.add(f"{where} {label}", f"{location} parameter {name!r}={value!r}: {reason}")
-    operation = document.at(pointer, document.raw)
+        rejections.judge(
+            document,
+            f"{where} {label}",
+            schema_at,
+            document.errors(schema_at, value),
+            f"{location} parameter {name!r}={value!r}",
+        )
+    operation = document.node(pointer)
     if "requestBody" in operation:
-        body_at, body = document.resolve(f"{pointer}/requestBody")
+        try:
+            body_at, body = document.resolve(f"{pointer}/requestBody")
+        except Unavailable as error:
+            rejections.note(UNAVAILABLE, f"{where} {label}", f"its request body could not be fetched ({error})")
+            return label
         content_type = request.headers.get("content-type", "").split(";")[0].strip()
         if not request.content:
             named = {
@@ -681,10 +1167,16 @@ def validate_request(
             return label
         schema_at = media_pointer(document, body_at, content_type)
         if schema_at is not None:
-            value = body_value(document, document.schema(schema_at), request, content_type)
-            reason = document.errors(schema_at, value)
-            if reason is not None:
-                rejections.add(f"{where} {label}", f"body {json.dumps(value, default=str)[:400]}: {reason}")
+            media = document.node(schema_at.rsplit("/", 1)[0])
+            encoding = media.get("encoding") if isinstance(media, dict) else None
+            value = body_value(document, document.schema(schema_at), request, content_type, encoding)
+            rejections.judge(
+                document,
+                f"{where} {label}",
+                schema_at,
+                document.errors(schema_at, value),
+                f"body {json.dumps(value, default=str)[:400]}",
+            )
     return label
 
 
@@ -793,19 +1285,76 @@ class DrainStreams(ast.NodeTransformer):
         return node
 
 
-def run(code: str) -> tuple[BaseException | None, dict[str, object]]:
-    """Run one worked example as written, a streamed download it calls consumed;
-    return what it raised and its namespace."""
+def file_typed(hint: object, depth: int = 0) -> bool:
+    """Whether a parameter annotation takes a file (`core.File`, which admits
+    `typing.IO[bytes]`), alone, in a union or as a list's items."""
+    if hint is typing.IO or typing.get_origin(hint) is typing.IO:
+        return True
+    return depth < 6 and any(file_typed(argument, depth + 1) for argument in typing.get_args(hint))
+
+
+def file_fixture(name: str) -> tuple[str, bytes]:
+    """The in-memory file a placeholder of the file parameter `name` becomes:
+    a file name and fixed bytes, so two runs send the same request."""
+    return f"{name}.bin", f"crozier worked-call fixture for {name}\n".encode()
+
+
+def with_file_fixtures(method: Callable[..., object], substituted: list[str]) -> Callable[..., object]:
+    """`method`, called with each file placeholder its call leaves (`...`, the
+    generated `OMIT` included) replaced by `file_fixture`'s file, and every
+    other argument as given; each replacement is appended to `substituted`."""
+    try:
+        signature = inspect.signature(method)
+        hints = typing.get_type_hints(method)
+    except Exception:
+        return method
+    files = [name for name in signature.parameters if file_typed(hints.get(name))]
+    if not files:
+        return method
+
+    def call(*args: object, **kwargs: object) -> object:
+        bound = signature.bind_partial(*args, **kwargs)
+        for name in files:
+            given = name in bound.arguments
+            value = bound.arguments[name] if given else signature.parameters[name].default
+            if value is Ellipsis:
+                bound.arguments[name] = file_fixture(name)
+                written = "passed `...`" if given else "left at the SDK's `OMIT` (`...`)"
+                substituted.append(f"{name} {written}, sent {file_fixture(name)[0]}")
+            elif isinstance(value, list) and any(item is Ellipsis for item in value):
+                bound.arguments[name] = [file_fixture(name) if item is Ellipsis else item for item in value]
+                substituted.append(f"{name} held `...`, sent {file_fixture(name)[0]} in its place")
+        return method(*bound.args, **bound.kwargs)
+
+    return call
+
+
+class FileFixtures(ast.NodeTransformer):
+    """Route each client call of a worked example through `with_file_fixtures`."""
+
+    def visit_Call(self, node: ast.Call) -> ast.AST:
+        self.generic_visit(node)
+        if ast.unparse(node.func).startswith("client."):
+            node.func = ast.Call(ast.Name("__file_fixtures", ast.Load()), [node.func], [])
+        return node
+
+
+def run(code: str, substituted: list[str] | None = None) -> tuple[BaseException | None, dict[str, object]]:
+    """Run one worked example as written, a streamed download it calls consumed
+    and each file placeholder it leaves given a file fixture (appended to
+    `substituted`); return what it raised and its namespace."""
+    found = substituted if substituted is not None else []
     tree = ast.parse(code)
     if module_level_yield(tree):
         code = "def __worked():\n" + "".join(f"    {line}\n" for line in code.splitlines()) + "\n"
         code += "for _ in __worked():\n    pass\n"
         tree = ast.parse(code)
-    tree = ast.fix_missing_locations(DrainStreams().visit(tree))
+    tree = ast.fix_missing_locations(FileFixtures().visit(DrainStreams().visit(tree)))
     namespace: dict[str, object] = {
         "__name__": "__worked_example__",
         "__drain": drain,
         "__drain_async": drain_async,
+        "__file_fixtures": lambda method: with_file_fixtures(method, found),
     }
     try:
         with contextlib.redirect_stdout(io.StringIO()):
@@ -825,18 +1374,23 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--unsatisfiable", action="append", default=[])
     parser.add_argument("--list-accepted", action="store_true")
     parser.add_argument("--rejections", type=Path)
+    parser.add_argument("--results", type=Path)
     arguments = parser.parse_args(argv)
     root = arguments.root.resolve()
     sys.path.insert(0, str(root / "src"))
     document = Document(arguments.spec)
     rejections = Rejections()
     proven: dict[str, int] = dict.fromkeys(arguments.unsatisfiable, 0)
+    sent: set[str] = set()
     accepted = 0
     notes: list[str] = []
     for number, (source, code) in enumerate(documented.examples(root)):
         where = f"{source}_{number}"
+        substituted: list[str] = []
         with Recorder() as recorder:
-            raised, namespace = run(code)
+            raised, namespace = run(code, substituted)
+        for substitution in substituted:
+            rejections.note(FIXTURE_SUBSTITUTED, where, substitution)
         if not recorder.sent:
             detail = "".join(traceback.format_exception_only(raised)).strip() if raised else "no request"
             rejections.add(where, f"raised before it sent a request: {detail}\n{code}")
@@ -845,26 +1399,38 @@ def main(argv: list[str]) -> int:
             mine = Rejections()
             label = validate_request(document, request, where, mine, notes, called_signature(code, namespace))
             if label in proven:
-                if mine:
+                sent.add(label)
+                impossible = [finding for finding in mine.findings if finding.kind == UNSATISFIABLE]
+                if mine or impossible:
                     proven[label] += 1
+                    named = f"{where} {label}: "
+                    for line in [*mine, *(finding.line.removeprefix(f"{UNSATISFIABLE}: ") for finding in impossible)]:
+                        rejections.note(UNSATISFIABLE, f"{where} {label}", f"named: {line.removeprefix(named)}")
                 else:
                     rejections.add(f"{where} {label}", "is named unsatisfiable, but its schema accepts the request")
+                rejections.findings += [finding for finding in mine.findings if finding.kind != UNSATISFIABLE]
                 continue
-            if mine:
-                rejections.extend(mine)
-            else:
+            rejections.extend(mine)
+            rejections.findings += mine.findings
+            if not mine and not mine.findings:
                 accepted += 1
                 if arguments.list_accepted:
                     print(f"accepted: {where} {label}")
-    for label, count in proven.items():
-        if count == 0:
+    for label in proven:
+        if label not in sent:
             rejections.add(label, "is named unsatisfiable, but no worked call sent it")
     if arguments.rejections is not None:
         arguments.rejections.write_text(json.dumps(rejections), encoding="utf-8")
+    if arguments.results is not None:
+        arguments.results.write_text(
+            json.dumps([finding._asdict() for finding in rejections.findings], ensure_ascii=False), encoding="utf-8"
+        )
+    for finding in rejections.findings:
+        print(finding.line)
     if rejections:
         print("\n".join(rejections), file=sys.stderr)
         return 1
-    if accepted == 0 and not any(proven.values()):
+    if accepted == 0 and not any(proven.values()) and not rejections.findings:
         print(f"{root}: no worked call sent a request", file=sys.stderr)
         return 2
     for note in notes:
@@ -876,4 +1442,9 @@ def main(argv: list[str]) -> int:
 
 
 if __name__ == "__main__":
+    # The findings quote request values, so they are UTF-8 even where a
+    # Windows pipe defaults to the locale's code page (cp1252).
+    for stream in (sys.stdout, sys.stderr):
+        if isinstance(stream, io.TextIOWrapper):
+            stream.reconfigure(encoding="utf-8", errors="backslashreplace")
     sys.exit(main(sys.argv[1:]))

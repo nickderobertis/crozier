@@ -208,6 +208,9 @@ fn narrowed_enum_examples_take_a_member_the_constraints_admit() {
             "            state=ParcelState.STAMPED,",
         )],
     );
+    // `Passage.side` admits no member of its enum, so no value satisfies
+    // `POST /passages`, and the member kept is the pair's.
+    crate::full_schema::unsatisfiable(&["POST /passages"]);
     holds(
         "inline-enum-constraints",
         &[
@@ -457,9 +460,13 @@ fn declared_examples_construct_the_alternative_they_satisfy() {
 /// The `required-selector-body-arguments` departure: a flattened body whose
 /// `$ref` parent's `oneOf` requires one of its own properties keeps each as an
 /// optional argument sent under its wire name, where the pair's method takes
-/// neither, so none of its calls satisfies the schema.
+/// neither. The fixture's own schema admits no value (it requires
+/// `signer_id`, which its closed selector does not declare); that the
+/// argument makes a satisfiable selector's call valid is
+/// `sdk_env_full_schema_validator_classifies_an_unsatisfiable_schema_beside_a_satisfiable_control`'s.
 #[test]
 fn required_selector_properties_stay_arguments() {
+    crate::full_schema::unsatisfiable(&["POST /ballots/approve"]);
     holds(
         "required-selector-arguments",
         &[
@@ -1351,10 +1358,7 @@ sdk_env_full_schema!("worked_examples.rs";
     kept_description_blank_lines_follow_the_body_schema,
     restated_and_typeless_fields_use_their_own_descriptions,
     docstring_examples_keep_their_string_escapes,
-    // Known defects pinned under ruling a3, exposed by validating this journey's committed or compared documents. Certified pair: pair rejected differently.
-    narrowed_enum_examples_take_a_member_the_constraints_admit [
-        "POST /passages": "'port' does not match '^x'",
-    ],
+    narrowed_enum_examples_take_a_member_the_constraints_admit,
     declared_dates_are_the_worked_values,
     reference_compositions_list_the_later_member_first,
     union_examples_take_the_member_declaring_one,
@@ -1367,17 +1371,11 @@ sdk_env_full_schema!("worked_examples.rs";
     typeless_body_values_keep_required_arguments,
     datetime_or_constant_unions_are_worked_from_the_constant,
     declared_examples_construct_the_alternative_they_satisfy,
-    // Known defects pinned under ruling a3, exposed by validating this journey's committed or compared documents. Certified pair: Fern matches.
-    required_selector_properties_stay_arguments [
-        "POST /ballots/approve": "Additional properties are not allowed ('signer_id' was unexpected)",
-    ],
+    required_selector_properties_stay_arguments,
     inline_member_required_overrides_stay_required_arguments,
     nested_bounded_lists_are_padded_to_their_own_length,
     multipart_datetime_parts_keep_their_declared_instant,
-    // Known defects pinned under ruling a3, exposed by validating this journey's committed or compared documents. Certified pair: pair rejected differently.
-    urlencoded_form_reference_rows_name_the_methods_arguments [
-        "POST /forms/url-encoded": "'data' is a required property",
-    ],
+    urlencoded_form_reference_rows_name_the_methods_arguments,
     undeclared_mapping_targets_keep_their_members_fields,
     nullable_tagged_members_keep_the_wrapper_on_a_flat_wire,
     length_bounded_datetime_queries_spell_their_utc_offset,

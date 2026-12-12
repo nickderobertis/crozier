@@ -20,18 +20,26 @@ validation on.
 `--output`         a directory that is absent or empty. It receives:
 
   calls.jsonl      one record per documented call, in documented-call order
-                   (`CALL_FIELDS` below is the record, declared here once)
+                   (`CALL_FIELDS` below is the record, declared here once;
+                   each violation is `VIOLATION_FIELDS`)
   summary.tsv      one row per golden and mode, and a `total` row: counts of the
-                   records above
+                   records above, one column per outcome
   rejections.tsv   one row per golden and operation with a rejected call, in the
                    columns of docs/byte-match-ledger-measurements/
                    golden-request-validation.tsv; attribution columns read `-`
-  run.json         the Prism version served, the invocation, each golden's
-                   source document with its SHA-256, and what each served copy
-                   changed
+  run.json         the record contract's version (`CONTRACT_VERSION`), the
+                   Prism version served, the invocation, each golden's source
+                   document with its SHA-256, and what each served copy changed
 
 `--mock-start-seconds` (default 400) bounds one Prism start; `--jobs` (default 1)
 sweeps that many goldens at once. Neither changes a record.
+
+Processes. Every process the sweep starts (each Prism, through whatever wrapper
+starts it, each generation and each driver) runs in a process group of its own,
+and the sweep stops the whole group: once a golden is swept, when a mock fails to
+start, and when the sweep is cancelled (SIGINT, SIGTERM or SIGHUP). It sends
+SIGTERM, waits up to `STOP_SECONDS` for every member to exit, then sends SIGKILL,
+so no server outlives the sweep that started it.
 
 A documented call is a fenced Python snippet of the SDK's generated
 `reference.md`: a root-client call `client.<method>(...)` or a grouped one
@@ -39,10 +47,19 @@ A documented call is a fenced Python snippet of the SDK's generated
 golden whose SDK cannot be generated, or whose mock cannot be served, still gets
 one `harness-error` record per documented call, so no call is silently absent.
 
-Outcomes. `rejected`: the mock reported a request violation, in its
-`sl-violations` header (Prism's transport when the operation declares a response
-for the status it answers with) or in a generated `application/problem+json` body
-(its transport otherwise). `accepted`: the mock answered and reported none; a
+Outcomes. A request violation is reported in the mock's `sl-violations` header
+(Prism's transport when the operation declares a response for the status it
+answers with) or in a generated `application/problem+json` body (its transport
+otherwise), each with the severity the mock gave it, kept as written. Prism
+refuses a request exactly when one of its violations has a severity in
+`REJECTING_SEVERITIES`; a lower one (a deprecated parameter's `Warning`) is
+reported beside a normal answer. A generated problem that says the request does
+not fit the document and lists no violation (`REQUEST_PROBLEMS`) is that refusal
+itself, recorded as one violation of severity `Error`.
+
+`rejected`: the mock reported a request violation of a rejecting severity.
+`accepted-with-warnings`: the mock answered and reported request violations,
+none of a rejecting severity. `accepted`: the mock answered and reported none; a
 violation on the `response` location is the mock validating its own answer, and
 what the SDK then made of that answer is not this measurement. `sdk-error`: the
 SDK raised before any request left. `harness-error`: the measurement itself
@@ -50,7 +67,8 @@ failed. Only `rejected` counts as a rejection.
 
 Exit status: 0 when every documented call was measured, 3 when the sweep
 completed but holds a `harness-error` record, 1 when a precondition failed (the
-message names the next action), 2 for an invalid invocation.
+message names the next action), 2 for an invalid invocation, and 128 + N when
+signal N cancelled it, once every process it started has stopped.
 """
 
 from __future__ import annotations
@@ -67,15 +85,19 @@ import json
 import os
 import re
 import shutil
+import signal
 import socket
 import subprocess
 import sys
 import tempfile
+import threading
 import time
+from collections.abc import Generator
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 from types import ModuleType
+from typing import IO, ClassVar
 from urllib.parse import unquote
 
 import yaml
@@ -89,8 +111,17 @@ GENERATOR_SETTINGS_FIELDS = ("audiences", "audience_strict", "client_class_name"
 
 MODES = ("python-enums", "literals")
 MOCK_SECURITY = ("original", "stripped")
-OUTCOMES = ("accepted", "rejected", "sdk-error", "harness-error")
+# The version of the record contract below; `run.json` states it. 2 added each
+# violation's `severity` and the `accepted-with-warnings` outcome.
+CONTRACT_VERSION = 2
+OUTCOMES = ("accepted", "accepted-with-warnings", "rejected", "sdk-error", "harness-error")
 VIOLATION_TRANSPORTS = ("none", "sl-violations", "problem+json", "both")
+# The severities with which Prism refuses a request (`DiagnosticSeverity.Error`,
+# which it writes by name); `Warning`, `Information` and `Hint` it reports
+# beside a normal answer.
+REJECTING_SEVERITIES = frozenset({"Error"})
+# How long a stopped process group has to exit after SIGTERM before SIGKILL.
+STOP_SECONDS = 10.0
 CALL_FIELDS = (
     "golden",
     "mode",
@@ -102,7 +133,7 @@ CALL_FIELDS = (
     "violations",
     "error",
 )
-VIOLATION_FIELDS = ("location", "pointer", "message")
+VIOLATION_FIELDS = ("location", "pointer", "message", "severity")
 SUMMARY_COLUMNS = (
     "golden",
     "mode",
@@ -113,6 +144,7 @@ SUMMARY_COLUMNS = (
     "rejected",
     "sdk_errors",
     "harness_errors",
+    "accepted_with_warnings",
 )
 PUBLISHED_RECORD = Path("docs/byte-match-ledger-measurements/golden-request-validation.tsv")
 PUBLISHED_COLUMNS = (
@@ -140,6 +172,18 @@ _FENCE = re.compile(r"```python\n(.*?)```", re.DOTALL)
 
 class SweepError(Exception):
     """A precondition the sweep cannot run without; its text names the next action."""
+
+
+class SweepCancelled(Exception):
+    """A signal cancelled the sweep; every process it started has been stopped."""
+
+    def __init__(self, signum: int) -> None:
+        super().__init__(f"cancelled by signal {signum}")
+        self.signum = signum
+
+
+def rejecting(violation: dict[str, str]) -> bool:
+    return violation["severity"] in REJECTING_SEVERITIES
 
 
 def check_record(record: object) -> list[str]:
@@ -172,9 +216,17 @@ def check_record(record: object) -> list[str]:
             or not all(isinstance(violation[key], str) for key in VIOLATION_FIELDS)
         ):
             problems.append(f"violation {violation!r} is not {list(VIOLATION_FIELDS)} with location `request`")
-    rejected = record["outcome"] == "rejected"
-    if rejected != bool(violations) or rejected != (record["violation_transport"] != "none"):
-        problems.append("violations and violation_transport are set exactly when the outcome is rejected")
+            violations = []
+            break
+    reported = record["outcome"] in ("rejected", "accepted-with-warnings")
+    if reported != bool(violations) or reported != (record["violation_transport"] != "none"):
+        problems.append(
+            "violations and violation_transport are set exactly when the outcome is rejected or accepted-with-warnings"
+        )
+    if violations and (record["outcome"] == "rejected") != any(rejecting(violation) for violation in violations):
+        problems.append(
+            f"the outcome is rejected exactly when a violation's severity is one of {sorted(REJECTING_SEVERITIES)}"
+        )
     errored = record["outcome"] in ("sdk-error", "harness-error")
     if errored != isinstance(record["error"], str) or (not errored and record["error"] is not None):
         problems.append("error is a string for an error outcome and null otherwise")
@@ -598,7 +650,9 @@ def problem_violations(body: str | None) -> list[dict[str, str]]:
     listed = _request_violations(problem.get("validation"), located=False)
     kind = str(problem.get("type", "")).rpartition("#")[2]
     if not listed and kind in REQUEST_PROBLEMS:
-        return [{"location": "request", "pointer": "", "message": str(problem.get("title", kind))}]
+        # The refusal itself: Prism raises it for a validation of severity
+        # `Error`, which this problem does not list.
+        return [{"location": "request", "pointer": "", "message": str(problem.get("title", kind)), "severity": "Error"}]
     return listed
 
 
@@ -616,6 +670,7 @@ def _request_violations(entries: object, *, located: bool) -> list[dict[str, str
             "location": "request",
             "pointer": "".join(f"/{part}" for part in location),
             "message": str(entry.get("message", "")),
+            "severity": str(entry.get("severity", "")),
         }
         if violation not in violations:
             violations.append(violation)
@@ -628,6 +683,7 @@ def classify(observation: dict | None, missing: str) -> tuple[str, str, list[dic
     if observation is None:
         return "harness-error", "none", [], missing
     exchanges = observation.get("exchanges") or []
+    warned: tuple[str, list[dict[str, str]]] | None = None
     for exchange in exchanges:
         try:
             in_header = header_violations(exchange.get("sl_violations"))
@@ -636,15 +692,120 @@ def classify(observation: dict | None, missing: str) -> tuple[str, str, list[dic
         in_body = problem_violations(exchange.get("problem"))
         if in_header or in_body:
             transport = "both" if in_header and in_body else "sl-violations" if in_header else "problem+json"
-            return "rejected", transport, in_header + [item for item in in_body if item not in in_header], None
+            violations = in_header + [item for item in in_body if item not in in_header]
+            if any(rejecting(violation) for violation in violations):
+                return "rejected", transport, violations, None
+            warned = warned or (transport, violations)
     raised = observation.get("raised")
     if observation.get("side") == "harness":
         return "harness-error", "none", [], str(raised)
+    if exchanges and warned is not None:
+        return "accepted-with-warnings", warned[0], warned[1], None
     if exchanges:
         return "accepted", "none", [], None
     if raised:
         return "sdk-error", "none", [], str(raised)
     return "harness-error", "none", [], "the documented call sent no request to the mock"
+
+
+class Owned:
+    """Every process group the sweep has started and not yet stopped, and
+    whether a signal has cancelled the sweep. A group started once the sweep is
+    cancelled is stopped at once."""
+
+    lock: ClassVar[threading.Lock] = threading.Lock()
+    groups: ClassVar[set[int]] = set()
+    cancelled: ClassVar[int | None] = None
+
+    @classmethod
+    def start(
+        cls, command: list[str], cwd: Path | None = None, stdout: IO[str] | int | None = None, stderr: int | None = None
+    ) -> subprocess.Popen[str]:
+        """`subprocess.Popen(command)`, as text, in a process group of its own, owned."""
+        process = subprocess.Popen(
+            command, cwd=cwd, stdout=stdout, stderr=stderr, text=True, encoding="utf-8", start_new_session=True
+        )
+        with cls.lock:
+            cls.groups.add(process.pid)
+            cancelled = cls.cancelled
+        if cancelled is not None:
+            stop_group(process)
+            raise SweepCancelled(cancelled)
+        return process
+
+    @classmethod
+    def check(cls) -> None:
+        if cls.cancelled is not None:
+            raise SweepCancelled(cls.cancelled)
+
+    @classmethod
+    def cancel(cls, signum: int) -> None:
+        """Mark the sweep cancelled and stop every group it owns."""
+        with cls.lock:
+            cls.cancelled = signum
+            groups = list(cls.groups)
+        for group in groups:
+            _signal_group(group, signal.SIGTERM)
+        deadline = time.monotonic() + STOP_SECONDS
+        while any(_group_alive(group) for group in groups) and time.monotonic() < deadline:
+            time.sleep(0.1)
+        for group in groups:
+            _signal_group(group, signal.SIGKILL)
+
+
+def _signal_group(group: int, signum: int) -> None:
+    with contextlib.suppress(ProcessLookupError, PermissionError):
+        os.killpg(group, signum)
+
+
+def _group_alive(group: int) -> bool:
+    try:
+        os.killpg(group, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+def stop_group(process: subprocess.Popen[str]) -> None:
+    """Stop `process` and every process of its group: SIGTERM, up to
+    `STOP_SECONDS` for all of them to exit, then SIGKILL. The leader is reaped,
+    and the group is no longer owned."""
+    group = process.pid
+    _signal_group(group, signal.SIGTERM)
+    deadline = time.monotonic() + STOP_SECONDS
+    while time.monotonic() < deadline:
+        if process.poll() is not None and not _group_alive(group):
+            break
+        time.sleep(0.1)
+    if _group_alive(group):
+        _signal_group(group, signal.SIGKILL)
+    with contextlib.suppress(subprocess.TimeoutExpired):
+        process.wait(timeout=STOP_SECONDS)
+    with Owned.lock:
+        Owned.groups.discard(group)
+
+
+def run_owned(
+    command: list[str], timeout: float | None = None, cwd: Path | None = None
+) -> subprocess.CompletedProcess[str]:
+    """`subprocess.run(command, capture_output=True, text=True)` in an owned
+    process group, stopped whole when it times out, finishes or is cancelled."""
+    process = Owned.start(command, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    try:
+        stdout, stderr = process.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        stop_group(process)
+        raise
+    finally:
+        if process.returncode is None or _group_alive(process.pid):
+            stop_group(process)
+        else:
+            with Owned.lock:
+                Owned.groups.discard(process.pid)
+    Owned.check()
+    return subprocess.CompletedProcess(command, process.returncode, stdout, stderr)
 
 
 def pinned_prism_package(root: Path) -> str:
@@ -670,9 +831,7 @@ def prism_command(root: Path) -> tuple[list[str], str]:
     else:
         raise SweepError(f"neither prism nor npx is on PATH; install Node 18+ or `npm install -g {package}`")
     try:
-        result = subprocess.run(
-            [*command, "--version"], capture_output=True, text=True, encoding="utf-8", timeout=300, check=False
-        )
+        result = run_owned([*command, "--version"], timeout=300)
     except (OSError, subprocess.TimeoutExpired) as error:
         raise SweepError(f"`{' '.join(command)} --version` did not run: {error}; install {package}") from error
     version = result.stdout.strip().splitlines()[-1] if result.stdout.strip() else ""
@@ -691,14 +850,7 @@ def crozier_binary(root: Path) -> str:
         if not Path(explicit).is_file():
             raise SweepError(f"CROZIER_BIN names {explicit}, which is not a file; unset it or build that binary")
         return str(Path(explicit).resolve())
-    result = subprocess.run(
-        ["cargo", "build", "--release", "--locked", "--bin", "crozier"],
-        cwd=root,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        check=False,
-    )
+    result = run_owned(["cargo", "build", "--release", "--locked", "--bin", "crozier"], cwd=root)
     if result.returncode != 0:
         raise SweepError(f"building the release crozier failed; fix the build, then re-run:\n{result.stderr.strip()}")
     return str(root / "target" / "release" / "crozier")
@@ -732,22 +884,20 @@ class Mock:
     failure: str | None = None
 
     def stop(self) -> None:
-        if self.process is not None and self.process.poll() is None:
-            self.process.terminate()
-            try:
-                self.process.wait(timeout=10)
-            except subprocess.TimeoutExpired:
-                self.process.kill()
-                self.process.wait()
+        """Stop the mock's whole process group: a wrapper (`npx`) and the
+        server it started alike."""
+        if self.process is not None:
+            stop_group(self.process)
 
 
 def start_mock(prism: list[str], document: Path, log: Path, seconds: float) -> Mock:
     """Serve `document` with request validation on (Prism's default) and seeded
-    dynamic responses, as the live suite does."""
+    dynamic responses, as the live suite does. A mock that does not listen is
+    stopped, with every process it started, before its failure is returned."""
     port = _free_port()
     with open(log, "w", encoding="utf-8") as stream:
         try:
-            process = subprocess.Popen(
+            process = Owned.start(
                 [*prism, "mock", "-p", str(port), "-h", "127.0.0.1", "-d", "--seed", "1", document.name],
                 cwd=document.parent,
                 stdout=stream,
@@ -757,7 +907,11 @@ def start_mock(prism: list[str], document: Path, log: Path, seconds: float) -> M
             return Mock(failure=f"Prism did not start: {error}")
     deadline = time.monotonic() + seconds
     while time.monotonic() < deadline:
+        if Owned.cancelled is not None:
+            stop_group(process)
+            raise SweepCancelled(Owned.cancelled)
         if process.poll() is not None:
+            stop_group(process)
             return Mock(failure=f"Prism exited {process.returncode} before listening: {_last_line(log)}")
         with contextlib.closing(socket.socket()) as sock:
             sock.settimeout(1.0)
@@ -797,13 +951,9 @@ def drive_calls(calls: list[Call], sdk_src: Path, base_url: str, work: Path) -> 
     )
     stopped = "the driver recorded no observation for this call"
     try:
-        result = subprocess.run(
+        result = run_owned(
             [sys.executable, str(DRIVE), str(sdk_src), str(listing), base_url, str(observed)],
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
             timeout=600 + 60 * len(calls),
-            check=False,
         )
         if result.returncode != 0:
             tail = (result.stderr.strip().splitlines() or ["no output"])[-1]
@@ -854,6 +1004,7 @@ def sweep_golden(
     sources: ModuleType,
 ) -> GoldenResult:
     """Every record of one golden, in each of its modes."""
+    Owned.check()
     result = GoldenResult()
     work.mkdir(parents=True)
     try:
@@ -888,19 +1039,13 @@ def sweep_golden(
     scrubbed = [(str(work), "<work>")]
     try:
         for mode in golden.modes:
+            Owned.check()
             sdk = work / mode / "sdk"
             generation_failure = None
             if spec is None:
                 generation_failure = source_failure
             else:
-                generated = subprocess.run(
-                    [crozier, *golden.generate_args(spec, sdk, mode)],
-                    cwd=work,
-                    capture_output=True,
-                    text=True,
-                    encoding="utf-8",
-                    check=False,
-                )
+                generated = run_owned([crozier, *golden.generate_args(spec, sdk, mode)], cwd=work)
                 if generated.returncode != 0:
                     tail = (generated.stderr.strip().splitlines() or ["no output"])[-1]
                     generation_failure = f"crozier generate exited {generated.returncode}: {tail}"
@@ -989,6 +1134,7 @@ def summary_rows(records: list[dict], runs: list[tuple[str, str]], mock_security
             "rejected": count["rejected"],
             "sdk_errors": count["sdk-error"],
             "harness_errors": count["harness-error"],
+            "accepted_with_warnings": count["accepted-with-warnings"],
         }
 
     rows = [
@@ -1001,21 +1147,23 @@ def summary_rows(records: list[dict], runs: list[tuple[str, str]], mock_security
 def rejection_rows(records: list[dict]) -> list[dict[str, object]]:
     """The rejected calls by golden and operation, in the published record's
     columns. `calls` and `finished_rejected` are the rejected calls over every
-    mode swept; `pointer` is the operation and where its violations point;
-    `cause` is the first violation's message. What only a reader of the document
-    can attribute reads `-`."""
+    mode swept; `pointer` is the operation and where its rejecting violations
+    point; `cause` is the first rejecting violation's message (a warning beside
+    it is no cause). What only a reader of the document can attribute reads
+    `-`."""
     grouped: dict[tuple[str, str], list[dict]] = {}
     for record in records:
         if record["outcome"] == "rejected":
             grouped.setdefault((record["golden"], record["operation"]), []).append(record)
     rows = []
     for (golden, operation), rejected in grouped.items():
-        pointers = sorted({violation["pointer"] for record in rejected for violation in record["violations"]})
+        refusing = [[violation for violation in record["violations"] if rejecting(violation)] for record in rejected]
+        pointers = sorted({violation["pointer"] for violations in refusing for violation in violations})
         row: dict[str, object] = dict.fromkeys(PUBLISHED_COLUMNS, "-")
         row.update(
             golden=golden,
             calls=len(rejected),
-            cause=rejected[0]["violations"][0]["message"],
+            cause=refusing[0][0]["message"],
             pointer=" ".join([operation, *pointers]).strip(),
             finished_rejected=len(rejected),
         )
@@ -1058,6 +1206,24 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     return args
 
 
+@contextlib.contextmanager
+def cancellable() -> Generator[None]:
+    """While held, SIGINT, SIGTERM and SIGHUP cancel the sweep: every process
+    group it owns is stopped, then `SweepCancelled` is raised."""
+
+    def cancel(signum: int, _frame: object) -> None:
+        Owned.cancel(signum)
+        raise SweepCancelled(signum)
+
+    signals = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
+    previous = {signum: signal.signal(signum, cancel) for signum in signals}
+    try:
+        yield
+    finally:
+        for signum, handler in previous.items():
+            signal.signal(signum, handler)
+
+
 def select_goldens(registered: dict[str, Golden], requested: list[str]) -> list[Golden]:
     names = [name for item in requested for name in item.split(",") if name]
     if names == ["all"]:
@@ -1089,7 +1255,7 @@ def run(args: argparse.Namespace, root: Path) -> int:
     prism, prism_version = prism_command(root)
     crozier = crozier_binary(root)
     sources = load_corpus_sources(root)
-    with tempfile.TemporaryDirectory(prefix="crozier-request-validation-") as scratch:
+    with cancellable(), tempfile.TemporaryDirectory(prefix="crozier-request-validation-") as scratch:
 
         def one(golden: Golden) -> GoldenResult:
             return sweep_golden(
@@ -1117,10 +1283,11 @@ def run(args: argparse.Namespace, root: Path) -> int:
     runs = [(golden.name, mode) for golden in goldens for mode in golden.modes]
     write_tsv(output / "summary.tsv", SUMMARY_COLUMNS, summary_rows(records, runs, args.mock_security))
     write_tsv(output / "rejections.tsv", PUBLISHED_COLUMNS, rejection_rows(records))
-    version = subprocess.run([crozier, "--version"], capture_output=True, text=True, encoding="utf-8", check=False)
+    version = run_owned([crozier, "--version"])
     (output / "run.json").write_text(
         json.dumps(
             {
+                "contract_version": CONTRACT_VERSION,
                 "prism_version": prism_version,
                 "prism_package": pinned_prism_package(root),
                 "crozier_version": version.stdout.strip(),
@@ -1155,6 +1322,9 @@ def main(argv: list[str]) -> int:
     except SweepError as error:
         print(f"sweep: {error}", file=sys.stderr)
         return 1
+    except SweepCancelled as cancelled:
+        print(f"sweep: {cancelled}; every process it started has stopped, and no record was written", file=sys.stderr)
+        return 128 + cancelled.signum
 
 
 if __name__ == "__main__":

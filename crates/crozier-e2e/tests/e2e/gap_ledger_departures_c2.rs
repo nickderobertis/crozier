@@ -1194,10 +1194,7 @@ sdk_env_full_schema!("gap_ledger_departures_c2.rs";
     a_multipart_datetime_example_its_own_pattern_rejects_is_not_the_departure [
         "POST /assets": "does not match",
     ],
-    // Known defect, crozier's alone (`form-object-field-exploded`): a urlencoded object field is sent exploded, so its own name is missing.
-    a_flattened_urlencoded_forms_reference_rows_are_the_request_alias_departure [
-        "POST /forms/url-encoded": "'data' is a required property",
-    ],
+    a_flattened_urlencoded_forms_reference_rows_are_the_request_alias_departure,
     an_inline_members_required_override_stays_required_as_a_catalogued_departure,
     an_array_item_union_with_no_declared_mapping_target_keeps_its_members_fields,
     an_array_item_union_whose_members_miss_its_mapping_tags_stays_a_plain_union,

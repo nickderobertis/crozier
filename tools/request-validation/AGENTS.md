@@ -9,10 +9,16 @@
   comes from npm, so it runs with `live-e2e` and stays out of the affected tier
   and the Python coverage floor. Format, lint and typecheck run with the rest.
 - **Discovery is the sweep's own, driving is the live suite's.** Every fenced
-  snippet of a generated `reference.md` is a documented call, including nested
-  groups and groups the live driver's `\w+` key does not match; repointing,
-  placeholder resolution and argument synthesis come from
+  snippet of a generated `reference.md` is a documented call, nested groups
+  included; repointing, placeholder resolution and argument synthesis come from
   `tests/live_e2e/_driver.py`.
+- **Every process the sweep starts is its own process group** (`Owned`), stopped
+  whole — on completion, startup failure and SIGINT/SIGTERM/SIGHUP — so a Prism
+  that `npx` or a wrapper forks never outlives it. Start children through
+  `run_owned`/`Owned.start`, never a bare `subprocess`.
+- **Only an `Error` violation rejects** (`REJECTING_SEVERITIES`); a response
+  carrying only warnings is `accepted-with-warnings`. A change to a record's
+  shape or meaning bumps `CONTRACT_VERSION`.
 - **The Prism pin is `tests/live_e2e/conftest.py`'s `PRISM_PKG`**; the sweep
   refuses any other version on PATH.
 - The journey runs a copy of the tool in a scratch checkout, because the sweep

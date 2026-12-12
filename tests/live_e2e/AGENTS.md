@@ -18,10 +18,15 @@ offline step and runs in the `test-linux` lane when affected.
   usage snippet per typed method, already carrying valid example
   values. `_driver.py` executes each snippet, pointing the client at the mock
   (swapping the placeholder `base_url`, or injecting one when the spec's own
-  `servers` made the snippet omit it). Endpoints are keyed by the full
-  `sub_client.method` path, since a real API reuses a method name (`add`, `all_`)
-  across sub-clients; a root-client call (`client.<method>(...)`, an operation in
-  no sub-client group) is keyed by its bare method name and driven the same way.
+  `servers` made the snippet omit it). Each snippet is parsed as Python and its
+  first call on `client` names the endpoint, keyed by the whole attribute path
+  (`harbour.berths.list` through nested sub-clients; any identifier Python
+  accepts, non-ASCII included), since a real API reuses a method name (`add`,
+  `all_`) across sub-clients; a root-client call (`client.<method>(...)`) is
+  keyed by its bare method name and driven the same way. A snippet no call can be
+  read from (Fern's `client.⚠️_not_supported_yet.…` is no Python) is recorded as
+  an undiscovered `<snippet N>` with the reason, never skipped —
+  `test_call_discovery.py` drives all three.
   Coverage tracks the spec, and the suite extends to another corpus by adding one
   line to `conftest.FIXTURES` — no per-endpoint code.
 - **The mock is Prism** (`@stoplight/prism-cli`, pinned in `conftest.PRISM_PKG`),

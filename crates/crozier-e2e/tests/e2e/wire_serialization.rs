@@ -110,8 +110,6 @@ fn sdk_env_requests_reach_the_wire_as_their_schemas_declare() {
 sdk_env_full_schema!("wire_serialization.rs";
     // Known defects pinned under ruling a3, exposed by validating this journey's committed or compared documents. Certified pair: pair not measured.
     request_calls_carry_their_declared_serialization [
-        "POST /campaigns": "'crew' is a required property",
-        "client.create_context(": "AttributeError: 'ellipsis' object has no attribute 'read'",
         "POST /contexts": "is not of type 'object'",
     ],
 );

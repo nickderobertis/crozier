@@ -534,10 +534,7 @@ sdk_env_full_schema!("empty_sdk_documents.rs";
     ],
     a_required_self_reference_keeps_generating_under_the_valid_openapi_exception,
     a_header_pointer_into_paths_generates_fern_s_sdk,
-    // Known defects pinned under ruling a3, exposed by validating this journey's committed or compared documents. Certified pair: Fern matches.
-    a_missing_relative_schema_file_is_unknown_with_a_warning [
-        "POST /parcels": "a `$ref` of its schema names './generated/parcel.schema.yaml', which is not there to read, so it is not valida",
-    ],
+    a_missing_relative_schema_file_is_unknown_with_a_warning,
     ;
     "it generates no SDK (a refusal, another command or a repository tool), so it documents no worked call":
     a_response_or_parameter_pointer_into_paths_is_refused_in_both_modes,
