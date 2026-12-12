@@ -6600,6 +6600,25 @@ fn referenced_examples_entry_is_unquoted_timestamp(
 }
 
 fn parameter_example(doc: &OpenApi, parameter: &crate::openapi::Parameter) -> Option<String> {
+    // A path parameter its `content` declares as JSON takes the JSON text of
+    // the value its media schema demands, where it declares no example: the
+    // name placeholder Fern passes is no JSON, which the operation rejects
+    // (`content-parameter-json-example`, crozier#1093).
+    if parameter.location == Some(ParameterLocation::Path)
+        && parameter.schema.is_none()
+        && parameter_example_value(doc, parameter).is_none()
+    {
+        if let Some(schema) = parameter
+            .content
+            .iter()
+            .find(|(media, _)| media.as_str() == "application/json")
+            .and_then(|(_, media)| media.schema.as_ref())
+        {
+            let value = demanded_object(schema, &doc.components.schemas)
+                .unwrap_or_else(|| serde_json::Value::Object(serde_json::Map::new()));
+            return example_literal(&serde_json::Value::String(value.to_string()));
+        }
+    }
     // An array parameter whose own schema declares no example takes its ITEM
     // schema's, as the one-element list of it: svix's `event_types` declares
     // `{type: array, items: {example: "user.signup", ...}}` and its golden's
@@ -7295,6 +7314,9 @@ fn resolved_schema_example_literal_at(
     depth: usize,
 ) -> Option<String> {
     typed_schema_example(schema)
+        .filter(|value| {
+            schemas.is_none_or(|schemas| referenced_type_keeps_example(schema, schemas, value))
+        })
         .and_then(|value| bounded_example_literal(value, declares_int64(schema)))
         .or_else(|| {
             let items = schema.items.as_deref()?;
@@ -7324,6 +7346,42 @@ fn resolved_schema_example_literal_at(
             };
             Some(format!("[{item}]"))
         })
+}
+
+/// Whether `value`, a property's own example, is of a JSON kind the type its
+/// schema reaches through a `$ref` or an `allOf` member admits, by the rule
+/// [`fern_keeps_example_kind`] applies to a type declared beside it: the
+/// harbor-parcel-requests measurement's `category`, an `allOf` of the string
+/// `Category` and a description, declaring `17`, is no string (crozier#1093),
+/// and the call passes the property's placeholder as the certified pair does.
+fn referenced_type_keeps_example(
+    schema: &Schema,
+    schemas: &IndexMap<String, Schema>,
+    value: &serde_json::Value,
+) -> bool {
+    if schema.ty.is_some() {
+        return true;
+    }
+    let resolve = |member: &'_ Schema| -> Option<Schema> {
+        let mut member = member.clone();
+        for _ in 0..8 {
+            match member.reference.as_deref() {
+                Some(reference) => member = resolve_pointer_component(schemas, reference)?.clone(),
+                None => break,
+            }
+        }
+        Some(member)
+    };
+    let mut reached: Vec<Schema> = Vec::new();
+    if schema.reference.is_some() {
+        reached.extend(resolve(schema));
+    }
+    for member in schema.all_of.iter().flatten() {
+        reached.extend(resolve(member));
+    }
+    reached
+        .iter()
+        .all(|target| target.ty.is_none() || fern_keeps_example_kind(target, value))
 }
 
 /// Whether a schema bounds its integers to a signed 64-bit range.
@@ -17142,6 +17200,82 @@ fn once_listed_member(union: &DiscriminatedUnion, schema: &Schema) -> usize {
     }
 }
 
+/// [`DiscriminatedUnion::example_member`] where `chosen`'s worked value (its
+/// tag and the properties its schema requires) satisfies more than one of the
+/// `oneOf`'s alternatives, which a `oneOf` rejects as surely as none: the first
+/// other member whose worked value satisfies its own alternative alone
+/// (`telescope-renamed-discriminant`'s `Target`, whose open `GalaxyTarget`
+/// accepts `StarTarget`'s value but not the reverse; crozier#1089). `chosen`
+/// where it is unambiguous, where no member is, or where the validator
+/// abstains on an alternative.
+fn exclusive_member(
+    union: &DiscriminatedUnion,
+    schema: &Schema,
+    schemas: &IndexMap<String, Schema>,
+    chosen: usize,
+) -> usize {
+    if schema.one_of.is_none() || schema.discriminator.is_none() {
+        return chosen;
+    }
+    let accepted_by = |member: &UnionMember| {
+        member_alternatives(
+            schema,
+            schemas,
+            &union.discriminant_property,
+            &member.discriminant,
+        )
+    };
+    let Some(current) = union.members.get(chosen) else {
+        return chosen;
+    };
+    if accepted_by(current).is_none_or(|count| count <= 1) {
+        return chosen;
+    }
+    union
+        .members
+        .iter()
+        .enumerate()
+        .find(|(index, member)| *index != chosen && accepted_by(member) == Some(1))
+        .map_or(chosen, |(index, _)| index)
+}
+
+/// How many of `schema`'s `oneOf` alternatives accept the worked value of its
+/// member its `discriminator` maps `tag` to: the tag under `property` beside the
+/// properties the member's schema requires. `None` where the schema maps no
+/// such member, or where the validator cannot tell for one alternative. The
+/// generator's [`exclusive_member`] and the `exclusive-union-example-member`
+/// departure decide by it alike.
+pub(crate) fn member_alternatives(
+    schema: &Schema,
+    schemas: &IndexMap<String, Schema>,
+    property: &str,
+    tag: &str,
+) -> Option<usize> {
+    let (Some(alternatives), Some(discriminator)) = (&schema.one_of, &schema.discriminator) else {
+        return None;
+    };
+    let target = discriminator.mapping.get(tag)?;
+    let resolved = resolve_pointer_component(schemas, target)?;
+    let mut object = match demanded_object(resolved, schemas) {
+        Some(serde_json::Value::Object(object)) => object,
+        Some(_) => return None,
+        None if resolved.required.is_empty() => serde_json::Map::new(),
+        None => return None,
+    };
+    object.insert(
+        property.to_string(),
+        serde_json::Value::String(tag.to_string()),
+    );
+    let value = serde_json::Value::Object(object);
+    let mut count = 0;
+    for alternative in alternatives {
+        if crate::openapi::example_validation::matches(schemas, alternative, &value, 0)? {
+            count += 1;
+        }
+    }
+    Some(count)
+}
+
 /// The discriminant's declared Python name, when the schema's `discriminator`
 /// declares one.
 fn declared_discriminant_name(schema: &Schema) -> Option<String> {
@@ -20016,6 +20150,7 @@ impl Builder<'_> {
             })
         })()?;
         union.example_member = once_listed_member(&union, schema);
+        union.example_member = exclusive_member(&union, schema, self.schemas, union.example_member);
         Some(union)
     }
 

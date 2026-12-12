@@ -65,3 +65,24 @@ reports this departure once per file, at the first line of the differing window
 `nullable-items-docs` rows in `tests/fixtures/departures-ledger.tsv`, and
 `compare_reports_the_parameter_docs_departures_and_fails_on_any_other_difference`
 in `crates/crozier-e2e/tests/e2e/compare.rs` drives it.
+
+## Docstrings (#1091)
+
+Measured at Fern CLI 5.216.0 / fern-python-sdk 5.42.0 on the committed golden
+[`parameter-lowering/query-nullable-30/fern-expected/`](../../fern-measurements/parameter-lowering/query-nullable-30/fern-expected/):
+each client docstring passes the required nullable-item arrays `rows` and
+`trays` the empty list (`rows=[]`), which the SDK sends no value for. The
+whole-request validator over that tree:
+
+```text
+docstring_0 GET /beds: required query parameter 'rows' is not sent
+docstring_0 GET /beds: required query parameter 'trays' is not sent
+docstring_2 GET /beds: required query parameter 'rows' is not sent
+docstring_2 GET /beds: required query parameter 'trays' is not sent
+```
+
+crozier's docstrings pass the one element its Markdown passes (`rows=[1]`,
+`trays=["trays"]`), and the validator accepts every call. The line rule
+`nullable_items_docstring_argument` admits a docstring line only where Fern's is
+the same argument passed `[]`, for a parameter `reference.md` documents with
+nullable items.

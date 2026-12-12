@@ -126,3 +126,21 @@ string. Where no such property exists, or the alternatives are an `anyOf`
 (which `{}` satisfies), Fern's empty item stays.
 `a_one_of_of_open_objects_passes_the_field_only_the_first_accepts` in
 `crates/crozier-e2e/tests/e2e/gap_ledger_golden_values.rs` drives both.
+
+## A body typed free-form for a boolean property (#1092)
+
+`docs/fern-measurements/naming-acceptance/boolean-component-schemas` declares
+`Message`, which requires `text` beside a property whose schema is the bare
+boolean `true`. Both SDKs type the body unknown, a body Fern types free-form
+that requires properties, and the certified pair (Fern CLI 5.216.0 /
+fern-python-sdk 5.42.0) writes `request={"key": "value"}`. The whole-request
+validator rejects every call (`'text' is a required property`).
+
+crozier's normalizer keeps the object it reads as unknown
+(`normalize_boolean_property_objects` in `src/openapi.rs`), so the body's
+demanded object is built from its declared required properties:
+`request={"text": "string"}`, which the validator accepts in all five calls.
+The departure's trigger already reads this shape. The journey
+`an_object_typed_unknown_for_a_boolean_property_passes_its_required_properties`
+in `crates/crozier-e2e/tests/e2e/worked_call_validity.rs` holds it through
+`crozier compare`, and its `sdk_env_` twin validates every documented call.

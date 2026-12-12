@@ -1031,7 +1031,9 @@ def body_value(document: Document, schema: dict, request: httpx.Request, content
                 form.setdefault(key, []).append(value)
             fields: dict[str, object] = {key: values if len(values) > 1 else values[0] for key, values in form.items()}
             return coerce(document, schema, form_body_objects(document, schema, encoding, fields, items))
-        case "multipart/form-data":
+        # `multipart/related` (and every other multipart type) is read part
+        # by part as form-data is: each part names its field.
+        case multipart if multipart.startswith("multipart/"):
             return multipart_value(document, schema, request)
         case _:
             return coerce(document, schema, content.decode("latin-1"))

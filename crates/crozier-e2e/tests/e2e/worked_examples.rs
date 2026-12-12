@@ -325,13 +325,20 @@ fn union_examples_take_the_member_declaring_one() {
 }
 
 /// #891: an operation whose importer builds no example passes no optional body,
-/// while a required body and one beside a resolved response keep theirs.
+/// while a required body and one beside a resolved response keep theirs. The
+/// request body `plan_firing` declares required is passed though its signature
+/// is optional: the pair's bare call sends none, which the operation rejects
+/// (crozier#1092, the `required-body-fallback-argument` departure).
 #[test]
 fn unexampled_operations_omit_their_optional_bodies() {
     holds(
         "unresolved-response-optional-body",
         &[
-            ("#891", "src/fern/firings/client.py", "        client.firings.plan_firing()\n"),
+            (
+                "#1092",
+                "src/fern/firings/client.py",
+                "        client.firings.plan_firing(\n            request={\"string\": {\"key\": \"value\"}},\n        )",
+            ),
             (
                 "#891",
                 "src/fern/firings/client.py",
@@ -1362,10 +1369,7 @@ sdk_env_full_schema!("worked_examples.rs";
     declared_dates_are_the_worked_values,
     reference_compositions_list_the_later_member_first,
     union_examples_take_the_member_declaring_one,
-    // Known defects pinned under ruling a3, exposed by validating this journey's committed or compared documents. Certified pair: Fern matches.
-    unexampled_operations_omit_their_optional_bodies [
-        "POST /firings/plan": "the required request body is not sent",
-    ],
+    unexampled_operations_omit_their_optional_bodies,
     optional_enum_query_arrays_are_left_out_of_worked_calls,
     reference_lists_the_flattened_body_after_the_queries,
     typeless_body_values_keep_required_arguments,

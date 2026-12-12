@@ -1909,7 +1909,8 @@ fn compare_reports_the_lifted_base_path_departures_and_fails_on_any_other_differ
 /// `nullable-items-docs.md`): Fern's endpoint reference documents headers the
 /// request sends as constants under the method, and Fern's README and endpoint
 /// reference document nullable array items the signature drops and pass
-/// `[None]` for them. One more line of either file — inside a block or call the
+/// `[None]` for them, and whose docstrings pass the required arrays empty,
+/// which sends neither (crozier#1091). One more line of either file — inside a block or call the
 /// departure corrects, or elsewhere — fails the comparison.
 #[cfg(unix)]
 #[test]
@@ -1937,7 +1938,14 @@ fn compare_reports_the_parameter_docs_departures_and_fails_on_any_other_differen
     let nullable = "nullable-items-docs";
     parameter_docs_departure_journey(
         "query-nullable-30",
-        &[("README.md", 45, nullable), ("reference.md", 26, nullable)],
+        &[
+            ("README.md", 45, nullable),
+            ("reference.md", 26, nullable),
+            ("src/fern/beds/client.py", 70, nullable),
+            ("src/fern/beds/client.py", 71, nullable),
+            ("src/fern/beds/client.py", 179, nullable),
+            ("src/fern/beds/client.py", 180, nullable),
+        ],
         &[
             (
                 "readme-call",
@@ -2351,12 +2359,8 @@ sdk_env_full_schema!("compare.rs";
     compare_reports_whole_file_departures_at_line_zero_and_fails_on_an_edited_moved_file,
     #[cfg(unix)]
     compare_reports_the_lifted_base_path_departures_and_fails_on_any_other_difference,
-    // Known defects pinned under ruling a3, exposed by validating this journey's committed or compared documents. Certified pair: pair not measured.
     #[cfg(unix)]
-    compare_reports_the_parameter_docs_departures_and_fails_on_any_other_difference [
-        "GET /beds": "required query parameter 'rows' is not sent",
-        "GET /beds": "required query parameter 'trays' is not sent",
-    ],
+    compare_reports_the_parameter_docs_departures_and_fails_on_any_other_difference,
     #[cfg(unix)]
     compare_applies_the_packaging_and_metadata_departures_exactly,
     #[cfg(unix)]

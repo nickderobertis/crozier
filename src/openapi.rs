@@ -2013,8 +2013,11 @@ pub struct Schema {
     pub unresolved_text: Option<String>,
     /// The `x-fern-ignore` component a request body named, which leaves the
     /// body untyped (FAI's `CreateCodeRecordRequest`) though the API still
-    /// requires its properties, which a worked example reads. Not a wire
-    /// field.
+    /// requires its properties, which a worked example reads; or the object
+    /// a bare boolean property made Fern's unknown type, as declared
+    /// (`normalize_boolean_property_objects`: the
+    /// `boolean-component-schemas` measurement's `Message` still requires
+    /// `text`, crozier#1092). Not a wire field.
     #[serde(skip)]
     pub ignored_component: Option<Box<Schema>>,
     /// Set on the copy `normalize_schema_pointer_refs` writes where a bare `$ref`
@@ -4109,9 +4112,11 @@ fn normalize_boolean_property_objects(doc: &mut OpenApi) {
                 .values()
                 .any(|property| property.stand_in == Some(StandIn::Boolean))
             {
+                let declared = node.clone();
                 *node = Schema {
                     description: node.description.take(),
                     stand_in: Some(StandIn::Boolean),
+                    ignored_component: Some(Box::new(declared)),
                     ..Schema::default()
                 };
             }
@@ -8451,11 +8456,19 @@ components:
             .one_of
             .as_ref()
             .expect("the union stays");
+        // The object as declared rides along for the worked example, which
+        // still passes the properties it requires (crozier#1092).
+        let declared = members[1]
+            .ignored_component
+            .clone()
+            .expect("the declared object");
+        assert!(declared.properties.contains_key("additionalProperties"));
         assert_eq!(
             members[1],
             Schema {
                 description: Some("Open.".to_string()),
                 stand_in: Some(StandIn::Boolean),
+                ignored_component: Some(declared),
                 ..Schema::default()
             }
         );

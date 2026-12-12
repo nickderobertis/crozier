@@ -498,7 +498,6 @@ sdk_env_full_schema!("unions.rs";
     // Known defects pinned under ruling a3, exposed by validating this journey's committed or compared documents. Certified pair: Fern matches.
     union_shapes_match_complete_goldens_in_both_enum_modes [
         "POST /tickets": "'grill' is not one of ['pastry']",
-        "POST /observations": "is valid under each of {'$ref': '#/components/schemas/GalaxyTarget'}, {'$ref': '#/components/schemas/StarTarge",
     ],
     ;
     "it generates no SDK (a refusal, another command or a repository tool), so it documents no worked call":
