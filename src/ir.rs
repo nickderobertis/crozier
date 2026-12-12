@@ -40552,6 +40552,27 @@ mod sdk_runtime_lowering_tests {
     }
 
     #[test]
+    fn an_annotation_reads_typing_for_every_wrapper_and_each_leaf_it_spells() {
+        use super::{Prim, TypeRef};
+        let mut names = std::collections::BTreeSet::new();
+        super::annotation_names(
+            &TypeRef::Union(vec![
+                TypeRef::Primitive(Prim::Bytes),
+                TypeRef::Primitive(Prim::Bool),
+                TypeRef::Named("gauge.Gauge".to_string()),
+            ]),
+            &mut names,
+        );
+        assert_eq!(
+            names.iter().map(String::as_str).collect::<Vec<_>>(),
+            ["bool", "bytes", "gauge", "typing"]
+        );
+        let mut names = std::collections::BTreeSet::new();
+        super::annotation_names(&TypeRef::Literal(vec!["on".to_string()]), &mut names);
+        assert_eq!(names.into_iter().collect::<Vec<_>>(), ["typing"]);
+    }
+
+    #[test]
     fn only_an_exploded_simple_object_path_parameter_asks_for_name_value_pairs() {
         let parameter = |id: &str, explode: bool, schema: serde_json::Value| {
             serde_json::json!({"get": {
@@ -40625,7 +40646,10 @@ mod sdk_runtime_lowering_tests {
                 "/text": body(serde_json::json!({
                     "*/*": {"schema": {"type": "string"}},
                     "application/json": {"schema": {"$ref": "#/components/schemas/CreateWidget"}}
-                }), "text")
+                }), "text"),
+                "/json": body(serde_json::json!({
+                    "application/json": {"schema": {"$ref": "#/components/schemas/CreateWidget"}}
+                }), "json")
             }),
             serde_json::json!({
                 "FileContent": {"type": "string", "format": "binary"},
@@ -40644,6 +40668,7 @@ mod sdk_runtime_lowering_tests {
             .collect();
         assert!(raw.contains(&("/create".to_string(), true)), "{raw:?}");
         assert!(raw.contains(&("/text".to_string(), false)), "{raw:?}");
+        assert!(raw.contains(&("/json".to_string(), false)), "{raw:?}");
         let client = emitted(&ir, "raw_client.py");
         assert!(client.contains("content=request,"), "{client}");
         assert!(client.contains("\"content-type\": \"*/*\""), "{client}");
