@@ -16,6 +16,10 @@ from public_id import opaque
 # Any: parsed JSON, whose shape `load_totals` checks field by field.
 Totals = dict[str, Any]
 LIVE_RUN = "Close-crozier-s-remaining-Fern-departures-and-unproven-features-and-combinations"
+# A measurement that names no census tier predates the versions: it counted the spike's, version 1.
+LEGACY_TIER = 1
+# The efficacy conclusion is provisional until this many changes were exposed to every landing from their start.
+FULLY_EXPOSED = 5
 TOP_FIELDS = {
     "changes",
     "changes_with_pr",
@@ -78,7 +82,10 @@ STRUCTURAL_FIELDS = {
     "window",
     "rewrote",
     "excluded",
+    "census_tier",
+    "exposure",
 }
+EXPOSURE_COUNTS = ("eligible", "from_start", "late", "start_unavailable")
 
 
 def numeric_rows(data: Totals, prefix: str = "") -> dict[str, float]:
@@ -150,7 +157,49 @@ def load_totals(path: Path) -> Totals:
         require_counts(path, artifact, ARTIFACT_COUNTS, artifact["artifact"])
     if not valid_window(data.get("window")):
         raise ValueError(f"{path}: malformed window metadata")
+    tier = data.get("census_tier", {"version": LEGACY_TIER, "targets": []})
+    if not (
+        isinstance(tier, dict)
+        and type(tier.get("version")) is int
+        and tier["version"] >= 1
+        and isinstance(tier.get("targets"), list)
+        and all(isinstance(target, str) for target in tier["targets"])
+    ):
+        raise ValueError(f"{path}: census_tier must hold an integer version and its list of targets")
+    if "exposure" in data and not valid_exposure(data["exposure"], data["changes"]):
+        raise ValueError(
+            f"{path}: exposure must split its eligible changes, which are the sample's, into counts its PR lists match"
+        )
     return data
+
+
+def valid_exposure(exposure: object, changes: int) -> bool:
+    if not isinstance(exposure, dict) or not all(
+        type(exposure.get(key)) is int and exposure[key] >= 0 for key in EXPOSURE_COUNTS
+    ):
+        return False
+    exposed, unknown = exposure.get("from_start_prs"), exposure.get("start_unavailable_prs")
+    return (
+        exposure["eligible"] == changes == exposure["from_start"] + exposure["late"] + exposure["start_unavailable"]
+        and isinstance(exposed, list)
+        and isinstance(unknown, list)
+        and all(type(pr) is int and pr > 0 for pr in [*exposed, *unknown])
+        and (len(exposed), len(unknown)) == (exposure["from_start"], exposure["start_unavailable"])
+    )
+
+
+def tier_of(data: Totals) -> int:
+    return data.get("census_tier", {}).get("version", LEGACY_TIER)
+
+
+def unavailable_runs(data: Totals) -> int:
+    """Failed CI runs whose census classification is unknown: their logs are gone."""
+    return data["census"].get("unavailable", 0)
+
+
+def classified(label: str) -> bool:
+    """Whether a figure rests on each failed run's census classification, which unavailable evidence leaves unknown."""
+    return label != "census.unavailable" and label.startswith(("census", "kind.", "artifact.", "other_failures"))
 
 
 def valid_window(window: object) -> bool:
@@ -221,24 +270,64 @@ def reference_rates(rows: list[dict[str, str]], totals: Totals) -> list[tuple[st
 def comparison(baseline: Path, after: Path) -> str:
     before = load_totals(baseline / "totals.json")
     current = load_totals(after / "totals.json")
+    if tier_of(before) != tier_of(current):
+        raise ValueError(
+            f"{baseline} counts census tier {tier_of(before)} and {after} counts tier {tier_of(current)}; "
+            f"a comparison needs one tier on both sides, so re-take the baseline's window with --census-tier {tier_of(current)}"
+        )
     prs = [f"#{row['pr']}" for row in change_rows(after, current)]
     n, m = before["changes"], current["changes"]
     window = current["window"]
+    exposure = current.get("exposure")
+    exposed = exposure["from_start"] if exposure else 0
+    tier = current.get("census_tier", {"version": LEGACY_TIER, "targets": []})
+    lost = {"baseline": unavailable_runs(before), "after": unavailable_runs(current)}
+
+    def produced(directory: Path, data: Totals) -> str:
+        spec = data["window"]
+        return (
+            f'python3 tools/repin-cost/repin_cost.py --window {spec["spec"]} --runs-root "$ONEPIPELINE_RUNS_DIR" '
+            f"--until {spec['until']} --census-tier {tier_of(data)} --out {directory.as_posix()}"
+        )
+
     lines = [
         "# Repin cost after the incremental census tooling",
         "",
-        f"{'Provisional' if m < 5 else 'Measured'} comparison: {m} after-sample changes; {n} baseline changes.",
+        f"{'Measured' if exposed >= FULLY_EXPOSED else 'Provisional'} comparison: {m} after-sample changes; {n} baseline changes.",
         "No reduction can be inferred from an empty sample."
         if not m
         else "Cycle intervals include other work and queueing; they do not establish causation.",
+        "",
+        f"Eligible changes: {m} (every change whose base carried every landing commit by the cutoff).",
+        (
+            f"Exposed to every landing from their start: {exposed} "
+            f"({', '.join(f'#{pr}' for pr in exposure['from_start_prs']) or 'none'}); {exposure['late']} adopted the tooling late, "
+            f"and {exposure['start_unavailable']} have a start the evidence no longer holds"
+            f"{' (' + ', '.join(f'#{pr}' for pr in exposure['start_unavailable_prs']) + ')' if exposure['start_unavailable_prs'] else ''}."
+            if exposure
+            else "Exposed to every landing from their start: not recorded by this measurement, so none is counted."
+        ),
+        f"The efficacy conclusion is {'measured' if exposed >= FULLY_EXPOSED else 'provisional'}: it needs at least "
+        f"{FULLY_EXPOSED} changes exposed from their start, and has {exposed}.",
+        f"Census tier version {tier['version']} on both sides"
+        + (f": {', '.join(f'`{target}`' for target in tier['targets'])}." if tier["targets"] else " (the spike's)."),
+        (
+            "Unavailable historical evidence: none; every failed CI run's log was read on both sides."
+            if not any(lost.values())
+            else "Unavailable historical evidence: "
+            + "; ".join(f"{side} {count} failed CI run(s) whose logs expired" for side, count in lost.items())
+            + ". Their census classification is unknown, so each figure resting on it is marked unavailable on that side "
+            "and shown as the lower bound the read evidence sets, never as no failure."
+        ),
         "",
         f"After-sample PRs: {', '.join(prs) or 'none'}.",
         f"Landing commits: {', '.join(window['base_carries']) or 'not a base-carries window'}.",
         f"Cutoff: {window['until']}.",
         "",
         "```sh",
-        f'python3 tools/repin-cost/repin_cost.py --window {window["spec"]} --runs-root "$ONEPIPELINE_RUNS_DIR" --until {window["until"]} --out tools/repin-cost/after',
-        "python3 tools/repin-cost/repin_cost.py compare tools/repin-cost/baseline tools/repin-cost/after",
+        produced(after, current),
+        produced(baseline, before),
+        f"python3 tools/repin-cost/repin_cost.py compare {baseline.as_posix()} {after.as_posix()}",
         "```",
         "",
         "Differences are after minus baseline. Per-change denominators are all eligible changes, including those with no repin.",
@@ -249,7 +338,16 @@ def comparison(baseline: Path, after: Path) -> str:
         "| figure | baseline total | baseline / change | after total | after / change | difference total | difference / change |",
         "| --- | ---: | ---: | ---: | ---: | ---: | ---: |",
     ]
-    excluded = {"window", "github", "excluded", "by_kind", "rewrote", "artifacts_outside_census"}
+    excluded = {
+        "window",
+        "github",
+        "excluded",
+        "by_kind",
+        "rewrote",
+        "artifacts_outside_census",
+        "census_tier",
+        "exposure",
+    }
 
     def figures(data: Totals) -> dict[str, float]:
         rows = numeric_rows({k: v for k, v in data.items() if k not in excluded})
@@ -263,11 +361,21 @@ def comparison(baseline: Path, after: Path) -> str:
         return rows
 
     left, right = figures(before), figures(current)
+
+    def cell(text: str, side: str, label: str) -> str:
+        return f"unavailable (≥ {text})" if lost[side] and classified(label) else text
+
     for label in sorted(left.keys() | right.keys()):
         a, b = left.get(label, 0), right.get(label, 0)
         ar, br = f"{a / n:.2f}" if n else "n/a", f"{b / m:.2f}" if m else "n/a"
         delta = f"{b / m - a / n:+.2f}" if n and m else "n/a"
-        lines.append(f"| `{label}` | {a:.2f} | {ar} | {b:.2f} | {br} | {b - a:+.2f} | {delta} |")
+        total = f"{b - a:+.2f}"
+        if classified(label) and any(lost.values()):
+            total, delta = "unavailable", "unavailable"
+        lines.append(
+            f"| `{label}` | {cell(f'{a:.2f}', 'baseline', label)} | {cell(ar, 'baseline', label)} | "
+            f"{cell(f'{b:.2f}', 'after', label)} | {cell(br, 'after', label)} | {total} | {delta} |"
+        )
     rate = current["census"]["failures"] / m if m else None
     references = reference_rates(change_rows(baseline, before), before)
     lines += [
@@ -276,9 +384,11 @@ def comparison(baseline: Path, after: Path) -> str:
         "| --- | ---: | ---: | ---: |",
     ]
     for label, reference in references:
-        shown = f"{rate:.2f}" if rate is not None else "n/a"
-        known = f"{reference:.2f}" if reference is not None else "n/a"
+        shown = cell(f"{rate:.2f}", "after", "census.failures") if rate is not None else "n/a"
+        known = cell(f"{reference:.2f}", "baseline", "census.failures") if reference is not None else "n/a"
         delta = f"{rate - reference:+.2f}" if rate is not None and reference is not None else "n/a"
+        if rate is not None and reference is not None and any(lost.values()):
+            delta = "unavailable"
         lines.append(f"| {label} | {known} | {shown} | {delta} |")
     lines += [
         "",

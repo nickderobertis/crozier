@@ -47,12 +47,13 @@
         "{workspaceRoot}/tests/**/project.json",
         "{workspaceRoot}/tools/release-packaging/project.json",
         "{workspaceRoot}/crates/crozier-e2e/project.json",
+        "{workspaceRoot}/tools/workspace/project.json",
         {
           "runtime": "node tools/ci/project-files-digest.mjs"
         }
       ],
       "metadata": {
-        "description": "Selected by any edit to, or deletion of, a tier's manifest: tagged type:tier and cost:expensive because the boundary rule lets only such a project name those files. It costs under a second, and nothing depends on it, so the tags draw no edge an unrelated change could reach."
+        "description": "Selected by any edit to, or deletion of, a tier's manifest, and by an edit to the workspace aggregate's, whose certified-pair delegation it validates (the one edge into the aggregate check-project-boundaries.mjs admits): tagged type:tier and cost:expensive because the boundary rule lets only such a project name those files. It costs under a second, and nothing depends on it, so the tags draw no edge an unrelated change could reach."
       }
     }
   }

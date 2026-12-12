@@ -16,7 +16,6 @@ from __future__ import annotations
 
 import contextlib
 import os
-import re
 import shutil
 import socket
 import subprocess
@@ -27,18 +26,11 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
+from _driver import usage_snippets
 
 # Every child these tests start has its output decoded as UTF-8, so a Python
 # child writes UTF-8 too, whatever the platform locale (cp1252 on Windows).
 os.environ["PYTHONUTF8"] = "1"
-
-# The `client.<sub>.<method>` call that names the endpoint a reference snippet
-# exercises (the client-construction line `client = FernApi(` never matches). The
-# captured `sub.method` is the endpoint key: real specs reuse a method name across
-# sub-clients, so the sub-client is part of the identity. A root-client call
-# (`client.<method>`, an operation in no sub-client group) is keyed by its bare
-# method name, as `_driver.endpoint_key` records it.
-_CALL_RE = re.compile(r"^client\.((?:\w+\.)?\w+)", re.MULTILINE)
 
 _ROOT = Path(__file__).resolve().parents[2]
 _FIXTURES = _ROOT / "tests" / "fixtures"
@@ -134,11 +126,13 @@ def committed_reference(fixture: Fixture) -> Path:
 
 
 def reference_methods(fixture: Fixture) -> list[str]:
-    """Ordered, de-duplicated `sub.method` endpoint keys from a fixture's committed
-    `reference.md` — the endpoint catalog, resolved at collection time so each
-    endpoint is its own reported test case."""
+    """Ordered, de-duplicated endpoint keys from a fixture's committed
+    `reference.md`, as the driver discovers and records them (`a.b.method`, or
+    `<snippet N>` for a snippet no callable can be read from) — the endpoint
+    catalog, resolved at collection time so each endpoint is its own reported
+    test case."""
     text = committed_reference(fixture).read_text(encoding="utf-8")
-    return list(dict.fromkeys(_CALL_RE.findall(text)))
+    return list(dict.fromkeys(snippet.key for snippet in usage_snippets(text)))
 
 
 def pytest_generate_tests(metafunc):

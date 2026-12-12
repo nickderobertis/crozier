@@ -30,6 +30,10 @@
   validates none. A twin fails for a rejection it does not pin
   (`journey ["POST /path": "validator message"]`) and for a pin nothing meets;
   an operation whose schema admits no value is named by
-  `full_schema::unsatisfiable` instead.
+  `full_schema::unsatisfiable` instead. That name holds for every later
+  generation whose document declares the operation, so a control making it
+  satisfiable runs before the call. An `unsupported-pattern` or
+  `validation-unavailable` result (the validator's `RESULT_KINDS`) is pinned
+  as a rejection is.
 - Tooling surfaces with no golden behind them belong in `crates/crozier-tool-journeys`, so an
   edit to them does not pay for this suite.

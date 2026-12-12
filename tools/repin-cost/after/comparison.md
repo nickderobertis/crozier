@@ -1,15 +1,22 @@
 # Repin cost after the incremental census tooling
 
-Measured comparison: 5 after-sample changes; 26 baseline changes.
+Measured comparison: 54 after-sample changes; 26 baseline changes.
 Cycle intervals include other work and queueing; they do not establish causation.
 
-After-sample PRs: #774, #775, #776, #778, #780.
+Eligible changes: 54 (every change whose base carried every landing commit by the cutoff).
+Exposed to every landing from their start: 49 (#778, #781, #785, #790, #791, #793, #794, #796, #799, #808, #854, #855, #857, #858, #868, #871, #872, #875, #876, #879, #957, #958, #968, #969, #970, #973, #977, #979, #980, #1003, #1004, #1006, #1007, #1008, #1011, #1013, #1015, #1017, #1037, #1038, #1040, #1041, #1044, #1045, #1046, #1071, #1072, #1073, #1076); 5 adopted the tooling late, and 0 have a start the evidence no longer holds.
+The efficacy conclusion is measured: it needs at least 5 changes exposed from their start, and has 49.
+Census tier version 2 on both sides: `surface-census:test-census`, `surface-census:test-reach`, `surface-census:test-reach-portable`, `surface-reach:test-ports`.
+Unavailable historical evidence: none; every failed CI run's log was read on both sides.
+
+After-sample PRs: #774, #775, #776, #778, #780, #781, #785, #790, #791, #792, #793, #794, #796, #799, #808, #854, #855, #857, #858, #868, #871, #872, #875, #876, #879, #957, #958, #968, #969, #970, #973, #977, #979, #980, #1003, #1004, #1006, #1007, #1008, #1011, #1013, #1015, #1017, #1037, #1038, #1040, #1041, #1044, #1045, #1046, #1071, #1072, #1073, #1076.
 Landing commits: 27ff7dc6455505147f59fd3b0b3aa2d06141091d, 8cbca1f51b1a6a5702cb8e9ddc9db06f21d45a73.
-Cutoff: 2026-11-06T15:47:39.549000+00:00.
+Cutoff: 2026-12-11T16:13:09+00:00.
 
 ```sh
-python3 tools/repin-cost/repin_cost.py --window base-carries:27ff7dc6455505147f59fd3b0b3aa2d06141091d,8cbca1f51b1a6a5702cb8e9ddc9db06f21d45a73 --runs-root "$ONEPIPELINE_RUNS_DIR" --until 2026-11-06T15:47:39.549000+00:00 --out tools/repin-cost/after
-python3 tools/repin-cost/repin_cost.py compare tools/repin-cost/baseline tools/repin-cost/after
+python3 tools/repin-cost/repin_cost.py --window base-carries:27ff7dc6455505147f59fd3b0b3aa2d06141091d,8cbca1f51b1a6a5702cb8e9ddc9db06f21d45a73 --runs-root "$ONEPIPELINE_RUNS_DIR" --until 2026-12-11T16:13:09+00:00 --census-tier 2 --out tools/repin-cost/after
+python3 tools/repin-cost/repin_cost.py --window runs:id-eebad860d4fc,id-6b77a8b74299 --runs-root "$ONEPIPELINE_RUNS_DIR" --until 2026-11-02T12:30:01+00:00 --census-tier 2 --out tools/repin-cost/baseline-tier-2
+python3 tools/repin-cost/repin_cost.py compare tools/repin-cost/baseline-tier-2 tools/repin-cost/after
 ```
 
 Differences are after minus baseline. Per-change denominators are all eligible changes, including those with no repin.
@@ -19,10 +26,10 @@ Medians and changes-hit counts are also shown per eligible change for completene
 
 | figure | baseline total | baseline / change | after total | after / change | difference total | difference / change |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| `artifact.docs/fern-measurements/cases.tsv.changes` | 2.00 | 0.08 | 0.00 | 0.00 | -2.00 | -0.08 |
+| `artifact.docs/fern-measurements/cases.tsv.changes` | 2.00 | 0.08 | 2.00 | 0.04 | +0.00 | -0.04 |
 | `artifact.docs/fern-measurements/cases.tsv.ci_failures` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
-| `artifact.docs/fern-measurements/cases.tsv.conflicts` | 2.00 | 0.08 | 0.00 | 0.00 | -2.00 | -0.08 |
-| `artifact.docs/fern-measurements/cases.tsv.cycle_min` | 35.90 | 1.38 | 0.00 | 0.00 | -35.90 | -1.38 |
+| `artifact.docs/fern-measurements/cases.tsv.conflicts` | 2.00 | 0.08 | 2.00 | 0.04 | +0.00 | -0.04 |
+| `artifact.docs/fern-measurements/cases.tsv.cycle_min` | 35.90 | 1.38 | 47.50 | 0.88 | +11.60 | -0.50 |
 | `artifact.docs/fern-measurements/cases.tsv.runner_min` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
 | `artifact.docs/fern-refusals/classes.tsv.changes` | 1.00 | 0.04 | 0.00 | 0.00 | -1.00 | -0.04 |
 | `artifact.docs/fern-refusals/classes.tsv.ci_failures` | 1.00 | 0.04 | 0.00 | 0.00 | -1.00 | -0.04 |
@@ -34,107 +41,233 @@ Medians and changes-hit counts are also shown per eligible change for completene
 | `artifact.docs/fern-refusals/documents.tsv.conflicts` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
 | `artifact.docs/fern-refusals/documents.tsv.cycle_min` | 39.80 | 1.53 | 0.00 | 0.00 | -39.80 | -1.53 |
 | `artifact.docs/fern-refusals/documents.tsv.runner_min` | 68.00 | 2.62 | 0.00 | 0.00 | -68.00 | -2.62 |
-| `artifact.docs/openapi-surface/golden-reach-witnesses/outstanding.tsv.changes` | 0.00 | 0.00 | 1.00 | 0.20 | +1.00 | +0.20 |
-| `artifact.docs/openapi-surface/golden-reach-witnesses/outstanding.tsv.ci_failures` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
-| `artifact.docs/openapi-surface/golden-reach-witnesses/outstanding.tsv.conflicts` | 0.00 | 0.00 | 1.00 | 0.20 | +1.00 | +0.20 |
-| `artifact.docs/openapi-surface/golden-reach-witnesses/outstanding.tsv.cycle_min` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
-| `artifact.docs/openapi-surface/golden-reach-witnesses/outstanding.tsv.runner_min` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
-| `artifact.docs/openapi-surface/scenario-proof-index.tsv.changes` | 1.00 | 0.04 | 0.00 | 0.00 | -1.00 | -0.04 |
+| `artifact.docs/openapi-surface/golden-reach-witnesses/outstanding.tsv.changes` | 0.00 | 0.00 | 7.00 | 0.13 | +7.00 | +0.13 |
+| `artifact.docs/openapi-surface/golden-reach-witnesses/outstanding.tsv.ci_failures` | 0.00 | 0.00 | 1.00 | 0.02 | +1.00 | +0.02 |
+| `artifact.docs/openapi-surface/golden-reach-witnesses/outstanding.tsv.conflicts` | 0.00 | 0.00 | 10.00 | 0.19 | +10.00 | +0.19 |
+| `artifact.docs/openapi-surface/golden-reach-witnesses/outstanding.tsv.cycle_min` | 0.00 | 0.00 | 2143.50 | 39.69 | +2143.50 | +39.69 |
+| `artifact.docs/openapi-surface/golden-reach-witnesses/outstanding.tsv.runner_min` | 0.00 | 0.00 | 21.80 | 0.40 | +21.80 | +0.40 |
+| `artifact.docs/openapi-surface/residual-attribution.json.changes` | 0.00 | 0.00 | 7.00 | 0.13 | +7.00 | +0.13 |
+| `artifact.docs/openapi-surface/residual-attribution.json.ci_failures` | 0.00 | 0.00 | 1.00 | 0.02 | +1.00 | +0.02 |
+| `artifact.docs/openapi-surface/residual-attribution.json.conflicts` | 0.00 | 0.00 | 13.00 | 0.24 | +13.00 | +0.24 |
+| `artifact.docs/openapi-surface/residual-attribution.json.cycle_min` | 0.00 | 0.00 | 1303.30 | 24.14 | +1303.30 | +24.14 |
+| `artifact.docs/openapi-surface/residual-attribution.json.runner_min` | 0.00 | 0.00 | 21.80 | 0.40 | +21.80 | +0.40 |
+| `artifact.docs/openapi-surface/scenario-proof-index.tsv.changes` | 1.00 | 0.04 | 1.00 | 0.02 | +0.00 | -0.02 |
 | `artifact.docs/openapi-surface/scenario-proof-index.tsv.ci_failures` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
-| `artifact.docs/openapi-surface/scenario-proof-index.tsv.conflicts` | 1.00 | 0.04 | 0.00 | 0.00 | -1.00 | -0.04 |
-| `artifact.docs/openapi-surface/scenario-proof-index.tsv.cycle_min` | 35.90 | 1.38 | 0.00 | 0.00 | -35.90 | -1.38 |
+| `artifact.docs/openapi-surface/scenario-proof-index.tsv.conflicts` | 1.00 | 0.04 | 1.00 | 0.02 | +0.00 | -0.02 |
+| `artifact.docs/openapi-surface/scenario-proof-index.tsv.cycle_min` | 35.90 | 1.38 | 28.90 | 0.54 | -7.00 | -0.85 |
 | `artifact.docs/openapi-surface/scenario-proof-index.tsv.runner_min` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `artifact.docs/openapi-surface/witness-search-combination-populations/census-identities.tsv.changes` | 0.00 | 0.00 | 1.00 | 0.02 | +1.00 | +0.02 |
+| `artifact.docs/openapi-surface/witness-search-combination-populations/census-identities.tsv.ci_failures` | 0.00 | 0.00 | 1.00 | 0.02 | +1.00 | +0.02 |
+| `artifact.docs/openapi-surface/witness-search-combination-populations/census-identities.tsv.conflicts` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `artifact.docs/openapi-surface/witness-search-combination-populations/census-identities.tsv.cycle_min` | 0.00 | 0.00 | 12.10 | 0.22 | +12.10 | +0.22 |
+| `artifact.docs/openapi-surface/witness-search-combination-populations/census-identities.tsv.runner_min` | 0.00 | 0.00 | 21.80 | 0.40 | +21.80 | +0.40 |
+| `artifact.docs/openapi-surface/witness-search-combination-populations/population.tsv.changes` | 0.00 | 0.00 | 1.00 | 0.02 | +1.00 | +0.02 |
+| `artifact.docs/openapi-surface/witness-search-combination-populations/population.tsv.ci_failures` | 0.00 | 0.00 | 1.00 | 0.02 | +1.00 | +0.02 |
+| `artifact.docs/openapi-surface/witness-search-combination-populations/population.tsv.conflicts` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `artifact.docs/openapi-surface/witness-search-combination-populations/population.tsv.cycle_min` | 0.00 | 0.00 | 12.10 | 0.22 | +12.10 | +0.22 |
+| `artifact.docs/openapi-surface/witness-search-combination-populations/population.tsv.runner_min` | 0.00 | 0.00 | 21.80 | 0.40 | +21.80 | +0.40 |
+| `artifact.docs/openapi-surface/witness-search-combination-populations/screen.tsv.changes` | 0.00 | 0.00 | 1.00 | 0.02 | +1.00 | +0.02 |
+| `artifact.docs/openapi-surface/witness-search-combination-populations/screen.tsv.ci_failures` | 0.00 | 0.00 | 1.00 | 0.02 | +1.00 | +0.02 |
+| `artifact.docs/openapi-surface/witness-search-combination-populations/screen.tsv.conflicts` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `artifact.docs/openapi-surface/witness-search-combination-populations/screen.tsv.cycle_min` | 0.00 | 0.00 | 12.10 | 0.22 | +12.10 | +0.22 |
+| `artifact.docs/openapi-surface/witness-search-combination-populations/screen.tsv.runner_min` | 0.00 | 0.00 | 21.80 | 0.40 | +21.80 | +0.40 |
+| `artifact.docs/openapi-surface/witness-search-combinations-schemas/certified.tsv.changes` | 0.00 | 0.00 | 2.00 | 0.04 | +2.00 | +0.04 |
+| `artifact.docs/openapi-surface/witness-search-combinations-schemas/certified.tsv.ci_failures` | 0.00 | 0.00 | 1.00 | 0.02 | +1.00 | +0.02 |
+| `artifact.docs/openapi-surface/witness-search-combinations-schemas/certified.tsv.conflicts` | 0.00 | 0.00 | 1.00 | 0.02 | +1.00 | +0.02 |
+| `artifact.docs/openapi-surface/witness-search-combinations-schemas/certified.tsv.cycle_min` | 0.00 | 0.00 | 44.50 | 0.82 | +44.50 | +0.82 |
+| `artifact.docs/openapi-surface/witness-search-combinations-schemas/certified.tsv.runner_min` | 0.00 | 0.00 | 21.80 | 0.40 | +21.80 | +0.40 |
+| `artifact.docs/openapi-surface/witness-search-fixture-only-bodies-paths/census.tsv.changes` | 0.00 | 0.00 | 1.00 | 0.02 | +1.00 | +0.02 |
+| `artifact.docs/openapi-surface/witness-search-fixture-only-bodies-paths/census.tsv.ci_failures` | 0.00 | 0.00 | 1.00 | 0.02 | +1.00 | +0.02 |
+| `artifact.docs/openapi-surface/witness-search-fixture-only-bodies-paths/census.tsv.conflicts` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `artifact.docs/openapi-surface/witness-search-fixture-only-bodies-paths/census.tsv.cycle_min` | 0.00 | 0.00 | 12.10 | 0.22 | +12.10 | +0.22 |
+| `artifact.docs/openapi-surface/witness-search-fixture-only-bodies-paths/census.tsv.runner_min` | 0.00 | 0.00 | 21.80 | 0.40 | +21.80 | +0.40 |
+| `artifact.docs/openapi-surface/witness-search-fixture-only-schemas-continuation/arm-unscreened.tsv.changes` | 0.00 | 0.00 | 1.00 | 0.02 | +1.00 | +0.02 |
+| `artifact.docs/openapi-surface/witness-search-fixture-only-schemas-continuation/arm-unscreened.tsv.ci_failures` | 0.00 | 0.00 | 1.00 | 0.02 | +1.00 | +0.02 |
+| `artifact.docs/openapi-surface/witness-search-fixture-only-schemas-continuation/arm-unscreened.tsv.conflicts` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `artifact.docs/openapi-surface/witness-search-fixture-only-schemas-continuation/arm-unscreened.tsv.cycle_min` | 0.00 | 0.00 | 12.10 | 0.22 | +12.10 | +0.22 |
+| `artifact.docs/openapi-surface/witness-search-fixture-only-schemas-continuation/arm-unscreened.tsv.runner_min` | 0.00 | 0.00 | 21.80 | 0.40 | +21.80 | +0.40 |
+| `artifact.docs/openapi-surface/witness-search-fixture-only-schemas-continuation/census.tsv.changes` | 0.00 | 0.00 | 1.00 | 0.02 | +1.00 | +0.02 |
+| `artifact.docs/openapi-surface/witness-search-fixture-only-schemas-continuation/census.tsv.ci_failures` | 0.00 | 0.00 | 1.00 | 0.02 | +1.00 | +0.02 |
+| `artifact.docs/openapi-surface/witness-search-fixture-only-schemas-continuation/census.tsv.conflicts` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `artifact.docs/openapi-surface/witness-search-fixture-only-schemas-continuation/census.tsv.cycle_min` | 0.00 | 0.00 | 12.10 | 0.22 | +12.10 | +0.22 |
+| `artifact.docs/openapi-surface/witness-search-fixture-only-schemas-continuation/census.tsv.runner_min` | 0.00 | 0.00 | 21.80 | 0.40 | +21.80 | +0.40 |
+| `artifact.docs/openapi-surface/witness-search-fixture-only-schemas-continuation/known-declarers.tsv.changes` | 0.00 | 0.00 | 1.00 | 0.02 | +1.00 | +0.02 |
+| `artifact.docs/openapi-surface/witness-search-fixture-only-schemas-continuation/known-declarers.tsv.ci_failures` | 0.00 | 0.00 | 1.00 | 0.02 | +1.00 | +0.02 |
+| `artifact.docs/openapi-surface/witness-search-fixture-only-schemas-continuation/known-declarers.tsv.conflicts` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `artifact.docs/openapi-surface/witness-search-fixture-only-schemas-continuation/known-declarers.tsv.cycle_min` | 0.00 | 0.00 | 12.10 | 0.22 | +12.10 | +0.22 |
+| `artifact.docs/openapi-surface/witness-search-fixture-only-schemas-continuation/known-declarers.tsv.runner_min` | 0.00 | 0.00 | 21.80 | 0.40 | +21.80 | +0.40 |
+| `artifact.docs/openapi-surface/witness-search-fixture-only-schemas/arm-unread.tsv.changes` | 0.00 | 0.00 | 1.00 | 0.02 | +1.00 | +0.02 |
+| `artifact.docs/openapi-surface/witness-search-fixture-only-schemas/arm-unread.tsv.ci_failures` | 0.00 | 0.00 | 1.00 | 0.02 | +1.00 | +0.02 |
+| `artifact.docs/openapi-surface/witness-search-fixture-only-schemas/arm-unread.tsv.conflicts` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `artifact.docs/openapi-surface/witness-search-fixture-only-schemas/arm-unread.tsv.cycle_min` | 0.00 | 0.00 | 12.10 | 0.22 | +12.10 | +0.22 |
+| `artifact.docs/openapi-surface/witness-search-fixture-only-schemas/arm-unread.tsv.runner_min` | 0.00 | 0.00 | 21.80 | 0.40 | +21.80 | +0.40 |
+| `artifact.docs/openapi-surface/witness-search-fixture-only-schemas/census.tsv.changes` | 0.00 | 0.00 | 1.00 | 0.02 | +1.00 | +0.02 |
+| `artifact.docs/openapi-surface/witness-search-fixture-only-schemas/census.tsv.ci_failures` | 0.00 | 0.00 | 1.00 | 0.02 | +1.00 | +0.02 |
+| `artifact.docs/openapi-surface/witness-search-fixture-only-schemas/census.tsv.conflicts` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `artifact.docs/openapi-surface/witness-search-fixture-only-schemas/census.tsv.cycle_min` | 0.00 | 0.00 | 12.10 | 0.22 | +12.10 | +0.22 |
+| `artifact.docs/openapi-surface/witness-search-fixture-only-schemas/census.tsv.runner_min` | 0.00 | 0.00 | 21.80 | 0.40 | +21.80 | +0.40 |
+| `artifact.docs/openapi-surface/witness-search-operation-combinations/controls/combo-form-urlencoded-beside-json-body/region-union.json.changes` | 0.00 | 0.00 | 4.00 | 0.07 | +4.00 | +0.07 |
+| `artifact.docs/openapi-surface/witness-search-operation-combinations/controls/combo-form-urlencoded-beside-json-body/region-union.json.ci_failures` | 0.00 | 0.00 | 1.00 | 0.02 | +1.00 | +0.02 |
+| `artifact.docs/openapi-surface/witness-search-operation-combinations/controls/combo-form-urlencoded-beside-json-body/region-union.json.conflicts` | 0.00 | 0.00 | 3.00 | 0.06 | +3.00 | +0.06 |
+| `artifact.docs/openapi-surface/witness-search-operation-combinations/controls/combo-form-urlencoded-beside-json-body/region-union.json.cycle_min` | 0.00 | 0.00 | 57.10 | 1.06 | +57.10 | +1.06 |
+| `artifact.docs/openapi-surface/witness-search-operation-combinations/controls/combo-form-urlencoded-beside-json-body/region-union.json.runner_min` | 0.00 | 0.00 | 21.80 | 0.40 | +21.80 | +0.40 |
+| `artifact.docs/openapi-surface/witness-search-operation-combinations/controls/combo-multipart-beside-json-body/region-union.json.changes` | 0.00 | 0.00 | 5.00 | 0.09 | +5.00 | +0.09 |
+| `artifact.docs/openapi-surface/witness-search-operation-combinations/controls/combo-multipart-beside-json-body/region-union.json.ci_failures` | 0.00 | 0.00 | 1.00 | 0.02 | +1.00 | +0.02 |
+| `artifact.docs/openapi-surface/witness-search-operation-combinations/controls/combo-multipart-beside-json-body/region-union.json.conflicts` | 0.00 | 0.00 | 5.00 | 0.09 | +5.00 | +0.09 |
+| `artifact.docs/openapi-surface/witness-search-operation-combinations/controls/combo-multipart-beside-json-body/region-union.json.cycle_min` | 0.00 | 0.00 | 218.10 | 4.04 | +218.10 | +4.04 |
+| `artifact.docs/openapi-surface/witness-search-operation-combinations/controls/combo-multipart-beside-json-body/region-union.json.runner_min` | 0.00 | 0.00 | 21.80 | 0.40 | +21.80 | +0.40 |
+| `artifact.docs/openapi-surface/witness-search-operation-combinations/controls/combo-oas31-grouped-response/region-union.json.changes` | 0.00 | 0.00 | 3.00 | 0.06 | +3.00 | +0.06 |
+| `artifact.docs/openapi-surface/witness-search-operation-combinations/controls/combo-oas31-grouped-response/region-union.json.ci_failures` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `artifact.docs/openapi-surface/witness-search-operation-combinations/controls/combo-oas31-grouped-response/region-union.json.conflicts` | 0.00 | 0.00 | 3.00 | 0.06 | +3.00 | +0.06 |
+| `artifact.docs/openapi-surface/witness-search-operation-combinations/controls/combo-oas31-grouped-response/region-union.json.cycle_min` | 0.00 | 0.00 | 45.00 | 0.83 | +45.00 | +0.83 |
+| `artifact.docs/openapi-surface/witness-search-operation-combinations/controls/combo-oas31-grouped-response/region-union.json.runner_min` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `artifact.docs/openapi-surface/witness-search-operation-combinations/controls/combo-oas31-root-response/region-union.json.changes` | 0.00 | 0.00 | 3.00 | 0.06 | +3.00 | +0.06 |
+| `artifact.docs/openapi-surface/witness-search-operation-combinations/controls/combo-oas31-root-response/region-union.json.ci_failures` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `artifact.docs/openapi-surface/witness-search-operation-combinations/controls/combo-oas31-root-response/region-union.json.conflicts` | 0.00 | 0.00 | 3.00 | 0.06 | +3.00 | +0.06 |
+| `artifact.docs/openapi-surface/witness-search-operation-combinations/controls/combo-oas31-root-response/region-union.json.cycle_min` | 0.00 | 0.00 | 45.00 | 0.83 | +45.00 | +0.83 |
+| `artifact.docs/openapi-surface/witness-search-operation-combinations/controls/combo-oas31-root-response/region-union.json.runner_min` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `artifact.docs/openapi-surface/witness-search-operation-combinations/controls/combo-octet-stream-body-header-param/region-union.json.changes` | 0.00 | 0.00 | 3.00 | 0.06 | +3.00 | +0.06 |
+| `artifact.docs/openapi-surface/witness-search-operation-combinations/controls/combo-octet-stream-body-header-param/region-union.json.ci_failures` | 0.00 | 0.00 | 1.00 | 0.02 | +1.00 | +0.02 |
+| `artifact.docs/openapi-surface/witness-search-operation-combinations/controls/combo-octet-stream-body-header-param/region-union.json.conflicts` | 0.00 | 0.00 | 2.00 | 0.04 | +2.00 | +0.04 |
+| `artifact.docs/openapi-surface/witness-search-operation-combinations/controls/combo-octet-stream-body-header-param/region-union.json.cycle_min` | 0.00 | 0.00 | 38.70 | 0.72 | +38.70 | +0.72 |
+| `artifact.docs/openapi-surface/witness-search-operation-combinations/controls/combo-octet-stream-body-header-param/region-union.json.runner_min` | 0.00 | 0.00 | 21.80 | 0.40 | +21.80 | +0.40 |
+| `artifact.docs/openapi-surface/witness-search-operation-combinations/controls/combo-paginated-grouped-operation/region-union.json.changes` | 0.00 | 0.00 | 5.00 | 0.09 | +5.00 | +0.09 |
+| `artifact.docs/openapi-surface/witness-search-operation-combinations/controls/combo-paginated-grouped-operation/region-union.json.ci_failures` | 0.00 | 0.00 | 1.00 | 0.02 | +1.00 | +0.02 |
+| `artifact.docs/openapi-surface/witness-search-operation-combinations/controls/combo-paginated-grouped-operation/region-union.json.conflicts` | 0.00 | 0.00 | 5.00 | 0.09 | +5.00 | +0.09 |
+| `artifact.docs/openapi-surface/witness-search-operation-combinations/controls/combo-paginated-grouped-operation/region-union.json.cycle_min` | 0.00 | 0.00 | 478.80 | 8.87 | +478.80 | +8.87 |
+| `artifact.docs/openapi-surface/witness-search-operation-combinations/controls/combo-paginated-grouped-operation/region-union.json.runner_min` | 0.00 | 0.00 | 21.80 | 0.40 | +21.80 | +0.40 |
+| `artifact.docs/openapi-surface/witness-search-operation-combinations/controls/combo-query-param-anyof/region-union.json.changes` | 0.00 | 0.00 | 3.00 | 0.06 | +3.00 | +0.06 |
+| `artifact.docs/openapi-surface/witness-search-operation-combinations/controls/combo-query-param-anyof/region-union.json.ci_failures` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `artifact.docs/openapi-surface/witness-search-operation-combinations/controls/combo-query-param-anyof/region-union.json.conflicts` | 0.00 | 0.00 | 3.00 | 0.06 | +3.00 | +0.06 |
+| `artifact.docs/openapi-surface/witness-search-operation-combinations/controls/combo-query-param-anyof/region-union.json.cycle_min` | 0.00 | 0.00 | 45.00 | 0.83 | +45.00 | +0.83 |
+| `artifact.docs/openapi-surface/witness-search-operation-combinations/controls/combo-query-param-anyof/region-union.json.runner_min` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `artifact.docs/openapi-surface/witness-search-operation-combinations/controls/combo-query-param-array-inline-enum-items/region-union.json.changes` | 0.00 | 0.00 | 3.00 | 0.06 | +3.00 | +0.06 |
+| `artifact.docs/openapi-surface/witness-search-operation-combinations/controls/combo-query-param-array-inline-enum-items/region-union.json.ci_failures` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `artifact.docs/openapi-surface/witness-search-operation-combinations/controls/combo-query-param-array-inline-enum-items/region-union.json.conflicts` | 0.00 | 0.00 | 3.00 | 0.06 | +3.00 | +0.06 |
+| `artifact.docs/openapi-surface/witness-search-operation-combinations/controls/combo-query-param-array-inline-enum-items/region-union.json.cycle_min` | 0.00 | 0.00 | 45.00 | 0.83 | +45.00 | +0.83 |
+| `artifact.docs/openapi-surface/witness-search-operation-combinations/controls/combo-query-param-array-inline-enum-items/region-union.json.runner_min` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `artifact.docs/openapi-surface/witness-search-operation-combinations/controls/combo-query-param-array-ref-enum-items/region-union.json.changes` | 0.00 | 0.00 | 3.00 | 0.06 | +3.00 | +0.06 |
+| `artifact.docs/openapi-surface/witness-search-operation-combinations/controls/combo-query-param-array-ref-enum-items/region-union.json.ci_failures` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `artifact.docs/openapi-surface/witness-search-operation-combinations/controls/combo-query-param-array-ref-enum-items/region-union.json.conflicts` | 0.00 | 0.00 | 3.00 | 0.06 | +3.00 | +0.06 |
+| `artifact.docs/openapi-surface/witness-search-operation-combinations/controls/combo-query-param-array-ref-enum-items/region-union.json.cycle_min` | 0.00 | 0.00 | 45.00 | 0.83 | +45.00 | +0.83 |
+| `artifact.docs/openapi-surface/witness-search-operation-combinations/controls/combo-query-param-array-ref-enum-items/region-union.json.runner_min` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `artifact.docs/openapi-surface/witness-search-operation-combinations/controls/combo-query-param-oneof/region-union.json.changes` | 0.00 | 0.00 | 3.00 | 0.06 | +3.00 | +0.06 |
+| `artifact.docs/openapi-surface/witness-search-operation-combinations/controls/combo-query-param-oneof/region-union.json.ci_failures` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `artifact.docs/openapi-surface/witness-search-operation-combinations/controls/combo-query-param-oneof/region-union.json.conflicts` | 0.00 | 0.00 | 3.00 | 0.06 | +3.00 | +0.06 |
+| `artifact.docs/openapi-surface/witness-search-operation-combinations/controls/combo-query-param-oneof/region-union.json.cycle_min` | 0.00 | 0.00 | 45.00 | 0.83 | +45.00 | +0.83 |
+| `artifact.docs/openapi-surface/witness-search-operation-combinations/controls/combo-query-param-oneof/region-union.json.runner_min` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `artifact.docs/openapi-surface/witness-search-operation-combinations/interaction-region-review.tsv.changes` | 0.00 | 0.00 | 1.00 | 0.02 | +1.00 | +0.02 |
+| `artifact.docs/openapi-surface/witness-search-operation-combinations/interaction-region-review.tsv.ci_failures` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `artifact.docs/openapi-surface/witness-search-operation-combinations/interaction-region-review.tsv.conflicts` | 0.00 | 0.00 | 1.00 | 0.02 | +1.00 | +0.02 |
+| `artifact.docs/openapi-surface/witness-search-operation-combinations/interaction-region-review.tsv.cycle_min` | 0.00 | 0.00 | 14.90 | 0.28 | +14.90 | +0.28 |
+| `artifact.docs/openapi-surface/witness-search-operation-combinations/interaction-region-review.tsv.runner_min` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `artifact.docs/openapi-surface/witness-search-operation-combinations/outstanding-candidates.tsv.changes` | 0.00 | 0.00 | 1.00 | 0.02 | +1.00 | +0.02 |
+| `artifact.docs/openapi-surface/witness-search-operation-combinations/outstanding-candidates.tsv.ci_failures` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `artifact.docs/openapi-surface/witness-search-operation-combinations/outstanding-candidates.tsv.conflicts` | 0.00 | 0.00 | 1.00 | 0.02 | +1.00 | +0.02 |
+| `artifact.docs/openapi-surface/witness-search-operation-combinations/outstanding-candidates.tsv.cycle_min` | 0.00 | 0.00 | 14.90 | 0.28 | +14.90 | +0.28 |
+| `artifact.docs/openapi-surface/witness-search-operation-combinations/outstanding-candidates.tsv.runner_min` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `artifact.docs/openapi-surface/witness-search-parameter-combinations-certified/outcomes.tsv.changes` | 0.00 | 0.00 | 1.00 | 0.02 | +1.00 | +0.02 |
+| `artifact.docs/openapi-surface/witness-search-parameter-combinations-certified/outcomes.tsv.ci_failures` | 0.00 | 0.00 | 1.00 | 0.02 | +1.00 | +0.02 |
+| `artifact.docs/openapi-surface/witness-search-parameter-combinations-certified/outcomes.tsv.conflicts` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `artifact.docs/openapi-surface/witness-search-parameter-combinations-certified/outcomes.tsv.cycle_min` | 0.00 | 0.00 | 12.10 | 0.22 | +12.10 | +0.22 |
+| `artifact.docs/openapi-surface/witness-search-parameter-combinations-certified/outcomes.tsv.runner_min` | 0.00 | 0.00 | 21.80 | 0.40 | +21.80 | +0.40 |
 | `artifact.docs/openapi-surface/witness-search-registries/outstanding.tsv.changes` | 4.00 | 0.15 | 0.00 | 0.00 | -4.00 | -0.15 |
 | `artifact.docs/openapi-surface/witness-search-registries/outstanding.tsv.ci_failures` | 4.00 | 0.15 | 0.00 | 0.00 | -4.00 | -0.15 |
 | `artifact.docs/openapi-surface/witness-search-registries/outstanding.tsv.conflicts` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
 | `artifact.docs/openapi-surface/witness-search-registries/outstanding.tsv.cycle_min` | 646.70 | 24.87 | 0.00 | 0.00 | -646.70 | -24.87 |
 | `artifact.docs/openapi-surface/witness-search-registries/outstanding.tsv.runner_min` | 788.60 | 30.33 | 0.00 | 0.00 | -788.60 | -30.33 |
-| `artifact.task:fern-goldens-git:test-certified-pair,surface-reach:test-ports.changes` | 0.00 | 0.00 | 1.00 | 0.20 | +1.00 | +0.20 |
-| `artifact.task:fern-goldens-git:test-certified-pair,surface-reach:test-ports.ci_failures` | 0.00 | 0.00 | 1.00 | 0.20 | +1.00 | +0.20 |
-| `artifact.task:fern-goldens-git:test-certified-pair,surface-reach:test-ports.conflicts` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
-| `artifact.task:fern-goldens-git:test-certified-pair,surface-reach:test-ports.cycle_min` | 0.00 | 0.00 | 88.70 | 17.74 | +88.70 | +17.74 |
-| `artifact.task:fern-goldens-git:test-certified-pair,surface-reach:test-ports.runner_min` | 0.00 | 0.00 | 222.20 | 44.44 | +222.20 | +44.44 |
+| `artifact.task:.changes` | 0.00 | 0.00 | 1.00 | 0.02 | +1.00 | +0.02 |
+| `artifact.task:.ci_failures` | 0.00 | 0.00 | 1.00 | 0.02 | +1.00 | +0.02 |
+| `artifact.task:.conflicts` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `artifact.task:.cycle_min` | 0.00 | 0.00 | 136.00 | 2.52 | +136.00 | +2.52 |
+| `artifact.task:.runner_min` | 0.00 | 0.00 | 223.70 | 4.14 | +223.70 | +4.14 |
+| `artifact.task:ci-journeys:test,surface-reach:test-lock.changes` | 0.00 | 0.00 | 1.00 | 0.02 | +1.00 | +0.02 |
+| `artifact.task:ci-journeys:test,surface-reach:test-lock.ci_failures` | 0.00 | 0.00 | 1.00 | 0.02 | +1.00 | +0.02 |
+| `artifact.task:ci-journeys:test,surface-reach:test-lock.conflicts` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `artifact.task:ci-journeys:test,surface-reach:test-lock.cycle_min` | 0.00 | 0.00 | 163.60 | 3.03 | +163.60 | +3.03 |
+| `artifact.task:ci-journeys:test,surface-reach:test-lock.runner_min` | 0.00 | 0.00 | 216.10 | 4.00 | +216.10 | +4.00 |
 | `artifact.tests/fixtures/CORPUS.md.changes` | 1.00 | 0.04 | 0.00 | 0.00 | -1.00 | -0.04 |
 | `artifact.tests/fixtures/CORPUS.md.ci_failures` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
 | `artifact.tests/fixtures/CORPUS.md.conflicts` | 1.00 | 0.04 | 0.00 | 0.00 | -1.00 | -0.04 |
 | `artifact.tests/fixtures/CORPUS.md.cycle_min` | 39.90 | 1.53 | 0.00 | 0.00 | -39.90 | -1.53 |
 | `artifact.tests/fixtures/CORPUS.md.runner_min` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
-| `artifact.tests/fixtures/compared-goldens.json.changes` | 5.00 | 0.19 | 0.00 | 0.00 | -5.00 | -0.19 |
+| `artifact.tests/fixtures/compared-goldens.json.changes` | 5.00 | 0.19 | 1.00 | 0.02 | -4.00 | -0.17 |
 | `artifact.tests/fixtures/compared-goldens.json.ci_failures` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
-| `artifact.tests/fixtures/compared-goldens.json.conflicts` | 5.00 | 0.19 | 0.00 | 0.00 | -5.00 | -0.19 |
-| `artifact.tests/fixtures/compared-goldens.json.cycle_min` | 127.00 | 4.88 | 0.00 | 0.00 | -127.00 | -4.88 |
+| `artifact.tests/fixtures/compared-goldens.json.conflicts` | 5.00 | 0.19 | 1.00 | 0.02 | -4.00 | -0.17 |
+| `artifact.tests/fixtures/compared-goldens.json.cycle_min` | 127.00 | 4.88 | 14.90 | 0.28 | -112.10 | -4.61 |
 | `artifact.tests/fixtures/compared-goldens.json.runner_min` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
 | `artifact.tests/fixtures/corpus-sources.tsv.changes` | 1.00 | 0.04 | 0.00 | 0.00 | -1.00 | -0.04 |
 | `artifact.tests/fixtures/corpus-sources.tsv.ci_failures` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
 | `artifact.tests/fixtures/corpus-sources.tsv.conflicts` | 1.00 | 0.04 | 0.00 | 0.00 | -1.00 | -0.04 |
 | `artifact.tests/fixtures/corpus-sources.tsv.cycle_min` | 39.90 | 1.53 | 0.00 | 0.00 | -39.90 | -1.53 |
 | `artifact.tests/fixtures/corpus-sources.tsv.runner_min` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
-| `artifact.tests/fixtures/departures-ledger.tsv.changes` | 5.00 | 0.19 | 0.00 | 0.00 | -5.00 | -0.19 |
+| `artifact.tests/fixtures/departures-ledger.tsv.changes` | 5.00 | 0.19 | 2.00 | 0.04 | -3.00 | -0.16 |
 | `artifact.tests/fixtures/departures-ledger.tsv.ci_failures` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
-| `artifact.tests/fixtures/departures-ledger.tsv.conflicts` | 5.00 | 0.19 | 0.00 | 0.00 | -5.00 | -0.19 |
-| `artifact.tests/fixtures/departures-ledger.tsv.cycle_min` | 127.00 | 4.88 | 0.00 | 0.00 | -127.00 | -4.88 |
+| `artifact.tests/fixtures/departures-ledger.tsv.conflicts` | 5.00 | 0.19 | 2.00 | 0.04 | -3.00 | -0.16 |
+| `artifact.tests/fixtures/departures-ledger.tsv.cycle_min` | 127.00 | 4.88 | 294.00 | 5.44 | +167.00 | +0.56 |
 | `artifact.tests/fixtures/departures-ledger.tsv.runner_min` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
-| `attempts` | 47.00 | 1.81 | 3.00 | 0.60 | -44.00 | -1.21 |
-| `census.attempts` | 6.00 | 0.23 | 1.00 | 0.20 | -5.00 | -0.03 |
-| `census.changes_hit` | 9.00 | 0.35 | 2.00 | 0.40 | -7.00 | +0.05 |
-| `census.ci_retry_unresolved` | 3.00 | 0.12 | 2.00 | 0.40 | -1.00 | +0.28 |
-| `census.cycle_min` | 3998.60 | 153.79 | 2015.60 | 403.12 | -1983.00 | +249.33 |
-| `census.elapsed_min` | 1403.40 | 53.98 | 297.80 | 59.56 | -1105.60 | +5.58 |
-| `census.failures` | 15.00 | 0.58 | 3.00 | 0.60 | -12.00 | +0.02 |
-| `census.median_cycle_min` | 230.90 | 8.88 | 108.00 | 21.60 | -122.90 | +12.72 |
-| `census.median_pub_wait_min` | 80.40 | 3.09 | 0.00 | 0.00 | -80.40 | -3.09 |
-| `census.pub_observed` | 3.00 | 0.12 | 0.00 | 0.00 | -3.00 | -0.12 |
-| `census.pub_unresolved` | 3.00 | 0.12 | 1.00 | 0.20 | -2.00 | +0.08 |
-| `census.pub_wait_min` | 286.70 | 11.03 | 0.00 | 0.00 | -286.70 | -11.03 |
-| `census.publications` | 6.00 | 0.23 | 1.00 | 0.20 | -5.00 | -0.03 |
-| `census.redispatches` | 9.00 | 0.35 | 2.00 | 0.40 | -7.00 | +0.05 |
-| `census.runner_min` | 3453.60 | 132.83 | 726.90 | 145.38 | -2726.70 | +12.55 |
-| `census.wait_min` | 2595.20 | 99.82 | 1717.80 | 343.56 | -877.40 | +243.74 |
-| `census_and_conflict_redispatches` | 17.00 | 0.65 | 5.00 | 1.00 | -12.00 | +0.35 |
-| `changes` | 26.00 | 1.00 | 5.00 | 1.00 | -21.00 | +0.00 |
-| `changes_with_pr` | 26.00 | 1.00 | 5.00 | 1.00 | -21.00 | +0.00 |
-| `ci_failed` | 28.00 | 1.08 | 6.00 | 1.20 | -22.00 | +0.12 |
-| `ci_runs` | 67.00 | 2.58 | 7.00 | 1.40 | -60.00 | -1.18 |
-| `conflicts.changes_hit` | 6.00 | 0.23 | 2.00 | 0.40 | -4.00 | +0.17 |
-| `conflicts.code` | 1.00 | 0.04 | 0.00 | 0.00 | -1.00 | -0.04 |
-| `conflicts.derived` | 9.00 | 0.35 | 3.00 | 0.60 | -6.00 | +0.25 |
-| `conflicts.median_wait_min` | 423.80 | 16.30 | 0.00 | 0.00 | -423.80 | -16.30 |
-| `conflicts.mixed` | 4.00 | 0.15 | 1.00 | 0.20 | -3.00 | +0.05 |
-| `conflicts.redispatches` | 8.00 | 0.31 | 3.00 | 0.60 | -5.00 | +0.29 |
-| `conflicts.wait_min` | 3839.90 | 147.69 | 1963.80 | 392.76 | -1876.10 | +245.07 |
-| `kind.census-unattributed.attempts` | 0.00 | 0.00 | 1.00 | 0.20 | +1.00 | +0.20 |
-| `kind.census-unattributed.changes` | 0.00 | 0.00 | 2.00 | 0.40 | +2.00 | +0.40 |
-| `kind.census-unattributed.cycle_min` | 0.00 | 0.00 | 195.00 | 39.00 | +195.00 | +39.00 |
-| `kind.census-unattributed.elapsed_min` | 0.00 | 0.00 | 195.00 | 39.00 | +195.00 | +39.00 |
-| `kind.census-unattributed.events` | 0.00 | 0.00 | 2.00 | 0.40 | +2.00 | +0.40 |
+| `attempts` | 47.00 | 1.81 | 165.00 | 3.06 | +118.00 | +1.25 |
+| `census.attempts` | 6.00 | 0.23 | 7.00 | 0.13 | +1.00 | -0.10 |
+| `census.changes_hit` | 9.00 | 0.35 | 20.00 | 0.37 | +11.00 | +0.02 |
+| `census.ci_retry_unresolved` | 3.00 | 0.12 | 1.00 | 0.02 | -2.00 | -0.10 |
+| `census.cycle_min` | 3998.60 | 153.79 | 18205.80 | 337.14 | +14207.20 | +183.35 |
+| `census.elapsed_min` | 1403.40 | 53.98 | 3747.50 | 69.40 | +2344.10 | +15.42 |
+| `census.failures` | 15.00 | 0.58 | 30.00 | 0.56 | +15.00 | -0.02 |
+| `census.median_cycle_min` | 230.90 | 8.88 | 309.60 | 5.73 | +78.70 | -3.15 |
+| `census.median_pub_wait_min` | 80.40 | 3.09 | 297.60 | 5.51 | +217.20 | +2.42 |
+| `census.pub_observed` | 3.00 | 0.12 | 7.00 | 0.13 | +4.00 | +0.01 |
+| `census.pub_unresolved` | 3.00 | 0.12 | 0.00 | 0.00 | -3.00 | -0.12 |
+| `census.pub_wait_min` | 286.70 | 11.03 | 3759.60 | 69.62 | +3472.90 | +58.60 |
+| `census.publications` | 6.00 | 0.23 | 7.00 | 0.13 | +1.00 | -0.10 |
+| `census.redispatches` | 9.00 | 0.35 | 16.00 | 0.30 | +7.00 | -0.05 |
+| `census.runner_min` | 3453.60 | 132.83 | 8455.50 | 156.58 | +5001.90 | +23.75 |
+| `census.unavailable` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `census.wait_min` | 2595.20 | 99.82 | 14458.30 | 267.75 | +11863.10 | +167.93 |
+| `census_and_conflict_redispatches` | 17.00 | 0.65 | 31.00 | 0.57 | +14.00 | -0.08 |
+| `changes` | 26.00 | 1.00 | 54.00 | 1.00 | +28.00 | +0.00 |
+| `changes_with_pr` | 26.00 | 1.00 | 54.00 | 1.00 | +28.00 | +0.00 |
+| `ci_failed` | 28.00 | 1.08 | 61.00 | 1.13 | +33.00 | +0.05 |
+| `ci_runs` | 67.00 | 2.58 | 214.00 | 3.96 | +147.00 | +1.39 |
+| `conflicts.changes_hit` | 6.00 | 0.23 | 10.00 | 0.19 | +4.00 | -0.05 |
+| `conflicts.code` | 1.00 | 0.04 | 1.00 | 0.02 | +0.00 | -0.02 |
+| `conflicts.derived` | 9.00 | 0.35 | 18.00 | 0.33 | +9.00 | -0.01 |
+| `conflicts.median_wait_min` | 423.80 | 16.30 | 396.70 | 7.35 | -27.10 | -8.95 |
+| `conflicts.mixed` | 4.00 | 0.15 | 11.00 | 0.20 | +7.00 | +0.05 |
+| `conflicts.redispatches` | 8.00 | 0.31 | 15.00 | 0.28 | +7.00 | -0.03 |
+| `conflicts.wait_min` | 3839.90 | 147.69 | 16538.60 | 306.27 | +12698.70 | +158.58 |
+| `kind.census-unattributed.attempts` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.census-unattributed.changes` | 0.00 | 0.00 | 1.00 | 0.02 | +1.00 | +0.02 |
+| `kind.census-unattributed.cycle_min` | 0.00 | 0.00 | 171.40 | 3.17 | +171.40 | +3.17 |
+| `kind.census-unattributed.elapsed_min` | 0.00 | 0.00 | 102.70 | 1.90 | +102.70 | +1.90 |
+| `kind.census-unattributed.events` | 0.00 | 0.00 | 1.00 | 0.02 | +1.00 | +0.02 |
 | `kind.census-unattributed.pub_observed` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
-| `kind.census-unattributed.pub_unresolved` | 0.00 | 0.00 | 1.00 | 0.20 | +1.00 | +0.20 |
+| `kind.census-unattributed.pub_unresolved` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
 | `kind.census-unattributed.pub_wait_min` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
-| `kind.census-unattributed.redispatches` | 0.00 | 0.00 | 1.00 | 0.20 | +1.00 | +0.20 |
-| `kind.census-unattributed.runner_min` | 0.00 | 0.00 | 449.90 | 89.98 | +449.90 | +89.98 |
-| `kind.census-unattributed.wait_min` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.census-unattributed.redispatches` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.census-unattributed.runner_min` | 0.00 | 0.00 | 240.20 | 4.45 | +240.20 | +4.45 |
+| `kind.census-unattributed.wait_min` | 0.00 | 0.00 | 68.70 | 1.27 | +68.70 | +1.27 |
 | `kind.derived-conflict.attempts` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
-| `kind.derived-conflict.changes` | 6.00 | 0.23 | 2.00 | 0.40 | -4.00 | +0.17 |
-| `kind.derived-conflict.cycle_min` | 3839.90 | 147.69 | 1963.80 | 392.76 | -1876.10 | +245.07 |
+| `kind.derived-conflict.changes` | 6.00 | 0.23 | 10.00 | 0.19 | +4.00 | -0.05 |
+| `kind.derived-conflict.cycle_min` | 3839.90 | 147.69 | 16538.60 | 306.27 | +12698.70 | +158.58 |
 | `kind.derived-conflict.elapsed_min` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
-| `kind.derived-conflict.events` | 9.00 | 0.35 | 3.00 | 0.60 | -6.00 | +0.25 |
+| `kind.derived-conflict.events` | 9.00 | 0.35 | 18.00 | 0.33 | +9.00 | -0.01 |
 | `kind.derived-conflict.pub_observed` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
 | `kind.derived-conflict.pub_unresolved` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
 | `kind.derived-conflict.pub_wait_min` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
-| `kind.derived-conflict.redispatches` | 8.00 | 0.31 | 3.00 | 0.60 | -5.00 | +0.29 |
+| `kind.derived-conflict.redispatches` | 8.00 | 0.31 | 15.00 | 0.28 | +7.00 | -0.03 |
 | `kind.derived-conflict.runner_min` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
-| `kind.derived-conflict.wait_min` | 3839.90 | 147.69 | 1963.80 | 392.76 | -1876.10 | +245.07 |
-| `kind.measured-count.attempts` | 2.00 | 0.08 | 0.00 | 0.00 | -2.00 | -0.08 |
-| `kind.measured-count.changes` | 3.00 | 0.12 | 1.00 | 0.20 | -2.00 | +0.08 |
-| `kind.measured-count.cycle_min` | 617.30 | 23.74 | 606.90 | 121.38 | -10.40 | +97.64 |
-| `kind.measured-count.elapsed_min` | 294.80 | 11.34 | 34.30 | 6.86 | -260.50 | -4.48 |
-| `kind.measured-count.events` | 4.00 | 0.15 | 1.00 | 0.20 | -3.00 | +0.05 |
-| `kind.measured-count.pub_observed` | 1.00 | 0.04 | 0.00 | 0.00 | -1.00 | -0.04 |
+| `kind.derived-conflict.wait_min` | 3839.90 | 147.69 | 16538.60 | 306.27 | +12698.70 | +158.58 |
+| `kind.measured-count.attempts` | 2.00 | 0.08 | 7.00 | 0.13 | +5.00 | +0.05 |
+| `kind.measured-count.changes` | 3.00 | 0.12 | 19.00 | 0.35 | +16.00 | +0.24 |
+| `kind.measured-count.cycle_min` | 617.30 | 23.74 | 12526.00 | 231.96 | +11908.70 | +208.22 |
+| `kind.measured-count.elapsed_min` | 294.80 | 11.34 | 3098.30 | 57.38 | +2803.50 | +46.04 |
+| `kind.measured-count.events` | 4.00 | 0.15 | 29.00 | 0.54 | +25.00 | +0.38 |
+| `kind.measured-count.pub_observed` | 1.00 | 0.04 | 7.00 | 0.13 | +6.00 | +0.09 |
 | `kind.measured-count.pub_unresolved` | 1.00 | 0.04 | 0.00 | 0.00 | -1.00 | -0.04 |
-| `kind.measured-count.pub_wait_min` | 10.30 | 0.40 | 0.00 | 0.00 | -10.30 | -0.40 |
-| `kind.measured-count.redispatches` | 3.00 | 0.12 | 1.00 | 0.20 | -2.00 | +0.08 |
-| `kind.measured-count.runner_min` | 776.20 | 29.85 | 92.30 | 18.46 | -683.90 | -11.39 |
-| `kind.measured-count.wait_min` | 322.50 | 12.40 | 572.60 | 114.52 | +250.10 | +102.12 |
+| `kind.measured-count.pub_wait_min` | 10.30 | 0.40 | 2674.80 | 49.53 | +2664.50 | +49.14 |
+| `kind.measured-count.redispatches` | 3.00 | 0.12 | 16.00 | 0.30 | +13.00 | +0.18 |
+| `kind.measured-count.runner_min` | 776.20 | 29.85 | 6898.20 | 127.74 | +6122.00 | +97.89 |
+| `kind.measured-count.wait_min` | 322.50 | 12.40 | 9427.70 | 174.59 | +9105.20 | +162.18 |
 | `kind.other-artifact:docs/fern-refusals/classes.tsv.attempts` | 1.00 | 0.04 | 0.00 | 0.00 | -1.00 | -0.04 |
 | `kind.other-artifact:docs/fern-refusals/classes.tsv.changes` | 1.00 | 0.04 | 0.00 | 0.00 | -1.00 | -0.04 |
 | `kind.other-artifact:docs/fern-refusals/classes.tsv.cycle_min` | 39.80 | 1.53 | 0.00 | 0.00 | -39.80 | -1.53 |
@@ -157,6 +290,193 @@ Medians and changes-hit counts are also shown per eligible change for completene
 | `kind.other-artifact:docs/fern-refusals/documents.tsv.redispatches` | 1.00 | 0.04 | 0.00 | 0.00 | -1.00 | -0.04 |
 | `kind.other-artifact:docs/fern-refusals/documents.tsv.runner_min` | 68.00 | 2.62 | 0.00 | 0.00 | -68.00 | -2.62 |
 | `kind.other-artifact:docs/fern-refusals/documents.tsv.wait_min` | 9.60 | 0.37 | 0.00 | 0.00 | -9.60 | -0.37 |
+| `kind.other-artifact:docs/openapi-surface/golden-reach-witnesses/outstanding.tsv.attempts` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:docs/openapi-surface/golden-reach-witnesses/outstanding.tsv.changes` | 0.00 | 0.00 | 1.00 | 0.02 | +1.00 | +0.02 |
+| `kind.other-artifact:docs/openapi-surface/golden-reach-witnesses/outstanding.tsv.cycle_min` | 0.00 | 0.00 | 12.10 | 0.22 | +12.10 | +0.22 |
+| `kind.other-artifact:docs/openapi-surface/golden-reach-witnesses/outstanding.tsv.elapsed_min` | 0.00 | 0.00 | 8.90 | 0.16 | +8.90 | +0.16 |
+| `kind.other-artifact:docs/openapi-surface/golden-reach-witnesses/outstanding.tsv.events` | 0.00 | 0.00 | 1.00 | 0.02 | +1.00 | +0.02 |
+| `kind.other-artifact:docs/openapi-surface/golden-reach-witnesses/outstanding.tsv.pub_observed` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:docs/openapi-surface/golden-reach-witnesses/outstanding.tsv.pub_unresolved` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:docs/openapi-surface/golden-reach-witnesses/outstanding.tsv.pub_wait_min` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:docs/openapi-surface/golden-reach-witnesses/outstanding.tsv.redispatches` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:docs/openapi-surface/golden-reach-witnesses/outstanding.tsv.runner_min` | 0.00 | 0.00 | 21.80 | 0.40 | +21.80 | +0.40 |
+| `kind.other-artifact:docs/openapi-surface/golden-reach-witnesses/outstanding.tsv.wait_min` | 0.00 | 0.00 | 3.20 | 0.06 | +3.20 | +0.06 |
+| `kind.other-artifact:docs/openapi-surface/residual-attribution.json.attempts` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:docs/openapi-surface/residual-attribution.json.changes` | 0.00 | 0.00 | 1.00 | 0.02 | +1.00 | +0.02 |
+| `kind.other-artifact:docs/openapi-surface/residual-attribution.json.cycle_min` | 0.00 | 0.00 | 12.10 | 0.22 | +12.10 | +0.22 |
+| `kind.other-artifact:docs/openapi-surface/residual-attribution.json.elapsed_min` | 0.00 | 0.00 | 8.90 | 0.16 | +8.90 | +0.16 |
+| `kind.other-artifact:docs/openapi-surface/residual-attribution.json.events` | 0.00 | 0.00 | 1.00 | 0.02 | +1.00 | +0.02 |
+| `kind.other-artifact:docs/openapi-surface/residual-attribution.json.pub_observed` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:docs/openapi-surface/residual-attribution.json.pub_unresolved` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:docs/openapi-surface/residual-attribution.json.pub_wait_min` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:docs/openapi-surface/residual-attribution.json.redispatches` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:docs/openapi-surface/residual-attribution.json.runner_min` | 0.00 | 0.00 | 21.80 | 0.40 | +21.80 | +0.40 |
+| `kind.other-artifact:docs/openapi-surface/residual-attribution.json.wait_min` | 0.00 | 0.00 | 3.20 | 0.06 | +3.20 | +0.06 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-combination-populations/census-identities.tsv.attempts` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-combination-populations/census-identities.tsv.changes` | 0.00 | 0.00 | 1.00 | 0.02 | +1.00 | +0.02 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-combination-populations/census-identities.tsv.cycle_min` | 0.00 | 0.00 | 12.10 | 0.22 | +12.10 | +0.22 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-combination-populations/census-identities.tsv.elapsed_min` | 0.00 | 0.00 | 8.90 | 0.16 | +8.90 | +0.16 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-combination-populations/census-identities.tsv.events` | 0.00 | 0.00 | 1.00 | 0.02 | +1.00 | +0.02 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-combination-populations/census-identities.tsv.pub_observed` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-combination-populations/census-identities.tsv.pub_unresolved` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-combination-populations/census-identities.tsv.pub_wait_min` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-combination-populations/census-identities.tsv.redispatches` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-combination-populations/census-identities.tsv.runner_min` | 0.00 | 0.00 | 21.80 | 0.40 | +21.80 | +0.40 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-combination-populations/census-identities.tsv.wait_min` | 0.00 | 0.00 | 3.20 | 0.06 | +3.20 | +0.06 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-combination-populations/population.tsv.attempts` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-combination-populations/population.tsv.changes` | 0.00 | 0.00 | 1.00 | 0.02 | +1.00 | +0.02 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-combination-populations/population.tsv.cycle_min` | 0.00 | 0.00 | 12.10 | 0.22 | +12.10 | +0.22 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-combination-populations/population.tsv.elapsed_min` | 0.00 | 0.00 | 8.90 | 0.16 | +8.90 | +0.16 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-combination-populations/population.tsv.events` | 0.00 | 0.00 | 1.00 | 0.02 | +1.00 | +0.02 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-combination-populations/population.tsv.pub_observed` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-combination-populations/population.tsv.pub_unresolved` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-combination-populations/population.tsv.pub_wait_min` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-combination-populations/population.tsv.redispatches` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-combination-populations/population.tsv.runner_min` | 0.00 | 0.00 | 21.80 | 0.40 | +21.80 | +0.40 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-combination-populations/population.tsv.wait_min` | 0.00 | 0.00 | 3.20 | 0.06 | +3.20 | +0.06 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-combination-populations/screen.tsv.attempts` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-combination-populations/screen.tsv.changes` | 0.00 | 0.00 | 1.00 | 0.02 | +1.00 | +0.02 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-combination-populations/screen.tsv.cycle_min` | 0.00 | 0.00 | 12.10 | 0.22 | +12.10 | +0.22 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-combination-populations/screen.tsv.elapsed_min` | 0.00 | 0.00 | 8.90 | 0.16 | +8.90 | +0.16 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-combination-populations/screen.tsv.events` | 0.00 | 0.00 | 1.00 | 0.02 | +1.00 | +0.02 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-combination-populations/screen.tsv.pub_observed` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-combination-populations/screen.tsv.pub_unresolved` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-combination-populations/screen.tsv.pub_wait_min` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-combination-populations/screen.tsv.redispatches` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-combination-populations/screen.tsv.runner_min` | 0.00 | 0.00 | 21.80 | 0.40 | +21.80 | +0.40 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-combination-populations/screen.tsv.wait_min` | 0.00 | 0.00 | 3.20 | 0.06 | +3.20 | +0.06 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-combinations-schemas/certified.tsv.attempts` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-combinations-schemas/certified.tsv.changes` | 0.00 | 0.00 | 1.00 | 0.02 | +1.00 | +0.02 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-combinations-schemas/certified.tsv.cycle_min` | 0.00 | 0.00 | 12.10 | 0.22 | +12.10 | +0.22 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-combinations-schemas/certified.tsv.elapsed_min` | 0.00 | 0.00 | 8.90 | 0.16 | +8.90 | +0.16 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-combinations-schemas/certified.tsv.events` | 0.00 | 0.00 | 1.00 | 0.02 | +1.00 | +0.02 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-combinations-schemas/certified.tsv.pub_observed` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-combinations-schemas/certified.tsv.pub_unresolved` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-combinations-schemas/certified.tsv.pub_wait_min` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-combinations-schemas/certified.tsv.redispatches` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-combinations-schemas/certified.tsv.runner_min` | 0.00 | 0.00 | 21.80 | 0.40 | +21.80 | +0.40 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-combinations-schemas/certified.tsv.wait_min` | 0.00 | 0.00 | 3.20 | 0.06 | +3.20 | +0.06 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-fixture-only-bodies-paths/census.tsv.attempts` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-fixture-only-bodies-paths/census.tsv.changes` | 0.00 | 0.00 | 1.00 | 0.02 | +1.00 | +0.02 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-fixture-only-bodies-paths/census.tsv.cycle_min` | 0.00 | 0.00 | 12.10 | 0.22 | +12.10 | +0.22 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-fixture-only-bodies-paths/census.tsv.elapsed_min` | 0.00 | 0.00 | 8.90 | 0.16 | +8.90 | +0.16 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-fixture-only-bodies-paths/census.tsv.events` | 0.00 | 0.00 | 1.00 | 0.02 | +1.00 | +0.02 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-fixture-only-bodies-paths/census.tsv.pub_observed` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-fixture-only-bodies-paths/census.tsv.pub_unresolved` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-fixture-only-bodies-paths/census.tsv.pub_wait_min` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-fixture-only-bodies-paths/census.tsv.redispatches` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-fixture-only-bodies-paths/census.tsv.runner_min` | 0.00 | 0.00 | 21.80 | 0.40 | +21.80 | +0.40 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-fixture-only-bodies-paths/census.tsv.wait_min` | 0.00 | 0.00 | 3.20 | 0.06 | +3.20 | +0.06 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-fixture-only-schemas-continuation/arm-unscreened.tsv.attempts` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-fixture-only-schemas-continuation/arm-unscreened.tsv.changes` | 0.00 | 0.00 | 1.00 | 0.02 | +1.00 | +0.02 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-fixture-only-schemas-continuation/arm-unscreened.tsv.cycle_min` | 0.00 | 0.00 | 12.10 | 0.22 | +12.10 | +0.22 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-fixture-only-schemas-continuation/arm-unscreened.tsv.elapsed_min` | 0.00 | 0.00 | 8.90 | 0.16 | +8.90 | +0.16 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-fixture-only-schemas-continuation/arm-unscreened.tsv.events` | 0.00 | 0.00 | 1.00 | 0.02 | +1.00 | +0.02 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-fixture-only-schemas-continuation/arm-unscreened.tsv.pub_observed` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-fixture-only-schemas-continuation/arm-unscreened.tsv.pub_unresolved` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-fixture-only-schemas-continuation/arm-unscreened.tsv.pub_wait_min` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-fixture-only-schemas-continuation/arm-unscreened.tsv.redispatches` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-fixture-only-schemas-continuation/arm-unscreened.tsv.runner_min` | 0.00 | 0.00 | 21.80 | 0.40 | +21.80 | +0.40 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-fixture-only-schemas-continuation/arm-unscreened.tsv.wait_min` | 0.00 | 0.00 | 3.20 | 0.06 | +3.20 | +0.06 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-fixture-only-schemas-continuation/census.tsv.attempts` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-fixture-only-schemas-continuation/census.tsv.changes` | 0.00 | 0.00 | 1.00 | 0.02 | +1.00 | +0.02 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-fixture-only-schemas-continuation/census.tsv.cycle_min` | 0.00 | 0.00 | 12.10 | 0.22 | +12.10 | +0.22 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-fixture-only-schemas-continuation/census.tsv.elapsed_min` | 0.00 | 0.00 | 8.90 | 0.16 | +8.90 | +0.16 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-fixture-only-schemas-continuation/census.tsv.events` | 0.00 | 0.00 | 1.00 | 0.02 | +1.00 | +0.02 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-fixture-only-schemas-continuation/census.tsv.pub_observed` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-fixture-only-schemas-continuation/census.tsv.pub_unresolved` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-fixture-only-schemas-continuation/census.tsv.pub_wait_min` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-fixture-only-schemas-continuation/census.tsv.redispatches` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-fixture-only-schemas-continuation/census.tsv.runner_min` | 0.00 | 0.00 | 21.80 | 0.40 | +21.80 | +0.40 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-fixture-only-schemas-continuation/census.tsv.wait_min` | 0.00 | 0.00 | 3.20 | 0.06 | +3.20 | +0.06 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-fixture-only-schemas-continuation/known-declarers.tsv.attempts` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-fixture-only-schemas-continuation/known-declarers.tsv.changes` | 0.00 | 0.00 | 1.00 | 0.02 | +1.00 | +0.02 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-fixture-only-schemas-continuation/known-declarers.tsv.cycle_min` | 0.00 | 0.00 | 12.10 | 0.22 | +12.10 | +0.22 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-fixture-only-schemas-continuation/known-declarers.tsv.elapsed_min` | 0.00 | 0.00 | 8.90 | 0.16 | +8.90 | +0.16 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-fixture-only-schemas-continuation/known-declarers.tsv.events` | 0.00 | 0.00 | 1.00 | 0.02 | +1.00 | +0.02 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-fixture-only-schemas-continuation/known-declarers.tsv.pub_observed` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-fixture-only-schemas-continuation/known-declarers.tsv.pub_unresolved` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-fixture-only-schemas-continuation/known-declarers.tsv.pub_wait_min` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-fixture-only-schemas-continuation/known-declarers.tsv.redispatches` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-fixture-only-schemas-continuation/known-declarers.tsv.runner_min` | 0.00 | 0.00 | 21.80 | 0.40 | +21.80 | +0.40 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-fixture-only-schemas-continuation/known-declarers.tsv.wait_min` | 0.00 | 0.00 | 3.20 | 0.06 | +3.20 | +0.06 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-fixture-only-schemas/arm-unread.tsv.attempts` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-fixture-only-schemas/arm-unread.tsv.changes` | 0.00 | 0.00 | 1.00 | 0.02 | +1.00 | +0.02 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-fixture-only-schemas/arm-unread.tsv.cycle_min` | 0.00 | 0.00 | 12.10 | 0.22 | +12.10 | +0.22 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-fixture-only-schemas/arm-unread.tsv.elapsed_min` | 0.00 | 0.00 | 8.90 | 0.16 | +8.90 | +0.16 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-fixture-only-schemas/arm-unread.tsv.events` | 0.00 | 0.00 | 1.00 | 0.02 | +1.00 | +0.02 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-fixture-only-schemas/arm-unread.tsv.pub_observed` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-fixture-only-schemas/arm-unread.tsv.pub_unresolved` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-fixture-only-schemas/arm-unread.tsv.pub_wait_min` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-fixture-only-schemas/arm-unread.tsv.redispatches` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-fixture-only-schemas/arm-unread.tsv.runner_min` | 0.00 | 0.00 | 21.80 | 0.40 | +21.80 | +0.40 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-fixture-only-schemas/arm-unread.tsv.wait_min` | 0.00 | 0.00 | 3.20 | 0.06 | +3.20 | +0.06 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-fixture-only-schemas/census.tsv.attempts` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-fixture-only-schemas/census.tsv.changes` | 0.00 | 0.00 | 1.00 | 0.02 | +1.00 | +0.02 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-fixture-only-schemas/census.tsv.cycle_min` | 0.00 | 0.00 | 12.10 | 0.22 | +12.10 | +0.22 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-fixture-only-schemas/census.tsv.elapsed_min` | 0.00 | 0.00 | 8.90 | 0.16 | +8.90 | +0.16 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-fixture-only-schemas/census.tsv.events` | 0.00 | 0.00 | 1.00 | 0.02 | +1.00 | +0.02 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-fixture-only-schemas/census.tsv.pub_observed` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-fixture-only-schemas/census.tsv.pub_unresolved` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-fixture-only-schemas/census.tsv.pub_wait_min` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-fixture-only-schemas/census.tsv.redispatches` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-fixture-only-schemas/census.tsv.runner_min` | 0.00 | 0.00 | 21.80 | 0.40 | +21.80 | +0.40 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-fixture-only-schemas/census.tsv.wait_min` | 0.00 | 0.00 | 3.20 | 0.06 | +3.20 | +0.06 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-operation-combinations/controls/combo-form-urlencoded-beside-json-body/region-union.json.attempts` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-operation-combinations/controls/combo-form-urlencoded-beside-json-body/region-union.json.changes` | 0.00 | 0.00 | 1.00 | 0.02 | +1.00 | +0.02 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-operation-combinations/controls/combo-form-urlencoded-beside-json-body/region-union.json.cycle_min` | 0.00 | 0.00 | 12.10 | 0.22 | +12.10 | +0.22 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-operation-combinations/controls/combo-form-urlencoded-beside-json-body/region-union.json.elapsed_min` | 0.00 | 0.00 | 8.90 | 0.16 | +8.90 | +0.16 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-operation-combinations/controls/combo-form-urlencoded-beside-json-body/region-union.json.events` | 0.00 | 0.00 | 1.00 | 0.02 | +1.00 | +0.02 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-operation-combinations/controls/combo-form-urlencoded-beside-json-body/region-union.json.pub_observed` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-operation-combinations/controls/combo-form-urlencoded-beside-json-body/region-union.json.pub_unresolved` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-operation-combinations/controls/combo-form-urlencoded-beside-json-body/region-union.json.pub_wait_min` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-operation-combinations/controls/combo-form-urlencoded-beside-json-body/region-union.json.redispatches` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-operation-combinations/controls/combo-form-urlencoded-beside-json-body/region-union.json.runner_min` | 0.00 | 0.00 | 21.80 | 0.40 | +21.80 | +0.40 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-operation-combinations/controls/combo-form-urlencoded-beside-json-body/region-union.json.wait_min` | 0.00 | 0.00 | 3.20 | 0.06 | +3.20 | +0.06 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-operation-combinations/controls/combo-multipart-beside-json-body/region-union.json.attempts` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-operation-combinations/controls/combo-multipart-beside-json-body/region-union.json.changes` | 0.00 | 0.00 | 1.00 | 0.02 | +1.00 | +0.02 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-operation-combinations/controls/combo-multipart-beside-json-body/region-union.json.cycle_min` | 0.00 | 0.00 | 12.10 | 0.22 | +12.10 | +0.22 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-operation-combinations/controls/combo-multipart-beside-json-body/region-union.json.elapsed_min` | 0.00 | 0.00 | 8.90 | 0.16 | +8.90 | +0.16 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-operation-combinations/controls/combo-multipart-beside-json-body/region-union.json.events` | 0.00 | 0.00 | 1.00 | 0.02 | +1.00 | +0.02 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-operation-combinations/controls/combo-multipart-beside-json-body/region-union.json.pub_observed` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-operation-combinations/controls/combo-multipart-beside-json-body/region-union.json.pub_unresolved` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-operation-combinations/controls/combo-multipart-beside-json-body/region-union.json.pub_wait_min` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-operation-combinations/controls/combo-multipart-beside-json-body/region-union.json.redispatches` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-operation-combinations/controls/combo-multipart-beside-json-body/region-union.json.runner_min` | 0.00 | 0.00 | 21.80 | 0.40 | +21.80 | +0.40 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-operation-combinations/controls/combo-multipart-beside-json-body/region-union.json.wait_min` | 0.00 | 0.00 | 3.20 | 0.06 | +3.20 | +0.06 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-operation-combinations/controls/combo-octet-stream-body-header-param/region-union.json.attempts` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-operation-combinations/controls/combo-octet-stream-body-header-param/region-union.json.changes` | 0.00 | 0.00 | 1.00 | 0.02 | +1.00 | +0.02 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-operation-combinations/controls/combo-octet-stream-body-header-param/region-union.json.cycle_min` | 0.00 | 0.00 | 12.10 | 0.22 | +12.10 | +0.22 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-operation-combinations/controls/combo-octet-stream-body-header-param/region-union.json.elapsed_min` | 0.00 | 0.00 | 8.90 | 0.16 | +8.90 | +0.16 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-operation-combinations/controls/combo-octet-stream-body-header-param/region-union.json.events` | 0.00 | 0.00 | 1.00 | 0.02 | +1.00 | +0.02 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-operation-combinations/controls/combo-octet-stream-body-header-param/region-union.json.pub_observed` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-operation-combinations/controls/combo-octet-stream-body-header-param/region-union.json.pub_unresolved` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-operation-combinations/controls/combo-octet-stream-body-header-param/region-union.json.pub_wait_min` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-operation-combinations/controls/combo-octet-stream-body-header-param/region-union.json.redispatches` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-operation-combinations/controls/combo-octet-stream-body-header-param/region-union.json.runner_min` | 0.00 | 0.00 | 21.80 | 0.40 | +21.80 | +0.40 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-operation-combinations/controls/combo-octet-stream-body-header-param/region-union.json.wait_min` | 0.00 | 0.00 | 3.20 | 0.06 | +3.20 | +0.06 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-operation-combinations/controls/combo-paginated-grouped-operation/region-union.json.attempts` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-operation-combinations/controls/combo-paginated-grouped-operation/region-union.json.changes` | 0.00 | 0.00 | 1.00 | 0.02 | +1.00 | +0.02 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-operation-combinations/controls/combo-paginated-grouped-operation/region-union.json.cycle_min` | 0.00 | 0.00 | 12.10 | 0.22 | +12.10 | +0.22 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-operation-combinations/controls/combo-paginated-grouped-operation/region-union.json.elapsed_min` | 0.00 | 0.00 | 8.90 | 0.16 | +8.90 | +0.16 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-operation-combinations/controls/combo-paginated-grouped-operation/region-union.json.events` | 0.00 | 0.00 | 1.00 | 0.02 | +1.00 | +0.02 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-operation-combinations/controls/combo-paginated-grouped-operation/region-union.json.pub_observed` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-operation-combinations/controls/combo-paginated-grouped-operation/region-union.json.pub_unresolved` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-operation-combinations/controls/combo-paginated-grouped-operation/region-union.json.pub_wait_min` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-operation-combinations/controls/combo-paginated-grouped-operation/region-union.json.redispatches` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-operation-combinations/controls/combo-paginated-grouped-operation/region-union.json.runner_min` | 0.00 | 0.00 | 21.80 | 0.40 | +21.80 | +0.40 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-operation-combinations/controls/combo-paginated-grouped-operation/region-union.json.wait_min` | 0.00 | 0.00 | 3.20 | 0.06 | +3.20 | +0.06 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-parameter-combinations-certified/outcomes.tsv.attempts` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-parameter-combinations-certified/outcomes.tsv.changes` | 0.00 | 0.00 | 1.00 | 0.02 | +1.00 | +0.02 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-parameter-combinations-certified/outcomes.tsv.cycle_min` | 0.00 | 0.00 | 12.10 | 0.22 | +12.10 | +0.22 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-parameter-combinations-certified/outcomes.tsv.elapsed_min` | 0.00 | 0.00 | 8.90 | 0.16 | +8.90 | +0.16 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-parameter-combinations-certified/outcomes.tsv.events` | 0.00 | 0.00 | 1.00 | 0.02 | +1.00 | +0.02 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-parameter-combinations-certified/outcomes.tsv.pub_observed` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-parameter-combinations-certified/outcomes.tsv.pub_unresolved` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-parameter-combinations-certified/outcomes.tsv.pub_wait_min` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-parameter-combinations-certified/outcomes.tsv.redispatches` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-parameter-combinations-certified/outcomes.tsv.runner_min` | 0.00 | 0.00 | 21.80 | 0.40 | +21.80 | +0.40 |
+| `kind.other-artifact:docs/openapi-surface/witness-search-parameter-combinations-certified/outcomes.tsv.wait_min` | 0.00 | 0.00 | 3.20 | 0.06 | +3.20 | +0.06 |
 | `kind.other-artifact:docs/openapi-surface/witness-search-registries/outstanding.tsv.attempts` | 4.00 | 0.15 | 0.00 | 0.00 | -4.00 | -0.15 |
 | `kind.other-artifact:docs/openapi-surface/witness-search-registries/outstanding.tsv.changes` | 4.00 | 0.15 | 0.00 | 0.00 | -4.00 | -0.15 |
 | `kind.other-artifact:docs/openapi-surface/witness-search-registries/outstanding.tsv.cycle_min` | 646.70 | 24.87 | 0.00 | 0.00 | -646.70 | -24.87 |
@@ -168,129 +488,72 @@ Medians and changes-hit counts are also shown per eligible change for completene
 | `kind.other-artifact:docs/openapi-surface/witness-search-registries/outstanding.tsv.redispatches` | 4.00 | 0.15 | 0.00 | 0.00 | -4.00 | -0.15 |
 | `kind.other-artifact:docs/openapi-surface/witness-search-registries/outstanding.tsv.runner_min` | 788.60 | 30.33 | 0.00 | 0.00 | -788.60 | -30.33 |
 | `kind.other-artifact:docs/openapi-surface/witness-search-registries/outstanding.tsv.wait_min` | 346.50 | 13.33 | 0.00 | 0.00 | -346.50 | -13.33 |
-| `kind.other-artifact:task:fern-goldens-git:test-certified-pair,surface-reach:test-ports.attempts` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
-| `kind.other-artifact:task:fern-goldens-git:test-certified-pair,surface-reach:test-ports.changes` | 0.00 | 0.00 | 1.00 | 0.20 | +1.00 | +0.20 |
-| `kind.other-artifact:task:fern-goldens-git:test-certified-pair,surface-reach:test-ports.cycle_min` | 0.00 | 0.00 | 88.70 | 17.74 | +88.70 | +17.74 |
-| `kind.other-artifact:task:fern-goldens-git:test-certified-pair,surface-reach:test-ports.elapsed_min` | 0.00 | 0.00 | 88.70 | 17.74 | +88.70 | +17.74 |
-| `kind.other-artifact:task:fern-goldens-git:test-certified-pair,surface-reach:test-ports.events` | 0.00 | 0.00 | 1.00 | 0.20 | +1.00 | +0.20 |
-| `kind.other-artifact:task:fern-goldens-git:test-certified-pair,surface-reach:test-ports.pub_observed` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
-| `kind.other-artifact:task:fern-goldens-git:test-certified-pair,surface-reach:test-ports.pub_unresolved` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
-| `kind.other-artifact:task:fern-goldens-git:test-certified-pair,surface-reach:test-ports.pub_wait_min` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
-| `kind.other-artifact:task:fern-goldens-git:test-certified-pair,surface-reach:test-ports.redispatches` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
-| `kind.other-artifact:task:fern-goldens-git:test-certified-pair,surface-reach:test-ports.runner_min` | 0.00 | 0.00 | 222.20 | 44.44 | +222.20 | +44.44 |
-| `kind.other-artifact:task:fern-goldens-git:test-certified-pair,surface-reach:test-ports.wait_min` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:task:.attempts` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:task:.changes` | 0.00 | 0.00 | 1.00 | 0.02 | +1.00 | +0.02 |
+| `kind.other-artifact:task:.cycle_min` | 0.00 | 0.00 | 136.00 | 2.52 | +136.00 | +2.52 |
+| `kind.other-artifact:task:.elapsed_min` | 0.00 | 0.00 | 82.70 | 1.53 | +82.70 | +1.53 |
+| `kind.other-artifact:task:.events` | 0.00 | 0.00 | 1.00 | 0.02 | +1.00 | +0.02 |
+| `kind.other-artifact:task:.pub_observed` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:task:.pub_unresolved` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:task:.pub_wait_min` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:task:.redispatches` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:task:.runner_min` | 0.00 | 0.00 | 223.70 | 4.14 | +223.70 | +4.14 |
+| `kind.other-artifact:task:.wait_min` | 0.00 | 0.00 | 53.30 | 0.99 | +53.30 | +0.99 |
+| `kind.other-artifact:task:ci-journeys:test,surface-reach:test-lock.attempts` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:task:ci-journeys:test,surface-reach:test-lock.changes` | 0.00 | 0.00 | 1.00 | 0.02 | +1.00 | +0.02 |
+| `kind.other-artifact:task:ci-journeys:test,surface-reach:test-lock.cycle_min` | 0.00 | 0.00 | 163.60 | 3.03 | +163.60 | +3.03 |
+| `kind.other-artifact:task:ci-journeys:test,surface-reach:test-lock.elapsed_min` | 0.00 | 0.00 | 78.60 | 1.46 | +78.60 | +1.46 |
+| `kind.other-artifact:task:ci-journeys:test,surface-reach:test-lock.events` | 0.00 | 0.00 | 1.00 | 0.02 | +1.00 | +0.02 |
+| `kind.other-artifact:task:ci-journeys:test,surface-reach:test-lock.pub_observed` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:task:ci-journeys:test,surface-reach:test-lock.pub_unresolved` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:task:ci-journeys:test,surface-reach:test-lock.pub_wait_min` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:task:ci-journeys:test,surface-reach:test-lock.redispatches` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.other-artifact:task:ci-journeys:test,surface-reach:test-lock.runner_min` | 0.00 | 0.00 | 216.10 | 4.00 | +216.10 | +4.00 |
+| `kind.other-artifact:task:ci-journeys:test,surface-reach:test-lock.wait_min` | 0.00 | 0.00 | 85.00 | 1.57 | +85.00 | +1.57 |
 | `kind.port-digest.attempts` | 4.00 | 0.15 | 0.00 | 0.00 | -4.00 | -0.15 |
-| `kind.port-digest.changes` | 6.00 | 0.23 | 1.00 | 0.20 | -5.00 | -0.03 |
-| `kind.port-digest.cycle_min` | 1666.50 | 64.10 | 606.90 | 121.38 | -1059.60 | +57.28 |
-| `kind.port-digest.elapsed_min` | 532.10 | 20.47 | 34.30 | 6.86 | -497.80 | -13.61 |
-| `kind.port-digest.events` | 9.00 | 0.35 | 1.00 | 0.20 | -8.00 | -0.15 |
+| `kind.port-digest.changes` | 6.00 | 0.23 | 2.00 | 0.04 | -4.00 | -0.19 |
+| `kind.port-digest.cycle_min` | 1666.50 | 64.10 | 1661.50 | 30.77 | -5.00 | -33.33 |
+| `kind.port-digest.elapsed_min` | 532.10 | 20.47 | 114.90 | 2.13 | -417.20 | -18.34 |
+| `kind.port-digest.events` | 9.00 | 0.35 | 3.00 | 0.06 | -6.00 | -0.29 |
 | `kind.port-digest.pub_observed` | 2.00 | 0.08 | 0.00 | 0.00 | -2.00 | -0.08 |
 | `kind.port-digest.pub_unresolved` | 2.00 | 0.08 | 0.00 | 0.00 | -2.00 | -0.08 |
 | `kind.port-digest.pub_wait_min` | 276.40 | 10.63 | 0.00 | 0.00 | -276.40 | -10.63 |
-| `kind.port-digest.redispatches` | 7.00 | 0.27 | 1.00 | 0.20 | -6.00 | -0.07 |
-| `kind.port-digest.runner_min` | 1287.90 | 49.53 | 92.30 | 18.46 | -1195.60 | -31.07 |
-| `kind.port-digest.wait_min` | 1134.40 | 43.63 | 572.60 | 114.52 | -561.80 | +70.89 |
-| `kind.site-anchor.attempts` | 1.00 | 0.04 | 0.00 | 0.00 | -1.00 | -0.04 |
-| `kind.site-anchor.changes` | 6.00 | 0.23 | 1.00 | 0.20 | -5.00 | -0.03 |
-| `kind.site-anchor.cycle_min` | 1714.90 | 65.96 | 606.90 | 121.38 | -1108.00 | +55.42 |
-| `kind.site-anchor.elapsed_min` | 576.70 | 22.18 | 34.30 | 6.86 | -542.40 | -15.32 |
-| `kind.site-anchor.events` | 9.00 | 0.35 | 1.00 | 0.20 | -8.00 | -0.15 |
-| `kind.site-anchor.pub_observed` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
+| `kind.port-digest.redispatches` | 7.00 | 0.27 | 3.00 | 0.06 | -4.00 | -0.21 |
+| `kind.port-digest.runner_min` | 1287.90 | 49.53 | 293.30 | 5.43 | -994.60 | -44.10 |
+| `kind.port-digest.wait_min` | 1134.40 | 43.63 | 1546.60 | 28.64 | +412.20 | -14.99 |
+| `kind.site-anchor.attempts` | 1.00 | 0.04 | 1.00 | 0.02 | +0.00 | -0.02 |
+| `kind.site-anchor.changes` | 6.00 | 0.23 | 5.00 | 0.09 | -1.00 | -0.14 |
+| `kind.site-anchor.cycle_min` | 1714.90 | 65.96 | 3846.60 | 71.23 | +2131.70 | +5.28 |
+| `kind.site-anchor.elapsed_min` | 576.70 | 22.18 | 431.50 | 7.99 | -145.20 | -14.19 |
+| `kind.site-anchor.events` | 9.00 | 0.35 | 8.00 | 0.15 | -1.00 | -0.20 |
+| `kind.site-anchor.pub_observed` | 0.00 | 0.00 | 1.00 | 0.02 | +1.00 | +0.02 |
 | `kind.site-anchor.pub_unresolved` | 1.00 | 0.04 | 0.00 | 0.00 | -1.00 | -0.04 |
-| `kind.site-anchor.pub_wait_min` | 0.00 | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 |
-| `kind.site-anchor.redispatches` | 4.00 | 0.15 | 1.00 | 0.20 | -3.00 | +0.05 |
-| `kind.site-anchor.runner_min` | 1389.30 | 53.43 | 92.30 | 18.46 | -1297.00 | -34.97 |
-| `kind.site-anchor.wait_min` | 1138.20 | 43.78 | 572.60 | 114.52 | -565.60 | +70.74 |
-| `merged` | 20.00 | 0.77 | 1.00 | 0.20 | -19.00 | -0.57 |
-| `other_failures` | 13.00 | 0.50 | 3.00 | 0.60 | -10.00 | +0.10 |
-| `redispatches` | 78.00 | 3.00 | 22.00 | 4.40 | -56.00 | +1.40 |
+| `kind.site-anchor.pub_wait_min` | 0.00 | 0.00 | 1084.80 | 20.09 | +1084.80 | +20.09 |
+| `kind.site-anchor.redispatches` | 4.00 | 0.15 | 7.00 | 0.13 | +3.00 | -0.02 |
+| `kind.site-anchor.runner_min` | 1389.30 | 53.43 | 1024.10 | 18.96 | -365.20 | -34.47 |
+| `kind.site-anchor.wait_min` | 1138.20 | 43.78 | 3415.10 | 63.24 | +2276.90 | +19.47 |
+| `merged` | 20.00 | 0.77 | 50.00 | 0.93 | +30.00 | +0.16 |
+| `other_failures` | 13.00 | 0.50 | 31.00 | 0.57 | +18.00 | +0.07 |
+| `redispatches` | 78.00 | 3.00 | 173.00 | 3.20 | +95.00 | +0.20 |
 
 | census failures / change reference | reference | after | difference |
 | --- | ---: | ---: | ---: |
-| pooled baseline | 0.58 | 0.60 | +0.02 |
-| live run baseline | 1.86 | 0.60 | -1.26 |
+| pooled baseline | 0.58 | 0.56 | -0.02 |
+| live run baseline | 1.86 | 0.56 | -1.30 |
 
-After measurement GitHub quota: 19 uncached core REST calls; 9 cache hits.
+After measurement GitHub quota: 22 uncached core REST calls; 392 cache hits.
 The dispatch-wide quota and baseline-cache verification are recorded in the hand-counted evidence below.
-
-
-## Hand count: census repins by the recipe and by hand
-
-Read from each change's commits and from the worker transcripts of the runs that made them. A repin here is a commit on the change, up to the head the cutoff saw, whose diff rewrites a table the harness's `artifact_kind` calls `site-anchor`, `port-digest` or `measured-count`, or the `golden-reach-witnesses/outstanding.tsv` list `just census-repin` regenerates; a merge counts when its combined diff touches one. "Recipe" means the commit carries the output of `just census-repin` or of `tools/surface-census/census-repin.py`, the script the recipe runs. "Hand" means anything else: a generator run directly, an ad-hoc script, `sed`, a prose edit, or a merge resolved by the worker. Commits that touch only other artifacts, such as `residual-attribution.json`, are outside this count. The attribution is inferred from transcript order: where a session ran several generators, the row names the one before the commit that its diff reflects.
-
-**Totals: 45 repins across the changes, 11 with the recipe and 34 by hand.** Four commits were made on #774's branch and merged into #776's, so they appear under both: 41 distinct commits, 10 with the recipe and 31 by hand. Only 19 of the 45 were made once the branch's base carried both landing commits, from its merge of `main` onward: 8 with the recipe and 11 by hand. #778 made none up to the head the cutoff saw.
-
-| change | repins | recipe | hand | with both commits in the base: recipe / hand |
-| --- | ---: | ---: | ---: | ---: |
-| #774 | 12 | 4 | 8 | 3 / 3 |
-| #775 | 3 | 1 | 2 | 1 / 1 |
-| #776 | 17 | 4 | 13 | 2 / 3 |
-| #778 | 0 | 0 | 0 | 0 / 0 |
-| #780 | 13 | 2 | 11 | 2 / 4 |
-
-| PR | commit | how | base carried both? | evidence |
-| --- | --- | --- | --- | --- |
-| #774 | 137b06c05 | hand | no | no rewriting recipe run before the commit |
-| #774 | 38105d3cb | hand | no | only `census-repin --base-only` before the commit, which rewrites no table |
-| #774 | daa26ba30 | hand | no | `golden-reach-search.py outstanding` run directly |
-| #774 | 0fc68b7fb | recipe | no | `just census-repin --jobs 1 --verbose`, then committed |
-| #774 | ae63accdd | hand | no | merge of `main`; `just golden-reach-report`, `restate-coverage.py --write` and `golden-reach-search.py outstanding` run directly |
-| #774 | b4af65f52 | hand | no | merge of `main`; `just golden-reach-report` and `restate-coverage.py --write` run directly |
-| #774 | c3a741e46 | hand | yes (this merge) | merge of `main`; a worker's merge, with no recipe run before it |
-| #774 | e1e329509 | hand | yes | one proof row in `docs/openapi-surface-coverage.md` edited by an ad-hoc script |
-| #774 | aca822f05 | recipe | yes | `just census-repin --verbose`, then `golden-reach.py arms --headline` for the headline the recipe leaves, then committed |
-| #774 | edd4b2fdc | recipe | yes | `census-repin.py --verbose`, then committed; the diff is the ledger's header line |
-| #774 | 93c9b2e17 | hand | yes | merge of `main`; region tables merged cell by cell with ad-hoc scripts, with the recipe left to run next |
-| #774 | 87d6a2ef7 | recipe | yes | `census-repin.py --verbose` with `arms --headline` and `restate-coverage.py --write`; the recipe reported 4 files rewritten |
-| #775 | a5eecfc52 | recipe | yes | `census-repin.py --verbose`, then committed; the run reported 3 derived files rewritten |
-| #775 | 20e75b613 | hand | yes (this merge) | merge of `main`; conflicts in `docs/openapi-surface-coverage.md` and `document-paths.md` resolved with an ad-hoc script |
-| #775 | 0751ef0e4 | hand | no | no recipe run in the session; `golden-reach.py measure`, `restate-coverage.py` and ad-hoc restating scripts |
-| #776 | ffcd97399 | recipe | yes | `census-repin.py --confirm-port` for one port |
-| #776 | 22a2674d4 | recipe | yes | `just census-repin --jobs 1 --verbose`, then committed |
-| #776 | ef2cf0bf1 | hand | yes (this merge) | merge of `main`; region tables merged by an ad-hoc script, with the recipe left to run next |
-| #776 | 5911475d2 | hand | yes | headline counts corrected with `sed -i` |
-| #776 | 68d15597f | hand | yes | hand edit to `combinations.md` |
-| #776 | 0fc68b7fb | recipe | no | `just census-repin --jobs 1 --verbose`, then committed (made on #774's branch, merged into #776's) |
-| #776 | c87d03c09 | recipe | no | `just census-repin --jobs 1 --verbose`, then committed; two earlier runs in that session had failed or been stopped |
-| #776 | ac37657b6 | hand | no | `golden-reach-search.py outstanding` run directly |
-| #776 | daa26ba30 | hand | no | `golden-reach-search.py outstanding` run directly (made on #774's branch) |
-| #776 | 137b06c05 | hand | no | no rewriting recipe run before the commit (made on #774's branch) |
-| #776 | 38105d3cb | hand | no | only `census-repin --base-only` before the commit, which rewrites no table (made on #774's branch) |
-| #776 | 3f35b4e28 | hand | no | `restate-coverage.py` run directly before the commit |
-| #776 | 1440957fa | hand | no | one authored fixture's `evidence.toml` staged with the fixture work, while a recipe run was still in progress in that session |
-| #776 | 1b5c45105 | hand | no | `restate-coverage.py` run directly before the commit |
-| #776 | 26a0eda68 | hand | no | merge of the shared proof runner; its message leaves the reach views to be regenerated afterwards |
-| #776 | e5d1b7b58 | hand | no | prose edit to `schemas.md` |
-| #776 | b0a0c101f | hand | no | `golden-reach.py arms --headline` and an ad-hoc ranking script; the uncommitted result was preserved by the run's closeout |
-| #780 | 5d3555391 | hand | no | `just surface-census --json` and `restate-coverage.py --write` run directly |
-| #780 | fbb5ed84e | hand | no | `golden-reach.py measure --golden-only`, `just golden-reach-report` and `restate-coverage.py --write` run directly |
-| #780 | 5941e0d5e | hand | no | `golden-reach.py arms --headline`, `restate-coverage.py --write` and ad-hoc scripts |
-| #780 | 443c20924 | hand | no | one row of `document-paths.md` edited, with no recipe run before the commit |
-| #780 | e1cd561a9 | hand | no | counts in `docs/openapi-surface-coverage.md` edited, with no recipe run before the commit |
-| #780 | 08b9ee650 | hand | no | merge of `main`; `just census-repin --jobs 1` exited 1 on the conflicts, which an ad-hoc script then resolved |
-| #780 | ad1dd962a | hand | no | merge of `main`; `census-repin` refused the hunks mixing generated counts with authored text, and the worker resolved them |
-| #780 | 3b99efebc | hand | yes (this merge) | merge of `main`; an ad-hoc script and `sed -i`, with the recipe left to run next |
-| #780 | 16bfb2829 | recipe | yes | `census-repin.py --verbose`, then committed |
-| #780 | 4f0eec9d3 | hand | yes | the census script's source counts corrected with `sed -i` |
-| #780 | 4b874afb3 | hand | yes | one fixture's `evidence.toml` covers retired by an ad-hoc script, before the recipe ran |
-| #780 | 2a18a0d64 | recipe | yes | `census-repin.py --verbose` after re-measuring the residual attribution, then committed |
-| #780 | 774c4ccd1 | hand | yes | `golden-reach.py arms --headline`, `restate-coverage.py --write` and `sed -i` |
 
 ## What limits this comparison
 
-- **It clears the 5-change line only by counting whole histories.** `compare` labels it measured because 5 changes qualify, but only #778 started on the tooling. #774, #775, #776 and #780 qualified by merging `main` at 8cbca1f51 or later, on 2026-11-06 at about 00:33, 00:33, 00:35 and 04:24 UTC, and most of their commits predate that merge. The harness counts a qualifying change's whole history, as it did for the baseline.
-- **#778 is this change.** It qualifies by the window's rule, so it stays in the sample. Its head at the cutoff is bde080c51, and its one CI failure, run 42189641460, came from adding this project: `tools/repin-cost` missing from `test-certified-pair`'s inputs, and a new workspace member moving the residual attribution's fingerprint.
-- **0.60 census failures per change is not a reduction on the pooled 0.58.** It is 3 failures on 5 changes: the sample sits 0.02 above the pooled rate and 1.26 below the live run's 1.86. Their composition is what differs. The one failure naming repin kinds, #774's run 41987921718 (`measured-count`, `port-digest`, `site-anchor`), tested b4af65f52, before that branch's base carried both commits. The two that ran with both commits are `census-unattributed` (#774's 42229072863 and #776's 42158486485): on Windows, `surface-census:test-census` fails `test_committed_operation_search_has_rep…`, an assertion over reproducible compressed bytes. So no CI failure naming `site-anchor`, `port-digest`, `measured-count` or `outstanding.tsv` is on a head whose base carried both, in this small sample.
-- **Minutes are lower bounds where runs are unresolved.** Two census failures have no next CI run by the cutoff, so their cycle minutes hold elapsed time only, and the one census-failed publication is unresolved.
-- **All 3 derived-table conflicts predate qualifying.** They are journal `sync-conflict` records from 2026-11-05 (#774 at 03:39 and 06:55, #780 at 05:06 UTC), before either branch merged 8cbca1f51. The harness counts them under its whole-history rule. The table also undercounts what workers met: workers who merged `main` themselves resolved census conflicts (20e75b613, ef2cf0bf1, 93c9b2e17, 3b99efebc) that the journals do not record as sync conflicts.
-- **The method's census tier no longer covers every pin that fails a change.** It is exactly `surface-census:test-census`, `test-reach` and `test-reach-portable`, kept so this sample compares with the baseline. `surface-reach:test-ports`, which 8cbca1f51 created to hold the port-pin tests, is outside it. `reach_document_recipe_test.py` failed in that target on #776, #778 and #780's last runs. On #778 the failure is `stale residual attribution`, a pin that a `pyproject.toml` change moved; the other two logs were not read for their reason. None of the three counts as a census-tier failure here. A later re-take should read that target's failures before relying on the `port-digest` row.
-- **The recipe does not finish the repin.** On #774 and #780 workers ran `arms --headline` and `restate-coverage.py` or used `sed` after `just census-repin`, because the recipe leaves the arm headline stale; both filed that as a follow-up. That is why hand repins continue after the base carries both commits.
-- **CI answers are frozen at their first read.** #776's and #775's run lists were first read soon after 05:14 UTC and answered from the cache here. A fresh read through the guard at this dispatch showed the same runs, with none newer before the cutoff. Runs after the cutoff are not in this sample.
+- **The conclusion is measured on exposure, not on sample size.** A change counts as exposed from its start when the commit its branch forked from (the first parent of its oldest own commit on its first-parent chain, at the head the window measures) already carried both landing commits. 49 of the 54 eligible changes were. The 5 that adopted the tooling late, #774, #775, #776, #780 and #792, are still counted whole, as the baseline counts every change; they are 9% of the sample. A branch rebased onto a newer main counts from where the rebase put it.
+- **Census tier 2 counts `surface-reach:test-ports`.** The baseline cannot have failed it: the target did not exist before 8cbca1f51. `baseline-tier-2/` re-takes the spike's window under tier 2 from the same journals and the shared response cache (0 uncached calls) and every figure `compare` reads equals `baseline/`'s. The one field that moved is `rewrote`, which `compare` does not read: #723, #724, #726 and #727 never merged, so their pinned files are taken from their merge-base with the main branch as fetched, and today's main gives them a different merge-base from the spike's. In this sample the target matters: 17 of the 30 census-tier failures, on 13 changes, name `surface-reach:test-ports` and no older census target in their failed tasks, so tier 1 would have counted 13 here.
+- **No historical evidence was unavailable.** Every failed job's log was read on both sides; no log answered `410`. The baseline's figures are tier 2 by construction, not by inference.
+- **0.56 census-tier failures per change is not a reduction on the pooled 0.58.** It is 1.30 below the live run's 1.86. Cycle and wait minutes include queueing and other work.
+- **CI run lists had gone stale in the shared cache.** The response cache never expires its entries, so the run lists for #774, #775, #776, #778 and #780 were still the answers first read on 2026-11-06. Fresh guarded reads at this re-take found 7, 2, 3, 2 and 3 CI runs before the cutoff, where the cached lists held 2, 2, 1, 1 and 1. Those five entries were removed from the shared cache and the window re-taken, which read them afresh. No cached job list was stale. The harness still reads every list through the cache, so a later re-take needs the same check; that is filed as a follow-up.
 
 ## Baseline and quota
 
-`baseline/` is the spike's committed measurement, kept as it was. Re-running its window (`runs:Close-crozier-s-remaining-Fern-parity-gaps,Close-crozier-s-remaining-Fern-departures-and-unproven-features-and-combinations`, until 2026-11-02T12:30:01Z) in this dispatch answered from the shared response cache with 0 uncached calls. Its `events.tsv` and `summary.md` came out identical, and every figure `compare` reads matched. Two text columns moved: `nodes`, because node outcomes have changed since and the harness now labels a retired node instead of writing `?`, and `rewrote` on #723, #724, #726 and #727, because that column reads each pull request's head as it is now.
+`baseline/` is the spike's committed tier-1 measurement, kept as it was. `baseline-tier-2/` is its window re-taken with `--census-tier 2`. Its `--window` names the spike's two runs by digest, as every published measurement now does; they are the two runs `baseline/totals.json` names.
 
-This sample's cutoff is the journal's dispatch time for this node's dispatch, `repin-cost-remeasure-r2`. An earlier dispatch of the node committed a re-take at its own start, 2026-11-06T05:14:09Z, holding #775 and #776 alone; this one replaces it.
-
-GitHub quota this dispatch consumed: 21 `core` REST calls through the rate-limit guard, all answered 200, with no refusal and no wait. 19 are the after-sample pass, whose 9 further answers came from the cache, and 2 are the fresh run-list reads above, sent with a scratch cache so the shared one kept its entries. The `core` bucket stood at 4,475 of 5,000 remaining before the pass and 4,416 after; the other 40 units in that interval were spent by other holders of the shared token. One read went outside the guard against this task's rule: a single `gh pr list` GraphQL query at 15:56:58 UTC for the five pull requests' states, whose answer no figure here uses. `onevcs change show`, run once to read this change's description, may also have read GitHub through its own client; no figure uses that either. The 2 fresh run-list reads used a scratch cache where the task asks for the shared one, so a later re-take will not find them there. Later log reads were cache hits, and `gh api rate_limit` reads cost nothing.
+This re-take's cutoff is 2026-12-11T16:13:09Z. The window was taken three times at that cutoff. The first pass went into a scratch directory and made 369 uncached calls, under an exposure rule since replaced. The second wrote here with 0 uncached calls and exposed the stale run lists. After those five entries were removed, the third made 22 uncached calls and is the measurement above. Checking freshness took 10 more guarded calls: 5 pull-request reads, and 5 run-list reads into a scratch cache so the shared one kept its entries until they were deliberately removed. That makes 401 `core` calls in all, every one through the rate-limit guard, with none refused.

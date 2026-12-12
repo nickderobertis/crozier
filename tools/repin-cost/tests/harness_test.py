@@ -85,6 +85,10 @@ class HarnessTest(unittest.TestCase):
         self.dropped = set()
         self.auth = {}
         self.quota = "ok"
+        # A request carrying `held_token` waits on `hold`, and says so through `held`: one invocation stops mid-read.
+        self.held_token = None
+        self.held = threading.Event()
+        self.hold = threading.Event()
         owner = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -92,6 +96,9 @@ class HarnessTest(unittest.TestCase):
                 pass
 
             def do_GET(self):
+                if owner.held_token and owner.held_token in (self.headers.get("Authorization") or ""):
+                    owner.held.set()
+                    owner.hold.wait(60)
                 owner.requests.append(self.path)
                 owner.auth[self.path] = self.headers.get("Authorization")
                 if self.path in owner.dropped:
@@ -223,7 +230,7 @@ class HarnessTest(unittest.TestCase):
         before = list(self.requests)
         self.invoke(out="repeat")
         self.assertEqual(self.requests, before)
-        totals = json.loads((self.root / "repeat/totals.json").read_text())
+        totals = json.loads((self.root / "repeat/totals.json").read_text(encoding="utf-8"))
         self.assertEqual(totals["github"], {"uncached_calls": 0, "cache_hits": 1})
 
     def test_failures_conflicts_and_intervals(self):
@@ -288,7 +295,7 @@ class HarnessTest(unittest.TestCase):
             [r["kind"] for r in events],
             ["site-anchor", "port-digest", "other-artifact:" + OUTSTANDING, "derived-conflict"],
         )
-        totals = json.loads((out / "totals.json").read_text())
+        totals = json.loads((out / "totals.json").read_text(encoding="utf-8"))
         self.assertEqual(totals["census"]["failures"], 2)
         self.assertEqual(totals["conflicts"]["derived"], 1)
         self.assertEqual(totals["conflicts"]["code"], 1)
@@ -485,7 +492,7 @@ class HarnessTest(unittest.TestCase):
             [r["pub_wait_min"] for r in events if r["ci_run"] == "2"],
             ["55.0", "55.0"],
         )
-        totals = json.loads((out / "totals.json").read_text())
+        totals = json.loads((out / "totals.json").read_text(encoding="utf-8"))
         census = totals["census"]
         self.assertEqual(census["failures"], 3)
         self.assertEqual(census["wait_min"], 150)
@@ -499,7 +506,7 @@ class HarnessTest(unittest.TestCase):
         self.assertEqual(totals["by_kind"]["site-anchor"]["runner_min"], 15)
         self.assertEqual(totals["artifacts_outside_census"][0]["artifact"], "tests/fixtures/departures-ledger.tsv")
         self.assertEqual(self.rows(out, "excluded.tsv")[0]["reason"], "no pull request: not a change")
-        summary = (out / "summary.md").read_text()
+        summary = (out / "summary.md").read_text(encoding="utf-8")
         self.assertIn("Census-tier CI failures: 3 (3.00 per change, 1 changes hit)", summary)
         self.assertIn("Examined and excluded from every total: 1 (1 without a pull request)", summary)
 
@@ -509,7 +516,8 @@ class HarnessTest(unittest.TestCase):
         )
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertIn(
-            "| `census.failures` | 3.00 | 3.00 | 3.00 | 3.00 | +0.00 | +0.00 |", (out / "comparison.md").read_text()
+            "| `census.failures` | 3.00 | 3.00 | 3.00 | 3.00 | +0.00 | +0.00 |",
+            (out / "comparison.md").read_text(encoding="utf-8"),
         )
 
     def test_log_redirect_drops_the_credential_and_later_pages_are_read(self):
@@ -525,7 +533,7 @@ class HarnessTest(unittest.TestCase):
         self.redirects[log] = f"http://127.0.0.1:{self.server.server_port}/blob/7"
         self.responses["/blob/7"] = (200, b"E AssertionError: x\nFailed tasks:\n - surface-census:test-census\n")
         out = self.invoke()
-        totals = json.loads((out / "totals.json").read_text())
+        totals = json.loads((out / "totals.json").read_text(encoding="utf-8"))
         self.assertEqual((totals["ci_runs"], totals["census"]["failures"]), (1, 1))
         self.assertEqual(self.auth[log], "Bearer test-token")
         self.assertIsNone(self.auth["/blob/7"])
@@ -700,7 +708,7 @@ class HarnessTest(unittest.TestCase):
             [e["kind"] for e in events if e["ci_run"] == "2"], ["other-artifact:tests/fixtures/departures-ledger.tsv"]
         )
         self.assertEqual([e["kind"] for e in events if e["ci_run"] == "5"], ["other-artifact:task:corpus:test-sources"])
-        totals = json.loads((out / "totals.json").read_text())
+        totals = json.loads((out / "totals.json").read_text(encoding="utf-8"))
         # A 10-minute conflict wait, two of whose three derived files sit outside the census.
         shares = {r["artifact"]: r["cycle_min"] for r in totals["artifacts_outside_census"]}
         conflict = next(e for e in events if e["source"] == "journal")
@@ -846,7 +854,7 @@ class HarnessTest(unittest.TestCase):
             [self.ci_run(1, 1, head), self.ci_run(2, 2, head), self.ci_run(3, 4, head, "success")],
             {1: log, 2: log},
         )
-        totals = json.loads((self.invoke(window="runs:sample") / "totals.json").read_text())
+        totals = json.loads((self.invoke(window="runs:sample") / "totals.json").read_text(encoding="utf-8"))
         # Cycles of 60 and 120 minutes: each 10 elapsed plus its wait to the next run.
         self.assertEqual(totals["census"]["median_cycle_min"], 90)
 
@@ -875,7 +883,7 @@ class HarnessTest(unittest.TestCase):
         # The change's base lacks a commit made after it, so nothing qualifies.
         out = self.invoke(window=f"base-carries:{squash}", out="empty")
         self.assertEqual(self.rows(out, "changes.tsv"), [])
-        summary = (out / "summary.md").read_text()
+        summary = (out / "summary.md").read_text(encoding="utf-8")
         self.assertIn("- Changes: 0 (0 with a PR, 0 merged); CI runs 0, failed 0.", summary)
         self.assertIn("Census-tier CI failures: 0 (0.00 per change, 0 changes hit)", summary)
         self.assertIn("Derived-table conflicts: 0 (0 changes)", summary)
@@ -942,7 +950,7 @@ class HarnessTest(unittest.TestCase):
         self.event("node-dispatched", branch, {"attempt": 2}, "2026-01-01T02:10:00Z")
         out = self.invoke(window="runs:sample")
         self.assertEqual([e["kind"] for e in self.rows(out, "events.tsv")], ["census-unattributed", "derived-conflict"])
-        totals = json.loads((out / "totals.json").read_text())
+        totals = json.loads((out / "totals.json").read_text(encoding="utf-8"))
         self.assertEqual(totals["by_kind"]["census-unattributed"]["events"], 1)
         self.assertEqual(totals["by_kind"]["derived-conflict"]["redispatches"], 1)
         self.assertEqual((totals["conflicts"]["redispatches"], totals["census"]["redispatches"]), (1, 0))
@@ -979,7 +987,7 @@ class HarnessTest(unittest.TestCase):
         self.journal = [e for e in self.journal if e["kind"] != "push"]
         out = self.invoke()
         self.assertIn("refs/pull/1/head not fetchable", self.rows(out, "excluded.tsv")[0]["reason"])
-        self.assertIn("1 with an unfetchable head", (out / "summary.md").read_text())
+        self.assertIn("1 with an unfetchable head", (out / "summary.md").read_text(encoding="utf-8"))
         # A pushed head git no longer holds falls back to the pull request's head.
         self.git("update-ref", "refs/pull/1/head", self.git("rev-parse", "main").strip())
         self.event("push", branch, {"accepted": True, "head": "f" * 40})
@@ -1026,7 +1034,7 @@ class HarnessTest(unittest.TestCase):
         )
         out = self.invoke(window="runs:sample")
         self.assertEqual(self.rows(out, "events.tsv")[0]["runner_min"], "20.0")
-        self.assertEqual(json.loads((out / "totals.json").read_text())["census"]["runner_min"], 20.0)
+        self.assertEqual(json.loads((out / "totals.json").read_text(encoding="utf-8"))["census"]["runner_min"], 20.0)
 
     def test_a_wrong_command_line_exits_2_and_writes_nothing(self):
         self.change(1, self.main)
@@ -1188,7 +1196,7 @@ class HarnessTest(unittest.TestCase):
             deadline = time.monotonic() + 5
             while not evidence.exists() and time.monotonic() < deadline:
                 time.sleep(0.02)
-            probes = [json.loads(line) for line in evidence.read_text().splitlines()]
+            probes = [json.loads(line) for line in evidence.read_text(encoding="utf-8").splitlines()]
             self.assertTrue(any(p["kind"] == "probe" and p["admitted"] is False for p in probes))
             time.sleep(0.25)
             self.assertIsNone(process.poll())
@@ -1273,12 +1281,12 @@ class HarnessTest(unittest.TestCase):
         self.assertEqual(set(excluded), {"", "2"})
         self.assertEqual(excluded[""]["branch"], digest(self.BRANCH))
         self.assertEqual(excluded[""]["nodes"], f"{digest(self.NODE)}=merged")
-        totals = json.loads((named / "totals.json").read_text())
+        totals = json.loads((named / "totals.json").read_text(encoding="utf-8"))
         self.assertEqual(totals["window"]["spec"], f"runs:{digest(self.RUN)}")
         self.assertEqual(totals["window"]["runs"], [digest(self.RUN)])
         self.assertEqual(totals["census"]["failures"], 1)
-        self.assertIn(f"`runs:{digest(self.RUN)}`", (named / "summary.md").read_text())
-        ledger = (carried / "github-evidence/repin-cost-requests.jsonl").read_text()
+        self.assertIn(f"`runs:{digest(self.RUN)}`", (named / "summary.md").read_text(encoding="utf-8"))
+        ledger = (carried / "github-evidence/repin-cost-requests.jsonl").read_text(encoding="utf-8")
         self.assertIn(f"branch={digest(self.BRANCH + '-1')}", ledger)
 
     def test_a_ci_log_line_naming_a_host_identifier_is_published_redacted(self):
@@ -1315,7 +1323,222 @@ class HarnessTest(unittest.TestCase):
         )
         self.assertEqual(done.returncode, 0, done.stderr)
         # One census failure over the run's two changes; a run not recognised by its digest reads n/a.
-        self.assertIn("| live run baseline | 0.50 |", (after / "comparison.md").read_text())
+        self.assertIn("| live run baseline | 0.50 |", (after / "comparison.md").read_text(encoding="utf-8"))
+
+    def test_concurrent_invocations_classify_as_a_serial_run_and_remove_only_their_own_refs(self):
+        head = {}
+        for pr in (1, 2):
+            branch, head[pr] = self.change(pr, self.main)
+            log = b"E AssertionError: golden-reach.tsv is stale\nFailed tasks:\n - surface-census:test-census\n"
+            self.serve_runs(branch, [self.ci_run(pr, pr, head[pr])], {pr: log})
+        serial = self.invoke(out="serial")
+        self.assertEqual(self.git("for-each-ref", "refs/repin-cost/"), "")
+
+        def env(name, token):
+            return {
+                **self.env,
+                "GITHUB_TOKEN": token,
+                "GH_TOKEN": token,
+                "CROZIER_GITHUB_CACHE_DIR": str(self.root / name),
+            }
+
+        # The first stops at its first GitHub read, holding its refs; the second runs whole meanwhile.
+        self.held_token = "held-token"
+        self.addCleanup(self.hold.set)
+        first = subprocess.Popen(
+            self.command(out="first"),
+            env=env("cache-first", "held-token"),
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        self.addCleanup(first.kill)
+        self.assertTrue(self.held.wait(20), "the first invocation never reached GitHub")
+        owned = self.git("for-each-ref", "--format=%(refname)", "refs/repin-cost/").split()
+        self.assertTrue(owned, "the held invocation has fetched its refs")
+        second = subprocess.run(
+            self.command(out="second"),
+            env=env("cache-second", "test-token"),
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        self.assertEqual(second.returncode, 0, second.stderr)
+        self.assertEqual(
+            self.git("for-each-ref", "--format=%(refname)", "refs/repin-cost/").split(),
+            owned,
+            "the finished invocation removed only its own refs",
+        )
+        self.hold.set()
+        _, stderr = first.communicate(timeout=30)
+        self.assertEqual(first.returncode, 0, stderr)
+        self.assertEqual(self.git("for-each-ref", "refs/repin-cost/"), "", "each removed its own on finishing")
+        for out in ("first", "second"):
+            for name in ("changes.tsv", "events.tsv", "excluded.tsv", "summary.md"):
+                with self.subTest(out=out, name=name):
+                    self.assertEqual(
+                        (self.root / out / name).read_text(encoding="utf-8"),
+                        (serial / name).read_text(encoding="utf-8"),
+                    )
+            self.assertEqual(
+                json.loads((self.root / out / "totals.json").read_text(encoding="utf-8")),
+                json.loads((serial / "totals.json").read_text(encoding="utf-8")),
+            )
+        self.assertEqual([r["census_failures"] for r in self.rows(serial, "changes.tsv")], ["1", "1"])
+
+    def test_a_failed_measurement_removes_its_own_refs(self):
+        branch, _ = self.change(1, self.main)
+        self.git("update-ref", "refs/repin-cost/another-invocation/main", self.main)
+        self.responses[f"/repos/nickderobertis/crozier/actions/runs?branch={branch}&per_page=100&page=1"] = (
+            503,
+            {"message": "unavailable"},
+        )
+        done = subprocess.run(self.command(), env=self.env, capture_output=True, text=True, timeout=20)
+        self.assertNotEqual(done.returncode, 0)
+        self.assertEqual(
+            self.git("for-each-ref", "--format=%(refname)", "refs/repin-cost/").split(),
+            ["refs/repin-cost/another-invocation/main"],
+            "it removed its own refs and left another invocation's",
+        )
+
+    def test_the_census_tier_is_versioned_and_counts_the_port_pin_target(self):
+        branch, head = self.change(1, self.main)
+        log = b"E AssertionError: stale residual attribution\nFailed tasks:\n - surface-reach:test-ports\n"
+        self.serve_runs(branch, [self.ci_run(1, 1, head)], {1: log})
+        current = self.invoke(out="current")
+        totals = json.loads((current / "totals.json").read_text(encoding="utf-8"))
+        self.assertEqual(
+            totals["census_tier"],
+            {
+                "version": 2,
+                "targets": [
+                    "surface-census:test-census",
+                    "surface-census:test-reach",
+                    "surface-census:test-reach-portable",
+                    "surface-reach:test-ports",
+                ],
+            },
+        )
+        self.assertEqual((totals["census"]["failures"], totals["other_failures"]), (1, 0))
+        self.assertIn("Census tier version 2: ", (current / "summary.md").read_text(encoding="utf-8"))
+        spike = subprocess.run(
+            [*self.command(out="spike"), "--census-tier", "1"], env=self.env, capture_output=True, text=True, timeout=20
+        )
+        self.assertEqual(spike.returncode, 0, spike.stderr)
+        earlier = json.loads((self.root / "spike/totals.json").read_text(encoding="utf-8"))
+        self.assertEqual(earlier["census_tier"]["version"], 1)
+        self.assertNotIn("surface-reach:test-ports", earlier["census_tier"]["targets"])
+        self.assertEqual((earlier["census"]["failures"], earlier["other_failures"]), (0, 1))
+        unknown = subprocess.run(
+            [*self.command(out="unknown"), "--census-tier", "9"],
+            env=self.env,
+            capture_output=True,
+            text=True,
+            timeout=20,
+        )
+        self.assertEqual(unknown.returncode, 2, unknown.stderr)
+        # A comparison across tier versions is refused, and a measurement naming none is the spike's version 1.
+        legacy = self.root / "legacy"
+        shutil.copytree(self.root / "spike", legacy)
+        data = json.loads((legacy / "totals.json").read_text(encoding="utf-8"))
+        del data["census_tier"]
+        (legacy / "totals.json").write_text(json.dumps(data))
+        for baseline in (self.root / "spike", legacy):
+            with self.subTest(baseline=baseline.name):
+                done = subprocess.run(
+                    [PYTHON, str(self.cli), "compare", str(baseline), str(current)],
+                    capture_output=True,
+                    text=True,
+                    timeout=20,
+                )
+                self.assertEqual(done.returncode, 1, done.stdout)
+                self.assertIn("counts census tier 1", done.stderr)
+                self.assertIn("counts tier 2; a comparison needs one tier on both sides", done.stderr)
+                self.assertIn("--census-tier 2", done.stderr)
+                self.assertFalse((current / "comparison.md").exists())
+        same = subprocess.run(
+            [PYTHON, str(self.cli), "compare", str(legacy), str(self.root / "spike")], capture_output=True, text=True
+        )
+        self.assertEqual(same.returncode, 0, same.stderr)
+        self.assertIn(
+            "Census tier version 1 on both sides", (self.root / "spike/comparison.md").read_text(encoding="utf-8")
+        )
+
+    def test_an_expired_job_log_is_marked_unavailable_never_counted_as_no_failure(self):
+        branch, head = self.change(1, self.main)
+        self.serve_runs(branch, [self.ci_run(1, 1, head)], {})
+        self.responses["/repos/nickderobertis/crozier/actions/jobs/1/logs"] = (410, {"message": "Gone"})
+        out = self.invoke()
+        totals = json.loads((out / "totals.json").read_text(encoding="utf-8"))
+        self.assertEqual(
+            (
+                totals["ci_failed"],
+                totals["census"]["failures"],
+                totals["other_failures"],
+                totals["census"]["unavailable"],
+            ),
+            (1, 0, 0, 1),
+        )
+        [event] = self.rows(out, "events.tsv")
+        self.assertEqual((event["kind"], event["tier"], event["ci_run"]), ("evidence-unavailable", "unavailable", "1"))
+        self.assertIn(
+            "Failed CI runs whose census classification is unavailable (a failed job's log expired): 1",
+            (out / "summary.md").read_text(encoding="utf-8"),
+        )
+        baseline = self.root / "fixture-baseline"
+        shutil.copytree(SOURCE / "tests/fixtures/baseline", baseline)
+        done = subprocess.run(
+            [PYTHON, str(self.cli), "compare", str(baseline), str(out)], capture_output=True, text=True, timeout=20
+        )
+        self.assertEqual(done.returncode, 0, done.stderr)
+        text = (out / "comparison.md").read_text(encoding="utf-8")
+        self.assertIn("Unavailable historical evidence: baseline 0 failed CI run(s) whose logs expired; after 1", text)
+        self.assertIn(
+            "| `census.failures` | 2.00 | 0.50 | unavailable (≥ 0.00) | unavailable (≥ 0.00) | unavailable | unavailable |",
+            text,
+        )
+        self.assertIn("| `census.unavailable` | 0.00 | 0.00 | 1.00 | 1.00 | +1.00 | +1.00 |", text)
+        self.assertIn("| `ci_failed` | 3.00 | 0.75 | 1.00 | 1.00 | -2.00 | +0.25 |", text)
+        self.assertIn("| pooled baseline | 0.50 | unavailable (≥ 0.00) | unavailable |", text)
+
+    def test_exposure_counts_changes_that_started_on_every_landing(self):
+        # Started on both landings.
+        self.change(1, self.main)
+        # Started before them, then merged main: eligible by its last head, but late, though the journal
+        # recorded only that last head.
+        branch, _ = self.change(2, self.initial)
+        self.git("checkout", branch)
+        self.git("merge", "--no-ff", "main", "-m", "adopt the tooling")
+        late = self.commit("late")
+        self.git("checkout", "main")
+        self.git("update-ref", "refs/pull/2/head", late)
+        self.journal = [e for e in self.journal if not (e["kind"] == "push" and e["payload"]["branch"] == branch)]
+        self.event("push", branch, {"accepted": True, "head": late}, "2026-01-01T02:00:00Z")
+        # A head with no commit of its own: where it started is unknown, and not counted as exposed.
+        branch, _ = self.change(3, self.main)
+        self.git("update-ref", "refs/pull/3/head", self.main)
+        self.event("push", branch, {"accepted": True, "head": self.main}, "2026-01-01T02:00:00Z")
+        out = self.invoke()
+        self.assertEqual([r["pr"] for r in self.rows(out, "changes.tsv")], ["1", "2", "3"])
+        totals = json.loads((out / "totals.json").read_text(encoding="utf-8"))
+        self.assertEqual(
+            totals["exposure"],
+            {
+                "eligible": 3,
+                "from_start": 1,
+                "late": 1,
+                "start_unavailable": 1,
+                "from_start_prs": [1],
+                "start_unavailable_prs": [3],
+            },
+        )
+        self.assertIn(
+            "- Exposure: 3 eligible changes; 1 exposed to every landing from their start (#1), 1 adopting late, 1 whose start is unavailable.",
+            (out / "summary.md").read_text(encoding="utf-8"),
+        )
+        # A runs: window names no landing, so records no exposure.
+        named = self.invoke(window="runs:sample", out="named")
+        self.assertNotIn("exposure", json.loads((named / "totals.json").read_text(encoding="utf-8")))
 
 
 class CommittedMeasurementTest(unittest.TestCase):
@@ -1362,8 +1585,8 @@ class ComparisonTest(unittest.TestCase):
                 timeout=20,
             )
             self.assertEqual(result.returncode, 0, result.stderr)
-            text = (root / "after/comparison.md").read_text()
-            before = json.loads((root / "baseline/totals.json").read_text())
+            text = (root / "after/comparison.md").read_text(encoding="utf-8")
+            before = json.loads((root / "baseline/totals.json").read_text(encoding="utf-8"))
             expected = {}
 
             def flatten(data, prefix=""):
@@ -1379,7 +1602,7 @@ class ComparisonTest(unittest.TestCase):
                 {
                     k: v
                     for k, v in before.items()
-                    if k not in {"window", "github", "by_kind", "artifacts_outside_census"}
+                    if k not in {"window", "github", "by_kind", "artifacts_outside_census", "census_tier", "exposure"}
                 }
             )
             flatten(before["by_kind"], "kind")
@@ -1404,7 +1627,7 @@ class ComparisonTest(unittest.TestCase):
             self.assertIn("totals.json", missing.stderr)
             # An empty after sample must not assert a zero rate or an improvement.
             after_path = root / "after/totals.json"
-            current = json.loads(after_path.read_text())
+            current = json.loads(after_path.read_text(encoding="utf-8"))
             current.update(changes=0, changes_with_pr=0, merged=0)
             current["census"].update(failures=0, changes_hit=0)
             current["conflicts"].update(derived=0, changes_hit=0)
@@ -1417,7 +1640,7 @@ class ComparisonTest(unittest.TestCase):
                 timeout=20,
             )
             self.assertEqual(result.returncode, 0, result.stderr)
-            text = (root / "after/comparison.md").read_text()
+            text = (root / "after/comparison.md").read_text(encoding="utf-8")
             self.assertIn("Provisional comparison: 0 after-sample changes", text)
             self.assertIn("| live run baseline | 2.00 | n/a | n/a |", text)
 
@@ -1427,9 +1650,9 @@ class ComparisonTest(unittest.TestCase):
             for name in ("baseline", "after"):
                 shutil.copytree(SOURCE / "tests/fixtures" / name, root / name)
             path = root / "after/totals.json"
-            good = json.loads(path.read_text())
+            good = json.loads(path.read_text(encoding="utf-8"))
             tsv = root / "after/changes.tsv"
-            rows = tsv.read_text()
+            rows = tsv.read_text(encoding="utf-8")
 
             def compare():
                 return subprocess.run(
@@ -1510,24 +1733,91 @@ class ComparisonTest(unittest.TestCase):
             only_after = dict(next(iter(good["by_kind"].values())), events=2)
             path.write_text(json.dumps(mutated(lambda d: d["by_kind"].update(fresh=only_after))))
             self.assertEqual(compare().returncode, 0)
-            text = (root / "after/comparison.md").read_text()
+            text = (root / "after/comparison.md").read_text(encoding="utf-8")
             self.assertIn("| `kind.fresh.events` | 0.00 | 0.00 | 2.00 | 0.25 | +2.00 | +0.25 |", text)
 
             before = root / "baseline/totals.json"
-            data = json.loads(before.read_text())
+            data = json.loads(before.read_text(encoding="utf-8"))
             data.update(changes=0, changes_with_pr=0, merged=0)
             data["census"].update(failures=0, changes_hit=0)
             data["conflicts"].update(derived=0, changes_hit=0)
             before.write_text(json.dumps(data))
-            base_rows = (root / "baseline/changes.tsv").read_text()
+            base_rows = (root / "baseline/changes.tsv").read_text(encoding="utf-8")
             self.assertIn("disagree with totals.json", compare().stderr)
             (root / "baseline/changes.tsv").write_text(base_rows.splitlines()[0] + "\n")
             path.write_text(json.dumps(good))
             self.assertEqual(compare().returncode, 0)
-            text = (root / "after/comparison.md").read_text()
+            text = (root / "after/comparison.md").read_text(encoding="utf-8")
             self.assertIn("| `changes` | 0.00 | n/a | 8.00 | 1.00 | +8.00 | n/a |", text)
             self.assertIn("| pooled baseline | n/a | 0.75 | n/a |", text)
             self.assertIn("| live run baseline | n/a | 0.75 | n/a |", text)
+
+    def test_the_decision_summary_states_exposure_and_stays_provisional_below_five_fully_exposed(self):
+        with tempfile.TemporaryDirectory(dir=os.environ.get("ONEPIPELINE_NODE_SCRATCH_DIR")) as scratch:
+            root = Path(scratch)
+            for name in ("baseline", "after"):
+                shutil.copytree(SOURCE / "tests/fixtures" / name, root / name)
+            path = root / "after/totals.json"
+            good = json.loads(path.read_text(encoding="utf-8"))
+
+            def compare(exposure):
+                data = json.loads(json.dumps(good))
+                if exposure is not None:
+                    data["exposure"] = exposure
+                path.write_text(json.dumps(data))
+                done = subprocess.run(
+                    [PYTHON, str(SOURCE / "repin_cost.py"), "compare", str(root / "baseline"), str(root / "after")],
+                    capture_output=True,
+                    text=True,
+                    timeout=20,
+                )
+                return done, (root / "after/comparison.md").read_text(encoding="utf-8") if done.returncode == 0 else ""
+
+            def exposure(exposed, unknown=()):
+                return {
+                    "eligible": 8,
+                    "from_start": len(exposed),
+                    "late": 8 - len(exposed) - len(unknown),
+                    "start_unavailable": len(unknown),
+                    "from_start_prs": list(exposed),
+                    "start_unavailable_prs": list(unknown),
+                }
+
+            # Eight eligible changes, four exposed from their start: the sample size alone no longer measures.
+            done, text = compare(exposure([1, 2, 3, 4], [8]))
+            self.assertEqual(done.returncode, 0, done.stderr)
+            self.assertIn("Provisional comparison: 8 after-sample changes; 4 baseline changes.", text)
+            self.assertIn("Eligible changes: 8 (", text)
+            self.assertIn(
+                "Exposed to every landing from their start: 4 (#1, #2, #3, #4); 3 adopted the tooling late, "
+                "and 1 have a start the evidence no longer holds (#8).",
+                text,
+            )
+            self.assertIn(
+                "The efficacy conclusion is provisional: it needs at least 5 changes exposed from their start, and has 4.",
+                text,
+            )
+            done, text = compare(exposure([1, 2, 3, 4, 5]))
+            self.assertIn("Measured comparison: 8 after-sample changes", text)
+            self.assertIn(
+                "The efficacy conclusion is measured: it needs at least 5 changes exposed from their start, and has 5.",
+                text,
+            )
+            done, text = compare(None)
+            self.assertIn("Provisional comparison: 8 after-sample changes", text)
+            self.assertIn(
+                "Exposed to every landing from their start: not recorded by this measurement, so none is counted.", text
+            )
+            for broken in (
+                {**exposure([1]), "eligible": 7},
+                {**exposure([1]), "from_start_prs": [1, 2]},
+                {**exposure([1]), "late": -1},
+                {**exposure([1]), "from_start_prs": ["#1"]},
+            ):
+                with self.subTest(broken=broken):
+                    done, _ = compare(broken)
+                    self.assertEqual(done.returncode, 1, done.stdout)
+                    self.assertIn("exposure must split its eligible changes", done.stderr)
 
 
 if __name__ == "__main__":

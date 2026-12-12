@@ -108,8 +108,8 @@ def _make_call(call: dict, preamble: str | None, base_url: str) -> dict[str, obj
         if arguments is not None:
             owner = functools.reduce(getattr, path[:-1], namespace["client"])
             try:
-                # `None` for the group: `owner` already is the object the method is on.
-                args, kwargs = _driver._synthesized_arguments(owner, None, path[-1])
+                # Only the method's name: `owner` already is the object it is on.
+                args, kwargs = _driver._synthesized_arguments(owner, (path[-1],))
             except Exception as error:
                 return {"exchanges": [], "raised": _describe(error), "side": "harness"}
             result = getattr(owner, path[-1])(*args, **kwargs)
