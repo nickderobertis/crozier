@@ -1,0 +1,37 @@
+openapi: 3.0.3
+info: {title: Impedance, version: "1"}
+paths:
+  /readings:
+    post:
+      operationId: record_reading
+      tags: [readings]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reading]
+              properties:
+                reading: {$ref: '#/components/schemas/Reading'}
+      responses:
+        '200':
+          description: The stored reading.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Reading'}
+components:
+  schemas:
+    Reading:
+      type: object
+      required: [label]
+      properties:
+        label: {type: string}
+        str:
+          type: string
+          description: The reading as the analyser prints it.
+        int: {type: integer}
+    Gauge:
+      type: object
+      properties:
+        str: {type: string}

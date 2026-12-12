@@ -231,7 +231,7 @@ when the two differ.
 
 | Kind | Entries | Meaning |
 | --- | --- | --- |
-| `fern-defect` | 77 | Fern's output is wrong under the defect rule; crozier writes the correct output. |
+| `fern-defect` | 81 | Fern's output is wrong under the defect rule; crozier writes the correct output. |
 | `branding` | 1 | crozier names itself where Fern names itself. |
 | `packaging` | 1 | crozier writes the packaged SDK's publishing details from its own settings. |
 | `provenance` | 1 | crozier writes a fixed record of how the SDK was generated. |
@@ -545,6 +545,15 @@ when the two differ.
 - **Why:** A balanced-expression alias makes the certified model fail to import, and a backslash-quote alias parses and writes the field under a name the document does not declare. The literal alias imports and carries every value under its declared wire name.
 - **Evidence:** [`docs/departures/evidence/escaped-field-alias-literal.md`](../../docs/departures/evidence/escaped-field-alias-literal.md)
 
+### `escaped-type-shadowing-field`
+
+- **Kind:** `fern-defect`
+- **Trigger:** A model field the class body assigns (one that is optional or described) whose name is a name its class's annotations read: a builtin type one of them names (str, bytes, int, float, bool), dt, typing or pydantic (the impedance reading's `str` beside `typing.Optional[str]`): the model's statement for that field in its types module, and the imports that statement needs.
+- **Fern writes:** The field under its wire name, assigned in the class body (`str: typing.Optional[str] = pydantic.Field(default=None)`), which binds the name to the field's default before Pydantic resolves the annotations that read it.
+- **crozier writes:** The field escaped with a trailing underscore and aliased to its wire name, as crozier writes any aliased field (`str_: typing_extensions.Annotated[typing.Optional[str], FieldMetadata(alias="str"), pydantic.Field(alias="str", description=...)] = None`), with the `typing_extensions` and `FieldMetadata` imports it needs. The wire key, the field's docstring and every other line are Fern's.
+- **Why:** Pydantic resolves the annotation's `str` in the class namespace, where it is the field's FieldInfo: under Pydantic 1.10.26 the model raises RuntimeError and under 2.14.1 PydanticSchemaGenerationError when its class is built, so the generated package cannot be imported and every call of its client fails, a defect under the defect rule. A run of the pair's tree fails identically (#1080).
+- **Evidence:** [`docs/departures/evidence/escaped-type-shadowing-field.md`](../../docs/departures/evidence/escaped-type-shadowing-field.md)
+
 ### `example-contradicted-union-variant`
 
 - **Kind:** `fern-defect`
@@ -671,6 +680,15 @@ when the two differ.
 - **Why:** The user's design-review ruling 4, minimal-worked-call: a worked call is a minimal call carrying the required parameters only, so crozier leaves every optional parameter out of it, even one with a declared example. The certified output passes these arguments; the ruling is followed and that evidence is recorded in the note.
 - **Evidence:** [`docs/departures/evidence/minimal-worked-call-optional-parameter.md`](../../docs/departures/evidence/minimal-worked-call-optional-parameter.md)
 
+### `multipart-datetime-part-text`
+
+- **Kind:** `fern-defect`
+- **Trigger:** A multipart form part whose schema is a date-time string, required or optional, with no encoding content type or a non-JSON one: its entry in the raw client's `data` (or `files`) mapping, and the `import json` only those entries used.
+- **Fern writes:** The instant as a JSON string, `"takenAt": json.dumps(jsonable_encoder(taken_at))`, so the part's text is `"2024-01-02T03:04:05Z"`, quotation marks included.
+- **crozier writes:** The instant's encoded date-time text, `"takenAt": jsonable_encoder(taken_at)`, so the part reads `2024-01-02T03:04:05Z`. A part whose encoding declares JSON, an object part and every other line are Fern's.
+- **Why:** The quoted text is no date-time: a server validating the part against its `format: date-time` schema rejects every valid instant the certified SDK's own client sends, a runtime failure under the defect rule. crozier's part is the declared serialization (#1082).
+- **Evidence:** [`docs/departures/evidence/multipart-datetime-part-text.md`](../../docs/departures/evidence/multipart-datetime-part-text.md)
+
 ### `multipart-object-required-file-example`
 
 - **Kind:** `fern-defect`
@@ -733,6 +751,15 @@ when the two differ.
 - **crozier writes:** The argument annotated str, as every other required path parameter is; every other byte of each line is retained.
 - **Why:** A path segment cannot be null: passing None renders the literal text None into the URL, so the Optional annotation invites a call the API cannot serve. Kept by the certified-pair gap ledger's planner ruling that crozier-more-useful rows become catalogued departures (row nullable-path-param-optional).
 - **Evidence:** [`docs/departures/evidence/nullable-path-parameter-required.md`](../../docs/departures/evidence/nullable-path-parameter-required.md)
+
+### `object-path-parameter-simple-style`
+
+- **Kind:** `fern-defect`
+- **Trigger:** Every SDK: `core/jsonable_encoder.py`'s `encode_path_param`, through which every path parameter reaches the URL, for an object value; and the raw client's URL line of a path parameter over an object schema that declares `explode: true`.
+- **Fern writes:** The `str()` of the object's JSON form, so `ProbeParam(role="admin", level=5)` requests `/probes/{'role': 'admin', 'level': 5}`, percent-encoded, whatever `explode` declares.
+- **crozier writes:** OpenAPI's `simple` style, a path parameter's only one: the properties' names and values joined by commas (`/probes/role,admin,level,5`), or with `explode: true` each as `name=value` (`/exploded/role=admin,level=5`), which the raw client asks for with `encode_path_param(..., explode=True)`. Every other value and line is Fern's.
+- **Why:** The certified SDK's own client sends the Python text of a dict where the parameter declares an object, so the request reaches a URL no server of the document routes as that object, a runtime failure under the defect rule. crozier's segment is the parameter's declared serialization (#1083).
+- **Evidence:** [`docs/departures/evidence/object-path-parameter-simple-style.md`](../../docs/departures/evidence/object-path-parameter-simple-style.md)
 
 ### `object-query-parameter-form-style`
 
@@ -1102,6 +1129,15 @@ when the two differ.
 - **crozier writes:** The same call also passing the fields the schema demands: the first alternative's required fields where the call meets none, then the first other fields until `minProperties` is met, then the first field of a required form that would be empty, each written as the field's own worked value, with the import of any type those values construct; a model whose fields satisfy several alternatives of a `oneOf` keeping the first satisfied one's, without each field only a later one requires and the import of a type only that field constructed; the first alternative of a `oneOf` of open objects passing the first property every other alternative declares with another type (`value=["msc:g0"]`, a list where the second takes a string); and for a free-form body, an object of the body's required properties and its first alternative's, each valued by its own valid example or its shape, and for a free-form body property the same, a required name it declares nowhere valued by itself; and for a required `Optional[Any]` body, `request` passed Fern's `{"key": "value"}` placeholder, beside the container path parameter `list-path-parameter-example` passes in the same Markdown call; and the `else`'s required names where the call lacks a name the `if` requires, and a properties-only `if`'s `then`'s required names where the call passes none of the names the `if` reads. Every other argument and line is retained.
 - **Why:** An example the API rejects is a defect under the defect rule: Fern's call sends `{}` to a body that must hold a property, or no body at all where one is required, or an object matching several alternatives of a `oneOf` that admits exactly one, and a validating server refuses it. crozier's call sends a body the schema accepts.
 - **Evidence:** [`docs/departures/evidence/unsatisfied-body-example-arguments.md`](../../docs/departures/evidence/unsatisfied-body-example-arguments.md)
+
+### `wildcard-binary-body-raw-content`
+
+- **Kind:** `fern-defect`
+- **Trigger:** A request body whose first JSON-read media type is `*/*` over a binary string beside another JSON media type (`application/vnd.create+json` over an object): the request call of its method in the raw client.
+- **Fern writes:** The bytes argument the method takes from the `*/*` alternative sent as `json=request`: base64 text as a JSON string, under `application/json`.
+- **crozier writes:** The same argument sent as those bytes, `content=request`, with the `content-type` header `*/*`, the media type it was typed from. The signature, its annotation and every other line are Fern's.
+- **Why:** The JSON transport claims the neighbouring JSON alternative, whose object schema rejects the string the certified SDK sends, and no server receives the caller's bytes: a runtime failure under the defect rule. crozier keeps the body's type, content type and transport on one media alternative (#1086).
+- **Evidence:** [`docs/departures/evidence/wildcard-binary-body-raw-content.md`](../../docs/departures/evidence/wildcard-binary-body-raw-content.md)
 
 ### `wrapped-union-member-docs-example`
 

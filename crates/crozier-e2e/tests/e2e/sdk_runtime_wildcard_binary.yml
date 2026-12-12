@@ -1,0 +1,24 @@
+openapi: 3.0.3
+info: {title: Widgets, version: "1"}
+paths:
+  /create:
+    post:
+      operationId: create_widget
+      tags: [widgets]
+      requestBody:
+        required: true
+        content:
+          '*/*':
+            schema: {$ref: '#/components/schemas/FileContent'}
+          application/vnd.create+json:
+            schema: {$ref: '#/components/schemas/CreateWidget'}
+      responses:
+        '204': {description: Created}
+components:
+  schemas:
+    FileContent: {type: string, format: binary}
+    CreateWidget:
+      type: object
+      required: [name]
+      properties:
+        name: {type: string}

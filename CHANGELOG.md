@@ -6,6 +6,12 @@ Commit messages; do not edit released sections by hand.
 
 ## [Unreleased]
 
+## [0.0.186](https://github.com/nickderobertis/crozier/compare/v0.0.185...v0.0.186) - 2026-12-12
+
+### Fixed
+
+- *(sdk)* build models on supported Pydantic majors; send multipart datetimes, object paths and binary bodies correctly ([#1110](https://github.com/nickderobertis/crozier/pull/1110))
+
 ## [0.0.185](https://github.com/nickderobertis/crozier/compare/v0.0.184...v0.0.185) - 2026-12-10
 
 ### Added
