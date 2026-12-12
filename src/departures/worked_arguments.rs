@@ -443,12 +443,21 @@ pub(super) fn required_query_array(pair: &Pair<'_>) -> Result<Option<Region>, St
     if arrays.is_empty() {
         return Ok(None);
     }
-    region(pair, |_, argument| {
+    region(pair, |pair, argument| {
         let list = argument.lines[0].trim_end().ends_with('[')
             || argument.lines[0]
                 .split_once('=')
                 .is_some_and(|(_, value)| value.starts_with('['));
+        // A list whose items are exactly an array example a same-named
+        // parameter declares is `optional-lowered-required-query-array-example`'s
+        // (marina's `/surge` `gauges=[3, 7]` beside `/tides`' unexampled one).
+        let declared = pair
+            .crozier
+            .iter()
+            .position(|line| std::ptr::eq(line, &argument.lines[0]))
+            .is_some_and(|at| super::optional_lowered_required_query_array_example(pair, at));
         (list
+            && !declared
             && opens_method_call(argument.opener)
             && arrays
                 .iter()

@@ -1554,7 +1554,10 @@ docs/fern-measurements/examples-docs/marina-tide-channels/fern-expected	docs/fer
 docs/fern-measurements/examples-docs/marina-tide-channels/fern-expected	docs/fern-measurements/examples-docs/marina-tide-channels/fern-expected	reference.md	3	reference-anchor-follows-corrected-client
 docs/fern-measurements/examples-docs/marina-tide-channels/fern-expected	docs/fern-measurements/examples-docs/marina-tide-channels/fern-expected	reference.md	24	required-query-array-example
 docs/fern-measurements/examples-docs/marina-tide-channels/fern-expected	docs/fern-measurements/examples-docs/marina-tide-channels/fern-expected	reference.md	89	reference-anchor-follows-corrected-client
-docs/fern-measurements/examples-docs/marina-tide-channels/fern-expected	docs/fern-measurements/examples-docs/marina-tide-channels/fern-expected	reference.md	110	required-query-array-example
+docs/fern-measurements/examples-docs/marina-tide-channels/fern-expected	docs/fern-measurements/examples-docs/marina-tide-channels/fern-expected	reference.md	110	optional-lowered-required-query-array-example
+docs/fern-measurements/examples-docs/marina-tide-channels/fern-expected	docs/fern-measurements/examples-docs/marina-tide-channels/fern-expected	reference.md	111	optional-lowered-required-query-array-example
+docs/fern-measurements/examples-docs/marina-tide-channels/fern-expected	docs/fern-measurements/examples-docs/marina-tide-channels/fern-expected	reference.md	112	optional-lowered-required-query-array-example
+docs/fern-measurements/examples-docs/marina-tide-channels/fern-expected	docs/fern-measurements/examples-docs/marina-tide-channels/fern-expected	reference.md	113	optional-lowered-required-query-array-example
 docs/fern-measurements/examples-docs/marina-tide-channels/fern-expected	docs/fern-measurements/examples-docs/marina-tide-channels/fern-expected	src/fern/core/client_wrapper.py	34	sdk-identity-header-prefix
 docs/fern-measurements/examples-docs/marina-tide-channels/fern-expected	docs/fern-measurements/examples-docs/marina-tide-channels/fern-expected	src/fern/core/client_wrapper.py	35	sdk-identity-header-prefix
 docs/fern-measurements/examples-docs/marina-tide-channels/fern-expected	docs/fern-measurements/examples-docs/marina-tide-channels/fern-expected	src/fern/core/client_wrapper.py	36	sdk-identity-header-prefix
@@ -1569,9 +1572,9 @@ docs/fern-measurements/examples-docs/marina-tide-channels/fern-expected	docs/fer
 docs/fern-measurements/examples-docs/marina-tide-channels/fern-expected	docs/fern-measurements/examples-docs/marina-tide-channels/fern-expected	src/fern/core/pydantic_utilities.py	336	xml-model-response-field-names
 docs/fern-measurements/examples-docs/marina-tide-channels/fern-expected	docs/fern-measurements/examples-docs/marina-tide-channels/fern-expected	src/fern/core/query_encoder.py	5	object-query-parameter-form-style
 docs/fern-measurements/examples-docs/marina-tide-channels/fern-expected	docs/fern-measurements/examples-docs/marina-tide-channels/fern-expected	src/fern/tides/client.py	67	required-query-array-example
-docs/fern-measurements/examples-docs/marina-tide-channels/fern-expected	docs/fern-measurements/examples-docs/marina-tide-channels/fern-expected	src/fern/tides/client.py	111	required-query-array-example
+docs/fern-measurements/examples-docs/marina-tide-channels/fern-expected	docs/fern-measurements/examples-docs/marina-tide-channels/fern-expected	src/fern/tides/client.py	111	optional-lowered-required-query-array-example
 docs/fern-measurements/examples-docs/marina-tide-channels/fern-expected	docs/fern-measurements/examples-docs/marina-tide-channels/fern-expected	src/fern/tides/client.py	177	required-query-array-example
-docs/fern-measurements/examples-docs/marina-tide-channels/fern-expected	docs/fern-measurements/examples-docs/marina-tide-channels/fern-expected	src/fern/tides/client.py	229	required-query-array-example
+docs/fern-measurements/examples-docs/marina-tide-channels/fern-expected	docs/fern-measurements/examples-docs/marina-tide-channels/fern-expected	src/fern/tides/client.py	229	optional-lowered-required-query-array-example
 docs/fern-measurements/examples-docs/unread-date-time-examples/fern-expected	docs/fern-measurements/examples-docs/unread-date-time-examples/fern-expected	src/fern/core/client_wrapper.py	34	sdk-identity-header-prefix
 docs/fern-measurements/examples-docs/unread-date-time-examples/fern-expected	docs/fern-measurements/examples-docs/unread-date-time-examples/fern-expected	src/fern/core/client_wrapper.py	35	sdk-identity-header-prefix
 docs/fern-measurements/examples-docs/unread-date-time-examples/fern-expected	docs/fern-measurements/examples-docs/unread-date-time-examples/fern-expected	src/fern/core/client_wrapper.py	36	sdk-identity-header-prefix
