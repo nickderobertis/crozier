@@ -365,7 +365,11 @@ pub struct Context {
     union_path_parameters: OnceLock<BTreeMap<String, String>>,
     client_packages: OnceLock<Vec<client_package::MovedPackage>>,
     reference_python: OnceLock<BTreeMap<String, String>>,
+    required_parameters: OnceLock<RequiredParameters>,
 }
+
+/// [`required_method_parameters`]'s result, read once per context.
+type RequiredParameters = BTreeMap<String, Vec<BTreeMap<String, bool>>>;
 
 /// One of the two trees a file pair belongs to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -493,6 +497,7 @@ impl Context {
                     .map(|(path, text)| ((*path).to_string(), (*text).to_string()))
                     .collect::<BTreeMap<String, String>>(),
             ),
+            required_parameters: OnceLock::new(),
         }
     }
 
@@ -509,6 +514,13 @@ impl Context {
                 .get(rel)
                 .map(|text| crate::strip_python_comments(text)),
         }
+    }
+
+    /// Each client method's parameters that take no default, read once: the
+    /// region rules that consult them run again after every applied region.
+    fn required_parameters(&self) -> &RequiredParameters {
+        self.required_parameters
+            .get_or_init(|| required_method_parameters(self))
     }
 
     /// The two trees' `client.py` modules, read from the roots on first use.
@@ -5486,7 +5498,7 @@ fn container_path_parameter_call(pair: &Pair<'_>) -> Result<Option<Region>, Stri
 /// Each client method's parameters that take no default (`data: typing.Any`,
 /// `session_id: str`), by method name, each mapped to whether it is typeless
 /// (`typing.Any`): one map per module declaring the method.
-fn required_method_parameters(context: &Context) -> BTreeMap<String, Vec<BTreeMap<String, bool>>> {
+fn required_method_parameters(context: &Context) -> RequiredParameters {
     let mut found: BTreeMap<String, Vec<BTreeMap<String, bool>>> = BTreeMap::new();
     for text in context.client_modules().crozier.values() {
         let mut rest = text.as_str();
@@ -5537,7 +5549,6 @@ fn typeless_body_required_arguments(pair: &Pair<'_>) -> Result<Option<Region>, S
         return Ok(None);
     }
     let lines = pair.crozier;
-    let mut required = None;
     for (at, line) in lines.iter().enumerate() {
         let call = line.trim_start();
         let indent = &line[..line.len() - call.len()];
@@ -5569,7 +5580,7 @@ fn typeless_body_required_arguments(pair: &Pair<'_>) -> Result<Option<Region>, S
         let Some(arguments) = arguments.filter(|arguments| !arguments.is_empty()) else {
             continue;
         };
-        let required = required.get_or_insert_with(|| required_method_parameters(pair.context));
+        let required = pair.context.required_parameters();
         // Only a call passing a typeless body value is one Fern writes bare.
         if !required.get(method).is_some_and(|sets| {
             sets.iter().any(|set| {
