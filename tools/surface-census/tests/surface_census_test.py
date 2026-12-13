@@ -6497,6 +6497,9 @@ class NodeLocalSelectorDiscriminationTests(unittest.TestCase):
             "schema.oneOf:properties-copy-inferred-type",
             "schema.oneOf:properties-copy-type-variant",
             "parameter.example:optional-nontemporal-yaml-timestamp",
+            # WitnessedShapeSelectorTests discriminates each against its decoys.
+            "schema.x-fern-enum:described-member",
+            "schema.$ref:nullable-sibling",
         }
     )
 
@@ -20611,6 +20614,7 @@ class LegacyLocaleEncodingTests(unittest.TestCase):
         "port_pins.py": ("\u2014",),
         "byte-match-ledger.py": ("\u2014",),
         "measurement-lease.py": ("label", "\u2014"),
+        "reach-carry-budget.py": ("--telemetry", "\u2014"),
     }
     LEGACY: ClassVar[dict[str, str]] = {"PYTHONIOENCODING": "cp1252", "PYTHONUTF8": "0"}
 
@@ -25448,6 +25452,82 @@ class CompletePointerTraversalTests(unittest.TestCase):
             self.assertEqual(0, completed.returncode, completed.stderr)
             actual = {row["fixture"] for row in json.loads(completed.stdout)["rows"]}
             self.assertEqual({f"pointer-{i}" for i, (_, unresolved) in enumerate(paths) if unresolved}, actual)
+
+
+class WitnessedShapeSelectorTests(unittest.TestCase):
+    """The two selectors the closeout witnesses lacked count only their own shape.
+
+    A described `x-fern-enum` member (issue 1077) and a `$ref` beside a
+    `nullable` sibling (issue 1078) each sit beside a decoy that the coarser
+    `schema.x-fern-enum` / `schema.$ref` selectors would count too, so a census
+    that stopped telling them apart fails here rather than miscounting witnesses.
+    """
+
+    def census(self, selector: str, documents: dict[str, str]) -> dict[tuple[str, str], int]:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for name, document in documents.items():
+                write_fixture(root, name, document)
+            completed = run("--vendored-only", "--fixtures-root", str(root), "--selector", selector)
+        self.assertEqual(0, completed.returncode, completed.stderr)
+        return rows(completed)
+
+    def test_a_described_enum_member_is_counted_and_a_name_only_one_is_not(self) -> None:
+        selector = "schema.x-fern-enum:described-member"
+        head = textwrap.dedent("""
+            openapi: 3.0.3
+            info: {title: Notes, version: '1'}
+            paths: {}
+            components:
+              schemas:
+                Tone:
+                  type: string
+                  enum: [warm, cold]
+        """)
+        counted = self.census(
+            selector,
+            {
+                "described": head + "      x-fern-enum: {warm: {name: Warm, description: Sunny side.}}\n",
+                "canonical-described": head
+                + "      x-crozier-enum: {cold: {description: Shaded.}}\n"
+                + "      x-fern-enum: {cold: {name: Cold}}\n",
+                "name-only": head + "      x-fern-enum: {warm: {name: Warm}, cold: {casing: {snake: chilly}}}\n",
+                "shadowed": head
+                + "      x-crozier-enum: {warm: {name: Warm}}\n"
+                + "      x-fern-enum: {warm: {description: Unread, crozier's map wins.}}\n",
+                "unlisted-value": head + "      x-fern-enum: {tepid: {description: Not a member.}}\n",
+            },
+        )
+        self.assertEqual({(selector, "described"): 1, (selector, "canonical-described"): 1}, counted)
+
+    def test_a_reference_beside_a_nullable_sibling_is_counted_and_a_plain_one_is_not(self) -> None:
+        selector = "schema.$ref:nullable-sibling"
+
+        def marker(point: str) -> str:
+            return f"""
+                openapi: 3.0.3
+                info: {{title: Weather Archive, version: '1'}}
+                paths: {{}}
+                components:
+                  schemas:
+                    Point: {{type: object, properties: {{x: {{type: number}}}}}}
+                    Marker:
+                      type: object
+                      required: [point]
+                      properties:
+                        point: {point}
+            """
+
+        counted = self.census(
+            selector,
+            {
+                "nullable-sibling": marker("{$ref: '#/components/schemas/Point', nullable: true}"),
+                "plain": marker("{$ref: '#/components/schemas/Point'}"),
+                "not-nullable": marker("{$ref: '#/components/schemas/Point', nullable: false}"),
+                "inline-nullable": marker("{type: object, nullable: true}"),
+            },
+        )
+        self.assertEqual({(selector, "nullable-sibling"): 1}, counted)
 
 
 if __name__ == "__main__":

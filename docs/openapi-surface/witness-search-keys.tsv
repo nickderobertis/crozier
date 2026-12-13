@@ -125,7 +125,6 @@ discriminated-variant-date-value-snippet	schema.format=date	schemas.md	supported
 discriminator-property-name-extension	schema.discriminator.x-fern-property-name	oas31-extensions.md	supported
 empty-path-segment-double-slash-kept	openapi.paths:several-template-expressions	document-paths.md	supported
 enum-union-body-example-first-member-value	schema.enum:string-valued	bodies-media.md	supported
-enum-value-description-extension-dropped	schema.enum	schemas.md	supported
 example-imports-case-insensitive-order	schema.$ref	bodies-media.md	supported
 example-nested-array-two-items	parameter.schema	parameters.md	supported
 fern-streaming-boolean	operation.x-fern-streaming	oas31-extensions.md	supported
@@ -185,7 +184,7 @@ readme-multipart-optional-file-params	requestBody.content	bodies-media.md	suppor
 readme-nested-group-post-preferred	operation.x-fern-sdk-group-name	document-paths.md	supported
 readme-streaming-snippet-omits-type-import	operation.x-fern-streaming	bodies-media.md	supported
 ref-into-component-response-schema-named-by-last-segment	schema.$ref	schemas.md	supported
-ref-with-nullable-sibling-made-optional	schema.$ref	schemas.md	supported
+ref-with-nullable-sibling-made-optional	schema.$ref:nullable-sibling	schemas.md	supported
 reference-literal-single-quote-escaped	schema.const	schemas.md	supported
 remote-document-local-pointer-resolved-against-root	schema.$ref:cross-document	schemas.md	supported
 remote-ref-at-use-site-inlined	schema.$ref:cross-document	schemas.md	supported

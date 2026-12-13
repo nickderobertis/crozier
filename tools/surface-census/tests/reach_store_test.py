@@ -859,3 +859,310 @@ def test_an_ambiguous_rename_carries_nothing(repo: Path) -> None:
     assert dict(plan.renamed) == {}
     assert "src/lib.rs::untouched" in plan.changed
     assert {name.split("_", 1)[0] for name in plan.tests} == {"beta"}
+
+
+# The saved base the registration-change cases refresh: the population the
+# November 2026 refresh carried, 319 golden tests (300 corpora and 19 feature
+# targets, registered as the e2e suite registers them) and 54 hand-written
+# fixtures. Each case records what the store's real selection chose into
+# `.telemetry/reach-carry.json`, which `reach-carry-budget.py` reports as the
+# `unchanged-comparison-reruns` budget (tools/surface-census/budgets.yaml).
+SAVED_CORPORA, SAVED_FEATURES, SAVED_FIXTURES = 300, 19, 54
+TELEMETRY = HERE / ".telemetry" / "reach-carry.json"
+GR = _load("golden_reach", "golden-reach.py")
+
+
+def _corpus_const(index: int) -> str:
+    return f'const C{index:03d}: Corpus = Corpus {{\n    api: "corpus-{index:03d}",\n    unmatched: &[],\n}};\n'
+
+
+def _corpus_test(index: int) -> str:
+    return f"#[test]\nfn corpus_{index:03d}_matches_fern_output() {{\n    assert_corpus_matches(&C{index:03d});\n}}\n"
+
+
+def _saved_suite(corpora: list[int]) -> str:
+    """An e2e suite registering `corpora` and the feature targets, its lists reached by every golden test."""
+    features = "".join(
+        f'    Corpus {{\n        api: "feature-{n:02d}",\n        unmatched: &[],\n    }},\n'
+        for n in range(SAVED_FEATURES)
+    )
+    goldens = "".join(f'    feature_{n:02d}_matches_fern_output => "feature-{n:02d}",\n' for n in range(SAVED_FEATURES))
+    return (
+        "use std::path::Path;\n\n"
+        "struct Corpus {\n    api: &'static str,\n    unmatched: &'static [&'static str],\n}\n\n"
+        + "".join(_corpus_const(n) for n in corpora)
+        + "\nconst CORPORA: &[&Corpus] = &[\n"
+        + "".join(f"    &C{n:03d},\n" for n in corpora)
+        + "];\n\nconst FEATURE_TARGETS: &[Corpus] = &[\n"
+        + features
+        + "];\n\n"
+        'fn fixture_dir(api: &str) -> std::path::PathBuf {\n    Path::new("tests/fixtures").join(api)\n}\n\n'
+        "fn registered() -> usize {\n    CORPORA.len() + FEATURE_TARGETS.len()\n}\n\n"
+        "fn assert_corpus_matches(c: &Corpus) {\n    assert!(registered() > 0);\n"
+        "    assert!(fixture_dir(c.api).exists());\n}\n\n"
+        "fn assert_feature_target_matches(api: &str) {\n"
+        "    let target = FEATURE_TARGETS.iter().find(|t| t.api == api).unwrap();\n"
+        "    assert_corpus_matches(target);\n}\n\n"
+        "macro_rules! feature_target_goldens {\n    ($($test:ident => $api:literal),* $(,)?) => {\n"
+        "        $(\n            #[test]\n            fn $test() {\n                assert_feature_target_matches($api);\n"
+        "            }\n        )*\n    };\n}\n\nfeature_target_goldens! {\n"
+        + goldens
+        + "}\n\n".join(_corpus_test(n) for n in corpora)
+    )
+
+
+def _corpus_files(index: int) -> dict[str, str]:
+    return {
+        f"tests/fixtures/corpus-{index:03d}/expected/client.py": f"class Client{index}: ...\n",
+        f"tests/fixtures/corpus-sources/corpus-{index:03d}/openapi.yaml": f"openapi: 3.0.0\n# {index}\n",
+    }
+
+
+def _sources_tsv(corpora: list[int]) -> str:
+    rows = "".join(
+        f"corpus-{n:03d}\ttests/fixtures/corpus-sources/corpus-{n:03d}/openapi.yaml\thttps://example.test/{n}\t{n:04x}\n"
+        for n in corpora
+    )
+    return "# corpus_name\tpath\tsource_url\tsha256\n" + rows
+
+
+SAVED_LIB_KEYS = ("src/lib.rs::render", "src/lib.rs::Model::new", "src/lib.rs::untouched", "src/lib.rs::outer")
+
+
+@pytest.fixture(scope="module")
+def saved_base(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, dict]:
+    """A committed tree registering the saved population, and the base store measured at it."""
+    root = tmp_path_factory.mktemp("saved") / "repo"
+    corpora = list(range(SAVED_CORPORA))
+    files = {
+        "src/lib.rs": LIB,
+        "Cargo.toml": CARGO,
+        "Cargo.lock": LOCK,
+        "crates/crozier-e2e/tests/e2e.rs": _saved_suite(corpora),
+        "tests/fixtures/corpus-sources.tsv": _sources_tsv(corpora),
+    }
+    for n in corpora:
+        files |= _corpus_files(n)
+    for n in range(SAVED_FEATURES):
+        files[f"tests/fixtures/feature-{n:02d}/expected/client.py"] = f"class Feature{n}: ...\n"
+    for n in range(SAVED_FIXTURES):
+        files[f"docs/openapi-surface/handwritten/fx-{n:02d}/openapi.yml"] = f"openapi: 3.0.0\n# {n}\n"
+    for path, text in files.items():
+        (root / path).parent.mkdir(parents=True, exist_ok=True)
+        (root / path).write_text(text, encoding="utf-8")
+    git(root.parent, "init", "-q", "-b", "main", str(root))
+    git(root, "add", "-A")
+    git(root, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "saved base")
+    population = GR.golden_population(root)
+    assert len(population) == SAVED_CORPORA + SAVED_FEATURES, "the saved suite registers every golden test"
+    tests = {name: [SAVED_LIB_KEYS[i % len(SAVED_LIB_KEYS)]] for i, name in enumerate(sorted(population))}
+    fixtures = {f"fx-{n:02d}": ["src/lib.rs::<Model as Display>::fmt"] for n in range(SAVED_FIXTURES)}
+    return root, _store(RS.read_tree(root), git(root, "rev-parse", "HEAD"), tests, fixtures)
+
+
+@pytest.fixture(scope="module")
+def carry_telemetry() -> Any:
+    """What each registration-change case selected, written once the module's cases have run."""
+    scenarios: dict[str, dict] = {}
+    yield scenarios
+    TELEMETRY.parent.mkdir(parents=True, exist_ok=True)
+    temporary = TELEMETRY.with_name(f".{TELEMETRY.name}.{os.getpid()}.tmp")
+    temporary.write_text(json.dumps({"schema": 1, "scenarios": scenarios}, indent=2, sort_keys=True) + "\n")
+    os.replace(temporary, TELEMETRY)
+
+
+def _refresh(saved: tuple[Path, dict], tmp_path: Path, change: Any) -> tuple[Plan, dict, dict, dict]:
+    """Clone the saved base, commit `change(root)` over it and plan the refresh as `measure_step` does.
+
+    Returns the plan, the entries the step carries, and the HEAD population and fixtures.
+    """
+    origin, base = saved
+    root = tmp_path / "refresh"
+    git(tmp_path, "clone", "-q", str(origin), str(root))
+    change(root)
+    git(root, "add", "-A")
+    git(root, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "refresh")
+    population = GR.golden_population(root)
+    fixtures = {path.name for path in (root / "docs/openapi-surface/handwritten").iterdir()}
+    plan = RS.plan(root, base, RS.read_tree(root), population, fixtures, GR.golden_constants(root), VERSIONS)
+    carried = {
+        "tests": RS.carried_entries(base["tests"], population, plan.tests),
+        "fixtures": RS.carried_entries(base["fixtures"], fixtures, plan.fixtures),
+    }
+    return plan, carried, population, dict.fromkeys(fixtures)
+
+
+def _record(scenarios: dict, name: str, base: dict, plan: Plan, added=(), modified=(), removed=()) -> None:
+    selected = sorted(plan.tests) + sorted(f"fixture {name}" for name in plan.fixtures)
+    affected = set(added) | set(modified) | set(removed)
+    scenarios[name] = {
+        "saved": {"tests": len(base["tests"]), "fixtures": len(base["fixtures"])},
+        "selected": selected,
+        "unchanged": sorted(set(selected) - affected),
+        "added": sorted(added),
+        "modified": sorted(modified),
+        "removed": sorted(removed),
+        "full": plan.full,
+    }
+
+
+def _rewrite(root: Path, path: str, old: str, new: str) -> None:
+    text = (root / path).read_text(encoding="utf-8")
+    assert old in text, old
+    (root / path).write_text(text.replace(old, new, 1), encoding="utf-8")
+
+
+def test_appending_registrations_measures_only_the_added_comparisons(
+    saved_base: tuple[Path, dict], carry_telemetry: dict, tmp_path: Path
+) -> None:
+    added = [SAVED_CORPORA, SAVED_CORPORA + 1]
+
+    def append(root: Path) -> None:
+        corpora = list(range(SAVED_CORPORA)) + added
+        (root / "crates/crozier-e2e/tests/e2e.rs").write_text(_saved_suite(corpora), encoding="utf-8")
+        (root / "tests/fixtures/corpus-sources.tsv").write_text(_sources_tsv(corpora), encoding="utf-8")
+        for n in added:
+            for path, text in _corpus_files(n).items():
+                (root / path).parent.mkdir(parents=True, exist_ok=True)
+                (root / path).write_text(text, encoding="utf-8")
+
+    plan, carried, population, _fixtures = _refresh(saved_base, tmp_path, append)
+    names = {f"corpus_{n:03d}_matches_fern_output" for n in added}
+    _record(carry_telemetry, "append", saved_base[1], plan, added=names)
+    assert plan.full is None, plan.full
+    assert (set(plan.tests), set(plan.fixtures)) == (names, set())
+    assert set(carried["tests"]) == set(population) - names and len(carried["fixtures"]) == SAVED_FIXTURES
+
+
+def test_modifying_a_registration_re_measures_only_the_comparison_it_names(
+    saved_base: tuple[Path, dict], carry_telemetry: dict, tmp_path: Path
+) -> None:
+    def modify(root: Path) -> None:
+        _rewrite(
+            root,
+            "crates/crozier-e2e/tests/e2e.rs",
+            '        api: "feature-07",\n        unmatched: &[],',
+            '        api: "feature-07",\n        unmatched: &["README.md"],',
+        )
+
+    plan, carried, population, _fixtures = _refresh(saved_base, tmp_path, modify)
+    _record(carry_telemetry, "modify", saved_base[1], plan, modified={"feature_07_matches_fern_output"})
+    assert plan.full is None, plan.full
+    assert (set(plan.tests), set(plan.fixtures)) == ({"feature_07_matches_fern_output"}, set())
+    assert set(carried["tests"]) == set(population) - {"feature_07_matches_fern_output"}
+
+
+def test_removing_a_registration_drops_its_evidence_and_re_measures_nothing(
+    saved_base: tuple[Path, dict], carry_telemetry: dict, tmp_path: Path
+) -> None:
+    gone = 150
+
+    def remove(root: Path) -> None:
+        corpora = [n for n in range(SAVED_CORPORA) if n != gone]
+        (root / "crates/crozier-e2e/tests/e2e.rs").write_text(_saved_suite(corpora), encoding="utf-8")
+        (root / "tests/fixtures/corpus-sources.tsv").write_text(_sources_tsv(corpora), encoding="utf-8")
+        for path in _corpus_files(gone):
+            (root / path).unlink()
+
+    plan, carried, population, _fixtures = _refresh(saved_base, tmp_path, remove)
+    name = f"corpus_{gone:03d}_matches_fern_output"
+    _record(carry_telemetry, "remove", saved_base[1], plan, removed={name})
+    assert plan.full is None, plan.full
+    assert (set(plan.tests), set(plan.fixtures)) == (set(), set())
+    assert name in saved_base[1]["tests"] and name not in population
+    assert set(carried["tests"]) == set(saved_base[1]["tests"]) - {name}, "the removed entry's evidence is dropped"
+    assert len(carried["fixtures"]) == SAVED_FIXTURES
+
+
+SHARED_CHANGES = [
+    (
+        "a helper every golden test reaches",
+        lambda root: _rewrite(root, "crates/crozier-e2e/tests/e2e.rs", "join(api)", 'join(api).join(".")'),
+        "the golden tests reach it",
+    ),
+    (
+        "a registration list's own declaration",
+        lambda root: _rewrite(
+            root, "crates/crozier-e2e/tests/e2e.rs", "CORPORA: &[&Corpus]", "CORPORA: &[&'static Corpus]"
+        ),
+        "`const CORPORA` changed",
+    ),
+    (
+        "an entry naming no registration",
+        lambda root: _rewrite(root, "crates/crozier-e2e/tests/e2e.rs", "    &C000,\n", "    &C000,\n    &STRAY,\n"),
+        "`const CORPORA` changed",
+    ),
+    (
+        "the code every comparison executes outside function bodies",
+        lambda root: _rewrite(root, "src/lib.rs", "LIMIT: usize = 3", "LIMIT: usize = 4"),
+        "outside function bodies",
+    ),
+]
+
+
+@pytest.mark.parametrize(("case", "change", "reason"), SHARED_CHANGES, ids=[c[0] for c in SHARED_CHANGES])
+def test_a_shared_input_that_changed_re_measures_every_comparison(
+    saved_base: tuple[Path, dict], tmp_path: Path, case: str, change: Any, reason: str
+) -> None:
+    plan, carried, population, fixtures = _refresh(saved_base, tmp_path, change)
+    assert plan.full is not None and reason in plan.full, (case, plan.full)
+    assert set(plan.tests) == set(population) and set(plan.fixtures) == set(fixtures), case
+    assert len(plan.tests) + len(plan.fixtures) == SAVED_CORPORA + SAVED_FEATURES + SAVED_FIXTURES
+    assert carried == {"tests": {}, "fixtures": {}}, case
+
+
+BUDGET = _load("reach_carry_budget", "reach-carry-budget.py")
+
+
+def _telemetry(**scenarios: dict) -> dict:
+    saved = {"tests": 319, "fixtures": 54}
+    base = {
+        "append": {"selected": ["a_new"], "added": ["a_new"], "modified": [], "removed": []},
+        "modify": {"selected": ["b"], "added": [], "modified": ["b"], "removed": []},
+        "remove": {"selected": [], "added": [], "modified": [], "removed": ["c"]},
+    }
+    for name, change in scenarios.items():
+        base[name] = {**base[name], **change}
+    return {"schema": 1, "scenarios": {name: {"saved": saved, **body} for name, body in base.items()}}
+
+
+def test_the_budget_reports_each_unchanged_comparison_a_scenario_selected(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    telemetry, result = tmp_path / "reach-carry.json", tmp_path / "result.json"
+    monkeypatch.setenv("ONEBUDGETSPEC_RESULT", str(result))
+    telemetry.write_text(json.dumps(_telemetry()))
+    assert BUDGET.main(["--telemetry", str(telemetry)]) == 0
+    assert json.loads(result.read_text())["value"] == 0
+    telemetry.write_text(
+        json.dumps(_telemetry(append={"selected": ["a_new", "x", "y"]}, modify={"selected": ["b", "x"]}))
+    )
+    assert BUDGET.main(["--telemetry", str(telemetry)]) == 0
+    reported = json.loads(result.read_text())
+    detail = json.loads(reported["detail"])
+    assert reported["value"] == 3
+    assert detail["append"]["unchanged_selected"] == ["x", "y"] and detail["modify"]["unchanged_selected"] == ["x"]
+    assert detail["remove"]["removed"] == ["c"] and detail["append"]["saved"] == {"tests": 319, "fixtures": 54}
+    assert "unchanged-comparison-reruns: 3" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    ("telemetry", "message"),
+    [
+        (None, "is missing"),
+        ({"schema": 1, "scenarios": {"append": {}}}, "incomplete telemetry"),
+        (_telemetry(modify={"saved": {"tests": 10, "fixtures": 0}}), "saved base of 319 tests"),
+        (_telemetry(remove={"removed": []}), "names no added, modified or removed"),
+        (_telemetry(append={"selected": "a_new"}), "no `selected` list"),
+    ],
+    ids=["missing", "a scenario missing", "another workload", "no change named", "malformed selection"],
+)
+def test_the_budget_refuses_missing_or_incomplete_telemetry_naming_its_recorder(
+    tmp_path: Path, telemetry: dict | None, message: str
+) -> None:
+    path = tmp_path / "reach-carry.json"
+    if telemetry is not None:
+        path.write_text(json.dumps(telemetry))
+    with pytest.raises(SystemExit, match=message) as refused:
+        BUDGET.main(["--telemetry", str(path)])
+    assert "surface-census:test-census" in str(refused.value)

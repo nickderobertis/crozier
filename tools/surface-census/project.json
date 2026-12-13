@@ -63,7 +63,8 @@
         "{workspaceRoot}/.crozier.yaml"
       ],
       "outputs": [
-        "{workspaceRoot}/.coverage-data/surface-census/test-census"
+        "{workspaceRoot}/.coverage-data/surface-census/test-census",
+        "{workspaceRoot}/tools/surface-census/.telemetry"
       ]
     },
     "test-census-verdicts": {
@@ -115,6 +116,23 @@
       ],
       "outputs": [
         "{workspaceRoot}/.coverage-data/surface-census/test-census-verdicts"
+      ]
+    },
+    "test-census-cache": {
+      "metadata": {
+        "description": "Proves an Nx cache hit on test-census restores the reach-carry telemetry the unchanged-comparison-reruns budget reads: it deletes the file and re-runs the real `nx run surface-census:test-census`, which must be served from the cache this target's dependsOn just filled. Linux only (test-linux owes it); the sweep's NX_SKIP_NX_CACHE trusts no cache, so the case skips there."
+      },
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "uv run --locked --all-packages pytest tools/surface-census/tests/reach_carry_telemetry_cache_test.py"
+      },
+      "dependsOn": [
+        "test-census"
+      ],
+      "cache": false,
+      "inputs": [
+        "default",
+        "pythonTooling"
       ]
     },
     "test-reuse": {
@@ -176,6 +194,7 @@
       "dependsOn": [
         "test-census",
         "test-census-verdicts",
+        "test-census-cache",
         "test-reuse"
       ]
     },
@@ -233,6 +252,19 @@
         "{projectRoot}/**/*.py",
         "{workspaceRoot}/tools/corpus/*.py",
         "pythonTooling"
+      ]
+    },
+    "budgets": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "bunx onebudgetspec check tools/surface-census/budgets.yaml"
+      },
+      "dependsOn": [
+        "test-census"
+      ],
+      "cache": false,
+      "inputs": [
+        "default"
       ]
     }
   }

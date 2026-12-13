@@ -16,7 +16,9 @@ cell, arm section, coverage count or `handwritten-reach.tsv` row names. In order
    decision left to you.
 3. **Re-measure incrementally**: the golden tests and hand-written fixtures whose
    base entry executed changed code (or all of them, for a change no function
-   digest can attribute), carrying the rest (`reach_store.py`).
+   digest can attribute), carrying the rest (`reach_store.py`). Each completed
+   run is checkpointed, so a repin interrupted part-way resumes from it, and no
+   store is written until every planned run has succeeded (`golden-reach.py`).
 4. **Regenerate every derived file**: the ledger, reach cells and arm sections,
    `handwritten-reach.tsv`, the census tallies, `scenario-proof-index.tsv`, the
    region keys, the coverage headline, the arm searches' outstanding list and the
