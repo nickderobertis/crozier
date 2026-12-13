@@ -17,6 +17,10 @@ answers with its own JSON report, and the `gh` CLI, whose `run cancel` call is
 recorded instead of reaching GitHub's API and ends the job the way the runner
 does when the run is cancelled.
 
+One more case drives the real `oneharness` too, doubling only the `claude` CLI
+it spawns, which fails the way an expired or exhausted credential does. It holds
+the judge step to saying why the judge gave no verdict, without the credential.
+
 It needs llmlint, so it skips where the binary is absent unless
 `CROZIER_REQUIRE_LLMLINT=1`, which the required `lint` job sets.
 """
@@ -108,6 +112,20 @@ GH = textwrap.dedent(
         handle.write(json.dumps(sys.argv[1:]) + "\\n")
     if sys.argv[1:3] == ["run", "cancel"]:
         open(os.environ["FAKE_STATE"] + "/cancelled", "w").close()
+    """
+)
+
+# The `claude` CLI under a rejected credential: Claude Code's own result line for
+# a 401, plus a stderr line that repeats the credential, as a harness's debug
+# output can, so the log is shown to carry the error and not the secret.
+CLAUDE_REJECTED = textwrap.dedent(
+    """\
+    import json, os, sys
+    sys.stdin.read()
+    print("claude: the request with " + os.environ["CLAUDE_CODE_OAUTH_TOKEN"] + " was refused", file=sys.stderr)
+    print(json.dumps({"type": "result", "subtype": "success", "is_error": True, "api_error_status": 401,
+                      "result": "Failed to authenticate. API Error: 401 OAuth access token is invalid."}))
+    sys.exit(1)
     """
 )
 
@@ -275,13 +293,14 @@ class TheJudgedStepsAreTheWorkflowsOwn(unittest.TestCase):
         self.assertEqual("write", permissions.get("actions"), "cancelling the run needs actions: write")
 
 
-@unittest.skipIf(os.name == "nt", "the job runs on ubuntu-latest; its steps are bash")
-@unittest.skipIf(
-    llmlint_binary() is None and not require_llmlint(),
-    "llmlint is not installed (`just setup-llmlint`)",
-)
-class TheRequiredLintJobsConclusion(unittest.TestCase):
-    """Drive the judged-lint steps over a changed checkout with the judge doubled."""
+def oneharness_binary(llmlint: str) -> str | None:
+    """The oneharness llmlint runs: on PATH, or beside the resolved llmlint, as `setup-llmlint` installs it."""
+    beside = Path(os.path.realpath(llmlint)).parent / "oneharness"
+    return shutil.which("oneharness") or (str(beside) if beside.is_file() else None)
+
+
+class JudgedLintCheckout(unittest.TestCase):
+    """A changed checkout of the judged-lint files, with the judge harness and `gh` doubled."""
 
     CHANGED = "tools/example/report.py"
 
@@ -349,6 +368,15 @@ class TheRequiredLintJobsConclusion(unittest.TestCase):
             return []
         return [json.loads(line) for line in calls.read_text(encoding="utf-8").splitlines()]
 
+
+@unittest.skipIf(os.name == "nt", "the job runs on ubuntu-latest; its steps are bash")
+@unittest.skipIf(
+    llmlint_binary() is None and not require_llmlint(),
+    "llmlint is not installed (`just setup-llmlint`)",
+)
+class TheRequiredLintJobsConclusion(JudgedLintCheckout):
+    """Drive the judged-lint steps over a changed checkout with the judge doubled."""
+
     def test_batches_unavailable_and_then_answered_conclude_success(self) -> None:
         job = self.job(FAKE_UNAVAILABLE="2")
         self.assertIs(Conclusion.SUCCESS, job.conclusion, job.log)
@@ -373,6 +401,47 @@ class TheRequiredLintJobsConclusion(unittest.TestCase):
         self.assertIn(f"{self.CHANGED}:1: doubled rejection", job.log)
         self.assertNotIn("verification unavailable", job.log)
         self.assertEqual([], self.gh_calls(), "a rejection is a verdict, never withheld")
+
+
+@unittest.skipIf(os.name == "nt", "the job runs on ubuntu-latest; its steps are bash")
+@unittest.skipIf(
+    llmlint_binary() is None and not require_llmlint(),
+    "llmlint is not installed (`just setup-llmlint`)",
+)
+class TheJudgeStepSaysWhyTheJudgeGaveNoVerdict(JudgedLintCheckout):
+    """The real llmlint and oneharness, with the `claude` CLI rejecting its credential."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        llmlint = llmlint_binary()
+        assert llmlint is not None
+        oneharness = oneharness_binary(llmlint)
+        if oneharness is None:
+            self.fail("oneharness is not installed beside llmlint — run `just setup-llmlint`")
+        claude = self.state.parent / "claude-bin" / "claude"
+        claude.parent.mkdir()
+        claude.write_text(f"#!{sys.executable}\n{CLAUDE_REJECTED}", encoding="utf-8")
+        claude.chmod(0o755)
+        self.env = {
+            **self.env,
+            "PATH": os.pathsep.join([str(claude.parent), self.env["PATH"]]),
+            "LLMLINT_ONEHARNESS_BIN": oneharness,
+            # The runner has no codex; a host that does must not reach it, nor a user-level oneharness config.
+            "ONEHARNESS_HARNESSES": "claude-code",
+            "XDG_CONFIG_HOME": str(self.state.parent / "xdg-config"),
+        }
+
+    def test_the_log_carries_the_harness_exit_status_and_error_but_not_the_credential(self) -> None:
+        job = self.job()
+        self.assertIs(Conclusion.CANCELLED, job.conclusion, job.log)
+        said = re.findall(r"(?m)^llmlint-diff: the diff: judge harness claude-code: (.*)$", job.log)
+        self.assertEqual(3, len(said), f"one explanation per unanswered call, the first and both retries:\n{job.log}")
+        for line in said:
+            self.assertIn("nonzero, exit 1, failure kind auth: ", line)
+            self.assertIn("Failed to authenticate. API Error: 401 OAuth access token is invalid.", line)
+            self.assertIn("claude: the request with [redacted] was refused", line)
+        self.assertNotIn("doubled-credential", job.log)
+        self.assertIn("verification unavailable", job.log)
 
 
 if __name__ == "__main__":
