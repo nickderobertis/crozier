@@ -423,7 +423,6 @@ fn examples_docs_cases_fail_on_an_adjacent_unexplained_byte() {
 sdk_env_full_schema!("examples_docs.rs";
     // Known defects pinned under ruling a3, exposed by validating this journey's committed or compared documents. Certified pair: Fern matches.
     examples_docs_measurements_match_fern [
-        "GET /tides/{station_id}": "required query parameter 'gauges' is not sent",
         "GET /tides/{station_id}": "its schema declares the type 'Timestamp', which JSON Schema does not have, so it is not validated",
         "GET /tides/{station_id}/surge": "its schema declares the type 'Timestamp', which JSON Schema does not have, so it is not validated",
     ],
@@ -432,7 +431,6 @@ sdk_env_full_schema!("examples_docs.rs";
     plain_multipart_file_correction_explains_only_the_placeholder,
     // Known defects pinned under ruling a3, exposed by validating this journey's committed or compared documents. Certified pair: Fern matches.
     examples_docs_cases_fail_on_an_adjacent_unexplained_byte [
-        "GET /tides/{station_id}": "required query parameter 'gauges' is not sent",
         "GET /tides/{station_id}": "its schema declares the type 'Timestamp', which JSON Schema does not have, so it is not validated",
         "GET /tides/{station_id}/surge": "its schema declares the type 'Timestamp', which JSON Schema does not have, so it is not validated",
     ],

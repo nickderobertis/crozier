@@ -622,6 +622,38 @@ operation's signature or models. Each golden byte-matches whole
 - `example-value:flowdapt/config-body-oneof-ambiguous` (`flowdapt`): `V1Alpha1ConfigResourceCreateRequest` and `V1Alpha2…` differ only in an optional `spec.new` and selector type (3 per mode)
 - `example-value:cf7b3e6ef5a6/overlapping-oneof-compressed-full` (`openepcis-dpp-ready`): `Compressed` admits any property (`additionalProperties: true`), so every `Full` value also matches it (3 per mode)
 
+### When a u1 row is fixed instead (user ruling c34.0)
+
+The user ruled: *where there is an obvious clear fern bug, no other possible
+interpretation like intended behavior, AND it is easy to fix, then go ahead and
+fix and document/handle as a departure. otherwise, track as a known bug that is
+currently matched*. Judge each case separately, against both tests:
+
+1. **Unambiguous Fern bug.** Fern's output has no plausible reading as
+   intended behaviour. A defect of the document (an undeclared `required`
+   name, overlapping branches) or a feature Fern does not offer fails this.
+2. **Small, local fix.** The fix touches only the rendering of the affected
+   call. It does not change a signature, a model, or how a type is lowered.
+
+When both hold, fix the case as a catalogued departure
+([`docs/departures/`](../departures/README.md)), and change its ledger row from
+matched to departed. Otherwise the row stays `user u1`, matched for now. Its
+e2e pins stay as measured residuals, with a follow-up.
+
+The worked-examples node (#1079, #1089, #1091) judged these collisions, and
+fixed none:
+
+| Case | u1 rows | Bug test | Fix test | Outcome |
+|---|---|---|---|---|
+| Required cookie | `output:bb74a9e2/refresh-cookie-unexposed` | fails: Fern exposes no `in: cookie` parameter in any SDK, so this is a feature it does not offer | fails: needs a new argument or a `request_options` path, which changes a signature or the runtime | kept |
+| Required header passed to the constructor | `output:b73096c45484/global-apikey-header-unset`, `output:adbf311837cc/global-ocs-apirequest-header-unset` | fails: Fern makes a header that only some operations declare optional, and its constructions pass only required arguments | fails: needs per-header requiredness in the IR and a wider departure, about 170 lines across three goldens | kept |
+| Union: empty object matching every branch | `example-value:2e2e9a872f06/empty-lifetime-oneof`, `example-value:9c5b2b63a991/empty-alert-route-oneof` | fails: the document's `oneOf` branches are all optional, and Fern's minimal object is its usual value | fails: only a contrived value matches exactly one branch, and synthesizing it needs a whole-schema search | kept |
+| Union: missing const-branch object | `example-value:2e988128433b/…`, `example-value:cea60d723dd9/fulfillment-option-missing-variant-object`, `example-value:6024a778ac86/ldap-required-undeclared-metadatafield` | fails: the branch requires a property only its parent declares, or none declares | fails: the branch's model has no field for it, so a fix changes model lowering | kept |
+| Union: value matching two branches | `example-value:6024a778ac86/jwt-verifier-required-undeclared-type`, `example-value:cf7b3e6ef5a6/overlapping-oneof-compressed-full`, `example-value:flowdapt/config-body-oneof-ambiguous` | fails: the branches overlap in the document itself | fails: no natural value matches one branch alone | kept |
+
+`exclusive-union-example-member` is not a u1 fix: the telescope shape it
+corrects collides with no u1 golden.
+
 ### Known Fern bugs matched with no ledger row
 
 Manager rulings a9 and a10 log these as known Fern bugs that crozier

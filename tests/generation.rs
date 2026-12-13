@@ -5542,9 +5542,13 @@ components:
       required: [name, type]
       properties:
         name: { type: string }
-        type: { type: string, enum: [TWO_LEGGED, THREE_LEGGED] }
+        type: { type: string, enum: [THREE_LEGGED] }
 "##,
     );
+    // `ThreeLegged` admits only its own tag, so `TwoLegged`'s worked value is
+    // one alternative's alone and stays the example
+    // (`a_union_member_two_alternatives_accept_gives_way_to_an_exclusive_one`
+    // below takes the shared enum).
     // The docstring writer puts the tag back in its schema position …
     let client = &files["src/acme/clients/client.py"];
     assert!(
@@ -5560,6 +5564,69 @@ components:
             .contains("consumer_key=\"consumer_key\",\n        type=TwoLeggedType.TWO_LEGGED,"),
         "{reference}"
     );
+}
+
+/// crozier#1089: where `TwoLegged`'s worked value (its tag and required
+/// properties) is also accepted by the open `ThreeLegged`, whose `type` enum
+/// admits both tags, the request matches two alternatives of the `oneOf`,
+/// which rejects it; the example takes `ThreeLegged`, whose value only its own
+/// alternative accepts (the `exclusive-union-example-member` departure).
+#[test]
+fn a_union_member_two_alternatives_accept_gives_way_to_an_exclusive_one() {
+    let files = render(
+        r##"openapi: 3.0.3
+info: { title: Clients, version: 1.0.0 }
+paths:
+  /clients:
+    post:
+      operationId: clients_create
+      tags: [Clients]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MutableAuthClient" }
+      responses: { '204': { description: Created } }
+components:
+  schemas:
+    MutableAuthClient:
+      oneOf:
+        - $ref: "#/components/schemas/TwoLegged"
+        - $ref: "#/components/schemas/ThreeLegged"
+      discriminator:
+        propertyName: type
+        mapping:
+          TWO_LEGGED: "#/components/schemas/TwoLegged"
+          THREE_LEGGED: "#/components/schemas/ThreeLegged"
+    TwoLegged:
+      type: object
+      required: [name, type, consumer_key]
+      properties:
+        name: { type: string }
+        type: { type: string, enum: [TWO_LEGGED, THREE_LEGGED] }
+        consumer_key: { type: string }
+    ThreeLegged:
+      type: object
+      required: [name, type]
+      properties:
+        name: { type: string }
+        type: { type: string, enum: [TWO_LEGGED, THREE_LEGGED] }
+"##,
+    );
+    for (file, call) in [
+        (
+            "src/acme/clients/client.py",
+            "            request=MutableAuthClient_ThreeLegged(\n                name=\"name\",\n            ),",
+        ),
+        (
+            "reference.md",
+            "    request=MutableAuthClient_ThreeLegged(\n        name=\"name\",\n    ),",
+        ),
+    ] {
+        let written = &files[file];
+        assert!(written.contains(call), "{file}: {written}");
+        assert!(!written.contains("MutableAuthClient_TwoLegged("), "{file}: {written}");
+    }
 }
 
 /// The rules corpus rows 119-121 pinned, driven through the compiled generator.
@@ -15250,6 +15317,11 @@ fn worked_example_goldens_match_in_process() {
             files
                 .iter()
                 .map(|(rel, text)| (rel.as_str(), text.as_str())),
+        )
+        // The worked-argument departures read the operation's schema, as
+        // `crozier compare` hands it to them.
+        .with_source_document(
+            crozier::openapi::load(&repo.join(dir).join(spec)).expect("the case's document loads"),
         );
         assert_eq!(
             reference.len(),
@@ -15533,6 +15605,9 @@ fn union_shape_goldens_match_in_process_in_both_enum_modes() {
             .into_iter()
             .map(|f| (f.path.to_string_lossy().into_owned(), f.contents))
             .collect();
+            // The parsed source document, as `crozier compare` reads it: the
+            // departures that read its schemas need it
+            // (`exclusive-union-example-member` on telescope's `Target`).
             let context = crozier::departures::Context::from_sources(
                 reference
                     .iter()
@@ -15540,7 +15615,8 @@ fn union_shape_goldens_match_in_process_in_both_enum_modes() {
                 files
                     .iter()
                     .map(|(rel, text)| (rel.as_str(), text.as_str())),
-            );
+            )
+            .with_source_document(crozier::openapi::load(&spec).expect("the fixture parses"));
             let mut generated: Vec<&String> = files.keys().collect();
             generated.sort();
             let expected: Vec<&String> = reference.iter().map(|(rel, _)| rel).collect();

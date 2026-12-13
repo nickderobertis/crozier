@@ -41,6 +41,7 @@ mod self_aliased_variant;
 mod sibling_bound;
 mod unlisted_variant;
 mod wire_serialization;
+mod worked_arguments;
 
 /// The catalog's source, as compiled into the binary.
 pub const CATALOG_SOURCE: &str = include_str!("../assets/departures.yml");
@@ -364,7 +365,11 @@ pub struct Context {
     union_path_parameters: OnceLock<BTreeMap<String, String>>,
     client_packages: OnceLock<Vec<client_package::MovedPackage>>,
     reference_python: OnceLock<BTreeMap<String, String>>,
+    required_parameters: OnceLock<RequiredParameters>,
 }
+
+/// [`required_method_parameters`]'s result, read once per context.
+type RequiredParameters = BTreeMap<String, Vec<BTreeMap<String, bool>>>;
 
 /// One of the two trees a file pair belongs to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -492,6 +497,7 @@ impl Context {
                     .map(|(path, text)| ((*path).to_string(), (*text).to_string()))
                     .collect::<BTreeMap<String, String>>(),
             ),
+            required_parameters: OnceLock::new(),
         }
     }
 
@@ -508,6 +514,13 @@ impl Context {
                 .get(rel)
                 .map(|text| crate::strip_python_comments(text)),
         }
+    }
+
+    /// Each client method's parameters that take no default, read once: the
+    /// region rules that consult them run again after every applied region.
+    fn required_parameters(&self) -> &RequiredParameters {
+        self.required_parameters
+            .get_or_init(|| required_method_parameters(self))
     }
 
     /// The two trees' `client.py` modules, read from the roots on first use.
@@ -648,8 +661,11 @@ impl Context {
                 if let Some(name) = crate::example_values::separating_property(node, schemas) {
                     model.extend(spellings(&name));
                 }
-                let (demands, names) =
+                let (mut demands, names) =
                     crate::example_values::BodyDemands::of(node, schemas, false, false);
+                // A name required only through an `allOf` member is
+                // `allof-required-body-argument`'s, not a demand of this set's.
+                demands.required = None;
                 if demands.is_empty() {
                     return;
                 }
@@ -697,12 +713,15 @@ impl Context {
                         media_type.as_str(),
                         "multipart/form-data" | "application/x-www-form-urlencoded"
                     );
-                    let (demands, names) = crate::example_values::BodyDemands::of(
+                    let (mut demands, names) = crate::example_values::BodyDemands::of(
                         schema,
                         &source.components.schemas,
                         form,
                         body.required == Some(true),
                     );
+                    // A name required only through an `allOf` member is
+                    // `allof-required-body-argument`'s, not a demand of this set's.
+                    demands.required = None;
                     // A required body typed `Optional[Any]` is itself demanded.
                     if !form
                         && body.required == Some(true)
@@ -2734,8 +2753,9 @@ pub struct Rule {
 }
 
 /// Every rule's id, in catalog order — the order the engine tries them in.
-pub const RULE_IDS: [&str; 102] = [
+pub const RULE_IDS: [&str; 109] = [
     "alias-quoted-forward-names",
+    "allof-required-body-argument",
     "anyof-path-param-schema-example",
     "binary-body-example",
     "binary-form-part-example",
@@ -2750,6 +2770,7 @@ pub const RULE_IDS: [&str; 102] = [
     "colliding-enum-member-names",
     "const-member-over-unparseable-datetime",
     "constant-header-docs-arguments",
+    "content-parameter-json-example",
     "cyclic-alias-forward-ref",
     "dangling-mapping-variant-fields",
     "date-header-constructor-example",
@@ -2771,6 +2792,7 @@ pub const RULE_IDS: [&str; 102] = [
     "escaped-field-alias-literal",
     "escaped-type-shadowing-field",
     "example-contradicted-union-variant",
+    "exclusive-union-example-member",
     "fern-metadata-generator-config",
     "flat-reference-link-target",
     "form-json-encoded-field",
@@ -2782,6 +2804,7 @@ pub const RULE_IDS: [&str; 102] = [
     "lifted-base-path-docs-examples",
     "list-path-parameter-example",
     "list-path-parameter-simple-style",
+    "map-query-parameter-example-key",
     "markdown-omitted-required-argument",
     "minimal-worked-call-optional-parameter",
     "multipart-datetime-part-text",
@@ -2792,6 +2815,7 @@ pub const RULE_IDS: [&str; 102] = [
     "nullable-items-docs",
     "nullable-map-value-declared",
     "nullable-path-parameter-required",
+    "object-path-parameter-docstring-example",
     "object-path-parameter-simple-style",
     "object-query-parameter-form-style",
     "optional-array-request-body",
@@ -2811,8 +2835,10 @@ pub const RULE_IDS: [&str; 102] = [
     "repeated-credential-example-keyword",
     "repeated-query-body-example-keyword",
     "request-alias-reference-parameters",
+    "required-body-fallback-argument",
     "required-null-json-body",
     "required-null-union-field-example",
+    "required-query-array-example",
     "required-selector-body-arguments",
     "root-field-model-wire-object",
     "schema-rejected-array-length-example",
@@ -3091,6 +3117,34 @@ pub fn rule(id: &str) -> Option<Rule> {
         },
         "fern-metadata-generator-config" => Rule {
             region: Some(metadata_generator_config),
+            ..none
+        },
+        "map-query-parameter-example-key" => Rule {
+            line: Some(worked_arguments::map_query_parameter_key),
+            ..none
+        },
+        "allof-required-body-argument" => Rule {
+            region: Some(worked_arguments::allof_required_body_argument),
+            ..none
+        },
+        "required-body-fallback-argument" => Rule {
+            region: Some(worked_arguments::required_body_fallback_argument),
+            ..none
+        },
+        "content-parameter-json-example" => Rule {
+            line: Some(worked_arguments::content_parameter_json_example),
+            ..none
+        },
+        "exclusive-union-example-member" => Rule {
+            region: Some(worked_arguments::exclusive_union_member),
+            ..none
+        },
+        "object-path-parameter-docstring-example" => Rule {
+            region: Some(worked_arguments::object_path_parameter_docstring),
+            ..none
+        },
+        "required-query-array-example" => Rule {
+            region: Some(worked_arguments::required_query_array),
             ..none
         },
         "length-bounded-datetime-query-offset" => Rule {
@@ -5444,7 +5498,7 @@ fn container_path_parameter_call(pair: &Pair<'_>) -> Result<Option<Region>, Stri
 /// Each client method's parameters that take no default (`data: typing.Any`,
 /// `session_id: str`), by method name, each mapped to whether it is typeless
 /// (`typing.Any`): one map per module declaring the method.
-fn required_method_parameters(context: &Context) -> BTreeMap<String, Vec<BTreeMap<String, bool>>> {
+fn required_method_parameters(context: &Context) -> RequiredParameters {
     let mut found: BTreeMap<String, Vec<BTreeMap<String, bool>>> = BTreeMap::new();
     for text in context.client_modules().crozier.values() {
         let mut rest = text.as_str();
@@ -5495,7 +5549,6 @@ fn typeless_body_required_arguments(pair: &Pair<'_>) -> Result<Option<Region>, S
         return Ok(None);
     }
     let lines = pair.crozier;
-    let mut required = None;
     for (at, line) in lines.iter().enumerate() {
         let call = line.trim_start();
         let indent = &line[..line.len() - call.len()];
@@ -5527,7 +5580,7 @@ fn typeless_body_required_arguments(pair: &Pair<'_>) -> Result<Option<Region>, S
         let Some(arguments) = arguments.filter(|arguments| !arguments.is_empty()) else {
             continue;
         };
-        let required = required.get_or_insert_with(|| required_method_parameters(pair.context));
+        let required = pair.context.required_parameters();
         // Only a call passing a typeless body value is one Fern writes bare.
         if !required.get(method).is_some_and(|sets| {
             sets.iter().any(|set| {
@@ -7359,16 +7412,36 @@ fn nullable_items_docs(pair: &Pair<'_>) -> Result<Option<Region>, String> {
 /// type, or another departure touches the file. Fern's line is crozier's with
 /// the type's items' `Optional` restored, and nothing else.
 fn nullable_items_docs_line(pair: &Pair<'_>, fern: &str, crozier: &str) -> bool {
-    pair.rel == "reference.md"
-        && documented_parameter(crozier).is_some_and(|(_, annotation)| {
-            annotation
-                .strip_prefix("typing.Optional[typing.Union[")
-                .and_then(|rest| rest.split_once(", typing.Sequence["))
-                .is_some_and(|(item, _)| {
-                    let (restored, plain) = nullable_items_types(item);
-                    plain == annotation && crozier.replacen(&plain, &restored, 1) == fern
-                })
-        })
+    nullable_items_docstring_argument(pair, fern, crozier)
+        || pair.rel == "reference.md"
+            && documented_parameter(crozier).is_some_and(|(_, annotation)| {
+                annotation
+                    .strip_prefix("typing.Optional[typing.Union[")
+                    .and_then(|rest| rest.split_once(", typing.Sequence["))
+                    .is_some_and(|(item, _)| {
+                        let (restored, plain) = nullable_items_types(item);
+                        plain == annotation && crozier.replacen(&plain, &restored, 1) == fern
+                    })
+            })
+}
+
+/// `nullable-items-docs` in a client docstring: a required query parameter
+/// whose items admit `null`, passed one element (`rows=[1],`) where Fern's
+/// docstring passes the empty list (`rows=[],`), which sends no value for the
+/// parameter the operation requires. The parameter is one `reference.md`
+/// documents with nullable items, and the line is otherwise the same.
+fn nullable_items_docstring_argument(pair: &Pair<'_>, fern: &str, crozier: &str) -> bool {
+    if !high_level_client(pair.rel) || fern == crozier {
+        return false;
+    }
+    let Some((indent, name, value)) = keyword_argument_line(crozier) else {
+        return false;
+    };
+    value.len() > 2
+        && value.starts_with('[')
+        && value.ends_with(']')
+        && fern == format!("{indent}{name}=[],")
+        && pair.context.reference_nullable_items().contains(name)
 }
 
 /// Whether `rel` is an SDK's client wrapper, where the identity headers are set.

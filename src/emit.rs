@@ -13307,18 +13307,13 @@ fn build_example_inner(
             // by Fern's two example writers, and the difference is measured on
             // `parameter-style-simple-path-object.yml`: the Markdown writers
             // construct the model, while the docstring writer keeps the plain
-            // name placeholder a scalar parameter would take. Where the model
-            // cannot be constructed at all the endpoint documents nothing, in
-            // either writer — see [`ExampleCtx::path_object_value`].
-            if documentation {
-                ctx.path_object_value(&pp.type_ref)?
-            } else {
-                // The value is rendered and discarded: what the docstring
-                // takes from it is only whether Fern documents the endpoint
-                // at all, so the imports it would register are rolled back.
-                ctx.without_recording(|ctx| ctx.path_object_value(&pp.type_ref))?;
-                Example::Atom(format!("{:?}", pp.wire_name))
-            }
+            // name placeholder a scalar parameter would take, a string the
+            // parameter's object schema rejects. crozier's docstring constructs
+            // the model too (the `object-path-parameter-docstring-example`
+            // departure). Where the model cannot be constructed at all the
+            // endpoint documents nothing, in either writer — see
+            // [`ExampleCtx::path_object_value`].
+            ctx.path_object_value(&pp.type_ref)?
         } else {
             pp.example
                 .as_ref()
@@ -13361,29 +13356,6 @@ fn build_example_inner(
         .as_ref()
         .is_some_and(|body| body.is_wildcard_media() || matches!(body, RequestBody::Form(_)));
     let parameters_start = args.len();
-    let mut omits_required_query_arrays = ep.text_response
-        || ep.query_params.iter().any(|qp| {
-            qp.required
-                && (matches!(qp.type_ref, TypeRef::Dict(..)) || ctx.example_is_object(&qp.type_ref))
-        });
-    // So does one whose synthesized value is the unknown map placeholder
-    // `{"key": "value"}`: rice-shower's `time_start` is an `anyOf` led by an
-    // untyped `type: Date` member, and Fern leaves `channels` out beside it.
-    for qp in ep.query_params.iter().filter(|qp| {
-        qp.required
-            && qp.example.is_none()
-            && !matches!(qp.type_ref, TypeRef::List(_) | TypeRef::Set(_))
-    }) {
-        if omits_required_query_arrays {
-            break;
-        }
-        let value =
-            ctx.without_recording(|ctx| ctx.value(&qp.type_ref, Slot::Named(&qp.wire_name)));
-        omits_required_query_arrays = matches!(
-            value,
-            Example::Dict(_) | Example::DocDict(_) | Example::ReferenceDict(_)
-        );
-    }
     // Fern walks each kind of parameter in its declaration order, an optional
     // one beside the required ones: VTEX's `enqueue_new_order` declares its
     // optional `an` query before its required `affiliateId` and documents
@@ -13401,20 +13373,21 @@ fn build_example_inner(
             // A required array is shown with one sampled item, whatever its item
             // type (`colors=[Color.RED]`, `spots=[Spot()]`), except that Fern leaves
             // every one out of an operation whose success body is `text/*`, or that
-            // takes a required object or map query parameter. Measured on variants
+            // takes a required object or map query parameter, or one whose
+            // synthesized value is the unknown map placeholder `{"key": "value"}`
+            // (rice-shower's `time_start`, an `anyOf` led by an untyped
+            // `type: Date` member, beside which Fern leaves `channels` out).
+            // Measured on variants
             // of one operation: `application/xml`, `+json`, `204` and error-only
             // responses all show it, as does an optional map beside it. The
             // signature makes every query array optional, so either call runs.
-            // A declared example is kept where Fern drops it (the
-            // `optional-lowered-required-query-array-example` departure): the
-            // specification's own value documents the argument the operation
-            // requires. A synthesized one is left out, as Fern leaves it.
-            if omits_required_query_arrays
-                && matches!(qp.type_ref, TypeRef::List(_) | TypeRef::Set(_))
-                && !(qp.example.is_some() && qp.example_is_scalar)
-            {
-                continue;
-            }
+            // crozier passes it all the same: a declared example where Fern
+            // drops it (the `optional-lowered-required-query-array-example`
+            // departure), the specification's own value documenting the
+            // argument the operation requires, and otherwise its sampled item
+            // (the `required-query-array-example` departure), since a call
+            // leaving it out sends a request without a parameter the operation
+            // requires.
             let union_example = qp
                 .example
                 .as_deref()
@@ -13435,19 +13408,27 @@ fn build_example_inner(
             } else if let TypeRef::List(inner) = &qp.type_ref {
                 if qp.one_or_many && !reference {
                     ctx.value(inner, Slot::Named(&qp.wire_name))
-                } else if matches!(inner.as_ref(), TypeRef::Optional(_)) && !documentation {
-                    // Nullable items: a docstring passes an empty list. The Markdown
-                    // passes one element, the non-null one Fern renders for the same
-                    // items without `nullable`, where Fern's own passes `None`, which
-                    // the signature's `Sequence[int]` rejects (the
-                    // `nullable-items-docs` departure).
-                    Example::List(Vec::new())
+                } else if let (TypeRef::Optional(item), false) = (inner.as_ref(), documentation) {
+                    // Nullable items: Fern's docstring passes an empty list, which
+                    // sends no value for the parameter the operation requires. The
+                    // docstring passes one element, as the Markdown does: the
+                    // non-null one Fern renders for the same items without
+                    // `nullable` (the `nullable-items-docs` departure, where
+                    // Fern's Markdown passes `None`, which the signature's
+                    // `Sequence[int]` rejects).
+                    Example::List(vec![ctx.value(item, Slot::Named(&qp.wire_name))])
                 } else {
                     Example::List(vec![ctx.value(inner, Slot::Named(&qp.wire_name))])
                 }
             } else if let TypeRef::Dict(_, value) = &qp.type_ref {
+                // A map is sent as its own `key=value` pairs (the
+                // `object-query-parameter-form-style` departure), so the key
+                // is `key`, not the parameter's own name, under which Fern's
+                // `labels={"labels": "labels"}` sends `labels=labels`: the
+                // parameter read as the string `labels`, which no object is
+                // (the `map-query-parameter-example-key` departure).
                 let pairs = vec![(
-                    qp.wire_name.clone(),
+                    "key".to_string(),
                     ctx.value(value, Slot::Named(&qp.wire_name)),
                 )];
                 if reference {
@@ -13692,8 +13673,12 @@ fn build_example_inner(
             // `JsonValue` and answers an unresolved nested pointer, and the
             // certified pair documents a bare call where its resolved siblings
             // pass `request={"key": "value"}` (#891).
+            // A body the operation declares required is sent whatever its
+            // signature says: a bare call sends none, which the operation
+            // rejects (`required-body-fallback-argument`, crozier#1092).
             let fallback_omits = ep.importer_example_missing
                 && !s.required
+                && !ep.body_declared_required
                 && body_example.is_none()
                 && s.example.is_none();
             // A body the schema requires is passed though its signature is
@@ -22034,11 +22019,12 @@ mod parameter_lowering_tests {
         );
         // The scalar element reaches the URL as text.
         assert!(raw.contains("\"band\": band,"), "{raw}");
-        // A required one's docstring passes an empty list, as certified Fern's
-        // does for any items admitting `null`.
+        // A required one's docstring passes an item, which certified Fern's
+        // leaves out for any items admitting `null` (`band=[]` sends no `band`:
+        // the `nullable-items-docs` departure, crozier#1091).
         let client = &files["src/api/sky/client.py"];
-        assert!(client.contains("band=[],"), "{client}");
-        assert!(!client.contains("band=[\"band\"]"), "{client}");
+        assert!(client.contains("band=[\"band\"],"), "{client}");
+        assert!(!client.contains("band=[],"), "{client}");
     }
 
     #[test]
@@ -22378,8 +22364,13 @@ mod parameter_lowering_tests {
             client.contains(&format!("trays: {annotation} = None,")),
             "{client}"
         );
-        // A docstring passes an empty list; the Markdown one non-null element.
-        assert!(client.contains("            trays=[],\n"), "{client}");
+        // Every writer passes one non-null element, where certified Fern's
+        // docstring passes an empty list that sends no `trays` (the
+        // `nullable-items-docs` departure, crozier#1091).
+        assert!(
+            client.contains("            trays=[\"trays\"],\n"),
+            "{client}"
+        );
         let reference = &files["reference.md"];
         assert!(
             reference.contains(&format!("**trays:** `{annotation}`")),

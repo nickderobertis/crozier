@@ -7,7 +7,7 @@
 //! `collection_id`, which binding to the signature refuses. crozier's Markdown
 //! call passes the docstring's argument, with the import it needs.
 
-use super::{argument_blocks, required_method_parameters, Pair, Region, DOCS_FILES};
+use super::{argument_blocks, Pair, Region, DOCS_FILES};
 
 /// The names one `from … import …` line imports, `None` for any other line.
 fn imported_names(line: &str) -> Option<Vec<&str>> {
@@ -34,7 +34,6 @@ pub(super) fn region(pair: &Pair<'_>) -> Result<Option<Region>, String> {
         return Ok(None);
     }
     let lines = pair.crozier;
-    let mut required = None;
     for (at, line) in lines.iter().enumerate() {
         let call = line.trim_start();
         let indent = &line[..line.len() - call.len()];
@@ -99,7 +98,7 @@ pub(super) fn region(pair: &Pair<'_>) -> Result<Option<Region>, String> {
         if kept.peek().is_some() || omitted.is_empty() {
             continue;
         }
-        let required = required.get_or_insert_with(|| required_method_parameters(pair.context));
+        let required = pair.context.required_parameters();
         if !required.get(method).is_some_and(|sets| {
             sets.iter()
                 .any(|set| omitted.iter().all(|(name, _)| set.contains_key(*name)))

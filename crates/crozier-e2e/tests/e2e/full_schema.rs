@@ -1223,6 +1223,57 @@ components:
     );
 }
 
+/// A `multipart/related` body is read part by part as a form-data one is:
+/// each part names its field, so the worked call validates, and a part its
+/// schema rejects is rejected (before, the body was read as one string,
+/// which no object schema accepts).
+#[test]
+#[ignore = "SDK Python-environment tier (builds a venv from PyPI); run via `just test-sdk-env`"]
+fn sdk_env_full_schema_validator_reads_related_multipart_parts() {
+    let spec = "\
+openapi: 3.0.3
+info: {title: Harbor, version: '1'}
+paths:
+  /contexts:
+    post:
+      operationId: createContext
+      tags: [contexts]
+      requestBody:
+        required: true
+        content:
+          multipart/related:
+            schema:
+              type: object
+              required: [count]
+              properties:
+                count: {type: integer, minimum: 1}
+      responses:
+        '204': {description: ok}
+";
+    let (dir, out) = super::generate_ok(spec);
+    let spec = dir.path().join("api.yml");
+    let run = validate(&spec, &out, &[]);
+    let stdout = String::from_utf8_lossy(&run.stdout).into_owned();
+    assert!(
+        run.status.success(),
+        "{stdout}{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+    assert!(stdout.contains("worked-call requests validate"), "{stdout}");
+    let reference = out.join("reference.md");
+    let valid = std::fs::read_to_string(&reference).expect("reference.md");
+    let from = "count=1,";
+    assert!(valid.contains(from), "{valid}");
+    std::fs::write(&reference, valid.replacen(from, "count=0,", 1)).expect("break the call");
+    let run = validate(&spec, &out, &[]);
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    assert_eq!(run.status.code(), Some(1), "{stderr}");
+    assert!(
+        stderr.contains("0 is less than the minimum of 1"),
+        "{stderr}"
+    );
+}
+
 /// Run the validator as [`validate`] does, and read the results it writes
 /// (`--results`): every finding other than a rejection, by kind.
 fn validate_with_results(
