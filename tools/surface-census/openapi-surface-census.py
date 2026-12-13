@@ -1229,6 +1229,15 @@ PREDICATES = {
     "operation.requestBody:optional-nullable-enum-multipart-part": "one per operation with an optional, defaulted multipart part whose anyOf is a string-enum component reference beside null",
     "operation.requestBody:titled-array-component-oas-three-one": "one per OpenAPI 3.1 operation whose JSON body references a titled, described array component",
     "schema.enum:kwargs-member": "one per string enum containing kwargs, whose visitor callback is named kwargs_",
+    "schema.x-fern-enum:described-member": (
+        "one per Schema Object with a string `enum` member whose entry carries a string "
+        "`description`, read from the `x-crozier-enum` map when one is written and "
+        "the `x-fern-enum` map otherwise; an entry with only a `name` or `casing` is not counted"
+    ),
+    "schema.$ref:nullable-sibling": (
+        "one per Schema Object writing a `$ref` beside a sibling `nullable: true`; "
+        "a plain `$ref`, or one beside `nullable: false`, is not counted"
+    ),
     "pathItem.$ref:relative-file": (
         "one per Path Item Object whose `$ref` has a non-empty relative file path "
         "before an optional `#` fragment; the referring Path Item counts even "
@@ -8325,6 +8334,21 @@ class Census:
         if "enum" in node and string_valued(node, node.get("enum")):
             found.append("schema.enum:string-valued")
         found += enum_member_predicates(node)
+        described = _extension(node, "enum")
+        members = node.get("enum")
+        if (
+            isinstance(described, dict)
+            and isinstance(members, list)
+            and any(
+                isinstance(member, str)
+                and isinstance(described.get(member), dict)
+                and isinstance(described[member].get("description"), str)
+                for member in members
+            )
+        ):
+            found.append("schema.x-fern-enum:described-member")
+        if isinstance(node.get("$ref"), str) and node.get("nullable") is True:
+            found.append("schema.$ref:nullable-sibling")
         if "const" in node and string_valued(node, [node.get("const")]):
             found.append("schema.const:string-valued")
         if example_is_schema_definition(schema_example(node)):

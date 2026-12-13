@@ -1,9 +1,0 @@
-fern_cli_version = "5.216.0"
-fern_python_sdk_version = "5.42.0"
-digest = "04552f7cef0afa770dcd6d2f242aeca2d7860587c6cc1b24465c912ba2e97e66"
-
-[[covers]]
-key = "enum-value-description-extension-dropped"
-search = "docs/openapi-surface/witness-search-fixture-only-schemas-continuation/README.md#target-43-enum-value-description-extension-dropped"
-verdict = "search-incomplete"
-renewed = "docs/openapi-surface/witness-search-fixture-only-schemas-continuation/README.md"

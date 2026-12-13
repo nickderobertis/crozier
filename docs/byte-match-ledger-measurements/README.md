@@ -815,6 +815,22 @@ record's verdict. The first five are settled by a specification that reaches
 the arm; the last two need a census selector for the shape before any witness
 can be counted.
 
+## Isolated reach of the two census rows (issues 1077 and 1078)
+
+The two keys the table above left unpromoted for want of a selector now each have
+one, and a handling region of their own that runs only for the behaviour:
+`schema.x-fern-enum:described-member` with the described-member arm of
+`src/openapi.rs::Schema::enum_member_description`, and `schema.$ref:nullable-sibling`
+with the sibling arm of `src/ir.rs::is_optional`. Generated output is unchanged.
+The census was recounted over the 436 registered sources, and reach read from the
+golden-reach store measured at `30fd99ebb15d` (432 golden tests run, 4 carried,
+from the `7ebfe02f8a74` base), whose functions equal the finished tree's.
+
+| key | selector: sites in sources | handling site | golden tests executing it | outcome |
+|---|---|---|---|---|
+| `enum-value-description-extension-dropped` | 28 in 5 | `src/openapi.rs::Schema::enum_member_description[if let Some\(description\) = entry\.description\.as_deref\(\) \{]` | the same 5, each 1/1 | promoted to `golden`; the `compass-member-notes` cover is retired to [superseded fixtures](../fern-measurements/superseded-fixtures/README.md) |
+| `ref-with-nullable-sibling-made-optional` | 238 in 20 | `src/ir.rs::is_optional[if schema\.reference\.is_some\(\) && !schema\.reference_nullable && schema\.nullable == Some\(true\) \{]` | 18 of the 20, each 5/5; none that does not declare it | not promoted: `cradl` (6 sites) and `spdustin-nws-api` (1) declare the shape only as an `anyOf`/`oneOf` member, which union lowering reads without passing through `is_optional`, so they execute 0/5. The node-local selector cannot tell a union member from a property, so the count and the reach disagree on those two sources and the row keeps its hand-written `required-marker-point` cover |
+
 ## Closeout at the finished tree (2026-12-10)
 
 The records were re-measured on one build: crozier `e6dedc24d9` (v0.0.185,
