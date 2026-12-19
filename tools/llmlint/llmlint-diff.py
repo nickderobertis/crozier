@@ -20,6 +20,14 @@ not be reached) is retried on the same tree, twice, after
 unanswered batch is re-sent: an answered one is never replayed, and a rule
 failure (exit 1) is a verdict, so it is never retried.
 
+llmlint reports an unanswered call only as "claude-code (nonzero)": the
+harness's own error never reaches its output or its history. So every llmlint
+call runs with oneharness's run history switched on (`ONEHARNESS_HISTORY`) into
+a private temporary directory (`ONEHARNESS_HISTORY_DIR`, which also takes this
+run's records out of any history a user keeps). When a call gives no verdict,
+each harness run it recorded that did not finish `ok` is printed: its status,
+exit code, failure kind and error text, with every credential value redacted.
+
 Exit status: 1 when any batch's rule failed, since a rejection stands whatever
 else happened; otherwise 2 when a batch still has no verdict after its retries,
 announced by a `verification unavailable` line naming no rule; otherwise 0. Any
@@ -38,7 +46,9 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
+from collections.abc import Iterable
 from enum import IntEnum
 from pathlib import Path
 from typing import NoReturn
@@ -52,6 +62,21 @@ DEFAULT_BUDGET = 3_000_000
 # after twice the first delay, bound the wait at three times it.
 RETRIES = 2
 DEFAULT_RETRY_DELAY = 30.0
+
+# A harness's error text is printed up to this many characters: enough for an
+# API error and its reason, never a whole transcript.
+ERROR_TEXT_LIMIT = 2_000
+
+# Environment variables whose values are credentials, by name; each such value
+# is redacted wherever it appears in a printed harness error.
+SECRET_NAME = re.compile(r"TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL|API_?KEY|AUTH", re.IGNORECASE)
+# Credential shapes redacted even when no variable holds them: Anthropic and
+# OpenAI keys, GitHub tokens, and a bearer header's value.
+SECRET_SHAPE = re.compile(
+    r"sk-(?:ant-)?[A-Za-z0-9_-]{8,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|(?<=Bearer )\S+",
+    re.IGNORECASE,
+)
+REDACTED = "[redacted]"
 
 
 def fail(message: str) -> NoReturn:
@@ -171,20 +196,81 @@ def retry_delay() -> float:
     return delay
 
 
+def redact(text: str, environ: dict[str, str]) -> str:
+    """`text` with every credential value from `environ`, and every credential shape, replaced."""
+    secrets = sorted(
+        (value for name, value in environ.items() if SECRET_NAME.search(name) and len(value) >= 8),
+        key=len,
+        reverse=True,
+    )
+    for secret in secrets:
+        text = text.replace(secret, REDACTED)
+    return SECRET_SHAPE.sub(REDACTED, text)
+
+
+def harness_runs(history: Path) -> Iterable[dict[str, object]]:
+    """Every harness run record oneharness wrote under `history`, in the order it wrote them."""
+    for session in sorted(history.rglob("*.jsonl")):
+        if ".index.d" in session.parts:
+            continue
+        for line in session.read_text(encoding="utf-8", errors="replace").splitlines():
+            try:
+                record = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(record, dict) and record.get("type") == "run":
+                yield record
+
+
+def explain(history: Path, label: str) -> None:
+    """Print why the judge gave no verdict: each harness run under `history` that did not finish `ok`."""
+    lines: list[str] = []
+    for record in harness_runs(history):
+        if record.get("status") == "ok":
+            continue
+        code = record.get("exit_code")
+        parts = [str(record.get("status", "no status")), "not run" if code is None else f"exit {code}"]
+        if record.get("failure_kind"):
+            parts.append(f"failure kind {record['failure_kind']}")
+        said = " | ".join(str(record[key]) for key in ("text", "error") if record.get(key))
+        said = " ".join(redact(said, dict(os.environ)).split()) or "no error text"
+        if len(said) > ERROR_TEXT_LIMIT:
+            said = said[:ERROR_TEXT_LIMIT] + " [truncated]"
+        line = f"llmlint-diff: {label}: judge harness {record.get('harness', '?')}: {', '.join(parts)}: {said}"
+        if line not in lines:
+            lines.append(line)
+    if not lines:
+        lines.append(
+            f"llmlint-diff: {label}: no judge harness recorded a failed run, so llmlint stopped before or "
+            "outside the harness; its own error is above"
+        )
+    print("\n".join(lines), file=sys.stderr, flush=True)
+
+
+def attempt(command: list[str], label: str) -> Verdict:
+    """One llmlint call, recording its harness runs, and why when it gives no verdict."""
+    with tempfile.TemporaryDirectory(prefix="llmlint-diff-judge-") as history:
+        env = {**os.environ, "ONEHARNESS_HISTORY": "1", "ONEHARNESS_HISTORY_DIR": history}
+        status = severity(subprocess.run(command, env=env).returncode)
+        if status is Verdict.UNAVAILABLE:
+            explain(Path(history), label)
+    return status
+
+
 def judge(command: list[str], label: str, delay: float) -> Verdict:
     """One batch's status, re-sending it while the judge gives no verdict, up to `RETRIES` times."""
-    status = severity(subprocess.run(command).returncode)
-    for attempt in range(1, RETRIES + 1):
+    status = attempt(command, label)
+    for attempt_number in range(1, RETRIES + 1):
         if status is not Verdict.UNAVAILABLE:
             break
-        wait = delay * attempt
+        wait = delay * attempt_number
         print(
-            f"llmlint-diff: {label}: no verdict from the judge; retry {attempt}/{RETRIES} "
+            f"llmlint-diff: {label}: no verdict from the judge; retry {attempt_number}/{RETRIES} "
             f"on the same tree in {wait:g}s",
             flush=True,
         )
         time.sleep(wait)
-        status = severity(subprocess.run(command).returncode)
+        status = attempt(command, label)
     return status
 
 
