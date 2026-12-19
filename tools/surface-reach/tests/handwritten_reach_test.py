@@ -1661,8 +1661,9 @@ OUTCOMES = (
             holds=((RAW, '"content-type": "application/json"'),),
         ),
     ),
-    # A required query object with properties leaves Fern no endpoint example, so
-    # the worked call drops the required query array a string beside it keeps.
+    # A required query object with properties is built as its class in the worked call,
+    # where a string is passed as text; the required query array beside it is sent in
+    # both (the `required-query-array-example` departure).
     Outcome(
         "combo-query-param-inline-object",
         Run(
@@ -1673,17 +1674,17 @@ OUTCOMES = (
                 )
             ),
             ran=(OBJECT_QUERY,),
-            holds=((CLIENT, "filter=ListTalliesRequestFilter(),"),),
-            lacks=((CLIENT, 'ids=["ids"]'),),
+            holds=((CLIENT, "filter=ListTalliesRequestFilter(),"), (CLIENT, 'ids=["ids"]')),
         ),
         Run(
             operation_document(tally_query("            type: string\n")),
             skipped=(OBJECT_QUERY,),
             holds=((CLIENT, 'ids=["ids"]'),),
+            lacks=((CLIENT, "filter=ListTalliesRequestFilter("),),
         ),
     ),
     # The same through a `$ref` to an object component: the reference is resolved
-    # first, and the worked call drops the required query array.
+    # first, and the worked call builds that component's class.
     Outcome(
         "combo-query-param-ref-object",
         Run(
@@ -1691,8 +1692,7 @@ OUTCOMES = (
                 tally_query('            $ref: "#/components/schemas/TallyFilter"\n'), "  schemas:\n" + TALLY_FILTER
             ),
             ran=(REFERENCED_OBJECT_QUERY,),
-            holds=((CLIENT, "filter=TallyFilter(),"),),
-            lacks=((CLIENT, 'ids=["ids"]'),),
+            holds=((CLIENT, "filter=TallyFilter(),"), (CLIENT, 'ids=["ids"]')),
         ),
         Run(
             operation_document(
@@ -1700,6 +1700,7 @@ OUTCOMES = (
             ),
             skipped=(REFERENCED_OBJECT_QUERY,),
             holds=((CLIENT, 'ids=["ids"]'),),
+            lacks=((CLIENT, "filter=TallyFilter("),),
         ),
     ),
     # A header naming a string-enum component is sent by its `.value`; one naming a
