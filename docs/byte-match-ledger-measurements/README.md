@@ -640,8 +640,8 @@ When both hold, fix the case as a catalogued departure
 matched to departed. Otherwise the row stays `user u1`, matched for now. Its
 e2e pins stay as measured residuals, with a follow-up.
 
-The worked-examples node (#1079, #1089, #1091) judged these collisions, and
-fixed none:
+The worked-examples node (#1079, #1089, #1091) judged these collisions with u1
+rows, and fixed none:
 
 | Case | u1 rows | Bug test | Fix test | Outcome |
 |---|---|---|---|---|
@@ -651,8 +651,29 @@ fixed none:
 | Union: missing const-branch object | `example-value:2e988128433b/…`, `example-value:cea60d723dd9/fulfillment-option-missing-variant-object`, `example-value:6024a778ac86/ldap-required-undeclared-metadatafield` | fails: the branch requires a property only its parent declares, or none declares | fails: the branch's model has no field for it, so a fix changes model lowering | kept |
 | Union: value matching two branches | `example-value:6024a778ac86/jwt-verifier-required-undeclared-type`, `example-value:cf7b3e6ef5a6/overlapping-oneof-compressed-full`, `example-value:flowdapt/config-body-oneof-ambiguous` | fails: the branches overlap in the document itself | fails: no natural value matches one branch alone | kept |
 
-`exclusive-union-example-member` is not a u1 fix: the telescope shape it
-corrects collides with no u1 golden.
+It judged the rejected calls of measured documents that no u1 row names by the
+same two tests. These passed both, so they are departures, and no u1 golden
+changes:
+
+| Case | Ticket | Bug test | Fix test | Departure |
+|---|---|---|---|---|
+| A member mapped to a union (`POST /tickets`, `POST /pools/{poolId}/entries`) | #1089 | holds: no alternative accepts the value | holds: another member's value is valid, so only the choice of member changes | `exclusive-union-example-member` |
+| A property the union's parent requires (`POST /rules`) | #1089 | holds: the call leaves out a required property | holds: the branch's model already has the field | `unsatisfied-body-example-arguments` |
+| Branches requiring through `allOf` (`POST /ramps`) | #1089 | holds: the call meets no branch | holds: the method already has the arguments | `unsatisfied-body-example-arguments` |
+| An unknown body of tagged members (`POST /dispatch`) | #1089 | holds: the placeholder meets every branch | holds: the tag alone meets exactly one | `unsatisfied-body-example-arguments` |
+| A declared value two branches accept (`POST /boards`, `POST /boards/preview`) | #1079 | holds: the schema rejects the value, a defect whoever chose it ([`schema-rejected-declared-example`](../departures/evidence/schema-rejected-declared-example.md)) | holds: leaving out one optional property makes it valid | `unsatisfied-body-example-arguments` |
+
+These failed a test, and stay pinned as measured residuals:
+
+| Case | Bug test | Fix test |
+|---|---|---|
+| `GET /probe` (required cookie) | fails: Fern exposes no cookie parameter | fails: needs a new argument |
+| `X-Book` on `/entries*` (required header) | fails: Fern makes a header only some operations declare optional | fails: needs per-header requiredness in the IR |
+| `POST /orders` (`x-forwarded-for`), `POST /dispatches` (`route`) | holds | fails: the method has no such argument, so its signature changes |
+| `POST /checkouts/{checkoutId}` (`locker`) | holds | fails: the branch's model has no such field, so its lowering changes |
+| `POST /pets`, `/account`, `/accounts/{id}`, `/ledger`, `/ledgers/{id}`, `/glazes`, `/firings`, `POST /fleets/sensors` | fails: the document's branches overlap | fails: no natural value meets exactly one |
+| `DELETE /tiles` (`criteria`) | fails: an empty object is a valid value that sends nothing | fails: the document defines no encoding for it |
+| `POST /readings` (undeclared mapping target), marina's `Timestamp` type, `POST /oligos` | fails: the document is at fault | fails: no value is valid |
 
 ### Known Fern bugs matched with no ledger row
 

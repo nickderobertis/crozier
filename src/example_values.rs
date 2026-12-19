@@ -201,7 +201,14 @@ impl BodyDemands {
                 if let Some(members) = alternatives.filter(|members| !members.is_empty()) {
                     let arms: Vec<Vec<String>> = members
                         .iter()
-                        .map(|member| resolve(member, schemas).required.iter().cloned().collect())
+                        .map(|member| {
+                            // A branch requires what its `allOf` does too
+                            // (`union-branch-flattening`'s
+                            // `InstructedOffRampProperties`).
+                            let mut names = Vec::new();
+                            required_through_all_of(member, schemas, 0, &mut names);
+                            names
+                        })
                         .collect();
                     let distinct = part.one_of.is_none()
                         || arms.iter().enumerate().all(|(index, arm)| {

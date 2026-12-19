@@ -489,10 +489,7 @@ sdk_env_full_schema!("unions.rs";
     union_extension_aliases_match_and_win,
     discriminator_property_names_are_trimmed_and_blanks_declare_nothing,
     retired_parameter_reference_matches_complete_golden,
-    // Known defects pinned under ruling a3, exposed by validating this journey's committed or compared documents. Certified pair: Fern matches.
-    union_shapes_match_complete_goldens_in_both_enum_modes [
-        "POST /tickets": "'grill' is not one of ['pastry']",
-    ],
+    union_shapes_match_complete_goldens_in_both_enum_modes,
     ;
     "it generates no SDK (a refusal, another command or a repository tool), so it documents no worked call":
     union_literals_overlays_are_exactly_the_fixtures,

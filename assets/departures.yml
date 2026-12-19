@@ -909,16 +909,20 @@
   trigger: >-
     A worked argument of a discriminated union (a `oneOf` with a
     `discriminator`) whose first member's value (its tag and the properties
-    its schema requires) two or more alternatives accept, where another
+    its schema requires) two or more alternatives accept, or, where the tag
+    maps to a schema that is itself a union, none does, where another
     member's value exactly one accepts: the argument and its import in
     `README.md`, `reference.md` and each client docstring.
   fern: >-
     The first member (`target=Target_Star(magnitude=1.1)`), whose value the
-    open `GalaxyTarget` also accepts, so the `oneOf` matches two alternatives.
+    open `GalaxyTarget` also accepts, so the `oneOf` matches two alternatives;
+    or `request=Course_Grill()` and `request=SurveyEntry_Level(value=1.1)`,
+    whose wrapper holds no field of the branches its tag maps to, so the
+    `oneOf` matches none.
   crozier: >-
     The first other member whose value its own alternative alone accepts
     (`target=Target_Galaxy()`, which `StarTarget` rejects for its missing
-    `magnitude`), imported in the first member's place. Every other line of the
+    `magnitude`; `request=Course_Pastry(item="item")`), imported in the first member's place. Every other line of the
     example is Fern's.
   reason: >-
     A `oneOf` rejects a value two of its alternatives accept as surely as one
@@ -2365,8 +2369,12 @@
     several alternatives of such a `oneOf`, or the first alternative of a
     `oneOf` of open objects requiring nothing, which `{}` satisfies all at
     once, or an object whose `if` names nothing but `properties` and whose
-    `then` requires names, in the worked calls of `README.md`, `reference.md` and each client
-    docstring. The comparison has the parsed source document.
+    `then` requires names, or the model of an inline `oneOf` or `anyOf`
+    branch declaring, without requiring it, a property the union's parent
+    requires, or a discriminated-union value of a declared object example
+    that several alternatives accept and one fewer property leaves exactly
+    one accepting, in the worked calls of `README.md`, `reference.md` and each
+    client docstring. The comparison has the parsed source document.
   fern: >-
     The call passing only the body's required fields, or the bare call where
     it has none (zoonk's `client.account.update_current_user()` for
@@ -2388,7 +2396,10 @@
     `isDraft`); or an object passing none of the properties its `if` names,
     which that `if` therefore holds for, without a name its `then` requires
     (tamoss's video essence parameters, without `frame_rate` unless `vfr`
-    is passed).
+    is passed); or a union branch's model without the property its parent
+    requires (`RuleRedactionConfigZero()`); or a declared union value as the
+    author wrote it (an alert holding the `levels` that only its "Ranged"
+    branch requires, which its open "Cleared" branch accepts too).
   crozier: >-
     The same call also passing the fields the schema demands: the first
     alternative's required fields where the call meets none, then the first
@@ -2409,7 +2420,12 @@
     `list-path-parameter-example` passes in the same Markdown call; and the
     `else`'s required names where the call lacks a name the `if` requires,
     and a properties-only `if`'s `then`'s required names where the call
-    passes none of the names the `if` reads. Every other argument and line
+    passes none of the names the `if` reads; the property a union's parent
+    requires, on its branch's model; the first member's tag alone
+    (`request={"kind": "parcel"}`) for a free-form body that is a
+    discriminated `oneOf` of members requiring nothing, where exactly one
+    accepts it; and a declared union value without the first property whose
+    absence leaves exactly one alternative accepting it. Every other argument and line
     is retained.
   reason: >-
     An example the API rejects is a defect under the defect rule: Fern's call
@@ -2444,7 +2460,8 @@
   kind: fern-defect
   trigger: >-
     A discriminated union whose mapping names a oneOf or anyOf of references
-    with no discriminator of its own, which the wrapper holds whole in value:
+    with no discriminator of its own, which the wrapper holds whole in value,
+    where `exclusive-union-example-member` takes no other member in its place:
     the worked examples of README.md and reference.md.
   fern: >-
     The wrapper constructed with an empty argument under the mapping value as

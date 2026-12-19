@@ -490,6 +490,362 @@ fn a_json_content_path_parameter_is_passed_json_text() {
     );
 }
 
+/// `SensorReading`'s own example declares a vent alert holding `levels`, which
+/// `VentAlert`'s "Ranged" branch requires and its open "Cleared" one accepts
+/// too: the pair's calls pass the alert as declared, which the `oneOf` rejects
+/// (#1079).
+const AMBIGUOUS_DECLARED_MEMBER: &str = "\
+openapi: 3.0.3
+info: {title: Panels, version: \"1\"}
+paths:
+  /boards:
+    post:
+      operationId: create_board
+      tags: [boards]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Board'}
+      responses:
+        '204': {description: ok}
+components:
+  schemas:
+    Board:
+      type: object
+      required: [title, reading]
+      properties:
+        title: {type: string}
+        reading:
+          oneOf:
+            - {$ref: '#/components/schemas/SensorReading'}
+            - {$ref: '#/components/schemas/ForecastReading'}
+          discriminator:
+            propertyName: source
+            mapping:
+              sensors: '#/components/schemas/SensorReading'
+              forecast: '#/components/schemas/ForecastReading'
+    SensorReading:
+      type: object
+      required: [source]
+      example:
+        source: sensors
+        alerts: [{target: vent, operator: above, levels: [high, critical]}]
+      properties:
+        source: {type: string, enum: [sensors]}
+        alerts:
+          type: array
+          items:
+            oneOf:
+              - {$ref: '#/components/schemas/BenchAlert'}
+              - {$ref: '#/components/schemas/VentAlert'}
+            discriminator:
+              propertyName: target
+              mapping:
+                bench: '#/components/schemas/BenchAlert'
+                vent: '#/components/schemas/VentAlert'
+    ForecastReading:
+      type: object
+      required: [source]
+      properties:
+        source: {type: string, enum: [forecast]}
+    BenchAlert:
+      type: object
+      required: [target]
+      properties:
+        target: {type: string, enum: [bench]}
+    VentAlert:
+      oneOf:
+        - title: Ranged
+          type: object
+          required: [operator, levels, target]
+          properties:
+            operator: {type: string}
+            levels: {type: array, items: {type: string}}
+            target: {type: string, enum: [vent]}
+        - title: Cleared
+          type: object
+          required: [operator, target]
+          properties:
+            operator: {type: string}
+            target: {type: string, enum: [vent]}
+";
+
+#[test]
+fn a_declared_union_example_two_alternatives_accept_leaves_out_what_separates_them() {
+    let client = "src/fern/boards/client.py";
+    let markdown = |file: &'static str, depth: usize| {
+        let pad = " ".repeat(depth);
+        let operator = format!("\n{pad}operator=\"above\",\n");
+        let levels = format!(
+            "{operator}{pad}levels=[\n{pad}    \"high\",\n{pad}    \"critical\"\n{pad}],\n"
+        );
+        edit(file, &operator, &levels)
+    };
+    let docstring = |depth: usize| {
+        let pad = " ".repeat(depth);
+        let operator = format!("\n{pad}operator=\"above\",\n");
+        let levels = format!("{operator}{pad}levels=[\"high\", \"critical\"],\n");
+        edit(client, &operator, &levels)
+    };
+    let edits = [
+        markdown("README.md", 16),
+        markdown("README.md", 20),
+        markdown("reference.md", 16),
+        edit("reference.md", "client.py#L29-L67", "client.py#L29-L68"),
+        docstring(24),
+        docstring(28),
+    ];
+    assert_departure(
+        AMBIGUOUS_DECLARED_MEMBER,
+        &edits,
+        "unsatisfied-body-example-arguments",
+    );
+    assert_unrelated_difference_reported(
+        AMBIGUOUS_DECLARED_MEMBER,
+        &again(&edits),
+        edit(client, "operator=\"above\",\n", "operator=\"below\",\n"),
+    );
+}
+
+/// `rule-redaction-config` requires `redaction_type` beside a `oneOf` whose
+/// branches each narrow it: the generated branch model leaves it optional and
+/// the pair's calls construct the model empty (#1089).
+const PARENT_REQUIRED_PROPERTY: &str = include_str!("gap_ledger_unions_redaction.yml");
+
+#[test]
+fn a_property_a_unions_parent_requires_is_passed_to_its_branchs_model() {
+    let client = "src/fern/client.py";
+    let unwrap = |file: &'static str, depth: usize| {
+        let pad = " ".repeat(depth);
+        edit(
+            file,
+            &format!(
+                "request=RuleRedactionConfigZero(\n{pad}    redaction_type=RuleRedactionConfigZeroRedactionType.MASK,\n{pad}),"
+            ),
+            "request=RuleRedactionConfigZero(),",
+        )
+    };
+    let markdown_import = |file: &'static str| {
+        edit(
+            file,
+            "RuleRedactionConfigZero, RuleRedactionConfigZeroRedactionType\n",
+            "RuleRedactionConfigZero\n",
+        )
+    };
+    let docstring_import = |class: &str| {
+        edit(
+            client,
+            &format!(
+                "        from fern import (\n            {class},\n            RuleRedactionConfigZero,\n            RuleRedactionConfigZeroRedactionType,\n        )\n"
+            ),
+            &format!("        from fern import {class}, RuleRedactionConfigZero\n"),
+        )
+    };
+    let edits = [
+        markdown_import("README.md"),
+        unwrap("README.md", 4),
+        unwrap("README.md", 8),
+        markdown_import("reference.md"),
+        unwrap("reference.md", 4),
+        edit("reference.md", "client.py#L100-L133", "client.py#L100-L127"),
+        docstring_import("FernApi"),
+        docstring_import("AsyncFernApi"),
+        unwrap(client, 12),
+        unwrap(client, 16),
+    ];
+    assert_departure(
+        PARENT_REQUIRED_PROPERTY,
+        &edits,
+        "unsatisfied-body-example-arguments",
+    );
+    assert_unrelated_difference_reported(
+        PARENT_REQUIRED_PROPERTY,
+        &again(&edits),
+        edit(
+            client,
+            "        client.create_rule(\n",
+            "        client.create_rules(\n",
+        ),
+    );
+}
+
+/// `Course` maps `grill` to a union of objects, whose wrapper passes no
+/// branch's own fields: the pair's calls construct `Course_Grill()`, which no
+/// alternative accepts (#1089).
+const UNSATISFIED_FIRST_MEMBER: &str =
+    include_str!("../../../../docs/openapi-surface/probes/kitchen-nested-mapping-target.yml");
+
+#[test]
+fn a_union_member_no_alternative_accepts_gives_way_to_an_exclusive_one() {
+    let client = "src/fern/client.py";
+    let swap = |file: &'static str, depth: usize| {
+        let pad = " ".repeat(depth);
+        edit(
+            file,
+            &format!("request=Course_Pastry(\n{pad}    item=\"item\",\n{pad}),"),
+            "request=Course_Grill(),",
+        )
+    };
+    let edits = [
+        edit("README.md", "Api, Course_Pastry\n", "Api, Course_Grill\n"),
+        swap("README.md", 4),
+        swap("README.md", 8),
+        edit(
+            "reference.md",
+            "Api, Course_Pastry\n",
+            "Api, Course_Grill\n",
+        ),
+        swap("reference.md", 4),
+        edit("reference.md", "client.py#L100-L127", "client.py#L100-L125"),
+        edit(
+            client,
+            "import Course_Pastry, FernApi\n",
+            "import Course_Grill, FernApi\n",
+        ),
+        edit(client, "Api, Course_Pastry\n", "Api, Course_Grill\n"),
+        swap(client, 12),
+        swap(client, 16),
+    ];
+    assert_departure(
+        UNSATISFIED_FIRST_MEMBER,
+        &edits,
+        "exclusive-union-example-member",
+    );
+    assert_unrelated_difference_reported(
+        UNSATISFIED_FIRST_MEMBER,
+        &again(&edits),
+        edit(
+            client,
+            "        client.fire_ticket(\n",
+            "        client.fire_tickets(\n",
+        ),
+    );
+}
+
+/// `RampRequest` composes `amount` with a `oneOf` whose branches each require
+/// more, one of them through its own `allOf`: the pair's calls pass `amount`
+/// alone, which no branch accepts (#1089).
+const COMPOSED_BRANCHES: &str = include_str!(
+    "../../../../docs/fern-measurements/type-lowering/union-branch-flattening/openapi.yml"
+);
+
+#[test]
+fn a_body_whose_branches_require_more_passes_the_first_branchs_properties() {
+    let client = "src/fern/ramps/client.py";
+    let call = |file: &'static str, depth: usize| {
+        let pad = " ".repeat(depth);
+        edit(
+            file,
+            &format!(
+                "{pad}direction=RampRequestDirection.ON_RAMP,\n{pad}source=FiatSource(\n{pad}    currency=\"currency\",\n{pad}),\n"
+            ),
+            "",
+        )
+    };
+    let markdown_import = |file: &'static str| {
+        edit(
+            file,
+            "FernApi, FiatSource\nfrom fern.ramps import RampRequestDirection\n",
+            "FernApi\n",
+        )
+    };
+    let docstring_import = |class: &str| {
+        edit(
+            client,
+            &format!(
+                "        from fern.ramps import RampRequestDirection\n\n        from fern import {class}, FiatSource\n"
+            ),
+            &format!("        from fern import {class}\n"),
+        )
+    };
+    let edits = [
+        edit(
+            "README.md",
+            "import FernApi, FiatSource\nfrom fern.ramps import RampRequestDirection\n",
+            "import FernApi\n",
+        ),
+        edit(
+            "README.md",
+            "from fern.ramps import RampRequestDirection\n",
+            "",
+        ),
+        edit("README.md", "AsyncFernApi, FiatSource\n", "AsyncFernApi\n"),
+        call("README.md", 4),
+        call("README.md", 8),
+        markdown_import("reference.md"),
+        call("reference.md", 4),
+        edit("reference.md", "client.py#L34-L98", "client.py#L34-L92"),
+        edit("reference.md", "client.py#L100-L122", "client.py#L94-L116"),
+        edit("reference.md", "client.py#L124-L146", "client.py#L118-L140"),
+        docstring_import("FernApi"),
+        docstring_import("AsyncFernApi"),
+        call(client, 12),
+        call(client, 16),
+    ];
+    assert_departure(
+        COMPOSED_BRANCHES,
+        &edits,
+        "unsatisfied-body-example-arguments",
+    );
+    assert_unrelated_difference_reported(
+        COMPOSED_BRANCHES,
+        &again(&edits),
+        edit(
+            client,
+            "            amount=\"amount\",\n",
+            "            amount=\"other\",\n",
+        ),
+    );
+}
+
+/// `Dispatch` is typed unknown, and both its open members accept the pair's
+/// `{"key": "value"}`; the tag alone picks one (#1089).
+const UNKNOWN_TAGGED_BODY: &str = include_str!(
+    "../../../../docs/fern-measurements/handed-off/remeasure/nullable-union-and-unknown-body/openapi.yml"
+);
+
+#[test]
+fn an_unknown_body_several_tagged_members_accept_passes_the_first_members_tag() {
+    let client = "src/fern/client.py";
+    let edits = [
+        edit(
+            "README.md",
+            "request={\n        \"kind\": \"parcel\"\n    },",
+            "request={\"key\": \"value\"},",
+        ),
+        edit(
+            "README.md",
+            "request={\n            \"kind\": \"parcel\"\n        },",
+            "request={\"key\": \"value\"},",
+        ),
+        edit(
+            "reference.md",
+            "request={\n        \"kind\": \"parcel\"\n    },",
+            "request={\"key\": \"value\"},",
+        ),
+        edit(
+            client,
+            "request={\"kind\": \"parcel\"},",
+            "request={\"key\": \"value\"},",
+        ),
+    ];
+    assert_departure(
+        UNKNOWN_TAGGED_BODY,
+        &edits,
+        "unsatisfied-body-example-arguments",
+    );
+    assert_unrelated_difference_reported(
+        UNKNOWN_TAGGED_BODY,
+        &again(&edits),
+        edit(
+            client,
+            "        client.dispatch(\n",
+            "        client.dispatches(\n",
+        ),
+    );
+}
+
 sdk_env_full_schema!("worked_call_validity.rs";
     a_required_query_array_is_passed_in_every_worked_call,
     a_required_query_array_of_nullable_items_is_passed_an_item_in_docstrings,
@@ -500,4 +856,9 @@ sdk_env_full_schema!("worked_call_validity.rs";
     an_object_typed_unknown_for_a_boolean_property_passes_its_required_properties,
     a_union_member_two_alternatives_accept_gives_way_to_an_exclusive_one,
     a_json_content_path_parameter_is_passed_json_text,
+    a_declared_union_example_two_alternatives_accept_leaves_out_what_separates_them,
+    a_property_a_unions_parent_requires_is_passed_to_its_branchs_model,
+    a_union_member_no_alternative_accepts_gives_way_to_an_exclusive_one,
+    a_body_whose_branches_require_more_passes_the_first_branchs_properties,
+    an_unknown_body_several_tagged_members_accept_passes_the_first_members_tag,
 );

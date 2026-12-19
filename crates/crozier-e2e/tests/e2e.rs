@@ -8231,22 +8231,30 @@ fn sdk_env_operation_header_defaults_reach_the_wire() {
 }
 
 /// The `wrapped-union-member-docs-example` correction, composed through the
-/// comparison engine over the complete `tidepool-survey-log` SDK the CLI
-/// generates: it explains Fern's empty keyword argument in `README.md` and
-/// `reference.md`, and nothing beside it.
+/// comparison engine over the complete SDK the CLI generates for
+/// `tidepool-survey-log`, its `species` given a `format` the example validator
+/// abstains on, so the wrapped member is kept
+/// (`exclusive-union-example-member` replaces it otherwise): it explains
+/// Fern's empty keyword argument in `README.md` and `reference.md`, and
+/// nothing beside it. Fern writes the committed tree for this document too.
 #[test]
 fn wrapped_union_member_departure_rejects_unexplained_complete_tree_differences() {
     let id = "wrapped-union-member-docs-example";
     let case = repo_root().join("docs/openapi-surface/handwritten/tidepool-survey-log");
     let expected = case.join("fern-expected");
+    let document = std::fs::read_to_string(case.join("openapi.yml")).unwrap();
+    let species = "        species:\n          type: string\n";
+    assert!(document.contains(species), "{document}");
+    let abstained = document.replace(species, &format!("{species}          format: taxon\n"));
+    let workspace = tempfile::tempdir().unwrap();
+    let spec = workspace.path().join("openapi.yml");
+    std::fs::write(&spec, abstained).unwrap();
     let actual = tempfile::tempdir().unwrap();
-    probe_command(&case.join("openapi.yml"), actual.path())
-        .assert()
-        .success();
+    probe_command(&spec, actual.path()).assert().success();
     // The rule reads the wrappers off the specification, which every golden
     // comparison supplies.
     let compare = |fern: &Path, crozier: &Path| {
-        let source = crozier::openapi::load(&case.join("openapi.yml")).unwrap();
+        let source = crozier::openapi::load(&spec).unwrap();
         crozier::parity::compare_trees_with_document(fern, crozier, None, true, Some(source))
             .unwrap()
     };
@@ -34436,7 +34444,6 @@ sdk_env_full_schema!("e2e.rs";
     // Known defects pinned under ruling a3, exposed by validating this journey's committed or compared documents. Certified pair: Fern matches.
     witness_supply_probes_match_fern_measurements [
         "client.export_bytes(": "NameError: name 'client' is not defined",
-        "POST /tickets": "'grill' is not one of ['pastry']",
         "GET /probe": "required cookie parameter 'probeParam' is not sent",
         "client.export_lanterns(": "NameError: name 'client' is not defined",
     ],
@@ -34444,10 +34451,7 @@ sdk_env_full_schema!("e2e.rs";
     naming_authored_probes_match_pinned_fern,
     authored_probe_measurements_match_fern,
     unresolved_nested_pointers_import_only_written_modules,
-    // Known defects pinned under ruling a3, exposed by validating this journey's committed or compared documents. Certified pair: Fern matches; pair tree unparseable.
-    handwritten_fixtures_match_fern_goldens [
-        "POST /pools/{poolId}/entries": "is not valid under any of the given schemas",
-    ],
+    handwritten_fixtures_match_fern_goldens,
     declared_map_examples_validate_values_and_nullable_controls_keep_the_same_fallback,
     composed_model_shapes_match_the_certified_fern_trees,
     property_metadata_shapes_match_the_certified_fern_trees,
@@ -34466,7 +34470,7 @@ sdk_env_full_schema!("e2e.rs";
     ],
     output_defect_measurements_match_fern,
     parameter_extension_shapes_match_complete_goldens_in_both_enum_modes,
-    // Known defects pinned under ruling a3, exposed by validating this journey's committed or compared documents. Certified pair: pair tree unparseable.
+    // Known defect, emitted by the certified pair too: the example validator abstains on this document's other member, so the wrapped member no alternative accepts is kept.
     wrapped_union_member_departure_rejects_unexplained_complete_tree_differences [
         "POST /pools/{poolId}/entries": "is not valid under any of the given schemas",
     ],

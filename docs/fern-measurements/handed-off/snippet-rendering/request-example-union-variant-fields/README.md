@@ -30,3 +30,8 @@ CLI 5.216.0 / `fernapi/fern-python-sdk` 5.42.0, the certified pair, and
 crozier's comparison holds the record to those trees. Statements above that name Fern CLI
 5.163.1 / fern-python-sdk 5.41.3 describe the measurement as first taken, at
 the pair certified then; a digest, log or exit code they cite is that run's.
+
+**Superseded for `levels`.** The example's alert is valid under both of
+`VentAlert`'s branches, so the `oneOf` rejects it. crozier now leaves `levels`
+out of it, as the `unsatisfied-body-example-arguments` departure
+([evidence](../../../../departures/evidence/unsatisfied-body-example-arguments.md)).

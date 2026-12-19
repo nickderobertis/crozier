@@ -661,6 +661,14 @@ impl Context {
                 if let Some(name) = crate::example_values::separating_property(node, schemas) {
                     model.extend(spellings(&name));
                 }
+                for variant in node.one_of.iter().chain(&node.any_of).flatten() {
+                    for name in crate::ir::parent_required(node, variant) {
+                        model.extend(spellings(name));
+                    }
+                }
+                for name in crate::ir::declared_example_left_out(node, schemas) {
+                    exclusive.extend(spellings(&name));
+                }
                 let (mut demands, names) =
                     crate::example_values::BodyDemands::of(node, schemas, false, false);
                 // A name required only through an `allOf` member is
@@ -5753,7 +5761,7 @@ fn unsatisfied_body_example_arguments(pair: &Pair<'_>) -> Result<Option<Region>,
 /// their own lines for the other rules.
 fn demanded_model_arguments(pair: &Pair<'_>) -> Option<Region> {
     let demanded = pair.context.demanded();
-    if demanded.model.is_empty() {
+    if demanded.model.is_empty() && demanded.exclusive.is_empty() {
         return None;
     }
     if let Some(region) = demanded_list_item(pair, demanded) {
@@ -5983,6 +5991,9 @@ fn demanded_import_region(pair: &Pair<'_>) -> Option<Region> {
         if spelled.contains(&(module, ours.as_slice())) {
             continue;
         }
+        if let Some(region) = demanded_import_block(pair, &statements, at, &ours, end) {
+            return Some(region);
+        }
         let mut nearest: Vec<&(usize, &str, Vec<&str>, usize)> = statements
             .iter()
             .filter(|(start, theirs_module, _, fern_end)| {
@@ -6004,6 +6015,39 @@ fn demanded_import_region(pair: &Pair<'_>) -> Option<Region> {
         }
     }
     None
+}
+
+/// The import of types only the added arguments construct, `ours` from
+/// `at..end`, and the blank line parting it from the package's own import
+/// below, where that import grows too: a docstring opening on both
+/// (`union-branch-flattening`'s `RampRequestDirection` above `FiatSource`),
+/// whose two blank lines leave the line alignment no one way to pair Fern's
+/// single import and blank.
+fn demanded_import_block(
+    pair: &Pair<'_>,
+    statements: &[(usize, &str, Vec<&str>, usize)],
+    at: usize,
+    ours: &[&str],
+    end: usize,
+) -> Option<Region> {
+    let before = at.checked_sub(1)?;
+    if !pair.crozier.get(end)?.trim().is_empty() {
+        return None;
+    }
+    let (module, names, _) = import_statement(pair.crozier, end + 1)?;
+    let (start, ..) = statements
+        .iter()
+        .filter(|(start, theirs_module, theirs, _)| {
+            *theirs_module == module
+                && *start > 0
+                && pair.fern[start - 1] == pair.crozier[before]
+                && import_names_changed(pair, theirs, &names)
+        })
+        .min_by_key(|(start, ..)| start.abs_diff(at))?;
+    demanded_names(pair, ours).then_some(Region {
+        fern: *start..*start,
+        crozier: at..end + 1,
+    })
 }
 
 /// Whether `ours` is `theirs` with names added that added arguments construct
@@ -12174,6 +12218,33 @@ mod tests {
             crozier: &added,
             ..pair
         };
+        // Where the package's own import below it grows too, the added import
+        // and its blank line are one region; where it does not, none.
+        let opened = ["--------", "from fern import FernApi", "", "client = 1"];
+        let grown = [
+            "--------",
+            "from fern.account import DisplayName",
+            "",
+            "from fern import FernApi, DisplayName",
+            "",
+            "client = 1",
+            "    display_name=DisplayName.FULL,",
+        ];
+        let docstring = Pair {
+            rel: "src/fern/client.py",
+            fern: &opened,
+            crozier: &grown,
+            ..pair
+        };
+        let region = demanded_import_region(&docstring).expect("the added import");
+        assert_eq!((region.fern, region.crozier), (1..1, 1..3));
+        let mut unchanged = grown;
+        unchanged[3] = "from fern import FernApi";
+        assert!(demanded_import_region(&Pair {
+            crozier: &unchanged,
+            ..docstring
+        })
+        .is_none());
         assert!(unsatisfied_body_example_import_added(&with_added, 0));
         assert!(unsatisfied_body_example_import_added(&with_added, 1));
         assert!(!unsatisfied_body_example_import_added(&with_added, 3));

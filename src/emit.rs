@@ -16074,7 +16074,10 @@ mod tests {
                     "GaugeReading": {"type": "object", "required": ["entryType", "gauge"],
                         "properties": {"entryType": {"type": "string"}, "gauge": {"type": "string"}}},
                     "CreatureSighting": {"type": "object", "required": ["entryType", "species"],
-                        "properties": {"entryType": {"type": "string"}, "species": {"type": "string"}}}
+                        "properties": {"entryType": {"type": "string"},
+                            // A format the validator abstains on, so no member is
+                            // known to satisfy the union and the first is kept.
+                            "species": {"type": "string", "format": "taxon"}}}
                 }}
             })
         };
@@ -23611,10 +23614,11 @@ mod snippet_rendering_tests {
             "                SensorReadingChecksItem_Threshold(\n                    limit=80,\n",
         );
         // A member hoisted from a composed variant is built from the values the
-        // example gives it, the tag choosing the member.
+        // example gives it, the tag choosing the member, less the `levels` that
+        // leaves two alternatives accepting the alert.
         assert_contains(
             &reference,
-            "            alerts=[\n                SensorReadingAlertsItem_Vent(\n                    operator=AlertOperator.ABOVE,\n                    levels=[\n                        \"high\",\n                        \"critical\"\n                    ],\n                )\n            ],\n",
+            "            alerts=[\n                SensorReadingAlertsItem_Vent(\n                    operator=AlertOperator.ABOVE,\n                )\n            ],\n",
         );
         // A plain component without an example of its own is the tag's member,
         // synthesized: `phase` is its placeholder, not the example's `late`.

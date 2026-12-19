@@ -855,10 +855,7 @@ sdk_env_full_schema!("type_lowering.rs";
     json_binary_and_base64_strings_take_the_certified_types,
     nullable_map_wrappers_keep_value_discrimination_and_optionality,
     reference_compositions_match_the_certified_pair,
-    // Known defects pinned under ruling a3, exposed by validating this journey's committed or compared documents. Certified pair: Fern matches.
-    flattened_union_branches_keep_fields_and_first_branch_precedence [
-        "POST /ramps": "is not valid under any of the given schemas",
-    ],
+    flattened_union_branches_keep_fields_and_first_branch_precedence,
     union_members_lower_dedupe_merge_and_hoist_as_the_certified_pair,
     string_compositions_keep_the_certified_scalar_type,
     enum_components_keep_their_own_description,

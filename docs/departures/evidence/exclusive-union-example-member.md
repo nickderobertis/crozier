@@ -1,4 +1,4 @@
-# A union's first member whose value two alternatives accept
+# A union's first member whose value the union rejects
 
 **Kind:** `fern-defect`. Measured at Fern CLI 5.216.0 / fern-python-sdk 5.42.0,
 #1089.
@@ -42,3 +42,31 @@ The journey `a_union_member_two_alternatives_accept_gives_way_to_an_exclusive_on
 `crates/crozier-e2e/tests/e2e/worked_call_validity.rs` holds it through
 `crozier compare`, beside an unrelated difference in the same file that still
 mismatches; its `sdk_env_` twin validates every documented call.
+
+## A member mapped to a union, whose value no alternative accepts
+
+A discriminator may map a tag to a schema that is itself a union. Its wrapper
+passes none of that union's fields. The pair writes `Course_Grill()` for the
+probe [`kitchen-nested-mapping-target`](../../openapi-surface/probes/kitchen-nested-mapping-target.yml),
+whose `GrillCourse` is a `oneOf` of `SteakOrder` (requiring `doneness`) and
+`SkewerOrder` (requiring `count`), and `SurveyEntry_Level(value=1.1)` for the
+hand-written [`tidepool-survey-log`](../../openapi-surface/handwritten/tidepool-survey-log/openapi.yml),
+whose `WaterLevel` is a number or a `GaugeReading`. The whole-request validator
+rejects all five calls of each document on the pair's output, in both enum
+modes:
+
+```text
+docstring_0 POST /tickets: body {"station": "grill"}: ['station']: 'grill' is not one of ['pastry']
+docstring_0 POST /pools/{poolId}/entries: body {"value": 1.1, "entryType": "level"}: value: {'value': 1.1, 'entryType': 'level'} is not valid under any of the given schemas
+```
+
+`member_gives_way` in `src/ir.rs` reads a count of zero as a rejection only for
+a member mapped to a union, whose value the wrapper's layout fixes. crozier
+writes `Course_Pastry(item="item")` and
+`SurveyEntry_Sighting(species="species")`, and the validator accepts all five
+calls of each. A member whose own schema nests a `discriminator`, and one the
+validator cannot decide, keep Fern's member. The journey
+`a_union_member_no_alternative_accepts_gives_way_to_an_exclusive_one` in
+`crates/crozier-e2e/tests/e2e/worked_call_validity.rs` holds the first through
+`crozier compare`, its `sdk_env_` twin validating every call; the tidepool
+golden gate and its twin hold the second.

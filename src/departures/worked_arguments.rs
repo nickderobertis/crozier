@@ -739,9 +739,9 @@ fn discriminated_unions<'s>(pair: &Pair<'s>) -> Vec<Union<'s>> {
 }
 
 /// Whether `ours` and `fern` are wrappers of two members of one of `unions`
-/// (`{Union}_{Member}`), where Fern's member's worked value two or more of the
-/// `oneOf`'s alternatives accept and crozier's exactly one: the member the
-/// generator gives way to and the one it takes ([`crate::ir::member_alternatives`]).
+/// (`{Union}_{Member}`), where the `oneOf` rejects Fern's member's worked value
+/// ([`crate::ir::member_gives_way`]) and exactly one alternative accepts
+/// crozier's ([`crate::ir::member_alternatives`]), as the generator chooses.
 fn exclusive_over(pair: &Pair<'_>, unions: &[Union<'_>], ours: &str, fern: &str) -> bool {
     let (Some((union, one)), Some((other_union, other))) =
         (ours.split_once('_'), fern.split_once('_'))
@@ -762,31 +762,31 @@ fn exclusive_over(pair: &Pair<'_>, unions: &[Union<'_>], ours: &str, fern: &str)
             let Some(discriminator) = candidate.schema.discriminator.as_ref() else {
                 return false;
             };
-            let accepted = |member: &str| {
+            let tag = |member: &str| {
                 discriminator
                     .mapping
                     .keys()
                     .find(|tag| squashed(tag) == member)
-                    .and_then(|tag| {
-                        crate::ir::member_alternatives(
-                            candidate.schema,
-                            &source.components.schemas,
-                            candidate.property,
-                            tag,
-                        )
-                    })
             };
-            accepted(&one) == Some(1) && accepted(&other).is_some_and(|count| count >= 2)
+            let (Some(one), Some(other)) = (tag(&one), tag(&other)) else {
+                return false;
+            };
+            let schemas = &source.components.schemas;
+            let (schema, property) = (candidate.schema, candidate.property);
+            crate::ir::member_alternatives(schema, schemas, property, one) == Some(1)
+                && crate::ir::member_gives_way(schema, schemas, property, other)
         })
 }
 
-/// The class a keyword argument's first line constructs (`target=Target_Star(`
-/// or `target=Target_Galaxy(),`), with its keyword.
+/// The class a keyword argument's first line constructs (`target=Target_Star(`,
+/// `target=Target_Galaxy(),` or the one-line `request=SurveyEntry_Level(value=1.1),`),
+/// with its keyword.
 fn constructed(line: &str) -> Option<(&str, &str)> {
     let (keyword, value) = line.trim_start().split_once('=')?;
-    let class = value
-        .strip_suffix('(')
-        .or_else(|| value.strip_suffix("(),"))?;
+    let (class, rest) = value.split_once('(')?;
+    if !rest.is_empty() && !rest.ends_with("),") {
+        return None;
+    }
     (python_identifier(keyword) && python_identifier(class) && class.contains('_'))
         .then_some((keyword, class))
 }
@@ -808,8 +808,8 @@ fn argument_end(lines: &[&str], at: usize) -> Option<usize> {
 
 /// `exclusive-union-example-member`: in a worked example, the argument
 /// constructing one member of a discriminated union where Fern's, between the
-/// same lines, constructs its first member, whose value another alternative
-/// of the `oneOf` also accepts; and the import naming the one member where
+/// same lines, constructs its first member, whose value the `oneOf` rejects
+/// for being accepted twice or not at all; and the import naming the one member where
 /// Fern's names the other.
 pub(super) fn exclusive_union_member(pair: &Pair<'_>) -> Result<Option<Region>, String> {
     if !super::example_file(pair.rel) {
@@ -1386,6 +1386,62 @@ mod tests {
             &keyword,
         );
         assert!(left.iter().any(|line| line.contains("origin=")), "{left:?}");
+    }
+
+    #[test]
+    fn a_member_holding_a_union_no_alternative_accepts_reduces_to_ferns_one_line_member() {
+        let survey = |level: serde_json::Value| {
+            document(serde_json::json!({
+                "openapi": "3.0.3", "info": {"title": "t", "version": "1"}, "paths": {},
+                "components": {"schemas": {
+                    "SurveyEntry": {"oneOf": [{"$ref": "#/components/schemas/WaterLevel"},
+                                              {"$ref": "#/components/schemas/Sighting"}],
+                        "discriminator": {"propertyName": "entryType", "mapping": {
+                            "level": "#/components/schemas/WaterLevel",
+                            "sighting": "#/components/schemas/Sighting"}}},
+                    "WaterLevel": level,
+                    "Sighting": {"type": "object", "required": ["species"],
+                        "properties": {"species": {"type": "string"}}}
+                }}
+            }))
+        };
+        let fern = [
+            "        --------",
+            "        from fern import FernApi, SurveyEntry_Level",
+            "",
+            "        client.log_entry(",
+            "            request=SurveyEntry_Level(value=1.1),",
+            "        )",
+        ];
+        let crozier = [
+            fern[0],
+            "        from fern import FernApi, SurveyEntry_Sighting",
+            fern[2],
+            fern[3],
+            "            request=SurveyEntry_Sighting(",
+            "                species=\"species\",",
+            "            ),",
+            fern[5],
+        ];
+        let reduce = |context: &Context| {
+            apply_in(
+                context,
+                exclusive_union_member,
+                "src/fern/client.py",
+                &fern,
+                &crozier,
+            )
+        };
+        let wrapped = survey(serde_json::json!({"oneOf": [
+            {"type": "number"},
+            {"type": "object", "required": ["gauge"], "properties": {"gauge": {"type": "string"}}}
+        ]}));
+        assert_eq!(reduce(&wrapped), fern);
+        // Where Fern's member is the one the union accepts, the swap stays a
+        // difference.
+        let accepted = survey(serde_json::json!({"type": "object", "required": ["value"],
+            "properties": {"value": {"type": "number"}}}));
+        assert_eq!(reduce(&accepted), crozier);
     }
 
     fn seed_vault(required_body: bool) -> Context {
