@@ -42,6 +42,13 @@ STUB = textwrap.dedent(
     with open(counter, "w") as count:
         count.write(str(seen + 1))
     code = int(script[min(seen, len(script) - 1)])
+    # As oneharness does when llmlint runs it with history on: one session file of run records.
+    records = os.environ.get("STUB_RECORDS")
+    if records and os.environ.get("ONEHARNESS_HISTORY") == "1":
+        session = os.path.join(os.environ["ONEHARNESS_HISTORY_DIR"], "project", "session.jsonl")
+        os.makedirs(os.path.dirname(session), exist_ok=True)
+        with open(session, "w", encoding="utf-8") as handle:
+            handle.write(records)
     if code < 0:
         os.kill(os.getpid(), -code)
     sys.exit(code)
@@ -188,6 +195,58 @@ class LlmlintDiffTests(unittest.TestCase):
         self.assertEqual(2, run.returncode)
         self.assertEqual(3, len(self.calls()), "the plain invocation is retried twice")
         self.assertIn("verification unavailable: 1 of 1 batch(es) got no verdict after 2 retries", run.stderr)
+
+    def test_an_unanswered_call_prints_each_failed_harness_run_with_credentials_redacted(self) -> None:
+        self.commit({"a.md": "a"})
+        records = [
+            {"type": "run-started", "harness": "claude-code"},
+            {"type": "run", "harness": "codex", "status": "skipped", "exit_code": None, "error": "`codex` not found"},
+            {"type": "run", "harness": "opencode", "status": "ok", "exit_code": 0, "text": "a verdict"},
+            {
+                "type": "run",
+                "harness": "claude-code",
+                "status": "nonzero",
+                "exit_code": 1,
+                "failure_kind": "quota",
+                "text": "Claude AI usage limit reached for sk-ant-oat01-shapedSecret99",
+                "error": "auth header was Bearer abc.def and env had stub-credential-value\nsecond line " + "x" * 3000,
+            },
+        ]
+        env = {
+            **self.env,
+            "STUB_EXIT_ALL": "2",
+            "STUB_RECORDS": "\n".join(json.dumps(record) for record in records) + "\nnot json\n",
+            "CLAUDE_CODE_OAUTH_TOKEN": "stub-credential-value",
+        }
+        run = subprocess.run(
+            [sys.executable, str(SCRIPT), "base"], cwd=self.repo, env=env, capture_output=True, text=True
+        )
+        self.assertEqual(2, run.returncode)
+        lines = [line for line in run.stderr.splitlines() if "judge harness" in line]
+        self.assertEqual(6, len(lines), "codex and claude-code, for the call and both retries:\n" + run.stderr)
+        self.assertEqual("llmlint-diff: the diff: judge harness codex: skipped, not run: `codex` not found", lines[0])
+        claude = lines[1]
+        self.assertTrue(
+            claude.startswith(
+                "llmlint-diff: the diff: judge harness claude-code: nonzero, exit 1, failure kind quota: "
+                "Claude AI usage limit reached for [redacted] | auth header was Bearer [redacted] and env had "
+                "[redacted] second line xxx"
+            ),
+            claude,
+        )
+        self.assertTrue(claude.endswith("x [truncated]"), claude[-80:])
+        for secret in ("shapedSecret99", "abc.def", "stub-credential-value", "a verdict"):
+            self.assertNotIn(secret, run.stderr + run.stdout)
+
+    def test_an_unanswered_call_with_no_harness_run_says_the_error_is_llmlints(self) -> None:
+        self.commit({"a.md": "a"})
+        run = self.run_script(ALL="2,0")
+        self.assertEqual(0, run.returncode, run.stderr)
+        self.assertIn(
+            "llmlint-diff: the diff: no judge harness recorded a failed run, so llmlint stopped before or "
+            "outside the harness; its own error is above",
+            run.stderr,
+        )
 
     def test_each_retry_waits_longer_than_the_last(self) -> None:
         self.commit({"a.md": "a"})
