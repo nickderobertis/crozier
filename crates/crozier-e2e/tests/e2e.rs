@@ -31457,12 +31457,13 @@ fn sdk_env_rejected_example_evidence_rejects_fern_and_accepts_crozier() {
         uv_available(),
     )
     .expect("an environment holding jsonschema");
-    let cases: [(&Corpus, &str, &str, usize, &str, &str); 5] = [
+    // Fern's line, then crozier's: a departure above a call moves it.
+    let cases: [(&Corpus, &str, &str, [usize; 2], &str, &str); 5] = [
         (
             &DISCORD_COM,
             "/components/schemas/SnowflakeType",
             "src/fern/client.py",
-            9367,
+            [9367, 9367],
             "guild_id",
             "crozier guild_id='0': accepted",
         ),
@@ -31470,7 +31471,7 @@ fn sdk_env_rejected_example_evidence_rejects_fern_and_accepts_crozier() {
             &DISCORD_COM,
             "/components/schemas/DefaultKeywordListUpsertRequest/properties/trigger_type",
             "src/fern/client.py",
-            3025,
+            [3025, 3025],
             "trigger_type",
             "crozier trigger_type=4: accepted",
         ),
@@ -31478,7 +31479,7 @@ fn sdk_env_rejected_example_evidence_rejects_fern_and_accepts_crozier() {
             &DISCORD_COM,
             "/paths/~1channels~1{channel_id}~1messages~1bulk-delete/post/requestBody/content/application~1json/schema/properties/messages",
             "src/fern/client.py",
-            2154,
+            [2154, 2154],
             "messages",
             "crozier messages=['0', '1']: accepted",
         ),
@@ -31486,7 +31487,7 @@ fn sdk_env_rejected_example_evidence_rejects_fern_and_accepts_crozier() {
             &AUDIOBOOKSHELF,
             "/components/schemas/imageUrl",
             "README.md",
-            46,
+            [46, 46],
             "request",
             "fern request='string': rejected: 'string' is not a 'uri'",
         ),
@@ -31494,13 +31495,13 @@ fn sdk_env_rejected_example_evidence_rejects_fern_and_accepts_crozier() {
             &AMAZONAWS_COM_CLOUDFORMATION,
             "/components/schemas/TypeName",
             "src/fern/client.py",
-            7497,
+            [7497, 7501],
             "type_name",
             "crozier type_name='aa::aa::aa': accepted",
         ),
     ];
     let mut trees: std::collections::BTreeMap<&str, tempfile::TempDir> = Default::default();
-    for (corpus, pointer, file, line, argument, says) in cases {
+    for (corpus, pointer, file, [fern_line, crozier_line], argument, says) in cases {
         let out = trees.entry(corpus.api).or_insert_with(|| {
             let out = tempfile::tempdir().expect("output");
             let (mut command, _staged) = corpus_command(corpus, out.path());
@@ -31509,13 +31510,13 @@ fn sdk_env_rejected_example_evidence_rejects_fern_and_accepts_crozier() {
         });
         let (spec, _staged) = prepare_corpus_source(corpus);
         let fern = format!(
-            "{}:{line}",
+            "{}:{fern_line}",
             fixture_dir(corpus.api)
                 .join("expected")
                 .join(file)
                 .display()
         );
-        let crozier = format!("{}:{line}", out.path().join(file).display());
+        let crozier = format!("{}:{crozier_line}", out.path().join(file).display());
         let validate = |left: &str, right: &str, at: &str| {
             Command::new(&python)
                 .arg(repo_root().join(SCRIPT))

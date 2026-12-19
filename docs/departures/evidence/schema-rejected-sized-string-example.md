@@ -22,7 +22,8 @@ keyword: `"aa::aa::aa"` here. Every value this departure repairs is a
 ## Executed evidence
 
 Generated and validated on 2026-10-25 with crozier at this change, Python
-3.14.7 and jsonschema 4.26.0:
+3.14.7 and jsonschema 4.26.0. crozier's line is four below Fern's since the
+`required-query-array-example` departure passes arguments in calls above it:
 
 ```sh
 crozier generate python --spec tests/fixtures/corpus-sources/amazonaws.com-cloudformation/openapi.json \
@@ -30,7 +31,7 @@ crozier generate python --spec tests/fixtures/corpus-sources/amazonaws.com-cloud
 python3 docs/departures/evidence/invalid-example-values/validate.py \
   tests/fixtures/corpus-sources/amazonaws.com-cloudformation/openapi.json /components/schemas/TypeName \
   tests/fixtures/amazonaws.com-cloudformation/expected/src/fern/client.py:7497 \
-  /tmp/cloudformation/src/fern/client.py:7497 type_name
+  /tmp/cloudformation/src/fern/client.py:7501 type_name
 ```
 
 It exited 0 and reported:

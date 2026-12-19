@@ -734,20 +734,19 @@ fn sdk_env_full_schema_twin_passes_only_a_journey_whose_generation_it_validated(
 /// output, and through `crozier compare`, which generates its side into a
 /// directory it removes. Each runs whole-operation validation over the tree:
 /// a document every worked call of which is valid passes, which a twin does
-/// only on a generation the validator read; and the measurement whose
-/// unexampled operation leaves its required body unsent (a pinned known
-/// defect Fern shares) fails naming the operation and the reason, and passes
+/// only on a generation the validator read; and the probe whose operation
+/// leaves its required cookie unsent (a pinned known defect Fern shares)
+/// fails naming the operation and the reason, and passes
 /// only with that pin.
 #[cfg(unix)]
 #[test]
 #[ignore = "SDK Python-environment tier (builds a venv from PyPI); run via `just test-sdk-env`"]
 fn sdk_env_full_schema_twin_validates_checkout_documents_config_generations_and_compare() {
     const VALID: &str = "openapi: 3.0.3\ninfo: {title: Harbor, version: '1'}\npaths:\n  /berths:\n    post:\n      operationId: moor\n      parameters:\n        - {name: slip, in: query, required: true, schema: {type: integer, minimum: 3}}\n      responses:\n        '204': {description: ok}\n";
-    const REJECTED: &str =
-        "docs/fern-measurements/worked-examples/unresolved-response-optional-body/openapi.yml";
+    const REJECTED: &str = "docs/openapi-surface/probes/parameter-style-form-cookie-scalar.yml";
     const PIN: &[Pin] = &[(
-        "POST /firings/plan",
-        "the required request body is not sent",
+        "GET /probe",
+        "required cookie parameter 'probeParam' is not sent",
     )];
     /// A repository holding `spec` and a config naming it and an output.
     fn repository(spec: &str) -> tempfile::TempDir {
@@ -841,8 +840,8 @@ fn sdk_env_full_schema_twin_validates_checkout_documents_config_generations_and_
         let said = twin(invalid, &[]).expect_err("an invalid request is detected");
         assert!(
             said.contains("a worked call sends a request its schema rejects")
-                && said.contains("POST /firings/plan")
-                && said.contains("the required request body is not sent"),
+                && said.contains("GET /probe")
+                && said.contains("required cookie parameter 'probeParam' is not sent"),
             "{path}: {said}"
         );
         assert_eq!(twin(invalid, PIN), Ok(()), "{path}: the pinned rejection");
