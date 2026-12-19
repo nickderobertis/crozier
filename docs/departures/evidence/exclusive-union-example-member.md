@@ -49,9 +49,9 @@ A discriminator may map a tag to a schema that is itself a union. Its wrapper
 passes none of that union's fields. The pair writes `Course_Grill()` for the
 probe [`kitchen-nested-mapping-target`](../../openapi-surface/probes/kitchen-nested-mapping-target.yml),
 whose `GrillCourse` is a `oneOf` of `SteakOrder` (requiring `doneness`) and
-`SkewerOrder` (requiring `count`), and `SurveyEntry_Level(value=1.1)` for the
-hand-written [`tidepool-survey-log`](../../openapi-surface/handwritten/tidepool-survey-log/openapi.yml),
-whose `WaterLevel` is a number or a `GaugeReading`. The whole-request validator
+`SkewerOrder` (requiring `count`), and `SurveyEntry_Level(value=1.1)` for a
+tide-pool log (the journey's `UNSATISFIED_WRAPPED_MEMBER`) whose `WaterLevel` is
+a number or a `GaugeReading` requiring `gauge`. The whole-request validator
 rejects all five calls of each document on the pair's output, in both enum
 modes:
 
@@ -65,8 +65,11 @@ a member mapped to a union, whose value the wrapper's layout fixes. crozier
 writes `Course_Pastry(item="item")` and
 `SurveyEntry_Sighting(species="species")`, and the validator accepts all five
 calls of each. A member whose own schema nests a `discriminator`, and one the
-validator cannot decide, keep Fern's member. The journey
-`a_union_member_no_alternative_accepts_gives_way_to_an_exclusive_one` in
-`crates/crozier-e2e/tests/e2e/worked_call_validity.rs` holds the first through
-`crozier compare`, its `sdk_env_` twin validating every call; the tidepool
-golden gate and its twin hold the second.
+validator cannot decide, keep Fern's member. The journeys
+`a_union_member_no_alternative_accepts_gives_way_to_an_exclusive_one` and
+`a_wrapped_member_no_alternative_accepts_gives_way_to_an_exclusive_one` in
+`crates/crozier-e2e/tests/e2e/worked_call_validity.rs` hold them through
+`crozier compare`, and their `sdk_env_` twins validate every call. The
+hand-written fixture
+[`tidepool-survey-log`](../../openapi-surface/handwritten/tidepool-survey-log/openapi.yml)
+holds the wrapped member the union accepts, which stays.

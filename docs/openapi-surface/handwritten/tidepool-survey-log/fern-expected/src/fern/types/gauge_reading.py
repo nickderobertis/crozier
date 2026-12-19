@@ -10,8 +10,8 @@ from ..core.serialization import FieldMetadata
 
 class GaugeReading(UniversalBaseModel):
     entry_type: typing_extensions.Annotated[str, FieldMetadata(alias="entryType"), pydantic.Field(alias="entryType")]
-    gauge: str
-    centimetres: float
+    gauge: typing.Optional[str] = None
+    centimetres: typing.Optional[float] = None
 
     if IS_PYDANTIC_V2:
         model_config: typing.ClassVar[pydantic.ConfigDict] = pydantic.ConfigDict(extra="allow", frozen=True)

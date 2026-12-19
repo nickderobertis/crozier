@@ -45,13 +45,8 @@ to equal Fern's, so any other difference in either file still fails. Its unit
 tests in `src/departures.rs` show the rule refusing a neighbouring unexplained
 change, another keyword, a target with its own discriminator and a Python file.
 
-crozier now documents `SurveyEntry_Sighting(species="species")` for the
-tide-pool document itself, because no alternative of `SurveyEntry` accepts the
-wrapped member
-([`exclusive-union-example-member`](exclusive-union-example-member.md)). The
-wrapped member, and this departure, remain where the union accepts no other
-member or crozier's example validator abstains. `wrapped_union_member_departure_rejects_unexplained_complete_tree_differences`
-in `crates/crozier-e2e/tests/e2e.rs` holds it over the same document with
-`species` given `format: taxon`, which the validator abstains on. On 2026-12-19
-Fern CLI 5.216.0 / fern-python-sdk 5.42.0 wrote the tide-pool document's
-certified tree, byte for byte, for that document too.
+The document's `GaugeReading` requires only `entryType`, so the wrapped
+member's value satisfies `SurveyEntry` and crozier keeps it. Where no
+alternative accepts the wrapped member and one accepts another's value,
+[`exclusive-union-example-member`](exclusive-union-example-member.md) takes that
+other member instead.

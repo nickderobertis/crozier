@@ -723,6 +723,140 @@ fn a_union_member_no_alternative_accepts_gives_way_to_an_exclusive_one() {
     );
 }
 
+/// `SurveyEntry` maps `level` to a number or a `GaugeReading`, which the
+/// wrapper holds whole in `value`: the pair's docstrings construct
+/// `SurveyEntry_Level(value=1.1)`, which no alternative accepts, and its
+/// Markdown the same member with an empty `level=` (#1089).
+const UNSATISFIED_WRAPPED_MEMBER: &str = "\
+openapi: 3.0.3
+info:
+  title: Tidepool Survey
+  version: 1.0.0
+  description: Volunteers log what they find in a rock pool at low tide.
+servers:
+  - url: https://survey.tidepool.example
+paths:
+  /pools/{poolId}/entries:
+    post:
+      operationId: logEntry
+      summary: Log one survey entry for a pool.
+      parameters:
+        - name: poolId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SurveyEntry'
+      responses:
+        '200':
+          description: The entry as stored.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SurveyEntry'
+components:
+  schemas:
+    SurveyEntry:
+      description: One thing a volunteer recorded at the pool.
+      oneOf:
+        - $ref: '#/components/schemas/WaterLevel'
+        - $ref: '#/components/schemas/CreatureSighting'
+      discriminator:
+        propertyName: entryType
+        mapping:
+          level: '#/components/schemas/WaterLevel'
+          sighting: '#/components/schemas/CreatureSighting'
+    WaterLevel:
+      oneOf:
+        - $ref: '#/components/schemas/DepthCentimetres'
+        - $ref: '#/components/schemas/GaugeReading'
+    DepthCentimetres:
+      type: number
+    GaugeReading:
+      type: object
+      required:
+        - entryType
+        - gauge
+        - centimetres
+      properties:
+        entryType:
+          type: string
+        gauge:
+          type: string
+        centimetres:
+          type: number
+    CreatureSighting:
+      type: object
+      required:
+        - entryType
+        - species
+      properties:
+        entryType:
+          type: string
+        species:
+          type: string
+        count:
+          type: integer
+";
+
+#[test]
+fn a_wrapped_member_no_alternative_accepts_gives_way_to_an_exclusive_one() {
+    let client = "src/fern/client.py";
+    let markdown = |file: &'static str, depth: usize| {
+        let pad = " ".repeat(depth);
+        edit(
+            file,
+            &format!("request=SurveyEntry_Sighting(\n{pad}    species=\"species\",\n{pad}),"),
+            &format!("request=SurveyEntry_Level(\n{pad}    level=,\n{pad}),"),
+        )
+    };
+    let docstring = |depth: usize| {
+        let pad = " ".repeat(depth);
+        edit(
+            client,
+            &format!("request=SurveyEntry_Sighting(\n{pad}    species=\"species\",\n{pad}),"),
+            "request=SurveyEntry_Level(value=1.1),",
+        )
+    };
+    let import = |file: &'static str| {
+        edit(
+            file,
+            "Api, SurveyEntry_Sighting\n",
+            "Api, SurveyEntry_Level\n",
+        )
+    };
+    let edits = [
+        import("README.md"),
+        markdown("README.md", 4),
+        markdown("README.md", 8),
+        import("reference.md"),
+        markdown("reference.md", 4),
+        edit("reference.md", "client.py#L109-L140", "client.py#L109-L138"),
+        import(client),
+        docstring(12),
+        docstring(16),
+    ];
+    assert_departure(
+        UNSATISFIED_WRAPPED_MEMBER,
+        &edits,
+        "exclusive-union-example-member",
+    );
+    assert_unrelated_difference_reported(
+        UNSATISFIED_WRAPPED_MEMBER,
+        &again(&edits),
+        edit(
+            client,
+            "            pool_id=\"poolId\",\n",
+            "            pool_id=\"otherPool\",\n",
+        ),
+    );
+}
+
 /// `RampRequest` composes `amount` with a `oneOf` whose branches each require
 /// more, one of them through its own `allOf`: the pair's calls pass `amount`
 /// alone, which no branch accepts (#1089).
@@ -859,6 +993,7 @@ sdk_env_full_schema!("worked_call_validity.rs";
     a_declared_union_example_two_alternatives_accept_leaves_out_what_separates_them,
     a_property_a_unions_parent_requires_is_passed_to_its_branchs_model,
     a_union_member_no_alternative_accepts_gives_way_to_an_exclusive_one,
+    a_wrapped_member_no_alternative_accepts_gives_way_to_an_exclusive_one,
     a_body_whose_branches_require_more_passes_the_first_branchs_properties,
     an_unknown_body_several_tagged_members_accept_passes_the_first_members_tag,
 );
