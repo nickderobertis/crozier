@@ -31457,8 +31457,10 @@ fn sdk_env_rejected_example_evidence_rejects_fern_and_accepts_crozier() {
         uv_available(),
     )
     .expect("an environment holding jsonschema");
-    // Fern's line, then crozier's: a departure above a call moves it.
-    let cases: [(&Corpus, &str, &str, [usize; 2], &str, &str); 5] = [
+    /// The line of the call in Fern's file, then in crozier's: a departure above it moves it.
+    type Lines = [usize; 2];
+    type Case<'a> = (&'a Corpus, &'a str, &'a str, Lines, &'a str, &'a str);
+    let cases: [Case; 5] = [
         (
             &DISCORD_COM,
             "/components/schemas/SnowflakeType",
