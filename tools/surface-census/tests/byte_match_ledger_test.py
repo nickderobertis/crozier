@@ -152,31 +152,45 @@ class UnconfirmedTest(unittest.TestCase):
     """A request-validation row the finished tree could not (fully) re-measure says so on its ledger row,
     naming the commit its count was measured at, and keeps its state and ruling (manager rulings a8, a9)."""
 
-    def test_every_unconfirmed_row_says_so_and_names_its_measurement_commit(self) -> None:
-        listed = table(UNCONFIRMED)
-        self.assertTrue(listed)
-        _, rows = committed_rows()
-        by_gap = {row["gap_id"]: row for row in rows}
-        for record in listed:
-            with self.subTest(gap=record["gap_id"]):
-                row = by_gap[record["gap_id"]]
-                self.assertEqual(row["evidence"], UNCONFIRMED_EVIDENCE)
-                self.assertIn(f"{record['extent']} at the finished tree ({record['why']})", row["subject"])
-                self.assertIn(record["measured_at"], row["subject"])
-        qualified = {row["gap_id"] for row in rows if row["evidence"] == UNCONFIRMED_EVIDENCE}
-        self.assertEqual(qualified, {record["gap_id"] for record in listed}, "only the listed rows are qualified")
+    # Two measured gaps, whether or not the committed list still holds any row.
+    LISTED = (
+        ("output:7313a0c63d5f/content-type-header-unexposed", "partial", "24a828bf98", "one call had no verdict"),
+        ("output:bb74a9e2/refresh-cookie-unexposed", "unconfirmed", "2fe7643605", "the mock never answered it"),
+    )
 
-    def test_the_qualification_changes_no_state_or_ruling(self) -> None:
+    def derived(self, listed: tuple[tuple[str, ...], ...]) -> list[dict[str, str]]:
+        """The ledger rows derived from `listed` as the unconfirmed record."""
         with tempfile.TemporaryDirectory() as scratch:
-            empty = Path(scratch) / "unconfirmed.tsv"
-            empty.write_text("gap_id\textent\tmeasured_at\twhy\n", encoding="utf-8")
-            result = run("--unconfirmed", str(empty))
+            record = Path(scratch) / "unconfirmed.tsv"
+            lines = [("gap_id", "extent", "measured_at", "why"), *listed]
+            record.write_text("".join("\t".join(line) + "\n" for line in lines), encoding="utf-8")
+            result = run("--unconfirmed", str(record))
         self.assertEqual(result.returncode, 0, result.stderr)
         header, *body = list(csv.reader(io.StringIO(result.stdout), delimiter="\t", quoting=csv.QUOTE_NONE))
-        bare = {cells[0]: dict(zip(header, cells, strict=True)) for cells in body}
-        _, rows = committed_rows()
-        listed = {record["gap_id"] for record in table(UNCONFIRMED)}
-        for row in rows:
+        return [dict(zip(header, cells, strict=True)) for cells in body]
+
+    def assert_qualified(self, rows: list[dict[str, str]], listed: tuple[tuple[str, ...], ...]) -> None:
+        by_gap = {row["gap_id"]: row for row in rows}
+        for gap, extent, measured_at, why in listed:
+            with self.subTest(gap=gap):
+                row = by_gap[gap]
+                self.assertEqual(row["evidence"], UNCONFIRMED_EVIDENCE)
+                self.assertIn(f"{extent} at the finished tree ({why})", row["subject"])
+                self.assertIn(measured_at, row["subject"])
+        qualified = {row["gap_id"] for row in rows if row["evidence"] == UNCONFIRMED_EVIDENCE}
+        self.assertEqual(qualified, {gap for gap, *_ in listed}, "only the listed rows are qualified")
+
+    def test_every_unconfirmed_row_says_so_and_names_its_measurement_commit(self) -> None:
+        self.assert_qualified(self.derived(self.LISTED), self.LISTED)
+        committed = tuple(
+            (record["gap_id"], record["extent"], record["measured_at"], record["why"]) for record in table(UNCONFIRMED)
+        )
+        self.assert_qualified(committed_rows()[1], committed)
+
+    def test_the_qualification_changes_no_state_or_ruling(self) -> None:
+        bare = {row["gap_id"]: row for row in self.derived(())}
+        listed = {gap for gap, *_ in self.LISTED}
+        for row in self.derived(self.LISTED):
             with self.subTest(gap=row["gap_id"]):
                 unqualified = bare[row["gap_id"]]
                 self.assertEqual((row["state"], row["ruling"]), (unqualified["state"], unqualified["ruling"]))
@@ -547,7 +561,7 @@ class MutatedInputTest(unittest.TestCase):
             and row["gap_id"]
             in {record["gap_id"] for record in table(REPO / MEASUREMENTS / "golden-request-validation.tsv")}
         )
-        listed = table(UNCONFIRMED)[0]
+        listed = {"gap_id": UnconfirmedTest.LISTED[0][0]}
         body = [
             "output:000000000000/no-such-gap\tunconfirmed\t24a828bf98\tnot measured",
             f"{departure}\tpartial\t24a828bf98\tnot measured",
