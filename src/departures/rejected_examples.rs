@@ -937,15 +937,6 @@ pub(super) struct Repairs {
     foreign: bool,
 }
 
-/// A digest of Fern's side of a pair, which no region changes: a cached
-/// analysis is reused only for the same reference file.
-fn digest(lines: &[&str]) -> u64 {
-    use std::hash::{Hash, Hasher};
-    let mut hasher = std::collections::hash_map::DefaultHasher::new();
-    lines.hash(&mut hasher);
-    hasher.finish()
-}
-
 /// Align the pair as the engine does and read its repairs: inside each run of
 /// differing lines, a Fern line and a crozier line pair as a repair where they
 /// differ only in literals some mechanism repairs; every other line in the run
@@ -954,10 +945,10 @@ fn read_repairs(pair: &Pair<'_>) -> Repairs {
     let (fern, crozier) = (pair.fern, pair.crozier);
     let mut repairs = Repairs {
         lengths: (fern.len(), crozier.len()),
-        reference: digest(fern),
+        reference: super::digest(fern),
         ..Repairs::default()
     };
-    let ops = crate::parity::align_lines(fern, crozier);
+    let ops = pair.alignment();
     let mut runs = Vec::new();
     // Each crozier line's Fern counterpart: an equal line, or the line at the
     // same place in a run of lines that differ.
@@ -1046,10 +1037,9 @@ fn analysis(pair: &Pair<'_>, fresh: bool) -> Result<Repairs, String> {
         .lock()
         .map_err(|_| "the rejected-example cache was poisoned".to_string())?;
     if !fresh {
-        if let Some(repairs) = cache
-            .get(pair.rel)
-            .filter(|repairs| repairs.lengths == lengths && repairs.reference == digest(pair.fern))
-        {
+        if let Some(repairs) = cache.get(pair.rel).filter(|repairs| {
+            repairs.lengths == lengths && repairs.reference == super::digest(pair.fern)
+        }) {
             return Ok(repairs.clone());
         }
     }
@@ -1093,6 +1083,39 @@ pub(super) fn region(id: Mechanism, pair: &Pair<'_>) -> Result<Option<Region>, S
     Ok(wrapped_single_item_region(id, pair).or_else(|| moved_line_region(id, pair)))
 }
 
+/// Each line's indent and the line opening the constructor that holds it: the
+/// nearest line above it indented less.
+struct Nesting {
+    indent: Vec<usize>,
+    opener: Vec<Option<usize>>,
+}
+
+impl Nesting {
+    fn of(lines: &[&str]) -> Self {
+        let indent: Vec<usize> = lines
+            .iter()
+            .map(|line| line.len() - line.trim_start().len())
+            .collect();
+        // The lines above that a later line may still open under, each
+        // indented less than the next.
+        let mut open: Vec<usize> = Vec::new();
+        let opener = (0..lines.len())
+            .map(|at| {
+                while open
+                    .last()
+                    .is_some_and(|&above| indent[above] >= indent[at])
+                {
+                    open.pop();
+                }
+                let opener = open.last().copied();
+                open.push(at);
+                opener
+            })
+            .collect();
+        Self { indent, opener }
+    }
+}
+
 /// A repaired keyword argument crozier writes at another place in the same
 /// constructor than Fern (a keyword order the certified pair's own writer
 /// chooses, ruled a residual of its own): the repair is judged across the
@@ -1102,11 +1125,11 @@ pub(super) fn region(id: Mechanism, pair: &Pair<'_>) -> Result<Option<Region>, S
 /// constructor, is dropped (a region empty on Fern's side).
 fn moved_line_region(id: Mechanism, pair: &Pair<'_>) -> Option<Region> {
     let (fern, crozier) = (pair.fern, pair.crozier);
-    let ops = crate::parity::align_lines(fern, crozier);
+    let ops = pair.alignment();
     let mut to_crozier = vec![None; fern.len()];
     let mut to_fern = vec![None; crozier.len()];
     let (mut deleted, mut inserted) = (Vec::new(), Vec::new());
-    for op in &ops {
+    for op in ops.iter() {
         match *op {
             crate::parity::Op::Equal(i, j) => {
                 to_crozier[i] = Some(j);
@@ -1116,19 +1139,15 @@ fn moved_line_region(id: Mechanism, pair: &Pair<'_>) -> Option<Region> {
             crate::parity::Op::Insert(j) => inserted.push(j),
         }
     }
-    let indent = |line: &str| line.len() - line.trim_start().len();
-    // The line opening the constructor that holds `at`: the nearest line
-    // above it indented less.
-    let opener = |lines: &[&str], at: usize| {
-        (0..at)
-            .rev()
-            .find(|&index| indent(lines[index]) < indent(lines[at]))
-    };
+    if deleted.is_empty() && inserted.is_empty() {
+        return None;
+    }
+    let (fern_nesting, crozier_nesting) = (Nesting::of(fern), Nesting::of(crozier));
     fn keyword(line: &str) -> Option<&str> {
         super::keyword_argument_line(line).map(|(_, keyword, _)| keyword)
     }
     let same_constructor = |i: usize, j: usize| {
-        let (Some(fo), Some(co)) = (opener(fern, i), opener(crozier, j)) else {
+        let (Some(fo), Some(co)) = (fern_nesting.opener[i], crozier_nesting.opener[j]) else {
             return false;
         };
         to_crozier[fo] == Some(co)
@@ -1143,7 +1162,7 @@ fn moved_line_region(id: Mechanism, pair: &Pair<'_>) -> Option<Region> {
         };
         let moved = inserted.iter().copied().find(|&j| {
             j != after + 1
-                && indent(crozier[j]) == indent(fern[i])
+                && crozier_nesting.indent[j] == fern_nesting.indent[i]
                 && keyword(crozier[j]) == Some(name)
                 && same_constructor(i, j)
                 && holds(id, pair, fern[i], crozier[j])
@@ -1163,9 +1182,9 @@ fn moved_line_region(id: Mechanism, pair: &Pair<'_>) -> Option<Region> {
         let copy = (0..crozier.len()).find(|&k| {
             k != j
                 && to_fern[k].is_some()
-                && indent(crozier[k]) == indent(crozier[j])
+                && crozier_nesting.indent[k] == crozier_nesting.indent[j]
                 && keyword(crozier[k]) == Some(name)
-                && opener(crozier, k) == opener(crozier, j)
+                && crozier_nesting.opener[k] == crozier_nesting.opener[j]
         });
         let Some(i) = copy.and_then(|k| to_fern[k]) else {
             continue;

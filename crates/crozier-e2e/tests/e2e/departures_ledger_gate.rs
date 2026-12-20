@@ -339,6 +339,49 @@ fn a_malformed_ledger_is_refused() {
     assert!(load_failures(missing.path())[0].contains("cannot be read"));
 }
 
+/// The golden comparisons open the ledger once per test process and validate
+/// only the rows of the goldens they compare: a broken row of another golden
+/// fails that golden's comparison, and the whole-ledger load, never this one.
+#[test]
+fn an_opened_ledger_validates_each_golden_s_rows_when_asked_for_them() {
+    let other = format!("tests/fixtures/{}/expected", OPENFIGI.api);
+    let broken = format!("{other}\t{other}\t{WRAPPER}\t3\tno-such-departure");
+    let root = repository(&ledger_text(&format!("{}{broken}\n", wrapper_row(GOLDEN))));
+    golden(root.path(), &other);
+    let opened = Ledger::open(root.path()).unwrap_or_else(|failures| panic!("{failures:#?}"));
+    let ledger = opened
+        .golden(GOLDEN, &[])
+        .unwrap_or_else(|failures| panic!("{failures:?}"));
+    let out = output(CROZIER_WRAPPER);
+    let failures = golden_tree_failures(
+        "demo",
+        "the authored document",
+        &ledger,
+        &root.path().join(GOLDEN),
+        out.path(),
+    );
+    assert!(failures.is_empty(), "{failures:#?}");
+    assert_names(
+        &opened
+            .golden(&other, &[])
+            .expect_err("its row names no departure"),
+        &broken,
+        "which is no entry of the departure catalog",
+    );
+    assert_names(
+        &load_failures(root.path()),
+        &broken,
+        "which is no entry of the departure catalog",
+    );
+    // The header is still read at open.
+    let headless = repository("golden\tfile\n");
+    let refused = Ledger::open(headless.path()).expect_err("the first line is no header");
+    assert!(
+        refused[0].contains("the first line is the header"),
+        "{refused:#?}"
+    );
+}
+
 /// A corpus golden in the scratch repository: `api`'s `expected/` holding the
 /// two files and a row naming `file`.
 fn corpus_repository(api: &str, file: &str) -> (tempfile::TempDir, String) {
@@ -998,6 +1041,7 @@ sdk_env_full_schema!("departures_ledger_gate.rs";
     rows_naming_an_unknown_departure_golden_or_file_are_refused,
     duplicate_or_unsorted_rows_are_refused,
     a_malformed_ledger_is_refused,
+    an_opened_ledger_validates_each_golden_s_rows_when_asked_for_them,
     a_file_also_carved_out_at_file_level_is_refused,
     a_carve_out_the_inventory_records_is_refused_at_load,
     the_corpus_gate_holds_its_golden_to_the_ledger,

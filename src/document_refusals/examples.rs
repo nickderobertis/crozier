@@ -22,6 +22,15 @@ const METHODS: [&str; 8] = [
 
 /// The first example value Fern's check rejects, as the class it reports and
 /// the offending element.
+/// The class name of each component, read once for the checks that look a
+/// property's own type name up among every component declared after it.
+fn class_names(components: &[(&str, &Value)]) -> Vec<String> {
+    components
+        .iter()
+        .map(|(key, _)| crate::naming::class_name(key))
+        .collect()
+}
+
 #[cfg(test)]
 pub(super) fn first_violation(root: &Value) -> Option<(Class, String)> {
     first_violation_in(root, "")
@@ -1503,6 +1512,7 @@ impl<'a> Doc<'a> {
     /// this way.
     fn colliding_property(&self) -> Option<(Class, String)> {
         let components = self.component_schemas();
+        let classes = class_names(&components);
         for (index, (key, owner)) in components.iter().enumerate() {
             for (property, schema) in owner
                 .get("properties")
@@ -1514,14 +1524,11 @@ impl<'a> Doc<'a> {
                 if str_of(schema, "$ref").is_some() {
                     continue;
                 }
-                let name = format!(
-                    "{}{}",
-                    crate::naming::class_name(key),
-                    crate::naming::class_name(property)
-                );
-                let Some((winner_key, winner)) = components[index + 1..]
+                let name = format!("{}{}", classes[index], crate::naming::class_name(property));
+                let Some(((winner_key, winner), _)) = components[index + 1..]
                     .iter()
-                    .find(|(other, _)| crate::naming::class_name(other) == name)
+                    .zip(&classes[index + 1..])
+                    .find(|(_, other)| **other == name)
                 else {
                     continue;
                 };
@@ -1574,6 +1581,7 @@ impl<'a> Doc<'a> {
     /// refuses with `Unexpected property "id"`, `"name"`, `"login"`, ….
     fn union_taken_by_component(&self) -> Option<(Class, String)> {
         let components = self.component_schemas();
+        let classes = class_names(&components);
         for (index, (key, owner)) in components.iter().enumerate() {
             for (property, schema) in owner
                 .get("properties")
@@ -1603,14 +1611,11 @@ impl<'a> Doc<'a> {
                 {
                     continue;
                 }
-                let name = format!(
-                    "{}{}",
-                    crate::naming::class_name(key),
-                    crate::naming::class_name(property)
-                );
-                let Some((winner_key, winner)) = components[index + 1..]
+                let name = format!("{}{}", classes[index], crate::naming::class_name(property));
+                let Some(((winner_key, winner), _)) = components[index + 1..]
                     .iter()
-                    .find(|(other, _)| crate::naming::class_name(other) == name)
+                    .zip(&classes[index + 1..])
+                    .find(|(_, other)| **other == name)
                 else {
                     continue;
                 };
@@ -1951,6 +1956,7 @@ impl<'a> Doc<'a> {
     /// `ActivityType`).
     fn merged_member_enum(&self) -> Option<(Class, String)> {
         let components = self.component_schemas();
+        let classes = class_names(&components);
         for (index, (key, owner)) in components.iter().enumerate() {
             let members = owner
                 .get("allOf")
@@ -1981,14 +1987,12 @@ impl<'a> Doc<'a> {
                     if str_of(schema, "$ref").is_some() || !is_type(schema, "string") {
                         continue;
                     }
-                    let name = format!(
-                        "{}{}",
-                        crate::naming::class_name(key),
-                        crate::naming::class_name(property)
-                    );
-                    let Some((winner_key, _)) =
-                        components[index + 1..].iter().find(|(other, winner)| {
-                            crate::naming::class_name(other) == name
+                    let name = format!("{}{}", classes[index], crate::naming::class_name(property));
+                    let Some(((winner_key, _), _)) = components[index + 1..]
+                        .iter()
+                        .zip(&classes[index + 1..])
+                        .find(|((_, winner), other)| {
+                            **other == name
                                 && is_type(winner, "string")
                                 && winner.get("enum").and_then(Value::as_array).is_some_and(
                                     |values| {

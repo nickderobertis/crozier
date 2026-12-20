@@ -120,7 +120,8 @@ pub(super) fn line(pair: &Pair<'_>, fern: &str, crozier: &str) -> bool {
     let Some(source) = pair.context.source_document.as_ref() else {
         return false;
     };
-    bound_properties(source)
+    pair.context
+        .derived("bound_properties", || bound_properties(source))
         .iter()
         .any(|(wire, kind, declared)| {
             argument_names(wire, name)

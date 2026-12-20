@@ -336,7 +336,7 @@ pub(super) fn region(pair: &Pair<'_>) -> Result<Option<Region>, String> {
     let Some(source) = pair.context.source_document.as_ref() else {
         return Ok(None);
     };
-    let fields = overridden(source);
+    let fields = pair.context.derived("overridden", || overridden(source));
     if fields.is_empty() {
         return Ok(None);
     }

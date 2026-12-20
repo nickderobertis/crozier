@@ -1079,13 +1079,14 @@ fn fixture_dir(api: &str) -> PathBuf {
     repo_root().join("tests/fixtures").join(api)
 }
 
-/// The repository's departure ledger, loaded once per test process against
-/// every golden this suite compares; a ledger that breaks its contract fails
-/// whichever comparison loads it first, naming each broken row.
+/// The repository's departure ledger, opened once per test process. Each
+/// comparison's rows are held to the ledger's contract as it reads them;
+/// `departures_ledger_gate::departure_ledger_holds_to_its_contract` holds the
+/// whole ledger to it once, rather than every test process over every golden.
 fn departure_ledger() -> &'static Ledger {
     static LEDGER: std::sync::OnceLock<Ledger> = std::sync::OnceLock::new();
     LEDGER.get_or_init(|| {
-        load_departure_ledger(repo_root()).unwrap_or_else(|failures| {
+        Ledger::open(repo_root()).unwrap_or_else(|failures| {
             panic!(
                 "{} breaks its contract (docs/departures/README.md):\n{}",
                 departures_ledger::LEDGER,
@@ -1106,7 +1107,7 @@ fn assert_inventoried(golden: &str) {
 }
 
 /// `root`'s ledger, validated against `root`'s committed inventory of compared
-/// goldens and the catalog — the one load every comparison goes through.
+/// goldens and the catalog, every golden's rows at once.
 fn load_departure_ledger(root: &Path) -> Result<Ledger, Vec<String>> {
     Ledger::load(root)
 }
@@ -1842,6 +1843,7 @@ fn assert_generated_tree_matches(
         .unwrap_or_else(|error| panic!("{}: {}: {error}", c.api, spec.display()));
     let context = Context::from_trees(expected_root, out).with_source_document(document);
     let mut observed = Vec::new();
+    let mut pairings = example_values_inventory::Pairings::new();
     for rel in walk_files(expected_root) {
         if c.unmatched.contains(&rel.as_str()) {
             continue;
@@ -1856,8 +1858,14 @@ fn assert_generated_tree_matches(
             .unwrap_or_else(|e| panic!("crozier did not write {rel}: {e}"));
         let expected = std::fs::read_to_string(expected_root.join(&rel))
             .unwrap_or_else(|e| panic!("missing fixture {rel}: {e}"));
-        let compared = compare_with_golden(&context, &rel, &generated, &expected);
+        let crozier::parity::FileComparisonWithOrigins {
+            comparison: compared,
+            reference_lines,
+            ..
+        } = parity::compare_file_with_origins(&context, &rel, &generated, &expected)
+            .unwrap_or_else(|error| panic!("{rel}: {error}"));
         observed.extend(observed_in(&rel, &compared));
+        pairings.insert(rel.clone(), reference_lines);
         if let Some(diff) = compared.diff() {
             // Show the exact gate-relevant diff inline instead of a bare "does not
             // match" — what the engine decided on, every catalog departure already
@@ -1895,6 +1903,7 @@ fn assert_generated_tree_matches(
         out,
         &observed,
         &compared,
+        &pairings,
     ) {
         Ok(rows) => failures.extend(example_values_inventory::check(ledger, &rows, &compared)),
         Err(found) => failures.extend(found),
@@ -2475,16 +2484,19 @@ fn golden_tree_failures_in(
         ));
         return failures;
     }
+    let mut pairings = example_values_inventory::Pairings::new();
     for rel in expected_files.intersection(&generated_files) {
         let generated = std::fs::read_to_string(out.join(rel)).unwrap_or_default();
         let expected = std::fs::read_to_string(expected_root.join(rel)).unwrap_or_default();
-        let compared = match parity::compare_file(&context, rel, &generated, &expected) {
-            Ok(compared) => compared,
+        let mapped = match parity::compare_file_with_origins(&context, rel, &generated, &expected) {
+            Ok(mapped) => mapped,
             Err(error) => {
                 failures.push(format!("{key}: {rel}: {error}"));
                 continue;
             }
         };
+        let compared = mapped.comparison;
+        pairings.insert(rel.clone(), mapped.reference_lines);
         observed.extend(observed_in(rel, &compared));
         if let Some(diff) = compared.diff() {
             failures.push(format!(
@@ -2507,6 +2519,7 @@ fn golden_tree_failures_in(
         out,
         &observed,
         scope,
+        &pairings,
     )
     .map(|rows| example_values_inventory::check(ledger, &rows, scope))
     .unwrap_or_else(|found| found);
@@ -16309,6 +16322,7 @@ fn golden_differences_carving(
             out,
             &observed,
             &compared,
+            &example_values_inventory::Pairings::new(),
         ) {
             Ok(rows) => failures.extend(example_values_inventory::check(&ledger, &rows, &compared)),
             Err(found) => failures.extend(found),

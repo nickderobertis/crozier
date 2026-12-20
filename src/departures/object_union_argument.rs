@@ -198,11 +198,13 @@ pub(super) fn region(pair: &Pair<'_>) -> Result<Option<Region>, String> {
     let Some(source) = pair.context.source_document.as_ref() else {
         return Ok(None);
     };
-    let declared = declared(source);
+    let declared = pair
+        .context
+        .derived("object_union_declared", || declared(source));
     if declared.properties.is_empty() {
         return Ok(None);
     }
-    let ops = crate::parity::align_lines(pair.fern, pair.crozier);
+    let ops = pair.alignment();
     let mut runs = Vec::new();
     let mut index = 0;
     let (mut next_fern, mut next_crozier) = (0, 0);

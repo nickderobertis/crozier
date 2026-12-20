@@ -374,6 +374,25 @@ def audit_block(package: Package, block: Block) -> list[Finding]:
     return found
 
 
+# The line breaks `ast` counts lines by: no form feed or other separator
+# `str.splitlines` also breaks on.
+LINE = re.compile(r"[^\r\n]*(?:\r\n|\r|\n)|[^\r\n]+$")
+
+
+def opening(lines: list[bytes], literal: ast.expr) -> str:
+    """The first three characters of `literal`'s source, as
+    `ast.get_source_segment` gives them, read off the module's lines split
+    once: that call splits the whole module again on every literal it reads."""
+    if literal.end_lineno is None or literal.end_col_offset is None:
+        return ""
+    first = lines[literal.lineno - 1]
+    if literal.end_lineno == literal.lineno:
+        segment = first[literal.col_offset : literal.end_col_offset]
+    else:
+        segment = first[literal.col_offset :] + b"".join(lines[literal.lineno : literal.lineno + 2])
+    return segment.decode("utf-8", "replace")[:3]
+
+
 def docstring_examples(source: str, module: ast.Module, file: str) -> list[Block]:
     """Each docstring `Examples` section of the client module `file`, as Python
     evaluates the docstring: what `help()` and an IDE show the reader. Neither
@@ -381,15 +400,16 @@ def docstring_examples(source: str, module: ast.Module, file: str) -> list[Block
     backslash-n reaches the reader as a line break inside its string literal,
     which this reading reports (the `docstring-example-escapes` departure)."""
     sections: list[Block] = []
+    lines = [line.encode("utf-8") for line in LINE.findall(source)]
     for node in ast.walk(module):
         if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
             continue
         match node.body:
             case [ast.Expr(value=ast.Constant(value=str() as text) as literal), *_]:
-                segment = ast.get_source_segment(source, literal) or ""
+                quotes = opening(lines, literal)
             case _:
                 continue
-        if segment[:3] not in QUOTES:
+        if quotes not in QUOTES:
             continue
         if (header := EXAMPLES.search(text)) is None:
             continue

@@ -198,6 +198,17 @@ fn compare_file_using_regions(
     reference: &str,
     region_rules: &[(&'static str, departures::RegionRule)],
 ) -> Result<FileComparisonWithOrigins, String> {
+    if crozier == reference {
+        // What the mechanics would leave equal, every line pairs with itself.
+        return Ok(FileComparisonWithOrigins {
+            comparison: FileComparison {
+                departures: Vec::new(),
+                residual: None,
+            },
+            unexplained_original_lines: Vec::new(),
+            reference_lines: (0..crozier.split('\n').count()).map(Some).collect(),
+        });
+    }
     let (crozier, reference) = (mechanics(rel, crozier), mechanics(rel, reference));
     if verdict_text(rel, &crozier) == verdict_text(rel, &reference) {
         // Equal once leading blank lines are dropped: pair the rest from the end.
@@ -470,7 +481,15 @@ const MAX_TABLE_CELLS: usize = 16_000_000;
 /// table; a gap still too large is aligned positionally.
 pub(crate) fn align_lines(left: &[&str], right: &[&str]) -> Vec<Op> {
     let (n, m) = (left.len(), right.len());
-    let pairs = |i: usize, j: usize| left[i] == right[j];
+    // Each distinct line as a number, so the table compares numbers, not text.
+    let mut numbers: std::collections::HashMap<&str, usize> = std::collections::HashMap::new();
+    let mut number = |line| {
+        let next = numbers.len();
+        *numbers.entry(line).or_insert(next)
+    };
+    let numbered_left: Vec<usize> = left.iter().map(|line| number(*line)).collect();
+    let numbered_right: Vec<usize> = right.iter().map(|line| number(*line)).collect();
+    let pairs = |i: usize, j: usize| numbered_left[i] == numbered_right[j];
     if n.saturating_mul(m) <= MAX_TABLE_CELLS {
         return align(n, m, pairs);
     }
@@ -566,12 +585,16 @@ fn align(n: usize, m: usize, pairs: impl Fn(usize, usize) -> bool) -> Vec<Op> {
     // Longest-common-subsequence lengths, filled from the bottom-right.
     let mut lcs = vec![vec![0u32; cols + 1]; rows + 1];
     for i in (0..rows).rev() {
-        for j in (0..cols).rev() {
-            lcs[i][j] = if pairs(prefix + i, prefix + j) {
-                lcs[i + 1][j + 1] + 1
+        let (above, below) = lcs.split_at_mut(i + 1);
+        let (row, next) = (&mut above[i], &below[0]);
+        let (mut right, mut diagonal) = (0, 0);
+        for (j, (cell, &down)) in row.iter_mut().zip(next).enumerate().rev().skip(1) {
+            *cell = if pairs(prefix + i, prefix + j) {
+                diagonal + 1
             } else {
-                lcs[i + 1][j].max(lcs[i][j + 1])
+                down.max(right)
             };
+            (right, diagonal) = (*cell, down);
         }
     }
     let (mut i, mut j) = (0usize, 0usize);

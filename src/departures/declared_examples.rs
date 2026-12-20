@@ -51,10 +51,10 @@ struct Substitution {
     values: crate::emit::DeclaredExampleSubstitution,
 }
 
-/// The source document's substitutions, built once per rendering: building
-/// them generates the whole document, and every example file asks for them.
+/// The source document's substitutions by rendering, built once: building them
+/// lowers the whole document, and every example file asks for them.
 #[derive(Default)]
-pub(super) struct Substitutions([OnceLock<Vec<Substitution>>; 3]);
+pub(super) struct Substitutions(OnceLock<[Vec<Substitution>; 3]>);
 
 impl std::fmt::Debug for Substitutions {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -69,7 +69,7 @@ impl Substitutions {
             DeclaredExampleMode::Readme => 1,
             DeclaredExampleMode::Reference => 2,
         };
-        self.0[slot].get_or_init(|| substitutions(source, rendering))
+        &self.0.get_or_init(|| substitutions(source))[slot]
     }
 }
 
@@ -107,7 +107,53 @@ fn renders_only_declared_values(source: &OpenApi, schema: &Schema, value: &Value
     true
 }
 
-fn substitutions(source: &OpenApi, rendering: DeclaredExampleMode) -> Vec<Substitution> {
+/// The renderings [`Substitutions`] holds, in the order it holds them.
+const RENDERINGS: [DeclaredExampleMode; 3] = [
+    DeclaredExampleMode::Docstring,
+    DeclaredExampleMode::Readme,
+    DeclaredExampleMode::Reference,
+];
+
+/// The required properties of `source` whose component declares a union's
+/// example: each property's wire name, its component's key and the example.
+fn declared_union_properties(source: &OpenApi) -> Vec<(String, &str, &Value)> {
+    let schemas = &source.components.schemas;
+    let mut out = Vec::new();
+    super::visit_source_schemas(Some(source), &mut |schema| {
+        for (wire, property) in &schema.properties {
+            let Some((key, target)) = property
+                .reference
+                .as_deref()
+                .and_then(|reference| reference.strip_prefix("#/components/schemas/"))
+                .and_then(|key| schemas.get_key_value(key))
+            else {
+                continue;
+            };
+            let Some(example) = target.example.as_ref() else {
+                continue;
+            };
+            if !schema.required.contains(wire)
+                || property.example.is_some()
+                || target.one_of.is_none()
+                || matches(schemas, target, example, 0) != Some(true)
+                || !renders_only_declared_values(source, target, example)
+            {
+                continue;
+            }
+            out.push((wire.clone(), key.as_str(), example));
+        }
+    });
+    out
+}
+
+fn substitutions(source: &OpenApi) -> [Vec<Substitution>; 3] {
+    let mut out: [Vec<Substitution>; 3] = Default::default();
+    let properties = declared_union_properties(source);
+    // Lowering the document is the costly step, and most documents declare no
+    // such example.
+    if properties.is_empty() {
+        return out;
+    }
     let Ok(mut config) = crate::config::GenerateConfig::new(
         std::path::PathBuf::new(),
         std::path::PathBuf::new(),
@@ -117,39 +163,17 @@ fn substitutions(source: &OpenApi, rendering: DeclaredExampleMode) -> Vec<Substi
         crate::settings::ExtraFields::Allow,
         &source.info.title,
     ) else {
-        return Vec::new();
+        return out;
     };
-    let mut out = Vec::new();
     for mode in [
         crate::settings::EnumType::PythonEnums,
         crate::settings::EnumType::Literals,
     ] {
         config.enum_type = mode;
         let ir = crate::ir::build(source, &config);
-        super::visit_source_schemas(Some(source), &mut |schema| {
-            for (wire, property) in &schema.properties {
-                let Some(key) = property
-                    .reference
-                    .as_deref()
-                    .and_then(|reference| reference.strip_prefix("#/components/schemas/"))
-                else {
-                    continue;
-                };
-                let Some(target) = source.components.schemas.get(key) else {
-                    continue;
-                };
-                let Some(example) = target.example.as_ref() else {
-                    continue;
-                };
-                if !schema.required.contains(wire)
-                    || property.example.is_some()
-                    || target.one_of.is_none()
-                    || matches(&source.components.schemas, target, example, 0) != Some(true)
-                    || !renders_only_declared_values(source, target, example)
-                {
-                    continue;
-                }
-                let type_ref = crate::ir::TypeRef::Named(crate::naming::class_name(key));
+        for (wire, key, example) in &properties {
+            let type_ref = crate::ir::TypeRef::Named(crate::naming::class_name(key));
+            for (found, rendering) in out.iter_mut().zip(RENDERINGS) {
                 if let Some(values) =
                     crate::emit::declared_example_substitution(&ir, &type_ref, example, rendering)
                         .filter(|values| values.fallback != values.declared)
@@ -157,11 +181,11 @@ fn substitutions(source: &OpenApi, rendering: DeclaredExampleMode) -> Vec<Substi
                     if let Some(keyword) =
                         PythonIdentifier::parse(&crate::naming::model_field_name(wire))
                     {
-                        out.push(Substitution { keyword, values });
+                        found.push(Substitution { keyword, values });
                     }
                 }
             }
-        });
+        }
     }
     out
 }
@@ -446,7 +470,7 @@ mod tests {
                 ),
                 Some(true)
             );
-            assert!(!substitutions(&doc, DeclaredExampleMode::Docstring).is_empty());
+            assert!(!substitutions(&doc)[0].is_empty());
         }
         for assertion in [
             serde_json::json!({"maximum":10}),
@@ -462,7 +486,7 @@ mod tests {
                 ),
                 None
             );
-            assert!(substitutions(&doc, DeclaredExampleMode::Docstring).is_empty());
+            assert!(substitutions(&doc)[0].is_empty());
         }
         let invalid = serde_json::json!({"Window":{"lookback":"twenty"}});
         let doc = source(serde_json::json!({}), invalid.clone());
@@ -475,7 +499,7 @@ mod tests {
             ),
             Some(false)
         );
-        assert!(substitutions(&doc, DeclaredExampleMode::Docstring).is_empty());
+        assert!(substitutions(&doc)[0].is_empty());
     }
 
     #[test]
@@ -506,7 +530,7 @@ mod tests {
             ),
             Some(true)
         );
-        assert!(substitutions(&doc, DeclaredExampleMode::Docstring).is_empty());
+        assert!(substitutions(&doc)[0].is_empty());
     }
 
     #[test]
@@ -527,14 +551,14 @@ mod tests {
                 Some(accepted)
             );
             assert!(crate::ir::example_literal(&example).is_none());
-            assert!(substitutions(&doc, DeclaredExampleMode::Docstring).is_empty());
+            assert!(substitutions(&doc)[0].is_empty());
         }
     }
 
     #[test]
     fn boolean_property_schema_does_not_justify_a_declared_value_departure() {
         let doc = source_with_field(serde_json::json!(false), serde_json::json!({"Window":{}}));
-        assert!(substitutions(&doc, DeclaredExampleMode::Docstring).is_empty());
+        assert!(substitutions(&doc)[0].is_empty());
     }
 
     #[test]
@@ -543,7 +567,7 @@ mod tests {
             serde_json::json!({}),
             serde_json::json!({"Window":{"lookback":20}}),
         );
-        let candidates = substitutions(&doc, DeclaredExampleMode::Docstring);
+        let candidates = &substitutions(&doc)[0];
         let candidate = &candidates[0];
         assert_eq!(candidate.values.fallback, "ChoiceZero.NORTH");
         assert_eq!(

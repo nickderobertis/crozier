@@ -79,11 +79,13 @@ pub(super) fn region(pair: &Pair<'_>) -> Result<Option<Region>, String> {
     let Some(source) = pair.context.source_document.as_ref() else {
         return Ok(None);
     };
-    let read_only = read_only_properties(source);
+    let read_only = pair
+        .context
+        .derived("read_only_properties", || read_only_properties(source));
     if read_only.is_empty() {
         return Ok(None);
     }
-    let ops = crate::parity::align_lines(pair.fern, pair.crozier);
+    let ops = pair.alignment();
     let mut index = 0;
     let mut next_crozier = 0;
     while index < ops.len() {

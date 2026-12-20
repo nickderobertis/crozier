@@ -2497,6 +2497,8 @@ fn resolve_reference_ranges(files: &mut [GeneratedFile]) {
         return;
     };
     let mut out = String::with_capacity(files[index].contents.len());
+    // The methods of each file a link names, read once however many name it.
+    let mut methods: BTreeMap<&str, BTreeMap<&str, (usize, usize)>> = BTreeMap::new();
     let mut rest = files[index].contents.as_str();
     while let Some(at) = rest.find(REFERENCE_RANGE_MARKER) {
         let (head, tail) = rest.split_at(at);
@@ -2507,10 +2509,16 @@ fn resolve_reference_ranges(files: &mut [GeneratedFile]) {
             .and_then(|link| link.split_once("</a>"))
             .map_or("", |(method, _)| method);
         out.push_str(head);
-        let range = files
-            .iter()
-            .find(|f| f.path == Path::new(href))
-            .and_then(|f| sync_client_method_lines(&f.contents, method));
+        let range = methods
+            .entry(href)
+            .or_insert_with(|| {
+                files
+                    .iter()
+                    .find(|f| f.path == Path::new(href))
+                    .map(|f| sync_client_methods(&f.contents))
+                    .unwrap_or_default()
+            })
+            .get(method);
         if let Some((start, end)) = range {
             out.push_str(&format!("#L{start}-L{end}"));
         }
@@ -2520,54 +2528,61 @@ fn resolve_reference_ranges(files: &mut [GeneratedFile]) {
     files[index].contents = out;
 }
 
-/// The 1-based first and last lines of `method` in `source`'s sync client
-/// class: its `def` line through the last non-blank line of its body, which
+/// The 1-based first and last lines of each method `source`'s sync client
+/// class defines, by name: its `def` line through the last non-blank line of its body, which
 /// ends before the next member of the class (a `def`, decorator or class at
 /// the method's indent) or the first line indented less. The sync client is
 /// the first class whose name does not begin with `Async`; Fern skips every
 /// such class, so a sync client named `Async…` (an `asyncapi` tag's
 /// `AsyncapiClient`) anchors nothing.
-pub(crate) fn sync_client_method_lines(source: &str, method: &str) -> Option<(usize, usize)> {
-    if method.is_empty() {
-        return None;
-    }
-    let lines: Vec<&str> = source.lines().collect();
-    let class = lines.iter().position(|line| {
+pub(crate) fn sync_client_methods(source: &str) -> BTreeMap<&str, (usize, usize)> {
+    let mut methods = BTreeMap::new();
+    let mut lines = source.lines().enumerate();
+    let class = lines.find(|(_, line)| {
         line.strip_prefix("class ")
             .is_some_and(|name| !name.starts_with("Async"))
-    })?;
-    let def = format!("def {method}(");
-    let async_def = format!("async def {method}(");
-    let mut start = None;
-    for (i, line) in lines.iter().enumerate().skip(class + 1) {
-        if line.starts_with("class ") || line.starts_with("def ") {
-            return None;
-        }
-        if let Some(member) = line.strip_prefix("    ") {
-            if member.starts_with(&def) || member.starts_with(&async_def) {
-                start = Some(i);
-                break;
-            }
-        }
+    });
+    if class.is_none() {
+        return methods;
     }
-    let start = start?;
-    let mut end = start;
-    for (i, line) in lines.iter().enumerate().skip(start + 1) {
+    // The method whose body is being read.
+    let mut current: Option<&str> = None;
+    for (index, line) in lines {
+        if line.starts_with("class ") || line.starts_with("def ") {
+            break;
+        }
         let text = line.trim_start();
         if text.is_empty() {
             continue;
         }
         let indent = line.len() - text.len();
-        let sibling = indent == 4
+        let member = indent == 4
             && ["def ", "async def ", "@", "class "]
                 .iter()
                 .any(|opener| text.starts_with(opener));
-        if indent < 4 || sibling {
-            break;
+        if indent < 4 || member {
+            current = None;
         }
-        end = i;
+        let defined = line
+            .strip_prefix("    ")
+            .and_then(|member| {
+                member
+                    .strip_prefix("def ")
+                    .or_else(|| member.strip_prefix("async def "))
+            })
+            .and_then(|signature| signature.split_once('('))
+            .map(|(name, _)| name);
+        if let Some(name) = defined {
+            // The first definition of a name is the one a link anchors.
+            if !name.is_empty() && !methods.contains_key(name) {
+                methods.insert(name, (index + 1, index + 1));
+                current = Some(name);
+            }
+        } else if let Some((_, end)) = current.and_then(|name| methods.get_mut(name)) {
+            *end = index + 1;
+        }
     }
-    Some((start + 1, end + 1))
+    methods
 }
 
 /// Move the package's modules from `src/<pkg>/` to the output root, which is

@@ -328,7 +328,9 @@ pub(super) fn declared_body_over_fallback(
     if fern.len() != crozier.len() {
         return Ok(None);
     }
-    let declared = declined_body_tokens(source);
+    let declared = pair
+        .context
+        .derived("declined_body_tokens", || declined_body_tokens(source));
     if declared.strings.is_empty() && declared.numbers.is_empty() {
         return Ok(None);
     }
@@ -458,13 +460,15 @@ fn replaced_call_imports(pair: &Pair<'_>) -> Option<super::Region> {
         return None;
     }
     let source = pair.context.source_document.as_ref()?;
-    if operation_example_tokens(source).strings.is_empty() {
+    let declared = pair.context.derived("operation_example_tokens", || {
+        operation_example_tokens(source)
+    });
+    if declared.strings.is_empty() {
         return None;
     }
-    let mut properties = std::collections::BTreeSet::new();
-    visit_source_schemas(Some(source), &mut |schema| {
-        properties.extend(schema.properties.keys().cloned());
-    });
+    let properties = pair
+        .context
+        .derived("property_names", || property_names(source));
     let used = |snippet: &[&str], name: &str| {
         snippet.iter().any(|line| {
             line.match_indices(name).any(|(at, _)| {
@@ -475,7 +479,7 @@ fn replaced_call_imports(pair: &Pair<'_>) -> Option<super::Region> {
             })
         })
     };
-    let ops = crate::parity::align_lines(pair.fern, pair.crozier);
+    let ops = pair.alignment();
     let mut index = 0;
     while index < ops.len() {
         if let crate::parity::Op::Equal(..) = ops[index] {
@@ -628,19 +632,21 @@ fn bracket_array_block(pair: &Pair<'_>, renamed: bool) -> Option<super::Region> 
         return None;
     }
     let source = pair.context.source_document.as_ref()?;
-    let declared = bracket_body_examples(source);
+    let declared = pair
+        .context
+        .derived("bracket_body_examples", || bracket_body_examples(source));
     if declared.is_empty() {
         return None;
     }
     let fern = list_argument_blocks(pair.fern);
     let crozier = list_argument_blocks(pair.crozier);
     // Which differing run of the alignment each line falls in.
-    let ops = crate::parity::align_lines(pair.fern, pair.crozier);
+    let ops = pair.alignment();
     let (mut fern_run, mut crozier_run) =
         (vec![None; pair.fern.len()], vec![None; pair.crozier.len()]);
     let mut run = 0;
     let mut in_run = false;
-    for op in &ops {
+    for op in ops.iter() {
         match *op {
             crate::parity::Op::Equal(..) => in_run = false,
             crate::parity::Op::Delete(i) => {
@@ -656,7 +662,7 @@ fn bracket_array_block(pair: &Pair<'_>, renamed: bool) -> Option<super::Region> 
         }
     }
     let indent = |line: &str| line.len() - line.trim_start().len();
-    for (wire, strings) in &declared {
+    for (wire, strings) in declared.iter() {
         let name = crate::naming::field_name(wire.trim_end_matches("[]"));
         let fern_keyword = if renamed {
             format!("{name}_array")
@@ -690,6 +696,15 @@ fn bracket_array_block(pair: &Pair<'_>, renamed: bool) -> Option<super::Region> 
 /// [`bracket_array_block`] where Fern's keyword is the `_array` spelling.
 pub(super) fn bracket_array_renamed(pair: &Pair<'_>) -> Result<Option<super::Region>, String> {
     Ok(bracket_array_block(pair, true))
+}
+
+/// Every wire name a schema of `source` declares as a property.
+fn property_names(source: &OpenApi) -> std::collections::BTreeSet<String> {
+    let mut names = std::collections::BTreeSet::new();
+    visit_source_schemas(Some(source), &mut |schema| {
+        names.extend(schema.properties.keys().cloned());
+    });
+    names
 }
 
 /// Every value an operation declares as an example: each request media type's
@@ -860,14 +875,15 @@ fn declared_call_over_fallback(pair: &Pair<'_>) -> Option<super::Region> {
     if fern.len() != crozier.len() {
         return None;
     }
-    let declared = operation_example_tokens(source);
+    let declared = pair.context.derived("operation_example_tokens", || {
+        operation_example_tokens(source)
+    });
     if declared.strings.is_empty() {
         return None;
     }
-    let mut properties = std::collections::BTreeSet::new();
-    visit_source_schemas(Some(source), &mut |schema| {
-        properties.extend(schema.properties.keys().cloned());
-    });
+    let properties = pair
+        .context
+        .derived("property_names", || property_names(source));
     for ((fern_opener, fern_block), (crozier_opener, crozier_block)) in fern.iter().zip(&crozier) {
         if fern_opener != crozier_opener {
             return None;
@@ -1073,7 +1089,9 @@ fn kept_free_form_object_example(pair: &Pair<'_>) -> Option<super::Region> {
     if fern.len() != crozier.len() {
         return None;
     }
-    let declared = free_form_object_examples(source);
+    let declared = pair.context.derived("free_form_object_examples", || {
+        free_form_object_examples(source)
+    });
     if declared.is_empty() {
         return None;
     }
@@ -1946,7 +1964,9 @@ pub(super) fn declared_timestamp_property_example(
     let Some(source) = pair.context.source_document.as_ref() else {
         return false;
     };
-    let dates = date_properties(source);
+    let dates = pair
+        .context
+        .derived("date_properties", || date_properties(source));
     if fern.trim_start() == FERN_DATE_WRAPPED {
         let indent = &fern[..fern.len() - fern.trim_start().len()];
         return dates
@@ -1963,7 +1983,9 @@ pub(super) fn declared_timestamp_property_example(
                     && value == format!("datetime.date.fromisoformat({declared:?})")
             });
     }
-    let properties = timestamp_properties(source);
+    let properties = pair
+        .context
+        .derived("timestamp_properties", || timestamp_properties(source));
     if fern.trim_start() == FERN_DATETIME_WRAPPED {
         let indent = &fern[..fern.len() - fern.trim_start().len()];
         return properties
@@ -2070,7 +2092,7 @@ pub(super) fn minimal_call_optional_parameter(
         return Ok(Some(region));
     }
     let mut equal = Vec::new();
-    for op in crate::parity::align_lines(fern, crozier) {
+    for &op in pair.alignment().iter() {
         match op {
             crate::parity::Op::Equal(left, right) => equal.push((left, right)),
             crate::parity::Op::Delete(line) => {
