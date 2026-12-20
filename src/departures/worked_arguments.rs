@@ -177,12 +177,14 @@ fn reduce(
                     }
                 }
             }
-            // A dropped import takes the blank line separating it with it.
-            if dropped_import
-                && trimmed.is_empty()
+            // A dropped import takes the blank line separating it with it. The
+            // first blank after it decides: where another import of its group
+            // stands above (an async example's `import asyncio`), that blank
+            // still separates the group, and no later blank is the import's.
+            if trimmed.is_empty()
+                && std::mem::take(&mut dropped_import)
                 && reduced.last().is_none_or(|last| last.trim().is_empty())
             {
-                dropped_import = false;
                 if let Some(last) = edits.last_mut().filter(|last| last.crozier.end == index) {
                     last.crozier.end = index + 1;
                 }
@@ -517,6 +519,30 @@ fn resolved<'s>(
     schema
 }
 
+/// Whether `schema` describes an object: by its `type`, by declaring
+/// properties with no `type`, or through a member of its `allOf`.
+fn describes_object(
+    source: &crate::openapi::OpenApi,
+    schema: &crate::openapi::Schema,
+    depth: usize,
+) -> bool {
+    if depth > 16 {
+        return false;
+    }
+    let target = resolved(source, schema);
+    match target.ty.as_ref() {
+        Some(ty) => ty.primary() == Some("object"),
+        None => {
+            !target.properties.is_empty()
+                || target
+                    .all_of
+                    .iter()
+                    .flatten()
+                    .any(|member| describes_object(source, member, depth + 1))
+        }
+    }
+}
+
 /// `object-path-parameter-docstring-example`: a client docstring's call
 /// passing a path parameter over an object schema the model it constructs
 /// (`probe_param=ProbeParam(` … `),`), where Fern's passes the string
@@ -532,11 +558,10 @@ pub(super) fn object_path_parameter_docstring(pair: &Pair<'_>) -> Result<Option<
         .flat_map(|(_, parameters)| parameters)
         .filter(|parameter| {
             super::is_path(parameter)
-                && parameter.schema.as_ref().is_some_and(|schema| {
-                    let target = resolved(source, schema);
-                    target.ty.as_ref().and_then(|ty| ty.primary()) == Some("object")
-                        || (target.ty.is_none() && !target.properties.is_empty())
-                })
+                && parameter
+                    .schema
+                    .as_ref()
+                    .is_some_and(|schema| describes_object(source, schema, 0))
         })
         .map(|parameter| parameter.name.as_str())
         .collect();

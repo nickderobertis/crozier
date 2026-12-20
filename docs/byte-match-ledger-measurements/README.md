@@ -12,11 +12,10 @@ row stale, so `closeout` re-measured them over the finished tree before it
 landed the ledger: see [the closeout re-measurement](#closeout-re-measurement-2026-12-04),
 which supersedes the spike's figures where the two differ, and
 [its confirmation at the finished tree](#confirmed-at-the-finished-tree-2026-12-06).
-The closeout re-measured the records on one build, crozier `e6dedc24d9`,
-apart from the rows
-[it names as unconfirmed or partial](#unconfirmed-at-the-finished-tree), each
-with the earlier commit its count comes from:
-[the closeout at the finished tree](#closeout-at-the-finished-tree-2026-12-10)
+A second closeout re-measured the records on crozier `e6dedc24d9`
+([2026-12-10](#closeout-at-the-finished-tree-2026-12-10)), and the latest on
+crozier `134f33a893`, all but the runtime failures:
+[the closeout over the finished tree](#closeout-over-the-finished-tree-2026-12-20)
 supersedes every earlier figure where they differ.
 
 Every pair tree used came from the certified-tree store
@@ -886,6 +885,10 @@ from the `7ebfe02f8a74` base), whose functions equal the finished tree's.
 
 ## Closeout at the finished tree (2026-12-10)
 
+[The closeout of 2026-12-20](#closeout-over-the-finished-tree-2026-12-20)
+supersedes this section's figures where the two differ, and settles every row
+it lists as unconfirmed or partial.
+
 The records were re-measured on one build: crozier `e6dedc24d9` (v0.0.185,
 `cargo build --release`), against the certified pair, Fern CLI 5.216.0 /
 fern-python-sdk 5.42.0. `src/`, `templates/`, `assets/`, `crates/`,
@@ -1564,6 +1567,214 @@ below ran on that tree, and none of them changed it.
     `combo-tag-only-operation-id`, `combo-unrequired-tag-anyof-reference` and
     `combo-unrequired-tag-oneof-reference`.
 
+## Closeout over the finished tree (2026-12-20)
+
+Measured on crozier `134f33a893` (v0.0.188, `cargo build --release`) against
+the certified pair, Fern CLI 5.216.0 / fern-python-sdk 5.42.0. It delivers
+#1049. Where a figure differs from an earlier section, this one supersedes it.
+
+One change landed after that build: `src/departures/worked_arguments.rs`, the
+rule `crozier compare` recognises two worked calls by (manager ruling a47). It
+changes no generated file. The build before it and the build after it generated
+the same bytes for all 436 registered goldens in every registered mode and for
+`30d1f6be63dd` and `e69dca9a046e` in both modes: 632 trees, 116,152 files, 0
+different. The sweep ran on the first build, and the comparisons and controls
+on the second.
+
+**What was not re-measured.** The 7 rows of
+[`golden-runtime-failures.tsv`](golden-runtime-failures.tsv) stand exactly as
+measured at `e6dedc24d9`. A command guard on the measuring host refused the
+re-take. Only the user can clear that guard, and the manager ruled the check
+was not to be run (ruling a48). No ledger row was marked complete on the
+strength of those rows being current.
+
+### Ledger before and after (2026-12-20)
+
+[`docs/byte-match-ledger.tsv`](../byte-match-ledger.tsv) has the same 1,721 gap
+ids at `134f33a893` and here.
+
+| state | before | after |
+|---|---|---|
+| `fixed` | 632 | 629 |
+| `departure` | 49 | 49 |
+| `witness` | 638 | 638 |
+| `no-change-owed` | 97 | 97 |
+| `exhausted` | 142 | 142 |
+| `stale` | 43 | 43 |
+| `residual-ruled` | 62 | 65 |
+| `residual-awaiting-ruling` | 58 | 58 |
+
+Ten rows changed, three of them in state. No row moved to a complete state.
+
+| row | state | cause of the change |
+|---|---|---|
+| `example-value:a765cfec420d/node-required-properties-missing` (webflow-v2) | `fixed` → `residual-ruled` | 4 calls rejected: the document's node `oneOf` has overlapping branches (u1) |
+| `example-value:a765cfec420d/product-sku-required-properties-missing` (webflow-v2) | `fixed` → `residual-ruled` | 2 calls rejected: the document requires `name` and `slug` and declares neither (u1) |
+| `example-value:a765cfec420d/publish-item-oneof-ambiguous` (webflow-v2) | `fixed` → `residual-ruled` | 2 calls rejected: the document's two `oneOf` branches overlap (u1) |
+| `example-value:a765cfec420d/custom-font-empty-body-minproperties` (webflow-v2) | `fixed` | measured for the first time on a finished tree: accepted in both modes |
+| `example-value:25903f3bc462/empty-body-oneof-required` (langchain-agent-server) | `fixed` | no longer partial: measured whole, 0 rejected |
+| `example-value:a0bd29a9ae19/integer-enum-of-strings-unsatisfiable` | `no-change-owed` | no longer unconfirmed: count 2 → 6 |
+| `example-value:a0bd29a9ae19/integer-enum-of-labelled-strings` | `no-change-owed` | both modes measured: count 2 → 4 |
+| `output:7313a0c63d5f/content-type-header-unexposed` (vtex-pricing) | `residual-ruled` | no longer partial: count 1 → 4 |
+| `output:7313a0c63d5f/get-content-type-header-omitted` (vtex-pricing) | `residual-ruled` | no longer partial: count 3 → 7 |
+| `output:bb74a9e2/refresh-cookie-unexposed` (teldrive) | `residual-ruled` | no longer unconfirmed: the same count, 3, measured on this tree |
+
+**Why the three webflow-v2 rows read `fixed`.** Their calls never reached the
+mock: the client takes no `base_url`, so all 252 raised before sending and the
+rows read 0. That state rested on no measurement. The worked calls are the
+pair's own and the golden byte-matches, so each rejection is the document's
+defect, not the generator's. The manager ruled them u1, as ruling a10 did for
+portfoliooptimizer's rows of the same shapes.
+
+**Could the same cause hide another row?** No. Each golden with a call the
+sweep did not measure was checked against its gap rows. The only rows whose own
+calls were among them are the ten above and teldrive's
+`example-value:bb74a9e2/uploadid-uuid-placeholder`. That row stays 0: its call
+is rejected for the sweep driver's own placeholder, not a worked value.
+resemble-ai, the other golden whose
+client takes no `base_url`, has no gap row, and all 218 of its calls are
+accepted once its client reaches the mock.
+
+### Provenance of the sweep (2026-12-20)
+
+One run of [the published command](#rebuilding-the-request-validation-sweep)
+with `--mock-start-seconds 1800 --jobs 4` and `CROZIER_BIN` at the release
+build, 2026-12-20T13:30:35Z to 14:03:15Z. It exited 3 (completed, with
+`harness-error` records). `run.json` reads: `contract_version` 2,
+`prism_version` 5.14.2, `prism_package` `@stoplight/prism-cli@5.14.2`,
+`crozier_version` `crozier 0.0.188`, `invocation` goldens `all`, modes
+`registered`, mock_security `stripped`, with 436 documents. Its `summary.tsv`
+total:
+
+| | calls | accepted | rejected | sdk_errors | harness_errors | accepted_with_warnings |
+|---|---|---|---|---|---|---|
+| the sweep | 25,067 | 22,573 | 1,020 | 470 | 1,001 | 3 |
+| with the 12 goldens below re-driven | 25,067 | 23,696 | 1,060 | 0 | 308 | 3 |
+
+Prism 5.14.2 dies on some requests, and every later call of that golden and mode
+is then a `harness-error`. Two clients cannot be pointed at it at all. So 12
+goldens were driven again on the same build and the same mock, one call at a
+time with the mock restarted whenever it died, and those records replace the
+sweep's for those goldens. No verdict the sweep had reached changed. Three things
+differ from the sweep:
+
+- **A client with no `base_url`** (webflow-v2, resemble-ai) gets
+  `environment=<its Environment class>(<each URL>="<mock URL>")` in the worked
+  call's constructor instead of `base_url="<mock URL>"`. Nothing else in the
+  call changes. The committed sweep cannot do this yet.
+- **A mock that dies answering.** For 15 calls Prism's log reads `The request
+  passed the validation rules` and then it dies building its response. The
+  request was accepted, and those calls are counted as accepted above.
+- **A mock that dies validating** has given no verdict, and the call stays a
+  `harness-error`.
+
+### The rejected calls (2026-12-20)
+
+All 1,060 are attributed: 446 count toward a gap row and 614 fall to a class
+that [the previous closeout](#request-validation-at-the-finished-tree) defines,
+with its probe. Counts follow ruling a9. These classes changed, and every other
+class keeps the count and goldens it has there:
+
+| class | before | after | why |
+|---|---|---|---|
+| `deprecation-warning-counted` | 3 | 0 | contract version 2 records them as `accepted-with-warnings` (#1088) |
+| `styleless-object-query-read-by-name` | 8 | 6 | one seldon-wrapper operation is now accepted in both modes. Its worked calls did not change, and the record already notes that the mock's verdicts vary there |
+| `comma-in-path-value` | 2 | 6 | spdustin-nws-api (3 operations) measured beyond the first crash |
+| `driver-synthesized-placeholder-value` | 31 | 34 | teldrive (2 operations, both modes) measured beyond the first crash |
+| `optional-exploded-object-query-absent` | 2 | 12 | webflow-v2's 5 `analyze/reports` operations, both modes, measured for the first time |
+
+Of the record's 145 rows, 10 changed. Nine changed `finished_rejected`: the
+seven in the ledger table above, and two that only correct an error. The
+previous closeout swapped katana's two counts:
+`output:7ddfc4202f39/mixed-case-json-media-type-body-not-exposed` is 22 and
+`output:7ddfc4202f39/required-names-undeclared-tenantname` is 2. The tenth,
+teldrive's `refresh-cookie-unexposed`, changed only its `cause`. Prism does not
+validate cookies, so its count is `worked_calls_validate.py`'s (jsonschema
+4.26.0, pydantic 2.14.1) on this build: 3 worked calls rejected in each mode.
+
+**The 308 calls with no verdict.** None is a call a gap row counts.
+
+| golden | calls | why |
+|---|---|---|
+| bungie.net | 134 | Prism did not start listening within 1,800 s |
+| trpc-openapi-app-router | 50 | Prism dies validating: `deepObject.js`, `Cannot read properties of undefined (reading 'type')` |
+| registered-literals-malach-it-boruta-server-26683af5 | 22 | the worked call names an absolute host the driver does not repoint |
+| registered-literals-azure-samples-digitization-4f917fb1 | 16 | Prism dies routing: `Malformed path ''` |
+| helios-verifiable-api | 12 | Prism exits before listening |
+| registered-literals-webr0m-teldrive-nodejs-bb74a9e2 | 12 | `HEAD` calls: the mock's reply has a bad `Content-Length`. Its log says each request passed |
+| registered-literals-apis-guru-openapi-directory-a0bd29a9 | 10 | Prism dies validating: `simple.js`, `Cannot read properties of undefined (reading 'split')` |
+| registered-literals-truefoundry-trueforge-09fcb1c2, registered-literals-truefoundry-trueforge-e259dee6 | 4 each | the mock answers a server-sent-events call with `application/json` |
+| crozier-sdk-extensions, registered-literals-marcelo-earth-generative-manim-8e1e6b29, truefoundry-trueforge, truefoundry-trueforge-5adde28 | 2 each | the mock answers a server-sent-events call with `application/json` |
+| registered-literals-zalando-incubator-agentic-identity-broker-c7fb9242 | 6 | the worked call names an absolute host the driver does not repoint |
+| osparc-director-v2 | 4 | the worked call's base URL has no scheme |
+| registered-literals-blues-notehub-js-9c5b2b63 | 4 | the driver cannot synthesize an enum argument of a placeholder snippet |
+| spdustin-nws-api | 4 | Prism dies validating: `simple.js`, `Cannot read properties of undefined (reading 'split')` |
+| registered-literals-pai-os-paios-413656b4, registered-literals-siafoundation-walletd-f03d7dc2, spezillm-openai | 2 each | the driver cannot synthesize an enum argument of a placeholder snippet |
+| registered-literals-radio-aktywne-jasmine-bf07beed, registered-literals-radio-aktywne-magnolia-f02e99f9 | 2 each | the mock's reply has a bad `Content-Length` |
+| qredence-fleet-rlm | 1 | the mock's reply has a bad `Content-Length` |
+| ere-ps-app | 2 | the mock timed out |
+| mockserver | 2 | `PUT /mockserver/contractTest`: the mock stops answering |
+| langchain-agent-protocol | 1 | the mock answered with a protocol upgrade |
+| loris-dataquery | 1 | Prism dies validating: `delimited.js`, a delimited style on a parameter that is no array |
+| slurmdb-rest | 1 | Prism dies validating: `label.js`, a label-style parameter without its `.` prefix |
+
+### The ten rows the previous closeout left open
+
+All ten are settled by a measurement on this tree, so
+[`unconfirmed.tsv`](unconfirmed.tsv) lists none.
+
+| row | measurement |
+|---|---|
+| control `after-mockserver` | its document was rebuilt byte for byte (`c509381e19dc`) from the committed source; `crozier compare` exits 0 with 505 files, 0 differing and 43 departures. The unperturbed document mismatches the same tree in 2 files |
+| webflow-v2, 4 rows | 252 calls driven: custom-font 0 rejected, node 4, product/sku 2, publish-item 2 |
+| `a0bd29a9ae19/integer-enum-of-strings-unsatisfiable` | 6 rejected: `PUT` and `PATCH …/Pool/{poolName}` and `PUT …/PoolGroup/{poolGroupName}`, both modes |
+| `bb74a9e2/refresh-cookie-unexposed` | 3 worked calls rejected per mode, `required cookie parameter 'teldrive_refresh' is not sent` |
+| `25903f3bc462/empty-body-oneof-required` | 126 calls driven, 0 rejected |
+| `7313a0c63d5f`, 2 rows | 14 calls driven, 11 rejected for a missing `Content-Type` header: 4 and 7 |
+
+### The other records (2026-12-20)
+
+- **[`comparisons.tsv`](comparisons.tsv)** (337 rows, 312 changed, all only in
+  `departures_applied`). All 311 `match` rows match again. The other 26 rows
+  keep their outcome: 12 `fern-refuses`, 10 `crozier-refuses` and 4
+  `not-measured-sibling-missing`. Every compared tree gains the object path
+  encoder's departure (#1083), and 15 rows gain more. Before the recogniser
+  fix, `30d1f6be63dd` and `e69dca9a046e` mismatched in both modes although
+  their output was the corrected one. Both now match in both modes.
+- **[`example-combination-controls.tsv`](example-combination-controls.tsv)**
+  (11 rows, all changed). All 11 exit 0 with 0 differing files, each with that
+  one more departure. `after-mockserver`'s note now says how to rebuild it.
+- **[`registered-unmatched.tsv`](registered-unmatched.tsv)** (0 changed). The
+  komga and webflow-v2 byte-match tests pass.
+- **[`registrations.tsv`](registrations.tsv)** (0 changed). 10 of 10 source
+  digests are equal.
+- **[`causes.tsv`](causes.tsv)** and
+  **[`crozier-refusal-causes.tsv`](crozier-refusal-causes.tsv)** (0 changed) are
+  read against the comparisons, whose outcomes did not change.
+
+### Tickets of this plan the ledger carries evidence for
+
+#1025 is the only one with a ledger row of its own (`ticket:1025`). The rest
+reach the ledger through the records it derives from:
+
+| ticket | evidence |
+|---|---|
+| #1049 | this re-measurement and the regenerated ledger |
+| #1080 | `escaped-type-shadowing-field`, applied where `ebe5c74e8888` matches |
+| #1082 | `multipart-datetime-part-text`, applied where `d4160960180c` matches |
+| #1083 | `object-path-parameter-simple-style`, applied in 312 comparisons |
+| #1091 | `required-query-array-example`, applied where `3e72b04d9e7d` and `61ee364c4204` match |
+| #1092 | `allof-required-body-argument` (`9aa05adffa32`, `e69dca9a046e`, and `58d3c068292d` in literals) and `required-body-fallback-argument` (`0d01bc9165a0`, `629017c503bd`) |
+| #1093 | `object-path-parameter-docstring-example`, applied where `30d1f6be63dd` matches |
+| #1063 | the counts come from the committed sweep |
+| #1081, #1087, #1088 | the sweep behind those counts: whole client call paths, owned mock processes, warnings apart from rejections |
+
+#1086 and #1089 changed goldens but no document the ledger compares. Their
+departures are in `tests/fixtures/departures-ledger.tsv`. The plan's other
+tickets (census, coverage, other validator work, worked-example bookkeeping
+already in the previous ledger, and CI) change how things are measured or were
+already recorded, and no ledger row rests on them here.
+
 ## Rebuilding the request-validation sweep
 
 The golden request-validation sweep is one committed command
@@ -1621,8 +1832,10 @@ version.
   `calls.jsonl`.
 
 Rows of `golden-request-validation.tsv` are still attributed by reading the
-document; the sweep supplies their counts. The figures above this section were
-taken with the earlier uncommitted harness and stand until a re-take with this
-command replaces them. `--mock-start-seconds` raises the bound on one Prism
+document; the sweep supplies their counts. The sections dated before
+2026-12-10 were taken with an earlier uncommitted harness; the two closeouts since
+used this command, the latest with the
+[per-call re-drive it describes](#provenance-of-the-sweep-2026-12-20).
+`--mock-start-seconds` raises the bound on one Prism
 start (default 400; ere-ps-app needed 1,800), and `--jobs` sweeps several
 goldens at once.

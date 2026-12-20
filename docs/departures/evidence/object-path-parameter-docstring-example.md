@@ -26,9 +26,17 @@ crozier's docstrings construct the model the Markdown calls construct,
 `object_path_parameter_docstring` in `src/departures/worked_arguments.rs` admits
 the argument only in a client docstring, for a path parameter the source
 document declares over an object, where Fern's line at its place passes a
-string and the rest of the example is Fern's.
+string and the rest of the example is Fern's. An object is a schema of `type:
+object`, one declaring `properties` with no `type`, or one that is an object
+through a member of its `allOf`. Where the constructed model holds a datetime,
+the rule also admits the `import datetime` it needs, in the async example beside
+`asyncio` too.
 
 The journey `an_object_path_parameter_is_constructed_in_docstrings` in
 `crates/crozier-e2e/tests/e2e/worked_call_validity.rs` holds it through
 `crozier compare`, beside an unrelated difference in the same file that still
 mismatches; its `sdk_env_` twin validates every documented call.
+`an_object_path_parameter_holding_a_datetime_is_constructed_in_docstrings` and
+`an_object_path_parameter_composed_through_all_of_is_constructed_in_docstrings`
+hold the other two shapes the same way. The byte-match ledger's `30d1f6be63dd`
+holds both at once, and matches the pair in both enum modes.
