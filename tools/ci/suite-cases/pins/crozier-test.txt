@@ -939,6 +939,7 @@ crozier openapi::tests::x_crozier_base_path_wins_over_x_fern_base_path
 crozier parity::tests::a_difference_no_rule_explains_still_fails_beside_a_departure
 crozier parity::tests::a_gap_with_no_unique_line_is_aligned_by_position
 crozier parity::tests::a_pair_past_the_table_bound_aligns_on_its_unique_lines
+crozier parity::tests::a_rule_after_an_applied_region_aligns_the_lines_as_they_now_stand
 crozier parity::tests::a_rule_that_cannot_run_is_an_error
 crozier parity::tests::alignment_pairs_the_longest_common_run
 crozier parity::tests::an_empty_reference_is_never_a_match

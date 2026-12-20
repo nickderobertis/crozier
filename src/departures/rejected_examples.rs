@@ -937,6 +937,15 @@ pub(super) struct Repairs {
     foreign: bool,
 }
 
+/// A digest of Fern's side of a pair, which no region changes: a cached
+/// analysis is reused only for the same reference file.
+fn digest(lines: &[&str]) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    lines.hash(&mut hasher);
+    hasher.finish()
+}
+
 /// Align the pair as the engine does and read its repairs: inside each run of
 /// differing lines, a Fern line and a crozier line pair as a repair where they
 /// differ only in literals some mechanism repairs; every other line in the run
@@ -945,7 +954,7 @@ fn read_repairs(pair: &Pair<'_>) -> Repairs {
     let (fern, crozier) = (pair.fern, pair.crozier);
     let mut repairs = Repairs {
         lengths: (fern.len(), crozier.len()),
-        reference: super::digest(fern),
+        reference: digest(fern),
         ..Repairs::default()
     };
     let ops = pair.alignment();
@@ -1037,9 +1046,10 @@ fn analysis(pair: &Pair<'_>, fresh: bool) -> Result<Repairs, String> {
         .lock()
         .map_err(|_| "the rejected-example cache was poisoned".to_string())?;
     if !fresh {
-        if let Some(repairs) = cache.get(pair.rel).filter(|repairs| {
-            repairs.lengths == lengths && repairs.reference == super::digest(pair.fern)
-        }) {
+        if let Some(repairs) = cache
+            .get(pair.rel)
+            .filter(|repairs| repairs.lengths == lengths && repairs.reference == digest(pair.fern))
+        {
             return Ok(repairs.clone());
         }
     }

@@ -382,9 +382,9 @@ impl std::fmt::Debug for Derived {
     }
 }
 
-/// The last alignment [`Pair::alignment`] made, and the digest of the two
-/// sides it aligned.
-type CachedAlignment = ([u64; 2], std::sync::Arc<Vec<crate::parity::Op>>);
+/// The last alignment [`Pair::alignment`] made, with the two sides' lines it
+/// aligned, Fern's first.
+type CachedAlignment = ([Vec<String>; 2], std::sync::Arc<Vec<crate::parity::Op>>);
 
 /// [`required_method_parameters`]'s result, read once per context.
 type RequiredParameters = BTreeMap<String, Vec<BTreeMap<String, bool>>>;
@@ -2777,29 +2777,29 @@ pub struct Pair<'a> {
 impl Pair<'_> {
     /// [`crate::parity::align_lines`] of the two sides. The engine offers one
     /// pair to every region rule in turn, so the last alignment is kept and
-    /// given again while both sides hold the same lines.
-    fn alignment(&self) -> std::sync::Arc<Vec<crate::parity::Op>> {
-        let sides = [digest(self.fern), digest(self.crozier)];
+    /// given again only while both sides hold exactly the lines it aligned: a
+    /// region the engine applies changes crozier's side, and the next rule is
+    /// aligned afresh.
+    pub(crate) fn alignment(&self) -> std::sync::Arc<Vec<crate::parity::Op>> {
+        let same = |kept: &[String], lines: &[&str]| {
+            kept.len() == lines.len() && kept.iter().zip(lines).all(|(kept, line)| kept == line)
+        };
         let mut kept = self
             .context
             .alignment
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        if let Some((_, ops)) = kept.as_ref().filter(|(aligned, _)| *aligned == sides) {
+        if let Some((_, ops)) = kept
+            .as_ref()
+            .filter(|([fern, crozier], _)| same(fern, self.fern) && same(crozier, self.crozier))
+        {
             return ops.clone();
         }
         let ops = std::sync::Arc::new(crate::parity::align_lines(self.fern, self.crozier));
-        *kept = Some((sides, ops.clone()));
+        let owned = |lines: &[&str]| lines.iter().map(|line| (*line).to_string()).collect();
+        *kept = Some(([owned(self.fern), owned(self.crozier)], ops.clone()));
         ops
     }
-}
-
-/// A digest of one side of a pair, for a cache kept only while it is the same.
-fn digest(lines: &[&str]) -> u64 {
-    use std::hash::{Hash, Hasher};
-    let mut hasher = std::collections::hash_map::DefaultHasher::new();
-    lines.hash(&mut hasher);
-    hasher.finish()
 }
 
 /// A region one rule accounts for: Fern's lines `fern` correspond to crozier's
