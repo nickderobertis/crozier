@@ -6,6 +6,12 @@ Commit messages; do not edit released sections by hand.
 
 ## [Unreleased]
 
+## [0.0.188](https://github.com/nickderobertis/crozier/compare/v0.0.187...v0.0.188) - 2026-12-20
+
+### Fixed
+
+- *(examples)* emit worked calls whose requests satisfy their complete operation schema ([#1115](https://github.com/nickderobertis/crozier/pull/1115))
+
 ## [0.0.187](https://github.com/nickderobertis/crozier/compare/v0.0.186...v0.0.187) - 2026-12-13
 
 ### Added
