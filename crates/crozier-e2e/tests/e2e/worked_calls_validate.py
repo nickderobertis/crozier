@@ -826,16 +826,23 @@ def simple_object(document: Document, parameter: dict, raw: str) -> dict | None:
     `None` where the parameter is no object or the segment spells none. An
     `anyOf`/`oneOf` whose every member is an object (a union of key objects)
     is an object too: its value is decoded the same way, and the union checks
-    which member the pairs satisfy."""
+    which member the pairs satisfy. So is a schema stating no `type` that is an
+    object through a member of its `allOf`."""
     if parameter.get("style", "simple") != "simple" or "schema" not in parameter:
         return None
 
-    def is_object(schema: dict) -> bool:
+    def is_object(schema: dict, depth: int = 0) -> bool:
+        if depth > 16:
+            return False
         schema = document.deref_raw(schema)
         members = schema.get("anyOf") or schema.get("oneOf")
         if isinstance(members, list) and members:
-            return all(isinstance(member, dict) and is_object(member) for member in members)
-        return schema.get("type", "object" if "properties" in schema else None) == "object"
+            return all(isinstance(member, dict) and is_object(member, depth + 1) for member in members)
+        if "type" not in schema and "properties" not in schema:
+            return any(
+                isinstance(member, dict) and is_object(member, depth + 1) for member in schema.get("allOf") or []
+            )
+        return schema.get("type", "object") == "object"
 
     if not is_object(parameter["schema"]):
         return None

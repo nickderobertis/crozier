@@ -187,6 +187,137 @@ fn an_object_path_parameter_is_constructed_in_docstrings() {
     );
 }
 
+/// `ProbeParam` requires a datetime, so the model the docstrings construct also
+/// imports `datetime`: in the async example beside `asyncio`, whose blank line
+/// stays in the pair's, as the byte-match ledger's `e69dca9a046e` and
+/// `30d1f6be63dd` have it.
+const DATETIME_OBJECT_PATH_PARAMETER: &str = "\
+openapi: 3.0.3
+info: {title: Probe, version: \"1\"}
+paths:
+  /probe/{probeParam}:
+    get:
+      operationId: probe
+      tags: [probe]
+      parameters:
+        - {name: probeParam, in: path, required: true, style: simple, schema: {$ref: '#/components/schemas/ProbeParam'}}
+        - {name: region, in: query, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: {type: array, items: {type: string}}
+components:
+  schemas:
+    ProbeParam: {title: ProbeParam, type: object, properties: {role: {type: string}, seenAt: {type: string, format: date-time}}, required: [role, seenAt]}
+";
+
+#[test]
+fn an_object_path_parameter_holding_a_datetime_is_constructed_in_docstrings() {
+    let client = "src/fern/client.py";
+    let edits = [
+        edit(
+            client,
+            "        import datetime\n\n        from fern import FernApi, ProbeParam\n",
+            "        from fern import FernApi\n",
+        ),
+        edit(
+            client,
+            "        import asyncio\n        import datetime\n\n        from fern import AsyncFernApi, ProbeParam\n",
+            "        import asyncio\n\n        from fern import AsyncFernApi\n",
+        ),
+        edit(
+            client,
+            "            probe_param=ProbeParam(\n                role=\"string\",\n                \
+             seen_at=datetime.datetime.fromisoformat(\n                    \
+             \"2024-01-15 09:30:00+00:00\",\n                ),\n            ),\n",
+            "            probe_param=\"probeParam\",\n",
+        ),
+        edit(
+            client,
+            "                probe_param=ProbeParam(\n                    role=\"string\",\n                    \
+             seen_at=datetime.datetime.fromisoformat(\n                        \
+             \"2024-01-15 09:30:00+00:00\",\n                    ),\n                ),\n",
+            "                probe_param=\"probeParam\",\n",
+        ),
+        edit("reference.md", "client.py#L97-L135", "client.py#L97-L128"),
+    ];
+    assert_departure(
+        DATETIME_OBJECT_PATH_PARAMETER,
+        &edits,
+        "object-path-parameter-docstring-example",
+    );
+    assert_unrelated_difference_reported(
+        DATETIME_OBJECT_PATH_PARAMETER,
+        &again(&edits),
+        edit(
+            client,
+            "                region=\"region\",\n",
+            "                region=\"elsewhere\",\n",
+        ),
+    );
+}
+
+/// `ProbeParam` states no `type` of its own: it is an object through its
+/// `allOf`, as `30d1f6be63dd`'s `CompositeEntity` is.
+const ALL_OF_OBJECT_PATH_PARAMETER: &str = "\
+openapi: 3.0.3
+info: {title: Probe, version: \"1\"}
+paths:
+  /probe/{probeParam}:
+    get:
+      operationId: probe
+      tags: [probe]
+      parameters:
+        - {name: probeParam, in: path, required: true, style: simple, schema: {$ref: '#/components/schemas/ProbeParam'}}
+        - {name: region, in: query, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: {type: array, items: {type: string}}
+components:
+  schemas:
+    ProbeParam: {title: ProbeParam, allOf: [{$ref: '#/components/schemas/Role'}, {type: object, properties: {level: {type: integer}}, required: [level]}]}
+    Role: {title: Role, type: object, properties: {role: {type: string}}, required: [role]}
+";
+
+#[test]
+fn an_object_path_parameter_composed_through_all_of_is_constructed_in_docstrings() {
+    let client = "src/fern/client.py";
+    let edits = [
+        edit(client, "from fern import FernApi, ProbeParam\n", "from fern import FernApi\n"),
+        edit(client, "from fern import AsyncFernApi, ProbeParam\n", "from fern import AsyncFernApi\n"),
+        edit(
+            client,
+            "            probe_param=ProbeParam(\n                role=\"string\",\n                level=1,\n            ),\n",
+            "            probe_param=\"probeParam\",\n",
+        ),
+        edit(
+            client,
+            "                probe_param=ProbeParam(\n                    role=\"string\",\n                    level=1,\n                ),\n",
+            "                probe_param=\"probeParam\",\n",
+        ),
+        edit("reference.md", "client.py#L97-L131", "client.py#L97-L128"),
+    ];
+    assert_departure(
+        ALL_OF_OBJECT_PATH_PARAMETER,
+        &edits,
+        "object-path-parameter-docstring-example",
+    );
+    assert_unrelated_difference_reported(
+        ALL_OF_OBJECT_PATH_PARAMETER,
+        &again(&edits),
+        edit(
+            client,
+            "            region=\"region\",\n",
+            "            region=\"elsewhere\",\n",
+        ),
+    );
+}
+
 /// `labels` is a required map query parameter: the pair keys its example by
 /// the parameter's own name, which the declared `form` serialization sends as
 /// `labels=labels`, a string (#1093).
@@ -984,6 +1115,8 @@ sdk_env_full_schema!("worked_call_validity.rs";
     a_required_query_array_is_passed_in_every_worked_call,
     a_required_query_array_of_nullable_items_is_passed_an_item_in_docstrings,
     an_object_path_parameter_is_constructed_in_docstrings,
+    an_object_path_parameter_holding_a_datetime_is_constructed_in_docstrings,
+    an_object_path_parameter_composed_through_all_of_is_constructed_in_docstrings,
     a_map_query_parameters_example_is_keyed_apart_from_its_name,
     a_property_required_through_all_of_is_passed,
     a_required_body_is_passed_where_the_fallback_omits_it,
