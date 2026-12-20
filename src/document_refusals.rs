@@ -126,6 +126,36 @@ pub fn check_version_file(path: &Path, strict: bool) -> Result<()> {
     Ok(())
 }
 
+/// The last text read schema-less, with what [`crate::yaml::from_str`] answered for it.
+type LastValue = Option<(String, std::result::Result<serde_json::Value, String>)>;
+static LAST_VALUE: std::sync::Mutex<LastValue> = std::sync::Mutex::new(None);
+
+/// `text` read schema-less, exactly as [`crate::yaml::from_str`] reads it. One generation reads
+/// its document schema-less at several stages (the structure and name refusals
+/// among them), and an 11 MB document takes seconds each time, so the last text's
+/// answer is kept and a read of the same text again is a copy of it.
+pub(crate) fn value_from_str(text: &str) -> std::result::Result<serde_json::Value, String> {
+    let last = |guard: &LastValue| {
+        guard
+            .as_ref()
+            .filter(|(read, _)| read == text)
+            .map(|(_, answer)| answer.clone())
+    };
+    if let Some(answer) = last(
+        &LAST_VALUE
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner),
+    ) {
+        return answer;
+    }
+    let answer = crate::yaml::from_str::<serde_json::Value>(text);
+    *LAST_VALUE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner) =
+        Some((text.to_owned(), answer.clone()));
+    answer
+}
+
 /// Check document structure before normalization can replace or discard it.
 /// Schema and Path Item references have separate Fern behavior and are excluded.
 pub fn check_structure_file(path: &Path, strict: bool) -> Result<()> {
@@ -139,7 +169,7 @@ pub fn check_structure_file(path: &Path, strict: bool) -> Result<()> {
     let Ok(text) = std::fs::read_to_string(path) else {
         return Ok(());
     };
-    let Ok(root) = crate::yaml::from_str::<serde_json::Value>(&text) else {
+    let Ok(root) = value_from_str(&text) else {
         return Ok(());
     };
     // The certified pair reads `info.version` before anything else, so a
@@ -2081,6 +2111,11 @@ fn ignored_reference_node(value: &serde_json::Value) -> bool {
             extensions.insert(name.into(), value.clone());
         }
     }
+    // A node with neither extension is never ignored (`ignored()` defaults to false),
+    // and reading a whole `Schema` to say so is most of a large document's check.
+    if extensions.is_empty() {
+        return false;
+    }
     serde_json::from_value::<crate::openapi::Schema>(serde_json::Value::Object(extensions))
         .is_ok_and(|schema| schema.ignored())
 }
@@ -2337,7 +2372,7 @@ fn imported_reference_scheme(scheme: &SecurityScheme, path: &Path) -> bool {
         };
         let Some(root) = std::fs::read_to_string(&target)
             .ok()
-            .and_then(|text| crate::yaml::from_str::<serde_json::Value>(&text).ok())
+            .and_then(|text| value_from_str(&text).ok())
         else {
             return false;
         };
@@ -3241,6 +3276,22 @@ fn refusal(path: &Path, strict: bool, class: Class, element: &str) -> Result<()>
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The schema-less read answers each text as a fresh read of it would, the
+    /// same text again included, and never answers one text with another's.
+    #[test]
+    fn a_schema_less_read_answers_each_text_as_a_fresh_read_does() {
+        let fresh = |text: &str| crate::yaml::from_str::<serde_json::Value>(text);
+        let first = "openapi: 3.0.0\ninfo: {title: a, version: '1'}\npaths: {}\n";
+        let second = "openapi: 3.0.0\ninfo: {title: b, version: '2'}\n";
+        let broken = "openapi: [\n";
+        for text in [first, first, second, first, broken, broken, second] {
+            assert_eq!(value_from_str(text), fresh(text), "{text:?}");
+        }
+        assert_eq!(value_from_str(first).unwrap()["info"]["title"], "a");
+        assert_eq!(value_from_str(second).unwrap()["info"]["title"], "b");
+        assert!(value_from_str(broken).is_err());
+    }
 
     /// A header's `$ref` to another operation's response header is one Fern
     /// resolves; a pointer into `#/paths/` naming anything else is not.

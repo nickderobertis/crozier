@@ -41,6 +41,7 @@ pub(super) fn first_violation_in(root: &Value, text: &str) -> Option<(Class, Str
     let doc = Doc {
         root,
         plain: plain_timestamps(root, text),
+        error_bodies: std::cell::RefCell::default(),
     };
     for operation in doc.operations() {
         let element = format!(
@@ -94,6 +95,9 @@ struct Doc<'a> {
     /// The nodes of `root` the source writes as plain YAML timestamps (see
     /// [`plain_timestamps`]), by address: one occurrence each, never a value.
     plain: HashSet<*const Value>,
+    /// [`Self::error_body_schemas`] per status code, read once: each error response's
+    /// check compares its body with every operation's for the code.
+    error_bodies: std::cell::RefCell<std::collections::HashMap<String, Vec<Option<&'a Value>>>>,
 }
 
 /// Every node of `root` that its YAML source `text` writes as a plain
@@ -1377,27 +1381,32 @@ impl<'a> Doc<'a> {
     /// The JSON body schema of every operation's response for one error status
     /// code, `None` where that response declares none.
     fn error_body_schemas(&self, code: &str) -> impl Iterator<Item = Option<&'a Value>> + '_ {
-        let code = code.to_owned();
-        self.operations().into_iter().filter_map(move |operation| {
-            let responses = operation.op.get("responses")?.as_object()?;
-            let response = responses.iter().find(|(key, _)| key.as_str() == code)?.1;
-            Some(
-                json_media(self.resolve(response)?.get("content"))
-                    .and_then(|media| media.get("schema"))
-                    .and_then(|schema| self.resolve(schema)),
-            )
-        })
+        if let Some(bodies) = self.error_bodies.borrow().get(code) {
+            return bodies.clone().into_iter();
+        }
+        let bodies: Vec<Option<&'a Value>> = self
+            .operations()
+            .into_iter()
+            .filter_map(|operation| {
+                let responses = operation.op.get("responses")?.as_object()?;
+                let response = responses.iter().find(|(key, _)| key.as_str() == code)?.1;
+                Some(
+                    json_media(self.resolve(response)?.get("content"))
+                        .and_then(|media| media.get("schema"))
+                        .and_then(|schema| self.resolve(schema)),
+                )
+            })
+            .collect();
+        self.error_bodies
+            .borrow_mut()
+            .insert(code.to_owned(), bodies.clone());
+        bodies.into_iter()
     }
 
-    /// Every JSON body schema the document declares for one error status code.
+    /// Every JSON body schema the document declares for one error status code:
+    /// the resolved bodies of [`Self::error_body_schemas`].
     fn error_bodies(&self, code: &str) -> impl Iterator<Item = &'a Value> + '_ {
-        let code = code.to_owned();
-        self.operations().into_iter().filter_map(move |operation| {
-            let responses = operation.op.get("responses")?.as_object()?;
-            let response = responses.iter().find(|(key, _)| key.as_str() == code)?.1;
-            let schema = json_media(self.resolve(response)?.get("content"))?.get("schema")?;
-            self.resolve(schema)
-        })
+        self.error_body_schemas(code).flatten()
     }
 
     /// Fern's validation of a written `x-fern-examples` value, judged only for
@@ -2206,6 +2215,7 @@ mod tests {
             Doc {
                 root: &root,
                 plain: HashSet::new(),
+                error_bodies: std::cell::RefCell::default(),
             }
             .colliding_property()
             .map(|(class, detail)| (class.id(), detail))
@@ -2584,6 +2594,7 @@ mod tests {
         let doc = Doc {
             root: &root,
             plain: HashSet::new(),
+            error_bodies: std::cell::RefCell::default(),
         };
         let schema = yaml("{$ref: '#/components/schemas/Thing'}");
         let class = |value: &str| {
