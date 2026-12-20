@@ -56,6 +56,11 @@ jobs:
       group: release-plz
       cancel-in-progress: false
     steps:
+      # No integration test: it would spend the account's token on a real runner. onevcs's
+      # actions/github-usage/test/action.test.mjs at this tag proves the recording; a one-off run
+      # of the action's entry points, quoted in the adopting change's dispatch report, proves this job's use.
+      - uses: nickderobertis/onevcs/actions/github-usage@v0.76.1
+
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
