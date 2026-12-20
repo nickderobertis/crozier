@@ -480,6 +480,22 @@ test("the manifest digest moves with every manifest, and a failed listing never 
   const deleted = digest();
   assert.equal(deleted.status, 0, "a tracked manifest gone from disk must not fail Nx's hashing");
   assert.notEqual(deleted.stdout, edited, "a deletion moves it");
+  // --with-suites adds the shell scripts and `*_test.py` suites, and only those.
+  const scripts = (cwd = root) => spawnSync(process.execPath, [SCRIPT, "--with-suites"], { cwd, encoding: "utf8" });
+  write(root, { "b/run.sh": "echo one\n" });
+  const withScript = scripts().stdout;
+  assert.notEqual(withScript, digest().stdout, "the named files count");
+  write(root, { "b/run.sh": "echo two\n" });
+  assert.notEqual(scripts().stdout, withScript, "an edit to a named file moves it");
+  assert.equal(digest().stdout, deleted.stdout, "without the pathspec the script counts for nothing");
+  const beforeSuite = scripts().stdout;
+  write(root, { "b/x_test.py": "a\n" });
+  const withSuite = scripts().stdout;
+  assert.notEqual(withSuite, beforeSuite, "a suite counts");
+  write(root, { "b/x_test.py": "b\n" });
+  assert.notEqual(scripts().stdout, withSuite, "an edit to a suite moves it");
+  const other = spawnSync(process.execPath, [SCRIPT, "*.txt"], { cwd: root, encoding: "utf8" });
+  assert.equal(other.stdout, digest().stdout, "any other argument is ignored");
   const elsewhere = mkdtempSync(join(tmpdir(), "crozier-digest-outside-"));
   t.after(() => rmSync(elsewhere, { recursive: true, force: true }));
   const failed = digest(elsewhere);

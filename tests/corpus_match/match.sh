@@ -531,4 +531,5 @@ fi
 python3 tools/corpus/corpus_sources.py check
 CROZIER_REQUIRE_CORPUS=1 cargo nextest run "${nextest[@]}" --test-threads "$threads" --no-fail-fast \
   --status-level fail --final-status-level fail
-sh scripts/census-python.sh tests/corpus_match/corpus_surface_census_test.py
+# Every case and its seconds (Python 3.12's --durations), for tools/ci-profile.
+sh scripts/census-python.sh tests/corpus_match/corpus_surface_census_test.py --verbose --durations 0

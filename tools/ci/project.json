@@ -59,7 +59,11 @@
         "{workspaceRoot}/release-plz.toml",
         "{workspaceRoot}/budgets.yaml",
         "{workspaceRoot}/package.json",
-        "{workspaceRoot}/src/yaml.rs"
+        "{workspaceRoot}/src/yaml.rs",
+        "{workspaceRoot}/tools/ci/project-files-digest.mjs",
+        {
+          "runtime": "node tools/ci/project-files-digest.mjs --with-suites"
+        }
       ]
     },
     "lint-windows": {

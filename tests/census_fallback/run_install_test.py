@@ -37,7 +37,7 @@ class ThePinMustInstall(unittest.TestCase):
         )
         self.assertNotEqual(0, result.returncode, result.stderr)
         self.assertIn(
-            f"census-fallback: python3 tools/golden-reach/tests/golden_reach_test.py exited "
+            f"census-fallback: python3 tools/golden-reach/tests/golden_reach_test.py --verbose --durations 0 exited "
             f"{result.returncode} under {pin}",
             result.stderr,
         )

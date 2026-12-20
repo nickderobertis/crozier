@@ -14,7 +14,7 @@
     "test": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "python3 tests/corpus_match_selection/match_selection_test.py"
+        "command": "python3 tests/corpus_match_selection/match_selection_test.py --verbose --durations 0"
       },
       "cache": true,
       "inputs": [

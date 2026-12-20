@@ -16,6 +16,9 @@ in the product depends on it; the repair work on slow lanes and its before/after
   pytest's result line, Node's totals, unittest's `Ran N`): a shortfall is named in
   `missing`, never dropped. unittest has no duration for a decorator-skipped test, so its
   count is a range.
+- Every live unittest suite, a stage script's nested ones included, runs with
+  `--verbose --durations 0`, so each case's seconds are printed;
+  `tools/ci/tests/live_suites.rs` holds each live target's command to it (#1022).
 - Per-case data exists only where the gate finished: it writes its log when Nx exits, so
   a lane cut off by its time limit keeps targets (job log) but no cases.
 - Nx replays a cached task's output, durations included, from the run that produced it.

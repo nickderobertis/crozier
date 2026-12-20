@@ -39,7 +39,8 @@ pinned() {
 }
 
 # One fallback suite under its pinned parser; uv's own error, or the suite's, is
-# printed above this line.
+# printed above this line. Each suite is given --verbose --durations 0, so it
+# prints every case and its seconds (Python 3.12) for tools/ci-profile.
 suite() {
   local pin="$1"
   shift
@@ -63,13 +64,13 @@ case "${1:-}" in
   samples)
     search_pin="$(pinned tools/surface-census/golden-reach-search.py)"
     python3 tools/corpus/corpus_sources.py check
-    CROZIER_REQUIRE_CORPUS=1 suite "$search_pin" python3 tests/census_fallback/golden_reach_census_fallback_test.py
+    CROZIER_REQUIRE_CORPUS=1 suite "$search_pin" python3 tests/census_fallback/golden_reach_census_fallback_test.py --verbose --durations 0
     ;;
   parsers)
     search_pin="$(pinned tools/surface-census/golden-reach-search.py)"
     recensus_pin="$(pinned tools/witness-search/witness-search-recensus.py)"
-    CROZIER_REQUIRE_CORPUS=1 suite "$search_pin" python3 tools/golden-reach/tests/golden_reach_test.py
-    suite "$recensus_pin" python3 tools/witness-search/tests/witness_search_recensus_test.py
+    CROZIER_REQUIRE_CORPUS=1 suite "$search_pin" python3 tools/golden-reach/tests/golden_reach_test.py --verbose --durations 0
+    suite "$recensus_pin" python3 tools/witness-search/tests/witness_search_recensus_test.py --verbose --durations 0
     ;;
   pin)
     [ "$#" -eq 2 ] || {
