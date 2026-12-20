@@ -87,6 +87,15 @@ tools/surface-census/tests/reach_document_test.py::test_record_versions_and_root
 tools/surface-census/tests/reach_store_test.py::test_a_base_with_physically_reversed_regions_measures_fully
 tools/surface-census/tests/reach_store_test.py::test_a_base_with_regions_escaping_their_function_measures_fully
 tools/surface-census/tests/reach_store_test.py::test_a_carried_callers_region_ending_at_the_renamed_name_still_ends_just_past_it
+tools/surface-census/tests/reach_store_test.py::test_a_catalog_change_beyond_its_prose_re_runs_every_test[an entry renamed]
+tools/surface-census/tests/reach_store_test.py::test_a_catalog_change_beyond_its_prose_re_runs_every_test[an entry's evidence]
+tools/surface-census/tests/reach_store_test.py::test_a_catalog_change_beyond_its_prose_re_runs_every_test[an entry's kind]
+tools/surface-census/tests/reach_store_test.py::test_a_catalog_change_beyond_its_prose_re_runs_every_test[prose YAML does not read as text]
+tools/surface-census/tests/reach_store_test.py::test_a_catalog_change_beyond_its_prose_re_runs_every_test[prose emptied]
+tools/surface-census/tests/reach_store_test.py::test_a_catalog_change_beyond_its_prose_re_runs_every_test[prose opening a merge key]
+tools/surface-census/tests/reach_store_test.py::test_a_catalog_change_beyond_its_prose_re_runs_every_test[prose under-indented]
+tools/surface-census/tests/reach_store_test.py::test_a_catalog_change_beyond_its_prose_re_runs_every_test[the suite reading the catalog itself]
+tools/surface-census/tests/reach_store_test.py::test_a_catalog_prose_edit_leaves_the_records_a_full_re_measure_writes
 tools/surface-census/tests/reach_store_test.py::test_a_change_no_function_can_own_re_runs_every_test[a const fn made ordinary]
 tools/surface-census/tests/reach_store_test.py::test_a_change_no_function_can_own_re_runs_every_test[a const fn]
 tools/surface-census/tests/reach_store_test.py::test_a_change_no_function_can_own_re_runs_every_test[a const outside any function]
@@ -115,6 +124,7 @@ tools/surface-census/tests/reach_store_test.py::test_a_change_re_runs_exactly_th
 tools/surface-census/tests/reach_store_test.py::test_a_change_re_runs_exactly_the_tests_and_fixtures_it_reaches[its golden's fixture tree]
 tools/surface-census/tests/reach_store_test.py::test_a_change_re_runs_exactly_the_tests_and_fixtures_it_reaches[its source document]
 tools/surface-census/tests/reach_store_test.py::test_a_file_only_a_cfg_test_module_declares_is_not_measured
+tools/surface-census/tests/reach_store_test.py::test_a_full_schema_list_edit_leaves_the_records_a_full_re_measure_writes
 tools/surface-census/tests/reach_store_test.py::test_a_function_moved_to_another_file_carries_its_evidence
 tools/surface-census/tests/reach_store_test.py::test_a_function_only_a_fixtures_control_run_executed_re_runs_that_fixture
 tools/surface-census/tests/reach_store_test.py::test_a_region_ending_at_a_token_boundary_encodes_the_same_whatever_follows_it
@@ -128,11 +138,19 @@ tools/surface-census/tests/reach_store_test.py::test_a_shared_input_that_changed
 tools/surface-census/tests/reach_store_test.py::test_a_shared_input_that_changed_re_measures_every_comparison[an entry naming no registration]
 tools/surface-census/tests/reach_store_test.py::test_a_shared_input_that_changed_re_measures_every_comparison[the code every comparison executes outside function bodies]
 tools/surface-census/tests/reach_store_test.py::test_a_token_change_changes_the_digest_and_a_comment_does_not
+tools/surface-census/tests/reach_store_test.py::test_a_twin_macro_capturing_whole_items_re_measures_every_comparison
+tools/surface-census/tests/reach_store_test.py::test_a_twin_macro_that_could_reach_a_golden_test_re_measures_every_comparison[a helper at the crate's root]
+tools/surface-census/tests/reach_store_test.py::test_a_twin_macro_that_could_reach_a_golden_test_re_measures_every_comparison[a trait impl beside the twins]
+tools/surface-census/tests/reach_store_test.py::test_a_twin_macro_that_could_reach_a_golden_test_re_measures_every_comparison[an impl inside a twin's body]
+tools/surface-census/tests/reach_store_test.py::test_a_twin_macro_that_could_reach_a_golden_test_re_measures_every_comparison[an unread macro call]
 tools/surface-census/tests/reach_store_test.py::test_an_ambiguous_rename_carries_nothing
 tools/surface-census/tests/reach_store_test.py::test_appending_registrations_measures_only_the_added_comparisons
 tools/surface-census/tests/reach_store_test.py::test_decoding_refuses_offsets_that_reverse_a_region_in_the_real_source
+tools/surface-census/tests/reach_store_test.py::test_every_measuring_command_runs_four_jobs_by_default[in CI]
+tools/surface-census/tests/reach_store_test.py::test_every_measuring_command_runs_four_jobs_by_default[outside CI]
 tools/surface-census/tests/reach_store_test.py::test_function_keys_name_methods_trait_impls_nested_fns_and_twins_and_drop_test_code
 tools/surface-census/tests/reach_store_test.py::test_measured_at_parses_the_stamp_the_store_writes
+tools/surface-census/tests/reach_store_test.py::test_modifying_a_full_schema_twin_re_measures_nothing
 tools/surface-census/tests/reach_store_test.py::test_modifying_a_registration_re_measures_only_the_comparison_it_names
 tools/surface-census/tests/reach_store_test.py::test_ordinary_list_commas_stay_stable_through_reflow[pub fn a() { consume(1); }-pub fn a() { consume(\n1,\n); }]
 tools/surface-census/tests/reach_store_test.py::test_ordinary_list_commas_stay_stable_through_reflow[pub fn a() { let _ = !(consume(1)); }-pub fn a() { let _ = !(consume(\n1,\n)); }]
@@ -140,6 +158,7 @@ tools/surface-census/tests/reach_store_test.py::test_ordinary_list_commas_stay_s
 tools/surface-census/tests/reach_store_test.py::test_ordinary_list_commas_stay_stable_through_reflow[pub fn a() { let _ = (1, 2); }-pub fn a() { let _ = (\n1, 2,\n); }]
 tools/surface-census/tests/reach_store_test.py::test_ordinary_list_commas_stay_stable_through_reflow[pub fn a(x: u8) {}-pub fn a(\nx: u8,\n) {}]
 tools/surface-census/tests/reach_store_test.py::test_ordinary_list_commas_stay_stable_through_reflow[pub fn a<T>() { consume::<T>(); }-pub fn a<T,>() { consume::<T,>(); }]
+tools/surface-census/tests/reach_store_test.py::test_prose_re_runs_every_lookup_once_a_function_read_as_blind_to_it_has_changed
 tools/surface-census/tests/reach_store_test.py::test_removing_a_registration_drops_its_evidence_and_re_measures_nothing
 tools/surface-census/tests/reach_store_test.py::test_semantic_commas_change_the_real_parsers_digest[#![custom(a,)] pub fn a() {}-#![custom(a)] pub fn a() {}-{items}]
 tools/surface-census/tests/reach_store_test.py::test_semantic_commas_change_the_real_parsers_digest[#[custom(a,)] pub fn a() {}-#[custom(a)] pub fn a() {}-{items}]
@@ -160,13 +179,25 @@ tools/surface-census/tests/reach_store_test.py::test_the_budget_refuses_missing_
 tools/surface-census/tests/reach_store_test.py::test_the_budget_refuses_missing_or_incomplete_telemetry_naming_its_recorder[missing]
 tools/surface-census/tests/reach_store_test.py::test_the_budget_refuses_missing_or_incomplete_telemetry_naming_its_recorder[no change named]
 tools/surface-census/tests/reach_store_test.py::test_the_budget_reports_each_unchanged_comparison_a_scenario_selected
+tools/surface-census/tests/reach_store_test.py::test_the_catalogs_prose_re_runs_only_what_can_read_it
+tools/surface-census/tests/reach_store_test.py::test_the_committed_catalog_is_written_in_the_shape_a_prose_edit_is_attributed_in
 tools/surface-census/tests/reach_store_test.py::test_the_coverage_index_states_the_contract_this_reader_enforces
 tools/surface-census/tests/reach_store_test.py::test_the_drift_bound_measures_fully_and_says_why[another compiler]
 tools/surface-census/tests/reach_store_test.py::test_the_drift_bound_measures_fully_and_says_why[another host]
 tools/surface-census/tests/reach_store_test.py::test_the_drift_bound_measures_fully_and_says_why[legacy host missing]
 tools/surface-census/tests/reach_store_test.py::test_the_drift_bound_measures_fully_and_says_why[older than seven days]
 tools/surface-census/tests/reach_store_test.py::test_the_drift_bound_measures_fully_and_says_why[past twenty steps]
+tools/surface-census/tests/reach_store_test.py::test_the_functions_read_as_blind_to_the_catalogs_prose_are_the_ones_crozier_has
 tools/surface-census/tests/reach_store_test.py::test_the_instrumented_lock_says_it_waits_and_enters_only_once_released
+tools/surface-census/tests/reach_store_test.py::test_the_rebuild_budget_refuses_a_record_no_full_rebuild_wrote[a phase missing]
+tools/surface-census/tests/reach_store_test.py::test_the_rebuild_budget_refuses_a_record_no_full_rebuild_wrote[commit]
+tools/surface-census/tests/reach_store_test.py::test_the_rebuild_budget_refuses_a_record_no_full_rebuild_wrote[jobs]
+tools/surface-census/tests/reach_store_test.py::test_the_rebuild_budget_refuses_a_record_no_full_rebuild_wrote[missing]
+tools/surface-census/tests/reach_store_test.py::test_the_rebuild_budget_refuses_a_record_no_full_rebuild_wrote[no slowest]
+tools/surface-census/tests/reach_store_test.py::test_the_rebuild_budget_refuses_a_record_no_full_rebuild_wrote[phases and total]
+tools/surface-census/tests/reach_store_test.py::test_the_rebuild_budget_refuses_a_record_no_full_rebuild_wrote[schema]
+tools/surface-census/tests/reach_store_test.py::test_the_rebuild_budget_refuses_a_record_no_full_rebuild_wrote[total]
+tools/surface-census/tests/reach_store_test.py::test_the_rebuild_budget_reports_the_records_own_minutes_without_the_lock_wait
 tools/surface-census/tests/reach_store_test.py::test_the_store_round_trips_byte_stably_and_refuses_any_other_schema
 tools/surface-census/tests/reach_store_test.py::test_tokens_keep_strings_chars_and_lifetimes_whole_and_drop_comments
 tools/surface-census/tests/reach_store_test.py::test_twenty_steps_is_still_inside_the_bound
