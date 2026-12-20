@@ -59,6 +59,8 @@
         "{workspaceRoot}/release-plz.toml",
         "{workspaceRoot}/budgets.yaml",
         "{workspaceRoot}/package.json",
+        "{workspaceRoot}/justfile",
+        "{workspaceRoot}/nx.json",
         "{workspaceRoot}/src/yaml.rs",
         "{workspaceRoot}/tools/ci/project-files-digest.mjs",
         {

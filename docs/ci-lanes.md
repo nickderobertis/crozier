@@ -277,6 +277,16 @@ exclusive targets apart only from each other and starts the longest chain first 
   and the empty aggregators `surface-reach:test` and `fern-goldens-git:test`. Windows
   task-seconds rose from 15,887 to 17,249.
 
+### The comparison chain first (#1021)
+
+The Windows offline step passes `--comparison-first=crozier-e2e` to the gate. The gate then
+reads Nx's task graph and starts each task itself, in Nx's pool size (3, or `NX_PARALLEL`).
+`crozier-e2e`'s tasks and what they wait on start as soon as they are ready. Every
+`parallelism: false` suite starts only once nothing else runs or is ready, and runs alone.
+The overlap the spike measured and reverted stays out. `--plan` prints the schedule, stepped
+with unit-length tasks, and `tools/ci/tests/windows_schedule.rs` holds it to Nx's own task set
+over the real Windows sweep graph. The other lanes leave scheduling to Nx.
+
 ## Platform-specific lint
 
 Lint runs once on Linux. `tools/ci/lanes.json` (`platformLint`) names the only checks repeated
