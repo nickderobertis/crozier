@@ -321,6 +321,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
+      # No integration test: it would spend the account's token on a real runner each time. onevcs's
+      # actions/github-usage/test/action.test.mjs at this tag proves what the action records.
+      - uses: nickderobertis/onevcs/actions/github-usage@v0.76.1
+
       # A PAT, as release-plz.yml uses: a pull request opened with the default
       # GITHUB_TOKEN would trigger none of crozier's required checks.
       - uses: actions/checkout@v4

@@ -311,3 +311,11 @@ test('release.yml keeps its build, install and publish proof with no test sweep'
   for (const job of Object.values(jobs)) for (const step of job.steps ?? []) assert.ok(!/just (check|ci-)/.test(step.run ?? ''), step.run);
   for (const id of ['darwin', 'upload', 'publish-crate', 'verify-crate', 'build-wheels', 'build-sdist', 'publish-pypi', 'verify-pypi', 'verify-install-script', 'verify-attestation', 'major-tag']) assert.ok(jobs[id], id);
 });
+
+// Structural, with no integration proof: one would spend the account's token on a real runner each
+// time. What the action records is proved by its own test in onevcs, actions/github-usage/test/action.test.mjs.
+test('the jobs that hand gh the personal token, and no others, keep their GitHub requests from their first step', () => {
+  const placed = workflows().flatMap(w => Object.entries(w.value.jobs).flatMap(([id, job]) =>
+    (job.steps ?? []).flatMap((step, index) => step.uses?.startsWith('nickderobertis/onevcs/actions/github-usage@') ? [`${basename(w.path)}:${id}:${index}`] : [])));
+  assert.deepEqual(placed.sort(), ['fern-goldens.yml:publish:0', 'release-plz.yml:release-plz:0']);
+});
