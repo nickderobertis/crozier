@@ -120,7 +120,11 @@ class ColdRegistryHandoff(unittest.TestCase):
 
     def suite_build(self) -> set[str]:
         return self.compiled(
-            *project_command("crates/crozier-e2e", "test"), "--no-run", "--cargo-message-format", "json"
+            # `test` runs test-goldens and test-journeys, which build the same suite (#817).
+            *project_command("crates/crozier-e2e", "test-journeys"),
+            "--no-run",
+            "--cargo-message-format",
+            "json",
         )
 
     def proof(self) -> str:

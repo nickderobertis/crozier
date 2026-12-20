@@ -2058,3 +2058,6 @@ crozier-e2e::e2e zulip_jentic_entry_matches_fern_output
 crozier-e2e::e2e zulip_jentic_matches_fern_output
 crozier-e2e::e2e zulip_matches_fern_output
 crozier-e2e::e2e zylon_private_gpt_matches_fern_output
+crozier-e2e::golden_seconds_budget a_golden_over_the_threshold_fails_the_check
+crozier-e2e::golden_seconds_budget missing_or_malformed_records_fail_rather_than_read_as_within
+crozier-e2e::golden_seconds_budget the_slowest_golden_within_the_threshold_passes_and_is_named

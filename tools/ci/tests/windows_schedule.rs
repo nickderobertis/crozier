@@ -209,13 +209,31 @@ fn the_windows_sweep_starts_the_comparison_chain_first_and_runs_each_exclusive_s
             entry.id
         );
     }
-    // Every chain task starts the step its prerequisites end, and the ready ones before any other.
+    // A ready chain task never waits while another task takes a slot: from the step what it
+    // waits on ends, nothing else starts before it does.
+    let position: BTreeMap<&str, usize> = scheduled
+        .iter()
+        .enumerate()
+        .map(|(index, id)| (*id, index))
+        .collect();
     for id in &chain {
         let ready_at = deps[id].iter().map(|dep| at[dep].end).max().unwrap_or(0);
-        assert_eq!(
-            at[id].start, ready_at,
-            "{id} starts as soon as what it waits on ends"
+        assert!(
+            at[id].start >= ready_at,
+            "{id} starts before what it waits on ends"
         );
+        for other in schedule
+            .iter()
+            .filter(|entry| entry.role != "chain" && entry.role != "noop")
+        {
+            assert!(
+                other.start < ready_at || position[other.id.as_str()] > position[id],
+                "{} started at step {} while {id}, ready at step {ready_at}, waited until step {}",
+                other.id,
+                other.start,
+                at[id].start
+            );
+        }
     }
     let first_other = schedule
         .iter()

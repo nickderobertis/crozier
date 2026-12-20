@@ -1816,10 +1816,42 @@ fn assert_corpus_matches(c: &Corpus) {
     );
     let golden = golden_path(&expected_root);
     assert_inventoried(&golden);
+    let started = std::time::Instant::now();
     let out = generate_corpus(c);
     let ledger = corpus_golden_ledger(departure_ledger(), &golden, c)
         .unwrap_or_else(|failures| panic!("{}", failures.join("\n")));
     assert_generated_tree_matches(c, &ledger, &expected_root, out.path());
+    record_golden_seconds(c.api, started.elapsed());
+}
+
+/// Where each registered golden's generate-and-compare seconds are recorded when
+/// set, relative to the repository root: `crozier-e2e:test-goldens` sets it, and
+/// `crates/crozier-e2e/budgets.yaml` holds the slowest under its threshold.
+const GOLDEN_SECONDS_ENV: &str = "CROZIER_GOLDEN_SECONDS";
+
+/// Record that generating `api`'s golden and comparing it took `elapsed`: one
+/// file per test process, so concurrent tests never write the same file.
+fn record_golden_seconds(api: &str, elapsed: std::time::Duration) {
+    let Some(dir) = std::env::var_os(GOLDEN_SECONDS_ENV) else {
+        return;
+    };
+    let dir = repo_root().join(dir);
+    std::fs::create_dir_all(&dir)
+        .unwrap_or_else(|error| panic!("{GOLDEN_SECONDS_ENV}: {}: {error}", dir.display()));
+    let name: String = api
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '.' || c == '-' {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    let file = dir.join(format!("{name}.{}.json", std::process::id()));
+    let record = serde_json::json!({ "schema": 1, "spec": api, "seconds": elapsed.as_secs_f64() });
+    std::fs::write(&file, format!("{record}\n"))
+        .unwrap_or_else(|error| panic!("{GOLDEN_SECONDS_ENV}: {}: {error}", file.display()));
 }
 
 /// Require crozier's generated tree `out` for `c` to reproduce the Fern tree

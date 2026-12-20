@@ -57,9 +57,48 @@
       }
     },
     "test": {
+      "executor": "nx:noop",
+      "dependsOn": [
+        "test-goldens",
+        "test-journeys"
+      ],
+      "metadata": {
+        "description": "Every crozier-e2e case, in two cache targets: the golden replays behind only what they read (test-goldens), the rest behind the e2e tooling too (test-journeys)."
+      }
+    },
+    "test-goldens": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "cargo nextest run --locked --cargo-profile e2e -p crozier-e2e"
+        "commands": [
+          "node -e \"require('fs').rmSync('crates/crozier-e2e/.telemetry/golden-seconds', { recursive: true, force: true })\"",
+          "cargo nextest run --locked --cargo-profile e2e -p crozier-e2e -E \"test(/_matches_fern_output$/) | test(=overlay_goldens::overlay_goldens_match_fern_output)\""
+        ],
+        "parallel": false,
+        "env": {
+          "CROZIER_GOLDEN_SECONDS": "crates/crozier-e2e/.telemetry/golden-seconds"
+        }
+      },
+      "cache": true,
+      "inputs": [
+        "crateSource",
+        "e2eSource",
+        "goldenReads",
+        "generator"
+      ],
+      "outputs": [
+        "{projectRoot}/.telemetry"
+      ],
+      "dependsOn": [
+        "build-replay"
+      ],
+      "metadata": {
+        "description": "The registered golden replays (#817): each generates a golden's spec and compares it, reading the crate, its tests, the goldens and their departures, and ruff; no delivery tooling. Each records its seconds for budgets.yaml."
+      }
+    },
+    "test-journeys": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "cargo nextest run --locked --cargo-profile e2e -p crozier-e2e -E \"not (test(/_matches_fern_output$/) | test(=overlay_goldens::overlay_goldens_match_fern_output))\""
       },
       "cache": true,
       "inputs": [
@@ -70,6 +109,19 @@
       ],
       "dependsOn": [
         "build-replay"
+      ]
+    },
+    "budgets": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "bunx onebudgetspec check crates/crozier-e2e/budgets.yaml"
+      },
+      "dependsOn": [
+        "test-goldens"
+      ],
+      "cache": false,
+      "inputs": [
+        "default"
       ]
     },
     "fixtures-gaps": {

@@ -47,7 +47,7 @@ budgets` excludes the `release-tail` and `onepipeline` labels, so the gate never
 
 ## Golden replays
 
-The golden byte comparisons (`crozier-e2e:test`, the corpus recipes) and the suites that share
+The golden byte comparisons (`crozier-e2e:test-goldens`, the corpus recipes) and the suites that share
 their build (`sdk-env`, `runtime`) run on the `e2e` cargo profile: crozier at opt-level 2 with
 debug assertions and overflow checks on, so a replay panics wherever a dev build would. Most of
 a large golden's time is crozier's own generation and comparison, which run about four times
@@ -63,6 +63,12 @@ real recipes with sockets denied, so the live step runs each once (`carried` in
 `corpus-offline-tools:test`, a project of its own: an installer, workflow, CI, judged-lint,
 refusal or visual-docs edit selects no golden comparison, which
 `tools/ci-journeys/tests/selection.test.mjs` checks over the real graph.
+
+`crozier-e2e:test-goldens` keys the registered golden replays on the crate, the e2e sources,
+`goldenReads` and ruff (#817). An e2e-tooling edit, such as `scripts/lib.sh` or a corpus fetch
+script, reruns only `test-journeys`, and the lanes replay `test-goldens` from the result cache.
+`crates/crozier-e2e/budgets.yaml` holds the slowest golden's generate-and-compare seconds
+under one threshold, from the records those replays write as they run.
 
 ## Setup that can fail without a code change
 

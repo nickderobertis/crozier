@@ -48,7 +48,12 @@ function crozierUnits(stdout) {
 const build = (cwd, env) => crozierUnits(cargo(cwd, cargoArgs(target("src", "build").command, "--message-format=json"), env).stdout);
 // The golden replays' build: the `e2e` profile the suite, sdk-env, runtime and the corpus recipes share.
 const replayBuild = (cwd, env) => crozierUnits(cargo(cwd, cargoArgs(target("crates/crozier-e2e", "build-replay").command, "--message-format=json"), env).stdout);
-const suiteBuild = (cwd) => crozierUnits(cargo(cwd, cargoArgs(target("crates/crozier-e2e", "test").command, "--no-run", "--cargo-message-format", "json")).stdout);
+/** The nextest run of one of crozier-e2e's two suite targets; its `test` runs both (#817). */
+function suiteCommand(name) {
+  const options = target("crates/crozier-e2e", name);
+  return options.command ?? options.commands.find((command) => command.startsWith("cargo "));
+}
+const suiteBuild = (cwd, name = "test-journeys") => crozierUnits(cargo(cwd, cargoArgs(suiteCommand(name), "--no-run", "--cargo-message-format", "json")).stdout);
 // The build tests/corpus_match/match.sh starts with; `corpus-match` is a tier, so this project cannot read it.
 const matchBuild = (cwd) => crozierUnits(cargo(cwd, ["build", "--locked", "--quiet", "--profile", "e2e", "-p", "crozier", "--bin", "crozier", "--message-format=json"]).stdout);
 const binaryIn = (root, profile = "debug") => join(root, "target", profile, `crozier${process.platform === "win32" ? ".exe" : ""}`);
@@ -60,7 +65,9 @@ test("in the real tree, every later step uses the build the first produced", () 
   replayBuild(ROOT);
   const built = statSync(binaryIn(ROOT)).mtimeMs;
   const replayed = statSync(binaryIn(ROOT, "e2e")).mtimeMs;
-  assert.deepEqual(suiteBuild(ROOT), { lib: false }, "the suite's build reuses the replay build's library rather than compiling its own");
+  for (const suite of ["test-goldens", "test-journeys"]) {
+    assert.deepEqual(suiteBuild(ROOT, suite), { lib: false }, `${suite}'s build reuses the replay build's library rather than compiling its own`);
+  }
   assert.deepEqual(matchBuild(ROOT), { lib: false, bin: false }, "the corpus recipe reuses the replay build");
   assert.deepEqual(replayBuild(ROOT), { lib: false, bin: false }, "a later replay build still answers from the first");
   assert.deepEqual(build(ROOT), { lib: false, bin: false }, "a later `crozier:build` still answers from the first");

@@ -1,0 +1,29 @@
+# The crozier-e2e project's budgets, checked by `nx run crozier-e2e:budgets`
+# (`bunx onebudgetspec check crates/crozier-e2e/budgets.yaml`), which the test lanes run
+# when a change reaches this project. The figure is read from records the golden replays
+# write as they run; nothing here measures afresh.
+schema_version: 1
+budgets:
+  - id: golden-generate-compare-seconds
+    description: >-
+      Seconds the slowest registered golden spec takes to generate its SDK with the
+      crozier binary and compare it with its Fern golden through the parity engine
+      `crozier compare` runs, departures and ledger included: the largest of the records
+      each corpus golden replay of crozier-e2e:test-goldens writes as it runs, with the
+      spec that set the figure named in the detail beside the slowest few. It catches
+      systematic slowness in generation or comparison with one threshold for every spec. Set
+      from the finished tree of #1128: the slowest was
+      registered-literals-apis-guru-openapi-directory-d8d536ea, at 59.7 s in a fully
+      parallel local run (437 replays beside the other 978 cases), and the same spec
+      took 104-125 s on the CI lanes before that change made the other heavy goldens
+      three to four times faster. 450 s is 3.6 times the CI figure expected for it,
+      room for a runner twice as slow case for case (docs/ci-lanes.md measured one),
+      while a four-fold slowdown of the slowest spec, or Braintrust's 294 s becoming
+      1,200 s, exceeds it. Telemetry: `.telemetry/golden-seconds/`, recorded by
+      crozier-e2e:test-goldens.
+    measure: reported
+    command: [node, golden-seconds-budget.mjs, --telemetry, .telemetry/golden-seconds]
+    unit: seconds
+    direction: max
+    threshold: 450
+    timeout_seconds: 30

@@ -30,8 +30,11 @@ const readProject = (path) => JSON.parse(readFileSync(join(REPO, path), "utf8").
 
 const RECORD = `node -e "const f=require('fs');f.appendFileSync(process.env.RAN_LOG,process.argv[1]+'\\n');if((process.env.FAIL_TASK||'')===process.argv[1])process.exit(7)"`;
 
-/** The real graph, with every runnable target replaced by a recorder of `project:target`. */
-function realGraph(t) {
+/**
+ * The real graph, with every runnable target replaced by a recorder of `project:target`.
+ * The targets `cached` names keep Nx's cache, so a run whose key is unchanged replays.
+ */
+function realGraph(t, { cached = [] } = {}) {
   const root = mkdtempSync(join(process.env.ONEPIPELINE_NODE_SCRATCH_DIR ?? tmpdir(), "crozier-graph-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   for (const path of ["justfile", "nx.json", "package.json", "tools/ci/lane-inventory.mjs", "tools/ci/lanes.json", "tools/ci/project-files-digest.mjs", "tools/ci/gate.mjs", "tools/ci/result-cache.mjs", "tools/ci/gate-timing.mjs", "tools/ci/gate-timing/core.mjs", "tools/ci/ci-tier.mjs", "tests/corpus_match/corpus_offline_test.py"]) {
@@ -58,7 +61,7 @@ function realGraph(t) {
         ? { command: "node tools/ci/lane-inventory.mjs", cache: false, inputs }
         : target.executor === "nx:noop"
         ? { ...target, ...(inputs ? { inputs } : {}) }
-        : { executor: "nx:run-commands", options: recorded, cache: false, ...(target.dependsOn ? { dependsOn: target.dependsOn } : {}), ...(inputs ? { inputs } : {}), ...(target.parallelism === false ? { parallelism: false } : {}) };
+        : { executor: "nx:run-commands", options: recorded, cache: cached.includes(id), ...(target.dependsOn ? { dependsOn: target.dependsOn } : {}), ...(inputs ? { inputs } : {}), ...(target.parallelism === false ? { parallelism: false } : {}) };
     }
     write(root, { [path]: JSON.stringify(project) });
   }
@@ -98,7 +101,7 @@ const offline = ["lane-test", ["--platform=windows", "--exclude=tag:tier:promote
 const every = (ran, names) => names.filter((name) => !ran.has(name));
 
 // Every full journey a change to what crozier generates can alter.
-const JOURNEYS = ["crozier:test", "crozier-e2e:test", "nested-discriminator-golden:test", "surface-census:test-census", "golden-reach:test-reach", "golden-reach:test-reach-portable"];
+const JOURNEYS = ["crozier:test", "crozier-e2e:test-goldens", "crozier-e2e:test-journeys", "nested-discriminator-golden:test", "surface-census:test-census", "golden-reach:test-reach", "golden-reach:test-reach-portable"];
 const PROMOTED = {
   "tag:lane:sdk-env": ["sdk-env:test", "runtime:test", "nested-discriminator-runtime:test"],
   "tag:lane:live": ["live-e2e:test", "request-validation:test", "corpus-match:test-offline", "corpus-offline-tools:test", "corpus-match-selection:test"],
@@ -121,9 +124,9 @@ test("a generator, template, lockfile or toolchain edit executes every dependent
 test("a shared-harness or corpus edit executes every journey built on it", (t) => {
   const graph = realGraph(t);
   for (const [edit, owners] of [
-    ["tests/support/departures_ledger.rs", ["crozier-e2e:test", "golden-reach:test-reach"]],
-    ["tests/fixtures/CORPUS.md", ["crozier-e2e:test", "surface-census:test-census", "golden-reach:test-reach"]],
-    ["tests/fixtures/discord.com/expected/README.md", ["crozier-e2e:test", "surface-census:test-census", "golden-reach:test-reach"]],
+    ["tests/support/departures_ledger.rs", ["crozier-e2e:test-goldens", "crozier-e2e:test-journeys", "golden-reach:test-reach"]],
+    ["tests/fixtures/CORPUS.md", ["crozier-e2e:test-goldens", "crozier-e2e:test-journeys", "surface-census:test-census", "golden-reach:test-reach"]],
+    ["tests/fixtures/discord.com/expected/README.md", ["crozier-e2e:test-goldens", "crozier-e2e:test-journeys", "surface-census:test-census", "golden-reach:test-reach"]],
   ]) {
     const { ran, status, output } = lane(graph, [edit], ...offline);
     assert.equal(status, 0, output);
@@ -137,7 +140,7 @@ test("a shared-harness or corpus edit executes every journey built on it", (t) =
 });
 
 // Every target that byte-compares crozier's output with a committed golden.
-const GOLDEN_COMPARISONS = ["crozier-e2e:test", "nested-discriminator-golden:test", "corpus-match:test-offline", "corpus-match:test-match", "corpus-match:test-strict"];
+const GOLDEN_COMPARISONS = ["crozier-e2e:test-goldens", "nested-discriminator-golden:test", "corpus-match:test-offline", "corpus-match:test-match", "corpus-match:test-strict"];
 const LINUX_LANE = ["lane-test", ["--platform=linux", "--include-promoted"]];
 
 test("delivery tooling reruns no golden byte comparison, and every generator input still does (#817)", (t) => {
@@ -160,7 +163,27 @@ test("delivery tooling reruns no golden byte comparison, and every generator inp
   for (const edit of ["src/lib.rs", "assets/departures.yml", "tests/fixtures/discord.com/expected/README.md", "tests/fixtures/corpus-sources/swagger-petstore/openapi.yaml"]) {
     const { ran, status, output } = lane(graph, [edit], ...LINUX_LANE);
     assert.equal(status, 0, output);
-    assert.deepEqual(every(ran, ["crozier-e2e:test", "corpus-match:test-offline"]), [], `${edit} left a golden comparison unrun:\n${output}`);
+    assert.deepEqual(every(ran, ["crozier-e2e:test-goldens", "corpus-match:test-offline"]), [], `${edit} left a golden comparison unrun:\n${output}`);
+  }
+});
+
+test("an e2e tooling edit replays the golden replays from cache and reruns the rest (#817)", (t) => {
+  const graph = realGraph(t, { cached: ["crozier-e2e:test-goldens", "crozier-e2e:test-journeys"] });
+  const e2e = ["lane-test", ["--every-project", "--projects=crozier-e2e", "--platform=windows"]];
+  const warm = lane(graph, [], ...e2e);
+  assert.equal(warm.status, 0, warm.output);
+  assert.deepEqual(every(warm.ran, ["crozier-e2e:test-goldens", "crozier-e2e:test-journeys"]), [], warm.output);
+  for (const edit of ["scripts/lib.sh", "tools/corpus/fetch-corpus.sh", "tools/fern-goldens/fixture-new.sh"]) {
+    const { ran, status, output } = lane(graph, [edit], ...e2e);
+    assert.equal(status, 0, output);
+    assert.ok(ran.has("crozier-e2e:test-journeys"), `${edit} keys the journeys:\n${output}`);
+    assert.ok(!ran.has("crozier-e2e:test-goldens"), `${edit} reran the golden replays, which do not read it:\n${[...ran].join(" ")}`);
+    assert.match(output, /gate: task crozier-e2e:test-goldens: [0-9.]+s \(local-cache[a-z-]*\)/, output);
+  }
+  for (const edit of ["tests/fixtures/CORPUS.md", "docs/departures/README.md", "src/lib.rs"]) {
+    const { ran, status, output } = lane(graph, [edit], ...e2e);
+    assert.equal(status, 0, output);
+    assert.deepEqual(every(ran, ["crozier-e2e:test-goldens", "crozier-e2e:test-journeys"]), [], `${edit}:\n${output}`);
   }
 });
 
@@ -171,13 +194,13 @@ test("a census-only edit runs the census, not the reach or golden suites; a reac
   const census = lane(graph, ["tools/surface-census/apis-guru-gap-screen.py"], ...offline);
   assert.equal(census.status, 0, census.output);
   assert.ok(census.ran.has("surface-census:test-census"), census.output);
-  for (const name of ["golden-reach:test-reach", "golden-reach:test-reach-portable", "crozier-e2e:test", "crozier:test", "surface-reach:test-handwritten-reach"]) {
+  for (const name of ["golden-reach:test-reach", "golden-reach:test-reach-portable", "crozier-e2e:test-goldens", "crozier-e2e:test-journeys", "crozier:test", "surface-reach:test-handwritten-reach"]) {
     assert.ok(!census.ran.has(name), `${name} cannot read the gap screen:\n${[...census.ran].join(" ")}`);
   }
   const reach = lane(graph, ["tools/golden-reach/tests/golden_reach_test.py"], ...offline);
   assert.equal(reach.status, 0, reach.output);
   assert.deepEqual(every(reach.ran, ["golden-reach:test-reach", "golden-reach:test-reach-portable"]), [], reach.output);
-  for (const name of ["surface-census:test-census", "crozier-e2e:test", "crozier:test", "fern-goldens:test"]) {
+  for (const name of ["surface-census:test-census", "crozier-e2e:test-goldens", "crozier-e2e:test-journeys", "crozier:test", "fern-goldens:test"]) {
     assert.ok(!reach.ran.has(name), `${name} cannot read the reach suite:\n${[...reach.ran].join(" ")}`);
   }
 });
@@ -185,7 +208,7 @@ test("a census-only edit runs the census, not the reach or golden suites; a reac
 test("a script both read reaches both, and the coverage floor takes every suite's data, never a missing one", (t) => {
   const graph = realGraph(t);
   const shared = lane(graph, ["tools/surface-census/openapi-surface-census.py"], ...offline);
-  assert.deepEqual(every(shared.ran, ["surface-census:test-census", "golden-reach:test-reach", "crozier-e2e:test"]), [], shared.output);
+  assert.deepEqual(every(shared.ran, ["surface-census:test-census", "golden-reach:test-reach", "crozier-e2e:test-goldens", "crozier-e2e:test-journeys"]), [], shared.output);
   const floored = lane(graph, ["tools/golden-reach/tests/golden_reach_test.py"], "lane-test", ["--platform=linux", "--exclude=tag:tier:promoted"]);
   assert.equal(floored.status, 0, floored.output);
   const members = readProject("tools/python-workspace/project.json").implicitDependencies;
@@ -197,7 +220,7 @@ test("a script both read reaches both, and the coverage floor takes every suite'
     return Object.entries(targets).filter(([target, spec]) => target.startsWith("test") && spec.executor !== "nx:noop").map(([target]) => `${name}:${target}`);
   });
   assert.deepEqual(every(floored.ran, owedTests), [], "the floor must read every member's data");
-  assert.ok(!floored.ran.has("crozier-e2e:test") && !floored.ran.has("crozier:test"), "the Python floor reaches no Rust suite");
+  assert.ok(!floored.ran.has("crozier-e2e:test-goldens") && !floored.ran.has("crozier-e2e:test-journeys") && !floored.ran.has("crozier:test"), "the Python floor reaches no Rust suite");
 });
 
 test("every census script is a declared input of its readers, or one no other suite loads", () => {
@@ -224,7 +247,7 @@ test("a tool journey's surface runs that journey without paying for the golden s
   for (const edit of ["action.yml", "scripts/update-major-tag.sh", "docs/migrating-from-fern.md", "tools/github-action/run.sh"]) {
     const { ran, output } = lane(graph, [edit], ...offline);
     assert.ok(ran.has("crozier-tool-journeys:test"), `${edit}:\n${output}`);
-    assert.ok(!ran.has("crozier-e2e:test"), `${edit} must not run crozier-e2e:\n${[...ran].join(" ")}`);
+    assert.ok(!ran.has("crozier-e2e:test-goldens") && !ran.has("crozier-e2e:test-journeys"), `${edit} must not run crozier-e2e:\n${[...ran].join(" ")}`);
   }
 });
 
@@ -252,10 +275,10 @@ test("an unrelated documentation edit runs none of the expensive suites", (t) =>
 
 test("a selected suite's failure fails the lane, and nothing else stands in for it", (t) => {
   const graph = realGraph(t);
-  const failed = lane(graph, ["src/lib.rs"], ...offline, { FAIL_TASK: "crozier-e2e:test" });
+  const failed = lane(graph, ["src/lib.rs"], ...offline, { FAIL_TASK: "crozier-e2e:test-goldens" });
   assert.notEqual(failed.status, 0, failed.output);
   assert.match(failed.output, /gate: a target failed/);
-  const passed = lane(graph, ["docs/float-literal-parity.md"], ...offline, { FAIL_TASK: "crozier-e2e:test" });
+  const passed = lane(graph, ["docs/float-literal-parity.md"], ...offline, { FAIL_TASK: "crozier-e2e:test-goldens" });
   assert.equal(passed.status, 0, "an unselected suite cannot fail the lane");
 });
 
