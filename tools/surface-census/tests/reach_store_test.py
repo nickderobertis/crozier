@@ -45,6 +45,11 @@ def _load(name: str, file: str) -> Any:
 
 RS = _load("reach_store", "reach_store.py")
 
+# Each scratch repository carries the real tree's line-ending rule, and every file is
+# written into it with LF: on Windows both `write_text` and a clone would give it CRLF,
+# which the real checkout never holds and the planner rightly refuses to attribute.
+GITATTRIBUTES = (REPO / ".gitattributes").read_text(encoding="utf-8")
+
 LIB = textwrap.dedent(
     """\
     use std::fmt;
@@ -337,6 +342,7 @@ def repo(tmp_path: Path) -> Path:
         "templates/client.py.j2": "class Client: ...\n",
         "Cargo.toml": CARGO,
         "Cargo.lock": LOCK,
+        ".gitattributes": GITATTRIBUTES,
         "CHANGELOG.md": "# Changelog\n",
         "crates/crozier-e2e/tests/e2e.rs": E2E,
         "tests/fixtures/alpha/expected/client.py": "class Client: ...\n",
@@ -354,7 +360,7 @@ def repo(tmp_path: Path) -> Path:
     }
     for path, text in files.items():
         (root / path).parent.mkdir(parents=True, exist_ok=True)
-        (root / path).write_text(text, encoding="utf-8")
+        (root / path).write_text(text, encoding="utf-8", newline="\n")
     git(root.parent, "init", "-q", "-b", "main", str(root))
     git(root, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "empty")
     git(root, "add", "-A")
@@ -392,7 +398,7 @@ def step(
             (root / path).unlink()
         else:
             (root / path).parent.mkdir(parents=True, exist_ok=True)
-            (root / path).write_text(text, encoding="utf-8")
+            (root / path).write_text(text, encoding="utf-8", newline="\n")
     git(root, "add", "-A")
     git(root, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "step")
     return RS.plan(root, base, RS.read_tree(root), TESTS, {"fx"}, CONSTANTS, versions)
@@ -957,6 +963,7 @@ def saved_base(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, dict]:
     root = tmp_path_factory.mktemp("saved") / "repo"
     corpora = list(range(SAVED_CORPORA))
     files = {
+        ".gitattributes": GITATTRIBUTES,
         "src/lib.rs": LIB,
         "Cargo.toml": CARGO,
         "Cargo.lock": LOCK,
@@ -972,7 +979,7 @@ def saved_base(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, dict]:
         files[f"docs/openapi-surface/handwritten/fx-{n:02d}/openapi.yml"] = f"openapi: 3.0.0\n# {n}\n"
     for path, text in files.items():
         (root / path).parent.mkdir(parents=True, exist_ok=True)
-        (root / path).write_text(text, encoding="utf-8")
+        (root / path).write_text(text, encoding="utf-8", newline="\n")
     git(root.parent, "init", "-q", "-b", "main", str(root))
     git(root, "add", "-A")
     git(root, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "saved base")
@@ -1032,7 +1039,7 @@ def _record(scenarios: dict, name: str, base: dict, plan: Plan, added=(), modifi
 def _rewrite(root: Path, path: str, old: str, new: str) -> None:
     text = (root / path).read_text(encoding="utf-8")
     assert old in text, old
-    (root / path).write_text(text.replace(old, new, 1), encoding="utf-8")
+    (root / path).write_text(text.replace(old, new, 1), encoding="utf-8", newline="\n")
 
 
 def test_appending_registrations_measures_only_the_added_comparisons(
@@ -1042,12 +1049,12 @@ def test_appending_registrations_measures_only_the_added_comparisons(
 
     def append(root: Path) -> None:
         corpora = list(range(SAVED_CORPORA)) + added
-        (root / "crates/crozier-e2e/tests/e2e.rs").write_text(_saved_suite(corpora), encoding="utf-8")
-        (root / "tests/fixtures/corpus-sources.tsv").write_text(_sources_tsv(corpora), encoding="utf-8")
+        (root / "crates/crozier-e2e/tests/e2e.rs").write_text(_saved_suite(corpora), encoding="utf-8", newline="\n")
+        (root / "tests/fixtures/corpus-sources.tsv").write_text(_sources_tsv(corpora), encoding="utf-8", newline="\n")
         for n in added:
             for path, text in _corpus_files(n).items():
                 (root / path).parent.mkdir(parents=True, exist_ok=True)
-                (root / path).write_text(text, encoding="utf-8")
+                (root / path).write_text(text, encoding="utf-8", newline="\n")
 
     plan, carried, population, _fixtures = _refresh(saved_base, tmp_path, append)
     names = {f"corpus_{n:03d}_matches_fern_output" for n in added}
@@ -1082,8 +1089,8 @@ def test_removing_a_registration_drops_its_evidence_and_re_measures_nothing(
 
     def remove(root: Path) -> None:
         corpora = [n for n in range(SAVED_CORPORA) if n != gone]
-        (root / "crates/crozier-e2e/tests/e2e.rs").write_text(_saved_suite(corpora), encoding="utf-8")
-        (root / "tests/fixtures/corpus-sources.tsv").write_text(_sources_tsv(corpora), encoding="utf-8")
+        (root / "crates/crozier-e2e/tests/e2e.rs").write_text(_saved_suite(corpora), encoding="utf-8", newline="\n")
+        (root / "tests/fixtures/corpus-sources.tsv").write_text(_sources_tsv(corpora), encoding="utf-8", newline="\n")
         for path in _corpus_files(gone):
             (root / path).unlink()
 
@@ -1275,6 +1282,7 @@ def catalog_saved(tmp_path_factory: pytest.TempPathFactory) -> Path:
     root = tmp_path_factory.mktemp("catalog") / "repo"
     files = {name: (REPO / name).read_text(encoding="utf-8") for name in (*CATALOG_SOURCES, CATALOG)}
     files |= {
+        ".gitattributes": GITATTRIBUTES,
         "Cargo.toml": CARGO,
         "Cargo.lock": LOCK,
         "crates/crozier-e2e/tests/e2e.rs": E2E.replace("assert_corpus_matches", "assert_committed_corpus_matches"),
@@ -1285,7 +1293,7 @@ def catalog_saved(tmp_path_factory: pytest.TempPathFactory) -> Path:
     }
     for path, text in files.items():
         (root / path).parent.mkdir(parents=True, exist_ok=True)
-        (root / path).write_text(text, encoding="utf-8")
+        (root / path).write_text(text, encoding="utf-8", newline="\n")
     git(root.parent, "init", "-q", "-b", "main", str(root))
     git(root, "add", "-A")
     git(root, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "base")
@@ -1494,7 +1502,7 @@ def test_a_full_schema_list_edit_leaves_the_records_a_full_re_measure_writes(
     git(tmp_path, "clone", "-q", str(saved_base[0]), str(root))
     git(root, "rm", "-rq", *(f"docs/openapi-surface/handwritten/fx-{n:02d}" for n in range(2, SAVED_FIXTURES)))
     corpora = list(range(6))
-    (root / "crates/crozier-e2e/tests/e2e.rs").write_text(_saved_suite(corpora), encoding="utf-8")
+    (root / "crates/crozier-e2e/tests/e2e.rs").write_text(_saved_suite(corpora), encoding="utf-8", newline="\n")
     _commit(root)
     render, untouched = "src/lib.rs::render", "src/lib.rs::untouched"
     executes: dict[str, tuple[str, ...]] = dict.fromkeys(GR.golden_population(root), (render,))

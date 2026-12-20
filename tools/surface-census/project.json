@@ -54,6 +54,7 @@
         "{workspaceRoot}/llmlint.yml",
         "pythonTooling",
         "generator",
+        "{workspaceRoot}/.gitattributes",
         "{workspaceRoot}/build.rs",
         "{workspaceRoot}/ruff.toml",
         "{workspaceRoot}/.ruff.toml",
