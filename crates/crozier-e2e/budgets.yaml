@@ -13,14 +13,14 @@ budgets:
       spec that set the figure named in the detail beside the slowest few. It catches
       systematic slowness in generation or comparison with one threshold for every spec. Set
       from the finished tree of #1128: the slowest was
-      registered-literals-apis-guru-openapi-directory-d8d536ea, at 59.7 s in a fully
-      parallel local run (437 replays beside the other 978 cases), and the same spec
-      took 104-125 s on the CI lanes before that change made the other heavy goldens
-      three to four times faster. 450 s is 3.6 times the CI figure expected for it,
-      room for a runner twice as slow case for case (docs/ci-lanes.md measured one),
-      while a four-fold slowdown of the slowest spec, or Braintrust's 294 s becoming
-      1,200 s, exceeds it. Telemetry: `.telemetry/golden-seconds/`, recorded by
-      crozier-e2e:test-goldens.
+      registered-literals-apis-guru-openapi-directory-79291d99, at 51.9 s in a fully
+      parallel local run (437 replays beside the other 978 cases, load 80 on 20 cores),
+      a spec the CI lanes took 100-171 s for before that change made it about 2.8 times
+      faster, so near 60 s is expected there. 450 s leaves room for a runner twice as
+      slow case for case (docs/ci-lanes.md measured one) and for that estimate being
+      twice too low, while Braintrust's 294 s becoming 1,200 s, or today's slowest
+      growing several-fold, exceeds it. Telemetry: `.telemetry/golden-seconds/`,
+      recorded by crozier-e2e:test-goldens.
     measure: reported
     command: [node, golden-seconds-budget.mjs, --telemetry, .telemetry/golden-seconds]
     unit: seconds
