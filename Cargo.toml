@@ -107,8 +107,8 @@ panic = "abort"
 # Most of a large golden's time is crozier's own generation and comparison, which run
 # about 4x faster optimised (one golden: 258 s at dev's opt-level 0, 66 s here). Only
 # crozier is optimised: its dependencies and the suite gained nothing measurable. Every
-# check stays on, so a replay panics wherever the dev build would. Coverage and the
-# instrumented measurements stay on `dev`; see docs/ci-lanes.md.
+# check stays on, so a replay panics wherever the dev build would. The reach
+# measurements build on it too; the coverage floor stays on `dev`. See docs/ci-lanes.md.
 [profile.e2e]
 inherits = "dev"
 debug-assertions = true

@@ -20,6 +20,7 @@
       "inputs": [
         "default",
         "censusScripts",
+        "{workspaceRoot}/tools/surface-census/full-rebuild-budget.py",
         "{workspaceRoot}/tools/witness-search/*.py",
         "{workspaceRoot}/tools/corpus/*.py",
         "{workspaceRoot}/scripts/census-python.sh",

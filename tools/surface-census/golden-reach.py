@@ -56,6 +56,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import tomllib
 from collections import Counter, defaultdict
 from enum import StrEnum
@@ -671,13 +672,19 @@ def run_llvm(argv: list[str], stdout: IO[str] | None = None) -> None:
         )
 
 
+# The cargo profile every instrumented measurement builds with: crozier optimised, its
+# checks on. It executes the regions the `dev` build does (docs/ci-lanes.md, "Golden replays").
+BUILD_PROFILE = "e2e"
+
+
 def _instrumented_binaries(repo_root: Path) -> tuple[Path, Path]:
-    deps = repo_root / "target" / "llvm-cov-target" / "debug" / "deps"
+    built = repo_root / "target" / "llvm-cov-target" / BUILD_PROFILE
+    deps = built / "deps"
     candidates = [p for p in deps.glob("e2e-*") if p.is_file() and os.access(p, os.X_OK) and p.suffix == EXE]
     if not candidates:
         fail(f"no instrumented e2e binary under {deps} — run `{REPIN}`, which builds it")
     e2e = max(candidates, key=lambda p: p.stat().st_mtime)
-    crozier = repo_root / "target" / "llvm-cov-target" / "debug" / f"crozier{EXE}"
+    crozier = built / f"crozier{EXE}"
     if not crozier.is_file():
         fail(f"no instrumented crozier binary at {crozier} — run `{REPIN}`, which builds it")
     return e2e, crozier
@@ -766,6 +773,8 @@ def instrumented_build(repo_root: Path) -> tuple[Path, Path]:
             "--locked",
             "--no-report",
             "nextest",
+            "--cargo-profile",
+            BUILD_PROFILE,
             "--workspace",
             "-E",
             "binary(e2e) and test(=every_feature_target_has_its_own_golden_test)",
@@ -974,6 +983,17 @@ def measure_planned(
     return entries, fixture_entries
 
 
+class Timings(NamedTuple):
+    """How long one step's own work took, in seconds, and how much of it an earlier run had done."""
+
+    build: float
+    golden_tests: float
+    fixtures: float
+    per_test: dict[str, float]
+    # Runs taken from an interrupted step's checkpoint: their time is in no phase above.
+    resumed: int
+
+
 class Step(NamedTuple):
     """What one measurement step did."""
 
@@ -988,6 +1008,7 @@ class Step(NamedTuple):
     # Whether the store holds every registered golden test and every measured
     # hand-written fixture: only such a store may be published as a shared base.
     complete: bool = True
+    timings: Timings = Timings(0.0, 0.0, 0.0, {}, 0)
 
 
 def measure_step(
@@ -1051,6 +1072,7 @@ def measure_step(
     run_fixtures = (set(plan.fixtures) if include_fixtures else set()) | (forced_fixtures & set(fixtures))
     built = bool(run_tests or run_fixtures or not carry or plan.changed)
     binaries: tuple[Path, Path] | None = None
+    build_started = time.monotonic()
     if built:
         binaries = instrumented_build(repo_root)
         profdata, llvm_cov = _llvm_tool("llvm-profdata"), _llvm_tool("llvm-cov")
@@ -1083,6 +1105,10 @@ def measure_step(
                 fixture_entries[name]["control"] = control
     if (run_tests or run_fixtures) and binaries is None:
         binaries = instrumented_build(repo_root)
+    build_seconds = time.monotonic() - build_started
+    per_test: dict[str, float] = {}
+    tests_seconds = fixtures_seconds = 0.0
+    resumed_runs = 0
     checkpoint: Checkpoint | None = None
     if run_tests or run_fixtures:
         assert binaries is not None
@@ -1096,6 +1122,7 @@ def measure_step(
         env = dict(os.environ, CROZIER_REQUIRE_CORPUS="1")
 
         def one(test: str) -> tuple[Entry | None, str | None]:
+            started = time.monotonic()
             with tempfile.TemporaryDirectory(prefix="golden-reach-") as scratch:
                 raw = Path(scratch)
                 run = run_golden_test(
@@ -1106,17 +1133,22 @@ def measure_step(
                 _universe, hit = _export_regions(
                     sorted(raw.glob("*.profraw")), raw, [crozier, e2e], profdata, llvm_cov, repo_root
                 )
-            return {"commit": head, "regions": RS.entry_regions(tree, functions, hit)}, None
+            entry: Entry = {"commit": head, "regions": RS.entry_regions(tree, functions, hit)}
+            per_test[test] = time.monotonic() - started
+            return entry, None
 
         tools = _CoverageTools()
 
         def fixture(name: str) -> Entry:
+            nonlocal fixtures_seconds
+            started = time.monotonic()
             spec, audiences = fixture_base / name / "openapi.yml", fixtures[name]
             _universe, hit = handwritten.scoped_run(spec, audiences, crozier, profdata, llvm_cov, repo_root, tools)
             entry: Entry = {"commit": head, "regions": RS.entry_regions(tree, functions, hit)}
             if audiences:
                 _universe, control = handwritten.scoped_run(spec, (), crozier, profdata, llvm_cov, repo_root, tools)
                 entry["control"] = RS.entry_regions(tree, functions, control)
+            fixtures_seconds += time.monotonic() - started
             return entry
 
         key = checkpoint_key(
@@ -1127,16 +1159,21 @@ def measure_step(
             {name: fixtures[name] for name in run_fixtures},
         )
         checkpoint = Checkpoint.open(checkpoint_dir or repo_root / CHECKPOINT, key)
+        resumed = (checkpoint.done("tests", functions, head), checkpoint.done("fixtures", functions, head))
+        resumed_runs = len(run_tests & resumed[0].keys()) + len(run_fixtures & resumed[1].keys())
+        runs_started = time.monotonic()
         measured, measured_fixtures = measure_planned(
             run_tests,
             run_fixtures,
             checkpoint,
-            (checkpoint.done("tests", functions, head), checkpoint.done("fixtures", functions, head)),
+            resumed,
             one,
             fixture,
             jobs,
             progress,
         )
+        # The fixtures follow the golden tests one at a time, so what is left is the tests'.
+        tests_seconds = time.monotonic() - runs_started - fixtures_seconds
         tests.update(measured)
         fixture_entries.update(measured_fixtures)
     missing = sorted((run_tests - set(tests)) | (run_fixtures - set(fixture_entries)))
@@ -1168,6 +1205,7 @@ def measure_step(
         complete=set(tests) == registered_tests
         and registered_fixtures is not None
         and set(fixture_entries) == registered_fixtures,
+        timings=Timings(build_seconds, tests_seconds, fixtures_seconds, per_test, resumed_runs),
     )
 
 
@@ -2432,8 +2470,8 @@ def sites(args: argparse.Namespace) -> int:
 
 
 def default_jobs() -> int:
-    """One instrumented run at a time on a shared host; CI's runner is the job's own."""
-    return 4 if os.environ.get("CI") else 1
+    """Four instrumented runs at once, on a shared host as in CI: the most a host takes beside other work."""
+    return 4
 
 
 def package_base(args: argparse.Namespace) -> int:

@@ -379,7 +379,7 @@ golden-reach:
 # them for a change no function can own), and regenerate every derived table —
 # the witness-search registries index included. During a merge whose conflicts
 # are all derived content it resolves them by regenerating. Holds the host-wide
-# instrumented-measurement lock; `--jobs 1` outside CI. See
+# instrumented-measurement lock and runs `--jobs 4` by default. See
 # docs/openapi-surface-coverage.md "Golden reach, row by row".
 census-repin *args:
     python3 tools/surface-census/census-repin.py "$@"

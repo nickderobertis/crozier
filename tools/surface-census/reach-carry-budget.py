@@ -4,8 +4,8 @@
 Reads the telemetry `reach_store_test.py`'s registration-change cases record
 (`surface-census:test-census` writes `.telemetry/reach-carry.json`) and measures
 nothing itself. The figure is the previously measured comparisons, summed over
-the append, modify and remove scenarios, that a refresh selected although the
-scenario neither added, modified nor removed them. It is written, with the
+the scenarios of `SCENARIOS`, that a refresh selected although the scenario
+neither added, modified nor removed them. It is written, with the
 per-scenario breakdown as its detail, to the file `ONEBUDGETSPEC_RESULT` names:
 onebudgetspec's reporter contract.
 """
@@ -20,7 +20,8 @@ import sys
 from pathlib import Path
 from typing import Any, NoReturn
 
-SCENARIOS = ("append", "modify", "remove")
+# Three edits of the golden registration list, and one of the `sdk_env_full_schema!` list.
+SCENARIOS = ("append", "modify", "remove", "sdk-env-entry")
 # The workload the budget states: the saved population the November 2026 refresh carried.
 SAVED = {"tests": 319, "fixtures": 54}
 RECORDER = "surface-census:test-census"

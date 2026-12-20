@@ -28,9 +28,11 @@ cell, arm section, coverage count or `handwritten-reach.tsv` row names. In order
    measurement names a commit); any other conflicted hunk is refused by name.
 
 It holds the host-wide instrumented-measurement lock around every instrumented
-build and run, defaults to `--jobs 1` outside CI, and prints one summary line,
+build and run, defaults to `--jobs 4` in CI and outside it, and prints one summary line,
 naming the base it stepped from and why (or why it measured fully); `--verbose`
-also names each re-anchored site and each re-run with its reason.
+also names each re-anchored site and each re-run with its reason. A repin that
+measured everything also writes what it took to `full-rebuild-timing.json`, which
+the `full-reach-rebuild-minutes` budget reads; any other leaves that file alone.
 """
 
 from __future__ import annotations
@@ -38,12 +40,14 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import io
+import json
 import os
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, NamedTuple, NoReturn, Protocol
@@ -738,7 +742,48 @@ def tracked_changes(root: Path) -> set[str]:
     return set(REACH.uncommitted_changes(root))
 
 
+# What the last full rebuild cost, which the `full-reach-rebuild-minutes` budget reads.
+FULL_REBUILD_TIMING = Path("tools") / "surface-census" / "full-rebuild-timing.json"
+SLOWEST = 10
+
+
+def record_full_rebuild(root: Path, step: Any, jobs: int, total: float, waited: float, derivation: float) -> None:
+    """Write what one full rebuild took: its whole work, its phases and its slowest golden tests.
+
+    `total` runs from the verb's start to its last derived file and leaves out `waited`,
+    the time another measurement held the host-wide lock. `other` is what no named phase
+    covers: finding the base, re-anchoring, planning and saving the store.
+    """
+    timings = step.timings
+    phases = {
+        "build": timings.build,
+        "golden_tests": timings.golden_tests,
+        "fixtures": timings.fixtures,
+        "derivation": derivation,
+    }
+    phases["other"] = total - sum(phases.values())
+    slowest = sorted(timings.per_test.items(), key=lambda item: (-item[1], item[0]))[:SLOWEST]
+    record = {
+        "schema": 1,
+        "commit": step.store["commit"],
+        "measured_at": step.store["measured_at"],
+        "reason": step.full,
+        "jobs": jobs,
+        "cpus": os.cpu_count(),
+        "golden_tests": len(step.tests_run),
+        "fixtures": len(step.fixtures_run),
+        "seconds": round(total, 3),
+        "lock_wait_seconds_excluded": round(waited, 3),
+        "phases": {name: round(seconds, 3) for name, seconds in phases.items()},
+        "slowest_golden_tests": [{"test": name, "seconds": round(seconds, 3)} for name, seconds in slowest],
+    }
+    path = root / FULL_REBUILD_TIMING
+    path.parent.mkdir(parents=True, exist_ok=True)
+    REACH._write_atomically(path, json.dumps(record, indent=2) + "\n")
+
+
 def repin(args: argparse.Namespace, say: Callable[[str], None]) -> int:
+    started = time.monotonic()
     root: Path = args.repo_root.resolve()
     out = root / ".local" / "golden-reach"
     if args.base_only:
@@ -786,7 +831,9 @@ def repin(args: argparse.Namespace, say: Callable[[str], None]) -> int:
     rewritten = {p.relative_to(root).as_posix() for p in rewrite_specs(root, moves)} if moves else set()
     for old, new in moves.items():
         say(f"census-repin: re-anchored `{old}` as `{new}`")
+    asked = time.monotonic()
     with RS.instrumented_lock("census-repin"):
+        waited = time.monotonic() - asked
         step = REACH.measure_step(
             root,
             base=choice.store,
@@ -802,7 +849,18 @@ def repin(args: argparse.Namespace, say: Callable[[str], None]) -> int:
         say(f"census-repin: re-ran {subject}: {reason}")
     REACH.write_views(step, out, root)
     published = BASES.publish(step.store, complete=step.complete)
+    deriving = time.monotonic()
     skipped = regenerate(root, step.store, out, scoped=bool(args.tests or args.fixtures), python=python)
+    ended = time.monotonic()
+    untimed = ""
+    if step.full and step.complete and not (args.tests or args.fixtures):
+        if step.timings.resumed:
+            untimed = (
+                f"{FULL_REBUILD_TIMING.name} left as it was, because {step.timings.resumed} run(s) came from an "
+                "interrupted rebuild's checkpoint, whose time this one did not see"
+            )
+        else:
+            record_full_rebuild(root, step, args.jobs, ended - started - waited, waited, ended - deriving)
     after = tracked_changes(root)
     for path in after:
         current = (root / path).read_bytes() if (root / path).is_file() else None
@@ -812,6 +870,7 @@ def repin(args: argparse.Namespace, say: Callable[[str], None]) -> int:
     notes = [f"a merge's {merged} derived conflict hunk(s) resolved"] if merged else []
     notes += [f"{' and '.join(skipped)} left to an unscoped run"] if skipped else []
     notes += [] if published else [BASES.UNPUBLISHED]
+    notes += [untimed] if untimed else []
     print(
         f"census-repin: {len(step.tests_run)} test(s) run, {len(step.tests_carried)} carried, "
         f"{len(step.fixtures_run)} fixture(s) run, {len(step.fixtures_carried)} carried; "

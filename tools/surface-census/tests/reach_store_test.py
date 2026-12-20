@@ -45,6 +45,11 @@ def _load(name: str, file: str) -> Any:
 
 RS = _load("reach_store", "reach_store.py")
 
+# Each scratch repository carries the real tree's line-ending rule, and every file is
+# written into it with LF: on Windows both `write_text` and a clone would give it CRLF,
+# which the real checkout never holds and the planner rightly refuses to attribute.
+GITATTRIBUTES = (REPO / ".gitattributes").read_text(encoding="utf-8")
+
 LIB = textwrap.dedent(
     """\
     use std::fmt;
@@ -213,8 +218,9 @@ def test_a_token_change_changes_the_digest_and_a_comment_does_not() -> None:
 
 def _store(tree: Tree, commit: str, tests: dict[str, list[str]], fixtures: dict[str, list[str]], **top: object) -> dict:
     functions = tree.table()
-    for value in functions.values():
-        value["regions"] = [[0, 0, 0, 1]]
+    for key, value in functions.items():
+        # A file whose every token is a `fn`'s or a test's has an empty `{items}`, with no region.
+        value["regions"] = [[0, 0, 0, 1]] if tree.functions[key].indices else []
     store = {
         "schema": 1,
         "commit": commit,
@@ -336,6 +342,7 @@ def repo(tmp_path: Path) -> Path:
         "templates/client.py.j2": "class Client: ...\n",
         "Cargo.toml": CARGO,
         "Cargo.lock": LOCK,
+        ".gitattributes": GITATTRIBUTES,
         "CHANGELOG.md": "# Changelog\n",
         "crates/crozier-e2e/tests/e2e.rs": E2E,
         "tests/fixtures/alpha/expected/client.py": "class Client: ...\n",
@@ -353,7 +360,7 @@ def repo(tmp_path: Path) -> Path:
     }
     for path, text in files.items():
         (root / path).parent.mkdir(parents=True, exist_ok=True)
-        (root / path).write_text(text, encoding="utf-8")
+        (root / path).write_text(text, encoding="utf-8", newline="\n")
     git(root.parent, "init", "-q", "-b", "main", str(root))
     git(root, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "empty")
     git(root, "add", "-A")
@@ -391,7 +398,7 @@ def step(
             (root / path).unlink()
         else:
             (root / path).parent.mkdir(parents=True, exist_ok=True)
-            (root / path).write_text(text, encoding="utf-8")
+            (root / path).write_text(text, encoding="utf-8", newline="\n")
     git(root, "add", "-A")
     git(root, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "step")
     return RS.plan(root, base, RS.read_tree(root), TESTS, {"fx"}, CONSTANTS, versions)
@@ -880,8 +887,22 @@ def _corpus_test(index: int) -> str:
     return f"#[test]\nfn corpus_{index:03d}_matches_fern_output() {{\n    assert_corpus_matches(&C{index:03d});\n}}\n"
 
 
+FULL_SCHEMA = "crates/crozier-e2e/tests/e2e/full_schema.rs"
+
+
+def _twin_macro() -> str:
+    """The real suite's `sdk_env_full_schema!` definition, as `e2e/full_schema.rs` writes it."""
+    source = (REPO / FULL_SCHEMA).read_text(encoding="utf-8")
+    start = source.index("macro_rules! sdk_env_full_schema {")
+    return source[start : source.index("\n}\n", start) + 3]
+
+
 def _saved_suite(corpora: list[int]) -> str:
-    """An e2e suite registering `corpora` and the feature targets, its lists reached by every golden test."""
+    """An e2e suite registering `corpora` and the feature targets, its lists reached by every golden test.
+
+    It closes as the real one does: an unrelated journey, and the `sdk_env_full_schema!` list
+    naming that journey beside every golden test.
+    """
     features = "".join(
         f'    Corpus {{\n        api: "feature-{n:02d}",\n        unmatched: &[],\n    }},\n'
         for n in range(SAVED_FEATURES)
@@ -907,7 +928,14 @@ def _saved_suite(corpora: list[int]) -> str:
         "        $(\n            #[test]\n            fn $test() {\n                assert_feature_target_matches($api);\n"
         "            }\n        )*\n    };\n}\n\nfeature_target_goldens! {\n"
         + goldens
-        + "}\n\n".join(_corpus_test(n) for n in corpora)
+        + "}\n\n"
+        + "".join(_corpus_test(n) for n in corpora)
+        + "\n#[test]\nfn a_journey_of_its_own() {\n    assert_eq!(1 + 1, 2);\n}\n\n"
+        + 'sdk_env_full_schema!("e2e.rs";\n    a_journey_of_its_own [\n'
+        + '        "GET /probe": "is not valid",\n    ],\n    ;\n    "a registered golden\'s replay":\n'
+        + "".join(f"    corpus_{n:03d}_matches_fern_output,\n" for n in corpora)
+        + "".join(f"    feature_{n:02d}_matches_fern_output,\n" for n in range(SAVED_FEATURES))
+        + ");\n"
     )
 
 
@@ -935,10 +963,12 @@ def saved_base(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, dict]:
     root = tmp_path_factory.mktemp("saved") / "repo"
     corpora = list(range(SAVED_CORPORA))
     files = {
+        ".gitattributes": GITATTRIBUTES,
         "src/lib.rs": LIB,
         "Cargo.toml": CARGO,
         "Cargo.lock": LOCK,
         "crates/crozier-e2e/tests/e2e.rs": _saved_suite(corpora),
+        FULL_SCHEMA: _twin_macro(),
         "tests/fixtures/corpus-sources.tsv": _sources_tsv(corpora),
     }
     for n in corpora:
@@ -949,7 +979,7 @@ def saved_base(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, dict]:
         files[f"docs/openapi-surface/handwritten/fx-{n:02d}/openapi.yml"] = f"openapi: 3.0.0\n# {n}\n"
     for path, text in files.items():
         (root / path).parent.mkdir(parents=True, exist_ok=True)
-        (root / path).write_text(text, encoding="utf-8")
+        (root / path).write_text(text, encoding="utf-8", newline="\n")
     git(root.parent, "init", "-q", "-b", "main", str(root))
     git(root, "add", "-A")
     git(root, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "saved base")
@@ -1009,7 +1039,7 @@ def _record(scenarios: dict, name: str, base: dict, plan: Plan, added=(), modifi
 def _rewrite(root: Path, path: str, old: str, new: str) -> None:
     text = (root / path).read_text(encoding="utf-8")
     assert old in text, old
-    (root / path).write_text(text.replace(old, new, 1), encoding="utf-8")
+    (root / path).write_text(text.replace(old, new, 1), encoding="utf-8", newline="\n")
 
 
 def test_appending_registrations_measures_only_the_added_comparisons(
@@ -1019,12 +1049,12 @@ def test_appending_registrations_measures_only_the_added_comparisons(
 
     def append(root: Path) -> None:
         corpora = list(range(SAVED_CORPORA)) + added
-        (root / "crates/crozier-e2e/tests/e2e.rs").write_text(_saved_suite(corpora), encoding="utf-8")
-        (root / "tests/fixtures/corpus-sources.tsv").write_text(_sources_tsv(corpora), encoding="utf-8")
+        (root / "crates/crozier-e2e/tests/e2e.rs").write_text(_saved_suite(corpora), encoding="utf-8", newline="\n")
+        (root / "tests/fixtures/corpus-sources.tsv").write_text(_sources_tsv(corpora), encoding="utf-8", newline="\n")
         for n in added:
             for path, text in _corpus_files(n).items():
                 (root / path).parent.mkdir(parents=True, exist_ok=True)
-                (root / path).write_text(text, encoding="utf-8")
+                (root / path).write_text(text, encoding="utf-8", newline="\n")
 
     plan, carried, population, _fixtures = _refresh(saved_base, tmp_path, append)
     names = {f"corpus_{n:03d}_matches_fern_output" for n in added}
@@ -1059,8 +1089,8 @@ def test_removing_a_registration_drops_its_evidence_and_re_measures_nothing(
 
     def remove(root: Path) -> None:
         corpora = [n for n in range(SAVED_CORPORA) if n != gone]
-        (root / "crates/crozier-e2e/tests/e2e.rs").write_text(_saved_suite(corpora), encoding="utf-8")
-        (root / "tests/fixtures/corpus-sources.tsv").write_text(_sources_tsv(corpora), encoding="utf-8")
+        (root / "crates/crozier-e2e/tests/e2e.rs").write_text(_saved_suite(corpora), encoding="utf-8", newline="\n")
+        (root / "tests/fixtures/corpus-sources.tsv").write_text(_sources_tsv(corpora), encoding="utf-8", newline="\n")
         for path in _corpus_files(gone):
             (root / path).unlink()
 
@@ -1072,6 +1102,61 @@ def test_removing_a_registration_drops_its_evidence_and_re_measures_nothing(
     assert name in saved_base[1]["tests"] and name not in population
     assert set(carried["tests"]) == set(saved_base[1]["tests"]) - {name}, "the removed entry's evidence is dropped"
     assert len(carried["fixtures"]) == SAVED_FIXTURES
+
+
+TWIN_ENTRY = '        "GET /probe": "is not valid",\n'
+
+
+def test_modifying_a_full_schema_twin_re_measures_nothing(
+    saved_base: tuple[Path, dict], carry_telemetry: dict, tmp_path: Path
+) -> None:
+    """The edit of 5aedc52103: the list names every golden test, and its macro defines none of them."""
+
+    def modify(root: Path) -> None:
+        _rewrite(root, "crates/crozier-e2e/tests/e2e.rs", TWIN_ENTRY, TWIN_ENTRY.replace("is not", "is no longer"))
+
+    plan, carried, population, _fixtures = _refresh(saved_base, tmp_path, modify)
+    _record(carry_telemetry, "sdk-env-entry", saved_base[1], plan, modified={"a_journey_of_its_own"})
+    assert plan.full is None, plan.full
+    assert (set(plan.tests), set(plan.fixtures)) == (set(), set())
+    assert set(carried["tests"]) == set(population) and len(carried["fixtures"]) == SAVED_FIXTURES
+
+
+# Definitions through which the list could reach a golden test: each keeps its edits a full re-measure.
+REACHING_MACROS = [
+    (
+        "a trait impl beside the twins",
+        "#[test]\n        fn every_journey",
+        "impl Drop for crate::Corpus {}\n\n        ",
+    ),
+    ("an impl inside a twin's body", "crate::full_schema::run_validated(", "impl Drop for crate::Corpus {}\n"),
+    ("a helper at the crate's root", "#[test]\n        fn every_journey", "fn fixture_dir() {}\n\n        "),
+    ("an unread macro call", "crate::full_schema::run_validated(", "write_items!();\n"),
+]
+
+
+@pytest.mark.parametrize(("case", "before", "added"), REACHING_MACROS, ids=[c[0] for c in REACHING_MACROS])
+def test_a_twin_macro_that_could_reach_a_golden_test_re_measures_every_comparison(
+    saved_base: tuple[Path, dict], tmp_path: Path, case: str, before: str, added: str
+) -> None:
+    def change(root: Path) -> None:
+        _rewrite(root, FULL_SCHEMA, before, added + before)
+        _rewrite(root, "crates/crozier-e2e/tests/e2e.rs", TWIN_ENTRY, "")
+
+    plan, _carried, population, _fixtures = _refresh(saved_base, tmp_path, change)
+    assert plan.full is not None and "sdk_env_full_schema" in plan.full, (case, plan.full)
+    assert set(plan.tests) == set(population), case
+
+
+def test_a_twin_macro_capturing_whole_items_re_measures_every_comparison(
+    saved_base: tuple[Path, dict], tmp_path: Path
+) -> None:
+    def change(root: Path) -> None:
+        _rewrite(root, FULL_SCHEMA, "$message:literal", "$message:item")
+
+    plan, _carried, population, _fixtures = _refresh(saved_base, tmp_path, change)
+    assert plan.full is not None and "sdk_env_full_schema" in plan.full, plan.full
+    assert set(plan.tests) == set(population)
 
 
 SHARED_CHANGES = [
@@ -1120,6 +1205,7 @@ def _telemetry(**scenarios: dict) -> dict:
         "append": {"selected": ["a_new"], "added": ["a_new"], "modified": [], "removed": []},
         "modify": {"selected": ["b"], "added": [], "modified": ["b"], "removed": []},
         "remove": {"selected": [], "added": [], "modified": [], "removed": ["c"]},
+        "sdk-env-entry": {"selected": [], "added": [], "modified": ["a_journey"], "removed": []},
     }
     for name, change in scenarios.items():
         base[name] = {**base[name], **change}
@@ -1166,3 +1252,370 @@ def test_the_budget_refuses_missing_or_incomplete_telemetry_naming_its_recorder(
     with pytest.raises(SystemExit, match=message) as refused:
         BUDGET.main(["--telemetry", str(path)])
     assert "surface-census:test-census" in str(refused.value)
+
+
+# --- The departure catalog -------------------------------------------------
+
+CATALOG = RS.CATALOG
+ENTRY = "- id: alias-quoted-forward-names\n"
+# The committed catalog's first prose line, which the edits below reword.
+PROSE = "    A model or union wrapper whose field names, through other aliases, an alias\n"
+CLARIFIED = "    A clarified model or union wrapper whose field names, through other aliases\n"
+CATALOG_SOURCES = ("src/departures.rs", "src/parity.rs", "src/yaml.rs")
+LOOKUP = ("src/departures.rs::find", "src/departures.rs::catalog", "src/parity.rs::rules_of", "src/yaml.rs::from_str")
+RENDER = "src/departures.rs::render_reference"
+ALPHA, BETA = "alpha_matches_fern_output", "beta_matches_fern_output"
+FIXTURES = ("fx", "rendering")
+# What each comparison executes: every golden looks entries up as the real ones do, and
+# one golden and one fixture also render the catalog, which reads the prose itself.
+EXECUTES = {
+    ALPHA: LOOKUP,
+    BETA: (*LOOKUP, RENDER),
+    "fx": ("src/yaml.rs::from_str",),
+    "rendering": ("src/yaml.rs::from_str", RENDER),
+}
+
+
+@pytest.fixture(scope="module")
+def catalog_saved(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """A committed tree holding the real catalog and the real sources that read it, under two goldens."""
+    root = tmp_path_factory.mktemp("catalog") / "repo"
+    files = {name: (REPO / name).read_text(encoding="utf-8") for name in (*CATALOG_SOURCES, CATALOG)}
+    files |= {
+        ".gitattributes": GITATTRIBUTES,
+        "Cargo.toml": CARGO,
+        "Cargo.lock": LOCK,
+        "crates/crozier-e2e/tests/e2e.rs": E2E.replace("assert_corpus_matches", "assert_committed_corpus_matches"),
+        "tests/fixtures/alpha/expected/client.py": "class Client: ...\n",
+        "tests/fixtures/beta/expected/client.py": "class Client: ...\n",
+        "docs/openapi-surface/handwritten/fx/openapi.yml": "openapi: 3.0.0\n",
+        "docs/openapi-surface/handwritten/rendering/openapi.yml": "openapi: 3.0.0\n",
+    }
+    for path, text in files.items():
+        (root / path).parent.mkdir(parents=True, exist_ok=True)
+        (root / path).write_text(text, encoding="utf-8", newline="\n")
+    git(root.parent, "init", "-q", "-b", "main", str(root))
+    git(root, "add", "-A")
+    git(root, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "base")
+    return root
+
+
+@pytest.fixture
+def catalog_repo(catalog_saved: Path, tmp_path: Path) -> Path:
+    root = tmp_path / "repo"
+    git(tmp_path, "clone", "-q", str(catalog_saved), str(root))
+    return root
+
+
+def _catalog_step(root: Path, edits: Mapping[str, tuple[str, str]]) -> Plan:
+    tree = RS.read_tree(root)
+    names = {kind: {n: list(EXECUTES[n]) for n in chosen} for kind, chosen in (("t", TESTS), ("f", FIXTURES))}
+    base = _store(tree, git(root, "rev-parse", "HEAD"), names["t"], names["f"])
+    for path, (old, new) in edits.items():
+        _rewrite(root, path, old, new)
+    _commit(root)
+    return RS.plan(root, base, RS.read_tree(root), TESTS, set(FIXTURES), CONSTANTS, VERSIONS)
+
+
+def _commit(root: Path) -> None:
+    git(root, "add", "-A")
+    git(root, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "step")
+
+
+def test_the_catalogs_prose_re_runs_only_what_can_read_it(catalog_repo: Path) -> None:
+    """The edit of 70bb0cab15: an entry's description is reworded, and no comparison's lookup changes."""
+    plan = _catalog_step(catalog_repo, {CATALOG: (PROSE, CLARIFIED)})
+    assert plan.full is None, plan.full
+    assert (set(plan.tests), set(plan.fixtures)) == ({BETA}, {"rendering"})
+    assert f"it executed {RENDER}" in plan.reasons[f"test {BETA}"]
+
+
+CATALOG_FULL = [
+    ("an entry renamed", {CATALOG: (ENTRY, "- id: alias-quoted-forward-title\n")}, "beyond its entries' prose"),
+    ("an entry's kind", {CATALOG: ("  kind: fern-defect\n", "  kind: branding\n")}, "beyond its entries' prose"),
+    (
+        "an entry's evidence",
+        {CATALOG: ("evidence/alias-quoted-forward-names.md", "evidence/other.md")},
+        "beyond its entries' prose",
+    ),
+    ("prose opening a merge key", {CATALOG: (PROSE, "    A `<<` key\n")}, "beyond its entries' prose"),
+    ("prose emptied", {CATALOG: ("  fern: The call without the parameter.\n", "  fern:\n")}, "beyond its entries'"),
+    (
+        "prose YAML does not read as text",
+        {CATALOG: ("  fern: The call without the parameter.\n", "  fern: 1.5\n")},
+        "beyond its entries' prose",
+    ),
+    (
+        "prose under-indented",
+        {CATALOG: ("  fern: The call without the parameter.\n", '  fern: "The call\n  without"\n')},
+        "beyond its entries' prose",
+    ),
+    (
+        "the suite reading the catalog itself",
+        {
+            CATALOG: (PROSE, CLARIFIED),
+            "crates/crozier-e2e/tests/e2e.rs": ("CORPORA.len()\n", "crozier::departures::catalog().len()\n"),
+        },
+        "reads it where no counter runs",
+    ),
+]
+
+
+@pytest.mark.parametrize(("case", "edits", "reason"), CATALOG_FULL, ids=[c[0] for c in CATALOG_FULL])
+def test_a_catalog_change_beyond_its_prose_re_runs_every_test(
+    catalog_repo: Path, case: str, edits: dict[str, tuple[str, str]], reason: str
+) -> None:
+    plan = _catalog_step(catalog_repo, edits)
+    assert plan.full is not None and CATALOG in plan.full and reason in plan.full, (case, plan.full)
+    assert (set(plan.tests), set(plan.fixtures)) == (set(TESTS), set(FIXTURES)), case
+
+
+def test_prose_re_runs_every_lookup_once_a_function_read_as_blind_to_it_has_changed(catalog_repo: Path) -> None:
+    """The base was measured after `find` began to branch on an entry's prose, so its own edit is not in this step."""
+    old = "catalog().iter().find(|departure| departure.id == id)"
+    _rewrite(catalog_repo, "src/departures.rs", old, f"{old}.filter(|found| found.reason.len() > 9)")
+    _commit(catalog_repo)
+    plan = _catalog_step(catalog_repo, {CATALOG: (PROSE, CLARIFIED)})
+    assert plan.full is None, plan.full
+    assert (set(plan.tests), set(plan.fixtures)) == ({ALPHA, BETA}, {"rendering"}), "fx never looked an entry up"
+
+
+def test_the_functions_read_as_blind_to_the_catalogs_prose_are_the_ones_crozier_has() -> None:
+    functions = RS.read_tree(REPO).functions
+    drifted = {
+        key: functions[key].digest if key in functions else "gone"
+        for key, digest in RS.CATALOG_PROSE_BLIND.items()
+        if key not in functions or functions[key].digest != digest
+    }
+    assert not drifted, (
+        "these functions run over assets/departures.yml and changed since they were read to execute the same regions "
+        "whatever its entries' prose says; re-read each, then restate its digest in reach_store.py's "
+        f"CATALOG_PROSE_BLIND (until then every prose edit re-measures every golden test): {drifted}"
+    )
+
+
+def test_the_committed_catalog_is_written_in_the_shape_a_prose_edit_is_attributed_in() -> None:
+    outline = RS._catalog_outline((REPO / CATALOG).read_bytes())
+    assert outline is not None and len(outline) % 3 == 0 and len(outline) > 300
+
+
+# --- A step's records equal a full re-measure's ------------------------------
+
+
+class Machine:
+    """What each comparison executes at a tree, standing in for the instrumented binaries alone.
+
+    Every function carries two counter regions. A comparison executes the first region of
+    each of its functions, and the second of those `second(root, name)` returns, which is
+    how the edit under test reaches it. Everything else `measure_step` runs is real: the
+    population, the planner, the carry, the region encoding and the assembled store.
+    """
+
+    def __init__(self, monkeypatch: pytest.MonkeyPatch, executes: Mapping[str, tuple[str, ...]], second: Any) -> None:
+        self.executes, self.second, self.ran = executes, second, []
+        handwritten = GR._load_handwritten_module()
+        monkeypatch.setattr(GR, "_load_handwritten_module", lambda: handwritten)
+        monkeypatch.setattr(GR, "instrumented_build", lambda root: (root / "e2e", root / "crozier"))
+        monkeypatch.setattr(GR, "_llvm_tool", lambda name: name)
+        monkeypatch.setattr(GR, "universe_regions", lambda _e2e, _bin, root, *_tools: self._regions(root, None))
+        monkeypatch.setattr(GR, "_listed_golden_tests", lambda _e2e, root: sorted(GR.golden_population(root)))
+        monkeypatch.setattr(GR, "run_golden_test", self._run)
+        monkeypatch.setattr(
+            GR, "_export_regions", lambda profiles, *rest: ({}, self._regions(rest[-1], profiles[0].read_text()))
+        )
+        monkeypatch.setattr(RS, "toolchain", lambda _root: VERSIONS)
+        monkeypatch.setattr(
+            handwritten, "measured_fixtures", lambda _root, base: {path.name: () for path in sorted(base.iterdir())}
+        )
+        monkeypatch.setattr(
+            handwritten, "scoped_run", lambda spec, *rest: ({}, self._regions(rest[-2], self._ran(spec.parent.name)))
+        )
+
+    def _ran(self, name: str) -> str:
+        self.ran.append(name)
+        return name
+
+    def _run(self, _e2e: object, test: str, _root: Path, env: Mapping[str, str]) -> subprocess.CompletedProcess[str]:
+        Path(env["LLVM_PROFILE_FILE"].replace("%p-%m", "run")).write_text(self._ran(test))
+        return subprocess.CompletedProcess([test], 0, "", "")
+
+    def _regions(self, root: Path, name: str | None) -> dict[str, list[list[int]]]:
+        """Absolute llvm-cov regions: every function's two, or those `name` executes."""
+        tree = RS.read_tree(root)
+        wanted = {key: (0, 1) for key in tree.functions if not key.endswith(f"::{RS.ITEMS}")}
+        if name is not None:
+            second = self.second(root, name)
+            wanted = {key: (0, 1) if key in second else (0,) for key in self.executes[name]}
+        out: dict[str, list[list[int]]] = {}
+        for key, regions in wanted.items():
+            for k in regions:
+                file, place = tree.decode(key, [k, 0, k, 1])
+                out.setdefault(file, []).append(list(place))
+        return out
+
+
+def _records(store: dict) -> dict:
+    """A store without its provenance: the commits and the time it was measured at."""
+    entries = {
+        kind: {name: {k: v for k, v in entry.items() if k != "commit"} for name, entry in store[kind].items()}
+        for kind in ("tests", "fixtures")
+    }
+    return {**entries, **{key: store[key] for key in ("schema", "rustc", "llvm", "functions")}}
+
+
+def _assert_a_step_equals_a_full_re_measure(
+    root: Path, monkeypatch: pytest.MonkeyPatch, machine: Machine, change: Any, affected: set[str]
+) -> None:
+    """Step over `change` from a measured base: it runs `affected` alone, and its records are a full re-measure's.
+
+    Then carry each affected comparison in turn, as a planner missing it would: the records must differ.
+    """
+    base = GR.measure_step(root, base=None, full_reason="the base").store
+    change(root)
+    _commit(root)
+    full = GR.measure_step(root, base=None, full_reason="everything").store
+    machine.ran.clear()
+    step = GR.measure_step(root, base=base)
+    assert step.full is None, step.full
+    assert set(machine.ran) == affected == set(step.tests_run) | set(step.fixtures_run)
+    assert step.tests_carried, "the case proves nothing if every comparison ran"
+    assert _records(step.store) == _records(full)
+    planned = RS.plan
+    for missed in sorted(affected):
+
+        def blind(*args: Any, _missed: str = missed, **kwargs: Any) -> Plan:
+            plan = planned(*args, **kwargs)
+            return plan._replace(tests=plan.tests - {_missed}, fixtures=plan.fixtures - {_missed})
+
+        with monkeypatch.context() as patched:
+            patched.setattr(RS, "plan", blind)
+            stale = GR.measure_step(root, base=base)
+        assert missed in {*stale.tests_carried, *stale.fixtures_carried}
+        assert _records(stale.store) != _records(full), f"carrying {missed} went unnoticed"
+
+
+def test_a_full_schema_list_edit_leaves_the_records_a_full_re_measure_writes(
+    saved_base: tuple[Path, dict], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The list's edit beside edits that do reach comparisons: one corpus literal and one shared function."""
+    root = tmp_path / "refresh"
+    git(tmp_path, "clone", "-q", str(saved_base[0]), str(root))
+    git(root, "rm", "-rq", *(f"docs/openapi-surface/handwritten/fx-{n:02d}" for n in range(2, SAVED_FIXTURES)))
+    corpora = list(range(6))
+    (root / "crates/crozier-e2e/tests/e2e.rs").write_text(_saved_suite(corpora), encoding="utf-8", newline="\n")
+    _commit(root)
+    render, untouched = "src/lib.rs::render", "src/lib.rs::untouched"
+    executes: dict[str, tuple[str, ...]] = dict.fromkeys(GR.golden_population(root), (render,))
+    executes |= {"corpus_003_matches_fern_output": (render, untouched), "fx-00": (render,), "fx-01": (untouched,)}
+
+    def second(root: Path, name: str) -> set[str]:
+        suite = (root / "crates/crozier-e2e/tests/e2e.rs").read_text(encoding="utf-8")
+        literal = 'api: "corpus-002",\n    unmatched: &["README.md"]'
+        library = (root / "src/lib.rs").read_text(encoding="utf-8")
+        return ({render} if name.startswith("corpus_002_") and literal in suite else set()) | (
+            {untouched} if "x * 3" in library else set()
+        )
+
+    def change(root: Path) -> None:
+        suite = "crates/crozier-e2e/tests/e2e.rs"
+        _rewrite(root, suite, TWIN_ENTRY, "")
+        _rewrite(root, suite, '"corpus-002",\n    unmatched: &[]', '"corpus-002",\n    unmatched: &["README.md"]')
+        _rewrite(root, "src/lib.rs", "x * 2", "x * 3")
+
+    machine = Machine(monkeypatch, executes, second)
+    affected = {"corpus_002_matches_fern_output", "corpus_003_matches_fern_output", "fx-01"}
+    _assert_a_step_equals_a_full_re_measure(root, monkeypatch, machine, change, affected)
+
+
+def test_a_catalog_prose_edit_leaves_the_records_a_full_re_measure_writes(
+    catalog_repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def second(root: Path, _name: str) -> set[str]:
+        return {RENDER} if CLARIFIED in (root / CATALOG).read_text(encoding="utf-8") else set()
+
+    machine = Machine(monkeypatch, EXECUTES, second)
+    _assert_a_step_equals_a_full_re_measure(
+        catalog_repo,
+        monkeypatch,
+        machine,
+        lambda root: _rewrite(root, CATALOG, PROSE, CLARIFIED),
+        {BETA, "rendering"},
+    )
+
+
+# --- The default job count and the full rebuild's record -----------------------
+
+REPIN = _load("census_repin_under_test", "census-repin.py")
+REBUILD = _load("full_rebuild_budget", "full-rebuild-budget.py")
+
+
+@pytest.mark.parametrize("ci", [None, "true"], ids=["outside CI", "in CI"])
+def test_every_measuring_command_runs_four_jobs_by_default(ci: str | None, monkeypatch: pytest.MonkeyPatch) -> None:
+    if ci is None:
+        monkeypatch.delenv("CI", raising=False)
+    else:
+        monkeypatch.setenv("CI", ci)
+    jobs: list[int] = []
+    for name in ("measure", "package_base"):
+        monkeypatch.setattr(GR, name, lambda args: jobs.append(args.jobs) or 0)
+    monkeypatch.setattr(REPIN, "repin", lambda args, _say: jobs.append(args.jobs) or 0)
+    assert GR.main(["measure"]) == GR.main(["base", "--package", "."]) == REPIN.main([]) == 0
+    assert jobs == [4, 4, 4]
+    assert GR.main(["measure", "--jobs", "2"]) == 0 and jobs[-1] == 2
+
+
+def _rebuild(**change: object) -> dict:
+    return {
+        "schema": 1,
+        "commit": "a" * 40,
+        "measured_at": "2026-12-19T20:00:00Z",
+        "reason": "no base",
+        "jobs": 4,
+        "cpus": 20,
+        "golden_tests": 436,
+        "fixtures": 43,
+        "seconds": 3000.0,
+        "lock_wait_seconds_excluded": 600.0,
+        "phases": {"build": 300.0, "golden_tests": 2400.0, "fixtures": 120.0, "derivation": 150.0, "other": 30.0},
+        "slowest_golden_tests": [{"test": "alpha_matches_fern_output", "seconds": 600.0}],
+        **change,
+    }
+
+
+def test_the_rebuild_budget_reports_the_records_own_minutes_without_the_lock_wait(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    record, result = tmp_path / "full-rebuild-timing.json", tmp_path / "result.json"
+    monkeypatch.setenv("ONEBUDGETSPEC_RESULT", str(result))
+    record.write_text(json.dumps(_rebuild()))
+    assert REBUILD.main(["--record", str(record)]) == 0
+    reported = json.loads(result.read_text())
+    detail = json.loads(reported["detail"])
+    assert reported["value"] == 50.0 and "full-reach-rebuild-minutes: 50.0" in capsys.readouterr().out
+    assert detail["phases_minutes"]["golden_tests"] == 40.0 and detail["jobs"] == 4
+    assert detail["lock_wait_seconds_excluded"] == 600.0 and len(detail["slowest_golden_tests"]) == 1
+
+
+@pytest.mark.parametrize(
+    ("record", "message"),
+    [
+        (None, "is missing"),
+        ({"schema": 2}, "not a schema-1"),
+        (_rebuild(commit="HEAD"), "names no measured commit"),
+        (_rebuild(jobs=0), "`jobs` is not a whole number"),
+        (_rebuild(seconds=0), "not a duration above zero"),
+        (_rebuild(phases={"build": 3000.0}), "`phases` are not exactly"),
+        (_rebuild(seconds=9000.0), "do not add up"),
+        (_rebuild(slowest_golden_tests=[]), "`slowest_golden_tests` is not a list"),
+    ],
+    ids=["missing", "schema", "commit", "jobs", "total", "a phase missing", "phases and total", "no slowest"],
+)
+def test_the_rebuild_budget_refuses_a_record_no_full_rebuild_wrote(
+    tmp_path: Path, record: dict | None, message: str
+) -> None:
+    path = tmp_path / "full-rebuild-timing.json"
+    if record is not None:
+        path.write_text(json.dumps(record))
+    with pytest.raises(SystemExit, match=message) as refused:
+        REBUILD.main(["--record", str(path)])
+    assert "just census-repin" in str(refused.value)
