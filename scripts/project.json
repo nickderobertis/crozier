@@ -1,0 +1,26 @@
+{
+  "name": "shared-scripts",
+  "$schema": "../node_modules/nx/schemas/project-schema.json",
+  "projectType": "library",
+  "tags": [
+    "type:crate",
+    "lang:bash"
+  ],
+  "targets": {
+    "lint": {
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": [
+          "shellcheck scripts/*.sh",
+          "node scripts/check-project-boundaries.mjs shared-scripts"
+        ],
+        "parallel": false
+      },
+      "cache": true,
+      "inputs": [
+        "{projectRoot}/*.sh",
+        "boundaries"
+      ]
+    }
+  }
+}

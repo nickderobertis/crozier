@@ -239,7 +239,11 @@ render_scene "error" "{}" "error.svg" "$out"
 # ASCII (names, toggle values, hex digests, file names), so plain printf is sound.
 {
   printf '{\n  "schema": 1,\n  "shots": [\n'
-  IFS=$'\n' sorted=($(printf '%s\n' "${entries[@]}" | sort)); unset IFS
+  # One entry per line, sorted; bash 3.2 (macOS) has no mapfile.
+  sorted=()
+  while IFS= read -r line; do
+    if [ -n "$line" ]; then sorted+=("$line"); fi
+  done < <(printf '%s\n' "${entries[@]}" | sort)
   last=$((${#sorted[@]} - 1))
   for i in "${!sorted[@]}"; do
     IFS='|' read -r name toggles hash image <<<"${sorted[$i]}"

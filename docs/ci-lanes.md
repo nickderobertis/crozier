@@ -89,6 +89,10 @@ to miss:
 - **A generator, template, lock or toolchain edit is cold by design.** It reaches every journey.
   Selection and caching shrink other changes and repeat pushes, not this one.
 
+A shared script under `scripts/` belongs to the `shared-scripts` project
+([`scripts/AGENTS.md`](../scripts/AGENTS.md)), so editing one selects its ShellCheck `lint`
+as well as whatever reads it. `tools/ci/tests/shared_scripts.rs` asks Nx for that selection.
+
 `tools/ci-journeys/tests/selection.test.mjs` runs each of these through the real gate and Nx
 over the real graph, observing what executes.
 
