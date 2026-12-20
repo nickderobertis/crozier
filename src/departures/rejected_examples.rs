@@ -49,6 +49,10 @@ pub(super) struct Index {
     /// repeated items crozier drops, each with the item schema the distinct
     /// items it pads a too-short list back with satisfy.
     unique_lists: BTreeMap<String, Vec<ValueConstraints>>,
+    /// The `minItems` of each list [`Index::unique_lists`] keys (`0` for
+    /// none): Fern's items with their repeats dropped repair a list only
+    /// while that leaves as many as one of its keyword's lists requires.
+    unique_minimums: BTreeMap<String, Vec<u64>>,
 }
 
 /// One node's constraints and the names Fern's construction spells its value
@@ -399,13 +403,27 @@ pub(super) fn index(source: Option<&OpenApi>) -> Index {
         }
         if constraints.unique_items {
             let items = constraints.items.as_deref().cloned().unwrap_or_default();
+            let minimum = constraints
+                .keywords
+                .iter()
+                .filter_map(|keyword| match keyword {
+                    crate::example_values::Keyword::MinItems(n) => Some(*n),
+                    _ => None,
+                })
+                .max()
+                .unwrap_or(0);
             for name in &node.names {
                 for keyword in [name.clone(), crate::naming::field_name(name)] {
                     index
                         .unique_lists
-                        .entry(keyword)
+                        .entry(keyword.clone())
                         .or_default()
                         .push(items.clone());
+                    index
+                        .unique_minimums
+                        .entry(keyword)
+                        .or_default()
+                        .push(minimum);
                 }
             }
         }
@@ -1595,7 +1613,15 @@ fn list_holds(
                 distinct.push(item);
             }
         }
-        if distinct.len() == target && distinct.iter().zip(crozier).all(|(f, c)| *f == c) {
+        let required = index.unique_minimums.get(keyword).is_some_and(|minimums| {
+            minimums
+                .iter()
+                .any(|&minimum| u64::try_from(target).is_ok_and(|target| target >= minimum))
+        });
+        if required
+            && distinct.len() == target
+            && distinct.iter().zip(crozier).all(|(f, c)| *f == c)
+        {
             return true;
         }
     }

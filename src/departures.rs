@@ -15499,6 +15499,59 @@ mod tests {
         assert!(!compare("[\"p\"]").matches());
     }
 
+    /// Fern's `uniqueItems` list with its repeats dropped repairs the list
+    /// while as many items stay as its `minItems` requires, and no longer once
+    /// fewer do: crozier's `["p", "q"]` beside Fern's `["p", "p", "q"]`.
+    #[test]
+    fn a_unique_list_s_repeats_dropped_hold_only_down_to_its_min_items() {
+        let source = |min_items: u64| {
+            serde_json::json!({
+                "openapi": "3.0.3",
+                "info": {"title": "Api", "version": "1"},
+                "paths": {},
+                "components": {"schemas": {"TagDef": {"type": "object", "properties": {
+                    "tags": {"type": "array", "minItems": min_items, "uniqueItems": true,
+                        "items": {"type": "string"}}
+                }}}}
+            })
+        };
+        let page = |value: &str| {
+            [
+                "```python",
+                "client.create_tag(",
+                &format!("    tags={value},"),
+                ")",
+                "```",
+                "",
+            ]
+            .join("\n")
+        };
+        let compare = |min_items: u64| {
+            let context = Context::default()
+                .with_source_document(serde_json::from_value(source(min_items)).expect("a source"));
+            crate::parity::compare_file(
+                &context,
+                "reference.md",
+                &page("[\"p\", \"q\"]"),
+                &page("[\"p\", \"p\", \"q\"]"),
+            )
+            .expect("the comparison runs")
+        };
+        for min_items in [0, 2] {
+            let dropped = compare(min_items);
+            assert!(
+                dropped.matches(),
+                "minItems {min_items}: {:?}",
+                dropped.diff()
+            );
+            assert!(dropped
+                .departures
+                .iter()
+                .all(|found| found.id == "schema-rejected-array-length-example"));
+        }
+        assert!(!compare(3).matches());
+    }
+
     /// A list written on one line whose item is itself a list short of its
     /// own `minItems`, the item schema a union (Ergo's `targetAssets`): the
     /// outer count is unchanged, and the inner list is padded to its bound
