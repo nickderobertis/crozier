@@ -3017,6 +3017,21 @@ population, so an interrupted step resumes from the runs it finished; the store 
 written only once every planned run has succeeded. The ledger's first line names the measured commit, the base, and
 the tests run and carried.
 
+Two changes to files every test reads are narrower than the file. An edit to an
+`sdk_env_full_schema!` list re-runs nothing: the macro's twins are tests of their own
+inside a module, and the planner reads the macro's definition to hold it to that. An
+edit to the prose of `assets/departures.yml` (`trigger`, `fern`, `crozier`, `reason`)
+re-runs only what executed a function that can read it, outside the functions
+`CATALOG_PROSE_BLIND` records as executing the same regions whatever the prose says;
+once one of those changes, a prose edit re-runs every golden test until it is read
+again. Any other change to the catalog re-runs every test.
+
+**What a repin costs.** It runs four golden tests at once by default (`--jobs`), in CI
+and outside it, then the fixtures one at a time. A full rebuild writes what it took to
+`tools/surface-census/full-rebuild-timing.json`, which the `full-reach-rebuild-minutes`
+budget reads; an incremental or scoped repin leaves that file alone, and so does a
+rebuild resumed from a checkpoint, whose earlier time it did not see.
+
 **The golden-reach base** is the one storage contract, stated here once:
 
 - **artifact** `golden-reach-base-<40-hex commit>`, one file `base.json.gz`, kept

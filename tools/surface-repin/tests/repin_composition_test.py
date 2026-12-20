@@ -75,6 +75,7 @@ fn alpha_matches_fern_output() {
 }
 #[test]
 fn beta_matches_fern_output() {
+    assert!(std::env::var_os("CROZIER_FAIL_BETA").is_none(), "beta was told to fail");
     assert_committed_corpus_matches(&BETA);
 }
 """
@@ -125,6 +126,8 @@ def fixture(root: Path) -> None:
     """The real readers' smallest catalogs, with the coverage document as their template."""
     for name in ("surface-census", "witness-search", "corpus"):
         shutil.copytree(REPO / "tools" / name, root / "tools" / name, ignore=shutil.ignore_patterns("__pycache__"))
+    # The real tree's record times the real corpus, not this workspace.
+    timing_path(root).unlink(missing_ok=True)
     # This synthetic crate has no Rust decisions mirrored by the census's Python
     # ports. Its catalog is empty; real-source port drift belongs to test-ports.
     census_path = root / "tools/surface-census/openapi-surface-census.py"
@@ -367,6 +370,14 @@ def test_real_measurement_carries_persists_merges_and_repins_with_recovery(tmp_p
         exercise(root, tmp_path)
 
 
+def timing_path(root: Path) -> Path:
+    return root / "tools/surface-census/full-rebuild-timing.json"
+
+
+def rebuild_record(root: Path) -> dict[str, Any]:
+    return json.loads(timing_path(root).read_text(encoding="utf-8"))
+
+
 def exercise(root: Path, tmp_path: Path) -> None:
     env = {
         key: value
@@ -402,6 +413,7 @@ def exercise(root: Path, tmp_path: Path) -> None:
         "exit 0\n",
         "printf '%s\\n' " + shlex.quote(str(root / "missing-python")) + "\n",
     ):
+        written = timing_path(root).read_bytes() if timing_path(root).exists() else None
         before = store(root) if (root / ".local/golden-reach/store.json.gz").exists() else None
         selector.write_text(bad_script, encoding="utf-8")
         refused = run("just", "census-repin", "--jobs", "1", success=False)
@@ -413,6 +425,22 @@ def exercise(root: Path, tmp_path: Path) -> None:
             assert store(root) == before, "interpreter selection is validated before measuring"
         selector.write_bytes(selected)
         run("just", "census-repin", "--jobs", "1")
+        if before is not None:
+            assert timing_path(root).read_bytes() == written, "an incremental repin leaves the rebuild's record alone"
+    rebuilt = rebuild_record(root)
+    # The first pass rebuilt everything, the later two carried it: the record is the first's.
+    assert (rebuilt["commit"], rebuilt["jobs"]) == (git(root, "rev-parse", "HEAD"), 1)
+    assert (rebuilt["golden_tests"], rebuilt["fixtures"]) == (2, 1)
+    assert all(rebuilt["phases"][phase] > 0 for phase in ("build", "golden_tests", "fixtures", "derivation"))
+    assert abs(sum(rebuilt["phases"].values()) - rebuilt["seconds"]) < 0.5
+    assert {row["test"] for row in rebuilt["slowest_golden_tests"]} == {ALPHA, BETA}
+    budget = run(
+        PYTHON,
+        "tools/surface-census/full-rebuild-budget.py",
+        "--record",
+        "tools/surface-census/full-rebuild-timing.json",
+    )
+    assert f"full-reach-rebuild-minutes: {round(rebuilt['seconds'] / 60, 1)}" in budget.stdout
     commit(root, "record interpreter recovery tables")
     c0 = git(root, "rev-parse", "HEAD")
     base = measure()
@@ -727,6 +755,26 @@ def exercise(root: Path, tmp_path: Path) -> None:
     assert first in said, "".join(lines)
     assert said.index(first) < said.index(f"census-repin: completed golden test {ALPHA} (2/2)"), "".join(lines)
     assert "2 test(s) run, 0 carried" in "".join(stdout)
+
+    # The record states what a whole rebuild took. One measuring a subset, one stopped by a
+    # failing golden and one resuming that run's checkpoint saw less, so each leaves it alone.
+    written = timing_path(root).read_bytes()
+    for saved_base in (tmp_path / "bases").iterdir():
+        shutil.rmtree(saved_base)
+    scoped_rebuild = run("just", "census-repin", "--tests", f"^{ALPHA}$", "--fixtures", "^configured$")
+    assert "full: " in scoped_rebuild.stdout and timing_path(root).read_bytes() == written
+    env["CROZIER_FAIL_BETA"] = "1"
+    stopped = run("just", "census-repin", "--jobs", "1", success=False)
+    assert "1 golden test(s) failed under instrumentation" in stopped.stderr
+    assert timing_path(root).read_bytes() == written
+    del env["CROZIER_FAIL_BETA"]
+    resumed = run("just", "census-repin", "--jobs", "1")
+    assert "full: " in resumed.stdout and "1 run(s) came from an interrupted rebuild's checkpoint" in resumed.stdout
+    assert timing_path(root).read_bytes() == written
+    shutil.rmtree(tmp_path / "bases" / git(root, "rev-parse", "HEAD"))
+    run("just", "census-repin")
+    assert rebuild_record(root)["commit"] == git(root, "rev-parse", "HEAD"), "an uninterrupted rebuild writes it anew"
+    assert rebuild_record(root)["jobs"] == 4
 
 
 def test_measure_refuses_incomplete_compiler_identity_before_building(tmp_path: Path) -> None:

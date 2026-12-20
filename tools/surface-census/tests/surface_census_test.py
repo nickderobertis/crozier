@@ -20615,6 +20615,7 @@ class LegacyLocaleEncodingTests(unittest.TestCase):
         "byte-match-ledger.py": ("\u2014",),
         "measurement-lease.py": ("label", "\u2014"),
         "reach-carry-budget.py": ("--telemetry", "\u2014"),
+        "full-rebuild-budget.py": ("--record", "\u2014"),
     }
     LEGACY: ClassVar[dict[str, str]] = {"PYTHONIOENCODING": "cp1252", "PYTHONUTF8": "0"}
 

@@ -1232,7 +1232,8 @@ def _shifted(function: Function, region: list[int], names: Mapping[str, str]) ->
     return out
 
 
-# Paths whose change no function digest can attribute: every test re-runs.
+# Paths whose change no function digest can attribute: every test re-runs. `CATALOG` is
+# the one exception: a change to its entries' prose alone is attributed (`catalog_readers`).
 NON_ATTRIBUTABLE = (
     re.compile(r"templates/.*"),
     re.compile(r"assets/.*"),
@@ -1448,12 +1449,117 @@ def _references(tokens: list[Token], lo: int, hi: int) -> set[str]:
     return found
 
 
+# What a macro whose expansion no golden test can reach may capture and call: a fragment
+# that cannot carry an item, and a built-in that expands to a literal.
+_INERT_FRAGMENTS = frozenset({"ident", "literal", "meta"})
+_INERT_CALLS = frozenset({"stringify", "include_str"})
+
+
+def _expands_to_unreachable_tests(tokens: list[Token], item: Item, roots: frozenset[str]) -> bool:
+    """Whether the `macro_rules!` definition `item` writes nothing a golden test is, or can reach.
+
+    Every arm must capture only names, literals and attributes, and expand to nothing but
+    `#[test]` functions and modules of them. A function outside a module must have a name
+    the definition fixes, other than a golden test's: a golden test runs by its name at the
+    crate's root. An `impl` applies wherever it is written, so one anywhere refuses. What
+    this cannot read is refused too, and its invocations keep re-running every test.
+    """
+    span = tokens[item.first : item.last + 1]
+    texts = [t.text for t in span]
+    match = _matches(span)
+
+    def repetition(i: int) -> int | None:
+        """Just past the `$( … )` at `i` and its `*`, `+` or `?`, its separator included."""
+        if texts[i : i + 2] != ["$", "("] or i + 1 not in match:
+            return None
+        end = match[i + 1] + 1
+        return next((k + 1 for k in (end, end + 1) if k < len(texts) and texts[k] in ("*", "+", "?")), None)
+
+    def attributes(i: int, hi: int) -> int | None:
+        """Just past the run of attributes at `i`; None when anything else precedes `hi`."""
+        while i < hi and texts[i : i + 2] == ["#", "["] and i + 1 in match:
+            i = match[i + 1] + 1
+        return i if i == hi else None
+
+    def items(i: int, hi: int, nested: bool) -> bool:
+        test = False
+        while i < hi:
+            if texts[i : i + 2] == ["#", "["] and i + 1 in match:
+                test = test or texts[i + 2 : match[i + 1]] == ["test"]
+                i = match[i + 1] + 1
+                continue
+            if (past := repetition(i)) is not None:
+                inner = (i + 2, match[i + 1])
+                if attributes(*inner) is None and (test or not items(*inner, nested)):
+                    return False
+                i = past
+                continue
+            if texts[i] == "mod" and i + 2 < hi and texts[i + 2] == "{" and not test:
+                if not items(i + 3, match[i + 2], True):
+                    return False
+                i = match[i + 2] + 1
+                continue
+            if texts[i] != "fn" or not test:
+                return False
+            captured = texts[i + 1] == "$"
+            name = i + 1 + captured
+            if texts[name + 1 : name + 4] != ["(", ")", "{"] or name + 3 not in match:
+                return False
+            if not nested and (captured or texts[name] in roots):
+                return False
+            body = range(name + 3, match[name + 3])
+            if any(
+                texts[k] == "impl"
+                or (
+                    texts[k + 1] == "!"
+                    and texts[k + 2] in ("(", "[", "{")
+                    and _IDENT.fullmatch(texts[k])
+                    and texts[k] not in _INERT_CALLS
+                )
+                for k in body
+            ):
+                return False
+            i, test = match[name + 3] + 1, False
+        return not test
+
+    opening = next((k for k in range(len(texts)) if texts[k] == "macro_rules"), None)
+    if opening is None or opening + 3 not in match:
+        return False
+    i, hi = opening + 4, match[opening + 3]
+    if i >= hi:
+        return False
+    while i < hi:
+        if i not in match or texts[match[i] + 1 : match[i] + 3] != ["=", ">"] or match[i] + 3 not in match:
+            return False
+        matcher, body = range(i + 1, match[i]), match[i] + 3
+        if any(
+            texts[k] == "$" and texts[k + 2] == ":" and texts[k + 3] not in _INERT_FRAGMENTS for k in matcher
+        ) or not items(body + 1, match[body], False):
+            return False
+        i = match[body] + 1
+        if i < hi and texts[i] == ";":
+            i += 1
+    return True
+
+
+def _inert_macros(parsed: Mapping[str, tuple[list[Item], list[Token]]], roots: frozenset[str]) -> frozenset[str]:
+    """The suite's macros whose every definition `_expands_to_unreachable_tests`."""
+    verdicts: dict[str, bool] = {}
+    for found, tokens in parsed.values():
+        for item in found:
+            if item.kind == "macro" and "macro_rules! " in item.key:
+                name = _item_name(item)
+                verdicts[name] = verdicts.get(name, True) and _expands_to_unreachable_tests(tokens, item, roots)
+    return frozenset(name for name, inert in verdicts.items() if inert)
+
+
 def _suite(sources: Mapping[str, bytes], roots: frozenset[str]) -> _Suite:
     """Parse the suite and follow identifiers from its golden tests (see `e2e_attribution`)."""
     parsed: dict[str, tuple[list[Item], list[Token]]] = {}
     for path, data in sources.items():
         file = parse(path, data)
         parsed[path] = (file.items, file.tokens)
+    inert = _inert_macros(parsed, roots)
     by_name: dict[str, list[tuple[str, Item]]] = {}
     items: dict[str, dict[str, tuple[Item, str]]] = {}
     queue: list[tuple[str, Item]] = []
@@ -1464,7 +1570,7 @@ def _suite(sources: Mapping[str, bytes], roots: frozenset[str]) -> _Suite:
             items[path][item.key] = (item, _digest(texts))
             name = _item_name(item)
             by_name.setdefault(name, []).append((path, item))
-            if name in roots or (item.kind == "macro" and roots & set(texts)):
+            if name in roots or (item.kind == "macro" and name not in inert and roots & set(texts)):
                 queue.append((path, item))
     seen: set[tuple[str, str]] = set()
     names: set[str] = set()
@@ -1668,7 +1774,10 @@ def e2e_attribution(
     appended, modified or removed entry re-runs only the golden tests it names
     (`_list_change`), and a `Corpus` constant re-runs the tests of its `api`. A
     change to the list beyond its entries, or an entry naming no registration,
-    still re-runs every test. `base_tests` are the base's measured tests, so an
+    still re-runs every test. A macro that names golden tests without defining them
+    (`sdk_env_full_schema!`, whose twins are tests of their own inside a module) is no
+    way to a golden test, as long as its definition, at either tree, can be read to
+    write only such tests (`_expands_to_unreachable_tests`). `base_tests` are the base's measured tests, so an
     entry naming a test since removed is still recognised as a registration.
     """
     roots = frozenset(tests) | frozenset(constants)
@@ -1759,6 +1868,7 @@ def plan(
             f"a step from the base would be {base['steps_since_full'] + 1} since a full measurement, over {MAX_STEPS}"
         )
     paths = changed_paths(root, base["commit"])
+    readers: frozenset[str] = frozenset()
     rerun: dict[str, str] = {}
     rerun_fixtures: dict[str, str] = {}
     by_api: dict[str, list[str]] = {}
@@ -1771,6 +1881,11 @@ def plan(
         if path in ("Cargo.toml", "Cargo.lock"):
             if not release_only(root, base["commit"], path):
                 return full(f"{path} changed beyond crozier's own version")
+            continue
+        if path == CATALOG and (root / path).is_file():
+            readers, reason = catalog_readers(root, base["commit"], tree)
+            if reason:
+                return full(reason)
             continue
         for pattern in NON_ATTRIBUTABLE:
             if pattern.fullmatch(path):
@@ -1806,6 +1921,8 @@ def plan(
             rerun.setdefault(test, "its own e2e test, Corpus literal or registration entry changed")
     functions = base["functions"]
     renamed = renames(tree, functions)
+    # The base's entries name a renamed reader by its old key.
+    readers |= {renamed[key] for key in readers & renamed.keys()}
     carried = set(renamed) | set(renamed.values()) | carried_functions(tree, functions, renamed)
     changed = [key for key in stale_functions(tree, functions) if key not in carried]
     old_functions: dict[str, Function] = {}
@@ -1841,6 +1958,11 @@ def plan(
             hit = sorted(set(entry["regions"]) & changed_set)
             if hit:
                 rerun[name] = f"it executed changed {hit[0]}" + (f" and {len(hit) - 1} more" if len(hit) > 1 else "")
+    for kind, known, chosen in (("tests", tests, rerun), ("fixtures", fixtures, rerun_fixtures)):
+        for name, entry in base[kind].items():
+            read = sorted((entry["regions"].keys() | entry.get("control", {}).keys()) & readers)
+            if name in known and read:
+                chosen.setdefault(name, f"{CATALOG}'s prose changed, and it executed {read[0]}, which can read it")
     for name in tests:
         if name not in base["tests"]:
             rerun.setdefault(name, "it has no base entry")
@@ -1855,6 +1977,145 @@ def plan(
             rerun_fixtures.setdefault(name, "it has no base entry")
     reasons = {**{f"test {k}": v for k, v in rerun.items()}, **{f"fixture {k}": v for k, v in rerun_fixtures.items()}}
     return Plan(None, frozenset(rerun), frozenset(rerun_fixtures), tuple(changed), reasons, renamed)
+
+
+# The departure catalog compiled into crozier, and how Rust code names it.
+CATALOG = "assets/departures.yml"
+CATALOG_NAMES = frozenset({"CATALOG_SOURCE", "Departure", "catalog", "render_reference", "validation_failures"})
+CATALOG_MODULE = ("src/departures.rs", "src/departures/")
+_CATALOG_USE = re.compile(
+    r"CATALOG_SOURCE|render_reference|departures\.yml"
+    r"|departures\s*::\s*(?:\*|(?:catalog|find|parse)\b|\{[^;]*\b(?:catalog|find|parse)\b)"
+)
+# The functions that run over the catalog's text and were read to execute the same
+# regions whatever its entries' prose says, each by the digest it was read at: they
+# parse the file, refuse an entry whose prose is empty, and look an entry up by id.
+# `_catalog_outline` admits no text that takes another path through `src/yaml.rs` (a
+# `<<`, or a scalar the strict read refuses). Re-read a function that changed against
+# that claim before restating its digest; until then a prose edit re-runs every
+# comparison that read the catalog.
+CATALOG_PROSE_BLIND: Mapping[str, str] = {
+    "src/departures.rs::catalog": "af4b76d857c46546374c8dee33151342",
+    "src/departures.rs::find": "84be5509be0dd566e062acb2801cb39a",
+    "src/departures.rs::parse": "5fb5ddbd5fe961d998997467e99ae6fa",
+    "src/departures.rs::validation_failures": "869d1928a9a1b2dc455aecd900e8d928",
+    "src/parity.rs::rules_of": "bb97fdb7161fba2e574f64a81f56c8e1",
+    "src/yaml.rs::from_str": "ba304dcc2af49021be9db565929c8ec6",
+    "src/yaml.rs::merged_in_document_order": "b77bf09ac471049261b62c764f5c15b6",
+    "src/yaml.rs::reindented": "e827c5fd6027268c352be1cf3476fe5d",
+    "src/yaml.rs::repaired": "c7f20836bcc00baaefebcb9f8922603b",
+    "src/yaml.rs::replay_bound": "aca5634c62968351e30bcd210e4f8d37",
+    "src/yaml.rs::spaced_flow_value": "67c3a3ad385a1109821dfb62b998853e",
+    "src/yaml.rs::underindented_scalar": "aa8fc3faf6b089028f87cb88ebbec4f2",
+}
+_CATALOG_ID = re.compile(r"- id: [a-z0-9]+(?:-[a-z0-9]+)*")
+_CATALOG_FIXED = (re.compile(r"  kind: [a-z]+(?:-[a-z]+)*"), re.compile(r"  evidence: [A-Za-z0-9_./-]+"))
+# One-line prose YAML reads as that text and nothing else: several words opening with a
+# letter, so no number, boolean, null or quoted scalar, and no key or comment inside.
+_CATALOG_PLAIN = re.compile(r"[A-Za-z](?!.*(?::(?: |$)| #)).* \S+")
+_CATALOG_PROSE = ("trigger", "fern", "crozier", "reason")
+
+
+def _catalog_outline(source: bytes | None) -> list[str] | None:
+    """The catalog without its entries' prose: each entry's id, kind and evidence lines, in order.
+
+    None unless the file is written exactly as the catalog is: comments and blank lines
+    between entries, then per entry its id, its kind, its four prose fields (a non-empty
+    folded `>-` block indented by four spaces, or `_CATALOG_PLAIN`), and its evidence. In that shape the prose
+    is text to the parser and to nothing else, so two catalogs of one outline differ
+    only in what four string fields say.
+    """
+    try:
+        text = (source or b"").decode("utf-8")
+    except UnicodeDecodeError:
+        return None
+    if "<<" in text or not text.endswith("\n") or not all(c == "\n" or c.isprintable() for c in text):
+        return None
+    lines = text[:-1].split("\n")
+    outline: list[str] = []
+    i = 0
+
+    def take(pattern: re.Pattern[str]) -> bool:
+        nonlocal i
+        if i < len(lines) and pattern.fullmatch(lines[i]):
+            outline.append(lines[i])
+            i += 1
+            return True
+        return False
+
+    while i < len(lines):
+        if not lines[i] or lines[i].startswith("#"):
+            i += 1
+            continue
+        if not take(_CATALOG_ID) or not take(_CATALOG_FIXED[0]):
+            return None
+        for key in _CATALOG_PROSE:
+            if i < len(lines) and _CATALOG_PLAIN.fullmatch(lines[i].removeprefix(f"  {key}: ")):
+                i += 1
+                continue
+            if i >= len(lines) or lines[i] != f"  {key}: >-":
+                return None
+            start = i = i + 1
+            while i < len(lines) and re.match(r"    \S", lines[i]):
+                i += 1
+            if i == start:
+                return None
+        if not take(_CATALOG_FIXED[1]):
+            return None
+    return outline
+
+
+def _names_catalog(function: Function) -> bool:
+    """Whether `function`'s own tokens can reach the catalog's text or one of its entries."""
+    texts = [function.file.tokens[k].text for k in function.indices]
+    if CATALOG_NAMES & set(texts) or any("departures.yml" in text for text in texts):
+        return True
+    # `departures::find(…)` anywhere, and `find(…)`, `super::find(…)` inside the module; a
+    # method or another type's `parse` is not the catalog's.
+    inside = function.file.path.startswith(CATALOG_MODULE)
+    owners = {"departures", "super", "self"} if inside else {"departures"}
+    for k, text in enumerate(texts):
+        if text not in ("find", "parse"):
+            continue
+        before = texts[max(k - 3, 0) : k]
+        if before[-2:] == [":", ":"]:
+            if before[0] in owners:
+                return True
+        elif inside and before[-1:] not in (["."], ["fn"]):
+            return True
+    return False
+
+
+def catalog_readers(root: Path, base: str, tree: Tree) -> tuple[frozenset[str], str | None]:
+    """The functions whose execution a change to the departure catalog can alter, or why every test re-runs.
+
+    The catalog reaches a run only through a function that names its text or its
+    entries, so a run that executed none is unaffected. When only the entries' prose
+    changed, the functions of `CATALOG_PROSE_BLIND` execute the same regions as
+    before, as long as each is still the one that was read. Any other change (an
+    entry added, removed, renamed or moved, another kind or evidence path, another
+    layout) re-runs every test, as does code of the e2e suite, or a `use`, naming the
+    catalog where no counter shows which test ran it.
+    """
+    before, after = _catalog_outline(show(root, base, CATALOG)), _catalog_outline((root / CATALOG).read_bytes())
+    if before is None or after is None or before != after:
+        return frozenset(), f"{CATALOG} changed beyond its entries' prose, and no function digest can attribute it"
+    for path in sorted((root / E2E_ROOT).rglob("*.rs")):
+        if _CATALOG_USE.search(path.read_text(encoding="utf-8")):
+            where = path.relative_to(root).as_posix()
+            return frozenset(), f"{CATALOG} changed, and {where} reads it where no counter runs"
+    readers = set()
+    for key, function in tree.functions.items():
+        if key.endswith(f"::{ITEMS}"):
+            text = "".join(function.file.tokens[k].text for k in function.indices)
+            if not key.startswith(CATALOG_MODULE) and _CATALOG_USE.search(text):
+                return frozenset(), f"{CATALOG} changed, and {function.file.path} names it outside function bodies"
+        elif _names_catalog(function):
+            readers.add(key)
+    read_as_reviewed = all(
+        key in tree.functions and tree.functions[key].digest == digest for key, digest in CATALOG_PROSE_BLIND.items()
+    )
+    return frozenset(readers - CATALOG_PROSE_BLIND.keys() if read_as_reviewed else readers), None
 
 
 def carried_entries(entries: Mapping[str, Entry], registered: Iterable[str], rerun: Iterable[str]) -> dict[str, Entry]:

@@ -1,30 +1,53 @@
 # The surface-census project's budgets, checked by `nx run surface-census:budgets`
 # (`bunx onebudgetspec check tools/surface-census/budgets.yaml`), which `just budgets`
 # selects when a change reaches this project. Each figure is read from telemetry
-# a committed test records; nothing here measures afresh.
+# a committed test records, or from the record a full rebuild left; nothing here
+# measures afresh.
 schema_version: 1
 budgets:
   - id: unchanged-comparison-reruns
     description: >-
       Unchanged comparisons re-measured per reach refresh: previously measured golden
       tests and hand-written fixtures whose inputs and registrations did not change, yet
-      which one incremental reach refresh selects for re-measurement after the
-      registration list changes, summed over the three registration changes
-      reach_store_test.py drives over a saved base of 373 comparisons (319 golden tests
-      and 54 fixtures, the population the November 2026 refresh carried): an append of
-      2 new comparisons, the modification of 1 entry and the removal of 1 entry. The
-      detail gives, per scenario, the saved population, the comparisons selected, which
-      of them were unchanged, and the entries added, modified or removed. An inner
-      measure of a reach refresh's wall clock, which re-measures every selected
-      comparison for hours over the full corpus on a shared host: each unchanged
-      comparison selected is one wasted re-measurement. Basis: design — a comparison
-      whose inputs and registration are unchanged never needs re-measuring
-      (ai-orchestrator#2448 recorded all 373 re-measured after two corpora were
-      appended). Telemetry: `.telemetry/reach-carry.json`, recorded by
-      surface-census:test-census.
+      which one incremental reach refresh selects for re-measurement, summed over the four
+      edits reach_store_test.py drives over a saved base of 373 comparisons (319 golden
+      tests and 54 fixtures, the population the November 2026 refresh carried): in the
+      golden registration list, an append of 2 new comparisons, the modification of 1
+      entry and the removal of 1 entry; and the modification of 1 entry of the
+      `sdk_env_full_schema!` list, whose macro generates no golden test. The detail gives,
+      per scenario, the saved population, the comparisons selected, which of them were
+      unchanged, and the entries added, modified or removed. An inner measure of a reach
+      refresh's wall clock, which re-measures every selected comparison for hours over the
+      full corpus on a shared host: each unchanged comparison selected is one wasted
+      re-measurement. Basis: design — a comparison whose inputs and registration are
+      unchanged never needs re-measuring (ai-orchestrator#2448 recorded all 373
+      re-measured after two corpora were appended; the planner selected all 436 golden
+      tests and 43 fixtures for the `sdk_env_full_schema!` edit of 5aedc52103). Telemetry:
+      `.telemetry/reach-carry.json`, recorded by surface-census:test-census.
     measure: reported
     command: [python3, reach-carry-budget.py, --telemetry, .telemetry/reach-carry.json]
     unit: comparisons
     direction: max
     threshold: 0
+    timeout_seconds: 30
+  - id: full-reach-rebuild-minutes
+    description: >-
+      Full coverage rebuild time: wall-clock minutes of one full `just census-repin` that
+      carries nothing, from its start to its last written file, over every registered
+      golden test and measured hand-written fixture (436 and 43 on 2026-12-19) at the
+      default job count on the maintainer host of 20 cores. The instrumented build is
+      counted; a wait for the host-wide lock is not, because whatever else the host is
+      measuring sets it, and the record states it apart. The detail gives the build,
+      golden-test, fixture and derivation phases, the job count and the ten slowest golden
+      tests. Basis: arithmetic — the rebuild of 2026-12-19 took about 188 minutes at one
+      job; four jobs over the golden tests, most of that time, give about 47 if perfectly
+      divided, and the target leaves about as much again for the build, the serial
+      fixtures and derivation, and the slowest single tests. Direct: the verb times its
+      own work whenever it rebuilds in full and writes the committed
+      `full-rebuild-timing.json`; no test re-runs a rebuild to time it.
+    measure: reported
+    command: [python3, full-rebuild-budget.py, --record, full-rebuild-timing.json]
+    unit: minutes
+    direction: max
+    threshold: 90
     timeout_seconds: 30
