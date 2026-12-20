@@ -5,7 +5,9 @@ in the product depends on it; the repair work on slow lanes and its before/after
 
 - The JSON (`schema_version: 1`) is an agreed contract: lanes by `job` and `os`, baseline
   figures on each lane's own rows, matched by job, target and case. Change its shape only
-  deliberately, with the version.
+  deliberately, with the version. `--job-pair` only adds fields (`job_pairs`, each lane's
+  `baseline_job`, and baseline figures on the lane and its steps); without it the report is
+  exactly the default lanes' schema-1 report.
 - Parse what runners print on CI, not on a terminal: Nx opens each task as a `::group::`
   with its status icon and leaves a failed task's group open, so a task's *first* header
   opens its section. Node 22 (CI) prints TAP into a pipe and Node 23+ prints spec; both

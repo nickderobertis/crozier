@@ -121,7 +121,11 @@ run's lanes side by side: each step's seconds (the jobs API), each Nx target's (
 from the `test-timings-<job>` artifact every test lane uploads, whatever it concluded: the gate
 logs, where nextest, pytest (the gate adds `--durations=0 --durations-min=0`), Node's runner and
 the unittest suites print every case's time. With `--baseline` each row carries its delta
-against the same lane's row in the other run. `just ci-profile local` reads the newest local gate
+against the same lane's row in the other run. `--job-pair <baseline-job>:<change-job>`
+(repeatable, instead of `--baseline`) compares two jobs of the one run — a controlled baseline
+job beside the job running a change, on runners drawn at the same moment — and reports each
+change job with its baseline job's seconds and delta on its own lane, steps, targets and cases;
+a job the run lacks, or one of another run, is refused by name. `just ci-profile local` reads the newest local gate
 log the same way. A case the reader cannot match to its runner's own count, or a run that kept
 no artifact, is named in the lane's `missing`. Runner processors change between runs: one run a
 side cannot resolve a change under about 20%. See
