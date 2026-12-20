@@ -946,6 +946,8 @@ pub(super) struct Repairs {
     lengths: (usize, usize),
     /// A digest of Fern's lines, which no region changes.
     reference: u64,
+    /// Crozier's lines as they were read, shared by every copy handed out.
+    crozier: std::sync::Arc<[String]>,
     pairs: Vec<(usize, usize, Mechanism)>,
     /// The list arguments `schema-rejected-array-length-example` repairs,
     /// each with crozier's lines as they were read.
@@ -973,6 +975,7 @@ fn read_repairs(pair: &Pair<'_>) -> Repairs {
     let mut repairs = Repairs {
         lengths: (fern.len(), crozier.len()),
         reference: digest(fern),
+        crozier: crozier.iter().map(|line| (*line).to_string()).collect(),
         ..Repairs::default()
     };
     let ops = pair.alignment();
@@ -1053,11 +1056,37 @@ fn read_repairs(pair: &Pair<'_>) -> Repairs {
     repairs
 }
 
-/// The file pair's analysis, read once per alignment: kept while the two
-/// sides keep their lengths, which a one-line region does, and read again
-/// once a region changes one.
+impl Repairs {
+    /// Whether this analysis still describes `pair`: Fern's side is the one it
+    /// read, and each of crozier's lines is the one it read or one it found a
+    /// repair of now holding Fern's text — the edit its own regions make. Any
+    /// other edit, such as another rule's region, is read again.
+    fn describes(&self, pair: &Pair<'_>) -> bool {
+        let repaired = |j: usize, line: &str| {
+            self.pairs
+                .iter()
+                .any(|&(i, at, _)| at == j && pair.fern.get(i) == Some(&line))
+                || self.arrays.iter().any(|(region, _)| {
+                    region.crozier.contains(&j)
+                        && pair.crozier.get(region.crozier.clone())
+                            == pair.fern.get(region.fern.clone())
+                })
+        };
+        self.lengths == (pair.fern.len(), pair.crozier.len())
+            && self.reference == digest(pair.fern)
+            && self
+                .crozier
+                .iter()
+                .zip(pair.crozier)
+                .enumerate()
+                .all(|(j, (read, line))| read == line || repaired(j, line))
+    }
+}
+
+/// The file pair's analysis, read once per alignment: kept while crozier's
+/// side changes only by the repairs it found, which a one-line region makes,
+/// and read again once any other line changes ([`Repairs::describes`]).
 fn analysis(pair: &Pair<'_>, fresh: bool) -> Result<Repairs, String> {
-    let lengths = (pair.fern.len(), pair.crozier.len());
     let mut cache = pair
         .context
         .rejected_example_repairs
@@ -1066,7 +1095,7 @@ fn analysis(pair: &Pair<'_>, fresh: bool) -> Result<Repairs, String> {
     if !fresh {
         if let Some(repairs) = cache
             .get(pair.rel)
-            .filter(|repairs| repairs.lengths == lengths && repairs.reference == digest(pair.fern))
+            .filter(|repairs| repairs.describes(pair))
         {
             return Ok(repairs.clone());
         }
@@ -1995,6 +2024,82 @@ mod tests {
             "\"c3RyaW5n\""
         ));
         assert!(!index.scalar(Mechanism::Placeholder, &request, "\"string\"", "\"other\""));
+    }
+
+    #[test]
+    fn a_kept_analysis_is_read_again_once_another_rule_edits_crozier_s_lines() {
+        // Two differences no mechanism repairs, so the analysis finds them
+        // foreign; another rule's region then gives crozier Fern's lines at the
+        // same length, and the analysis the next pass reads must say so.
+        let context = super::super::Context::default();
+        let fern = ["a", "b", "c", "d"];
+        let pair = |crozier| Pair {
+            rel: "README.md",
+            fern: &fern,
+            crozier,
+            context: &context,
+        };
+        let read = analysis(&pair(&["a", "B", "c", "D"]), false).expect("an analysis");
+        assert!(read.foreign);
+        let edited = pair(&["a", "b", "c", "d"]);
+        let kept = analysis(&edited, false).expect("an analysis");
+        assert_eq!(kept.foreign, read_repairs(&edited).foreign);
+        assert!(!kept.foreign);
+    }
+
+    #[test]
+    fn a_kept_analysis_is_read_again_once_crozier_s_side_changes_length() {
+        let context = super::super::Context::default();
+        let fern = ["a", "b", "c", "d"];
+        let pair = |crozier| Pair {
+            rel: "README.md",
+            fern: &fern,
+            crozier,
+            context: &context,
+        };
+        analysis(&pair(&["a", "B", "c", "D"]), false).expect("an analysis");
+        // A line added after every line it read, which leaves each read line as it was.
+        let edited = ["a", "B", "c", "D", "e"];
+        let kept = analysis(&pair(&edited), false).expect("an analysis");
+        assert_eq!(&*kept.crozier, edited.map(String::from));
+    }
+
+    #[test]
+    fn a_kept_analysis_holds_only_while_its_repairs_hold_fern_s_text() {
+        let context = super::super::Context::default();
+        let fern = ["a", "b", "c", "d"];
+        let read = ["a", "B", "c", "d"];
+        let pair = |crozier| Pair {
+            rel: "README.md",
+            fern: &fern,
+            crozier,
+            context: &context,
+        };
+        // The analysis found line 1 a repair of Fern's line 1.
+        let seeded = Repairs {
+            lengths: (4, 4),
+            reference: digest(&fern),
+            crozier: read.map(String::from).into(),
+            pairs: vec![(1, 1, Mechanism::Placeholder)],
+            foreign: true,
+            ..Repairs::default()
+        };
+        let seed = || {
+            context
+                .rejected_example_repairs
+                .lock()
+                .expect("the cache")
+                .insert("README.md".to_string(), seeded.clone());
+        };
+        // The repair's own region gave line 1 Fern's text: the analysis holds.
+        seed();
+        let kept = analysis(&pair(&["a", "b", "c", "d"]), false).expect("an analysis");
+        assert_eq!(&*kept.crozier, read.map(String::from));
+        // Line 1 holds other text than Fern's: it is read again.
+        seed();
+        let edited = ["a", "Z", "c", "d"];
+        let kept = analysis(&pair(&edited), false).expect("an analysis");
+        assert_eq!(&*kept.crozier, edited.map(String::from));
     }
 
     #[test]
