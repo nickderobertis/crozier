@@ -17112,7 +17112,8 @@ fn fixture_new_names_the_registration_this_suite_reads() {
 
 #[test]
 fn every_registered_corpus_is_wired_into_the_gate() {
-    let source = include_str!("e2e.rs");
+    // Tokenized once: every registered corpus is looked up in the same tokens.
+    let tokens = registration_tokens(include_str!("e2e.rs"));
     let recipe = corpus_match_recipe(include_str!("../../../tests/corpus_match/match.sh"));
 
     let mut enforced = std::collections::BTreeSet::new();
@@ -17129,13 +17130,13 @@ fn every_registered_corpus_is_wired_into_the_gate() {
             enforced.insert((*test).to_string());
             continue;
         }
-        let constant = corpus_constant_for(source, corpus.api).unwrap_or_else(|| {
+        let constant = corpus_constant_in(&tokens, corpus.api).unwrap_or_else(|| {
             panic!(
                 "{}: registered corpora need a named `Corpus` const",
                 corpus.api
             )
         });
-        let test = corpus_test_for(source, &constant).unwrap_or_else(|| {
+        let test = corpus_test_in(&tokens, &constant).unwrap_or_else(|| {
             panic!(
                 "{}: no #[test] drives {constant}, so the gate would never compare it",
                 corpus.api
@@ -17252,8 +17253,12 @@ fn registration_tokens(source: &str) -> Vec<RegistrationToken<'_>> {
 /// The `const NAME: Corpus` whose `api` field is `api`, however rustfmt wrapped
 /// the binding (`const NAME: Corpus =` alone on its line, say).
 fn corpus_constant_for(source: &str, api: &str) -> Option<String> {
+    corpus_constant_in(&registration_tokens(source), api)
+}
+
+/// [`corpus_constant_for`] over a source already tokenized.
+fn corpus_constant_in(tokens: &[RegistrationToken<'_>], api: &str) -> Option<String> {
     use RegistrationToken::{Mark, Text, Word};
-    let tokens = registration_tokens(source);
     tokens.windows(10).find_map(|window| match window {
         [Word("const", true), Word(name, _), Mark(':'), Word("Corpus", _), Mark('='), Word("Corpus", _), Mark('{'), Word("api", _), Mark(':'), Text(declared)]
             if *declared == api =>
@@ -17268,13 +17273,17 @@ fn corpus_constant_for(source: &str, api: &str) -> Option<String> {
 /// accepted exception, through its known-failure boundary: a call passing
 /// `&constant`, however rustfmt broke it across lines.
 fn corpus_test_for(source: &str, constant: &str) -> Option<String> {
+    corpus_test_in(&registration_tokens(source), constant)
+}
+
+/// [`corpus_test_for`] over a source already tokenized.
+fn corpus_test_in(tokens: &[RegistrationToken<'_>], constant: &str) -> Option<String> {
     use RegistrationToken::{Mark, Word};
     const DRIVERS: [&str; 3] = [
         "assert_corpus_matches",
         "assert_committed_corpus_matches",
         "known_fern_failure",
     ];
-    let tokens = registration_tokens(source);
     let mut current = None;
     for (at, token) in tokens.iter().enumerate() {
         match token {
