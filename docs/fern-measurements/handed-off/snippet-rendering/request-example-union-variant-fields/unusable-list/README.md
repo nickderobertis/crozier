@@ -22,3 +22,7 @@ The supplemental verdict is **parity-gap-repaired**, within
 per item. The real-CLI test
 `an_invalid_sourced_union_list_item_matches_the_certified_tree` compares the
 complete output; the emitter unit test asserts both constructors and operators.
+
+The kept vent alert's `levels` makes it valid under both of its branches, so
+crozier leaves `levels` out, as the `unsatisfied-body-example-arguments`
+departure records.

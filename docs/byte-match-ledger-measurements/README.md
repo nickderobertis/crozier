@@ -622,6 +622,59 @@ operation's signature or models. Each golden byte-matches whole
 - `example-value:flowdapt/config-body-oneof-ambiguous` (`flowdapt`): `V1Alpha1ConfigResourceCreateRequest` and `V1Alpha2…` differ only in an optional `spec.new` and selector type (3 per mode)
 - `example-value:cf7b3e6ef5a6/overlapping-oneof-compressed-full` (`openepcis-dpp-ready`): `Compressed` admits any property (`additionalProperties: true`), so every `Full` value also matches it (3 per mode)
 
+### When a u1 row is fixed instead (user ruling c34.0)
+
+The user ruled: *where there is an obvious clear fern bug, no other possible
+interpretation like intended behavior, AND it is easy to fix, then go ahead and
+fix and document/handle as a departure. otherwise, track as a known bug that is
+currently matched*. Judge each case separately, against both tests:
+
+1. **Unambiguous Fern bug.** Fern's output has no plausible reading as
+   intended behaviour. A defect of the document (an undeclared `required`
+   name, overlapping branches) or a feature Fern does not offer fails this.
+2. **Small, local fix.** The fix touches only the rendering of the affected
+   call. It does not change a signature, a model, or how a type is lowered.
+
+When both hold, fix the case as a catalogued departure
+([`docs/departures/`](../departures/README.md)), and change its ledger row from
+matched to departed. Otherwise the row stays `user u1`, matched for now. Its
+e2e pins stay as measured residuals, with a follow-up.
+
+The worked-examples node (#1079, #1089, #1091) judged these collisions with u1
+rows, and fixed none:
+
+| Case | u1 rows | Bug test | Fix test | Outcome |
+|---|---|---|---|---|
+| Required cookie | `output:bb74a9e2/refresh-cookie-unexposed` | fails: Fern exposes no `in: cookie` parameter in any SDK, so this is a feature it does not offer | fails: needs a new argument or a `request_options` path, which changes a signature or the runtime | kept |
+| Required header passed to the constructor | `output:b73096c45484/global-apikey-header-unset`, `output:adbf311837cc/global-ocs-apirequest-header-unset` | fails: Fern makes a header that only some operations declare optional, and its constructions pass only required arguments | fails: needs per-header requiredness in the IR and a wider departure, about 170 lines across three goldens | kept |
+| Union: empty object matching every branch | `example-value:2e2e9a872f06/empty-lifetime-oneof`, `example-value:9c5b2b63a991/empty-alert-route-oneof` | fails: the document's `oneOf` branches are all optional, and Fern's minimal object is its usual value | fails: only a contrived value matches exactly one branch, and synthesizing it needs a whole-schema search | kept |
+| Union: missing const-branch object | `example-value:2e988128433b/…`, `example-value:cea60d723dd9/fulfillment-option-missing-variant-object`, `example-value:6024a778ac86/ldap-required-undeclared-metadatafield` | fails: the branch requires a property only its parent declares, or none declares | fails: the branch's model has no field for it, so a fix changes model lowering | kept |
+| Union: value matching two branches | `example-value:6024a778ac86/jwt-verifier-required-undeclared-type`, `example-value:cf7b3e6ef5a6/overlapping-oneof-compressed-full`, `example-value:flowdapt/config-body-oneof-ambiguous` | fails: the branches overlap in the document itself | fails: no natural value matches one branch alone | kept |
+
+It judged the rejected calls of measured documents that no u1 row names by the
+same two tests. These passed both, so they are departures, and no u1 golden
+changes:
+
+| Case | Ticket | Bug test | Fix test | Departure |
+|---|---|---|---|---|
+| A member mapped to a union (`POST /tickets`, `POST /pools/{poolId}/entries`) | #1089 | holds: no alternative accepts the value | holds: another member's value is valid, so only the choice of member changes | `exclusive-union-example-member` |
+| A property the union's parent requires (`POST /rules`) | #1089 | holds: the call leaves out a required property | holds: the branch's model already has the field | `unsatisfied-body-example-arguments` |
+| Branches requiring through `allOf` (`POST /ramps`) | #1089 | holds: the call meets no branch | holds: the method already has the arguments | `unsatisfied-body-example-arguments` |
+| An unknown body of tagged members (`POST /dispatch`) | #1089 | holds: the placeholder meets every branch | holds: the tag alone meets exactly one | `unsatisfied-body-example-arguments` |
+| A declared value two branches accept (`POST /boards`, `POST /boards/preview`) | #1079 | holds: the schema rejects the value, a defect whoever chose it ([`schema-rejected-declared-example`](../departures/evidence/schema-rejected-declared-example.md)) | holds: leaving out one optional property makes it valid | `unsatisfied-body-example-arguments` |
+
+These failed a test, and stay pinned as measured residuals:
+
+| Case | Bug test | Fix test |
+|---|---|---|
+| `GET /probe` (required cookie) | fails: Fern exposes no cookie parameter | fails: needs a new argument |
+| `X-Book` on `/entries*` (required header) | fails: Fern makes a header only some operations declare optional | fails: needs per-header requiredness in the IR |
+| `POST /orders` (`x-forwarded-for`), `POST /dispatches` (`route`) | holds | fails: the method has no such argument, so its signature changes |
+| `POST /checkouts/{checkoutId}` (`locker`) | holds | fails: the branch's model has no such field, so its lowering changes |
+| `POST /pets`, `/account`, `/accounts/{id}`, `/ledger`, `/ledgers/{id}`, `/glazes`, `/firings`, `POST /fleets/sensors` | fails: the document's branches overlap | fails: no natural value meets exactly one |
+| `DELETE /tiles` (`criteria`) | fails: an empty object is a valid value that sends nothing | fails: the document defines no encoding for it |
+| `POST /readings` (undeclared mapping target), marina's `Timestamp` type, `POST /oligos` | fails: the document is at fault | fails: no value is valid |
+
 ### Known Fern bugs matched with no ledger row
 
 Manager rulings a9 and a10 log these as known Fern bugs that crozier

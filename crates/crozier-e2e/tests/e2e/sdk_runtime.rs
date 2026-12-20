@@ -348,10 +348,6 @@ fn sdk_env_the_validator_decodes_a_simple_object_path_segment() {
 sdk_env_full_schema!("sdk_runtime.rs";
     a_field_shadowing_an_annotations_type_is_escaped_as_a_catalogued_departure,
     a_multipart_datetime_part_is_its_text_as_a_catalogued_departure,
-    // Known defect owned by #1093: a docstring call passes the placeholder string `'probeParam'` where the parameter is an object.
-    an_object_path_parameter_takes_its_simple_style_as_a_catalogued_departure [
-        "GET /probes/{probeParam}": "is not of type 'object'",
-        "GET /exploded/{probeParam}": "is not of type 'object'",
-    ],
+    an_object_path_parameter_takes_its_simple_style_as_a_catalogued_departure,
     a_wildcard_binary_body_is_sent_as_raw_content_as_a_catalogued_departure,
 );

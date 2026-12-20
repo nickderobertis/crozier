@@ -794,11 +794,8 @@ sdk_env_full_schema!("gap_ledger_unions.rs";
     response_and_body_compositions_lower_as_the_pair_does,
     component_compositions_lower_as_the_pair_does,
     a_required_enum_union_query_parameter_converts_and_a_shared_base_drops_the_tag,
-    // Known defect, emitted by the certified pair too: the first variant is built without the property its parent requires.
     #[cfg(unix)]
-    a_variant_named_as_its_sibling_enum_property_is_the_colliding_class_departure [
-        "POST /rules": "'redaction_type' is a required property",
-    ],
+    a_variant_named_as_its_sibling_enum_property_is_the_colliding_class_departure,
     a_restated_base_discriminant_sits_at_its_last_declaration,
     #[cfg(unix)]
     a_variant_extending_its_base_and_extras_keeps_the_bases_declared_enum,

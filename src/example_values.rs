@@ -60,6 +60,14 @@ pub struct BodyDemands {
     /// requiring nothing, the property that keeps every other alternative
     /// from accepting its value ([`separating_property`]).
     pub separating: Option<String>,
+    /// The names the complete schema requires through its `allOf` members at
+    /// any depth and not on its root, which a generated model may leave optional where Fern's
+    /// lowering collapses a member's requiredness (seed-vault's
+    /// `PacketCreateLabelled`, whose last member requires `binId` and whose
+    /// grandparent `PacketBase` requires `grower`). A call passes each one the
+    /// body declares (crozier#1092). Boxed, as [`Self::otherwise`] is, to keep
+    /// the demands small where most bodies have none.
+    pub required: Option<Box<Vec<String>>>,
 }
 
 impl BodyDemands {
@@ -193,7 +201,14 @@ impl BodyDemands {
                 if let Some(members) = alternatives.filter(|members| !members.is_empty()) {
                     let arms: Vec<Vec<String>> = members
                         .iter()
-                        .map(|member| resolve(member, schemas).required.iter().cloned().collect())
+                        .map(|member| {
+                            // A branch requires what its `allOf` does too
+                            // (`union-branch-flattening`'s
+                            // `InstructedOffRampProperties`).
+                            let mut names = Vec::new();
+                            required_through_all_of(member, schemas, 0, &mut names);
+                            names
+                        })
                         .collect();
                     let distinct = part.one_of.is_none()
                         || arms.iter().enumerate().all(|(index, arm)| {
@@ -221,6 +236,30 @@ impl BodyDemands {
         if parts.iter().any(|part| !part.required.is_empty()) {
             demands.non_empty = false;
         }
+        fn required_through_all_of(
+            schema: &Schema,
+            schemas: &IndexMap<String, Schema>,
+            depth: usize,
+            out: &mut Vec<String>,
+        ) {
+            if depth > MAX_DEPTH {
+                return;
+            }
+            let schema = resolve(schema, schemas);
+            for name in &schema.required {
+                if !out.contains(name) {
+                    out.push(name.clone());
+                }
+            }
+            for member in schema.all_of.iter().flatten() {
+                required_through_all_of(member, schemas, depth + 1, out);
+            }
+        }
+        let mut required = Vec::new();
+        required_through_all_of(schema, schemas, 0, &mut required);
+        // The root's own required names are the model's required fields.
+        required.retain(|name| !root.required.contains(name));
+        demands.required = (!required.is_empty()).then(|| Box::new(required));
         (demands, names)
     }
 
@@ -338,6 +377,18 @@ impl BodyDemands {
                         out.push(name);
                     }
                 }
+            }
+        }
+        // Every name the complete schema requires is passed, so the body
+        // holds it whatever the generated model makes optional.
+        for name in all {
+            if self
+                .required
+                .as_deref()
+                .is_some_and(|required| required.iter().any(|wanted| wanted == name))
+                && !has(&out, name)
+            {
+                out.push(name);
             }
         }
         for name in &ordered {

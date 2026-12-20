@@ -231,7 +231,7 @@ when the two differ.
 
 | Kind | Entries | Meaning |
 | --- | --- | --- |
-| `fern-defect` | 81 | Fern's output is wrong under the defect rule; crozier writes the correct output. |
+| `fern-defect` | 88 | Fern's output is wrong under the defect rule; crozier writes the correct output. |
 | `branding` | 1 | crozier names itself where Fern names itself. |
 | `packaging` | 1 | crozier writes the packaged SDK's publishing details from its own settings. |
 | `provenance` | 1 | crozier writes a fixed record of how the SDK was generated. |
@@ -247,6 +247,15 @@ when the two differ.
 - **crozier writes:** Each such name imported at the bottom of the module (`from .ground_truth_list_zero_item import GroundTruthListZeroItem`) and passed to the call (`GroundTruthListZeroItem=GroundTruthListZeroItem`). Every other import, keyword and line is Fern's.
 - **Why:** Pydantic resolves the alias's strings in the namespace of the model whose field names the alias, where Fern defines none of them, so the model is never fully defined: under Pydantic 2.14, `parse_obj_as(Documents, …)` and `QueryRequest_Read.model_validate(…)` raise PydanticUserError, a runtime failure of the generated models under the defect rule. A run of the pair's tree fails identically.
 - **Evidence:** [`docs/departures/evidence/alias-quoted-forward-names.md`](../../docs/departures/evidence/alias-quoted-forward-names.md)
+
+### `allof-required-body-argument`
+
+- **Kind:** `fern-defect`
+- **Trigger:** A request body whose schema composes `allOf` members, one of which (at any depth) requires a property the generated method leaves optional: its worked calls in `README.md`, `reference.md` and each client docstring. An argument an earlier departure explains (`markdown-omitted-required-argument`, `inline-allof-required-override`, `unsatisfied-body-example-arguments`, `docstring-required-nullable-none`) stays that one's.
+- **Fern writes:** The call without the property (`client.create_packet(name="name")`), the member's requirement lost to the composition.
+- **crozier writes:** The call passing it as well (`bin_id="binId"`, `grower="grower"`), valued as Fern values an optional argument it shows. The signature is unchanged, and every other byte of the example is Fern's.
+- **Why:** The documented call sends a body missing a property its operation's complete schema requires, which the whole-request validator rejects (`'binId' is a required property`, #1092).
+- **Evidence:** [`docs/departures/evidence/allof-required-body-argument.md`](../../docs/departures/evidence/allof-required-body-argument.md)
 
 ### `anyof-path-param-schema-example`
 
@@ -373,6 +382,15 @@ when the two differ.
 - **crozier writes:** The method's parameter list without it.
 - **Why:** The docs contradict the generated code: `reference.md` documents an argument the method does not have, and passing it as documented raises `TypeError` for an unexpected keyword argument.
 - **Evidence:** [`docs/departures/evidence/constant-header-docs-arguments.md`](../../docs/departures/evidence/constant-header-docs-arguments.md)
+
+### `content-parameter-json-example`
+
+- **Kind:** `fern-defect`
+- **Trigger:** A path parameter declared by `content: application/json` with no `schema` and no example, which each SDK types `str`: its worked calls in `README.md`, `reference.md` and each client docstring.
+- **Fern writes:** The parameter's own name as the string (`probe_param="probeParam"`), which is no JSON text.
+- **crozier writes:** The JSON text of the value its media schema demands, every property it requires and `{}` where it requires none (`probe_param="{}"`). Every other byte of the line is Fern's.
+- **Why:** The operation takes the parameter as the JSON its `content` declares, so Fern's documented call sends a value its schema rejects (`'probeParam' is not the JSON its content declares`, #1093).
+- **Evidence:** [`docs/departures/evidence/content-parameter-json-example.md`](../../docs/departures/evidence/content-parameter-json-example.md)
 
 ### `cyclic-alias-forward-ref`
 
@@ -563,6 +581,15 @@ when the two differ.
 - **Why:** The declared example fails validation against the alternative the pair constructs (its required componentType is missing) and validates against the one crozier constructs, so the pair's call documents a request shape the document's own example rules out.
 - **Evidence:** [`docs/departures/evidence/example-contradicted-union-variant.md`](../../docs/departures/evidence/example-contradicted-union-variant.md)
 
+### `exclusive-union-example-member`
+
+- **Kind:** `fern-defect`
+- **Trigger:** A worked argument of a discriminated union (a `oneOf` with a `discriminator`) whose first member's value (its tag and the properties its schema requires) two or more alternatives accept, or, where the tag maps to a schema that is itself a union, none does, where another member's value exactly one accepts: the argument and its import in `README.md`, `reference.md` and each client docstring.
+- **Fern writes:** The first member (`target=Target_Star(magnitude=1.1)`), whose value the open `GalaxyTarget` also accepts, so the `oneOf` matches two alternatives; or `request=Course_Grill()` and `request=SurveyEntry_Level(value=1.1)`, whose wrapper holds no field of the branches its tag maps to, so the `oneOf` matches none.
+- **crozier writes:** The first other member whose value its own alternative alone accepts (`target=Target_Galaxy()`, which `StarTarget` rejects for its missing `magnitude`; `request=Course_Pastry(item="item")`), imported in the first member's place. Every other line of the example is Fern's.
+- **Why:** A `oneOf` rejects a value two of its alternatives accept as surely as one none accepts, so Fern's documented call sends a request its operation's schema rejects (#1089). JSON Schema validation reads no `discriminator`; the tag does not choose the alternative.
+- **Evidence:** [`docs/departures/evidence/exclusive-union-example-member.md`](../../docs/departures/evidence/exclusive-union-example-member.md)
+
 ### `fern-metadata-generator-config`
 
 - **Kind:** `provenance`
@@ -662,6 +689,15 @@ when the two differ.
 - **Why:** A path parameter typed as an array of integers reaches the server as `[1]`, which its schema rejects (Prism 5.14.2: `path id.0 must be integer`), a runtime failure of the certified SDK's own client under the defect rule. crozier's path is the parameter's declared serialization.
 - **Evidence:** [`docs/departures/evidence/list-path-parameter-simple-style.md`](../../docs/departures/evidence/list-path-parameter-simple-style.md)
 
+### `map-query-parameter-example-key`
+
+- **Kind:** `fern-defect`
+- **Trigger:** A query parameter whose schema is a map (`type: object` with no `properties`), which the SDK sends as its own `key=value` pairs: the worked calls of `README.md`, `reference.md` and each client docstring.
+- **Fern writes:** The map keyed by the parameter's own name (`labels={"labels": "labels"}`), which the request sends as `labels=labels`: the parameter read back as the string `labels`, which is no object.
+- **crozier writes:** The same map keyed by `key` (`labels={"key": "labels"}`), sent as `key=labels`. Every other byte of the line is Fern's.
+- **Why:** Sent in the parameter's declared `form` style, which crozier's runtime writes (`object-query-parameter-form-style`, where Fern's sends `labels[labels]=labels`), Fern's example is a request its operation's schema rejects: the key names the parameter itself, so `labels=labels` reads as the string `labels` where the parameter is an object (#1093). Fern's example is valid only under the serialization that departure corrects.
+- **Evidence:** [`docs/departures/evidence/map-query-parameter-example-key.md`](../../docs/departures/evidence/map-query-parameter-example-key.md)
+
 ### `markdown-omitted-required-argument`
 
 - **Kind:** `fern-defect`
@@ -728,10 +764,10 @@ when the two differ.
 ### `nullable-items-docs`
 
 - **Kind:** `fern-defect`
-- **Trigger:** A query parameter whose inline array `items` admit `null` (`nullable: true`, or a 3.1 `type` list naming `null`), typed `Optional[Union[T, Sequence[T]]]` in the signature: `README.md` and `reference.md`.
-- **Fern writes:** `reference.md` documenting the parameter as `Optional[Union[Optional[T], Sequence[Optional[T]]]]`, and a required one's worked call passing `[None]`.
-- **crozier writes:** The signature's own type, and the element Fern's worked call passes for the same items without `nullable` (`[1]`, `["trays"]`).
-- **Why:** The docs contradict the generated code: `reference.md` documents a type the method's signature does not have, and the documented call passes `None` items that the signature's `Sequence[T]` rejects.
+- **Trigger:** A query parameter whose inline array `items` admit `null` (`nullable: true`, or a 3.1 `type` list naming `null`), typed `Optional[Union[T, Sequence[T]]]` in the signature: `README.md`, `reference.md` and each client docstring.
+- **Fern writes:** `reference.md` documenting the parameter as `Optional[Union[Optional[T], Sequence[Optional[T]]]]`, and a required one's worked call passing `[None]`; a client docstring's worked call passing a required one the empty list (`rows=[]`).
+- **crozier writes:** The signature's own type, and the element Fern's worked call passes for the same items without `nullable` (`[1]`, `["trays"]`), in the docstrings too.
+- **Why:** The docs contradict the generated code: `reference.md` documents a type the method's signature does not have, and the documented call passes `None` items that the signature's `Sequence[T]` rejects. The docstring's empty list sends no value for the parameter the operation requires, which the whole-request validator rejects (`required query parameter 'rows' is not sent`, #1091).
 - **Evidence:** [`docs/departures/evidence/nullable-items-docs.md`](../../docs/departures/evidence/nullable-items-docs.md)
 
 ### `nullable-map-value-declared`
@@ -751,6 +787,15 @@ when the two differ.
 - **crozier writes:** The argument annotated str, as every other required path parameter is; every other byte of each line is retained.
 - **Why:** A path segment cannot be null: passing None renders the literal text None into the URL, so the Optional annotation invites a call the API cannot serve. Kept by the certified-pair gap ledger's planner ruling that crozier-more-useful rows become catalogued departures (row nullable-path-param-optional).
 - **Evidence:** [`docs/departures/evidence/nullable-path-parameter-required.md`](../../docs/departures/evidence/nullable-path-parameter-required.md)
+
+### `object-path-parameter-docstring-example`
+
+- **Kind:** `fern-defect`
+- **Trigger:** A path parameter over an object schema whose model the Markdown worked calls construct: each client docstring's worked call.
+- **Fern writes:** The parameter's own name as a string (`probe_param="probeParam"`), the placeholder a scalar parameter takes.
+- **crozier writes:** The model the Markdown calls construct, read off each required field's type (`probe_param=ProbeParam(role="string")`), with its import. Every other byte of the example is Fern's.
+- **Why:** The documented value is a string where the parameter declares an object: the SDK sends it as the segment `probeParam`, which the whole-request validator rejects (`'probeParam' is not of type 'object'`, #1093).
+- **Evidence:** [`docs/departures/evidence/object-path-parameter-docstring-example.md`](../../docs/departures/evidence/object-path-parameter-docstring-example.md)
 
 ### `object-path-parameter-simple-style`
 
@@ -923,6 +968,15 @@ when the two differ.
 - **Why:** Binding the advertised request argument to the actual generated signature raises an unexpected-keyword error. The correction documents the arguments the method accepts.
 - **Evidence:** [`docs/departures/evidence/request-alias-reference-parameters.md`](../../docs/departures/evidence/request-alias-reference-parameters.md)
 
+### `required-body-fallback-argument`
+
+- **Kind:** `fern-defect`
+- **Trigger:** An operation whose Request Body Object declares `required: true` over a schema the generated method takes as an optional `request`, worked with no importer example beside a success response Fern cannot resolve: its worked calls in `README.md`, `reference.md` and each client docstring. A body whose schema demands a value is `unsatisfied-body-example-arguments`'s.
+- **Fern writes:** The bare call (`client.firings.plan_firing()`), which sends no body.
+- **crozier writes:** The call passing the body's worked value, as Fern's own calls of the same body beside a resolved response do (`request={...}`). Every other byte of the example is Fern's.
+- **Why:** The documented call sends no body where its operation requires one, which the whole-request validator rejects (`the required request body is not sent`, #1092).
+- **Evidence:** [`docs/departures/evidence/required-body-fallback-argument.md`](../../docs/departures/evidence/required-body-fallback-argument.md)
+
 ### `required-null-json-body`
 
 - **Kind:** `fern-defect`
@@ -940,6 +994,15 @@ when the two differ.
 - **crozier writes:** The same constructor with the field's synthesized example (`value="value",`), a value its union admits; every other argument, the imports and the method signature are unchanged.
 - **Why:** Executing the documented construction against the generated model raises pydantic's `ValidationError` for the missing required field, so the example does not match the code. The correction passes the field and constructs a valid model.
 - **Evidence:** [`docs/departures/evidence/required-null-union-field-example.md`](../../docs/departures/evidence/required-null-union-field-example.md)
+
+### `required-query-array-example`
+
+- **Kind:** `fern-defect`
+- **Trigger:** A required query array parameter declaring no example, on an operation whose worked call Fern writes without required query arrays (one answering `text/*`, or taking a required object or map query parameter, or one exampled as the unknown map placeholder): the worked calls of `README.md`, `reference.md` and each client docstring.
+- **Fern writes:** The call without the parameter (`client.summarize_colonies()`).
+- **crozier writes:** The call passing the parameter's sampled item (`castes=[Caste.WORKER]`), with the import only that value uses. Every other byte of the example is Fern's.
+- **Why:** The documented call sends a request without a parameter its operation requires, which the whole-request validator rejects (`required query parameter 'castes' is not sent`, #1091); the signature takes the argument as optional, so the call binds either way.
+- **Evidence:** [`docs/departures/evidence/required-query-array-example.md`](../../docs/departures/evidence/required-query-array-example.md)
 
 ### `required-selector-body-arguments`
 
@@ -1124,9 +1187,9 @@ when the two differ.
 ### `unsatisfied-body-example-arguments`
 
 - **Kind:** `fern-defect`
-- **Trigger:** A JSON or form request body, or an object a body's worked value constructs, whose schema demands more of a call than its required properties — a `minProperties` its required properties do not meet, a `oneOf` or `anyOf` each of whose alternatives requires properties, a required form body with no required field, or a body Fern types free-form that requires properties — or an object whose worked value satisfies several alternatives of such a `oneOf`, or the first alternative of a `oneOf` of open objects requiring nothing, which `{}` satisfies all at once, or an object whose `if` names nothing but `properties` and whose `then` requires names, in the worked calls of `README.md`, `reference.md` and each client docstring. The comparison has the parsed source document.
-- **Fern writes:** The call passing only the body's required fields, or the bare call where it has none (zoonk's `client.account.update_current_user()` for `MeUpdate`'s `minProperties: 1`; Zulip's `create_message_reminder()` for a required form of optional fields); a nested model constructed the same way (craftgo's `Contact()`), or with every field its declared example sets (free5gc's `GlobalRanNodeId` passing all three ids its `oneOf` chooses between), or empty where every alternative accepts that (rd-alliance's `request=[PatchRelationItemZero()]`); or Fern's free-form `request={"key": "value"}` placeholder for a body it types free-form (get-a-room's closed message body whose `anyOf` requires `text` or `attachment_ids`), or for a body property it types free-form (VTEX's mapper registration `properties`, which requires `allowsRemap` and declares it only under `items`); or the bare call for a required body Fern types `Optional[Any]` (braintrust's proxy endpoints, `{nullable: true}`), which sends no body; or a body whose `else` applies to the call, which lacks a name its `if` requires, and whose required names the call lacks (Fergus's job, `CreateNonDraftJob` unless `isDraft`); or an object passing none of the properties its `if` names, which that `if` therefore holds for, without a name its `then` requires (tamoss's video essence parameters, without `frame_rate` unless `vfr` is passed).
-- **crozier writes:** The same call also passing the fields the schema demands: the first alternative's required fields where the call meets none, then the first other fields until `minProperties` is met, then the first field of a required form that would be empty, each written as the field's own worked value, with the import of any type those values construct; a model whose fields satisfy several alternatives of a `oneOf` keeping the first satisfied one's, without each field only a later one requires and the import of a type only that field constructed; the first alternative of a `oneOf` of open objects passing the first property every other alternative declares with another type (`value=["msc:g0"]`, a list where the second takes a string); and for a free-form body, an object of the body's required properties and its first alternative's, each valued by its own valid example or its shape, and for a free-form body property the same, a required name it declares nowhere valued by itself; and for a required `Optional[Any]` body, `request` passed Fern's `{"key": "value"}` placeholder, beside the container path parameter `list-path-parameter-example` passes in the same Markdown call; and the `else`'s required names where the call lacks a name the `if` requires, and a properties-only `if`'s `then`'s required names where the call passes none of the names the `if` reads. Every other argument and line is retained.
+- **Trigger:** A JSON or form request body, or an object a body's worked value constructs, whose schema demands more of a call than its required properties — a `minProperties` its required properties do not meet, a `oneOf` or `anyOf` each of whose alternatives requires properties, a required form body with no required field, or a body Fern types free-form that requires properties — or an object whose worked value satisfies several alternatives of such a `oneOf`, or the first alternative of a `oneOf` of open objects requiring nothing, which `{}` satisfies all at once, or an object whose `if` names nothing but `properties` and whose `then` requires names, or the model of an inline `oneOf` or `anyOf` branch declaring, without requiring it, a property the union's parent requires, or a discriminated-union value of a declared object example that several alternatives accept and one fewer property leaves exactly one accepting, in the worked calls of `README.md`, `reference.md` and each client docstring. The comparison has the parsed source document.
+- **Fern writes:** The call passing only the body's required fields, or the bare call where it has none (zoonk's `client.account.update_current_user()` for `MeUpdate`'s `minProperties: 1`; Zulip's `create_message_reminder()` for a required form of optional fields); a nested model constructed the same way (craftgo's `Contact()`), or with every field its declared example sets (free5gc's `GlobalRanNodeId` passing all three ids its `oneOf` chooses between), or empty where every alternative accepts that (rd-alliance's `request=[PatchRelationItemZero()]`); or Fern's free-form `request={"key": "value"}` placeholder for a body it types free-form (get-a-room's closed message body whose `anyOf` requires `text` or `attachment_ids`), or for a body property it types free-form (VTEX's mapper registration `properties`, which requires `allowsRemap` and declares it only under `items`); or the bare call for a required body Fern types `Optional[Any]` (braintrust's proxy endpoints, `{nullable: true}`), which sends no body; or a body whose `else` applies to the call, which lacks a name its `if` requires, and whose required names the call lacks (Fergus's job, `CreateNonDraftJob` unless `isDraft`); or an object passing none of the properties its `if` names, which that `if` therefore holds for, without a name its `then` requires (tamoss's video essence parameters, without `frame_rate` unless `vfr` is passed); or a union branch's model without the property its parent requires (`RuleRedactionConfigZero()`); or a declared union value as the author wrote it (an alert holding the `levels` that only its "Ranged" branch requires, which its open "Cleared" branch accepts too).
+- **crozier writes:** The same call also passing the fields the schema demands: the first alternative's required fields where the call meets none, then the first other fields until `minProperties` is met, then the first field of a required form that would be empty, each written as the field's own worked value, with the import of any type those values construct; a model whose fields satisfy several alternatives of a `oneOf` keeping the first satisfied one's, without each field only a later one requires and the import of a type only that field constructed; the first alternative of a `oneOf` of open objects passing the first property every other alternative declares with another type (`value=["msc:g0"]`, a list where the second takes a string); and for a free-form body, an object of the body's required properties and its first alternative's, each valued by its own valid example or its shape, and for a free-form body property the same, a required name it declares nowhere valued by itself; and for a required `Optional[Any]` body, `request` passed Fern's `{"key": "value"}` placeholder, beside the container path parameter `list-path-parameter-example` passes in the same Markdown call; and the `else`'s required names where the call lacks a name the `if` requires, and a properties-only `if`'s `then`'s required names where the call passes none of the names the `if` reads; the property a union's parent requires, on its branch's model; the first member's tag alone (`request={"kind": "parcel"}`) for a free-form body that is a discriminated `oneOf` of members requiring nothing, where exactly one accepts it; and a declared union value without the first property whose absence leaves exactly one alternative accepting it. Every other argument and line is retained.
 - **Why:** An example the API rejects is a defect under the defect rule: Fern's call sends `{}` to a body that must hold a property, or no body at all where one is required, or an object matching several alternatives of a `oneOf` that admits exactly one, and a validating server refuses it. crozier's call sends a body the schema accepts.
 - **Evidence:** [`docs/departures/evidence/unsatisfied-body-example-arguments.md`](../../docs/departures/evidence/unsatisfied-body-example-arguments.md)
 
@@ -1142,7 +1205,7 @@ when the two differ.
 ### `wrapped-union-member-docs-example`
 
 - **Kind:** `fern-defect`
-- **Trigger:** A discriminated union whose mapping names a oneOf or anyOf of references with no discriminator of its own, which the wrapper holds whole in value: the worked examples of README.md and reference.md.
+- **Trigger:** A discriminated union whose mapping names a oneOf or anyOf of references with no discriminator of its own, which the wrapper holds whole in value, where `exclusive-union-example-member` takes no other member in its place: the worked examples of README.md and reference.md.
 - **Fern writes:** The wrapper constructed with an empty argument under the mapping value as keyword (SurveyEntry_Level(level=,)).
 - **crozier writes:** The constructor its own client.py docstrings write, passing the union's example as value (SurveyEntry_Level(value=1.1)).
 - **Why:** Fern's example is not Python: the argument has no value, and the keyword is not a field of the constructor, which rejects it. Its own docstrings construct the same request through value.

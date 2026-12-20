@@ -42,7 +42,7 @@ components:
           level: '#/components/schemas/WaterLevel'
           sighting: '#/components/schemas/CreatureSighting'
     WaterLevel:
-      description: A bare depth in centimetres, or a gauge reading with its gauge.
+      description: A bare depth in centimetres, or a gauge reading with what the gauge showed.
       oneOf:
         - $ref: '#/components/schemas/DepthCentimetres'
         - $ref: '#/components/schemas/GaugeReading'
@@ -52,8 +52,6 @@ components:
       type: object
       required:
         - entryType
-        - gauge
-        - centimetres
       properties:
         entryType:
           type: string

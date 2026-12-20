@@ -734,20 +734,19 @@ fn sdk_env_full_schema_twin_passes_only_a_journey_whose_generation_it_validated(
 /// output, and through `crozier compare`, which generates its side into a
 /// directory it removes. Each runs whole-operation validation over the tree:
 /// a document every worked call of which is valid passes, which a twin does
-/// only on a generation the validator read; and the measurement whose
-/// unexampled operation leaves its required body unsent (a pinned known
-/// defect Fern shares) fails naming the operation and the reason, and passes
+/// only on a generation the validator read; and the probe whose operation
+/// leaves its required cookie unsent (a pinned known defect Fern shares)
+/// fails naming the operation and the reason, and passes
 /// only with that pin.
 #[cfg(unix)]
 #[test]
 #[ignore = "SDK Python-environment tier (builds a venv from PyPI); run via `just test-sdk-env`"]
 fn sdk_env_full_schema_twin_validates_checkout_documents_config_generations_and_compare() {
     const VALID: &str = "openapi: 3.0.3\ninfo: {title: Harbor, version: '1'}\npaths:\n  /berths:\n    post:\n      operationId: moor\n      parameters:\n        - {name: slip, in: query, required: true, schema: {type: integer, minimum: 3}}\n      responses:\n        '204': {description: ok}\n";
-    const REJECTED: &str =
-        "docs/fern-measurements/worked-examples/unresolved-response-optional-body/openapi.yml";
+    const REJECTED: &str = "docs/openapi-surface/probes/parameter-style-form-cookie-scalar.yml";
     const PIN: &[Pin] = &[(
-        "POST /firings/plan",
-        "the required request body is not sent",
+        "GET /probe",
+        "required cookie parameter 'probeParam' is not sent",
     )];
     /// A repository holding `spec` and a config naming it and an output.
     fn repository(spec: &str) -> tempfile::TempDir {
@@ -841,8 +840,8 @@ fn sdk_env_full_schema_twin_validates_checkout_documents_config_generations_and_
         let said = twin(invalid, &[]).expect_err("an invalid request is detected");
         assert!(
             said.contains("a worked call sends a request its schema rejects")
-                && said.contains("POST /firings/plan")
-                && said.contains("the required request body is not sent"),
+                && said.contains("GET /probe")
+                && said.contains("required cookie parameter 'probeParam' is not sent"),
             "{path}: {said}"
         );
         assert_eq!(twin(invalid, PIN), Ok(()), "{path}: the pinned rejection");
@@ -1219,6 +1218,57 @@ components:
     assert_eq!(run.status.code(), Some(1), "{stderr}");
     assert!(
         stderr.contains("['crates'][0]['weight']: 0 is less than the minimum of 1"),
+        "{stderr}"
+    );
+}
+
+/// A `multipart/related` body is read part by part as a form-data one is:
+/// each part names its field, so the worked call validates, and a part its
+/// schema rejects is rejected (before, the body was read as one string,
+/// which no object schema accepts).
+#[test]
+#[ignore = "SDK Python-environment tier (builds a venv from PyPI); run via `just test-sdk-env`"]
+fn sdk_env_full_schema_validator_reads_related_multipart_parts() {
+    let spec = "\
+openapi: 3.0.3
+info: {title: Harbor, version: '1'}
+paths:
+  /contexts:
+    post:
+      operationId: createContext
+      tags: [contexts]
+      requestBody:
+        required: true
+        content:
+          multipart/related:
+            schema:
+              type: object
+              required: [count]
+              properties:
+                count: {type: integer, minimum: 1}
+      responses:
+        '204': {description: ok}
+";
+    let (dir, out) = super::generate_ok(spec);
+    let spec = dir.path().join("api.yml");
+    let run = validate(&spec, &out, &[]);
+    let stdout = String::from_utf8_lossy(&run.stdout).into_owned();
+    assert!(
+        run.status.success(),
+        "{stdout}{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+    assert!(stdout.contains("worked-call requests validate"), "{stdout}");
+    let reference = out.join("reference.md");
+    let valid = std::fs::read_to_string(&reference).expect("reference.md");
+    let from = "count=1,";
+    assert!(valid.contains(from), "{valid}");
+    std::fs::write(&reference, valid.replacen(from, "count=0,", 1)).expect("break the call");
+    let run = validate(&spec, &out, &[]);
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    assert_eq!(run.status.code(), Some(1), "{stderr}");
+    assert!(
+        stderr.contains("0 is less than the minimum of 1"),
         "{stderr}"
     );
 }

@@ -126,3 +126,61 @@ string. Where no such property exists, or the alternatives are an `anyOf`
 (which `{}` satisfies), Fern's empty item stays.
 `a_one_of_of_open_objects_passes_the_field_only_the_first_accepts` in
 `crates/crozier-e2e/tests/e2e/gap_ledger_golden_values.rs` drives both.
+
+## A body typed free-form for a boolean property (#1092)
+
+`docs/fern-measurements/naming-acceptance/boolean-component-schemas` declares
+`Message`, which requires `text` beside a property whose schema is the bare
+boolean `true`. Both SDKs type the body unknown, a body Fern types free-form
+that requires properties, and the certified pair (Fern CLI 5.216.0 /
+fern-python-sdk 5.42.0) writes `request={"key": "value"}`. The whole-request
+validator rejects every call (`'text' is a required property`).
+
+crozier's normalizer keeps the object it reads as unknown
+(`normalize_boolean_property_objects` in `src/openapi.rs`), so the body's
+demanded object is built from its declared required properties:
+`request={"text": "string"}`, which the validator accepts in all five calls.
+The departure's trigger already reads this shape. The journey
+`an_object_typed_unknown_for_a_boolean_property_passes_its_required_properties`
+in `crates/crozier-e2e/tests/e2e/worked_call_validity.rs` holds it through
+`crozier compare`, and its `sdk_env_` twin validates every documented call.
+
+## Unions the pair's value fails as a whole (#1079, #1089)
+
+Four shapes, measured against the certified pair's trees (Fern CLI 5.216.0 /
+fern-python-sdk 5.42.0) in both enum modes with
+`crates/crozier-e2e/tests/e2e/worked_calls_validate.py`. The validator rejects
+the pair's value in every call of each operation and accepts every call
+crozier writes.
+
+| Document | Pair | Validator on the pair's value | crozier |
+| --- | --- | --- | --- |
+| `crates/crozier-e2e/tests/e2e/gap_ledger_unions_redaction.yml` (#1089) | `RuleRedactionConfigZero()` | `'redaction_type' is a required property` | `RuleRedactionConfigZero(redaction_type=RuleRedactionConfigZeroRedactionType.MASK)` |
+| `docs/fern-measurements/type-lowering/union-branch-flattening` (#1089) | `create_ramp(amount="amount")` | `{'amount': 'amount'} is not valid under any of the given schemas` | the same call also passing `direction` and `source` |
+| `docs/fern-measurements/handed-off/remeasure/nullable-union-and-unknown-body` (#1089) | `dispatch(request={"key": "value"})` | `is valid under each of {'$ref': '#/components/schemas/Notice'}, {'$ref': '#/components/schemas/Parcel'}` | `dispatch(request={"kind": "parcel"})` |
+| `docs/fern-measurements/handed-off/snippet-rendering/request-example-union-variant-fields` (and its `unusable-list/`, #1079) | an alert passing `operator` and `levels` | the alert is valid under both of `VentAlert`'s branches | the alert passing `operator` alone |
+
+- **A property the parent requires.** `rule-redaction-config` requires
+  `redaction_type` beside a `oneOf` of inline branches that each narrow it.
+  The branch's model declares it as optional, so the worked value passes it
+  (`parent_required` in `src/ir.rs`). The model and its signature are the
+  pair's.
+- **A branch requiring through `allOf`.** `BodyDemands` reads a branch's
+  required names through its `allOf`, so `RampRequest`, one of whose three
+  branches requires only that way, demands its first branch.
+- **A tag for an unknown body.** Where the body is a discriminated `oneOf` of
+  members that require nothing, `{"key": "value"}` satisfies them all.
+  `tagged_object` in `src/ir.rs` passes the first member's tag, only where
+  exactly one member accepts it.
+- **A declared value two branches accept.** The author's example is kept, less
+  the first property without which exactly one alternative accepts it
+  (`exclusive_declared_value` in `src/ir.rs`). A value the union accepts, or
+  rejects for another reason, is untouched.
+
+The journeys in `crates/crozier-e2e/tests/e2e/worked_call_validity.rs` named
+`a_property_a_unions_parent_requires_is_passed_to_its_branchs_model`,
+`a_body_whose_branches_require_more_passes_the_first_branchs_properties`,
+`an_unknown_body_several_tagged_members_accept_passes_the_first_members_tag` and
+`a_declared_union_example_two_alternatives_accept_leaves_out_what_separates_them`
+hold each through `crozier compare`, beside an unrelated difference that still
+mismatches. Their `sdk_env_` twins validate every documented call.

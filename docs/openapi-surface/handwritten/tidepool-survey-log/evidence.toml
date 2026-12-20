@@ -1,6 +1,6 @@
 fern_cli_version = "5.216.0"
 fern_python_sdk_version = "5.42.0"
-digest = "0d0ee78c5d2ed3dbe2ce1f2088260bfbb6b119c429b284afce36fd904a3e1210"
+digest = "ae76a9a461ed3e55eff569c902ff72304f266a87d635b14973589eb835c3a8f9"
 
 [[covers]]
 key = "discriminator-mapping"

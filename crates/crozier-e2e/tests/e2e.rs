@@ -293,6 +293,14 @@ mod gap_ledger_departures_c2;
 // llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
 
 // llmlint: ignore-block[expensive_tests_stay_behind_their_own_edge] Each of these journeys generates one small document through the binary and runs `crozier compare` over it, on the crozier-e2e edge every other golden comparison shares; splitting that edge is the drafted follow-up "Give crozier-e2e's generator-replay journeys an Nx edge narrower than e2eReads".
+/// Worked calls whose request the operation's complete schema accepts where
+/// the certified pair's does not (crozier#1079, #1089, #1091, #1092, #1093),
+/// each proven through `crozier compare` over one small document.
+#[path = "e2e/worked_call_validity.rs"]
+mod worked_call_validity;
+// llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
+
+// llmlint: ignore-block[expensive_tests_stay_behind_their_own_edge] Each of these journeys generates one small document through the binary and runs `crozier compare` over it, on the crozier-e2e edge every other golden comparison shares; splitting that edge is the drafted follow-up "Give crozier-e2e's generator-replay journeys an Nx edge narrower than e2eReads".
 /// The SDK runtime defects the certified pair ships and crozier corrects as
 /// catalogued departures (#1080, #1082, #1083, #1086), each proven through
 /// `crozier compare` and, in the SDK environment tier, through the client.
@@ -3820,11 +3828,6 @@ fn declared_reference_example_restrictions_hold_through_compare() {
             serde_json::json!(".*"),
         ),
         (
-            "invalid-example",
-            "/components/schemas/Parcel/properties/category/example",
-            serde_json::json!(17),
-        ),
-        (
             "ineligible-member",
             "/components/schemas/Parcel/properties/category/allOf/1/type",
             serde_json::json!("string"),
@@ -3852,6 +3855,27 @@ fn declared_reference_example_restrictions_hold_through_compare() {
             "{name}: {result:#}"
         );
     }
+    // A declared example of a kind the property's referenced type rejects
+    // (`17` for the string `Category`) is no example: the call passes the
+    // property's placeholder, as the certified pair does (crozier#1093).
+    let mut invalid = original.clone();
+    invalid["components"]["schemas"]["Parcel"]["properties"]["category"]["example"] =
+        serde_json::json!(17);
+    let invalid_spec = work.path().join("invalid-example.json");
+    std::fs::write(&invalid_spec, invalid.to_string()).unwrap();
+    let (code, result) =
+        compare_with_certified_reference(&invalid_spec, &fixture.join("fern-expected"), None);
+    assert_eq!(
+        code, 0,
+        "a wrong-kind declared example gives way: {result:#}"
+    );
+    let out = tempfile::tempdir().unwrap();
+    probe_command(&invalid_spec, out.path()).assert().success();
+    let readme = std::fs::read_to_string(out.path().join("README.md")).unwrap();
+    assert!(
+        readme.contains("category=\"category\",") && !readme.contains("category=17"),
+        "the placeholder replaces the wrong-kind example:\n{readme}"
+    );
     let mut valid = original.clone();
     valid["components"]["schemas"]["TrackingCode"]["minLength"] = serde_json::json!(1);
     let valid_spec = work.path().join("valid-query-constraint.json");
@@ -18131,8 +18155,11 @@ fn an_object_typed_path_parameter_is_converted_into_the_url_and_documented_by_it
     // document, because they are one shape: the URL segment wraps the model in
     // `convert_and_respect_annotation_metadata`, the Markdown writers construct
     // the model with values read off each field's TYPE (`role="string"`, not the
-    // `role="role"` a request body's field takes), and the docstring writer keeps
-    // the plain name placeholder a scalar parameter would show.
+    // `role="role"` a request body's field takes), and the docstring constructs
+    // the same model. Fern's docstring keeps the plain name placeholder a scalar
+    // parameter would show, a call whose URL segment is no `ProbeParam`: that
+    // difference is the catalogued `object-path-parameter-docstring-example`
+    // departure (crozier#1093).
     let (_dir, out) = generate_ok(
         "openapi: 3.0.3\ninfo: { title: Widget API, version: 1.0.0 }\npaths:\n  \
          /probe/{probeParam}:\n    get:\n      operationId: probe\n      parameters:\n        \
@@ -18157,12 +18184,16 @@ fn an_object_typed_path_parameter_is_converted_into_the_url_and_documented_by_it
     );
     let client = std::fs::read_to_string(out.join("src/acme/client.py")).expect("client.py");
     assert!(
-        client.contains("            probe_param=\"probeParam\",\n"),
-        "the docstring example keeps the name placeholder; client.py has:\n{client}"
+        client.contains("            probe_param=ProbeParam(\n                role=\"string\",\n            ),\n"),
+        "the docstring example constructs the model the parameter takes; client.py has:\n{client}"
     );
     assert!(
-        !client.contains("from acme import AcmeApi, ProbeParam"),
-        "a docstring that documents the placeholder imports no model into its example; client.py has:\n{client}"
+        client.contains("from acme import AcmeApi, ProbeParam"),
+        "the docstring example imports the model it constructs; client.py has:\n{client}"
+    );
+    assert!(
+        !client.contains("probe_param=\"probeParam\""),
+        "no docstring passes the placeholder string; client.py has:\n{client}"
     );
 }
 
@@ -31426,12 +31457,15 @@ fn sdk_env_rejected_example_evidence_rejects_fern_and_accepts_crozier() {
         uv_available(),
     )
     .expect("an environment holding jsonschema");
-    let cases: [(&Corpus, &str, &str, usize, &str, &str); 5] = [
+    /// The line of the call in Fern's file, then in crozier's: a departure above it moves it.
+    type Lines = [usize; 2];
+    type Case<'a> = (&'a Corpus, &'a str, &'a str, Lines, &'a str, &'a str);
+    let cases: [Case; 5] = [
         (
             &DISCORD_COM,
             "/components/schemas/SnowflakeType",
             "src/fern/client.py",
-            9367,
+            [9367, 9367],
             "guild_id",
             "crozier guild_id='0': accepted",
         ),
@@ -31439,7 +31473,7 @@ fn sdk_env_rejected_example_evidence_rejects_fern_and_accepts_crozier() {
             &DISCORD_COM,
             "/components/schemas/DefaultKeywordListUpsertRequest/properties/trigger_type",
             "src/fern/client.py",
-            3025,
+            [3025, 3025],
             "trigger_type",
             "crozier trigger_type=4: accepted",
         ),
@@ -31447,7 +31481,7 @@ fn sdk_env_rejected_example_evidence_rejects_fern_and_accepts_crozier() {
             &DISCORD_COM,
             "/paths/~1channels~1{channel_id}~1messages~1bulk-delete/post/requestBody/content/application~1json/schema/properties/messages",
             "src/fern/client.py",
-            2154,
+            [2154, 2154],
             "messages",
             "crozier messages=['0', '1']: accepted",
         ),
@@ -31455,7 +31489,7 @@ fn sdk_env_rejected_example_evidence_rejects_fern_and_accepts_crozier() {
             &AUDIOBOOKSHELF,
             "/components/schemas/imageUrl",
             "README.md",
-            46,
+            [46, 46],
             "request",
             "fern request='string': rejected: 'string' is not a 'uri'",
         ),
@@ -31463,13 +31497,13 @@ fn sdk_env_rejected_example_evidence_rejects_fern_and_accepts_crozier() {
             &AMAZONAWS_COM_CLOUDFORMATION,
             "/components/schemas/TypeName",
             "src/fern/client.py",
-            7497,
+            [7497, 7501],
             "type_name",
             "crozier type_name='aa::aa::aa': accepted",
         ),
     ];
     let mut trees: std::collections::BTreeMap<&str, tempfile::TempDir> = Default::default();
-    for (corpus, pointer, file, line, argument, says) in cases {
+    for (corpus, pointer, file, [fern_line, crozier_line], argument, says) in cases {
         let out = trees.entry(corpus.api).or_insert_with(|| {
             let out = tempfile::tempdir().expect("output");
             let (mut command, _staged) = corpus_command(corpus, out.path());
@@ -31478,13 +31512,13 @@ fn sdk_env_rejected_example_evidence_rejects_fern_and_accepts_crozier() {
         });
         let (spec, _staged) = prepare_corpus_source(corpus);
         let fern = format!(
-            "{}:{line}",
+            "{}:{fern_line}",
             fixture_dir(corpus.api)
                 .join("expected")
                 .join(file)
                 .display()
         );
-        let crozier = format!("{}:{line}", out.path().join(file).display());
+        let crozier = format!("{}:{crozier_line}", out.path().join(file).display());
         let validate = |left: &str, right: &str, at: &str| {
             Command::new(&python)
                 .arg(repo_root().join(SCRIPT))
@@ -34248,11 +34282,8 @@ sdk_env_full_schema!("e2e.rs";
     authored_probe_gate_names_a_broken_case,
     remaining_witnesses_have_output_sensitive_examples_and_enum_alternatives,
     residual_null_example_is_absent_from_matching_request_snippets,
-    // Known defects pinned under ruling a3, exposed by validating this journey's committed or compared documents. Certified pair: pair not measured.
     #[cfg(unix)]
-    declared_reference_example_restrictions_hold_through_compare [
-        "POST /parcels": "17 is not of type 'string'",
-    ],
+    declared_reference_example_restrictions_hold_through_compare,
     schema_shape_arms_match_complete_certified_trees,
     material_register_matches_certified_fern_tree,
     object_union_extension_generates_every_union_base_and_keeps_a_scalar_base_refused,
@@ -34295,10 +34326,7 @@ sdk_env_full_schema!("e2e.rs";
     arbitrary_spec_generates_valid_python,
     a_security_scheme_reference_emits_the_credential_it_names,
     a_pure_ref_component_names_the_response_it_types,
-    // Known defect, emitted by the certified pair too: an object path parameter is sent as its name or its Python repr.
-    an_object_typed_path_parameter_is_converted_into_the_url_and_documented_by_its_type [
-        "GET /probe/{probeParam}": "is not of type 'object'",
-    ],
+    an_object_typed_path_parameter_is_converted_into_the_url_and_documented_by_its_type,
     hyphenated_operation_id_generates_valid_python,
     paths_level_extension_generates_valid_python,
     spaced_operation_id_generates_valid_python,
@@ -34408,27 +34436,14 @@ sdk_env_full_schema!("e2e.rs";
     // Known defects pinned under ruling a3, exposed by validating this journey's committed or compared documents. Certified pair: Fern matches.
     witness_supply_probes_match_fern_measurements [
         "client.export_bytes(": "NameError: name 'client' is not defined",
-        "POST /tickets": "'grill' is not one of ['pastry']",
         "GET /probe": "required cookie parameter 'probeParam' is not sent",
-        "GET /probe/{probeParam}": "'probeParam' is not of type 'object'",
-        "GET /probe/{probeParam}": "'probeParam' is not the JSON its `content` declares",
         "client.export_lanterns(": "NameError: name 'client' is not defined",
     ],
     zero_led_enum_value_names_its_member_as_fern_does,
     naming_authored_probes_match_pinned_fern,
-    // Known defects pinned under ruling a3, exposed by validating this journey's committed or compared documents. Certified pair: Fern matches; pair rejected differently.
-    authored_probe_measurements_match_fern [
-        "GET /colonies/summary": "required query parameter 'castes' is not sent",
-        "GET /colonies/search": "'labels' is not of type 'object'",
-        "GET /colonies/search": "required query parameter 'castes' is not sent",
-    ],
+    authored_probe_measurements_match_fern,
     unresolved_nested_pointers_import_only_written_modules,
-    // Known defects pinned under ruling a3, exposed by validating this journey's committed or compared documents. Certified pair: Fern matches; pair tree unparseable.
-    handwritten_fixtures_match_fern_goldens [
-        "POST /observations": "is valid under each of {'$ref': '#/components/schemas/GalaxyTarget'}, {'$ref': '#/components/schemas/StarTarge",
-        "POST /pools/{poolId}/entries": "is not valid under any of the given schemas",
-        "GET /batches": "required query parameter 'probes' is not sent",
-    ],
+    handwritten_fixtures_match_fern_goldens,
     declared_map_examples_validate_values_and_nullable_controls_keep_the_same_fallback,
     composed_model_shapes_match_the_certified_fern_trees,
     property_metadata_shapes_match_the_certified_fern_trees,
@@ -34444,15 +34459,10 @@ sdk_env_full_schema!("e2e.rs";
         "POST /entries": "required header parameter 'X-Book' is not sent",
         "POST /entries/void": "required header parameter 'X-Book' is not sent",
         "POST /entries/reconcile": "required header parameter 'X-Book' is not sent",
-        "GET /beds": "required query parameter 'rows' is not sent",
-        "GET /beds": "required query parameter 'trays' is not sent",
     ],
     output_defect_measurements_match_fern,
     parameter_extension_shapes_match_complete_goldens_in_both_enum_modes,
-    // Known defects pinned under ruling a3, exposed by validating this journey's committed or compared documents. Certified pair: pair tree unparseable.
-    wrapped_union_member_departure_rejects_unexplained_complete_tree_differences [
-        "POST /pools/{poolId}/entries": "is not valid under any of the given schemas",
-    ],
+    wrapped_union_member_departure_rejects_unexplained_complete_tree_differences,
     body_names_colliding_with_path_names_rename_the_path_parameter_in_both_modes,
     nullable_inherited_property_redeclarations_generate_in_both_modes,
     enclosing_constraints_choose_a_fully_valid_example_and_match_certified_fern,

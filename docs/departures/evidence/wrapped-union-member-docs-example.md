@@ -44,3 +44,9 @@ writes into Fern's `Wrapper(` / `<tag>=,` / `)` and then requires the whole file
 to equal Fern's, so any other difference in either file still fails. Its unit
 tests in `src/departures.rs` show the rule refusing a neighbouring unexplained
 change, another keyword, a target with its own discriminator and a Python file.
+
+The document's `GaugeReading` requires only `entryType`, so the wrapped
+member's value satisfies `SurveyEntry` and crozier keeps it. Where no
+alternative accepts the wrapped member and one accepts another's value,
+[`exclusive-union-example-member`](exclusive-union-example-member.md) takes that
+other member instead.

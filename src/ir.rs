@@ -6600,6 +6600,25 @@ fn referenced_examples_entry_is_unquoted_timestamp(
 }
 
 fn parameter_example(doc: &OpenApi, parameter: &crate::openapi::Parameter) -> Option<String> {
+    // A path parameter its `content` declares as JSON takes the JSON text of
+    // the value its media schema demands, where it declares no example: the
+    // name placeholder Fern passes is no JSON, which the operation rejects
+    // (`content-parameter-json-example`, crozier#1093).
+    if parameter.location == Some(ParameterLocation::Path)
+        && parameter.schema.is_none()
+        && parameter_example_value(doc, parameter).is_none()
+    {
+        if let Some(schema) = parameter
+            .content
+            .iter()
+            .find(|(media, _)| media.as_str() == "application/json")
+            .and_then(|(_, media)| media.schema.as_ref())
+        {
+            let value = demanded_object(schema, &doc.components.schemas)
+                .unwrap_or_else(|| serde_json::Value::Object(serde_json::Map::new()));
+            return example_literal(&serde_json::Value::String(value.to_string()));
+        }
+    }
     // An array parameter whose own schema declares no example takes its ITEM
     // schema's, as the one-element list of it: svix's `event_types` declares
     // `{type: array, items: {example: "user.signup", ...}}` and its golden's
@@ -7281,6 +7300,124 @@ fn apply_object_example(
     }
 }
 
+/// The object example a schema declares, with every discriminated-union value
+/// of it two alternatives of a `oneOf` accept cut to one exactly one accepts
+/// ([`exclusive_declared_value`]), and the properties left out: the generated
+/// call passes the author's value as far as the schema accepts it
+/// (crozier#1079).
+fn exclusive_declared_example(
+    example: &serde_json::Map<String, serde_json::Value>,
+    schema: &Schema,
+    schemas: &IndexMap<String, Schema>,
+) -> (serde_json::Map<String, serde_json::Value>, Vec<String>) {
+    let mut left_out = Vec::new();
+    let mut cut = |union: &Schema, value: &mut serde_json::Value| {
+        if let Some((name, exclusive)) = exclusive_declared_value(union, value, schemas) {
+            *value = exclusive;
+            left_out.push(name);
+        }
+    };
+    let mut example = example.clone();
+    for (name, value) in &mut example {
+        let Some(property) = schema
+            .properties
+            .get(name)
+            .and_then(|property| resolved_in(property, schemas))
+        else {
+            continue;
+        };
+        match (property.items.as_deref(), value) {
+            (Some(items), serde_json::Value::Array(values)) => {
+                for value in values {
+                    cut(items, value);
+                }
+            }
+            (None, value) => cut(property, value),
+            _ => {}
+        }
+    }
+    (example, left_out)
+}
+
+/// The properties [`exclusive_declared_example`] leaves out of the example
+/// `schema` declares, which the `unsatisfied-body-example-arguments` departure
+/// admits as absent.
+pub(crate) fn declared_example_left_out(
+    schema: &Schema,
+    schemas: &IndexMap<String, Schema>,
+) -> Vec<String> {
+    schema_example(schema)
+        .and_then(serde_json::Value::as_object)
+        .map(|example| exclusive_declared_example(example, schema, schemas).1)
+        .unwrap_or_default()
+}
+
+/// `schema` followed through its `$ref`s into `schemas`.
+fn resolved_in<'s>(
+    mut schema: &'s Schema,
+    schemas: &'s IndexMap<String, Schema>,
+) -> Option<&'s Schema> {
+    for _ in 0..8 {
+        match schema.reference.as_deref() {
+            Some(reference) => schema = resolve_pointer_component(schemas, reference)?,
+            None => return Some(schema),
+        }
+    }
+    None
+}
+
+/// The property a declared `value` of the discriminated `oneOf` `union` leaves
+/// out, and the value without it, where two alternatives of a `oneOf` on its
+/// way accept the value as declared, so the union rejects it, and exactly one
+/// accepts it without that property: the `request-example-union-variant-fields`
+/// measurement's alert `{target: vent, operator: above, levels: […]}` is both
+/// a "Ranged" alert and an open "Cleared" one, which requires no `levels`.
+/// `None` where the union accepts the value, rejects it for another reason or
+/// cannot be decided, or where no one property separates the alternatives.
+fn exclusive_declared_value(
+    union: &Schema,
+    value: &serde_json::Value,
+    schemas: &IndexMap<String, Schema>,
+) -> Option<(String, serde_json::Value)> {
+    fn ambiguous(
+        schema: &Schema,
+        value: &serde_json::Value,
+        schemas: &IndexMap<String, Schema>,
+        depth: usize,
+    ) -> bool {
+        let Some(members) = resolved_in(schema, schemas).and_then(|schema| schema.one_of.as_ref())
+        else {
+            return false;
+        };
+        let accepting = members
+            .iter()
+            .filter(|member| {
+                crate::openapi::example_validation::matches(schemas, member, value, 0) == Some(true)
+            })
+            .count();
+        accepting > 1
+            || depth < 4
+                && members
+                    .iter()
+                    .any(|member| ambiguous(member, value, schemas, depth + 1))
+    }
+    let union = resolved_in(union, schemas)?;
+    let tag = &union.discriminator.as_ref()?.property_name;
+    let verdict = |value: &serde_json::Value| {
+        crate::openapi::example_validation::matches(schemas, union, value, 0)
+    };
+    let object = value.as_object()?;
+    if verdict(value) != Some(false) || !ambiguous(union, value, schemas, 0) {
+        return None;
+    }
+    object.keys().filter(|name| *name != tag).find_map(|name| {
+        let mut without = object.clone();
+        without.shift_remove(name);
+        let without = serde_json::Value::Object(without);
+        (verdict(&without) == Some(true)).then(|| (name.clone(), without))
+    })
+}
+
 fn resolved_schema_example_literal(
     schema: &Schema,
     schemas: Option<&IndexMap<String, Schema>>,
@@ -7295,6 +7432,9 @@ fn resolved_schema_example_literal_at(
     depth: usize,
 ) -> Option<String> {
     typed_schema_example(schema)
+        .filter(|value| {
+            schemas.is_none_or(|schemas| referenced_type_keeps_example(schema, schemas, value))
+        })
         .and_then(|value| bounded_example_literal(value, declares_int64(schema)))
         .or_else(|| {
             let items = schema.items.as_deref()?;
@@ -7324,6 +7464,42 @@ fn resolved_schema_example_literal_at(
             };
             Some(format!("[{item}]"))
         })
+}
+
+/// Whether `value`, a property's own example, is of a JSON kind the type its
+/// schema reaches through a `$ref` or an `allOf` member admits, by the rule
+/// [`fern_keeps_example_kind`] applies to a type declared beside it: the
+/// harbor-parcel-requests measurement's `category`, an `allOf` of the string
+/// `Category` and a description, declaring `17`, is no string (crozier#1093),
+/// and the call passes the property's placeholder as the certified pair does.
+fn referenced_type_keeps_example(
+    schema: &Schema,
+    schemas: &IndexMap<String, Schema>,
+    value: &serde_json::Value,
+) -> bool {
+    if schema.ty.is_some() {
+        return true;
+    }
+    let resolve = |member: &'_ Schema| -> Option<Schema> {
+        let mut member = member.clone();
+        for _ in 0..8 {
+            match member.reference.as_deref() {
+                Some(reference) => member = resolve_pointer_component(schemas, reference)?.clone(),
+                None => break,
+            }
+        }
+        Some(member)
+    };
+    let mut reached: Vec<Schema> = Vec::new();
+    if schema.reference.is_some() {
+        reached.extend(resolve(schema));
+    }
+    for member in schema.all_of.iter().flatten() {
+        reached.extend(resolve(member));
+    }
+    reached
+        .iter()
+        .all(|target| target.ty.is_none() || fern_keeps_example_kind(target, value))
 }
 
 /// Whether a schema bounds its integers to a signed 64-bit range.
@@ -7422,6 +7598,27 @@ pub(crate) fn field_demanded_objects_of(
         .collect()
 }
 
+/// The tag alone of the first member of a discriminated `oneOf` whose members
+/// each require nothing, where the union rejects Fern's `{"key": "value"}`
+/// because several accept it, and exactly one accepts the tag: the
+/// `nullable-union-and-unknown-body` measurement's `Dispatch`, whose open
+/// `Parcel` and `Notice` differ by their `kind` alone (crozier#1089).
+fn tagged_object(union: &Schema, schemas: &IndexMap<String, Schema>) -> Option<serde_json::Value> {
+    let property = &union.discriminator.as_ref()?.property_name;
+    let accepts = |value: &serde_json::Value| {
+        crate::openapi::example_validation::matches(schemas, union, value, 0)
+    };
+    if accepts(&serde_json::json!({"key": "value"})) != Some(false) {
+        return None;
+    }
+    union.one_of.as_ref()?.iter().find_map(|member| {
+        let tag = resolved_in(member, schemas)?.properties.get(property)?;
+        let value = crate::example_values::seed_of(tag, schemas, 0)?;
+        let object = serde_json::json!({ property: value });
+        (accepts(&object) == Some(true)).then_some(object)
+    })
+}
+
 fn demanded_object_at(
     schema: &Schema,
     schemas: &IndexMap<String, Schema>,
@@ -7464,7 +7661,7 @@ fn demanded_object_at(
             }
             member.required.iter().cloned().collect()
         };
-        return members.iter().enumerate().find_map(|(index, member)| {
+        let required = members.iter().enumerate().find_map(|(index, member)| {
             let object = demanded_object_at(member, schemas, depth + 1)?;
             let keys = object.as_object()?;
             let ambiguous = resolved.one_of.is_some()
@@ -7476,6 +7673,7 @@ fn demanded_object_at(
                 });
             (!ambiguous).then_some(object)
         });
+        return required.or_else(|| tagged_object(resolved, schemas));
     }
     if resolved.all_of.is_some() {
         return None;
@@ -9701,6 +9899,7 @@ fn resolve_request_body(
                     })
                     .collect(),
             ));
+            demand_parent_required(&mut hoister.out, &request_body_name, schema);
             hoister.out.push(TypeDecl::Alias(AliasType {
                 constraints: None,
                 reach_refs: Vec::new(),
@@ -17142,6 +17341,162 @@ fn once_listed_member(union: &DiscriminatedUnion, schema: &Schema) -> usize {
     }
 }
 
+/// [`DiscriminatedUnion::example_member`] where `chosen`'s worked value (its
+/// tag and the properties its schema requires) is one the `oneOf` rejects
+/// ([`member_gives_way`]): the first other member whose worked value satisfies
+/// exactly one alternative (`telescope-renamed-discriminant`'s `Target`, whose
+/// open `GalaxyTarget` accepts `StarTarget`'s value but not the reverse, and
+/// `kitchen-nested-mapping-target`'s `Course`, whose `Course_Grill()` no branch
+/// of `GrillCourse` accepts; crozier#1089). `chosen` where the `oneOf` accepts
+/// it, where it accepts no member, or where the validator abstains on an
+/// alternative.
+fn exclusive_member(
+    union: &DiscriminatedUnion,
+    schema: &Schema,
+    schemas: &IndexMap<String, Schema>,
+    chosen: usize,
+) -> usize {
+    if schema.one_of.is_none() || schema.discriminator.is_none() {
+        return chosen;
+    }
+    let property = &union.discriminant_property;
+    let Some(current) = union.members.get(chosen) else {
+        return chosen;
+    };
+    if !member_gives_way(schema, schemas, property, &current.discriminant) {
+        return chosen;
+    }
+    union
+        .members
+        .iter()
+        .enumerate()
+        .find(|(index, member)| {
+            *index != chosen
+                && member_alternatives(schema, schemas, property, &member.discriminant) == Some(1)
+        })
+        .map_or(chosen, |(index, _)| index)
+}
+
+/// The names a union `schema` requires beside its alternatives that its inline
+/// alternative `variant` declares without requiring them: the generated model
+/// leaves such a property optional, and a value without it fails the parent's
+/// own `required`.
+pub(crate) fn parent_required<'s>(schema: &'s Schema, variant: &Schema) -> Vec<&'s String> {
+    if schema.discriminator.is_some() || variant.reference.is_some() {
+        return Vec::new();
+    }
+    schema
+        .required
+        .iter()
+        .filter(|name| {
+            variant.properties.contains_key(name.as_str()) && !variant.required.contains(*name)
+        })
+        .collect()
+}
+
+/// Have the model of each inline alternative hoisted from the union component
+/// `name` pass, in a worked value, what [`parent_required`] lists: the
+/// CrowdStrike-shaped `rule-redaction-config` requires `redaction_type` beside
+/// its `oneOf`, and `RuleRedactionConfigZero()` sends `{}` (crozier#1089).
+fn demand_parent_required(types: &mut [TypeDecl], name: &str, schema: &Schema) {
+    let Some(variants) = schema.one_of.as_ref().or(schema.any_of.as_ref()) else {
+        return;
+    };
+    for (index, variant) in variants.iter().enumerate() {
+        let names = parent_required(schema, variant);
+        if names.is_empty() {
+            continue;
+        }
+        let class = variant_class_name(name, index, variant, variants);
+        if let Some(object) = types.iter_mut().find_map(|decl| match decl {
+            TypeDecl::Object(object) if object.name == class => Some(object),
+            _ => None,
+        }) {
+            let required = object.demands.required.get_or_insert_default();
+            for name in names {
+                if !required.contains(name) {
+                    required.push(name.clone());
+                }
+            }
+        }
+    }
+}
+
+/// Whether the worked value of the member `tag` names is one `schema`'s `oneOf`
+/// rejects: two or more alternatives accept it, or, for a member mapped to a
+/// union, whose wrapper passes no branch's own fields, none does.
+pub(crate) fn member_gives_way(
+    schema: &Schema,
+    schemas: &IndexMap<String, Schema>,
+    property: &str,
+    tag: &str,
+) -> bool {
+    let composed = || {
+        schema
+            .discriminator
+            .as_ref()
+            .and_then(|discriminator| discriminator.mapping.get(tag))
+            .and_then(|target| resolve_pointer_component(schemas, target))
+            .is_some_and(|target| target.one_of.is_some() || target.any_of.is_some())
+    };
+    match member_alternatives(schema, schemas, property, tag) {
+        Some(0) => composed(),
+        Some(count) => count > 1,
+        None => false,
+    }
+}
+
+/// How many of `schema`'s `oneOf` alternatives accept the worked value of its
+/// member its `discriminator` maps `tag` to: the tag under `property` beside the
+/// properties the member's schema requires. `None` where the schema maps no
+/// such member, or where the validator cannot tell for one alternative. The
+/// generator's [`exclusive_member`] and the `exclusive-union-example-member`
+/// departure decide by it alike.
+pub(crate) fn member_alternatives(
+    schema: &Schema,
+    schemas: &IndexMap<String, Schema>,
+    property: &str,
+    tag: &str,
+) -> Option<usize> {
+    let (Some(alternatives), Some(discriminator)) = (&schema.one_of, &schema.discriminator) else {
+        return None;
+    };
+    let target = discriminator.mapping.get(tag)?;
+    let resolved = resolve_pointer_component(schemas, target)?;
+    // A target that is itself a union gives its wrapper no branch's fields:
+    // a union of objects is merged into one whose fields are those every branch
+    // requires, and any other is held whole in `value`.
+    let merged = merged_mapping_union(resolved, property, schemas);
+    let composed = resolved.one_of.is_some() || resolved.any_of.is_some();
+    let mut object = if merged.is_none() && composed {
+        if resolved.discriminator.is_some() {
+            return None;
+        }
+        let payload = crate::example_values::seed_of(resolved, schemas, 0)?;
+        serde_json::Map::from_iter([("value".to_string(), payload)])
+    } else {
+        let worked = merged.as_ref().unwrap_or(resolved);
+        match demanded_object(worked, schemas) {
+            Some(serde_json::Value::Object(object)) => object,
+            Some(_) => return None,
+            None if worked.required.is_empty() => serde_json::Map::new(),
+            None => return None,
+        }
+    };
+    object.insert(
+        property.to_string(),
+        serde_json::Value::String(tag.to_string()),
+    );
+    let value = serde_json::Value::Object(object);
+    let mut count = 0;
+    for alternative in alternatives {
+        if crate::openapi::example_validation::matches(schemas, alternative, &value, 0)? {
+            count += 1;
+        }
+    }
+    Some(count)
+}
+
 /// The discriminant's declared Python name, when the schema's `discriminator`
 /// declares one.
 fn declared_discriminant_name(schema: &Schema) -> Option<String> {
@@ -17314,6 +17669,7 @@ impl Builder<'_> {
                 .extend(produced.into_iter().filter(|decl| decl.name() == name));
         }
         self.add_union_sibling_property_types(name, schema, before);
+        demand_parent_required(&mut self.types[before..], name, schema);
         // A string component is an alias keeping its lengths for Fern's IR
         // fallback example: nexmo-messages' `ToNumber` (`minLength: 7`).
         let (min_length, max_length) = string_lengths(schema);
@@ -18677,6 +19033,7 @@ impl Builder<'_> {
             // `TranscriptParams` example sets `audio_url`, which only its inline
             // member declares, and the field takes the example's value as an own
             // field would (`combo-allof-schema-example`).
+            let example = &exclusive_declared_example(example, schema, schemas).0;
             if !members.is_empty() {
                 apply_object_example(example, members);
             }
@@ -20016,6 +20373,7 @@ impl Builder<'_> {
             })
         })()?;
         union.example_member = once_listed_member(&union, schema);
+        union.example_member = exclusive_member(&union, schema, self.schemas, union.example_member);
         Some(union)
     }
 
@@ -26785,6 +27143,182 @@ fn plain_example_literal(value: &serde_json::Value) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
+    use super::{
+        declared_example_left_out, demanded_object, exclusive_declared_example,
+        exclusive_declared_value, member_alternatives, member_gives_way, parent_required,
+        schema_example, AdditionalProperties,
+    };
+    fn schemas_of(value: serde_json::Value) -> indexmap::IndexMap<String, Schema> {
+        serde_json::from_value(value).expect("the schemas parse")
+    }
+
+    #[test]
+    fn a_member_mapped_to_a_union_gives_way_only_to_a_member_exactly_one_alternative_accepts() {
+        let schemas = schemas_of(serde_json::json!({
+            "Grill": {"oneOf": [{"$ref": "#/components/schemas/Steak"},
+                                {"$ref": "#/components/schemas/Skewer"}]},
+            "Depth": {"oneOf": [{"type": "number"}, {"$ref": "#/components/schemas/Steak"}]},
+            "Nested": {"oneOf": [{"type": "number"}], "discriminator": {"propertyName": "kind"}},
+            "Steak": {"type": "object", "required": ["station", "doneness"], "properties": {
+                "station": {"type": "string"}, "doneness": {"type": "string"}}},
+            "Skewer": {"type": "object", "required": ["station", "count"], "properties": {
+                "station": {"type": "string"}, "count": {"type": "integer"}}},
+            "Pastry": {"type": "object", "required": ["station", "item"], "properties": {
+                "station": {"type": "string"}, "item": {"type": "string"}}}
+        }));
+        let union = |first: &str| {
+            schema(serde_json::json!({
+                "oneOf": [{"$ref": format!("#/components/schemas/{first}")},
+                          {"$ref": "#/components/schemas/Pastry"}],
+                "discriminator": {"propertyName": "station", "mapping": {
+                    "first": format!("#/components/schemas/{first}"),
+                    "pastry": "#/components/schemas/Pastry"}}
+            }))
+        };
+        // A union of objects is merged and passes no branch's own field; one
+        // holding a scalar is wrapped whole. Neither value satisfies the union.
+        for first in ["Grill", "Depth"] {
+            let union = union(first);
+            assert_eq!(
+                member_alternatives(&union, &schemas, "station", "first"),
+                Some(0)
+            );
+            assert!(member_gives_way(&union, &schemas, "station", "first"));
+            assert_eq!(
+                member_alternatives(&union, &schemas, "station", "pastry"),
+                Some(1)
+            );
+            assert!(!member_gives_way(&union, &schemas, "station", "pastry"));
+        }
+        // A nested discriminator's wrapper is sent unwrapped, which is not
+        // decided here; nor is a tag the mapping lacks.
+        assert!(!member_gives_way(
+            &union("Nested"),
+            &schemas,
+            "station",
+            "first"
+        ));
+        assert!(!member_gives_way(
+            &union("Grill"),
+            &schemas,
+            "station",
+            "absent"
+        ));
+    }
+
+    #[test]
+    fn a_declared_union_value_loses_only_the_property_that_makes_it_ambiguous() {
+        let schemas = schemas_of(serde_json::json!({
+            "Vent": {"oneOf": [
+                {"type": "object", "required": ["target", "levels"], "properties": {
+                    "target": {"type": "string", "enum": ["vent"]},
+                    "levels": {"type": "array", "items": {"type": "string"}}}},
+                {"type": "object", "required": ["target"], "properties": {
+                    "target": {"type": "string", "enum": ["vent"]}}}]},
+            "Bench": {"type": "object", "required": ["target"], "properties": {
+                "target": {"type": "string", "enum": ["bench"]}}}
+        }));
+        let union = schema(serde_json::json!({
+            "oneOf": [{"$ref": "#/components/schemas/Bench"}, {"$ref": "#/components/schemas/Vent"}],
+            "discriminator": {"propertyName": "target", "mapping": {
+                "bench": "#/components/schemas/Bench", "vent": "#/components/schemas/Vent"}}
+        }));
+        let cut = |value: serde_json::Value| exclusive_declared_value(&union, &value, &schemas);
+        assert_eq!(
+            cut(serde_json::json!({"target": "vent", "note": "n", "levels": ["high"]})),
+            Some((
+                "levels".to_string(),
+                serde_json::json!({"target": "vent", "note": "n"})
+            ))
+        );
+        // Accepted as declared, rejected for another reason, or no object.
+        assert_eq!(cut(serde_json::json!({"target": "vent"})), None);
+        assert_eq!(
+            cut(serde_json::json!({"target": "roof", "levels": ["high"]})),
+            None
+        );
+        assert_eq!(cut(serde_json::json!(42)), None);
+        // The declared example of the object holding it, in a list or alone.
+        let union = serde_json::to_value(serde_json::json!({
+            "oneOf": [{"$ref": "#/components/schemas/Bench"}, {"$ref": "#/components/schemas/Vent"}],
+            "discriminator": {"propertyName": "target", "mapping": {
+                "bench": "#/components/schemas/Bench", "vent": "#/components/schemas/Vent"}}
+        }))
+        .expect("a schema");
+        let holder = schema(serde_json::json!({
+            "type": "object",
+            "example": {
+                "alert": {"target": "vent", "levels": ["high"]},
+                "alerts": [{"target": "bench"}, {"target": "vent", "levels": ["low"]}],
+                "note": "kept", "undeclared": 1
+            },
+            "properties": {"alert": union.clone(), "alerts": {"type": "array", "items": union},
+                           "note": {"type": "string"}}
+        }));
+        assert_eq!(
+            declared_example_left_out(&holder, &schemas),
+            ["levels", "levels"]
+        );
+        let example = schema_example(&holder)
+            .and_then(serde_json::Value::as_object)
+            .expect("an object example");
+        assert_eq!(
+            serde_json::Value::Object(exclusive_declared_example(example, &holder, &schemas).0),
+            serde_json::json!({
+                "alert": {"target": "vent"}, "alerts": [{"target": "bench"}, {"target": "vent"}],
+                "note": "kept", "undeclared": 1
+            })
+        );
+    }
+
+    #[test]
+    fn an_unknown_body_takes_a_tag_only_where_it_alone_satisfies_the_union() {
+        let member = |tag: serde_json::Value| serde_json::json!({"type": "object", "properties": {"kind": tag}});
+        let union = |first: serde_json::Value, second: serde_json::Value| {
+            schema(serde_json::json!({
+                "oneOf": [member(first), member(second)],
+                "discriminator": {"propertyName": "kind"}
+            }))
+        };
+        let parcel = serde_json::json!({"type": "string", "enum": ["parcel"]});
+        let notice = serde_json::json!({"type": "string", "enum": ["notice"]});
+        let none = indexmap::IndexMap::new();
+        assert_eq!(
+            demanded_object(&union(parcel.clone(), notice.clone()), &none),
+            Some(serde_json::json!({"kind": "parcel"}))
+        );
+        // Two members sharing the tag are both satisfied by it.
+        assert_eq!(
+            demanded_object(&union(parcel.clone(), parcel.clone()), &none),
+            None
+        );
+        // Fern's placeholder stands where one closed member rejects it.
+        let mut closed = union(parcel, notice);
+        closed.one_of.as_mut().expect("members")[1].additional_properties =
+            Some(AdditionalProperties::Bool(false));
+        assert_eq!(demanded_object(&closed, &none), None);
+    }
+
+    #[test]
+    fn a_unions_parent_demands_only_what_an_inline_branch_declares_and_leaves_optional() {
+        let parent = schema(serde_json::json!({
+            "type": "object", "required": ["kind", "size", "id"],
+            "properties": {"kind": {"type": "string"}, "size": {"type": "integer"}},
+            "oneOf": [
+                {"required": ["size"], "properties": {"kind": {"enum": ["a"]}, "size": {"type": "integer"}}},
+                {"$ref": "#/components/schemas/Other"}
+            ]
+        }));
+        let branches = parent.one_of.as_ref().expect("branches");
+        assert_eq!(parent_required(&parent, &branches[0]), ["kind"]);
+        assert!(parent_required(&parent, &branches[1]).is_empty());
+        let discriminated = Schema {
+            discriminator: serde_json::from_value(serde_json::json!({"propertyName": "kind"})).ok(),
+            ..parent.clone()
+        };
+        assert!(parent_required(&discriminated, &branches[0]).is_empty());
+    }
+
     #[test]
     fn prefer_map_to_union_keeps_the_dictionary_and_leaves_plain_unions_alone() {
         for keyword in ["oneOf", "anyOf"] {
