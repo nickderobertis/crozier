@@ -6,6 +6,12 @@ Commit messages; do not edit released sections by hand.
 
 ## [Unreleased]
 
+## [0.0.189](https://github.com/nickderobertis/crozier/compare/v0.0.188...v0.0.189) - 2026-12-20
+
+### Fixed
+
+- *(census)* re-measure only the comparisons a change can affect, four at a time ([#1120](https://github.com/nickderobertis/crozier/pull/1120))
+
 ## [0.0.188](https://github.com/nickderobertis/crozier/compare/v0.0.187...v0.0.188) - 2026-12-20
 
 ### Fixed
