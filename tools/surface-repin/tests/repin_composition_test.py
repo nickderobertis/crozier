@@ -171,6 +171,8 @@ def fixture(root: Path) -> None:
         members = ["crates/crozier-e2e"]
         [profile.dev]
         debug = 0
+        [profile.e2e]
+        inherits = "dev"
         """,
     )
     write(
@@ -431,7 +433,9 @@ def exercise(root: Path, tmp_path: Path) -> None:
     # The first pass rebuilt everything, the later two carried it: the record is the first's.
     assert (rebuilt["commit"], rebuilt["jobs"]) == (git(root, "rev-parse", "HEAD"), 1)
     assert (rebuilt["golden_tests"], rebuilt["fixtures"]) == (2, 1)
-    assert all(rebuilt["phases"][phase] > 0 for phase in ("build", "golden_tests", "fixtures", "derivation"))
+    assert all(rebuilt["phases"][phase] > 0 for phase in ("build", "golden_tests", "fixtures", "derivation")), rebuilt[
+        "phases"
+    ]
     assert abs(sum(rebuilt["phases"].values()) - rebuilt["seconds"]) < 0.5
     assert {row["test"] for row in rebuilt["slowest_golden_tests"]} == {ALPHA, BETA}
     budget = run(

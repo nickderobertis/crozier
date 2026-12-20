@@ -23,8 +23,8 @@ from typing import Any, NoReturn
 
 PHASES = ("build", "golden_tests", "fixtures", "derivation", "other")
 COUNTS = ("jobs", "cpus", "golden_tests", "fixtures")
-# Each figure is rounded to a tenth of a second, so the phases sum to the total within this.
-ROUNDING = 0.5
+# Each figure is rounded to a millisecond, so the phases sum to the total within this.
+ROUNDING = 0.01
 
 
 def refuse(message: str) -> NoReturn:

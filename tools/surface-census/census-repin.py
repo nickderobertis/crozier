@@ -772,10 +772,10 @@ def record_full_rebuild(root: Path, step: Any, jobs: int, total: float, waited: 
         "cpus": os.cpu_count(),
         "golden_tests": len(step.tests_run),
         "fixtures": len(step.fixtures_run),
-        "seconds": round(total, 1),
-        "lock_wait_seconds_excluded": round(waited, 1),
-        "phases": {name: round(seconds, 1) for name, seconds in phases.items()},
-        "slowest_golden_tests": [{"test": name, "seconds": round(seconds, 1)} for name, seconds in slowest],
+        "seconds": round(total, 3),
+        "lock_wait_seconds_excluded": round(waited, 3),
+        "phases": {name: round(seconds, 3) for name, seconds in phases.items()},
+        "slowest_golden_tests": [{"test": name, "seconds": round(seconds, 3)} for name, seconds in slowest],
     }
     path = root / FULL_REBUILD_TIMING
     path.parent.mkdir(parents=True, exist_ok=True)

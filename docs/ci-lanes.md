@@ -51,7 +51,10 @@ The golden byte comparisons (`crozier-e2e:test`, the corpus recipes) and the sui
 their build (`sdk-env`, `runtime`) run on the `e2e` cargo profile: crozier at opt-level 2 with
 debug assertions and overflow checks on, so a replay panics wherever a dev build would. Most of
 a large golden's time is crozier's own generation and comparison, which run about four times
-faster there. Coverage and the instrumented measurements stay on `dev`. Each nextest run drives
+faster there. The coverage floor and `just fixtures-coverage` stay on `dev`.
+The golden-reach measurements (`BUILD_PROFILE` in `tools/surface-census/golden-reach.py`) build
+instrumented on `e2e` too: at one commit, every golden test and measured fixture executed exactly
+the regions the instrumented `dev` build executes. Each nextest run drives
 a copy of the binary its first test pins, so a concurrent rebuild cannot reach it.
 
 On Linux, `corpus-match:test-offline` runs the byte-match and its strict form through their

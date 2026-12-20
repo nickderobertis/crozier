@@ -672,13 +672,19 @@ def run_llvm(argv: list[str], stdout: IO[str] | None = None) -> None:
         )
 
 
+# The cargo profile every instrumented measurement builds with: crozier optimised, its
+# checks on. It executes the regions the `dev` build does (docs/ci-lanes.md, "Golden replays").
+BUILD_PROFILE = "e2e"
+
+
 def _instrumented_binaries(repo_root: Path) -> tuple[Path, Path]:
-    deps = repo_root / "target" / "llvm-cov-target" / "debug" / "deps"
+    built = repo_root / "target" / "llvm-cov-target" / BUILD_PROFILE
+    deps = built / "deps"
     candidates = [p for p in deps.glob("e2e-*") if p.is_file() and os.access(p, os.X_OK) and p.suffix == EXE]
     if not candidates:
         fail(f"no instrumented e2e binary under {deps} — run `{REPIN}`, which builds it")
     e2e = max(candidates, key=lambda p: p.stat().st_mtime)
-    crozier = repo_root / "target" / "llvm-cov-target" / "debug" / f"crozier{EXE}"
+    crozier = built / f"crozier{EXE}"
     if not crozier.is_file():
         fail(f"no instrumented crozier binary at {crozier} — run `{REPIN}`, which builds it")
     return e2e, crozier
@@ -767,6 +773,8 @@ def instrumented_build(repo_root: Path) -> tuple[Path, Path]:
             "--locked",
             "--no-report",
             "nextest",
+            "--cargo-profile",
+            BUILD_PROFILE,
             "--workspace",
             "-E",
             "binary(e2e) and test(=every_feature_target_has_its_own_golden_test)",
