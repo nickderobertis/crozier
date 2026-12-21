@@ -149,7 +149,7 @@ in `crates/crozier-e2e/tests/e2e/worked_call_validity.rs` holds it through
 
 Four shapes, measured against the certified pair's trees (Fern CLI 5.216.0 /
 fern-python-sdk 5.42.0) in both enum modes with
-`crates/crozier-e2e/tests/e2e/worked_calls_validate.py`. The validator rejects
+`tests/support/worked_calls_validate.py`. The validator rejects
 the pair's value in every call of each operation and accepts every call
 crozier writes.
 

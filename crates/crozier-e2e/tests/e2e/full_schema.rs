@@ -38,7 +38,7 @@ thread_local! {
     static NESTED: Cell<bool> = const { Cell::new(false) };
 }
 
-const SCRIPT: &str = "crates/crozier-e2e/tests/e2e/worked_calls_validate.py";
+const SCRIPT: &str = "tests/support/worked_calls_validate.py";
 const GENERATE: &str = "crates/crozier-e2e/tests/e2e/full_schema_generate.py";
 
 /// What `full_schema_generate.py` passes the validator the unsatisfiable

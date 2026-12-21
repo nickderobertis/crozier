@@ -417,7 +417,7 @@ registered witness.
 **Golden request validation.** For every gap of `golden-request-validation.tsv`
 the fix node closed or reclassified, the golden's committed source was
 generated with the same binary in both modes. Then
-`crates/crozier-e2e/tests/e2e/worked_calls_validate.py`, the sdk_env
+`tests/support/worked_calls_validate.py`, the sdk_env
 full-schema lane's validator (jsonschema 4.26.0, in the lane's
 `crozier-worked-calls-validate` environment), ran each documented call and
 validated the request it sent against its operation's whole schema. This

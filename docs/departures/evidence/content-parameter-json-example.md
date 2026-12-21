@@ -10,10 +10,10 @@ declares `probeParam`, a path parameter with no `schema`, its `content` an
 [`probe-expected/param-content-path/`](../../openapi-surface/probe-expected/param-content-path/)
 (`.fern/metadata.json`: 5.216.0 / 5.42.0) passes the parameter's name,
 `probe_param="probeParam"`, in every worked call. Under the whole-request
-validator (`crates/crozier-e2e/tests/e2e/worked_calls_validate.py`):
+validator (`tests/support/worked_calls_validate.py`):
 
 ```text
-$ python crates/crozier-e2e/tests/e2e/worked_calls_validate.py docs/openapi-surface/probe-expected/param-content-path docs/openapi-surface/probes/param-content-path.yml
+$ python tests/support/worked_calls_validate.py docs/openapi-surface/probe-expected/param-content-path docs/openapi-surface/probes/param-content-path.yml
 docstring_0 GET /probe/{probeParam}: path parameter 'probeParam'='probeParam' is not the JSON its `content` declares
 docstring_1 GET /probe/{probeParam}: path parameter 'probeParam'='probeParam' is not the JSON its `content` declares
 reference_2 GET /probe/{probeParam}: path parameter 'probeParam'='probeParam' is not the JSON its `content` declares
