@@ -13761,11 +13761,11 @@ fn append_parent_body_fields(
     overridden: &[String],
     fields: &mut Vec<BodyField>,
 ) {
+    // The fields of the parents the body extends rather than inlines.
+    let mut extended: Vec<String> = Vec::new();
     let mut own_count = fields.len();
     // Own writable redeclarations of a parent's field, moved to its place.
     let mut relocated: Vec<String> = Vec::new();
-    // The fields of the parents the body extends rather than inlines.
-    let mut extended: Vec<String> = Vec::new();
     for reference in schema
         .all_of
         .iter()
@@ -17240,7 +17240,9 @@ fn append_member_fields(
         // `tax_division: {description, allOf: [$ref TaxTypeDetail]}` over a
         // `nullable: true` `TaxTypeDetail`, and the certified pair's
         // `CostBudgetDetail_Procurement.tax_division` is optional.
-        let referenced_nullable = annotated_reference_accepts_none(prop_schema, schemas);
+        let referenced_nullable = annotated_reference(prop_schema)
+            .and_then(|reference| resolve_ref_from_schemas(schemas, reference))
+            .is_some_and(|target| schema_accepts_none(target, schemas));
         let type_ref = if let Some(member) = simple_nullable_member(prop_schema) {
             if is_map(member) {
                 nullable_map_value_type_ref(member)
@@ -19918,7 +19920,9 @@ impl Builder<'_> {
             {
                 true
             } else {
-                annotated_reference_accepts_none(prop_schema, self.schemas)
+                annotated_reference(prop_schema)
+                    .and_then(|reference| resolve_ref_from_schemas(self.schemas, reference))
+                    .is_some_and(|target| schema_accepts_none(target, self.schemas))
             };
             // Fern's unknown type for a union mapping into another document is
             // written bare, `holder: typing.Any`, required or not (the
@@ -25109,13 +25113,14 @@ fn schema_accepts_none(schema: &Schema, schemas: &IndexMap<String, Schema>) -> b
     is_optional(schema) || referenced_schema_accepts_none(schema, schemas)
 }
 
-/// Whether a property that annotates one `$ref` through `allOf` (one member,
-/// or one beside annotating members) names a component accepting `null`, which
-/// makes the field nullable as a plain `$ref` to it does: freee's
-/// `AdvanceReceiptDigest` requires `business: {allOf: [$ref Business],
-/// nullable: false}` over a `nullable: true` `Business`, and the certified
-/// pair's field is `typing.Optional[Business] = None`.
-fn annotated_reference_accepts_none(property: &Schema, schemas: &IndexMap<String, Schema>) -> bool {
+/// The one `$ref` a property annotates through `allOf` (one member, or one
+/// beside annotating members). A component it names accepting `null` makes the
+/// field nullable as a plain `$ref` to it does: freee's `AdvanceReceiptDigest`
+/// requires `business: {allOf: [$ref Business], nullable: false}` over a
+/// `nullable: true` `Business`, and the certified pair's field is
+/// `typing.Optional[Business] = None`. Each caller resolves and tests the
+/// target itself, so the reach ledger measures the two apart.
+fn annotated_reference(property: &Schema) -> Option<&str> {
     described_all_of_ref(property)
         .map(|(reference, _)| reference)
         .or_else(|| {
@@ -25125,8 +25130,6 @@ fn annotated_reference_accepts_none(property: &Schema, schemas: &IndexMap<String
                     && property.any_of.is_none()
             })
         })
-        .and_then(|reference| resolve_ref_from_schemas(schemas, reference))
-        .is_some_and(|target| schema_accepts_none(target, schemas))
 }
 
 fn referenced_schema_accepts_none(schema: &Schema, schemas: &IndexMap<String, Schema>) -> bool {
