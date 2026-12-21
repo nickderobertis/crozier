@@ -3613,16 +3613,30 @@ pub fn build(doc: &OpenApi, config: &GenerateConfig) -> Ir {
             let source = body_schema
                 .and_then(|schema| schema.reference.as_deref())
                 .and_then(|reference| resolve_ref(doc, reference));
+            // The `allOf` parents the body's model extends rather than inlines
+            // keep their read-only fields (see `schema_property_is_read_only`).
+            let extended: &[String] = body_schema
+                .and_then(|schema| schema.reference.as_deref())
+                .map(ref_to_class)
+                .and_then(|class| {
+                    builder.types.iter().find_map(|decl| match decl {
+                        TypeDecl::Object(object) if object.name == class => {
+                            Some(object.bases.as_slice())
+                        }
+                        _ => None,
+                    })
+                })
+                .unwrap_or_default();
             if let (Some(source), Some(RequestBody::Inline(fields))) =
                 (source, &mut endpoint.request_body)
             {
-                for field in fields
-                    .iter()
-                    .filter(|field| schema_property_is_read_only(doc, source, &field.wire_name))
-                {
+                let read_only = |field: &BodyField| {
+                    schema_property_is_read_only(doc, source, &field.wire_name, extended)
+                };
+                for field in fields.iter().filter(|field| read_only(field)) {
                     collect_named(&field.type_ref, &mut read_only_reached);
                 }
-                fields.retain(|field| !schema_property_is_read_only(doc, source, &field.wire_name));
+                fields.retain(|field| !read_only(field));
                 // A body Fern drops from the type layer sends a field renamed for a
                 // parameter collision from its renamed argument; one it keeps as a type
                 // sends the parameter's. Measured on Fern 5.20.0 over a 3.0 probe
@@ -6422,14 +6436,56 @@ fn endpoint_pagination(
 /// `{description, format: uri, readOnly: true, type: string}` on `OpenIDBody`,
 /// `SearchAllBody`, `SearchConfigsBody` and `SearchGamesBody`, and none of the
 /// four methods its golden writes takes it.
-fn schema_property_is_read_only(doc: &OpenApi, schema: &Schema, property: &str) -> bool {
-    schema.properties.get(property).is_some_and(|property| {
-        property.read_only == Some(true)
-            || property
-                .reference
-                .as_deref()
-                .and_then(|reference| resolve_ref(doc, reference))
-                .is_some_and(|schema| schema.read_only == Some(true))
+///
+/// A property the schema inherits through `allOf` is read the same way, on the
+/// member that declares it (the last one, as Fern merges the members over each
+/// other), unless the parent lending it is one the body's model extends
+/// (`extended`) rather than inlines: PeerTube's `VideoChannelCreate` is `allOf:
+/// [$ref VideoChannel, {properties: {name}}]` and requires `displayName`, which
+/// `VideoChannel` leaves optional, so its model inlines the parent, and the
+/// certified pair's `add_video_channel` takes none of `VideoChannel`'s
+/// `readOnly` `id`, `isLocal`, `updatedAt` and `ownerAccount`; its
+/// `VideoChannelUpdate` adds only `bulkVideosSupportUpdate`, extends
+/// `VideoChannel`, and `put_video_channel` takes all four.
+fn schema_property_is_read_only(
+    doc: &OpenApi,
+    schema: &Schema,
+    property: &str,
+    extended: &[String],
+) -> bool {
+    declared_property_is_read_only(doc, schema, property, extended, 0).unwrap_or(false)
+}
+
+/// Whether `property` is read-only where `schema` or its inlined `allOf`
+/// members declare it, or `None` when none of them declares it. `depth` bounds
+/// a `$ref` cycle.
+fn declared_property_is_read_only(
+    doc: &OpenApi,
+    schema: &Schema,
+    property: &str,
+    extended: &[String],
+    depth: usize,
+) -> Option<bool> {
+    if let Some(property) = schema.properties.get(property) {
+        return Some(
+            property.read_only == Some(true)
+                || property
+                    .reference
+                    .as_deref()
+                    .and_then(|reference| resolve_ref(doc, reference))
+                    .is_some_and(|schema| schema.read_only == Some(true)),
+        );
+    }
+    if depth > 16 {
+        return None;
+    }
+    schema.all_of.iter().flatten().rev().find_map(|member| {
+        let member = match member.reference.as_deref() {
+            Some(reference) if extended.contains(&ref_to_class(reference)) => return None,
+            Some(reference) => resolve_ref(doc, reference)?,
+            None => member,
+        };
+        declared_property_is_read_only(doc, member, property, extended, depth + 1)
     })
 }
 
@@ -8601,9 +8657,23 @@ fn error_body_schema(resp: &Response) -> Option<&Schema> {
     // FOLIO's shared `400` shows above; a single one is read the same way.
     // This arm lets the reach ledger measure an error declaring several media.
     if resp.content.len() > 1 {
-        return first_declared();
+        return first_declared().map(sole_all_of_reference_member);
     }
-    first_declared()
+    first_declared().map(sole_all_of_reference_member)
+}
+
+/// The `$ref` member of a body that is one `allOf` of it beside annotations
+/// only (an `example`, a `description`), else the body itself. Fern's importer
+/// converts a sole `allOf` element in its place: Waves' `POST
+/// /utils/script/evaluate` `400` is `allOf: [$ref ApiError]` beside an
+/// `example`, every other `400` names `ApiError` directly, and the certified
+/// pair types `BadRequestError` with `ApiError` and hoists no
+/// `BadRequestErrorBody`.
+fn sole_all_of_reference_member(schema: &Schema) -> &Schema {
+    match schema.all_of.as_deref() {
+        Some([member]) if annotated_sole_all_of_ref(schema).is_some() => member,
+        _ => schema,
+    }
 }
 
 /// Hoist a standalone `{ErrorClassName}Body` model for each error response whose
@@ -8666,6 +8736,7 @@ fn hoist_error_body_types(doc: &OpenApi, builder: &mut Builder) {
                 else {
                     continue;
                 };
+                let schema = sole_all_of_reference_member(schema);
                 if unresolvable_mapped_error_body(schema) {
                     continue;
                 }
@@ -17034,6 +17105,12 @@ fn append_member_fields(
         // optional even where `required` lists it, as a plain model does.
         let spec_required =
             required.contains(&prop.as_str()) && prop_schema.read_only != Some(true);
+        // An annotated `$ref` to a nullable component is optional on a variant
+        // as on a plain model: freee's `CostBudgetDetail` variants require
+        // `tax_division: {description, allOf: [$ref TaxTypeDetail]}` over a
+        // `nullable: true` `TaxTypeDetail`, and the certified pair's
+        // `CostBudgetDetail_Procurement.tax_division` is optional.
+        let referenced_nullable = annotated_reference_accepts_none(prop_schema, schemas);
         let type_ref = if let Some(member) = simple_nullable_member(prop_schema) {
             if is_map(member) {
                 nullable_map_value_type_ref(member)
@@ -17107,8 +17184,9 @@ fn append_member_fields(
             deprecated: own_deprecated(prop_schema),
             xml: None,
             type_ref,
-            optional: is_optional(prop_schema) || !spec_required,
-            nullable: is_optional(prop_schema) && prop_schema.read_only == Some(true),
+            optional: is_optional(prop_schema) || referenced_nullable || !spec_required,
+            nullable: referenced_nullable
+                || is_optional(prop_schema) && prop_schema.read_only == Some(true),
             spec_required,
             docstring: None,
             // A property naming a component takes that component's example:
@@ -18499,7 +18577,15 @@ impl Builder<'_> {
         }
         // Object with properties, an `allOf`, or an explicit `type: object`.
         if !schema.properties.is_empty() || schema.all_of.is_some() || is_object_type(schema) {
-            let docstring = docstring.or_else(|| short_circuit_description(schema, self.schemas));
+            // The sole inline `allOf` element Fern's importer converts in the
+            // schema's place documents the model ahead of the schema's own
+            // description: OpenMeter's `CustomPlanInput` is `{type: object,
+            // description, allOf: [{description, properties}]}`, and the
+            // certified pair's model carries the element's description.
+            let docstring = sole_inline_all_of_element(schema)
+                .and_then(|element| clean_doc(element.description.as_deref()))
+                .or(docstring)
+                .or_else(|| short_circuit_description(schema, self.schemas));
             self.add_object(name, module, schema, docstring);
             return;
         }
@@ -19629,9 +19715,7 @@ impl Builder<'_> {
             {
                 true
             } else {
-                described_all_of_ref(prop_schema)
-                    .and_then(|(reference, _)| resolve_ref_from_schemas(self.schemas, reference))
-                    .is_some_and(|target| schema_accepts_none(target, self.schemas))
+                annotated_reference_accepts_none(prop_schema, self.schemas)
             };
             // Fern's unknown type for a union mapping into another document is
             // written bare, `holder: typing.Any`, required or not (the
@@ -24811,6 +24895,26 @@ fn legacy_nullable_map_type_ref(schema: &Schema) -> TypeRef {
 
 fn schema_accepts_none(schema: &Schema, schemas: &IndexMap<String, Schema>) -> bool {
     is_optional(schema) || referenced_schema_accepts_none(schema, schemas)
+}
+
+/// Whether a property that annotates one `$ref` through `allOf` (one member,
+/// or one beside annotating members) names a component accepting `null`, which
+/// makes the field nullable as a plain `$ref` to it does: freee's
+/// `AdvanceReceiptDigest` requires `business: {allOf: [$ref Business],
+/// nullable: false}` over a `nullable: true` `Business`, and the certified
+/// pair's field is `typing.Optional[Business] = None`.
+fn annotated_reference_accepts_none(property: &Schema, schemas: &IndexMap<String, Schema>) -> bool {
+    described_all_of_ref(property)
+        .map(|(reference, _)| reference)
+        .or_else(|| {
+            sole_all_of_ref(property).filter(|_| {
+                property.properties.is_empty()
+                    && property.one_of.is_none()
+                    && property.any_of.is_none()
+            })
+        })
+        .and_then(|reference| resolve_ref_from_schemas(schemas, reference))
+        .is_some_and(|target| schema_accepts_none(target, schemas))
 }
 
 fn referenced_schema_accepts_none(schema: &Schema, schemas: &IndexMap<String, Schema>) -> bool {
