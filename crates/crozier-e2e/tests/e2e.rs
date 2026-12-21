@@ -210,12 +210,14 @@ mod worked_examples;
 mod naming_acceptance;
 // llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
 
+// llmlint: ignore-block[expensive_tests_stay_behind_their_own_edge] Each of these journeys generates one small SDK from a crozier-authored document without network access or SDK installation and compares it whole, on the crozier-e2e edge every other golden comparison shares; splitting that edge is the drafted follow-up "Give crozier-e2e's generator-replay journeys an Nx edge narrower than e2eReads".
 /// The shapes the certified-pair screen's sibling-file comparisons found
 /// (`3a8dc3a8efd7`, `7aa3e80e307f`), each settled against a from-scratch
 /// document under `docs/fern-measurements/sibling-comparisons/` and held whole
 /// against the certified pair's tree.
 #[path = "e2e/sibling_comparisons.rs"]
 mod sibling_comparisons;
+// llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
 
 // llmlint: ignore-block[expensive_tests_stay_behind_their_own_edge] One small crozier-authored document generated without network access; its PyPI-installing journey is `sdk_env_`-ignored into `just test-sdk-env`, on the crozier-e2e edge every other generator journey shares (the drafted follow-up "Give crozier-e2e's generator-replay journeys an Nx edge narrower than e2eReads").
 /// The certified pair's wire-serialization defects, each a catalogued
