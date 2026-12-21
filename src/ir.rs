@@ -7948,6 +7948,19 @@ fn request_body_composition(doc: &OpenApi, op: &Operation) -> BodyComposition {
     {
         return BodyComposition::AllOf;
     }
+    // …and an inline JSON body of `$ref` parents beside inline members: the
+    // certified pair's `create_other_cost` (freee's `allOf: [$ref
+    // WithCompanyId, {properties, required}]`) passes `company_id` first.
+    if op
+        .request_body
+        .as_ref()
+        .and_then(selected_json_request_media)
+        .and_then(|(_, media)| media.schema.as_ref())
+        .and_then(parents_with_inline_members)
+        .is_some()
+    {
+        return BodyComposition::AllOf;
+    }
     let reference = op
         .request_body
         .as_ref()
@@ -9421,7 +9434,7 @@ fn resolve_request_body(
                 component.as_deref(),
             );
             if let Some(merged) = &parents_and_inline {
-                append_parent_body_fields(merged, types, &mut fields);
+                append_parent_body_fields(merged, types, &[], &mut fields);
             }
             // So does a urlencoded component's own example, beneath the media
             // type's: Supabase's `OAuthTokenBody` declares one, and Fern's
@@ -10094,12 +10107,31 @@ fn resolve_request_body(
     // FOSSology's `PUT /users/{id}`). Without this the body lowered to nothing
     // and the operation was dropped as unemittable.
     if let Some(parents) = composed_reference_body(schema) {
-        if parents
+        // A union parent lends the body nothing: freee's `CostBudgetCreateRequest`
+        // is `allOf: [$ref WithCompanyId, $ref CostBudgetCreateRequestDetail]`
+        // over a discriminated `oneOf`, and the certified pair's
+        // `create_cost_budget` takes `company_id` alone. That loses every
+        // variant's fields, required ones included — a known Fern bug crozier
+        // matches (docs/matching.md, "Bodies composing a union parent").
+        let union_parent = |reference: &&str| {
+            resolve_ref(doc, reference).is_some_and(|parent| {
+                parent.properties.is_empty()
+                    && parent.all_of.is_none()
+                    && (parent.one_of.is_some() || parent.any_of.is_some())
+            })
+        };
+        let parents: Vec<&str> = parents
             .iter()
-            .all(|reference| hoist_fields(&ref_to_class(reference), types).is_some())
+            .copied()
+            .filter(|reference| !union_parent(reference))
+            .collect();
+        if !parents.is_empty()
+            && parents
+                .iter()
+                .all(|reference| hoist_fields(&ref_to_class(reference), types).is_some())
         {
             let mut fields = Vec::new();
-            append_parent_body_fields(schema, types, &mut fields);
+            append_parent_body_fields(schema, types, &[], &mut fields);
             // A property two parents declare is one argument, the first
             // parent's, at its place (the measurement's `BlendWeave` `gauge`).
             let mut seen = std::collections::HashSet::new();
@@ -10130,8 +10162,12 @@ fn resolve_request_body(
         }
     }
     let parents_and_inline;
+    let mut overridden = Vec::new();
+    let mut composed_inline = false;
     let schema = match parents_with_inline_members(schema) {
-        Some(merged) => {
+        Some(mut merged) => {
+            overridden = overridden_parents_first(&doc.components.schemas, &mut merged);
+            composed_inline = true;
             parents_and_inline = merged;
             &parents_and_inline
         }
@@ -10139,8 +10175,9 @@ fn resolve_request_body(
     };
     // An inline object body (properties written directly, not behind a `$ref`) is
     // inlined field-by-field, exactly like a `$ref` object. Its own nested inline
-    // objects hoist into `{request_ctx}{Prop}` models.
-    if !schema.properties.is_empty() {
+    // objects hoist into `{request_ctx}{Prop}` models. So is one whose inline
+    // `allOf` members only require their parents' properties.
+    if !schema.properties.is_empty() || composed_inline {
         let hoisted_before = hoister.out.len();
         return hoist_inline_object(schema, hoister, request_ctx).map(|mut fields| {
             let parents: Vec<Vec<BodyField>> = schema
@@ -10177,7 +10214,7 @@ fn resolve_request_body(
             // `status` writes none).
             prune_dropped_hoisted(&mut hoister.out, hoisted_before, &dropped, &fields);
             // Own fields precede inherited fields; reuse the parent's resolved types.
-            append_parent_body_fields(schema, types, &mut fields);
+            append_parent_body_fields(schema, types, &overridden, &mut fields);
             // An inline body carries its example on the schema as readily as a
             // `$ref` body does — VTEX puts the whole `rules` array on the request
             // schema — so both are applied here in the same order the `$ref` path
@@ -12934,12 +12971,17 @@ fn parents_with_inline_members(schema: &Schema) -> Option<Schema> {
         return None;
     }
     let members = schema.all_of.as_deref()?;
+    // An object member declaring no properties but `required` names promotes
+    // its parents' properties: freee's `BusinessCreateRequest` is `allOf: [$ref
+    // WithCompanyId, $ref BusinessRequestBase, {type: object, required:
+    // [name]}]`, and the certified pair's `create_business` requires `name`.
     let plain = |member: &Schema| {
         member.reference.is_none()
             && member.all_of.is_none()
             && member.one_of.is_none()
             && member.any_of.is_none()
-            && !member.properties.is_empty()
+            && (!member.properties.is_empty()
+                || !member.required.is_empty() && is_object_type(member))
     };
     fn branches(member: &Schema) -> Option<&[Schema]> {
         member.any_of.as_deref().filter(|branches| {
@@ -13650,6 +13692,57 @@ fn hoist_fields_with_component_examples(
     Some(fields)
 }
 
+/// Reorder an inline `allOf` body's `$ref` parents (as
+/// [`parents_with_inline_members`] leaves them) so those it overrides come
+/// first, returning their classes. Fern inlines an overridden parent's fields
+/// after the body's own and extends the rest, whose fields trail: freee's
+/// `BusinessCreateRequest` is `allOf: [$ref WithCompanyId, $ref
+/// BusinessRequestBase, {required: [name]}]`, and the certified pair's
+/// `create_business` sends `name`, the rest of `BusinessRequestBase`, then
+/// `company_id`. A parent is overridden when the body requires a property the
+/// parent leaves optional, or restates one with another type or nullability:
+/// freee's `SaleUpdateRequest` restates `SaleRequestBase`'s nullable
+/// `invoice_template_id` as non-nullable and sends it first, where
+/// entity-manager's create-user body restates `User`'s `roleId` unchanged but
+/// for `readOnly`, and `User` stays extended.
+fn overridden_parents_first(
+    schemas: &IndexMap<String, Schema>,
+    merged: &mut Schema,
+) -> Vec<String> {
+    let Some(members) = merged.all_of.as_mut() else {
+        return Vec::new();
+    };
+    let overrides = |reference: &str| {
+        let Some(parent) = resolve_ref_from_schemas(schemas, reference) else {
+            return false;
+        };
+        let parent = all_properties_of(schemas, parent, 0);
+        parent.properties.iter().any(|(name, declared)| {
+            let parent_requires = parent.required.contains(name);
+            let body_requires = merged.required.contains(name);
+            let promotes = body_requires && !parent_requires;
+            match merged.properties.get(name) {
+                Some(own) => {
+                    promotes
+                        || is_optional(own) != is_optional(declared)
+                        || base_type_ref(own) != base_type_ref(declared)
+                }
+                None => promotes,
+            }
+        })
+    };
+    let (first, rest): (Vec<Schema>, Vec<Schema>) = std::mem::take(members)
+        .into_iter()
+        .partition(|member| member.reference.as_deref().is_some_and(overrides));
+    let overridden = first
+        .iter()
+        .filter_map(|member| member.reference.as_deref())
+        .map(ref_to_class)
+        .collect();
+    *members = first.into_iter().chain(rest).collect();
+    overridden
+}
+
 /// The fields an inline `allOf` body inherits, appended after its own, with the
 /// parents' resolved types: the two write their fields in that order, and the
 /// reference documentation lists the inherited ones first. A name the body's own
@@ -13657,17 +13750,33 @@ fn hoist_fields_with_component_examples(
 /// a field it makes required moves ahead of the rest: FOSSology's `createUser`
 /// requires `name`, which its `$ref` parent leaves optional, and the certified
 /// pair's method takes `name` first.
-fn append_parent_body_fields(schema: &Schema, types: &[TypeDecl], fields: &mut Vec<BodyField>) {
+///
+/// A parent in `overridden` is one the body overrides (see
+/// [`overridden_parents_first`]): Fern inlines it after the body's own fields,
+/// so an own redeclaration of its field keeps the own field's place, where it
+/// takes the place of an extended parent's.
+fn append_parent_body_fields(
+    schema: &Schema,
+    types: &[TypeDecl],
+    overridden: &[String],
+    fields: &mut Vec<BodyField>,
+) {
     let mut own_count = fields.len();
     // Own writable redeclarations of a parent's field, moved to its place.
     let mut relocated: Vec<String> = Vec::new();
+    // The fields of the parents the body extends rather than inlines.
+    let mut extended: Vec<String> = Vec::new();
     for reference in schema
         .all_of
         .iter()
         .flatten()
         .filter_map(|member| member.reference.as_deref())
     {
+        let inlined = overridden.contains(&ref_to_class(reference));
         if let Some(parent) = hoist_fields(&ref_to_class(reference), types) {
+            if !inlined {
+                extended.extend(parent.iter().map(|field| field.wire_name.clone()));
+            }
             for mut field in parent {
                 // A parent field an own field redeclares is never a second
                 // argument. `name_refusals` refuses a writable own field; a
@@ -13691,7 +13800,7 @@ fn append_parent_body_fields(schema: &Schema, types: &[TypeDecl], fields: &mut V
                         .properties
                         .get(&field.wire_name)
                         .is_some_and(|property| property.read_only != Some(true));
-                    if !writable || relocated.contains(&field.wire_name) {
+                    if inlined || !writable || relocated.contains(&field.wire_name) {
                         continue;
                     }
                     // The parent's field holds the place until the own one
@@ -13758,6 +13867,17 @@ fn append_parent_body_fields(schema: &Schema, types: &[TypeDecl], fields: &mut V
             }
         }
         *fields = kept;
+        // Fern lays the names a body promotes out in its `required` list's
+        // order, not their parent's: freee's `DeliveryCreateRequest` requires
+        // `billing_partner_id` ahead of `billing_creating_method_type`, which
+        // `DeliveryRequestBase` declares the other way round, and the certified
+        // pair's `create_delivery` takes them in the `required` order.
+        promoted.sort_by_key(|field| {
+            schema
+                .required
+                .iter()
+                .position(|name| *name == field.wire_name)
+        });
         promoted
     };
     let promoted_count = promoted.len();
@@ -13775,15 +13895,25 @@ fn append_parent_body_fields(schema: &Schema, types: &[TypeDecl], fields: &mut V
     // A promotion flattens the parent, so the reference documentation follows the
     // signature, required arguments first: FOSSology's `createUser` lists its own
     // optional `user_pass` ahead of the inherited optional fields.
-    if promoted_count > 0 {
-        let mut ranked: Vec<(bool, usize)> = fields
+    // Where the body overrides a parent, the extended parents' fields lead:
+    // freee's `create_business` documents `company_id` (`WithCompanyId`,
+    // extended) ahead of `name`, which it promotes out of the inlined
+    // `BusinessRequestBase`, though its signature takes `name` first.
+    if promoted_count > 0 || !overridden.is_empty() {
+        let leads =
+            |field: &BodyField| overridden.is_empty() || !extended.contains(&field.wire_name);
+        let mut ranked: Vec<(bool, bool, usize)> = fields
             .iter()
             .enumerate()
-            .map(|(index, field)| (field.optional, index))
+            .map(|(index, field)| (field.optional, leads(field), index))
             .collect();
         ranked.sort_unstable();
-        for (rank, (_, index)) in ranked.into_iter().enumerate() {
+        for (rank, (_, _, index)) in ranked.into_iter().enumerate() {
             fields[index].reference_order = rank;
+            // …and so do the Markdown writers' worked calls.
+            if !overridden.is_empty() {
+                fields[index].markdown_order = rank;
+            }
         }
     }
 }
@@ -17916,9 +18046,30 @@ impl Builder<'_> {
             // The annotating member's description documents the alias: walletd's
             // `BlockID` is `allOf: [$ref Hash256, {description}]`, and Fern writes
             // `BlockId = str` under that description (the
-            // `allof-description-wrapper` measurement's `SlotId`).
-            let docstring = docstring
-                .or_else(|| operation_doc(described_all_of_ref(schema).and_then(|(_, doc)| doc)));
+            // `allof-description-wrapper` measurement's `SlotId`, over a
+            // described `Hash`). Without one the referenced scalar's own
+            // description does, ahead of the schema's: lqepoch's
+            // `NonNegativeDecimalString` is `allOf: [$ref ExactDecimalString,
+            // {pattern}]` beside a description of its own, and the certified
+            // pair documents it with `ExactDecimalString`'s (re-measured at
+            // Fern CLI 5.216.0 / fern-python-sdk 5.42.0 on a self-contained
+            // document, where an undescribed target leaves the schema's own).
+            let member_doc = schema
+                .all_of
+                .iter()
+                .flatten()
+                .filter(|member| member.reference.is_none())
+                .find_map(|member| member.description.as_deref());
+            // A lone `$ref` member is the component itself, documented as the
+            // schema is: pottery-studio's `TargetCone` (`{allOf: [$ref
+            // ConeNumber], default: 6}`) keeps its own description.
+            let target_doc = annotated_sole_reference(schema)
+                .filter(|(_, members)| members.len() > 1)
+                .and_then(|(reference, _)| resolve_ref_from_schemas(self.schemas, reference))
+                .and_then(|target| target.description.as_deref());
+            let docstring = operation_doc(member_doc)
+                .or_else(|| clean_doc(target_doc))
+                .or(docstring);
             self.push_alias(name, module, scalar, docstring);
             return;
         }
@@ -19625,6 +19776,57 @@ impl Builder<'_> {
         merged
     }
 
+    /// A mapped variant's fields when its target promotes a property one of its
+    /// `$ref` parents leaves optional through an inline `allOf` member's
+    /// `required`: the target's own flat model's fields, required promotion and
+    /// order included, without the discriminant and undocumented, as every
+    /// union member's are. freee's `CostBudgetCreateRequestDetail` maps
+    /// `procurement` to `allOf: [$ref CostBudgetRequestBase, $ref
+    /// ProcurementCostBudgetRequestProperties, {properties: {type}, required:
+    /// [type, period_from_date, …]}]`, and the certified pair's
+    /// `CostBudgetCreateRequestDetail_Procurement` requires `period_from_date`
+    /// and the rest, listed first, as `ProcurementCostBudgetCreateRequest` does.
+    /// `None` for any other target, or one whose model extends a class.
+    fn promoted_variant_fields(
+        &mut self,
+        target_name: &str,
+        target: &Schema,
+        discriminant: &str,
+    ) -> Option<Vec<Field>> {
+        let members = target.all_of.as_deref()?;
+        let promoted = members
+            .iter()
+            .filter(|member| member.reference.is_none())
+            .flat_map(|member| &member.required)
+            .chain(&target.required)
+            .any(|name| {
+                members.iter().any(|member| {
+                    member
+                        .reference
+                        .as_deref()
+                        .and_then(|reference| resolve_ref_from_schemas(self.schemas, reference))
+                        .is_some_and(|parent| {
+                            let parent = all_properties_of(self.schemas, parent, 0);
+                            parent.properties.contains_key(name) && !parent.required.contains(name)
+                        })
+                })
+            });
+        if !promoted {
+            return None;
+        }
+        let fields = self.established_flat_fields(target_name, target)?;
+        Some(
+            fields
+                .into_iter()
+                .filter(|field| field.wire_name != discriminant)
+                .map(|field| Field {
+                    docstring: None,
+                    ..field
+                })
+                .collect(),
+        )
+    }
+
     /// The fields of `parent`'s own model, as the component builder lowers it,
     /// when that model extends nothing (it declares no `allOf` parent, or
     /// inlines every one); `None` when it extends a class, or is already being
@@ -20406,18 +20608,27 @@ impl Builder<'_> {
                     variant_targets.push(target_class);
                     continue;
                 }
+                let fields = self
+                    .promoted_variant_fields(
+                        &naming::class_name(target_key),
+                        target,
+                        &property_name,
+                    )
+                    .unwrap_or_else(|| {
+                        member_fields(
+                            target,
+                            &property_name,
+                            self.schemas,
+                            Some(&naming::class_name(target_key)),
+                        )
+                    });
                 members.push(UnionMember {
                     // Fern names the wrapper after the discriminant *value*
                     // (`Node_And`), not the referenced schema (`AndNode`) — the two
                     // coincide only when the mapping key equals the schema name.
                     class_name: format!("{name}_{}", discriminant_class_name(value)),
                     discriminant: value.clone(),
-                    fields: member_fields(
-                        target,
-                        &property_name,
-                        self.schemas,
-                        Some(&naming::class_name(target_key)),
-                    ),
+                    fields,
                     declared_discriminant: member_declared_discriminant(
                         target,
                         &property_name,
