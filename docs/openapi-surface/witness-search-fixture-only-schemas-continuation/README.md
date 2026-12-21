@@ -201,8 +201,8 @@ record stated.
 
 ## Verdicts
 
-Final totals over the 116 targets: 5 registered corpus rows, 74 `exhausted`,
-37 `search-incomplete`. Exhaustion is restricted to these two assigned populations;
+Final totals over the 116 targets, after the [spec-pool pass](#spec-pool-pass-2026-12-21):
+6 registered corpus rows, 94 `exhausted`, 16 `search-incomplete`. Exhaustion is restricted to these two assigned populations;
 it makes no claim about previously truncated search pages. [`census.tsv`](census.tsv)
 names every outstanding candidate for each key and arm still open and gives its current
 reason beside its prior reading.
@@ -213,25 +213,25 @@ separate from candidates awaiting their first certified screen.
 
 | key | kind | arm | verdict | result | outstanding entries |
 |---|---|---|---|---|---:|
-| `additional-properties-schema` | arm | `src/ir.rs::InlineHoister::hoist_union_variant[if let Some\(members\) = union_value \{]` | `search-incomplete` | `none-registrable` | 381 |
+| `additional-properties-schema` | arm | `src/ir.rs::InlineHoister::hoist_union_variant[if let Some\(members\) = union_value \{]` | `exhausted` | `none-registrable` | 0 |
 
 ### Target 2: allof
 
 | key | kind | arm | verdict | result | outstanding entries |
 |---|---|---|---|---|---:|
-| `allof` | arm | `src/ir.rs::Builder::add_object[if let Some\(branches\) = &parent\.one_of \{]` | `search-incomplete` | `none-registrable` | 325 |
+| `allof` | arm | `src/ir.rs::Builder::add_object[if let Some\(branches\) = &parent\.one_of \{]` | `exhausted` | `none-registrable` | 0 |
 
 ### Target 3: allof
 
 | key | kind | arm | verdict | result | outstanding entries |
 |---|---|---|---|---|---:|
-| `allof` | arm | `src/ir.rs::Builder::field_type_ref[if let Some\(declaration\) = scalar_narrowed_enum_type\(]` | `search-incomplete` | `none-registrable` | 325 |
+| `allof` | arm | `src/ir.rs::Builder::field_type_ref[if let Some\(declaration\) = scalar_narrowed_enum_type\(]` | `exhausted` | `none-registrable` | 0 |
 
 ### Target 4: allof
 
 | key | kind | arm | verdict | result | outstanding entries |
 |---|---|---|---|---|---:|
-| `allof` | arm | `src/ir.rs::InlineHoister::prop_type_ref[=^ {12}return TypeRef::Named\(ref_to_class\(reference\)\);]` | `search-incomplete` | `none-registrable` | 346 |
+| `allof` | arm | `src/ir.rs::InlineHoister::prop_type_ref[=^ {12}return TypeRef::Named\(ref_to_class\(reference\)\);]` | `search-incomplete` | `none-registrable` | 0 |
 
 ### Target 5: allof-base-in-cycle-imported-after-class
 
@@ -255,7 +255,7 @@ separate from candidates awaiting their first certified screen.
 
 | key | kind | arm | verdict | result | outstanding entries |
 |---|---|---|---|---|---:|
-| `allof-extends-oneof-object-refused` | feature | `-` | `search-incomplete` | `none-registrable` | 1 |
+| `allof-extends-oneof-object-refused` | feature | `-` | `exhausted` | `none-registrable` | 0 |
 
 ### Target 9: allof-overlapping-ref-parents-flattened
 
@@ -327,7 +327,7 @@ separate from candidates awaiting their first certified screen.
 
 | key | kind | arm | verdict | result | outstanding entries |
 |---|---|---|---|---|---:|
-| `anyof-array-variant-inline-enum-item` | arm | `src/ir.rs::InlineHoister::hoist_union_variant[if let Some\(list\) = self\.hoist_array_item_enum\(&variant_name, variant\) \{]` | `search-incomplete` | `none-registrable` | 1 |
+| `anyof-array-variant-inline-enum-item` | arm | `src/ir.rs::InlineHoister::hoist_union_variant[if let Some\(list\) = self\.hoist_array_item_enum\(&variant_name, variant\) \{]` | `exhausted` | `none-registrable` | 0 |
 
 The certified-pair pass of 2026-12-01 records this target among the four whose
 search cannot settle inside the default bounded pool, and searched no further: its
@@ -352,7 +352,7 @@ the pool, so the bound is the unretained document.
 
 | key | kind | arm | verdict | result | outstanding entries |
 |---|---|---|---|---|---:|
-| `anyof-map-variant-anyof-value` | arm | `src/ir.rs::InlineHoister::hoist_union_variant[if let Some\(members\) = union_value \{]` | `search-incomplete` | `none-registrable` | 7 |
+| `anyof-map-variant-anyof-value` | arm | `src/ir.rs::InlineHoister::hoist_union_variant[if let Some\(members\) = union_value \{]` | `exhausted` | `none-registrable` | 0 |
 
 ### Target 24: anyof-map-variant-oneof-value
 
@@ -466,7 +466,7 @@ the pool, so the bound is the unretained document.
 
 | key | kind | arm | verdict | result | outstanding entries |
 |---|---|---|---|---|---:|
-| `enum` | arm | `src/ir.rs::EnumType::example_member[if let Some\(index\) = self\.members\.example \{]` | `search-incomplete` | `none-registrable` | 607 |
+| `enum` | arm | `src/ir.rs::EnumType::example_member[if let Some\(index\) = self\.members\.example \{]` | `exhausted` | `none-registrable` | 0 |
 
 ### Target 43: enum-value-description-extension-dropped
 
@@ -514,7 +514,7 @@ the pool, so the bound is the unretained document.
 
 | key | kind | arm | verdict | result | outstanding entries |
 |---|---|---|---|---|---:|
-| `format-int64` | arm | `src/ir.rs::bounded_example_literal[=^ {16}exact$]` | `search-incomplete` | `none-registrable` | 182 |
+| `format-int64` | arm | `src/ir.rs::bounded_example_literal[=^ {16}exact$]` | `exhausted` | `none-registrable` | 0 |
 
 ### Target 51: format-ipv4
 
@@ -638,19 +638,19 @@ backslash or non-ASCII enum value; the 48 entries in [`census.tsv`](census.tsv) 
 
 | key | kind | arm | verdict | result | outstanding entries |
 |---|---|---|---|---|---:|
-| `oneof` | arm | `src/ir.rs::build_endpoint[Some\(if dropped_null \{]` | `search-incomplete` | `none-registrable` | 307 |
+| `oneof` | arm | `src/ir.rs::build_endpoint[Some\(if dropped_null \{]` | `exhausted` | `none-registrable` | 0 |
 
 ### Target 71: oneof
 
 | key | kind | arm | verdict | result | outstanding entries |
 |---|---|---|---|---|---:|
-| `oneof` | arm | `src/ir.rs::hoist_error_body_types[if schema\.discriminator\.is_some\(\)]` | `search-incomplete` | `none-registrable` | 307 |
+| `oneof` | arm | `src/ir.rs::hoist_error_body_types[if schema\.discriminator\.is_some\(\)]` | `exhausted` | `none-registrable` | 0 |
 
 ### Target 72: oneof-anyof-variant
 
 | key | kind | arm | verdict | result | outstanding entries |
 |---|---|---|---|---|---:|
-| `oneof-anyof-variant` | arm | `src/ir.rs::Builder::field_type_ref[=(?<=\.map\(\x7cvalues\x7c )\(items\x2c values\)]` | `search-incomplete` | `none-registrable` | 14 |
+| `oneof-anyof-variant` | arm | `src/ir.rs::Builder::field_type_ref[=(?<=\.map\(\x7cvalues\x7c )\(items\x2c values\)]` | `exhausted` | `none-registrable` | 0 |
 
 ### Target 73: oneof-anyof-variant
 
@@ -662,7 +662,7 @@ backslash or non-ASCII enum value; the 48 entries in [`census.tsv`](census.tsv) 
 
 | key | kind | arm | verdict | result | outstanding entries |
 |---|---|---|---|---|---:|
-| `oneof-anyof-variant` | arm | `src/ir.rs::InlineHoister::prop_type_ref[=return self.prop_type_ref\(parent\x2c prop\x2c &union\);]` | `search-incomplete` | `none-registrable` | 14 |
+| `oneof-anyof-variant` | arm | `src/ir.rs::InlineHoister::prop_type_ref[=return self.prop_type_ref\(parent\x2c prop\x2c &union\);]` | `exhausted` | `none-registrable` | 0 |
 
 ### Target 75: oneof-array-variant-annotated-ref-item
 
@@ -722,7 +722,7 @@ backslash or non-ASCII enum value; the 48 entries in [`census.tsv`](census.tsv) 
 
 | key | kind | arm | verdict | result | outstanding entries |
 |---|---|---|---|---|---:|
-| `oneof-discriminated-union` | arm | `src/ir.rs::Builder::nested_array_element[^\s*\) \{$]` | `search-incomplete` | `none-registrable` | 56 |
+| `oneof-discriminated-union` | arm | `src/ir.rs::Builder::nested_array_element[^\s*\) \{$]` | `exhausted` | `none-registrable` | 0 |
 
 ### Target 85: oneof-map-variant-anyof-value
 
@@ -752,13 +752,13 @@ backslash or non-ASCII enum value; the 48 entries in [`census.tsv`](census.tsv) 
 
 | key | kind | arm | verdict | result | outstanding entries |
 |---|---|---|---|---|---:|
-| `property-oneof-residual` | arm | `src/ir.rs::untagged_inline_discriminator[if untagged \{]` | `search-incomplete` | `none-registrable` | 97 |
+| `property-oneof-residual` | arm | `src/ir.rs::untagged_inline_discriminator[if untagged \{]` | `exhausted` | `none-registrable` | 0 |
 
 ### Target 90: property-oneof-sole-string-enum-member
 
 | key | kind | arm | verdict | result | outstanding entries |
 |---|---|---|---|---|---:|
-| `property-oneof-sole-string-enum-member` | feature | `-` | `search-incomplete` | `none-registrable` | 0 |
+| `property-oneof-sole-string-enum-member` | feature | `-` | `registered corpus row 7302` | `witness-registered` | 0 |
 
 ### Target 91: property-ref-to-nullable-component-annotation
 
@@ -860,13 +860,13 @@ backslash or non-ASCII enum value; the 48 entries in [`census.tsv`](census.tsv) 
 
 | key | kind | arm | verdict | result | outstanding entries |
 |---|---|---|---|---|---:|
-| `ref-pointer-undeclared-component-head` | arm | `src/ir.rs::Builder::discriminated_union[if all_dangling \{]` | `search-incomplete` | `none-registrable` | 17 |
+| `ref-pointer-undeclared-component-head` | arm | `src/ir.rs::Builder::discriminated_union[if all_dangling \{]` | `exhausted` | `none-registrable` | 0 |
 
 ### Target 108: ref-pointer-undeclared-component-head
 
 | key | kind | arm | verdict | result | outstanding entries |
 |---|---|---|---|---|---:|
-| `ref-pointer-undeclared-component-head` | arm | `src/ir.rs::resolve_schema_pointer[=(?<=schemas\.get\(parts\.next\(\)\?\))\?;$]` | `search-incomplete` | `none-registrable` | 17 |
+| `ref-pointer-undeclared-component-head` | arm | `src/ir.rs::resolve_schema_pointer[=(?<=schemas\.get\(parts\.next\(\)\?\))\?;$]` | `exhausted` | `none-registrable` | 0 |
 
 ### Target 109: ref-with-nullable-sibling-made-optional
 
@@ -884,13 +884,13 @@ backslash or non-ASCII enum value; the 48 entries in [`census.tsv`](census.tsv) 
 
 | key | kind | arm | verdict | result | outstanding entries |
 |---|---|---|---|---|---:|
-| `remote-document-local-pointer-resolved-against-root` | feature | `-` | `search-incomplete` | `none-registrable` | 316 |
+| `remote-document-local-pointer-resolved-against-root` | feature | `-` | `search-incomplete` | `none-registrable` | 0 |
 
 ### Target 112: remote-ref-at-use-site-inlined
 
 | key | kind | arm | verdict | result | outstanding entries |
 |---|---|---|---|---|---:|
-| `remote-ref-at-use-site-inlined` | feature | `-` | `search-incomplete` | `none-registrable` | 316 |
+| `remote-ref-at-use-site-inlined` | feature | `-` | `search-incomplete` | `none-registrable` | 0 |
 
 ### Target 113: schema-example-array-null-element
 
@@ -902,13 +902,13 @@ backslash or non-ASCII enum value; the 48 entries in [`census.tsv`](census.tsv) 
 
 | key | kind | arm | verdict | result | outstanding entries |
 |---|---|---|---|---|---:|
-| `schema-example-null` | feature | `-` | `search-incomplete` | `none-registrable` | 1 |
+| `schema-example-null` | feature | `-` | `exhausted` | `none-registrable` | 0 |
 
 ### Target 115: schema-example-outside-enum
 
 | key | kind | arm | verdict | result | outstanding entries |
 |---|---|---|---|---|---:|
-| `schema-example-outside-enum` | arm | `src/emit.rs::ExampleCtx::example_matches_type_through[=Some\(TypeDecl::Enum\(decl\)\) => value]` | `search-incomplete` | `none-registrable` | 13 |
+| `schema-example-outside-enum` | arm | `src/emit.rs::ExampleCtx::example_matches_type_through[=Some\(TypeDecl::Enum\(decl\)\) => value]` | `exhausted` | `none-registrable` | 0 |
 
 ### Target 116: schema-example-temporal-duplicate-element
 
@@ -950,7 +950,7 @@ backslash or non-ASCII enum value; the 48 entries in [`census.tsv`](census.tsv) 
 
 | key | kind | arm | verdict | result | outstanding entries |
 |---|---|---|---|---|---:|
-| `type-single` | arm | `src/ir.rs::base_type_ref[if let Some\(value\) = schema\.bool_literal\(\) \{]` | `search-incomplete` | `none-registrable` | 762 |
+| `type-single` | arm | `src/ir.rs::base_type_ref[if let Some\(value\) = schema\.bool_literal\(\) \{]` | `exhausted` | `none-registrable` | 0 |
 
 ### Target 123: undiscriminated-ref-oneof-sibling-properties-dropped
 
@@ -1080,6 +1080,127 @@ settles the candidate, not the target: a target keeps `search-incomplete` until 
 byte-matching witness is registered (manager ruling a18 registers one per target),
 and [`docs/byte-match-ledger.tsv`](../../byte-match-ledger.tsv) carries each
 target's row.
+
+## Spec-pool pass (2026-12-21)
+
+This pass settles every candidate the census still held `search-incomplete` or
+`unsettled` for the 21 targets the byte-match gap ledger left waiting on the
+spec-pool re-download (18 arms and three features), plus the two residual-only
+supplements, at crozier `f662ece2ab` and the certified pair Fern CLI 5.216.0 /
+fern-python-sdk 5.42.0. Each settled census row leads with its outcome and the
+marker `spec-pool pass 2026-12-21`, and keeps its earlier screening after `earlier:`.
+The pool and where it is kept are described in
+[`docs/spec-pool.md`](../../spec-pool.md).
+
+**Bytes.** The 934 distinct documents those rows name are all held now: 520 came from
+the retained GitHub code-search and Sourcegraph documents of two earlier worktrees
+(byte-for-byte by SHA-256), 413 from the host's witness-population store or the committed corpus sources, and one
+(`amandoka14-alt/daily_stock_analysis`) through the guarded raw lane. Each was laid out
+at its repository path, and every relative `$ref` it names, transitively, was fetched
+at its pinned commit through `witness-search-github.py`'s guarded raw lane:
+[`spec-pool-pass/raw-github-calls.jsonl`](spec-pool-pass/raw-github-calls.jsonl)
+holds 3,205 calls (2,901 HTTP 200, 304 HTTP 404), one of them the StarCitizenWiki
+`LICENSE` read for ruling a6, and
+[`spec-pool-pass/github-cache-hits.jsonl`](spec-pool-pass/github-cache-hits.jsonl)
+the answers the shared response cache gave. 850 documents are whole. 84 name a sibling the
+repository does not have at that commit (HTTP 404, a path outside the repository,
+or an absolute path); each is read as published, and its census row names the
+sibling. No GitHub REST or search request was made.
+
+**Instrumented run.** Every document ran once through crozier's instrumented build
+(`cargo llvm-cov` at the `e2e` profile, under the host's instrumented-measurement
+lock), reading every arm site the continuation names off its profile. The same run
+gave crozier's own verdict: 653 documents are refused (`document-boundary-refusal`,
+naming the class), 281 generate. [`spec-pool-pass/probes.tsv`](spec-pool-pass/probes.tsv)
+records each document's tree, missing siblings, exit, refusal class and the arm sites
+it reached. It also holds the 23 documents this record keeps as `previously measured;
+not rescreened` (ruling 275) and the three earlier `differs` rows of these targets
+(`d0b3d3045ec6`, `ecbf8491bee6`, `3a8dc3a8efd7`, the last with its sibling
+`openapi/shared_definitions.yaml` fetched). None of those 26 reaches any arm, so the
+three earlier rows now read `rejected-trigger`.
+
+**Which candidates went to the pair.** An arm target's candidate goes to Fern only
+when it generates and reaches the arm; the two remote-document features' only when
+it generates and names an absolute-URL `$ref`. A relative sibling takes crozier's
+sibling-file import, not the remote-document path. Fern ran one document at a time
+under the host generation lock through `fern-references.py`'s `run_fern`, both enum
+modes, and each tree is kept in the certified-tree store. `crozier compare` then
+compared it in both modes. [`screens.tsv`](screens.tsv) gains a row and
+[`screens/`](screens/) a `fern.log` and `compare.json` per mode for each of the 20
+documents taken to the pair. 17 are the `allof` `prop_type_ref` arm's executors (19 census rows), one
+is the remote-document features' (`de9197232b2e`), and two more executors of that arm
+are candidates of other keys (`f0df0b54fdeb`, `441161111493`).
+
+| target | census rows settled | crozier refuses | generates, no arm or trigger | executors | outcome |
+|---|---:|---:|---:|---:|---|
+| `additional-properties-schema` `hoist_union_variant` | 380 | 300 | 80 | 0 | `exhausted` |
+| `allof` `add_object` | 324 | 240 | 84 | 0 | `exhausted` |
+| `allof` `field_type_ref` | 324 | 240 | 84 | 0 | `exhausted` |
+| `allof` `prop_type_ref` | 345 | 241 | 85 | 19 | `search-incomplete`: 14 differ, 3 refused by the pair, 2 byte-match but are not registrable |
+| `allof-extends-oneof-object-refused` | 1 | 1 | 0 | 0 | `exhausted` |
+| `anyof-array-variant-inline-enum-item` `hoist_union_variant` | 1 | 1 | 0 | 0 | `exhausted` |
+| `anyof-map-variant-anyof-value` `hoist_union_variant` | 7 | 6 | 1 | 0 | `exhausted` |
+| `enum` `example_member` | 606 | 478 | 128 | 0 | `exhausted` |
+| `format-int64` `bounded_example_literal` | 181 | 158 | 23 | 0 | `exhausted` |
+| `oneof` `build_endpoint` | 306 | 210 | 96 | 0 | `exhausted` |
+| `oneof` `hoist_error_body_types` | 306 | 210 | 96 | 0 | `exhausted` |
+| `oneof-anyof-variant` `field_type_ref` | 14 | 1 | 13 | 0 | `exhausted` |
+| `oneof-anyof-variant` `prop_type_ref` | 14 | 1 | 13 | 0 | `exhausted` |
+| `oneof-discriminated-union` `nested_array_element` | 55 | 34 | 21 | 0 | `exhausted` |
+| `property-oneof-residual` `untagged_inline_discriminator` | 96 | 78 | 18 | 0 | `exhausted` |
+| `ref-pointer-undeclared-component-head` `discriminated_union` | 17 | 15 | 2 | 0 | `exhausted` |
+| `ref-pointer-undeclared-component-head` `resolve_schema_pointer` | 17 | 15 | 2 | 0 | `exhausted` |
+| `remote-document-local-pointer-resolved-against-root` | 316 | 147 | 168 | 1 | `search-incomplete`: its one executor differs |
+| `remote-ref-at-use-site-inlined` | 316 | 147 | 168 | 1 | `search-incomplete`: its one executor differs |
+| `schema-example-outside-enum` `example_matches_type_through` | 13 | 12 | 1 | 0 | `exhausted` |
+| `type-single` `base_type_ref` | 761 | 603 | 158 | 0 | `exhausted` |
+
+Each count is of census rows, so a document read under two identities counts twice. The counts include the three earlier `differs` rows re-read above. No row of these targets still reads `search-incomplete` or `unsettled`.
+
+**The `allof` `prop_type_ref` executors.** No registrable one byte-matches the pair:
+
+- 11 real-world executors differ from it: `57bc04923378` (AugustoMarcelo/mcuapi),
+  `4fbb31b4d457` (hearthchain/node-jvm), `09465bcdf6ce` (wavesplatform/Waves),
+  `97ef59ca8e5b` (pocketnetteam/bastyon-video), `6f90f61d7598` (triggerdotdev/trigger.dev),
+  `8f4005a727bd` and `08b02606a14c` (freee/freee-mcp), and `e38935942578` and
+  `ec733eac0c7c` (openmeterio/openmeter).
+- 3 are refused by Fern at the pair. `68532ae0fec4` (pangeacyber/pangea-go):
+  "PangeaResponseStatus is already declared in audit.yml". `45ede3c58075`
+  (datacite/lupo): `fern check`, "Found 2 errors". `7bec3574e88c`
+  (confluentinc/ccloud-sdk-go-v2): `fern check`, "Found 14 errors". Each log is in
+  `screens/`.
+- 3 are tooling resources by their path: `1d8adb143207` (EvoMaster), `479a98349c25` and
+  `6481894358eb` (ChilliCream). All three differ.
+- 2 byte-match but are not registrable. `eddb41c2a6e6` (jentic `maqqie.app`) has only the
+  aggregation's grant (rulings a4 and a5). `f1daeff82cea` (StarCitizenWiki/API) declares
+  `info.license` `MIT (code only)`, which limits the grant to code (ruling a6).
+
+The 11 differing documents are recorded in
+[`comparisons.tsv`](../../byte-match-ledger-measurements/comparisons.tsv), with their
+causes in [`causes.tsv`](../../byte-match-ledger-measurements/causes.tsv) (ruling a6).
+Whether crozier is fixed for them awaits the user (ruling a9), so the target stays
+`search-incomplete` with no candidate outstanding.
+
+**The remote-document features.** Of the 293 candidates each, eight name an
+absolute-URL `$ref`. Seven are refused by crozier. The eighth,
+`lqepoch/market-data-platform` (`de9197232b2e`, MIT), resolves commit-pinned
+`raw.githubusercontent.com` pointers into `lqepoch/trading-core`'s
+`BarsRequestV1` properties. Its pair tree differs on exactly these features: Fern
+names each such reference by its pointer's last segment (`Adjustment`, `Symbol`),
+and crozier inlines it under use-site names (`GetMarketBarsV1RequestAdjustment`,
+`str`). Both features therefore stay `search-incomplete` with no candidate
+outstanding (ruling a9). That document is in
+[`comparisons.tsv`](../../byte-match-ledger-measurements/comparisons.tsv) as well.
+
+**The two supplements.** `property-oneof-sole-string-enum-member`'s one generating
+candidate, SpeziLLM (`c2e0800c8a18`), is already corpus row 7302 (`spezillm-openai`),
+whose instrumented run executes the guard. Its verdict is therefore `registered:7302`.
+`schema-example-null`'s three byte-matching declarers that crozier generates are
+Akkudoktor-EOS (`f15750dc42ad`), PrivateGPT (`4e828cf153c4`) and DV-EOS
+(`1e6f231fdcbb`). Removing every null selected example, 67, 2 and 37 of them, moves
+none of their generated files. The removal is recorded in
+[`removal-sensitivity.json`](removal-sensitivity.json). So none witnesses the
+supplement's null argument absence, and the search is `exhausted`.
 
 ## Handed-off differences
 

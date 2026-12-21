@@ -47,7 +47,8 @@ the `ticket` rows. Its `subject` is used only where no committed record supplies
 one; a stated subject that disagrees with a derived one is refused.
 
 Usage: byte-match-ledger.py [--root DIR] [--decisions FILE] [--registrations FILE] [--settlement FILE]
-                            [--continuation-verdicts FILE] [--certified-screen FILE] [--check [--ledger FILE]]
+                            [--continuation-verdicts FILE] [--comparisons FILE] [--certified-screen FILE]
+                            [--check [--ledger FILE]]
 
 `--check` prints nothing and compares instead: the ledger this script derives must
 equal the committed one (`--ledger`, default `docs/byte-match-ledger.tsv`) line for
@@ -151,6 +152,20 @@ PAIR_REFUSES = (
     "records for these refusal classes, and --fern-strict must refuse it as the class does but generates it, a "
     "valid difference handed to the fix node a18 adds"
 )
+AWAITING_FIX = (
+    "awaits the user's decision whether to fix the differences the spec-pool witness search newly found "
+    "(manager rulings a6, a9): a valid crozier-side difference, grouped by root cause in its cause slug"
+)
+# A `fern-refuses` comparison whose `refusal_class` opens with this names crozier's own refusal class: both
+# sides refuse the document for the matching reason, which is parity (manager ruling a10).
+BOTH_REFUSE_CLASS = "both-refuse:"
+# A search that read every candidate it names and whose only executors differ from the pair: closing it
+# needs the generator fix the user has yet to decide on (manager ruling a9).
+EXECUTORS_DIFFER = (
+    "awaits the user's decision whether to fix the newly found differences of its executors (manager ruling a9): "
+    "its search read every named candidate, and each one that executes it differs from the pair or is not "
+    "registrable"
+)
 NOT_MEASURED = (
     "awaits the user's answer on the 40-hour spec-pool re-download: the relative `$ref` sibling the comparison "
     "needs was never acquired (manager ruling a0)"
@@ -179,6 +194,9 @@ class Classification(StrEnum):
     KNOWN_FERN_MATCHING_BUG = "known-fern-matching-bug"
     VALID_DIFFERENCE_TO_FIX = "valid-difference-to-fix"
     FERN_DEFECT = "fern-defect"
+    # A valid crozier-side difference the spec-pool witness search newly found; whether to fix it awaits the
+    # user (manager rulings a6, a9, a11).
+    AWAITING_FIX_DECISION = "awaiting-fix-decision"
 
 
 CLASSIFIED = {
@@ -217,6 +235,8 @@ class Settlement(StrEnum):
     BYTE_MATCHED = "byte-matched"
     DIFFERING = "differing"
     UNSETTLED = "unsettled"
+    # Fern refuses it at the pair and crozier refuses it for the matching reason (manager ruling a10).
+    BOTH_REFUSE = "both-refuse"
 
 
 class TargetKind(StrEnum):
@@ -541,6 +561,7 @@ class Sources:
     registrations: Path
     settlement: Path
     verdicts: Path
+    comparisons: Path
     certified_screen: Path
     cooccurrence: Path
     unconfirmed: Path
@@ -553,6 +574,7 @@ class Sources:
             "registrations": REGISTRATIONS,
             "settlement": POPULATION_SETTLEMENT,
             "verdicts": CONTINUATION / "verdicts.tsv",
+            "comparisons": MEASUREMENTS / "comparisons.tsv",
             "certified_screen": CERTIFIED_SCREEN,
             "cooccurrence": SURFACE / "combination-cooccurrence.tsv",
             "unconfirmed": UNCONFIRMED,
@@ -667,6 +689,7 @@ def residual(gap_id: str, kind: Kind, subject: str, evidence: str, ruling: str, 
 
 def feature_rows(root: Path, gate: ModuleType) -> Iterator[Row]:
     """Every non-combination census row, by its category and its cited search."""
+    outstanding, differing = continuation_census(root)
     for key, (region, cells) in sorted(gate.region_rows(root).items()):
         if key.startswith("combo-"):
             continue
@@ -693,6 +716,20 @@ def feature_rows(root: Path, gate: ModuleType) -> Iterator[Row]:
                     f"{where}: no real specification is registrable; a hand-written fixture byte-matches it",
                     State.EXHAUSTED,
                     cited or base.as_posix(),
+                )
+            case "handwritten", _ if (
+                (searched or "").startswith(f"{(CONTINUATION / 'README.md').as_posix()}#")
+                and outstanding[(key, "feature")] == 0
+                and differing[(key, "feature")]
+            ):
+                yield residual(
+                    gap_id,
+                    Kind.FEATURE,
+                    f"{where}: only a hand-written fixture reaches it; its witness search read every candidate, "
+                    f"and its {differing[(key, 'feature')]} candidates that execute it differ from the pair (the "
+                    "search record names each)",
+                    searched or cited or base.as_posix(),
+                    EXECUTORS_DIFFER,
                 )
             case "handwritten", _:
                 yield residual(
@@ -734,18 +771,29 @@ def arm_name(arm: str) -> str:
     return arm.split("[", 1)[0].rsplit("::", 1)[-1]
 
 
+def continuation_census(root: Path) -> tuple[Counter[tuple[str, str]], Counter[tuple[str, str]]]:
+    """Per continuation (key, target): its candidates still outstanding, and those whose screen differs from the pair."""
+    census = read_records(root / CONTINUATION / "census.tsv", ContinuationEntry)
+    outstanding: Counter[tuple[str, str]] = Counter()
+    differing: Counter[tuple[str, str]] = Counter()
+    for row in census:
+        target = (row.key, row.target.strip('"'))
+        screening = row.screening.strip('"')
+        if screening.startswith(("search-incomplete", "unsettled")):
+            outstanding[target] += 1
+        elif screening.startswith("differs"):
+            differing[target] += 1
+    return outstanding, differing
+
+
 def continuation_rows(root: Path, region: dict[str, tuple[str, list[str]]], path: Path) -> Iterator[Row]:
     """Arms and residual-only supplements the fixture-only `schemas` continuation searched (`path`'s verdicts)."""
     verdicts = read_records(path, ContinuationVerdict)
-    census = read_records(root / CONTINUATION / "census.tsv", ContinuationEntry)
-    outstanding: Counter[tuple[str, str]] = Counter(
-        (row.key, row.target.strip('"'))
-        for row in census
-        if row.screening.startswith(("search-incomplete", "unsettled"))
-    )
+    outstanding, differing = continuation_census(root)
     arms = Counter((target.key, arm_name(target.arm)) for target in verdicts if target.kind is TargetKind.ARM)
     for target in verdicts:
-        if target.verdict not in {"search-incomplete", "exhausted"}:
+        registered = target.verdict.startswith("registered:")
+        if target.verdict not in {"search-incomplete", "exhausted"} and not registered:
             continue
         key, covers = target.key, [cover.strip() for cover in target.covers.split(",")]
         # A cover main has since retired leaves the arm nothing hand-written to stand on here.
@@ -757,13 +805,23 @@ def continuation_rows(root: Path, region: dict[str, tuple[str, list[str]]], path
             if arms[(key, name)] > 1 and (keyword := re.search(r'""(\w+)""', target.arm)):
                 name = f"{name}.{keyword.group(1)}"
             gap_id, label = f"feature:{key}@{name}", f"`{key}` arm `{name}`"
-            count = outstanding[(key, f"arm {target.arm}")]
+            searched = (key, f"arm {target.arm}")
         elif region.get(key, ("", ["", "", "", ""]))[1][3].strip("`") != "handwritten":
             gap_id, label = f"feature:{key}@supplement", f"`{key}`: its residual-only supplement"
-            count = outstanding[(key, "feature")]
+            searched = (key, "feature")
         else:
             continue
-        if target.verdict == "exhausted":
+        count = outstanding[searched]
+        if registered:
+            rows = target.verdict.removeprefix("registered:").replace("+", ", ")
+            yield Row(
+                gap_id,
+                Kind.FEATURE,
+                f"{label}: its search read every candidate; the registered corpus row {rows} is its witness",
+                State.WITNESS,
+                evidence,
+            )
+        elif target.verdict == "exhausted":
             yield Row(
                 gap_id,
                 Kind.FEATURE,
@@ -771,6 +829,15 @@ def continuation_rows(root: Path, region: dict[str, tuple[str, list[str]]], path
                 "is registrable; a hand-written fixture covers it",
                 State.EXHAUSTED,
                 evidence,
+            )
+        elif count == 0 and differing[searched]:
+            yield residual(
+                gap_id,
+                Kind.FEATURE,
+                f"{label}: no registered witness executes it; its search read every candidate, and its "
+                f"{differing[searched]} executors that generate differ from the pair (the census names each)",
+                evidence,
+                EXECUTORS_DIFFER,
             )
         else:
             yield residual(
@@ -951,12 +1018,20 @@ def unproven_reasons(root: Path) -> dict[str, str]:
     }
 
 
+def both_refuse(comparison: Comparison) -> bool:
+    """A Fern refusal crozier mirrors for the matching reason: parity, not a gap (manager ruling a10)."""
+    return comparison.outcome is Outcome.FERN_REFUSES and comparison.refusal_class.startswith(BOTH_REFUSE_CLASS)
+
+
 def settled_outcome(modes: dict[Mode, Comparison] | None) -> Settlement:
-    """The outcome a document's comparisons give: unsettled where none was measured, byte-matched where every
-    measured mode matches, else differing."""
+    """The outcome a document's comparisons give: unsettled where none was measured, both-refuse where every
+    measured mode is a Fern refusal crozier mirrors, byte-matched where every measured mode matches, else
+    differing."""
     measured = [mode for mode in (modes or {}).values() if mode.outcome is not Outcome.NOT_MEASURED]
     if not measured:
         return Settlement.UNSETTLED
+    if all(both_refuse(mode) for mode in measured):
+        return Settlement.BOTH_REFUSE
     return Settlement.BYTE_MATCHED if all(mode.outcome is Outcome.MATCH for mode in measured) else Settlement.DIFFERING
 
 
@@ -984,9 +1059,9 @@ def read_settlement(
     return list(settled.values())
 
 
-def settlement_rows(root: Path, path: Path) -> Iterator[Row]:
+def settlement_rows(root: Path, path: Path, comparisons_path: Path) -> Iterator[Row]:
     """One row per combination key whose population-screen candidates stay unsettled (manager ruling a17)."""
-    comparisons = read_comparisons(root / MEASUREMENTS / "comparisons.tsv")
+    comparisons = read_comparisons(comparisons_path)
     unsettled: Counter[str] = Counter()
     for row in read_settlement(path, comparisons, set(combination_reasons(root))):
         if row.outcome is Settlement.UNSETTLED:
@@ -1113,6 +1188,14 @@ def classified_row(row: Row, classification: Classification, evidence: str) -> R
                 state=State.FIXED,
                 evidence=evidence,
             )
+        case Classification.AWAITING_FIX_DECISION:
+            return replace(
+                row,
+                subject=short(f"{row.subject} [{classification}]", 400),
+                state=State.RESIDUAL_AWAITING_RULING,
+                evidence=evidence,
+                ruling=AWAITING_FIX,
+            )
         case _ if classification in CLASSIFIED:
             return replace(
                 row,
@@ -1125,12 +1208,12 @@ def classified_row(row: Row, classification: Classification, evidence: str) -> R
             return replace(row, state=State.OPEN, evidence=evidence)
 
 
-def measured_rows(root: Path, screen: Path) -> tuple[list[Row], set[str]]:
+def measured_rows(root: Path, screen: Path, comparisons: Path) -> tuple[list[Row], set[str]]:
     """The measured rows, each stating the finished tree's measurement, and the documents measured."""
     base = root / MEASUREMENTS
     comparisons_tsv = (MEASUREMENTS / "comparisons.tsv").as_posix()
     cited = departure_citations(root)
-    outcomes = read_comparisons(base / "comparisons.tsv")
+    outcomes = read_comparisons(comparisons)
     rows: list[Row] = []
     attributed: set[Digest] = set()
     for cause in read_records(base / "causes.tsv", Cause):
@@ -1196,6 +1279,8 @@ def measured_rows(root: Path, screen: Path) -> tuple[list[Row], set[str]]:
                         row = classified_row(
                             row, refusal_classes[digest], (MEASUREMENTS / "crozier-refusal-causes.tsv").as_posix()
                         )
+                case Outcome.FERN_REFUSES if both_refuse(mode):
+                    continue
                 case Outcome.FERN_REFUSES:
                     gap = f"{prefix}/pair-refuses-crozier-generates"
                     subject = (
@@ -1538,14 +1623,14 @@ def ledger(root: Path, sources: Sources | None = None) -> tuple[list[Row], list[
     gate = load("handwritten-fixtures.py")
     coverage = load("restate-coverage.py")
     region = gate.region_rows(root)
-    measured, reached = measured_rows(root, sources.certified_screen)
+    measured, reached = measured_rows(root, sources.certified_screen, sources.comparisons)
     measured, unconfirmed_failures = qualified(root, measured, sources.unconfirmed)
     derived = [
         *inventory_rows(root),
         *measured,
         *certified_screen_rows(sources.certified_screen, reached),
         *combination_rows(root, coverage, sources.cooccurrence),
-        *settlement_rows(root, sources.settlement),
+        *settlement_rows(root, sources.settlement, sources.comparisons),
         *feature_rows(root, gate),
         *continuation_rows(root, region, sources.verdicts),
         *rescreen_rows(root),
@@ -1620,6 +1705,11 @@ def main(argv: list[str] | None = None) -> int:
         help=f"the fixture-only continuation's verdicts (default: <root>/{CONTINUATION / 'verdicts.tsv'})",
     )
     parser.add_argument(
+        "--comparisons",
+        type=Path,
+        help=f"the certified-pair comparisons (default: <root>/{(MEASUREMENTS / 'comparisons.tsv').as_posix()})",
+    )
+    parser.add_argument(
         "--certified-screen", type=Path, help=f"the certified screen's record (default: <root>/{CERTIFIED_SCREEN})"
     )
     parser.add_argument(
@@ -1645,6 +1735,7 @@ def main(argv: list[str] | None = None) -> int:
             registrations=args.registrations,
             settlement=args.settlement,
             verdicts=args.continuation_verdicts,
+            comparisons=args.comparisons,
             certified_screen=args.certified_screen,
             cooccurrence=args.cooccurrence,
             unconfirmed=args.unconfirmed,

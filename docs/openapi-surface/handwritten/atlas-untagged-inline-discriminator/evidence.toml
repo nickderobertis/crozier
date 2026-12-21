@@ -6,5 +6,4 @@ digest = "1cf68464420e3705c28bbf549072e6d0e14ef409906da4a78551ddbca9b01625"
 key = "property-oneof-residual"
 arm = 'src/ir.rs::untagged_inline_discriminator[if untagged \{]'
 search = "docs/openapi-surface/witness-search-fixture-only-schemas-continuation/README.md#target-89-property-oneof-residual"
-verdict = "search-incomplete"
-renewed = "docs/openapi-surface/witness-search-fixture-only-schemas-continuation/README.md"
+verdict = "exhausted"

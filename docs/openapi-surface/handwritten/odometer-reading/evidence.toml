@@ -11,5 +11,4 @@ verdict = "exhausted"
 key = "format-int64"
 arm = 'src/ir.rs::bounded_example_literal[=^ {16}exact$]'
 search = "docs/openapi-surface/witness-search-fixture-only-schemas-continuation/README.md#target-50-format-int64"
-verdict = "search-incomplete"
-renewed = "docs/openapi-surface/witness-search-fixture-only-schemas-continuation/README.md"
+verdict = "exhausted"

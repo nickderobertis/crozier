@@ -1,0 +1,22 @@
+{
+ "document": "openmeterio/openmeter:api/openapi.cloud.yaml@f32c3d66411c234e2160113e110d7c72b5012afe",
+ "mode": "python-enums",
+ "crozier": "f662ece2ab",
+ "pair": "fern 5.216.0 / fern-python-sdk 5.42.0",
+ "exit_code": 3,
+ "status": "mismatched",
+ "files_compared": 483,
+ "differing": [
+  "README.md",
+  "reference.md",
+  "src/fern/app_stripe/client.py",
+  "src/fern/portal/raw_client.py",
+  "src/fern/product_catalog/client.py",
+  "src/fern/product_catalog/raw_client.py",
+  "src/fern/subscriptions/client.py",
+  "src/fern/types/custom_plan_input.py"
+ ],
+ "only_in_reference": [],
+ "only_in_crozier": [],
+ "departures_applied": 132
+}

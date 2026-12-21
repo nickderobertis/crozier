@@ -1,0 +1,24 @@
+{
+ "document": "AugustoMarcelo/mcuapi:src/config/swagger.json@09295d3f8be7b24b90d46d5d6b8a87a5086ec3c9",
+ "mode": "python-enums",
+ "crozier": "f662ece2ab",
+ "pair": "fern 5.216.0 / fern-python-sdk 5.42.0",
+ "exit_code": 3,
+ "status": "mismatched",
+ "files_compared": 127,
+ "differing": [
+  "src/fern/__init__.py",
+  "src/fern/people/__init__.py",
+  "src/fern/people/types/__init__.py",
+  "src/fern/people/types/get_api_v1people_person_id_titles_response_item.py",
+  "src/fern/search/__init__.py",
+  "src/fern/search/types/__init__.py",
+  "src/fern/search/types/get_api_v1search_response_data_item.py"
+ ],
+ "only_in_reference": [
+  "src/fern/people/types/get_api_v1people_person_id_titles_response_item_type.py",
+  "src/fern/search/types/get_api_v1search_response_data_item_type.py"
+ ],
+ "only_in_crozier": [],
+ "departures_applied": 13
+}

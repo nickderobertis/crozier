@@ -1793,7 +1793,7 @@ now `golden` on.
 
 | allof-enum-ref-narrowed-by-scalar-member | both | Object property or response schema metadata | handwritten | handwritten: measurement-phase; search: exhausted ([record](witness-search-fixture-only-schemas-continuation/README.md#target-7-allof-enum-ref-narrowed-by-scalar-member)) |  |  |  |
 
-| allof-extends-oneof-object-refused | both | Object property or response schema metadata | handwritten | handwritten: union-sample; search: search-incomplete ([record](witness-search-fixture-only-schemas-continuation/README.md#target-8-allof-extends-oneof-object-refused)) |  |  |  |
+| allof-extends-oneof-object-refused | both | Object property or response schema metadata | handwritten | handwritten: union-sample; search: exhausted ([record](witness-search-fixture-only-schemas-continuation/README.md#target-8-allof-extends-oneof-object-refused)) |  |  |  |
 
 | forward-refs-omit-hoisted-variant-models | both | Object property or response schema metadata | handwritten | handwritten: woven-thread; search: exhausted ([record](witness-search-fixture-only-schemas-continuation/README.md#target-61-forward-refs-omit-hoisted-variant-models)) |  |  |  |
 

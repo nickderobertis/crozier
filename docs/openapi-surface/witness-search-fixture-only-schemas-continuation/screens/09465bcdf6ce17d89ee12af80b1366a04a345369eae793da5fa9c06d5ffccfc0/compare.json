@@ -1,0 +1,27 @@
+{
+ "document": "wavesplatform/Waves:node/src/main/resources/swagger-ui/openapi.yaml@66faa85e5f6195c7ac3edf4cbe15723de865825c",
+ "mode": "python-enums",
+ "crozier": "f662ece2ab",
+ "pair": "fern 5.216.0 / fern-python-sdk 5.42.0",
+ "exit_code": 3,
+ "status": "mismatched",
+ "files_compared": 345,
+ "differing": [
+  "reference.md",
+  "src/fern/__init__.py",
+  "src/fern/addresses/client.py",
+  "src/fern/addresses/raw_client.py",
+  "src/fern/errors/bad_request_error.py",
+  "src/fern/transactions/client.py",
+  "src/fern/transactions/raw_client.py",
+  "src/fern/transactions/types/calculate_tx_fee_response.py",
+  "src/fern/types/__init__.py",
+  "src/fern/types/waves_or_asset_id.py",
+  "src/fern/utils/raw_client.py"
+ ],
+ "only_in_reference": [],
+ "only_in_crozier": [
+  "src/fern/types/bad_request_error_body.py"
+ ],
+ "departures_applied": 63
+}

@@ -6,12 +6,10 @@ digest = "06cdd6072f355de67319c5c1d1fd869a0b2859bd279fff9e5ce76be3713a0c5c"
 key = "allof"
 arm = 'src/ir.rs::Builder::field_type_ref[if let Some\(declaration\) = scalar_narrowed_enum_type\(]'
 search = "docs/openapi-surface/witness-search-fixture-only-schemas-continuation/README.md#target-3-allof"
-verdict = "search-incomplete"
-renewed = "docs/openapi-surface/witness-search-fixture-only-schemas-continuation/README.md"
+verdict = "exhausted"
 
 [[covers]]
 key = "enum"
 arm = 'src/ir.rs::EnumType::example_member[if let Some\(index\) = self\.members\.example \{]'
 search = "docs/openapi-surface/witness-search-fixture-only-schemas-continuation/README.md#target-42-enum"
-verdict = "search-incomplete"
-renewed = "docs/openapi-surface/witness-search-fixture-only-schemas-continuation/README.md"
+verdict = "exhausted"
