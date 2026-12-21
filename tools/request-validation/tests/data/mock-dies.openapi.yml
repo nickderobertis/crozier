@@ -1,8 +1,10 @@
 # Prism 5.14.2 dies validating a `label`-style path parameter whose value lacks
 # the `.` prefix, which is how the SDK sends it. Each such call is judged by the
 # offline validator from the request the driver recorded: GET /jobs/{jobId}
-# sends a valid request, POST /jobs/{jobId}/notes one whose body lacks a
-# property it requires and never declares. GET /status, after both, is
+# sends a valid request, but its `flag` pattern uses a flag ECMA 262 has no
+# syntax for, which the validator reports as a warning rather than checks;
+# POST /jobs/{jobId}/notes sends one whose body lacks a property it requires
+# and never declares. GET /status, after both, is
 # answered by the mock the sweep restarted.
 openapi: 3.0.3
 info:
@@ -16,6 +18,13 @@ paths:
       operationId: getJob
       parameters:
         - $ref: "#/components/parameters/JobId"
+        - name: flag
+          in: query
+          required: true
+          schema:
+            type: string
+            pattern: "(?i)^blue"
+            example: Blue
       responses:
         "200":
           description: ok

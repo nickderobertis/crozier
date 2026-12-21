@@ -131,6 +131,7 @@ def _recording_send(self: httpx.Client, request: httpx.Request, **kwargs: Any) -
     return response
 
 
+# `Any`: httpx's own keyword arguments, which nothing is sent with.
 def _offline_send(self: httpx.Client, request: httpx.Request, **_kwargs: Any) -> httpx.Response:
     """Record the request and answer it locally: there is no mock to send it to."""
     _exchanges.append(_sent(request))
@@ -185,6 +186,7 @@ def _repoint(source: str, base_url: str, namespace: dict[str, object]) -> str:
         return _driver._repoint(source, base_url)
     prologue = ast.Module(body=tree.body[: tree.body.index(construction)], type_ignores=[])
     scratch: dict[str, object] = {}
+    # `cast`: `construction` was chosen as an assignment whose value is a call.
     call = typing.cast("ast.Call", construction.value)
     try:
         # The snippet's own imports, run to read the client class it constructs.

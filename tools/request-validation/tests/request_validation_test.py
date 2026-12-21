@@ -963,10 +963,21 @@ def test_a_placeholders_enum_argument_is_filled_with_its_first_member_in_each_mo
 
 
 def test_a_mock_that_dies_is_restarted_and_the_requests_it_left_unjudged_are_judged_offline(classes):
-    assert verdicts(classes[0], "rv-mock-dies") == {
-        # Prism died on each of these; the offline validator judges the request
-        # the driver recorded: a valid one accepted, an invalid one rejected.
-        ("python-enums", "GET /jobs/{jobId}"): ("accepted", "offline-full-schema", [], None),
+    found = verdicts(classes[0], "rv-mock-dies")
+    # Prism died on each of these; the offline validator judges the request the
+    # driver recorded: a valid one accepted (with the warning that one of its
+    # patterns could not be evaluated), an invalid one rejected.
+    outcome, judged_by, messages, error = found.pop(("python-enums", "GET /jobs/{jobId}"))
+    assert (outcome, judged_by, error) == ("accepted-with-warnings", "offline-full-schema", None)
+    (warning,) = [
+        violation
+        for record in records_of(classes[0])
+        if record["golden"] == "rv-mock-dies" and record["operation"] == "GET /jobs/{jobId}"
+        for violation in record["violations"]
+    ]
+    assert (warning["pointer"], warning["severity"], warning["message"]) == ("/query/flag", "Warning", messages[0])
+    assert warning["message"].startswith("unsupported-pattern: query parameter 'flag'='Blue': ")
+    assert found == {
         ("python-enums", "POST /jobs/{jobId}/notes"): (
             "rejected",
             "offline-full-schema",
