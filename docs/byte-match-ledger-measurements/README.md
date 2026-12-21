@@ -1805,6 +1805,18 @@ re-taken. What it adds to these records is new measurement:
   (rulings a6 and a9), so each reads `residual-awaiting-ruling` in the ledger.
 - **[`golden-runtime-failures.tsv`](golden-runtime-failures.tsv)** is unchanged: no
   generated output moved, and no golden was registered.
+- **[`registrations.tsv`](registrations.tsv)** gains one row:
+  `component-same-primitive-union`, credited to corpus row 7305 `spdustin-nws-api`. A
+  census of every committed corpus source over the key's selector
+  (`components.schemas:same-primitive-union`) finds it declared by three: an
+  openapi-generator sample and an openapi-generator test resource, which the eligibility
+  rule refuses, and
+  `spdustin-nws-api`, whose `ISO8601Interval` component is a `oneOf` of two `string`
+  patterns. Its committed golden names that component after its last alternative,
+  `ISO8601IntervalTwo` in `types/iso8601interval_two.py`, which is the feature's
+  behaviour, and `spdustin_nws_api_matches_fern_output` byte-matches it with
+  `unmatched: &[]`. The row was registered by an earlier node of this plan before the
+  key was searched again. No golden was registered here.
 
 The three Fern refusals of the `allof` `prop_type_ref` executors stay in the search's
 own [`screens.tsv`](../openapi-surface/witness-search-fixture-only-schemas-continuation/screens.tsv)
