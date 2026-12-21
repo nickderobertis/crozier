@@ -1378,11 +1378,7 @@ def sweep_golden(
     finally:
         if mock is not None:
             mock.stop()
-    # How many times a mock was started: once, and again after each that
-    # left a request unanswered.
     result.document["mock_starts"] = result.mock_starts
-    # Why a mock could not serve, where one could not: its calls were judged
-    # offline.
     result.document["mock_failure"] = result.mock_failure
     return result
 
