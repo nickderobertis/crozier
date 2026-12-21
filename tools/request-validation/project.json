@@ -37,7 +37,7 @@
         "{workspaceRoot}/tests/live_e2e/conftest.py",
         "{workspaceRoot}/tests/support/worked_calls_validate.py",
         "{workspaceRoot}/tests/support/worked_examples_typecheck.py",
-        "{workspaceRoot}/crates/crozier-e2e/tests/e2e/full_schema.rs",
+        "{workspaceRoot}/tests/support/worked_calls_validate.requirements.txt",
         "{workspaceRoot}/docs/departures/evidence/invalid-example-values/validate.py",
         "{workspaceRoot}/tests/fixtures/anchore.io/expected/**/*",
         "{workspaceRoot}/tests/fixtures/bungie.net/expected/**/*",

@@ -21,7 +21,6 @@ import hashlib
 import importlib.util
 import json
 import os
-import re
 import shutil
 import signal
 import stat
@@ -652,19 +651,17 @@ def test_an_invocation_the_contract_does_not_admit_is_refused(checkout, environm
     assert all(result.stdout == "" for result in (missing, relaxed, unknown, kept))
 
 
-def test_the_offline_judge_runs_under_the_pins_the_e2e_lanes_validator_runs_under():
+def test_the_offline_judge_runs_under_the_validators_own_pins():
     # The sweep's offline fallback reuses the e2e lane's validator, so it must
-    # judge under the same jsonschema and regress: a bump on one side alone
-    # would let the two lanes' verdicts on one request diverge silently.
-    def pins(text: str) -> dict[str, str]:
-        found = dict(re.findall(r'"(jsonschema|regress)==([^"]+)"', text))
-        assert set(found) == {"jsonschema", "regress"}, text
-        return found
-
+    # judge under the jsonschema and regress that lane installs from the
+    # validator's requirements: a bump on one side alone would let the two
+    # lanes' verdicts on one request diverge silently.
+    requirements = (REPO / "tests" / "support" / "worked_calls_validate.requirements.txt").read_text(encoding="utf-8")
+    pinned = {line.strip() for line in requirements.splitlines() if line.strip() and not line.startswith("#")}
+    assert {requirement.partition("==")[0] for requirement in pinned} == {"jsonschema", "regress"}
     with open(TOOL / "pyproject.toml", "rb") as stream:
         declared = tomllib.load(stream)["project"]["dependencies"]
-    full_schema = (REPO / "crates" / "crozier-e2e" / "tests" / "e2e" / "full_schema.rs").read_text(encoding="utf-8")
-    assert pins("".join(f'"{dependency}"' for dependency in declared)) == pins(full_schema)
+    assert pinned == {dependency for dependency in declared if dependency.startswith(("jsonschema", "regress"))}
 
 
 def test_the_real_registry_lists_every_golden_tree_once_with_its_modes():

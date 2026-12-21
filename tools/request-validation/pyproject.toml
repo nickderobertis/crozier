@@ -4,8 +4,8 @@
 # it. A promoted tier: the sweep and its journey run in this environment, whose
 # httpx and pydantic are what the generated SDKs import. Its workspace
 # dependencies are the members whose Python the sweep loads; jsonschema and
-# regress are the offline validator's, pinned as crates/crozier-e2e/tests/e2e/
-# full_schema.rs pins them; the journey's drift test fails if the two differ.
+# regress are the offline validator's, pinned as tests/support/
+# worked_calls_validate.requirements.txt pins them; the journey fails if they differ.
 [project]
 name = "crozier-request-validation"
 version = "0.0.0"

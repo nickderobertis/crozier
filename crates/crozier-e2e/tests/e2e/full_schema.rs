@@ -74,21 +74,23 @@ pub(crate) const RESULT_KINDS: &[&str] = &[
 /// named by the line's own prefix.
 const PINNED_KINDS: &[&str] = &["unsupported-pattern", "validation-unavailable"];
 
+/// The validator's pinned `jsonschema` and `regress`, one source shared with
+/// the request-validation sweep, whose journey holds its own pins to it.
+const VALIDATOR_PINS: &str =
+    include_str!("../../../../tests/support/worked_calls_validate.requirements.txt");
+
 /// The interpreter of the environment the validator runs in. `regress` is
 /// the ECMA 262 engine it evaluates `pattern` with.
 fn validator_python() -> PathBuf {
-    super::python_env_with(
-        "crozier-worked-calls-validate-v2",
-        &[
-            "httpx",
-            "pydantic",
-            "pytest",
-            "jsonschema==4.26.0",
-            "PyYAML==6.0.3",
-            "regress==2026.9.1",
-        ],
-    )
-    .expect("an environment holding httpx, pydantic, jsonschema, PyYAML and regress")
+    let mut packages = vec!["httpx", "pydantic", "pytest", "PyYAML==6.0.3"];
+    packages.extend(
+        VALIDATOR_PINS
+            .lines()
+            .map(str::trim)
+            .filter(|line| !line.is_empty() && !line.starts_with('#')),
+    );
+    super::python_env_with("crozier-worked-calls-validate-v2", &packages)
+        .expect("an environment holding httpx, pydantic, jsonschema, PyYAML and regress")
 }
 
 /// Run the validator over the tree `out` generated from `spec`.
