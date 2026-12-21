@@ -20,8 +20,6 @@ const METHODS: [&str; 8] = [
     "get", "put", "post", "delete", "options", "head", "patch", "trace",
 ];
 
-/// The first example value Fern's check rejects, as the class it reports and
-/// the offending element.
 /// The class name of each component, read once for the checks that look a
 /// property's own type name up among every component declared after it.
 fn class_names(components: &[(&str, &Value)]) -> Vec<String> {
@@ -31,6 +29,8 @@ fn class_names(components: &[(&str, &Value)]) -> Vec<String> {
         .collect()
 }
 
+/// The first example value Fern's check rejects, as the class it reports and
+/// the offending element.
 #[cfg(test)]
 pub(super) fn first_violation(root: &Value) -> Option<(Class, String)> {
     first_violation_in(root, "")
