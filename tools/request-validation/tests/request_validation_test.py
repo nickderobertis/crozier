@@ -21,12 +21,14 @@ import hashlib
 import importlib.util
 import json
 import os
+import re
 import shutil
 import signal
 import stat
 import subprocess
 import sys
 import time
+import tomllib
 import uuid
 from pathlib import Path
 
@@ -648,6 +650,21 @@ def test_an_invocation_the_contract_does_not_admit_is_refused(checkout, environm
     assert kept.returncode == 1 and "is not an empty directory" in kept.stderr
     assert (occupied / "calls.jsonl").read_text(encoding="utf-8") == "{}\n"
     assert all(result.stdout == "" for result in (missing, relaxed, unknown, kept))
+
+
+def test_the_offline_judge_runs_under_the_pins_the_e2e_lanes_validator_runs_under():
+    # The sweep's offline fallback reuses the e2e lane's validator, so it must
+    # judge under the same jsonschema and regress: a bump on one side alone
+    # would let the two lanes' verdicts on one request diverge silently.
+    def pins(text: str) -> dict[str, str]:
+        found = dict(re.findall(r'"(jsonschema|regress)==([^"]+)"', text))
+        assert set(found) == {"jsonschema", "regress"}, text
+        return found
+
+    with open(TOOL / "pyproject.toml", "rb") as stream:
+        declared = tomllib.load(stream)["project"]["dependencies"]
+    full_schema = (REPO / "crates" / "crozier-e2e" / "tests" / "e2e" / "full_schema.rs").read_text(encoding="utf-8")
+    assert pins("".join(f'"{dependency}"' for dependency in declared)) == pins(full_schema)
 
 
 def test_the_real_registry_lists_every_golden_tree_once_with_its_modes():
