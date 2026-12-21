@@ -899,6 +899,89 @@ def test_only_request_violations_of_a_rejecting_severity_and_request_problems_re
     )
 
 
+OFFLINE_DOCUMENT = """\
+openapi: 3.0.3
+info: {title: Offline judge, version: 1.0.0}
+servers: [{url: https://offline.invalid}]
+paths:
+  /runs:
+    get:
+      operationId: listRuns
+      parameters:
+        - name: mode
+          in: query
+          schema: {type: string, enum: [go], minLength: 3}
+        - name: page
+          in: query
+          schema: {type: integer}
+      responses: {"200": {description: ok}}
+  /archived:
+    get:
+      operationId: listArchived
+      parameters:
+        - $ref: "./missing.yml#/components/parameters/Cursor"
+      responses: {"200": {description: ok}}
+"""
+
+
+def unanswered(url: str) -> dict[str, object]:
+    """A GET the driver recorded and the mock did not answer."""
+    return {
+        "method": "GET",
+        "path": httpx_path(url),
+        "url": url,
+        "headers": [],
+        "body": "",
+        "answered": False,
+        "failure": "RemoteProtocolError: gone",
+    }
+
+
+def httpx_path(url: str) -> str:
+    return "/" + url.split("://", 1)[1].split("/", 1)[1].split("?", 1)[0]
+
+
+def test_the_offline_judge_rejects_what_no_value_satisfies_and_cannot_judge_what_it_cannot_read(tmp_path):
+    spec = tmp_path / "offline.openapi.yml"
+    spec.write_text(OFFLINE_DOCUMENT, encoding="utf-8")
+
+    def judged(url: str, document: Path = spec) -> tuple:
+        judge = sweep.OfflineJudge(REPO, document, [])
+        return sweep.classify({"exchanges": [unanswered(url)], "signature": None}, "", judge)
+
+    # A request the schema accepts is accepted: the judge does not reject everything.
+    assert judged("https://offline.invalid/runs?page=2") == ("accepted", "offline-full-schema", "none", [], None)
+    # A value no value satisfies (the enum's one member is shorter than its
+    # `minLength`) is still a rejection, an `Error` the record says is unsatisfiable.
+    outcome, judged_by, transport, violations, error = judged("https://offline.invalid/runs?mode=go")
+    assert (outcome, judged_by, transport, error) == ("rejected", "offline-full-schema", "offline", None)
+    (violation,) = violations
+    assert (violation["pointer"], violation["severity"]) == ("/query/mode", "Error")
+    assert violation["message"].startswith("unsatisfiable: query parameter 'mode'='go': ")
+    assert "no value satisfies its schema" in violation["message"]
+    # A plain rejection, beside it, is an `Error` too.
+    assert judged("https://offline.invalid/runs?page=x")[:3] == ("rejected", "offline-full-schema", "offline")
+
+    # A parameter held in a document that cannot be fetched: no verdict, and the record says why.
+    outcome, judged_by, transport, violations, error = judged("https://offline.invalid/archived?cursor=c")
+    assert (outcome, judged_by, transport, violations) == ("harness-error", "none", "none", [])
+    assert error is not None and error.startswith(
+        "Prism gave no verdict (RemoteProtocolError: gone), and the offline validator cannot judge the request: "
+        "validation-unavailable: "
+    )
+    assert "a parameter could not be fetched" in error
+
+    # A document the validator cannot read at all.
+    swagger = tmp_path / "swagger.yml"
+    swagger.write_text("swagger: '2.0'\ninfo: {title: t, version: '1'}\npaths: {}\n", encoding="utf-8")
+    outcome, judged_by, transport, violations, error = judged("https://offline.invalid/runs?page=2", swagger)
+    assert (outcome, judged_by, transport, violations) == ("harness-error", "none", "none", [])
+    assert (
+        error is not None and "the offline validator cannot judge the request: it cannot read the document: " in error
+    )
+    assert "is not 3.0 or 3.1" in error
+
+
 # The classes of call the sweep once could not point at the mock, or whose
 # request the mock could not judge: one golden each, swept together once
 # against the real pinned Prism. Each is in python-enums only but the enum

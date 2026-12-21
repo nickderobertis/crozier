@@ -117,7 +117,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 from types import ModuleType
-from typing import IO, ClassVar
+from typing import IO, ClassVar, Final, Literal, NamedTuple, Protocol, TypedDict, get_args
 from urllib.parse import unquote
 
 import httpx
@@ -142,8 +142,11 @@ VIOLATION_TRANSPORTS = ("none", "sl-violations", "problem+json", "both", "offlin
 # Who reached a call's verdict: the Prism mock, the offline full-schema
 # validator (`OFFLINE_VALIDATOR`) for a request the mock did not answer, or
 # nobody (an `sdk-error` or `harness-error`).
-JUDGES = ("prism", "offline-full-schema", "none")
-PRISM, OFFLINE, NO_JUDGE = JUDGES
+Judge = Literal["prism", "offline-full-schema", "none"]
+JUDGES: tuple[Judge, ...] = get_args(Judge)
+PRISM: Final[Judge] = "prism"
+OFFLINE: Final[Judge] = "offline-full-schema"
+NO_JUDGE: Final[Judge] = "none"
 OFFLINE_VALIDATOR = Path("tests/support/worked_calls_validate.py")
 # The base URL a golden whose mock cannot be served is driven at: nothing is
 # sent there, each request is recorded and answered locally.
@@ -167,6 +170,17 @@ CALL_FIELDS = (
     "error",
 )
 VIOLATION_FIELDS = ("location", "pointer", "message", "severity")
+
+
+class Violation(TypedDict):
+    """One violation of a record's `violations`: `VIOLATION_FIELDS`, in order."""
+
+    location: str
+    pointer: str
+    message: str
+    severity: str
+
+
 SUMMARY_COLUMNS = (
     "golden",
     "mode",
@@ -215,7 +229,7 @@ class SweepCancelled(Exception):
         self.signum = signum
 
 
-def rejecting(violation: dict[str, str]) -> bool:
+def rejecting(violation: Violation) -> bool:
     return violation["severity"] in REJECTING_SEVERITIES
 
 
@@ -644,7 +658,7 @@ def prepare_mock_document(mock_root: Path, mock_security: str) -> tuple[object, 
     return document, changes
 
 
-def header_violations(header: str | None) -> list[dict[str, str]]:
+def header_violations(header: str | None) -> list[Violation]:
     """The request violations of an `sl-violations` header.
 
     Past a size Prism prefixes the list with `Too many violations! ` and cuts it
@@ -673,7 +687,7 @@ def header_violations(header: str | None) -> list[dict[str, str]]:
     return _request_violations(entries, located=True)
 
 
-def problem_violations(body: str | None) -> list[dict[str, str]]:
+def problem_violations(body: str | None) -> list[Violation]:
     """The request violations of a generated `application/problem+json` body: its
     `validation` list (request input, so it names no `request` location), or the
     problem itself when its type says the request does not fit the document."""
@@ -694,7 +708,7 @@ def problem_violations(body: str | None) -> list[dict[str, str]]:
     return listed
 
 
-def _request_violations(entries: object, *, located: bool) -> list[dict[str, str]]:
+def _request_violations(entries: object, *, located: bool) -> list[Violation]:
     violations = []
     for entry in entries if isinstance(entries, list) else []:
         if not isinstance(entry, dict):
@@ -704,21 +718,42 @@ def _request_violations(entries: object, *, located: bool) -> list[dict[str, str
             if location[:1] != ["request"]:
                 continue
             location = location[1:]
-        violation = {
-            "location": "request",
-            "pointer": "".join(f"/{part}" for part in location),
-            "message": str(entry.get("message", "")),
-            "severity": str(entry.get("severity", "")),
-        }
+        violation = Violation(
+            location="request",
+            pointer="".join(f"/{part}" for part in location),
+            message=str(entry.get("message", "")),
+            severity=str(entry.get("severity", "")),
+        )
         if violation not in violations:
             violations.append(violation)
     return violations
 
 
-Verdict = tuple[str, str, str, list[dict[str, str]], str | None]
+class Verdict(NamedTuple):
+    """One call's verdict: the record fields `classify` decides."""
+
+    outcome: str
+    judged_by: Judge
+    violation_transport: str
+    violations: list[Violation]
+    error: str | None
 
 
-def classify(observation: dict | None, missing: str, judge: OfflineJudge | None = None) -> Verdict:
+class OfflineJudgement(NamedTuple):
+    """What the offline validator found in a call's recorded requests: their
+    violations, or (`unavailable`) why it cannot judge them."""
+
+    violations: list[Violation]
+    unavailable: str | None
+
+
+class RequestJudge(Protocol):
+    """What `classify` asks of the validator judging requests the mock did not answer."""
+
+    def judge(self, exchanges: list[dict], signature: list[str] | None) -> OfflineJudgement: ...
+
+
+def classify(observation: dict | None, missing: str, judge: RequestJudge | None = None) -> Verdict:
     """`(outcome, judged_by, violation_transport, violations, error)` for one
     call's observation; `missing` says why there is none when the driver
     recorded none, and why the mock answered nothing when it was not served.
@@ -729,31 +764,33 @@ def classify(observation: dict | None, missing: str, judge: OfflineJudge | None 
     the SDK raised once every request had its verdict is not this measurement.
     """
     if observation is None:
-        return "harness-error", NO_JUDGE, "none", [], missing
+        return Verdict("harness-error", NO_JUDGE, "none", [], missing)
     exchanges = observation.get("exchanges") or []
-    warned: tuple[str, list[dict[str, str]]] | None = None
+    warned: tuple[str, list[Violation]] | None = None
     for exchange in exchanges:
         if not exchange.get("answered", True):
             continue
         try:
             in_header = header_violations(exchange.get("sl_violations"))
         except ValueError as error:
-            return "harness-error", NO_JUDGE, "none", [], str(error)
+            return Verdict("harness-error", NO_JUDGE, "none", [], str(error))
         in_body = problem_violations(exchange.get("problem"))
         if in_header or in_body:
             transport = "both" if in_header and in_body else "sl-violations" if in_header else "problem+json"
             violations = in_header + [item for item in in_body if item not in in_header]
             if any(rejecting(violation) for violation in violations):
-                return "rejected", PRISM, transport, violations, None
+                return Verdict("rejected", PRISM, transport, violations, None)
             warned = warned or (transport, violations)
     unjudged = [exchange for exchange in exchanges if not exchange.get("answered", True)]
     if unjudged:
         why = unjudged[0].get("failure") or missing or "the mock did not answer"
         if judge is None:
-            return "harness-error", NO_JUDGE, "none", [], f"Prism gave no verdict ({why}) and no offline validator ran"
+            return Verdict(
+                "harness-error", NO_JUDGE, "none", [], f"Prism gave no verdict ({why}) and no offline validator ran"
+            )
         found, unavailable = judge.judge(unjudged, observation.get("signature"))
         if unavailable is not None:
-            return (
+            return Verdict(
                 "harness-error",
                 NO_JUDGE,
                 "none",
@@ -763,20 +800,20 @@ def classify(observation: dict | None, missing: str, judge: OfflineJudge | None 
         violations = [*(warned[1] if warned else []), *found]
         transport = "offline" if found else warned[0] if warned else "none"
         if any(rejecting(violation) for violation in violations):
-            return "rejected", OFFLINE, transport, violations, None
+            return Verdict("rejected", OFFLINE, transport, violations, None)
         if violations:
-            return "accepted-with-warnings", OFFLINE, transport, violations, None
-        return "accepted", OFFLINE, "none", [], None
+            return Verdict("accepted-with-warnings", OFFLINE, transport, violations, None)
+        return Verdict("accepted", OFFLINE, "none", [], None)
     if exchanges and warned is not None:
-        return "accepted-with-warnings", PRISM, warned[0], warned[1], None
+        return Verdict("accepted-with-warnings", PRISM, warned[0], warned[1], None)
     if exchanges:
-        return "accepted", PRISM, "none", [], None
+        return Verdict("accepted", PRISM, "none", [], None)
     raised = observation.get("raised")
     if observation.get("side") == "harness":
-        return "harness-error", NO_JUDGE, "none", [], f"no request was sent, so nothing can judge it: {raised}"
+        return Verdict("harness-error", NO_JUDGE, "none", [], f"no request was sent, so nothing can judge it: {raised}")
     if raised:
-        return "sdk-error", NO_JUDGE, "none", [], str(raised)
-    return "harness-error", NO_JUDGE, "none", [], "the documented call sent no request to the mock"
+        return Verdict("sdk-error", NO_JUDGE, "none", [], str(raised))
+    return Verdict("harness-error", NO_JUDGE, "none", [], "the documented call sent no request to the mock")
 
 
 # Where an offline rejection points: the parameter it names, or the body.
@@ -819,7 +856,7 @@ class OfflineJudge:
                 cls._module = module
             return cls._module
 
-    def judge(self, exchanges: list[dict], signature: list[str] | None) -> tuple[list[dict[str, str]], str | None]:
+    def judge(self, exchanges: list[dict], signature: list[str] | None) -> OfflineJudgement:
         """The violations the validator finds in the recorded requests, or why
         it cannot judge them."""
         validator = self.validator(self.root)
@@ -829,8 +866,8 @@ class OfflineJudge:
             except (Exception, SystemExit) as error:
                 self.unreadable = f"it cannot read the document: {error}"
         if self.unreadable is not None:
-            return [], self.unreadable
-        violations: list[dict[str, str]] = []
+            return OfflineJudgement([], self.unreadable)
+        violations: list[Violation] = []
         for exchange in exchanges:
             request = httpx.Request(
                 exchange["method"],
@@ -842,10 +879,10 @@ class OfflineJudge:
             try:
                 label = validator.validate_request(self.document, request, "", found, [], signature)
             except Exception as error:
-                return [], f"it failed on the request: {type(error).__name__}: {error}"
+                return OfflineJudgement([], f"it failed on the request: {type(error).__name__}: {error}")
             unavailable = [finding for finding in found.findings if finding.kind == validator.UNAVAILABLE]
             if unavailable:
-                return [], _scrub(unavailable[0].line, self.scrubbed)
+                return OfflineJudgement([], _scrub(unavailable[0].line, self.scrubbed))
             # A rejection reads ` METHOD /path: SUBJECT: REASON`; another
             # result `KIND:  METHOD /path: SUBJECT: REASON`.
             lines = [("", line, "Error") for line in found]
@@ -859,15 +896,15 @@ class OfflineJudge:
                 subject = line.strip()
                 for prefix in (f"{label}: ", ": "):
                     subject = subject.removeprefix(prefix)
-                violation = {
-                    "location": "request",
-                    "pointer": _offline_pointer(subject),
-                    "message": _scrub(kind + subject, self.scrubbed),
-                    "severity": severity,
-                }
+                violation = Violation(
+                    location="request",
+                    pointer=_offline_pointer(subject),
+                    message=_scrub(kind + subject, self.scrubbed),
+                    severity=severity,
+                )
                 if violation not in violations:
                     violations.append(violation)
-        return violations, None
+        return OfflineJudgement(violations, None)
 
 
 class Owned:

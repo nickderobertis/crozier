@@ -14,6 +14,8 @@ the defect this sweep exists to close:
 
 - a call on a nested sub-client (`client.a.b.method(...)`) is driven on the
   object it names, and a group whose name is not `\\w+` is still a call;
+- the client's own `base_url` keyword is repointed as parsed, where the live
+  driver's regex would also rewrite an argument such as `product_api_base_url=`;
 - a client whose constructor takes no `base_url` (an environment of several
   URLs) is pointed at the mock through `environment=<its Environment class>(…)`,
   every URL the mock's;
@@ -47,7 +49,7 @@ import sys
 import typing
 from pathlib import Path
 from types import ModuleType
-from typing import IO, Any
+from typing import IO, Any, Literal, NotRequired, TypedDict
 from unittest import mock
 
 import httpx
@@ -68,15 +70,46 @@ def _load_live_driver() -> ModuleType:
 
 _driver = _load_live_driver()
 
+
+class Exchange(TypedDict):
+    """One request a call sent, as it went on the wire, and the mock's answer to
+    it; one line of an observation's `exchanges`, which the sweep reads back."""
+
+    method: str
+    path: str
+    url: str
+    headers: list[list[str]]
+    body: str
+    answered: bool
+    status: int | None
+    sl_violations: str | None
+    problem: str | None
+    failure: str | None
+    # False for a request addressed to a host other than the mock, never sent.
+    to_mock: NotRequired[bool]
+    # Whether the mock refused the connection (it is gone), not just the request.
+    refused: NotRequired[bool]
+
+
+class Observation(TypedDict):
+    """One call as the driver saw it: its exchanges, what raised and on whose
+    side, and the parameters of the method it called."""
+
+    exchanges: list[Exchange]
+    raised: str | None
+    side: Literal["harness", "sdk"] | None
+    signature: list[str] | None
+
+
 # The exchanges of the call being made. One call may send several requests: a
 # retry, or a page after the first.
-_exchanges: list[dict[str, object]] = []
+_exchanges: list[Exchange] = []
 _original_send = httpx.Client.send
 # The mock's base URL, as `drive` was given it.
 _mock: list[str] = [""]
 
 
-def _sent(request: httpx.Request) -> dict[str, object]:
+def _sent(request: httpx.Request) -> Exchange:
     """The request as it goes on the wire, for the offline validator to read back."""
     request.read()
     return {
@@ -93,16 +126,29 @@ def _sent(request: httpx.Request) -> dict[str, object]:
     }
 
 
+def _addressed_to_mock(url: httpx.URL) -> bool:
+    """Whether `url` has the mock's origin (scheme, host and port) and lies
+    under its base path; a textual prefix would also admit another port or a
+    host the mock's name is a prefix of."""
+    mock_url = httpx.URL(_mock[0])
+    if (url.scheme, url.host, url.port) != (mock_url.scheme, mock_url.host, mock_url.port):
+        return False
+    base = mock_url.path.rstrip("/")
+    return url.path == base or url.path.startswith(f"{base}/")
+
+
 # `Any`: httpx's own keyword arguments (`stream`, `auth`, `follow_redirects`),
 # passed through to the method this wraps.
 def _recording_send(self: httpx.Client, request: httpx.Request, **kwargs: Any) -> httpx.Response:
     exchange = _sent(request)
     _exchanges.append(exchange)
-    if not str(request.url).startswith(_mock[0]):
+    if not _addressed_to_mock(request.url):
         # Not addressed to the mock (the client kept a URL of its own): it is
         # not sent anywhere, and no mock judges it.
-        exchange.update(to_mock=False, failure=f"the request is addressed to {request.url.host!r}, not the mock")
-        raise httpx.ConnectError(str(exchange["failure"]), request=request)
+        failure = f"the request is addressed to {request.url.host!r}, not the mock"
+        exchange["to_mock"] = False
+        exchange["failure"] = failure
+        raise httpx.ConnectError(failure, request=request)
     # The mock's redirect is its answer to the documented request; following it
     # would send a request the document does not describe, to a host not the mock.
     kwargs["follow_redirects"] = False
@@ -248,7 +294,7 @@ def _signature(namespace: dict[str, object], path: list[str]) -> list[str] | Non
         return None
 
 
-def _make_call(call: dict, preamble: str | None, base_url: str) -> dict[str, object]:
+def _make_call(call: dict, preamble: str | None, base_url: str) -> Observation:
     """One call's observation: its exchanges, what raised and on whose side, and
     the parameters of the method it called."""
     _exchanges.clear()
@@ -293,7 +339,8 @@ def _make_call(call: dict, preamble: str | None, base_url: str) -> dict[str, obj
             next(result, None)
     except httpx.TransportError as error:
         # No answer from the mock is the mock's failure, not the SDK's.
-        raised, side = _describe(error), "harness"
+        raised: str | None = _describe(error)
+        side: Literal["harness", "sdk"] | None = "harness"
     except Exception as error:
         raised, side = _describe(error), "sdk"
     else:
@@ -301,7 +348,7 @@ def _make_call(call: dict, preamble: str | None, base_url: str) -> dict[str, obj
     return {"exchanges": list(_exchanges), "raised": raised, "side": side, "signature": _signature(namespace, path)}
 
 
-def unanswered(observation: dict) -> bool:
+def unanswered(observation: Observation) -> bool:
     """Whether a request the call sent the mock got no answer from it."""
     return any(not exchange["answered"] and exchange.get("to_mock", True) for exchange in observation["exchanges"])
 
