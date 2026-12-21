@@ -29,7 +29,9 @@ validation on.
                    golden-request-validation.tsv; attribution columns read `-`
   run.json         the record contract's version (`CONTRACT_VERSION`), the
                    Prism version served, the invocation, each golden's source
-                   document with its SHA-256, and what each served copy changed
+                   document with its SHA-256, what each served copy changed,
+                   how many times its mock was started (`mock_starts`) and why
+                   none could serve, where none could (`mock_failure`)
 
 `--mock-start-seconds` (default 400) bounds one Prism start; `--jobs` (default 1)
 sweeps that many goldens at once. Neither changes a record.
@@ -44,8 +46,24 @@ so no server outlives the sweep that started it.
 A documented call is a fenced Python snippet of the SDK's generated
 `reference.md`: a root-client call `client.<method>(...)` or a grouped one
 `client.<group>[.<group>...].<method>(...)`. Every one gets exactly one record. A
-golden whose SDK cannot be generated, or whose mock cannot be served, still gets
-one `harness-error` record per documented call, so no call is silently absent.
+golden whose SDK cannot be generated still gets one `harness-error` record per
+documented call, so no call is silently absent.
+
+Driving (`_drive.py`). Each call's client is pointed at the mock: its `base_url`,
+or, for a client whose constructor takes none, an `environment` whose every URL
+is the mock's. A redirect the mock answers is its answer, and is not followed.
+Each request is recorded whole before it is sent. When the mock leaves a request
+unanswered (it died, or its reply is no HTTP response), the mock is stopped and a
+fresh one serves the calls after that one. A golden whose mock cannot be served
+is still driven, with each request recorded and answered locally, unsent.
+
+Judges (`judged_by`). Prism judges each request it answered. A request it did not
+answer, or that no mock could be served for, is judged by the offline full-schema
+validator `OFFLINE_VALIDATOR` from the recorded request, against the committed
+source: its rejection is a violation of severity `Error` (`offline` transport),
+a schema no value satisfies too, and a `pattern` it cannot evaluate a `Warning`.
+A call that sent no request, or whose request the validator cannot read the
+schema of, has no judge and is a `harness-error` whose `error` says why.
 
 Outcomes. A request violation is reported in the mock's `sl-violations` header
 (Prism's transport when the operation declares a response for the status it
@@ -57,13 +75,14 @@ reported beside a normal answer. A generated problem that says the request does
 not fit the document and lists no violation (`REQUEST_PROBLEMS`) is that refusal
 itself, recorded as one violation of severity `Error`.
 
-`rejected`: the mock reported a request violation of a rejecting severity.
-`accepted-with-warnings`: the mock answered and reported request violations,
-none of a rejecting severity. `accepted`: the mock answered and reported none; a
-violation on the `response` location is the mock validating its own answer, and
-what the SDK then made of that answer is not this measurement. `sdk-error`: the
-SDK raised before any request left. `harness-error`: the measurement itself
-failed. Only `rejected` counts as a rejection.
+`rejected`: the judge reported a request violation of a rejecting severity.
+`accepted-with-warnings`: the judge reported request violations, none of a
+rejecting severity. `accepted`: the judge reported none; a violation on the
+`response` location is the mock validating its own answer, and what the SDK then
+made of that answer (a stream it answered as JSON included) is not this
+measurement. `sdk-error`: the SDK raised before any request left.
+`harness-error`: the measurement itself failed. Only `rejected` counts as a
+rejection.
 
 Exit status: 0 when every documented call was measured, 3 when the sweep
 completed but holds a `harness-error` record, 1 when a precondition failed (the
@@ -75,6 +94,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import base64
 import contextlib
 import csv
 import functools
@@ -100,6 +120,7 @@ from types import ModuleType
 from typing import IO, ClassVar
 from urllib.parse import unquote
 
+import httpx
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -112,10 +133,21 @@ GENERATOR_SETTINGS_FIELDS = ("audiences", "audience_strict", "client_class_name"
 MODES = ("python-enums", "literals")
 MOCK_SECURITY = ("original", "stripped")
 # The version of the record contract below; `run.json` states it. 2 added each
-# violation's `severity` and the `accepted-with-warnings` outcome.
-CONTRACT_VERSION = 2
+# violation's `severity` and the `accepted-with-warnings` outcome. 3 added
+# `judged_by`, the `offline` transport, and verdicts on requests the mock did
+# not answer, judged by the offline validator.
+CONTRACT_VERSION = 3
 OUTCOMES = ("accepted", "accepted-with-warnings", "rejected", "sdk-error", "harness-error")
-VIOLATION_TRANSPORTS = ("none", "sl-violations", "problem+json", "both")
+VIOLATION_TRANSPORTS = ("none", "sl-violations", "problem+json", "both", "offline")
+# Who reached a call's verdict: the Prism mock, the offline full-schema
+# validator (`OFFLINE_VALIDATOR`) for a request the mock did not answer, or
+# nobody (an `sdk-error` or `harness-error`).
+JUDGES = ("prism", "offline-full-schema", "none")
+PRISM, OFFLINE, NO_JUDGE = JUDGES
+OFFLINE_VALIDATOR = Path("tests/support/worked_calls_validate.py")
+# The base URL a golden whose mock cannot be served is driven at: nothing is
+# sent there, each request is recorded and answered locally.
+OFFLINE_BASE_URL = "http://127.0.0.1:9"
 # The severities with which Prism refuses a request (`DiagnosticSeverity.Error`,
 # which it writes by name); `Warning`, `Information` and `Hint` it reports
 # beside a normal answer.
@@ -129,6 +161,7 @@ CALL_FIELDS = (
     "call",
     "mock_security",
     "outcome",
+    "judged_by",
     "violation_transport",
     "violations",
     "error",
@@ -198,6 +231,7 @@ def check_record(record: object) -> list[str]:
         ("mode", MODES),
         ("mock_security", MOCK_SECURITY),
         ("outcome", OUTCOMES),
+        ("judged_by", JUDGES),
         ("violation_transport", VIOLATION_TRANSPORTS),
     ):
         if record[key] not in allowed:
@@ -230,6 +264,10 @@ def check_record(record: object) -> list[str]:
     errored = record["outcome"] in ("sdk-error", "harness-error")
     if errored != isinstance(record["error"], str) or (not errored and record["error"] is not None):
         problems.append("error is a string for an error outcome and null otherwise")
+    if errored != (record["judged_by"] == NO_JUDGE):
+        problems.append(f"judged_by is {NO_JUDGE!r} exactly for an error outcome")
+    if record["violation_transport"] == "offline" and record["judged_by"] != OFFLINE:
+        problems.append(f"only a call judged by {OFFLINE!r} has its violations from the offline transport")
     return problems
 
 
@@ -677,35 +715,159 @@ def _request_violations(entries: object, *, located: bool) -> list[dict[str, str
     return violations
 
 
-def classify(observation: dict | None, missing: str) -> tuple[str, str, list[dict[str, str]], str | None]:
-    """`(outcome, violation_transport, violations, error)` for one call's
-    observation; `missing` says why there is none when the driver recorded none."""
+Verdict = tuple[str, str, str, list[dict[str, str]], str | None]
+
+
+def classify(observation: dict | None, missing: str, judge: OfflineJudge | None = None) -> Verdict:
+    """`(outcome, judged_by, violation_transport, violations, error)` for one
+    call's observation; `missing` says why there is none when the driver
+    recorded none, and why the mock answered nothing when it was not served.
+
+    Prism judges each request it answered. A request it did not answer (it died,
+    or replied with what is no HTTP response, or was never served) is judged by
+    `judge`, the offline validator, from the request the driver recorded. What
+    the SDK raised once every request had its verdict is not this measurement.
+    """
     if observation is None:
-        return "harness-error", "none", [], missing
+        return "harness-error", NO_JUDGE, "none", [], missing
     exchanges = observation.get("exchanges") or []
     warned: tuple[str, list[dict[str, str]]] | None = None
     for exchange in exchanges:
+        if not exchange.get("answered", True):
+            continue
         try:
             in_header = header_violations(exchange.get("sl_violations"))
         except ValueError as error:
-            return "harness-error", "none", [], str(error)
+            return "harness-error", NO_JUDGE, "none", [], str(error)
         in_body = problem_violations(exchange.get("problem"))
         if in_header or in_body:
             transport = "both" if in_header and in_body else "sl-violations" if in_header else "problem+json"
             violations = in_header + [item for item in in_body if item not in in_header]
             if any(rejecting(violation) for violation in violations):
-                return "rejected", transport, violations, None
+                return "rejected", PRISM, transport, violations, None
             warned = warned or (transport, violations)
+    unjudged = [exchange for exchange in exchanges if not exchange.get("answered", True)]
+    if unjudged:
+        why = unjudged[0].get("failure") or missing or "the mock did not answer"
+        if judge is None:
+            return "harness-error", NO_JUDGE, "none", [], f"Prism gave no verdict ({why}) and no offline validator ran"
+        found, unavailable = judge.judge(unjudged, observation.get("signature"))
+        if unavailable is not None:
+            return (
+                "harness-error",
+                NO_JUDGE,
+                "none",
+                [],
+                f"Prism gave no verdict ({why}), and the offline validator cannot judge the request: {unavailable}",
+            )
+        violations = [*(warned[1] if warned else []), *found]
+        transport = "offline" if found else warned[0] if warned else "none"
+        if any(rejecting(violation) for violation in violations):
+            return "rejected", OFFLINE, transport, violations, None
+        if violations:
+            return "accepted-with-warnings", OFFLINE, transport, violations, None
+        return "accepted", OFFLINE, "none", [], None
+    if exchanges and warned is not None:
+        return "accepted-with-warnings", PRISM, warned[0], warned[1], None
+    if exchanges:
+        return "accepted", PRISM, "none", [], None
     raised = observation.get("raised")
     if observation.get("side") == "harness":
-        return "harness-error", "none", [], str(raised)
-    if exchanges and warned is not None:
-        return "accepted-with-warnings", warned[0], warned[1], None
-    if exchanges:
-        return "accepted", "none", [], None
+        return "harness-error", NO_JUDGE, "none", [], f"no request was sent, so nothing can judge it: {raised}"
     if raised:
-        return "sdk-error", "none", [], str(raised)
-    return "harness-error", "none", [], "the documented call sent no request to the mock"
+        return "sdk-error", NO_JUDGE, "none", [], str(raised)
+    return "harness-error", NO_JUDGE, "none", [], "the documented call sent no request to the mock"
+
+
+# Where an offline rejection points: the parameter it names, or the body.
+_OFFLINE_PARAMETER = re.compile(r"^(?:required )?(path|query|header|cookie) parameter (['\"])(.*?)\2")
+
+
+def _offline_pointer(message: str) -> str:
+    named = _OFFLINE_PARAMETER.match(message)
+    if named:
+        return f"/{named.group(1)}/{named.group(3)}"
+    if message.startswith(("body ", "the required request body")):
+        return "/body"
+    return ""
+
+
+class OfflineJudge:
+    """The offline full-schema validator (`OFFLINE_VALIDATOR`) over one golden's
+    committed source, read once, when a request first needs it."""
+
+    _module: ClassVar[ModuleType | None] = None
+    _lock: ClassVar[threading.Lock] = threading.Lock()
+
+    def __init__(self, root: Path, spec: Path, scrubbed: list[tuple[str, str]]) -> None:
+        self.root = root
+        self.spec = spec
+        self.scrubbed = scrubbed
+        self.document: object = None
+        self.unreadable: str | None = None
+
+    @classmethod
+    def validator(cls, root: Path) -> ModuleType:
+        with cls._lock:
+            if cls._module is None:
+                path = root / OFFLINE_VALIDATOR
+                spec = importlib.util.spec_from_file_location("worked_calls_validate", path)
+                if spec is None or spec.loader is None:
+                    raise SweepError(f"cannot load {path}; restore it with git checkout")
+                module = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(module)
+                cls._module = module
+            return cls._module
+
+    def judge(self, exchanges: list[dict], signature: list[str] | None) -> tuple[list[dict[str, str]], str | None]:
+        """The violations the validator finds in the recorded requests, or why
+        it cannot judge them."""
+        validator = self.validator(self.root)
+        if self.document is None and self.unreadable is None:
+            try:
+                self.document = validator.Document(self.spec)
+            except (Exception, SystemExit) as error:
+                self.unreadable = f"it cannot read the document: {error}"
+        if self.unreadable is not None:
+            return [], self.unreadable
+        violations: list[dict[str, str]] = []
+        for exchange in exchanges:
+            request = httpx.Request(
+                exchange["method"],
+                exchange["url"],
+                headers=[tuple(pair) for pair in exchange["headers"]],
+                content=base64.b64decode(exchange["body"]),
+            )
+            found = validator.Rejections()
+            try:
+                label = validator.validate_request(self.document, request, "", found, [], signature)
+            except Exception as error:
+                return [], f"it failed on the request: {type(error).__name__}: {error}"
+            unavailable = [finding for finding in found.findings if finding.kind == validator.UNAVAILABLE]
+            if unavailable:
+                return [], _scrub(unavailable[0].line, self.scrubbed)
+            # A rejection reads ` METHOD /path: SUBJECT: REASON`; another
+            # result `KIND:  METHOD /path: SUBJECT: REASON`.
+            lines = [("", line, "Error") for line in found]
+            for finding in found.findings:
+                severity = {validator.UNSATISFIABLE: "Error", validator.UNSUPPORTED_PATTERN: "Warning"}.get(
+                    finding.kind
+                )
+                if severity is not None:
+                    lines.append((f"{finding.kind}: ", finding.line.removeprefix(f"{finding.kind}: "), severity))
+            for kind, line, severity in lines:
+                subject = line.strip()
+                for prefix in (f"{label}: ", ": "):
+                    subject = subject.removeprefix(prefix)
+                violation = {
+                    "location": "request",
+                    "pointer": _offline_pointer(subject),
+                    "message": _scrub(kind + subject, self.scrubbed),
+                    "severity": severity,
+                }
+                if violation not in violations:
+                    violations.append(violation)
+        return violations, None
 
 
 class Owned:
@@ -929,11 +1091,14 @@ def _last_line(log: Path) -> str:
     return re.sub(r"\x1b\[[0-9;]*m", "", lines[-1]) if lines else "no output"
 
 
-def drive_calls(calls: list[Call], sdk_src: Path, base_url: str, work: Path) -> tuple[dict[int, dict], str]:
-    """Run `_drive.py` over `calls`; each call's observation by ordinal, and why a
-    call has none when the driver stopped early."""
-    listing = work / "calls.json"
-    observed = work / "observations.jsonl"
+def drive_calls(
+    calls: list[Call], sdk_src: Path, base_url: str, work: Path, batch: int, offline: bool
+) -> tuple[dict[int, dict], str]:
+    """Run `_drive.py` over `calls` (`offline`: sending nothing, each request
+    answered locally); each call's observation by ordinal, and why a call has
+    none when the driver stopped early."""
+    listing = work / f"calls-{batch}.json"
+    observed = work / f"observations-{batch}.jsonl"
     listing.write_text(
         json.dumps(
             [
@@ -952,7 +1117,15 @@ def drive_calls(calls: list[Call], sdk_src: Path, base_url: str, work: Path) -> 
     stopped = "the driver recorded no observation for this call"
     try:
         result = run_owned(
-            [sys.executable, str(DRIVE), str(sdk_src), str(listing), base_url, str(observed)],
+            [
+                sys.executable,
+                str(DRIVE),
+                str(sdk_src),
+                str(listing),
+                base_url,
+                str(observed),
+                *(["--offline"] if offline else []),
+            ],
             timeout=600 + 60 * len(calls),
         )
         if result.returncode != 0:
@@ -968,17 +1141,33 @@ def drive_calls(calls: list[Call], sdk_src: Path, base_url: str, work: Path) -> 
     return observations, stopped
 
 
+def _unanswered(observation: dict) -> bool:
+    """Whether a request the call sent the mock got no answer from it."""
+    return any(
+        not exchange.get("answered", True) and exchange.get("to_mock", True)
+        for exchange in observation.get("exchanges") or []
+    )
+
+
+def _refused(observation: dict) -> bool:
+    """Whether the mock refused the call's connection: it was gone before the
+    request reached it."""
+    return any(exchange.get("refused") for exchange in observation.get("exchanges") or [])
+
+
 @dataclass
 class GoldenResult:
     records: list[dict] = field(default_factory=list)
     document: dict[str, object] = field(default_factory=dict)
+    mock_starts: int = 0
+    mock_failure: str | None = None
 
 
 def _harness_record(golden: Golden, mode: str, mock_security: str, call: int, operation: str, error: str) -> dict:
     return dict(
         zip(
             CALL_FIELDS,
-            (golden.name, mode, operation, call, mock_security, "harness-error", "none", [], error),
+            (golden.name, mode, operation, call, mock_security, "harness-error", NO_JUDGE, "none", [], error),
             strict=True,
         )
     )
@@ -1036,7 +1225,8 @@ def sweep_golden(
             mock = Mock(failure=f"the mock copy could not be prepared: {type(error).__name__}: {error}")
     else:
         result.document = {"golden": golden.name, "document": None, "sha256": None, "modes": list(golden.modes)}
-    scrubbed = [(str(work), "<work>")]
+    scrubbed = [(str(work), "<work>"), (OFFLINE_BASE_URL, "<mock>")]
+    judge = OfflineJudge(root, spec, scrubbed) if spec is not None else None
     try:
         for mode in golden.modes:
             Owned.check()
@@ -1068,15 +1258,44 @@ def sweep_golden(
             observations: dict[int, dict] = {}
             missing = generation_failure
             if missing is None and calls:
-                if mock is None:
-                    mock = start_mock(prism, mock_dir / relative, work / "prism.log", mock_start_seconds)
-                    scrubbed.append((mock.base_url, "<mock>"))
-                if mock.failure is not None:
-                    missing = _scrub(mock.failure, scrubbed)
-                else:
-                    drive_work = work / mode / "drive"
-                    drive_work.mkdir(parents=True)
-                    observations, missing = drive_calls(calls, sdk / "src", mock.base_url, drive_work)
+                drive_work = work / mode / "drive"
+                drive_work.mkdir(parents=True)
+                pending = list(calls)
+                batch = 0
+                while pending:
+                    batch += 1
+                    if mock is None:
+                        mock = start_mock(prism, mock_dir / relative, work / "prism.log", mock_start_seconds)
+                        result.mock_starts += 1
+                        scrubbed.append((mock.base_url, "<mock>"))
+                    if mock.failure is not None:
+                        # No mock to judge them: each request is recorded unsent,
+                        # and the offline validator judges it.
+                        missing = _scrub(mock.failure, scrubbed)
+                        result.mock_failure = missing
+                        got, stopped = drive_calls(pending, sdk / "src", OFFLINE_BASE_URL, drive_work, batch, True)
+                        observations.update(got)
+                        missing = f"{missing}; then {stopped}" if len(got) < len(pending) else missing
+                        break
+                    got, stopped = drive_calls(pending, sdk / "src", mock.base_url, drive_work, batch, False)
+                    observations.update(got)
+                    driven = [call for call in pending if call.ordinal in got]
+                    last = got[driven[-1].ordinal] if driven else None
+                    if len(driven) == len(pending) or last is None or not _unanswered(last):
+                        missing = stopped
+                        break
+                    # The mock left a request unanswered, and may be gone: the
+                    # calls after it meet a fresh one. A call it refused before
+                    # the request reached it meets the fresh one too, unless
+                    # it is the first a fresh mock refused.
+                    mock.stop()
+                    mock = None
+                    index = pending.index(driven[-1])
+                    if _refused(last) and index > 0:
+                        del observations[driven[-1].ordinal]
+                    else:
+                        index += 1
+                    pending = pending[index:]
             for call in calls:
                 observation = observations.get(call.ordinal)
                 operation = call_operation(document, static[call.ordinal], observation)
@@ -1093,7 +1312,7 @@ def sweep_golden(
                         )
                     )
                     continue
-                outcome, transport, violations, error = classify(observation, missing or "")
+                outcome, judged_by, transport, violations, error = classify(observation, missing or "", judge)
                 result.records.append(
                     dict(
                         zip(
@@ -1105,6 +1324,7 @@ def sweep_golden(
                                 call.ordinal,
                                 mock_security,
                                 outcome,
+                                judged_by,
                                 transport,
                                 violations,
                                 None if error is None else _scrub(error, scrubbed),
@@ -1116,6 +1336,12 @@ def sweep_golden(
     finally:
         if mock is not None:
             mock.stop()
+    # How many times a mock was started: once, and again after each that
+    # left a request unanswered.
+    result.document["mock_starts"] = result.mock_starts
+    # Why a mock could not serve, where one could not: its calls were judged
+    # offline.
+    result.document["mock_failure"] = result.mock_failure
     return result
 
 
@@ -1244,10 +1470,10 @@ def run(args: argparse.Namespace, root: Path) -> int:
             f"{output} is not an empty directory; name an absent or empty one so no earlier record mixes in"
         )
     goldens = select_goldens(registered_goldens(root), args.goldens)
-    for module in ("httpx", "pydantic"):
+    for module in ("httpx", "pydantic", "jsonschema", "regress"):
         if importlib.util.find_spec(module) is None:
             raise SweepError(
-                f"this interpreter has no {module}, which the generated SDKs import; "
+                f"this interpreter has no {module}, which the generated SDKs or the offline validator import; "
                 "run the sweep as `uv run --locked --all-packages python tools/request-validation/sweep.py …`"
             )
     if shutil.which("ruff") is None:

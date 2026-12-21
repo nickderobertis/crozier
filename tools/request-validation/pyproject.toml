@@ -3,13 +3,15 @@
 # [build-system], and `package = false` keeps uv from trying to build or install
 # it. A promoted tier: the sweep and its journey run in this environment, whose
 # httpx and pydantic are what the generated SDKs import. Its workspace
-# dependencies are the members whose Python the sweep loads.
+# dependencies are the members whose Python the sweep loads; jsonschema and
+# regress are the offline validator's, pinned as crates/crozier-e2e/tests/e2e/
+# full_schema.rs pins them.
 [project]
 name = "crozier-request-validation"
 version = "0.0.0"
 description = "The golden request-validation sweep: generated SDKs' documented calls against a validating Prism mock."
 requires-python = ">=3.11"
-dependencies = ["httpx>=0.28", "pydantic>=2", "pytest>=8.4", "PyYAML>=6", "crozier-corpus", "crozier-live-e2e"]
+dependencies = ["httpx>=0.28", "jsonschema==4.26.0", "pydantic>=2", "pytest>=8.4", "PyYAML>=6", "regress==2026.9.1", "crozier-corpus", "crozier-live-e2e"]
 
 [tool.uv]
 package = false

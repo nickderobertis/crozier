@@ -113,21 +113,34 @@ def _script(path: Path, body: str) -> Path:
 @pytest.fixture(scope="module")
 def checkout(tmp_path_factory: pytest.TempPathFactory) -> Path:
     """A scratch checkout whose only registered golden is the journey's document."""
-    root = tmp_path_factory.mktemp("checkout")
-    for relative in (
-        "tools/request-validation/sweep.py",
-        "tools/request-validation/_drive.py",
-        "tests/live_e2e/_driver.py",
-        "tests/live_e2e/conftest.py",
-        "tools/corpus/corpus_sources.py",
-        "tools/corpus/corpus_remote_ref_pins.py",
-    ):
+    return _scratch_checkout(tmp_path_factory.mktemp("checkout"), {GOLDEN: (DOCUMENT, sweep.MODES)})
+
+
+# What the sweep reads from the checkout it sits in, beside the goldens.
+CHECKOUT_FILES = (
+    "tools/request-validation/sweep.py",
+    "tools/request-validation/_drive.py",
+    "tests/live_e2e/_driver.py",
+    "tests/live_e2e/conftest.py",
+    "tools/corpus/corpus_sources.py",
+    "tools/corpus/corpus_remote_ref_pins.py",
+    "tests/support/worked_calls_validate.py",
+    "tests/support/worked_examples_typecheck.py",
+    "docs/departures/evidence/invalid-example-values/validate.py",
+)
+
+
+def _scratch_checkout(root: Path, goldens: dict[str, tuple[Path, tuple[str, ...]]]) -> Path:
+    """A checkout at `root` whose registered goldens are `goldens`: each name's
+    document, in its modes."""
+    for relative in CHECKOUT_FILES:
         (root / relative).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(REPO / relative, root / relative)
-    fixture = root / "tests" / "fixtures" / GOLDEN
-    for tree in ("expected", "expected-literals"):
-        (fixture / tree).mkdir(parents=True)
-    shutil.copyfile(DOCUMENT, fixture / "openapi.yml")
+    for name, (document, modes) in goldens.items():
+        fixture = root / "tests" / "fixtures" / name
+        for mode in modes:
+            (fixture / ("expected" if mode == "python-enums" else "expected-literals")).mkdir(parents=True)
+        shutil.copyfile(document, fixture / "openapi.yml")
     (root / "tests" / "fixtures" / "corpus-sources.tsv").write_text("# no registered corpus row\n", encoding="utf-8")
     return root
 
@@ -279,6 +292,7 @@ def test_each_record_has_exactly_the_contract_fields_and_value_sets(sweeps, secu
             "call",
             "mock_security",
             "outcome",
+            "judged_by",
             "violation_transport",
             "violations",
             "error",
@@ -287,6 +301,8 @@ def test_each_record_has_exactly_the_contract_fields_and_value_sets(sweeps, secu
         assert record["mode"] in ("python-enums", "literals")
         assert record["mock_security"] in ("original", "stripped")
         assert record["outcome"] in ("accepted", "accepted-with-warnings", "rejected", "sdk-error", "harness-error")
+        # A real mock answered every call of this document.
+        assert record["judged_by"] == "prism"
         assert record["violation_transport"] in ("none", "sl-violations", "problem+json", "both")
         for violation in record["violations"]:
             assert list(violation) == ["location", "pointer", "message", "severity"]
@@ -296,7 +312,11 @@ def test_each_record_has_exactly_the_contract_fields_and_value_sets(sweeps, secu
 
 def test_the_record_check_refuses_what_the_contract_does_not_admit():
     good = dict(
-        zip(sweep.CALL_FIELDS, ("g", "literals", "GET /x", 1, "original", "accepted", "none", [], None), strict=True)
+        zip(
+            sweep.CALL_FIELDS,
+            ("g", "literals", "GET /x", 1, "original", "accepted", "prism", "none", [], None),
+            strict=True,
+        )
     )
     assert sweep.check_record(good) == []
     warning = {"location": "request", "pointer": "/query/a", "message": "deprecated", "severity": "Warning"}
@@ -314,8 +334,16 @@ def test_the_record_check_refuses_what_the_contract_does_not_admit():
         ("violations", [{"location": "response", "pointer": "", "message": "m", "severity": "Error"}]),
         ("violations", [{"location": "request", "pointer": "", "message": "no severity"}]),
         ("error", "accepted calls carry none"),
+        ("judged_by", "ajv"),
+        ("judged_by", "none"),
+        ("violation_transport", "offline"),
     ):
         assert sweep.check_record({**good, field: value}), field
+    offline = {**rejected, "judged_by": "offline-full-schema", "violation_transport": "offline", "violations": [error]}
+    assert sweep.check_record(offline) == []
+    failed = {**good, "outcome": "harness-error", "judged_by": "none", "error": "why"}
+    assert sweep.check_record(failed) == []
+    assert sweep.check_record({**failed, "judged_by": "prism"}), "an error outcome names no judge"
     # A warning alone is no rejection, and a rejection names a rejecting severity.
     assert sweep.check_record({**rejected, "violations": [warning]})
     assert sweep.check_record({**warned, "violations": [warning, error]})
@@ -429,11 +457,13 @@ def test_the_rejections_table_keeps_the_published_columns_and_counts_rejected_re
 
 def test_the_output_records_the_pinned_prism_and_the_invocation(sweeps):
     run = json.loads((sweeps["stripped"][0] / "run.json").read_text(encoding="utf-8"))
-    assert next(iter(run)) == "contract_version" and run["contract_version"] == sweep.CONTRACT_VERSION == 2
+    assert next(iter(run)) == "contract_version" and run["contract_version"] == sweep.CONTRACT_VERSION == 3
     assert f"@stoplight/prism-cli@{run['prism_version']}" == run["prism_package"] == sweep.pinned_prism_package(REPO)
     assert run["invocation"] == {"goldens": "all", "modes": "registered", "mock_security": "stripped"}
     assert run["documents"][0]["document"] == f"tests/fixtures/{GOLDEN}/openapi.yml"
     assert run["documents"][0]["modes"] == ["python-enums", "literals"]
+    # One mock served both modes, and it never failed.
+    assert (run["documents"][0]["mock_starts"], run["documents"][0]["mock_failure"]) == (1, None)
 
 
 def test_two_invocations_over_one_input_write_identical_calls(sweeps, checkout, environment, tmp_path):
@@ -458,7 +488,22 @@ def _prism_stand_in(directory: Path, version: str) -> dict[str, str]:
     return {"PATH": f"{directory}{os.pathsep}{os.environ['PATH']}"}
 
 
-def test_a_mock_that_cannot_serve_is_a_harness_error_for_every_call_and_never_a_rejection(
+# What the offline validator finds in each journey call when no mock serves it:
+# a body lacking a property it requires and never declares is refused (POST
+# /vault's too, whose security the validator does not read); the rest are
+# valid. Stated here, so a fallback that accepts every request disagrees.
+OFFLINE_VERDICTS = {
+    "GET /status": ("accepted", []),
+    "POST /notes": ("rejected", ['body {"text": "text"}: value: \'author\' is a required property']),
+    "POST /files": ("accepted", []),
+    "GET /widgets": ("accepted", []),
+    "POST /widgets": ("rejected", ['body {"name": "name"}: value: \'owner\' is a required property']),
+    "POST /vault": ("rejected", ['body {"text": "text"}: value: \'author\' is a required property']),
+    "GET /gauges": ("accepted", []),
+}
+
+
+def test_a_mock_that_cannot_serve_has_every_call_judged_offline_from_its_recorded_request(
     checkout, environment, tmp_path
 ):
     pinned = sweep.pinned_prism_package(REPO).rpartition("@")[2]
@@ -471,18 +516,27 @@ def test_a_mock_that_cannot_serve_is_a_harness_error_for_every_call_and_never_a_
         "--mock-security",
         "original",
     )
-    assert result.returncode == 3, result.stderr
-    assert "14 of 14 documented calls were not measured (harness-error)" in result.stderr
+    assert result.returncode == 0, result.stderr
     records = records_of(output)
     for mode in sweep.MODES:
         assert [record["operation"] for record in records if record["mode"] == mode] == DOCUMENTED_CALLS
     for record in records:
         assert sweep.check_record(record) == []
-        assert (record["outcome"], record["violation_transport"], record["violations"]) == ("harness-error", "none", [])
-        assert record["error"] == "Prism exited 7 before listening: prism stand-in: cannot serve"
+        outcome, messages = OFFLINE_VERDICTS[record["operation"]]
+        assert (record["outcome"], record["judged_by"], record["error"]) == (outcome, "offline-full-schema", None)
+        assert [violation["message"] for violation in record["violations"]] == messages
+        assert all(violation["pointer"] == "/body" for violation in record["violations"])
+        assert record["violation_transport"] == ("offline" if messages else "none")
+    (document,) = json.loads((output / "run.json").read_text(encoding="utf-8"))["documents"]
+    assert document["mock_failure"] == "Prism exited 7 before listening: prism stand-in: cannot serve"
+    assert document["mock_starts"] == 1, "a mock that could not serve is not started again"
     total = table(output / "summary.tsv")[-1]
-    assert (total["calls"], total["rejected"], total["harness_errors"]) == ("14", "0", "14")
-    assert table(output / "rejections.tsv") == []
+    assert (total["calls"], total["accepted"], total["rejected"], total["harness_errors"]) == ("14", "8", "6", "0")
+    assert [row["pointer"] for row in table(output / "rejections.tsv")] == [
+        "POST /notes /body",
+        "POST /widgets /body",
+        "POST /vault /body",
+    ]
 
 
 # A Prism that never serves: one that exits at once, and one that never listens,
@@ -510,8 +564,10 @@ def test_a_mock_that_fails_to_start_leaves_no_process_it_started(checkout, envir
         "original",
         *bound,
     )
-    assert result.returncode == 3, result.stderr
-    assert {record["error"].split(":")[0] for record in records_of(output)} == {says}
+    assert result.returncode == 0, result.stderr
+    (document,) = json.loads((output / "run.json").read_text(encoding="utf-8"))["documents"]
+    assert document["mock_failure"].split(":")[0] == says
+    assert {record["judged_by"] for record in records_of(output)} == {"offline-full-schema"}
     assert survivors(mark) == [], "a mock that failed to start left a process running"
 
 
@@ -738,18 +794,33 @@ def test_only_request_violations_of_a_rejecting_severity_and_request_problems_re
         sweep.header_violations('Too many violations! [{"location":["requ')
 
     def exchange(**fields):
-        return {"method": "GET", "path": "/x", "status": 200, "sl_violations": None, "problem": None, **fields}
+        return {
+            "method": "GET",
+            "path": "/x",
+            "answered": True,
+            "status": 200,
+            "sl_violations": None,
+            "problem": None,
+            **fields,
+        }
 
     def observed(*exchanges, raised=None, side=None):
         return sweep.classify({"exchanges": list(exchanges), "raised": raised, "side": side}, "")
 
-    assert observed(exchange(sl_violations=header, problem=problem)) == ("rejected", "both", [colour], None)
+    assert observed(exchange(sl_violations=header, problem=problem)) == ("rejected", "prism", "both", [colour], None)
     # A warning beside a normal answer is reported, and is no rejection; beside
     # an error it is reported with the rejection it does not cause.
-    assert observed(exchange(sl_violations=warning)) == ("accepted-with-warnings", "sl-violations", [deprecated], None)
+    assert observed(exchange(sl_violations=warning)) == (
+        "accepted-with-warnings",
+        "prism",
+        "sl-violations",
+        [deprecated],
+        None,
+    )
     both = json.dumps([*json.loads(warning), *json.loads(header)])
     assert observed(exchange(status=422, sl_violations=both)) == (
         "rejected",
+        "prism",
         "sl-violations",
         [deprecated, colour],
         None,
@@ -769,28 +840,158 @@ def test_only_request_violations_of_a_rejecting_severity_and_request_problems_re
     )
     assert observed(exchange(status=404, problem=no_path)) == (
         "rejected",
+        "prism",
         "problem+json",
         [{"location": "request", "pointer": "", "message": "Route not resolved, no path matched", "severity": "Error"}],
         None,
     )
     unreadable = observed(exchange(status=422, sl_violations='Too many violations! [{"loc'))
-    assert unreadable[0] == "harness-error" and "no readable entry" in unreadable[3]
+    assert unreadable[0] == "harness-error" and "no readable entry" in unreadable[4]
+    # What the SDK raised once the mock had answered (a stream the mock answered
+    # as JSON) does not undo the mock's verdict.
+    assert observed(exchange(), raised="SSEError: expected text/event-stream", side="harness")[:2] == (
+        "accepted",
+        "prism",
+    )
     assert observed(raised="TypeError: missing argument", side="sdk") == (
         "sdk-error",
+        "none",
         "none",
         [],
         "TypeError: missing argument",
     )
-    assert observed(raised="ConnectError: refused", side="harness") == (
+    assert observed(raised="TypeError: cannot synthesize", side="harness") == (
         "harness-error",
         "none",
+        "none",
         [],
-        "ConnectError: refused",
+        "no request was sent, so nothing can judge it: TypeError: cannot synthesize",
     )
-    assert observed() == ("harness-error", "none", [], "the documented call sent no request to the mock")
+    # A request the mock did not answer, with no offline validator to judge it.
+    assert observed(exchange(answered=False, failure="RemoteProtocolError: gone"), side="harness")[::4] == (
+        "harness-error",
+        "Prism gave no verdict (RemoteProtocolError: gone) and no offline validator ran",
+    )
+    assert observed() == ("harness-error", "none", "none", [], "the documented call sent no request to the mock")
     assert sweep.classify(None, "the driver exited 1: boom") == (
         "harness-error",
+        "none",
         "none",
         [],
         "the driver exited 1: boom",
     )
+
+
+# The classes of call the sweep once could not point at the mock, or whose
+# request the mock could not judge: one golden each, swept together once
+# against the real pinned Prism. Each is in python-enums only but the enum
+# placeholder, whose argument is an enum there and a `Literal` in literals.
+DATA = Path(__file__).parent / "data"
+CLASSES = {
+    "rv-environment": (DATA / "environment.openapi.yml", ("python-enums",)),
+    "rv-redirect": (DATA / "redirect.openapi.yml", ("python-enums",)),
+    "rv-scheme-less": (DATA / "scheme-less.openapi.yml", ("python-enums",)),
+    "rv-enum-placeholder": (DATA / "enum-placeholder.openapi.yml", sweep.MODES),
+    "rv-mock-dies": (DATA / "mock-dies.openapi.yml", ("python-enums",)),
+    "rv-unsendable": (DATA / "unsendable.openapi.yml", ("python-enums",)),
+}
+
+
+@pytest.fixture(scope="module")
+def classes(environment: dict[str, str], tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, int]:
+    """One stripped sweep over the class goldens: its output and exit status."""
+    root = _scratch_checkout(tmp_path_factory.mktemp("classes-checkout"), CLASSES)
+    output = tmp_path_factory.mktemp("classes") / "records"
+    result = run_sweep(root, environment, output, *CONTRACT, "--mock-security", "stripped")
+    assert result.returncode in (0, 3), result.stderr
+    # Every mock the sweep started, the ones it restarted included, has stopped.
+    assert survivors(environment["JOURNEY_MARK"]) == [], "the class sweep left a mock running"
+    return output, result.returncode
+
+
+def verdicts(output: Path, golden: str) -> dict[tuple[str, str], tuple[str, str, list[str], str | None]]:
+    """`(mode, operation)` -> `(outcome, judged_by, violation messages, error)`."""
+    return {
+        (record["mode"], record["operation"]): (
+            record["outcome"],
+            record["judged_by"],
+            [violation["message"] for violation in record["violations"]],
+            record["error"],
+        )
+        for record in records_of(output)
+        if record["golden"] == golden
+    }
+
+
+def documents(output: Path) -> dict[str, dict]:
+    run = json.loads((output / "run.json").read_text(encoding="utf-8"))
+    return {document["golden"]: document for document in run["documents"]}
+
+
+def test_a_client_that_takes_no_base_url_reaches_the_mock_through_its_environment(classes):
+    # Not pointed at the mock, each call would go unsent and be judged offline.
+    assert verdicts(classes[0], "rv-environment") == {
+        ("python-enums", "GET /items"): ("accepted", "prism", [], None),
+        ("python-enums", "POST /uploads"): ("accepted", "prism", [], None),
+    }
+
+
+def test_a_redirect_the_mock_answers_is_its_verdict_and_is_not_followed(classes):
+    # Followed, each call would leave for the `Location` host and fail there.
+    found = verdicts(classes[0], "rv-redirect")
+    assert found[("python-enums", "GET /authorize")] == ("accepted", "prism", [], None)
+    assert found[("python-enums", "POST /sessions")] == (
+        "rejected",
+        "prism",
+        ["Request body must have required property 'secret'"],
+        None,
+    )
+
+
+def test_a_scheme_less_base_url_is_replaced_and_no_argument_named_like_it_is(classes):
+    assert verdicts(classes[0], "rv-scheme-less") == {
+        ("python-enums", "POST /computations"): ("accepted", "prism", [], None),
+    }
+
+
+def test_a_placeholders_enum_argument_is_filled_with_its_first_member_in_each_mode(classes):
+    assert verdicts(classes[0], "rv-enum-placeholder") == {
+        (mode, operation): ("accepted", "prism", [], None)
+        for mode in sweep.MODES
+        for operation in ("GET /status", "PUT /firmware/{kind}")
+    }
+
+
+def test_a_mock_that_dies_is_restarted_and_the_requests_it_left_unjudged_are_judged_offline(classes):
+    assert verdicts(classes[0], "rv-mock-dies") == {
+        # Prism died on each of these; the offline validator judges the request
+        # the driver recorded: a valid one accepted, an invalid one rejected.
+        ("python-enums", "GET /jobs/{jobId}"): ("accepted", "offline-full-schema", [], None),
+        ("python-enums", "POST /jobs/{jobId}/notes"): (
+            "rejected",
+            "offline-full-schema",
+            ['body {"text": "text"}: value: \'author\' is a required property'],
+            None,
+        ),
+        # The call after them met the mock the sweep restarted.
+        ("python-enums", "GET /status"): ("accepted", "prism", [], None),
+    }
+    # Started once, and again after each of the two that died.
+    assert documents(classes[0])["rv-mock-dies"]["mock_starts"] == 3
+    rejected = [row for row in table(classes[0] / "rejections.tsv") if row["golden"] == "rv-mock-dies"]
+    assert [(row["pointer"], row["calls"]) for row in rejected] == [("POST /jobs/{jobId}/notes /body", "1")]
+
+
+def test_a_call_that_sends_no_request_is_a_harness_error_that_says_nothing_could_judge_it(classes):
+    output, status = classes
+    found = verdicts(output, "rv-unsendable")
+    assert found[("python-enums", "GET /status")] == ("accepted", "prism", [], None)
+    outcome, judged_by, violations, error = found[("python-enums", "PUT /reports/{reportId}")]
+    assert (outcome, judged_by, violations) == ("harness-error", "none", [])
+    assert error is not None and error.startswith("no request was sent, so nothing can judge it: TypeError: ")
+    assert "cannot synthesize an argument for upload_report.window" in error
+    # It is the class sweep's only harness-error, which its exit status reports.
+    assert status == 3
+    assert [record["golden"] for record in records_of(output) if record["outcome"] == "harness-error"] == [
+        "rv-unsendable"
+    ]
