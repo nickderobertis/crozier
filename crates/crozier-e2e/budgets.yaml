@@ -11,19 +11,15 @@ budgets:
       `crozier compare` runs, departures and ledger included: the largest of the records
       each corpus golden replay of crozier-e2e:test-goldens writes as it runs, with the
       spec that set the figure named in the detail beside the slowest few. It catches
-      systematic slowness in generation or comparison with one threshold for every spec. Set
-      from the finished tree of #1128: the slowest was
-      registered-literals-apis-guru-openapi-directory-79291d99, at 51.9 s in a fully
-      parallel local run (437 replays beside the other 978 cases, load 80 on 20 cores),
-      a spec the CI lanes took 100-171 s for before that change made it about 2.8 times
-      faster, so near 60 s is expected there. 450 s leaves room for a runner twice as
-      slow case for case (docs/ci-lanes.md measured one) and for that estimate being
-      twice too low, while Braintrust's 294 s becoming 1,200 s, or today's slowest
-      growing several-fold, exceeds it. Telemetry: `.telemetry/golden-seconds/`,
-      recorded by crozier-e2e:test-goldens.
+      systematic slowness in generation or comparison with one threshold for every spec.
+      The limit is three minutes, the user's own. On CI the slowest spec took about
+      104-125 s before #1128 compared each golden once; on that change's Linux run
+      (50703575561) the slowest of 436 took 34.2 s (free5gc-pdu-session). A return to
+      the earlier per-spec cost still fits; a spec growing several-fold past it does not.
+      Telemetry: `.telemetry/golden-seconds/`, recorded by crozier-e2e:test-goldens.
     measure: reported
     command: [node, golden-seconds-budget.mjs, --telemetry, .telemetry/golden-seconds]
     unit: seconds
     direction: max
-    threshold: 450
+    threshold: 180
     timeout_seconds: 30
