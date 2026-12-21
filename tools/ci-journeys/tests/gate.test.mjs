@@ -9,6 +9,7 @@ import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, sy
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { taskTimings } from "../../ci/gate-timing.mjs";
+import { NX_DEFAULT_PARALLEL } from "../../ci/gate.mjs";
 import { commitChange, git, just, project, ran, REPO, scratchWorkspace, write } from "./support.mjs";
 
 test("with NX_BASE unset the affected tier keys off the merge base with origin/main", (t) => {
@@ -766,4 +767,20 @@ setTimeout(() => {
   const tagged = just(root, ["check", "--sweep", "--comparison-first=tag:lane:x"]);
   assert.equal(tagged.status, 2, tagged.output);
   assert.match(tagged.stderr, /--comparison-first takes project names/);
+});
+
+test("--comparison-first naming no project is refused before anything runs", (t) => {
+  const root = scratchWorkspace(t);
+  const run = just(root, ["check", "--sweep", "--comparison-first=nope"]);
+  assert.equal(run.status, 2, run.output);
+  assert.match(run.stderr, /no project named 'nope'/);
+  assert.ok(!ran(root, "a") && !ran(root, "b"));
+});
+
+test("the gate's slot count is the installed Nx's own default parallelism", () => {
+  // Nx sizes its pool in getThreadPoolSize: `--parallel` unset reads `maxParallel || <default>`.
+  const orchestrator = readFileSync(join(REPO, "node_modules/nx/dist/src/tasks-runner/task-orchestrator.js"), "utf8");
+  const found = orchestrator.match(/options\['parallel'\] = Number\(options\['maxParallel'\] \|\| (\d+)\)/);
+  assert.ok(found, "Nx's task orchestrator no longer reads its default parallelism where this test looks: find it and update NX_DEFAULT_PARALLEL's check");
+  assert.equal(Number(found[1]), NX_DEFAULT_PARALLEL, "Nx's default parallelism moved: update NX_DEFAULT_PARALLEL in tools/ci/gate.mjs");
 });

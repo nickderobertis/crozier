@@ -430,7 +430,6 @@ impl Ledger {
     }
 }
 
-/// `root`'s inventory, and its ledger's text.
 fn read_texts(root: &Path) -> Result<(Inventory, String), Vec<String>> {
     let inventory = Inventory::read(root).map_err(|error| vec![error])?;
     let text = std::fs::read_to_string(root.join(LEDGER))

@@ -321,8 +321,9 @@ function ensureRustToolchain() {
   return output;
 }
 
-// Nx's own default when neither --parallel nor NX_PARALLEL names a count (nx.json names none).
-const NX_DEFAULT_PARALLEL = 3;
+// Nx's own default when neither --parallel nor NX_PARALLEL names a count (nx.json names none);
+// a ci-journeys test fails when the installed Nx's default moves off it.
+export const NX_DEFAULT_PARALLEL = 3;
 
 /** How many tasks Nx would run at once here, which a dispatching gate keeps to. */
 function parallelSlots(env = process.env) {
@@ -563,6 +564,7 @@ async function main() {
     });
   if (options.projects) options.projects = expand(options.projects);
   options.exclude = expand(options.exclude);
+  if (options.comparisonFirst) expand(options.comparisonFirst);
 
   let candidates;
   let tierLine;

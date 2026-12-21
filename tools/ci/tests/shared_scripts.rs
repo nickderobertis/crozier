@@ -1,7 +1,6 @@
 //! `scripts/` is one project, `shared-scripts`, whose `lint` runs ShellCheck
-//! over every shell script there (#1020). Before it, no project owned the
-//! directory, so a change to a shared script selected no lint and no finding
-//! in one could fail a check. The selection is asked of Nx itself, over this
+//! over every shell script there (#1020), so a change to a shared script
+//! selects that lint. The selection is asked of Nx itself, over this
 //! checkout's graph; the lint's own command is run over a script with a
 //! finding.
 

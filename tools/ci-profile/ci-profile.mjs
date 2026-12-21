@@ -427,7 +427,6 @@ export function parseArgs(argv) {
   if (verb !== "run" && verb !== "local") throw new Refusal(`expected run or local, not '${verb ?? ""}'`, USAGE, 2);
   const options = { verb, format: "json", positional: [], cacheDir: join(process.env.XDG_CACHE_HOME || join(homedir(), ".cache"), "crozier", "ci-profile") };
   const takes = verb === "run" ? ["--baseline", "--job-pair", "--cache-dir", "--format"] : ["--format"];
-  // The flags that may be given more than once, each time adding to a list.
   const repeatable = new Set(["--job-pair"]);
   const seen = new Set();
   for (let i = 1; i < argv.length; i++) {
