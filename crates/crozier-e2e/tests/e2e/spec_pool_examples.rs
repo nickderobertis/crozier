@@ -759,3 +759,14 @@ fn compare_explains_the_pair_s_calls_by_their_departures_and_nothing_else() {
     );
     assert_eq!(output.status.code(), Some(3), "{report:#}");
 }
+
+sdk_env_full_schema!("spec_pool_examples.rs";
+    an_alias_chain_is_worked_with_its_root_example,
+    a_described_scalar_alias_is_worked_with_the_referenced_example,
+    a_union_is_worked_by_the_member_declaring_an_example,
+    a_nullable_alias_property_drops_the_example_beside_it,
+    a_composed_body_passes_its_parents_where_the_pair_does,
+    crozier_writes_these_calls_on_purpose,
+    #[cfg(unix)]
+    compare_explains_the_pair_s_calls_by_their_departures_and_nothing_else,
+);
