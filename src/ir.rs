@@ -1950,8 +1950,6 @@ pub struct Endpoint {
     /// Whether the referenced request schema declares a `title`. Fern's
     /// surviving-schema content-type drop turns on it; see `emit.rs`.
     pub body_schema_titled: bool,
-    /// Whether the referenced request schema also contains server-populated fields.
-    pub body_schema_is_response_heavy: bool,
     /// Whether the referenced request object leaves `additionalProperties` open.
     pub body_schema_is_open: bool,
     /// Whether an inline request object was inferred from properties with no type.
@@ -4545,6 +4543,14 @@ fn build_endpoint(
         }
         None => op,
     };
+    let seen_through;
+    let op = match with_array_alias_query_parameters(doc, op) {
+        Some(rewritten) => {
+            seen_through = rewritten;
+            &seen_through
+        }
+        None => op,
+    };
     let module = endpoint_module(op, path);
     let method = endpoint_method_name(op, http_method, path);
     // Inline (non-`$ref`) request/response objects hoist into this tag's own
@@ -4779,8 +4785,11 @@ fn build_endpoint(
             // types it `Optional[str]`, while the same name declared
             // `anyOf: [{}, null]` stays `Optional[Any]` — only the parameter's
             // own schema being unknown makes it text.
+            let non_schema_items = non_schema_query_items(doc, p);
             let type_ref = schema.map_or(TypeRef::Primitive(Prim::Str), |s| {
-                if is_unknown(s) {
+                if non_schema_items {
+                    TypeRef::List(Box::new(TypeRef::Primitive(Prim::Str)))
+                } else if is_unknown(s) {
                     TypeRef::Primitive(Prim::Str)
                 } else {
                     hoister.hoist_parameter_type(&request_ctx, &p.name, s)
@@ -4876,7 +4885,11 @@ fn build_endpoint(
             // docs/fern-measurements/handed-off/example-values/example-optional-members/).
             let unquoted_timestamp_schema_example =
                 !required && referenced_examples_entry_is_unquoted_timestamp(doc, p);
-            let example = if omit_synthesized_example
+            // Items of no type have no example, so the certified pair works
+            // the call with an empty list: Waves' `get_multiple_txs(id=[])`.
+            let example = if non_schema_items {
+                Some("[]".to_string())
+            } else if omit_synthesized_example
                 || string_enum
                 || optional_enum_array
                 || discarded_optional_example
@@ -4887,61 +4900,64 @@ fn build_endpoint(
             } else {
                 query_parameter_example(doc, p)
             };
-            let example_is_scalar = schema.is_some_and(|schema| {
-                let schema = schema
-                    .reference
-                    .as_deref()
-                    .and_then(|reference| resolve_ref(doc, reference))
-                    .unwrap_or(schema);
-                let scalar = |schema: &Schema| {
+            let example_is_scalar = non_schema_items
+                || schema.is_some_and(|schema| {
                     let schema = schema
                         .reference
                         .as_deref()
                         .and_then(|reference| resolve_ref(doc, reference))
                         .unwrap_or(schema);
-                    matches!(
-                        schema.ty.as_ref().and_then(|ty| ty.primary()),
-                        Some("string" | "integer" | "number" | "boolean")
-                    )
-                };
-                // Separate regions the reach ledger measures for the
-                // `combo-query-param-array-{inline,ref}-enum-items` and
-                // `combo-required-query-array-enum-items` keys; output identical by design.
-                let item_is_scalar = |query_item: &Schema| {
-                    let referenced_query_item_enum = query_item
-                        .reference
-                        .as_deref()
-                        .and_then(|reference| resolve_ref(doc, reference))
-                        .is_some_and(|target| string_enum_values(target).is_some());
-                    if referenced_query_item_enum {
-                        let item_scalar = scalar(query_item);
-                        if required {
+                    let scalar = |schema: &Schema| {
+                        let schema = schema
+                            .reference
+                            .as_deref()
+                            .and_then(|reference| resolve_ref(doc, reference))
+                            .unwrap_or(schema);
+                        matches!(
+                            schema.ty.as_ref().and_then(|ty| ty.primary()),
+                            Some("string" | "integer" | "number" | "boolean")
+                        )
+                    };
+                    // Separate regions the reach ledger measures for the
+                    // `combo-query-param-array-{inline,ref}-enum-items` and
+                    // `combo-required-query-array-enum-items` keys; output identical by design.
+                    let item_is_scalar = |query_item: &Schema| {
+                        let referenced_query_item_enum = query_item
+                            .reference
+                            .as_deref()
+                            .and_then(|reference| resolve_ref(doc, reference))
+                            .is_some_and(|target| string_enum_values(target).is_some());
+                        if referenced_query_item_enum {
+                            let item_scalar = scalar(query_item);
+                            if required {
+                                return item_scalar;
+                            }
                             return item_scalar;
                         }
-                        return item_scalar;
-                    }
-                    if query_item.reference.is_none() && string_enum_values(query_item).is_some() {
-                        let inline_query_item_enum = scalar(query_item);
-                        return inline_query_item_enum;
-                    }
-                    scalar(query_item)
-                };
-                // A list of scalars renders as a literal too, which is what carries
-                // an array parameter's item example into the worked call: svix's
-                // `event_types` reaches its golden as `event_types=["user.signup"]`.
-                // So does a nullable pair's one scalar member, where that member
-                // declares the example (open-wearables' `start_date`, `anyOf:
-                // [date-time string with `examples`, null]`). One the pair
-                // itself examples is left out: letta's `label` declares
-                // `examples` beside its `anyOf`, and no golden call passes it.
-                scalar(schema)
-                    || p.example.is_none()
-                        && p.examples.is_empty()
-                        && typed_schema_example(schema).is_none()
-                        && simple_nullable_member(schema).is_some_and(scalar)
-                    || schema.ty.as_ref().and_then(|ty| ty.primary()) == Some("array")
-                        && schema.items.as_deref().is_some_and(item_is_scalar)
-            });
+                        if query_item.reference.is_none()
+                            && string_enum_values(query_item).is_some()
+                        {
+                            let inline_query_item_enum = scalar(query_item);
+                            return inline_query_item_enum;
+                        }
+                        scalar(query_item)
+                    };
+                    // A list of scalars renders as a literal too, which is what carries
+                    // an array parameter's item example into the worked call: svix's
+                    // `event_types` reaches its golden as `event_types=["user.signup"]`.
+                    // So does a nullable pair's one scalar member, where that member
+                    // declares the example (open-wearables' `start_date`, `anyOf:
+                    // [date-time string with `examples`, null]`). One the pair
+                    // itself examples is left out: letta's `label` declares
+                    // `examples` beside its `anyOf`, and no golden call passes it.
+                    scalar(schema)
+                        || p.example.is_none()
+                            && p.examples.is_empty()
+                            && typed_schema_example(schema).is_none()
+                            && simple_nullable_member(schema).is_some_and(scalar)
+                        || schema.ty.as_ref().and_then(|ty| ty.primary()) == Some("array")
+                            && schema.items.as_deref().is_some_and(item_is_scalar)
+                });
             let comma_separated = p.explode == Some(false)
                 && p.style.as_deref().is_none_or(|style| style == "form")
                 && schema.is_some_and(|schema| {
@@ -5697,7 +5713,10 @@ fn build_endpoint(
             if schema.one_of.is_none() && schema.any_of.is_none() {
                 let structured_object = schema.ty.as_ref().and_then(TypeField::primary)
                     == Some("object")
-                    && !schema.properties.is_empty();
+                    && !schema.properties.is_empty()
+                    // So does a model composed of `$ref`s alone: trigger.dev's
+                    // optional `filter` is the root's `ListProjectRunsV1RequestFilter`.
+                    || all_of_references_only(schema);
                 // A query parameter's inline object goes to the root on the rule
                 // its union does ([`parameter_union_is_global`]): exactly when it
                 // is required and nullable, or optional and not. Webflow's optional
@@ -6221,24 +6240,6 @@ fn build_endpoint(
                     .title
                     .as_deref()
                     .is_some_and(|title| !title.trim().is_empty())
-            }),
-        body_schema_is_response_heavy: op
-            .request_body
-            .as_ref()
-            .and_then(|body| {
-                body.content
-                    .values()
-                    .find_map(|media| media.schema.as_ref())
-            })
-            .and_then(|schema| schema.reference.as_deref())
-            .and_then(|reference| resolve_ref(doc, reference))
-            .is_some_and(|schema| {
-                let read_only = schema
-                    .properties
-                    .values()
-                    .filter(|property| property.read_only == Some(true))
-                    .count();
-                read_only * 2 > schema.properties.len()
             }),
         body_schema_is_open: op
             .request_body
@@ -9297,9 +9298,14 @@ fn resolve_request_body(
                             max_length: None,
                         }));
                     }
+                    // The whole-union request is required unless the body says
+                    // `required: false`, as a JSON body's is: PeerTube's `POST
+                    // /users/token` declares no `required` over its
+                    // `grant_type`-discriminated `oneOf`, and the certified pair
+                    // takes `request: GetOAuthTokenRequest`.
                     return Some(single_with_override(
                         TypeRef::Named(name),
-                        rb.required == Some(true),
+                        rb.required != Some(false),
                         true,
                         true,
                         Some(media_type.to_string()),
@@ -9341,8 +9347,14 @@ fn resolve_request_body(
                         .or_else(|| merged_inline_all_of(obj))
                 })
                 .flatten();
+            let inline_beside_parents = (multipart && parents_and_inline.is_none())
+                .then(|| multipart_inline_members_beside_parents(obj))
+                .flatten();
             let mut fields = hoist_form_object(
-                parents_and_inline.as_ref().unwrap_or(obj),
+                parents_and_inline
+                    .as_ref()
+                    .or(inline_beside_parents.as_ref())
+                    .unwrap_or(obj),
                 &media.encoding,
                 hoister,
                 request_ctx,
@@ -10602,6 +10614,58 @@ fn with_declared_request_example(op: &Operation) -> Option<Operation> {
         },
     )]);
     Some(op)
+}
+
+/// The operation with each query parameter whose schema is nothing but
+/// `allOf: [$ref]` to an array component read as that array, as Fern's importer
+/// sees through it: freee's `reporting_section_ids[]` is `{allOf: [$ref
+/// ReportingSectionIds]}` over an array of integers, exploded, and the certified
+/// pair types it `Union[int, Sequence[int]]` like its inline-array siblings and
+/// works it from the item's example. `None` when no parameter is so written.
+fn with_array_alias_query_parameters(doc: &OpenApi, op: &Operation) -> Option<Operation> {
+    let array_target = |parameter: &crate::openapi::Parameter| {
+        (parameter.location == Some(ParameterLocation::Query))
+            .then_some(parameter.schema.as_ref()?)
+            .and_then(bare_sole_all_of_ref)
+            .and_then(|reference| resolve_ref(doc, reference))
+            .filter(|target| {
+                target.reference.is_none()
+                    && target.ty.as_ref().and_then(TypeField::primary) == Some("array")
+            })
+            .cloned()
+    };
+    if !op
+        .parameters
+        .iter()
+        .any(|parameter| array_target(parameter).is_some())
+    {
+        return None;
+    }
+    let mut op = op.clone();
+    for parameter in &mut op.parameters {
+        if let Some(target) = array_target(parameter) {
+            parameter.schema = Some(target);
+        }
+    }
+    Some(op)
+}
+
+/// Whether a query parameter is an array whose `items` is a `$ref` to a
+/// component that is not a schema: Waves' `GET /transactions/info` `id` names
+/// `#/components/parameters/txId`. Its items have no type, which a query value
+/// types as text.
+fn non_schema_query_items(doc: &OpenApi, parameter: &crate::openapi::Parameter) -> bool {
+    parameter
+        .schema
+        .as_ref()
+        .filter(|schema| schema.ty.as_ref().and_then(TypeField::primary) == Some("array"))
+        .and_then(|schema| schema.items.as_deref())
+        .and_then(|items| items.reference.as_deref())
+        .is_some_and(|reference| {
+            reference.starts_with("#/components/")
+                && !reference.starts_with("#/components/schemas/")
+                && resolve_ref(doc, reference).is_none()
+        })
 }
 
 fn selected_json_request_media(
@@ -12444,6 +12508,15 @@ impl InlineHoister<'_> {
                 self.hoist_object(&name, item);
                 return sequence_of(schema, TypeRef::Named(name));
             }
+            // An `allOf` of two or more `$ref`s and nothing else is a model
+            // inheriting each: trigger.dev's `deepObject` `filter` is `allOf:
+            // [$ref CommonRunsFilter, $ref EnvFilter]`, and the certified pair
+            // declares `ListProjectRunsV1RequestFilter(CommonRunsFilter, EnvFilter)`.
+            if all_of_references_only(schema) {
+                let name = request_parameter_type_name(request_ctx, param);
+                self.hoist_object(&name, schema);
+                return TypeRef::Named(name);
+            }
             if let Some(scalar) = self.described_scalar_ref(schema) {
                 return scalar;
             }
@@ -12962,6 +13035,48 @@ fn merged_inline_all_of(schema: &Schema) -> Option<Schema> {
     Some(merged)
 }
 
+/// A property-less multipart schema composed of `$ref` parents and plain inline
+/// objects, as the parts the certified pair sends: the inline members'
+/// properties alone, each required only where the schema itself requires it.
+/// PeerTube's `POST /videos/upload` body is `VideoUploadRequestLegacy`, `allOf:
+/// [$ref VideoUploadRequestCommon, {required: [videofile], properties:
+/// {videofile}}]`, and the pair's `upload_legacy` takes an optional `videofile`
+/// and nothing of the parent's. (The dropped parent fields leave the method
+/// unable to send the parent's required `name` and `channelId`: a Fern defect
+/// crozier matches.) `None` for any other schema.
+fn multipart_inline_members_beside_parents(schema: &Schema) -> Option<Schema> {
+    let members = schema.all_of.as_deref()?;
+    let plain = |member: &Schema| {
+        member.reference.is_none()
+            && member.all_of.is_none()
+            && member.one_of.is_none()
+            && member.any_of.is_none()
+            && !member.properties.is_empty()
+    };
+    if schema.reference.is_some()
+        || !schema.properties.is_empty()
+        || schema.one_of.is_some()
+        || schema.any_of.is_some()
+        || !members.iter().any(|member| member.reference.is_some())
+        || !members.iter().any(plain)
+        || !members
+            .iter()
+            .all(|member| member.reference.is_some() || plain(member))
+    {
+        return None;
+    }
+    let mut merged = schema.clone();
+    for member in members.iter().filter(|member| plain(member)) {
+        for (name, property) in &member.properties {
+            if !merged.properties.contains_key(name) {
+                merged.properties.insert(name.clone(), property.clone());
+            }
+        }
+    }
+    merged.all_of = None;
+    Some(merged)
+}
+
 /// Whether a schema's `$ref` `allOf` parents add their own property names.
 #[derive(Clone, Copy)]
 enum Parents {
@@ -13310,7 +13425,28 @@ fn hoist_form_object(
                     // `docs/fern-measurements/handed-off/bodies-media/multipart-scalar-union-part-encoding/`.
                     || (resolved.one_of.is_some() || resolved.any_of.is_some())
                         && !is_multipart_primitive(resolved, hoister.schemas, 0)
+                    // An `allOf` that only annotates one `$ref` to a form
+                    // primitive is that primitive, sent as the value itself:
+                    // PeerTube's playlist `videoChannelId` is `{allOf: [$ref id],
+                    // description}` over an integer, and the certified pair
+                    // passes it unencoded.
                     || resolved.all_of.is_some()
+                        && !annotated_sole_reference(resolved).is_some_and(|(reference, _)| {
+                            is_multipart_primitive(
+                                &Schema {
+                                    reference: Some(reference.to_string()),
+                                    ..Schema::default()
+                                },
+                                hoister.schemas,
+                                0,
+                            )
+                        })
+                    // A schema declaring properties without `type: object` is an
+                    // object part all the same: PeerTube's `PUT /videos/{id}`
+                    // `scheduleUpdate` names `VideoScheduledUpdate`, which
+                    // declares `privacy` and `updateAt` and no `type`, and the
+                    // certified pair JSON-encodes it.
+                    || resolved.ty.is_none() && resolved.properties.declared()
                     // `format: json-string` types the part `typing.Any`, and an
                     // unknown part is JSON-encoded: Azure's PID digitization
                     // `bounding_box_inclusive_str`.
@@ -26379,6 +26515,24 @@ fn merged_singleton_enum_values(members: &[Schema]) -> Option<Vec<String>> {
         }
     }
     (seen > 1).then_some(values)
+}
+
+/// Whether a schema is an `allOf` of two or more `$ref`s and declares nothing
+/// else that shapes it (annotations aside).
+fn all_of_references_only(schema: &Schema) -> bool {
+    let Some(members) = schema.all_of.as_deref() else {
+        return false;
+    };
+    members.len() >= 2
+        && members.iter().all(|member| member.reference.is_some())
+        && schema.reference.is_none()
+        && schema.ty.is_none()
+        && schema.properties.is_empty()
+        && schema.additional_properties.is_none()
+        && schema.one_of.is_none()
+        && schema.any_of.is_none()
+        && schema.enum_values.is_none()
+        && schema.items.is_none()
 }
 
 /// The one `$ref` member of an `allOf` that writes nothing else, neither

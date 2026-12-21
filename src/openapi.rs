@@ -2728,8 +2728,23 @@ where
     let Some(raw) = Option::<IndexMap<String, MaybeSchema>>::deserialize(deserializer)? else {
         return Ok(SchemaProperties::default());
     };
+    // A sequence written as a property is the unconstrained schema, as it is as
+    // a composition member ([`composition_member`]): Waves' required
+    // `CalculateTxFeeResponse.feeAssetId` is `[$ref WavesOrAssetId]`, and the
+    // certified pair types the field `typing.Any`, not the `Optional[Any]` of a
+    // malformed stand-in.
     Ok(SchemaProperties {
-        values: raw.into_iter().map(|(k, v)| (k, v.0)).collect(),
+        values: raw
+            .into_iter()
+            .map(|(k, v)| {
+                let property = if v.0.stand_in == Some(StandIn::Sequence) {
+                    Schema::default()
+                } else {
+                    v.0
+                };
+                (k, property)
+            })
+            .collect(),
         declared: true,
     })
 }
@@ -4343,7 +4358,8 @@ fn inline_schema_pointers(
                     if let Some(target) = schema_pointer_target(components, &reference) {
                         let description = schema.description.take();
                         let nullable = schema.nullable;
-                        *schema = target.clone();
+                        *schema = scalar_component_through(target, components)
+                            .unwrap_or_else(|| target.clone());
                         schema.description = description.or(schema.description.take());
                         schema.nullable = nullable.or(schema.nullable);
                         expanding.push(reference);
@@ -4390,7 +4406,8 @@ fn inline_schema_pointers(
                 return;
             }
             if let Some(target) = schema_pointer_target(components, &reference) {
-                *schema = target.clone();
+                *schema =
+                    scalar_component_through(target, components).unwrap_or_else(|| target.clone());
                 schema.pointer_copy = true;
                 expanding.push(reference);
                 inline_schema_pointers(schema, components, expanding);
@@ -4430,6 +4447,48 @@ fn inline_schema_pointers(
             inline_schema_pointers(member, components, expanding);
         }
     }
+}
+
+/// A pointed-at node that is nothing but a `$ref` to a scalar component, copied
+/// as that component's own schema (the node's description, if it writes one,
+/// over the component's): Fern resolves the copy's reference too. PeerTube's
+/// `abuseId` parameter points at `Abuse/properties/id`, which is `{$ref: id}`
+/// over an integer, and the certified pair types it `int`; its
+/// `OAuthToken-password.username` points at `User/properties/username`, `{$ref:
+/// username}`, and the pair's field is `str` documented by `username`'s
+/// description. `None` for any other node, which is copied as written.
+fn scalar_component_through(
+    target: &Schema,
+    components: &IndexMap<String, Schema>,
+) -> Option<Schema> {
+    let reference = target.reference.as_deref()?;
+    let bare = Schema {
+        reference: None,
+        description: None,
+        ..target.clone()
+    };
+    if bare != Schema::default() {
+        return None;
+    }
+    let component = components.get(reference.strip_prefix("#/components/schemas/")?)?;
+    let scalar = component.reference.is_none()
+        && component.enum_values.is_none()
+        && component.const_value.is_none()
+        && component.one_of.is_none()
+        && component.any_of.is_none()
+        && component.all_of.is_none()
+        && matches!(
+            component.ty.as_ref().and_then(TypeField::primary),
+            Some("string" | "integer" | "number" | "boolean")
+        );
+    if !scalar {
+        return None;
+    }
+    let mut copy = component.clone();
+    if target.description.is_some() {
+        copy.description.clone_from(&target.description);
+    }
+    Some(copy)
 }
 
 /// The schema a pointer names *inside* a component, or `None` for a pointer to a

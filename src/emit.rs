@@ -671,6 +671,12 @@ impl Imports {
     }
 
     fn error_import_path(&self, module: &str) -> String {
+        // A group named `errors` writes its clients into the exceptions' own
+        // package, and Fern's import them as siblings (`from .bad_request_error
+        // import …`): trigger.dev's `errors` tag.
+        if matches!(&self.loc, RefLoc::Client(group) if group == "errors") {
+            return format!(".{module}");
+        }
         format!("{}errors.{module}", self.root_prefix())
     }
 
@@ -6332,8 +6338,11 @@ fn method_params(ep: &Endpoint, imports: &mut Imports, response: bool) -> Method
                     qp.py_name.clone(),
                 );
             }
+            // Any other query type is a request input too, so a collection
+            // inside it is a `Sequence`: openmeter's `keyVersion` map of integer
+            // arrays is `Dict[str, Sequence[int]]` in the certified pair.
             let mut parameter = optional_arg(
-                raw_type_str(&qp.type_ref, imports),
+                raw_type_str_ctx(&qp.type_ref, imports, true),
                 qp.argument_required(),
                 qp.docstring.clone(),
                 qp.py_name.clone(),
@@ -7390,17 +7399,6 @@ fn append_request_call_args(lines: &mut Vec<String>, ep: &Endpoint, imports: &mu
     // raw bytes body, else `application/json` when the body intrinsically needs it
     // or is accompanied by path/header parameters. Header parameters follow,
     // rendered as `str(x) if x is not None else None`.
-    // A *resource envelope*: a documented body schema that is mostly `readOnly`
-    // and declares exactly one required member — the k8s Container Service
-    // Provider's `Container`, six of whose seven properties are `readOnly` around
-    // the single required `spec`. Fern keeps the explicit `content-type` for that
-    // shape, so it escapes the surviving-schema and request/response same-`$ref`
-    // drops below. The latter drops the header for Airflow's `post_pool` (no
-    // required member) and the Petstore's `place_order` (not response-heavy).
-    let resource_envelope = ep.body_schema_is_response_heavy
-        && ep.body_schema_documented
-        && matches!(&ep.request_body, Some(RequestBody::Inline(fields))
-            if fields.iter().filter(|field| field.spec_required).count() == 1);
     // A titled component passed whole as one `request` escapes the shared-body
     // drop below, as a titled flattened body escapes the surviving-schema one:
     // measured in `docs/fern-measurements/bodies-responses/titled-shared-single-body/`.
@@ -7490,9 +7488,12 @@ fn append_request_call_args(lines: &mut Vec<String>, ep: &Endpoint, imports: &mu
         // `Group` loses it to the surviving-schema drop below, not to its scheme.
         // Nor does an `allOf` or an empty `requestBody.description`: a single-use
         // `allOf` body is a dropped schema like any other, and an empty description
-        // is a description. A documented, response-heavy body with one required member — a resource
-        // envelope — keeps the header through both of those drops; see
-        // `resource_envelope` above.
+        // is a description. A documented, mostly `readOnly` body with one required
+        // member drops the header like any other: openmeter's `createPortalToken`
+        // posts `PortalToken` (five of seven properties `readOnly`, `subject`
+        // required) and the certified pair sends no content type. Corpus row
+        // 113's `Container`, the same shape, keeps it only through the `id` query
+        // parameter beside it.
         Some(body)
             if !body.is_wildcard_media()
                 && !ep.body_collapses_to_type_reference
@@ -7593,11 +7594,6 @@ fn append_request_call_args(lines: &mut Vec<String>, ep: &Endpoint, imports: &mu
                         // request escapes the drop too: Fern augments that body
                         // with the condition property itself (`"stream": True`),
                         // so it is no longer just the referenced schema.
-                        // A documented resource envelope escapes this drop too,
-                        // exactly as it escapes the same-`$ref` one below:
-                        // corpus row 113's `Container` is untitled, and while its
-                        // own `createContainer` also rides an `id` query parameter,
-                        // the shape that measurement pinned is the envelope.
                         // Every measured witness is a FLATTENED object body, so
                         // the drop is scoped to one: a `$ref` to a scalar alias
                         // (an integer enum, a `format: uri` string) rides as a
@@ -7607,7 +7603,6 @@ fn append_request_call_args(lines: &mut Vec<String>, ep: &Endpoint, imports: &mu
                             && !ep.body_schema_dropped
                             && ep.query_params.is_empty()
                             && ep.stream_condition.is_none()
-                            && !resource_envelope
                             && (ep.body_media_alternatives || !ep.body_schema_titled))
                         // A query parameter beside the body keeps the header
                         // through both drops below, the same exception the shared
@@ -7623,8 +7618,7 @@ fn append_request_call_args(lines: &mut Vec<String>, ep: &Endpoint, imports: &mu
                         && !(ep.query_params.is_empty()
                             && matches!(body, RequestBody::Inline(_))
                             && ep.body_response_same_ref
-                            && !ep.body_schema_titled
-                            && !resource_envelope)
+                            && !ep.body_schema_titled)
                         // A `stream-condition` body escapes this drop as it
                         // escapes the surviving-schema one above, and for the
                         // same reason: Fern sends the condition beside it.
@@ -17736,7 +17730,6 @@ mod tests {
             reference_body_example: None,
             body_schema_documented: false,
             body_schema_titled: false,
-            body_schema_is_response_heavy: false,
             body_schema_is_open: false,
             body_schema_implicit_object: false,
             body_composition: crate::ir::BodyComposition::Plain,
