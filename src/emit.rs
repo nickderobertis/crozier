@@ -10637,6 +10637,7 @@ impl<'a> ExampleCtx<'a> {
                 parent_declared_example: field.parent_declared_example,
                 deprecated: field.deprecated,
                 lengths: (field.min_length, field.max_length),
+                union_member_example: field.union_member_example,
             })
             .collect();
         self.record_ref(&member.class_name);
@@ -12291,6 +12292,14 @@ impl<'a> ExampleCtx<'a> {
                             // `category: utility`, which the certified pair
                             // passes as `WhatsappTemplateCategory.UTILITY`.
                             member
+                        } else if let Some(value) = example
+                            .filter(|_| field.union_member_example && !self.field_examples_ignored)
+                            .and_then(|example| self.value_from_example(&field.type_ref, example))
+                        {
+                            // A union-typed field worked by its member's own
+                            // example, as a body field is (openmeter's
+                            // `PlanSubscriptionChange.timing`).
+                            value
                         } else {
                             self.field_example(
                                 &field.type_ref,
@@ -12599,6 +12608,7 @@ impl<'a> ExampleCtx<'a> {
                 parent_declared_example: f.parent_declared_example,
                 deprecated: f.deprecated,
                 lengths: (f.min_length, f.max_length),
+                union_member_example: f.union_member_example,
             });
         }
         // The Markdown writers list a model's own fields ahead of those it
@@ -12672,6 +12682,8 @@ struct ExampleField {
     deprecated: bool,
     /// [`crate::ir::Field::min_length`] and [`crate::ir::Field::max_length`].
     lengths: (Option<u64>, Option<u64>),
+    /// [`crate::ir::Field::union_member_example`].
+    union_member_example: bool,
 }
 
 /// How one required field of an **object-typed path parameter** renders inside

@@ -75,6 +75,31 @@ The case is
 `a_renamed_path_parameter_s_rejected_name_is_repaired_under_its_new_keyword` in
 `src/departures.rs`.
 
+## A renamed path parameter's declared example
+
+openmeter's `api/openapi.yaml` and `api/openapi.cloud.yaml` (`ec733eac0c7c`,
+`e38935942578`) declare `POST /api/v1/apps/{id}/stripe/webhook` with a path `id`
+(`pattern` of a ULID, `example: 01G65Z755AFWAKHE12NY0CQ9FH`) beside a body `id`.
+The certified pair (Fern CLI 5.216.0 / fern-python-sdk 5.42.0) renames the
+argument `id_path_param`, drops the declared example and passes the renamed
+name, `"idPathParam"`, which the pattern rejects. crozier passes the declared
+ULID. The index counts `{name}PathParam` among a path parameter's names, so
+the repair is recognised; `compare_explains_the_pair_s_calls_by_their_departures_and_nothing_else`
+in `crates/crozier-e2e/tests/e2e/spec_pool_examples.rs` drives it through
+`crozier compare`.
+
+## A wrapped list beside another departure's argument
+
+hearthchain's `Transaction` body (`4fbb31b4d457`) requires `proofs`, a list of
+128-digit hexadecimal `Proof`s declaring no example, and two read-only
+properties crozier passes (`allof-required-body-argument`). In its client
+docstrings the pair writes `proofs=["proofs"],` on one line; crozier's valid
+128-character value wraps over three lines, followed by those two arguments.
+`rejected_examples::wrapped_single_item_region` pairs the wrapped list with
+Fern's one line where the line before is the one the alignment pairs and the
+line after is no deeper than the list on either side, so the next argument is
+left to its own rule.
+
 ## A repaired argument crozier writes elsewhere in the constructor
 
 In the cached witness `68028386d898…` (gap
