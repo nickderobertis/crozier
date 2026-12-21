@@ -226,7 +226,7 @@ pub(super) fn region(pair: &Pair<'_>) -> Result<Option<Region>, String> {
     let Some(source) = pair.context.source_document.as_ref() else {
         return Ok(None);
     };
-    let switches = switches(source);
+    let switches = pair.context.derived("switches", || switches(source));
     if switches.is_empty() {
         return Ok(None);
     }
@@ -238,7 +238,7 @@ pub(super) fn region(pair: &Pair<'_>) -> Result<Option<Region>, String> {
                 && fitted.is_none_or(|fitted| switch.fitted == fitted)
         })
     };
-    let ops = crate::parity::align_lines(pair.fern, pair.crozier);
+    let ops = pair.alignment();
     let mut runs = Vec::new();
     let mut index = 0;
     let (mut next_fern, mut next_crozier) = (0, 0);

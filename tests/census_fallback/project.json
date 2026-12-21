@@ -65,7 +65,7 @@
     "test-runner": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "python3 tests/census_fallback/run_test.py"
+        "command": "python3 tests/census_fallback/run_test.py --verbose --durations 0"
       },
       "cache": true,
       "inputs": [
@@ -78,7 +78,7 @@
       },
       "executor": "nx:run-commands",
       "options": {
-        "command": "python3 tests/census_fallback/run_install_test.py"
+        "command": "python3 tests/census_fallback/run_install_test.py --verbose --durations 0"
       },
       "cache": false,
       "inputs": [

@@ -2,8 +2,12 @@
 // Where a lane's time goes: per CI step, per Nx target and per test case, for one
 // `ci.yml` run or a local gate run, with every lane side by side.
 //
-//   node tools/ci-profile/ci-profile.mjs run <run-id> [--baseline <run-id>] [--cache-dir DIR] [--format json|markdown]
+//   node tools/ci-profile/ci-profile.mjs run <run-id> [--baseline <run-id> | --job-pair <baseline-job>:<change-job>...] [--cache-dir DIR] [--format json|markdown]
 //   node tools/ci-profile/ci-profile.mjs local [<gate log>...] [--format json|markdown]
+//
+// `--job-pair` compares two jobs of the one run instead (a controlled baseline job beside the
+// job running a change), and may be repeated: the report's lanes are the change jobs, each with
+// its baseline job's figures on its own steps, targets and cases.
 //
 // `run` reads the run's jobs (per-step seconds), each lane's job log (the gate's
 // `gate: task` lines: per-target seconds, on any past run) and each test lane's
@@ -31,7 +35,7 @@ export const LANES = Object.freeze(["lint", "test-linux", "test-windows", "test-
 const TEST_LANES = new Set(LANES.slice(1));
 const QUOTA_FLOOR = 0.4;
 const RESET_WAIT_MS = 60_000;
-const USAGE = `usage: node tools/ci-profile/ci-profile.mjs run <run-id> [--baseline <run-id>] [--cache-dir DIR] [--format json|markdown]
+const USAGE = `usage: node tools/ci-profile/ci-profile.mjs run <run-id> [--baseline <run-id> | --job-pair <baseline-job>:<change-job>...] [--cache-dir DIR] [--format json|markdown]
        node tools/ci-profile/ci-profile.mjs local [<gate log>...] [--format json|markdown]`;
 
 class Refusal extends Error {
@@ -83,8 +87,8 @@ const spanOk = (s) => ["started_at", "completed_at"].every((k) => s[k] == null |
 const stepOk = (s) => s && typeof s.name === "string" && spanOk(s);
 const labelsOk = (j) => j.labels === undefined || (Array.isArray(j.labels) && j.labels.every((l) => typeof l === "string"));
 
-/** The run's metadata and its lane jobs, validated with gate-timing's read boundary. */
-function readRun(runId, dir) {
+/** The run's metadata and the jobs named `names` (by default its lanes), validated with gate-timing's read boundary. */
+function readRun(runId, dir, names = LANES) {
   const runPath = join(dir, "run.json");
   let run;
   if (existsSync(runPath)) run = readCachedJson(runPath, "run");
@@ -113,6 +117,18 @@ function readRun(runId, dir) {
     return JSON.stringify({ jobs: all }, null, 2);
   }), jobsPath, "jobs answer").jobs;
   if (!Array.isArray(jobs)) throw new Refusal(`run ${runId}'s jobs answer at ${jobsPath} holds no jobs`, `delete ${jobsPath} and rerun`);
+  // A job a pair names is one job of this run: refused by name before the answer is read whole.
+  if (names !== LANES) {
+    for (const name of names) {
+      const found = jobs.filter((j) => j?.name === name);
+      if (found.length === 0) {
+        const held = [...new Set(jobs.map((j) => j?.name))].sort().join(", ");
+        throw new Refusal(`run ${runId} has no job named '${name}' (its jobs: ${held})`, "name a job of that run in --job-pair, as its jobs list spells it");
+      }
+      if (found.length > 1) throw new Refusal(`run ${runId} has ${found.length} jobs named '${name}'`, "a pair compares two single jobs; name jobs the run holds once");
+      if (found[0].run_id !== run.id) throw new Refusal(`job '${name}' (${found[0].id}) belongs to run ${found[0].run_id}, not run ${runId}`, `delete ${jobsPath} and rerun to fetch run ${runId}'s own jobs`);
+    }
+  }
   // A rerun of some jobs leaves the others on their earlier attempt: validate each attempt's jobs as that attempt.
   try {
     const attempts = new Set(jobs.map((j) => j?.run_attempt));
@@ -122,7 +138,7 @@ function readRun(runId, dir) {
   } catch (error) {
     throw new Refusal(`run ${runId}'s jobs are not GitHub jobs of that run: ${error.message}`, `delete ${jobsPath} and rerun`);
   }
-  return { run, jobs: LANES.flatMap((name) => jobs.filter((j) => j.name === name)) };
+  return { run, jobs: names.flatMap((name) => jobs.filter((j) => j.name === name)) };
 }
 
 /** The run's artifacts by name, as GitHub lists them. */
@@ -216,7 +232,7 @@ function laneCases(logs) {
 const bySeconds = (a, b) => (b.seconds ?? -1) - (a.seconds ?? -1);
 const round = (n) => Math.round(n * 1000) / 1000;
 
-function runLane(runId, job, dir, artifacts) {
+function runLane(runId, job, dir, artifacts, keepsCases = TEST_LANES.has(job.name)) {
   const steps = job.steps.map((s) => ({ name: s.name, seconds: jobSeconds(s.started_at, s.completed_at) }));
   const ran = job.steps.some((s) => s.started_at);
   const logPath = join(dir, `job-${job.id}.log`);
@@ -224,7 +240,7 @@ function runLane(runId, job, dir, artifacts) {
   const targets = mergeTargets(tasksOf(log, logPath)).sort(bySeconds);
   const missing = [];
   let cases = [];
-  if (TEST_LANES.has(job.name)) {
+  if (keepsCases) {
     const name = `test-timings-${job.name}`;
     const artifact = artifacts.get(name);
     if (!artifact) missing.push(`per-case seconds: run ${runId} kept no ${name} artifact`);
@@ -240,16 +256,53 @@ function runLane(runId, job, dir, artifacts) {
   return { job: job.name, os: osOf(job), seconds: jobSeconds(job.started_at, job.completed_at), steps, targets, cases: cases.sort(bySeconds), missing };
 }
 
-export function readRunReport(runId, cacheRoot) {
+export function readRunReport(runId, cacheRoot, pairs) {
   const dir = join(cacheRoot, String(runId));
   mkdirSync(dir, { recursive: true });
-  const { run, jobs } = readRun(runId, dir);
-  const artifacts = jobs.some((j) => TEST_LANES.has(j.name)) ? readArtifacts(runId, dir) : new Map();
-  return {
-    schema_version: SCHEMA_VERSION,
-    source: { kind: "run", run_id: run.id, head_sha: run.head_sha },
-    lanes: jobs.map((job) => runLane(runId, job, dir, artifacts)),
-  };
+  const names = pairs ? [...new Set(pairs.flatMap((p) => [p.baseline, p.change]))] : LANES;
+  const { run, jobs } = readRun(runId, dir, names);
+  // A paired job's cases are read wherever it kept them: a controlled job is no ci.yml lane.
+  const keepsCases = (job) => Boolean(pairs) || TEST_LANES.has(job.name);
+  const artifacts = jobs.some(keepsCases) ? readArtifacts(runId, dir) : new Map();
+  const lanes = jobs.map((job) => runLane(runId, job, dir, artifacts, keepsCases(job)));
+  const report = { schema_version: SCHEMA_VERSION, source: { kind: "run", run_id: run.id, head_sha: run.head_sha }, lanes };
+  if (!pairs) return report;
+  // Each change job, its baseline job's figures on its own rows.
+  const byName = new Map(lanes.map((l) => [l.job, l]));
+  report.job_pairs = pairs.map((p) => ({ baseline: p.baseline, change: p.change }));
+  report.lanes = pairs.map((p) => {
+    const lane = structuredClone(byName.get(p.change));
+    const base = byName.get(p.baseline);
+    lane.baseline_job = p.baseline;
+    if (lane.seconds !== null && base.seconds !== null) Object.assign(lane, { baseline_seconds: base.seconds, delta: round(lane.seconds - base.seconds) });
+    for (const step of lane.steps) {
+      const b = base.steps.find((x) => x.name === step.name);
+      if (!b) lane.missing.push(`baseline: job ${p.baseline} has no step ${step.name}`);
+      else if (step.seconds !== null && b.seconds !== null) Object.assign(step, { baseline_seconds: b.seconds, delta: round(step.seconds - b.seconds) });
+    }
+    compareRows(lane, base, `job ${p.baseline}`);
+    return lane;
+  });
+  return report;
+}
+
+/** `lane`'s targets and cases with `base`'s figures beside them; `label` names the baseline in what is missing. */
+function compareRows(lane, base, label) {
+  for (const t of lane.targets) {
+    const b = base.targets.find((x) => x.target === t.target);
+    if (!b) lane.missing.push(`baseline: ${label} has no ${t.target} in ${lane.job}`);
+    else Object.assign(t, { baseline_seconds: b.seconds, delta: round(t.seconds - b.seconds) });
+  }
+  if (lane.cases.length > 0 && base.cases.length === 0) {
+    lane.missing.push(`baseline: ${label} recorded no per-case seconds in ${lane.job}`);
+    return;
+  }
+  const baseCases = new Map(base.cases.map((c) => [`${c.target}\u0000${c.case}`, c]));
+  for (const c of lane.cases) {
+    const b = baseCases.get(`${c.target}\u0000${c.case}`);
+    if (!b) lane.missing.push(`baseline: ${label} has no case ${c.case} of ${c.target} in ${lane.job}`);
+    else Object.assign(c, { baseline_seconds: b.seconds, delta: round(c.seconds - b.seconds) });
+  }
 }
 
 /** Each lane's baseline figures on its own rows, matched by job, target and case. */
@@ -258,25 +311,8 @@ export function applyBaseline(report, baseline) {
   const id = baseline.source.run_id;
   for (const lane of report.lanes) {
     const base = baseline.lanes.find((l) => l.job === lane.job);
-    if (!base) {
-      lane.missing.push(`baseline: run ${id} has no ${lane.job} lane`);
-      continue;
-    }
-    for (const t of lane.targets) {
-      const b = base.targets.find((x) => x.target === t.target);
-      if (!b) lane.missing.push(`baseline: run ${id} has no ${t.target} in ${lane.job}`);
-      else Object.assign(t, { baseline_seconds: b.seconds, delta: round(t.seconds - b.seconds) });
-    }
-    if (lane.cases.length > 0 && base.cases.length === 0) {
-      lane.missing.push(`baseline: run ${id} recorded no per-case seconds in ${lane.job}`);
-      continue;
-    }
-    const baseCases = new Map(base.cases.map((c) => [`${c.target}\u0000${c.case}`, c]));
-    for (const c of lane.cases) {
-      const b = baseCases.get(`${c.target}\u0000${c.case}`);
-      if (!b) lane.missing.push(`baseline: run ${id} has no case ${c.case} of ${c.target} in ${lane.job}`);
-      else Object.assign(c, { baseline_seconds: b.seconds, delta: round(c.seconds - b.seconds) });
-    }
+    if (!base) lane.missing.push(`baseline: run ${id} has no ${lane.job} lane`);
+    else compareRows(lane, base, `run ${id}`);
   }
   return report;
 }
@@ -342,20 +378,21 @@ export function markdown(report) {
   };
   const withDelta = (r) => `${secs(r.seconds)}${r.cached ? " (cached)" : ""}${r.delta === undefined ? "" : ` (${signed(r.delta)} vs ${secs(r.baseline_seconds)})`}`;
   const { kind, run_id, head_sha } = report.source;
+  const pairs = report.job_pairs ? `, job pairs ${report.job_pairs.map((p) => `${p.baseline} -> ${p.change}`).join(", ")}` : "";
   const out = [
-    `# ci-profile: ${kind === "run" ? `run ${run_id}` : "local gate run"}${head_sha ? ` at ${head_sha.slice(0, 12)}` : ""}${report.baseline_run_id ? `, against baseline run ${report.baseline_run_id}` : ""}`,
+    `# ci-profile: ${kind === "run" ? `run ${run_id}` : "local gate run"}${head_sha ? ` at ${head_sha.slice(0, 12)}` : ""}${report.baseline_run_id ? `, against baseline run ${report.baseline_run_id}` : ""}${cell(pairs)}`,
     "",
     "## Lanes",
     "",
     ...head(["lane"]),
     `| os | ${lanes.map((l) => l.os).join(" | ")} |`,
-    `| seconds | ${lanes.map((l) => secs(l.seconds)).join(" | ")} |`,
+    `| seconds | ${lanes.map((l) => withDelta(l)).join(" | ")} |`,
     `| targets | ${lanes.map((l) => l.targets.length).join(" | ")} |`,
     `| cases | ${lanes.map((l) => l.cases.length).join(" | ")} |`,
     "",
     "## Steps",
     "",
-    ...rows((r) => r.name, (l) => l.steps, ["name"], (r) => secs(r.seconds)),
+    ...rows((r) => r.name, (l) => l.steps, ["name"], withDelta),
     "",
     "## Targets",
     "",
@@ -372,6 +409,16 @@ export function markdown(report) {
   return `${out.join("\n").trimEnd()}\n`;
 }
 
+/** `<baseline-job>:<change-job>`: two different job names, neither holding the `:` that parts them. */
+function jobPair(value) {
+  const parts = value.split(":");
+  if (parts.length !== 2 || parts.some((part) => part.trim() === "" || part !== part.trim())) {
+    throw new Refusal(`--job-pair takes <baseline-job>:<change-job>, two job names, not '${value}'`, USAGE, 2);
+  }
+  if (parts[0] === parts[1]) throw new Refusal(`--job-pair names '${parts[0]}' as both its baseline and its change job`, USAGE, 2);
+  return { baseline: parts[0], change: parts[1] };
+}
+
 const isRunId = (value) => /^[1-9]\d*$/.test(value) && Number.isSafeInteger(Number(value));
 
 export function parseArgs(argv) {
@@ -379,7 +426,8 @@ export function parseArgs(argv) {
   if (verb === "-h" || verb === "--help") return { help: true };
   if (verb !== "run" && verb !== "local") throw new Refusal(`expected run or local, not '${verb ?? ""}'`, USAGE, 2);
   const options = { verb, format: "json", positional: [], cacheDir: join(process.env.XDG_CACHE_HOME || join(homedir(), ".cache"), "crozier", "ci-profile") };
-  const takes = verb === "run" ? ["--baseline", "--cache-dir", "--format"] : ["--format"];
+  const takes = verb === "run" ? ["--baseline", "--job-pair", "--cache-dir", "--format"] : ["--format"];
+  const repeatable = new Set(["--job-pair"]);
   const seen = new Set();
   for (let i = 1; i < argv.length; i++) {
     const arg = argv[i];
@@ -387,18 +435,23 @@ export function parseArgs(argv) {
       options.positional.push(arg);
       continue;
     }
-    if (!takes.includes(arg) || seen.has(arg)) throw new Refusal(`${verb} does not take '${arg}'${seen.has(arg) ? " twice" : ""}`, USAGE, 2);
+    if (!takes.includes(arg) || (seen.has(arg) && !repeatable.has(arg))) throw new Refusal(`${verb} does not take '${arg}'${seen.has(arg) ? " twice" : ""}`, USAGE, 2);
     seen.add(arg);
     const value = argv[++i];
     if (value === undefined || value.startsWith("--")) throw new Refusal(`${arg} takes a value`, USAGE, 2);
     if (arg === "--format") options.format = value;
     else if (arg === "--cache-dir") options.cacheDir = resolve(value);
+    else if (arg === "--job-pair") (options.jobPairs ??= []).push(jobPair(value));
     else options.baseline = value;
   }
   if (!["json", "markdown"].includes(options.format)) throw new Refusal(`--format takes json or markdown, not '${options.format}'`, USAGE, 2);
   if (verb === "run") {
     if (options.positional.length !== 1 || !isRunId(options.positional[0])) throw new Refusal("run takes one run id (a positive integer)", USAGE, 2);
     if (options.baseline !== undefined && !isRunId(options.baseline)) throw new Refusal("--baseline takes a run id (a positive integer)", USAGE, 2);
+    if (options.baseline !== undefined && options.jobPairs) throw new Refusal("--baseline compares two runs and --job-pair two jobs of one run; pass one", USAGE, 2);
+    const changes = (options.jobPairs ?? []).map((p) => p.change);
+    const twice = changes.find((name, i) => changes.indexOf(name) !== i);
+    if (twice !== undefined) throw new Refusal(`--job-pair names '${twice}' as the change job of two pairs`, USAGE, 2);
   }
   return options;
 }
@@ -412,7 +465,7 @@ export function main(argv = process.argv.slice(2)) {
     }
     let report;
     if (options.verb === "run") {
-      report = readRunReport(options.positional[0], options.cacheDir);
+      report = readRunReport(options.positional[0], options.cacheDir, options.jobPairs);
       if (options.baseline) applyBaseline(report, readRunReport(options.baseline, options.cacheDir));
     } else report = readLocalReport(options.positional);
     process.stdout.write(options.format === "markdown" ? markdown(report) : `${JSON.stringify(report, null, 2)}\n`);

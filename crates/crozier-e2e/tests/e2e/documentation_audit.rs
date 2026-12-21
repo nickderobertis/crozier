@@ -190,6 +190,18 @@ fn a_docstring_example_is_audited_as_python_evaluates_it() {
         "{}",
         found.stdout
     );
+    // A docstring is found on its own line whatever the module holds before
+    // it: a form feed (no line break to Python, one to `str.splitlines`) and a
+    // multi-byte character leave its example audited.
+    std::fs::write(&client, format!("# caf\u{e9}\u{c} form feed\n{unbound}")).unwrap();
+    let found = audit(&[&generated]);
+    assert_eq!(found.status, Some(1), "{}{}", found.stdout, found.stderr);
+    assert_eq!(
+        rows(&found, "call", "keyword `vehicles` is not a parameter").len(),
+        1,
+        "{}",
+        found.stdout
+    );
     // A client module that does not parse has docstrings nobody can read: the
     // module itself is the finding, never a silently skipped file.
     std::fs::write(&client, format!("{text}\ndef broken(:\n")).unwrap();

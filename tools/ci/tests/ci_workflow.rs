@@ -418,6 +418,8 @@ fn every_lane_routes_its_tier_through_the_ci_recipes() {
     }
     let offline = "just ci-test --exclude=tag:tier:promoted";
     let sdk = "just ci-test --projects=tag:lane:sdk-env";
+    // Windows' step schedules its own tasks, the comparison chain first (#1021, windows_schedule.rs).
+    let windows_offline = "just ci-test --exclude=tag:tier:promoted --comparison-first=crozier-e2e";
     assert_eq!(
         scopes,
         [
@@ -429,7 +431,7 @@ fn every_lane_routes_its_tier_through_the_ci_recipes() {
                 "just ci-budgets-host",
                 "just ci-test --projects=tag:lane:live",
             ],
-            vec![offline, sdk],
+            vec![windows_offline, sdk],
             vec![offline, sdk],
         ]
     );

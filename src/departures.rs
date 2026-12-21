@@ -366,7 +366,25 @@ pub struct Context {
     client_packages: OnceLock<Vec<client_package::MovedPackage>>,
     reference_python: OnceLock<BTreeMap<String, String>>,
     required_parameters: OnceLock<RequiredParameters>,
+    derived: Derived,
+    alignment: std::sync::Mutex<Option<CachedAlignment>>,
 }
+
+/// What [`Context::derived`] has read, by name.
+#[derive(Default)]
+struct Derived(
+    std::sync::Mutex<BTreeMap<&'static str, std::sync::Arc<dyn std::any::Any + Send + Sync>>>,
+);
+
+impl std::fmt::Debug for Derived {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Derived")
+    }
+}
+
+/// The last alignment [`Pair::alignment`] made, with the two sides' lines it
+/// aligned, Fern's first.
+type CachedAlignment = ([Vec<String>; 2], std::sync::Arc<Vec<crate::parity::Op>>);
 
 /// [`required_method_parameters`]'s result, read once per context.
 type RequiredParameters = BTreeMap<String, Vec<BTreeMap<String, bool>>>;
@@ -498,6 +516,8 @@ impl Context {
                     .collect::<BTreeMap<String, String>>(),
             ),
             required_parameters: OnceLock::new(),
+            derived: Derived::default(),
+            alignment: std::sync::Mutex::default(),
         }
     }
 
@@ -576,9 +596,29 @@ impl Context {
     /// The first and last lines of `method` in the sync client of `tree`'s
     /// module `rel`, as crozier's `reference.md` anchors them.
     fn client_method_lines(&self, tree: Tree, rel: &str, method: &str) -> Option<LineRange> {
-        let text = self.client_modules().of(tree).get(rel)?;
-        crate::emit::sync_client_method_lines(text, method)
-            .map(|(start, end)| LineRange { start, end })
+        let modules = self.derived("sync_client_methods", || {
+            let index = |tree| -> BTreeMap<String, BTreeMap<String, (usize, usize)>> {
+                self.client_modules()
+                    .of(tree)
+                    .iter()
+                    .map(|(rel, text)| {
+                        let methods = crate::emit::sync_client_methods(text)
+                            .into_iter()
+                            .map(|(method, range)| (method.to_string(), range))
+                            .collect();
+                        (rel.clone(), methods)
+                    })
+                    .collect()
+            };
+            [index(Tree::Reference), index(Tree::Crozier)]
+        });
+        let [reference, crozier] = modules.as_ref();
+        let modules = match tree {
+            Tree::Reference => reference,
+            Tree::Crozier => crozier,
+        };
+        let &(start, end) = modules.get(rel)?.get(method)?;
+        Some(LineRange { start, end })
     }
 
     /// The context of the trees at `reference` and `crozier`, read only if a
@@ -606,7 +646,33 @@ impl Context {
         self.source_dangling_wrappers = OnceLock::new();
         self.source_nullable_wrappers = OnceLock::new();
         self.declared_example_substitutions = declared_examples::Substitutions::default();
+        self.derived = Derived::default();
         self
+    }
+
+    /// What `derive` reads from this context alone, read once per context and
+    /// kept under `name`: a rule runs again on every line pair it is offered
+    /// and after every region the engine applies, while the source document
+    /// and the trees stay the same. `name` is the deriving function's own, so
+    /// two facts never share one.
+    fn derived<T: std::any::Any + Send + Sync>(
+        &self,
+        name: &'static str,
+        derive: impl FnOnce() -> T,
+    ) -> std::sync::Arc<T> {
+        let known = |read: &Derived| {
+            let facts = read.0.lock().ok()?;
+            facts.get(name)?.clone().downcast::<T>().ok()
+        };
+        if let Some(fact) = known(&self.derived) {
+            return fact;
+        }
+        // Read outside the lock: one fact may read another.
+        let fact = std::sync::Arc::new(derive());
+        if let Ok(mut facts) = self.derived.0.lock() {
+            facts.insert(name, fact.clone());
+        }
+        fact
     }
 
     /// The keyword arguments a worked call may pass beyond a body's required
@@ -2706,6 +2772,34 @@ pub struct Pair<'a> {
     pub crozier: &'a [&'a str],
     /// What the rules may know about the two trees.
     pub context: &'a Context,
+}
+
+impl Pair<'_> {
+    /// [`crate::parity::align_lines`] of the two sides. The engine offers one
+    /// pair to every region rule in turn, so the last alignment is kept and
+    /// given again only while both sides hold exactly the lines it aligned: a
+    /// region the engine applies changes crozier's side, and the next rule is
+    /// aligned afresh.
+    pub(crate) fn alignment(&self) -> std::sync::Arc<Vec<crate::parity::Op>> {
+        let same = |kept: &[String], lines: &[&str]| {
+            kept.len() == lines.len() && kept.iter().zip(lines).all(|(kept, line)| kept == line)
+        };
+        let mut kept = self
+            .context
+            .alignment
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some((_, ops)) = kept
+            .as_ref()
+            .filter(|([fern, crozier], _)| same(fern, self.fern) && same(crozier, self.crozier))
+        {
+            return ops.clone();
+        }
+        let ops = std::sync::Arc::new(crate::parity::align_lines(self.fern, self.crozier));
+        let owned = |lines: &[&str]| lines.iter().map(|line| (*line).to_string()).collect();
+        *kept = Some(([owned(self.fern), owned(self.crozier)], ops.clone()));
+        ops
+    }
 }
 
 /// A region one rule accounts for: Fern's lines `fern` correspond to crozier's
@@ -6511,10 +6605,12 @@ fn orphaned_datetime_import(
 /// `):`, whichever comes first, so a signature without a return annotation does
 /// not run on into the next one.
 fn signature_close(rest: &str) -> Option<usize> {
-    [rest.find(") ->"), rest.find("):")]
-        .into_iter()
-        .flatten()
-        .min()
+    let returning = rest.find(") ->");
+    // A module whose every signature names its return type holds no `):` at
+    // all, so the second search stops where the first one found.
+    rest[..returning.unwrap_or(rest.len())]
+        .find("):")
+        .or(returning)
 }
 
 /// Whether `method`, as the first `def` of the name in the client module
@@ -7117,14 +7213,15 @@ fn date_header_constructor_example(pair: &Pair<'_>) -> Result<Option<Region>, St
     // Each annotation's parameters, with the value crozier's example passes.
     // A sub-client's docstring constructs the root client, whose wrapper is
     // where a parameter's annotation stands.
-    let wrappers: Vec<String> = pair
-        .context
-        .roots
-        .iter()
-        .flat_map(|(_, root)| python_sources(root))
-        .filter(|(rel, _)| is_client_wrapper(rel))
-        .map(|(_, text)| text)
-        .collect();
+    let wrappers = pair.context.derived("client_wrappers", || {
+        pair.context
+            .roots
+            .iter()
+            .flat_map(|(_, root)| python_sources(root))
+            .filter(|(rel, _)| is_client_wrapper(rel))
+            .map(|(_, text)| text)
+            .collect::<Vec<String>>()
+    });
     let names_typed = |annotation: &str| -> BTreeSet<String> {
         pair.fern
             .iter()
@@ -7362,9 +7459,9 @@ fn sole_constant_block_region(pair: &Pair<'_>, documented: &BTreeSet<String>) ->
             })
     };
     let (fern, crozier) = (pair.fern, pair.crozier);
-    let ops = crate::parity::align_lines(fern, crozier);
+    let ops = pair.alignment();
     let mut equal = Vec::new();
-    for op in ops {
+    for &op in ops.iter() {
         match op {
             crate::parity::Op::Equal(left, right) => equal.push((left, right)),
             crate::parity::Op::Delete(line) if is_constant(fern[line]) && line >= 3 => {
@@ -7524,15 +7621,18 @@ fn escaped_discriminator_field_name(pair: &Pair<'_>, fern: &str, crozier: &str) 
     if !pair.rel.ends_with(".py") || fern == crozier || !crozier.contains("discriminator=") {
         return false;
     }
-    let mut names = BTreeSet::new();
-    visit_source_schemas(pair.context.source_document.as_ref(), &mut |schema| {
-        names.extend(
-            schema
-                .properties
-                .keys()
-                .filter(|wire| crate::naming::model_field_name(wire) == format!("{wire}_"))
-                .cloned(),
-        );
+    let names = pair.context.derived("escaped_model_fields", || {
+        let mut names = BTreeSet::new();
+        visit_source_schemas(pair.context.source_document.as_ref(), &mut |schema| {
+            names.extend(
+                schema
+                    .properties
+                    .keys()
+                    .filter(|wire| crate::naming::model_field_name(wire) == format!("{wire}_"))
+                    .cloned(),
+            );
+        });
+        names
     });
     names.iter().any(|wire| {
         let ours = format!("discriminator=\"{wire}_\"");
@@ -7552,15 +7652,18 @@ fn escaped_field_alias_literal(pair: &Pair<'_>, fern: &str, crozier: &str) -> bo
     if !pair.rel.ends_with(".py") || fern == crozier || !crozier.contains("alias=") {
         return false;
     }
-    let mut names = BTreeSet::new();
-    visit_source_schemas(pair.context.source_document.as_ref(), &mut |schema| {
-        names.extend(
-            schema
-                .properties
-                .keys()
-                .filter(|name| name.contains(['"', '\\']))
-                .cloned(),
-        );
+    let names = pair.context.derived("quoted_property_names", || {
+        let mut names = BTreeSet::new();
+        visit_source_schemas(pair.context.source_document.as_ref(), &mut |schema| {
+            names.extend(
+                schema
+                    .properties
+                    .keys()
+                    .filter(|name| name.contains(['"', '\\']))
+                    .cloned(),
+            );
+        });
+        names
     });
     names.iter().any(|wire| {
         python_string_literals(wire).iter().any(|literal| {
@@ -7947,13 +8050,26 @@ fn source_operations(
 /// Whether `keyword` is the argument a parameter or property named `wire` is
 /// passed as.
 fn argument_names(wire: &str, keyword: &str) -> bool {
-    [
-        crate::naming::field_name(wire),
-        crate::naming::request_field_name(wire),
-        crate::naming::model_field_name(wire),
-    ]
-    .iter()
-    .any(|name| name.trim_end_matches('_') == keyword.trim_end_matches('_'))
+    thread_local! {
+        /// Each wire name's spellings: the rules ask for every name a document
+        /// declares at every worked argument they read.
+        static SPELLINGS: std::cell::RefCell<std::collections::HashMap<String, [String; 3]>> =
+            std::cell::RefCell::default();
+    }
+    SPELLINGS.with_borrow_mut(|known| {
+        if !known.contains_key(wire) {
+            let spellings = [
+                crate::naming::field_name(wire),
+                crate::naming::request_field_name(wire),
+                crate::naming::model_field_name(wire),
+            ]
+            .map(|name| name.trim_end_matches('_').to_string());
+            known.insert(wire.to_string(), spellings);
+        }
+        known[wire]
+            .iter()
+            .any(|name| name == keyword.trim_end_matches('_'))
+    })
 }
 
 /// A schema's own declared example, the singular `example` before the first of
@@ -8009,11 +8125,23 @@ fn declared_request_string_example(pair: &Pair<'_>, fern: &str, crozier: &str) -
     let Some(source) = pair.context.source_document.as_ref() else {
         return false;
     };
-    let parameter_example = source_operations(source).any(|(_, parameters)| {
-        parameters.iter().any(|parameter| {
-            let Some(schema) = parameter.schema.as_ref() else {
-                return false;
-            };
+    let examples = pair.context.derived("declared_request_examples", || {
+        declared_request_examples(source)
+    });
+    examples.iter().any(|(wire, literal)| {
+        literal == value && fern_value == format!("{wire:?}") && argument_names(wire, name)
+    })
+}
+
+/// The wire name and the Python literal of each example
+/// [`declared_request_string_example`] keeps: a composed path parameter's, a
+/// required referenced query parameter's and a required annotated-reference
+/// property's.
+fn declared_request_examples(source: &crate::openapi::OpenApi) -> Vec<(String, String)> {
+    let parameters = source_operations(source)
+        .flat_map(|(_, parameters)| parameters)
+        .filter_map(|parameter| {
+            let schema = parameter.schema.as_ref()?;
             let composed_path = is_path(parameter)
                 && schema.reference.is_none()
                 && (schema.any_of.is_some() || schema.one_of.is_some());
@@ -8025,14 +8153,15 @@ fn declared_request_string_example(pair: &Pair<'_>, fern: &str, crozier: &str) -
                     .as_ref()
                     .and_then(crate::openapi::TypeField::primary)
                     == Some("string");
-            argument_names(&parameter.name, name)
-                && fern_value == format!("{:?}", parameter.name)
-                && (composed_path || referenced_query)
-                && (if referenced_query {
-                    parameter.example.as_ref()
-                } else {
-                    declared_schema_example(schema)
-                })
+            if !composed_path && !referenced_query {
+                return None;
+            }
+            let example = if referenced_query {
+                parameter.example.as_ref()
+            } else {
+                declared_schema_example(schema)
+            };
+            let literal = example
                 .filter(|example| example.is_string())
                 .filter(|example| {
                     !referenced_query
@@ -8043,14 +8172,12 @@ fn declared_request_string_example(pair: &Pair<'_>, fern: &str, crozier: &str) -
                             0,
                         ) == Some(true)
                 })
-                .and_then(crate::ir::example_literal)
-                .is_some_and(|literal| literal == value)
-        })
-    });
-    if parameter_example {
-        return true;
-    }
-    annotated_reference_property_example(source, name, fern_value, value)
+                .and_then(crate::ir::example_literal)?;
+            Some((parameter.name.clone(), literal))
+        });
+    let mut examples: Vec<(String, String)> = parameters.collect();
+    annotated_reference_property_examples(source, &mut examples);
+    examples
 }
 
 /// A locally referenced unconstrained string, the measured reference-example shape.
@@ -8082,13 +8209,10 @@ fn plain_string_reference(source: &crate::openapi::OpenApi, reference: &str) -> 
         })
 }
 
-fn annotated_reference_property_example(
+fn annotated_reference_property_examples(
     source: &crate::openapi::OpenApi,
-    name: &str,
-    fern_value: &str,
-    value: &str,
-) -> bool {
-    let mut property_example = false;
+    examples: &mut Vec<(String, String)>,
+) {
     visit_source_schemas(Some(source), &mut |schema| {
         for (wire, property) in &schema.properties {
             let Some(members) = property.all_of.as_ref() else {
@@ -8110,31 +8234,31 @@ fn annotated_reference_property_example(
                         && member.any_of.is_none()
                         && member.one_of.is_none()
                 });
-            property_example |= schema.required.contains(wire)
-                && argument_names(wire, name)
-                && fern_value == format!("{wire:?}")
+            if !(schema.required.contains(wire)
                 && members.len() >= 2
                 && reference_count == 1
                 && members
                     .iter()
                     .filter_map(|member| member.reference.as_deref())
                     .all(|reference| plain_string_reference(source, reference))
-                && description_members
-                && declared_schema_example(property)
-                    .filter(|example| example.is_string())
-                    .filter(|example| {
-                        crate::openapi::example_validation::matches(
-                            &source.components.schemas,
-                            property,
-                            example,
-                            0,
-                        ) == Some(true)
-                    })
-                    .and_then(crate::ir::example_literal)
-                    .is_some_and(|literal| literal == value);
+                && description_members)
+            {
+                continue;
+            }
+            let literal = declared_schema_example(property)
+                .filter(|example| example.is_string())
+                .filter(|example| {
+                    crate::openapi::example_validation::matches(
+                        &source.components.schemas,
+                        property,
+                        example,
+                        0,
+                    ) == Some(true)
+                })
+                .and_then(crate::ir::example_literal);
+            examples.extend(literal.map(|literal| (wire.clone(), literal)));
         }
     });
-    property_example
 }
 
 /// Whether every successful response of an operation answers a media type Fern
@@ -8501,7 +8625,9 @@ fn collapsed_anyof_property_description(pair: &Pair<'_>, fern: &str, crozier: &s
     let Some(source) = pair.context.source_document.as_ref() else {
         return false;
     };
-    let properties = collapsed_property_descriptions(source);
+    let properties = pair.context.derived("collapsed_property_descriptions", || {
+        collapsed_property_descriptions(source)
+    });
     if pair.rel == "reference.md" {
         let Some(head) = fern.strip_suffix(' ') else {
             return false;
@@ -15371,6 +15497,59 @@ mod tests {
             .all(|found| found.id == "schema-rejected-array-length-example"));
         assert!(!compare("[\"p\", \"q\"]").matches());
         assert!(!compare("[\"p\"]").matches());
+    }
+
+    /// Fern's `uniqueItems` list with its repeats dropped repairs the list
+    /// while as many items stay as its `minItems` requires, and no longer once
+    /// fewer do: crozier's `["p", "q"]` beside Fern's `["p", "p", "q"]`.
+    #[test]
+    fn a_unique_list_s_repeats_dropped_hold_only_down_to_its_min_items() {
+        let source = |min_items: u64| {
+            serde_json::json!({
+                "openapi": "3.0.3",
+                "info": {"title": "Api", "version": "1"},
+                "paths": {},
+                "components": {"schemas": {"TagDef": {"type": "object", "properties": {
+                    "tags": {"type": "array", "minItems": min_items, "uniqueItems": true,
+                        "items": {"type": "string"}}
+                }}}}
+            })
+        };
+        let page = |value: &str| {
+            [
+                "```python",
+                "client.create_tag(",
+                &format!("    tags={value},"),
+                ")",
+                "```",
+                "",
+            ]
+            .join("\n")
+        };
+        let compare = |min_items: u64| {
+            let context = Context::default()
+                .with_source_document(serde_json::from_value(source(min_items)).expect("a source"));
+            crate::parity::compare_file(
+                &context,
+                "reference.md",
+                &page("[\"p\", \"q\"]"),
+                &page("[\"p\", \"p\", \"q\"]"),
+            )
+            .expect("the comparison runs")
+        };
+        for min_items in [0, 2] {
+            let dropped = compare(min_items);
+            assert!(
+                dropped.matches(),
+                "minItems {min_items}: {:?}",
+                dropped.diff()
+            );
+            assert!(dropped
+                .departures
+                .iter()
+                .all(|found| found.id == "schema-rejected-array-length-example"));
+        }
+        assert!(!compare(3).matches());
     }
 
     /// A list written on one line whose item is itself a list short of its

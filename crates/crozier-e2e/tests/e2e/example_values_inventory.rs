@@ -163,11 +163,16 @@ fn recorded(out: &Path) -> Result<Vec<ExampleValue>, String> {
         .collect()
 }
 
+/// The Fern line the comparison pairs each crozier line with, by file: the
+/// `reference_lines` of the [`crozier::parity::FileComparisonWithOrigins`] a
+/// gate already made.
+pub type Pairings = BTreeMap<String, Vec<Option<usize>>>;
+
 /// The inventory rows of crozier's tree `out` against the Fern tree
 /// `expected_root`: each recorded value in a file `compared` admits, at Fern's
 /// line. Fern's line must hold Fern's value; a repaired value must be one
 /// `departures` shows its mechanism's rule applied at, which validated it
-/// against the source document.
+/// against the source document. A file `pairings` holds is not compared again.
 pub fn observed_rows(
     ledger: &GoldenLedger,
     context: &Context,
@@ -175,6 +180,7 @@ pub fn observed_rows(
     out: &Path,
     departures: &[Observed],
     compared: &dyn Fn(&str) -> bool,
+    pairings: &Pairings,
 ) -> Result<BTreeSet<Row>, Vec<String>> {
     let values = recorded(out).map_err(|error| vec![error])?;
     let mut by_file: BTreeMap<&str, Vec<&ExampleValue>> = BTreeMap::new();
@@ -205,14 +211,17 @@ pub fn observed_rows(
                 continue;
             }
         };
-        let mapped = match crozier::parity::compare_file_with_origins(
-            context, rel, &generated, &reference,
-        ) {
-            Ok(mapped) => mapped.reference_lines,
-            Err(error) => {
-                failures.push(format!("{rel}: {error}"));
-                continue;
-            }
+        let mapped = match pairings.get(rel) {
+            Some(mapped) => std::borrow::Cow::Borrowed(mapped),
+            None => match crozier::parity::compare_file_with_origins(
+                context, rel, &generated, &reference,
+            ) {
+                Ok(mapped) => std::borrow::Cow::Owned(mapped.reference_lines),
+                Err(error) => {
+                    failures.push(format!("{rel}: {error}"));
+                    continue;
+                }
+            },
         };
         let fern_lines: Vec<&str> = reference.split('\n').collect();
         let crozier_lines: Vec<&str> = generated.split('\n').collect();

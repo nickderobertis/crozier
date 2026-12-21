@@ -349,6 +349,7 @@ crozier-e2e::e2e departures_ledger_gate::a_malformed_ledger_is_refused
 crozier-e2e::e2e departures_ledger_gate::a_recorded_departure_passes_and_any_other_difference_fails
 crozier-e2e::e2e departures_ledger_gate::a_regenerated_ledger_passes_when_an_overlay_observes_a_departure_on_a_base_file
 crozier-e2e::e2e departures_ledger_gate::a_stale_row_fails_naming_it
+crozier-e2e::e2e departures_ledger_gate::an_opened_ledger_validates_each_golden_s_rows_when_asked_for_them
 crozier-e2e::e2e departures_ledger_gate::an_overlay_is_held_to_its_own_rows_on_the_files_it_inherits
 crozier-e2e::e2e departures_ledger_gate::an_unrecorded_departure_fails_naming_it
 crozier-e2e::e2e departures_ledger_gate::compared_goldens_inventory_is_current
@@ -2057,3 +2058,6 @@ crozier-e2e::e2e zulip_jentic_entry_matches_fern_output
 crozier-e2e::e2e zulip_jentic_matches_fern_output
 crozier-e2e::e2e zulip_matches_fern_output
 crozier-e2e::e2e zylon_private_gpt_matches_fern_output
+crozier-e2e::golden_seconds_budget a_golden_over_the_threshold_fails_the_check
+crozier-e2e::golden_seconds_budget missing_or_malformed_records_fail_rather_than_read_as_within
+crozier-e2e::golden_seconds_budget the_slowest_golden_within_the_threshold_passes_and_is_named

@@ -47,7 +47,7 @@ budgets` excludes the `release-tail` and `onepipeline` labels, so the gate never
 
 ## Golden replays
 
-The golden byte comparisons (`crozier-e2e:test`, the corpus recipes) and the suites that share
+The golden byte comparisons (`crozier-e2e:test-goldens`, the corpus recipes) and the suites that share
 their build (`sdk-env`, `runtime`) run on the `e2e` cargo profile: crozier at opt-level 2 with
 debug assertions and overflow checks on, so a replay panics wherever a dev build would. Most of
 a large golden's time is crozier's own generation and comparison, which run about four times
@@ -63,6 +63,12 @@ real recipes with sockets denied, so the live step runs each once (`carried` in
 `corpus-offline-tools:test`, a project of its own: an installer, workflow, CI, judged-lint,
 refusal or visual-docs edit selects no golden comparison, which
 `tools/ci-journeys/tests/selection.test.mjs` checks over the real graph.
+
+`crozier-e2e:test-goldens` keys the registered golden replays on the crate, the e2e sources,
+`goldenReads` and ruff (#817). An e2e-tooling edit, such as `scripts/lib.sh` or a corpus fetch
+script, reruns only `test-journeys`, and the lanes replay `test-goldens` from the result cache.
+`crates/crozier-e2e/budgets.yaml` holds the slowest golden's generate-and-compare seconds
+under one threshold, from the records those replays write as they run.
 
 ## Setup that can fail without a code change
 
@@ -88,6 +94,10 @@ to miss:
   all Markdown and an edge would send every documentation edit through the floor.
 - **A generator, template, lock or toolchain edit is cold by design.** It reaches every journey.
   Selection and caching shrink other changes and repeat pushes, not this one.
+
+A shared script under `scripts/` belongs to the `shared-scripts` project
+([`scripts/AGENTS.md`](../scripts/AGENTS.md)), so editing one selects its ShellCheck `lint`
+as well as whatever reads it. `tools/ci/tests/shared_scripts.rs` asks Nx for that selection.
 
 `tools/ci-journeys/tests/selection.test.mjs` runs each of these through the real gate and Nx
 over the real graph, observing what executes.
@@ -121,7 +131,11 @@ run's lanes side by side: each step's seconds (the jobs API), each Nx target's (
 from the `test-timings-<job>` artifact every test lane uploads, whatever it concluded: the gate
 logs, where nextest, pytest (the gate adds `--durations=0 --durations-min=0`), Node's runner and
 the unittest suites print every case's time. With `--baseline` each row carries its delta
-against the same lane's row in the other run. `just ci-profile local` reads the newest local gate
+against the same lane's row in the other run. `--job-pair <baseline-job>:<change-job>`
+(repeatable, instead of `--baseline`) compares two jobs of the one run — a controlled baseline
+job beside the job running a change, on runners drawn at the same moment — and reports each
+change job with its baseline job's seconds and delta on its own lane, steps, targets and cases;
+a job the run lacks, or one of another run, is refused by name. `just ci-profile local` reads the newest local gate
 log the same way. A case the reader cannot match to its runner's own count, or a run that kept
 no artifact, is named in the lane's `missing`. Runner processors change between runs: one run a
 side cannot resolve a change under about 20%. See
@@ -268,6 +282,16 @@ exclusive targets apart only from each other and starts the longest chain first 
   `ci-profile`, `ci-profile-journeys`, `profile-runtime`, `fern-goldens-git:test-generation-lock`,
   and the empty aggregators `surface-reach:test` and `fern-goldens-git:test`. Windows
   task-seconds rose from 15,887 to 17,249.
+
+### The comparison chain first (#1021)
+
+The Windows offline step passes `--comparison-first=crozier-e2e` to the gate. The gate then
+reads Nx's task graph and starts each task itself, in Nx's pool size (3, or `NX_PARALLEL`).
+`crozier-e2e`'s tasks and what they wait on start as soon as they are ready. Every
+`parallelism: false` suite starts only once nothing else runs or is ready, and runs alone.
+The overlap the spike measured and reverted stays out. `--plan` prints the schedule, stepped
+with unit-length tasks, and `tools/ci/tests/windows_schedule.rs` holds it to Nx's own task set
+over the real Windows sweep graph. The other lanes leave scheduling to Nx.
 
 ## Platform-specific lint
 

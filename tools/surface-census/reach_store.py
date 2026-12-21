@@ -2000,7 +2000,7 @@ CATALOG_PROSE_BLIND: Mapping[str, str] = {
     "src/departures.rs::parse": "5fb5ddbd5fe961d998997467e99ae6fa",
     "src/departures.rs::validation_failures": "869d1928a9a1b2dc455aecd900e8d928",
     "src/parity.rs::rules_of": "bb97fdb7161fba2e574f64a81f56c8e1",
-    "src/yaml.rs::from_str": "ba304dcc2af49021be9db565929c8ec6",
+    "src/yaml.rs::from_str": "52a08b422674d6e557dec534c6c64b2f",
     "src/yaml.rs::merged_in_document_order": "b77bf09ac471049261b62c764f5c15b6",
     "src/yaml.rs::reindented": "e827c5fd6027268c352be1cf3476fe5d",
     "src/yaml.rs::repaired": "c7f20836bcc00baaefebcb9f8922603b",

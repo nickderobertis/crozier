@@ -23,10 +23,14 @@ pub(crate) fn from_str<T: serde::de::DeserializeOwned>(text: &str) -> Result<T, 
     // document replays fewer events than it has bytes, while an alias bomb's
     // expansion grows exponentially in its size and is still refused.
     options.alias_limits.max_total_replayed_events = replay_bound(text);
-    if let Some(value) = merged_in_document_order(text, &options)
-        .or_else(|| merged_in_document_order(&repaired(text)?, &options))
-    {
-        return value;
+    // A repair only adds spaces, so a text naming no merge key is not parsed
+    // again to look for one in its repair.
+    if text.contains("<<") {
+        if let Some(value) = merged_in_document_order(text, &options)
+            .or_else(|| merged_in_document_order(&repaired(text)?, &options))
+        {
+            return value;
+        }
     }
     match serde_saphyr::from_str_with_options(text, options.clone()) {
         Ok(value) => Ok(value),

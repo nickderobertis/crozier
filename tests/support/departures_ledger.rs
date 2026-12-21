@@ -281,11 +281,21 @@ impl Row {
 /// catalog id.
 pub type Observed = (String, usize, String);
 
-/// The ledger, parsed and validated against the inventory and the catalog.
+/// The ledger, validated against the inventory and the catalog: whole by
+/// [`Ledger::load`], or one comparison's rows at a time by [`Ledger::open`].
 #[derive(Debug)]
 pub struct Ledger {
-    rows: Vec<Row>,
-    goldens: BTreeMap<String, ComparedGolden>,
+    rows: Rows,
+    inventory: Inventory,
+}
+
+#[derive(Debug)]
+enum Rows {
+    /// Every row, parsed and validated.
+    Loaded(Vec<Row>),
+    /// The ledger's text under this root, each comparison's rows parsed and
+    /// validated when it asks for them.
+    OnDemand { root: PathBuf, text: String },
 }
 
 impl Ledger {
@@ -300,9 +310,7 @@ impl Ledger {
     /// trees its rows' files belong to. `None` retains the whole-inventory
     /// validation used by aggregate gates.
     pub fn load_filtered(root: &Path, golden: Option<&str>) -> Result<Self, Vec<String>> {
-        let mut inventory = Inventory::read(root).map_err(|error| vec![error])?;
-        let text = std::fs::read_to_string(root.join(LEDGER))
-            .map_err(|error| vec![format!("{LEDGER}: cannot be read: {error}")])?;
+        let (mut inventory, text) = read_texts(root)?;
         let mut rows = parse(&text)?;
         if let Some(golden) = golden {
             if !inventory.goldens.contains_key(golden) {
@@ -318,17 +326,61 @@ impl Ledger {
         let failures = validation_failures(root, &inventory, &rows);
         if failures.is_empty() {
             Ok(Self {
-                rows,
-                goldens: inventory.goldens,
+                rows: Rows::Loaded(rows),
+                inventory,
             })
         } else {
             Err(failures)
         }
     }
 
+    /// `root`'s ledger for a process that compares a few goldens: each
+    /// comparison's rows are parsed and validated when [`Ledger::golden`] asks
+    /// for them, walking only the trees their files belong to, rather than every
+    /// golden the repository holds. [`Ledger::load`] is what holds the rest of
+    /// the ledger to its contract.
+    #[allow(
+        dead_code,
+        reason = "only the e2e suite opens the ledger in every test process"
+    )]
+    pub fn open(root: &Path) -> Result<Self, Vec<String>> {
+        let (inventory, text) = read_texts(root)?;
+        drop(numbered_rows(&text)?);
+        Ok(Self {
+            rows: Rows::OnDemand {
+                root: root.to_path_buf(),
+                text,
+            },
+            inventory,
+        })
+    }
+
+    /// The validated rows the comparison against `golden` observed.
+    fn rows_of(&self, golden: &str) -> Result<Vec<Row>, Vec<String>> {
+        match &self.rows {
+            Rows::Loaded(rows) => Ok(rows
+                .iter()
+                .filter(|row| row.comparison == golden)
+                .cloned()
+                .collect()),
+            Rows::OnDemand { root, text } => {
+                let rows = parse_rows(numbered_rows(text)?.filter(|(_, line)| {
+                    line.strip_prefix(golden)
+                        .is_some_and(|rest| rest.starts_with('\t'))
+                }))?;
+                let failures = validation_failures(root, &self.inventory, &rows);
+                if failures.is_empty() {
+                    Ok(rows)
+                } else {
+                    Err(failures)
+                }
+            }
+        }
+    }
+
     /// Whether the inventory records `golden` as a tree a comparison reads.
     pub fn compares(&self, golden: &str) -> bool {
-        self.goldens.contains_key(golden)
+        self.inventory.goldens.contains_key(golden)
     }
 
     /// Every file the inventory records `golden`'s comparisons carving out at
@@ -339,7 +391,8 @@ impl Ledger {
                   their corpora's carve-outs directly"
     )]
     pub fn carved_out(&self, golden: &str) -> BTreeSet<String> {
-        self.goldens
+        self.inventory
+            .goldens
             .get(golden)
             .map(|compared| compared.carve_outs.values().flatten().cloned().collect())
             .unwrap_or_default()
@@ -353,12 +406,7 @@ impl Ledger {
         golden: &str,
         carve_outs: &[(&str, &[&str])],
     ) -> Result<GoldenLedger, Vec<String>> {
-        let rows: Vec<Row> = self
-            .rows
-            .iter()
-            .filter(|row| row.comparison == golden)
-            .cloned()
-            .collect();
+        let rows = self.rows_of(golden)?;
         let failures: Vec<String> = rows
             .iter()
             .flat_map(|row| {
@@ -380,6 +428,13 @@ impl Ledger {
             Err(failures)
         }
     }
+}
+
+fn read_texts(root: &Path) -> Result<(Inventory, String), Vec<String>> {
+    let inventory = Inventory::read(root).map_err(|error| vec![error])?;
+    let text = std::fs::read_to_string(root.join(LEDGER))
+        .map_err(|error| vec![format!("{LEDGER}: cannot be read: {error}")])?;
+    Ok((inventory, text))
 }
 
 /// The failure for `row` naming a file also carved out as `slug`.
@@ -587,6 +642,12 @@ impl GoldenLedger {
 /// Parse the ledger's text: the header, then one tab-separated field per
 /// header column in each row.
 pub fn parse(text: &str) -> Result<Vec<Row>, Vec<String>> {
+    parse_rows(numbered_rows(text)?)
+}
+
+/// The ledger's row lines, each with its 1-based line number, once its first
+/// line is shown to be the header.
+fn numbered_rows(text: &str) -> Result<impl Iterator<Item = (usize, &str)>, Vec<String>> {
     let mut lines = text.lines();
     if lines.next() != Some(HEADER) {
         return Err(vec![format!(
@@ -594,9 +655,14 @@ pub fn parse(text: &str) -> Result<Vec<Row>, Vec<String>> {
             HEADER.replace('\t', "\\t")
         )]);
     }
+    Ok((2..).zip(lines))
+}
+
+/// Parse `lines`, each with its number in the ledger.
+fn parse_rows<'a>(lines: impl Iterator<Item = (usize, &'a str)>) -> Result<Vec<Row>, Vec<String>> {
     let mut rows = Vec::new();
     let mut failures = Vec::new();
-    for (index, line) in lines.enumerate() {
+    for (at, line) in lines {
         let fields: Vec<&str> = line.split('\t').collect();
         match fields[..] {
             [comparison, golden, file, number, departure] => match number.parse::<usize>() {
@@ -616,14 +682,12 @@ pub fn parse(text: &str) -> Result<Vec<Row>, Vec<String>> {
                     })
                 }
                 _ => failures.push(format!(
-                    "{LEDGER}:{}: `{line}`: the line is not a positive number (0, a whole \
-                     file, is a file rule's)",
-                    index + 2
+                    "{LEDGER}:{at}: `{line}`: the line is not a positive number (0, a whole \
+                     file, is a file rule's)"
                 )),
             },
             _ => failures.push(format!(
-                "{LEDGER}:{}: `{line}` is not the tab-separated fields {}",
-                index + 2,
+                "{LEDGER}:{at}: `{line}` is not the tab-separated fields {}",
                 HEADER.replace('\t', ", ")
             )),
         }

@@ -3990,6 +3990,10 @@ fn move_inline_body_enums_to_tags(
         }
     }
 
+    let mut components = std::collections::HashMap::new();
+    for (key, schema) in &doc.components.schemas {
+        components.entry(naming::class_name(key)).or_insert(schema);
+    }
     let mut pending = Vec::new();
     for source in dropped_sources {
         let Some(module) = owners.get(source).and_then(|modules| modules.first()) else {
@@ -4010,12 +4014,7 @@ fn move_inline_body_enums_to_tags(
         // A property only the body declares still moves: netgsm's
         // `RestSendRequest` extends `BaseRequest` with `messages`, and its
         // golden declares `RestSendRequestMessagesItem` in `bulk_sms`.
-        let component = doc
-            .components
-            .schemas
-            .iter()
-            .find(|(key, _)| naming::class_name(key) == *source)
-            .map(|(_, schema)| schema);
+        let component = components.get(source).copied();
         let redeclared = |wire: &str| {
             component.is_some_and(|schema| {
                 let members = schema.all_of.iter().flatten();

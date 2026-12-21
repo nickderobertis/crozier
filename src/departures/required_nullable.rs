@@ -55,7 +55,10 @@ pub(super) fn added(pair: &Pair<'_>, crozier: &str) -> bool {
     let Some(source) = pair.context.source_document.as_ref() else {
         return false;
     };
-    names(source).iter().any(|wire| argument_names(wire, name))
+    pair.context
+        .derived("required_nullable_names", || names(source))
+        .iter()
+        .any(|wire| argument_names(wire, name))
 }
 
 /// Whether `line` passes a required nullable property of `names` as `None`.
@@ -138,7 +141,10 @@ pub(super) fn region(pair: &Pair<'_>) -> Result<Option<Region>, String> {
         if !line.trim_end().ends_with("=None,") {
             continue;
         }
-        let names = names.get_or_insert_with(|| self::names(source));
+        let names = names.get_or_insert_with(|| {
+            pair.context
+                .derived("required_nullable_names", || self::names(source))
+        });
         if !none_argument(line, names) {
             continue;
         }

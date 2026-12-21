@@ -630,7 +630,7 @@ fn source_document(path: &Path) -> Result<serde_json::Value> {
         path: path.to_owned(),
         source,
     })?;
-    crate::yaml::from_str(&text).map_err(|error| Error::ParseSpec {
+    crate::document_refusals::value_from_str(&text).map_err(|error| Error::ParseSpec {
         path: path.to_owned(),
         message: error.to_string(),
     })

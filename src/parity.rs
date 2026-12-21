@@ -198,6 +198,17 @@ fn compare_file_using_regions(
     reference: &str,
     region_rules: &[(&'static str, departures::RegionRule)],
 ) -> Result<FileComparisonWithOrigins, String> {
+    if crozier == reference {
+        // What the mechanics would leave equal, every line pairs with itself.
+        return Ok(FileComparisonWithOrigins {
+            comparison: FileComparison {
+                departures: Vec::new(),
+                residual: None,
+            },
+            unexplained_original_lines: Vec::new(),
+            reference_lines: (0..crozier.split('\n').count()).map(Some).collect(),
+        });
+    }
     let (crozier, reference) = (mechanics(rel, crozier), mechanics(rel, reference));
     if verdict_text(rel, &crozier) == verdict_text(rel, &reference) {
         // Equal once leading blank lines are dropped: pair the rest from the end.
@@ -470,7 +481,15 @@ const MAX_TABLE_CELLS: usize = 16_000_000;
 /// table; a gap still too large is aligned positionally.
 pub(crate) fn align_lines(left: &[&str], right: &[&str]) -> Vec<Op> {
     let (n, m) = (left.len(), right.len());
-    let pairs = |i: usize, j: usize| left[i] == right[j];
+    // Each distinct line as a number, so the table compares numbers, not text.
+    let mut numbers: std::collections::HashMap<&str, usize> = std::collections::HashMap::new();
+    let mut number = |line| {
+        let next = numbers.len();
+        *numbers.entry(line).or_insert(next)
+    };
+    let numbered_left: Vec<usize> = left.iter().map(|line| number(*line)).collect();
+    let numbered_right: Vec<usize> = right.iter().map(|line| number(*line)).collect();
+    let pairs = |i: usize, j: usize| numbered_left[i] == numbered_right[j];
     if n.saturating_mul(m) <= MAX_TABLE_CELLS {
         return align(n, m, pairs);
     }
@@ -566,12 +585,16 @@ fn align(n: usize, m: usize, pairs: impl Fn(usize, usize) -> bool) -> Vec<Op> {
     // Longest-common-subsequence lengths, filled from the bottom-right.
     let mut lcs = vec![vec![0u32; cols + 1]; rows + 1];
     for i in (0..rows).rev() {
-        for j in (0..cols).rev() {
-            lcs[i][j] = if pairs(prefix + i, prefix + j) {
-                lcs[i + 1][j + 1] + 1
+        let (above, below) = lcs.split_at_mut(i + 1);
+        let (row, next) = (&mut above[i], &below[0]);
+        let (mut right, mut diagonal) = (0, 0);
+        for (j, (cell, &down)) in row.iter_mut().zip(next).enumerate().rev().skip(1) {
+            *cell = if pairs(prefix + i, prefix + j) {
+                diagonal + 1
             } else {
-                lcs[i + 1][j].max(lcs[i][j + 1])
+                down.max(right)
             };
+            (right, diagonal) = (*cell, down);
         }
     }
     let (mut i, mut j) = (0usize, 0usize);
@@ -1183,6 +1206,69 @@ mod tests {
             .unwrap_err();
             assert!(error.contains(expected), "{error}");
         }
+    }
+
+    /// Accounts for crozier's `x` against Fern's `X`, the first region of the pair.
+    fn first_line_edit(pair: &Pair<'_>) -> Result<Option<departures::Region>, String> {
+        Ok(
+            (pair.crozier.get(1) == Some(&"x")).then_some(departures::Region {
+                fern: 1..2,
+                crozier: 1..2,
+            }),
+        )
+    }
+
+    /// Reads the pair's alignment on every pass, and once the first region is
+    /// accounted for claims the first difference it shows: only an alignment of
+    /// the lines as they stand after that edit names the second one.
+    fn aligned_difference(pair: &Pair<'_>) -> Result<Option<departures::Region>, String> {
+        let ops = pair.alignment();
+        if pair.crozier.get(1) == Some(&"x") {
+            return Ok(None);
+        }
+        let deleted = ops.iter().find_map(|op| match op {
+            Op::Delete(line) => Some(*line),
+            _ => None,
+        });
+        let inserted = ops.iter().find_map(|op| match op {
+            Op::Insert(line) => Some(*line),
+            _ => None,
+        });
+        Ok(deleted
+            .zip(inserted)
+            .map(|(fern, crozier)| departures::Region {
+                fern: fern..fern + 1,
+                crozier: crozier..crozier + 1,
+            }))
+    }
+
+    /// A value the engine keeps across its passes over one pair must follow the
+    /// edits the passes make: after `first_line_edit` rewrites line 1, the
+    /// alignment `aligned_difference` reads has to be of the rewritten lines.
+    #[test]
+    fn a_rule_after_an_applied_region_aligns_the_lines_as_they_now_stand() {
+        let compared = compare_file_using_regions(
+            &Context::default(),
+            "client.py",
+            "a\nx\nb\ny\nc\n",
+            "a\nX\nb\nY\nc\n",
+            &[
+                (
+                    "aligned-difference",
+                    aligned_difference as departures::RegionRule,
+                ),
+                ("first-line-edit", first_line_edit as departures::RegionRule),
+            ],
+        )
+        .expect("both regions apply");
+        assert_eq!(compared.comparison.residual, None);
+        let applied: Vec<(usize, &str)> = compared
+            .comparison
+            .departures
+            .iter()
+            .map(|departure| (departure.line.get(), departure.id))
+            .collect();
+        assert_eq!(applied, [(2, "first-line-edit"), (4, "aligned-difference")]);
     }
 
     static REPEAT_CALLBACK_CALLS: std::sync::atomic::AtomicUsize =

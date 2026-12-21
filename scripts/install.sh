@@ -411,7 +411,7 @@ main() {
     if have install; then
         install -m 0755 "$src" "$dest" || err "could not install to $dest"
     else
-        cp "$src" "$dest" && chmod 0755 "$dest" || err "could not install to $dest"
+        { cp "$src" "$dest" && chmod 0755 "$dest"; } || err "could not install to $dest"
     fi
 
     say "installed ${BIN} ${version} to ${dest}"

@@ -271,7 +271,9 @@ pub(super) fn required_selector_body_arguments_line(pair: &Pair<'_>, at: usize) 
     let Some(source) = pair.context.source_document.as_ref() else {
         return false;
     };
-    let selectors = selector_properties(source);
+    let selectors = pair
+        .context
+        .derived("selector_properties", || selector_properties(source));
     if selectors.is_empty() {
         return false;
     }

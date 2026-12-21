@@ -51,8 +51,11 @@ ensure_fern() {
     log "fern present ($(fern --version 2>/dev/null | head -1)) — skipping"
   elif command -v npm >/dev/null 2>&1; then
     log "installing fern CLI (npm i -g fern-api)"
-    npm i -g fern-api >&2 2>&1 && log "fern installed" \
-      || log "fern install failed; run 'npm i -g fern-api' by hand (continuing)"
+    if npm i -g fern-api >&2 2>&1; then
+      log "fern installed"
+    else
+      log "fern install failed; run 'npm i -g fern-api' by hand (continuing)"
+    fi
   else
     log "npm not found; cannot install fern — generated fixtures unavailable (continuing)"
   fi
@@ -84,8 +87,11 @@ ensure_docker() {
     docker info >/dev/null 2>&1 && break
     sleep 1
   done
-  docker info >/dev/null 2>&1 && log "docker daemon up" \
-    || log "docker daemon did not start (see /tmp/dockerd.log) (continuing)"
+  if docker info >/dev/null 2>&1; then
+    log "docker daemon up"
+  else
+    log "docker daemon did not start (see /tmp/dockerd.log) (continuing)"
+  fi
 }
 
 # 3. Release binary — only if absent (the cached container keeps the built target/).
@@ -94,8 +100,11 @@ ensure_release_binary() {
     log "release binary present — skipping build"
   elif command -v cargo >/dev/null 2>&1; then
     log "building release binary (cargo build --release)"
-    ( cd "$repo_root" && cargo build --release >&2 2>&1 ) && log "release binary built" \
-      || log "release build failed; run 'cargo build --release' (continuing)"
+    if ( cd "$repo_root" && cargo build --release >&2 2>&1 ); then
+      log "release binary built"
+    else
+      log "release build failed; run 'cargo build --release' (continuing)"
+    fi
   else
     log "cargo not found; cannot build release binary (continuing)"
   fi

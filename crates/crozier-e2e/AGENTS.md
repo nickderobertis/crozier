@@ -19,6 +19,11 @@
   starts running must be added there, or a change to it never reruns the
   suite; one it stops running comes out, or a change to it reruns the suite
   for nothing.
+- **`test` is two cache targets** (#817). `test-goldens` runs the registered
+  golden replays (`*_matches_fern_output`, the overlay gate) behind
+  `goldenReads` alone, and records each golden's generate-and-compare seconds
+  for `budgets.yaml`. `test-journeys` runs everything else behind `e2eReads`.
+  A replay that starts reading a file outside `goldenReads` adds it there.
 - `#[ignore]` is not a tiering mechanism here; the `sdk_env_*` journeys (PyPI)
   are the one exception, run by the `sdk-env` and `runtime` projects.
 - **Every un-ignored journey is named in its file's `sdk_env_full_schema!`**

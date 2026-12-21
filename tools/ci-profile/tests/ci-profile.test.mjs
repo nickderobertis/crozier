@@ -683,7 +683,7 @@ test("--help prints the usage on stdout, and an option given twice is refused", 
   const cli = (...args) => spawnSync(process.execPath, [CLI, ...args], { encoding: "utf8" });
   const help = cli("--help");
   assert.equal(help.status, 0);
-  assert.match(help.stdout, /^usage: node tools\/ci-profile\/ci-profile\.mjs run <run-id> \[--baseline <run-id>\] \[--cache-dir DIR\] \[--format json\|markdown\]\n {7}node tools\/ci-profile\/ci-profile\.mjs local \[<gate log>\.\.\.\] \[--format json\|markdown\]\n$/);
+  assert.match(help.stdout, /^usage: node tools\/ci-profile\/ci-profile\.mjs run <run-id> \[--baseline <run-id> \| --job-pair <baseline-job>:<change-job>\.\.\.\] \[--cache-dir DIR\] \[--format json\|markdown\]\n {7}node tools\/ci-profile\/ci-profile\.mjs local \[<gate log>\.\.\.\] \[--format json\|markdown\]\n$/);
   assert.equal(help.stderr, "");
   const twice = cli("run", RUN, "--format", "json", "--format", "markdown");
   assert.equal(twice.status, 2);
@@ -872,4 +872,78 @@ test("a run with no test lane reports its lint lane and asks for no artifacts", 
   const report = json(r.run(["run", RUN]));
   assert.deepEqual(report.lanes.map((l) => [l.job, l.targets.length, l.missing]), [["lint", 151, []]]);
   assert.ok(!r.fetches().some((c) => c.at(-1).includes("/artifacts")), "no artifact read for a run without a test lane");
+});
+
+test("--job-pair compares jobs of one run: each change job's steps, targets and cases beside its baseline job's (#1019)", POSIX, (t) => {
+  const r = replay(t, recordedRun(Object.fromEntries(TEST_LANES.map((job) => [job, CI_GATE_LOG]))));
+  const report = json(r.run(["run", RUN, "--job-pair", "test-linux:test-windows", "--job-pair", "test-macos:test-linux"]));
+  assert.equal(report.schema_version, 1);
+  assert.deepEqual(report.job_pairs, [{ baseline: "test-linux", change: "test-windows" }, { baseline: "test-macos", change: "test-linux" }]);
+  assert.equal(report.baseline_run_id, undefined);
+  // The lanes are the change jobs, in the order the pairs name them.
+  assert.deepEqual(report.lanes.map((l) => [l.job, l.baseline_job, l.seconds, l.baseline_seconds, l.delta]), [
+    ["test-windows", "test-linux", 7979, 5366, 2613],
+    ["test-linux", "test-macos", 5366, 8493, -3127],
+  ]);
+  const windows = lane(report, "test-windows");
+  const step = windows.steps.find((s) => s.name === "Test the affected projects");
+  assert.deepEqual([step.seconds, step.baseline_seconds, step.delta], [7204, 2971, 4233]);
+  const e2e = target(windows, "crozier-e2e:test");
+  assert.deepEqual([e2e.seconds, e2e.baseline_seconds, e2e.delta], [3379.639, 794.45, 2585.189]);
+  // Both jobs kept the same gate log, so every case pairs with itself.
+  assert.ok(windows.cases.length > 0);
+  assert.ok(windows.cases.every((c) => c.delta === 0 && c.baseline_seconds === c.seconds));
+  // A step or target only the change job has is named, never dropped.
+  const recorded = JSON.parse(readFileSync(join(RUN_DIR, "jobs.json"), "utf8")).jobs;
+  const linuxSteps = new Set(recorded.find((j) => j.name === "test-linux").steps.map((x) => x.name));
+  const onlyWindows = windows.steps.filter((s) => !linuxSteps.has(s.name));
+  assert.ok(onlyWindows.length > 0);
+  for (const s of onlyWindows) assert.ok(windows.missing.includes(`baseline: job test-linux has no step ${s.name}`), s.name);
+  for (const x of windows.targets.filter((x) => x.delta === undefined)) assert.ok(windows.missing.includes(`baseline: job test-linux has no ${x.target} in test-windows`), x.target);
+  // Only the three named jobs' logs were read: lint was not.
+  assert.ok(!r.fetches().some((c) => c.at(-1).endsWith(`/jobs/${JOB_IDS.lint}/logs`)));
+  const md = r.run(["run", RUN, "--job-pair", "test-linux:test-windows", "--format", "markdown"]).stdout;
+  assert.match(md, /^# ci-profile: run 45434125778 at 51283284af51, job pairs test-linux -> test-windows\n/);
+  assert.match(md, /\| seconds \| 7979\.0s \(\+2613\.0s vs 5366\.0s\) \|/);
+  assert.match(md, /\| Test the affected projects \| 7204\.0s \(\+4233\.0s vs 2971\.0s\) \|/);
+});
+
+test("--job-pair refuses a job the run lacks or another run's job, naming it, and a pair it cannot read (#1019)", POSIX, (t) => {
+  const root = mkdtempSync(join(tmpdir(), "ci-profile-pairs-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const r = replay(t, recordedRun());
+  const absent = r.run(["run", RUN, "--job-pair", "test-linux:test-windows-baseline"]);
+  assert.equal(absent.status, 1);
+  assert.match(absent.stderr, /^ci-profile: run 45434125778 has no job named 'test-windows-baseline' \(its jobs: lint, test-linux, test-macos, test-windows\)\n/);
+  assert.equal(absent.stdout, "");
+  // A jobs answer holding a job of another run: the pair naming it is refused by that job's name.
+  const jobs = JSON.parse(readFileSync(join(RUN_DIR, "jobs.json"), "utf8"));
+  writeFileSync(join(root, "jobs.json"), JSON.stringify({ ...jobs, jobs: jobs.jobs.map((j) => (j.name === "test-windows" ? { ...j, run_id: 45434125700 } : j)) }));
+  const answers = recordedRun();
+  answers.runs[RUN].jobs = join(root, "jobs.json");
+  rmSync(r.cache, { recursive: true, force: true });
+  r.write(answers);
+  const foreign = r.run(["run", RUN, "--job-pair", "test-linux:test-windows"]);
+  assert.equal(foreign.status, 1);
+  assert.match(foreign.stderr, new RegExp(`job 'test-windows' \\(${JOB_IDS["test-windows"]}\\) belongs to run 45434125700, not run ${RUN}`));
+  // Invocations it does not take.
+  for (const pair of ["test-linux", "test-linux:", ":test-linux", "a:b:c", "test-linux:test-linux", " test-linux:test-windows"]) {
+    const bad = r.run(["run", RUN, "--job-pair", pair]);
+    assert.equal(bad.status, 2, pair);
+  }
+  assert.match(r.run(["run", RUN, "--job-pair", "lint:test-linux", "--job-pair", "test-macos:test-linux"]).stderr, /names 'test-linux' as the change job of two pairs/);
+  assert.match(r.run(["run", RUN, "--job-pair", "lint:test-linux", "--baseline", RUN]).stderr, /pass one/);
+  assert.equal(r.run(["local", "--job-pair", "lint:test-linux"]).status, 2);
+});
+
+test("without --job-pair the report keeps its schema: the default lanes and no pair fields (#1019)", POSIX, (t) => {
+  const r = replay(t, recordedRun({ "test-linux": CI_GATE_LOG }));
+  const report = json(r.run(["run", RUN]));
+  assert.deepEqual(Object.keys(report), ["schema_version", "source", "lanes"]);
+  assert.deepEqual(report.lanes.map((l) => l.job), LANES);
+  for (const l of report.lanes) {
+    assert.deepEqual(Object.keys(l), ["job", "os", "seconds", "steps", "targets", "cases", "missing"]);
+    for (const s of l.steps) assert.deepEqual(Object.keys(s), ["name", "seconds"]);
+  }
+  assert.ok(lane(report, "test-linux").cases.every((c) => !("delta" in c)));
 });

@@ -9,6 +9,7 @@ import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, sy
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { taskTimings } from "../../ci/gate-timing.mjs";
+import { NX_DEFAULT_PARALLEL } from "../../ci/gate.mjs";
 import { commitChange, git, just, project, ran, REPO, scratchWorkspace, write } from "./support.mjs";
 
 test("with NX_BASE unset the affected tier keys off the merge base with origin/main", (t) => {
@@ -702,4 +703,84 @@ else {
   assert.equal(realFailure.status, 1, "the rerun's real failure stands");
   assert.match(realFailure.output, /the real failure/);
   assert.match(realFailure.output, /gate: a target failed/);
+});
+
+test("--comparison-first starts the chain first, an exclusive task alone, and skips what a failure blocks (#1021)", (t) => {
+  const root = scratchWorkspace(t);
+  // Each task records when it starts and ends, so the order the real Nx ran them in is read back.
+  write(root, {
+    ".gitignore": "/node_modules\n/.nx\nran-*\nevents\n",
+    "step.cjs": `const fs = require("fs");
+const [name, fail] = process.argv.slice(2);
+fs.appendFileSync("events", "start " + name + "\\n");
+setTimeout(() => {
+  fs.appendFileSync("events", "end " + name + "\\n");
+  process.exit(fail === "fail" && process.env.STEP_FAIL === name ? 3 : 0);
+}, 400);
+`,
+  });
+  const step = (name, extra = {}) => ({ command: `node step.cjs ${name} fail`, ...extra });
+  write(root, {
+    "a/project.json": project("a", { targets: { test: step("a") } }),
+    "b/project.json": project("b", { targets: { test: step("b") } }),
+    "x/project.json": project("x", { targets: { test: step("x", { parallelism: false }) } }),
+    "x/src.txt": "x\n",
+    "d/project.json": project("d", { targets: { test: step("d") } }),
+    "d/src.txt": "d\n",
+    "c/project.json": project("c", { targets: { test: step("c", { dependsOn: [{ projects: ["d"], target: "test" }] }) } }),
+    "c/src.txt": "c\n",
+  });
+  const scenario = (env = {}) => {
+    rmSync(join(root, "events"), { force: true });
+    const run = just(root, ["check", "--sweep", "--comparison-first=c"], { NX_PARALLEL: "2", ...env });
+    const events = existsSync(join(root, "events")) ? readFileSync(join(root, "events"), "utf8").trim().split("\n") : [];
+    return { ...run, events };
+  };
+
+  const plan = just(root, ["check", "--plan", "--sweep", "--comparison-first=c"], { NX_PARALLEL: "2" });
+  assert.equal(plan.status, 0, plan.output);
+  assert.match(plan.stdout, /the comparison chain first: c:test, d:test\n/);
+  assert.match(plan.stdout, /gate: schedule 0-1: d:test \(chain; beside a:test\)\n/);
+  assert.match(plan.stdout, /gate: schedule (\d+)-\d+: x:test \(exclusive; alone\)\n$/);
+
+  const passed = scenario();
+  assert.equal(passed.status, 0, passed.output);
+  const starts = passed.events.filter((line) => line.startsWith("start ")).map((line) => line.slice(6));
+  assert.deepEqual([...starts].sort(), ["a", "b", "c", "d", "x"], passed.output);
+  // Two slots: the chain's prerequisite takes one at once, the first other task the second.
+  // (Which of two tasks started together writes first is the processes' race.)
+  assert.deepEqual(starts.slice(0, 2).sort(), ["a", "d"], `the chain's prerequisite starts in the first step: ${passed.events}`);
+  assert.ok(passed.events.indexOf("start c") > passed.events.indexOf("end d"), `the chain waits on its prerequisite: ${passed.events}`);
+  const x = passed.events.indexOf("start x");
+  assert.equal(passed.events[x + 1], "end x", `nothing ran beside the exclusive task: ${passed.events}`);
+  assert.ok(passed.events.slice(0, x).filter((line) => line.startsWith("start ")).length === passed.events.slice(0, x).filter((line) => line.startsWith("end ")).length,
+    `the exclusive task started with nothing running: ${passed.events}`);
+  for (const name of ["a", "b", "c", "d", "x"]) assert.match(passed.stdout, new RegExp(`gate: task ${name}:test: [0-9.]+s \\(success\\)`));
+
+  const failed = scenario({ STEP_FAIL: "d" });
+  assert.equal(failed.status, 1, failed.output);
+  assert.match(failed.stderr, /gate: a target failed/);
+  assert.ok(!failed.events.includes("start c"), `a task waiting on a failed one never starts: ${failed.events}`);
+  for (const name of ["a", "b", "x"]) assert.ok(failed.events.includes(`end ${name}`), `${name} still runs: ${failed.events}`);
+  assert.match(failed.output, /gate: task c:test: 0\.000s \(skipped\)/);
+
+  const tagged = just(root, ["check", "--sweep", "--comparison-first=tag:lane:x"]);
+  assert.equal(tagged.status, 2, tagged.output);
+  assert.match(tagged.stderr, /--comparison-first takes project names/);
+});
+
+test("--comparison-first naming no project is refused before anything runs", (t) => {
+  const root = scratchWorkspace(t);
+  const run = just(root, ["check", "--sweep", "--comparison-first=nope"]);
+  assert.equal(run.status, 2, run.output);
+  assert.match(run.stderr, /no project named 'nope'/);
+  assert.ok(!ran(root, "a") && !ran(root, "b"));
+});
+
+test("the gate's slot count is the installed Nx's own default parallelism", () => {
+  // Nx sizes its pool in getThreadPoolSize: `--parallel` unset reads `maxParallel || <default>`.
+  const orchestrator = readFileSync(join(REPO, "node_modules/nx/dist/src/tasks-runner/task-orchestrator.js"), "utf8");
+  const found = orchestrator.match(/options\['parallel'\] = Number\(options\['maxParallel'\] \|\| (\d+)\)/);
+  assert.ok(found, "Nx's task orchestrator no longer reads its default parallelism where this test looks: find it and update NX_DEFAULT_PARALLEL's check");
+  assert.equal(Number(found[1]), NX_DEFAULT_PARALLEL, "Nx's default parallelism moved: update NX_DEFAULT_PARALLEL in tools/ci/gate.mjs");
 });

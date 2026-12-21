@@ -2,7 +2,7 @@
 // The gate: one recipe (`just check`), two tiers, chosen by a flag.
 //
 //   node tools/ci/gate.mjs [--sweep] [--every-project] [--include-promoted] [--platform=host|linux|macos|windows]
-//     [--projects=p,q] [--exclude=p,q] -- nx run-many --targets=a,b
+//     [--projects=p,q] [--exclude=p,q] [--comparison-first=p,q] -- nx run-many --targets=a,b
 //
 // The recipe names the Nx command it runs (`just check`, `just test` and `just
 // lint` differ only in their target list); this driver validates the base,
@@ -32,6 +32,17 @@
 // `--every-project` selects like the broader tier but keeps the cache, promoted
 // projects still needing `--projects` or `--include-promoted`: main's cache writer
 // (ci-caches.yml) replays what an earlier push proved and adds what this one changed.
+//
+// `--comparison-first` changes how the selected tasks are scheduled, never which run (#1021).
+// The gate reads the task graph Nx would run and starts each task itself, as its own
+// `nx run-many --excludeTaskDependencies`, once its dependencies passed, in as many slots
+// as Nx would use (NX_PARALLEL, else Nx's default of 3). The named projects' tasks and
+// every task they wait on (the golden comparison chain) start first whenever they are
+// ready; the rest follow in the graph's order. A `parallelism: false` task (an exclusive
+// suite) starts only once nothing else runs or is ready to, and nothing starts beside it:
+// left to Nx, one could start first and hold the pool alone while the comparison chain,
+// the lane's longest, waited behind it. `--plan` prints that schedule, stepped through
+// with every task taking one unit, beside the plain command.
 //
 // Exit status: 0 when every selected target passed (or none was selected); 2
 // for an invocation it does not take — an unknown flag, a list that is not
@@ -77,6 +88,9 @@ const USAGE = `usage: just check|test|lint [--sweep] [--projects=p,q] [--exclude
                by each project's platform:<name> tags
   --projects   only these projects (promoted ones run only when named)
   --exclude    never these projects
+  --comparison-first  start these projects' tasks and what they wait on first, each
+               task from the gate, and every parallelism: false task with nothing
+               else running
   Each list takes project names and tag:<tag> patterns.`;
 
 // A project or target name, or `tag:<tag>` for every project carrying it:
@@ -93,7 +107,7 @@ const PLATFORMS = new Map([["linux", "linux"], ["darwin", "macos"], ["win32", "w
 const PLATFORM_TAG = "platform:";
 
 function parseArgs(argv) {
-  const options = { sweep: false, everyProject: false, plan: false, includePromoted: false, platform: undefined, targets: undefined, projects: undefined, exclude: [] };
+  const options = { sweep: false, everyProject: false, plan: false, includePromoted: false, platform: undefined, targets: undefined, projects: undefined, exclude: [], comparisonFirst: undefined };
   const split = argv.indexOf("--");
   const command = split < 0 ? [] : argv.slice(split + 1);
   const targets = command.length === 3 && command[0] === "nx" && command[1] === "run-many" && COMMAND.exec(command[2]);
@@ -142,6 +156,10 @@ function parseArgs(argv) {
         break;
       case "--exclude":
         options.exclude = value();
+        break;
+      case "--comparison-first":
+        options.comparisonFirst = value();
+        if (options.comparisonFirst.some((name) => name.startsWith("tag:"))) die("--comparison-first takes project names, not tag:<tag> patterns", USAGE, 2);
         break;
       case "-h":
       case "--help":
@@ -236,6 +254,9 @@ function nxJson(args) {
   }
 }
 
+/** Every `project:target` whose executor is `nx:noop`, filled in by {@link projectTags}. */
+const NOOP_TARGETS = new Set();
+
 /** Every project's tags, as Nx computes the graph for this checkout. */
 function projectTags() {
   const scratch = mkdtempSync(join(tmpdir(), "crozier-gate-"));
@@ -261,6 +282,12 @@ function projectTags() {
     if (unnamed.length > 0) {
       die(`'nx graph' names project(s) ${JSON.stringify(unnamed)}, which are not project names (lower-case letters, digits and '-')`,
         "rename the project in its project.json, then rerun");
+    }
+    // Which targets do nothing of their own (`nx:noop`): a dispatching gate passes them without starting Nx.
+    for (const [name, node] of Object.entries(nodes)) {
+      for (const [target, config] of Object.entries(node?.data?.targets ?? {})) {
+        if (config?.executor === "nx:noop") NOOP_TARGETS.add(`${name}:${target}`);
+      }
     }
     return Object.fromEntries(Object.entries(nodes).map(([name, node]) => [name, tagsOf(node)]));
   } finally {
@@ -292,6 +319,217 @@ function ensureRustToolchain() {
     );
   }
   return output;
+}
+
+// Nx's own default when neither --parallel nor NX_PARALLEL names a count (nx.json names none);
+// a ci-journeys test fails when the installed Nx's default moves off it.
+export const NX_DEFAULT_PARALLEL = 3;
+
+/** How many tasks Nx would run at once here, which a dispatching gate keeps to. */
+function parallelSlots(env = process.env) {
+  const raw = env.NX_PARALLEL;
+  if (raw === undefined || raw === "") return NX_DEFAULT_PARALLEL;
+  if (!/^[1-9][0-9]{0,2}$/.test(raw)) die(`NX_PARALLEL '${raw}' is not a count of tasks`, "set it to a whole number from 1, or unset it for Nx's default of 3", 2);
+  return Number(raw);
+}
+
+/**
+ * The tasks `nx <args>` would run, as Nx plans them: each task's project, target and
+ * configuration, whether Nx lets it run beside others, whether it does nothing of its own,
+ * and the tasks it waits for.
+ */
+function taskGraph(args) {
+  const scratch = mkdtempSync(join(tmpdir(), "crozier-gate-tasks-"));
+  try {
+    const file = join(scratch, "tasks.json");
+    nx([...args.filter((arg) => arg !== "--skipNxCache"), `--graph=${file}`]);
+    let graph;
+    try {
+      graph = JSON.parse(readFileSync(file, "utf8"))?.tasks;
+    } catch (error) {
+      die(`'nx run-many --graph' wrote no readable task graph: ${error.message}`, "run the recipe's nx command with --graph=tasks.json by hand to see why");
+    }
+    const isMap = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
+    const ids = isMap(graph?.tasks) ? Object.keys(graph.tasks) : [];
+    const names = (list) => Array.isArray(list) && list.every((id) => typeof id === "string" && Object.hasOwn(graph.tasks, id));
+    const wellFormed = isMap(graph?.tasks) && isMap(graph.dependencies) && ids.every((id) => {
+      const task = graph.tasks[id];
+      const target = task?.target;
+      return isMap(task) && task.id === id && isMap(target) && PROJECT_NAME.test(target.project ?? "") && /^[A-Za-z0-9][A-Za-z0-9:_-]*$/.test(target.target ?? "") &&
+        (target.configuration === undefined || /^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(target.configuration)) &&
+        (task.parallelism === undefined || typeof task.parallelism === "boolean") && names(graph.dependencies[id]);
+    });
+    if (!wellFormed) die("'nx run-many --graph' wrote a task graph whose tasks are not named project targets with known dependencies", "run 'just bootstrap' to reinstall the pinned Nx, then rerun");
+    // A continuous task (a server another waits on) has no end to wait for; nothing here declares one.
+    const continuous = ids.filter((id) => (graph.continuousDependencies?.[id] ?? []).length > 0);
+    if (continuous.length > 0) die(`--comparison-first cannot start ${continuous.join(", ")}, which wait on a continuous task`, "run without --comparison-first, which leaves scheduling to Nx");
+    return ids.map((id) => ({
+      id,
+      project: graph.tasks[id].target.project,
+      target: graph.tasks[id].target.target,
+      configuration: graph.tasks[id].target.configuration,
+      held: graph.tasks[id].parallelism === false,
+      noop: NOOP_TARGETS.has(`${graph.tasks[id].target.project}:${graph.tasks[id].target.target}`),
+      dependsOn: graph.dependencies[id],
+    }));
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
+  }
+}
+
+/**
+ * `tasks` in the order a dispatching gate prefers them: the comparison chain (the `lead`
+ * projects' tasks and every task they wait on, transitively), then the rest, each in the
+ * graph's order. Each task carries `lead` (whether it is the chain's).
+ */
+export function comparisonOrder(tasks, lead) {
+  const byId = new Map(tasks.map((task) => [task.id, task]));
+  const chain = new Set();
+  const visit = (id) => {
+    if (chain.has(id) || !byId.has(id)) return;
+    chain.add(id);
+    for (const dep of byId.get(id).dependsOn) visit(dep);
+  };
+  for (const task of tasks) if (lead.includes(task.project)) visit(task.id);
+  const ranked = tasks.map((task, index) => ({ ...task, lead: chain.has(task.id), index }));
+  return ranked.sort((a, b) => Number(b.lead) - Number(a.lead) || a.index - b.index).map(({ index, ...task }) => task);
+}
+
+/**
+ * The tasks of `pending` (in its order) to start now, with `running` running, `state` holding
+ * each finished task's `passed`, `failed` or `skipped`, and `slots` slots in all. A task is
+ * ready once everything it waits on passed. A held (`parallelism: false`) task starts only
+ * when nothing runs and no other task is ready, and alone; while one runs, nothing starts.
+ */
+export function readyToStart(pending, running, state, slots) {
+  const ready = (task) => task.dependsOn.every((id) => state.get(id) === "passed");
+  if (running.some((task) => task.held)) return [];
+  const free = pending.filter((task) => !task.held && ready(task));
+  if (free.length > 0) return free.slice(0, Math.max(0, slots - running.length));
+  if (running.length > 0) return [];
+  const held = pending.find((task) => task.held && ready(task));
+  return held ? [held] : [];
+}
+
+/**
+ * The schedule `order` runs to at `slots` slots, every task taking one unit and the earliest
+ * started ending first: for each task in the order it starts, the step it starts at, the
+ * step its dependents may start at, and the tasks that ran beside it. The dispatcher decides with {@link readyToStart}
+ * too, so this is the order a run keeps whenever its tasks end in the order they started.
+ */
+export function simulateSchedule(order, slots) {
+  const state = new Map();
+  let pending = [...order];
+  let running = [];
+  const started = [];
+  let step = 0;
+  while (pending.length > 0 || running.length > 0) {
+    for (const task of pending) {
+      if (task.dependsOn.some((id) => state.get(id) === "failed" || state.get(id) === "skipped")) state.set(task.id, "skipped");
+    }
+    pending = pending.filter((task) => !state.has(task.id));
+    let starts = readyToStart(pending, running, state, slots);
+    // A task that does nothing of its own passes as soon as it is ready, taking no slot.
+    while (starts.some((task) => task.noop)) {
+      for (const task of starts.filter((t) => t.noop)) {
+        state.set(task.id, "passed");
+        started.push({ task, step, end: step, beside: [] });
+      }
+      pending = pending.filter((task) => !state.has(task.id));
+      starts = readyToStart(pending, running, state, slots);
+    }
+    for (const task of starts) {
+      pending = pending.filter((t) => t !== task);
+      // A task starting beside running ones ran beside each of them, and they beside it.
+      for (const entry of started) if (running.includes(entry.task)) entry.beside.push(task.id);
+      started.push({ task, step, end: undefined, beside: running.map((t) => t.id) });
+      running.push(task);
+    }
+    if (running.length === 0) {
+      if (pending.length > 0) throw new Error(`the task graph leaves ${pending.map((task) => task.id).join(", ")} waiting on each other`);
+      break;
+    }
+    const done = running.shift();
+    state.set(done.id, "passed");
+    step += 1;
+    started.find((entry) => entry.task === done).end = step;
+  }
+  return started;
+}
+
+/**
+ * Run every task of `order`, each as its own Nx invocation, as {@link readyToStart} decides;
+ * a task whose dependency failed or was skipped is skipped. Resolves to whether any failed,
+ * the combined output and each task's profile events, in the order the tasks ended.
+ */
+async function dispatch(order, { slots, sweep, env, fallbackEnv, profiles }) {
+  const state = new Map();
+  let running = [];
+  const inFlight = new Map();
+  let pending = [...order];
+  const chunks = [];
+  const events = [];
+  let failed = false;
+  let timingError;
+  let started = 0;
+  const run = async (task) => {
+    const args = ["run-many", `--targets=${task.target}`, `--projects=${task.project}`, ...(task.configuration ? [`--configuration=${task.configuration}`] : []),
+      "--excludeTaskDependencies", "--parallel=1", "--outputStyle=static", ...(sweep ? ["--skipNxCache"] : [])];
+    const profile = `${profiles}-${++started}.profile.json`;
+    const once = (cache = env) => runCaptured(nxBin(), args, { cwd: ROOT, env: { ...cache, NX_PROFILE: profile }, shell: process.platform === "win32" });
+    let result = await once();
+    // As for a whole run: an Nx panic says nothing about the task, and a failed result-cache
+    // transfer is a miss, so one rerun (the second without the carried results) decides.
+    let retried = "";
+    if (result.status !== 0 && `${result.stdout}${result.stderr}`.includes(NX_PANIC)) {
+      console.error(`${TOOL}: Nx itself panicked (${NX_PANIC}) running ${task.id}; rerunning it once, and that run's status decides`);
+      retried = `${result.stdout}${result.stderr}\n${TOOL}: Nx itself panicked; the rerun follows\n`;
+      result = await once();
+    }
+    if (fallbackEnv && result.status !== 0 && NX_CACHE_TRANSFER.test(`${result.stdout}${result.stderr}`)) {
+      console.error(`${TOOL}: a result-cache transfer failed running ${task.id}; rerunning it once without the carried results, and that run's status decides`);
+      retried += `${result.stdout}${result.stderr}\n${TOOL}: a result-cache transfer failed; the rerun follows\n`;
+      result = await once(fallbackEnv);
+    }
+    chunks.push(`$ nx ${args.join(" ")}\n${retried}${result.stdout}${result.stderr}`);
+    try {
+      events.push(...JSON.parse(readFileSync(join(ROOT, profile), "utf8")));
+    } catch (error) {
+      timingError ??= `${task.id}: ${error.message}`;
+    }
+    rmSync(join(ROOT, profile), { force: true });
+    return { task, ok: result.status === 0 };
+  };
+  while (pending.length > 0 || running.length > 0) {
+    for (const task of pending) {
+      if (task.dependsOn.some((id) => state.get(id) === "failed" || state.get(id) === "skipped")) {
+        state.set(task.id, "skipped");
+        events.push({ ph: "X", name: task.id, ts: 0, dur: 0, args: { status: "skipped" } });
+      }
+    }
+    pending = pending.filter((task) => !state.has(task.id));
+    let starts = readyToStart(pending, running, state, slots);
+    while (starts.some((task) => task.noop)) {
+      for (const task of starts.filter((t) => t.noop)) state.set(task.id, "passed");
+      pending = pending.filter((task) => !state.has(task.id));
+      starts = readyToStart(pending, running, state, slots);
+    }
+    for (const task of starts) {
+      pending = pending.filter((t) => t !== task);
+      running.push(task);
+      inFlight.set(task, run(task));
+    }
+    if (running.length === 0) {
+      if (pending.length > 0) die(`the task graph leaves ${pending.map((task) => task.id).join(", ")} waiting on each other`, "run without --comparison-first, which leaves scheduling to Nx");
+      break;
+    }
+    const done = await Promise.race(inFlight.values());
+    inFlight.delete(done.task);
+    running = running.filter((task) => task !== done.task);
+    state.set(done.task.id, done.ok ? "passed" : "failed");
+    failed ||= !done.ok;
+  }
+  return { failed, output: chunks.join(""), events, timingError };
 }
 
 /** What a child printed and how it ended, with this process's event loop still running. */
@@ -326,6 +564,7 @@ async function main() {
     });
   if (options.projects) options.projects = expand(options.projects);
   options.exclude = expand(options.exclude);
+  if (options.comparisonFirst) expand(options.comparisonFirst);
 
   let candidates;
   let tierLine;
@@ -374,8 +613,18 @@ async function main() {
     args.push("--skipNxCache");
     NX_ENV.NX_SKIP_NX_CACHE = "true";
   }
+  const slots = options.comparisonFirst ? parallelSlots() : undefined;
+  const order = options.comparisonFirst ? comparisonOrder(taskGraph(args), options.comparisonFirst) : undefined;
   if (options.plan) {
     console.log(`${TOOL}: would run: nx ${args.join(" ")}`);
+    if (order) {
+      console.log(`${TOOL}: each task dispatched by the gate, ${slots} at once, the comparison chain first: ${order.filter((task) => task.lead).map((task) => task.id).join(", ") || "(none)"}`);
+      for (const { task, step, end, beside } of simulateSchedule(order, slots)) {
+        const role = task.lead ? "chain" : task.held ? "exclusive" : task.noop ? "noop" : "other";
+        const company = task.noop ? "no process" : beside.length === 0 ? "alone" : `beside ${beside.join(" ")}`;
+        console.log(`${TOOL}: schedule ${step}-${end}: ${task.id} (${role}; ${company})`);
+      }
+    }
     return;
   }
   const toolchain = ensureRustToolchain();
@@ -385,6 +634,25 @@ async function main() {
   const profile = `.nx/logs/gate-${process.pid}.profile.json`;
   // Set by CI's lanes: results earlier runners left, which this run may replay and add to.
   const results = process.env.CROZIER_RESULT_CACHE && !options.sweep ? await serveResults(resolve(ROOT, process.env.CROZIER_RESULT_CACHE)) : undefined;
+  if (order) {
+    const dispatched = await dispatch(order, { slots, sweep: options.sweep, env: { ...NX_ENV, ...results?.env }, fallbackEnv: results ? { ...NX_ENV } : undefined, profiles: profile.replace(/\.profile\.json$/, "") });
+    await results?.stop();
+    writeFileSync(log, `${toolchain}$ nx ${args.join(" ")} (each task dispatched by the gate, ${slots} at once, the comparison chain first)\n${dispatched.output}`);
+    let timing;
+    if (dispatched.timingError) timing = `${TOOL}: task timings unavailable: no Nx profile for ${dispatched.timingError}`;
+    else timing = taskTimings(dispatched.events).map((event) => `${TOOL}: task ${event.name}: ${event.seconds.toFixed(3)}s (${event.status})`).join("\n");
+    writeFileSync(log, `${readFileSync(log, "utf8")}\n${timing}\n`);
+    if (dispatched.failed) {
+      process.stderr.write(readFileSync(log, "utf8"), () =>
+        die(`a target failed (full output above and in ${log})`, "fix what it reports, then rerun the same recipe"),
+      );
+      return;
+    }
+    if (dispatched.timingError) console.error(timing);
+    else console.log(timing);
+    console.log(`${TOOL}: ok (${options.targets.join(", ")}; output in ${log})`);
+    return;
+  }
   // Asynchronous, unlike every other child here: this process serves the cache Nx calls.
   const nxRun = (cache = results?.env) => runCaptured(nxBin(), args, { cwd: ROOT, env: { ...NX_ENV, ...cache, NX_PROFILE: profile }, shell: process.platform === "win32" });
   let run = await nxRun();

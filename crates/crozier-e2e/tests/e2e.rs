@@ -1079,13 +1079,14 @@ fn fixture_dir(api: &str) -> PathBuf {
     repo_root().join("tests/fixtures").join(api)
 }
 
-/// The repository's departure ledger, loaded once per test process against
-/// every golden this suite compares; a ledger that breaks its contract fails
-/// whichever comparison loads it first, naming each broken row.
+/// The repository's departure ledger, opened once per test process. Each
+/// comparison's rows are held to the ledger's contract as it reads them;
+/// `departures_ledger_gate::departure_ledger_holds_to_its_contract` holds the
+/// whole ledger to it once, rather than every test process over every golden.
 fn departure_ledger() -> &'static Ledger {
     static LEDGER: std::sync::OnceLock<Ledger> = std::sync::OnceLock::new();
     LEDGER.get_or_init(|| {
-        load_departure_ledger(repo_root()).unwrap_or_else(|failures| {
+        Ledger::open(repo_root()).unwrap_or_else(|failures| {
             panic!(
                 "{} breaks its contract (docs/departures/README.md):\n{}",
                 departures_ledger::LEDGER,
@@ -1106,7 +1107,7 @@ fn assert_inventoried(golden: &str) {
 }
 
 /// `root`'s ledger, validated against `root`'s committed inventory of compared
-/// goldens and the catalog — the one load every comparison goes through.
+/// goldens and the catalog, every golden's rows at once.
 fn load_departure_ledger(root: &Path) -> Result<Ledger, Vec<String>> {
     Ledger::load(root)
 }
@@ -1815,10 +1816,42 @@ fn assert_corpus_matches(c: &Corpus) {
     );
     let golden = golden_path(&expected_root);
     assert_inventoried(&golden);
+    let started = std::time::Instant::now();
     let out = generate_corpus(c);
     let ledger = corpus_golden_ledger(departure_ledger(), &golden, c)
         .unwrap_or_else(|failures| panic!("{}", failures.join("\n")));
     assert_generated_tree_matches(c, &ledger, &expected_root, out.path());
+    record_golden_seconds(c.api, started.elapsed());
+}
+
+/// Where each registered golden's generate-and-compare seconds are recorded when
+/// set, relative to the repository root: `crozier-e2e:test-goldens` sets it, and
+/// `crates/crozier-e2e/budgets.yaml` holds the slowest under its threshold.
+const GOLDEN_SECONDS_ENV: &str = "CROZIER_GOLDEN_SECONDS";
+
+/// Record that generating `api`'s golden and comparing it took `elapsed`: one
+/// file per test process, so concurrent tests never write the same file.
+fn record_golden_seconds(api: &str, elapsed: std::time::Duration) {
+    let Some(dir) = std::env::var_os(GOLDEN_SECONDS_ENV) else {
+        return;
+    };
+    let dir = repo_root().join(dir);
+    std::fs::create_dir_all(&dir)
+        .unwrap_or_else(|error| panic!("{GOLDEN_SECONDS_ENV}: {}: {error}", dir.display()));
+    let name: String = api
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '.' || c == '-' {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    let file = dir.join(format!("{name}.{}.json", std::process::id()));
+    let record = serde_json::json!({ "schema": 1, "spec": api, "seconds": elapsed.as_secs_f64() });
+    std::fs::write(&file, format!("{record}\n"))
+        .unwrap_or_else(|error| panic!("{GOLDEN_SECONDS_ENV}: {}: {error}", file.display()));
 }
 
 /// Require crozier's generated tree `out` for `c` to reproduce the Fern tree
@@ -1842,6 +1875,7 @@ fn assert_generated_tree_matches(
         .unwrap_or_else(|error| panic!("{}: {}: {error}", c.api, spec.display()));
     let context = Context::from_trees(expected_root, out).with_source_document(document);
     let mut observed = Vec::new();
+    let mut pairings = example_values_inventory::Pairings::new();
     for rel in walk_files(expected_root) {
         if c.unmatched.contains(&rel.as_str()) {
             continue;
@@ -1856,8 +1890,14 @@ fn assert_generated_tree_matches(
             .unwrap_or_else(|e| panic!("crozier did not write {rel}: {e}"));
         let expected = std::fs::read_to_string(expected_root.join(&rel))
             .unwrap_or_else(|e| panic!("missing fixture {rel}: {e}"));
-        let compared = compare_with_golden(&context, &rel, &generated, &expected);
+        let crozier::parity::FileComparisonWithOrigins {
+            comparison: compared,
+            reference_lines,
+            ..
+        } = parity::compare_file_with_origins(&context, &rel, &generated, &expected)
+            .unwrap_or_else(|error| panic!("{rel}: {error}"));
         observed.extend(observed_in(&rel, &compared));
+        pairings.insert(rel.clone(), reference_lines);
         if let Some(diff) = compared.diff() {
             // Show the exact gate-relevant diff inline instead of a bare "does not
             // match" — what the engine decided on, every catalog departure already
@@ -1895,6 +1935,7 @@ fn assert_generated_tree_matches(
         out,
         &observed,
         &compared,
+        &pairings,
     ) {
         Ok(rows) => failures.extend(example_values_inventory::check(ledger, &rows, &compared)),
         Err(found) => failures.extend(found),
@@ -2475,16 +2516,19 @@ fn golden_tree_failures_in(
         ));
         return failures;
     }
+    let mut pairings = example_values_inventory::Pairings::new();
     for rel in expected_files.intersection(&generated_files) {
         let generated = std::fs::read_to_string(out.join(rel)).unwrap_or_default();
         let expected = std::fs::read_to_string(expected_root.join(rel)).unwrap_or_default();
-        let compared = match parity::compare_file(&context, rel, &generated, &expected) {
-            Ok(compared) => compared,
+        let mapped = match parity::compare_file_with_origins(&context, rel, &generated, &expected) {
+            Ok(mapped) => mapped,
             Err(error) => {
                 failures.push(format!("{key}: {rel}: {error}"));
                 continue;
             }
         };
+        let compared = mapped.comparison;
+        pairings.insert(rel.clone(), mapped.reference_lines);
         observed.extend(observed_in(rel, &compared));
         if let Some(diff) = compared.diff() {
             failures.push(format!(
@@ -2507,6 +2551,7 @@ fn golden_tree_failures_in(
         out,
         &observed,
         scope,
+        &pairings,
     )
     .map(|rows| example_values_inventory::check(ledger, &rows, scope))
     .unwrap_or_else(|found| found);
@@ -16309,6 +16354,7 @@ fn golden_differences_carving(
             out,
             &observed,
             &compared,
+            &example_values_inventory::Pairings::new(),
         ) {
             Ok(rows) => failures.extend(example_values_inventory::check(&ledger, &rows, &compared)),
             Err(found) => failures.extend(found),
@@ -17066,7 +17112,8 @@ fn fixture_new_names_the_registration_this_suite_reads() {
 
 #[test]
 fn every_registered_corpus_is_wired_into_the_gate() {
-    let source = include_str!("e2e.rs");
+    // Tokenized once: every registered corpus is looked up in the same tokens.
+    let tokens = registration_tokens(include_str!("e2e.rs"));
     let recipe = corpus_match_recipe(include_str!("../../../tests/corpus_match/match.sh"));
 
     let mut enforced = std::collections::BTreeSet::new();
@@ -17083,13 +17130,13 @@ fn every_registered_corpus_is_wired_into_the_gate() {
             enforced.insert((*test).to_string());
             continue;
         }
-        let constant = corpus_constant_for(source, corpus.api).unwrap_or_else(|| {
+        let constant = corpus_constant_in(&tokens, corpus.api).unwrap_or_else(|| {
             panic!(
                 "{}: registered corpora need a named `Corpus` const",
                 corpus.api
             )
         });
-        let test = corpus_test_for(source, &constant).unwrap_or_else(|| {
+        let test = corpus_test_in(&tokens, &constant).unwrap_or_else(|| {
             panic!(
                 "{}: no #[test] drives {constant}, so the gate would never compare it",
                 corpus.api
@@ -17206,8 +17253,12 @@ fn registration_tokens(source: &str) -> Vec<RegistrationToken<'_>> {
 /// The `const NAME: Corpus` whose `api` field is `api`, however rustfmt wrapped
 /// the binding (`const NAME: Corpus =` alone on its line, say).
 fn corpus_constant_for(source: &str, api: &str) -> Option<String> {
+    corpus_constant_in(&registration_tokens(source), api)
+}
+
+/// [`corpus_constant_for`] over a source already tokenized.
+fn corpus_constant_in(tokens: &[RegistrationToken<'_>], api: &str) -> Option<String> {
     use RegistrationToken::{Mark, Text, Word};
-    let tokens = registration_tokens(source);
     tokens.windows(10).find_map(|window| match window {
         [Word("const", true), Word(name, _), Mark(':'), Word("Corpus", _), Mark('='), Word("Corpus", _), Mark('{'), Word("api", _), Mark(':'), Text(declared)]
             if *declared == api =>
@@ -17222,13 +17273,17 @@ fn corpus_constant_for(source: &str, api: &str) -> Option<String> {
 /// accepted exception, through its known-failure boundary: a call passing
 /// `&constant`, however rustfmt broke it across lines.
 fn corpus_test_for(source: &str, constant: &str) -> Option<String> {
+    corpus_test_in(&registration_tokens(source), constant)
+}
+
+/// [`corpus_test_for`] over a source already tokenized.
+fn corpus_test_in(tokens: &[RegistrationToken<'_>], constant: &str) -> Option<String> {
     use RegistrationToken::{Mark, Word};
     const DRIVERS: [&str; 3] = [
         "assert_corpus_matches",
         "assert_committed_corpus_matches",
         "known_fern_failure",
     ];
-    let tokens = registration_tokens(source);
     let mut current = None;
     for (at, token) in tokens.iter().enumerate() {
         match token {
