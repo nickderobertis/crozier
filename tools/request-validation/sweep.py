@@ -117,11 +117,16 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 from types import ModuleType
-from typing import IO, ClassVar, Final, Literal, NamedTuple, Protocol, TypedDict, get_args
+from typing import IO, TYPE_CHECKING, ClassVar, Final, Literal, NamedTuple, Protocol, TypedDict, get_args
 from urllib.parse import unquote
 
 import httpx
 import yaml
+
+if TYPE_CHECKING:
+    # The driver's record of a call, which crosses to this process as JSON: the
+    # driver runs in a child interpreter, so only its types are imported here.
+    from _drive import Exchange, Observation
 
 ROOT = Path(__file__).resolve().parents[2]
 DRIVE = Path(__file__).resolve().parent / "_drive.py"
@@ -487,7 +492,7 @@ def document_operation(document: object, verb: str, template: str | None, sent_p
     return None
 
 
-def call_operation(document: object, resolved: tuple[str, str] | None, observation: dict | None) -> str | None:
+def call_operation(document: object, resolved: tuple[str, str] | None, observation: Observation | None) -> str | None:
     """A call's `METHOD /path`: the document's spelling of what the SDK's source
     sends, or failing that of the first request the call was seen to send."""
     if resolved is not None:
@@ -750,10 +755,10 @@ class OfflineJudgement(NamedTuple):
 class RequestJudge(Protocol):
     """What `classify` asks of the validator judging requests the mock did not answer."""
 
-    def judge(self, exchanges: list[dict], signature: list[str] | None) -> OfflineJudgement: ...
+    def judge(self, exchanges: list[Exchange], signature: list[str] | None) -> OfflineJudgement: ...
 
 
-def classify(observation: dict | None, missing: str, judge: RequestJudge | None = None) -> Verdict:
+def classify(observation: Observation | None, missing: str, judge: RequestJudge | None = None) -> Verdict:
     """`(outcome, judged_by, violation_transport, violations, error)` for one
     call's observation; `missing` says why there is none when the driver
     recorded none, and why the mock answered nothing when it was not served.
@@ -856,7 +861,7 @@ class OfflineJudge:
                 cls._module = module
             return cls._module
 
-    def judge(self, exchanges: list[dict], signature: list[str] | None) -> OfflineJudgement:
+    def judge(self, exchanges: list[Exchange], signature: list[str] | None) -> OfflineJudgement:
         """The violations the validator finds in the recorded requests, or why
         it cannot judge them."""
         validator = self.validator(self.root)
@@ -872,7 +877,7 @@ class OfflineJudge:
             request = httpx.Request(
                 exchange["method"],
                 exchange["url"],
-                headers=[tuple(pair) for pair in exchange["headers"]],
+                headers=[(name, value) for name, value in exchange["headers"]],
                 content=base64.b64decode(exchange["body"]),
             )
             found = validator.Rejections()
@@ -1130,7 +1135,7 @@ def _last_line(log: Path) -> str:
 
 def drive_calls(
     calls: list[Call], sdk_src: Path, base_url: str, work: Path, batch: int, offline: bool
-) -> tuple[dict[int, dict], str]:
+) -> tuple[dict[int, Observation], str]:
     """Run `_drive.py` over `calls` (`offline`: sending nothing, each request
     answered locally); each call's observation by ordinal, and why a call has
     none when the driver stopped early."""
@@ -1170,7 +1175,7 @@ def drive_calls(
             stopped = f"the driver exited {result.returncode}: {tail}"
     except subprocess.TimeoutExpired:
         stopped = "the driver did not finish within its bound"
-    observations: dict[int, dict] = {}
+    observations: dict[int, Observation] = {}
     if observed.is_file():
         for line in observed.read_text(encoding="utf-8").splitlines():
             entry = json.loads(line)
@@ -1178,7 +1183,7 @@ def drive_calls(
     return observations, stopped
 
 
-def _unanswered(observation: dict) -> bool:
+def _unanswered(observation: Observation) -> bool:
     """Whether a request the call sent the mock got no answer from it."""
     return any(
         not exchange.get("answered", True) and exchange.get("to_mock", True)
@@ -1186,7 +1191,7 @@ def _unanswered(observation: dict) -> bool:
     )
 
 
-def _refused(observation: dict) -> bool:
+def _refused(observation: Observation) -> bool:
     """Whether the mock refused the call's connection: it was gone before the
     request reached it."""
     return any(exchange.get("refused") for exchange in observation.get("exchanges") or [])
@@ -1292,7 +1297,7 @@ def sweep_golden(
             package = package.joinpath(*golden.package_name.split("."))
             static = {call.ordinal: sdk_operation(package, call.path) for call in calls}
 
-            observations: dict[int, dict] = {}
+            observations: dict[int, Observation] = {}
             missing = generation_failure
             if missing is None and calls:
                 drive_work = work / mode / "drive"

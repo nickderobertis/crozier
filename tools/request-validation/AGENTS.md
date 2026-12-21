@@ -12,9 +12,8 @@
   only where the live suite's behaviour would mis-measure a call; its docstring
   says where.
 - **The offline judge is `tests/support/worked_calls_validate.py`, one copy**
-  (in `crozier-test-support`, since nx.json forbids an e2e→e2e edge). Its
-  `jsonschema`/`regress` pins must equal `full_schema.rs`'s; the journey fails
-  if they drift.
+  (in `crozier-test-support`, since nx.json forbids an e2e→e2e edge); import
+  it, never copy it.
 - **Every process the sweep starts is its own process group** (`Owned`), stopped
   whole — on completion, startup failure and SIGINT/SIGTERM/SIGHUP — so a Prism
   that `npx` or a wrapper forks never outlives it. Start children through
