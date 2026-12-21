@@ -6,7 +6,7 @@ A `certified-screen-pending` row is an exact trigger over admissible bytes, not 
 
 ### Settlement at closeout
 
-Every `certified-screen-pending` candidate is settled in [`settlement.tsv`](settlement.tsv), one row per document (`sha256`, `document`, the `keys` it is pending for, `outcome`, `detail`); `screen.tsv` keeps the screen's own status, a function of licence and trigger alone. `outcome` is `byte-matched`, `differing` or `unsettled`, read from [`comparisons.tsv`](../../byte-match-ledger-measurements/comparisons.tsv): `crozier compare` over the finished tree against the document's tree in the certified-tree store, in both enum modes. Of the 1,713 pending documents, 142 had a stored pair tree: 131 byte-match and 11 differ, their causes in [`causes.tsv`](../../byte-match-ledger-measurements/causes.tsv). The other 1,571 stay `unsettled`: their certified generation is outside closeout's bound, and whether to fund it awaits the user (manager ruling a17); [`docs/byte-match-ledger.tsv`](../../byte-match-ledger.tsv) carries one `residual-awaiting-ruling` row per key they leave unsettled. A byte-matched row's `detail` records its registration decision (manager ruling a18): registered as a corpus row where its key had no registered byte-matching witness, else `byte-matched, unregistered: key already witnessed by corpus row N`.
+Every `certified-screen-pending` candidate is settled in [`settlement.tsv`](settlement.tsv), one row per document (`sha256`, `document`, the `keys` it is pending for, `outcome`, `detail`); `screen.tsv` keeps the screen's own status, a function of licence and trigger alone. `outcome` is `byte-matched`, `differing`, `both-refuse` or `unsettled`, read from [`comparisons.tsv`](../../byte-match-ledger-measurements/comparisons.tsv): `crozier compare` over the finished tree against the document's tree in the certified-tree store, in both enum modes. Of the 1,713 pending documents, 145 had a stored pair tree: 131 byte-match and 14 differ, their causes in [`causes.tsv`](../../byte-match-ledger-measurements/causes.tsv). 7 are refused by Fern at the pair and by crozier for the matching reason, which is parity, not a gap (manager ruling a10); each row's `detail` names both refusals. The other 1,561 stay `unsettled`: their certified generation is outside closeout's bound, and whether to fund it awaits the user (manager ruling a17); [`docs/byte-match-ledger.tsv`](../../byte-match-ledger.tsv) carries one `residual-awaiting-ruling` row per key they leave unsettled. A byte-matched row's `detail` records its registration decision (manager ruling a18): registered as a corpus row where its key had no registered byte-matching witness, else `byte-matched, unregistered: key already witnessed by corpus row N`.
 
 ## Populations
 
@@ -140,8 +140,8 @@ Every key stays `search-incomplete`: no certified screen runs here, and each has
 
 | population | what could not be had, what was tried, and why it failed |
 |---|---|
-| `github` | 46148 of the 61321 planned GitHub documents were never fetched: the earlier acquisition's bytes were not retained on this host, and the manager-ruled bound of about six hours of paced raw fetching was spent on higher-ranked identities first. 179 fetched ones were refused (refused-http-0 13, refused-http-404 166). 713 of the planned documents are this search's own code-search hits, of which 3 were fetched. Each refused document its recorded hits tie to a key, and each unfetched hit, is a candidate the table keeps; with the earlier named censuses' refused, unreached and digest-only candidates (above) they are 2924 `unfetchable:<reason>` rows naming what was tried: a refused document under the keys its recorded hits match by field name (as the plan ranks it) with the SHA-256 the ledger recorded, a hit under the key whose query found it with `-`. A ledger document never asked that no earlier census lists is tied to a key only by the plan's field-name ranking: by the manager's ruling those heuristic associations, never asked within the six-hour bound, are counted (per key, in the table below) rather than listed, and owe no row. |
-| `sourcegraph` | 7223 of the 10823 planned Sourcegraph documents were never fetched, on the same terms (bytes not retained on this host; the six-hour bound spent first on higher-ranked identities); 17 fetched ones were refused, and are 75 `unfetchable:<reason>` rows of the table on the same terms. The anonymous Sourcegraph search answered 29602 matches, which name no content digest to pin a fetch to, so none was planned. |
+| `github` | 40699 of the 61321 planned GitHub documents were never fetched: the earlier acquisition's bytes were not retained on this host, and the manager-ruled bound of about six hours of paced raw fetching was spent on higher-ranked identities first. 282 fetched ones were refused (refused-http-0 1, refused-http-404 281). 713 of the planned documents are this search's own code-search hits, of which 3 were fetched. Each refused document its recorded hits tie to a key, and each unfetched hit, is a candidate the table keeps; with the earlier named censuses' refused, unreached and digest-only candidates (above) they are 2924 `unfetchable:<reason>` rows naming what was tried: a refused document under the keys its recorded hits match by field name (as the plan ranks it) with the SHA-256 the ledger recorded, a hit under the key whose query found it with `-`. A ledger document never asked that no earlier census lists is tied to a key only by the plan's field-name ranking: by the manager's ruling those heuristic associations, never asked within the six-hour bound, are counted (per key, in the table below) rather than listed, and owe no row. |
+| `sourcegraph` | 5764 of the 10823 planned Sourcegraph documents were never fetched, on the same terms (bytes not retained on this host; the six-hour bound spent first on higher-ranked identities); 25 fetched ones were refused, and are 75 `unfetchable:<reason>` rows of the table on the same terms. The anonymous Sourcegraph search answered 29602 matches, which name no content digest to pin a fetch to, so none was planned. |
 | `archive` | 98 served-index versions were acquired by an earlier run from mutable `api.apis.guru` URLs; 20 are byte-identical to registered corpus sources and are screened under `registered`, and the other 78 were not retained on this host. No immutable source names their bytes, so they were not re-fetched. |
 | `handed-off` | 2 of the 146 handed-off documents record bytes only, with no repository, path or commit; their bytes were not retained on this host (not in the tree, the preflight cache or the response cache), so nothing names a source to fetch them from. |
 
@@ -150,72 +150,72 @@ No population above is screened whole, so each one is missing for every key; a k
 
 | key | population | why not screened whole |
 |---|---|---|
-| `combo-allof-unresolved-nested-pointer` | github | bytes not retained on this host; 9513 ledger documents tied to the key by field name alone never asked within the bound (counted, not listed) |
-| `combo-allof-unresolved-nested-pointer` | sourcegraph | bytes not retained on this host; 2089 ledger documents tied to the key by field name alone never asked within the bound (counted, not listed) |
+| `combo-allof-unresolved-nested-pointer` | github | bytes not retained on this host; 8102 ledger documents tied to the key by field name alone never asked within the bound (counted, not listed) |
+| `combo-allof-unresolved-nested-pointer` | sourcegraph | bytes not retained on this host; 1027 ledger documents tied to the key by field name alone never asked within the bound (counted, not listed) |
 | `combo-allof-unresolved-nested-pointer` | archive | 78 served-index versions not retained on this host, behind mutable URLs |
 | `combo-allof-unresolved-nested-pointer` | handed-off | 2 bytes-only documents not retained on this host, with no source recorded |
-| `combo-anyof-beside-properties` | github | bytes not retained on this host; 13384 ledger documents tied to the key by field name alone never asked within the bound (counted, not listed) |
-| `combo-anyof-beside-properties` | sourcegraph | bytes not retained on this host; 2875 ledger documents tied to the key by field name alone never asked within the bound (counted, not listed) |
+| `combo-anyof-beside-properties` | github | bytes not retained on this host; 12417 ledger documents tied to the key by field name alone never asked within the bound (counted, not listed) |
+| `combo-anyof-beside-properties` | sourcegraph | bytes not retained on this host; 2439 ledger documents tied to the key by field name alone never asked within the bound (counted, not listed) |
 | `combo-anyof-beside-properties` | archive | 78 served-index versions not retained on this host, behind mutable URLs |
 | `combo-anyof-beside-properties` | handed-off | 2 bytes-only documents not retained on this host, with no source recorded |
-| `combo-array-defs-pointer` | github | bytes not retained on this host; 25181 ledger documents tied to the key by field name alone never asked within the bound (counted, not listed) |
-| `combo-array-defs-pointer` | sourcegraph | bytes not retained on this host; 3593 ledger documents tied to the key by field name alone never asked within the bound (counted, not listed) |
+| `combo-array-defs-pointer` | github | bytes not retained on this host; 20232 ledger documents tied to the key by field name alone never asked within the bound (counted, not listed) |
+| `combo-array-defs-pointer` | sourcegraph | bytes not retained on this host; 2354 ledger documents tied to the key by field name alone never asked within the bound (counted, not listed) |
 | `combo-array-defs-pointer` | archive | 78 served-index versions not retained on this host, behind mutable URLs |
 | `combo-array-defs-pointer` | handed-off | 2 bytes-only documents not retained on this host, with no source recorded |
-| `combo-array-unresolved-nested-pointer` | github | bytes not retained on this host; 25181 ledger documents tied to the key by field name alone never asked within the bound (counted, not listed) |
-| `combo-array-unresolved-nested-pointer` | sourcegraph | bytes not retained on this host; 3593 ledger documents tied to the key by field name alone never asked within the bound (counted, not listed) |
+| `combo-array-unresolved-nested-pointer` | github | bytes not retained on this host; 20232 ledger documents tied to the key by field name alone never asked within the bound (counted, not listed) |
+| `combo-array-unresolved-nested-pointer` | sourcegraph | bytes not retained on this host; 2354 ledger documents tied to the key by field name alone never asked within the bound (counted, not listed) |
 | `combo-array-unresolved-nested-pointer` | archive | 78 served-index versions not retained on this host, behind mutable URLs |
 | `combo-array-unresolved-nested-pointer` | handed-off | 2 bytes-only documents not retained on this host, with no source recorded |
 | `combo-body-property-named-as-path-param` | github | bytes not retained on this host; 0 ledger documents tied to the key by field name alone never asked within the bound (counted, not listed) |
 | `combo-body-property-named-as-path-param` | sourcegraph | bytes not retained on this host; 0 ledger documents tied to the key by field name alone never asked within the bound (counted, not listed) |
 | `combo-body-property-named-as-path-param` | archive | 78 served-index versions not retained on this host, behind mutable URLs |
 | `combo-body-property-named-as-path-param` | handed-off | 2 bytes-only documents not retained on this host, with no source recorded |
-| `combo-header-array-accepted-placements` | github | bytes not retained on this host; 40090 ledger documents tied to the key by field name alone never asked within the bound (counted, not listed) |
-| `combo-header-array-accepted-placements` | sourcegraph | bytes not retained on this host; 5034 ledger documents tied to the key by field name alone never asked within the bound (counted, not listed) |
+| `combo-header-array-accepted-placements` | github | bytes not retained on this host; 34711 ledger documents tied to the key by field name alone never asked within the bound (counted, not listed) |
+| `combo-header-array-accepted-placements` | sourcegraph | bytes not retained on this host; 3671 ledger documents tied to the key by field name alone never asked within the bound (counted, not listed) |
 | `combo-header-array-accepted-placements` | archive | 78 served-index versions not retained on this host, behind mutable URLs |
 | `combo-header-array-accepted-placements` | handed-off | 2 bytes-only documents not retained on this host, with no source recorded |
 | `combo-header-string-default` | github | bytes not retained on this host; 0 ledger documents tied to the key by field name alone never asked within the bound (counted, not listed) |
 | `combo-header-string-default` | sourcegraph | bytes not retained on this host; 0 ledger documents tied to the key by field name alone never asked within the bound (counted, not listed) |
 | `combo-header-string-default` | archive | 78 served-index versions not retained on this host, behind mutable URLs |
 | `combo-header-string-default` | handed-off | 2 bytes-only documents not retained on this host, with no source recorded |
-| `combo-map-beside-oneof` | github | bytes not retained on this host; 7402 ledger documents tied to the key by field name alone never asked within the bound (counted, not listed) |
-| `combo-map-beside-oneof` | sourcegraph | bytes not retained on this host; 1863 ledger documents tied to the key by field name alone never asked within the bound (counted, not listed) |
+| `combo-map-beside-oneof` | github | bytes not retained on this host; 3472 ledger documents tied to the key by field name alone never asked within the bound (counted, not listed) |
+| `combo-map-beside-oneof` | sourcegraph | bytes not retained on this host; 958 ledger documents tied to the key by field name alone never asked within the bound (counted, not listed) |
 | `combo-map-beside-oneof` | archive | 78 served-index versions not retained on this host, behind mutable URLs |
 | `combo-map-beside-oneof` | handed-off | 2 bytes-only documents not retained on this host, with no source recorded |
-| `combo-map-unresolved-nested-pointer` | github | bytes not retained on this host; 5463 ledger documents tied to the key by field name alone never asked within the bound (counted, not listed) |
-| `combo-map-unresolved-nested-pointer` | sourcegraph | bytes not retained on this host; 1798 ledger documents tied to the key by field name alone never asked within the bound (counted, not listed) |
+| `combo-map-unresolved-nested-pointer` | github | bytes not retained on this host; 1461 ledger documents tied to the key by field name alone never asked within the bound (counted, not listed) |
+| `combo-map-unresolved-nested-pointer` | sourcegraph | bytes not retained on this host; 837 ledger documents tied to the key by field name alone never asked within the bound (counted, not listed) |
 | `combo-map-unresolved-nested-pointer` | archive | 78 served-index versions not retained on this host, behind mutable URLs |
 | `combo-map-unresolved-nested-pointer` | handed-off | 2 bytes-only documents not retained on this host, with no source recorded |
 | `combo-nullable-allof-parent-own-property` | github | bytes not retained on this host; 0 ledger documents tied to the key by field name alone never asked within the bound (counted, not listed) |
 | `combo-nullable-allof-parent-own-property` | sourcegraph | bytes not retained on this host; 0 ledger documents tied to the key by field name alone never asked within the bound (counted, not listed) |
 | `combo-nullable-allof-parent-own-property` | archive | 78 served-index versions not retained on this host, behind mutable URLs |
 | `combo-nullable-allof-parent-own-property` | handed-off | 2 bytes-only documents not retained on this host, with no source recorded |
-| `combo-property-anyof-composed-sibling` | github | bytes not retained on this host; 1065 ledger documents tied to the key by field name alone never asked within the bound (counted, not listed) |
-| `combo-property-anyof-composed-sibling` | sourcegraph | bytes not retained on this host; 658 ledger documents tied to the key by field name alone never asked within the bound (counted, not listed) |
+| `combo-property-anyof-composed-sibling` | github | bytes not retained on this host; 569 ledger documents tied to the key by field name alone never asked within the bound (counted, not listed) |
+| `combo-property-anyof-composed-sibling` | sourcegraph | bytes not retained on this host; 479 ledger documents tied to the key by field name alone never asked within the bound (counted, not listed) |
 | `combo-property-anyof-composed-sibling` | archive | 78 served-index versions not retained on this host, behind mutable URLs |
 | `combo-property-anyof-composed-sibling` | handed-off | 2 bytes-only documents not retained on this host, with no source recorded |
-| `combo-property-defs-pointer` | github | bytes not retained on this host; 26233 ledger documents tied to the key by field name alone never asked within the bound (counted, not listed) |
-| `combo-property-defs-pointer` | sourcegraph | bytes not retained on this host; 3751 ledger documents tied to the key by field name alone never asked within the bound (counted, not listed) |
+| `combo-property-defs-pointer` | github | bytes not retained on this host; 21235 ledger documents tied to the key by field name alone never asked within the bound (counted, not listed) |
+| `combo-property-defs-pointer` | sourcegraph | bytes not retained on this host; 2509 ledger documents tied to the key by field name alone never asked within the bound (counted, not listed) |
 | `combo-property-defs-pointer` | archive | 78 served-index versions not retained on this host, behind mutable URLs |
 | `combo-property-defs-pointer` | handed-off | 2 bytes-only documents not retained on this host, with no source recorded |
-| `combo-property-unresolved-nested-pointer` | github | bytes not retained on this host; 26233 ledger documents tied to the key by field name alone never asked within the bound (counted, not listed) |
-| `combo-property-unresolved-nested-pointer` | sourcegraph | bytes not retained on this host; 3751 ledger documents tied to the key by field name alone never asked within the bound (counted, not listed) |
+| `combo-property-unresolved-nested-pointer` | github | bytes not retained on this host; 21235 ledger documents tied to the key by field name alone never asked within the bound (counted, not listed) |
+| `combo-property-unresolved-nested-pointer` | sourcegraph | bytes not retained on this host; 2509 ledger documents tied to the key by field name alone never asked within the bound (counted, not listed) |
 | `combo-property-unresolved-nested-pointer` | archive | 78 served-index versions not retained on this host, behind mutable URLs |
 | `combo-property-unresolved-nested-pointer` | handed-off | 2 bytes-only documents not retained on this host, with no source recorded |
-| `combo-query-param-inline-object` | github | bytes not retained on this host; 39972 ledger documents tied to the key by field name alone never asked within the bound (counted, not listed) |
-| `combo-query-param-inline-object` | sourcegraph | bytes not retained on this host; 5027 ledger documents tied to the key by field name alone never asked within the bound (counted, not listed) |
+| `combo-query-param-inline-object` | github | bytes not retained on this host; 34597 ledger documents tied to the key by field name alone never asked within the bound (counted, not listed) |
+| `combo-query-param-inline-object` | sourcegraph | bytes not retained on this host; 3666 ledger documents tied to the key by field name alone never asked within the bound (counted, not listed) |
 | `combo-query-param-inline-object` | archive | 78 served-index versions not retained on this host, behind mutable URLs |
 | `combo-query-param-inline-object` | handed-off | 2 bytes-only documents not retained on this host, with no source recorded |
-| `combo-request-unresolved-nested-pointer` | github | bytes not retained on this host; 27512 ledger documents tied to the key by field name alone never asked within the bound (counted, not listed) |
-| `combo-request-unresolved-nested-pointer` | sourcegraph | bytes not retained on this host; 3775 ledger documents tied to the key by field name alone never asked within the bound (counted, not listed) |
+| `combo-request-unresolved-nested-pointer` | github | bytes not retained on this host; 22514 ledger documents tied to the key by field name alone never asked within the bound (counted, not listed) |
+| `combo-request-unresolved-nested-pointer` | sourcegraph | bytes not retained on this host; 2533 ledger documents tied to the key by field name alone never asked within the bound (counted, not listed) |
 | `combo-request-unresolved-nested-pointer` | archive | 78 served-index versions not retained on this host, behind mutable URLs |
 | `combo-request-unresolved-nested-pointer` | handed-off | 2 bytes-only documents not retained on this host, with no source recorded |
 | `combo-required-query-array-enum-items` | github | bytes not retained on this host; 0 ledger documents tied to the key by field name alone never asked within the bound (counted, not listed) |
 | `combo-required-query-array-enum-items` | sourcegraph | bytes not retained on this host; 0 ledger documents tied to the key by field name alone never asked within the bound (counted, not listed) |
 | `combo-required-query-array-enum-items` | archive | 78 served-index versions not retained on this host, behind mutable URLs |
 | `combo-required-query-array-enum-items` | handed-off | 2 bytes-only documents not retained on this host, with no source recorded |
-| `combo-response-unresolved-nested-pointer` | github | bytes not retained on this host; 27512 ledger documents tied to the key by field name alone never asked within the bound (counted, not listed) |
-| `combo-response-unresolved-nested-pointer` | sourcegraph | bytes not retained on this host; 3775 ledger documents tied to the key by field name alone never asked within the bound (counted, not listed) |
+| `combo-response-unresolved-nested-pointer` | github | bytes not retained on this host; 22514 ledger documents tied to the key by field name alone never asked within the bound (counted, not listed) |
+| `combo-response-unresolved-nested-pointer` | sourcegraph | bytes not retained on this host; 2533 ledger documents tied to the key by field name alone never asked within the bound (counted, not listed) |
 | `combo-response-unresolved-nested-pointer` | archive | 78 served-index versions not retained on this host, behind mutable URLs |
 | `combo-response-unresolved-nested-pointer` | handed-off | 2 bytes-only documents not retained on this host, with no source recorded |
 | `combo-success-anyof-nullable` | github | bytes not retained on this host; 0 ledger documents tied to the key by field name alone never asked within the bound (counted, not listed) |
@@ -319,7 +319,7 @@ Each pause the guard took on the code-search bucket, with the allowance it last 
 **Sourcegraph** — 2 anonymous search requests through the guard's paced lane, HTTP 200, HTTP 200. The first was the one attempt the manager allowed; the second was an unintended repeat by a re-run of the search command before it learned to skip a recorded answer, and asked the same query.
 
 
-**Raw lane** — 9987 exact-commit downloads from raw.githubusercontent.com between 2026-11-13 05:45 UTC and 2026-11-13 20:24 UTC, through the acquirer's paced raw lane (2 s spacing; the host publishes no allowance, so no remaining figure exists to log), each logged with its status and digest in [acquisition/raw-github-calls.jsonl](acquisition/raw-github-calls.jsonl): HTTP 200 9798, HTTP 404 189. It paused 9911 times for its spacing. Every answer was written to the shared response cache. Each planned identity it reached is in [acquisition/acquisitions.jsonl](acquisition/acquisitions.jsonl) with how its bytes were had: raw 9888, refused-http-0 76, refused-http-404 349, shared-cache 2585, store 27627.
+**Raw lane** — 14655 exact-commit downloads from raw.githubusercontent.com between 2026-11-13 05:45 UTC and 2026-12-21 15:00 UTC, through the acquirer's paced raw lane (2 s spacing; the host publishes no allowance, so no remaining figure exists to log), each logged with its status and digest in [acquisition/raw-github-calls.jsonl](acquisition/raw-github-calls.jsonl): HTTP 200 14342, HTTP 404 313. It paused 14570 times for its spacing. Every answer was written to the shared response cache. Each planned identity it reached is in [acquisition/acquisitions.jsonl](acquisition/acquisitions.jsonl) with how its bytes were had: raw 14442, refused-http-0 76, refused-http-404 607, shared-cache 2776, store 29695.
 
 
 ## Reproduce

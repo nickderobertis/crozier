@@ -1775,6 +1775,37 @@ tickets (census, coverage, other validator work, worked-example bookkeeping
 already in the previous ledger, and CI) change how things are measured or were
 already recorded, and no ledger row rests on them here.
 
+## Spec-pool witness search (2026-12-21)
+
+The spec-pool witness search changes no generated output: crozier's `src/`
+is unchanged from `f662ece2ab`, the commit every measurement below was taken at,
+so no comparison or golden runtime check recorded earlier moves, and none was
+re-taken. What it adds to these records is new measurement:
+
+- **[`comparisons.tsv`](comparisons.tsv)** gains 32 rows: both enum modes of 16 of the
+  17 documents the search took to the pair that Fern generates. Each was compared with
+  `crozier compare` at `f662ece2ab` against its tree in the certified-tree store.
+  One byte-matches: `eddb41c2a6e6`, which is not registrable (see
+  [the search](../openapi-surface/witness-search-fixture-only-schemas-continuation/README.md#spec-pool-pass-2026-12-21)).
+  The search's other byte-matching executor, `f1daeff82cea`, already had its rows. 15 differ,
+  each differing file attributed in [`causes.tsv`](causes.tsv) (manager ruling a6).
+  It also gains 14 `fern-refuses` rows with `refusal_class` `both-refuse:<class>`.
+  These are the 7 certified-screen-pending candidates of four combination keys:
+  Fern refuses each at the pair, and crozier refuses each, in default and
+  `--fern-strict` mode, for the matching reason (manager ruling a10). They settle as
+  `both-refuse` in the population screen's `settlement.tsv` and derive no gap.
+- **[`causes.tsv`](causes.tsv)** gains 81 rows: 47 root causes over those 15
+  documents, one row per document and cause, the same slug wherever one cause
+  hits several documents. Each is classified `awaiting-fix-decision`
+  (manager ruling a11). Whether crozier is fixed for them awaits the user
+  (rulings a6 and a9), so each reads `residual-awaiting-ruling` in the ledger.
+- **[`golden-runtime-failures.tsv`](golden-runtime-failures.tsv)** is unchanged: no
+  generated output moved, and no golden was registered.
+
+The three Fern refusals of the `allof` `prop_type_ref` executors stay in the search's
+own [`screens.tsv`](../openapi-surface/witness-search-fixture-only-schemas-continuation/screens.tsv)
+(ruling a9), not here, because a `fern-refuses` row would carry ruling a19's text.
+
 ## Rebuilding the request-validation sweep
 
 The golden request-validation sweep is one committed command
