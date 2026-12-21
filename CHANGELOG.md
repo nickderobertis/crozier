@@ -6,6 +6,16 @@ Commit messages; do not edit released sections by hand.
 
 ## [Unreleased]
 
+## [0.0.190](https://github.com/nickderobertis/crozier/compare/v0.0.189...v0.0.190) - 2026-12-21
+
+### Fixed
+
+- *(census)* re-measure request validation and the byte-match ledger over the finished tree ([#1123](https://github.com/nickderobertis/crozier/pull/1123))
+
+### Other
+
+- *(ci)* profile the required lanes and cut their repeated setup and comparison work ([#1128](https://github.com/nickderobertis/crozier/pull/1128))
+
 ## [0.0.189](https://github.com/nickderobertis/crozier/compare/v0.0.188...v0.0.189) - 2026-12-20
 
 ### Fixed
