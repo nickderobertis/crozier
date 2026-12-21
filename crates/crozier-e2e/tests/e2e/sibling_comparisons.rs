@@ -20,6 +20,11 @@
 //! Every case runs the real binary and compares its SDK with the certified tree
 //! file for file. A repaired rule is shown to fail the comparison once the
 //! bytes crozier wrote before the repair are written back.
+//!
+//! These cases run in their own cache target, `crozier-e2e:test-sibling-comparisons`,
+//! keyed on the crate, the e2e sources, ruff and `siblingComparisonReads` (this
+//! directory, the departures ledger and its inventory): a file they start
+//! reading is added there, or a change to it never reruns them.
 
 use std::path::{Path, PathBuf};
 
@@ -111,7 +116,6 @@ fn read(path: &Path) -> String {
     std::fs::read_to_string(path).unwrap_or_else(|error| panic!("{}: {error}", path.display()))
 }
 
-// llmlint: ignore-block[expensive_tests_stay_behind_their_own_edge] These journeys generate one small SDK per measurement and compare each whole against its certified tree, on the crozier-e2e edge every other golden comparison shares; a narrower edge for generator-replay journeys is the drafted follow-up "Give crozier-e2e's generator-replay journeys an Nx edge narrower than e2eReads".
 /// Each case is the certified pair's tree file for file, the departure's
 /// worked examples apart.
 #[test]
@@ -178,4 +182,3 @@ fn a_missing_sibling_container_file_fails_actionably_and_recovers() {
         .success();
     assert!(read(&out.join("src/fern/types/guid.py")).contains("Guid = str"));
 }
-// llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]

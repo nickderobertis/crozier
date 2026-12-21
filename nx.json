@@ -63,6 +63,11 @@
       "{workspaceRoot}/tools/surface-census/openapi-surface-census.py",
       "{workspaceRoot}/tools/fern-goldens/golden_overlay.py"
     ],
+    "siblingComparisonReads": [
+      "{workspaceRoot}/docs/fern-measurements/sibling-comparisons/**/*",
+      "{workspaceRoot}/tests/fixtures/departures-ledger.tsv",
+      "{workspaceRoot}/tests/fixtures/compared-goldens.json"
+    ],
     "witnessIndexReads": [
       "{workspaceRoot}/tools/witness-search/witness-search-github-index.py",
       "{workspaceRoot}/tools/witness-search/witness_screen.py",

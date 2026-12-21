@@ -548,6 +548,11 @@
       "macos",
       "windows"
     ],
+    "crozier-e2e:test-sibling-comparisons": [
+      "linux",
+      "macos",
+      "windows"
+    ],
     "crozier-e2e:budgets": [
       "linux",
       "macos",
