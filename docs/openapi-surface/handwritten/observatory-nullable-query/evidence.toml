@@ -10,8 +10,7 @@ verdict = "exhausted"
 [[covers]]
 key = "nullable-query-array-items"
 search = "docs/openapi-surface/witness-search-fixture-only-operations-extensions-continuation/README.md#verdicts"
-verdict = "search-incomplete"
-renewed = "docs/openapi-surface/witness-search-fixture-only-operations-extensions-continuation/README.md"
+verdict = "exhausted"
 
 [[covers]]
 key = "required-nullable-query-scalar"

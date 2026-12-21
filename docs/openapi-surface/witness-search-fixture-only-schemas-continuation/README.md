@@ -1118,6 +1118,10 @@ not rescreened` (ruling 275) and the three earlier `differs` rows of these targe
 (`d0b3d3045ec6`, `ecbf8491bee6`, `3a8dc3a8efd7`, the last with its sibling
 `openapi/shared_definitions.yaml` fetched). None of those 26 reaches any arm, so the
 three earlier rows now read `rejected-trigger`.
+Four documents are refused only for their file name (`unsupported-spec-extension`),
+because each is a backup named `openapi.yaml.bak` or similar. Run again under a
+`.yaml` name, three are still refused, each for a class of its own, and the fourth
+(`0374617946be`) generates but reaches no arm. So the file name hides no executor.
 
 **Which candidates went to the pair.** An arm target's candidate goes to Fern only
 when it generates and reaches the arm; the two remote-document features' only when

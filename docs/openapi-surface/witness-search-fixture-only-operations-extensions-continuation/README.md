@@ -105,15 +105,16 @@ including cached licence reads; these spend no live request.
 `exhausted` decides only the two assigned populations. It does not claim a
 new unbounded public search or erase a known handed-off residual. A registered
 witness settles its target even where other individually listed candidates
-remain unscreened. Persona's eight versions remain outstanding for the header-extension feature;
-five recovered nullable-array candidates remain at the screening bound. Each
-identity and reason is recorded in `candidates.tsv` and below.
+remain unscreened. Each identity and reason is recorded in `candidates.tsv` and
+below. The [spec-pool pass](#spec-pool-pass-2026-12-21) settled the last
+candidates of `nullable-query-array-items` and `security-scheme-header-extension-named`,
+so both read `exhausted`.
 
 | key | verdict | cover at base |
 |---|---|---|
 | `client-header-date-format` | `exhausted` | `observatory-client-date` |
 | `nullable-array-query-explode-false` | `exhausted` | `observatory-nullable-query` |
-| `nullable-query-array-items` | `search-incomplete` | `observatory-nullable-query` |
+| `nullable-query-array-items` | `exhausted` | `observatory-nullable-query` |
 | `parameter-default-extension` | `exhausted` | `observatory-query-extensions` |
 | `parameter-ignore-extension` | `exhausted` | `observatory-query-extensions` |
 | `parameter-name-extension` | `exhausted` | `declared-rename-control;observatory-query-extensions` |
@@ -129,7 +130,7 @@ identity and reason is recorded in `candidates.tsv` and below.
 | `query-anyof-const-member-example-as-enum-member` | `exhausted` | `ferry-slot-query` |
 | `required-query-array-nullable-union-items` | `exhausted` | `sensor-batch-query` |
 | `combo-param-example-beside-ref-schema` | `corpus row 5371` | `harbor-parcel-requests` |
-| `security-scheme-header-extension-named` | `search-incomplete` | `meter-reader-gateway` |
+| `security-scheme-header-extension-named` | `exhausted` | `meter-reader-gateway` |
 | `security-scheme-token-variable-name` | `exhausted` | `grid-valve-console` |
 | `security-schemes-duplicate-api-key-header` | `exhausted` | `twin-key-relay` |
 | `operation-sdk-group-name-leading-underscore` | `exhausted` | `signal-box-relays` |
@@ -150,6 +151,39 @@ identity and reason is recorded in `candidates.tsv` and below.
 | `base-path-extension` | `exhausted` | `base-path-client-argument;observatory-base-path` |
 | `discriminated-extension` | `exhausted` | `greenhouse-undiscriminated-unions` |
 | `discriminator-property-name-extension` | `exhausted` | `telescope-renamed-discriminant` |
+
+## Spec-pool pass (2026-12-21)
+
+This pass settles the ten candidates that kept two keys `search-incomplete`. It is
+the byte-match gap ledger's spec-pool witness search, run at crozier `f662ece2ab`
+and the certified pair Fern CLI 5.216.0 / fern-python-sdk 5.42.0.
+
+- **`security-scheme-header-extension-named`: the eight Persona versions.** Each
+  root document declares the trigger: a header `apiKey` scheme `Authorization` with
+  `x-fern-header: {name: privacyPassToken, prefix: PrivateToken token=}`. Their
+  relative-reference trees were fetched in one blobless, sparse `git fetch` of
+  `persona-id/persona-openapi` at `e924fe7f92ae3a0696d9fd194370afe6cf8faf57`,
+  limited to the eight version directories. That costs no REST quota (spec-pool
+  ruling a18), and each root's SHA-256 equals its pin. The only reference the trees
+  leave unresolved is `schemas/api-version.yaml`, which the repository itself lacks
+  at that commit. crozier generates every version whole (about 2,000 files each).
+  Fern, given the same whole tree one version at a time under the host generation
+  lock, refuses each in both enum modes: `Found 267 errors`, of which 454 log lines
+  are `"Persona-Version" is not a valid example for this enum` and 8 are duplicate
+  type declarations. The logs are under
+  [`spec-pool-pass/persona/`](spec-pool-pass/persona/). With the pair refusing all
+  eight, no registrable witness exists, and the search is `exhausted`.
+- **`nullable-query-array-items`: the two probely and gcore jentic bundles.** Their
+  only grant is the jentic aggregation's CC0. The document itself declares no
+  `info.license`, and manager rulings a4 and a5 admit no candidate on an
+  aggregation's grant alone, so both are `rejected-licence`. Nothing else was
+  outstanding, and the search is `exhausted`.
+
+The pass made no GitHub REST or search request. Its only network reads were the one
+`git fetch` above and an earlier, abandoned attempt to fetch the Persona siblings
+through the guarded raw lane, which made 1,049 calls (939 HTTP 200, 110 HTTP 404, recorded in
+[`spec-pool-pass/raw-github-calls.jsonl`](spec-pool-pass/raw-github-calls.jsonl))
+before it was stopped in favour of the single fetch.
 
 ## Arm verdicts
 
