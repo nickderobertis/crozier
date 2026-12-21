@@ -1,7 +1,8 @@
 # Nullable object variant example
 
 KORTxyz/ogcapi-gpkg's `src/openapi.yaml` (`7aa3e80e307f`, screened at
-`94b48d9400e77bc6db147a358d176707f6548e1d`) declares `geometryGeoJSON` as a
+`94b48d9400e77bc6db147a358d176707f6548e1d`; the measured gap
+`output:7aa3e80e307f/nullable-object-variant-example-empty`) declares `geometryGeoJSON` as a
 `oneOf` of six GeoJSON geometries told apart by their `type` constant, the
 first of them `pointGeoJSON`, an object marked `nullable: true` that requires
 `type` and `coordinates`. The certified pair (Fern CLI 5.216.0,
