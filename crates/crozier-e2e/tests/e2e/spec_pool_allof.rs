@@ -841,6 +841,75 @@ fn an_annotated_scalar_allof_is_documented_by_its_target() {
     });
 }
 
+/// lqepoch's `PositiveDecimalString` constrains its scalar `$ref` through an
+/// `anyOf` of patterns: `allOf: [$ref ExactDecimalString, {anyOf: [{pattern},
+/// {pattern}]}]` beside a description of its own. The certified pair documents
+/// it with the referenced scalar's description, as it does the plain-pattern
+/// form (measured on this shape); whether the type is an alias or a subclass
+/// is another cause's, so only the documentation is asserted.
+const ALLOF_SCALAR_ANY_OF_DESCRIPTION: &str = "\
+openapi: 3.0.3
+info: {title: Quotes, version: \"1\"}
+paths:
+  /quotes:
+    get:
+      operationId: getQuote
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  size: {$ref: '#/components/schemas/PositiveDecimal'}
+                  lot: {$ref: '#/components/schemas/PositiveLot'}
+components:
+  schemas:
+    ExactDecimal:
+      type: string
+      description: Exact decimal token encoded as a string.
+    PositiveDecimal:
+      allOf:
+        - $ref: '#/components/schemas/ExactDecimal'
+        - anyOf:
+            - pattern: '^[1-9][0-9]*$'
+            - pattern: '^0\\.[0-9]*[1-9]$'
+      description: Exact decimal strictly greater than zero.
+    PlainLot:
+      type: string
+    PositiveLot:
+      allOf:
+        - $ref: '#/components/schemas/PlainLot'
+        - anyOf:
+            - pattern: '^[1-9]$'
+            - pattern: '^[1-9][0-9]$'
+      description: A positive lot size.
+";
+
+#[test]
+fn an_any_of_constrained_scalar_allof_is_documented_by_its_target() {
+    in_both_modes(ALLOF_SCALAR_ANY_OF_DESCRIPTION, |out| {
+        let constrained = read(out, "src/fern/types/positive_decimal.py");
+        assert!(
+            constrained
+                .contains("\"\"\"\n    Exact decimal token encoded as a string.\n    \"\"\"")
+                || constrained.contains("\"\"\"\nExact decimal token encoded as a string.\n\"\"\""),
+            "{constrained}"
+        );
+        assert!(
+            !constrained.contains("strictly greater than zero"),
+            "{constrained}"
+        );
+        // An undescribed target leaves the schema's own description.
+        let undescribed_target = read(out, "src/fern/types/positive_lot.py");
+        assert!(
+            undescribed_target.contains("A positive lot size."),
+            "{undescribed_target}"
+        );
+    });
+}
+
 sdk_env_full_schema!("spec_pool_allof.rs";
     a_single_ref_allof_error_body_types_the_class_with_its_component,
     an_error_body_extending_its_ref_keeps_its_own_hoisted_body,
@@ -856,4 +925,7 @@ sdk_env_full_schema!("spec_pool_allof.rs";
     an_overridden_allof_parent_is_laid_out_after_the_bodys_own_fields,
     a_mapped_variant_takes_the_required_promotion_its_model_declares,
     an_annotated_scalar_allof_is_documented_by_its_target,
+    ;
+    "its SDK subclasses a str alias, which pydantic cannot build, until the union-nullable group's allof-scalar-ref-anyof-pattern-member-subclassed lands":
+    an_any_of_constrained_scalar_allof_is_documented_by_its_target,
 );

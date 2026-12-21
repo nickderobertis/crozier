@@ -18735,6 +18735,7 @@ impl Builder<'_> {
             // certified pair's model carries the element's description.
             let docstring = sole_inline_all_of_element(schema)
                 .and_then(|element| clean_doc(element.description.as_deref()))
+                .or_else(|| constrained_scalar_reference_doc(schema, self.schemas))
                 .or(docstring)
                 .or_else(|| short_circuit_description(schema, self.schemas));
             self.add_object(name, module, schema, docstring);
@@ -25548,6 +25549,79 @@ fn annotated_sole_reference(schema: &Schema) -> Option<(&str, &[Schema])> {
         .filter(|member| member.reference.is_none())
         .all(annotates_only)
         .then_some((reference, members))
+}
+
+/// The description of an `allOf` of one `$ref` to a non-enum scalar component
+/// beside members that only constrain it, an `anyOf` of constraint-only
+/// branches included, where the scalar documents it: an annotating member's
+/// description, else the referenced scalar's, ahead of the schema's own (the
+/// precedence [`Builder::annotated_scalar_all_of`]'s alias takes). lqepoch's
+/// `PositiveDecimalString` is `allOf: [$ref ExactDecimalString, {anyOf:
+/// [{pattern}, {pattern}]}]` beside a description of its own, and the
+/// certified pair documents it with `ExactDecimalString`'s (measured at Fern
+/// CLI 5.216.0 / fern-python-sdk 5.42.0 on a self-contained document).
+/// `None` for any other schema, or where neither describes it.
+fn constrained_scalar_reference_doc(
+    schema: &Schema,
+    schemas: &IndexMap<String, Schema>,
+) -> Option<String> {
+    if schema.ty.is_some() || !schema.properties.is_empty() || schema.reference.is_some() {
+        return None;
+    }
+    let members = schema.all_of.as_deref()?;
+    let constrains_only = |member: &Schema| {
+        member.reference.is_none()
+            && member.ty.is_none()
+            && member.properties.is_empty()
+            && member.items.is_none()
+            && member.all_of.is_none()
+            && member.one_of.is_none()
+            && member.enum_values.is_none()
+            && member.const_value.is_none()
+            && member.additional_properties.is_none()
+    };
+    let mut references = members
+        .iter()
+        .filter_map(|member| member.reference.as_deref());
+    let reference = references.next()?;
+    if references.next().is_some() || members.len() < 2 {
+        return None;
+    }
+    // The loader leaves a non-object `anyOf` member beside a `$ref` as a bare
+    // `{type: object}` (see `normalize_any_of_all_of_members`), which is how
+    // lqepoch's pattern alternatives arrive here.
+    let bare_object = Schema {
+        ty: Some(TypeField::Single("object".to_string())),
+        ..Schema::default()
+    };
+    let inline: Vec<&Schema> = members
+        .iter()
+        .filter(|member| member.reference.is_none())
+        .collect();
+    let all_constrain = inline.iter().all(|member| {
+        **member == bare_object
+            || constrains_only(member)
+                && member.any_of.as_deref().is_none_or(|branches| {
+                    branches
+                        .iter()
+                        .all(|branch| constrains_only(branch) && branch.any_of.is_none())
+                })
+    });
+    let target = resolve_ref_from_schemas(schemas, reference)?;
+    let scalar = matches!(
+        target.ty.as_ref().and_then(TypeField::primary),
+        Some("string" | "integer" | "number" | "boolean")
+    ) && target.enum_values.is_none()
+        && target.reference.is_none();
+    if !(all_constrain && scalar) {
+        return None;
+    }
+    operation_doc(
+        inline
+            .iter()
+            .find_map(|member| member.description.as_deref()),
+    )
+    .or_else(|| clean_doc(target.description.as_deref()))
 }
 
 fn sole_all_of_ref(schema: &Schema) -> Option<&str> {
