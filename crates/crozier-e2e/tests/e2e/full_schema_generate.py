@@ -55,7 +55,7 @@ from pathlib import Path
 
 import yaml
 
-VALIDATOR = Path(__file__).resolve().parents[3] / "tests" / "support" / "worked_calls_validate.py"
+VALIDATOR = Path(__file__).resolve().parents[4] / "tests" / "support" / "worked_calls_validate.py"
 STATUS = {0: "accepted", 1: "rejected", 2: "no-worked-call"}
 
 
