@@ -77,24 +77,47 @@ fn construct(lines: &[&str], at: usize, wrappers: &[String]) -> Option<Construct
     )
 }
 
+/// Where a worked example is written, which decides Fern's form of the
+/// constructor.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Example {
+    /// A fenced block of `README.md` or `reference.md`.
+    Markdown,
+    /// A `client.py` docstring.
+    Docstring,
+}
+
+impl Example {
+    /// The lines Fern's constructor takes.
+    fn fern_lines(self) -> usize {
+        match self {
+            Example::Markdown => 3,
+            Example::Docstring => 1,
+        }
+    }
+}
+
 /// Fern's lines for the constructor: in Markdown the wrapper opened, an empty
 /// argument and the wrapper closed; in a docstring the wrapper closed on its
 /// opening line. Whether `fern` holds them at `at`.
-fn fern_construct(markdown: bool, fern: &[&str], at: usize, opener: &str, close: &str) -> bool {
-    if markdown {
-        let depth = indent(opener);
-        return fern.get(at) == Some(&opener)
-            && fern.get(at + 1).is_some_and(|line| {
-                indent(line) == depth + 4
-                    && line
-                        .trim_start()
-                        .strip_suffix("=,")
-                        .is_some_and(python_identifier)
-            })
-            && fern.get(at + 2) == Some(&close);
+fn fern_construct(example: Example, fern: &[&str], at: usize, opener: &str, close: &str) -> bool {
+    match example {
+        Example::Markdown => {
+            let depth = indent(opener);
+            fern.get(at) == Some(&opener)
+                && fern.get(at + 1).is_some_and(|line| {
+                    indent(line) == depth + 4
+                        && line
+                            .trim_start()
+                            .strip_suffix("=,")
+                            .is_some_and(python_identifier)
+                })
+                && fern.get(at + 2) == Some(&close)
+        }
+        Example::Docstring => fern
+            .get(at)
+            .is_some_and(|line| *line == format!("{opener}{}", close.trim_start())),
     }
-    fern.get(at)
-        .is_some_and(|line| *line == format!("{opener}{}", close.trim_start()))
 }
 
 /// An example's statements before its call: an import (`from … import …`, on
@@ -165,7 +188,11 @@ pub(super) fn region(pair: &Pair<'_>) -> Result<Option<Region>, String> {
     if wrappers.is_empty() {
         return Ok(None);
     }
-    let markdown = super::DOCS_FILES.contains(&pair.rel);
+    let example = if super::DOCS_FILES.contains(&pair.rel) {
+        Example::Markdown
+    } else {
+        Example::Docstring
+    };
     let lines = pair.crozier;
     for at in 0..lines.len() {
         let Some(found) = construct(lines, at, &wrappers) else {
@@ -182,7 +209,7 @@ pub(super) fn region(pair: &Pair<'_>) -> Result<Option<Region>, String> {
             .fern
             .iter()
             .enumerate()
-            .filter(|(index, _)| fern_construct(markdown, pair.fern, *index, opener, close))
+            .filter(|(index, _)| fern_construct(example, pair.fern, *index, opener, close))
             .filter_map(|(index, _)| {
                 let fern_start = example_opening(pair.fern, index)?;
                 (pair.fern[fern_start] == lines[start]).then_some((fern_start, index))
@@ -251,7 +278,7 @@ pub(super) fn region(pair: &Pair<'_>) -> Result<Option<Region>, String> {
         if !same {
             continue;
         }
-        let fern_end = fern_opener + if markdown { 3 } else { 1 };
+        let fern_end = fern_opener + example.fern_lines();
         let (crozier_from, fern_from) = first.unwrap_or((found.opener, fern_opener));
         return Ok(Some(Region {
             fern: fern_from..fern_end,
@@ -322,9 +349,15 @@ mod tests {
     fn fern_constructs_the_wrapper_empty() {
         let opener = "    geometry=GeometryGeoJson_Point(";
         let markdown = [opener, "        point=,", "    ),"];
-        assert!(fern_construct(true, &markdown, 0, opener, "    ),"));
+        assert!(fern_construct(
+            Example::Markdown,
+            &markdown,
+            0,
+            opener,
+            "    ),"
+        ));
         assert!(!fern_construct(
-            true,
+            Example::Markdown,
             &[
                 "    geometry=GeometryGeoJson_Point(",
                 "        point=1,",
@@ -335,7 +368,19 @@ mod tests {
             "    ),"
         ));
         let docstring = ["    geometry=GeometryGeoJson_Point(),"];
-        assert!(fern_construct(false, &docstring, 0, opener, "    ),"));
-        assert!(!fern_construct(false, &markdown, 0, opener, "    ),"));
+        assert!(fern_construct(
+            Example::Docstring,
+            &docstring,
+            0,
+            opener,
+            "    ),"
+        ));
+        assert!(!fern_construct(
+            Example::Docstring,
+            &markdown,
+            0,
+            opener,
+            "    ),"
+        ));
     }
 }
