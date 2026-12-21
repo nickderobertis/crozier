@@ -1,0 +1,31 @@
+responses:
+  Error:
+    description: Something went wrong; the body says what.
+    content:
+      application/json:
+        schema:
+          $ref: "#/schemas/ErrorResponse"
+schemas:
+  ErrorResponse:
+    type: object
+    properties:
+      code:
+        type: string
+        description: The textual error code.
+      message:
+        type: string
+  GUID:
+    description: An entity's identifier.
+    type: string
+    example: 8d0cee08-23ad-4813-a779-ad8118ea0b91
+  Reading:
+    type: object
+    required: [value, unit]
+    properties:
+      value:
+        type: number
+      unit:
+        $ref: "#/schemas/Unit"
+  Unit:
+    type: string
+    enum: [kwh, m3]

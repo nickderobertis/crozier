@@ -650,3 +650,7 @@ worked-examples/nullable-tagged-members	docs/fern-measurements/worked-examples/n
 worked-examples/nullable-tagged-members/expected-literals	docs/fern-measurements/worked-examples/nullable-tagged-members/openapi.yml	literals	packaged	fern-expected:docs/fern-measurements/worked-examples/nullable-tagged-members/fern-expected
 worked-examples/urlencoded-form-reference	docs/fern-measurements/worked-examples/urlencoded-form-reference/openapi.yml	python-enums	packaged	-
 worked-examples/urlencoded-form-reference/expected-literals	docs/fern-measurements/worked-examples/urlencoded-form-reference/openapi.yml	literals	packaged	fern-expected:docs/fern-measurements/worked-examples/urlencoded-form-reference/fern-expected
+sibling-comparisons/sibling-container-schemas	docs/fern-measurements/sibling-comparisons/sibling-container-schemas/openapi.yml	python-enums	packaged	-
+sibling-comparisons/resources-tag-root-import	docs/fern-measurements/sibling-comparisons/resources-tag-root-import/openapi.yml	python-enums	packaged	-
+sibling-comparisons/annotated-union-and-copied-refs	docs/fern-measurements/sibling-comparisons/annotated-union-and-copied-refs/openapi.yml	python-enums	packaged	-
+sibling-comparisons/nullable-object-variant-example	docs/fern-measurements/sibling-comparisons/nullable-object-variant-example/openapi.yml	python-enums	packaged	-
