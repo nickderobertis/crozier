@@ -182,3 +182,16 @@ fn a_missing_sibling_container_file_fails_actionably_and_recovers() {
         .success();
     assert!(read(&out.join("src/fern/types/guid.py")).contains("Guid = str"));
 }
+
+sdk_env_full_schema!("sibling_comparisons.rs";
+    // Known defect, from the example generator crozier shares with the certified
+    // pair: the `nullable-object-variant-example` departure's member example writes
+    // a number array as one item (`coordinates=[1.1]`) under `Point`'s `minItems: 2`,
+    // so the body is no variant of `Geometry` (the pair's own docstring omits the
+    // required coordinates, and is rejected too).
+    sibling_comparison_documents_match_the_certified_pair [
+        "PUT /features/{featureId}": "1.1 is not of type 'array'",
+    ],
+    sibling_comparison_repairs_fail_once_the_old_bytes_are_written_back,
+    a_missing_sibling_container_file_fails_actionably_and_recovers,
+);
