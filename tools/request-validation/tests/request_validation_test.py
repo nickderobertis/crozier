@@ -896,6 +896,39 @@ def test_only_request_violations_of_a_rejecting_severity_and_request_problems_re
     )
 
 
+def test_an_observation_is_read_only_in_the_shape_the_driver_writes():
+    exchange = {
+        "method": "GET",
+        "path": "/x",
+        "url": "http://127.0.0.1:4010/x",
+        "headers": [["accept", "application/json"]],
+        "body": "",
+        "answered": True,
+        "status": 200,
+        "sl_violations": None,
+        "problem": None,
+        "failure": None,
+        "refused": False,
+    }
+    line = {"call": 3, "exchanges": [exchange], "raised": None, "side": None, "signature": ["self", "id"]}
+    assert sweep.read_observation(json.dumps(line)) == (
+        3,
+        {"exchanges": [exchange], "raised": None, "side": None, "signature": ["self", "id"]},
+    )
+    refused = {
+        "a line a killed driver cut short": json.dumps(line)[:40],
+        "a list": "[]",
+        "a flag for an ordinal": json.dumps({**line, "call": True}),
+        "a header that is no pair": json.dumps({**line, "exchanges": [{**exchange, "headers": [["accept"]]}]}),
+        "a status that is text": json.dumps({**line, "exchanges": [{**exchange, "status": "200"}]}),
+        "a side the driver never writes": json.dumps({**line, "side": "mock"}),
+    }
+    for case, text in refused.items():
+        with pytest.raises(ValueError):
+            sweep.read_observation(text)
+            pytest.fail(f"read {case}")
+
+
 OFFLINE_DOCUMENT = """\
 openapi: 3.0.3
 info: {title: Offline judge, version: 1.0.0}

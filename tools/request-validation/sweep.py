@@ -1177,10 +1177,78 @@ def drive_calls(
         stopped = "the driver did not finish within its bound"
     observations: dict[int, Observation] = {}
     if observed.is_file():
-        for line in observed.read_text(encoding="utf-8").splitlines():
-            entry = json.loads(line)
-            observations[entry["call"]] = entry
+        for number, line in enumerate(observed.read_text(encoding="utf-8").splitlines(), 1):
+            try:
+                call, observation = read_observation(line)
+            except ValueError as error:
+                # A driver killed mid-write leaves its last line cut short.
+                stopped = f"the driver's observation {number} is unreadable ({error})"
+                break
+            observations[call] = observation
     return observations, stopped
+
+
+_OPTIONAL_TEXT = (str, type(None))
+# Each field of a recorded exchange, and the types its JSON value may take.
+_EXCHANGE_FIELDS: dict[str, tuple[type, ...]] = {
+    "method": (str,),
+    "path": (str,),
+    "url": (str,),
+    "headers": (list,),
+    "body": (str,),
+    "answered": (bool,),
+    "status": (int, type(None)),
+    "sl_violations": _OPTIONAL_TEXT,
+    "problem": _OPTIONAL_TEXT,
+    "failure": _OPTIONAL_TEXT,
+}
+_EXCHANGE_FLAGS = ("to_mock", "refused")
+
+
+def read_observation(line: str) -> tuple[int, Observation]:
+    """One line `_drive.py` wrote: the call's ordinal and its observation,
+    checked against the shape the driver declares, or `ValueError` saying
+    where it departs from it."""
+    try:
+        entry = json.loads(line)
+    except ValueError as error:
+        raise ValueError(f"not JSON: {error}") from None
+    if not isinstance(entry, dict):
+        raise ValueError("not a JSON object")
+    call = entry.get("call")
+    if not isinstance(call, int) or isinstance(call, bool):
+        raise ValueError(f"its call is {call!r}, not an ordinal")
+    exchanges = entry.get("exchanges")
+    if not isinstance(exchanges, list):
+        raise ValueError(f"call {call}: its exchanges are no list")
+    for index, exchange in enumerate(exchanges):
+        if not isinstance(exchange, dict):
+            raise ValueError(f"call {call}: exchange {index} is no object")
+        for name, types in _EXCHANGE_FIELDS.items():
+            if not isinstance(exchange.get(name), types) or (bool not in types and isinstance(exchange[name], bool)):
+                raise ValueError(f"call {call}: exchange {index} has no valid {name!r}")
+        if not all(
+            isinstance(pair, list) and len(pair) == 2 and all(isinstance(part, str) for part in pair)
+            for pair in exchange["headers"]
+        ):
+            raise ValueError(f"call {call}: exchange {index} has a header that is no [name, value] pair")
+        for flag in _EXCHANGE_FLAGS:
+            if flag in exchange and not isinstance(exchange[flag], bool):
+                raise ValueError(f"call {call}: exchange {index} has no valid {flag!r}")
+    if not isinstance(entry.get("raised"), _OPTIONAL_TEXT):
+        raise ValueError(f"call {call}: what it raised is no text")
+    if entry.get("side") not in ("harness", "sdk", None):
+        raise ValueError(f"call {call}: its side {entry.get('side')!r} is neither harness nor sdk")
+    signature = entry.get("signature")
+    if signature is not None and not (isinstance(signature, list) and all(isinstance(name, str) for name in signature)):
+        raise ValueError(f"call {call}: its signature is no list of names")
+    observation: Observation = {
+        "exchanges": exchanges,
+        "raised": entry.get("raised"),
+        "side": entry.get("side"),
+        "signature": signature,
+    }
+    return call, observation
 
 
 def _unanswered(observation: Observation) -> bool:
