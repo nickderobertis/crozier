@@ -277,7 +277,12 @@ test('every former platform proof is a step of the lane that owes it, each proje
   const jobs = workflows().find(w => w.path.endsWith('/ci.yml')).value.jobs;
   const runs = id => jobs[id].steps.filter(s => s.run).map(s => s.run.trim());
   const shared = ['just bootstrap', 'just ci-test --exclude=tag:tier:promoted', 'just ci-test --projects=tag:lane:sdk-env', 'cargo install --path . --locked', 'crozier --version'];
-  for (const id of ['test-linux', 'test-windows', 'test-macos']) for (const command of shared) assert.ok(runs(id).includes(command), `${id}: ${command}`);
+  // Windows' sweep starts the golden comparison chain first (#1021); the target set is the same.
+  const sweep = { 'test-windows': 'just ci-test --exclude=tag:tier:promoted --comparison-first=crozier-e2e' };
+  for (const id of ['test-linux', 'test-windows', 'test-macos']) for (const shape of shared) {
+    const command = shape === shared[1] ? sweep[id] ?? shape : shape;
+    assert.ok(runs(id).includes(command), `${id}: ${command}`);
+  }
   for (const command of ['just ci-test --projects=tag:lane:live', 'just ci-test --projects=tag:lane:packaging', 'cargo publish --dry-run --locked', 'just ci-budgets-host']) {
     assert.ok(runs('test-linux').includes(command), command);
     for (const id of ['test-windows', 'test-macos', 'lint']) assert.ok(!runs(id).includes(command), `${id} must not repeat ${command}`);
