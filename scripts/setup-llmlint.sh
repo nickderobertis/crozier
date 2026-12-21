@@ -31,12 +31,13 @@ set -uo pipefail
 # Version floor, as a PyPI constraint (the `llmlint-cli` package version tracks the
 # wrapped binary version). `uv tool install --upgrade` installs the newest release
 # satisfying it; oneharness comes along transitively at a compatible version.
-# The floor is 0.4.1: past create-repo's 0.3.23 (the `validate` gate `just
+# The floor is 0.4.22: past create-repo's 0.3.23 (the `validate` gate `just
 # lint-llm-validate` runs, merge-base `--diff-base`, config_lint v1.2), it is the
-# oldest release the vendored plugin set is measured against
-# (docs/llmlint-plugins.md), whose bundled config-lint rules match the ones
-# `llmlint-plugins/lock.json` records — `just test-llmlint-plugins` asserts that.
-readonly LLMLINT_MIN="0.4.1"
+# oldest release whose bundled config-lint rules match the ones
+# `llmlint-plugins/lock.json` records (0.4.22 added
+# `description_holds_only_what_decides_the_verdict`) — `just
+# test-llmlint-plugins` asserts that.
+readonly LLMLINT_MIN="0.4.22"
 readonly BIN_DIR="$HOME/.local/bin"
 
 log() { printf 'setup-llmlint: %s\n' "$*" >&2; }
