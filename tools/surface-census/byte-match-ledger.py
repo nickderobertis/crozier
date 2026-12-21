@@ -689,7 +689,7 @@ def residual(gap_id: str, kind: Kind, subject: str, evidence: str, ruling: str, 
 
 def feature_rows(root: Path, gate: ModuleType) -> Iterator[Row]:
     """Every non-combination census row, by its category and its cited search."""
-    outstanding, differing = continuation_census(root)
+    censuses: dict[Path, tuple[Counter[tuple[str, str]], Counter[tuple[str, str]]]] = {}
     for key, (region, cells) in sorted(gate.region_rows(root).items()):
         if key.startswith("combo-"):
             continue
@@ -700,6 +700,10 @@ def feature_rows(root: Path, gate: ModuleType) -> Iterator[Row]:
         cited = first_link(base, evidence_cell)
         searched = first_link(base, evidence_cell.split("search:", 1)[1]) if "search:" in evidence_cell else None
         gap_id = f"feature:{key}"
+        record = searched_census(root, searched) if category == "handwritten" and verdict != "exhausted" else None
+        if record is not None and record not in censuses:
+            censuses[record] = continuation_census(root, record)
+        outstanding, differing = censuses.get(record, (Counter(), Counter())) if record else (Counter(), Counter())
         match category, verdict:
             case "golden", _:
                 yield Row(
@@ -717,11 +721,7 @@ def feature_rows(root: Path, gate: ModuleType) -> Iterator[Row]:
                     State.EXHAUSTED,
                     cited or base.as_posix(),
                 )
-            case "handwritten", _ if (
-                (searched or "").startswith(f"{(CONTINUATION / 'README.md').as_posix()}#")
-                and outstanding[(key, "feature")] == 0
-                and differing[(key, "feature")]
-            ):
+            case "handwritten", _ if outstanding[(key, "feature")] == 0 and differing[(key, "feature")]:
                 yield residual(
                     gap_id,
                     Kind.FEATURE,
@@ -771,19 +771,38 @@ def arm_name(arm: str) -> str:
     return arm.split("[", 1)[0].rsplit("::", 1)[-1]
 
 
-def continuation_census(root: Path) -> tuple[Counter[tuple[str, str]], Counter[tuple[str, str]]]:
-    """Per continuation (key, target): its candidates still outstanding, and those whose screen differs from the pair."""
-    census = read_records(root / CONTINUATION / "census.tsv", ContinuationEntry)
+def continuation_census(
+    root: Path, record: Path = CONTINUATION
+) -> tuple[Counter[tuple[str, str]], Counter[tuple[str, str]]]:
+    """Per (key, target) of a witness search's `census.tsv` (`record` names the search's directory): its candidates
+    still outstanding, and those whose screen differs from the pair. A row's current reading is what precedes its
+    `; earlier:` history: outstanding where it is `search-incomplete` or `unsettled`, or an admitted candidate whose
+    certified-pair screen is still outstanding; differing where it reads `differs`."""
+    census = read_records(root / record / "census.tsv", ContinuationEntry)
     outstanding: Counter[tuple[str, str]] = Counter()
     differing: Counter[tuple[str, str]] = Counter()
     for row in census:
         target = (row.key, row.target.strip('"'))
-        screening = row.screening.strip('"')
-        if screening.startswith(("search-incomplete", "unsettled")):
+        current = row.screening.strip('"').split("; earlier:", 1)[0]
+        # An `admissible: <grant>; <outcome>` reading (the first fixture-only search's form) states its outcome after
+        # the grant; every other reading opens with it.
+        admitted = current.startswith("admissible:")
+        if current.startswith(("search-incomplete", "unsettled")) or (admitted and "screen outstanding" in current):
             outstanding[target] += 1
-        elif screening.startswith("differs"):
+        elif current.startswith("differs") or (admitted and "; differs" in current):
             differing[target] += 1
     return outstanding, differing
+
+
+def searched_census(root: Path, searched: str | None) -> Path | None:
+    """The search directory whose `census.tsv` (in the continuation's columns) a feature row's search link names."""
+    if not searched or not searched.split("#", 1)[0].endswith("/README.md"):
+        return None
+    record = Path(searched.split("#", 1)[0]).parent
+    census = root / record / "census.tsv"
+    if not census.is_file() or not {"key", "target", "screening"} <= set(tsv_header(census)):
+        return None
+    return record
 
 
 def continuation_rows(root: Path, region: dict[str, tuple[str, list[str]]], path: Path) -> Iterator[Row]:

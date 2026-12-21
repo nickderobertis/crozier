@@ -1782,19 +1782,23 @@ is unchanged from `f662ece2ab`, the commit every measurement below was taken at,
 so no comparison or golden runtime check recorded earlier moves, and none was
 re-taken. What it adds to these records is new measurement:
 
-- **[`comparisons.tsv`](comparisons.tsv)** gains 32 rows: both enum modes of 16 of the
-  17 documents the search took to the pair that Fern generates. Each was compared with
+- **[`comparisons.tsv`](comparisons.tsv)** gains 34 rows: both enum modes of 17 of the
+  18 documents the search took to the pair that Fern generates. Each was compared with
   `crozier compare` at `f662ece2ab` against its tree in the certified-tree store.
   One byte-matches: `eddb41c2a6e6`, which is not registrable (see
   [the search](../openapi-surface/witness-search-fixture-only-schemas-continuation/README.md#spec-pool-pass-2026-12-21)).
-  The search's other byte-matching executor, `f1daeff82cea`, already had its rows. 15 differ,
-  each differing file attributed in [`causes.tsv`](causes.tsv) (manager ruling a6).
+  The search's other byte-matching executor, `f1daeff82cea`, already had its rows. 16 differ,
+  each differing file attributed in [`causes.tsv`](causes.tsv) (manager ruling a6). Fifteen are
+  executors of the schema continuation's targets, and the sixteenth is OmniTrustILM's
+  (`144ccbe10cca`), the one generating executor of
+  [the first fixture-only search](../openapi-surface/witness-search-fixture-only-schemas/README.md#spec-pool-pass-2026-12-21)'s
+  `undiscriminated-ref-oneof-sibling-properties-dropped`.
   It also gains 14 `fern-refuses` rows with `refusal_class` `both-refuse:<class>`.
   These are the 7 certified-screen-pending candidates of four combination keys:
   Fern refuses each at the pair, and crozier refuses each, in default and
   `--fern-strict` mode, for the matching reason (manager ruling a10). They settle as
   `both-refuse` in the population screen's `settlement.tsv` and derive no gap.
-- **[`causes.tsv`](causes.tsv)** gains 81 rows: 47 root causes over those 15
+- **[`causes.tsv`](causes.tsv)** gains 83 rows: 49 root causes over those 16
   documents, one row per document and cause, the same slug wherever one cause
   hits several documents. Each is classified `awaiting-fix-decision`
   (manager ruling a11). Whether crozier is fixed for them awaits the user

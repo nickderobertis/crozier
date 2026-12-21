@@ -662,6 +662,10 @@ class MutatedInputTest(unittest.TestCase):
         prop = rows["feature:allof@prop_type_ref"]
         self.assertEqual(prop["state"], "residual-awaiting-ruling")
         self.assertTrue(prop["ruling"].startswith("awaits the user's decision whether to fix"), prop["ruling"])
+        # ... wherever its search record keeps a census in the continuation's columns (the first fixture-only search's).
+        undiscriminated = rows["feature:undiscriminated-ref-oneof-sibling-properties-dropped"]
+        self.assertEqual(undiscriminated["state"], "residual-awaiting-ruling")
+        self.assertTrue(undiscriminated["ruling"].startswith("awaits the user's decision whether to fix"))
         # ... and the same search read as exhausted is exhausted.
         text = (REPO / VERDICTS).read_text(encoding="utf-8")
         edited = "".join(
