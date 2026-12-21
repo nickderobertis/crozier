@@ -27,7 +27,10 @@
 //!   same way. Only a pointer the containing document does not carry falls back
 //!   to the root's `components` (Helios's fragments are assembled by the root);
 //!   an unresolvable local ref there degrades to the unknown type rather than
-//!   failing generation.
+//!   failing generation. A pointer into one container of a local sibling file
+//!   (`./shared_definitions.yaml#/schemas/GUID`, or that file's own
+//!   `#/schemas/ErrorResponse`) is imported under its last segment, as Fern
+//!   names it (cloudfoundry/app-autoscaler, `3a8dc3a8efd7`).
 //! - **A fetch that fails is a hard error.** A silently dropped schema would
 //!   generate a plausible SDK with the wrong types in it.
 //! - **A schema naming a relative file that does not exist is the unknown
