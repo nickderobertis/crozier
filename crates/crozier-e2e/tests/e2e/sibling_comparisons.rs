@@ -166,9 +166,14 @@ fn a_missing_sibling_container_file_fails_actionably_and_recovers() {
         .assert()
         .failure();
     let stderr = String::from_utf8_lossy(&run.get_output().stderr).into_owned();
+    // crozier's own wording, not the OS's: the not-found text differs per
+    // platform ("No such file or directory" against Windows' "The system
+    // cannot find the file specified.").
     assert!(
-        stderr.contains("./shared_definitions.yaml#/responses/Error")
-            && stderr.contains("No such file or directory"),
+        stderr
+            .contains("could not resolve remote $ref `./shared_definitions.yaml#/responses/Error`")
+            && stderr.contains("could not read ")
+            && stderr.contains("shared_definitions.yaml: "),
         "{stderr}"
     );
     assert!(!out.join("src/fern/types/guid.py").exists());
