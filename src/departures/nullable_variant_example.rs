@@ -292,6 +292,211 @@ pub(super) fn region(pair: &Pair<'_>) -> Result<Option<Region>, String> {
 mod tests {
     use super::*;
 
+    /// The sibling-comparison case `nullable-object-variant-example`'s
+    /// document: `Geometry`'s member `Point` is a nullable object.
+    const DOCUMENT: &str = r##"{"openapi": "3.0.3", "info": {"title": "t", "version": "1"},
+      "paths": {"/features/{featureId}": {"put": {"operationId": "putFeature",
+        "parameters": [{"name": "featureId", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Feature"}}}},
+        "responses": {"204": {"description": "Stored."}}}}},
+      "components": {"schemas": {
+        "Point": {"type": "object", "nullable": true, "required": ["type", "coordinates"],
+                  "properties": {"type": {"type": "string", "enum": ["Point"]},
+                                 "coordinates": {"type": "array", "minItems": 2, "items": {"type": "number"}}}},
+        "Line": {"type": "object", "required": ["type", "coordinates"],
+                 "properties": {"type": {"type": "string", "enum": ["LineString"]},
+                                "coordinates": {"type": "array", "items": {"type": "array", "items": {"type": "number"}}}}},
+        "Geometry": {"oneOf": [{"$ref": "#/components/schemas/Point"}, {"$ref": "#/components/schemas/Line"}]},
+        "Feature": {"type": "object", "required": ["type", "geometry"],
+                    "properties": {"type": {"type": "string", "enum": ["Feature"]},
+                                   "geometry": {"nullable": true, "$ref": "#/components/schemas/Geometry"}}}}}}"##;
+
+    /// `README.md`'s first worked example, as each side writes it.
+    fn readme(fern: bool) -> Vec<&'static str> {
+        let mut lines = vec![
+            "## Usage",
+            "",
+            "```python",
+            if fern {
+                "from fern import FernApi, FeatureType, Geometry_Point"
+            } else {
+                "from fern import FernApi, FeatureType, Geometry_Point, Point, PointType"
+            },
+            "",
+            "client = FernApi()",
+            "",
+            "client.put_feature(",
+            "    feature_id=\"featureId\",",
+            "    type=FeatureType.FEATURE,",
+            "    geometry=Geometry_Point(",
+        ];
+        if fern {
+            lines.push("        point=,");
+        } else {
+            lines.extend([
+                "        value=Point(",
+                "            type=PointType.POINT,",
+                "            coordinates=[",
+                "                1.1",
+                "            ],",
+                "        )",
+            ]);
+        }
+        lines.extend(["    ),", ")", "```", ""]);
+        lines
+    }
+
+    /// `client.py`'s docstring example, as each side writes it.
+    fn docstring(fern: bool) -> Vec<&'static str> {
+        let mut lines = vec![
+            "        Examples",
+            "        --------",
+            if fern {
+                "        from fern import FeatureType, FernApi, Geometry_Point"
+            } else {
+                "        from fern import FeatureType, FernApi, Geometry_Point, Point, PointType"
+            },
+            "",
+            "        client = FernApi()",
+            "        client.put_feature(",
+            "            feature_id=\"featureId\",",
+            "            type=FeatureType.FEATURE,",
+        ];
+        if fern {
+            lines.push("            geometry=Geometry_Point(),");
+        } else {
+            lines.extend([
+                "            geometry=Geometry_Point(",
+                "                value=Point(",
+                "                    type=PointType.POINT,",
+                "                    coordinates=[1.1],",
+                "                )",
+                "            ),",
+            ]);
+        }
+        lines.extend(["        )", "        \"\"\""]);
+        lines
+    }
+
+    fn outcome(
+        rel: &str,
+        fern: &[&str],
+        crozier: &[&str],
+        document: Option<&str>,
+    ) -> Option<Region> {
+        let context = match document {
+            Some(document) => super::super::Context::default()
+                .with_source_document(serde_json::from_str(document).expect("document")),
+            None => super::super::Context::default(),
+        };
+        region(&Pair {
+            rel,
+            fern,
+            crozier,
+            context: &context,
+        })
+        .expect("rule")
+    }
+
+    #[test]
+    fn the_rule_covers_the_markdown_constructor_from_its_import() {
+        let (fern, crozier) = (readme(true), readme(false));
+        // From the import whose extra names only `value=` uses, to the
+        // wrapper's close: Fern's three lines, crozier's whole constructor.
+        assert_eq!(
+            outcome("README.md", &fern, &crozier, Some(DOCUMENT)),
+            Some(Region {
+                fern: 3..13,
+                crozier: 3..18,
+            })
+        );
+        // The same lines in reference.md are the same departure.
+        assert!(outcome("reference.md", &fern, &crozier, Some(DOCUMENT)).is_some());
+    }
+
+    #[test]
+    fn the_rule_covers_the_docstring_constructor_from_its_import() {
+        let (fern, crozier) = (docstring(true), docstring(false));
+        assert_eq!(
+            outcome("src/fern/client.py", &fern, &crozier, Some(DOCUMENT)),
+            Some(Region {
+                fern: 2..9,
+                crozier: 2..14,
+            })
+        );
+        // Fern's Markdown form is not its docstring form.
+        let mut markdown = fern.clone();
+        markdown[8] = "            geometry=Geometry_Point(";
+        markdown.splice(9..9, ["                point=,", "            ),"]);
+        assert_eq!(
+            outcome("src/fern/client.py", &markdown, &crozier, Some(DOCUMENT)),
+            None
+        );
+    }
+
+    #[test]
+    fn the_rule_abstains_on_any_other_difference_or_source() {
+        let (fern, crozier) = (readme(true), readme(false));
+        // An identical import before the constructor opens the region there.
+        let mut imported = crozier.clone();
+        imported[3] = "from fern import FernApi, FeatureType, Geometry_Point";
+        assert_eq!(
+            outcome("README.md", &fern, &imported, Some(DOCUMENT)),
+            Some(Region {
+                fern: 10..13,
+                crozier: 10..18,
+            })
+        );
+        // Another statement that differs before the constructor is no part of it.
+        let mut other = crozier.clone();
+        other[5] = "client = FernApi(timeout=1.0)";
+        assert_eq!(outcome("README.md", &fern, &other, Some(DOCUMENT)), None);
+        // Nor an import dropping a name another line of the example still uses.
+        let mut used = crozier.clone();
+        used[8] = "    feature_id=str(PointType.POINT),";
+        let mut fern_used = fern.clone();
+        fern_used[8] = used[8];
+        assert_eq!(
+            outcome("README.md", &fern_used, &used, Some(DOCUMENT)),
+            None
+        );
+        // Nor an example with a statement Fern's lacks.
+        let mut extra = crozier.clone();
+        extra.insert(5, "import os");
+        assert_eq!(outcome("README.md", &fern, &extra, Some(DOCUMENT)), None);
+        // Nor a Fern example whose wrapper takes a real argument.
+        let mut filled = fern.clone();
+        filled[11] = "        point=1,";
+        assert_eq!(
+            outcome("README.md", &filled, &crozier, Some(DOCUMENT)),
+            None
+        );
+        // Nor a file holding no worked example, a comparison with no source
+        // document, or a document whose member is not nullable.
+        assert_eq!(
+            outcome(
+                "src/fern/types/geometry.py",
+                &fern,
+                &crozier,
+                Some(DOCUMENT)
+            ),
+            None
+        );
+        assert_eq!(outcome("README.md", &fern, &crozier, None), None);
+        let required = DOCUMENT.replace(
+            r#""type": "object", "nullable": true,"#,
+            r#""type": "object","#,
+        );
+        assert_eq!(outcome("README.md", &fern, &crozier, Some(&required)), None);
+        // Nor a constructor outside any example.
+        let unfenced: Vec<&str> = crozier
+            .iter()
+            .copied()
+            .filter(|line| *line != "```python")
+            .collect();
+        assert_eq!(outcome("README.md", &fern, &unfenced, Some(DOCUMENT)), None);
+    }
+
     #[test]
     fn statements_read_one_line_and_parenthesized_imports() {
         let lines = [
