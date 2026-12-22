@@ -2392,6 +2392,36 @@ The version is not among them: `opentosca-license-engine` and
 letta and deepsearch-ds-v2 (3.1) do, and `mi-music` sends it for titled `$ref`
 bodies under HTTP Basic security.
 
+**An inline `allOf` body is laid out by the parents it overrides.** Measured
+on freee's sales-management document at Fern CLI 5.216.0 / fern-python-sdk
+5.42.0 (the spec-pool witness search's `allof` group), and pinned by
+`crates/crozier-e2e/tests/e2e/spec_pool_allof.rs`. An inline body of `$ref`
+parents beside inline members overrides a parent when it requires a property
+the parent leaves optional (an inline member's `required`, with or without
+`properties` of its own) or restates one with another type or nullability
+(freee's `SaleUpdateRequest` makes `invoice_template_id` non-nullable; an
+unchanged restatement, entity-manager's `roleId`, overrides nothing). Fern
+inlines an overridden parent and extends the rest, so:
+
+1. The JSON object and the signature (required first) run: the required-only
+   names, in the `required` list's order; the inline members' own properties;
+   each overridden parent's remaining fields; then each extended parent's.
+   freee's `create_delivery` sends `company_id` (`WithCompanyId`) last.
+2. The docstring's worked call passes the overridden parents' fields in their
+   own declaration order, then the extended parents', then the inline members'.
+3. `reference.md` and the README list the extended parents' fields first, then
+   the JSON order, required first: `create_business` documents `company_id`
+   ahead of the `name` its signature takes first.
+
+**Bodies composing a union parent (a known Fern bug crozier matches).** A body
+`allOf: [$ref Object, $ref Union]` takes the object parent's fields alone:
+freee's `create_cost_budget` (`WithCompanyId` beside the discriminated
+`CostBudgetCreateRequestDetail`) takes `company_id` and nothing else, so neither
+SDK can send the variant fields the API requires. Correcting it would need a
+body shape of its own, so under the user's Fern-bug rule crozier matches it
+rather than cataloguing a departure; before, crozier dropped the method and,
+with it, the whole `cost_budgets` client.
+
 **A status key is read by its leading integer.** `"429 (live)"` declares 429,
 `"404abc"` 404 and `"404-message"` 404, so each raises the error class its number
 names; `4xx`, `5xx` and `x-200:err message` declare no error status. Two keys
