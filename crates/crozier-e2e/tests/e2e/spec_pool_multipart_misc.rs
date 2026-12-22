@@ -429,6 +429,16 @@ components:
 fn query_parameters_type_as_the_pair_does() {
     let dir = tempfile::tempdir().expect("tempdir");
     let out = generate(dir.path(), "queries.yml", QUERIES);
+    // The hoisted model joins the types package's lazy exports, so its import
+    // block holds the same statements as the pair's and differs only in order
+    // (the catalogued `init-type-checking-import-order` departure).
+    let types_init = read(&out, "src/fern/types/__init__.py");
+    for export in [
+        "    from .list_runs_request_filter import ListRunsRequestFilter\n",
+        "    \"ListRunsRequestFilter\": \".list_runs_request_filter\",\n",
+    ] {
+        assert!(types_init.contains(export), "{export}\n{types_init}");
+    }
     let client = read(&out, "src/fern/runs/client.py");
     let list = method_body(&client, "list_runs");
     for argument in [
