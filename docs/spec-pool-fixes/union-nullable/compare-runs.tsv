@@ -1,0 +1,23 @@
+document	sha	mode	status	files_compared	differing	only_reference	only_crozier	departures_applied	union_nullable_lines
+mcuapi	57bc04923378	python_enums	matched	127	0	0	0	13	0
+mcuapi	57bc04923378	literals	matched	126	0	0	0	14	0
+hearthchain	4fbb31b4d457	python_enums	mismatched	236	7	0	0	63	0
+hearthchain	4fbb31b4d457	literals	mismatched	235	7	0	0	64	0
+Waves	09465bcdf6ce	python_enums	mismatched	344	5	0	0	63	0
+Waves	09465bcdf6ce	literals	mismatched	343	5	0	0	64	0
+ChilliCream NET9	479a98349c25	python_enums	matched	75	0	0	0	48	0
+ChilliCream NET9	479a98349c25	literals	matched	74	0	0	0	49	0
+ChilliCream NET10	6481894358eb	python_enums	matched	76	0	0	0	48	0
+ChilliCream NET10	6481894358eb	literals	matched	75	0	0	0	49	0
+PeerTube (bastyon)	97ef59ca8e5b	python_enums	mismatched	477	23	0	0	156	0
+PeerTube (bastyon)	97ef59ca8e5b	literals	mismatched	476	23	0	0	157	0
+PeerTube (EvoMaster)	1d8adb143207	python_enums	mismatched	477	23	0	0	149	0
+PeerTube (EvoMaster)	1d8adb143207	literals	mismatched	476	23	0	0	150	0
+freee	8f4005a727bd	python_enums	mismatched	314	7	0	0	134	0
+freee	8f4005a727bd	literals	mismatched	313	7	0	0	135	0
+freee	08b02606a14c	python_enums	mismatched	323	7	0	0	134	0
+freee	08b02606a14c	literals	mismatched	322	7	0	0	135	0
+lqepoch	de9197232b2e	python_enums	mismatched	189	11	17	9	31	0
+lqepoch	de9197232b2e	literals	mismatched	188	10	17	9	32	0
+OmniTrust	144ccbe10cca	python_enums	matched	182	0	0	0	15	0
+OmniTrust	144ccbe10cca	literals	matched	181	0	0	0	16	0

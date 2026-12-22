@@ -1,0 +1,187 @@
+# Spec-pool `union-nullable` group: resolutions and comparison evidence
+
+Evidence for the `spec-pool-fixes-union-nullable` node: the thirteen union and
+nullability root causes the spec-pool witness search found (19 rows over 11
+document hashes), each cause's resolution, and the comparisons run at the
+certified pair (Fern CLI 5.216.0 / fern-python-sdk 5.42.0). It is a
+point-in-time record: nothing re-runs it. No file here holds Fern output;
+diffs were read and discarded, and only paths, line numbers, counts and
+attributions are kept.
+
+## Causes and resolutions
+
+Generator fixes are in `bfa6cc02bc`; the departure extension is
+`fd954e8fea`; `fe9a189d93` pins the new cases in
+`tools/ci/suite-cases/pins/crozier-e2e-test.txt`; `282fbb8c3a` records the
+two changed arms in the census's blind-region case table (`hoist_union_variant`
+case 2e, and `prop_type_ref` case 18 now admitting `nullable: true`), and
+`fb06796d6e` is the `just census-repin` over the result. Every journey named is in
+`crates/crozier-e2e/tests/e2e/spec_pool_union_nullable.rs`, runs in both enum
+modes over a document written for its shape, and its asserted output was
+checked against a Fern run of that same document at the certified pair.
+
+| # | Cause (rows) | Resolution | Commit | e2e journey |
+|---|---|---|---|---|
+| 1 | `allof-anyof-branch-property-later-member-override-ignored` (mcuapi) | matches the pair | `bfa6cc02bc` | `a_later_allof_member_retypes_a_property_the_union_lends` |
+| 2 | `oneof-branch-allof-ref-parent-properties-not-merged` (hearthchain) | known Fern bug, matched (`docs/matching.md`, "Parents of overriding union branches"): not an easy fix, so no departure | `bfa6cc02bc` | `parents_of_overriding_branches_lend_their_fields_after_every_branch` |
+| 3 | `nullable-anyof-allof-scalar-alias-subclassed` (Waves) | matches the pair | `bfa6cc02bc` | `a_nullable_pair_around_a_scalar_allof_is_the_optional_alias` |
+| 4 | `response-array-inline-object-item-nullable-dropped` (ChilliCream ×2) | matches the pair | `bfa6cc02bc` | `a_nullable_inline_response_item_stays_optional_in_its_list` |
+| 5 | `discriminated-variant-outer-required-base-fields-optional` (PeerTube ×2) | already matched at the base: absorbed by the `allof` group's required-promotion fix (`3cdf4ae598`); pinned here | `3cdf4ae598` (pin `bfa6cc02bc`) | `an_outer_required_makes_a_variants_inherited_fields_required` |
+| 6 | `union-member-described-allof-scalar-ref-hoisted-model` (PeerTube ×2) | matches the pair, worked call included | `bfa6cc02bc` | `a_union_member_annotating_a_scalar_ref_is_that_alias` |
+| 7 | `path-union-uuid-member-lowered-str-converted` (PeerTube ×2) | matches the pair | `bfa6cc02bc` | `a_uuid_path_union_member_is_sent_unconverted` |
+| 8 | `nullable-sole-allof-ref-property-hoisted` (freee ×2) | matches the pair | `bfa6cc02bc` | `a_nullable_sole_allof_ref_property_is_the_optional_component` |
+| 9 | `allof-parent-use-keeps-variant-discriminant` (freee ×2) | matches the pair | `bfa6cc02bc` | `an_allof_parent_of_stripped_variants_drops_their_tag` |
+| 10 | `allof-scalar-ref-anyof-pattern-member-subclassed` (lqepoch) | matches the pair | `bfa6cc02bc` | `an_any_of_of_patterns_constrains_the_scalar_alias` (and the `allof` group's `an_any_of_constrained_scalar_allof_is_documented_by_its_target` gains its full-schema twin) |
+| 11 | `own-property-overridden-by-allof-oneof-branch-merge` (lqepoch) | known Fern bug, matched (`docs/matching.md`, "Own properties an allOf union's branches restate"): not an easy fix, so no departure | `bfa6cc02bc` | `own_properties_keep_their_place_typed_by_the_first_branch` |
+| 12 | `discriminated-variant-parent-restated-properties-kept` (OmniTrust) | matches the pair | `bfa6cc02bc` | `a_variant_leaves_base_restated_fields_to_the_base` |
+| 13 | `discriminated-variant-allof-of-parent-wrapped-as-value` (OmniTrust) | catalogued departure: the existing `self-aliased-variant-value` (an obvious Fern defect, its wrapper parsing no declared payload) extended to the inheritance spelling; crozier's output is unchanged, the rule now recognises it | `fd954e8fea` | `a_subtype_adding_nothing_keeps_the_tag_only_wrapper`; the rule's `self_aliased_variant_value_holds_on_an_inheritance_union` |
+
+Cause 13's evidence (the pair's `MappedField` rejects both declared payloads,
+crozier's parses them) is in
+[`../../departures/evidence/self-aliased-variant-value.md`](../../departures/evidence/self-aliased-variant-value.md#the-inheritance-spelling).
+The departure is catalogued in `assets/departures.yml` and pinned in
+`tests/fixtures/departures-ledger.tsv` by the Komga golden's rows
+(`search_operator_boolean.py`, `search_operator_date.py`). The ledger pins
+rows per committed comparison tree, and no committed tree carries the
+inheritance spelling: OmniTrust's rows (`src/fern/types/mapped_field.py:1`
+in both modes, as its runs below record) land when the closeout registers it
+as a golden; adding a tree here would commit Fern output.
+
+Each journey fails against the base binary (`3cdf4ae598`, built in a scratch
+worktree and named by `CARGO_BIN_EXE_crozier`) except
+`an_outer_required_makes_a_variants_inherited_fields_required` (cause 5,
+already fixed there) and `a_subtype_adding_nothing_keeps_the_tag_only_wrapper`
+(cause 13, whose crozier output the change leaves alone; its rule test fails
+at the base). Their full-schema twins and the `allof` group's newly twinned
+journey pass (`--run-ignored only`, 14 of 14).
+
+### How the matched rules were measured
+
+Where the rows left a rule open, authored documents were generated by Fern
+at the certified pair (under the host's Fern generation lock) and read, not
+kept:
+
+- `uuid` path members: an inline or referenced `format: uuid` member, with or
+  without `pattern`, `minLength` or `maxLength`, is interpolated unconverted;
+  an inline or referenced `date-time` or `int64` member is converted.
+- Parents of overriding branches: a branch that restates nothing of its
+  parent lends only its own properties; overriding branches' parents lend
+  theirs after every branch, with their `required`; a parent typing a
+  property otherwise than an earlier parent did stops the lending (itself and
+  every later parent), while one differing only in its description does not.
+
+## Spec-pool document comparisons
+
+Each run is `crozier compare` (release build of the branch head) of one pool
+document in one mode against its certified pair tree
+`~/.cache/crozier/certified-trees/fern-5.216.0_python-5.42.0/<sha>/<mode>/tree`,
+with the corpus naming:
+
+```yaml
+reference:
+  command: cp -R '<certified tree>/.' "$CROZIER_REFERENCE_OUTPUT"
+generators:
+  python:
+    spec: <the pool document's path in its tree>
+    output: ./out
+    enum-type: python-enums        # or literals
+    package-name: fern
+    project-name: default_package_name
+```
+
+| Document (sha) | Mode | Status | Compared | Differing | Only ref. | Only crozier | Departures applied | Lines naming a union-nullable cause | Evidence |
+|---|---|---|---|---|---|---|---|---|---|
+| mcuapi `57bc04923378` | python_enums | matched | 127 | 0 | 0 | 0 | 13 | 0 | [run](compare-runs/57bc04923378-python_enums.md) |
+| mcuapi `57bc04923378` | literals | matched | 126 | 0 | 0 | 0 | 14 | 0 | [run](compare-runs/57bc04923378-literals.md) |
+| hearthchain `4fbb31b4d457` | python_enums | mismatched | 236 | 7 | 0 | 0 | 63 | 0 | [run](compare-runs/4fbb31b4d457-python_enums.md) |
+| hearthchain `4fbb31b4d457` | literals | mismatched | 235 | 7 | 0 | 0 | 64 | 0 | [run](compare-runs/4fbb31b4d457-literals.md) |
+| Waves `09465bcdf6ce` | python_enums | mismatched | 344 | 5 | 0 | 0 | 63 | 0 | [run](compare-runs/09465bcdf6ce-python_enums.md) |
+| Waves `09465bcdf6ce` | literals | mismatched | 343 | 5 | 0 | 0 | 64 | 0 | [run](compare-runs/09465bcdf6ce-literals.md) |
+| ChilliCream NET9 `479a98349c25` | python_enums | matched | 75 | 0 | 0 | 0 | 48 | 0 | [run](compare-runs/479a98349c25-python_enums.md) |
+| ChilliCream NET9 `479a98349c25` | literals | matched | 74 | 0 | 0 | 0 | 49 | 0 | [run](compare-runs/479a98349c25-literals.md) |
+| ChilliCream NET10 `6481894358eb` | python_enums | matched | 76 | 0 | 0 | 0 | 48 | 0 | [run](compare-runs/6481894358eb-python_enums.md) |
+| ChilliCream NET10 `6481894358eb` | literals | matched | 75 | 0 | 0 | 0 | 49 | 0 | [run](compare-runs/6481894358eb-literals.md) |
+| PeerTube `97ef59ca8e5b` | python_enums | mismatched | 477 | 23 | 0 | 0 | 156 | 0 | [run](compare-runs/97ef59ca8e5b-python_enums.md) |
+| PeerTube `97ef59ca8e5b` | literals | mismatched | 476 | 23 | 0 | 0 | 157 | 0 | [run](compare-runs/97ef59ca8e5b-literals.md) |
+| PeerTube `1d8adb143207` | python_enums | mismatched | 477 | 23 | 0 | 0 | 149 | 0 | [run](compare-runs/1d8adb143207-python_enums.md) |
+| PeerTube `1d8adb143207` | literals | mismatched | 476 | 23 | 0 | 0 | 150 | 0 | [run](compare-runs/1d8adb143207-literals.md) |
+| freee `8f4005a727bd` | python_enums | mismatched | 314 | 7 | 0 | 0 | 134 | 0 | [run](compare-runs/8f4005a727bd-python_enums.md) |
+| freee `8f4005a727bd` | literals | mismatched | 313 | 7 | 0 | 0 | 135 | 0 | [run](compare-runs/8f4005a727bd-literals.md) |
+| freee `08b02606a14c` | python_enums | mismatched | 323 | 7 | 0 | 0 | 134 | 0 | [run](compare-runs/08b02606a14c-python_enums.md) |
+| freee `08b02606a14c` | literals | mismatched | 322 | 7 | 0 | 0 | 135 | 0 | [run](compare-runs/08b02606a14c-literals.md) |
+| lqepoch `de9197232b2e` | python_enums | mismatched | 189 | 11 | 17 | 9 | 31 | 0 | [run](compare-runs/de9197232b2e-python_enums.md) |
+| lqepoch `de9197232b2e` | literals | mismatched | 188 | 10 | 17 | 9 | 32 | 0 | [run](compare-runs/de9197232b2e-literals.md) |
+| OmniTrust `144ccbe10cca` | python_enums | matched | 182 | 0 | 0 | 0 | 15 | 0 | [run](compare-runs/144ccbe10cca-python_enums.md) |
+| OmniTrust `144ccbe10cca` | literals | matched | 181 | 0 | 0 | 0 | 16 | 0 | [run](compare-runs/144ccbe10cca-literals.md) |
+
+[`compare-runs.tsv`](compare-runs.tsv) holds the same rows. Before the change,
+every one of the 22 runs was `mismatched`; mcuapi, both ChilliCream documents
+and OmniTrust now match outright (OmniTrust through `self-aliased-variant-value`).
+
+### Attribution of what still differs
+
+Every differing or one-sided file in every run is named by some spec-pool
+group's row (no run has an unattributed file; each run file lists the rows by
+file). Changed lines naming an identifier of this group's causes (the hoisted
+or merged types, fields and annotations each cause concerns) number 0 in every
+run. Where a `union-nullable` row also names a still-differing file, its
+changed lines are other groups' causes:
+
+- hearthchain: every `client.py`/`reference.md` change is a worked call
+  (`examples:` rows); `types/transaction_lsf.py` matches.
+- Waves: `asset="…"` omitted from `get_multiple_balances`' call is
+  `examples:optional-param-ref-to-allof-alias-minimal-call-unrecognised`; the
+  `id` query typing in `transactions` is
+  `multipart-misc:query-array-items-ref-to-parameter-object`;
+  `types/waves_or_asset_id.py` matches.
+- PeerTube: `abuse_id`/`comment_id`/`playlist_id: Id` and `username:
+  Username` are `multipart-misc:property-pointer-to-bare-ref-keeps-alias`;
+  the optional OAuth `request` is
+  `multipart-misc:form-union-body-required-undeclared-optional`; the
+  JSON-encoded parts are the two multipart rows; `category_one_of`,
+  `licence_one_of`, `language_one_of` and `video_id=42` calls are
+  `examples:query-oneof-first-ref-member-example` and
+  `examples:described-allof-scalar-ref-example-lost`. No path parameter is
+  converted, `get_o_auth_token_request.py` differs only by `username`, and
+  `add_video_playlist_video` passes the pair's uuid.
+- freee: the `reporting_section_ids` typing in `cost_budgets`,
+  `periodic_sales` and `sales_schedules` is
+  `multipart-misc:query-allof-ref-array-alias-not-exploded`; the remaining
+  client and `reference.md` changes are the `allof` group's matched union-body
+  bug and `examples:allof-body-example-keyword-order`;
+  `basic_line_detail.py`, `basic_line_params.py`, `cost_budget_detail.py` and
+  `get_periodic_sale_response.py` match.
+- lqepoch: every differing and one-sided file is a `naming-remote:` row
+  (remote name collisions, pointer parameter types, an enum member name);
+  `positive_decimal_string.py` and `local_capture_pair_chunk_summary_v2*.py`
+  match.
+
+## Reachable goldens
+
+The fixes live in `src/ir.rs` and `src/example_values.rs`, which every
+golden's generation passes through, and in `src/departures/`, which every
+comparison applies, so every compared tree is in scope.
+
+1. **Whole `crozier-e2e` suite at the final code, normal mode** (every
+   comparison checks its departures against `tests/fixtures/departures-ledger.tsv`):
+   `cargo nextest run --locked --cargo-profile e2e -p crozier-e2e
+   --no-fail-fast -E "not test(growing_reports_keep_peak_memory_bounded)"`
+   after `cargo build --locked --profile e2e -p crozier --bin crozier`: 1440
+   tests, 1437 passed, 3 failed, 673 skipped. The 3 failures are
+   `golden_seconds_budget::*`, which need `node_modules/.bin/onebudgetspec`
+   (`just bootstrap`) and generate nothing. Every `*_matches_fern_output`
+   golden, `overlay_goldens_match_fern_output`,
+   `handwritten_fixtures_match_fern_goldens` and the departures-ledger gate
+   passed, so no golden's generated bytes moved and its applied departures
+   equal its ledger rows. The memory-bound test is excluded: this run does no
+   memory load testing.
+2. `cargo test --locked --lib -p crozier`: 1099 passed (the departure rules,
+   the generator's measured-document tests and the rendered departure catalog
+   included).
+3. **Golden reach.** `just census-repin` at `282fbb8c3a` re-measured all 436
+   golden tests and 43 hand-written fixtures under the instrumented-measurement
+   lock (a full run, the base being `f662ece2ab`), re-anchored no site, and
+   moved only measured counts and ranks (`fb06796d6e`); `golden-reach.py
+   sites` resolves 633 sites across 640 rows, and the `test-census` suite
+   (`surface_census_test.py` less the verdicts classes) passes: 622 tests,
+   3263 subtests.
