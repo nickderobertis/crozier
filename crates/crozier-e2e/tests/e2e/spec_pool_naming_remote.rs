@@ -341,3 +341,10 @@ fn a_digit_led_token_s_letter_joins_the_next_word_s_leading_letter_across_a_dot(
         }
     });
 }
+
+sdk_env_full_schema!("spec_pool_naming_remote.rs";
+    a_fetched_component_the_root_also_declares_is_prefixed_with_its_pointer_segment,
+    a_remote_pointer_into_a_component_s_properties_is_a_type_named_for_its_last_segment,
+    an_in_document_pointer_into_a_component_s_properties_is_still_copied_in_place,
+    a_digit_led_token_s_letter_joins_the_next_word_s_leading_letter_across_a_dot,
+);
