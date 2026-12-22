@@ -1,61 +1,61 @@
 {
   "schema": 1,
-  "commit": "cb42975cccb66597eaecbf527f19146da332aa9b",
-  "measured_at": "2026-12-20T04:51:35Z",
-  "reason": "cannot ask GitHub for a nearer base: the `origin` remote names no GitHub repository; no cached base either",
+  "commit": "14197723de4c5ceb7fe8c14d409825d58497f51c",
+  "measured_at": "2026-12-22T06:18:54Z",
+  "reason": "crates/crozier-e2e/tests/e2e/spec_pool_naming_remote.rs: `generate` changed, and the golden tests reach it",
   "jobs": 4,
   "cpus": 20,
   "golden_tests": 436,
   "fixtures": 43,
-  "seconds": 3264.957,
-  "lock_wait_seconds_excluded": 189.77,
+  "seconds": 4530.103,
+  "lock_wait_seconds_excluded": 0.0,
   "phases": {
-    "build": 146.788,
-    "golden_tests": 2719.182,
-    "fixtures": 190.438,
-    "derivation": 119.267,
-    "other": 89.282
+    "build": 195.065,
+    "golden_tests": 3729.102,
+    "fixtures": 316.38,
+    "derivation": 178.064,
+    "other": 111.492
   },
   "slowest_golden_tests": [
     {
-      "test": "registered_literals_apis_guru_openapi_directory_79291d99_matches_fern_output",
-      "seconds": 128.521
+      "test": "portfoliooptimizer_io_matches_fern_output",
+      "seconds": 123.597
     },
     {
-      "test": "free5gc_pdu_session_matches_fern_output",
-      "seconds": 124.006
+      "test": "peopledatalabs_matches_fern_output",
+      "seconds": 122.152
+    },
+    {
+      "test": "prometheus_x_edge_computing_matches_fern_output",
+      "seconds": 118.78
+    },
+    {
+      "test": "protoform_conformance_matches_fern_output",
+      "seconds": 113.319
+    },
+    {
+      "test": "parcelis_api_matches_fern_output",
+      "seconds": 96.645
+    },
+    {
+      "test": "panoptes_matches_fern_output",
+      "seconds": 96.222
+    },
+    {
+      "test": "paloalto_remote_networks_matches_fern_output",
+      "seconds": 96.066
     },
     {
       "test": "registered_literals_apis_guru_openapi_directory_d8d536ea_matches_fern_output",
-      "seconds": 98.13
+      "seconds": 85.753
     },
     {
-      "test": "registered_literals_msgbyte_tianji_1843a239_matches_fern_output",
-      "seconds": 89.679
+      "test": "paypal_catalog_products_matches_fern_output",
+      "seconds": 79.034
     },
     {
-      "test": "tamoss_matches_fern_output",
-      "seconds": 80.946
-    },
-    {
-      "test": "discord_com_matches_fern_output",
-      "seconds": 77.353
-    },
-    {
-      "test": "nextgen_matches_fern_output",
-      "seconds": 71.057
-    },
-    {
-      "test": "netbox_dev_matches_fern_output",
-      "seconds": 68.632
-    },
-    {
-      "test": "ecommerce_ai_skills_runtime_matches_fern_output",
-      "seconds": 55.86
-    },
-    {
-      "test": "braintrust_dev_matches_fern_output",
-      "seconds": 52.585
+      "test": "registered_literals_apis_guru_openapi_directory_79291d99_matches_fern_output",
+      "seconds": 78.916
     }
   ]
 }
