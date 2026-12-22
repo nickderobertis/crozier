@@ -39,13 +39,39 @@ checked against a Fern run of that same document at the certified pair.
 Cause 13's evidence (the pair's `MappedField` rejects both declared payloads,
 crozier's parses them) is in
 [`../../departures/evidence/self-aliased-variant-value.md`](../../departures/evidence/self-aliased-variant-value.md#the-inheritance-spelling).
-The departure is catalogued in `assets/departures.yml` and pinned in
-`tests/fixtures/departures-ledger.tsv` by the Komga golden's rows
-(`search_operator_boolean.py`, `search_operator_date.py`). The ledger pins
-rows per committed comparison tree, and no committed tree carries the
-inheritance spelling: OmniTrust's rows (`src/fern/types/mapped_field.py:1`
-in both modes, as its runs below record) land when the closeout registers it
-as a golden; adding a tree here would commit Fern output.
+The departure is catalogued in `assets/departures.yml` (rule
+`src/departures/self_aliased_variant.rs`). Its OmniTrust ledger rows are
+deferred to the closeout node by **manager ruling a58** (reply to question
+`c-220bde1e9a3fb74d8f5fae755ed4bee3`): `tests/fixtures/departures-ledger.tsv`
+admits rows only for a committed comparison tree, no committed tree carries the
+inheritance spelling, and the closeout owns registering OmniTrust
+`144ccbe10cca` as a golden and its ledger rows; this node commits no
+departure-evidence Fern tree. The two branch-head comparisons apply the
+departure there:
+
+- `144ccbe10cca` python_enums: `crozier compare` exit 0, matched, 182 files,
+  15 departures applied, among them
+  `self-aliased-variant-value src/fern/types/mapped_field.py:1`
+  ([run](compare-runs/144ccbe10cca-python_enums.md));
+- `144ccbe10cca` literals: exit 0, matched, 181 files, 16 departures applied,
+  among them `self-aliased-variant-value src/fern/types/mapped_field.py:1`
+  ([run](compare-runs/144ccbe10cca-literals.md)).
+
+The rows the closeout adds once OmniTrust is registered, in the ledger's
+`comparison`, `golden`, `file`, `line`, `departure` columns, with `<expected>`
+the packaged python-enums golden tree it registers and `<literals>` its
+literals overlay (whose row names the owning tree as `golden`: `<expected>`
+where the overlay inherits the file, the overlay where it carries its own):
+
+```text
+<expected>	<expected>	src/fern/types/mapped_field.py	1	self-aliased-variant-value
+<literals>	<expected or literals>	src/fern/types/mapped_field.py	1	self-aliased-variant-value
+```
+
+beside the registration's other departure rows, which `just
+departures-ledger <expected> <literals>` records in one pass. The id's
+existing rows (the Komga golden's `search_operator_boolean.py` and
+`search_operator_date.py`) are unchanged and still pass.
 
 Each journey fails against the base binary (`3cdf4ae598`, built in a scratch
 worktree and named by `CARGO_BIN_EXE_crozier`) except
@@ -160,28 +186,61 @@ changed lines are other groups' causes:
 
 The fixes live in `src/ir.rs` and `src/example_values.rs`, which every
 golden's generation passes through, and in `src/departures/`, which every
-comparison applies, so every compared tree is in scope.
+comparison applies, so every compared golden is in scope: all 1539 in
+`tests/fixtures/compared-goldens.json`.
 
-1. **Whole `crozier-e2e` suite at the final code, normal mode** (every
-   comparison checks its departures against `tests/fixtures/departures-ledger.tsv`):
-   `cargo nextest run --locked --cargo-profile e2e -p crozier-e2e
+**Revision.** Every comparison below ran the generator at branch head
+`93a851e20c`, whose `src/` tree (`7e646e644b99`) is byte-identical to that of
+`fd954e8fea`, the last commit to change generator code (`git log -1 --
+src/ Cargo.toml Cargo.lock assets/`); the commits after it change only census
+tooling, measured tables and this report. No Fern ran: each comparison reads
+its committed reference tree.
+
+1. **1533 comparisons through their tests**, one row each in
+   [`goldens/comparisons.tsv`](goldens/comparisons.tsv): the comparison, the
+   test(s) `tests/fixtures/departures-contributors.tsv` lists as recording it,
+   the result, and its ledger rows by departure. Every one is `PASS`, and each
+   of those tests holds the departures its comparison applies to that
+   comparison's ledger rows exactly (stale or unrecorded rows fail it), so each
+   golden generates its certified bytes apart from its catalogued departures.
+   The run: `cargo nextest run --locked --cargo-profile e2e -p crozier-e2e
    --no-fail-fast -E "not test(growing_reports_keep_peak_memory_bounded)"`
    after `cargo build --locked --profile e2e -p crozier --bin crozier`: 1440
-   tests, 1437 passed, 3 failed, 673 skipped. The 3 failures are
+   tests, 1437 passed, 3 failed, 673 skipped; and `-p
+   crozier-nested-discriminator-tests` (the `nested-discriminator-wire`
+   golden): 2 passed. Every test's result is in
+   [`goldens/test-results.tsv`](goldens/test-results.tsv). The 3 failures are
    `golden_seconds_budget::*`, which need `node_modules/.bin/onebudgetspec`
-   (`just bootstrap`) and generate nothing. Every `*_matches_fern_output`
-   golden, `overlay_goldens_match_fern_output`,
-   `handwritten_fixtures_match_fern_goldens` and the departures-ledger gate
-   passed, so no golden's generated bytes moved and its applied departures
-   equal its ledger rows. The memory-bound test is excluded: this run does no
-   memory load testing.
-2. `cargo test --locked --lib -p crozier`: 1099 passed (the departure rules,
+   (`just bootstrap`), compare no golden and record none. The memory-bound
+   test is excluded: this run does no memory load testing.
+2. **The six journey-only goldens** (`JOURNEY_ONLY_GOLDENS`, compared only by
+   `#[ignore]`d PyPI journeys), each by `crozier compare` of its document
+   against its committed `fern-expected/` (python-enums, packaged, `fern`):
+   all `matched`, exit 0, and every ledger row of each is among the departures
+   applied ([`goldens/journey-only.tsv`](goldens/journey-only.tsv)):
+
+   | comparison | status | files | departures applied | ledger rows applied |
+   |---|---|---|---|---|
+   | `superseded-fixtures/depot-bin-ledger` | matched | 43 | 19 | 5 of 5 |
+   | `superseded-fixtures/described-scalar-bodies` | matched | 36 | 13 | 5 of 5 |
+   | `superseded-fixtures/event-stream-event-dispatch` | matched | 44 | 15 | 7 of 7 |
+   | `superseded-fixtures/ferry-berth-desk` | matched | 43 | 14 | 5 of 5 |
+   | `superseded-fixtures/request-example-deprecated` | matched | 37 | 13 | 5 of 5 |
+   | `superseded-fixtures/request-example-nulls` | matched | 39 | 13 | 5 of 5 |
+
+   The tsv lists every applied departure by id and `file:line`; those beyond
+   the ledger rows lie in files the journeys do not scope (`src/fern/core/*`,
+   and `reference.md` for depot-bin-ledger and ferry-berth-desk).
+3. `cargo test --locked --lib -p crozier`: 1099 passed (the departure rules,
    the generator's measured-document tests and the rendered departure catalog
    included).
-3. **Golden reach.** `just census-repin` at `282fbb8c3a` re-measured all 436
+4. **Golden reach.** `just census-repin` at `282fbb8c3a` re-measured all 436
    golden tests and 43 hand-written fixtures under the instrumented-measurement
    lock (a full run, the base being `f662ece2ab`), re-anchored no site, and
    moved only measured counts and ranks (`fb06796d6e`); `golden-reach.py
    sites` resolves 633 sites across 640 rows, and the `test-census` suite
    (`surface_census_test.py` less the verdicts classes) passes: 622 tests,
    3263 subtests.
+
+No golden the change reaches generates bytes other than its certified pair
+output apart from its catalogued departures.
