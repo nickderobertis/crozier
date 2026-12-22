@@ -39,7 +39,10 @@ application/json` (an object schema); the three zulip goldens declare
 schemas, each with a media-level `example`). The pair's calls pass
 `input="input"` and `msg_ids="msg_ids"`, and the golden request-validation
 sweep rejected all 50 of trpc's (`query parameter 'input'=['input']: value:
-['input'] is not of type 'object'`). crozier passes the JSON text of the
+['input'] is not of type 'object'`). That is the ledger row
+`example-value:3d78deb7f904/json-content-query-parameter-name`, which this
+departure closes: the re-take over crozier's calls accepts all 140 of the
+golden's, the 50 included. crozier passes the JSON text of the
 media type's own `example` where its schema accepts it (`msg_ids="[31,32]"`),
 else of the demanded object (`input='{"name":"string"}'` in a docstring,
 whose quotes ruff picks) or an array's seeded item
