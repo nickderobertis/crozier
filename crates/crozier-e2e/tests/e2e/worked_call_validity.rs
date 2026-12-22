@@ -623,8 +623,9 @@ fn a_json_content_path_parameter_is_passed_json_text() {
 
 /// `greet` requires three query parameters its `content` declares as JSON,
 /// with no `schema` of their own: the object `input` (requiring `name`), the
-/// array `ids` (its media example `[31, 32]`) and the array `tags` (none). The
-/// pair's calls pass each its own name, which is no JSON (the query form of
+/// array `ids` (its media example `[31, 32]`), the array `tags` (none) and
+/// the recursive `Node` `tree`, whose required `children` only an empty list
+/// can seed (trpc's `Category`). The pair's calls pass each its own name, which is no JSON (the query form of
 /// #1093, trpc-openapi-app-router's `input` and zulip's `msg_ids`).
 const JSON_CONTENT_QUERY_PARAMETERS: &str = "\
 openapi: 3.0.3
@@ -658,12 +659,27 @@ paths:
           content:
             application/json:
               schema: {type: array, items: {type: string}, minItems: 1}
+        - name: tree
+          in: query
+          required: true
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Node'}
       responses:
         '200':
           description: ok
           content:
             application/json:
               schema: {type: object, properties: {message: {type: string}}}
+components:
+  schemas:
+    Node:
+      type: object
+      properties:
+        name: {type: string}
+        children: {type: array, items: {$ref: '#/components/schemas/Node'}}
+      required: [name, children]
+      additionalProperties: false
 ";
 
 #[test]
@@ -679,12 +695,22 @@ fn json_content_query_parameters_are_passed_json_text() {
             ),
             edit(markdown, "ids=\"[31,32]\",", "ids=\"ids\","),
             edit(markdown, "tags=\"[\\\"string\\\"]\",", "tags=\"tags\","),
+            edit(
+                markdown,
+                "tree=\"{\\\"name\\\":\\\"string\\\",\\\"children\\\":[]}\",",
+                "tree=\"tree\",",
+            ),
         ]);
     }
     edits.extend([
         edit(client, "input='{\"name\":\"string\"}',", "input=\"input\","),
         edit(client, "ids=\"[31,32]\",", "ids=\"ids\","),
         edit(client, "tags='[\"string\"]',", "tags=\"tags\","),
+        edit(
+            client,
+            "tree='{\"name\":\"string\",\"children\":[]}',",
+            "tree=\"tree\",",
+        ),
     ]);
     assert_departure(
         JSON_CONTENT_QUERY_PARAMETERS,

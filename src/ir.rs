@@ -6706,10 +6706,46 @@ fn json_content_parameter_example(
     let value = declared
         .or_else(|| match kind {
             Some("array") => crate::example_values::seed_of(schema, schemas, 0),
-            _ => demanded_object(schema, schemas),
+            _ => {
+                demanded_object(schema, schemas).or_else(|| required_properties_seeded(doc, schema))
+            }
         })
         .unwrap_or_else(|| serde_json::Value::Object(serde_json::Map::new()));
     example_literal(&serde_json::Value::String(value.to_string()))
+}
+
+/// The object holding every property `schema` (its `$ref` followed) requires,
+/// each seeded, and an array no item of which can be seeded (its item the
+/// object itself) empty where its constraints accept that: trpc's `Category`
+/// requires `subcategories`, a list of `Category`, so its worked `input` is
+/// `{"name":"string","subcategories":[]}`. `None` where a property has
+/// neither.
+fn required_properties_seeded(doc: &OpenApi, schema: &Schema) -> Option<serde_json::Value> {
+    let schemas = &doc.components.schemas;
+    let resolved = schema
+        .reference
+        .as_deref()
+        .and_then(|reference| resolve_ref(doc, reference))
+        .unwrap_or(schema);
+    if resolved.required.is_empty() {
+        return None;
+    }
+    let mut object = serde_json::Map::new();
+    for name in &resolved.required {
+        let property = resolved.properties.get(name)?;
+        let value = crate::example_values::seed_of(property, schemas, 0).or_else(|| {
+            let empty = serde_json::Value::Array(Vec::new());
+            (json_container_kind(doc, property) == Some("array")
+                && crate::example_values::ValueConstraints::of(property, schemas).is_none_or(
+                    |constraints| {
+                        constraints.verdict(&empty) == crate::example_values::Verdict::Accepted
+                    },
+                ))
+            .then_some(empty)
+        })?;
+        object.insert(name.clone(), value);
+    }
+    Some(serde_json::Value::Object(object))
 }
 
 /// `"object"` or `"array"` where `schema`, its `$ref` followed, declares one:
