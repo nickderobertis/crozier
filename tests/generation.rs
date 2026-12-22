@@ -9507,17 +9507,20 @@ components:
     assert!(!unit.contains("DOLLAR"), "{unit}");
 }
 
-/// A documented, mostly-`readOnly` body schema with exactly one required member
-/// keeps its explicit `content-type` header; the same shape undocumented drops
-/// it.
+/// A documented, mostly-`readOnly` body schema with exactly one required member,
+/// echoed back as the response, keeps its explicit `content-type` header only
+/// through a query parameter beside it; without one it drops the header like
+/// any other request/response same-`$ref` body.
 ///
 /// Corpus row 113's `create_container` sends a `Container` whose six `readOnly`
-/// properties surround the single required `spec`, and whose request and 201
-/// response name the same component — two shapes that each otherwise drop the
-/// header — and its fern-python-sdk 5.41.3 golden sends
-/// `content-type: application/json`.
+/// properties surround the single required `spec` beside an `id` query
+/// parameter, and its certified golden sends `content-type: application/json`.
+/// Fern CLI 5.216.0 / fern-python-sdk 5.42.0 over this spec keeps the header
+/// on `create_container` and drops it on `create_widget`; over the same spec
+/// with the `id` parameter removed it drops both, as it does on openmeter's
+/// `createPortalToken`.
 #[test]
-fn a_documented_resource_envelope_keeps_its_content_type_header() {
+fn a_resource_envelope_keeps_its_content_type_header_only_beside_a_query_parameter() {
     let files = render(
         r##"openapi: 3.0.4
 info: { title: Envelopes, version: 1.0.0 }
@@ -9526,6 +9529,11 @@ paths:
     post:
       operationId: resources_create_container
       tags: [Resources]
+      parameters:
+        - name: id
+          in: query
+          required: false
+          schema: { type: string }
       requestBody:
         required: true
         content:
@@ -9596,7 +9604,7 @@ components:
             .next()
             .unwrap()
             .contains("\"content-type\""),
-        "an undocumented envelope drops the header: {widget}"
+        "an envelope with no query parameter beside it drops the header: {widget}"
     );
 }
 
