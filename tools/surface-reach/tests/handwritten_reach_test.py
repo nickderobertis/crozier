@@ -1802,7 +1802,7 @@ OUTCOMES = (
             operation_document(tally_post(TALLY_FORM + TALLY_UNION)),
             ran=(FORM_UNION,),
             skipped=(FORM_JSON_MEDIA,),
-            holds=((RAW, "object_=request, annotation=typing.Optional[PostTallyRequest]"),),
+            holds=((RAW, "object_=request, annotation=PostTallyRequest,"),),
             lacks=((RAW, "json=request"),),
         ),
         Run(
@@ -1851,12 +1851,12 @@ OUTCOMES = (
             operation_document(tally_post(TALLY_FORM + TALLY_UNION, TALLY_QUERY)),
             ran=(FORM_UNION_SUFFIX,),
             skipped=(ANY_OF_BODY_SUFFIX, ONE_OF_BODY_SUFFIX),
-            holds=((CLIENT, "request: typing.Optional[PostTallyRequestBody] = None,"),),
+            holds=((CLIENT, "request: PostTallyRequestBody,"),),
         ),
         Run(
             operation_document(tally_post(TALLY_FORM + TALLY_UNION)),
             skipped=(FORM_UNION_SUFFIX, ANY_OF_BODY_SUFFIX, ONE_OF_BODY_SUFFIX),
-            holds=((CLIENT, "request: typing.Optional[PostTallyRequest] = None,"),),
+            holds=((CLIENT, "request: PostTallyRequest,"),),
             lacks=((CLIENT, "PostTallyRequestBody"),),
         ),
     ),
