@@ -4907,64 +4907,62 @@ fn build_endpoint(
             } else {
                 query_parameter_example(doc, p)
             };
-            let example_is_scalar = content_json_example
-                || schema.is_some_and(|schema| {
+            let example_is_scalar = schema.is_some_and(|schema| {
+                let schema = schema
+                    .reference
+                    .as_deref()
+                    .and_then(|reference| resolve_ref(doc, reference))
+                    .unwrap_or(schema);
+                let scalar = |schema: &Schema| {
                     let schema = schema
                         .reference
                         .as_deref()
                         .and_then(|reference| resolve_ref(doc, reference))
                         .unwrap_or(schema);
-                    let scalar = |schema: &Schema| {
-                        let schema = schema
-                            .reference
-                            .as_deref()
-                            .and_then(|reference| resolve_ref(doc, reference))
-                            .unwrap_or(schema);
-                        matches!(
-                            schema.ty.as_ref().and_then(|ty| ty.primary()),
-                            Some("string" | "integer" | "number" | "boolean")
-                        )
-                    };
-                    // Separate regions the reach ledger measures for the
-                    // `combo-query-param-array-{inline,ref}-enum-items` and
-                    // `combo-required-query-array-enum-items` keys; output identical by design.
-                    let item_is_scalar = |query_item: &Schema| {
-                        let referenced_query_item_enum = query_item
-                            .reference
-                            .as_deref()
-                            .and_then(|reference| resolve_ref(doc, reference))
-                            .is_some_and(|target| string_enum_values(target).is_some());
-                        if referenced_query_item_enum {
-                            let item_scalar = scalar(query_item);
-                            if required {
-                                return item_scalar;
-                            }
+                    matches!(
+                        schema.ty.as_ref().and_then(|ty| ty.primary()),
+                        Some("string" | "integer" | "number" | "boolean")
+                    )
+                };
+                // Separate regions the reach ledger measures for the
+                // `combo-query-param-array-{inline,ref}-enum-items` and
+                // `combo-required-query-array-enum-items` keys; output identical by design.
+                let item_is_scalar = |query_item: &Schema| {
+                    let referenced_query_item_enum = query_item
+                        .reference
+                        .as_deref()
+                        .and_then(|reference| resolve_ref(doc, reference))
+                        .is_some_and(|target| string_enum_values(target).is_some());
+                    if referenced_query_item_enum {
+                        let item_scalar = scalar(query_item);
+                        if required {
                             return item_scalar;
                         }
-                        if query_item.reference.is_none()
-                            && string_enum_values(query_item).is_some()
-                        {
-                            let inline_query_item_enum = scalar(query_item);
-                            return inline_query_item_enum;
-                        }
-                        scalar(query_item)
-                    };
-                    // A list of scalars renders as a literal too, which is what carries
-                    // an array parameter's item example into the worked call: svix's
-                    // `event_types` reaches its golden as `event_types=["user.signup"]`.
-                    // So does a nullable pair's one scalar member, where that member
-                    // declares the example (open-wearables' `start_date`, `anyOf:
-                    // [date-time string with `examples`, null]`). One the pair
-                    // itself examples is left out: letta's `label` declares
-                    // `examples` beside its `anyOf`, and no golden call passes it.
-                    scalar(schema)
-                        || p.example.is_none()
-                            && p.examples.is_empty()
-                            && typed_schema_example(schema).is_none()
-                            && simple_nullable_member(schema).is_some_and(scalar)
-                        || schema.ty.as_ref().and_then(|ty| ty.primary()) == Some("array")
-                            && schema.items.as_deref().is_some_and(item_is_scalar)
-                });
+                        return item_scalar;
+                    }
+                    if query_item.reference.is_none() && string_enum_values(query_item).is_some() {
+                        let inline_query_item_enum = scalar(query_item);
+                        return inline_query_item_enum;
+                    }
+                    scalar(query_item)
+                };
+                // A list of scalars renders as a literal too, which is what carries
+                // an array parameter's item example into the worked call: svix's
+                // `event_types` reaches its golden as `event_types=["user.signup"]`.
+                // So does a nullable pair's one scalar member, where that member
+                // declares the example (open-wearables' `start_date`, `anyOf:
+                // [date-time string with `examples`, null]`). One the pair
+                // itself examples is left out: letta's `label` declares
+                // `examples` beside its `anyOf`, and no golden call passes it.
+                scalar(schema)
+                    || p.example.is_none()
+                        && p.examples.is_empty()
+                        && typed_schema_example(schema).is_none()
+                        && simple_nullable_member(schema).is_some_and(scalar)
+                    || schema.ty.as_ref().and_then(|ty| ty.primary()) == Some("array")
+                        && schema.items.as_deref().is_some_and(item_is_scalar)
+            });
+            let example_is_scalar = content_json_example || example_is_scalar;
             let comma_separated = p.explode == Some(false)
                 && p.style.as_deref().is_none_or(|style| style == "form")
                 && schema.is_some_and(|schema| {
