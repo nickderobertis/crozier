@@ -1,61 +1,61 @@
 {
   "schema": 1,
-  "commit": "25cf8d8c8e704c8627d4a6c3f2d78637ac3f13fd",
-  "measured_at": "2026-12-22T00:33:25Z",
+  "commit": "282fbb8c3a2148f5b28c1945ffbef8bd52fe42d7",
+  "measured_at": "2026-12-22T18:18:11Z",
   "reason": "crates/crozier-e2e/tests/e2e/spec_pool_allof.rs: `generate` changed, and the golden tests reach it",
   "jobs": 4,
   "cpus": 20,
   "golden_tests": 436,
   "fixtures": 43,
-  "seconds": 4531.545,
-  "lock_wait_seconds_excluded": 0.0,
+  "seconds": 4064.482,
+  "lock_wait_seconds_excluded": 3526.966,
   "phases": {
-    "build": 263.59,
-    "golden_tests": 3675.403,
-    "fixtures": 219.792,
-    "derivation": 166.432,
-    "other": 206.328
+    "build": 244.43,
+    "golden_tests": 3334.287,
+    "fixtures": 222.978,
+    "derivation": 143.676,
+    "other": 119.112
   },
   "slowest_golden_tests": [
     {
-      "test": "ecommerce_ai_skills_runtime_matches_fern_output",
-      "seconds": 135.12
-    },
-    {
-      "test": "embedpdf_cloudpdf_matches_fern_output",
-      "seconds": 99.139
-    },
-    {
-      "test": "dot_ai_matches_fern_output",
-      "seconds": 83.412
-    },
-    {
-      "test": "dystore_api_matches_fern_output",
-      "seconds": 81.186
-    },
-    {
       "test": "registered_literals_apis_guru_openapi_directory_d8d536ea_matches_fern_output",
-      "seconds": 78.952
+      "seconds": 74.936
     },
     {
-      "test": "ego_microservices_matches_fern_output",
-      "seconds": 78.483
-    },
-    {
-      "test": "electric_sql_matches_fern_output",
-      "seconds": 74.605
-    },
-    {
-      "test": "ebusd_matches_fern_output",
-      "seconds": 74.506
+      "test": "free5gc_pdu_session_matches_fern_output",
+      "seconds": 68.1
     },
     {
       "test": "registered_literals_apis_guru_openapi_directory_79291d99_matches_fern_output",
-      "seconds": 70.369
+      "seconds": 66.207
+    },
+    {
+      "test": "ecommerce_ai_skills_runtime_matches_fern_output",
+      "seconds": 57.359
     },
     {
       "test": "registered_literals_msgbyte_tianji_1843a239_matches_fern_output",
-      "seconds": 60.747
+      "seconds": 56.04
+    },
+    {
+      "test": "nextgen_matches_fern_output",
+      "seconds": 55.315
+    },
+    {
+      "test": "letta_matches_fern_output",
+      "seconds": 54.735
+    },
+    {
+      "test": "discord_com_matches_fern_output",
+      "seconds": 49.819
+    },
+    {
+      "test": "tamoss_matches_fern_output",
+      "seconds": 45.775
+    },
+    {
+      "test": "registered_literals_skyvern_ai_skyvern_7989ab3e_matches_fern_output",
+      "seconds": 42.726
     }
   ]
 }
