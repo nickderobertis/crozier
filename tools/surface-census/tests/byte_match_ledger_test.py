@@ -679,6 +679,73 @@ class MutatedInputTest(unittest.TestCase):
         derived = {line.split("\t")[0]: line.split("\t") for line in result.stdout.splitlines()}
         self.assertEqual(derived["feature:allof@prop_type_ref"][3], "exhausted")
 
+    def test_an_exhausted_population_search_closes_its_gap_combination(self) -> None:
+        # Manager ruling a17 of the spec-pool search: a `gap` combination whose cited search reads `exhausted` is an
+        # exhausted row, a `search incomplete` one stays residual, and the combination tally does not move.
+        key = "combo-tag-only-operation-id"
+        incomplete = (
+            "`search incomplete` — [bounded search](openapi-surface/witness-search-combination-populations/README.md"
+            "#verdicts); outstanding candidates: [named census](openapi-surface/witness-search-combination-populations"
+            "/screen.tsv)"
+        )
+        exhausted = (
+            "`search exhausted` — [exhausted search](openapi-surface/witness-search-combination-populations/README.md"
+            "#verdicts); every candidate settled: [named census](openapi-surface/witness-search-combination-populations"
+            "/screen.tsv)"
+        )
+
+        def reason(text: str) -> Callable[[str], str]:
+            def edit(report: str) -> str:
+                line = next(line for line in report.splitlines() if line.startswith(f"| `{key}` |"))
+                return report.replace(line, f"| `{key}` | `document-paths` | {text} |", 1)
+
+            return edit
+
+        for given, state in ((exhausted, "exhausted"), (incomplete, "residual-awaiting-ruling")):
+            with self.subTest(state=state):
+                result = run("--root", str(self.overlay("docs/openapi-surface-coverage.md", reason(given))))
+                rows = {line.split("\t")[0]: line.split("\t") for line in result.stdout.splitlines()}
+                self.assertEqual(rows[f"combination:{key}"][3], state, result.stderr)
+                self.assertNotIn("combination tally", result.stderr)
+
+    def test_a_pending_document_that_differs_keeps_its_key_search_incomplete(self) -> None:
+        # The population record's verdict: settled rows exhaust a key; a pending document that differs (its fix owed
+        # first, ruling a9), one still unsettled, or a fetch still owed keeps it `search-incomplete`.
+        import importlib.util
+
+        path = REPO / "tools/witness-search/witness-populations-record.py"
+        spec = importlib.util.spec_from_file_location("witness_populations_record_under_test", path)
+        assert spec is not None and spec.loader is not None
+        record = importlib.util.module_from_spec(spec)
+        sys.modules[spec.name] = record
+        spec.loader.exec_module(record)
+        screen = record.SCREEN
+        key = "combo-tag-only-operation-id"
+
+        def row(sha: str, status: str) -> object:
+            return screen.ScreenRow(key, "github", "o/r/openapi.yaml", "-", sha, "admissible:MIT", "exact", status)
+
+        rejected = row("a" * 64, "rejected-trigger")
+        pending = row("b" * 64, "certified-screen-pending")
+        gone = row("c" * 64, "unfetchable:fetched 1 time(s) at the recorded commit through the guarded raw lane, which gave HTTP 404")
+        owed = row("d" * 64, "unfetchable:fetched 1 time(s) at the recorded commit through the guarded raw lane, which gave HTTP 502")
+        rows = [rejected] * 40 + [pending, gone]
+        self.assertEqual(record.key_verdicts(rows, {"b" * 64: "both-refuse"}, {})[key].verdict, "exhausted")
+        for outcomes, extra, why in (
+            ({"b" * 64: "differing"}, [], "differ from the pair"),
+            ({}, [], "unsettled"),
+            ({"b" * 64: "both-refuse"}, [owed], "owe a fetch"),
+        ):
+            with self.subTest(why=why):
+                verdict = record.key_verdicts(rows + extra, outcomes, {})[key]
+                self.assertEqual(verdict.verdict, "search-incomplete")
+                self.assertIn(why, verdict.why)
+        # Permanently unfetchable rows over 5% of the key's candidates keep it open too.
+        self.assertEqual(
+            record.key_verdicts([rejected] * 10 + [pending, gone], {"b" * 64: "both-refuse"}, {})[key].verdict,
+            "search-incomplete",
+        )
+
     def test_a_residual_without_a_ruling_is_refused(self) -> None:
         decided = csv.DictReader(
             io.StringIO(DECISIONS.read_text(encoding="utf-8")), delimiter="\t", quoting=csv.QUOTE_NONE

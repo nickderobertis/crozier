@@ -141,6 +141,8 @@ UNSETTLED_GENERATION = (
 # only a new specification could settle it; its features entail each other, so no
 # feature-alone control exists; or crozier reads both features only in an arm it shares
 # with other keywords (manager ruling c0.1).
+# The coverage report's reason for a combination whose search read every candidate and found no witness.
+EXHAUSTED_SEARCH = "`search exhausted`"
 NEW_SPEC_SEARCH = "needs a new-spec search"
 ENTAILMENT = "entailment: co-occurrence only"
 NO_FEATURE_REGION = "no feature-specific region:"
@@ -984,6 +986,18 @@ def combination_rows(root: Path, coverage: ModuleType, audit_path: Path) -> Iter
                         f"{subject_of}: an unreachable differential pair: a committed measurement shows it "
                         "generates nothing",
                         State.NO_CHANGE_OWED,
+                        record or cooccurrence_tsv,
+                    )
+                case _ if unproven.get(key, "").startswith(EXHAUSTED_SEARCH):
+                    # Its search read every candidate and none witnesses it (manager ruling a17 of the spec-pool
+                    # search): still unproven coverage, so the tally is unchanged; only the row's state closes.
+                    tally["unproven"] += 1
+                    yield Row(
+                        gap_id,
+                        Kind.COMBINATION,
+                        f"{subject_of}: its search is exhausted: every candidate is settled and none is a registrable "
+                        "witness; no hand-written fixture covers it",
+                        State.EXHAUSTED,
                         record or cooccurrence_tsv,
                     )
                 case _:

@@ -60,8 +60,8 @@ split five ways:
   found no registrable proof, and
   crozier byte-matches the tree Fern generated from a document written for the
   purpose. Of the `handwritten` rows,
-  94 have a search record that reads `exhausted`: every candidate is decided and
-  none is registrable. 12 read `search-incomplete`. Exhaustion refers to each
+  97 have a search record that reads `exhausted`: every candidate is decided and
+  none is registrable. 9 read `search-incomplete`. Exhaustion refers to each
   record's assigned populations; a continuation does not complete earlier
   truncated search windows. Of those,
   six read `search-incomplete`

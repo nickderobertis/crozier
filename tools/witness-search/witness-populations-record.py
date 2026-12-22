@@ -20,6 +20,7 @@ import gzip
 import importlib.util
 import json
 import math
+import re
 import sys
 import tempfile
 from collections import Counter, defaultdict
@@ -303,6 +304,79 @@ def settlement(path: Path, root: Path, pending: dict[str, set[str]]) -> Counter[
     return Counter(row.outcome.value for row in settled)
 
 
+# An `unfetchable:` reason no later fetch can answer: the pinned commit is gone (HTTP 404, 410 or 451), or the exact
+# bytes are no OpenAPI document any parser reads. Any other reason (no answer, a server error, never asked) is a fetch
+# still owed.
+PERMANENT_UNFETCHABLE = re.compile(r"which gave HTTP (?:404|410|451)\b|do not parse")
+# The share of a key's candidates permanent unfetchable rows may hold before its verdict could plausibly turn on them
+# (manager ruling a17 of the spec-pool search): above it the key stays `search-incomplete`.
+UNFETCHABLE_SHARE = 0.05
+
+
+class KeyVerdict(NamedTuple):
+    verdict: str  # `exhausted` or `search-incomplete`
+    why: str
+
+
+def key_verdicts(
+    rows: list[SCREEN.ScreenRow], outcomes: dict[str, str], never: dict[str, Counter[str]]
+) -> dict[str, KeyVerdict]:
+    """Each key's verdict (manager ruling a17 of the spec-pool search).
+
+    `exhausted` where every candidate row is settled: rejected, or a certified-screen-pending document whose
+    settlement is `both-refuse` — or `unfetchable` for a reason no fetch can answer, and those are at most
+    `UNFETCHABLE_SHARE` of the key's rows. A pending document still unsettled, one that byte-matches (its witness
+    is registered, not searched for) or one that differs (its fix is owed first, ruling a9), a fetch still owed, or
+    a ledger document never asked keeps the key `search-incomplete`, and `why` names the first that does.
+    """
+    verdicts: dict[str, KeyVerdict] = {}
+    by_key: dict[str, list[SCREEN.ScreenRow]] = defaultdict(list)
+    for row in rows:
+        by_key[row.key].append(row)
+    for key in sorted(SCREEN.KEYS):
+        mine = by_key.get(key, [])
+        pending = Counter(outcomes.get(row.sha256, "unsettled") for row in mine if row.status == SCREEN.PENDING)
+        unfetchable = [row for row in mine if row.status.startswith("unfetchable:")]
+        owed = [row for row in unfetchable if not PERMANENT_UNFETCHABLE.search(row.status)]
+        unasked = sum(never.get(key, Counter()).values())
+        if pending["unsettled"]:
+            why = f"{pending['unsettled']} certified-screen-pending documents are unsettled"
+        elif pending["byte-matched"]:
+            why = f"{pending['byte-matched']} certified-screen-pending documents byte-match: a witness, not a search"
+        elif pending["differing"]:
+            why = f"{pending['differing']} certified-screen-pending documents differ from the pair (manager ruling a9)"
+        elif owed:
+            why = f"{len(owed)} candidates owe a fetch that could still answer"
+        elif unasked:
+            why = f"{unasked} ledger documents tied to it by field name were never asked"
+        elif mine and len(unfetchable) > UNFETCHABLE_SHARE * len(mine):
+            why = (
+                f"{len(unfetchable)} of its {len(mine)} candidates are permanently unfetchable, more than "
+                f"{UNFETCHABLE_SHARE:.0%}"
+            )
+        else:
+            settled = len(mine) - len(unfetchable)
+            verdicts[key] = KeyVerdict(
+                "exhausted",
+                f"every candidate is settled ({settled} rows; {pending['both-refuse']} pending documents both refuse), "
+                f"and {len(unfetchable)} are permanently unfetchable",
+            )
+            continue
+        verdicts[key] = KeyVerdict("search-incomplete", why)
+    return verdicts
+
+
+def settled_outcomes(path: Path, root: Path) -> dict[str, str]:
+    """Each settled document's outcome in `settlement.tsv`, by SHA-256; empty where the record has none."""
+    if not path.is_file():
+        return {}
+    comparisons = LEDGER.read_comparisons(root / LEDGER.MEASUREMENTS / "comparisons.tsv")
+    return {
+        row.sha256: row.outcome.value
+        for row in LEDGER.read_settlement(path, comparisons, set(LEDGER.combination_reasons(root)))
+    }
+
+
 def render(record: Path, root: Path = REPO) -> str:
     rows = SCREEN.read_screen(record / "screen.tsv")
     pending: dict[str, set[str]] = defaultdict(set)
@@ -373,6 +447,7 @@ def render(record: Path, root: Path = REPO) -> str:
     )
     digest_only = Counter(row.key for row in rows if row.document.startswith("sha256:"))
     heuristic = never_asked(root, asked, set(census.listed))
+    verdicts = key_verdicts(rows, settled_outcomes(record / "settlement.tsv", root), heuristic)
     raw_status = Counter(call.status for call in raw_calls)
     raw_window = (stamp(raw_calls[0].at), stamp(raw_calls[-1].at)) if raw_calls else ("-", "-")
 
@@ -510,7 +585,7 @@ def render(record: Path, root: Path = REPO) -> str:
             [
                 [
                     f"`{key}`",
-                    "`search-incomplete`",
+                    f"`{verdicts[key].verdict}`",
                     pending[key],
                     *[by_key[key][p] for p in SCREEN.POPULATIONS],
                     status[key]["rejected-trigger"],
@@ -523,10 +598,13 @@ def render(record: Path, root: Path = REPO) -> str:
         )
     )
     w(
-        "\nEvery key stays `search-incomplete`: no certified screen runs here, and each has a population below "
-        "that could not be had whole. The population columns count candidate rows; the last three count rows "
-        "by status.\n"
+        "\nA key reads `exhausted` where every candidate row is settled, or is `unfetchable` for a reason no fetch "
+        "can answer (its pinned commit answers HTTP 404, 410 or 451, or its bytes parse as no document), and those "
+        f"are at most {UNFETCHABLE_SHARE:.0%} of its rows; a certified-screen-pending document counts as settled "
+        "only where both the pair and crozier refuse it (manager ruling a17 of the spec-pool search). The "
+        "population columns count candidate rows; the last three count rows by status.\n"
     )
+    w(table(["key", "verdict", "why"], [[f"`{key}`", f"`{v.verdict}`", v.why] for key, v in sorted(verdicts.items())]))
     w("## How a row is read\n")
     w(
         "* **trigger** — each key's sites are found in the parsed document, and each site's conditions are "
