@@ -1,61 +1,61 @@
 {
   "schema": 1,
-  "commit": "5d45f5ca4967059b7dc27f00f13a2d1728ba267d",
-  "measured_at": "2026-12-22T03:59:29Z",
-  "reason": "crates/crozier-e2e/tests/e2e/spec_pool_multipart_misc.rs: `generate` changed, and the golden tests reach it",
+  "commit": "6e535d06072cf959069ab9914e079064231d3578",
+  "measured_at": "2026-12-22T17:12:20Z",
+  "reason": "crates/crozier-e2e/tests/e2e/spec_pool_allof.rs: `generate` changed, and the golden tests reach it",
   "jobs": 4,
   "cpus": 20,
   "golden_tests": 436,
   "fixtures": 43,
-  "seconds": 3667.151,
-  "lock_wait_seconds_excluded": 158.723,
+  "seconds": 5365.47,
+  "lock_wait_seconds_excluded": 34.817,
   "phases": {
-    "build": 7.79,
-    "golden_tests": 3203.119,
-    "fixtures": 221.134,
-    "derivation": 136.156,
-    "other": 98.952
+    "build": 9.939,
+    "golden_tests": 4731.39,
+    "fixtures": 254.21,
+    "derivation": 235.887,
+    "other": 134.045
   },
   "slowest_golden_tests": [
     {
-      "test": "registered_literals_msgbyte_tianji_1843a239_matches_fern_output",
-      "seconds": 83.697
+      "test": "auto_agent_protocol_matches_fern_output",
+      "seconds": 116.574
     },
     {
-      "test": "registered_literals_apis_guru_openapi_directory_d8d536ea_matches_fern_output",
-      "seconds": 66.4
+      "test": "aws_importexport_matches_fern_output",
+      "seconds": 115.368
+    },
+    {
+      "test": "aws_mobileanalytics_matches_fern_output",
+      "seconds": 111.178
+    },
+    {
+      "test": "azure_databox_management_matches_fern_output",
+      "seconds": 110.392
+    },
+    {
+      "test": "audiobookshelf_matches_fern_output",
+      "seconds": 102.843
     },
     {
       "test": "free5gc_pdu_session_matches_fern_output",
-      "seconds": 62.164
+      "seconds": 102.717
     },
     {
-      "test": "registered_literals_nextcloud_client_sdks_adbf3118_matches_fern_output",
-      "seconds": 61.914
+      "test": "discord_com_matches_fern_output",
+      "seconds": 101.414
     },
     {
-      "test": "registered_literals_openapitools_openapi_generator_83482829_matches_fern_output",
-      "seconds": 60.116
+      "test": "audience_filter_strict_matches_fern_output",
+      "seconds": 101.286
     },
     {
-      "test": "registered_literals_neo773_macgamingdb_2af442ce_matches_fern_output",
-      "seconds": 59.849
+      "test": "ecommerce_ai_skills_runtime_matches_fern_output",
+      "seconds": 100.406
     },
     {
-      "test": "registered_literals_openapitools_openapi_generator_3d039741_matches_fern_output",
-      "seconds": 59.789
-    },
-    {
-      "test": "registered_literals_observation_management_service_ewms_workflow_management_service_2b4dea85_matches_fern_output",
-      "seconds": 59.653
-    },
-    {
-      "test": "registered_literals_openapitools_openapi_generator_98d94419_matches_fern_output",
-      "seconds": 59.194
-    },
-    {
-      "test": "registered_literals_pai_os_paios_413656b4_matches_fern_output",
-      "seconds": 58.806
+      "test": "authentiqio_matches_fern_output",
+      "seconds": 96.451
     }
   ]
 }
