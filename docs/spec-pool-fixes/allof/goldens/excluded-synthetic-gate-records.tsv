@@ -1,0 +1,12 @@
+comparison	recorded_row
+docs/openapi-surface/authored-probes/demo/fern-expected	docs/openapi-surface/authored-probes/demo/fern-expected	core/client_wrapper.py	3	sdk-identity-header-prefix
+docs/openapi-surface/authored-probes/demo/fern-expected	docs/openapi-surface/authored-probes/demo/fern-expected	core/client_wrapper.py	3	sdk-identity-header-prefix
+docs/openapi-surface/authored-probes/demo/fern-expected	docs/openapi-surface/authored-probes/demo/fern-expected	core/client_wrapper.py	3	sdk-identity-header-prefix
+docs/openapi-surface/authored-probes/demo/fern-expected	docs/openapi-surface/authored-probes/demo/fern-expected	core/client_wrapper.py	3	sdk-identity-header-prefix
+docs/openapi-surface/authored-probes/demo/fern-expected	docs/openapi-surface/authored-probes/demo/fern-expected	core/client_wrapper.py	3	sdk-identity-header-prefix
+tests/fixtures/openfigi.com/expected-literals	tests/fixtures/openfigi.com/expected	core/client_wrapper.py	4	sdk-identity-header-prefix
+tests/fixtures/openfigi.com/expected-literals	tests/fixtures/openfigi.com/expected-literals	client.py	1	sdk-identity-header-prefix
+tests/fixtures/openfigi.com/expected-literals	tests/fixtures/openfigi.com/expected	core/client_wrapper.py	3	sdk-identity-header-prefix
+tests/fixtures/openfigi.com/expected-literals	tests/fixtures/openfigi.com/expected-literals	client.py	1	sdk-identity-header-prefix
+tests/fixtures/openfigi.com/expected	tests/fixtures/openfigi.com/expected	core/client_wrapper.py	3	sdk-identity-header-prefix
+tests/fixtures/openfigi.com/expected	tests/fixtures/openfigi.com/expected	core/client_wrapper.py	3	sdk-identity-header-prefix

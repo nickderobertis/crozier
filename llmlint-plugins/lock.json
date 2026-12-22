@@ -114,7 +114,7 @@
       "url": "https://raw.githubusercontent.com/nickderobertis/llmlint/main/assets/config_lint.yml",
       "pin": "1",
       "bundled": true,
-      "captured_with_llmlint": "0.4.23",
+      "captured_with_llmlint": "0.4.22",
       "rules": [
         "description_and_relevance_are_concise",
         "description_holds_only_what_decides_the_verdict",
