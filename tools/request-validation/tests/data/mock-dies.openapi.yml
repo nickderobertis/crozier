@@ -1,0 +1,84 @@
+# Prism 5.14.2 dies validating a `label`-style path parameter whose value lacks
+# the `.` prefix, which is how the SDK sends it. Each such call is judged by the
+# offline validator from the request the driver recorded: GET /jobs/{jobId}
+# sends a valid request, but its `flag` pattern uses a flag ECMA 262 has no
+# syntax for, which the validator reports as a warning rather than checks;
+# POST /jobs/{jobId}/notes sends one whose body lacks a property it requires
+# and never declares. GET /status, after both, is
+# answered by the mock the sweep restarted.
+openapi: 3.0.3
+info:
+  title: Mock dies journey
+  version: 1.0.0
+servers:
+  - url: https://journey.invalid
+paths:
+  /jobs/{jobId}:
+    get:
+      operationId: getJob
+      parameters:
+        - $ref: "#/components/parameters/JobId"
+        - name: flag
+          in: query
+          required: true
+          schema:
+            type: string
+            pattern: "(?i)^blue"
+            example: Blue
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Status"
+  /jobs/{jobId}/notes:
+    post:
+      operationId: addJobNote
+      parameters:
+        - $ref: "#/components/parameters/JobId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text, author]
+              properties:
+                text:
+                  type: string
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Status"
+  /status:
+    get:
+      operationId: getStatus
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Status"
+components:
+  parameters:
+    JobId:
+      name: jobId
+      in: path
+      required: true
+      style: label
+      explode: false
+      schema:
+        type: integer
+        format: int64
+  schemas:
+    Status:
+      type: object
+      required: [state]
+      properties:
+        state:
+          type: string

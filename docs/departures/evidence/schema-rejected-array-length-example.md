@@ -137,7 +137,7 @@ to its own bounds, at any depth, on one line or wrapped. The certified pair
 `tools/fern-goldens/fern-references.py generate departure-evidence`) generated
 the crozier-authored `NESTED_UNION_PAIRS` document of
 [`gap_ledger_departures_c2.rs`](../../../crates/crozier-e2e/tests/e2e/gap_ledger_departures_c2.rs);
-`crates/crozier-e2e/tests/e2e/worked_calls_validate.py` (jsonschema 4.26.0)
+`tests/support/worked_calls_validate.py` (jsonschema 4.26.0)
 rejects each of its five worked calls and accepts crozier's:
 
 ```text

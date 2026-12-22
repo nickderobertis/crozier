@@ -1,0 +1,34 @@
+# A relative server URL: the SDK's default base URL has no scheme, so a call
+# reaches the mock only once its client is given the mock's `base_url`. The
+# worked call also passes `product_api_base_url=`, which a repointing that
+# matches text rather than the constructor's own keyword mistakes for it.
+openapi: 3.1.0
+info:
+  title: Scheme-less journey
+  version: 1.0.0
+servers:
+  - url: /
+paths:
+  /computations:
+    post:
+      operationId: startComputation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [product_api_base_url]
+              properties:
+                product_api_base_url:
+                  type: string
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string

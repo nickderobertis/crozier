@@ -1,0 +1,53 @@
+# A client whose constructor takes no `base_url`: the root server and one
+# operation's own server each carry `x-fern-server-name`, so the SDK's
+# environment is a class of two URLs. The sweep reaches the mock through
+# `environment=<that class>(…)`, every URL the mock's.
+openapi: 3.0.3
+info:
+  title: Environment journey
+  version: 1.0.0
+servers:
+  - url: https://api.journey.invalid/v1
+    x-fern-server-name: production
+paths:
+  /items:
+    get:
+      operationId: listItems
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Status"
+  /uploads:
+    post:
+      operationId: createUpload
+      servers:
+        - url: https://uploads.journey.invalid
+          x-fern-server-name: uploads
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name:
+                  type: string
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Status"
+components:
+  schemas:
+    Status:
+      type: object
+      required: [state]
+      properties:
+        state:
+          type: string
