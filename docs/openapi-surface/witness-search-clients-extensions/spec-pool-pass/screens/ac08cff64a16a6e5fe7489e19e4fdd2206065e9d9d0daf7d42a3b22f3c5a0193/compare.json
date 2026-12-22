@@ -1,0 +1,16 @@
+{
+ "document": "Stodulski/vibe:backend/internal/openapi/openapi.yaml@88250192fe36dd17b5de6861abfa46e723cc47a2",
+ "mode": "python-enums",
+ "crozier": "f662ece2ab",
+ "pair": "fern 5.216.0 / fern-python-sdk 5.42.0",
+ "exit_code": 3,
+ "status": "mismatched",
+ "files_compared": 330,
+ "differing": [
+  "src/fern/client.py",
+  "src/fern/core/client_wrapper.py"
+ ],
+ "only_in_reference": [],
+ "only_in_crozier": [],
+ "departures_applied": 343
+}

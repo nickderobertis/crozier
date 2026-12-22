@@ -1,0 +1,39 @@
+[
+ {
+  "key": "schema-name-builtin-complex",
+  "source": "github-code-search",
+  "query": "\"Complex:\" \"schemas:\" \"components:\" filename:openapi.yaml",
+  "items": 130,
+  "dispositions": {
+   "does-not-declare": 122,
+   "parse-failure": 2,
+   "declares": 6
+  }
+ },
+ {
+  "key": "schema-name-builtin-complex",
+  "source": "github-code-search",
+  "query": "\"\\\"Complex\\\":\" \"\\\"schemas\\\"\" filename:openapi.json",
+  "items": 15,
+  "dispositions": {
+   "does-not-declare": 13,
+   "declares": 2
+  }
+ },
+ {
+  "key": "schema-name-builtin-complex",
+  "source": "sourcegraph",
+  "query": "file:(openapi|swagger).*\\.(yaml|yml)$ content:\"Complex:\" content:\"schemas:\" count:all type:file",
+  "items": 3,
+  "dispositions": {
+   "excluded-repository": 3
+  }
+ },
+ {
+  "key": "schema-name-builtin-complex",
+  "source": "sourcegraph",
+  "query": "file:(openapi|swagger).*\\.json$ content:\"\\\"Complex\\\":\" content:\"\\\"schemas\\\"\" count:all type:file",
+  "items": 0,
+  "dispositions": {}
+ }
+]

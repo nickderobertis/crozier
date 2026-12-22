@@ -57,6 +57,13 @@ LEDGERS = {"github": "witness-search-github-code-search", "sourcegraph": "witnes
 ARCHIVE_REVISION = "f04b8d0bcd39c52e1cf3ad7a5fe744709832ae49"
 ARCHIVE_REPOSITORY = "APIs-guru/openapi-directory"
 RAW = "https://raw.githubusercontent.com"
+
+
+def raw_source(repository: str, commit: str, path: str) -> str:
+    """The commit-pinned raw URL of `path`, escaping only what a URL would otherwise read as a query or fragment
+    (`%`, `#`, `?`), so the screen's reader, which unquotes the path, names the same file."""
+    escaped = path.replace("%", "%25").replace("#", "%23").replace("?", "%3F")
+    return f"{RAW}/{repository}/{commit}/{escaped}"
 # The archive's OpenAPI documents, as the directory names them.
 ARCHIVE_NAMES = ("openapi.yaml", "openapi.yml", "openapi.json")
 # Ledger keys whose selectors read a nested or `$defs` pointer: a document they
@@ -661,7 +668,7 @@ def manifest(tree: Tree, args: argparse.Namespace) -> list[SCREEN.Entry]:
             SCREEN.Entry(
                 "handed-off",
                 document,
-                f"{RAW}/{repository}/{commit}/{path}",
+                raw_source(repository, commit, path),
                 digest,
                 licence_evidence(repository, commit, digest, archived),
                 forced,
@@ -699,7 +706,7 @@ def manifest(tree: Tree, args: argparse.Namespace) -> list[SCREEN.Entry]:
             SCREEN.Entry(
                 identity.population,
                 identity.document,
-                f"{RAW}/{identity.repository}/{identity.commit}/{identity.path}",
+                raw_source(identity.repository, identity.commit, identity.path),
                 digest,
                 licence_evidence(identity.repository, identity.commit, digest, archived),
                 keys(identity.population, identity.document),
@@ -892,7 +899,7 @@ def unavailable(
             SCREEN.Entry(
                 identity.population,
                 identity.document,
-                f"{RAW}/{identity.repository}/{identity.commit}/{identity.path}",
+                raw_source(identity.repository, identity.commit, identity.path),
                 digest,
                 licence_evidence(identity.repository, identity.commit, digest, archived),
                 ";".join(sorted(keys)),
