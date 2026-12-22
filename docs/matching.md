@@ -2422,6 +2422,30 @@ body shape of its own, so under the user's Fern-bug rule crozier matches it
 rather than cataloguing a departure; before, crozier dropped the method and,
 with it, the whole `cost_budgets` client.
 
+**A multipart `allOf` of a `$ref` parent sends only its inline members' parts
+(a known Fern bug crozier matches).** Measured on PeerTube's document at Fern
+CLI 5.216.0 / fern-python-sdk 5.42.0 (the spec-pool witness search's
+`multipart-misc` group). A `multipart/form-data` body `allOf: [$ref Parent,
+{inline members}]` takes the inline members as optional parts and drops the
+parent's fields, its required ones included. PeerTube's `upload_legacy` takes
+`videofile` alone, so neither SDK can send the `name` and `channelId` the
+upload requires. Correcting it would mean designing the parent fields' part
+encoding (file versus form field, per-part content types), which the pair never
+writes, so this is no easy fix. Under the user's Fern-bug rule crozier matches
+it, pinned by
+`crates/crozier-e2e/tests/e2e/spec_pool_multipart_misc.rs`
+(`a_multipart_allof_beside_a_parent_sends_only_the_inline_members_parts`).
+
+**Query array items that `$ref` a Parameter Object are text, worked with `[]`
+(a known Fern bug crozier matches).** Measured on Waves' document at the same
+pair. An exploded query array whose `items` `$ref` a Parameter Object instead of
+a schema types its items `str` and works the call with an empty list, which
+sends nothing for a parameter the operation requires. The document itself is
+invalid (a Schema `$ref` must name a schema), so the pair's reading is one
+interpretation of a malformed input rather than an unambiguous defect, and
+crozier matches it. The pin is
+`query_array_items_naming_a_parameter_object_are_text` in the same file.
+
 **A status key is read by its leading integer.** `"429 (live)"` declares 429,
 `"404abc"` 404 and `"404-message"` 404, so each raises the error class its number
 names; `4xx`, `5xx` and `x-200:err message` declare no error status. Two keys
