@@ -673,7 +673,9 @@ impl Imports {
     fn error_import_path(&self, module: &str) -> String {
         // A group named `errors` writes its clients into the exceptions' own
         // package, and Fern's import them as siblings (`from .bad_request_error
-        // import …`): trigger.dev's `errors` tag.
+        // import …`): trigger.dev's `errors` tag. Driven by
+        // `crates/crozier-e2e/tests/e2e/spec_pool_multipart_misc.rs`'s
+        // `an_errors_group_imports_its_exceptions_as_siblings`.
         if matches!(&self.loc, RefLoc::Client(group) if group == "errors") {
             return format!(".{module}");
         }
@@ -6341,6 +6343,8 @@ fn method_params(ep: &Endpoint, imports: &mut Imports, response: bool) -> Method
             // Any other query type is a request input too, so a collection
             // inside it is a `Sequence`: openmeter's `keyVersion` map of integer
             // arrays is `Dict[str, Sequence[int]]` in the certified pair.
+            // Driven by `crates/crozier-e2e/tests/e2e/spec_pool_multipart_misc.rs`'s
+            // `query_parameters_type_as_the_pair_does`.
             let mut parameter = optional_arg(
                 raw_type_str_ctx(&qp.type_ref, imports, true),
                 qp.argument_required(),
