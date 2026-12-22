@@ -1,61 +1,61 @@
 {
   "schema": 1,
-  "commit": "14197723de4c5ceb7fe8c14d409825d58497f51c",
-  "measured_at": "2026-12-22T06:18:54Z",
-  "reason": "crates/crozier-e2e/tests/e2e/spec_pool_naming_remote.rs: `generate` changed, and the golden tests reach it",
+  "commit": "83d9994e65c2d832edfb3b03f634703c1dfdc778",
+  "measured_at": "2026-12-22T15:39:30Z",
+  "reason": "crates/crozier-e2e/tests/e2e/spec_pool_allof.rs: `generate` changed, and the golden tests reach it",
   "jobs": 4,
   "cpus": 20,
   "golden_tests": 436,
   "fixtures": 43,
-  "seconds": 4530.103,
+  "seconds": 5397.815,
   "lock_wait_seconds_excluded": 0.0,
   "phases": {
-    "build": 195.065,
-    "golden_tests": 3729.102,
-    "fixtures": 316.38,
-    "derivation": 178.064,
-    "other": 111.492
+    "build": 209.634,
+    "golden_tests": 4434.307,
+    "fixtures": 299.949,
+    "derivation": 216.415,
+    "other": 237.51
   },
   "slowest_golden_tests": [
     {
-      "test": "portfoliooptimizer_io_matches_fern_output",
-      "seconds": 123.597
+      "test": "ecommerce_ai_skills_runtime_matches_fern_output",
+      "seconds": 99.138
     },
     {
-      "test": "peopledatalabs_matches_fern_output",
-      "seconds": 122.152
+      "test": "qredence_fleet_rlm_matches_fern_output",
+      "seconds": 95.526
     },
     {
-      "test": "prometheus_x_edge_computing_matches_fern_output",
-      "seconds": 118.78
+      "test": "ramu_shogi_matches_fern_output",
+      "seconds": 95.178
     },
     {
-      "test": "protoform_conformance_matches_fern_output",
-      "seconds": 113.319
+      "test": "raybot_matches_fern_output",
+      "seconds": 93.959
     },
     {
-      "test": "parcelis_api_matches_fern_output",
-      "seconds": 96.645
+      "test": "rapidata_identity_matches_fern_output",
+      "seconds": 93.561
     },
     {
-      "test": "panoptes_matches_fern_output",
-      "seconds": 96.222
+      "test": "free5gc_pdu_session_matches_fern_output",
+      "seconds": 86.571
     },
     {
-      "test": "paloalto_remote_networks_matches_fern_output",
-      "seconds": 96.066
+      "test": "eqivo_apostrophe_enums_matches_fern_output",
+      "seconds": 82.101
     },
     {
-      "test": "registered_literals_apis_guru_openapi_directory_d8d536ea_matches_fern_output",
-      "seconds": 85.753
+      "test": "fergus_matches_fern_output",
+      "seconds": 81.534
     },
     {
-      "test": "paypal_catalog_products_matches_fern_output",
-      "seconds": 79.034
+      "test": "fletch_mcp_matches_fern_output",
+      "seconds": 80.184
     },
     {
-      "test": "registered_literals_apis_guru_openapi_directory_79291d99_matches_fern_output",
-      "seconds": 78.916
+      "test": "fiware_context_generator_matches_fern_output",
+      "seconds": 79.243
     }
   ]
 }
