@@ -5013,10 +5013,29 @@ fn build_endpoint(
                     .unwrap_or(type_ref),
                 _ => type_ref,
             };
+            // The alias may name another alias in turn: the spec pool's
+            // `lqepoch/market-data-platform` query `start` is `Start`, an
+            // `allOf` around the fetched `SchemasUtcTimestamp`, and the certified
+            // pair still writes it through `serialize_datetime`.
             let aliased_datetime = schema
                 .and_then(|schema| schema.reference.as_deref())
-                .and_then(|reference| resolve_ref(doc, reference))
-                .map(base_type_ref)
+                .and_then(|reference| {
+                    let mut target = resolve_ref(doc, reference)?;
+                    for _ in 0..8 {
+                        let Some(next) = target
+                            .reference
+                            .as_deref()
+                            .or_else(|| single_all_of_ref(target))
+                            .and_then(|next| next.strip_prefix("#/components/schemas/"))
+                            .filter(|key| !key.contains('/'))
+                            .and_then(|key| doc.components.schemas.get(key))
+                        else {
+                            break;
+                        };
+                        target = next;
+                    }
+                    Some(base_type_ref(target))
+                })
                 .and_then(|resolved| match resolved {
                     TypeRef::Primitive(Prim::Datetime) => Some(Prim::Datetime),
                     TypeRef::Primitive(Prim::Date) => Some(Prim::Date),
