@@ -621,6 +621,87 @@ fn a_json_content_path_parameter_is_passed_json_text() {
     );
 }
 
+/// `greet` requires three query parameters its `content` declares as JSON,
+/// with no `schema` of their own: the object `input` (requiring `name`), the
+/// array `ids` (its media example `[31, 32]`) and the array `tags` (none). The
+/// pair's calls pass each its own name, which is no JSON (the query form of
+/// #1093, trpc-openapi-app-router's `input` and zulip's `msg_ids`).
+const JSON_CONTENT_QUERY_PARAMETERS: &str = "\
+openapi: 3.0.3
+info: {title: Greeter, version: \"1\"}
+paths:
+  /greeting:
+    get:
+      operationId: greet
+      tags: [greetings]
+      parameters:
+        - name: input
+          in: query
+          required: true
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: {name: {type: string}}
+                required: [name]
+                additionalProperties: false
+        - name: ids
+          in: query
+          required: true
+          content:
+            application/json:
+              schema: {type: array, items: {type: integer}}
+              example: [31, 32]
+        - name: tags
+          in: query
+          required: true
+          content:
+            application/json:
+              schema: {type: array, items: {type: string}, minItems: 1}
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: {type: object, properties: {message: {type: string}}}
+";
+
+#[test]
+fn json_content_query_parameters_are_passed_json_text() {
+    let client = "src/fern/greetings/client.py";
+    let mut edits = Vec::new();
+    for markdown in ["README.md", "reference.md"] {
+        edits.extend([
+            edit(
+                markdown,
+                "input=\"{\\\"name\\\":\\\"string\\\"}\",",
+                "input=\"input\",",
+            ),
+            edit(markdown, "ids=\"[31,32]\",", "ids=\"ids\","),
+            edit(markdown, "tags=\"[\\\"string\\\"]\",", "tags=\"tags\","),
+        ]);
+    }
+    edits.extend([
+        edit(client, "input='{\"name\":\"string\"}',", "input=\"input\","),
+        edit(client, "ids=\"[31,32]\",", "ids=\"ids\","),
+        edit(client, "tags='[\"string\"]',", "tags=\"tags\","),
+    ]);
+    assert_departure(
+        JSON_CONTENT_QUERY_PARAMETERS,
+        &edits,
+        "content-parameter-json-example",
+    );
+    assert_unrelated_difference_reported(
+        JSON_CONTENT_QUERY_PARAMETERS,
+        &again(&edits),
+        edit(
+            client,
+            "Request-specific configuration.",
+            "Request-level configuration.",
+        ),
+    );
+}
+
 /// `SensorReading`'s own example declares a vent alert holding `levels`, which
 /// `VentAlert`'s "Ranged" branch requires and its open "Cleared" one accepts
 /// too: the pair's calls pass the alert as declared, which the `oneOf` rejects
@@ -1123,6 +1204,7 @@ sdk_env_full_schema!("worked_call_validity.rs";
     an_object_typed_unknown_for_a_boolean_property_passes_its_required_properties,
     a_union_member_two_alternatives_accept_gives_way_to_an_exclusive_one,
     a_json_content_path_parameter_is_passed_json_text,
+    json_content_query_parameters_are_passed_json_text,
     a_declared_union_example_two_alternatives_accept_leaves_out_what_separates_them,
     a_property_a_unions_parent_requires_is_passed_to_its_branchs_model,
     a_union_member_no_alternative_accepts_gives_way_to_an_exclusive_one,
