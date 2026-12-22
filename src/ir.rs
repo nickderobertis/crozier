@@ -4885,11 +4885,7 @@ fn build_endpoint(
             // docs/fern-measurements/handed-off/example-values/example-optional-members/).
             let unquoted_timestamp_schema_example =
                 !required && referenced_examples_entry_is_unquoted_timestamp(doc, p);
-            // Items of no type have no example, so the certified pair works
-            // the call with an empty list: Waves' `get_multiple_txs(id=[])`.
-            let example = if non_schema_items {
-                Some("[]".to_string())
-            } else if omit_synthesized_example
+            let example = if omit_synthesized_example
                 || string_enum
                 || optional_enum_array
                 || discarded_optional_example
@@ -4899,6 +4895,13 @@ fn build_endpoint(
                 None
             } else {
                 query_parameter_example(doc, p)
+            };
+            // Items of no type have no example, so the certified pair works
+            // the call with an empty list: Waves' `get_multiple_txs(id=[])`.
+            let example = if non_schema_items {
+                Some("[]".to_string())
+            } else {
+                example
             };
             let example_is_scalar = schema.is_some_and(|schema| {
                 let schema = schema

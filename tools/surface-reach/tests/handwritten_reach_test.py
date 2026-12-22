@@ -1037,7 +1037,7 @@ MIXED_MEDIA_ARM = (
 
 # The echo guard's last operand, which the anonymous and OAuth2 echo rows audit as
 # their shared condition rather than declare as an interaction site.
-ECHO_ARM = r"src/emit.rs::append_request_call_args[=^ {28}&& !ep\.body_schema_titled$]"
+ECHO_ARM = r"src/emit.rs::append_request_call_args[=^ {28}&& !ep\.body_schema_titled\)$]"
 ECHO_GUARD = r"src/ir.rs::body_response_same_ref[=\(false, true\) => false,]"
 BASIC_REQUIRED = r"src/emit.rs::auth_wrapper_parts[=^ {16}format!\(.*httpx\.BasicAuth\(self\._get_]"
 OBJECT_QUERY = r"src/ir.rs::requires_object_query[=!schema\.properties\.is_empty\(\)]"
