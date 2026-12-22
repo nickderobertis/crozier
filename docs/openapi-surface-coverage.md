@@ -1494,7 +1494,7 @@ can express. Three conventions that derivation applies, stated once:
   `examples`, or an object whose values are themselves schema declarations, and
   `hoist_union_variant` sent all three to `base_type_ref` while it still hoisted
   a bare object with a concrete example. One-hundred-and-twenty-five of the
-  one-hundred-and-thirty-three cases below survive this test; the other eight name the
+  one-hundred-and-thirty-four cases below survive this test; the other nine name the
   extension that would close them.
 
   What the test does **not** rule out is a node whose own declaration contradicts
@@ -4596,10 +4596,10 @@ is in both.
 
 | hole | property the current grammar cannot express | extension that would close it |
 |---|---|---|
-| **H-boolean-value** | The sole-reference property arm accepts absent or false `nullable`, and rejects true | The existing grammar records nullable presence, not its boolean truth; only `additionalProperties` has boolean-valued selectors |
+| **H-boolean-value** | `hoist_union_variant`'s plain scalar arm (its case 15) accepts `nullable: true`, and rejects it absent or false | The existing grammar records nullable presence, not its boolean truth; only `additionalProperties` has boolean-valued selectors |
 | **H-ordered-members** | Exactly two ordered `allOf` members: first a reference resolving to a string enum, then a string scalar carrying a pattern and no enum, reference, properties or nested composition | Ordered member selection with target resolution and sibling conjunctions |
 | **H-sibling-identity** | A union member whose shape a later sibling of the same union repeats — the same `$ref` class, or the same inline shape, at the same `nullable` | A member-to-sibling comparison: the grammar's selectors read one node and its children, never one sibling against another |
-| **H-undeclared-conjunction** | Nothing the grammar lacks: an arm whose conjunction is spellable, but which no declared conjunction names yet, because declaring one obliges a classified region row with census evidence. `nested_array_element`'s case 10 is the one such arm, and the selectors it would take are the four `is_inline_struct` disjuncts of the value beneath `schema.items>!schema.properties:non-empty&schema.type:primary=object&schema.additionalProperties>!schema.$ref`, as `prop_type_ref`'s cases 19a to 19d spell them at a property | Declare those conjunctions in `CONJUNCTIONS`, each with its classified row in [`schemas`](openapi-surface/schemas.md) and its golden-reach sites |
+| **H-undeclared-conjunction** | Nothing the grammar lacks: an arm whose conjunction is spellable, but which no declared conjunction names yet, because declaring one obliges a classified region row with census evidence. `nested_array_element`'s case 10 is one such arm, and the selectors it would take are the four `is_inline_struct` disjuncts of the value beneath `schema.items>!schema.properties:non-empty&schema.type:primary=object&schema.additionalProperties>!schema.$ref`, as `prop_type_ref`'s cases 19a to 19d spell them at a property. `prop_type_ref`'s case 18 is another, its nine sibling absences and `schema.allOf:sole-member&schema.allOf>schema.$ref`; and `hoist_union_variant`'s case 2e a third, the same conjunction at the variant with `~>` reading a direct scalar target | Declare those conjunctions in `CONJUNCTIONS`, each with its classified row in [`schemas`](openapi-surface/schemas.md) and its golden-reach sites |
 
 **This table is machine-readable, and this is the restatement of it.** The
 derivation is declared once, as `CASES` in `tools/surface-census/openapi-surface-census.py` —
@@ -5068,6 +5068,7 @@ composition, so the gate below fires — which is the chain overlap
 | 0 | `if let Some(later) = later_same_variant(index, siblings, …)` — a member whose shape a later sibling repeats (the same `$ref` class, or the same inline shape, at the same `nullable`) is typed as that later sibling, the way Fern keeps the last of alike alternatives; it reads the variant against its siblings, which no selector compares | **H-sibling-identity** |
 | 1 | `if let Some(reference) = &variant.reference` — the variant is a Reference Object, made `Optional[…]` where it is `nullable` or its target admits a `type: null` member, `oneOf` head; the first arm after case 0's sibling check | `schema.oneOf>schema.$ref` |
 | 2 | the same arm, `anyOf` head | `schema.anyOf>schema.$ref` |
+| 2e | `if let Some(reference) = annotated_sole_all_of_ref(variant)` over a reference resolving, through `$ref` and annotated one-member `allOf` hops, to a plain scalar component — a member that only annotates one scalar alias is that alias (PeerTube's `videoId`, `oneOf` described `allOf: [$ref UUIDv4]` and `allOf: [$ref id]` pointers, the certified pair's `Union[UuiDv4, Id]`); either head. The variant reads no `$ref`, `type`, written `properties`, `additionalProperties`, `items`, composition, `enum`, `const` or `nullable: true` beside its one `allOf` member, which carries the reference; a direct scalar target is spellable through `~>`, a target reached through further alias hops is not, and the nodes it claims are counted by cases 9 and 10 too | **H-undeclared-conjunction** |
 | 2a | `if let Some(values) = string_enum_values(variant)` — a member declaring a string enum, hoisted as an enum named for the variant; `oneOf` head | `schema.oneOf>schema.enum:string-valued` |
 | 2b | the same arm, `anyOf` head | `schema.anyOf>schema.enum:string-valued` |
 | 2c | the same arm reached by a string `const`, which `string_enum_values` reads as a one-value enum; `oneOf` head | `schema.oneOf>schema.const:string-valued` |
@@ -5183,7 +5184,7 @@ both count it and the earlier arm runs — the chain overlap
 | 6 | `if let Some(member) = sole_inline_all_of(prop_schema)` — one inline `allOf` member and nothing else declared. The arity half is `schema.allOf:sole-member` and the nine sibling-absence tests are the nine negated members, eight at the property and one at the member the descent reaches. Without them the arity alone counts VolView's `TaskSpec.id`, a `type: string` beside a one-member `allOf`, which this function sends to its closing `base_type_ref` | `schema.properties>!schema.$ref&!schema.additionalProperties&!schema.anyOf&!schema.enum&!schema.items&!schema.oneOf&!schema.properties&!schema.type&schema.allOf:sole-member&schema.allOf>!schema.$ref` |
 | 7a | `string_enum_values(prop_schema)` → a hoisted enum, over a written `enum`, which the helper refuses unless the values are strings | `schema.properties>schema.enum:string-valued` |
 | 7b | the same over a `const`, the spelling the helper falls back to when no `enum` is written | `schema.properties>schema.const:string-valued` |
-| 18 | `annotated_sole_all_of_ref` succeeds: no wrapper `$ref`, `type`, declared `properties`, `additionalProperties`, `items`, `oneOf`, `anyOf`, `enum` or `const`; `nullable` is absent or false; exactly one `allOf` member carries a reference. An annotation or default preserves the referenced type | **H-boolean-value** |
+| 18 | `nullable_annotated_sole_all_of_ref` succeeds: no wrapper `$ref`, `type`, declared `properties`, `additionalProperties`, `items`, `oneOf`, `anyOf`, `enum` or `const`; exactly one `allOf` member carries a reference. An annotation, a default or `nullable: true` (freee's `charge_employee`, the certified pair's `Optional[Employee]`) preserves the referenced type, the property's own nullability making it optional | **H-undeclared-conjunction** |
 | 8a | `prop_schema.reference.is_none() && is_inline_struct(prop_schema)` → `hoist_object`, on a property whose `properties` are non-empty | `schema.properties>schema.properties:non-empty` |
 | 8b | the same arm on a property declaring `allOf`, which `is_inline_struct` takes only for a property declaring no scalar `type` | `schema.properties>!schema.type:primary-scalar&schema.allOf` |
 | 8c | the same arm on a property writing an explicitly empty `properties: {}` beside no `additionalProperties` | `schema.properties>!schema.additionalProperties&!schema.properties:non-empty&schema.properties&schema.type:primary=object` |
@@ -5282,9 +5283,11 @@ Seven hole kinds are gone: H-arity, H-empty-collection, H-type-multiplicity,
 H-boolean-value, H-enum-value-kind, H-key-segment-position and
 H-key-all-templated no longer name any case, because every arm they named is now
 counted by its own selector.
-The later sole-reference property arm restores H-boolean-value for `nullable`
-truth: its absence and false value both pass, while true fails. A presence
-selector cannot distinguish them, and the grammar is not widened for this case.
+The later sole-reference property arm restored H-boolean-value for `nullable`
+truth (its absence and false value passed, true failed) until the spec-pool
+`union-nullable` fixes let `nullable: true` pass too, making that arm a
+spellable conjunction recorded as H-undeclared-conjunction; H-boolean-value
+now names `hoist_union_variant`'s plain scalar arm, which accepts only true.
 
 **What the pointer-form family closed after it.** Two of those nine holes turned
 on a `$ref` *value* rather than on a node's declared fields — H-pointer-form, the

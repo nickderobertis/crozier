@@ -2240,6 +2240,7 @@ CASES: dict[str, tuple[Case, ...]] = {
         Case("0", hole="H-sibling-identity"),
         Case("1", block="hoist_union_variant/oneOf", selector="schema.oneOf>schema.$ref"),
         Case("2", block="hoist_union_variant/anyOf", selector="schema.anyOf>schema.$ref"),
+        Case("2e", hole="H-undeclared-conjunction"),
         Case("2a", block="hoist_union_variant/oneOf", selector="schema.oneOf>schema.enum:string-valued"),
         Case("2b", block="hoist_union_variant/anyOf", selector="schema.anyOf>schema.enum:string-valued"),
         Case("2c", block="hoist_union_variant/oneOf", selector="schema.oneOf>schema.const:string-valued"),
@@ -2531,7 +2532,7 @@ CASES: dict[str, tuple[Case, ...]] = {
         ),
         Case("7a", block="prop_type_ref", selector="schema.properties>schema.enum:string-valued"),
         Case("7b", block="prop_type_ref", selector="schema.properties>schema.const:string-valued"),
-        Case("18", hole="H-boolean-value"),
+        Case("18", hole="H-undeclared-conjunction"),
         Case("8a", block="prop_type_ref", selector="schema.properties>schema.properties:non-empty"),
         Case("8b", block="prop_type_ref", selector="schema.properties>!schema.type:primary-scalar&schema.allOf"),
         Case(
@@ -2709,14 +2710,14 @@ PORT_PINS = (
         "CASES",
         "src/ir.rs::hoist_union_variant",
         "that the ordered hoist_union_variant case reading still covers the same gates, arms and fallthroughs",
-        "dd01617c0e46803f",
+        "600ba5c078eeba1a",
     ),
     PortPin(
         "CASES.prop_type_ref",
         "CASES",
         "src/ir.rs::prop_type_ref",
         "that the ordered prop_type_ref case reading still covers the same gates, arms and fallthroughs",
-        "460714f2ba8d2696",
+        "556497794cf88672",
     ),
     PortPin(
         "CASES.ref_to_class",
