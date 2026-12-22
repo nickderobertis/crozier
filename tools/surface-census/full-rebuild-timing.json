@@ -1,61 +1,61 @@
 {
   "schema": 1,
-  "commit": "cb42975cccb66597eaecbf527f19146da332aa9b",
-  "measured_at": "2026-12-20T04:51:35Z",
-  "reason": "cannot ask GitHub for a nearer base: the `origin` remote names no GitHub repository; no cached base either",
+  "commit": "67b4984155995f92455a100459962b8f341d2f9c",
+  "measured_at": "2026-12-22T02:05:26Z",
+  "reason": "crates/crozier-e2e/tests/e2e/spec_pool_examples.rs: `generate` changed, and the golden tests reach it",
   "jobs": 4,
   "cpus": 20,
   "golden_tests": 436,
   "fixtures": 43,
-  "seconds": 3264.957,
-  "lock_wait_seconds_excluded": 189.77,
+  "seconds": 4705.355,
+  "lock_wait_seconds_excluded": 1430.122,
   "phases": {
-    "build": 146.788,
-    "golden_tests": 2719.182,
-    "fixtures": 190.438,
-    "derivation": 119.267,
-    "other": 89.282
+    "build": 211.063,
+    "golden_tests": 3612.232,
+    "fixtures": 341.127,
+    "derivation": 316.97,
+    "other": 223.962
   },
   "slowest_golden_tests": [
     {
-      "test": "registered_literals_apis_guru_openapi_directory_79291d99_matches_fern_output",
-      "seconds": 128.521
+      "test": "tryagi_assemblyai_matches_fern_output",
+      "seconds": 77.892
+    },
+    {
+      "test": "truefoundry_trueforge_matches_fern_output",
+      "seconds": 77.144
+    },
+    {
+      "test": "truefoundry_trueforge_5adde28_matches_fern_output",
+      "seconds": 76.701
+    },
+    {
+      "test": "komga_matches_fern_output",
+      "seconds": 66.716
+    },
+    {
+      "test": "tooljet_microsoft_teams_matches_fern_output",
+      "seconds": 63.339
+    },
+    {
+      "test": "webflow_v2_matches_fern_output",
+      "seconds": 62.534
+    },
+    {
+      "test": "kompaz_web_frontend_matches_fern_output",
+      "seconds": 62.318
     },
     {
       "test": "free5gc_pdu_session_matches_fern_output",
-      "seconds": 124.006
+      "seconds": 62.0
+    },
+    {
+      "test": "torrentarr_matches_fern_output",
+      "seconds": 61.832
     },
     {
       "test": "registered_literals_apis_guru_openapi_directory_d8d536ea_matches_fern_output",
-      "seconds": 98.13
-    },
-    {
-      "test": "registered_literals_msgbyte_tianji_1843a239_matches_fern_output",
-      "seconds": 89.679
-    },
-    {
-      "test": "tamoss_matches_fern_output",
-      "seconds": 80.946
-    },
-    {
-      "test": "discord_com_matches_fern_output",
-      "seconds": 77.353
-    },
-    {
-      "test": "nextgen_matches_fern_output",
-      "seconds": 71.057
-    },
-    {
-      "test": "netbox_dev_matches_fern_output",
-      "seconds": 68.632
-    },
-    {
-      "test": "ecommerce_ai_skills_runtime_matches_fern_output",
-      "seconds": 55.86
-    },
-    {
-      "test": "braintrust_dev_matches_fern_output",
-      "seconds": 52.585
+      "seconds": 61.557
     }
   ]
 }
