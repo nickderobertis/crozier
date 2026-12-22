@@ -645,9 +645,11 @@ def render(record: Path, root: Path = REPO) -> str:
     w("\n## Missing populations\n")
     gh_unfetched, sg_unfetched = unfetched("github"), unfetched("sourcegraph")
     gh_why = (
-        f"{gh_unfetched} of the {len(planned['github'])} planned GitHub documents were never fetched: the earlier "
-        "acquisition's bytes were not retained on this host, and the manager-ruled bound of about six hours of "
-        f"paced raw fetching was spent on higher-ranked identities first. {sum(refused.get('github', Counter()).values())} "
+        f"{gh_unfetched} of the {len(planned['github'])} planned GitHub documents were never fetched. The earlier "
+        "acquisition's bytes were not retained on this host, so two paced acquisitions asked for them again: the "
+        "first spent a manager-ruled bound of about six hours on the highest-ranked identities, and the spec-pool "
+        "re-download (the user's, ruled by the manager as about 40 hours of paced fetching) asked every identity "
+        f"the first left unasked. {sum(refused.get('github', Counter()).values())} "
         "fetched ones were refused ("
         + (", ".join(f"{how} {n}" for how, n in sorted(refused.get("github", Counter()).items())) or "none")
         + f"). {len(hit_docs)} of the planned documents are this search's own code-search hits, of which "
@@ -657,13 +659,13 @@ def render(record: Path, root: Path = REPO) -> str:
         "naming what was tried: a refused document under the keys its recorded hits match by field name (as the plan ranks it) "
         "with the SHA-256 the ledger recorded, a hit under the key whose query found it with `-`. A ledger "
         "document never asked that no earlier census lists is tied to a key only by the plan's field-name "
-        "ranking: by the manager's ruling those heuristic associations, never asked within the six-hour bound, "
-        "are counted (per key, in the table below) rather than listed, and owe no row."
+        "ranking: by the manager's ruling those heuristic associations, while never asked, are counted (per key, "
+        "in the table below) rather than listed, and owe no row."
     )
     sg_why = (
         f"{sg_unfetched} of the {len(planned['sourcegraph'])} planned Sourcegraph documents were never fetched, on "
-        "the same terms (bytes not retained on this host; the six-hour bound spent first on higher-ranked "
-        f"identities); {sum(refused.get('sourcegraph', Counter()).values())} fetched ones were refused, and are "
+        "the same terms (asked by the same two acquisitions); "
+        f"{sum(refused.get('sourcegraph', Counter()).values())} fetched ones were refused, and are "
         f"{unfetchable_rows['sourcegraph']} `unfetchable:<reason>` rows of the table on the same terms. The "
         "anonymous Sourcegraph search answered "
         + (f"{sourcegraph_queries[0].result_count} matches" if sourcegraph_queries else "nothing")
@@ -687,23 +689,31 @@ def render(record: Path, root: Path = REPO) -> str:
         )
     )
     w(
-        "\nNo population above is screened whole, so each one is missing for every key; a key's count of zero "
-        "pending candidates stands only beside these rows.\n"
+        "\nWhat each population above could not give is missing for every key; a key's count of zero pending "
+        "candidates stands only beside these rows, and a key reads `exhausted` only where its own unfetchable rows "
+        "are permanent and few (the Verdicts section).\n"
     )
     short = {
         "archive": f"{len(served) - served_registered} served-index versions not retained on this host, behind mutable URLs",
         "handed-off": f"{len(no_provenance)} bytes-only documents not retained on this host, with no source recorded",
     }
 
+    permanent = Counter(
+        (row.key, row.population)
+        for row in rows
+        if row.status.startswith("unfetchable:") and PERMANENT_UNFETCHABLE.search(row.status)
+    )
+
     def ledger_why(key: str, population: str) -> str:
         return (
-            f"bytes not retained on this host; {heuristic[key][population]} ledger documents tied to the key by "
-            "field name alone never asked within the bound (counted, not listed)"
+            f"{permanent[(key, population)]} candidate rows permanently unfetchable (the pinned commit gone, or bytes "
+            f"no parser reads); {heuristic[key][population]} ledger documents tied to the key by field name alone "
+            "never asked (counted, not listed)"
         )
 
     w(
         table(
-            ["key", "population", "why not screened whole"],
+            ["key", "population", "what stays missing"],
             [
                 [f"`{key}`", population, why]
                 for key in sorted(SCREEN.KEYS)
