@@ -10774,13 +10774,15 @@ fn hoist_inline_object(
             // `createLibrary` body declares `name: {$ref: libraryName}` and Fern
             // documents `name="My Audiobooks"` off that component's own
             // `example`.
-            example: resolved_schema_example_literal(prop_schema, hoister.schemas).or_else(|| {
-                let reference = prop_schema.reference.as_deref()?;
-                referenced_example_literal(
-                    resolve_ref_from_schemas(hoister.schemas?, reference)?,
-                    hoister.schemas?,
-                )
-            }),
+            example: resolved_schema_example_literal(prop_schema, hoister.schemas)
+                .or_else(|| {
+                    let reference = prop_schema.reference.as_deref()?;
+                    referenced_example_literal(
+                        resolve_ref_from_schemas(hoister.schemas?, reference)?,
+                        hoister.schemas?,
+                    )
+                })
+                .or_else(|| first_scalar_ref_member_example(prop_schema, hoister.schemas?)),
             media_example: false,
             schema_body_example: false,
             docstring: declared_doc(
@@ -10839,7 +10841,14 @@ fn hoist_inline_object(
             deprecated: own_deprecated(prop_schema),
             declaration_order: reference_order,
             markdown_order: reference_order,
-            union_member_example: false,
+            // The first member's referenced example works the union as its own
+            // example would (`first_scalar_ref_member_example`).
+            union_member_example: resolved_schema_example_literal(prop_schema, hoister.schemas)
+                .is_none()
+                && hoister
+                    .schemas
+                    .and_then(|schemas| first_scalar_ref_member_example(prop_schema, schemas))
+                    .is_some(),
             admits_only_empty_object: admits_only_empty_object_in(prop_schema, hoister.schemas),
         });
     }
@@ -11045,9 +11054,16 @@ impl InlineHoister<'_> {
             return None;
         }
         self.hoist_object(item_name, item_schema);
-        Some(TypeRef::List(Box::new(TypeRef::Named(
-            item_name.to_string(),
-        ))))
+        // The element keeps its own nullability, as a scalar element's does:
+        // ChilliCream's `GET /users` returns items of `{type: object, nullable:
+        // true}` (or `type: [null, object]`), and the certified pair returns
+        // `List[Optional[GetUsersResponseItem]]`.
+        let element = TypeRef::Named(item_name.to_string());
+        Some(TypeRef::List(Box::new(if is_optional(item_schema) {
+            optional_type_ref(element)
+        } else {
+            element
+        })))
     }
 
     /// Build a named [`ObjectType`] from an inline object schema, recursively
@@ -11318,6 +11334,17 @@ impl InlineHoister<'_> {
             } else {
                 named
             };
+        }
+        // A member that only annotates one `$ref` to a plain scalar component is
+        // that component: PeerTube's `videoId` body property offers `oneOf` the
+        // pointers `Video/properties/uuid` and `Video/properties/id`, each a
+        // described `allOf: [$ref UUIDv4]` (`[$ref id]`), and the certified pair's
+        // alias is `Union[UuiDv4, Id]`, never models subclassing the aliases.
+        if let Some(reference) = annotated_sole_all_of_ref(variant).filter(|reference| {
+            self.schemas
+                .is_some_and(|schemas| resolves_to_plain_scalar(schemas, reference))
+        }) {
+            return TypeRef::Named(ref_to_class(reference));
         }
         // A string enum member is an enum of its own, as the component builder's
         // variant is: Zulip's `/register` `idle_queue_timeout` is an integer or
@@ -11838,7 +11865,7 @@ impl InlineHoister<'_> {
         // default: …}`, and Fern types the field `FunctionCallActionTrigger`
         // where the action is flattened into a discriminated union's variant,
         // not a `DtmfActionActionTrigger` model of its own.
-        if let Some(reference) = annotated_sole_all_of_ref(prop_schema) {
+        if let Some(reference) = nullable_annotated_sole_all_of_ref(prop_schema) {
             return TypeRef::Named(ref_to_class(reference));
         }
         if prop_schema.reference.is_none() && is_inline_struct(prop_schema) {
@@ -13160,8 +13187,8 @@ fn non_request_referenced_schemas(doc: &OpenApi) -> std::collections::BTreeSet<S
 /// members is a primitive fern-python-sdk 5.41.3 does not send as plain data:
 /// its `HTTPX_PRIMITIVE_DATA_TYPES` admit Fern's `STRING`, `INTEGER`, `DOUBLE`
 /// and `BOOLEAN` only, so an `integer` of `format: int64`, `uint32` or `uint64`,
-/// a `number` of `format: float`, and a dated, `uuid` or `byte` string are not
-/// among them. An enum member is.
+/// a `number` of `format: float`, and a dated or `byte` string are not among
+/// them. An enum member is, and so is a `uuid` string.
 fn union_has_non_data_primitive(schema: &Schema, schemas: &IndexMap<String, Schema>) -> bool {
     fn resolve<'a>(
         schema: &'a Schema,
@@ -13189,7 +13216,13 @@ fn union_has_non_data_primitive(schema: &Schema, schemas: &IndexMap<String, Sche
             match member.ty.as_ref().and_then(TypeField::primary) {
                 Some("integer") => !matches!(format, None | Some("int32")),
                 Some("number") => !matches!(format, None | Some("double")),
-                Some("string") => matches!(format, Some("date" | "date-time" | "uuid" | "byte")),
+                // A `uuid` string is sent as data, inline or referenced, with
+                // or without a `pattern`: PeerTube's `idOrUUID` path parameter
+                // offers `$ref UUIDv4` (`format: uuid`), and the certified pair
+                // interpolates it unconverted (measured on authored documents at
+                // Fern CLI 5.216.0 / fern-python-sdk 5.42.0, where a `date-time`
+                // or `int64` member still converts).
+                Some("string") => matches!(format, Some("date" | "date-time" | "byte")),
                 _ => false,
             }
         })
@@ -13531,14 +13564,22 @@ fn hoist_form_object(
                             resolve_ref_from_schemas(hoister.schemas?, reference)?,
                             hoister.schemas?,
                         )
-                    }),
+                    })
+                    .or_else(|| first_scalar_ref_member_example(prop_schema, hoister.schemas?)),
                 media_example: false,
                 schema_body_example: false,
                 reference_order,
                 deprecated: own_deprecated(prop_schema),
                 declaration_order: reference_order,
                 markdown_order: reference_order,
-                union_member_example: false,
+                // The first member's referenced example works the union as its own
+                // example would (`first_scalar_ref_member_example`).
+                union_member_example: resolved_schema_example_literal(prop_schema, hoister.schemas)
+                    .is_none()
+                    && hoister
+                        .schemas
+                        .and_then(|schemas| first_scalar_ref_member_example(prop_schema, schemas))
+                        .is_some(),
                 admits_only_empty_object: admits_only_empty_object_in(prop_schema, hoister.schemas),
             }
         })
@@ -16187,8 +16228,38 @@ fn schema_is_null_type(schema: &Schema) -> bool {
 /// golden: 123 mapping targets, and this predicate agrees with all of them.
 fn standalone_referenced_classes(doc: &OpenApi) -> std::collections::HashSet<String> {
     let mut classes = std::collections::HashSet::new();
-    for schema in doc.components.schemas.values() {
-        collect_standalone_references(schema, &doc.components.schemas, true, &mut classes);
+    // The components each component's own `allOf` names as a parent, read
+    // apart: see below.
+    let mut extended_by: IndexMap<String, Vec<String>> = IndexMap::new();
+    for (key, schema) in &doc.components.schemas {
+        let parents: Vec<&str> = schema
+            .all_of
+            .iter()
+            .flatten()
+            .filter_map(|member| member.reference.as_deref())
+            .collect();
+        if parents.is_empty() {
+            collect_standalone_references(schema, &doc.components.schemas, true, &mut classes);
+            continue;
+        }
+        let child = ref_to_class(&format!("#/components/schemas/{key}"));
+        for parent in &parents {
+            extended_by
+                .entry(ref_to_class(parent))
+                .or_default()
+                .push(child.clone());
+        }
+        let rest = Schema {
+            all_of: schema.all_of.as_ref().map(|members| {
+                members
+                    .iter()
+                    .filter(|member| member.reference.is_none())
+                    .cloned()
+                    .collect()
+            }),
+            ..schema.clone()
+        };
+        collect_standalone_references(&rest, &doc.components.schemas, true, &mut classes);
     }
     for item in doc.paths.values().chain(doc.webhooks.values()) {
         for (method, operation) in item.operations() {
@@ -16221,6 +16292,26 @@ fn standalone_referenced_classes(doc: &OpenApi) -> std::collections::HashSet<Str
                         &mut classes,
                     );
                 }
+            }
+        }
+    }
+    // A component's `allOf` parent is a standalone use of the parent, unless the
+    // parent is itself a variant stripped of a tag and every subtype extending it
+    // is a variant stripped of the same tag: freee's `BasicLineDetail` is the
+    // `line_type`-tagged `LineDetail`'s `basic` variant and the parent of
+    // `SaleBasicLineDetail` and two more, each the `basic` variant of another
+    // `line_type` union, and the certified pair's `BasicLineDetail` declares no
+    // `line_type`.
+    if !extended_by.is_empty() {
+        let strips = discriminant_strips(&doc.components.schemas, &classes);
+        for (parent, children) in extended_by {
+            let stripped_alike = strips.get(&parent).is_some_and(|tag| {
+                children
+                    .iter()
+                    .all(|child| !classes.contains(child) && strips.get(child) == Some(tag))
+            });
+            if !stripped_alike {
+                classes.insert(parent);
             }
         }
     }
@@ -17293,7 +17384,8 @@ fn append_member_fields(
                 || base_type_ref(prop_schema),
                 |owner| TypeRef::Named(format!("{owner}{}", naming::class_name(prop))),
             )
-        } else if is_inline_struct(prop_schema) && annotated_sole_all_of_ref(prop_schema).is_none()
+        } else if is_inline_struct(prop_schema)
+            && nullable_annotated_sole_all_of_ref(prop_schema).is_none()
         {
             enum_owner.map_or_else(
                 || base_type_ref(prop_schema),
@@ -18071,6 +18163,7 @@ impl Builder<'_> {
                 .and_then(|target| target.description.as_deref());
             let docstring = operation_doc(member_doc)
                 .or_else(|| clean_doc(target_doc))
+                .or_else(|| constrained_scalar_reference_doc(schema, self.schemas))
                 .or(docstring);
             self.push_alias(name, module, scalar, docstring);
             return;
@@ -18228,6 +18321,18 @@ impl Builder<'_> {
                     .collect::<Vec<_>>()
                     .as_slice()
                 {
+                    // …unless it only wraps one `$ref` to a scalar: Waves'
+                    // `WavesOrAssetId` is `anyOf: [{type: null}, {allOf: [$ref
+                    // AssetId]}]` over the string alias `AssetId`, and the
+                    // certified pair declares `WavesOrAssetId =
+                    // typing.Optional[AssetId]`, no model subclassing the alias.
+                    if let Some(reference) = annotated_sole_all_of_ref(only)
+                        .filter(|reference| resolves_to_plain_scalar(self.schemas, reference))
+                    {
+                        let target = TypeRef::Named(ref_to_class(reference));
+                        self.push_alias(name, module, optional_type_ref(target), docstring);
+                        return;
+                    }
                     if variants.len() > 1 && is_inline_object(only) {
                         self.add_object(
                             name,
@@ -19205,9 +19310,53 @@ impl Builder<'_> {
                 // branches' properties, or none when it is discriminated.
                 match branch_union_properties(member, schemas) {
                     Some(BranchUnion::Tagged) => continue,
-                    Some(BranchUnion::Merged(merged)) => {
+                    Some(BranchUnion::Merged(mut merged)) => {
+                        // A property the schema declares itself keeps its own
+                        // requiredness and place, typed as the branch lends it
+                        // (`own_lent`, below).
+                        merged
+                            .properties
+                            .retain(|prop, _| !schema.properties.contains_key(prop));
+                        // A later inline object member redeclaring a lent
+                        // property replaces it in its place: mcuapi's search
+                        // items are `allOf: [anyOf: [$ref Movie, $ref TVShow,
+                        // …], {properties: {type: {enum, description}, role}}]`,
+                        // and the certified pair types `type` with the member's
+                        // enum and description, where `Movie` lent a plain string.
+                        for later in
+                            schema
+                                .all_of
+                                .iter()
+                                .flatten()
+                                .skip(index + 1)
+                                .filter(|later| {
+                                    later.reference.is_none()
+                                        && later.one_of.is_none()
+                                        && later.any_of.is_none()
+                                })
+                        {
+                            for (prop, redeclared) in &later.properties {
+                                if let Some(lent) = merged.properties.get_mut(prop) {
+                                    lent.clone_from(redeclared);
+                                }
+                            }
+                        }
+                        if merged.properties.is_empty() {
+                            continue;
+                        }
                         let before = fields.len();
                         self.collect_fields(name, &merged, &[], &mut fields);
+                        // The parents of overriding `$ref` branches follow,
+                        // lowered under their own names, with their `required`.
+                        let taken = |prop: &str| {
+                            merged.properties.contains_key(prop)
+                                || schema.properties.contains_key(prop)
+                        };
+                        for (parent, lends) in branch_parent_properties(member, schemas, taken) {
+                            let parent_required: Vec<&str> =
+                                lends.required.iter().map(String::as_str).collect();
+                            self.collect_fields(&parent, &lends, &parent_required, &mut fields);
+                        }
                         branch_fields
                             .extend(fields[before..].iter().map(|field| field.wire_name.clone()));
                         continue;
@@ -19230,7 +19379,47 @@ impl Builder<'_> {
         }
         // Every field before this one an `allOf` member contributed.
         let member_fields = fields.len();
-        self.collect_fields(name, schema, &required, &mut fields);
+        // A property the schema declares itself that an inline `allOf` union
+        // member's branches lend too keeps its own place and requiredness, but
+        // takes the type the first branch lends: lqepoch's
+        // `LocalCapturePairChunkSummaryV2` requires its own `provider` enum
+        // (`alpaca`, `synthetic`) beside `allOf: [oneOf: [{provider: {const:
+        // alpaca}}, {provider: {const: synthetic}}]]`, and the certified pair's
+        // field is a required `…Provider` enum of `alpaca` alone. That narrower
+        // enum is a known Fern bug crozier matches (docs/matching.md, "Own
+        // properties an allOf union's branches restate").
+        let own_lent: IndexMap<String, Schema> = schema
+            .all_of
+            .iter()
+            .flatten()
+            .filter(|member| member.reference.is_none())
+            .filter_map(|member| match branch_union_properties(member, schemas) {
+                Some(BranchUnion::Merged(merged)) => Some(merged.properties.clone()),
+                _ => None,
+            })
+            .fold(IndexMap::new(), |mut lent, properties| {
+                for (prop, prop_schema) in properties.iter() {
+                    if schema.properties.contains_key(prop) && !lent.contains_key(prop) {
+                        lent.insert(prop.clone(), prop_schema.clone());
+                    }
+                }
+                lent
+            });
+        let retyped = (!own_lent.is_empty()).then(|| {
+            let mut retyped = schema.clone();
+            for (prop, lent) in &own_lent {
+                if let Some(own) = retyped.properties.get_mut(prop) {
+                    own.clone_from(lent);
+                }
+            }
+            retyped
+        });
+        self.collect_fields(
+            name,
+            retyped.as_ref().unwrap_or(schema),
+            &required,
+            &mut fields,
+        );
         if let (Some(owners), Some(member)) = (
             promoted_owners.filter(|_| !schema.properties.is_empty()),
             schema.all_of.iter().flatten().next(),
@@ -20658,6 +20847,21 @@ impl Builder<'_> {
             if !shared.properties.is_empty() {
                 let required: Vec<&str> = schema.required.iter().map(String::as_str).collect();
                 self.collect_fields(name, &shared, &required, &mut base_fields);
+            }
+            // …and a variant restating one leaves it to the `Base`: OmniTrust's
+            // `BaseAttributeConstraint` declares `description` and `errorMessage`
+            // beside the `type` it maps onto four components that each restate
+            // both, and the certified pair's `BaseAttributeConstraint_RegExp(Base)`
+            // declares only `type` and `data`.
+            for member in members
+                .iter_mut()
+                .filter(|member| matches!(member.layout, UnionMemberLayout::Flattened))
+            {
+                member.fields.retain(|field| {
+                    base_fields
+                        .iter()
+                        .all(|base| base.wire_name != field.wire_name)
+                });
             }
             Some(DiscriminatedUnion {
                 name: name.to_string(),
@@ -22972,7 +23176,11 @@ impl Builder<'_> {
     /// non-enum scalar component and every other member only annotates (no type,
     /// structure or reference of its own).
     fn annotated_scalar_all_of(&self, schema: &Schema) -> Option<TypeRef> {
-        let (reference, members) = annotated_sole_reference(schema)?;
+        let Some((reference, members)) = annotated_sole_reference(schema) else {
+            // An `anyOf` of constraint-only branches constrains the scalar too.
+            return constrained_scalar_reference(schema, self.schemas)
+                .map(|(target, _)| base_type_ref(target));
+        };
         let target = resolve_ref_from_schemas(self.schemas, reference)?;
         let scalar = matches!(
             target.ty.as_ref().and_then(TypeField::primary),
@@ -24222,6 +24430,95 @@ fn branch_union_properties(
         }
     }
     (!merged.properties.is_empty()).then(|| BranchUnion::Merged(Box::new(merged)))
+}
+
+/// The properties the parents of an undiscriminated union member's `$ref`
+/// branches lend, each parent's under its class name, after the branches' own
+/// (`taken` names a property already lent).
+///
+/// A `$ref` branch that is itself `allOf: [$ref Parent, {…}]` redeclaring a
+/// property of its parent lends that parent's properties too, with the
+/// parent's `required`, after every branch's own: hearthchain's
+/// `TransactionLSF` is `allOf: [$ref TransactionBaseLSF, oneOf: [$ref
+/// TransferTransactionLSF, …]]`, `TransferTransactionLSF` is `allOf: [$ref
+/// TransferTransaction, {totalAmount}]` restating `TransferTransaction`'s
+/// `totalAmount`, and the certified pair's `TransactionLsf` ends with
+/// `TransferTransaction`'s `assetId`, required `transfers`, `transferCount`
+/// and required `attachment`. The first parent typing a property differently
+/// from a parent lent before it ends the lending, itself and every parent
+/// after it lending nothing: hearthchain's `ReserveTransactionLSF` overrides
+/// `ReserveTransaction` the same way, and neither its `miner` nor the later
+/// `WithdrawTransaction`'s `fromMiner` is a field, since `ReserveTransaction`
+/// types `assetId` as `AssetId` where `TransferTransaction` types it
+/// `HearthOrAssetId`; a restatement differing only in its description lends
+/// on (measured on authored documents at Fern CLI 5.216.0 / fern-python-sdk
+/// 5.42.0). Requiring one branch's fields of every payload is a known Fern
+/// bug crozier matches (docs/matching.md, "Parents of overriding union
+/// branches").
+fn branch_parent_properties(
+    member: &Schema,
+    schemas: &IndexMap<String, Schema>,
+    taken: impl Fn(&str) -> bool,
+) -> Vec<(String, Schema)> {
+    let Some(branches) = member.one_of.as_ref().or(member.any_of.as_ref()) else {
+        return Vec::new();
+    };
+    // A property's type, its documentation aside.
+    let typed = |schema: &Schema| Schema {
+        description: None,
+        title: None,
+        example: None,
+        examples: Vec::new(),
+        ..schema.clone()
+    };
+    let mut lent_parent_properties: IndexMap<String, Schema> = IndexMap::new();
+    let mut lent = Vec::new();
+    for written in branches {
+        let Some(branch) = written
+            .reference
+            .as_deref()
+            .and_then(|reference| resolve_ref_from_schemas(schemas, reference))
+        else {
+            continue;
+        };
+        if !restates_a_base_property(schemas, branch) {
+            continue;
+        }
+        for (reference, parent) in branch.all_of.iter().flatten().filter_map(|member| {
+            let reference = member.reference.as_deref()?;
+            Some((reference, resolve_ref_from_schemas(schemas, reference)?))
+        }) {
+            let parent = all_properties_of(schemas, parent, 0);
+            if parent.properties.iter().any(|(prop, prop_schema)| {
+                lent_parent_properties
+                    .get(prop)
+                    .is_some_and(|lent| typed(lent) != typed(prop_schema))
+            }) {
+                return lent;
+            }
+            let mut lends = Schema::default();
+            for (prop, prop_schema) in &parent.properties {
+                lent_parent_properties
+                    .entry(prop.clone())
+                    .or_insert_with(|| prop_schema.clone());
+                if prop_schema.negative_only() || taken(prop) {
+                    continue;
+                }
+                lends.properties.insert(prop.clone(), prop_schema.clone());
+            }
+            lends.required = parent
+                .required
+                .iter()
+                .filter(|prop| lends.properties.contains_key(*prop))
+                .cloned()
+                .collect::<Vec<_>>()
+                .into();
+            if !lends.properties.is_empty() {
+                lent.push((ref_to_class(reference), lends));
+            }
+        }
+    }
+    lent
 }
 
 /// Whether an `allOf` member's undiscriminated `oneOf` of `$ref`s reads a tag some referenced
@@ -25483,6 +25780,18 @@ fn sole_inline_all_of(schema: &Schema) -> Option<&Schema> {
 /// annotations (`title`, `description`, `default`, …): no type, properties,
 /// map, items, alternatives or nullability of its own.
 fn annotated_sole_all_of_ref(schema: &Schema) -> Option<&str> {
+    (schema.nullable != Some(true))
+        .then(|| nullable_annotated_sole_all_of_ref(schema))
+        .flatten()
+}
+
+/// [`annotated_sole_all_of_ref`] where an OpenAPI 3.0 `nullable: true` may sit
+/// beside the `allOf` too: a property typed so is that component, made optional
+/// by its own nullability. freee's `CostBudgetBase.charge_employee` is
+/// `{nullable: true, allOf: [$ref Employee]}`, and the certified pair types it
+/// `Optional[Employee]` wherever the property is laid out, never a hoisted
+/// `…ChargeEmployee` model.
+fn nullable_annotated_sole_all_of_ref(schema: &Schema) -> Option<&str> {
     (schema.reference.is_none()
         && schema.ty.is_none()
         && !schema.properties.declared()
@@ -25491,8 +25800,7 @@ fn annotated_sole_all_of_ref(schema: &Schema) -> Option<&str> {
         && schema.one_of.is_none()
         && schema.any_of.is_none()
         && schema.enum_values.is_none()
-        && schema.const_value.is_none()
-        && schema.nullable != Some(true))
+        && schema.const_value.is_none())
     .then(|| sole_all_of_ref(schema))
     .flatten()
 }
@@ -25568,6 +25876,25 @@ fn constrained_scalar_reference_doc(
     schema: &Schema,
     schemas: &IndexMap<String, Schema>,
 ) -> Option<String> {
+    let (target, inline) = constrained_scalar_reference(schema, schemas)?;
+    operation_doc(
+        inline
+            .iter()
+            .find_map(|member| member.description.as_deref()),
+    )
+    .or_else(|| clean_doc(target.description.as_deref()))
+}
+
+/// The non-enum scalar component an `allOf` of one `$ref` to it names beside
+/// members that only constrain it, an `anyOf` of constraint-only branches
+/// included, with those members. Fern reads such an `anyOf` as annotation, so
+/// the schema is that scalar: lqepoch's `PositiveDecimalString` (`allOf: [$ref
+/// ExactDecimalString, {anyOf: [{pattern}, {pattern}]}]`) is the certified
+/// pair's `PositiveDecimalString = str`.
+fn constrained_scalar_reference<'a>(
+    schema: &'a Schema,
+    schemas: &'a IndexMap<String, Schema>,
+) -> Option<(&'a Schema, Vec<&'a Schema>)> {
     if schema.ty.is_some() || !schema.properties.is_empty() || schema.reference.is_some() {
         return None;
     }
@@ -25616,15 +25943,27 @@ fn constrained_scalar_reference_doc(
         Some("string" | "integer" | "number" | "boolean")
     ) && target.enum_values.is_none()
         && target.reference.is_none();
-    if !(all_constrain && scalar) {
-        return None;
+    (all_constrain && scalar).then_some((target, inline))
+}
+
+/// Whether `reference` names a plain scalar component, through components that
+/// are a `$ref`, or an annotated one-member `allOf`, of another.
+fn resolves_to_plain_scalar(schemas: &IndexMap<String, Schema>, reference: &str) -> bool {
+    let mut reference = reference;
+    for _ in 0..16 {
+        let Some(target) = resolve_ref_from_schemas(schemas, reference) else {
+            return false;
+        };
+        match target
+            .reference
+            .as_deref()
+            .or_else(|| annotated_sole_all_of_ref(target))
+        {
+            Some(next) => reference = next,
+            None => return is_plain_scalar(target),
+        }
     }
-    operation_doc(
-        inline
-            .iter()
-            .find_map(|member| member.description.as_deref()),
-    )
-    .or_else(|| clean_doc(target.description.as_deref()))
+    false
 }
 
 fn sole_all_of_ref(schema: &Schema) -> Option<&str> {
@@ -26397,6 +26736,26 @@ fn annotation_lost_description<'a>(
     let (reference, _) = described_all_of_ref(prop_schema)?;
     let target = resolve_ref_from_schemas(schemas, reference)?;
     sole_inline_all_of_element(target).map(|inner| inner.description.as_deref())
+}
+
+/// A body property's worked value when it is an inline union whose first member
+/// only annotates one `$ref` to a plain scalar component: that component's
+/// example. PeerTube's `videoId` body property offers `oneOf` the pointers
+/// `Video/properties/uuid` (a described `allOf: [$ref UUIDv4]`) and
+/// `Video/properties/id`, and the certified pair's worked call passes
+/// `UUIDv4`'s example.
+fn first_scalar_ref_member_example(
+    prop_schema: &Schema,
+    schemas: &IndexMap<String, Schema>,
+) -> Option<String> {
+    let member = prop_schema
+        .one_of
+        .as_deref()
+        .or(prop_schema.any_of.as_deref())?
+        .first()?;
+    let reference = annotated_sole_all_of_ref(member)
+        .filter(|reference| resolves_to_plain_scalar(schemas, reference))?;
+    referenced_example_literal(resolve_ref_from_schemas(schemas, reference)?, schemas)
 }
 
 /// A body property's worked value when it is an inline union: its first
