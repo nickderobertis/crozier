@@ -228,6 +228,11 @@ jobs:
     if: "!(github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'release-plz-'))"
     runs-on: ubuntu-latest
     timeout-minutes: 240
+    # The last step reads this run's artifacts and keeps the budget report on the pull request.
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: write
     steps:
       # Full history: the affected tier's base is a merge base, which must be in the checkout.
       - uses: actions/checkout@v4
@@ -333,6 +338,29 @@ jobs:
           path: .nx/logs/gate-*.log
           if-no-files-found: ignore
           retention-days: 14
+      # Budget history (.github/budget-results.json names every report and why a budget has
+      # none). Each budgets target the steps above ran saved its report, whatever its verdict;
+      # they are kept whatever the lane concluded, and only Linux's: one system per budget's
+      # history. Neither step can fail this required lane: each budget already failed or passed
+      # it in its own target, and a lost upload or report only leaves a row unmeasured.
+      - name: Keep the budget reports
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 5
+        uses: actions/upload-artifact@v4
+        with:
+          name: budget-check-results-${{ github.job }}
+          path: budget-reports/
+          if-no-files-found: ignore
+      - name: Report the budgets this run measured
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 10
+        uses: nickderobertis/onebudgetspec-github-action@v0.5.0
+        with:
+          token: ${{ github.token }}
+          collect-only: true
+          saved-results-artifacts: budget-check-results-*
 
   # llmlint: ignore[comments_earn_their_place] Manager ruling c-de8af5d0b87584fa7cfb48d4c2b4deed requires these measured figures and their run beside the limit they justify.
   # The Windows test lane. Measured limit: run 42345332459 spent 4307 s on this work

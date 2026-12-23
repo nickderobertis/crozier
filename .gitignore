@@ -50,3 +50,6 @@ __pycache__/
 /.coverage-data
 /.ruff_cache
 /.ci-results
+# Each measuring budgets target saves its check report here for CI's budget history
+# (.github/budget-results.json).
+/budget-reports

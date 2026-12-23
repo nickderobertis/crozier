@@ -177,7 +177,7 @@
     "budgets": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "bunx onebudgetspec check tools/golden-reach/budgets.yaml"
+        "command": "bunx onebudgetspec check tools/golden-reach/budgets.yaml --save-results budget-reports/golden-reach.json"
       },
       "dependsOn": [
         "test-reach"
