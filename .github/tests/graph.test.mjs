@@ -8,6 +8,7 @@ import { mkdirSync, writeFileSync, mkdtempSync, rmSync, readFileSync, cpSync, sy
 import { resolve, join, basename } from 'node:path';
 import { root, workflows, triggered, resolveRun, matrixRows, digest } from '../workflow-graph.mjs';
 import { event } from './support.mjs';
+import { budgetWiringProblems, readRepository } from '../budget-wiring.mjs';
 
 import { classes, recordingDigest, validateTelemetry, lifecycleScenarios } from '../scenarios.mjs';
 let recorded;
@@ -202,12 +203,16 @@ test('the budget wrapper accepts actual telemetry and rejects each exceeded limi
   const planned = spawnSync('python3', [resolve(root, 'tools/fern-goldens/weekly.py'), 'plan', '--telemetry', join(dir, '.github/.telemetry/fern-goldens-plan.json')], { cwd: root, env, encoding: 'utf8' });
   assert.equal(planned.status, 0, planned.stderr);
   const specification = join(dir, '.github/budgets.yaml'), original = readFileSync(specification, 'utf8');
-  const invoke = () => spawnSync(process.execPath, [join(dir, '.github/check-budgets.mjs')], { cwd: dir, encoding: 'utf8' });
+  // The report CI keeps for budget history, saved whatever the verdict.
+  const saved = join(dir, 'budget-reports/github-workflows.json');
+  const verdicts = () => Object.fromEntries(JSON.parse(readFileSync(saved, 'utf8')).results.map(r => [r.id, r.verdict]));
+  const invoke = () => { rmSync(saved, { force: true }); return spawnSync(process.execPath, [join(dir, '.github/check-budgets.mjs'), '--save-results', saved], { cwd: dir, encoding: 'utf8' }); };
   const accepted = invoke();
   assert.equal(accepted.status, 0, accepted.stderr);
   assert.equal(accepted.stderr, '');
   const budgets = parse(original).budgets;
   for (const budget of budgets) assert.ok(accepted.stdout.includes(`${budget.id}: within`));
+  assert.deepEqual(verdicts(), Object.fromEntries(budgets.map(b => [b.id, 'within'])));
   for (const budget of budgets) {
     const lowered = parse(original);
     // Induce rejection in an isolated copy; the SDK alone compares measurements.
@@ -217,7 +222,10 @@ test('the budget wrapper accepts actual telemetry and rejects each exceeded limi
     assert.equal(rejected.status, 1, rejected.stderr);
     assert.ok(rejected.stdout.includes(`${budget.id}: over`), rejected.stdout);
     assert.equal(rejected.stderr, '');
+    assert.equal(verdicts()[budget.id], 'over', 'a rejected check still saves its report');
   }
+  const usage = spawnSync(process.execPath, [join(dir, '.github/check-budgets.mjs'), '--save-results'], { cwd: dir, encoding: 'utf8' });
+  assert.equal(usage.status, 2); assert.match(usage.stderr, /usage: check-budgets\.mjs \[--save-results FILE\]/);
 });
 
 const pushed = () => { const pr = event(); pr.action = 'synchronize'; return { id: 'push', eventName: 'pull_request', event: pr, branch: 'main', inputs: {} }; };
@@ -242,10 +250,10 @@ test('an ordinary pull request push runs exactly the four governed lanes, none w
   assert.equal(steps.filter(s => s.run === 'just test-llmlint-plugins').length, 1);
 });
 
-test('no run on push to main comes from CI: only delivery and the workflows that gate nothing', () => {
+test('no run on push to main comes from CI: only delivery, budget history and the workflows that gate nothing', () => {
   const graph = workflows();
   const scenario = { id: 'main', eventName: 'push', event: {}, branch: 'main', inputs: {} };
-  assert.deepEqual(graph.filter(w => triggered(w.value, scenario)).map(w => w.path).sort(), ['.github/workflows/ci-caches.yml', '.github/workflows/golden-reach-base.yml', '.github/workflows/release-plz.yml', '.github/workflows/visual-docs-gallery.yml']);
+  assert.deepEqual(graph.filter(w => triggered(w.value, scenario)).map(w => w.path).sort(), ['.github/workflows/budget-history.yml', '.github/workflows/ci-caches.yml', '.github/workflows/golden-reach-base.yml', '.github/workflows/release-plz.yml', '.github/workflows/visual-docs-gallery.yml']);
   const base = graph.find(w => w.path.endsWith('/golden-reach-base.yml')).value;
   assert.deepEqual(Object.keys(base.jobs), ['golden-reach-base']);
   assert.equal(Object.keys(base.on).join(), 'push', 'a pull request push never starts the measurement');
@@ -323,4 +331,106 @@ test('the jobs that hand gh the personal token, and no others, keep their GitHub
   const placed = workflows().flatMap(w => Object.entries(w.value.jobs).flatMap(([id, job]) =>
     (job.steps ?? []).flatMap((step, index) => step.uses?.startsWith('nickderobertis/onevcs/actions/github-usage@') ? [`${basename(w.path)}:${id}:${index}`] : [])));
   assert.deepEqual(placed.sort(), ['fern-goldens.yml:publish:0', 'release-plz.yml:release-plz:0']);
+});
+
+// Budget history: .github/budget-results.json against the budgets files, project.json targets,
+// nx.json and the workflows it describes. Each planted case changes one input in a copy and
+// names the problem the check must report; the real tree must report none.
+//
+// Structural on purpose, as the test-timings upload's test is (tools/ci/tests/ci_workflow.rs):
+// only a GitHub Actions run uploads an artifact or collects one, and a local stand-in for
+// actions/upload-artifact or the report action would prove the stand-in. Every pull request's
+// own test-linux run does both for real, and its comment shows what it collected; what the
+// action makes of an upload, a base push's history included, is proved by
+// onebudgetspec-github-action's own journeys. What runs here for real is the saving: the
+// wrapper journeys above save and read back a within, an over and an error report.
+const wiring = readRepository();
+const plant = (change) => { const copy = structuredClone(wiring); change(copy); return budgetWiringProblems(copy); };
+const reports = (problems, pattern) => assert.ok(problems.some(p => pattern.test(p)), `expected ${pattern} among:\n${problems.join('\n') || '(none)'}`);
+const linuxSteps = repository => repository.workflows['.github/workflows/ci.yml'].jobs['test-linux'].steps;
+const keep = steps => steps.find(s => s.name === 'Keep the budget reports');
+const collect = steps => steps.at(-1);
+const history = repository => repository.workflows['.github/workflows/budget-history.yml'];
+
+test('every budget of every budgets file is listed with its saved report and uploading job, or why CI does not measure it', () => {
+  assert.deepEqual(budgetWiringProblems(wiring), []);
+  const files = wiring.inventory.files;
+  assert.deepEqual(Object.keys(files).sort(), Object.keys(wiring.budgetFiles).sort());
+  assert.deepEqual(Object.keys(files['budgets.yaml'].notMeasured), ['crozier-ci-check-time', 'crozier-ci-job-count', 'crozier-pr-read-requests', 'crozier-pr-gate-minutes']);
+  assert.deepEqual(files['.github/budgets.yaml'].measured.budgets, ['crozier-macos-jobs-per-run', 'crozier-macos-runs-per-change', 'crozier-fern-goldens-weekly-minutes']);
+});
+
+test('a budgets file or a budget missing from the list, or a reason missing, is reported', () => {
+  reports(plant(r => { delete r.inventory.files['tools/golden-reach/budgets.yaml']; }), /^tools\/golden-reach\/budgets\.yaml: a budgets file .* does not list$/);
+  reports(plant(r => { r.budgetFiles['tools/new-project/budgets.yaml'] = ['new-budget']; }), /^tools\/new-project\/budgets\.yaml: a budgets file/);
+  reports(plant(r => { r.budgetFiles['.github/budgets.yaml'].push('crozier-new-budget'); }), /^\.github\/budgets\.yaml: budget crozier-new-budget is not in/);
+  reports(plant(r => { r.budgetFiles['tools/surface-census/budgets.yaml'] = ['unchanged-comparison-reruns']; }), /names budget full-reach-rebuild-minutes, which the file does not hold/);
+  reports(plant(r => { r.inventory.files['budgets.yaml'].notMeasured['crozier-pr-gate-minutes'] = ' '; }), /budget crozier-pr-gate-minutes is not measured, and gives no reason/);
+  reports(plant(r => { delete r.budgetFiles['pool-maintenance/budgets.yaml']; }), /^pool-maintenance\/budgets\.yaml: listed in .*, but no such budgets file exists$/);
+});
+
+test('a malformed list entry or target is reported rather than read', () => {
+  reports(plant(r => { r.inventory.files['budgets.yaml'] = {}; }), /^budgets\.yaml: needs measured, notMeasured or both$/);
+  reports(plant(r => { r.inventory.files['.github/budgets.yaml'].measured.budgets = 'crozier-macos-jobs-per-run'; }), /^\.github\/budgets\.yaml: measured needs a project:target/);
+  reports(plant(r => { r.inventory.files['.github/budgets.yaml'].measured.report = '../outside.json'; }), /^\.github\/budgets\.yaml: measured needs .* a relative \.json report/);
+  reports(plant(r => { r.inventory.files['budgets.yaml'].notMeasured = ['crozier-ci-check-time']; }), /^budgets\.yaml: notMeasured needs a mapping/);
+  reports(plant(r => { r.projects['golden-reach'].targets.budgets.options = { commands: ['bunx onebudgetspec check tools/golden-reach/budgets.yaml'] }; }), /golden-reach:budgets has no options\.command string/);
+  reports(plant(r => { r.projects['surface-census'].targets.budgets.outputs = '{workspaceRoot}/budget-reports'; }), /surface-census:budgets's cache must be a boolean and its outputs a list/);
+  assert.equal(plant(r => { r.inventory = []; })[0], '.github/budget-results.json needs a files mapping');
+});
+
+test('a measuring command that no longer saves its report, or a cached target that would not restore it, is reported', () => {
+  reports(plant(r => { r.projects['surface-census'].targets.budgets.options.command = 'bunx onebudgetspec check tools/surface-census/budgets.yaml'; }), /^tools\/surface-census\/budgets\.yaml: surface-census:budgets no longer saves its report to budget-reports\/surface-census\.json/);
+  reports(plant(r => { r.projects['github-workflows'].targets.budgets.options.command = 'node .github/check-budgets.mjs --save-results budget-reports/elsewhere.json'; }), /github-workflows:budgets no longer saves its report/);
+  // Dropping the project's `cache: false` inherits nx.json's cached budgets default.
+  reports(plant(r => { delete r.projects['crozier-e2e'].targets.budgets.cache; }), /Nx caches crozier-e2e:budgets, whose outputs do not name budget-reports\/crozier-e2e\.json/);
+  reports(plant(r => { r.projects['pool-maintenance'].targets['budgets-host'].cache = true; }), /Nx caches pool-maintenance:budgets-host/);
+  assert.deepEqual(plant(r => { Object.assign(r.projects['crozier-e2e'].targets.budgets, { cache: true, outputs: ['{workspaceRoot}/budget-reports/crozier-e2e.json'] }); }), [], 'a cached target naming its report restores it');
+  reports(plant(r => { r.inventory.files['tools/golden-reach/budgets.yaml'].measured.step = 'just ci-test --projects=tag:lane:live'; }), /`just ci-test --projects=tag:lane:live` does not start golden-reach:budgets on Linux/);
+  reports(plant(r => { r.inventory.files['crates/crozier-e2e/budgets.yaml'].measured.target = 'crozier-e2e:gone'; }), /its target crozier-e2e:gone is gone/);
+});
+
+test('an upload that is missing, or skipped after a failure, is reported', () => {
+  reports(plant(r => { const steps = linuxSteps(r); steps.splice(steps.indexOf(keep(steps)), 1); }), /test-linux uploads no budget-check-results-test-linux holding budget-reports\/github-workflows\.json/);
+  reports(plant(r => { keep(linuxSteps(r)).with.path = 'other-reports/'; }), /uploads no budget-check-results-test-linux holding budget-reports\/crozier-e2e\.json/);
+  reports(plant(r => { keep(linuxSteps(r)).with.name = 'budget-check-results-linux'; }), /uploads no budget-check-results-test-linux/);
+  reports(plant(r => { delete keep(linuxSteps(r)).if; }), /test-linux's budget-check-results-test-linux upload is skipped after a failure; it needs if: always\(\)/);
+});
+
+test('the collecting steps run last whatever ran before them, read every upload, run no budget command and cannot fail test-linux', () => {
+  const steps = linuxSteps(wiring);
+  assert.deepEqual(steps.slice(-2).map(s => s.name), ['Keep the budget reports', 'Report the budgets this run measured']);
+  assert.ok(collect(steps).uses.startsWith('nickderobertis/onebudgetspec-github-action@v0.5.0'));
+  reports(plant(r => { linuxSteps(r).push({ name: 'Later', run: 'true' }); }), /test-linux: its last step is not the collect-only report/);
+  reports(plant(r => { const s = linuxSteps(r); s.splice(s.length - 1, 0, { name: 'Between', run: 'true' }); }), /`Between` runs between its budget uploads and its report/);
+  reports(plant(r => { delete collect(linuxSteps(r)).if; }), /`Report the budgets this run measured` does not run whatever ran before it/);
+  reports(plant(r => { delete collect(linuxSteps(r))['continue-on-error']; }), /`Report the budgets this run measured` can fail this required job/);
+  reports(plant(r => { delete keep(linuxSteps(r))['continue-on-error']; }), /`Keep the budget reports` can fail this required job/);
+  reports(plant(r => { delete collect(linuxSteps(r))['timeout-minutes']; }), /`Report the budgets this run measured` has no timeout-minutes/);
+  reports(plant(r => { collect(linuxSteps(r)).with['collect-only'] = false; }), /its report is not collect-only, so it could run a budget command/);
+  reports(plant(r => { collect(linuxSteps(r)).with['saved-results-artifacts'] = 'budget-results-*'; }), /its report does not read the budget-check-results-test-linux upload/);
+  reports(plant(r => { collect(linuxSteps(r)).with['budget-files'] = '.github/budgets.yaml'; }), /narrows budget-files/);
+  reports(plant(r => { r.workflows['.github/workflows/ci.yml'].jobs['test-linux'].permissions.contents = 'write'; }), /test-linux: its permissions are .*, not contents: read, actions: read and pull-requests: write/);
+  reports(plant(r => { r.workflows['.github/workflows/ci.yml'].on.push = { branches: ['main'] }; }), /ci\.yml runs on push/);
+});
+
+test('a push to main runs the one collect-only job of its own workflow, each push in its own groups', () => {
+  const workflow = history(wiring);
+  assert.deepEqual(workflow.on, { push: { branches: ['main'] } });
+  assert.deepEqual(Object.keys(workflow.jobs), ['budget-history']);
+  reports(plant(r => { history(r).concurrency.group = 'budget-history-${{ github.ref }}'; }), /the workflow's concurrency group is not its push's commit/);
+  reports(plant(r => { history(r).jobs['budget-history'].concurrency.group = 'budget-report'; }), /job budget-history's concurrency group is not its push's commit/);
+  reports(plant(r => { history(r).concurrency['cancel-in-progress'] = true; }), /the workflow must not cancel a run in progress/);
+  reports(plant(r => { history(r).on.pull_request = {}; }), /not on push to main alone/);
+  reports(plant(r => { history(r).jobs.other = { 'runs-on': 'ubuntu-latest', steps: [] }; }), /holds 2 jobs/);
+  reports(plant(r => { delete history(r).jobs['budget-history'].steps[0].with; }), /needs the full history/);
+  reports(plant(r => { delete r.workflows['.github/workflows/budget-history.yml']; }), /a push to main needs exactly one workflow holding the collect-only report, not 0/);
+});
+
+test('a workflow or project whose fields are not the types Actions and Nx give them is reported rather than read', () => {
+  reports(plant(r => { linuxSteps(r).push('just ci-test'); }), /^\.github\/workflows\/ci\.yml: needs a mapping of jobs whose steps are mappings/);
+  reports(plant(r => { keep(linuxSteps(r)).uses = ['actions/upload-artifact@v4']; }), /^\.github\/workflows\/ci\.yml: needs a mapping of jobs/);
+  reports(plant(r => { history(r).jobs = []; }), /^\.github\/workflows\/budget-history\.yml: needs a mapping of jobs/);
+  reports(plant(r => { r.projects['golden-reach'].tags = 'tier:promoted'; }), /golden-reach's tags are not a list of strings/);
+  reports(plant(r => { history(r).jobs = { other: { 'runs-on': 'ubuntu-latest', steps: [] }, ...history(r).jobs }; }), /holds 2 jobs/);
 });
