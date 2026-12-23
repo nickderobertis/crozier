@@ -223,7 +223,8 @@ comparison applies, so every compared golden is in scope: all 1543 in
 comparisons, the `nullable-object-variant-example` departure, and changes to
 `src/ir.rs`, `src/refs.rs` and `src/emit.rs`) into this branch, so this
 group's fixes are proven together with everything merged before it; the
-commits after it change only census tables and this report. Earlier runs of
+commits after it change only census tables, this report and a witness-search
+test's clock, none of which generation reads. Earlier runs of
 the same set at `736e0c3b94` (the merge of `main` at `880142c625`) and at
 `93a851e20c` gave the same results over the goldens they had. No Fern ran:
 each comparison reads its committed reference tree.
