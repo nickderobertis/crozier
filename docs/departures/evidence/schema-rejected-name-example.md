@@ -83,7 +83,14 @@ openmeter's `api/openapi.yaml` and `api/openapi.cloud.yaml` (`ec733eac0c7c`,
 The certified pair (Fern CLI 5.216.0 / fern-python-sdk 5.42.0) renames the
 argument `id_path_param`, drops the declared example and passes the renamed
 name, `"idPathParam"`, which the pattern rejects. crozier passes the declared
-ULID. The index counts `{name}PathParam` among a path parameter's names, so
+ULID. The rename alone does not drop the example: the body's
+`data.object: {}`, a required typeless property, leaves Fern's importer without
+an example, and its fallback names every argument. In the measured document
+[`spec-pool-departures`](../../fern-measurements/worked-examples/spec-pool-departures/openapi.yml)
+the pair passes `"idPathParam"` for `app_webhook`, whose body requires
+`payload: {}`, and the declared ULID for `rename_app`, the same operation without
+it; its rows in `tests/fixtures/departures-ledger.tsv` pin the repair.
+The index counts `{name}PathParam` among a path parameter's names, so
 the repair is recognised; `compare_explains_the_pair_s_calls_by_their_departures_and_nothing_else`
 in `crates/crozier-e2e/tests/e2e/spec_pool_examples.rs` drives it through
 `crozier compare`.

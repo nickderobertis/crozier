@@ -520,7 +520,8 @@ fn a_composed_body_passes_its_parents_where_the_pair_does() {
 /// (`$ref AssetId`, `AssetId: allOf: [$ref Hash]`) and one typed `oneOf: [$ref
 /// Category, array of Category]` stay out of the minimal call (ruling 4); a
 /// path parameter renamed for a body property of its name keeps its declared
-/// ULID; a required list of 128-digit proofs is written valid and wrapped,
+/// ULID, where the body's required typeless `payload` leaves the pair without an
+/// example to work; a required list of 128-digit proofs is written valid and wrapped,
 /// beside a required read-only property crozier passes.
 const DEPARTURES: &str = "\
 openapi: 3.0.3
@@ -560,9 +561,10 @@ paths:
           application/json:
             schema:
               type: object
-              required: [id]
+              required: [id, payload]
               properties:
                 id: {type: string, example: evt_1}
+                payload: {}
       responses:
         '204': {description: ok}
   /transactions/validate:
@@ -647,6 +649,31 @@ fn write(root: &Path, rel: &str, text: &str) {
     let path = root.join(rel);
     std::fs::create_dir_all(path.parent().expect("a parent")).expect("mkdir");
     std::fs::write(path, text).expect("write");
+}
+
+/// The certified pair's own trees for a document of these shapes
+/// (`docs/fern-measurements/worked-examples/spec-pool-departures`), in both enum
+/// modes: every difference is a departure pinned in
+/// `tests/fixtures/departures-ledger.tsv`. `rename_app` is `app_webhook` without
+/// its typeless property: the pair keeps the declared ULID there.
+#[test]
+fn the_certified_pair_s_trees_differ_only_by_the_ledger_s_departures() {
+    let ulid = "    id_path_param=\"01G65Z755AFWAKHE12NY0CQ9FH\",\n";
+    let webhook = format!("client.apps.app_webhook(\n{ulid}");
+    let rename = format!("client.apps.rename_app(\n{ulid}    id=\"evt_1\",\n)");
+    super::worked_examples::holds(
+        "spec-pool-departures",
+        &[
+            ("renamed-path", "reference.md", &webhook),
+            ("renamed-path", "reference.md", &rename),
+            (
+                "minimal-call",
+                "reference.md",
+                "client.balances.get_balances(\n    height=7,\n)",
+            ),
+            ("nullable", "reference.md", "            price=None,\n"),
+        ],
+    );
 }
 
 #[test]
@@ -768,6 +795,7 @@ sdk_env_full_schema!("spec_pool_examples.rs";
     a_union_is_worked_by_the_member_declaring_an_example,
     a_nullable_alias_property_drops_the_example_beside_it,
     a_composed_body_passes_its_parents_where_the_pair_does,
+    the_certified_pair_s_trees_differ_only_by_the_ledger_s_departures,
     crozier_writes_these_calls_on_purpose,
     #[cfg(unix)]
     compare_explains_the_pair_s_calls_by_their_departures_and_nothing_else,

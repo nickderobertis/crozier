@@ -1970,6 +1970,7 @@ fn assert_generated_tree_matches(
         &observed,
         &compared,
         &pairings,
+        Some(&spec),
     ) {
         Ok(rows) => failures.extend(example_values_inventory::check(ledger, &rows, &compared)),
         Err(found) => failures.extend(found),
@@ -2586,6 +2587,7 @@ fn golden_tree_failures_in(
         &observed,
         scope,
         &pairings,
+        Some(Path::new(source)).filter(|source| source.is_file()),
     )
     .map(|rows| example_values_inventory::check(ledger, &rows, scope))
     .unwrap_or_else(|found| found);
@@ -16389,6 +16391,7 @@ fn golden_differences_carving(
             &observed,
             &compared,
             &example_values_inventory::Pairings::new(),
+            Some(spec),
         ) {
             Ok(rows) => failures.extend(example_values_inventory::check(&ledger, &rows, &compared)),
             Err(found) => failures.extend(found),

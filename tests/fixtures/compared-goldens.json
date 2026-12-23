@@ -1235,6 +1235,12 @@
       ]
     },
     "docs/fern-measurements/worked-examples/restated-reference-descriptions/fern-expected": {},
+    "docs/fern-measurements/worked-examples/spec-pool-departures/expected-literals/fern-expected": {
+      "excluded": [
+        ".crozier-overlay.json"
+      ]
+    },
+    "docs/fern-measurements/worked-examples/spec-pool-departures/fern-expected": {},
     "docs/fern-measurements/worked-examples/typeless-body-values/expected-literals/fern-expected": {
       "excluded": [
         ".crozier-overlay.json"

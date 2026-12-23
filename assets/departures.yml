@@ -2051,8 +2051,9 @@
     `ipv4`, `ipv6` or `hostname` `format`, or a `oneOf` or `anyOf` of
     alternatives of which it satisfies not exactly one or none. A path
     parameter renamed for a body property of its name is passed its renamed
-    name (`idPathParam`), its declared example dropped. The comparison has the
-    parsed source document.
+    name (`idPathParam`), its declared example dropped, where the body gives
+    Fern no example to work (a required typeless property). The comparison has
+    the parsed source document.
   fern: >-
     The name as the value (discord's `guild_id="guild_id"` beneath
     `pattern: ^(0|[1-9][0-9]*)$`; openmeter's renamed ULID path parameter

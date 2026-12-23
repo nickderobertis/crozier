@@ -94,7 +94,11 @@ crozier leaves each out, as ruling 4 rules. The recogniser follows a `$ref` into
 an alias chain to its root's example, and takes a `oneOf` or `anyOf`'s first
 `$ref` member's scalar example; `compare_explains_the_pair_s_calls_by_their_departures_and_nothing_else`
 in `crates/crozier-e2e/tests/e2e/spec_pool_examples.rs` drives both through
-`crozier compare`, and a value other than the declared one still fails.
+`crozier compare`, and a value other than the declared one still fails. The
+pair's own trees for both spellings, an alias of an alias beside its own example
+included, are the measured document
+[`spec-pool-departures`](../../fern-measurements/worked-examples/spec-pool-departures/openapi.yml),
+whose omissions `tests/fixtures/departures-ledger.tsv` pins.
 
 **Historical.** This record was measured at Fern CLI 5.163.1 /
 `fernapi/fern-python-sdk` 5.41.3, the pair certified when it was taken; where it
