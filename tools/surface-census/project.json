@@ -205,11 +205,8 @@
       "inputs": [
         "default",
         "pythonTooling",
-        {
-          "externalDependencies": [
-            "@onebudgetspec/cli"
-          ]
-        }
+        "{workspaceRoot}/package.json",
+        "{workspaceRoot}/bun.lock"
       ],
       "outputs": [
         "{workspaceRoot}/.coverage-data/surface-census/test-budgets-check"
