@@ -57,14 +57,23 @@
         "{workspaceRoot}/tests/fixtures/*/known-fern-failure.json",
         "{workspaceRoot}/tests/fixtures/CORPUS.md",
         "{workspaceRoot}/tests/fixtures/corpus-aliases.tsv",
-        "{workspaceRoot}/tests/fixtures/flat-goldens.txt"
+        "{workspaceRoot}/tests/fixtures/flat-goldens.txt",
+        "{workspaceRoot}/budgets.yaml",
+        "{workspaceRoot}/tools/golden-reach/budgets.yaml",
+        "{workspaceRoot}/tools/surface-census/budgets.yaml",
+        "{workspaceRoot}/pool-maintenance/budgets.yaml",
+        "{workspaceRoot}/tools/golden-reach/project.json",
+        "{workspaceRoot}/tools/surface-census/project.json",
+        "{workspaceRoot}/pool-maintenance/project.json",
+        "{workspaceRoot}/nx.json",
+        "{workspaceRoot}/justfile"
       ]
     },
     // llmlint: ignore-end[shell_test_tiers_stay_split]
     "budgets": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "node .github/check-budgets.mjs"
+        "command": "node .github/check-budgets.mjs --save-results budget-reports/github-workflows.json"
       },
       "dependsOn": [
         "test"
