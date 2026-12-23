@@ -2031,8 +2031,8 @@ differed from the pair, and its three causes were handed off with no row here. T
 certified-tree store held no tree for it, so Fern generated both modes once at the pair,
 under the host's generation lock, through `fern-references.py`'s `run_fern`, which
 published them into the store (`sp-cortexware-*` in
-[`fern-generations.tsv`](fern-generations.tsv)). These are this node's only Fern
-generations of the day. The two comparisons at `eb7440e512` differ in two files in each mode:
+[`fern-generations.tsv`](fern-generations.tsv)). These are this node's last Fern
+generations. The two comparisons at `eb7440e512` differ in two files in each mode:
 `reference.md` and `src/fern/opentelemetry/client.py`. The only changed lines are the pair's
 `status={}` in the worked span, so one cause remains:
 `output:fa08d30f1984/empty-object-example-omitted` (both modes), classified
@@ -2044,6 +2044,24 @@ row is set to `residual-awaiting-ruling` under ruling a9 through
 that state only from a `census.tsv`, and this search keeps a `candidates.tsv` instead.
 
 That leaves 68 rows `awaiting-fix-decision`, all owned by the fix nodes named above.
+
+**Fern generations (manager ruling c78.1).** This search ran 74 Fern generations at the
+pair, each a `sp-*` row in [`fern-generations.tsv`](fern-generations.tsv): 48 wrote a tree
+into the certified-tree store and 26 were refused (16 Persona versions, three schema
+candidates, two BBC iPlayer copies). It reused one stored tree, `f1daeff82cea`, published
+on 2026-11-23, and that is not a run. Each row's evidence is what survives of the run.
+Its committed log, under the search's `screens/`, `persona/` or `spec-pool-pass/`, gives
+the refusal. For a tree, its store entry's `exit-code` gives the exit and its publish
+time gives the window's end. Where the driver timed the run (the spdustin controls), that
+time is used. Otherwise a window starts at the publish of the same invocation's previous
+run, so it is an upper bound that includes lock acquisition. A value no surviving record
+holds reads `not retained`. The count is the rows this branch adds against its merge-base
+with `main`:
+
+```text
+git diff "$(git merge-base HEAD origin/main)" HEAD -- docs/byte-match-ledger-measurements/fern-generations.tsv \
+  | grep -c '^+sp-'
+```
 
 ## Sibling-file comparisons and runtime checks (2026-12-21)
 
