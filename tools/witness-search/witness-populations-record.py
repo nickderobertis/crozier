@@ -307,7 +307,7 @@ def settlement(path: Path, root: Path, pending: dict[str, set[str]]) -> Counter[
 # An `unfetchable:` reason no later fetch can answer: the pinned commit is gone (HTTP 404, 410 or 451), or the exact
 # bytes are no OpenAPI document any parser reads. Any other reason (no answer, a server error, never asked) is a fetch
 # still owed.
-PERMANENT_UNFETCHABLE = re.compile(r"which gave HTTP (?:404|410|451)\b|do not parse")
+PERMANENT_UNFETCHABLE = re.compile(r"\bHTTP (?:404|410|451)\b|do not parse")
 # The share of a key's candidates permanent unfetchable rows may hold before its verdict could plausibly turn on them
 # (manager ruling a17 of the spec-pool search): above it the key stays `search-incomplete`.
 UNFETCHABLE_SHARE = 0.05
