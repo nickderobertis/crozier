@@ -120,7 +120,8 @@ class ColdRegistryHandoff(unittest.TestCase):
 
     def suite_build(self) -> set[str]:
         return self.compiled(
-            # `test` runs test-goldens and test-journeys, which build the same suite (#817).
+            # `test` runs test-goldens, test-journeys and test-sibling-comparisons, which
+            # build the same suite (#817).
             *project_command("crates/crozier-e2e", "test-journeys"),
             "--no-run",
             "--cargo-message-format",

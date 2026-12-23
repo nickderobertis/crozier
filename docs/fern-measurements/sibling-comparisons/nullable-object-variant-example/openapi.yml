@@ -1,0 +1,67 @@
+openapi: 3.0.3
+info:
+  title: Features
+  version: 1.0.0
+servers:
+  - url: https://features.example.com
+paths:
+  /features/{featureId}:
+    put:
+      operationId: putFeature
+      parameters:
+        - name: featureId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Feature"
+      responses:
+        "204":
+          description: Stored.
+components:
+  schemas:
+    Point:
+      type: object
+      nullable: true
+      required: [type, coordinates]
+      properties:
+        type:
+          type: string
+          enum: [Point]
+        coordinates:
+          type: array
+          minItems: 2
+          items:
+            type: number
+    Line:
+      type: object
+      required: [type, coordinates]
+      properties:
+        type:
+          type: string
+          enum: [LineString]
+        coordinates:
+          type: array
+          items:
+            type: array
+            items:
+              type: number
+    Geometry:
+      oneOf:
+        - $ref: "#/components/schemas/Point"
+        - $ref: "#/components/schemas/Line"
+    Feature:
+      type: object
+      required: [type, geometry]
+      properties:
+        type:
+          type: string
+          enum: [Feature]
+        geometry:
+          nullable: true
+          $ref: "#/components/schemas/Geometry"

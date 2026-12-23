@@ -231,7 +231,7 @@ when the two differ.
 
 | Kind | Entries | Meaning |
 | --- | --- | --- |
-| `fern-defect` | 88 | Fern's output is wrong under the defect rule; crozier writes the correct output. |
+| `fern-defect` | 89 | Fern's output is wrong under the defect rule; crozier writes the correct output. |
 | `branding` | 1 | crozier names itself where Fern names itself. |
 | `packaging` | 1 | crozier writes the packaged SDK's publishing details from its own settings. |
 | `provenance` | 1 | crozier writes a fixed record of how the SDK was generated. |
@@ -778,6 +778,15 @@ when the two differ.
 - **crozier writes:** The values as the map declares them, typing.Dict[str, float], with the map itself optional as on Fern's side and every other byte of the line retained.
 - **Why:** The null alternative is the map's, not its values': the value schema admits no null, so crozier's model rejects a null value the document forbids and hands the SDK user values that are never None. Kept by the certified-pair gap ledger's planner ruling that crozier-more-useful rows become catalogued departures (row nullable-map-value-optional).
 - **Evidence:** [`docs/departures/evidence/nullable-map-value-declared.md`](../../docs/departures/evidence/nullable-map-value-declared.md)
+
+### `nullable-object-variant-example`
+
+- **Kind:** `fern-defect`
+- **Trigger:** A discriminated union member that is a nullable object, whose wrapper holds the member whole in an optional value (ogcapi-gpkg's GeometryGeoJson_Point over the nullable pointGeoJSON): the worked examples of README.md, reference.md and each client.py docstring that construct that wrapper.
+- **Fern writes:** The wrapper with no value: an empty argument under the tag as keyword in Markdown (GeometryGeoJson_Point(point=,)), no argument at all in a docstring (GeometryGeoJson_Point()), and no import of the member's classes.
+- **crozier writes:** The wrapper constructing the member from its example (GeometryGeoJson_Point(value=PointGeoJson(type=PointGeoJsonType.POINT, coordinates=[1.1]))), with the imports that construction needs. Every other line of the example is Fern's.
+- **Why:** Fern's Markdown example is not Python: the argument has no value, and point is no field of the wrapper, whose own class declares value. Its docstring builds a Point geometry with no coordinates, a request body the member's schema rejects (coordinates is required).
+- **Evidence:** [`docs/departures/evidence/nullable-object-variant-example.md`](../../docs/departures/evidence/nullable-object-variant-example.md)
 
 ### `nullable-path-parameter-required`
 

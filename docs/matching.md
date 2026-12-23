@@ -1859,7 +1859,10 @@ clients and models. Named schemas in those sibling files promote local `#/Name`
 dependencies into generated component models. Their paths and individual
 digests are pinned in
 [`corpus-remote-ref-pins.tsv`](../tests/fixtures/corpus-remote-ref-pins.tsv),
-and Fern and crozier receive the same layout. `helios-verifiable-api` separately
+and Fern and crozier receive the same layout. A pointer into one container of a
+sibling file (`./shared_definitions.yaml#/schemas/GUID`) is promoted the same
+way, under its last segment (`Guid`;
+[`sibling-comparisons/sibling-container-schemas`](fern-measurements/sibling-comparisons/sibling-container-schemas/openapi.yml)). `helios-verifiable-api` separately
 names seven `ethereum/execution-apis` documents by absolute URL, which Fern
 fetches transitively. A relative reference outside a registered tree remains
 outside the corpus's reproducible evidence: the source pin names no bytes for

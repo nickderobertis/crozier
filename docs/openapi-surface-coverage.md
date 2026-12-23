@@ -2187,7 +2187,7 @@ table, with this header and this column order:
 
 ## Parity repair proof index
 
-These 91 rows are the generator categories and the scenarios later
+These 93 rows are the generator categories and the scenarios later
 parity repairs closed: the base-path and string-map example gaps, the
 parameter fix's additional scenarios, and every scenario whose correction is a
 Fern defect. Other
@@ -2299,6 +2299,7 @@ corrections the shared comparison engine applies. All other bytes must match.
 | length-bounded-datetime-query | `date-time` query whose `minLength` no `Z`-suffixed instant reaches: sent with its UTC offset spelled out, where the pair's value is shorter than the schema admits | Fern defect | `generator` | docs/fern-measurements/worked-examples/length-bounded-datetime-queries/fern-expected; tests/fixtures/registered-literals-apis-guru-openapi-directory-d8d536ea/expected | `worked_examples::length_bounded_datetime_queries_spell_their_utc_offset; registered_literals_apis_guru_openapi_directory_d8d536ea_matches_fern_output` | `length-bounded-datetime-query-offset` |
 | markdown-omitted-required-argument | README.md and reference.md worked calls of a method whose required `oneOf` body the docstring passes | Fern defect | `parity-fixes` | tests/fixtures/webflow-v2/expected | `webflow_v2_matches_fern_output` | `markdown-omitted-required-argument` |
 | self-aliased-variant-value | Discriminated-union wrapper for a mapped value whose component only re-aliases the union | Fern defect | `parity-fixes` | tests/fixtures/komga/expected | `komga_matches_fern_output` | `self-aliased-variant-value` |
+| nullable-object-variant-example | Discriminated-union wrapper of a nullable object member: worked examples construct the member from its example, where the pair writes the wrapper with no value | Fern defect | `sibling-comparisons-and-runtime` | docs/fern-measurements/sibling-comparisons/nullable-object-variant-example/fern-expected | `sibling_comparisons::sibling_comparison_documents_match_the_certified_pair` | `nullable-object-variant-example` |
 
 Additional boundaries of these rows are held by the same gate: the
 `empty-body-guard` row also uses

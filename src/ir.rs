@@ -20164,32 +20164,36 @@ impl Builder<'_> {
                 // `AlertFilterSuggestion` annotates `FilterSuggestion` with
                 // `readOnly` alone, and Fern documents `alert.id` with
                 // `FilterSuggestion`'s own description.
+                // An annotation over a one-member union documents nothing, its
+                // target's own description included (see
+                // `annotates_sole_member_union`).
                 docstring: declared_doc(
-                    (optional || !sole_string_enum_member(prop_schema))
-                        .then(|| {
-                            collapsed_doc.or_else(|| {
-                                annotation_lost_description(prop_schema, self.schemas, optional)
-                                    .unwrap_or_else(|| {
-                                        rewrapped_alias_description(prop_schema, Some(self.schemas))
-                                            .or_else(|| property_description(prop_schema, optional))
-                                    })
-                                    .or_else(|| {
-                                        described_all_of_ref(prop_schema)
-                                            .and_then(|(reference, _)| {
-                                                resolve_ref_from_schemas(self.schemas, reference)
-                                            })
-                                            .and_then(|target| target.description.as_deref())
-                                    })
-                                    .or_else(|| {
-                                        scalar_narrowed_enum_ref(prop_schema, self.schemas)
-                                            .and_then(|(_, member)| member.description.as_deref())
-                                    })
-                                    .or_else(|| {
-                                        merged_all_of_ref_description(prop_schema, self.schemas)
-                                    })
-                            })
+                    ((optional || !sole_string_enum_member(prop_schema))
+                        && !annotates_sole_member_union(prop_schema, self.schemas))
+                    .then(|| {
+                        collapsed_doc.or_else(|| {
+                            annotation_lost_description(prop_schema, self.schemas, optional)
+                                .unwrap_or_else(|| {
+                                    rewrapped_alias_description(prop_schema, Some(self.schemas))
+                                        .or_else(|| property_description(prop_schema, optional))
+                                })
+                                .or_else(|| {
+                                    described_all_of_ref(prop_schema)
+                                        .and_then(|(reference, _)| {
+                                            resolve_ref_from_schemas(self.schemas, reference)
+                                        })
+                                        .and_then(|target| target.description.as_deref())
+                                })
+                                .or_else(|| {
+                                    scalar_narrowed_enum_ref(prop_schema, self.schemas)
+                                        .and_then(|(_, member)| member.description.as_deref())
+                                })
+                                .or_else(|| {
+                                    merged_all_of_ref_description(prop_schema, self.schemas)
+                                })
                         })
-                        .flatten(),
+                    })
+                    .flatten(),
                 ),
                 doc_tail_blank_lines: doc_tail_blank_lines(prop_schema),
                 example: sibling_bound_placeholder(prop, prop_schema)
@@ -26025,7 +26029,11 @@ fn described_all_of_ref(schema: &Schema) -> Option<(&str, Option<&str>)> {
     let mut reference = None;
     let mut annotation = None;
     for member in members {
-        if let Some(candidate) = member.reference.as_deref() {
+        if let Some(candidate) = member
+            .reference
+            .as_deref()
+            .or_else(|| copied_component(member))
+        {
             if reference.replace(candidate).is_some() {
                 return None;
             }
@@ -26040,6 +26048,21 @@ fn described_all_of_ref(schema: &Schema) -> Option<(&str, Option<&str>)> {
     // `Entry.tally`, `Entry.mood` and `Alarm` each write both, and Fern's
     // `EntryTally`, `EntryMood` and `Alarm` carry the member's.
     reference.map(|reference| (reference, annotation.or(schema.description.as_deref())))
+}
+
+/// The whole component a member was copied from in place, where its `$ref`
+/// named `properties` and so was copied (`normalize_schema_pointer_refs`): an
+/// annotation beside that copy annotates the component as it would its `$ref`.
+/// ogcapi-gpkg's `geospatialData.propertiesSchema`, `allOf: [{description},
+/// $ref propertiesSchema]`, is documented on the field and on its
+/// `GeospatialDataPropertiesSchema` copy alike (`7aa3e80e307f`). A copy of a
+/// node inside a component is no component and stays a copy.
+fn copied_component(member: &Schema) -> Option<&str> {
+    member.ref_origin.as_deref().filter(|origin| {
+        origin
+            .strip_prefix("#/components/schemas/")
+            .is_some_and(|name| !name.is_empty() && !name.contains('/'))
+    })
 }
 
 /// The description a required property whose alternatives all convert to one
@@ -26679,17 +26702,20 @@ fn sole_string_enum_member(prop_schema: &Schema) -> bool {
 /// `nullable-anyof-allof-described-member` measurement's `Plan.garnish`,
 /// `Plan.pairing` and `Plan.sides`; OpenResponses'
 /// `ResponseOutputTextAnnotationAddedStreamingEvent.annotation` over its
-/// one-member `Annotation`).
+/// one-member `Annotation`). The annotated reference on its own, with no `null`
+/// beside it, documents nothing either: ogcapi-gpkg's `tileSet.dataType`, `allOf:
+/// [{description}, $ref dataType]` over a one-member `anyOf` of a string enum,
+/// has neither a field description nor a docstring on `TileSetDataType`
+/// (`7aa3e80e307f`).
 fn annotates_sole_member_union(prop_schema: &Schema, schemas: &IndexMap<String, Schema>) -> bool {
-    sole_non_null_member(prop_schema)
-        .and_then(|member| annotated_target(member, Some(schemas)))
-        .is_some_and(|target| {
-            matches!(
-                target.one_of.as_deref().or(target.any_of.as_deref()),
-                Some([_])
-            ) && target.all_of.is_none()
-                && !target.properties.declared()
-        })
+    let member = sole_non_null_member(prop_schema).unwrap_or(prop_schema);
+    annotated_target(member, Some(schemas)).is_some_and(|target| {
+        matches!(
+            target.one_of.as_deref().or(target.any_of.as_deref()),
+            Some([_])
+        ) && target.all_of.is_none()
+            && !target.properties.declared()
+    })
 }
 
 /// A `$ref`, or a `oneOf`/`anyOf` of one `$ref`, whose description sits beside
