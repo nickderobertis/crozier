@@ -169,6 +169,11 @@ of the 22 runs has the same status, counts, differing and one-sided file set
 and applied departure list (id, file and line) as at `736e0c3b94`, and still 0
 changed lines naming this group's identifiers.
 
+All 22 were run once more at `b5357bbd1b`, which differs from `455ec6ae4a`
+only in census tables, their timing record and this report: every run's exit
+code, status, counts, differing files and applied departures equal its run
+file here.
+
 ### Attribution of what still differs
 
 Every differing or one-sided file in every run is named by some spec-pool
@@ -268,6 +273,12 @@ each comparison reads its committed reference tree.
    full run: the merge changed `full_schema.rs`'s `VALIDATOR_PINS`),
    re-anchored no site, and regenerated the merge's 5 conflicted derived
    hunks; `golden-reach.py sites` resolves 633 sites across 640 rows.
+   After the merge of `main` at `d7d31cdf45`, `just census-repin` at
+   `9bd481d711` exited 0: all 436 golden tests and 43 fixtures re-measured
+   (a full run: the merge changed `assets/departures.yml` beyond its prose),
+   0 sites re-anchored, 4 files rewritten (`b5357bbd1b`). The rebuild took
+   4699.8 s, 78.3 minutes of the 90-minute `full-reach-rebuild-minutes`
+   budget, with its 8683.3 s wait for the measurement lock excluded.
 
 No golden the change reaches generates bytes other than its certified pair
 output apart from its catalogued departures.
