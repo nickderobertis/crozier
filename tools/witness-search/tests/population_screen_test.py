@@ -3013,7 +3013,12 @@ class RawSourceTests(unittest.TestCase):
 
     def test_a_path_a_url_would_cut_at_a_fragment_or_query_round_trips_through_the_reader(self) -> None:
         commit = "b" * 40
-        for path in ("specs/issue/135/github_issue_#135.json", "api/what?.yaml", "a/100%/openapi.yaml", "plain/openapi.yaml"):
+        for path in (
+            "specs/issue/135/github_issue_#135.json",
+            "api/what?.yaml",
+            "a/100%/openapi.yaml",
+            "plain/openapi.yaml",
+        ):
             with self.subTest(path=path):
                 source = BUILD.raw_source("owner/repo", commit, path)
                 self.assertIsNone(SCREEN.pinned_raw_failure(source))

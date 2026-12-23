@@ -628,7 +628,9 @@ class MutatedInputTest(unittest.TestCase):
 
     def test_a_newly_found_difference_awaits_the_users_fix_decision(self) -> None:
         # Manager rulings a6, a9 and a11: a cause classified `awaiting-fix-decision` is a residual awaiting the user.
-        causes = [row for row in table(REPO / MEASUREMENTS / "causes.tsv") if row["classification"] == "awaiting-fix-decision"]
+        causes = [
+            row for row in table(REPO / MEASUREMENTS / "causes.tsv") if row["classification"] == "awaiting-fix-decision"
+        ]
         self.assertTrue(causes, "no committed cause awaits the user's fix decision")
         rows = {row["gap_id"]: row for row in committed_rows()[1]}
         for cause in causes:
@@ -652,9 +654,11 @@ class MutatedInputTest(unittest.TestCase):
     def test_a_continuation_target_reads_its_verdict_registration_and_differing_executors(self) -> None:
         rows = {row["gap_id"]: row for row in committed_rows()[1]}
         verdicts = table(REPO / VERDICTS)
-        registered = next(row for row in verdicts if row["verdict"].startswith("registered:") and row["key"] == (
-            "property-oneof-sole-string-enum-member"
-        ))
+        registered = next(
+            row
+            for row in verdicts
+            if row["verdict"].startswith("registered:") and row["key"] == ("property-oneof-sole-string-enum-member")
+        )
         row = rows[f"feature:{registered['key']}@supplement"]
         self.assertEqual(row["state"], "witness")
         self.assertIn(f"corpus row {registered['verdict'].split(':', 1)[1]}", row["subject"])
@@ -727,8 +731,14 @@ class MutatedInputTest(unittest.TestCase):
 
         rejected = row("a" * 64, "rejected-trigger")
         pending = row("b" * 64, "certified-screen-pending")
-        gone = row("c" * 64, "unfetchable:fetched 1 time(s) at the recorded commit through the guarded raw lane, which gave HTTP 404")
-        owed = row("d" * 64, "unfetchable:fetched 1 time(s) at the recorded commit through the guarded raw lane, which gave HTTP 502")
+        gone = row(
+            "c" * 64,
+            "unfetchable:fetched 1 time(s) at the recorded commit through the guarded raw lane, which gave HTTP 404",
+        )
+        owed = row(
+            "d" * 64,
+            "unfetchable:fetched 1 time(s) at the recorded commit through the guarded raw lane, which gave HTTP 502",
+        )
         rows = [rejected] * 40 + [pending, gone]
         self.assertEqual(record.key_verdicts(rows, {"b" * 64: "both-refuse"}, {})[key].verdict, "exhausted")
         for outcomes, extra, why in (

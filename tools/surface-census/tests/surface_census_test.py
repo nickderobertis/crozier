@@ -25445,10 +25445,10 @@ class CountedOpenCombinationTests(unittest.TestCase):
             )
             self.assertEqual({key: restate.POPULATION_REASON}, restate.open_combination_search(root, {key}))
             # A key the record reads `exhausted` cites the exhausted search instead.
-            (record / "README.md").write_text(f"| `{key}` | `exhausted` | 1 | screened |\n", encoding="utf-8", newline="\n")
-            self.assertEqual(
-                {key: restate.POPULATION_EXHAUSTED_REASON}, restate.open_combination_search(root, {key})
+            (record / "README.md").write_text(
+                f"| `{key}` | `exhausted` | 1 | screened |\n", encoding="utf-8", newline="\n"
             )
+            self.assertEqual({key: restate.POPULATION_EXHAUSTED_REASON}, restate.open_combination_search(root, {key}))
             (record / "README.md").write_text(
                 f"| `{key}` | `search-incomplete` | 3 | screened |\n", encoding="utf-8", newline="\n"
             )

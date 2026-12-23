@@ -64,6 +64,8 @@ def raw_source(repository: str, commit: str, path: str) -> str:
     (`%`, `#`, `?`), so the screen's reader, which unquotes the path, names the same file."""
     escaped = path.replace("%", "%25").replace("#", "%23").replace("?", "%3F")
     return f"{RAW}/{repository}/{commit}/{escaped}"
+
+
 # The archive's OpenAPI documents, as the directory names them.
 ARCHIVE_NAMES = ("openapi.yaml", "openapi.yml", "openapi.json")
 # Ledger keys whose selectors read a nested or `$defs` pointer: a document they
