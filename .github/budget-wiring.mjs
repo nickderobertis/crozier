@@ -15,8 +15,6 @@ export const INVENTORY = '.github/budget-results.json';
 const ACTION = 'nickderobertis/onebudgetspec-github-action@';
 const UPLOAD = 'actions/upload-artifact@';
 const PREFIX = 'budget-check-results-';
-// The action's own default budget-files glob leaves these directories out (its README's inputs).
-const FIXTURE_DIRECTORY = /(^|\/)(fixture|fixtures|__fixtures__|testdata|conformance)\//;
 
 const isMapping = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const isText = value => typeof value === 'string' && value.trim() !== '';
@@ -33,7 +31,7 @@ export function readRepository() {
   if (listed.status !== 0) throw new Error(`git ls-files failed: ${listed.stderr}`);
   const paths = listed.stdout.split('\0').filter(Boolean);
   const budgetFiles = {};
-  for (const path of paths.filter(p => posix.basename(p) === 'budgets.yaml' && !FIXTURE_DIRECTORY.test(p))) {
+  for (const path of paths.filter(p => posix.basename(p) === 'budgets.yaml')) {
     const budgets = parse(read(path))?.budgets;
     if (!Array.isArray(budgets) || !budgets.every(b => isMapping(b) && isText(b.id))) throw new Error(`${path} needs a budgets list whose every entry has a string id`);
     budgetFiles[path] = budgets.map(b => b.id);
