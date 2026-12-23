@@ -2968,6 +2968,12 @@
     "tests/fixtures/xfsc-oidc-identity-resolver/expected": {},
     "tests/fixtures/yourbrand-ticketing/expected": {},
     "tests/fixtures/ziptax-node/expected": {},
+    "tests/fixtures/zoernert-vsi/expected": {},
+    "tests/fixtures/zoernert-vsi/expected-literals": {
+      "excluded": [
+        ".crozier-overlay.json"
+      ]
+    },
     "tests/fixtures/zoonk/expected": {},
     "tests/fixtures/zulip-jentic-entry/expected": {},
     "tests/fixtures/zulip-jentic/expected": {},
