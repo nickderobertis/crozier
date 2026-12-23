@@ -1,0 +1,44 @@
+openapi: 3.0.3
+info: {title: Auth, version: "1"}
+paths:
+  /token:
+    post:
+      operationId: getToken
+      requestBody:
+        content:
+          application/json:
+            schema:
+              discriminator:
+                propertyName: grant_type
+                mapping:
+                  password: '#/components/schemas/TokenPassword'
+                  refresh_token: '#/components/schemas/TokenRefresh'
+              oneOf:
+                - $ref: '#/components/schemas/TokenPassword'
+                - $ref: '#/components/schemas/TokenRefresh'
+      responses:
+        '200': {description: ok, content: {application/json: {schema: {type: string}}}}
+components:
+  schemas:
+    Client:
+      type: object
+      properties:
+        client_id: {type: string}
+        client_secret: {type: string}
+    TokenPassword:
+      allOf:
+        - $ref: '#/components/schemas/Client'
+        - type: object
+          properties:
+            grant_type: {type: string, enum: [password]}
+            username: {type: string}
+            password: {type: string}
+      required: [client_id, client_secret, grant_type, username, password]
+    TokenRefresh:
+      allOf:
+        - $ref: '#/components/schemas/Client'
+        - type: object
+          properties:
+            grant_type: {type: string, enum: [refresh_token]}
+            refresh_token: {type: string}
+      required: [client_id, client_secret, grant_type, refresh_token]

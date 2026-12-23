@@ -64,42 +64,8 @@ fn class_fields(source: &str, opener: &str) -> Vec<String> {
 /// ChilliCream's `GET /users` returns items of an inline object declared
 /// `nullable: true`; the pair keeps the item's nullability inside the list. A
 /// list of a non-nullable inline object beside it is unchanged.
-const NULLABLE_RESPONSE_ITEM: &str = "\
-openapi: 3.0.3
-info: {title: Roster, version: \"1\"}
-paths:
-  /users:
-    get:
-      operationId: getUsers
-      responses:
-        '200':
-          description: ok
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  type: object
-                  nullable: true
-                  required: [id]
-                  properties:
-                    id: {type: string}
-  /teams:
-    get:
-      operationId: getTeams
-      responses:
-        '200':
-          description: ok
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  type: object
-                  required: [id]
-                  properties:
-                    id: {type: string}
-";
+const NULLABLE_RESPONSE_ITEM: &str =
+    include_str!("../../../../tests/support/spec_pool_union_nullable/nullable_response_item.yml");
 
 #[test]
 fn a_nullable_inline_response_item_stays_optional_in_its_list() {
@@ -131,77 +97,8 @@ fn a_nullable_inline_response_item_stays_optional_in_its_list() {
 /// response object, and on a base whose discriminated subtypes are flattened
 /// into union variants. The pair types both `Optional[X]` and hoists no
 /// `{Parent}{Prop}` model.
-const NULLABLE_SOLE_ALLOF_REF: &str = "\
-openapi: 3.0.3
-info: {title: Budgets, version: \"1\"}
-paths:
-  /schedule:
-    get:
-      operationId: getSchedule
-      responses:
-        '200':
-          description: ok
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  bills_on:
-                    nullable: true
-                    allOf:
-                      - $ref: '#/components/schemas/DateRule'
-  /budgets:
-    get:
-      operationId: getBudget
-      responses:
-        '200':
-          description: ok
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/BudgetDetail'}
-components:
-  schemas:
-    DateRule:
-      type: object
-      properties:
-        day: {type: integer}
-    Employee:
-      type: object
-      properties:
-        name: {type: string}
-    BudgetBase:
-      type: object
-      properties:
-        owner:
-          nullable: true
-          allOf:
-            - $ref: '#/components/schemas/Employee'
-    FixedBudget:
-      allOf:
-        - $ref: '#/components/schemas/BudgetBase'
-        - type: object
-          required: [kind]
-          properties:
-            kind: {type: string, enum: [fixed]}
-            amount: {type: integer}
-    RatioBudget:
-      allOf:
-        - $ref: '#/components/schemas/BudgetBase'
-        - type: object
-          required: [kind]
-          properties:
-            kind: {type: string, enum: [ratio]}
-            ratio: {type: number}
-    BudgetDetail:
-      oneOf:
-        - $ref: '#/components/schemas/FixedBudget'
-        - $ref: '#/components/schemas/RatioBudget'
-      discriminator:
-        propertyName: kind
-        mapping:
-          fixed: '#/components/schemas/FixedBudget'
-          ratio: '#/components/schemas/RatioBudget'
-";
+const NULLABLE_SOLE_ALLOF_REF: &str =
+    include_str!("../../../../tests/support/spec_pool_union_nullable/nullable_sole_allof_ref.yml");
 
 #[test]
 fn a_nullable_sole_allof_ref_property_is_the_optional_component() {
@@ -233,42 +130,9 @@ fn a_nullable_sole_allof_ref_property_is_the_optional_component() {
 /// properties, each a described `allOf` of one `$ref` to a scalar alias. The
 /// pair's alias is the union of those aliases, and its worked call passes the
 /// first alias's example.
-const DESCRIBED_SCALAR_REF_MEMBERS: &str = "\
-openapi: 3.0.3
-info: {title: Playlists, version: \"1\"}
-paths:
-  /playlists/{playlistId}/videos:
-    post:
-      operationId: addPlaylistVideo
-      parameters:
-        - {name: playlistId, in: path, required: true, schema: {type: integer}}
-      requestBody:
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [videoId]
-              properties:
-                videoId:
-                  oneOf:
-                    - $ref: '#/components/schemas/Video/properties/uuid'
-                    - $ref: '#/components/schemas/Video/properties/id'
-      responses:
-        '204': {description: added}
-components:
-  schemas:
-    UUIDv4: {type: string, format: uuid, pattern: '^[0-9a-f-]{36}$', example: 9c9de5e8-0a1e-484a-b099-e80766180a6d}
-    VideoId: {type: integer, minimum: 1, example: 42}
-    Video:
-      type: object
-      properties:
-        id:
-          description: object id for the video
-          allOf: [{$ref: '#/components/schemas/VideoId'}]
-        uuid:
-          description: universal identifier for the video
-          allOf: [{$ref: '#/components/schemas/UUIDv4'}]
-";
+const DESCRIBED_SCALAR_REF_MEMBERS: &str = include_str!(
+    "../../../../tests/support/spec_pool_union_nullable/described_scalar_ref_members.yml"
+);
 
 #[test]
 fn a_union_member_annotating_a_scalar_ref_is_that_alias() {
@@ -298,49 +162,8 @@ fn a_union_member_annotating_a_scalar_ref_is_that_alias() {
 /// ExactDecimalString, {anyOf: [{pattern}, {pattern}]}]`. The pair declares the
 /// first `Optional[AssetId]`, sent as given, and the second a `str` alias
 /// documented by its target, where neither is a model subclassing a string.
-const SCALAR_ALLOF_ALIASES: &str = "\
-openapi: 3.1.0
-info: {title: Balances, version: \"1\"}
-paths:
-  /balances:
-    post:
-      operationId: getBalances
-      requestBody:
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [owner]
-              properties:
-                owner: {type: string}
-                asset: {$ref: '#/components/schemas/CoinOrAssetId'}
-      responses:
-        '200': {description: ok, content: {application/json: {schema: {type: string}}}}
-components:
-  schemas:
-    Hash: {type: string, pattern: '^[1-9A-Za-z]{32,44}$'}
-    AssetId:
-      allOf: [{$ref: '#/components/schemas/Hash'}]
-    CoinOrAssetId:
-      description: Asset identifier; null means the native coin
-      anyOf:
-        - {type: 'null'}
-        - allOf: [{$ref: '#/components/schemas/AssetId'}]
-    Decimal:
-      type: string
-      description: Exact decimal as a string.
-    PositiveDecimal:
-      description: A decimal greater than zero.
-      allOf:
-        - $ref: '#/components/schemas/Decimal'
-        - anyOf:
-            - pattern: '^[1-9][0-9]*$'
-            - pattern: '^0\\.[0-9]*[1-9]$'
-    Quote:
-      type: object
-      properties:
-        size: {$ref: '#/components/schemas/PositiveDecimal'}
-";
+const SCALAR_ALLOF_ALIASES: &str =
+    include_str!("../../../../tests/support/spec_pool_union_nullable/scalar_allof_aliases.yml");
 
 #[test]
 fn a_nullable_pair_around_a_scalar_allof_is_the_optional_alias() {
@@ -388,62 +211,9 @@ fn an_any_of_of_patterns_constrains_the_scalar_alias() {
 /// type `type` a plain string; and lqepoch's `LocalCapturePairChunkSummaryV2`
 /// requires its own `provider` and `feed` enums beside an `allOf` `oneOf` whose
 /// branches pin them to `const`s.
-const BRANCH_PROPERTY_PRECEDENCE: &str = "\
-openapi: 3.0.3
-info: {title: Catalog, version: \"1\"}
-paths:
-  /search:
-    get:
-      operationId: search
-      responses:
-        '200':
-          description: ok
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  allOf:
-                    - anyOf:
-                        - $ref: '#/components/schemas/Film'
-                        - $ref: '#/components/schemas/Series'
-                    - type: object
-                      properties:
-                        kind:
-                          type: string
-                          enum: [film, series]
-                          description: Content kind discriminator
-                        rank: {type: integer}
-components:
-  schemas:
-    Film:
-      type: object
-      properties:
-        title: {type: string}
-        kind: {type: string, description: Content kind}
-    Series:
-      type: object
-      properties:
-        title: {type: string}
-        kind: {type: string, description: Content kind}
-        seasons: {type: integer}
-    ChunkSummary:
-      type: object
-      required: [chunk, provider, feed]
-      properties:
-        chunk: {type: integer}
-        provider: {type: string, enum: [north, test]}
-        feed: {type: string, enum: [live, test]}
-        size: {type: integer}
-      allOf:
-        - oneOf:
-            - properties:
-                provider: {const: north}
-                feed: {const: live}
-            - properties:
-                provider: {const: test}
-                feed: {const: test}
-";
+const BRANCH_PROPERTY_PRECEDENCE: &str = include_str!(
+    "../../../../tests/support/spec_pool_union_nullable/branch_property_precedence.yml"
+);
 
 /// The later inline member's redeclaration replaces the property the union
 /// lends, in the lent property's place: its enum and its description.
@@ -503,78 +273,8 @@ fn own_properties_keep_their_place_typed_by_the_first_branch() {
 /// OmniTrust's `BaseAttributeConstraint` declares properties beside a mapped
 /// `oneOf` whose components restate them, and its `MappedField` maps a value to
 /// a subtype that is `allOf: [$ref MappedField]` and nothing more.
-const DISCRIMINATED_BASE: &str = "\
-openapi: 3.0.3
-info: {title: Rules, version: \"1\"}
-paths:
-  /rules:
-    get:
-      operationId: getRule
-      responses:
-        '200': {description: ok, content: {application/json: {schema: {$ref: '#/components/schemas/Constraint'}}}}
-  /fields:
-    get:
-      operationId: getField
-      responses:
-        '200': {description: ok, content: {application/json: {schema: {$ref: '#/components/schemas/Field'}}}}
-components:
-  schemas:
-    Constraint:
-      type: object
-      description: A value constraint
-      discriminator:
-        propertyName: kind
-        mapping:
-          pattern: '#/components/schemas/PatternConstraint'
-          range: '#/components/schemas/RangeConstraint'
-      oneOf:
-        - $ref: '#/components/schemas/PatternConstraint'
-        - $ref: '#/components/schemas/RangeConstraint'
-      required: [kind]
-      properties:
-        note: {type: string, description: Note on the constraint}
-        errorMessage: {type: string}
-        kind: {type: string}
-    PatternConstraint:
-      type: object
-      required: [kind]
-      properties:
-        note: {type: string, description: Note on the constraint}
-        errorMessage: {type: string}
-        kind: {type: string}
-        data: {type: string}
-    RangeConstraint:
-      type: object
-      required: [kind]
-      properties:
-        note: {type: string, description: Note on the constraint}
-        errorMessage: {type: string}
-        kind: {type: string}
-        low: {type: integer}
-    Field:
-      type: object
-      description: A mapped field; its kind selects the subtype
-      discriminator:
-        propertyName: fieldKind
-        mapping:
-          name: '#/components/schemas/NameField'
-          usage: '#/components/schemas/UsageField'
-      required: [fieldKind]
-      properties:
-        fieldKind: {type: string}
-        order: {type: integer}
-    NameField:
-      allOf:
-        - $ref: '#/components/schemas/Field'
-        - type: object
-          properties:
-            label: {type: string}
-    UsageField:
-      description: The usage bits are the content
-      allOf:
-        - $ref: '#/components/schemas/Field'
-      required: [fieldKind]
-";
+const DISCRIMINATED_BASE: &str =
+    include_str!("../../../../tests/support/spec_pool_union_nullable/discriminated_base.yml");
 
 #[test]
 fn a_variant_leaves_base_restated_fields_to_the_base() {
@@ -651,60 +351,8 @@ fn a_subtype_adding_nothing_keeps_the_tag_only_wrapper() {
 /// freee's `BasicLineDetail` is the `basic` variant of one `line_type`
 /// union and the `allOf` parent of `SaleBasicLineDetail`, the `basic` variant
 /// of another. The pair strips `line_type` from both models.
-const STRIPPED_ALLOF_PARENT: &str = "\
-openapi: 3.0.3
-info: {title: Lines, version: \"1\"}
-paths:
-  /lines:
-    get:
-      operationId: getLine
-      responses:
-        '200': {description: ok, content: {application/json: {schema: {$ref: '#/components/schemas/LineDetail'}}}}
-  /sale-lines:
-    get:
-      operationId: getSaleLine
-      responses:
-        '200': {description: ok, content: {application/json: {schema: {$ref: '#/components/schemas/SaleLineDetail'}}}}
-components:
-  schemas:
-    LineType: {type: string, enum: [basic, text]}
-    BasicLine:
-      type: object
-      required: [line_type, quantity]
-      properties:
-        line_type: {$ref: '#/components/schemas/LineType'}
-        quantity: {type: integer}
-    TextLine:
-      type: object
-      required: [line_type, text]
-      properties:
-        line_type: {$ref: '#/components/schemas/LineType'}
-        text: {type: string}
-    SaleBasicLine:
-      allOf:
-        - $ref: '#/components/schemas/BasicLine'
-        - type: object
-          properties:
-            tax_rate: {type: number}
-    LineDetail:
-      discriminator:
-        propertyName: line_type
-        mapping:
-          basic: '#/components/schemas/BasicLine'
-          text: '#/components/schemas/TextLine'
-      oneOf:
-        - $ref: '#/components/schemas/BasicLine'
-        - $ref: '#/components/schemas/TextLine'
-    SaleLineDetail:
-      discriminator:
-        propertyName: line_type
-        mapping:
-          basic: '#/components/schemas/SaleBasicLine'
-          text: '#/components/schemas/TextLine'
-      oneOf:
-        - $ref: '#/components/schemas/SaleBasicLine'
-        - $ref: '#/components/schemas/TextLine'
-";
+const STRIPPED_ALLOF_PARENT: &str =
+    include_str!("../../../../tests/support/spec_pool_union_nullable/stripped_allof_parent.yml");
 
 #[test]
 fn an_allof_parent_of_stripped_variants_drops_their_tag() {
@@ -731,52 +379,8 @@ fn an_allof_parent_of_stripped_variants_drops_their_tag() {
 /// `allOf`, names the parent's `client_id` and `client_secret`. The pair's
 /// variants require them and list them first. This cause was closed by the
 /// `allof` group's required-promotion fix; the journey pins it.
-const OUTER_REQUIRED_VARIANT: &str = "\
-openapi: 3.0.3
-info: {title: Auth, version: \"1\"}
-paths:
-  /token:
-    post:
-      operationId: getToken
-      requestBody:
-        content:
-          application/json:
-            schema:
-              discriminator:
-                propertyName: grant_type
-                mapping:
-                  password: '#/components/schemas/TokenPassword'
-                  refresh_token: '#/components/schemas/TokenRefresh'
-              oneOf:
-                - $ref: '#/components/schemas/TokenPassword'
-                - $ref: '#/components/schemas/TokenRefresh'
-      responses:
-        '200': {description: ok, content: {application/json: {schema: {type: string}}}}
-components:
-  schemas:
-    Client:
-      type: object
-      properties:
-        client_id: {type: string}
-        client_secret: {type: string}
-    TokenPassword:
-      allOf:
-        - $ref: '#/components/schemas/Client'
-        - type: object
-          properties:
-            grant_type: {type: string, enum: [password]}
-            username: {type: string}
-            password: {type: string}
-      required: [client_id, client_secret, grant_type, username, password]
-    TokenRefresh:
-      allOf:
-        - $ref: '#/components/schemas/Client'
-        - type: object
-          properties:
-            grant_type: {type: string, enum: [refresh_token]}
-            refresh_token: {type: string}
-      required: [client_id, client_secret, grant_type, refresh_token]
-";
+const OUTER_REQUIRED_VARIANT: &str =
+    include_str!("../../../../tests/support/spec_pool_union_nullable/outer_required_variant.yml");
 
 #[test]
 fn an_outer_required_makes_a_variants_inherited_fields_required() {
@@ -814,86 +418,9 @@ fn an_outer_required_makes_a_variants_inherited_fields_required() {
 /// A branch that restates nothing of its parent lends only its own. Lending
 /// one branch's parent to every payload is a known Fern bug crozier matches
 /// (docs/matching.md, "Parents of overriding union branches").
-const OVERRIDING_BRANCH_PARENTS: &str = "\
-openapi: 3.0.3
-info: {title: Ledger, version: \"1\"}
-paths:
-  /entries/{id}:
-    get:
-      operationId: getEntry
-      parameters:
-        - {name: id, in: path, required: true, schema: {type: string}}
-      responses:
-        '200': {description: ok, content: {application/json: {schema: {$ref: '#/components/schemas/Entry'}}}}
-components:
-  schemas:
-    Amount: {type: integer}
-    AmountString: {type: string}
-    EntryBase:
-      type: object
-      properties:
-        id: {type: string}
-    Transfer:
-      type: object
-      properties:
-        asset: {type: string, description: Asset being moved}
-        recipient: {type: string, example: alice}
-        total: {allOf: [{$ref: '#/components/schemas/Amount'}], readOnly: true}
-    TransferView:
-      allOf:
-        - $ref: '#/components/schemas/Transfer'
-        - type: object
-          properties:
-            total: {$ref: '#/components/schemas/AmountString'}
-    Lease:
-      type: object
-      required: [lessee]
-      properties:
-        lessee: {type: string}
-    Reserve:
-      type: object
-      properties:
-        asset: {type: string}
-        amount: {$ref: '#/components/schemas/Amount'}
-        miner: {type: string}
-    ReserveView:
-      allOf:
-        - $ref: '#/components/schemas/Reserve'
-        - type: object
-          properties:
-            amount: {$ref: '#/components/schemas/AmountString'}
-    Withdraw:
-      type: object
-      properties:
-        asset: {type: integer}
-        amount: {$ref: '#/components/schemas/Amount'}
-        source: {type: string}
-    WithdrawView:
-      allOf:
-        - $ref: '#/components/schemas/Withdraw'
-        - type: object
-          properties:
-            amount: {$ref: '#/components/schemas/AmountString'}
-    Tagged:
-      type: object
-      properties:
-        tag: {type: string}
-    TaggedView:
-      allOf:
-        - $ref: '#/components/schemas/Tagged'
-        - type: object
-          properties:
-            label: {type: string}
-    Entry:
-      allOf:
-        - $ref: '#/components/schemas/EntryBase'
-        - oneOf:
-            - $ref: '#/components/schemas/TransferView'
-            - $ref: '#/components/schemas/Lease'
-            - $ref: '#/components/schemas/ReserveView'
-            - $ref: '#/components/schemas/TaggedView'
-            - $ref: '#/components/schemas/WithdrawView'
-";
+const OVERRIDING_BRANCH_PARENTS: &str = include_str!(
+    "../../../../tests/support/spec_pool_union_nullable/overriding_branch_parents.yml"
+);
 
 #[test]
 fn parents_of_overriding_branches_lend_their_fields_after_every_branch() {
@@ -922,42 +449,8 @@ fn parents_of_overriding_branches_lend_their_fields_after_every_branch() {
 /// uuid` `UUIDv4` and a plain `shortUUID`. The pair interpolates a `uuid`
 /// member as given, referenced or inline, where a `date-time` member is still
 /// converted first.
-const UUID_PATH_UNION: &str = "\
-openapi: 3.0.3
-info: {title: Videos, version: \"1\"}
-paths:
-  /videos/{id}:
-    get:
-      operationId: getVideo
-      parameters:
-        - {name: id, in: path, required: true, schema: {$ref: '#/components/schemas/IdOrUuid'}}
-      responses:
-        '200': {description: ok, content: {application/json: {schema: {type: string}}}}
-  /plain/{id}:
-    get:
-      operationId: getPlain
-      parameters:
-        - {name: id, in: path, required: true, schema: {oneOf: [{type: integer}, {type: string, format: uuid}]}}
-      responses:
-        '200': {description: ok, content: {application/json: {schema: {type: string}}}}
-  /dated/{id}:
-    get:
-      operationId: getDated
-      parameters:
-        - {name: id, in: path, required: true, schema: {oneOf: [{type: integer}, {type: string, format: date-time}]}}
-      responses:
-        '200': {description: ok, content: {application/json: {schema: {type: string}}}}
-components:
-  schemas:
-    Id: {type: integer, minimum: 1}
-    UUIDv4: {type: string, format: uuid, pattern: '^[0-9a-f-]{36}$', minLength: 36, maxLength: 36}
-    ShortUuid: {type: string}
-    IdOrUuid:
-      oneOf:
-        - $ref: '#/components/schemas/Id'
-        - $ref: '#/components/schemas/UUIDv4'
-        - $ref: '#/components/schemas/ShortUuid'
-";
+const UUID_PATH_UNION: &str =
+    include_str!("../../../../tests/support/spec_pool_union_nullable/uuid_path_union.yml");
 
 #[test]
 fn a_uuid_path_union_member_is_sent_unconverted() {

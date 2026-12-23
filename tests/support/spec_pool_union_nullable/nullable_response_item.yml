@@ -1,0 +1,34 @@
+openapi: 3.0.3
+info: {title: Roster, version: "1"}
+paths:
+  /users:
+    get:
+      operationId: getUsers
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  nullable: true
+                  required: [id]
+                  properties:
+                    id: {type: string}
+  /teams:
+    get:
+      operationId: getTeams
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [id]
+                  properties:
+                    id: {type: string}

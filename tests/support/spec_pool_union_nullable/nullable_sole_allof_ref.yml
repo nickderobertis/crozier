@@ -1,0 +1,69 @@
+openapi: 3.0.3
+info: {title: Budgets, version: "1"}
+paths:
+  /schedule:
+    get:
+      operationId: getSchedule
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  bills_on:
+                    nullable: true
+                    allOf:
+                      - $ref: '#/components/schemas/DateRule'
+  /budgets:
+    get:
+      operationId: getBudget
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BudgetDetail'}
+components:
+  schemas:
+    DateRule:
+      type: object
+      properties:
+        day: {type: integer}
+    Employee:
+      type: object
+      properties:
+        name: {type: string}
+    BudgetBase:
+      type: object
+      properties:
+        owner:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/Employee'
+    FixedBudget:
+      allOf:
+        - $ref: '#/components/schemas/BudgetBase'
+        - type: object
+          required: [kind]
+          properties:
+            kind: {type: string, enum: [fixed]}
+            amount: {type: integer}
+    RatioBudget:
+      allOf:
+        - $ref: '#/components/schemas/BudgetBase'
+        - type: object
+          required: [kind]
+          properties:
+            kind: {type: string, enum: [ratio]}
+            ratio: {type: number}
+    BudgetDetail:
+      oneOf:
+        - $ref: '#/components/schemas/FixedBudget'
+        - $ref: '#/components/schemas/RatioBudget'
+      discriminator:
+        propertyName: kind
+        mapping:
+          fixed: '#/components/schemas/FixedBudget'
+          ratio: '#/components/schemas/RatioBudget'
