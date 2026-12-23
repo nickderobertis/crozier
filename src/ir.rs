@@ -6684,14 +6684,11 @@ fn referenced_examples_entry_is_unquoted_timestamp(
 /// declares as JSON, with no `schema` or example of its own: the JSON text of
 /// the media type's own `example` where its schema accepts it (zulip's
 /// `msg_ids`, `[31, 32]`), and otherwise of the value its media schema
-/// demands: an object holding every property it requires (`{}` where it
-/// requires none), an array its seeded item. The name placeholder Fern passes
-/// is no JSON, which the operation rejects (`content-parameter-json-example`,
-/// crozier#1093; the query form is trpc-openapi-app-router's `input` and
-/// zulip's `msg_ids` and `narrow`). A query parameter takes it only where its
-/// media schema is an object or an array (or a nullable one): any other keeps
-/// Fern's line. An optional query parameter stays out of the call, as Fern
-/// leaves it.
+/// demands: every property an object requires, an array its seeded item. The
+/// name Fern passes is no JSON (`content-parameter-json-example`,
+/// crozier#1093; trpc-openapi-app-router's query `input`). A query parameter
+/// takes it only where its media schema is an object or an array (or a
+/// nullable one); an optional one stays out of the call, as Fern leaves it.
 fn json_content_parameter_example(
     doc: &OpenApi,
     parameter: &crate::openapi::Parameter,
@@ -6716,9 +6713,12 @@ fn json_content_parameter_example(
         return None;
     }
     let declared = media.example.clone().filter(|value| {
-        crate::example_values::ValueConstraints::of(schema, schemas).is_none_or(|constraints| {
-            constraints.verdict(value) == crate::example_values::Verdict::Accepted
-        })
+        crate::openapi::example_validation::matches(schemas, schema, value, 0) != Some(false)
+            && crate::example_values::ValueConstraints::of(schema, schemas).is_none_or(
+                |constraints| {
+                    constraints.verdict(value) == crate::example_values::Verdict::Accepted
+                },
+            )
     });
     let value = declared
         .or_else(|| match kind {
