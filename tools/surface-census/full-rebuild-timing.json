@@ -1,61 +1,61 @@
 {
   "schema": 1,
-  "commit": "6831412c50d5ef80d4fede565f1f87861a4e7b69",
-  "measured_at": "2026-12-23T07:49:31Z",
-  "reason": "crates/crozier-e2e/tests/e2e/full_schema.rs: `const VALIDATOR_PINS` changed, and the golden tests reach it",
+  "commit": "99a09436160924214c63a88ed845bf3845f59ce3",
+  "measured_at": "2026-12-23T12:35:51Z",
+  "reason": "assets/departures.yml changed beyond its entries' prose, and no function digest can attribute it",
   "jobs": 4,
   "cpus": 20,
   "golden_tests": 437,
   "fixtures": 43,
-  "seconds": 4216.505,
-  "lock_wait_seconds_excluded": 3651.196,
+  "seconds": 6066.592,
+  "lock_wait_seconds_excluded": 3490.469,
   "phases": {
-    "build": 336.413,
-    "golden_tests": 3369.529,
-    "fixtures": 242.048,
-    "derivation": 157.773,
-    "other": 110.743
+    "build": 849.261,
+    "golden_tests": 4578.006,
+    "fixtures": 271.888,
+    "derivation": 185.53,
+    "other": 181.907
   },
   "slowest_golden_tests": [
     {
-      "test": "registered_literals_apis_guru_openapi_directory_d8d536ea_matches_fern_output",
-      "seconds": 68.97
+      "test": "adyen_capital_matches_fern_output",
+      "seconds": 110.646
     },
     {
-      "test": "free5gc_pdu_session_matches_fern_output",
-      "seconds": 65.982
+      "test": "adyen_acs_notification_matches_fern_output",
+      "seconds": 110.478
     },
     {
-      "test": "registered_literals_apis_guru_openapi_directory_79291d99_matches_fern_output",
-      "seconds": 57.745
+      "test": "ably_sdk_test_proxy_matches_fern_output",
+      "seconds": 109.754
+    },
+    {
+      "test": "adyen_managed_risk_notification_matches_fern_output",
+      "seconds": 108.304
+    },
+    {
+      "test": "agco_ats_matches_fern_output",
+      "seconds": 103.497
+    },
+    {
+      "test": "airbyte_config_matches_fern_output",
+      "seconds": 101.929
+    },
+    {
+      "test": "ahasend_api_matches_fern_output",
+      "seconds": 101.024
+    },
+    {
+      "test": "adyen_report_notification_matches_fern_output",
+      "seconds": 98.097
     },
     {
       "test": "letta_matches_fern_output",
-      "seconds": 57.675
+      "seconds": 97.965
     },
     {
-      "test": "registered_literals_msgbyte_tianji_1843a239_matches_fern_output",
-      "seconds": 56.647
-    },
-    {
-      "test": "nextgen_matches_fern_output",
-      "seconds": 56.05
-    },
-    {
-      "test": "ecommerce_ai_skills_runtime_matches_fern_output",
-      "seconds": 55.038
-    },
-    {
-      "test": "tamoss_matches_fern_output",
-      "seconds": 49.003
-    },
-    {
-      "test": "netbox_dev_matches_fern_output",
-      "seconds": 46.017
-    },
-    {
-      "test": "discord_com_matches_fern_output",
-      "seconds": 44.592
+      "test": "amazonaws_com_cloudformation_matches_fern_output",
+      "seconds": 96.299
     }
   ]
 }
