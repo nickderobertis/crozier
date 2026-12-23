@@ -1868,12 +1868,21 @@ already recorded, and no ledger row rests on them here.
 
 ## Spec-pool witness search (2026-12-21 to 2026-12-23)
 
-**Closeout.** The spec-pool witness search changes no generated output. crozier's `src/` is
-unchanged from `f662ece2ab`, the commit every measurement below was taken at. So no
-comparison or golden runtime check recorded earlier moves, none was re-taken, and
-[`golden-runtime-failures.tsv`](golden-runtime-failures.tsv) is unchanged. The one golden it
-registers, `zoernert-vsi` (corpus row 7309), was measured at `f662ece2ab`: its
+**Closeout.** The spec-pool witness search changes no generated output itself: no commit
+of its own touches crozier's `src/`, so its own work moves no comparison and no golden
+runtime check, and [`golden-runtime-failures.tsv`](golden-runtime-failures.tsv) is unchanged
+by it. Its measurements below were taken at `f662ece2ab`. The one golden it registers,
+`zoernert-vsi` (corpus row 7309), was measured there too: its
 `zoernert_vsi_matches_fern_output` byte-matches both enum modes with `unmatched: &[]`.
+
+Its branch then merged `main` at `83cee9c049` (merge `6831412c50`), which carries two
+sibling fix nodes' generator changes: the `allof` group (#1160, `3cdf4ae598`,
+[report](../spec-pool-fixes/allof/README.md)) and the `naming-remote` group (#1162,
+`880142c625`, [report](../spec-pool-fixes/naming-remote.md)). Those change the output of
+the eight document hashes those groups' causes name, so their comparisons were re-taken
+at `eb7440e512`, a commit carrying both fixes
+([below](#reconciled-at-the-merged-head-2026-12-23)). The goldens' runtime checks those
+fixes can affect belong to their own nodes, whose reports record them.
 
 What it adds to these records is new measurement, every comparison a `crozier compare` at
 `f662ece2ab` against the document's tree in the certified-tree store:
@@ -1935,6 +1944,85 @@ The search's Fern-only refusals stay in its own records rather than here, becaus
 `allof` `prop_type_ref` executors (continuation `screens.tsv`), the eight Persona versions
 (the parameter, security and extension continuation), and chapdel/documentation (the
 population screen's `settlement.tsv` detail).
+
+### Reconciled at the merged head (2026-12-23)
+
+Manager ruling a83 (on rulings a22 and a71/a72): this node reconciles only the 12 causes
+`main` already carries, and the other causes stay `awaiting-fix-decision`, each owned by
+its fix node (`spec-pool-fixes-union-nullable`, `spec-pool-fixes-multipart-misc`,
+`spec-pool-fixes-examples`, and `spec-pool-fixes-search-causes` for
+`path-param-ref-schema-example-dropped-without-pattern` and
+`anonymous-operations-make-header-key-optional`). `gaps-closeout` re-measures and
+re-labels those once they merge.
+
+Each run is `crozier compare crozier.yml --json report.json --diff-dir diffs` (release
+build of `eb7440e512`) of one document in one mode against its tree in the
+certified-tree store, with the corpus naming (`package-name: fern`, `project-name:
+default_package_name`) and `reference.command` copying the stored tree. The documents
+came from the pool archive ([`docs/spec-pool.md`](../spec-pool.md)), except freee
+`8f4005a727bd`, which was fetched once from
+`freee/freee-mcp@687c1673e29a807db8fe88ac4106ccd0967e407b:openapi/sm-api-schema.json` and
+checked against its SHA-256. No Fern ran.
+
+| Document | Mode | Compared | Differing | Only pair | Only crozier | Departures | At `f662ece2ab` (differing+one-sided) |
+|---|---|---|---|---|---|---|---|
+| freee `08b02606a14c` | literals | 324 | 14 | 0 | 2 | 135 | 40 |
+| freee `08b02606a14c` | python-enums | 325 | 14 | 0 | 2 | 134 | 40 |
+| freee `8f4005a727bd` | literals | 315 | 14 | 0 | 2 | 135 | 40 |
+| freee `8f4005a727bd` | python-enums | 316 | 14 | 0 | 2 | 134 | 40 |
+| Waves `09465bcdf6ce` | literals | 343 | 7 | 0 | 0 | 64 | 12 |
+| Waves `09465bcdf6ce` | python-enums | 344 | 7 | 0 | 0 | 63 | 12 |
+| PeerTube `97ef59ca8e5b` | literals | 478 | 32 | 0 | 2 | 157 | 36 |
+| PeerTube `97ef59ca8e5b` | python-enums | 479 | 32 | 0 | 2 | 156 | 36 |
+| PeerTube `1d8adb143207` | literals | 478 | 32 | 0 | 2 | 150 | 36 |
+| PeerTube `1d8adb143207` | python-enums | 479 | 32 | 0 | 2 | 149 | 36 |
+| OpenMeter `e38935942578` | literals | 482 | 7 | 0 | 0 | 127 | 8 |
+| OpenMeter `e38935942578` | python-enums | 483 | 7 | 0 | 0 | 132 | 8 |
+| OpenMeter `ec733eac0c7c` | literals | 517 | 7 | 0 | 0 | 127 | 8 |
+| OpenMeter `ec733eac0c7c` | python-enums | 518 | 7 | 0 | 0 | 132 | 8 |
+| lqepoch `de9197232b2e` | literals | 179 | 2 | 0 | 0 | 21 | 39 |
+| lqepoch `de9197232b2e` | python-enums | 180 | 2 | 0 | 0 | 20 | 40 |
+
+A cause is reclassified only where none of the run's changed lines (`-`/`+` lines of the
+normalized diff) names what the cause changes. Each cause was matched against its own
+identifiers: `BadRequestError`/`ApiError`/`bad_request_error` (Waves error body);
+`add_video_channel`, `display_name`, `is_local`, `updated_at`, `owner_account` (PeerTube
+read-only fields); `CustomPlanInput` (OpenMeter); the freee tag clients and
+`create_business`/`cancel_business`, `create_cost_budget`/the `cost_budgets` client,
+`create_delivery`/`create_sale`/`update_sale` and their reordered fields, and
+`business:`/`tax_division`/`segment_tag`; the lqepoch descriptions, `Schemas*` names,
+property-pointer types and `BAR1M` members. For all 19 rows the count is 0 in every mode
+the row was seen in, and no file only one side writes belongs to them. Three files the
+causes name still differ, and in each case the changed lines belong to another group:
+- freee's `cost_budget_detail.py` changes only `charge_employee` (union-nullable's
+  `nullable-sole-allof-ref-property-hoisted`);
+- lqepoch's `positive_decimal_string.py` carries the pair's docstring on both sides and
+  differs only by alias-versus-subclass lowering (union-nullable's
+  `allof-scalar-ref-anyof-pattern-member-subclassed`);
+- the Waves clients and PeerTube's other clients change lines the examples,
+  multipart-misc and union-nullable rows name.
+
+The classifications in [`causes.tsv`](causes.tsv) that follow from these runs:
+
+- **17 rows `fixed`**:
+  - `single-ref-allof-error-body-not-unified` (Waves);
+  - `allof-parent-readonly-body-fields-kept` (both PeerTube hashes);
+  - `sole-inline-allof-member-description-over-own` (both OpenMeter hashes);
+  - for both freee hashes: `allof-required-only-object-member-drops-body`,
+    `allof-body-overridden-parent-field-order`,
+    `required-allof-ref-to-nullable-component-not-optional` and
+    `union-variant-flattened-allof-ignores-member-required-promotion`;
+  - for lqepoch: `allof-scalar-ref-annotation-description-source`,
+    `remote-component-name-collision-not-prefixed`,
+    `remote-property-pointer-parameter-not-named-type` and
+    `enum-member-name-digit-token-dot-split`.
+- **2 rows `known-fern-matching-bug`**: `allof-object-ref-with-union-ref-body-unresolved`
+  for both freee hashes. crozier now matches Fern's omission of a union parent's fields
+  from a composed body. Under the user's Fern-defect rule that is a known Fern bug matched
+  for now, not an easy fix ([`docs/matching.md`](../matching.md), "Bodies composing a union
+  parent").
+
+That leaves 67 rows `awaiting-fix-decision`, all owned by the fix nodes named above.
 
 ## Rebuilding the request-validation sweep
 
