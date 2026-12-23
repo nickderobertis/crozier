@@ -2,12 +2,16 @@
 
 Each case runs the target's real check (`check-budgets.py`) and the real onebudgetspec
 over a scratch copy of the committed budgets file and its reporters, with the records
-those reporters read written here.
+those reporters read written here. Only the reports the real tool never writes come from a
+stand-in.
 """
+
+# llmlint: ignore-file[shell_test_tiers_stay_split] The one host tool driven is onebudgetspec, which package.json pins and every lane installs with Nx itself; it reaches no network, and the whole suite takes about 3 s.
 
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -118,3 +122,56 @@ def test_a_budgets_file_that_is_missing_is_not_judged_by_an_earlier_report(proje
     run, verdicts = _check(project)
     assert run.returncode == 2 and "no such file" in run.stderr, run.stderr
     assert verdicts == {}
+
+
+def _results(**change: object) -> str:
+    result = {"id": REBUILD, "labels": [], "unit": "minutes", "verdict": "within", "actual": 50, "threshold": 90}
+    return json.dumps({"results": [{**result, **change}]})
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="the stand-in is a shell script")
+@pytest.mark.parametrize(
+    ("report", "code", "expected", "message"),
+    [
+        (None, 0, 2, "No such file"),
+        ("not json", 0, 2, "Expecting value"),
+        ("[]", 0, 2, "holds no list of results"),
+        ('{"results": []}', 0, 2, "holds no list of results"),
+        ('{"results": ["x"]}', 0, 2, "a result is not a mapping"),
+        (_results(labels=None), 0, 2, "a list of labels"),
+        (_results(verdict="unknown"), 0, 2, "is not a valid Verdict"),
+        (_results(actual="50"), 0, 2, "`actual` is not a finite number"),
+        (_results(), 1, 1, "stand-in ran"),
+        (_results(verdict="over"), 0, 1, "stand-in ran"),
+    ],
+    ids=["none", "json", "shape", "empty", "row", "labels", "verdict", "figure", "unexplained exit", "unreported over"],
+)
+def test_a_report_that_cannot_clear_the_run_fails(
+    tmp_path: Path, report: str | None, code: int, expected: int, message: str
+) -> None:
+    (tmp_path / "planted.json").write_text(report or "", "utf-8")
+    save = f'cp "{tmp_path}/planted.json" "$5"\n' if report is not None else ""
+    bunx = tmp_path / "bunx"
+    bunx.write_text(f"#!/bin/sh\n{save}echo stand-in ran\nexit {code}\n", "utf-8")
+    bunx.chmod(0o755)
+    run = subprocess.run(
+        [sys.executable, str(HERE / "check-budgets.py"), "budgets.yaml", "--save-results", str(tmp_path / "out.json")],
+        capture_output=True,
+        check=False,
+        encoding="utf-8",
+        env={**os.environ, "PATH": f"{tmp_path}{os.pathsep}{os.environ['PATH']}"},
+        timeout=60,
+    )
+    assert run.returncode == expected and message in run.stderr, run.stderr
+
+
+def test_a_host_without_bunx_is_told_what_to_run(tmp_path: Path) -> None:
+    run = subprocess.run(
+        [sys.executable, str(HERE / "check-budgets.py"), "budgets.yaml", "--save-results", str(tmp_path / "out.json")],
+        capture_output=True,
+        check=False,
+        encoding="utf-8",
+        env={**os.environ, "PATH": str(tmp_path)},
+        timeout=60,
+    )
+    assert run.returncode == 2 and "run `just bootstrap`" in run.stderr, run.stderr
