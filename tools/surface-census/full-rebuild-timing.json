@@ -1,61 +1,61 @@
 {
   "schema": 1,
-  "commit": "f11b4e2fbac668cad736f047313384cf60c1241d",
-  "measured_at": "2026-12-23T06:02:09Z",
+  "commit": "d560e89e5a3b1a0e1fb30aec5c4bedf3c5480b92",
+  "measured_at": "2026-12-23T10:44:44Z",
   "reason": "assets/departures.yml changed beyond its entries' prose, and no function digest can attribute it",
   "jobs": 4,
   "cpus": 20,
   "golden_tests": 436,
   "fixtures": 43,
-  "seconds": 5188.626,
+  "seconds": 7137.626,
   "lock_wait_seconds_excluded": 0.0,
   "phases": {
-    "build": 303.112,
-    "golden_tests": 4271.976,
-    "fixtures": 244.129,
-    "derivation": 193.459,
-    "other": 175.95
+    "build": 357.646,
+    "golden_tests": 5973.582,
+    "fixtures": 306.389,
+    "derivation": 297.706,
+    "other": 202.303
   },
   "slowest_golden_tests": [
     {
       "test": "letta_matches_fern_output",
-      "seconds": 102.513
+      "seconds": 147.566
     },
     {
-      "test": "registered_literals_apis_guru_openapi_directory_d8d536ea_matches_fern_output",
-      "seconds": 102.422
+      "test": "free5gc_pdu_session_matches_fern_output",
+      "seconds": 146.716
+    },
+    {
+      "test": "nextgen_matches_fern_output",
+      "seconds": 119.539
+    },
+    {
+      "test": "apideck_hris_matches_fern_output",
+      "seconds": 118.78
     },
     {
       "test": "registered_literals_apis_guru_openapi_directory_79291d99_matches_fern_output",
-      "seconds": 78.873
+      "seconds": 113.703
     },
     {
-      "test": "registered_literals_msgbyte_tianji_1843a239_matches_fern_output",
-      "seconds": 74.31
+      "test": "registered_literals_apis_guru_openapi_directory_d8d536ea_matches_fern_output",
+      "seconds": 113.056
     },
     {
-      "test": "registered_literals_cyoda_cyoda_go_5ce9d613_matches_fern_output",
-      "seconds": 74.192
+      "test": "apideck_issue_tracking_matches_fern_output",
+      "seconds": 111.883
     },
     {
-      "test": "webflow_v2_matches_fern_output",
-      "seconds": 71.878
+      "test": "apideck_file_storage_matches_fern_output",
+      "seconds": 110.5
     },
     {
-      "test": "amazonaws_com_cloudformation_matches_fern_output",
-      "seconds": 71.607
-    },
-    {
-      "test": "registered_literals_skyvern_ai_skyvern_7989ab3e_matches_fern_output",
-      "seconds": 69.052
+      "test": "apideck_ecosystem_matches_fern_output",
+      "seconds": 108.262
     },
     {
       "test": "komga_matches_fern_output",
-      "seconds": 66.216
-    },
-    {
-      "test": "registered_literals_dcp_ai_protocol_dcp_ai_669c2ccb_matches_fern_output",
-      "seconds": 65.472
+      "seconds": 107.574
     }
   ]
 }
