@@ -38,7 +38,7 @@ multipart-datetime: takenAt is unquoted date-time text: '"2024-01-02T03:04:05Z"'
 ```
 
 A server validating the part against `format: date-time` rejects that text:
-the whole-request validator `crates/crozier-e2e/tests/e2e/worked_calls_validate.py`
+the whole-request validator `tests/support/worked_calls_validate.py`
 reported `POST /assets`'s `is not a 'date-time'` on three journeys of
 `gap_ledger_departures_c2.rs` (pinned there as a defect the pair shares).
 crozier's SDK before this departure (crozier `main` `7ebfe02f8a`) sends the same

@@ -8,10 +8,12 @@
 - **A promoted tier** (`lane:live`, Linux): the journey boots real Prism, which
   comes from npm, so it runs with `live-e2e` and stays out of the affected tier
   and the Python coverage floor. Format, lint and typecheck run with the rest.
-- **Discovery is the sweep's own, driving is the live suite's.** Every fenced
-  snippet of a generated `reference.md` is a documented call, nested groups
-  included; repointing, placeholder resolution and argument synthesis come from
-  `tests/live_e2e/_driver.py`.
+- **Reuse `tests/live_e2e/_driver.py`; don't fork it.** `_drive.py` overrides
+  only where the live suite's behaviour would mis-measure a call; its docstring
+  says where.
+- **The offline judge is `tests/support/worked_calls_validate.py`, one copy**
+  (in `crozier-test-support`, since nx.json forbids an e2e→e2e edge); import
+  it, never copy it.
 - **Every process the sweep starts is its own process group** (`Owned`), stopped
   whole — on completion, startup failure and SIGINT/SIGTERM/SIGHUP — so a Prism
   that `npx` or a wrapper forks never outlives it. Start children through

@@ -2737,7 +2737,7 @@ PORT_PINS = (
         "enum_member_predicates",
         "src/naming.rs::enum_words",
         "that prefix, letter-run and alphanumeric-join selector traces still correspond to the same normalization arms",
-        "479ad3c4af3f7edf",
+        "64922f170b8d5a91",
     ),
     PortPin(
         "numeric_enum_identifier",
@@ -4761,7 +4761,14 @@ def enum_identifier(value: str, trace: set[str] | None = None) -> str:
         )
         single_letter = len(previous) == 1 and previous.isascii() and previous.isalpha()
         letter_digits = len(current) > 1 and current[0].isalpha() and current[1:].isascii() and current[1:].isdigit()
-        if (short_letters and numeric_letter) or (single_letter and letter_digits):
+        # A digit-led token's letter and the next word's leading letter form one
+        # capital run once camelCased (`1m.v1` is `1MV1`).
+        letter_then_digit = len(current) > 1 and current[0].isascii() and current[0].isalpha() and current[1].isdigit()
+        if (
+            (short_letters and numeric_letter)
+            or (single_letter and letter_digits)
+            or (numeric_letter and letter_then_digit)
+        ):
             merged[index - 1] += merged.pop(index)
             trace.add("alphanumeric-join")
         else:

@@ -1,61 +1,61 @@
 {
   "schema": 1,
-  "commit": "6e535d06072cf959069ab9914e079064231d3578",
-  "measured_at": "2026-12-22T17:12:20Z",
+  "commit": "83d9994e65c2d832edfb3b03f634703c1dfdc778",
+  "measured_at": "2026-12-22T15:39:30Z",
   "reason": "crates/crozier-e2e/tests/e2e/spec_pool_allof.rs: `generate` changed, and the golden tests reach it",
   "jobs": 4,
   "cpus": 20,
   "golden_tests": 436,
   "fixtures": 43,
-  "seconds": 5365.47,
-  "lock_wait_seconds_excluded": 34.817,
+  "seconds": 5397.815,
+  "lock_wait_seconds_excluded": 0.0,
   "phases": {
-    "build": 9.939,
-    "golden_tests": 4731.39,
-    "fixtures": 254.21,
-    "derivation": 235.887,
-    "other": 134.045
+    "build": 209.634,
+    "golden_tests": 4434.307,
+    "fixtures": 299.949,
+    "derivation": 216.415,
+    "other": 237.51
   },
   "slowest_golden_tests": [
     {
-      "test": "auto_agent_protocol_matches_fern_output",
-      "seconds": 116.574
+      "test": "ecommerce_ai_skills_runtime_matches_fern_output",
+      "seconds": 99.138
     },
     {
-      "test": "aws_importexport_matches_fern_output",
-      "seconds": 115.368
+      "test": "qredence_fleet_rlm_matches_fern_output",
+      "seconds": 95.526
     },
     {
-      "test": "aws_mobileanalytics_matches_fern_output",
-      "seconds": 111.178
+      "test": "ramu_shogi_matches_fern_output",
+      "seconds": 95.178
     },
     {
-      "test": "azure_databox_management_matches_fern_output",
-      "seconds": 110.392
+      "test": "raybot_matches_fern_output",
+      "seconds": 93.959
     },
     {
-      "test": "audiobookshelf_matches_fern_output",
-      "seconds": 102.843
+      "test": "rapidata_identity_matches_fern_output",
+      "seconds": 93.561
     },
     {
       "test": "free5gc_pdu_session_matches_fern_output",
-      "seconds": 102.717
+      "seconds": 86.571
     },
     {
-      "test": "discord_com_matches_fern_output",
-      "seconds": 101.414
+      "test": "eqivo_apostrophe_enums_matches_fern_output",
+      "seconds": 82.101
     },
     {
-      "test": "audience_filter_strict_matches_fern_output",
-      "seconds": 101.286
+      "test": "fergus_matches_fern_output",
+      "seconds": 81.534
     },
     {
-      "test": "ecommerce_ai_skills_runtime_matches_fern_output",
-      "seconds": 100.406
+      "test": "fletch_mcp_matches_fern_output",
+      "seconds": 80.184
     },
     {
-      "test": "authentiqio_matches_fern_output",
-      "seconds": 96.451
+      "test": "fiware_context_generator_matches_fern_output",
+      "seconds": 79.243
     }
   ]
 }

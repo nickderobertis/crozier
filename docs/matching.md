@@ -1914,6 +1914,27 @@ component and each `#/definitions/<name>` as a component of its own
 (`SchemaArray = typing.List[Schema]`, `StringArray`). crozier had inlined the
 document under the referring property and hoisted a class with an empty name.
 
+The spec pool's `lqepoch/market-data-platform` document, measured against the
+certified pair, pins two more for an absolute-URL reference into a fetched
+OpenAPI document's `components.schemas`:
+
+- **A fetched component the root also declares is `Schemas{Name}`.** Its root
+  and the fetched `trading-core` contract both declare `UtcTimestamp`,
+  `ExactDecimalString` and `BarsResponseV1` as different schemas. Fern keeps both:
+  the fetched ones become `SchemasUtcTimestamp`, … (the pointer segment above the
+  name, prefixed), and the fetched document's own pointers follow them. crozier
+  had inlined the colliding response and let the fetched `UtcTimestamp`
+  overwrite the root's. A root key that is itself a `$ref` into another document
+  (Helios's aliases) is no declaration of its own and keeps the rules above; a
+  sibling *file*'s colliding component is still inlined, unmeasured.
+- **A pointer into a fetched component's `properties` is a type named for its
+  last segment.** Its query parameters each name
+  `…#/components/schemas/BarsRequestV1/properties/<name>`, and Fern declares
+  `Start = SchemasUtcTimestamp`, `AssetClass`, `Limit = int`, … carrying the
+  property's description. An in-document property pointer is still copied at
+  its use site. A last segment the root or another import already holds keeps
+  the inline copy, since Fern's name for that collision is unmeasured.
+
 Two unrelated rules the same golden forced out, neither of which needs a remote
 reference to reach:
 
