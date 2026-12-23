@@ -773,6 +773,10 @@ class MutatedInputTest(unittest.TestCase):
             rows[f"combination:{key}"]["ruling"],
         )
         self.assertTrue(rows[f"combination:{key}"]["ruling"].endswith(line.split(" | ")[2].rstrip(" |")))
+        self.assertEqual(
+            rows[f"combination:{key}"]["evidence"],
+            "docs/openapi-surface/witness-search-combination-populations/README.md#verdicts",
+        )
         differing = f"| `{key}` | `search-incomplete` | 1 certified-screen-pending documents differ from the pair |"
         for given, opening in (
             (differing, "awaits the user's decision whether to fix the newly found differences"),

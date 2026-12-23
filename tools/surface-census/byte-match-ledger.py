@@ -1023,7 +1023,9 @@ def combination_rows(root: Path, coverage: ModuleType, audit_path: Path, populat
                         Kind.COMBINATION,
                         f"{subject_of}: search-incomplete: no witness and no exhausted search "
                         f"({short(unproven.get(key, 'unproven'), 120)})",
-                        record or cooccurrence_tsv,
+                        f"{POPULATION_SETTLEMENT.parent.as_posix()}/README.md#verdicts"
+                        if key in population
+                        else record or cooccurrence_tsv,
                         population.get(key, BOUNDED_POOL),
                         ruled=key in ruled,
                     )
