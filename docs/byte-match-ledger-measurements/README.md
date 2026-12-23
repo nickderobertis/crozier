@@ -2054,6 +2054,48 @@ The ledger now holds 1,724 rows, up from 1,721. The three
 No other row changed state. The seven runtime rows stay `fixed`, each now
 citing this tree's result.
 
+### Re-taken after merging main (2026-12-22)
+
+Main at `83cee9c049` was merged into this node's branch. It brought generator
+changes: the spec-pool allOf merging fixes (#1160) and the naming and
+remote-reference fixes (#1162). So this node's finished generator is no longer
+`8495974e86`'s. Everything the 2026-12-21 closeout measured with crozier was
+re-taken on crozier `6e74e39eed` (v0.0.192, `cargo build --release`), the
+merge plus a suite-case re-pin that changes no source. The 2026-12-21 Fern
+generations were not repeated. Their stored pair trees still hold the certified
+pair's output (`.fern/metadata.json`: `cliVersion` 5.216.0, `generatorVersion`
+5.42.0; `exit-code` 0).
+
+**Re-taken at `6e74e39eed`:**
+
+- the four former `not-measured-sibling-missing` rows of
+  [`comparisons.tsv`](comparisons.tsv). Each document was fetched again at its
+  recorded commit and hashes to its recorded SHA-256. Insight's two files are
+  git blobs `a8336af006f6` and `b165d6dfa637`, as recorded. The compares ran
+  the way the 2026-12-21 compares ran:
+
+  | row | exit | outcome |
+  |---|---|---|
+  | `3a8dc3a8efd7` python-enums | 0 | `match`: 42 files, 0 differing, 13 departures |
+  | `7aa3e80e307f` python-enums | 0 | `match`: 147 files, 0 differing, 35 departures |
+  | `9b189eab08ff` literals | 3 | `crozier-refuses` (`unresolved-reference` at `paths//safety/base-lending-guard/get/responses/400`) |
+  | `9b189eab08ff` python-enums | 3 | `crozier-refuses` (the same) |
+
+  No outcome changed, so [`causes.tsv`](causes.tsv) and
+  [`crozier-refusal-causes.tsv`](crozier-refusal-causes.tsv) needed no new
+  row;
+- all seven `finished_tree` cells of
+  [`golden-runtime-failures.tsv`](golden-runtime-failures.tsv), by the
+  procedure of [Runtime checks (2026-12-21)](#runtime-checks-2026-12-21):
+  Python 3.14.7 and pydantic 2.14.0. All 7 generations exited 0, and every
+  check exited 0 and passed. The six import and parse checks read the same as on
+  2026-12-21. Petstore's worked call, run from crozier's `reference.md`, passed
+  a Prism 5.14.2 mock's request validation and got a 200. No command guard
+  refused any step;
+- [`docs/byte-match-ledger.tsv`](../byte-match-ledger.tsv), regenerated with
+  `python3 tools/surface-census/byte-match-ledger.py`. No row whose id ends
+  `not-measured-sibling-file-missing` remains.
+
 ## Rebuilding the request-validation sweep
 
 The golden request-validation sweep is one committed command
