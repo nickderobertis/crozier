@@ -17,7 +17,7 @@ freee	8f4005a727bd	python_enums	mismatched	314	7	0	0	134	0
 freee	8f4005a727bd	literals	mismatched	313	7	0	0	135	0
 freee	08b02606a14c	python_enums	mismatched	323	7	0	0	134	0
 freee	08b02606a14c	literals	mismatched	322	7	0	0	135	0
-lqepoch	de9197232b2e	python_enums	mismatched	189	11	17	9	31	0
-lqepoch	de9197232b2e	literals	mismatched	188	10	17	9	32	0
+lqepoch	de9197232b2e	python_enums	matched	180	0	0	0	20	0
+lqepoch	de9197232b2e	literals	matched	179	0	0	0	21	0
 OmniTrust	144ccbe10cca	python_enums	matched	182	0	0	0	15	0
 OmniTrust	144ccbe10cca	literals	matched	181	0	0	0	16	0

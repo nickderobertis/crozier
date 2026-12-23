@@ -1,7 +1,7 @@
 ## Waves `09465bcdf6ce` python_enums
-`crozier compare` exit 3: status mismatched; files compared 344; differing 5; only in reference 0; only in crozier 0; departures applied 63
+`crozier compare` (branch head `736e0c3b94`) exit 3: status mismatched; files compared 344; differing 5; only in reference 0; only in crozier 0; departures applied 63
 
-> File-level arrows list every spec-pool group row (`<group>:<cause>`) whose `files` column names the file (a file-name match, not a judgement). The line check below counts the changed lines naming an identifier of this group's causes; every other changed line is another group's (see `../README.md`).
+> File-level arrows list every spec-pool group row (`<group>:<cause>`) whose `files` column names the file (a file-name match, brace patterns expanded, not a judgement). The line check below counts the changed lines naming an identifier of this group's causes; every other changed line is another group's (see `../README.md`).
 
 - differing: `reference.md` -> examples:optional-param-ref-to-allof-alias-minimal-call-unrecognised, multipart-misc:query-array-items-ref-to-parameter-object
 - differing: `src/fern/addresses/client.py` -> allof:single-ref-allof-error-body-not-unified, examples:optional-param-ref-to-allof-alias-minimal-call-unrecognised, multipart-misc:query-array-items-ref-to-parameter-object, union-nullable:nullable-anyof-allof-scalar-alias-subclassed  [names union-nullable]

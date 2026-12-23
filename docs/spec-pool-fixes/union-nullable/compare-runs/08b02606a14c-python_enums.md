@@ -1,15 +1,15 @@
 ## freee `08b02606a14c` python_enums
-`crozier compare` exit 3: status mismatched; files compared 323; differing 7; only in reference 0; only in crozier 0; departures applied 134
+`crozier compare` (branch head `736e0c3b94`) exit 3: status mismatched; files compared 323; differing 7; only in reference 0; only in crozier 0; departures applied 134
 
-> File-level arrows list every spec-pool group row (`<group>:<cause>`) whose `files` column names the file (a file-name match, not a judgement). The line check below counts the changed lines naming an identifier of this group's causes; every other changed line is another group's (see `../README.md`).
+> File-level arrows list every spec-pool group row (`<group>:<cause>`) whose `files` column names the file (a file-name match, brace patterns expanded, not a judgement). The line check below counts the changed lines naming an identifier of this group's causes; every other changed line is another group's (see `../README.md`).
 
-- differing: `reference.md` -> allof:allof-required-only-object-member-drops-body, allof:allof-object-ref-with-union-ref-body-unresolved, allof:allof-body-overridden-parent-field-order, examples:allof-body-example-keyword-order, multipart-misc:query-allof-ref-array-alias-not-exploded
-- differing: `src/fern/cost_budgets/client.py` -> allof:allof-required-only-object-member-drops-body, allof:allof-object-ref-with-union-ref-body-unresolved, allof:allof-body-overridden-parent-field-order, examples:allof-body-example-keyword-order, multipart-misc:query-allof-ref-array-alias-not-exploded
-- differing: `src/fern/cost_budgets/raw_client.py` -> allof:allof-required-only-object-member-drops-body, allof:allof-object-ref-with-union-ref-body-unresolved, allof:allof-body-overridden-parent-field-order, multipart-misc:query-allof-ref-array-alias-not-exploded
-- differing: `src/fern/periodic_sales/client.py` -> allof:allof-required-only-object-member-drops-body, allof:allof-object-ref-with-union-ref-body-unresolved, allof:allof-body-overridden-parent-field-order, examples:allof-body-example-keyword-order, multipart-misc:query-allof-ref-array-alias-not-exploded
-- differing: `src/fern/periodic_sales/raw_client.py` -> allof:allof-required-only-object-member-drops-body, allof:allof-object-ref-with-union-ref-body-unresolved, allof:allof-body-overridden-parent-field-order, multipart-misc:query-allof-ref-array-alias-not-exploded
-- differing: `src/fern/sales_schedules/client.py` -> allof:allof-required-only-object-member-drops-body, allof:allof-object-ref-with-union-ref-body-unresolved, allof:allof-body-overridden-parent-field-order, examples:allof-body-example-keyword-order, multipart-misc:query-allof-ref-array-alias-not-exploded
-- differing: `src/fern/sales_schedules/raw_client.py` -> allof:allof-required-only-object-member-drops-body, allof:allof-object-ref-with-union-ref-body-unresolved, allof:allof-body-overridden-parent-field-order, multipart-misc:query-allof-ref-array-alias-not-exploded
+- differing: `reference.md` -> allof:allof-body-overridden-parent-field-order, allof:allof-object-ref-with-union-ref-body-unresolved, allof:allof-required-only-object-member-drops-body, examples:allof-body-example-keyword-order, multipart-misc:query-allof-ref-array-alias-not-exploded
+- differing: `src/fern/cost_budgets/client.py` -> allof:allof-object-ref-with-union-ref-body-unresolved, allof:allof-required-only-object-member-drops-body, examples:allof-body-example-keyword-order
+- differing: `src/fern/cost_budgets/raw_client.py` -> allof:allof-object-ref-with-union-ref-body-unresolved
+- differing: `src/fern/periodic_sales/client.py` -> allof:allof-object-ref-with-union-ref-body-unresolved, allof:allof-required-only-object-member-drops-body, examples:allof-body-example-keyword-order
+- differing: `src/fern/periodic_sales/raw_client.py` -> (no row's `files` column names it; see `../README.md`)
+- differing: `src/fern/sales_schedules/client.py` -> allof:allof-object-ref-with-union-ref-body-unresolved, allof:allof-required-only-object-member-drops-body, examples:allof-body-example-keyword-order, multipart-misc:query-allof-ref-array-alias-not-exploded
+- differing: `src/fern/sales_schedules/raw_client.py` -> multipart-misc:query-allof-ref-array-alias-not-exploded
 
 union-nullable line check (changed `-`/`+` lines naming the cause's identifiers):
 - `nullable-sole-allof-ref-property-hoisted`: 0

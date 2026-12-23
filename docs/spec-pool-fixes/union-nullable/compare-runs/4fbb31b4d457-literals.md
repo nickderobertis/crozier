@@ -1,15 +1,15 @@
 ## hearthchain `4fbb31b4d457` literals
-`crozier compare` exit 3: status mismatched; files compared 235; differing 7; only in reference 0; only in crozier 0; departures applied 64
+`crozier compare` (branch head `736e0c3b94`) exit 3: status mismatched; files compared 235; differing 7; only in reference 0; only in crozier 0; departures applied 64
 
-> File-level arrows list every spec-pool group row (`<group>:<cause>`) whose `files` column names the file (a file-name match, not a judgement). The line check below counts the changed lines naming an identifier of this group's causes; every other changed line is another group's (see `../README.md`).
+> File-level arrows list every spec-pool group row (`<group>:<cause>`) whose `files` column names the file (a file-name match, brace patterns expanded, not a judgement). The line check below counts the changed lines naming an identifier of this group's causes; every other changed line is another group's (see `../README.md`).
 
-- differing: `reference.md` -> examples:single-ref-allof-sibling-example-ignored, examples:optional-param-ref-to-allof-alias-minimal-call-unrecognised, examples:wrapped-docstring-call-departure-unrecognised
-- differing: `src/fern/addresses/client.py` -> examples:single-ref-allof-sibling-example-ignored, examples:optional-param-ref-to-allof-alias-minimal-call-unrecognised, examples:wrapped-docstring-call-departure-unrecognised
-- differing: `src/fern/blocks/client.py` -> examples:single-ref-allof-sibling-example-ignored, examples:optional-param-ref-to-allof-alias-minimal-call-unrecognised, examples:wrapped-docstring-call-departure-unrecognised
-- differing: `src/fern/debug/client.py` -> examples:single-ref-allof-sibling-example-ignored, examples:optional-param-ref-to-allof-alias-minimal-call-unrecognised, examples:wrapped-docstring-call-departure-unrecognised
-- differing: `src/fern/leasing/client.py` -> examples:single-ref-allof-sibling-example-ignored, examples:optional-param-ref-to-allof-alias-minimal-call-unrecognised, examples:wrapped-docstring-call-departure-unrecognised
-- differing: `src/fern/transactions/client.py` -> examples:single-ref-allof-sibling-example-ignored, examples:optional-param-ref-to-allof-alias-minimal-call-unrecognised, examples:wrapped-docstring-call-departure-unrecognised
-- differing: `src/fern/utils/client.py` -> examples:single-ref-allof-sibling-example-ignored, examples:optional-param-ref-to-allof-alias-minimal-call-unrecognised, examples:wrapped-docstring-call-departure-unrecognised
+- differing: `reference.md` -> examples:optional-param-ref-to-allof-alias-minimal-call-unrecognised, examples:single-ref-allof-sibling-example-ignored, examples:wrapped-docstring-call-departure-unrecognised
+- differing: `src/fern/addresses/client.py` -> examples:optional-param-ref-to-allof-alias-minimal-call-unrecognised, examples:single-ref-allof-sibling-example-ignored, examples:wrapped-docstring-call-departure-unrecognised
+- differing: `src/fern/blocks/client.py` -> examples:optional-param-ref-to-allof-alias-minimal-call-unrecognised, examples:single-ref-allof-sibling-example-ignored, examples:wrapped-docstring-call-departure-unrecognised
+- differing: `src/fern/debug/client.py` -> examples:optional-param-ref-to-allof-alias-minimal-call-unrecognised, examples:single-ref-allof-sibling-example-ignored, examples:wrapped-docstring-call-departure-unrecognised
+- differing: `src/fern/leasing/client.py` -> examples:optional-param-ref-to-allof-alias-minimal-call-unrecognised, examples:single-ref-allof-sibling-example-ignored, examples:wrapped-docstring-call-departure-unrecognised
+- differing: `src/fern/transactions/client.py` -> examples:optional-param-ref-to-allof-alias-minimal-call-unrecognised, examples:single-ref-allof-sibling-example-ignored, examples:wrapped-docstring-call-departure-unrecognised
+- differing: `src/fern/utils/client.py` -> examples:optional-param-ref-to-allof-alias-minimal-call-unrecognised, examples:single-ref-allof-sibling-example-ignored, examples:wrapped-docstring-call-departure-unrecognised
 
 union-nullable line check (changed `-`/`+` lines naming the cause's identifiers):
 - `oneof-branch-allof-ref-parent-properties-not-merged`: 0

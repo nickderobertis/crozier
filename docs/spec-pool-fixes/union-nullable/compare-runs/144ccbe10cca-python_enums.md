@@ -1,7 +1,7 @@
 ## OmniTrust `144ccbe10cca` python_enums
-`crozier compare` exit 0: status matched; files compared 182; differing 0; only in reference 0; only in crozier 0; departures applied 15
+`crozier compare` (branch head `736e0c3b94`) exit 0: status matched; files compared 182; differing 0; only in reference 0; only in crozier 0; departures applied 15
 
-> File-level arrows list every spec-pool group row (`<group>:<cause>`) whose `files` column names the file (a file-name match, not a judgement). The line check below counts the changed lines naming an identifier of this group's causes; every other changed line is another group's (see `../README.md`).
+> File-level arrows list every spec-pool group row (`<group>:<cause>`) whose `files` column names the file (a file-name match, brace patterns expanded, not a judgement). The line check below counts the changed lines naming an identifier of this group's causes; every other changed line is another group's (see `../README.md`).
 
 - no differing or one-sided file
 
