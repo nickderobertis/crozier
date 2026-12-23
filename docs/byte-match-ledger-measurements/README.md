@@ -1775,52 +1775,62 @@ tickets (census, coverage, other validator work, worked-example bookkeeping
 already in the previous ledger, and CI) change how things are measured or were
 already recorded, and no ledger row rests on them here.
 
-## Spec-pool witness search (2026-12-21)
+## Spec-pool witness search (2026-12-21 to 2026-12-23)
 
-The spec-pool witness search changes no generated output: crozier's `src/`
-is unchanged from `f662ece2ab`, the commit every measurement below was taken at,
-so no comparison or golden runtime check recorded earlier moves, and none was
-re-taken. What it adds to these records is new measurement:
+**Closeout.** The spec-pool witness search changes no generated output. crozier's `src/` is
+unchanged from `f662ece2ab`, the commit every measurement below was taken at. So no
+comparison or golden runtime check recorded earlier moves, none was re-taken, and
+[`golden-runtime-failures.tsv`](golden-runtime-failures.tsv) is unchanged. The one golden it
+registers, `zoernert-vsi` (corpus row 7309), was measured at `f662ece2ab`: its
+`zoernert_vsi_matches_fern_output` byte-matches both enum modes with `unmatched: &[]`.
 
-- **[`comparisons.tsv`](comparisons.tsv)** gains 34 rows: both enum modes of 17 of the
-  18 documents the search took to the pair that Fern generates. Each was compared with
-  `crozier compare` at `f662ece2ab` against its tree in the certified-tree store.
-  One byte-matches: `eddb41c2a6e6`, which is not registrable (see
-  [the search](../openapi-surface/witness-search-fixture-only-schemas-continuation/README.md#spec-pool-pass-2026-12-21)).
-  The search's other byte-matching executor, `f1daeff82cea`, already had its rows. 16 differ,
-  each differing file attributed in [`causes.tsv`](causes.tsv) (manager ruling a6). Fifteen are
-  executors of the schema continuation's targets, and the sixteenth is OmniTrustILM's
-  (`144ccbe10cca`), the one generating executor of
-  [the first fixture-only search](../openapi-surface/witness-search-fixture-only-schemas/README.md#spec-pool-pass-2026-12-21)'s
-  `undiscriminated-ref-oneof-sibling-properties-dropped`.
-  It also gains 14 `fern-refuses` rows with `refusal_class` `both-refuse:<class>`.
-  These are the 7 certified-screen-pending candidates of four combination keys:
-  Fern refuses each at the pair, and crozier refuses each, in default and
-  `--fern-strict` mode, for the matching reason (manager ruling a10). They settle as
-  `both-refuse` in the population screen's `settlement.tsv` and derive no gap.
-- **[`causes.tsv`](causes.tsv)** gains 83 rows: 49 root causes over those 16
-  documents, one row per document and cause, the same slug wherever one cause
-  hits several documents. Each is classified `awaiting-fix-decision`
-  (manager ruling a11). Whether crozier is fixed for them awaits the user
-  (rulings a6 and a9), so each reads `residual-awaiting-ruling` in the ledger.
-- **[`golden-runtime-failures.tsv`](golden-runtime-failures.tsv)** is unchanged: no
-  generated output moved, and no golden was registered.
-- **[`registrations.tsv`](registrations.tsv)** gains one row:
-  `component-same-primitive-union`, credited to corpus row 7305 `spdustin-nws-api`. A
-  census of every committed corpus source over the key's selector
-  (`components.schemas:same-primitive-union`) finds it declared by three: an
-  openapi-generator sample and an openapi-generator test resource, which the eligibility
-  rule refuses, and
-  `spdustin-nws-api`, whose `ISO8601Interval` component is a `oneOf` of two `string`
-  patterns. Its committed golden names that component after its last alternative,
-  `ISO8601IntervalTwo` in `types/iso8601interval_two.py`, which is the feature's
-  behaviour, and `spdustin_nws_api_matches_fern_output` byte-matches it with
-  `unmatched: &[]`. The row was registered by an earlier node of this plan before the
-  key was searched again. No golden was registered here.
+What it adds to these records is new measurement, every comparison a `crozier compare` at
+`f662ece2ab` against the document's tree in the certified-tree store:
 
-The three Fern refusals of the `allof` `prop_type_ref` executors stay in the search's
-own [`screens.tsv`](../openapi-surface/witness-search-fixture-only-schemas-continuation/screens.tsv)
-(ruling a9), not here, because a `fern-refuses` row would carry ruling a19's text.
+- **[`comparisons.tsv`](comparisons.tsv)** gains 58 rows over 29 documents:
+  - **2 byte-match.** `eddb41c2a6e6` is not registrable (its only grant is jentic's, under
+    rulings a4 and a5). `e0e156fdcc73` is zoernert/vsi, registered as corpus row 7309.
+  - **18 differ.** Every differing file is attributed in [`causes.tsv`](causes.tsv)
+    (manager ruling a6):
+    - 15 executors of the schema continuation's targets
+      ([record](../openapi-surface/witness-search-fixture-only-schemas-continuation/README.md#spec-pool-pass-2026-12-21));
+    - OmniTrustILM's `144ccbe10cca`, the generating executor of the first fixture-only
+      search's `undiscriminated-ref-oneof-sibling-properties-dropped`
+      ([record](../openapi-surface/witness-search-fixture-only-schemas/README.md#spec-pool-pass-2026-12-21));
+    - two revisions of `Stodulski/vibe`, the admissible declarers of
+      `schema-name-builtin-complex`
+      ([record](../openapi-surface/witness-search-clients-extensions/README.md#spec-pool-pass-2026-12-22)).
+  - **9 are `fern-refuses` with `refusal_class` `both-refuse:<class>`.** These are the
+    combination population screen's certified-screen-pending candidates that Fern refuses
+    at the pair and crozier refuses, in default and `--fern-strict` mode, for the matching
+    reason (manager ruling a10). They settle as `both-refuse` in the population screen's
+    `settlement.tsv` and derive no gap.
+- **[`causes.tsv`](causes.tsv)** gains 86 rows: 51 root causes over 19 documents, one row
+  per document and cause, with the same slug wherever one cause hits several documents.
+  One of the 19 is control-derived rather than a real-world document:
+  `output:61fc2aaff7e8/path-param-ref-schema-example-dropped-without-pattern`, from the
+  paired removal over `spdustin-nws-api`
+  ([record](../openapi-surface/witness-search-operation-combinations-parameters/README.md#spec-pool-pass-2026-12-22),
+  manager ruling a34). Each cause is classified `awaiting-fix-decision` (ruling a11), and
+  the fix nodes the manager split from this search own them (rulings a22 and a70).
+- **[`registrations.tsv`](registrations.tsv)** gains three rows:
+  - `component-same-primitive-union`, credited to corpus row 7305 `spdustin-nws-api`. A
+    census of every committed corpus source over the key's selector
+    (`components.schemas:same-primitive-union`) finds it declared by three: an
+    openapi-generator sample and an openapi-generator test resource, which the
+    eligibility rule refuses, and `spdustin-nws-api`. Its `ISO8601Interval` component is
+    a `oneOf` of two `string` patterns, which its committed golden names after the last
+    alternative, `ISO8601IntervalTwo` in `types/iso8601interval_two.py`.
+    `spdustin_nws_api_matches_fern_output` byte-matches it with `unmatched: &[]`.
+  - `combo-path-param-ref-pattern`, credited to the same row (ruling a34).
+  - `combo-property-unresolved-nested-pointer`, credited to the new corpus row 7309
+    `zoernert-vsi`.
+
+The search's Fern-only refusals stay in its own records rather than here, because a
+`fern-refuses` row would carry ruling a19's text (ruling a9). They are the three of the
+`allof` `prop_type_ref` executors (continuation `screens.tsv`), the eight Persona versions
+(the parameter, security and extension continuation), and chapdel/documentation (the
+population screen's `settlement.tsv` detail).
 
 ## Rebuilding the request-validation sweep
 
