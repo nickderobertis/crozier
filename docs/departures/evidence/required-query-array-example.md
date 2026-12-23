@@ -17,7 +17,7 @@ the other two: `client.summarize_colonies()`, and `search_colonies` called with
 
 ## The pair's calls are rejected
 
-The whole-request validator (`crates/crozier-e2e/tests/e2e/worked_calls_validate.py`,
+The whole-request validator (`tests/support/worked_calls_validate.py`,
 which sends each documented call through the generated SDK and validates the
 request against the operation's whole schema), run over the pair's own tree:
 

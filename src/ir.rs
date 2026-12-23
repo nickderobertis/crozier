@@ -3613,16 +3613,30 @@ pub fn build(doc: &OpenApi, config: &GenerateConfig) -> Ir {
             let source = body_schema
                 .and_then(|schema| schema.reference.as_deref())
                 .and_then(|reference| resolve_ref(doc, reference));
+            // The `allOf` parents the body's model extends rather than inlines
+            // keep their read-only fields (see `schema_property_is_read_only`).
+            let extended: &[String] = body_schema
+                .and_then(|schema| schema.reference.as_deref())
+                .map(ref_to_class)
+                .and_then(|class| {
+                    builder.types.iter().find_map(|decl| match decl {
+                        TypeDecl::Object(object) if object.name == class => {
+                            Some(object.bases.as_slice())
+                        }
+                        _ => None,
+                    })
+                })
+                .unwrap_or_default();
             if let (Some(source), Some(RequestBody::Inline(fields))) =
                 (source, &mut endpoint.request_body)
             {
-                for field in fields
-                    .iter()
-                    .filter(|field| schema_property_is_read_only(doc, source, &field.wire_name))
-                {
+                let read_only = |field: &BodyField| {
+                    schema_property_is_read_only(doc, source, &field.wire_name, extended)
+                };
+                for field in fields.iter().filter(|field| read_only(field)) {
                     collect_named(&field.type_ref, &mut read_only_reached);
                 }
-                fields.retain(|field| !schema_property_is_read_only(doc, source, &field.wire_name));
+                fields.retain(|field| !read_only(field));
                 // A body Fern drops from the type layer sends a field renamed for a
                 // parameter collision from its renamed argument; one it keeps as a type
                 // sends the parameter's. Measured on Fern 5.20.0 over a 3.0 probe
@@ -4999,10 +5013,29 @@ fn build_endpoint(
                     .unwrap_or(type_ref),
                 _ => type_ref,
             };
+            // The alias may name another alias in turn: the spec pool's
+            // `lqepoch/market-data-platform` query `start` is `Start`, an
+            // `allOf` around the fetched `SchemasUtcTimestamp`, and the certified
+            // pair still writes it through `serialize_datetime`.
             let aliased_datetime = schema
                 .and_then(|schema| schema.reference.as_deref())
-                .and_then(|reference| resolve_ref(doc, reference))
-                .map(base_type_ref)
+                .and_then(|reference| {
+                    let mut target = resolve_ref(doc, reference)?;
+                    for _ in 0..8 {
+                        let Some(next) = target
+                            .reference
+                            .as_deref()
+                            .or_else(|| single_all_of_ref(target))
+                            .and_then(|next| next.strip_prefix("#/components/schemas/"))
+                            .filter(|key| !key.contains('/'))
+                            .and_then(|key| doc.components.schemas.get(key))
+                        else {
+                            break;
+                        };
+                        target = next;
+                    }
+                    Some(base_type_ref(target))
+                })
                 .and_then(|resolved| match resolved {
                     TypeRef::Primitive(Prim::Datetime) => Some(Prim::Datetime),
                     TypeRef::Primitive(Prim::Date) => Some(Prim::Date),
@@ -6422,14 +6455,56 @@ fn endpoint_pagination(
 /// `{description, format: uri, readOnly: true, type: string}` on `OpenIDBody`,
 /// `SearchAllBody`, `SearchConfigsBody` and `SearchGamesBody`, and none of the
 /// four methods its golden writes takes it.
-fn schema_property_is_read_only(doc: &OpenApi, schema: &Schema, property: &str) -> bool {
-    schema.properties.get(property).is_some_and(|property| {
-        property.read_only == Some(true)
-            || property
-                .reference
-                .as_deref()
-                .and_then(|reference| resolve_ref(doc, reference))
-                .is_some_and(|schema| schema.read_only == Some(true))
+///
+/// A property the schema inherits through `allOf` is read the same way, on the
+/// member that declares it (the last one, as Fern merges the members over each
+/// other), unless the parent lending it is one the body's model extends
+/// (`extended`) rather than inlines: PeerTube's `VideoChannelCreate` is `allOf:
+/// [$ref VideoChannel, {properties: {name}}]` and requires `displayName`, which
+/// `VideoChannel` leaves optional, so its model inlines the parent, and the
+/// certified pair's `add_video_channel` takes none of `VideoChannel`'s
+/// `readOnly` `id`, `isLocal`, `updatedAt` and `ownerAccount`; its
+/// `VideoChannelUpdate` adds only `bulkVideosSupportUpdate`, extends
+/// `VideoChannel`, and `put_video_channel` takes all four.
+fn schema_property_is_read_only(
+    doc: &OpenApi,
+    schema: &Schema,
+    property: &str,
+    extended: &[String],
+) -> bool {
+    declared_property_is_read_only(doc, schema, property, extended, 0).unwrap_or(false)
+}
+
+/// Whether `property` is read-only where `schema` or its inlined `allOf`
+/// members declare it, or `None` when none of them declares it. `depth` bounds
+/// a `$ref` cycle.
+fn declared_property_is_read_only(
+    doc: &OpenApi,
+    schema: &Schema,
+    property: &str,
+    extended: &[String],
+    depth: usize,
+) -> Option<bool> {
+    if let Some(property) = schema.properties.get(property) {
+        return Some(
+            property.read_only == Some(true)
+                || property
+                    .reference
+                    .as_deref()
+                    .and_then(|reference| resolve_ref(doc, reference))
+                    .is_some_and(|schema| schema.read_only == Some(true)),
+        );
+    }
+    if depth > 16 {
+        return None;
+    }
+    schema.all_of.iter().flatten().rev().find_map(|member| {
+        let member = match member.reference.as_deref() {
+            Some(reference) if extended.contains(&ref_to_class(reference)) => return None,
+            Some(reference) => resolve_ref(doc, reference)?,
+            None => member,
+        };
+        declared_property_is_read_only(doc, member, property, extended, depth + 1)
     })
 }
 
@@ -7892,6 +7967,19 @@ fn request_body_composition(doc: &OpenApi, op: &Operation) -> BodyComposition {
     {
         return BodyComposition::AllOf;
     }
+    // …and an inline JSON body of `$ref` parents beside inline members: the
+    // certified pair's `create_other_cost` (freee's `allOf: [$ref
+    // WithCompanyId, {properties, required}]`) passes `company_id` first.
+    if op
+        .request_body
+        .as_ref()
+        .and_then(selected_json_request_media)
+        .and_then(|(_, media)| media.schema.as_ref())
+        .and_then(parents_with_inline_members)
+        .is_some()
+    {
+        return BodyComposition::AllOf;
+    }
     let reference = op
         .request_body
         .as_ref()
@@ -8601,9 +8689,23 @@ fn error_body_schema(resp: &Response) -> Option<&Schema> {
     // FOLIO's shared `400` shows above; a single one is read the same way.
     // This arm lets the reach ledger measure an error declaring several media.
     if resp.content.len() > 1 {
-        return first_declared();
+        return first_declared().map(sole_all_of_reference_member);
     }
-    first_declared()
+    first_declared().map(sole_all_of_reference_member)
+}
+
+/// The `$ref` member of a body that is one `allOf` of it beside annotations
+/// only (an `example`, a `description`), else the body itself. Fern's importer
+/// converts a sole `allOf` element in its place: Waves' `POST
+/// /utils/script/evaluate` `400` is `allOf: [$ref ApiError]` beside an
+/// `example`, every other `400` names `ApiError` directly, and the certified
+/// pair types `BadRequestError` with `ApiError` and hoists no
+/// `BadRequestErrorBody`.
+fn sole_all_of_reference_member(schema: &Schema) -> &Schema {
+    match schema.all_of.as_deref() {
+        Some([member]) if annotated_sole_all_of_ref(schema).is_some() => member,
+        _ => schema,
+    }
 }
 
 /// Hoist a standalone `{ErrorClassName}Body` model for each error response whose
@@ -8666,6 +8768,7 @@ fn hoist_error_body_types(doc: &OpenApi, builder: &mut Builder) {
                 else {
                     continue;
                 };
+                let schema = sole_all_of_reference_member(schema);
                 if unresolvable_mapped_error_body(schema) {
                     continue;
                 }
@@ -9350,7 +9453,7 @@ fn resolve_request_body(
                 component.as_deref(),
             );
             if let Some(merged) = &parents_and_inline {
-                append_parent_body_fields(merged, types, &mut fields);
+                append_parent_body_fields(merged, types, &[], &mut fields);
             }
             // So does a urlencoded component's own example, beneath the media
             // type's: Supabase's `OAuthTokenBody` declares one, and Fern's
@@ -10023,12 +10126,31 @@ fn resolve_request_body(
     // FOSSology's `PUT /users/{id}`). Without this the body lowered to nothing
     // and the operation was dropped as unemittable.
     if let Some(parents) = composed_reference_body(schema) {
-        if parents
+        // A union parent lends the body nothing: freee's `CostBudgetCreateRequest`
+        // is `allOf: [$ref WithCompanyId, $ref CostBudgetCreateRequestDetail]`
+        // over a discriminated `oneOf`, and the certified pair's
+        // `create_cost_budget` takes `company_id` alone. That loses every
+        // variant's fields, required ones included — a known Fern bug crozier
+        // matches (docs/matching.md, "Bodies composing a union parent").
+        let union_parent = |reference: &&str| {
+            resolve_ref(doc, reference).is_some_and(|parent| {
+                parent.properties.is_empty()
+                    && parent.all_of.is_none()
+                    && (parent.one_of.is_some() || parent.any_of.is_some())
+            })
+        };
+        let parents: Vec<&str> = parents
             .iter()
-            .all(|reference| hoist_fields(&ref_to_class(reference), types).is_some())
+            .copied()
+            .filter(|reference| !union_parent(reference))
+            .collect();
+        if !parents.is_empty()
+            && parents
+                .iter()
+                .all(|reference| hoist_fields(&ref_to_class(reference), types).is_some())
         {
             let mut fields = Vec::new();
-            append_parent_body_fields(schema, types, &mut fields);
+            append_parent_body_fields(schema, types, &[], &mut fields);
             // A property two parents declare is one argument, the first
             // parent's, at its place (the measurement's `BlendWeave` `gauge`).
             let mut seen = std::collections::HashSet::new();
@@ -10059,8 +10181,12 @@ fn resolve_request_body(
         }
     }
     let parents_and_inline;
+    let mut overridden = Vec::new();
+    let mut composed_inline = false;
     let schema = match parents_with_inline_members(schema) {
-        Some(merged) => {
+        Some(mut merged) => {
+            overridden = overridden_parents_first(&doc.components.schemas, &mut merged);
+            composed_inline = true;
             parents_and_inline = merged;
             &parents_and_inline
         }
@@ -10068,8 +10194,9 @@ fn resolve_request_body(
     };
     // An inline object body (properties written directly, not behind a `$ref`) is
     // inlined field-by-field, exactly like a `$ref` object. Its own nested inline
-    // objects hoist into `{request_ctx}{Prop}` models.
-    if !schema.properties.is_empty() {
+    // objects hoist into `{request_ctx}{Prop}` models. So is one whose inline
+    // `allOf` members only require their parents' properties.
+    if !schema.properties.is_empty() || composed_inline {
         let hoisted_before = hoister.out.len();
         return hoist_inline_object(schema, hoister, request_ctx).map(|mut fields| {
             let parents: Vec<Vec<BodyField>> = schema
@@ -10106,7 +10233,7 @@ fn resolve_request_body(
             // `status` writes none).
             prune_dropped_hoisted(&mut hoister.out, hoisted_before, &dropped, &fields);
             // Own fields precede inherited fields; reuse the parent's resolved types.
-            append_parent_body_fields(schema, types, &mut fields);
+            append_parent_body_fields(schema, types, &overridden, &mut fields);
             // An inline body carries its example on the schema as readily as a
             // `$ref` body does — VTEX puts the whole `rules` array on the request
             // schema — so both are applied here in the same order the `$ref` path
@@ -12863,12 +12990,17 @@ fn parents_with_inline_members(schema: &Schema) -> Option<Schema> {
         return None;
     }
     let members = schema.all_of.as_deref()?;
+    // An object member declaring no properties but `required` names promotes
+    // its parents' properties: freee's `BusinessCreateRequest` is `allOf: [$ref
+    // WithCompanyId, $ref BusinessRequestBase, {type: object, required:
+    // [name]}]`, and the certified pair's `create_business` requires `name`.
     let plain = |member: &Schema| {
         member.reference.is_none()
             && member.all_of.is_none()
             && member.one_of.is_none()
             && member.any_of.is_none()
-            && !member.properties.is_empty()
+            && (!member.properties.is_empty()
+                || !member.required.is_empty() && is_object_type(member))
     };
     fn branches(member: &Schema) -> Option<&[Schema]> {
         member.any_of.as_deref().filter(|branches| {
@@ -13579,6 +13711,57 @@ fn hoist_fields_with_component_examples(
     Some(fields)
 }
 
+/// Reorder an inline `allOf` body's `$ref` parents (as
+/// [`parents_with_inline_members`] leaves them) so those it overrides come
+/// first, returning their classes. Fern inlines an overridden parent's fields
+/// after the body's own and extends the rest, whose fields trail: freee's
+/// `BusinessCreateRequest` is `allOf: [$ref WithCompanyId, $ref
+/// BusinessRequestBase, {required: [name]}]`, and the certified pair's
+/// `create_business` sends `name`, the rest of `BusinessRequestBase`, then
+/// `company_id`. A parent is overridden when the body requires a property the
+/// parent leaves optional, or restates one with another type or nullability:
+/// freee's `SaleUpdateRequest` restates `SaleRequestBase`'s nullable
+/// `invoice_template_id` as non-nullable and sends it first, where
+/// entity-manager's create-user body restates `User`'s `roleId` unchanged but
+/// for `readOnly`, and `User` stays extended.
+fn overridden_parents_first(
+    schemas: &IndexMap<String, Schema>,
+    merged: &mut Schema,
+) -> Vec<String> {
+    let Some(members) = merged.all_of.as_mut() else {
+        return Vec::new();
+    };
+    let overrides = |reference: &str| {
+        let Some(parent) = resolve_ref_from_schemas(schemas, reference) else {
+            return false;
+        };
+        let parent = all_properties_of(schemas, parent, 0);
+        parent.properties.iter().any(|(name, declared)| {
+            let parent_requires = parent.required.contains(name);
+            let body_requires = merged.required.contains(name);
+            let promotes = body_requires && !parent_requires;
+            match merged.properties.get(name) {
+                Some(own) => {
+                    promotes
+                        || is_optional(own) != is_optional(declared)
+                        || base_type_ref(own) != base_type_ref(declared)
+                }
+                None => promotes,
+            }
+        })
+    };
+    let (first, rest): (Vec<Schema>, Vec<Schema>) = std::mem::take(members)
+        .into_iter()
+        .partition(|member| member.reference.as_deref().is_some_and(overrides));
+    let overridden = first
+        .iter()
+        .filter_map(|member| member.reference.as_deref())
+        .map(ref_to_class)
+        .collect();
+    *members = first.into_iter().chain(rest).collect();
+    overridden
+}
+
 /// The fields an inline `allOf` body inherits, appended after its own, with the
 /// parents' resolved types: the two write their fields in that order, and the
 /// reference documentation lists the inherited ones first. A name the body's own
@@ -13586,7 +13769,19 @@ fn hoist_fields_with_component_examples(
 /// a field it makes required moves ahead of the rest: FOSSology's `createUser`
 /// requires `name`, which its `$ref` parent leaves optional, and the certified
 /// pair's method takes `name` first.
-fn append_parent_body_fields(schema: &Schema, types: &[TypeDecl], fields: &mut Vec<BodyField>) {
+///
+/// A parent in `overridden` is one the body overrides (see
+/// [`overridden_parents_first`]): Fern inlines it after the body's own fields,
+/// so an own redeclaration of its field keeps the own field's place, where it
+/// takes the place of an extended parent's.
+fn append_parent_body_fields(
+    schema: &Schema,
+    types: &[TypeDecl],
+    overridden: &[String],
+    fields: &mut Vec<BodyField>,
+) {
+    // The fields of the parents the body extends rather than inlines.
+    let mut extended: Vec<String> = Vec::new();
     let mut own_count = fields.len();
     // Own writable redeclarations of a parent's field, moved to its place.
     let mut relocated: Vec<String> = Vec::new();
@@ -13596,7 +13791,11 @@ fn append_parent_body_fields(schema: &Schema, types: &[TypeDecl], fields: &mut V
         .flatten()
         .filter_map(|member| member.reference.as_deref())
     {
+        let inlined = overridden.contains(&ref_to_class(reference));
         if let Some(parent) = hoist_fields(&ref_to_class(reference), types) {
+            if !inlined {
+                extended.extend(parent.iter().map(|field| field.wire_name.clone()));
+            }
             for mut field in parent {
                 // A parent field an own field redeclares is never a second
                 // argument. `name_refusals` refuses a writable own field; a
@@ -13620,7 +13819,7 @@ fn append_parent_body_fields(schema: &Schema, types: &[TypeDecl], fields: &mut V
                         .properties
                         .get(&field.wire_name)
                         .is_some_and(|property| property.read_only != Some(true));
-                    if !writable || relocated.contains(&field.wire_name) {
+                    if inlined || !writable || relocated.contains(&field.wire_name) {
                         continue;
                     }
                     // The parent's field holds the place until the own one
@@ -13687,6 +13886,17 @@ fn append_parent_body_fields(schema: &Schema, types: &[TypeDecl], fields: &mut V
             }
         }
         *fields = kept;
+        // Fern lays the names a body promotes out in its `required` list's
+        // order, not their parent's: freee's `DeliveryCreateRequest` requires
+        // `billing_partner_id` ahead of `billing_creating_method_type`, which
+        // `DeliveryRequestBase` declares the other way round, and the certified
+        // pair's `create_delivery` takes them in the `required` order.
+        promoted.sort_by_key(|field| {
+            schema
+                .required
+                .iter()
+                .position(|name| *name == field.wire_name)
+        });
         promoted
     };
     let promoted_count = promoted.len();
@@ -13704,15 +13914,25 @@ fn append_parent_body_fields(schema: &Schema, types: &[TypeDecl], fields: &mut V
     // A promotion flattens the parent, so the reference documentation follows the
     // signature, required arguments first: FOSSology's `createUser` lists its own
     // optional `user_pass` ahead of the inherited optional fields.
-    if promoted_count > 0 {
-        let mut ranked: Vec<(bool, usize)> = fields
+    // Where the body overrides a parent, the extended parents' fields lead:
+    // freee's `create_business` documents `company_id` (`WithCompanyId`,
+    // extended) ahead of `name`, which it promotes out of the inlined
+    // `BusinessRequestBase`, though its signature takes `name` first.
+    if promoted_count > 0 || !overridden.is_empty() {
+        let leads =
+            |field: &BodyField| overridden.is_empty() || !extended.contains(&field.wire_name);
+        let mut ranked: Vec<(bool, bool, usize)> = fields
             .iter()
             .enumerate()
-            .map(|(index, field)| (field.optional, index))
+            .map(|(index, field)| (field.optional, leads(field), index))
             .collect();
         ranked.sort_unstable();
-        for (rank, (_, index)) in ranked.into_iter().enumerate() {
+        for (rank, (_, _, index)) in ranked.into_iter().enumerate() {
             fields[index].reference_order = rank;
+            // …and so do the Markdown writers' worked calls.
+            if !overridden.is_empty() {
+                fields[index].markdown_order = rank;
+            }
         }
     }
 }
@@ -17034,6 +17254,14 @@ fn append_member_fields(
         // optional even where `required` lists it, as a plain model does.
         let spec_required =
             required.contains(&prop.as_str()) && prop_schema.read_only != Some(true);
+        // An annotated `$ref` to a nullable component is optional on a variant
+        // as on a plain model: freee's `CostBudgetDetail` variants require
+        // `tax_division: {description, allOf: [$ref TaxTypeDetail]}` over a
+        // `nullable: true` `TaxTypeDetail`, and the certified pair's
+        // `CostBudgetDetail_Procurement.tax_division` is optional.
+        let referenced_nullable = annotated_reference(prop_schema)
+            .and_then(|reference| resolve_ref_from_schemas(schemas, reference))
+            .is_some_and(|target| schema_accepts_none(target, schemas));
         let type_ref = if let Some(member) = simple_nullable_member(prop_schema) {
             if is_map(member) {
                 nullable_map_value_type_ref(member)
@@ -17107,8 +17335,9 @@ fn append_member_fields(
             deprecated: own_deprecated(prop_schema),
             xml: None,
             type_ref,
-            optional: is_optional(prop_schema) || !spec_required,
-            nullable: is_optional(prop_schema) && prop_schema.read_only == Some(true),
+            optional: is_optional(prop_schema) || referenced_nullable || !spec_required,
+            nullable: referenced_nullable
+                || is_optional(prop_schema) && prop_schema.read_only == Some(true),
             spec_required,
             docstring: None,
             // A property naming a component takes that component's example:
@@ -17838,9 +18067,30 @@ impl Builder<'_> {
             // The annotating member's description documents the alias: walletd's
             // `BlockID` is `allOf: [$ref Hash256, {description}]`, and Fern writes
             // `BlockId = str` under that description (the
-            // `allof-description-wrapper` measurement's `SlotId`).
-            let docstring = docstring
-                .or_else(|| operation_doc(described_all_of_ref(schema).and_then(|(_, doc)| doc)));
+            // `allof-description-wrapper` measurement's `SlotId`, over a
+            // described `Hash`). Without one the referenced scalar's own
+            // description does, ahead of the schema's: lqepoch's
+            // `NonNegativeDecimalString` is `allOf: [$ref ExactDecimalString,
+            // {pattern}]` beside a description of its own, and the certified
+            // pair documents it with `ExactDecimalString`'s (re-measured at
+            // Fern CLI 5.216.0 / fern-python-sdk 5.42.0 on a self-contained
+            // document, where an undescribed target leaves the schema's own).
+            let member_doc = schema
+                .all_of
+                .iter()
+                .flatten()
+                .filter(|member| member.reference.is_none())
+                .find_map(|member| member.description.as_deref());
+            // A lone `$ref` member is the component itself, documented as the
+            // schema is: pottery-studio's `TargetCone` (`{allOf: [$ref
+            // ConeNumber], default: 6}`) keeps its own description.
+            let target_doc = annotated_sole_reference(schema)
+                .filter(|(_, members)| members.len() > 1)
+                .and_then(|(reference, _)| resolve_ref_from_schemas(self.schemas, reference))
+                .and_then(|target| target.description.as_deref());
+            let docstring = operation_doc(member_doc)
+                .or_else(|| clean_doc(target_doc))
+                .or(docstring);
             self.push_alias(name, module, scalar, docstring);
             return;
         }
@@ -18499,7 +18749,16 @@ impl Builder<'_> {
         }
         // Object with properties, an `allOf`, or an explicit `type: object`.
         if !schema.properties.is_empty() || schema.all_of.is_some() || is_object_type(schema) {
-            let docstring = docstring.or_else(|| short_circuit_description(schema, self.schemas));
+            // The sole inline `allOf` element Fern's importer converts in the
+            // schema's place documents the model ahead of the schema's own
+            // description: OpenMeter's `CustomPlanInput` is `{type: object,
+            // description, allOf: [{description, properties}]}`, and the
+            // certified pair's model carries the element's description.
+            let docstring = sole_inline_all_of_element(schema)
+                .and_then(|element| clean_doc(element.description.as_deref()))
+                .or_else(|| constrained_scalar_reference_doc(schema, self.schemas))
+                .or(docstring)
+                .or_else(|| short_circuit_description(schema, self.schemas));
             self.add_object(name, module, schema, docstring);
             return;
         }
@@ -19539,6 +19798,57 @@ impl Builder<'_> {
         merged
     }
 
+    /// A mapped variant's fields when its target promotes a property one of its
+    /// `$ref` parents leaves optional through an inline `allOf` member's
+    /// `required`: the target's own flat model's fields, required promotion and
+    /// order included, without the discriminant and undocumented, as every
+    /// union member's are. freee's `CostBudgetCreateRequestDetail` maps
+    /// `procurement` to `allOf: [$ref CostBudgetRequestBase, $ref
+    /// ProcurementCostBudgetRequestProperties, {properties: {type}, required:
+    /// [type, period_from_date, …]}]`, and the certified pair's
+    /// `CostBudgetCreateRequestDetail_Procurement` requires `period_from_date`
+    /// and the rest, listed first, as `ProcurementCostBudgetCreateRequest` does.
+    /// `None` for any other target, or one whose model extends a class.
+    fn promoted_variant_fields(
+        &mut self,
+        target_name: &str,
+        target: &Schema,
+        discriminant: &str,
+    ) -> Option<Vec<Field>> {
+        let members = target.all_of.as_deref()?;
+        let promoted = members
+            .iter()
+            .filter(|member| member.reference.is_none())
+            .flat_map(|member| &member.required)
+            .chain(&target.required)
+            .any(|name| {
+                members.iter().any(|member| {
+                    member
+                        .reference
+                        .as_deref()
+                        .and_then(|reference| resolve_ref_from_schemas(self.schemas, reference))
+                        .is_some_and(|parent| {
+                            let parent = all_properties_of(self.schemas, parent, 0);
+                            parent.properties.contains_key(name) && !parent.required.contains(name)
+                        })
+                })
+            });
+        if !promoted {
+            return None;
+        }
+        let fields = self.established_flat_fields(target_name, target)?;
+        Some(
+            fields
+                .into_iter()
+                .filter(|field| field.wire_name != discriminant)
+                .map(|field| Field {
+                    docstring: None,
+                    ..field
+                })
+                .collect(),
+        )
+    }
+
     /// The fields of `parent`'s own model, as the component builder lowers it,
     /// when that model extends nothing (it declares no `allOf` parent, or
     /// inlines every one); `None` when it extends a class, or is already being
@@ -19629,8 +19939,8 @@ impl Builder<'_> {
             {
                 true
             } else {
-                described_all_of_ref(prop_schema)
-                    .and_then(|(reference, _)| resolve_ref_from_schemas(self.schemas, reference))
+                annotated_reference(prop_schema)
+                    .and_then(|reference| resolve_ref_from_schemas(self.schemas, reference))
                     .is_some_and(|target| schema_accepts_none(target, self.schemas))
             };
             // Fern's unknown type for a union mapping into another document is
@@ -20322,18 +20632,27 @@ impl Builder<'_> {
                     variant_targets.push(target_class);
                     continue;
                 }
+                let fields = self
+                    .promoted_variant_fields(
+                        &naming::class_name(target_key),
+                        target,
+                        &property_name,
+                    )
+                    .unwrap_or_else(|| {
+                        member_fields(
+                            target,
+                            &property_name,
+                            self.schemas,
+                            Some(&naming::class_name(target_key)),
+                        )
+                    });
                 members.push(UnionMember {
                     // Fern names the wrapper after the discriminant *value*
                     // (`Node_And`), not the referenced schema (`AndNode`) — the two
                     // coincide only when the mapping key equals the schema name.
                     class_name: format!("{name}_{}", discriminant_class_name(value)),
                     discriminant: value.clone(),
-                    fields: member_fields(
-                        target,
-                        &property_name,
-                        self.schemas,
-                        Some(&naming::class_name(target_key)),
-                    ),
+                    fields,
                     declared_discriminant: member_declared_discriminant(
                         target,
                         &property_name,
@@ -24813,6 +25132,25 @@ fn schema_accepts_none(schema: &Schema, schemas: &IndexMap<String, Schema>) -> b
     is_optional(schema) || referenced_schema_accepts_none(schema, schemas)
 }
 
+/// The one `$ref` a property annotates through `allOf` (one member, or one
+/// beside annotating members). A component it names accepting `null` makes the
+/// field nullable as a plain `$ref` to it does: freee's `AdvanceReceiptDigest`
+/// requires `business: {allOf: [$ref Business], nullable: false}` over a
+/// `nullable: true` `Business`, and the certified pair's field is
+/// `typing.Optional[Business] = None`. Each caller resolves and tests the
+/// target itself, so the reach ledger measures the two apart.
+fn annotated_reference(property: &Schema) -> Option<&str> {
+    described_all_of_ref(property)
+        .map(|(reference, _)| reference)
+        .or_else(|| {
+            sole_all_of_ref(property).filter(|_| {
+                property.properties.is_empty()
+                    && property.one_of.is_none()
+                    && property.any_of.is_none()
+            })
+        })
+}
+
 fn referenced_schema_accepts_none(schema: &Schema, schemas: &IndexMap<String, Schema>) -> bool {
     let mut current = schema;
     let mut seen = std::collections::HashSet::new();
@@ -25233,6 +25571,79 @@ fn annotated_sole_reference(schema: &Schema) -> Option<(&str, &[Schema])> {
         .filter(|member| member.reference.is_none())
         .all(annotates_only)
         .then_some((reference, members))
+}
+
+/// The description of an `allOf` of one `$ref` to a non-enum scalar component
+/// beside members that only constrain it, an `anyOf` of constraint-only
+/// branches included, where the scalar documents it: an annotating member's
+/// description, else the referenced scalar's, ahead of the schema's own (the
+/// precedence [`Builder::annotated_scalar_all_of`]'s alias takes). lqepoch's
+/// `PositiveDecimalString` is `allOf: [$ref ExactDecimalString, {anyOf:
+/// [{pattern}, {pattern}]}]` beside a description of its own, and the
+/// certified pair documents it with `ExactDecimalString`'s (measured at Fern
+/// CLI 5.216.0 / fern-python-sdk 5.42.0 on a self-contained document).
+/// `None` for any other schema, or where neither describes it.
+fn constrained_scalar_reference_doc(
+    schema: &Schema,
+    schemas: &IndexMap<String, Schema>,
+) -> Option<String> {
+    if schema.ty.is_some() || !schema.properties.is_empty() || schema.reference.is_some() {
+        return None;
+    }
+    let members = schema.all_of.as_deref()?;
+    let constrains_only = |member: &Schema| {
+        member.reference.is_none()
+            && member.ty.is_none()
+            && member.properties.is_empty()
+            && member.items.is_none()
+            && member.all_of.is_none()
+            && member.one_of.is_none()
+            && member.enum_values.is_none()
+            && member.const_value.is_none()
+            && member.additional_properties.is_none()
+    };
+    let mut references = members
+        .iter()
+        .filter_map(|member| member.reference.as_deref());
+    let reference = references.next()?;
+    if references.next().is_some() || members.len() < 2 {
+        return None;
+    }
+    // The loader leaves a non-object `anyOf` member beside a `$ref` as a bare
+    // `{type: object}` (see `normalize_any_of_all_of_members`), which is how
+    // lqepoch's pattern alternatives arrive here.
+    let bare_object = Schema {
+        ty: Some(TypeField::Single("object".to_string())),
+        ..Schema::default()
+    };
+    let inline: Vec<&Schema> = members
+        .iter()
+        .filter(|member| member.reference.is_none())
+        .collect();
+    let all_constrain = inline.iter().all(|member| {
+        **member == bare_object
+            || constrains_only(member)
+                && member.any_of.as_deref().is_none_or(|branches| {
+                    branches
+                        .iter()
+                        .all(|branch| constrains_only(branch) && branch.any_of.is_none())
+                })
+    });
+    let target = resolve_ref_from_schemas(schemas, reference)?;
+    let scalar = matches!(
+        target.ty.as_ref().and_then(TypeField::primary),
+        Some("string" | "integer" | "number" | "boolean")
+    ) && target.enum_values.is_none()
+        && target.reference.is_none();
+    if !(all_constrain && scalar) {
+        return None;
+    }
+    operation_doc(
+        inline
+            .iter()
+            .find_map(|member| member.description.as_deref()),
+    )
+    .or_else(|| clean_doc(target.description.as_deref()))
 }
 
 fn sole_all_of_ref(schema: &Schema) -> Option<&str> {

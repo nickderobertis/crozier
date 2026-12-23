@@ -417,7 +417,7 @@ registered witness.
 **Golden request validation.** For every gap of `golden-request-validation.tsv`
 the fix node closed or reclassified, the golden's committed source was
 generated with the same binary in both modes. Then
-`crates/crozier-e2e/tests/e2e/worked_calls_validate.py`, the sdk_env
+`tests/support/worked_calls_validate.py`, the sdk_env
 full-schema lane's validator (jsonschema 4.26.0, in the lane's
 `crozier-worked-calls-validate` environment), ran each documented call and
 validated the request it sent against its operation's whole schema. This
@@ -1668,6 +1668,39 @@ differ from the sweep:
 - **A mock that dies validating** has given no verdict, and the call stays a
   `harness-error`.
 
+**Re-taken by the committed sweep (2026-12-21).** The hand re-drive is now the
+sweep's own (contract version 3, #1132): it points a client with no `base_url`
+at the mock through its environment class, does not follow a redirect the mock
+answers, fills a placeholder's enum argument, restarts a mock that leaves a
+request unanswered, and has the offline full-schema validator
+(`tests/support/worked_calls_validate.py`) judge each request Prism did not
+answer; each record's `judged_by` names its judge. One run of
+[the published command](#rebuilding-the-request-validation-sweep) with
+`--goldens` the 28 goldens of [the no-verdict table](#the-308-calls-re-taken-2026-12-21),
+`--modes registered --mock-security stripped --mock-start-seconds 1800 --jobs 4`
+and `CROZIER_BIN` at the release build of crozier `0ced7012ae` (v0.0.190; its
+`src/` and `templates/` are `f662ece2ab`'s), 2026-12-21T12:04:51Z to 12:37:09Z.
+It exited 0. `run.json` reads: `contract_version` 3, `prism_version` 5.14.2,
+`prism_package` `@stoplight/prism-cli@5.14.2`, `crozier_version`
+`crozier 0.0.190`, `invocation` those 28 goldens, modes `registered`,
+mock_security `stripped`, with 28 documents and 140 mock starts. Its
+`summary.tsv` total, and the whole sweep with its records for those goldens:
+
+| | calls | accepted | rejected | sdk_errors | harness_errors | accepted_with_warnings |
+|---|---|---|---|---|---|---|
+| the re-take (28 goldens) | 2,704 | 2,619 | 85 | 0 | 0 | 0 |
+| the sweep, those goldens re-taken | 25,067 | 23,952 | 1,112 | 0 | 0 | 3 |
+
+2,442 of the re-take's calls are judged by Prism and 262 offline: every call of
+bungie.net (134; Prism did not listen within 1,800 s) and helios-verifiable-api
+(12; Prism exited before listening), and 116 Prism left unanswered. Outside
+the 308, the re-take changed two verdicts: teldrive's `POST
+/v1/auth/cookie/refresh`, once accepted by a Prism that does not read cookies,
+is now unanswered by it and rejected offline in each mode, for the cause of
+`output:bb74a9e2/refresh-cookie-unexposed`, which already counted it. Every
+other rejection in the 28 goldens is the one the record already counts: 33
+calls.
+
 ### The rejected calls (2026-12-20)
 
 All 1,060 are attributed: 446 count toward a gap row and 614 fall to a class
@@ -1717,6 +1750,64 @@ validate cookies, so its count is `worked_calls_validate.py`'s (jsonschema
 | langchain-agent-protocol | 1 | the mock answered with a protocol upgrade |
 | loris-dataquery | 1 | Prism dies validating: `delimited.js`, a delimited style on a parameter that is no array |
 | slurmdb-rest | 1 | Prism dies validating: `label.js`, a label-style parameter without its `.` prefix |
+
+### The 308 calls re-taken (2026-12-21)
+
+[The committed sweep's re-take](#provenance-of-the-sweep-2026-12-20) gives every
+one of the 308 a verdict: **258 `accepted`** (202 judged offline, 56 by Prism)
+and **50 `rejected`** (offline), with no `accepted-with-warnings`, `sdk-error`
+or `harness-error`. The 308 are identified per golden as the table above
+counts them, and each count matches it: the calls `main`'s sweep (`f662ece2ab`)
+records as `harness-error` where nothing crashed (re-run over those 17 goldens,
+with crozier built from the same `src/`), every call where no mock started, the calls the re-take's
+Prism left unanswered where it crashed, teldrive's 12 `HEAD` calls, and
+mockserver's `PUT /mockserver/contractTest`.
+
+| golden | calls | verdict | judge | what the sweep now does |
+|---|---|---|---|---|
+| bungie.net | 134 | accepted | offline | drives the calls unsent, as no mock listens |
+| trpc-openapi-app-router | 50 | **rejected** | offline | restarts the mock each time it dies (48 restarts); new row `example-value:3d78deb7f904/json-content-query-parameter-name` |
+| registered-literals-malach-it-boruta-server-26683af5 | 22 | accepted | Prism | does not follow the mock's redirect to another host |
+| registered-literals-azure-samples-digitization-4f917fb1 | 16 | accepted | offline | restarts the mock (`Malformed path ''`) |
+| helios-verifiable-api | 12 | accepted | offline | drives the calls unsent, as no mock starts |
+| registered-literals-webr0m-teldrive-nodejs-bb74a9e2 | 12 | accepted | offline | judges the `HEAD` requests offline (bad `Content-Length`) |
+| registered-literals-apis-guru-openapi-directory-a0bd29a9 | 10 | accepted | offline | restarts the mock (`simple.js`) |
+| registered-literals-truefoundry-trueforge-09fcb1c2, registered-literals-truefoundry-trueforge-e259dee6 | 4 each | accepted | Prism | keeps Prism's verdict on a stream it answered as JSON |
+| crozier-sdk-extensions, registered-literals-marcelo-earth-generative-manim-8e1e6b29, truefoundry-trueforge, truefoundry-trueforge-5adde28 | 2 each | accepted | Prism | the same |
+| registered-literals-zalando-incubator-agentic-identity-broker-c7fb9242 | 6 | accepted | Prism | does not follow the redirect |
+| osparc-director-v2 | 4 | accepted | Prism | gives the client its `base_url` (the live driver's text match took `product_api_base_url=` for it) |
+| registered-literals-blues-notehub-js-9c5b2b63, registered-literals-siafoundation-walletd-f03d7dc2 | 4, 2 | accepted | Prism | fills the placeholder's enum (`Literal`) argument with its first member |
+| registered-literals-pai-os-paios-413656b4, spezillm-openai | 2 each | accepted | offline | fills the enum argument; Prism then left the request unanswered |
+| spdustin-nws-api | 4 | accepted | offline | restarts the mock (`simple.js`) |
+| registered-literals-radio-aktywne-jasmine-bf07beed, registered-literals-radio-aktywne-magnolia-f02e99f9 | 2 each | accepted | offline | judges the request offline (bad `Content-Length`) |
+| ere-ps-app | 2 | accepted | offline | restarts the mock it timed out on |
+| mockserver | 2 | accepted | Prism | none needed: this run's mock answered `PUT /mockserver/contractTest` |
+| qredence-fleet-rlm | 1 | accepted | offline | judges the request offline (bad `Content-Length`) |
+| langchain-agent-protocol | 1 | accepted | offline | judges the request offline (protocol upgrade) |
+| loris-dataquery, slurmdb-rest | 1 each | accepted | offline | restarts the mock (`delimited.js`, `label.js`) |
+
+**The 50 new rejections.** Every query operation of trpc-openapi-app-router
+declares `input` with `content: application/json` (an object schema). Both
+SDKs type it `str`, and the worked call passes the parameter's own name,
+`input="input"`, which is not the JSON object its `content` declares
+(`query parameter 'input'=['input']: value: ['input'] is not of type
+'object'`). crozier's call equals the pair's, and the golden byte-matches, so
+`same_as_pair` is yes. It is the query-parameter twin of the departure
+[`content-parameter-json-example`](../departures/evidence/content-parameter-json-example.md),
+which corrects only path parameters. The probe is that departure's own, the
+validator over a JSON-`content` parameter passed its name. The re-take changes
+no generated output, so the row is for now a known Fern bug crozier matches
+(user ruling u1), with all 50 calls. Manager ruling a5 fixes it in this plan:
+the node `query-content-parameter-json-example` extends the departure to query
+parameters and closes the row as that departure. The ledger gains that one row, 1,721 → 1,722 gap ids,
+and `residual-ruled` 65 → 66. Of the sweep's 1,112 rejected calls, 498 count
+toward a gap row (the 446 before, these 50, and teldrive's 2 cookie calls) and
+614 fall to a class, as before.
+
+No call is left without a judge. A call that sends no request (a placeholder
+argument nothing synthesizes) would stay a `harness-error` saying so, and so
+would a request whose schema the offline validator cannot fetch. The re-take
+met neither.
 
 ### The ten rows the previous closeout left open
 
@@ -1893,6 +1984,16 @@ version.
   own and the call is `accepted`. `sdk-error` is the SDK raising before a
   request left; `harness-error` is the measurement failing, and is never a
   rejection.
+- **Who judges.** Prism judges each request it answered. A request it left
+  unanswered (it died, or its reply was no HTTP response), or every request of
+  a golden whose mock could not be served, is judged from the recorded request
+  by the offline full-schema validator `tests/support/worked_calls_validate.py`
+  against the committed source. `judged_by` names the judge (`prism`,
+  `offline-full-schema`, or `none` for an error outcome). After a request left
+  unanswered the sweep restarts the mock for the calls after it; `run.json`
+  counts each golden's `mock_starts` and gives its `mock_failure`. A call that
+  sends no request, or one the validator cannot read the schema of, stays a
+  `harness-error` whose `error` says why.
 - **What it writes.** `calls.jsonl`; `summary.tsv`, the counts of those records
   per golden and mode with a `total` row; `rejections.tsv`, the rejected calls
   per golden and operation in `golden-request-validation.tsv`'s columns, where
@@ -1905,7 +2006,8 @@ Rows of `golden-request-validation.tsv` are still attributed by reading the
 document; the sweep supplies their counts. The sections dated before
 2026-12-10 were taken with an earlier uncommitted harness; the two closeouts since
 used this command, the latest with the
-[per-call re-drive it describes](#provenance-of-the-sweep-2026-12-20).
+[per-call re-drive it describes](#provenance-of-the-sweep-2026-12-20), which
+the command itself has done since contract version 3.
 `--mock-start-seconds` raises the bound on one Prism
 start (default 400; ere-ps-app needed 1,800), and `--jobs` sweeps several
 goldens at once.

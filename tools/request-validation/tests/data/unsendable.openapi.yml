@@ -1,0 +1,50 @@
+# PUT /reports/{reportId} takes raw bytes, so its reference snippet is a
+# placeholder, and it requires a query parameter that is an object: no value the
+# driver synthesizes fills it, so the call sends no request. With no request,
+# neither the mock nor the offline validator has anything to judge.
+openapi: 3.0.3
+info:
+  title: Unsendable journey
+  version: 1.0.0
+servers:
+  - url: https://journey.invalid
+paths:
+  /status:
+    get:
+      operationId: getStatus
+      responses:
+        "200":
+          description: ok
+  /reports/{reportId}:
+    put:
+      operationId: uploadReport
+      parameters:
+        - name: reportId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: window
+          in: query
+          required: true
+          style: deepObject
+          schema:
+            $ref: "#/components/schemas/Window"
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema:
+              type: string
+              format: binary
+      responses:
+        "200":
+          description: ok
+components:
+  schemas:
+    Window:
+      type: object
+      required: [start]
+      properties:
+        start:
+          type: string

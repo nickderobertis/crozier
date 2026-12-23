@@ -6,6 +6,18 @@ Commit messages; do not edit released sections by hand.
 
 ## [Unreleased]
 
+## [0.0.192](https://github.com/nickderobertis/crozier/compare/v0.0.191...v0.0.192) - 2026-12-22
+
+### Fixed
+
+- *(generator)* byte-match the spec-pool search's naming and remote-reference differences ([#1162](https://github.com/nickderobertis/crozier/pull/1162))
+
+## [0.0.191](https://github.com/nickderobertis/crozier/compare/v0.0.190...v0.0.191) - 2026-12-22
+
+### Fixed
+
+- *(generator)* byte-match the spec-pool search's allOf merging differences ([#1160](https://github.com/nickderobertis/crozier/pull/1160))
+
 ## [0.0.190](https://github.com/nickderobertis/crozier/compare/v0.0.189...v0.0.190) - 2026-12-21
 
 ### Fixed

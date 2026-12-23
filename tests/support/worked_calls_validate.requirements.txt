@@ -1,0 +1,6 @@
+# The versions worked_calls_validate.py judges requests under. Its two callers
+# install exactly these: crozier-e2e's full_schema.rs reads this file, and the
+# request-validation sweep's pyproject.toml restates them, held equal to this
+# file by that project's journey. Change a pin here and there together.
+jsonschema==4.26.0
+regress==2026.9.1

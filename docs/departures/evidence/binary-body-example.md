@@ -25,7 +25,7 @@ every worked example of the tree (each docstring `Examples` section,
 in basic mode against the tree's own `src/`:
 
 ```text
-$ python crates/crozier-e2e/tests/e2e/worked_examples_typecheck.py \
+$ python tests/support/worked_examples_typecheck.py \
     docs/fern-measurements/worked-examples/binary-body-examples/fern-expected
 docstring_2.py:6:13 - error: Argument of type "Literal['café receipt']" cannot be assigned to parameter "request" of type "bytes" in function "attach_receipt"
 docstring_4.py:11:17 - error: Argument of type "Literal['note "quoted" body']" cannot be assigned to parameter "request" of type "bytes" in function "attach_note"
