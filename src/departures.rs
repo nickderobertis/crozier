@@ -28,6 +28,7 @@ mod declared_values;
 mod enum_members;
 mod example_variant;
 mod kept_types;
+mod nullable_variant_example;
 mod object_union_argument;
 mod omitted_required_argument;
 mod optional_array_body;
@@ -2855,7 +2856,7 @@ pub struct Rule {
 }
 
 /// Every rule's id, in catalog order — the order the engine tries them in.
-pub const RULE_IDS: [&str; 109] = [
+pub const RULE_IDS: [&str; 110] = [
     "alias-quoted-forward-names",
     "allof-required-body-argument",
     "anyof-path-param-schema-example",
@@ -2916,6 +2917,7 @@ pub const RULE_IDS: [&str; 109] = [
     "non-string-client-header-example",
     "nullable-items-docs",
     "nullable-map-value-declared",
+    "nullable-object-variant-example",
     "nullable-path-parameter-required",
     "object-path-parameter-docstring-example",
     "object-path-parameter-simple-style",
@@ -3132,6 +3134,10 @@ pub fn rule(id: &str) -> Option<Rule> {
         },
         "wrapped-union-member-docs-example" => Rule {
             region: Some(wrapped_union_member_docs_example),
+            ..none
+        },
+        "nullable-object-variant-example" => Rule {
+            region: Some(nullable_variant_example::region),
             ..none
         },
         "closed-empty-object-example" => Rule {
