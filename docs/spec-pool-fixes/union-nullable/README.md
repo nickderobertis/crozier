@@ -112,8 +112,8 @@ kept:
 
 ## Spec-pool document comparisons
 
-Each run is `crozier compare` (release build of the branch head `736e0c3b94`,
-the merge of `main` at `880142c625` into this branch) of one pool
+Each run is `crozier compare` (release build of the branch head `455ec6ae4a`,
+the merge of `main` at `d7d31cdf45` into this branch) of one pool
 document in one mode against its certified pair tree
 `~/.cache/crozier/certified-trees/fern-5.216.0_python-5.42.0/<sha>/<mode>/tree`,
 with the corpus naming:
@@ -162,7 +162,12 @@ outright. lqepoch's last differing files were all `naming-remote:` rows, which
 `main`'s naming-remote fix (`880142c625`, #1162) closed; at `93a851e20c`,
 before that merge, it compared 189/188 files with 11/10 differing, 17 only in
 the reference and 9 only in crozier, none naming this group's identifiers.
-Every other run's counts are unchanged by the merge.
+Every other run's counts are unchanged by the merge. At `455ec6ae4a` (the
+merge of `main` at `d7d31cdf45`, #1153's `nullable-object-variant-example`
+departure and its `src/ir.rs`/`src/refs.rs`/`src/emit.rs` changes) every one
+of the 22 runs has the same status, counts, differing and one-sided file set
+and applied departure list (id, file and line) as at `736e0c3b94`, and still 0
+changed lines naming this group's identifiers.
 
 ### Attribution of what still differs
 
@@ -205,18 +210,20 @@ changed lines are other groups' causes:
 
 The fixes live in `src/ir.rs` and `src/example_values.rs`, which every
 golden's generation passes through, and in `src/departures/`, which every
-comparison applies, so every compared golden is in scope: all 1539 in
+comparison applies, so every compared golden is in scope: all 1543 in
 `tests/fixtures/compared-goldens.json`.
 
 **Revision.** Every comparison below ran the generator at branch head
-`736e0c3b94`, the merge of `main` at `880142c625` (#1162, the naming-remote
-group's generator fixes in `src/ir.rs`, `src/naming.rs` and `src/refs.rs`)
-into this branch, so the two groups' fixes are proven together; the commits
-after it change only census tables and this report. An earlier run of the same
-set at `93a851e20c`, before the merge, gave the same results. No Fern ran: each
-comparison reads its committed reference tree.
+`455ec6ae4a`, the merge of `main` at `d7d31cdf45` (#1153: the sibling-file
+comparisons, the `nullable-object-variant-example` departure, and changes to
+`src/ir.rs`, `src/refs.rs` and `src/emit.rs`) into this branch, so this
+group's fixes are proven together with everything merged before it; the
+commits after it change only census tables and this report. Earlier runs of
+the same set at `736e0c3b94` (the merge of `main` at `880142c625`) and at
+`93a851e20c` gave the same results over the goldens they had. No Fern ran:
+each comparison reads its committed reference tree.
 
-1. **1533 comparisons through their tests**, one row each in
+1. **1537 comparisons through their tests**, one row each in
    [`goldens/comparisons.tsv`](goldens/comparisons.tsv): the comparison, the
    test(s) `tests/fixtures/departures-contributors.tsv` lists as recording it,
    the result, and its ledger rows by departure. Every one is `PASS`, and each
@@ -225,8 +232,8 @@ comparison reads its committed reference tree.
    golden generates its certified bytes apart from its catalogued departures.
    The run: `cargo nextest run --locked --cargo-profile e2e -p crozier-e2e
    --no-fail-fast -E "not test(growing_reports_keep_peak_memory_bounded)"`
-   after `cargo build --locked --profile e2e -p crozier --bin crozier`: 1445
-   tests, 1445 passed, 677 skipped; and `-p
+   after `cargo build --locked --profile e2e -p crozier --bin crozier`: 1449
+   tests, 1449 passed, 680 skipped; and `-p
    crozier-nested-discriminator-tests` (the `nested-discriminator-wire`
    golden): 2 passed. Every test's result is in
    [`goldens/test-results.tsv`](goldens/test-results.tsv). The memory-bound
@@ -249,7 +256,7 @@ comparison reads its committed reference tree.
    The tsv lists every applied departure by id and `file:line`; those beyond
    the ledger rows lie in files the journeys do not scope (`src/fern/core/*`,
    and `reference.md` for depot-bin-ledger and ferry-berth-desk).
-3. `cargo test --locked --lib -p crozier`: 1099 passed (the departure rules,
+3. `cargo test --locked --lib -p crozier`: 1105 passed (the departure rules,
    the generator's measured-document tests and the rendered departure catalog
    included).
 4. **Golden reach.** `just census-repin` at `282fbb8c3a` re-measured all 436
