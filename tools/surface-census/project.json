@@ -190,12 +190,35 @@
         "{workspaceRoot}/.coverage-data/surface-census/test-reuse"
       ]
     },
+    "test-budgets-check": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "uv run --locked --all-packages pytest --cov --cov-report= tools/surface-census/tests/check_budgets_test.py",
+        "env": {
+          "COVERAGE_FILE": ".coverage-data/surface-census/test-budgets-check/.coverage"
+        }
+      },
+      "cache": true,
+      "inputs": [
+        "default",
+        "pythonTooling",
+        {
+          "externalDependencies": [
+            "@onebudgetspec/cli"
+          ]
+        }
+      ],
+      "outputs": [
+        "{workspaceRoot}/.coverage-data/surface-census/test-budgets-check"
+      ]
+    },
     "test": {
       "executor": "nx:noop",
       "dependsOn": [
         "test-census",
         "test-census-verdicts",
         "test-census-cache",
+        "test-budgets-check",
         "test-reuse"
       ]
     },
@@ -258,7 +281,7 @@
     "budgets": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "bunx onebudgetspec check tools/surface-census/budgets.yaml --save-results budget-reports/surface-census.json"
+        "command": "python3 tools/surface-census/check-budgets.py tools/surface-census/budgets.yaml --save-results budget-reports/surface-census.json"
       },
       "dependsOn": [
         "test-census"

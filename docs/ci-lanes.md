@@ -45,6 +45,11 @@ budget reading at each release, not a job timeout, while the lanes above need mo
 budgets` excludes the `release-tail` and `onepipeline` labels, so the gate never reads GitHub.
 `tools/ci-journeys/tests/release-tail.test.mjs` runs that step over recorded answers.
 
+A budget over its threshold fails its project's `budgets` target, with one exception:
+`surface-census:budgets` only warns about a budget labelled `host-variable`, such as
+`full-reach-rebuild-minutes`, whose figure the measuring host's other work moves. A measurement
+that errors still fails the target.
+
 **Budget history.** Every budgets target a lane runs saves its check report to
 `budget-reports/<project>.json`, whatever the verdict. `test-linux` closes with two steps that
 run whatever came before them and cannot fail it. The first uploads those reports as

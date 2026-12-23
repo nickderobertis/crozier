@@ -528,6 +528,11 @@
     "surface-census:test-census-cache": [
       "linux"
     ],
+    "surface-census:test-budgets-check": [
+      "linux",
+      "macos",
+      "windows"
+    ],
     "surface-census:budgets": [
       "linux",
       "macos",
