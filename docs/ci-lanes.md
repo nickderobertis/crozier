@@ -67,6 +67,9 @@ refusal or visual-docs edit selects no golden comparison, which
 `crozier-e2e:test-goldens` keys the registered golden replays on the crate, the e2e sources,
 `goldenReads` and ruff (#817). An e2e-tooling edit, such as `scripts/lib.sh` or a corpus fetch
 script, reruns only `test-journeys`, and the lanes replay `test-goldens` from the result cache.
+`crozier-e2e:test-sibling-comparisons` keys the sibling-file comparisons the same way, on the crate,
+the e2e sources, ruff and `siblingComparisonReads` (their measurements, the departures ledger and its
+inventory), so neither e2e tooling nor another golden's edit reruns them.
 `crates/crozier-e2e/budgets.yaml` holds the slowest golden's generate-and-compare seconds
 under one threshold, from the records those replays write as they run.
 

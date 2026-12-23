@@ -3,8 +3,11 @@
 //! their departures (`goldenReads`), and ruff (`generator`) (#817). An edit to
 //! the installers or the delivery tooling leaves its key, so the lanes replay
 //! its last result rather than rerun every golden; the rest of the suite,
-//! `test-journeys`, keeps the e2e tooling in its key. `test` runs both, and the
-//! two filters split the suite between them, so no comparison is dropped.
+//! `test-journeys`, keeps the e2e tooling in its key. The sibling-file
+//! comparisons are a third, `test-sibling-comparisons`, keyed on their own
+//! measurements rather than on every e2e document and tool. `test` runs all
+//! three, and their filters split the suite between them, so no comparison is
+//! dropped.
 //!
 //! Each target's inputs are read from the real `project.json` and `nx.json`
 //! and expanded as Nx expands them; each file below is matched against them.
@@ -173,7 +176,10 @@ fn test_runs_every_case_split_between_the_golden_replays_and_the_journeys() {
         .map(|part| part.as_str().expect("a target"))
         .collect();
     parts.sort_unstable();
-    assert_eq!(parts, ["test-goldens", "test-journeys"]);
+    assert_eq!(
+        parts,
+        ["test-goldens", "test-journeys", "test-sibling-comparisons"]
+    );
 
     let filter = |name: &str| -> String {
         let options = &target(&project, name)["options"];
@@ -201,10 +207,68 @@ fn test_runs_every_case_split_between_the_golden_replays_and_the_journeys() {
         goldens.contains("test(/_matches_fern_output$/)"),
         "{goldens}"
     );
+    let siblings = filter("test-sibling-comparisons");
+    assert_eq!(siblings, "test(/^sibling_comparisons::/)");
     assert_eq!(
         filter("test-journeys"),
-        format!("not ({goldens})"),
-        "the journeys run exactly what the replays do not"
+        format!("not ({goldens} | {siblings})"),
+        "the journeys run exactly what the replays and the sibling comparisons do not"
+    );
+}
+
+#[test]
+fn the_sibling_comparisons_are_keyed_on_what_they_read_and_nothing_wider() {
+    let nx: Value = serde_json::from_str(NX_JSON).expect("nx.json is JSON");
+    let project: Value = serde_json::from_str(E2E_PROJECT).expect("project.json is JSON");
+    let siblings = reads(&project, &nx["namedInputs"], "test-sibling-comparisons");
+
+    for unrelated in [
+        "justfile",
+        "scripts/lib.sh",
+        "pyproject.toml",
+        "tools/corpus/fetch-corpus.sh",
+        "tools/surface-census/openapi-surface-census.py",
+        "tests/sdk_env/project.json",
+        "tests/corpus_match/match.sh",
+        "tests/fixtures/CORPUS.md",
+        "tests/fixtures/discord.com/expected/README.md",
+        "docs/fern-measurements/type-lowering/anyof-discriminators/openapi.yml",
+        "docs/openapi-surface-coverage.md",
+        "docs/departures/README.md",
+    ] {
+        assert!(
+            !keys(&siblings, unrelated),
+            "the sibling comparisons never read {unrelated}, yet it keys test-sibling-comparisons"
+        );
+    }
+    for input in [
+        "src/lib.rs",
+        "src/parity.rs",
+        "templates/client.py.jinja",
+        "assets/departures.yml",
+        "Cargo.lock",
+        ".ruff-version",
+        "crates/crozier-e2e/tests/e2e.rs",
+        "crates/crozier-e2e/tests/e2e/sibling_comparisons.rs",
+        "tests/support/departures_ledger.rs",
+        "tests/fixtures/departures-ledger.tsv",
+        "tests/fixtures/compared-goldens.json",
+        "docs/fern-measurements/sibling-comparisons/sibling-container-schemas/openapi.yml",
+        "docs/fern-measurements/sibling-comparisons/sibling-container-schemas/shared_definitions.yaml",
+        "docs/fern-measurements/sibling-comparisons/resources-tag-root-import/fern-expected/src/fern/__init__.py",
+    ] {
+        assert!(
+            keys(&siblings, input),
+            "the sibling comparisons read {input}, so it must key test-sibling-comparisons"
+        );
+    }
+    assert!(
+        target(&project, "test-sibling-comparisons")["inputs"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|input| input == "generator"),
+        "the sibling comparisons are keyed on the installed ruff"
     );
 }
 
