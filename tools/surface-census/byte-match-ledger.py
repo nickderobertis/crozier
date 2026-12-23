@@ -144,6 +144,19 @@ UNSETTLED_GENERATION = (
 # The coverage report's reason for a combination whose search read every candidate and found no witness.
 EXHAUSTED_SEARCH = "`search exhausted`"
 NEW_SPEC_SEARCH = "needs a new-spec search"
+# A combination the re-downloaded pool's population screen still leaves open, by the
+# reason its record states per key under manager ruling a17's rule: a pending candidate
+# that differs awaits the user's fix decision (a9); a key past 5% permanently
+# unfetchable candidates can be settled only by documents the pool no longer serves,
+# or by a ruling on that bound.
+POPULATION_DIFFERS = (
+    "awaits the user's decision whether to fix the newly found differences of its pending candidates "
+    "(manager ruling a9; the spec-pool re-download ran): "
+)
+POPULATION_UNFETCHABLE = (
+    "awaits the user's ruling on what settles a key past 5% permanently unfetchable candidates (manager "
+    "ruling a17 keeps it search-incomplete; the spec-pool re-download ran, and only new documents remain): "
+)
 ENTAILMENT = "entailment: co-occurrence only"
 NO_FEATURE_REGION = "no feature-specific region:"
 OPEN_PROOF_ATTRIBUTIONS = (NEW_SPEC_SEARCH, ENTAILMENT, NO_FEATURE_REGION)
@@ -871,8 +884,9 @@ def continuation_rows(root: Path, region: dict[str, tuple[str, list[str]]], path
             )
 
 
-def combination_rows(root: Path, coverage: ModuleType, audit_path: Path) -> Iterator[Row]:
-    """Each selected combination, classed as `combination_proofs` counts it."""
+def combination_rows(root: Path, coverage: ModuleType, audit_path: Path, population_path: Path) -> Iterator[Row]:
+    """Each selected combination, classed as `combination_proofs` counts it; `population_path` is the population
+    screen's README, whose verdict table rules each key that screen keeps open."""
     parser = coverage.reader()
     reach = coverage.reader("golden-reach.py")
     surface = root / SURFACE
@@ -886,6 +900,7 @@ def combination_rows(root: Path, coverage: ModuleType, audit_path: Path) -> Iter
     ruled = coverage.user_ruled_combinations(root)
     why = combination_reasons(root)
     unproven = unproven_reasons(root)
+    population = population_incomplete(population_path)
     tally: Counter[str] = Counter()
     cooccurrence_tsv = (SURFACE / "combination-cooccurrence.tsv").as_posix()
     for name in parser.region_files(root / "docs/openapi-surface-coverage.md"):
@@ -1009,7 +1024,7 @@ def combination_rows(root: Path, coverage: ModuleType, audit_path: Path) -> Iter
                         f"{subject_of}: search-incomplete: no witness and no exhausted search "
                         f"({short(unproven.get(key, 'unproven'), 120)})",
                         record or cooccurrence_tsv,
-                        BOUNDED_POOL,
+                        population.get(key, BOUNDED_POOL),
                         ruled=key in ruled,
                     )
     headline = coverage.combination_proofs(root)
@@ -1017,6 +1032,23 @@ def combination_rows(root: Path, coverage: ModuleType, audit_path: Path) -> Iter
     theirs = {field: getattr(headline, field) for field in mine}
     if mine != theirs:
         raise LedgerError(f"combination tally {mine} disagrees with the coverage headline's {theirs}")
+
+
+def population_incomplete(path: Path) -> dict[str, str]:
+    """The ruling of each key the population screen keeps `search-incomplete`, off its record's verdict table.
+
+    That table's rows are the three-cell `| key | verdict | why |` ones; the README is
+    generated beside its settlement from the screen (`witness-populations-record.py`).
+    """
+    if not path.is_file():
+        return {}
+    reasons = {}
+    for line in path.read_text(encoding="utf-8").splitlines():
+        cells = [cell.strip() for cell in line.strip().strip("|").split("|")] if line.startswith("| `") else []
+        if len(cells) == 3 and cells[1] == "`search-incomplete`":
+            differs = "differ from the pair" in cells[2]
+            reasons[cells[0].strip("`")] = (POPULATION_DIFFERS if differs else POPULATION_UNFETCHABLE) + cells[2]
+    return reasons
 
 
 def open_proof_ruling(key: str, why_no_branch: str) -> str:
@@ -1662,7 +1694,7 @@ def ledger(root: Path, sources: Sources | None = None) -> tuple[list[Row], list[
         *inventory_rows(root),
         *measured,
         *certified_screen_rows(sources.certified_screen, reached),
-        *combination_rows(root, coverage, sources.cooccurrence),
+        *combination_rows(root, coverage, sources.cooccurrence, sources.settlement.parent / "README.md"),
         *settlement_rows(root, sources.settlement, sources.comparisons),
         *feature_rows(root, gate),
         *continuation_rows(root, region, sources.verdicts),

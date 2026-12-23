@@ -1826,6 +1826,15 @@ What it adds to these records is new measurement, every comparison a `crozier co
   - `combo-property-unresolved-nested-pointer`, credited to the new corpus row 7309
     `zoernert-vsi`.
 
+Seven combination keys stay `search-incomplete` in the population screen's
+[verdict table](../openapi-surface/witness-search-combination-populations/README.md#verdicts), and the
+ledger rules each one by the reason that table gives:
+
+- `combo-tag-only-operation-id` keeps a pending document that differs, so it awaits the
+  user's fix decision (ruling a9).
+- The six others are each past ruling a17's 5% bound of permanently unfetchable
+  candidates, so they await a ruling on that bound.
+
 The search's Fern-only refusals stay in its own records rather than here, because a
 `fern-refuses` row would carry ruling a19's text (ruling a9). They are the three of the
 `allof` `prop_type_ref` executors (continuation `screens.tsv`), the eight Persona versions

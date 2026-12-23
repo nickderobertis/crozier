@@ -756,6 +756,40 @@ class MutatedInputTest(unittest.TestCase):
             "search-incomplete",
         )
 
+    def test_an_open_population_key_is_ruled_by_the_reason_its_record_states(self) -> None:
+        # The spec-pool re-download ran, so an open combination no longer awaits it: its ruling is the reason the
+        # population record's verdict table states, a differing pending document (a9) or the unfetchable share (a17).
+        record = REPO / "docs/openapi-surface/witness-search-combination-populations"
+        readme = record / "README.md"
+        key = "combo-array-defs-pointer"
+        line = next(
+            line
+            for line in readme.read_text(encoding="utf-8").splitlines()
+            if line.startswith(f"| `{key}` | `search-incomplete` |") and line.count(" | ") == 2
+        )
+        rows = {row["gap_id"]: row for row in committed_rows()[1]}
+        self.assertTrue(
+            rows[f"combination:{key}"]["ruling"].startswith("awaits the user's ruling on what settles a key past 5%"),
+            rows[f"combination:{key}"]["ruling"],
+        )
+        self.assertTrue(rows[f"combination:{key}"]["ruling"].endswith(line.split(" | ")[2].rstrip(" |")))
+        differing = f"| `{key}` | `search-incomplete` | 1 certified-screen-pending documents differ from the pair |"
+        for given, opening in (
+            (differing, "awaits the user's decision whether to fix the newly found differences"),
+            ("", "awaits the user's answer on the 40-hour spec-pool re-download"),
+        ):
+            with self.subTest(given=given or "no record line"):
+                # The verdict table is read beside the settlement the ledger is given.
+                edited = self.scratch / f"population-{len(list(self.scratch.iterdir()))}"
+                edited.mkdir()
+                (edited / "settlement.tsv").write_bytes((record / "settlement.tsv").read_bytes())
+                (edited / "README.md").write_text(readme.read_text(encoding="utf-8").replace(line, given), "utf-8")
+                result = run("--settlement", str(edited / "settlement.tsv"))
+                self.assertEqual(result.returncode, 0, result.stderr)
+                derived = {row.split("\t")[0]: row.split("\t") for row in result.stdout.splitlines()}
+                self.assertEqual(derived[f"combination:{key}"][3], "residual-awaiting-ruling", result.stderr)
+                self.assertTrue(derived[f"combination:{key}"][5].startswith(opening), derived[f"combination:{key}"][5])
+
     def test_a_residual_without_a_ruling_is_refused(self) -> None:
         decided = csv.DictReader(
             io.StringIO(DECISIONS.read_text(encoding="utf-8")), delimiter="\t", quoting=csv.QUOTE_NONE
