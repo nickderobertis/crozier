@@ -1,61 +1,61 @@
 {
   "schema": 1,
-  "commit": "f11b4e2fbac668cad736f047313384cf60c1241d",
-  "measured_at": "2026-12-23T06:02:09Z",
+  "commit": "9bd481d711ddbbdad88b1f4bcdf1776c52369296",
+  "measured_at": "2026-12-23T13:51:42Z",
   "reason": "assets/departures.yml changed beyond its entries' prose, and no function digest can attribute it",
   "jobs": 4,
   "cpus": 20,
   "golden_tests": 436,
   "fixtures": 43,
-  "seconds": 5188.626,
-  "lock_wait_seconds_excluded": 0.0,
+  "seconds": 4699.849,
+  "lock_wait_seconds_excluded": 8683.276,
   "phases": {
-    "build": 303.112,
-    "golden_tests": 4271.976,
-    "fixtures": 244.129,
-    "derivation": 193.459,
-    "other": 175.95
+    "build": 217.173,
+    "golden_tests": 3850.52,
+    "fixtures": 266.138,
+    "derivation": 196.368,
+    "other": 169.648
   },
   "slowest_golden_tests": [
     {
-      "test": "letta_matches_fern_output",
-      "seconds": 102.513
+      "test": "registered_literals_msgbyte_tianji_1843a239_matches_fern_output",
+      "seconds": 105.261
     },
     {
       "test": "registered_literals_apis_guru_openapi_directory_d8d536ea_matches_fern_output",
-      "seconds": 102.422
+      "seconds": 104.543
     },
     {
       "test": "registered_literals_apis_guru_openapi_directory_79291d99_matches_fern_output",
-      "seconds": 78.873
+      "seconds": 95.528
     },
     {
-      "test": "registered_literals_msgbyte_tianji_1843a239_matches_fern_output",
-      "seconds": 74.31
+      "test": "registered_literals_hashgraph_guardian_63ba2735_matches_fern_output",
+      "seconds": 68.58
+    },
+    {
+      "test": "registered_literals_nextcloud_client_sdks_adbf3118_matches_fern_output",
+      "seconds": 67.966
+    },
+    {
+      "test": "registered_literals_fossology_fossology_rest_dotnet_7da1db69_matches_fern_output",
+      "seconds": 63.176
     },
     {
       "test": "registered_literals_cyoda_cyoda_go_5ce9d613_matches_fern_output",
-      "seconds": 74.192
+      "seconds": 63.058
     },
     {
-      "test": "webflow_v2_matches_fern_output",
-      "seconds": 71.878
+      "test": "free5gc_pdu_session_matches_fern_output",
+      "seconds": 62.477
     },
     {
-      "test": "amazonaws_com_cloudformation_matches_fern_output",
-      "seconds": 71.607
+      "test": "registered_literals_konfig_sdks_openapi_examples_63042193_matches_fern_output",
+      "seconds": 62.067
     },
     {
-      "test": "registered_literals_skyvern_ai_skyvern_7989ab3e_matches_fern_output",
-      "seconds": 69.052
-    },
-    {
-      "test": "komga_matches_fern_output",
-      "seconds": 66.216
-    },
-    {
-      "test": "registered_literals_dcp_ai_protocol_dcp_ai_669c2ccb_matches_fern_output",
-      "seconds": 65.472
+      "test": "registered_literals_i_am_bee_agentstack_7d68b3f8_matches_fern_output",
+      "seconds": 61.486
     }
   ]
 }
