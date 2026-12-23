@@ -20,8 +20,7 @@ const FIXTURE_DIRECTORY = /(^|\/)(fixture|fixtures|__fixtures__|testdata|conform
 
 const isMapping = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const isText = value => typeof value === 'string' && value.trim() !== '';
-// A measured entry's shape: a project:target, the ci.yml step and job running it, a relative
-// .json report, and the ids it measures.
+// The report path stays inside the workspace, where the job's upload path can hold it.
 const isMeasured = value => isMapping(value) && /^[\w-]+:[\w-]+$/.test(value.target ?? '') && isText(value.step) && isText(value.job)
   && typeof value.report === 'string' && /^[\w-]+(\/[\w.-]+)*\.json$/.test(value.report) && !value.report.split('/').includes('..')
   && Array.isArray(value.budgets) && value.budgets.every(isText);
@@ -57,10 +56,22 @@ export function readRepository() {
   };
 }
 
+// A workflow this check can read: jobs of steps whose fields it reads are of the types Actions
+// gives them. One that is not is reported and read as absent.
+const STEP_TEXT = ['run', 'uses', 'name', 'if'];
+const isStep = step => isMapping(step) && STEP_TEXT.every(key => step[key] === undefined || typeof step[key] === 'string') && (step.with === undefined || isMapping(step.with));
+const isWorkflow = workflow => isMapping(workflow) && isMapping(workflow.jobs)
+  && Object.values(workflow.jobs).every(job => isMapping(job) && (job.steps === undefined || (Array.isArray(job.steps) && job.steps.every(isStep))));
+
 /** Each difference between the inventory and the repository it describes, as one sentence. */
 export function budgetWiringProblems(repository) {
-  const { inventory, budgetFiles, projects, targetDefaults, justfile, workflows: graph } = repository;
+  const { inventory, budgetFiles, projects, targetDefaults, justfile } = repository;
   const problems = [];
+  const graph = {};
+  for (const [path, workflow] of Object.entries(repository.workflows)) {
+    if (isWorkflow(workflow)) graph[path] = workflow;
+    else problems.push(`${path}: needs a mapping of jobs whose steps are mappings with string run, uses, name and if`);
+  }
   const files = isMapping(inventory?.files) ? inventory.files : {};
   if (!isMapping(inventory?.files)) problems.push(`${INVENTORY} needs a files mapping`);
 
@@ -103,7 +114,8 @@ function measuredProblems(path, measured, { projects, targetDefaults, justfile, 
   const [name, target] = String(entrypoint).split(':');
   const project = projects[name];
   const spec = project?.targets?.[target];
-  if (!spec) return [`${path}: its target ${entrypoint} is gone`];
+  if (!isMapping(spec)) return [`${path}: its target ${entrypoint} is gone`];
+  if (project.tags !== undefined && !(Array.isArray(project.tags) && project.tags.every(isText))) return [`${path}: ${name}'s tags are not a list of strings`];
   if (project.root !== posix.dirname(path)) problems.push(`${path}: ${entrypoint} belongs to ${project.root}, not this file's project`);
   if (typeof spec.options?.command !== 'string') return [...problems, `${path}: ${entrypoint} has no options.command string to save its report from`];
   const run = spec.options.command.split(/\s+/);
@@ -202,7 +214,7 @@ function historyProblems(graph) {
   const [path, workflow] = holders[0];
   if (JSON.stringify(workflow.on) !== JSON.stringify({ push: { branches: ['main'] } })) problems.push(`${path}: runs on ${JSON.stringify(workflow.on)}, not on push to main alone`);
   const jobs = Object.entries(workflow.jobs);
-  if (jobs.length !== 1) problems.push(`${path}: holds ${jobs.length} jobs; the base push's run is the one collect-only job`);
+  if (jobs.length !== 1) return [...problems, `${path}: holds ${jobs.length} jobs; the base push's run is the one collect-only job`];
   const [id, job] = jobs[0];
   const report = job.steps.find(step => step.uses?.startsWith(ACTION));
   if (String(report.with?.['collect-only']) !== 'true') problems.push(`${path}: ${id}'s report is not collect-only`);

@@ -336,6 +336,14 @@ test('the jobs that hand gh the personal token, and no others, keep their GitHub
 // Budget history: .github/budget-results.json against the budgets files, project.json targets,
 // nx.json and the workflows it describes. Each planted case changes one input in a copy and
 // names the problem the check must report; the real tree must report none.
+//
+// Structural on purpose, as the test-timings upload's test is (tools/ci/tests/ci_workflow.rs):
+// only a GitHub Actions run uploads an artifact or collects one, and a local stand-in for
+// actions/upload-artifact or the report action would prove the stand-in. Every pull request's
+// own test-linux run does both for real, and its comment shows what it collected; what the
+// action makes of an upload, a base push's history included, is proved by
+// onebudgetspec-github-action's own journeys. What runs here for real is the saving: the
+// wrapper journeys above save and read back a within, an over and an error report.
 const wiring = readRepository();
 const plant = (change) => { const copy = structuredClone(wiring); change(copy); return budgetWiringProblems(copy); };
 const reports = (problems, pattern) => assert.ok(problems.some(p => pattern.test(p)), `expected ${pattern} among:\n${problems.join('\n') || '(none)'}`);
@@ -417,4 +425,12 @@ test('a push to main runs the one collect-only job of its own workflow, each pus
   reports(plant(r => { history(r).jobs.other = { 'runs-on': 'ubuntu-latest', steps: [] }; }), /holds 2 jobs/);
   reports(plant(r => { delete history(r).jobs['budget-history'].steps[0].with; }), /needs the full history/);
   reports(plant(r => { delete r.workflows['.github/workflows/budget-history.yml']; }), /a push to main needs exactly one workflow holding the collect-only report, not 0/);
+});
+
+test('a workflow or project whose fields are not the types Actions and Nx give them is reported rather than read', () => {
+  reports(plant(r => { linuxSteps(r).push('just ci-test'); }), /^\.github\/workflows\/ci\.yml: needs a mapping of jobs whose steps are mappings/);
+  reports(plant(r => { keep(linuxSteps(r)).uses = ['actions/upload-artifact@v4']; }), /^\.github\/workflows\/ci\.yml: needs a mapping of jobs/);
+  reports(plant(r => { history(r).jobs = []; }), /^\.github\/workflows\/budget-history\.yml: needs a mapping of jobs/);
+  reports(plant(r => { r.projects['golden-reach'].tags = 'tier:promoted'; }), /golden-reach's tags are not a list of strings/);
+  reports(plant(r => { history(r).jobs = { other: { 'runs-on': 'ubuntu-latest', steps: [] }, ...history(r).jobs }; }), /holds 2 jobs/);
 });

@@ -352,7 +352,6 @@ jobs:
           name: budget-check-results-${{ github.job }}
           path: budget-reports/
           if-no-files-found: ignore
-      # Runs no budget command: it reads what was uploaded and comments the report.
       - name: Report the budgets this run measured
         if: always()
         continue-on-error: true
