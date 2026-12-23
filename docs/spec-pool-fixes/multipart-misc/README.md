@@ -10,6 +10,15 @@ point-in-time record, and nothing re-runs it. No file here holds Fern output:
 diffs were read and discarded, and only paths, line numbers, counts and
 attributions are kept.
 
+**Re-run at `f06d79865e`** (after `main` was merged in at `cc78f95c07` and
+`d560e89e5a`, which left this group's `src/` and `crates/` patch over `main`
+unchanged): the 18 compares, with the same config and release build, gave the
+same per-run counts as [`compare-runs.tsv`](compare-runs.tsv). They gave the
+same 684 attributed hunks and crozier-only files as [`hunks.tsv`](hunks.tsv),
+with none new, none gone, and none owned by a `multipart-misc` cause. All 436
+golden gates gave the same results as [`goldens.tsv`](goldens.tsv) (`436
+passed; 0 failed`). The tables below therefore stand for both commits.
+
 ## Causes and resolutions
 
 Every cause was fixed in `b27d80dfd9`. The later commits up to `7e21c5edf3`
