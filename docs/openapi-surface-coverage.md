@@ -3102,7 +3102,7 @@ unreached by any Fern-accepted document.
 
 | rank | key | region | unreached sites | unreached regions | golden-only witnesses | boundary |
 |---|---|---|---|---|---|---|
-| 1 | `request-body-content` | `bodies-media` | **4** | **65** | **380** | open — real-specification witness search remains open |
+| 1 | `request-body-content` | `bodies-media` | **4** | **67** | **380** | open — real-specification witness search remains open |
 | 2 | `ref-pointer-composition-index` | `schemas` | **4** | **52** | **2** | owned — first-pass search record below |
 | 3 | `oneof-anyof-variant` | `schemas` | **3** | **111** | **9** | open — real-specification witness search remains open |
 | 4 | `allof` | `schemas` | **3** | **27** | **168** | open — real-specification witness search remains open |
@@ -3111,7 +3111,7 @@ unreached by any Fern-accepted document.
 | 7 | `fern-streaming-extension` | `oas31-extensions` | **2** | **57** | **7** | open — real-specification witness search remains open |
 | 8 | `parameter-schema` | `parameters` | **2** | **39** | **368** | open — real-specification witness search remains open |
 | 9 | `ref-pointer-undeclared-component-head` | `schemas` | **2** | **29** | **18** | open — real-specification witness search remains open |
-| 10 | `media-type-multipart` | `bodies-media` | **2** | **22** | **29** | open — real-specification witness search remains open |
+| 10 | `media-type-multipart` | `bodies-media` | **2** | **23** | **29** | open — real-specification witness search remains open |
 | 11 | `parameter-in-path` | `parameters` | **2** | **20** | **325** | open — real-specification witness search remains open |
 | 12 | `ref-pointer-nested-items` | `schemas` | **2** | **6** | **4** | open — real-specification witness search remains open |
 | 13 | `anyof-discriminated-union` | `schemas` | **1** | **273** | **32** | owned — first-pass search record below |
