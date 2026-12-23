@@ -1,0 +1,51 @@
+# Operations the mock answers with a redirect to another host. The documented
+# call is the request the mock judged; following the `Location` would send a
+# request the document does not describe to a host that is not the mock.
+# POST /sessions requires a property it never declares, so the mock rejects it
+# before it would redirect.
+openapi: 3.0.3
+info:
+  title: Redirect journey
+  version: 1.0.0
+servers:
+  - url: https://journey.invalid
+paths:
+  /authorize:
+    get:
+      operationId: authorize
+      parameters:
+        - name: state
+          in: query
+          required: true
+          schema:
+            type: string
+            example: abc
+      responses:
+        "302":
+          description: to the provider
+          headers:
+            Location:
+              schema:
+                type: string
+                enum: ["https://provider.journey.invalid/consent"]
+  /sessions:
+    post:
+      operationId: createSession
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [user, secret]
+              properties:
+                user:
+                  type: string
+      responses:
+        "303":
+          description: to the session
+          headers:
+            Location:
+              schema:
+                type: string
+                enum: ["https://provider.journey.invalid/session"]

@@ -1,0 +1,17 @@
+sha	document	mode	status	exit_code	files_compared	differing	only_in_reference	only_in_crozier	departures_applied	residual_files_attributed_to_other_groups	residual_files_unattributed	changed_lines_naming_allof_cause_identifiers	changed_lines_unclassified
+09465bcdf6ce	wavesplatform/Waves node openapi.yaml	python_enums	mismatched	3	344	7	0	0	63	7	0	0	0
+09465bcdf6ce	wavesplatform/Waves node openapi.yaml	literals	mismatched	3	343	7	0	0	64	7	0	0	0
+97ef59ca8e5b	pocketnetteam/bastyon-video (PeerTube) openapi.yaml	python_enums	mismatched	3	479	32	0	2	156	34	0	0	0
+97ef59ca8e5b	pocketnetteam/bastyon-video (PeerTube) openapi.yaml	literals	mismatched	3	478	32	0	2	157	34	0	0	0
+1d8adb143207	EvoMaster APIs_guru peertube 3.3.0 openapi.yaml	python_enums	mismatched	3	479	32	0	2	149	34	0	0	0
+1d8adb143207	EvoMaster APIs_guru peertube 3.3.0 openapi.yaml	literals	mismatched	3	478	32	0	2	150	34	0	0	0
+e38935942578	openmeterio/openmeter openapi.cloud.yaml	python_enums	mismatched	3	483	7	0	0	132	7	0	n/a (no shared file)	n/a
+e38935942578	openmeterio/openmeter openapi.cloud.yaml	literals	mismatched	3	482	7	0	0	127	7	0	n/a (no shared file)	n/a
+ec733eac0c7c	openmeterio/openmeter openapi.yaml	python_enums	mismatched	3	518	7	0	0	132	7	0	n/a (no shared file)	n/a
+ec733eac0c7c	openmeterio/openmeter openapi.yaml	literals	mismatched	3	517	7	0	0	127	7	0	n/a (no shared file)	n/a
+8f4005a727bd	freee/freee-mcp sm-api-schema.json (687c167)	python_enums	mismatched	3	316	14	0	2	134	16	0	0	0
+8f4005a727bd	freee/freee-mcp sm-api-schema.json (687c167)	literals	mismatched	3	315	14	0	2	135	16	0	0	0
+08b02606a14c	freee/freee-mcp sm-api-schema.json	python_enums	mismatched	3	325	14	0	2	134	16	0	0	0
+08b02606a14c	freee/freee-mcp sm-api-schema.json	literals	mismatched	3	324	14	0	2	135	16	0	0	0
+de9197232b2e	lqepoch/market-data-platform openapi-v1.yaml	python_enums	mismatched	3	189	13	17	9	31	39	0	n/a (no shared file)	n/a
+de9197232b2e	lqepoch/market-data-platform openapi-v1.yaml	literals	mismatched	3	188	12	17	9	32	38	0	n/a (no shared file)	n/a

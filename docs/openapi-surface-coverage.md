@@ -3103,7 +3103,7 @@ unreached by any Fern-accepted document.
 
 | rank | key | region | unreached sites | unreached regions | golden-only witnesses | boundary |
 |---|---|---|---|---|---|---|
-| 1 | `request-body-content` | `bodies-media` | **4** | **65** | **379** | open — real-specification witness search remains open |
+| 1 | `request-body-content` | `bodies-media` | **4** | **67** | **379** | open — real-specification witness search remains open |
 | 2 | `ref-pointer-composition-index` | `schemas` | **4** | **52** | **2** | owned — first-pass search record below |
 | 3 | `oneof-anyof-variant` | `schemas` | **3** | **111** | **9** | open — real-specification witness search remains open |
 | 4 | `allof` | `schemas` | **3** | **27** | **167** | open — real-specification witness search remains open |
@@ -3112,7 +3112,7 @@ unreached by any Fern-accepted document.
 | 7 | `fern-streaming-extension` | `oas31-extensions` | **2** | **57** | **7** | open — real-specification witness search remains open |
 | 8 | `parameter-schema` | `parameters` | **2** | **39** | **367** | open — real-specification witness search remains open |
 | 9 | `ref-pointer-undeclared-component-head` | `schemas` | **2** | **29** | **17** | open — real-specification witness search remains open |
-| 10 | `media-type-multipart` | `bodies-media` | **2** | **22** | **29** | open — real-specification witness search remains open |
+| 10 | `media-type-multipart` | `bodies-media` | **2** | **23** | **29** | open — real-specification witness search remains open |
 | 11 | `parameter-in-path` | `parameters` | **2** | **20** | **324** | open — real-specification witness search remains open |
 | 12 | `ref-pointer-nested-items` | `schemas` | **2** | **6** | **4** | open — real-specification witness search remains open |
 | 13 | `anyof-discriminated-union` | `schemas` | **1** | **273** | **32** | owned — first-pass search record below |
@@ -3387,7 +3387,7 @@ why. The changes that took the arm off:
 | 1 | `request-body-content` | `src/ir.rs::resolve_request_body[if is_optional\(target\) \&\&]` | 1 | `exhausted` | `json-request-shapes` |
 | 1 | `request-body-content` | `src/ir.rs::request_media_variants[let mut view = op\.clone\(\);]` | 4 | `exhausted` | `request-media-methods` |
 | 1 | `request-body-content` | `src/openapi.rs::Operation::with_sdk_method_name` | 8 | `exhausted` | `request-media-methods` |
-| 1 | `request-body-content` | `src/ir.rs::append_parent_body_fields[if let Some\(own\) = fields$]` | 20 | `exhausted` | `inline-body-readonly-own-overlap` |
+| 1 | `request-body-content` | `src/ir.rs::append_parent_body_fields[if let Some\(own\) = fields$]` | 21 | `exhausted` | `inline-body-readonly-own-overlap` |
 | 2 | `ref-pointer-composition-index` | `src/ir.rs::ref_to_class[while index < parts.len\(\) \{]` | 19 | `exhausted` | `composition-index-pointer` |
 | 2 | `ref-pointer-composition-index` | `src/ir.rs::resolve_schema_pointer[^\s*"allOf" => \{]` | 11 | `exhausted` | `ref-pointer-walk` |
 | 2 | `ref-pointer-composition-index` | `src/ir.rs::resolve_schema_pointer[^\s*"oneOf" => \{]` | 11 | `exhausted` | `ref-pointer-walk` |

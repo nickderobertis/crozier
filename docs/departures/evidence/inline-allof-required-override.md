@@ -25,7 +25,7 @@ matches in both enum modes the same way.
 
 ## The run
 
-`crates/crozier-e2e/tests/e2e/worked_calls_validate.py SDK_ROOT SPEC` sends
+`tests/support/worked_calls_validate.py SDK_ROOT SPEC` sends
 every worked call a tree documents and validates each request against its
 operation's whole schema (jsonschema 4.26.0, Pydantic 2.14.1). The pair's tree
 (exit 1):

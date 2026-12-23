@@ -762,7 +762,7 @@ fn sdk_env_worked_examples_bind_and_their_repaired_values_validate() {
     )
     .expect("an environment holding pyright, jsonschema and PyYAML");
     let root = repo_root();
-    let checker = root.join("crates/crozier-e2e/tests/e2e/worked_examples_typecheck.py");
+    let checker = root.join("tests/support/worked_examples_typecheck.py");
     let check = |tree: &Path| {
         std::process::Command::new(&python)
             .arg(&checker)

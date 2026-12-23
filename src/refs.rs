@@ -146,6 +146,19 @@ pub fn resolve(
         imported: IndexMap::new(),
         importing: HashSet::new(),
         root_schemas: doc.components.schemas.keys().cloned().collect(),
+        root_declared: doc
+            .components
+            .schemas
+            .iter()
+            .filter(|(_, schema)| {
+                schema
+                    .reference
+                    .as_deref()
+                    .is_none_or(|reference| split_external(reference).is_none())
+            })
+            .map(|(name, _)| name.clone())
+            .collect(),
+        registered: HashMap::new(),
         missing: Vec::new(),
     };
     let remote_origin = register_component_schemas(doc, &mut resolver)?;
@@ -357,6 +370,14 @@ struct Resolver<'a> {
     /// The root document's own component schema names, which a sibling file's
     /// component never displaces.
     root_schemas: HashSet<String>,
+    /// The root's component schema names it declares itself rather than by a
+    /// `$ref` to another document: a fetched document's component of the same
+    /// name is a different type, and is registered under
+    /// [`Self::remote_component_name`].
+    root_declared: HashSet<String>,
+    /// Each component name an import registered, and the document and pointer
+    /// it came from, so a second, different schema never takes a taken name.
+    registered: HashMap<String, (String, String)>,
     /// Each schema `$ref` naming a relative file that does not exist, typed as
     /// unknown: the referring document, the reference, and the file it names.
     missing: Vec<(DocumentLocation, String, PathBuf)>,
@@ -594,7 +615,8 @@ impl Resolver<'_> {
                         .filter(|name| !name.is_empty() && !name.contains('/'))
                     {
                         if pointer(self.document(source, &reference)?, fragment).is_some() {
-                            self.import_pointer_at_path(source, name, fragment, None, &reference)?;
+                            let name = self.remote_component_name(source, name);
+                            self.import_pointer_at_path(source, &name, fragment, None, &reference)?;
                             schema.reference = Some(format!("#/components/schemas/{name}"));
                             return Ok(());
                         }
@@ -620,6 +642,10 @@ impl Resolver<'_> {
                 // component pointer and enveloper's whole-file references.
                 if self.missing_local_file(&reference, source) {
                     *schema = Schema::default();
+                    return Ok(());
+                }
+                if let Some(name) = self.import_remote_property(&reference, source)? {
+                    schema.reference = Some(format!("#/components/schemas/{name}"));
                     return Ok(());
                 }
                 if let Some(name) = self.import_external_component(&reference, source)? {
@@ -660,7 +686,8 @@ impl Resolver<'_> {
     /// component of that file it points at imported beside it: HuaTuo's node and
     /// server descriptions share `ErrorResponse`, `Error`, `ErrorCode` and
     /// `ObservationScope` this way. A name the root document already declares is
-    /// not displaced, and such a reference is inlined as before.
+    /// not displaced: a fetched document's component of that name is registered
+    /// under [`Self::remote_component_name`], and a sibling file's is inlined.
     fn import_external_component(
         &mut self,
         reference: &str,
@@ -675,11 +702,78 @@ impl Resolver<'_> {
         let Some(name) = fragment.strip_prefix("/components/schemas/") else {
             return Ok(None);
         };
-        if name.is_empty() || name.contains('/') || self.root_schemas.contains(name) {
+        if name.is_empty() || name.contains('/') {
             return Ok(None);
         }
         let path = DocumentLocation::from_reference(reference, source);
-        self.import_pointer_at_path(&path, name, fragment, None, reference)
+        let name = self.remote_component_name(&path, name);
+        if self.root_schemas.contains(&name) {
+            return Ok(None);
+        }
+        self.import_pointer_at_path(&path, &name, fragment, None, reference)
+    }
+
+    /// The component name a fetched document's `#/components/schemas/<name>`
+    /// is registered under. Fern keeps a fetched component apart from a root
+    /// component of the same name by prefixing the pointer segment above it —
+    /// `Schemas{name}` — and points the fetched document's own references at
+    /// that name, as the certified pair was measured to on the spec pool's
+    /// `lqepoch/market-data-platform` document, whose root and fetched
+    /// `trading-core` contract both declare `UtcTimestamp` and `BarsResponseV1`.
+    /// A root key that is itself a `$ref` into another document is not a
+    /// declaration of its own (Helios's aliases), and a sibling file keeps the
+    /// bare name, as before.
+    fn remote_component_name(&self, path: &DocumentLocation, name: &str) -> String {
+        if matches!(path, DocumentLocation::Remote(_)) && self.root_declared.contains(name) {
+            format!("Schemas{name}")
+        } else {
+            name.to_string()
+        }
+    }
+
+    /// An absolute-URL pointer *into* a fetched component's properties
+    /// (`…/openapi.json#/components/schemas/BarsRequestV1/properties/start`) is
+    /// imported as a component named after its last segment (`start`, the class
+    /// `Start`), carrying the property schema and its description, as the
+    /// certified pair was measured to on the spec pool's
+    /// `lqepoch/market-data-platform` query parameters. An in-document property
+    /// pointer is instead copied where it is used (see
+    /// `openapi::normalize_schema_pointer_refs`). A name the root document or an
+    /// earlier, different import already holds keeps the inline copy: Fern's
+    /// name for that collision is unmeasured.
+    fn import_remote_property(
+        &mut self,
+        reference: &str,
+        source: &DocumentLocation,
+    ) -> Result<Option<String>> {
+        let Some((_, fragment)) = split_remote(reference) else {
+            return Ok(None);
+        };
+        let Some((component, property)) = fragment
+            .strip_prefix("/components/schemas/")
+            .and_then(|rest| rest.split_once("/properties/"))
+        else {
+            return Ok(None);
+        };
+        if component.is_empty()
+            || component.contains('/')
+            || property.is_empty()
+            || property.contains('/')
+            || property.contains('~')
+        {
+            return Ok(None);
+        }
+        let path = DocumentLocation::from_reference(reference, source);
+        let identity = (path.key(), fragment.to_string());
+        if self.root_schemas.contains(property)
+            || self
+                .registered
+                .get(property)
+                .is_some_and(|taken| *taken != identity)
+        {
+            return Ok(None);
+        }
+        self.import_pointer_at_path(&path, property, fragment, None, reference)
     }
 
     /// A sibling schema file often holds several named definitions at its top
@@ -771,8 +865,12 @@ impl Resolver<'_> {
         if self.imported.contains_key(name) || !self.importing.insert(identity.clone()) {
             return Ok(Some(name.to_string()));
         }
+        self.registered
+            .entry(name.to_string())
+            .or_insert_with(|| (path.key(), fragment.to_string()));
         let mut schema: Schema = self.deserialize_object(node, reference, "a schema")?;
         let mut locals: Vec<(String, String)> = Vec::new();
+        let component_name = |local: &str| self.remote_component_name(path, local);
         for_each_schema_in(&mut schema, &mut |node| {
             let Some(value) = node.reference.as_deref() else {
                 return;
@@ -795,8 +893,9 @@ impl Resolver<'_> {
             if fragment.starts_with("/components/schemas/") {
                 if let Some(local) = value.strip_prefix("#/components/schemas/") {
                     if !local.is_empty() && !local.contains('/') {
-                        locals.push((local.to_string(), format!("/components/schemas/{local}")));
-                        node.reference = Some(format!("#/components/schemas/{local}"));
+                        let name = component_name(local);
+                        locals.push((name.clone(), format!("/components/schemas/{local}")));
+                        node.reference = Some(format!("#/components/schemas/{name}"));
                     }
                     return;
                 }
@@ -1776,6 +1875,8 @@ components:
             imported: IndexMap::new(),
             importing: HashSet::new(),
             root_schemas: HashSet::new(),
+            root_declared: HashSet::new(),
+            registered: HashMap::new(),
             missing: Vec::new(),
         };
         assert_eq!(
@@ -1819,6 +1920,8 @@ components:
             imported: IndexMap::new(),
             importing: HashSet::new(),
             root_schemas: HashSet::new(),
+            root_declared: HashSet::new(),
+            registered: HashMap::new(),
             missing: Vec::new(),
         }
     }
