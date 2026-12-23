@@ -153,6 +153,14 @@ POPULATION_DIFFERS = (
     "awaits the user's decision whether to fix the newly found differences of its pending candidates "
     "(manager ruling a9; the spec-pool re-download ran): "
 )
+# A combination whose only differing pending candidates are documents crozier refuses
+# under a refusal the ledger already carries as ruled (manager ruling a79): no fix node
+# owes it a generator change, and the ruled refusal is what keeps it open.
+RULED_REFUSAL_OPEN = (
+    "awaits the user's ruling on a key whose only differing pending candidates crozier refuses under an "
+    "already-ruled refusal, which a17 still counts as differing (manager ruling a79; no generator gap this run "
+    "owes): "
+)
 POPULATION_UNFETCHABLE = (
     "awaits the user's ruling on what settles a key past 5% permanently unfetchable candidates (manager "
     "ruling a17 keeps it search-incomplete; the spec-pool re-download ran, and only new documents remain): "
@@ -1145,6 +1153,45 @@ def settlement_rows(root: Path, path: Path, comparisons_path: Path) -> Iterator[
         )
 
 
+def ruled_refusal_open(root: Path, rows: list[Row], settlement: Path, comparisons_path: Path) -> list[Row]:
+    """Name the ruled refusal that alone keeps a population key open, in place of a fix decision.
+
+    A key the population record keeps open for a differing pending candidate awaits a fix
+    decision (ruling a9), unless every such candidate is one crozier refuses under a
+    refusal the ledger already carries `residual-ruled` (`output:<sha>/crozier-refuses-*`):
+    then that refusal and its ruling are what keep it open (manager ruling a79).
+    """
+    comparisons = read_comparisons(comparisons_path)
+    differing: dict[str, set[str]] = {}
+    for settled in read_settlement(settlement, comparisons, set(combination_reasons(root))):
+        if settled.outcome is Settlement.DIFFERING:
+            for key in settled.keys:
+                differing.setdefault(key, set()).add(settled.sha256[:12])
+    refusals: dict[str, list[Row]] = {}
+    for row in rows:
+        prefix, _, slug = row.gap_id.partition("/")
+        if row.state is State.RESIDUAL_RULED and prefix.startswith("output:") and slug.startswith("crozier-refuses-"):
+            refusals.setdefault(prefix.removeprefix("output:"), []).append(row)
+    named: list[Row] = []
+    for row in rows:
+        key = row.gap_id.removeprefix("combination:")
+        shas = differing.get(key, set())
+        if (
+            row.kind is Kind.COMBINATION
+            and row.ruling.startswith(POPULATION_DIFFERS)
+            and shas
+            and shas <= set(refusals)
+        ):
+            cited = "; ".join(
+                f"`{refusal.gap_id}` ({refusal.ruling.split(':', 1)[0]})"
+                for sha in sorted(shas)
+                for refusal in refusals[sha]
+            )
+            row = replace(row, ruling=RULED_REFUSAL_OPEN + cited)
+        named.append(row)
+    return named
+
+
 def inventory_rows(root: Path) -> Iterator[Row]:
     """The inventory's worked-example values crozier does not repair."""
     for row in read_records(root / INVENTORY, InventoryEntry):
@@ -1705,6 +1752,7 @@ def ledger(root: Path, sources: Sources | None = None) -> tuple[list[Row], list[
     duplicates = [gap_id for gap_id, count in Counter(row.gap_id for row in derived).items() if count > 1]
     failures = [f"{gap_id}: derived twice; give each record's row its own name" for gap_id in duplicates]
     failures += unconfirmed_failures
+    derived = ruled_refusal_open(root, derived, sources.settlement, sources.comparisons)
     derived, registration_failures = registered(root, derived, sources.registrations)
     failures += registration_failures
     decided, invalid_decisions = read_decisions(sources.decisions)

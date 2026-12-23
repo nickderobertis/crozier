@@ -1830,8 +1830,12 @@ Seven combination keys stay `search-incomplete` in the population screen's
 [verdict table](../openapi-surface/witness-search-combination-populations/README.md#verdicts), and the
 ledger rules each one by the reason that table gives:
 
-- `combo-tag-only-operation-id` keeps a pending document that differs, so it awaits the
-  user's fix decision (ruling a9).
+- `combo-tag-only-operation-id` keeps one pending document that differs:
+  wiremock's `bbci.co.uk-swagger.json` (`4ca23f50f2e3`). crozier refuses it as
+  `unparseable-document`, and the ledger already carries that refusal as
+  `output:4ca23f50f2e3/crozier-refuses-unparseable-document`, ruled under design-review
+  ruling empty-sdk-refused. That ruled refusal is what keeps the key open; this search
+  owes no generator gap for it (manager ruling a79).
 - The six others are each past ruling a17's 5% bound of permanently unfetchable
   candidates, so they await a ruling on that bound.
 
