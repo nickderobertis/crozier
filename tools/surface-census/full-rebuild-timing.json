@@ -1,61 +1,61 @@
 {
   "schema": 1,
-  "commit": "83d9994e65c2d832edfb3b03f634703c1dfdc778",
-  "measured_at": "2026-12-22T15:39:30Z",
-  "reason": "crates/crozier-e2e/tests/e2e/spec_pool_allof.rs: `generate` changed, and the golden tests reach it",
+  "commit": "c9df9b7f415ceb0693cb8816f7df433390d70944",
+  "measured_at": "2026-12-23T03:33:33Z",
+  "reason": "crates/crozier-e2e/tests/e2e/spec_pool_naming_remote.rs: `generate` changed, and the golden tests reach it",
   "jobs": 4,
   "cpus": 20,
   "golden_tests": 436,
   "fixtures": 43,
-  "seconds": 5397.815,
+  "seconds": 5600.799,
   "lock_wait_seconds_excluded": 0.0,
   "phases": {
-    "build": 209.634,
-    "golden_tests": 4434.307,
-    "fixtures": 299.949,
-    "derivation": 216.415,
-    "other": 237.51
+    "build": 351.272,
+    "golden_tests": 4583.313,
+    "fixtures": 302.693,
+    "derivation": 211.228,
+    "other": 152.294
   },
   "slowest_golden_tests": [
     {
-      "test": "ecommerce_ai_skills_runtime_matches_fern_output",
-      "seconds": 99.138
-    },
-    {
-      "test": "qredence_fleet_rlm_matches_fern_output",
-      "seconds": 95.526
-    },
-    {
-      "test": "ramu_shogi_matches_fern_output",
-      "seconds": 95.178
-    },
-    {
-      "test": "raybot_matches_fern_output",
-      "seconds": 93.959
-    },
-    {
-      "test": "rapidata_identity_matches_fern_output",
-      "seconds": 93.561
-    },
-    {
       "test": "free5gc_pdu_session_matches_fern_output",
-      "seconds": 86.571
+      "seconds": 121.104
     },
     {
-      "test": "eqivo_apostrophe_enums_matches_fern_output",
-      "seconds": 82.101
+      "test": "ecommerce_ai_skills_runtime_matches_fern_output",
+      "seconds": 99.733
     },
     {
-      "test": "fergus_matches_fern_output",
-      "seconds": 81.534
+      "test": "discord_com_matches_fern_output",
+      "seconds": 83.159
     },
     {
-      "test": "fletch_mcp_matches_fern_output",
-      "seconds": 80.184
+      "test": "embedpdf_cloudpdf_matches_fern_output",
+      "seconds": 77.926
     },
     {
-      "test": "fiware_context_generator_matches_fern_output",
-      "seconds": 79.243
+      "test": "registered_literals_apis_guru_openapi_directory_d8d536ea_matches_fern_output",
+      "seconds": 72.12
+    },
+    {
+      "test": "letta_matches_fern_output",
+      "seconds": 70.881
+    },
+    {
+      "test": "komga_matches_fern_output",
+      "seconds": 68.519
+    },
+    {
+      "test": "enum_query_param_matches_fern_output",
+      "seconds": 67.216
+    },
+    {
+      "test": "enum_name_sanitization_matches_fern_output",
+      "seconds": 66.65
+    },
+    {
+      "test": "amazonaws_com_cloudformation_matches_fern_output",
+      "seconds": 65.688
     }
   ]
 }
