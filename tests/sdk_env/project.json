@@ -24,6 +24,7 @@
         "crateSource",
         "e2eSource",
         "goldenReads",
+        "siblingComparisonReads",
         "{workspaceRoot}/docs/fern-refusals/**/*",
         "{workspaceRoot}/tests/runtime/**/*",
         "generator",

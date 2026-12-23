@@ -13,10 +13,10 @@ response) passes `request={"key": "value"}`.
 
 The committed golden [`docs/fern-measurements/worked-examples/unresolved-response-optional-body/fern-expected/`](../../fern-measurements/worked-examples/unresolved-response-optional-body/fern-expected/)
 (`.fern/metadata.json`: 5.216.0 / 5.42.0), under the whole-request validator
-(`crates/crozier-e2e/tests/e2e/worked_calls_validate.py`):
+(`tests/support/worked_calls_validate.py`):
 
 ```text
-$ python crates/crozier-e2e/tests/e2e/worked_calls_validate.py docs/fern-measurements/worked-examples/unresolved-response-optional-body/fern-expected docs/fern-measurements/worked-examples/unresolved-response-optional-body/openapi.yml
+$ python tests/support/worked_calls_validate.py docs/fern-measurements/worked-examples/unresolved-response-optional-body/fern-expected docs/fern-measurements/worked-examples/unresolved-response-optional-body/openapi.yml
 docstring_0 POST /firings/plan: the required request body is not sent
 docstring_3 POST /firings/plan: the required request body is not sent
 reference_6 POST /firings/plan: the required request body is not sent

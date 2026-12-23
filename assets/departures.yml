@@ -1398,6 +1398,29 @@
     departures (row nullable-map-value-optional).
   evidence: docs/departures/evidence/nullable-map-value-declared.md
 
+- id: nullable-object-variant-example
+  kind: fern-defect
+  trigger: >-
+    A discriminated union member that is a nullable object, whose wrapper holds
+    the member whole in an optional value (ogcapi-gpkg's GeometryGeoJson_Point
+    over the nullable pointGeoJSON): the worked examples of README.md,
+    reference.md and each client.py docstring that construct that wrapper.
+  fern: >-
+    The wrapper with no value: an empty argument under the tag as keyword in
+    Markdown (GeometryGeoJson_Point(point=,)), no argument at all in a
+    docstring (GeometryGeoJson_Point()), and no import of the member's classes.
+  crozier: >-
+    The wrapper constructing the member from its example
+    (GeometryGeoJson_Point(value=PointGeoJson(type=PointGeoJsonType.POINT,
+    coordinates=[1.1]))), with the imports that construction needs. Every other
+    line of the example is Fern's.
+  reason: >-
+    Fern's Markdown example is not Python: the argument has no value, and point
+    is no field of the wrapper, whose own class declares value. Its docstring
+    builds a Point geometry with no coordinates, a request body the member's
+    schema rejects (coordinates is required).
+  evidence: docs/departures/evidence/nullable-object-variant-example.md
+
 - id: nullable-path-parameter-required
   kind: usefulness
   trigger: >-

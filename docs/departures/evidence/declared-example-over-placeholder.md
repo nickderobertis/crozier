@@ -292,7 +292,7 @@ its example keeps the placeholder
 
 The same calls leave out the required file part on the pair's side, which
 `multipart-object-required-file-example` accounts for, and the two compose on
-one call. `crates/crozier-e2e/tests/e2e/worked_calls_validate.py` shows the
+one call. `tests/support/worked_calls_validate.py` shows the
 pair's docstring calls do not bind and crozier's do:
 
 ```text

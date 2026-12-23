@@ -60,10 +60,11 @@
       "executor": "nx:noop",
       "dependsOn": [
         "test-goldens",
-        "test-journeys"
+        "test-journeys",
+        "test-sibling-comparisons"
       ],
       "metadata": {
-        "description": "Every crozier-e2e case, in two cache targets: the golden replays behind only what they read (test-goldens), the rest behind the e2e tooling too (test-journeys)."
+        "description": "Every crozier-e2e case, in three cache targets: the golden replays behind only what they read (test-goldens), the sibling-file comparisons behind only theirs (test-sibling-comparisons), the rest behind the e2e tooling too (test-journeys)."
       }
     },
     "test-goldens": {
@@ -98,7 +99,7 @@
     "test-journeys": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "cargo nextest run --locked --cargo-profile e2e -p crozier-e2e -E \"not (test(/_matches_fern_output$/) | test(=overlay_goldens::overlay_goldens_match_fern_output))\""
+        "command": "cargo nextest run --locked --cargo-profile e2e -p crozier-e2e -E \"not (test(/_matches_fern_output$/) | test(=overlay_goldens::overlay_goldens_match_fern_output) | test(/^sibling_comparisons::/))\""
       },
       "cache": true,
       "inputs": [
@@ -111,10 +112,29 @@
         "build-replay"
       ]
     },
+    "test-sibling-comparisons": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "cargo nextest run --locked --cargo-profile e2e -p crozier-e2e -E \"test(/^sibling_comparisons::/)\""
+      },
+      "cache": true,
+      "inputs": [
+        "crateSource",
+        "e2eSource",
+        "siblingComparisonReads",
+        "generator"
+      ],
+      "dependsOn": [
+        "build-replay"
+      ],
+      "metadata": {
+        "description": "The sibling-file comparisons (tests/e2e/sibling_comparisons.rs): each generates a from-scratch document under docs/fern-measurements/sibling-comparisons/ and compares it with its certified tree, reading the crate, its tests, those measurements, the departures ledger and its inventory, and ruff; no e2e tooling or other golden."
+      }
+    },
     "budgets": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "bunx onebudgetspec check crates/crozier-e2e/budgets.yaml"
+        "command": "bunx onebudgetspec check crates/crozier-e2e/budgets.yaml --save-results budget-reports/crozier-e2e.json"
       },
       "dependsOn": [
         "test-goldens"

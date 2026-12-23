@@ -11,10 +11,10 @@ accepts: JSON Schema validation reads no `discriminator`.
 
 The committed golden [`docs/openapi-surface/handwritten/telescope-renamed-discriminant/fern-expected/`](../../openapi-surface/handwritten/telescope-renamed-discriminant/fern-expected/)
 (`.fern/metadata.json`: 5.216.0 / 5.42.0), under the whole-request validator
-(`crates/crozier-e2e/tests/e2e/worked_calls_validate.py`):
+(`tests/support/worked_calls_validate.py`):
 
 ```text
-$ python crates/crozier-e2e/tests/e2e/worked_calls_validate.py docs/openapi-surface/handwritten/telescope-renamed-discriminant/fern-expected docs/openapi-surface/handwritten/telescope-renamed-discriminant/openapi.yml
+$ python tests/support/worked_calls_validate.py docs/openapi-surface/handwritten/telescope-renamed-discriminant/fern-expected docs/openapi-surface/handwritten/telescope-renamed-discriminant/openapi.yml
 docstring_0 POST /observations: body {"target": {"$class": "star", "magnitude": 1.1}}: ['target']: {'$class': 'star', 'magnitude': 1.1} is valid under each of {'$ref': '#/components/schemas/GalaxyTarget'}, {'$ref': '#/components/schemas/StarTarget'}
 docstring_2 POST /observations: body {"target": {"$class": "star", "magnitude": 1.1}}: (the same)
 reference_4 POST /observations: body {"target": {"$class": "star", "magnitude": 1.1}}: (the same)

@@ -1,0 +1,49 @@
+openapi: 3.0.3
+info:
+  title: Meter readings
+  version: 1.0.0
+servers:
+  - url: https://meters.example.com
+paths:
+  /meters/{meterId}/readings:
+    parameters:
+      - name: meterId
+        in: path
+        required: true
+        description: The meter the readings belong to.
+        schema:
+          $ref: "./shared_definitions.yaml#/schemas/GUID"
+    post:
+      operationId: submitReadings
+      tags: [readings]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Readings"
+      responses:
+        "200":
+          description: The readings were stored.
+        default:
+          $ref: "./shared_definitions.yaml#/responses/Error"
+    get:
+      operationId: latestReading
+      tags: [readings]
+      responses:
+        "200":
+          description: The meter's latest reading.
+          content:
+            application/json:
+              schema:
+                $ref: "./shared_definitions.yaml#/schemas/Reading"
+components:
+  schemas:
+    Readings:
+      type: object
+      required: [readings]
+      properties:
+        readings:
+          type: array
+          items:
+            $ref: "./shared_definitions.yaml#/schemas/Reading"

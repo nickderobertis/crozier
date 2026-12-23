@@ -13,10 +13,13 @@ landed the ledger: see [the closeout re-measurement](#closeout-re-measurement-20
 which supersedes the spike's figures where the two differ, and
 [its confirmation at the finished tree](#confirmed-at-the-finished-tree-2026-12-06).
 A second closeout re-measured the records on crozier `e6dedc24d9`
-([2026-12-10](#closeout-at-the-finished-tree-2026-12-10)), and the latest on
+([2026-12-10](#closeout-at-the-finished-tree-2026-12-10)), and a third on
 crozier `134f33a893`, all but the runtime failures:
 [the closeout over the finished tree](#closeout-over-the-finished-tree-2026-12-20)
-supersedes every earlier figure where they differ.
+supersedes every earlier figure where they differ. The four sibling-file
+comparisons and the runtime failures were re-taken last, on crozier
+`8495974e86`
+([2026-12-21](#sibling-file-comparisons-and-runtime-checks-2026-12-21)).
 
 Every pair tree used came from the certified-tree store
 (`~/.cache/crozier/certified-trees/fern-5.216.0_python-5.42.0/`) or was
@@ -35,7 +38,7 @@ generated in this spike through `tools/fern-goldens/fern-references.py`'s
 | [`golden-runtime-failures.tsv`](golden-runtime-failures.tsv) | gap (`gap_id`) | a registered golden's SDK failing at run time, run against crozier's and the pair's tree |
 | [`example-combination-controls.tsv`](example-combination-controls.tsv) | control | before/after removal controls of the open example combinations, re-taken at closeout |
 | [`fern-generations.tsv`](fern-generations.tsv) | Fern generation | every Fern generation the spike ran, and the two closeout ran for the reconstructed harbor controls, with its exit, UTC window, generation time and lock wait |
-| [`registered-unmatched.tsv`](registered-unmatched.tsv) | file a registered golden lists `unmatched` | its cause and classification (manager ruling c19.0) |
+| [`registered-unmatched.tsv`](registered-unmatched.tsv) | file a registered golden lists `unmatched` | its cause and classification (manager ruling c19.0). It is the 2026-12-01 point-in-time record: both goldens now byte-match and list no `unmatched` file, and its two `fern-defect` rows are the catalogued departure `self-aliased-variant-value`, so the ledger derives each of its 61 rows as closed (`fixed`). The ledger script reads its rows, which stay as measured |
 | [`unconfirmed.tsv`](unconfirmed.tsv) | request-validation gap (`gap_id`) | a row the closeout's sweep could not re-measure (`unconfirmed`) or measured only in part (`partial`), the commit its count was measured at and why; the ledger states it on the row |
 
 `assessment` reads `fern-more-useful` (match Fern), `crozier-more-useful`
@@ -417,7 +420,7 @@ registered witness.
 **Golden request validation.** For every gap of `golden-request-validation.tsv`
 the fix node closed or reclassified, the golden's committed source was
 generated with the same binary in both modes. Then
-`crates/crozier-e2e/tests/e2e/worked_calls_validate.py`, the sdk_env
+`tests/support/worked_calls_validate.py`, the sdk_env
 full-schema lane's validator (jsonschema 4.26.0, in the lane's
 `crozier-worked-calls-validate` environment), ran each documented call and
 validated the request it sent against its operation's whole schema. This
@@ -1668,6 +1671,39 @@ differ from the sweep:
 - **A mock that dies validating** has given no verdict, and the call stays a
   `harness-error`.
 
+**Re-taken by the committed sweep (2026-12-21).** The hand re-drive is now the
+sweep's own (contract version 3, #1132): it points a client with no `base_url`
+at the mock through its environment class, does not follow a redirect the mock
+answers, fills a placeholder's enum argument, restarts a mock that leaves a
+request unanswered, and has the offline full-schema validator
+(`tests/support/worked_calls_validate.py`) judge each request Prism did not
+answer; each record's `judged_by` names its judge. One run of
+[the published command](#rebuilding-the-request-validation-sweep) with
+`--goldens` the 28 goldens of [the no-verdict table](#the-308-calls-re-taken-2026-12-21),
+`--modes registered --mock-security stripped --mock-start-seconds 1800 --jobs 4`
+and `CROZIER_BIN` at the release build of crozier `0ced7012ae` (v0.0.190; its
+`src/` and `templates/` are `f662ece2ab`'s), 2026-12-21T12:04:51Z to 12:37:09Z.
+It exited 0. `run.json` reads: `contract_version` 3, `prism_version` 5.14.2,
+`prism_package` `@stoplight/prism-cli@5.14.2`, `crozier_version`
+`crozier 0.0.190`, `invocation` those 28 goldens, modes `registered`,
+mock_security `stripped`, with 28 documents and 140 mock starts. Its
+`summary.tsv` total, and the whole sweep with its records for those goldens:
+
+| | calls | accepted | rejected | sdk_errors | harness_errors | accepted_with_warnings |
+|---|---|---|---|---|---|---|
+| the re-take (28 goldens) | 2,704 | 2,619 | 85 | 0 | 0 | 0 |
+| the sweep, those goldens re-taken | 25,067 | 23,952 | 1,112 | 0 | 0 | 3 |
+
+2,442 of the re-take's calls are judged by Prism and 262 offline: every call of
+bungie.net (134; Prism did not listen within 1,800 s) and helios-verifiable-api
+(12; Prism exited before listening), and 116 Prism left unanswered. Outside
+the 308, the re-take changed two verdicts: teldrive's `POST
+/v1/auth/cookie/refresh`, once accepted by a Prism that does not read cookies,
+is now unanswered by it and rejected offline in each mode, for the cause of
+`output:bb74a9e2/refresh-cookie-unexposed`, which already counted it. Every
+other rejection in the 28 goldens is the one the record already counts: 33
+calls.
+
 ### The rejected calls (2026-12-20)
 
 All 1,060 are attributed: 446 count toward a gap row and 614 fall to a class
@@ -1717,6 +1753,64 @@ validate cookies, so its count is `worked_calls_validate.py`'s (jsonschema
 | langchain-agent-protocol | 1 | the mock answered with a protocol upgrade |
 | loris-dataquery | 1 | Prism dies validating: `delimited.js`, a delimited style on a parameter that is no array |
 | slurmdb-rest | 1 | Prism dies validating: `label.js`, a label-style parameter without its `.` prefix |
+
+### The 308 calls re-taken (2026-12-21)
+
+[The committed sweep's re-take](#provenance-of-the-sweep-2026-12-20) gives every
+one of the 308 a verdict: **258 `accepted`** (202 judged offline, 56 by Prism)
+and **50 `rejected`** (offline), with no `accepted-with-warnings`, `sdk-error`
+or `harness-error`. The 308 are identified per golden as the table above
+counts them, and each count matches it: the calls `main`'s sweep (`f662ece2ab`)
+records as `harness-error` where nothing crashed (re-run over those 17 goldens,
+with crozier built from the same `src/`), every call where no mock started, the calls the re-take's
+Prism left unanswered where it crashed, teldrive's 12 `HEAD` calls, and
+mockserver's `PUT /mockserver/contractTest`.
+
+| golden | calls | verdict | judge | what the sweep now does |
+|---|---|---|---|---|
+| bungie.net | 134 | accepted | offline | drives the calls unsent, as no mock listens |
+| trpc-openapi-app-router | 50 | **rejected** | offline | restarts the mock each time it dies (48 restarts); new row `example-value:3d78deb7f904/json-content-query-parameter-name` |
+| registered-literals-malach-it-boruta-server-26683af5 | 22 | accepted | Prism | does not follow the mock's redirect to another host |
+| registered-literals-azure-samples-digitization-4f917fb1 | 16 | accepted | offline | restarts the mock (`Malformed path ''`) |
+| helios-verifiable-api | 12 | accepted | offline | drives the calls unsent, as no mock starts |
+| registered-literals-webr0m-teldrive-nodejs-bb74a9e2 | 12 | accepted | offline | judges the `HEAD` requests offline (bad `Content-Length`) |
+| registered-literals-apis-guru-openapi-directory-a0bd29a9 | 10 | accepted | offline | restarts the mock (`simple.js`) |
+| registered-literals-truefoundry-trueforge-09fcb1c2, registered-literals-truefoundry-trueforge-e259dee6 | 4 each | accepted | Prism | keeps Prism's verdict on a stream it answered as JSON |
+| crozier-sdk-extensions, registered-literals-marcelo-earth-generative-manim-8e1e6b29, truefoundry-trueforge, truefoundry-trueforge-5adde28 | 2 each | accepted | Prism | the same |
+| registered-literals-zalando-incubator-agentic-identity-broker-c7fb9242 | 6 | accepted | Prism | does not follow the redirect |
+| osparc-director-v2 | 4 | accepted | Prism | gives the client its `base_url` (the live driver's text match took `product_api_base_url=` for it) |
+| registered-literals-blues-notehub-js-9c5b2b63, registered-literals-siafoundation-walletd-f03d7dc2 | 4, 2 | accepted | Prism | fills the placeholder's enum (`Literal`) argument with its first member |
+| registered-literals-pai-os-paios-413656b4, spezillm-openai | 2 each | accepted | offline | fills the enum argument; Prism then left the request unanswered |
+| spdustin-nws-api | 4 | accepted | offline | restarts the mock (`simple.js`) |
+| registered-literals-radio-aktywne-jasmine-bf07beed, registered-literals-radio-aktywne-magnolia-f02e99f9 | 2 each | accepted | offline | judges the request offline (bad `Content-Length`) |
+| ere-ps-app | 2 | accepted | offline | restarts the mock it timed out on |
+| mockserver | 2 | accepted | Prism | none needed: this run's mock answered `PUT /mockserver/contractTest` |
+| qredence-fleet-rlm | 1 | accepted | offline | judges the request offline (bad `Content-Length`) |
+| langchain-agent-protocol | 1 | accepted | offline | judges the request offline (protocol upgrade) |
+| loris-dataquery, slurmdb-rest | 1 each | accepted | offline | restarts the mock (`delimited.js`, `label.js`) |
+
+**The 50 new rejections.** Every query operation of trpc-openapi-app-router
+declares `input` with `content: application/json` (an object schema). Both
+SDKs type it `str`, and the worked call passes the parameter's own name,
+`input="input"`, which is not the JSON object its `content` declares
+(`query parameter 'input'=['input']: value: ['input'] is not of type
+'object'`). crozier's call equals the pair's, and the golden byte-matches, so
+`same_as_pair` is yes. It is the query-parameter twin of the departure
+[`content-parameter-json-example`](../departures/evidence/content-parameter-json-example.md),
+which corrects only path parameters. The probe is that departure's own, the
+validator over a JSON-`content` parameter passed its name. The re-take changes
+no generated output, so the row is for now a known Fern bug crozier matches
+(user ruling u1), with all 50 calls. Manager ruling a5 fixes it in this plan:
+the node `query-content-parameter-json-example` extends the departure to query
+parameters and closes the row as that departure. The ledger gains that one row, 1,721 → 1,722 gap ids,
+and `residual-ruled` 65 → 66. Of the sweep's 1,112 rejected calls, 498 count
+toward a gap row (the 446 before, these 50, and teldrive's 2 cookie calls) and
+614 fall to a class, as before.
+
+No call is left without a judge. A call that sends no request (a placeholder
+argument nothing synthesizes) would stay a `harness-error` saying so, and so
+would a request whose schema the offline validator cannot fetch. The re-take
+met neither.
 
 ### The ten rows the previous closeout left open
 
@@ -1775,6 +1869,233 @@ tickets (census, coverage, other validator work, worked-example bookkeeping
 already in the previous ledger, and CI) change how things are measured or were
 already recorded, and no ledger row rests on them here.
 
+## Sibling-file comparisons and runtime checks (2026-12-21)
+
+Re-taken on crozier `8495974e86` (v0.0.190, `cargo build --release`), against
+the certified pair, Fern CLI 5.216.0 / fern-python-sdk 5.42.0. `8495974e86`
+carries the generator fixes of `fe95393400`. Where a figure differs from an
+earlier section, this one supersedes it. One later commit, `31883965cb`, only
+retypes the new departure rule's internals. It changes no generated byte. The
+two matching comparisons were re-taken on a build of it and read the same
+(147 files and 42 files, 0 differing, 35 and 13 departures).
+
+**Re-taken:**
+
+- the four `not-measured-sibling-missing` rows of
+  [`comparisons.tsv`](comparisons.tsv);
+- the causes those comparisons found (five rows added to
+  [`causes.tsv`](causes.tsv));
+- one refusal (a row added to
+  [`crozier-refusal-causes.tsv`](crozier-refusal-causes.tsv));
+- the three Fern generations behind them (rows `sib-*` of
+  [`fern-generations.tsv`](fern-generations.tsv));
+- all seven `finished_tree` cells of
+  [`golden-runtime-failures.tsv`](golden-runtime-failures.tsv);
+- Insight's row of the population settlement
+  (`docs/openapi-surface/witness-search-combination-populations/settlement.tsv`),
+  which the ledger script holds to the comparisons;
+- [`docs/byte-match-ledger.tsv`](../byte-match-ledger.tsv), regenerated with
+  `python3 tools/surface-census/byte-match-ledger.py`.
+
+**Not re-taken:** every other comparison, and the request-validation sweep with
+its records (`golden-request-validation.tsv`, the calls with no verdict). Those
+belong to the sibling node `request-validation-verdicts`.
+
+### The sibling files
+
+Each was fetched from the document's own repository with the GitHub contents
+API. Only the files the document's relative `$ref`s name were fetched, and
+none of them names a further file.
+
+| document | its relative `$ref`s | sibling fetched |
+|---|---|---|
+| `3a8dc3a8efd7` cloudfoundry/app-autoscaler `openapi/custom-metrics-api.openapi.yaml` | `./shared_definitions.yaml#/schemas/GUID`, `./shared_definitions.yaml#/responses/Error` | `openapi/shared_definitions.yaml` at `311fe6e3b01ffb61380041dded0215dbc192345d`, the document's own commit. The document fetched there hashes to the recorded SHA-256 |
+| `7aa3e80e307f` KORTxyz/ogcapi-gpkg `src/openapi.yaml` | none that is read: the only one, `'style.yaml'`, is inside a YAML comment (`# style: allOf: …`) | none. Neither Fern nor crozier reads a commented line, and no `style.yaml` exists at `94b48d9400e77bc6db147a358d176707f6548e1d`, so the stored pair tree was already whole and only the compare was re-taken |
+| `9b189eab08ff` imokokok/Insight `public/openapi.yaml` (screened with no commit) | `./rwa-assessment.schema.json` | `public/rwa-assessment.schema.json` at `4ab60a0dea4ccf2549437273cfe1c4f63ec549c2` (2026-11-02T09:34:57Z), git blob `b165d6dfa637` |
+
+**Why that Insight commit.** The screen fetched Insight's document on
+2026-11-13. Its git blob, `a8336af006f6`, hashes to the recorded SHA-256
+`9b189eab08ff…`. Of the 89 commits that touch `public/openapi.yaml`, that blob
+first appears at `cd2ac5bdbcc3` (2026-10-26), and `b63a77b19676` (2026-11-02)
+replaces it. So `4ab60a0d`, the parent of `b63a77b19676`, is the commit nearest
+the fetch that holds the document's exact bytes. The sibling's blob is the same
+at every commit holding the document: it changed at `c8f02ff8f9b5`
+(2026-09-20) and next at `e68689930c7e` (2026-12-11). So the sibling matches the
+screened document.
+
+### The pair trees
+
+`run_fern` (`tools/fern-goldens/fern-references.py`) generated the
+sibling-complete trees one at a time, inside one hold of the host's Fern
+generation lock: three generations, all exit 0, each tree's
+`.fern/metadata.json` reading `cliVersion` 5.216.0 and `generatorVersion`
+5.42.0. Each document sat beside its sibling, so `copy_relative_siblings`
+copied it and left nothing unresolved.
+
+The certified-tree store keeps the first entry published for a key. It already
+held entries that Fern had generated without those siblings:
+`3a8dc3a8efd7/python_enums` and both of `9b189eab08ff`'s modes. In Insight's
+case Fern logs an undefined reference and still exits 0. Under manager ruling
+a3, each of the three was moved aside before its generation, by a rename inside
+the same lock hold, to
+`~/.cache/crozier/certified-trees/fern-5.216.0_python-5.42.0.stale-unresolved-siblings/<sha256>/<mode>/`.
+The new trees then published in their place.
+
+Insight's pair tree is still the certified pair's empty SDK (35 files in
+python-enums, 34 in literals): no resource package and no `types/`. Fern fails
+to parse the document at its own dangling `#/components/responses/ValidationError`,
+which nine 400 responses name, with the sibling present.
+
+### The comparisons
+
+Each row ran `crozier compare crozier.yml --diff-dir diffs --json report.json`
+from a scratch directory outside the checkout, as the 2026-12-10 closeout did.
+Each `crozier.yml` named the document (beside its sibling), the row's
+`enum-type`, `package-name: fern` and `project-name: default-package-name`, and
+had a `reference.command` copying the stored pair tree without `__pycache__`.
+The report's `crozier_version` read 0.0.190.
+
+| row | before `fe95393400` | finished tree |
+|---|---|---|
+| `3a8dc3a8efd7` python-enums | exit 3: 42 files, 5 differing (`reference.md`, `src/fern/__init__.py`, `custom_metrics_api_v1/client.py`, `custom_metrics_api_v1/raw_client.py`, `types/__init__.py`), 2 only in the pair (`types/error_response.py`, `types/guid.py`) | exit 0, `match`: 42 files, 0 differing, 13 departures |
+| `7aa3e80e307f` python-enums | exit 3: 147 files, 7 differing (`README.md`, `reference.md`, `src/fern/__init__.py`, `features/client.py`, `types/geospatial_data.py`, `types/geospatial_data_properties_schema.py`, `types/tile_set.py`) | exit 0, `match`: 147 files, 0 differing, 35 departures |
+| `9b189eab08ff` literals | exit 3, crozier refuses | exit 3, `crozier-refuses` (`unresolved-reference` at `paths//safety/base-lending-guard/get/responses/400`) |
+| `9b189eab08ff` python-enums | exit 3, crozier refuses | exit 3, `crozier-refuses` (the same) |
+
+**Insight's refusal** is the user's `empty-sdk-refused` ruling (2026-11-01):
+crozier refuses, in both modes, a document the pair turns into an empty SDK.
+The evidence is recorded beside it in
+[`crozier-refusal-causes.tsv`](crozier-refusal-causes.tsv) (classification
+`empty-sdk-refused`). It is the same shape as the `8b6ec3d44cfa` and
+`adfa0fdf98e2` rows: an undeclared component response.
+
+### The causes
+
+The five causes of the two `differs` comparisons are in
+[`causes.tsv`](causes.tsv). Each is closed by the generator change of
+`fe95393400` or by a catalogued departure, and each is held whole against a
+Fern measurement under
+[`docs/fern-measurements/sibling-comparisons/`](../fern-measurements/sibling-comparisons/)
+by `crates/crozier-e2e/tests/e2e/sibling_comparisons.rs`.
+
+| gap | classification | closed by |
+|---|---|---|
+| `output:3a8dc3a8efd7/sibling-container-pointer-named-type` | `valid-difference-to-fix` | `src/refs.rs`: a pointer into one container of a local sibling file imports its schema under the last segment (`Guid`, `ErrorResponse`) |
+| `output:7aa3e80e307f/resources-tag-root-import-slot` | `valid-difference-to-fix` | `src/emit.rs`: a `resources` tag's root re-export takes the pair's slot after `.errors` |
+| `output:7aa3e80e307f/annotated-one-member-union-undocumented` | `valid-difference-to-fix` | `src/ir.rs`: an annotation over a one-member union documents nothing in the direct `allOf` form too |
+| `output:7aa3e80e307f/annotated-properties-ref-copy-documented` | `valid-difference-to-fix` | `src/ir.rs`: an annotation beside an in-place copy of a whole component documents the field and the copy |
+| `output:7aa3e80e307f/nullable-object-variant-example-empty` | `fern-defect` | departure [`nullable-object-variant-example`](../departures/evidence/nullable-object-variant-example.md), under the user's rule: the pair's Markdown example is not Python, and its docstring sends a Point with no coordinates |
+
+**What else the change reaches.** Every compared golden's document was
+generated with crozier `f662ece2ab` and with `fe95393400`, and the trees were
+compared byte for byte. That covers 1,640 generations: 436 registered goldens
+in all 628 registered modes, the `cases.tsv` measurements, the hand-written and
+authored probes, and the probes. Only the three new measurement cases written
+for these shapes differ. So no existing golden's output moved. The new
+departure's rule acts only where a union wrapper holds a nullable object in an
+optional `value`. Every golden whose committed tree holds such a wrapper (15
+fixtures, `worked-examples/nullable-tagged-members` and the new case) is
+compared by 18 e2e tests, and all 18 pass with their committed ledger pins.
+
+### Runtime checks (2026-12-21)
+
+Each row of [`golden-runtime-failures.tsv`](golden-runtime-failures.tsv) was
+re-taken by the procedure of
+[the runtime checks on both trees](#runtime-checks-on-both-trees), on crozier
+`8495974e86`'s side only. The pair's side is its committed tree, which this
+node did not change. The steps were:
+
+1. Prepare the golden's committed source (`tools/corpus/corpus_sources.py`
+   `prepare`).
+2. Generate with `crozier generate --no-config --spec <source> --output <tree>
+   --package-name fern --project-name default_package_name --enum-type <mode>`.
+   All 7 generations exited 0.
+3. Run the row's stated check from the tree with `src` on `PYTHONPATH`, under
+   the checkout's venv (Python 3.14.7, pydantic 2.14.0).
+
+Petstore's check sent its worked call to a Prism 5.14.2 mock of the source with
+its security removed (one change, `prepare_mock_document`'s `stripped`). No
+command guard refused any step.
+
+Observed, verbatim:
+
+| gap | golden (mode) | crozier `8495974e86` |
+|---|---|---|
+| `output:168b8aaa6948/client-package-shadows-client-module` | rapidata-identity (python-enums) | exit 0: passes: `from fern import FernApi` imports FernApi |
+| `output:c44f6890e394/circular-import-profit-and-loss-records` | apideck.com-accounting (python-enums) | exit 0: passes: `from fern.types import ProfitAndLossRecords` imports Union |
+| `output:895f35189bd7/circular-import-map-typing-result` | nussknacker (literals) | exit 0: passes: `from fern.types import MapTypingResult` imports `typing.Dict[str, typing.Annotated[… TypingResult_Unknown, FieldInfo(… discriminator='type')]]` |
+| `output:57c5f7cf776d/typeadapter-not-fully-defined-documents` | cradl (python-enums) | exit 0: passes: `parse_obj_as(Documents, {"documents": []})` returns Documents `consent_id=None documents=[] next_token=None dataset_id=None sort_by=None order=None` |
+| `output:b31aecaefae2/model-not-fully-defined-query-request` | helixdb-http-api (python-enums) | exit 0: passes: reaches field validation (1 field error); QueryRequest_Read fully defined: True |
+| `output:754c42c97b30/enum-member-collision-created-at` | npq-registration (python-enums) | exit 0: passes: `import fern.types` imports, and all 77 names of its `__all__` resolve |
+| `example-value:e1a2480ffa44/pet-example-omits-required-photo-urls` | swagger-petstore (python-enums) | exit 0: passes: the add_pet worked example sends its request and returns a Pet |
+
+### Ledger before and after (2026-12-21)
+
+| state | before | after |
+|---|---|---|
+| `fixed` | 629 | 633 |
+| `departure` | 49 | 50 |
+| `witness` | 638 | 638 |
+| `no-change-owed` | 97 | 97 |
+| `exhausted` | 142 | 142 |
+| `stale` | 43 | 43 |
+| `residual-ruled` | 65 | 66 |
+| `residual-awaiting-ruling` | 58 | 55 |
+
+The ledger now holds 1,724 rows, up from 1,721. The three
+`not-measured-sibling-file-missing` rows are gone, because no comparison reads
+`not-measured-sibling-missing` any more. Six rows take their place:
+
+- `3a8dc3a8efd7`'s cause, `fixed`;
+- four of `7aa3e80e307f`'s causes, three `fixed` and one `departure`;
+- `output:9b189eab08ff/crozier-refuses-unresolved-reference`, `residual-ruled`
+  under `empty-sdk-refused`.
+
+No other row changed state. The seven runtime rows stay `fixed`, each now
+citing this tree's result.
+
+### Re-taken after merging main (2026-12-22)
+
+Main at `83cee9c049` was merged into this node's branch. It brought generator
+changes: the spec-pool allOf merging fixes (#1160) and the naming and
+remote-reference fixes (#1162). So this node's finished generator is no longer
+`8495974e86`'s. Everything the 2026-12-21 closeout measured with crozier was
+re-taken on crozier `6e74e39eed` (v0.0.192, `cargo build --release`), the
+merge plus a suite-case re-pin that changes no source. The 2026-12-21 Fern
+generations were not repeated. Their stored pair trees still hold the certified
+pair's output (`.fern/metadata.json`: `cliVersion` 5.216.0, `generatorVersion`
+5.42.0; `exit-code` 0).
+
+**Re-taken at `6e74e39eed`:**
+
+- the four former `not-measured-sibling-missing` rows of
+  [`comparisons.tsv`](comparisons.tsv). Each document was fetched again at its
+  recorded commit and hashes to its recorded SHA-256. Insight's two files are
+  git blobs `a8336af006f6` and `b165d6dfa637`, as recorded. The compares ran
+  the way the 2026-12-21 compares ran:
+
+  | row | exit | outcome |
+  |---|---|---|
+  | `3a8dc3a8efd7` python-enums | 0 | `match`: 42 files, 0 differing, 13 departures |
+  | `7aa3e80e307f` python-enums | 0 | `match`: 147 files, 0 differing, 35 departures |
+  | `9b189eab08ff` literals | 3 | `crozier-refuses` (`unresolved-reference` at `paths//safety/base-lending-guard/get/responses/400`) |
+  | `9b189eab08ff` python-enums | 3 | `crozier-refuses` (the same) |
+
+  No outcome changed, so [`causes.tsv`](causes.tsv) and
+  [`crozier-refusal-causes.tsv`](crozier-refusal-causes.tsv) needed no new
+  row;
+- all seven `finished_tree` cells of
+  [`golden-runtime-failures.tsv`](golden-runtime-failures.tsv), by the
+  procedure of [Runtime checks (2026-12-21)](#runtime-checks-2026-12-21):
+  Python 3.14.7 and pydantic 2.14.0. All 7 generations exited 0, and every
+  check exited 0 and passed. The six import and parse checks read the same as on
+  2026-12-21. Petstore's worked call, run from crozier's `reference.md`, passed
+  a Prism 5.14.2 mock's request validation and got a 200. No command guard
+  refused any step;
+- [`docs/byte-match-ledger.tsv`](../byte-match-ledger.tsv), regenerated with
+  `python3 tools/surface-census/byte-match-ledger.py`. No row whose id ends
+  `not-measured-sibling-file-missing` remains.
+
 ## Rebuilding the request-validation sweep
 
 The golden request-validation sweep is one committed command
@@ -1823,6 +2144,16 @@ version.
   own and the call is `accepted`. `sdk-error` is the SDK raising before a
   request left; `harness-error` is the measurement failing, and is never a
   rejection.
+- **Who judges.** Prism judges each request it answered. A request it left
+  unanswered (it died, or its reply was no HTTP response), or every request of
+  a golden whose mock could not be served, is judged from the recorded request
+  by the offline full-schema validator `tests/support/worked_calls_validate.py`
+  against the committed source. `judged_by` names the judge (`prism`,
+  `offline-full-schema`, or `none` for an error outcome). After a request left
+  unanswered the sweep restarts the mock for the calls after it; `run.json`
+  counts each golden's `mock_starts` and gives its `mock_failure`. A call that
+  sends no request, or one the validator cannot read the schema of, stays a
+  `harness-error` whose `error` says why.
 - **What it writes.** `calls.jsonl`; `summary.tsv`, the counts of those records
   per golden and mode with a `total` row; `rejections.tsv`, the rejected calls
   per golden and operation in `golden-request-validation.tsv`'s columns, where
@@ -1835,7 +2166,8 @@ Rows of `golden-request-validation.tsv` are still attributed by reading the
 document; the sweep supplies their counts. The sections dated before
 2026-12-10 were taken with an earlier uncommitted harness; the two closeouts since
 used this command, the latest with the
-[per-call re-drive it describes](#provenance-of-the-sweep-2026-12-20).
+[per-call re-drive it describes](#provenance-of-the-sweep-2026-12-20), which
+the command itself has done since contract version 3.
 `--mock-start-seconds` raises the bound on one Prism
 start (default 400; ere-ps-app needed 1,800), and `--jobs` sweeps several
 goldens at once.

@@ -258,7 +258,7 @@
     "budgets": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "bunx onebudgetspec check tools/surface-census/budgets.yaml"
+        "command": "bunx onebudgetspec check tools/surface-census/budgets.yaml --save-results budget-reports/surface-census.json"
       },
       "dependsOn": [
         "test-census"

@@ -614,6 +614,7 @@ components:
 /// `reference.sh MODE`: generate the tree with the crozier under test, then
 /// write back the values MODE says the pair writes in each worked example
 /// (`pair`), or a value no departure explains (`stray`).
+#[cfg(unix)]
 const REFERENCE: &str = r#"#!/bin/sh
 set -eu
 "$CROZIER_UNDER_TEST" generate python --spec openapi.yml --output "$CROZIER_REFERENCE_OUTPUT" \
@@ -641,6 +642,7 @@ for path in [root / "README.md", root / "reference.md", *root.glob("src/fern/**/
 PY
 "#;
 
+#[cfg(unix)]
 fn write(root: &Path, rel: &str, text: &str) {
     let path = root.join(rel);
     std::fs::create_dir_all(path.parent().expect("a parent")).expect("mkdir");

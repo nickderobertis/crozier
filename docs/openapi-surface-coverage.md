@@ -2187,7 +2187,7 @@ table, with this header and this column order:
 
 ## Parity repair proof index
 
-These 91 rows are the generator categories and the scenarios later
+These 93 rows are the generator categories and the scenarios later
 parity repairs closed: the base-path and string-map example gaps, the
 parameter fix's additional scenarios, and every scenario whose correction is a
 Fern defect. Other
@@ -2299,6 +2299,7 @@ corrections the shared comparison engine applies. All other bytes must match.
 | length-bounded-datetime-query | `date-time` query whose `minLength` no `Z`-suffixed instant reaches: sent with its UTC offset spelled out, where the pair's value is shorter than the schema admits | Fern defect | `generator` | docs/fern-measurements/worked-examples/length-bounded-datetime-queries/fern-expected; tests/fixtures/registered-literals-apis-guru-openapi-directory-d8d536ea/expected | `worked_examples::length_bounded_datetime_queries_spell_their_utc_offset; registered_literals_apis_guru_openapi_directory_d8d536ea_matches_fern_output` | `length-bounded-datetime-query-offset` |
 | markdown-omitted-required-argument | README.md and reference.md worked calls of a method whose required `oneOf` body the docstring passes | Fern defect | `parity-fixes` | tests/fixtures/webflow-v2/expected | `webflow_v2_matches_fern_output` | `markdown-omitted-required-argument` |
 | self-aliased-variant-value | Discriminated-union wrapper for a mapped value whose component only re-aliases the union | Fern defect | `parity-fixes` | tests/fixtures/komga/expected | `komga_matches_fern_output` | `self-aliased-variant-value` |
+| nullable-object-variant-example | Discriminated-union wrapper of a nullable object member: worked examples construct the member from its example, where the pair writes the wrapper with no value | Fern defect | `sibling-comparisons-and-runtime` | docs/fern-measurements/sibling-comparisons/nullable-object-variant-example/fern-expected | `sibling_comparisons::sibling_comparison_documents_match_the_certified_pair` | `nullable-object-variant-example` |
 
 Additional boundaries of these rows are held by the same gate: the
 `empty-body-guard` row also uses
@@ -3102,7 +3103,7 @@ unreached by any Fern-accepted document.
 
 | rank | key | region | unreached sites | unreached regions | golden-only witnesses | boundary |
 |---|---|---|---|---|---|---|
-| 1 | `request-body-content` | `bodies-media` | **4** | **65** | **379** | open — real-specification witness search remains open |
+| 1 | `request-body-content` | `bodies-media` | **4** | **67** | **379** | open — real-specification witness search remains open |
 | 2 | `ref-pointer-composition-index` | `schemas` | **4** | **52** | **2** | owned — first-pass search record below |
 | 3 | `oneof-anyof-variant` | `schemas` | **3** | **111** | **9** | open — real-specification witness search remains open |
 | 4 | `allof` | `schemas` | **3** | **27** | **167** | open — real-specification witness search remains open |
@@ -3111,7 +3112,7 @@ unreached by any Fern-accepted document.
 | 7 | `fern-streaming-extension` | `oas31-extensions` | **2** | **57** | **7** | open — real-specification witness search remains open |
 | 8 | `parameter-schema` | `parameters` | **2** | **39** | **367** | open — real-specification witness search remains open |
 | 9 | `ref-pointer-undeclared-component-head` | `schemas` | **2** | **29** | **17** | open — real-specification witness search remains open |
-| 10 | `media-type-multipart` | `bodies-media` | **2** | **22** | **29** | open — real-specification witness search remains open |
+| 10 | `media-type-multipart` | `bodies-media` | **2** | **23** | **29** | open — real-specification witness search remains open |
 | 11 | `parameter-in-path` | `parameters` | **2** | **20** | **324** | open — real-specification witness search remains open |
 | 12 | `ref-pointer-nested-items` | `schemas` | **2** | **6** | **4** | open — real-specification witness search remains open |
 | 13 | `anyof-discriminated-union` | `schemas` | **1** | **273** | **32** | owned — first-pass search record below |
@@ -3386,7 +3387,7 @@ why. The changes that took the arm off:
 | 1 | `request-body-content` | `src/ir.rs::resolve_request_body[if is_optional\(target\) \&\&]` | 1 | `exhausted` | `json-request-shapes` |
 | 1 | `request-body-content` | `src/ir.rs::request_media_variants[let mut view = op\.clone\(\);]` | 4 | `exhausted` | `request-media-methods` |
 | 1 | `request-body-content` | `src/openapi.rs::Operation::with_sdk_method_name` | 8 | `exhausted` | `request-media-methods` |
-| 1 | `request-body-content` | `src/ir.rs::append_parent_body_fields[if let Some\(own\) = fields$]` | 20 | `exhausted` | `inline-body-readonly-own-overlap` |
+| 1 | `request-body-content` | `src/ir.rs::append_parent_body_fields[if let Some\(own\) = fields$]` | 21 | `exhausted` | `inline-body-readonly-own-overlap` |
 | 2 | `ref-pointer-composition-index` | `src/ir.rs::ref_to_class[while index < parts.len\(\) \{]` | 19 | `exhausted` | `composition-index-pointer` |
 | 2 | `ref-pointer-composition-index` | `src/ir.rs::resolve_schema_pointer[^\s*"allOf" => \{]` | 11 | `exhausted` | `ref-pointer-walk` |
 | 2 | `ref-pointer-composition-index` | `src/ir.rs::resolve_schema_pointer[^\s*"oneOf" => \{]` | 11 | `exhausted` | `ref-pointer-walk` |

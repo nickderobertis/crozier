@@ -1,0 +1,78 @@
+openapi: 3.0.3
+info:
+  title: Tiles
+  version: 1.0.0
+servers:
+  - url: https://tiles.example.com
+paths:
+  /layers:
+    get:
+      operationId: getLayer
+      responses:
+        "200":
+          description: A layer.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Layer"
+components:
+  schemas:
+    Layer:
+      type: object
+      properties:
+        dataType:
+          allOf:
+            - description: Type of data represented in the layer.
+            - $ref: "#/components/schemas/dataType"
+        kind:
+          allOf:
+            - $ref: "#/components/schemas/Kind"
+            - description: The kind, annotated after its reference.
+        wrapped:
+          allOf:
+            - description: A one-member union of a reference.
+            - $ref: "#/components/schemas/Wrapped"
+        propertiesSchema:
+          allOf:
+            - description: The properties the layer's features carry.
+            - $ref: "#/components/schemas/propertiesSchema"
+        box:
+          allOf:
+            - description: The layer's bounding box.
+            - $ref: "#/components/schemas/box"
+    dataType:
+      anyOf:
+        - type: string
+          enum: [map, vector, coverage]
+    Kind:
+      description: The kind's own description.
+      oneOf:
+        - type: string
+          enum: [raster, grid]
+    Wrapped:
+      anyOf:
+        - $ref: "#/components/schemas/Inner"
+    Inner:
+      type: object
+      properties:
+        label:
+          type: string
+    propertiesSchema:
+      description: Attributes of the features.
+      type: object
+      required: [type]
+      properties:
+        type:
+          type: string
+          enum: [object]
+        required:
+          type: array
+          items:
+            type: string
+    box:
+      description: A bounding rectangle.
+      type: object
+      required: [lowerLeft]
+      properties:
+        lowerLeft:
+          type: number

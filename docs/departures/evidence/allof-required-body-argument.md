@@ -11,10 +11,10 @@ requiring `grower`, and `StorageTarget` declaring `binId`), a member adding
 
 The committed golden [`docs/fern-measurements/naming-acceptance/required-only-members/fern-expected/`](../../fern-measurements/naming-acceptance/required-only-members/fern-expected/)
 (`.fern/metadata.json`: 5.216.0 / 5.42.0), under the whole-request validator
-(`crates/crozier-e2e/tests/e2e/worked_calls_validate.py`):
+(`tests/support/worked_calls_validate.py`):
 
 ```text
-$ python crates/crozier-e2e/tests/e2e/worked_calls_validate.py docs/fern-measurements/naming-acceptance/required-only-members/fern-expected docs/fern-measurements/naming-acceptance/required-only-members/openapi.yml
+$ python tests/support/worked_calls_validate.py docs/fern-measurements/naming-acceptance/required-only-members/fern-expected docs/fern-measurements/naming-acceptance/required-only-members/openapi.yml
 docstring_0 POST /packets: body {"name": "name"}: value: 'binId' is a required property
 docstring_1 POST /packets: body {"name": "name"}: value: 'binId' is a required property
 reference_2 POST /packets: body {"name": "name"}: value: 'binId' is a required property

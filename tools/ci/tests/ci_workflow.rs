@@ -632,10 +632,15 @@ fn every_test_lane_keeps_its_test_timings_after_its_last_test_step() {
             .enumerate()
             .filter(|(_, step)| {
                 text(step, "uses").is_some_and(|uses| uses.starts_with("actions/upload-artifact@"))
+                    && step
+                        .get("with")
+                        .and_then(|with| text(with, "name"))
+                        .is_some_and(|artifact| artifact.starts_with("test-timings-"))
             })
             .map(|(index, _)| index)
             .collect();
-        assert_eq!(uploads.len(), 1, "{name} uploads one artifact");
+        // test-linux's budget reports are another upload, held by .github/budget-wiring.mjs.
+        assert_eq!(uploads.len(), 1, "{name} uploads one test-timings artifact");
         let upload = &steps[uploads[0]];
         assert_eq!(
             text(upload, "uses"),

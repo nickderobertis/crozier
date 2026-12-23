@@ -131,7 +131,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import worked_examples_typecheck as documented  # noqa: E402 - beside this script
 
-ROOT = HERE.parents[3]
+ROOT = HERE.parents[1]
 _spec = importlib.util.spec_from_file_location(
     "invalid_example_validate", ROOT / "docs/departures/evidence/invalid-example-values/validate.py"
 )

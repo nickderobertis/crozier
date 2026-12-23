@@ -608,8 +608,17 @@ fn enum_words(value: &str) -> String {
                         && !rest.is_empty()
                         && rest.iter().all(u8::is_ascii_digit)
                 });
+        // A digit-led token's trailing letter and the next word's leading
+        // letter form one capital run once camelCased (`1m.v1` → `1MV1`), which
+        // lodash re-reads as one word: the spec pool's
+        // `lqepoch.us_equity_trade_bar_1m.v1` is the pair's `…_BAR1MV1`.
+        let current_is_letter_then_digit = matches!(
+            current.as_bytes(),
+            [first, second, ..] if first.is_ascii_alphabetic() && second.is_ascii_digit()
+        );
         if current_is_short_letter_run && previous_is_numeric_letter
             || previous_is_single_letter && current_is_letter_digits
+            || previous_is_numeric_letter && current_is_letter_then_digit
         {
             let current = words.remove(index);
             words[index - 1].push_str(&current);
@@ -1483,6 +1492,16 @@ mod tests {
         assert_eq!(enum_member_name("1200 bps"), "ONE_THOUSAND_TWO_HUNDRED_BPS");
         assert_eq!(enum_member_name("19.2 kbps"), "NINETEEN2KBPS");
         assert_eq!(enum_member_name("DB-25"), "DB25");
+        // A digit-led token's letter joins the next word's leading letter when
+        // a digit follows it (the spec pool's lqepoch `schema_id`).
+        assert_eq!(
+            enum_member_name("lqepoch.us_equity_trade_bar_1m.v1"),
+            "LQEPOCH_US_EQUITY_TRADE_BAR1MV1"
+        );
+        assert_eq!(
+            enum_visit_param("lqepoch.us_equity_trade_bar_1m.v1"),
+            "lqepoch_us_equity_trade_bar1mv1"
+        );
         assert_eq!(enum_member_name("SFP+ (10GE)"), "SFP10GE");
         assert_eq!(enum_member_name("IEEE 802.11a"), "IEEE80211A");
         assert_eq!(enum_member_name("IEEE 802.11b/g"), "IEEE80211BG");

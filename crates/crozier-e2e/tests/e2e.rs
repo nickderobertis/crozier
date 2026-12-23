@@ -210,6 +210,14 @@ mod worked_examples;
 mod naming_acceptance;
 // llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
 
+/// The shapes the certified-pair screen's sibling-file comparisons found
+/// (`3a8dc3a8efd7`, `7aa3e80e307f`), each settled against a from-scratch
+/// document under `docs/fern-measurements/sibling-comparisons/` and held whole
+/// against the certified pair's tree. Their own cache target,
+/// `crozier-e2e:test-sibling-comparisons`, keys them on what they read alone.
+#[path = "e2e/sibling_comparisons.rs"]
+mod sibling_comparisons;
+
 // llmlint: ignore-block[expensive_tests_stay_behind_their_own_edge] One small crozier-authored document generated without network access; its PyPI-installing journey is `sdk_env_`-ignored into `just test-sdk-env`, on the crozier-e2e edge every other generator journey shares (the drafted follow-up "Give crozier-e2e's generator-replay journeys an Nx edge narrower than e2eReads").
 /// The certified pair's wire-serialization defects, each a catalogued
 /// departure, settled against one crozier-authored document whose generated
@@ -372,6 +380,14 @@ mod gap_ledger_runtime;
 /// `docs/fern-measurements/handed-off/empty-sdk-documents/`.
 #[path = "e2e/empty_sdk_documents.rs"]
 mod empty_sdk_documents;
+// llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
+
+// llmlint: ignore-block[expensive_tests_stay_behind_their_own_edge] Each of these journeys generates one small document through the binary in both modes, on the crozier-e2e edge every other golden comparison shares; splitting that edge is the drafted follow-up "Give crozier-e2e's generator-replay journeys an Nx edge narrower than e2eReads".
+/// The spec-pool witness search's `allof` group of output differences
+/// (`allOf` merging, body fields, required promotion, variant merging), each
+/// over one small document written for its shape.
+#[path = "e2e/spec_pool_allof.rs"]
+mod spec_pool_allof;
 // llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
 
 // llmlint: ignore-block[expensive_tests_stay_behind_their_own_edge] These `sdk_env_*` journeys run only in the `sdk-env` project (tests/sdk_env/project.json: `tier:promoted`, `cache: false`), whose `test(/(^|::)sdk_env_/)` selector reads a test's full name and so selects a module's journey as well as one at the crate root (`every_sdk_env_journey_is_selected_by_the_sdk_env_tier` holds that); crates/crozier-e2e/AGENTS.md makes `#[ignore]` the one mechanism that routes a journey to that project.
@@ -583,6 +599,14 @@ mod recording_eligibility;
 /// A direct run refuses a generator older than its build inputs (issue #601).
 #[path = "e2e/generator_freshness.rs"]
 mod generator_freshness;
+
+// llmlint: ignore-block[expensive_tests_stay_behind_their_own_edge] Each of these journeys generates one small document through the binary in both modes, on the crozier-e2e edge every other golden comparison shares; splitting that edge is the drafted follow-up "Give crozier-e2e's generator-replay journeys an Nx edge narrower than e2eReads".
+/// The spec-pool witness search's `naming-remote` group of output differences
+/// (absolute-URL references and enum member naming), each over one small
+/// document written for its shape.
+#[path = "e2e/spec_pool_naming_remote.rs"]
+mod spec_pool_naming_remote;
+// llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
 
 /// `fixtures-report.sh` and `departures-ledger.sh`, run as their recipes run them.
 #[cfg(unix)]
@@ -1244,6 +1268,7 @@ fn compared_goldens(root: &Path) -> departures_ledger::Inventory {
         (type_lowering::DIR, "fern-expected"),
         (worked_examples::DIR, "fern-expected"),
         (naming_acceptance::DIR, "fern-expected"),
+        (sibling_comparisons::DIR, "fern-expected"),
         (handed_off_example_values::AREA_DIR, "fern-expected"),
         (handed_off_snippet_rendering::AREA_DIR, "fern-expected"),
         (bodies_media::BODIES_MEDIA_DIR, "fern-expected"),

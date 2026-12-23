@@ -45,6 +45,18 @@ budget reading at each release, not a job timeout, while the lanes above need mo
 budgets` excludes the `release-tail` and `onepipeline` labels, so the gate never reads GitHub.
 `tools/ci-journeys/tests/release-tail.test.mjs` runs that step over recorded answers.
 
+**Budget history.** Every budgets target a lane runs saves its check report to
+`budget-reports/<project>.json`, whatever the verdict. `test-linux` closes with two steps that
+run whatever came before them and cannot fail it. The first uploads those reports as
+`budget-check-results-test-linux`. The second runs `onebudgetspec-github-action` in
+collect-only mode, which reads that upload and keeps the budget report comment on the pull
+request. Only Linux's reports are kept, so each budget's history comes from one system. A push
+to main runs `budget-history.yml`'s one collect-only job, which saves the merged pull request's
+figures as the baseline. `.github/budget-results.json` lists every budget with the target, step,
+report and job that measure it, or the reason CI does not measure it, as for every budget of the root
+`budgets.yaml`. `github-workflows:test` holds that list to the budgets files, targets and
+workflows.
+
 ## Golden replays
 
 The golden byte comparisons (`crozier-e2e:test-goldens`, the corpus recipes) and the suites that share
@@ -67,6 +79,9 @@ refusal or visual-docs edit selects no golden comparison, which
 `crozier-e2e:test-goldens` keys the registered golden replays on the crate, the e2e sources,
 `goldenReads` and ruff (#817). An e2e-tooling edit, such as `scripts/lib.sh` or a corpus fetch
 script, reruns only `test-journeys`, and the lanes replay `test-goldens` from the result cache.
+`crozier-e2e:test-sibling-comparisons` keys the sibling-file comparisons the same way, on the crate,
+the e2e sources, ruff and `siblingComparisonReads` (their measurements, the departures ledger and its
+inventory), so neither e2e tooling nor another golden's edit reruns them.
 `crates/crozier-e2e/budgets.yaml` holds the slowest golden's generate-and-compare seconds
 under one threshold, from the records those replays write as they run.
 
@@ -304,7 +319,7 @@ suite's `cfg(target_os = "linux")` case on macOS.
 
 `tools/ci/lanes.json` (`nonCheckWorkflows`) lists each workflow a push to main starts, and
 `lane-inventory:lint` fails one that is unlisted or that a pull request also starts. None gates
-anything: `ci-caches.yml` writes the caches above, `visual-docs-gallery.yml` publishes the gh-pages
+anything: `ci-caches.yml` writes the caches above, `budget-history.yml` keeps the budget history, `visual-docs-gallery.yml` publishes the gh-pages
 root gallery, `golden-reach-base.yml` publishes the measurement `just census-repin` steps from, and
 `release-plz.yml` is CD. `release.yml` is CD too. `visual-docs.yml` deletes a closed pull request's
 preview and prunes gh-pages monthly. The broader tier

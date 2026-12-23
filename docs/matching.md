@@ -1859,7 +1859,10 @@ clients and models. Named schemas in those sibling files promote local `#/Name`
 dependencies into generated component models. Their paths and individual
 digests are pinned in
 [`corpus-remote-ref-pins.tsv`](../tests/fixtures/corpus-remote-ref-pins.tsv),
-and Fern and crozier receive the same layout. `helios-verifiable-api` separately
+and Fern and crozier receive the same layout. A pointer into one container of a
+sibling file (`./shared_definitions.yaml#/schemas/GUID`) is promoted the same
+way, under its last segment (`Guid`;
+[`sibling-comparisons/sibling-container-schemas`](fern-measurements/sibling-comparisons/sibling-container-schemas/openapi.yml)). `helios-verifiable-api` separately
 names seven `ethereum/execution-apis` documents by absolute URL, which Fern
 fetches transitively. A relative reference outside a registered tree remains
 outside the corpus's reproducible evidence: the source pin names no bytes for
@@ -1913,6 +1916,27 @@ and Fern imports the meta-schema as `Schema`, reading `#` inside it as that
 component and each `#/definitions/<name>` as a component of its own
 (`SchemaArray = typing.List[Schema]`, `StringArray`). crozier had inlined the
 document under the referring property and hoisted a class with an empty name.
+
+The spec pool's `lqepoch/market-data-platform` document, measured against the
+certified pair, pins two more for an absolute-URL reference into a fetched
+OpenAPI document's `components.schemas`:
+
+- **A fetched component the root also declares is `Schemas{Name}`.** Its root
+  and the fetched `trading-core` contract both declare `UtcTimestamp`,
+  `ExactDecimalString` and `BarsResponseV1` as different schemas. Fern keeps both:
+  the fetched ones become `SchemasUtcTimestamp`, … (the pointer segment above the
+  name, prefixed), and the fetched document's own pointers follow them. crozier
+  had inlined the colliding response and let the fetched `UtcTimestamp`
+  overwrite the root's. A root key that is itself a `$ref` into another document
+  (Helios's aliases) is no declaration of its own and keeps the rules above; a
+  sibling *file*'s colliding component is still inlined, unmeasured.
+- **A pointer into a fetched component's `properties` is a type named for its
+  last segment.** Its query parameters each name
+  `…#/components/schemas/BarsRequestV1/properties/<name>`, and Fern declares
+  `Start = SchemasUtcTimestamp`, `AssetClass`, `Limit = int`, … carrying the
+  property's description. An in-document property pointer is still copied at
+  its use site. A last segment the root or another import already holds keeps
+  the inline copy, since Fern's name for that collision is unmeasured.
 
 Two unrelated rules the same golden forced out, neither of which needs a remote
 reference to reach:
@@ -2391,6 +2415,36 @@ The version is not among them: `opentosca-license-engine` and
 `g4brym-download-manager` (3.0) send the header for a titled inline array as
 letta and deepsearch-ds-v2 (3.1) do, and `mi-music` sends it for titled `$ref`
 bodies under HTTP Basic security.
+
+**An inline `allOf` body is laid out by the parents it overrides.** Measured
+on freee's sales-management document at Fern CLI 5.216.0 / fern-python-sdk
+5.42.0 (the spec-pool witness search's `allof` group), and pinned by
+`crates/crozier-e2e/tests/e2e/spec_pool_allof.rs`. An inline body of `$ref`
+parents beside inline members overrides a parent when it requires a property
+the parent leaves optional (an inline member's `required`, with or without
+`properties` of its own) or restates one with another type or nullability
+(freee's `SaleUpdateRequest` makes `invoice_template_id` non-nullable; an
+unchanged restatement, entity-manager's `roleId`, overrides nothing). Fern
+inlines an overridden parent and extends the rest, so:
+
+1. The JSON object and the signature (required first) run: the required-only
+   names, in the `required` list's order; the inline members' own properties;
+   each overridden parent's remaining fields; then each extended parent's.
+   freee's `create_delivery` sends `company_id` (`WithCompanyId`) last.
+2. The docstring's worked call passes the overridden parents' fields in their
+   own declaration order, then the extended parents', then the inline members'.
+3. `reference.md` and the README list the extended parents' fields first, then
+   the JSON order, required first: `create_business` documents `company_id`
+   ahead of the `name` its signature takes first.
+
+**Bodies composing a union parent (a known Fern bug crozier matches).** A body
+`allOf: [$ref Object, $ref Union]` takes the object parent's fields alone:
+freee's `create_cost_budget` (`WithCompanyId` beside the discriminated
+`CostBudgetCreateRequestDetail`) takes `company_id` and nothing else, so neither
+SDK can send the variant fields the API requires. Correcting it would need a
+body shape of its own, so under the user's Fern-bug rule crozier matches it
+rather than cataloguing a departure; before, crozier dropped the method and,
+with it, the whole `cost_budgets` client.
 
 **A status key is read by its leading integer.** `"429 (live)"` declares 429,
 `"404abc"` 404 and `"404-message"` 404, so each raises the error class its number

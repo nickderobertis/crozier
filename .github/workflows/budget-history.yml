@@ -1,0 +1,42 @@
+# Keeps the base branch's budget history: each push to main saves the merged pull request's
+# budget figures, the ones its test-linux lane uploaded, as the baseline later pull requests are
+# judged against. ci.yml runs on pull requests only (docs/ci-lanes.md), so this one collect-only
+# job is the base push's whole run. It runs no budget command, fails on no budget and gates
+# nothing; .github/budget-results.json is what each budget's figure comes from.
+
+name: budget-history
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# One group per pushed commit, at the workflow and at the job, so no base push cancels or
+# replaces another's: each one's figures are a commit of the history.
+concurrency:
+  group: budget-history-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  budget-history:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Reads the merged pull request's run and its artifact; a base push posts no comment.
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    concurrency:
+      group: budget-history-report-${{ github.sha }}
+      cancel-in-progress: false
+    steps:
+      # Full history: onevcs proves each saved base commit's ancestry from the checkout.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: nickderobertis/onebudgetspec-github-action@v0.5.0
+        with:
+          token: ${{ github.token }}
+          collect-only: true

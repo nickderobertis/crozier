@@ -1,0 +1,44 @@
+# PUT /firmware/{kind} takes raw bytes, so its reference snippet is a
+# placeholder whose required arguments the driver synthesizes; one of them is
+# an enum (python-enums) or a `Literal` (literals), filled with its first
+# member. GET /status is the worked call the placeholder takes its client from.
+openapi: 3.0.3
+info:
+  title: Enum placeholder journey
+  version: 1.0.0
+servers:
+  - url: https://journey.invalid
+paths:
+  /status:
+    get:
+      operationId: getStatus
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  state:
+                    type: string
+  /firmware/{kind}:
+    put:
+      operationId: uploadFirmware
+      parameters:
+        - name: kind
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [host, notecard]
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema:
+              type: string
+              format: binary
+      responses:
+        "200":
+          description: ok

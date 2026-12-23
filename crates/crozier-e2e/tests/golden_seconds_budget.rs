@@ -47,9 +47,12 @@ fn check(records: &[(&str, f64)], extra: Option<&str>) -> Output {
         .map(|name| repo_root().join("node_modules/.bin").join(name))
         .find(|path| path.exists())
         .expect("onebudgetspec is installed: run 'just bootstrap'");
+    // The reporter's own line names the spec that set the figure; onebudgetspec prints a
+    // measuring command's output only when asked to stream it.
     Command::new(bin)
         .arg("check")
         .arg(scratch.path().join("budgets.yaml"))
+        .arg("--stream-output")
         .output()
         .expect("onebudgetspec runs")
 }

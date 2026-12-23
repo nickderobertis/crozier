@@ -1,0 +1,61 @@
+openapi: 3.0.3
+info:
+  title: Catalogue
+  version: 1.0.0
+servers:
+  - url: https://catalogue.example.com
+paths:
+  /resources:
+    get:
+      operationId: getResources
+      tags: [resources]
+      parameters:
+        - name: f
+          in: query
+          schema:
+            type: string
+            enum: [json, html]
+      responses:
+        "200":
+          description: The resources.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Listing"
+        "404":
+          description: None found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /styles:
+    get:
+      operationId: getStyles
+      tags: [styles]
+      parameters:
+        - name: f
+          in: query
+          schema:
+            type: string
+            enum: [json, html]
+      responses:
+        "200":
+          description: The styles.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Listing"
+components:
+  schemas:
+    Listing:
+      type: object
+      properties:
+        names:
+          type: array
+          items:
+            type: string
+    Problem:
+      type: object
+      properties:
+        detail:
+          type: string
