@@ -479,6 +479,10 @@ docs/fern-measurements/schema-shapes/pottery-studio-shapes/fern-expected	crozier
 docs/fern-measurements/schema-shapes/pottery-studio-shapes/fern-expected	crozier-e2e::e2e	pottery_studio_shapes::a_several_line_operation_description_keeps_its_indentation
 docs/fern-measurements/schema-shapes/pottery-studio-shapes/fern-expected	crozier-e2e::e2e	pottery_studio_shapes::an_all_of_around_one_array_is_that_array
 docs/fern-measurements/schema-shapes/query-union-array-enum-member/fern-expected	crozier-e2e::e2e	schema_shape_arms_match_complete_certified_trees
+docs/fern-measurements/sibling-comparisons/annotated-union-and-copied-refs/fern-expected	crozier-e2e::e2e	sibling_comparisons::sibling_comparison_documents_match_the_certified_pair
+docs/fern-measurements/sibling-comparisons/nullable-object-variant-example/fern-expected	crozier-e2e::e2e	sibling_comparisons::sibling_comparison_documents_match_the_certified_pair
+docs/fern-measurements/sibling-comparisons/resources-tag-root-import/fern-expected	crozier-e2e::e2e	sibling_comparisons::sibling_comparison_documents_match_the_certified_pair
+docs/fern-measurements/sibling-comparisons/sibling-container-schemas/fern-expected	crozier-e2e::e2e	sibling_comparisons::sibling_comparison_documents_match_the_certified_pair
 docs/fern-measurements/superseded-fixtures/artefact-catalogue/fern-expected	crozier-e2e::e2e	composed_model_shapes_match_the_certified_fern_trees
 docs/fern-measurements/superseded-fixtures/buoy-depth-response/fern-expected	crozier-e2e::e2e	literals_mode::literals_mode_measurements_match_fern
 docs/fern-measurements/superseded-fixtures/closed-empty-inline-objects/fern-expected	crozier-e2e::e2e	compare::compare_reports_the_closed_empty_object_departure_and_fails_on_any_other_difference

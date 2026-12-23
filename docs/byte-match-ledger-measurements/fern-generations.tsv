@@ -198,3 +198,6 @@ rc-harbor-param-reconstructed (closeout, 2026-12-05)	55cb071758b9	python-enums	0
 rc-harbor-annot-reconstructed (closeout, 2026-12-05)	fb39ee7d8686	python-enums	0	12:57:59–12:58:22	23.4	0.0
 sp-cortexware-python-enums (spec-pool witness search, 2026-12-23; fern-references run_fern under the host lock)	fa08d30f1984	python-enums	0	09:02:20–09:03:44	84 (upper bound; window incl. lock acquisition)	incl.
 sp-cortexware-literals (spec-pool witness search, 2026-12-23; fern-references run_fern under the host lock)	fa08d30f1984	literals	0	09:03:44–09:05:12	88 (upper bound; window incl. lock acquisition)	incl.
+sib-3a8dc3a8efd7-python-enums (sibling-comparisons-and-runtime, 2026-12-21; shared_definitions.yaml beside it)	3a8dc3a8efd7	python-enums	0	11:36:26–11:41:10	279.6	0.0
+sib-9b189eab08ff-python-enums (sibling-comparisons-and-runtime, 2026-12-21; rwa-assessment.schema.json beside it)	9b189eab08ff	python-enums	0	11:41:10–11:41:31	20.0	0.0
+sib-9b189eab08ff-literals (sibling-comparisons-and-runtime, 2026-12-21; rwa-assessment.schema.json beside it)	9b189eab08ff	literals	0	11:41:31–11:41:50	20.0	0.0

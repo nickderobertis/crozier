@@ -101,7 +101,7 @@ const offline = ["lane-test", ["--platform=windows", "--exclude=tag:tier:promote
 const every = (ran, names) => names.filter((name) => !ran.has(name));
 
 // Every full journey a change to what crozier generates can alter.
-const JOURNEYS = ["crozier:test", "crozier-e2e:test-goldens", "crozier-e2e:test-journeys", "nested-discriminator-golden:test", "surface-census:test-census", "golden-reach:test-reach", "golden-reach:test-reach-portable"];
+const JOURNEYS = ["crozier:test", "crozier-e2e:test-goldens", "crozier-e2e:test-journeys", "crozier-e2e:test-sibling-comparisons", "nested-discriminator-golden:test", "surface-census:test-census", "golden-reach:test-reach", "golden-reach:test-reach-portable"];
 const PROMOTED = {
   "tag:lane:sdk-env": ["sdk-env:test", "runtime:test", "nested-discriminator-runtime:test"],
   "tag:lane:live": ["live-e2e:test", "request-validation:test", "corpus-match:test-offline", "corpus-offline-tools:test", "corpus-match-selection:test"],
@@ -184,6 +184,27 @@ test("an e2e tooling edit replays the golden replays from cache and reruns the r
     const { ran, status, output } = lane(graph, [edit], ...e2e);
     assert.equal(status, 0, output);
     assert.deepEqual(every(ran, ["crozier-e2e:test-goldens", "crozier-e2e:test-journeys"]), [], `${edit}:\n${output}`);
+  }
+});
+
+test("the sibling-file comparisons rerun for their own measurements and the generator, and replay from cache for e2e tooling or another golden", (t) => {
+  const own = "crozier-e2e:test-sibling-comparisons";
+  const graph = realGraph(t, { cached: ["crozier-e2e:test-goldens", "crozier-e2e:test-journeys", own] });
+  const e2e = ["lane-test", ["--every-project", "--projects=crozier-e2e", "--platform=windows"]];
+  const warm = lane(graph, [], ...e2e);
+  assert.equal(warm.status, 0, warm.output);
+  assert.ok(warm.ran.has(own), warm.output);
+  for (const edit of ["scripts/lib.sh", "tools/corpus/fetch-corpus.sh", "tests/fixtures/CORPUS.md", "docs/fern-measurements/type-lowering/anyof-discriminators/openapi.yml"]) {
+    const { ran, status, output } = lane(graph, [edit], ...e2e);
+    assert.equal(status, 0, output);
+    assert.ok(ran.has("crozier-e2e:test-journeys"), `${edit} keys the journeys:\n${output}`);
+    assert.ok(!ran.has(own), `${edit} reran the sibling comparisons, which do not read it:\n${[...ran].join(" ")}`);
+    assert.match(output, /gate: task crozier-e2e:test-sibling-comparisons: [0-9.]+s \(local-cache[a-z-]*\)/, output);
+  }
+  for (const edit of ["docs/fern-measurements/sibling-comparisons/sibling-container-schemas/shared_definitions.yaml", "tests/fixtures/departures-ledger.tsv", "src/lib.rs"]) {
+    const { ran, status, output } = lane(graph, [edit], ...e2e);
+    assert.equal(status, 0, output);
+    assert.ok(ran.has(own), `${edit} is read by the sibling comparisons:\n${output}`);
   }
 });
 
