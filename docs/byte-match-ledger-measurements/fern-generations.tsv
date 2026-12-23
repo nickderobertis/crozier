@@ -196,3 +196,5 @@ cs-ef93a2b8eeaa-python-enums-log	ef93a2b8eeaa	python-enums	1	16:54:12–16:54:56
 mockserver-removal-control (plain fern generate)	c509381e19dc	python-enums	0	15:18:56–15:20:38	102.0	incl.
 rc-harbor-param-reconstructed (closeout, 2026-12-05)	55cb071758b9	python-enums	0	12:57:37–12:57:59	21.1	0.0
 rc-harbor-annot-reconstructed (closeout, 2026-12-05)	fb39ee7d8686	python-enums	0	12:57:59–12:58:22	23.4	0.0
+sp-cortexware-python-enums (spec-pool witness search, 2026-12-23; fern-references run_fern under the host lock)	fa08d30f1984	python-enums	0	09:02:20–09:03:44	84 (upper bound; window incl. lock acquisition)	incl.
+sp-cortexware-literals (spec-pool witness search, 2026-12-23; fern-references run_fern under the host lock)	fa08d30f1984	literals	0	09:03:44–09:05:12	88 (upper bound; window incl. lock acquisition)	incl.

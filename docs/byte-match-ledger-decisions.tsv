@@ -67,3 +67,4 @@ output:b597b5e6664a/pair-refuses-crozier-generates	fixed	crates/crozier-e2e/test
 output:ca635139ee9b/pair-refuses-crozier-generates	fixed	crates/crozier-e2e/tests/e2e/gap_ledger_refusals.rs		
 output:cdc088246888/pair-refuses-crozier-generates	fixed	crates/crozier-e2e/tests/e2e/gap_ledger_refusals.rs		
 output:ef93a2b8eeaa/pair-refuses-crozier-generates	departure	colliding-component-own-class		
+feature:nullable-query-array-items	residual-awaiting-ruling	docs/byte-match-ledger-measurements/README.md#reconciled-at-the-merged-head-2026-12-23	awaits the user's decision whether to fix the newly found differences of its executors (manager ruling a9): its search read every named candidate, and each one that executes it differs from the pair or is not registrable	

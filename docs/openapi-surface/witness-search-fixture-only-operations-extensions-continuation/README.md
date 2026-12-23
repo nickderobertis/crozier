@@ -263,6 +263,10 @@ are recorded in [`verification.txt`](verification.txt).
 
 ## Renewed incomplete search
 
+> **Superseded by the [spec-pool pass](#spec-pool-pass-2026-12-21).** It fetched the eight Persona
+> trees, and Fern refuses each one, so this key reads `exhausted`. The bound below is the
+> state before that pass.
+
 | key | outcome | outstanding candidates |
 |---|---|---|
 | `security-scheme-header-extension-named` | `none-registrable` | Eight pinned Persona versions in candidates.tsv need their unacquired relative-reference trees; the authorized population contains only the named root documents. |
@@ -274,6 +278,14 @@ unacquired relative-reference trees, which the pool does not hold. The search st
 `search-incomplete`, with those eight versions in candidates.tsv outstanding.
 
 ## Late recovery of nullable-array candidates
+
+> **Superseded by the [spec-pool pass](#spec-pool-pass-2026-12-21).** It refused the two jentic
+> bundles on their licence (rulings a4 and a5), so this key reads `exhausted`. Its one executor
+> that generates, Cortexware agent-trace (`fa08d30f1984`), still differs from the pair at
+> crozier `eb7440e512` on `empty-object-example-omitted`. That keeps the byte-match ledger's
+> `feature:nullable-query-array-items` row `residual-awaiting-ruling` under ruling a9 (manager
+> ruling a85; [measurement](../../byte-match-ledger-measurements/README.md#reconciled-at-the-merged-head-2026-12-23)).
+> The bound below is the state before that pass.
 
 An intermediate `exhausted` verdict for `nullable-query-array-items` incorrectly
 rested on historical refusals outside the handed-off set. That verdict is

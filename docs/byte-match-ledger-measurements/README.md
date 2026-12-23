@@ -2022,7 +2022,25 @@ The classifications in [`causes.tsv`](causes.tsv) that follow from these runs:
   for now, not an easy fix ([`docs/matching.md`](../matching.md), "Bodies composing a union
   parent").
 
-That leaves 67 rows `awaiting-fix-decision`, all owned by the fix nodes named above.
+**Cortexware agent-trace (`fa08d30f1984`), manager ruling a85.** The operations-extensions
+continuation selected this document for `nullable-query-array-items`. On 2026-12-01 it
+differed from the pair, and its three causes were handed off with no row here. The
+certified-tree store held no tree for it, so Fern generated both modes once at the pair,
+under the host's generation lock, through `fern-references.py`'s `run_fern`, which
+published them into the store (`sp-cortexware-*` in
+[`fern-generations.tsv`](fern-generations.tsv)). These are this node's only Fern
+generations of the day. The two comparisons at `eb7440e512` differ in two files in each mode:
+`reference.md` and `src/fern/opentelemetry/client.py`. The only changed lines are the pair's
+`status={}` in the worked span, so one cause remains:
+`output:fa08d30f1984/empty-object-example-omitted` (both modes), classified
+`awaiting-fix-decision` and owned by `spec-pool-fixes-search-causes`. The other two handed-off
+causes (`query-union-member-nullability`, `inherited-example-field-order`) no longer differ.
+Every executor of `nullable-query-array-items` that generates differs from the pair, so its
+row is set to `residual-awaiting-ruling` under ruling a9 through
+[`../byte-match-ledger-decisions.tsv`](../byte-match-ledger-decisions.tsv). The script derives
+that state only from a `census.tsv`, and this search keeps a `candidates.tsv` instead.
+
+That leaves 68 rows `awaiting-fix-decision`, all owned by the fix nodes named above.
 
 ## Rebuilding the request-validation sweep
 
