@@ -3069,6 +3069,9 @@ fn lazy_loader_parts(loader: &str) -> (&str, Vec<(String, String)>, Vec<String>)
     (type_checking, pairs, names)
 }
 
+/// The tag module whose root re-export takes the pair's fixed `.resources` slot.
+const RESOURCES_TAG: &str = "resources";
+
 /// The package-root `__init__.py` lazy loader, re-exporting the type layer, the
 /// errors, the endpoint submodules, the root client, and `__version__`. Every
 /// section is alphabetical; the `TYPE_CHECKING` block groups the imports by
@@ -3120,6 +3123,17 @@ fn root_init_file(
     let mut tc = String::new();
     tc.push_str(&from_import_block(".types", &type_names, 4));
     tc.push_str(&from_import_block(".errors", &error_names, 4));
+    // A tag package named `resources` re-exports its hoisted types in the slot
+    // the pair keeps for `.resources`, between `.errors` and `from . import`,
+    // rather than among the sorted statements below (ogcapi-gpkg's
+    // `GetResourcesRequestF`, `7aa3e80e307f`).
+    if let Some(names) = hoisted_by_tag.get(RESOURCES_TAG) {
+        tc.push_str(&from_import_block(
+            &format!(".{}", module_import_path(RESOURCES_TAG)),
+            names,
+            4,
+        ));
+    }
     tc.push_str(&from_import_block(".", &module_names, 4));
     // Every other statement — the default clients, the root client, the
     // environment, each tag package's re-exported hoisted types and
@@ -3144,7 +3158,9 @@ fn root_init_file(
         sourced.push((".environment".to_string(), vec![e.enum_name.clone()]));
     }
     for (tag, names) in &hoisted_by_tag {
-        sourced.push((format!(".{}", module_import_path(tag)), names.clone()));
+        if tag != RESOURCES_TAG {
+            sourced.push((format!(".{}", module_import_path(tag)), names.clone()));
+        }
     }
     // `__version__` reads the installed distribution's metadata, so only the
     // packaged form exports it; Fern's flat tree has no `version.py`.

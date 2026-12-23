@@ -27,7 +27,10 @@
 //!   same way. Only a pointer the containing document does not carry falls back
 //!   to the root's `components` (Helios's fragments are assembled by the root);
 //!   an unresolvable local ref there degrades to the unknown type rather than
-//!   failing generation.
+//!   failing generation. A pointer into one container of a local sibling file
+//!   (`./shared_definitions.yaml#/schemas/GUID`, or that file's own
+//!   `#/schemas/ErrorResponse`) is imported under its last segment, as Fern
+//!   names it (cloudfoundry/app-autoscaler, `3a8dc3a8efd7`).
 //! - **A fetch that fails is a hard error.** A silently dropped schema would
 //!   generate a plausible SDK with the wrong types in it.
 //! - **A schema naming a relative file that does not exist is the unknown
@@ -618,6 +621,19 @@ impl Resolver<'_> {
                             return Ok(());
                         }
                     }
+                    // A sibling file's own `#/schemas/ErrorResponse` names that
+                    // file's definition, imported under its last segment.
+                    if let (DocumentLocation::Local(_), Some(name)) =
+                        (source, container_member(fragment))
+                    {
+                        if !self.root_schemas.contains(name)
+                            && pointer(self.document(source, &reference)?, fragment).is_some()
+                        {
+                            self.import_pointer_at_path(source, name, fragment, None, &reference)?;
+                            schema.reference = Some(format!("#/components/schemas/{name}"));
+                            return Ok(());
+                        }
+                    }
                 }
             }
             if split_external(&reference).is_some() {
@@ -775,13 +791,22 @@ impl Resolver<'_> {
         if split_remote(reference).is_some() {
             return Ok(None);
         }
+        let path = DocumentLocation::from_reference(reference, source);
+        // `./shared_definitions.yaml#/schemas/GUID` names a definition grouped
+        // under one container key; Fern imports it as `GUID` (cloudfoundry's
+        // app-autoscaler). A name the root already declares stays inlined.
+        if let (DocumentLocation::Local(_), Some(name)) = (&path, container_member(fragment)) {
+            if self.root_schemas.contains(name) {
+                return Ok(None);
+            }
+            return self.import_pointer_at_path(&path, name, fragment, None, reference);
+        }
         let Some(name) = fragment.strip_prefix('/') else {
             return Ok(None);
         };
         if name.is_empty() || name.contains('/') {
             return Ok(None);
         }
-        let path = DocumentLocation::from_reference(reference, source);
         self.import_named_schema_at_path(&path, name, reference)
     }
 
@@ -1040,6 +1065,16 @@ fn reference_pointers(
         }
         _ => {}
     }
+}
+
+/// The member name of a two-segment pointer into one container of a sibling
+/// file (`/schemas/GUID` is `GUID`), the shape Fern imports under that name.
+/// `components` holds containers rather than schemas, and an escaped segment
+/// is no plain name, so neither qualifies.
+fn container_member(fragment: &str) -> Option<&str> {
+    let (container, name) = fragment.strip_prefix('/')?.split_once('/')?;
+    let plain = |segment: &str| !segment.is_empty() && !segment.contains(['/', '~']);
+    (plain(container) && plain(name) && container != "components").then_some(name)
 }
 
 /// Walk a JSON pointer (RFC 6901) into a parsed document. An empty pointer is

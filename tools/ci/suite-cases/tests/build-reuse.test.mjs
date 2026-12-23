@@ -65,7 +65,7 @@ test("in the real tree, every later step uses the build the first produced", () 
   replayBuild(ROOT);
   const built = statSync(binaryIn(ROOT)).mtimeMs;
   const replayed = statSync(binaryIn(ROOT, "e2e")).mtimeMs;
-  for (const suite of ["test-goldens", "test-journeys"]) {
+  for (const suite of ["test-goldens", "test-journeys", "test-sibling-comparisons"]) {
     assert.deepEqual(suiteBuild(ROOT, suite), { lib: false }, `${suite}'s build reuses the replay build's library rather than compiling its own`);
   }
   assert.deepEqual(matchBuild(ROOT), { lib: false, bin: false }, "the corpus recipe reuses the replay build");
