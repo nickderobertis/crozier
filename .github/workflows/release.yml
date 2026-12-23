@@ -490,7 +490,8 @@ jobs:
           PRERELEASE: ${{ github.event.release.prerelease }}
         run: bash scripts/update-major-tag.sh --tag "$GITHUB_REF_NAME" --prerelease "$PRERELEASE"
       # The release tail: onevcs at the release dero-skills a73a309's create-repo pins,
-      # onebudgetspec at the version package.json pins. Last, so the tag and artifacts
+      # onebudgetspec at the version package.json pins (tools/ci/tests/release_workflow.rs
+      # fails when the two differ). Last, so the tag and artifacts
       # above are already published whatever it reports; no job needs this one.
       - name: Install onevcs and onebudgetspec for the release tail
         shell: bash

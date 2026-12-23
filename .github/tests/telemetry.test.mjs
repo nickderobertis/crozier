@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { writeFileSync, mkdtempSync, rmSync, cpSync, symlinkSync } from 'node:fs';
+import { writeFileSync, mkdtempSync, rmSync, cpSync, symlinkSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { resolve, join, basename } from 'node:path';
 import { test } from 'node:test';
@@ -25,9 +25,16 @@ test('budget check wrapper exposes real SDK measurement diagnostics on stderr', 
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   cpSync(resolve(root, '.github'), join(dir, '.github'), { recursive: true, filter: path => !['node_modules', '.telemetry'].includes(basename(path)) });
   symlinkSync(resolve(root, '.github/node_modules'), join(dir, '.github/node_modules'), 'junction');
-  const run = spawnSync(process.execPath, [join(dir, '.github/check-budgets.mjs')], { cwd: dir, encoding: 'utf8' });
+  // The report CI keeps is saved for a failed measurement too, holding each error.
+  const saved = join(dir, 'budget-reports/github-workflows.json');
+  const run = spawnSync(process.execPath, [join(dir, '.github/check-budgets.mjs'), '--save-results', saved], { cwd: dir, encoding: 'utf8' });
   assert.equal(run.status, 1);
   assert.equal(run.stdout, '');
   for (const id of ['crozier-macos-jobs-per-run', 'crozier-macos-runs-per-change']) assert.ok(run.stderr.includes(id), id);
   assert.match(run.stderr, /ENOENT/);
+  const results = Object.fromEntries(JSON.parse(readFileSync(saved, 'utf8')).results.map(r => [r.id, r]));
+  for (const id of ['crozier-macos-jobs-per-run', 'crozier-macos-runs-per-change', 'crozier-fern-goldens-weekly-minutes']) {
+    assert.equal(results[id].verdict, 'error', id);
+    assert.match(results[id].error, /ENOENT/, id);
+  }
 });

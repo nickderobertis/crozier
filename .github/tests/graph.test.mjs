@@ -361,6 +361,16 @@ test('a budgets file or a budget missing from the list, or a reason missing, is 
   reports(plant(r => { delete r.budgetFiles['pool-maintenance/budgets.yaml']; }), /^pool-maintenance\/budgets\.yaml: listed in .*, but no such budgets file exists$/);
 });
 
+test('a malformed list entry or target is reported rather than read', () => {
+  reports(plant(r => { r.inventory.files['budgets.yaml'] = {}; }), /^budgets\.yaml: needs measured, notMeasured or both$/);
+  reports(plant(r => { r.inventory.files['.github/budgets.yaml'].measured.budgets = 'crozier-macos-jobs-per-run'; }), /^\.github\/budgets\.yaml: measured needs a project:target/);
+  reports(plant(r => { r.inventory.files['.github/budgets.yaml'].measured.report = '../outside.json'; }), /^\.github\/budgets\.yaml: measured needs .* a relative \.json report/);
+  reports(plant(r => { r.inventory.files['budgets.yaml'].notMeasured = ['crozier-ci-check-time']; }), /^budgets\.yaml: notMeasured needs a mapping/);
+  reports(plant(r => { r.projects['golden-reach'].targets.budgets.options = { commands: ['bunx onebudgetspec check tools/golden-reach/budgets.yaml'] }; }), /golden-reach:budgets has no options\.command string/);
+  reports(plant(r => { r.projects['surface-census'].targets.budgets.outputs = '{workspaceRoot}/budget-reports'; }), /surface-census:budgets's cache must be a boolean and its outputs a list/);
+  assert.equal(plant(r => { r.inventory = []; })[0], '.github/budget-results.json needs a files mapping');
+});
+
 test('a measuring command that no longer saves its report, or a cached target that would not restore it, is reported', () => {
   reports(plant(r => { r.projects['surface-census'].targets.budgets.options.command = 'bunx onebudgetspec check tools/surface-census/budgets.yaml'; }), /^tools\/surface-census\/budgets\.yaml: surface-census:budgets no longer saves its report to budget-reports\/surface-census\.json/);
   reports(plant(r => { r.projects['github-workflows'].targets.budgets.options.command = 'node .github/check-budgets.mjs --save-results budget-reports/elsewhere.json'; }), /github-workflows:budgets no longer saves its report/);

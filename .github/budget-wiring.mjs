@@ -19,6 +19,12 @@ const PREFIX = 'budget-check-results-';
 const FIXTURE_DIRECTORY = /(^|\/)(fixture|fixtures|__fixtures__|testdata|conformance)\//;
 
 const isMapping = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+const isText = value => typeof value === 'string' && value.trim() !== '';
+// A measured entry's shape: a project:target, the ci.yml step and job running it, a relative
+// .json report, and the ids it measures.
+const isMeasured = value => isMapping(value) && /^[\w-]+:[\w-]+$/.test(value.target ?? '') && isText(value.step) && isText(value.job)
+  && typeof value.report === 'string' && /^[\w-]+(\/[\w.-]+)*\.json$/.test(value.report) && !value.report.split('/').includes('..')
+  && Array.isArray(value.budgets) && value.budgets.every(isText);
 const jsonc = text => JSON.parse(text.replace(/^\s*\/\/.*$/gm, ''));
 
 /** Everything the check reads, from the checkout at `root`. */
@@ -30,7 +36,7 @@ export function readRepository() {
   const budgetFiles = {};
   for (const path of paths.filter(p => posix.basename(p) === 'budgets.yaml' && !FIXTURE_DIRECTORY.test(p))) {
     const budgets = parse(read(path))?.budgets;
-    if (!Array.isArray(budgets)) throw new Error(`${path} holds no budgets list`);
+    if (!Array.isArray(budgets) || !budgets.every(b => isMapping(b) && isText(b.id))) throw new Error(`${path} needs a budgets list whose every entry has a string id`);
     budgetFiles[path] = budgets.map(b => b.id);
   }
   const projects = {};
@@ -39,11 +45,13 @@ export function readRepository() {
     try { project = jsonc(read(path)); } catch { continue; }
     if (typeof project?.name === 'string') projects[project.name] = { root: posix.dirname(path), ...project };
   }
+  const targetDefaults = jsonc(read('nx.json')).targetDefaults ?? {};
+  if (!isMapping(targetDefaults)) throw new Error('nx.json targetDefaults is not a mapping');
   return {
     inventory: JSON.parse(read(INVENTORY)),
     budgetFiles,
     projects,
-    targetDefaults: jsonc(read('nx.json')).targetDefaults ?? {},
+    targetDefaults,
     justfile: read('justfile'),
     workflows: Object.fromEntries(workflows().map(w => [w.path, w.value])),
   };
@@ -61,15 +69,27 @@ export function budgetWiringProblems(repository) {
 
   const uploadsByJob = {};
   for (const [path, entry] of Object.entries(files)) {
-    const measured = entry?.measured;
-    const reasons = entry?.notMeasured ?? {};
+    if (!isMapping(entry) || (entry.measured === undefined && entry.notMeasured === undefined)) {
+      problems.push(`${path}: needs measured, notMeasured or both`);
+      continue;
+    }
+    if (entry.measured !== undefined && !isMeasured(entry.measured)) {
+      problems.push(`${path}: measured needs a project:target, a step, a job, a relative .json report and a list of budget ids`);
+      continue;
+    }
+    if (entry.notMeasured !== undefined && !isMapping(entry.notMeasured)) {
+      problems.push(`${path}: notMeasured needs a mapping of budget id to reason`);
+      continue;
+    }
+    const measured = entry.measured;
+    const reasons = entry.notMeasured ?? {};
     const named = [...(measured?.budgets ?? []), ...Object.keys(reasons)];
     for (const id of budgetFiles[path] ?? []) if (!named.includes(id)) problems.push(`${path}: budget ${id} is not in ${INVENTORY}`);
     for (const id of named) {
       if (budgetFiles[path] && !budgetFiles[path].includes(id)) problems.push(`${path}: ${INVENTORY} names budget ${id}, which the file does not hold`);
       if (named.indexOf(id) !== named.lastIndexOf(id)) problems.push(`${path}: budget ${id} is listed twice`);
     }
-    for (const [id, reason] of Object.entries(reasons)) if (typeof reason !== 'string' || reason.trim() === '') problems.push(`${path}: budget ${id} is not measured, and gives no reason`);
+    for (const [id, reason] of Object.entries(reasons)) if (!isText(reason)) problems.push(`${path}: budget ${id} is not measured, and gives no reason`);
     if (measured) problems.push(...measuredProblems(path, measured, { projects, targetDefaults, justfile, ci: graph['.github/workflows/ci.yml'], uploadsByJob }));
   }
   problems.push(...collectProblems(graph, uploadsByJob));
@@ -85,13 +105,14 @@ function measuredProblems(path, measured, { projects, targetDefaults, justfile, 
   const spec = project?.targets?.[target];
   if (!spec) return [`${path}: its target ${entrypoint} is gone`];
   if (project.root !== posix.dirname(path)) problems.push(`${path}: ${entrypoint} belongs to ${project.root}, not this file's project`);
-  if (typeof report !== 'string' || !report.endsWith('.json')) problems.push(`${path}: names no .json report`);
-  const run = String(spec.options?.command ?? '').split(/\s+/);
+  if (typeof spec.options?.command !== 'string') return [...problems, `${path}: ${entrypoint} has no options.command string to save its report from`];
+  const run = spec.options.command.split(/\s+/);
   const saveAt = run.indexOf('--save-results');
   if (saveAt < 0 || run[saveAt + 1] !== report) problems.push(`${path}: ${entrypoint} no longer saves its report to ${report} (--save-results)`);
   const defaults = targetDefaults[target] ?? {};
   const cached = spec.cache ?? defaults.cache ?? false;
   const outputs = spec.outputs ?? defaults.outputs ?? [];
+  if (typeof cached !== 'boolean' || !Array.isArray(outputs)) return [...problems, `${path}: ${entrypoint}'s cache must be a boolean and its outputs a list`];
   if (cached && !outputs.some(output => [`{workspaceRoot}/${report}`, `{workspaceRoot}/${posix.dirname(report)}`].includes(output))) {
     problems.push(`${path}: Nx caches ${entrypoint}, whose outputs do not name ${report}, so a cached run would restore no report`);
   }
