@@ -1,61 +1,61 @@
 {
   "schema": 1,
-  "commit": "282fbb8c3a2148f5b28c1945ffbef8bd52fe42d7",
-  "measured_at": "2026-12-22T18:18:11Z",
-  "reason": "crates/crozier-e2e/tests/e2e/spec_pool_allof.rs: `generate` changed, and the golden tests reach it",
+  "commit": "736e0c3b944ef4835b5b8b3a6ab545a521a8d553",
+  "measured_at": "2026-12-23T00:44:43Z",
+  "reason": "crates/crozier-e2e/tests/e2e/full_schema.rs: `const VALIDATOR_PINS` changed, and the golden tests reach it",
   "jobs": 4,
   "cpus": 20,
   "golden_tests": 436,
   "fixtures": 43,
-  "seconds": 4064.482,
-  "lock_wait_seconds_excluded": 3526.966,
+  "seconds": 4955.474,
+  "lock_wait_seconds_excluded": 0.0,
   "phases": {
-    "build": 244.43,
-    "golden_tests": 3334.287,
-    "fixtures": 222.978,
-    "derivation": 143.676,
-    "other": 119.112
+    "build": 171.642,
+    "golden_tests": 4245.647,
+    "fixtures": 242.731,
+    "derivation": 175.868,
+    "other": 119.586
   },
   "slowest_golden_tests": [
     {
-      "test": "registered_literals_apis_guru_openapi_directory_d8d536ea_matches_fern_output",
-      "seconds": 74.936
-    },
-    {
       "test": "free5gc_pdu_session_matches_fern_output",
-      "seconds": 68.1
+      "seconds": 143.707
     },
     {
-      "test": "registered_literals_apis_guru_openapi_directory_79291d99_matches_fern_output",
-      "seconds": 66.207
+      "test": "googleapis_servicebroker_matches_fern_output",
+      "seconds": 94.682
     },
     {
-      "test": "ecommerce_ai_skills_runtime_matches_fern_output",
-      "seconds": 57.359
+      "test": "googleapis_speech_v2beta1_matches_fern_output",
+      "seconds": 94.046
     },
     {
-      "test": "registered_literals_msgbyte_tianji_1843a239_matches_fern_output",
-      "seconds": 56.04
+      "test": "googleapis_youtubeanalytics_v1_matches_fern_output",
+      "seconds": 93.963
     },
     {
-      "test": "nextgen_matches_fern_output",
-      "seconds": 55.315
+      "test": "googleapis_monitoring_v1_matches_fern_output",
+      "seconds": 91.289
     },
     {
-      "test": "letta_matches_fern_output",
-      "seconds": 54.735
+      "test": "grantly_matches_fern_output",
+      "seconds": 88.722
     },
     {
-      "test": "discord_com_matches_fern_output",
-      "seconds": 49.819
+      "test": "go_kratos_casbin_admin_matches_fern_output",
+      "seconds": 79.292
     },
     {
-      "test": "tamoss_matches_fern_output",
-      "seconds": 45.775
+      "test": "groupe_psa_matches_fern_output",
+      "seconds": 78.612
     },
     {
-      "test": "registered_literals_skyvern_ai_skyvern_7989ab3e_matches_fern_output",
-      "seconds": 42.726
+      "test": "go_kratos_examples_blog_matches_fern_output",
+      "seconds": 78.189
+    },
+    {
+      "test": "gambitcomm_mimic_matches_fern_output",
+      "seconds": 77.076
     }
   ]
 }
