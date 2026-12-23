@@ -1199,12 +1199,16 @@ outstanding (ruling a9). That document is in
 **The two supplements.** `property-oneof-sole-string-enum-member`'s one generating
 candidate, SpeziLLM (`c2e0800c8a18`), is already corpus row 7302 (`spezillm-openai`),
 whose instrumented run executes the guard. Its verdict is therefore `registered:7302`.
-`schema-example-null`'s three byte-matching declarers that crozier generates are
-Akkudoktor-EOS (`f15750dc42ad`), PrivateGPT (`4e828cf153c4`) and DV-EOS
-(`1e6f231fdcbb`). Removing every null selected example, 67, 2 and 37 of them, moves
-none of their generated files. The removal is recorded in
-[`removal-sensitivity.json`](removal-sensitivity.json). So none witnesses the
-supplement's null argument absence, and the search is `exhausted`.
+`schema-example-null` has seven byte-matching declarers. Two were already recorded as
+output-insensitive: rs-server (`a87710725b8b`) and Isaacus (`b650dd142971`). The other five
+are Akkudoktor-EOS (`f15750dc42ad`), PrivateGPT (`4e828cf153c4`), DV-EOS (`1e6f231fdcbb`)
+and two copies of Vercel's description, held by Lap-Platform/LAP (`671230cab236`) and
+ballerina-platform/openapi-tools (`54c441966594`). Removing every null selected example
+moves none of the seven's generated files, in either enum mode: 2, 9, 67, 2, 37, 12 and 12
+of them, in the order named here. All seven removals were run at crozier `feb338fd6e` and
+are recorded in [`removal-sensitivity.json`](removal-sensitivity.json) under each document's
+SHA-256. So none witnesses the supplement's null argument absence, and the search is
+`exhausted`.
 
 ## Handed-off differences
 
