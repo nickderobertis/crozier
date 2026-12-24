@@ -6,6 +6,12 @@ Commit messages; do not edit released sections by hand.
 
 ## [Unreleased]
 
+## [0.0.196](https://github.com/nickderobertis/crozier/compare/v0.0.195...v0.0.196) - 2026-12-24
+
+### Fixed
+
+- *(generator)* byte-match the spec-pool search's example and worked-call differences ([#1159](https://github.com/nickderobertis/crozier/pull/1159))
+
 ## [0.0.195](https://github.com/nickderobertis/crozier/compare/v0.0.194...v0.0.195) - 2026-12-24
 
 ### Fixed
