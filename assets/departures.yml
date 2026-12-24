@@ -1230,9 +1230,12 @@
   kind: usefulness
   trigger: >-
     A worked example (README.md, reference.md, each client.py docstring) of an
-    operation with an optional query parameter that either annotates a $ref
-    through allOf whose target declares an example, or is an array over $ref
-    items with a parameter-level array example.
+    operation with an optional query parameter that annotates a $ref through
+    allOf whose target declares an example, is a $ref to a component that is
+    such an allOf alias (followed to the end of its alias chain, whose example
+    is the one passed), is a oneOf or anyOf whose first member is a $ref
+    declaring a scalar example, or is an array over $ref items with a
+    parameter-level array example.
   fern: >-
     Passes the optional argument with that declared value (sort="created_at
     desc", entity_type=["http://pcdm.org/models#Collection"]).
@@ -2052,11 +2055,15 @@
     `pattern`, `minLength`, `maxLength`, `enum`, `const`, a `date`,
     `date-time`, `time`, `uuid`, `email`, `uri`, `url`, `byte`, `duration`,
     `ipv4`, `ipv6` or `hostname` `format`, or a `oneOf` or `anyOf` of
-    alternatives of which it satisfies not exactly one or none. The
-    comparison has the parsed source document.
+    alternatives of which it satisfies not exactly one or none. A path
+    parameter renamed for a body property of its name is passed its renamed
+    name (`idPathParam`), its declared example dropped, where the body gives
+    Fern no example to work (a required typeless property). The comparison has
+    the parsed source document.
   fern: >-
     The name as the value (discord's `guild_id="guild_id"` beneath
-    `pattern: ^(0|[1-9][0-9]*)$`).
+    `pattern: ^(0|[1-9][0-9]*)$`; openmeter's renamed ULID path parameter
+    `id_path_param="idPathParam"`).
   crozier: >-
     The specification's own declared example for that schema when the
     schema accepts it, else its declared `default` when the schema accepts it,

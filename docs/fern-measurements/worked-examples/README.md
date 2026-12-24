@@ -49,6 +49,7 @@ witness is the specification its issue names.
 | `datetime-const-union` | gap ledger | the `const-member-over-unparseable-datetime` departure: a required union of a date-time string and the constant `now` worked from the constant's member, where the pair passes `datetime.datetime.fromisoformat("now")` |
 | `contradicted-union-variant` | gap ledger | the `example-contradicted-union-variant` departure: a declared example omitting the first alternative's required `routeType` constructs the second, which it satisfies, where the pair constructs the first |
 | `required-selector-arguments` | gap ledger | the `required-selector-body-arguments` departure: a flattened body's `$ref` parent whose `oneOf` requires one of its own properties keeps them as optional arguments, where the pair's method takes neither |
+| `spec-pool-departures` | spec-pool search | the departures the search's `examples` causes exercise: `minimal-worked-call-optional-parameter` over an alias component, an alias of one beside its own example, and a `oneOf` led by an exampled `$ref`; `schema-rejected-name-example` over a renamed path parameter (dropped only beside a required typeless body property, `rename_app` the control) and a wrapped 128-digit list item, `allof-required-body-argument` beside it; `docstring-required-nullable-none` over a nullable `allOf` whose sibling example the pair drops |
 
 ## What the documents isolate, and what they rule out
 

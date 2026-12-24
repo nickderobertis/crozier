@@ -1,0 +1,23 @@
+document	sha	mode	status	exit_code	files_compared	differing	only_in_reference	only_in_crozier	departures_applied
+hearthchain	4fbb31b4d457	python_enums	mismatched	3	236	1	0	0	93
+hearthchain	4fbb31b4d457	literals	mismatched	3	235	1	0	0	94
+Waves	09465bcdf6ce	python_enums	mismatched	3	344	6	0	0	66
+Waves	09465bcdf6ce	literals	mismatched	3	343	6	0	0	67
+wallet	f0df0b54fdeb	python_enums	matched	0	252	0	0	0	13
+wallet	f0df0b54fdeb	literals	matched	0	251	0	0	0	14
+bastyon-video	97ef59ca8e5b	python_enums	mismatched	3	479	27	0	2	189
+bastyon-video	97ef59ca8e5b	literals	mismatched	3	478	27	0	2	190
+PeerTube 3.3.0	1d8adb143207	python_enums	mismatched	3	479	27	0	2	182
+PeerTube 3.3.0	1d8adb143207	literals	mismatched	3	478	27	0	2	183
+trigger.dev	6f90f61d7598	python_enums	mismatched	3	289	6	1	0	45
+trigger.dev	6f90f61d7598	literals	mismatched	3	288	6	1	0	46
+trigger.dev	441161111493	python_enums	mismatched	3	365	6	1	0	45
+trigger.dev	441161111493	literals	mismatched	3	364	6	1	0	46
+OpenMeter cloud	e38935942578	python_enums	mismatched	3	483	3	0	0	139
+OpenMeter cloud	e38935942578	literals	mismatched	3	482	3	0	0	140
+OpenMeter	ec733eac0c7c	python_enums	mismatched	3	518	3	0	0	139
+OpenMeter	ec733eac0c7c	literals	mismatched	3	517	3	0	0	140
+freee	8f4005a727bd	python_enums	mismatched	3	316	14	0	2	134
+freee	8f4005a727bd	literals	mismatched	3	315	14	0	2	135
+freee	08b02606a14c	python_enums	mismatched	3	325	14	0	2	134
+freee	08b02606a14c	literals	mismatched	3	324	14	0	2	135

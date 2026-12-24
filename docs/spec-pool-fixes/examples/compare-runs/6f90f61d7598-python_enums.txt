@@ -1,0 +1,65 @@
+crozier compare report
+
+crozier.yml
+  python: mismatched (layout packaged, 289 file(s) compared)
+    reference command: cp -R ~/.cache/crozier/certified-trees/fern-5.216.0_python-5.42.0/6f90f61d759871727d4c4fb8b0d7a6c0e6e7f216e2fc4a2607ef8d61d20ef70d/python_enums/tree/. $CROZIER_REFERENCE_OUTPUT/
+    differing (6):
+      reference.md
+      src/fern/__init__.py
+      src/fern/errors/raw_client.py
+      src/fern/runs/client.py
+      src/fern/runs/raw_client.py
+      src/fern/types/__init__.py
+    only in reference (1):
+      src/fern/types/list_project_runs_v1request_filter.py
+    intended departures applied (45):
+      README.md:60 readme-environment-constructor-arguments
+      reference.md:660 reference-anchor-follows-corrected-client
+      reference.md:733 reference-anchor-follows-corrected-client
+      reference.md:815 reference-anchor-follows-corrected-client
+      reference.md:888 reference-anchor-follows-corrected-client
+      reference.md:961 reference-anchor-follows-corrected-client
+      reference.md:1042 reference-anchor-follows-corrected-client
+      reference.md:1115 reference-anchor-follows-corrected-client
+      reference.md:1196 reference-anchor-follows-corrected-client
+      reference.md:1269 reference-anchor-follows-corrected-client
+      reference.md:1358 reference-anchor-follows-corrected-client
+      reference.md:2164 reference-anchor-follows-corrected-client
+      reference.md:2202 unsatisfied-body-example-arguments
+      reference.md:2242 reference-anchor-follows-corrected-client
+      reference.md:2315 reference-anchor-follows-corrected-client
+      reference.md:3956 reference-anchor-follows-corrected-client
+      reference.md:3994 unsatisfied-body-example-arguments
+      reference.md:4049 reference-anchor-follows-corrected-client
+      reference.md:4134 reference-anchor-follows-corrected-client
+      reference.md:4520 unrequired-typeless-object-body-optional
+      src/fern/bulk_actions/client.py:101 unsatisfied-body-example-arguments
+      src/fern/bulk_actions/client.py:272 unsatisfied-body-example-arguments
+      src/fern/concurrency_limits/client.py:145 unsatisfied-body-example-arguments
+      src/fern/concurrency_limits/client.py:384 unsatisfied-body-example-arguments
+      src/fern/core/client_wrapper.py:36 sdk-identity-header-prefix
+      src/fern/core/client_wrapper.py:37 sdk-identity-header-prefix
+      src/fern/core/client_wrapper.py:38 sdk-identity-header-prefix
+      src/fern/core/client_wrapper.py:39 sdk-identity-header-prefix
+      src/fern/core/client_wrapper.py:40 sdk-identity-header-prefix
+      src/fern/core/http_client.py:4 form-object-field-exploded
+      src/fern/core/http_client.py:424 multipart-related-content-type
+      src/fern/core/jsonable_encoder.py:79 root-field-model-wire-object
+      src/fern/core/jsonable_encoder.py:132 object-path-parameter-simple-style
+      src/fern/core/jsonable_encoder.py:167 list-path-parameter-simple-style
+      src/fern/core/pydantic_utilities.py:291 discriminated-union-v1-wire-keys
+      src/fern/core/pydantic_utilities.py:336 xml-model-response-field-names
+      src/fern/core/query_encoder.py:5 object-query-parameter-form-style
+      src/fern/waitpoints/client.py:172 unrequired-typeless-object-body-optional
+      src/fern/waitpoints/client.py:190 unrequired-typeless-object-body-optional
+      src/fern/waitpoints/client.py:465 unrequired-typeless-object-body-optional
+      src/fern/waitpoints/client.py:483 unrequired-typeless-object-body-optional
+      src/fern/waitpoints/raw_client.py:272 unrequired-typeless-object-body-optional
+      src/fern/waitpoints/raw_client.py:290 unrequired-typeless-object-body-optional
+      src/fern/waitpoints/raw_client.py:802 unrequired-typeless-object-body-optional
+      src/fern/waitpoints/raw_client.py:820 unrequired-typeless-object-body-optional
+    timing: reference 0.07s, crozier 2.08s, speed-up 0.03x, saved -2.01s
+
+Totals: 0 matched, 1 mismatched, 0 could not check
+Timing totals (1 generator(s) where both sides ran): reference 0.07s, crozier 2.08s, speed-up 0.03x, saved -2.01s
+Result: 1 generator(s) mismatched the reference (exit 3)

@@ -1,0 +1,225 @@
+crozier compare report
+
+crozier.yml
+  python: mismatched (layout packaged, 478 file(s) compared)
+    reference command: cp -R ~/.cache/crozier/certified-trees/fern-5.216.0_python-5.42.0/1d8adb143207345fb9fd85794484bf35d4beae428d6188b7453eb1b68a09f6ac/literals/tree/. $CROZIER_REFERENCE_OUTPUT/
+    differing (27):
+      reference.md
+      src/fern/__init__.py
+      src/fern/abuses/client.py
+      src/fern/abuses/raw_client.py
+      src/fern/abuses/types/post_abuses_request_comment.py
+      src/fern/live_videos/raw_client.py
+      src/fern/session/client.py
+      src/fern/session/raw_client.py
+      src/fern/session/types/get_o_auth_token_request.py
+      src/fern/types/o_auth_token_password.py
+      src/fern/video/client.py
+      src/fern/video/raw_client.py
+      src/fern/video_blocks/raw_client.py
+      src/fern/video_captions/raw_client.py
+      src/fern/video_comments/client.py
+      src/fern/video_comments/raw_client.py
+      src/fern/video_ownership_change/raw_client.py
+      src/fern/video_playlists/client.py
+      src/fern/video_playlists/raw_client.py
+      src/fern/video_playlists/types/add_playlist_response_video_playlist.py
+      src/fern/video_rates/raw_client.py
+      src/fern/videos/__init__.py
+      src/fern/videos/client.py
+      src/fern/videos/raw_client.py
+      src/fern/videos/types/__init__.py
+      src/fern/videos/types/add_video_playlist_video_request_video_id.py
+      tests/xml/test_xml_videos_for_xml_item.py
+    only in crozier (2):
+      src/fern/videos/types/add_video_playlist_video_request_video_id_one.py
+      src/fern/videos/types/add_video_playlist_video_request_video_id_zero.py
+    intended departures applied (183):
+      .fern/metadata.json:5 fern-metadata-generator-config
+      README.md:58 readme-environment-constructor-arguments
+      reference.md:3 reference-anchor-follows-corrected-client
+      reference.md:156 reference-anchor-follows-corrected-client
+      reference.md:247 reference-anchor-follows-corrected-client
+      reference.md:322 reference-anchor-follows-corrected-client
+      reference.md:381 reference-anchor-follows-corrected-client
+      reference.md:440 reference-anchor-follows-corrected-client
+      reference.md:508 reference-anchor-follows-corrected-client
+      reference.md:576 reference-anchor-follows-corrected-client
+      reference.md:892 reference-anchor-follows-corrected-client
+      reference.md:915 minimal-worked-call-optional-parameter
+      reference.md:915 minimal-worked-call-optional-parameter
+      reference.md:915 minimal-worked-call-optional-parameter
+      reference.md:2700 reference-anchor-follows-corrected-client
+      reference.md:3600 reference-anchor-follows-corrected-client
+      reference.md:3623 minimal-worked-call-optional-parameter
+      reference.md:3623 minimal-worked-call-optional-parameter
+      reference.md:3623 minimal-worked-call-optional-parameter
+      reference.md:4327 schema-rejected-name-example
+      reference.md:4386 schema-rejected-name-example
+      reference.md:4445 schema-rejected-name-example
+      reference.md:5080 schema-rejected-name-example
+      reference.md:5249 schema-rejected-name-example
+      reference.md:5599 schema-rejected-name-example
+      reference.md:6722 schema-rejected-declared-example
+      reference.md:6782 schema-rejected-name-example
+      reference.md:6820 reference-anchor-follows-corrected-client
+      reference.md:6841 minimal-worked-call-optional-parameter
+      reference.md:6970 reference-anchor-follows-corrected-client
+      reference.md:7029 reference-anchor-follows-corrected-client
+      reference.md:7850 reference-anchor-follows-corrected-client
+      reference.md:7925 reference-anchor-follows-corrected-client
+      reference.md:7984 reference-anchor-follows-corrected-client
+      reference.md:8070 reference-anchor-follows-corrected-client
+      reference.md:8093 minimal-worked-call-optional-parameter
+      reference.md:8093 minimal-worked-call-optional-parameter
+      reference.md:8093 minimal-worked-call-optional-parameter
+      reference.md:8230 reference-anchor-follows-corrected-client
+      reference.md:8251 minimal-worked-call-optional-parameter
+      reference.md:8380 reference-anchor-follows-corrected-client
+      reference.md:8429 reference-anchor-follows-corrected-client
+      reference.md:8492 reference-anchor-follows-corrected-client
+      reference.md:8541 reference-anchor-follows-corrected-client
+      reference.md:8590 reference-anchor-follows-corrected-client
+      reference.md:8702 reference-anchor-follows-corrected-client
+      reference.md:8931 reference-anchor-follows-corrected-client
+      reference.md:9004 reference-anchor-follows-corrected-client
+      reference.md:9080 reference-anchor-follows-corrected-client
+      reference.md:9102 schema-rejected-declared-example
+      reference.md:9139 reference-anchor-follows-corrected-client
+      reference.md:9161 schema-rejected-declared-example
+      reference.md:9328 reference-anchor-follows-corrected-client
+      reference.md:9350 schema-rejected-declared-example
+      reference.md:9387 reference-anchor-follows-corrected-client
+      reference.md:9409 schema-rejected-declared-example
+      reference.md:9446 reference-anchor-follows-corrected-client
+      reference.md:9468 schema-rejected-declared-example
+      reference.md:9505 reference-anchor-follows-corrected-client
+      reference.md:9527 schema-rejected-declared-example
+      reference.md:9688 schema-rejected-declared-example
+      reference.md:9747 schema-rejected-declared-example
+      reference.md:9989 schema-rejected-declared-example
+      reference.md:10048 schema-rejected-declared-example
+      reference.md:10173 schema-rejected-declared-example
+      reference.md:10232 schema-rejected-declared-example
+      reference.md:10291 schema-rejected-declared-example
+      reference.md:10360 schema-rejected-declared-example
+      reference.md:10419 schema-rejected-declared-example
+      reference.md:10496 schema-rejected-declared-example
+      reference.md:10543 reference-anchor-follows-corrected-client
+      reference.md:10565 schema-rejected-declared-example
+      reference.md:10626 reference-anchor-follows-corrected-client
+      reference.md:10648 schema-rejected-declared-example
+      reference.md:10694 reference-anchor-follows-corrected-client
+      reference.md:10716 schema-rejected-declared-example
+      reference.md:10762 reference-anchor-follows-corrected-client
+      reference.md:10784 schema-rejected-declared-example
+      reference.md:10839 reference-anchor-follows-corrected-client
+      reference.md:10861 schema-rejected-declared-example
+      reference.md:10930 schema-rejected-declared-example
+      src/fern/accounts/client.py:240 minimal-worked-call-optional-parameter
+      src/fern/accounts/client.py:240 minimal-worked-call-optional-parameter
+      src/fern/accounts/client.py:240 minimal-worked-call-optional-parameter
+      src/fern/accounts/client.py:511 minimal-worked-call-optional-parameter
+      src/fern/accounts/client.py:511 minimal-worked-call-optional-parameter
+      src/fern/accounts/client.py:511 minimal-worked-call-optional-parameter
+      src/fern/core/client_wrapper.py:36 sdk-identity-header-prefix
+      src/fern/core/client_wrapper.py:37 sdk-identity-header-prefix
+      src/fern/core/client_wrapper.py:38 sdk-identity-header-prefix
+      src/fern/core/client_wrapper.py:39 sdk-identity-header-prefix
+      src/fern/core/client_wrapper.py:40 sdk-identity-header-prefix
+      src/fern/core/http_client.py:4 form-object-field-exploded
+      src/fern/core/http_client.py:424 multipart-related-content-type
+      src/fern/core/jsonable_encoder.py:79 root-field-model-wire-object
+      src/fern/core/jsonable_encoder.py:132 object-path-parameter-simple-style
+      src/fern/core/jsonable_encoder.py:167 list-path-parameter-simple-style
+      src/fern/core/pydantic_utilities.py:291 discriminated-union-v1-wire-keys
+      src/fern/core/pydantic_utilities.py:336 xml-model-response-field-names
+      src/fern/core/query_encoder.py:5 object-query-parameter-form-style
+      src/fern/instance_follows/client.py:108 schema-rejected-name-example
+      src/fern/instance_follows/client.py:140 schema-rejected-name-example
+      src/fern/instance_follows/client.py:172 schema-rejected-name-example
+      src/fern/instance_follows/client.py:400 schema-rejected-name-example
+      src/fern/instance_follows/client.py:440 schema-rejected-name-example
+      src/fern/instance_follows/client.py:480 schema-rejected-name-example
+      src/fern/live_videos/client.py:170 schema-rejected-declared-example
+      src/fern/live_videos/client.py:210 schema-rejected-declared-example
+      src/fern/live_videos/client.py:380 schema-rejected-declared-example
+      src/fern/live_videos/client.py:428 schema-rejected-declared-example
+      src/fern/my_history/raw_client.py:4 multipart-datetime-part-text
+      src/fern/my_history/raw_client.py:105 multipart-datetime-part-text
+      src/fern/my_history/raw_client.py:209 multipart-datetime-part-text
+      src/fern/my_subscriptions/client.py:110 schema-rejected-declared-example
+      src/fern/my_subscriptions/client.py:144 schema-rejected-name-example
+      src/fern/my_subscriptions/client.py:224 minimal-worked-call-optional-parameter
+      src/fern/my_subscriptions/client.py:403 schema-rejected-declared-example
+      src/fern/my_subscriptions/client.py:445 schema-rejected-name-example
+      src/fern/my_subscriptions/client.py:535 minimal-worked-call-optional-parameter
+      src/fern/search/client.py:284 minimal-worked-call-optional-parameter
+      src/fern/search/client.py:284 minimal-worked-call-optional-parameter
+      src/fern/search/client.py:284 minimal-worked-call-optional-parameter
+      src/fern/search/client.py:593 minimal-worked-call-optional-parameter
+      src/fern/search/client.py:593 minimal-worked-call-optional-parameter
+      src/fern/search/client.py:593 minimal-worked-call-optional-parameter
+      src/fern/users/client.py:140 schema-rejected-name-example
+      src/fern/users/client.py:226 schema-rejected-name-example
+      src/fern/users/client.py:414 schema-rejected-name-example
+      src/fern/users/client.py:555 schema-rejected-name-example
+      src/fern/users/client.py:657 schema-rejected-name-example
+      src/fern/users/client.py:877 schema-rejected-name-example
+      src/fern/video/client.py:138 minimal-worked-call-optional-parameter
+      src/fern/video/client.py:138 minimal-worked-call-optional-parameter
+      src/fern/video/client.py:138 minimal-worked-call-optional-parameter
+      src/fern/video/client.py:232 minimal-worked-call-optional-parameter
+      src/fern/video/client.py:620 schema-rejected-declared-example
+      src/fern/video/client.py:712 schema-rejected-declared-example
+      src/fern/video/client.py:759 schema-rejected-declared-example
+      src/fern/video/client.py:790 schema-rejected-declared-example
+      src/fern/video/client.py:818 schema-rejected-declared-example
+      src/fern/video/client.py:855 schema-rejected-declared-example
+      src/fern/video/client.py:962 minimal-worked-call-optional-parameter
+      src/fern/video/client.py:962 minimal-worked-call-optional-parameter
+      src/fern/video/client.py:962 minimal-worked-call-optional-parameter
+      src/fern/video/client.py:1064 minimal-worked-call-optional-parameter
+      src/fern/video/client.py:1526 schema-rejected-declared-example
+      src/fern/video/client.py:1626 schema-rejected-declared-example
+      src/fern/video/client.py:1683 schema-rejected-declared-example
+      src/fern/video/client.py:1722 schema-rejected-declared-example
+      src/fern/video/client.py:1758 schema-rejected-declared-example
+      src/fern/video/client.py:1803 schema-rejected-declared-example
+      src/fern/video/raw_client.py:1078 multipart-datetime-part-text
+      src/fern/video/raw_client.py:2291 multipart-datetime-part-text
+      src/fern/video_blocks/client.py:105 schema-rejected-declared-example
+      src/fern/video_blocks/client.py:135 schema-rejected-declared-example
+      src/fern/video_blocks/client.py:246 schema-rejected-declared-example
+      src/fern/video_blocks/client.py:284 schema-rejected-declared-example
+      src/fern/video_captions/client.py:59 schema-rejected-declared-example
+      src/fern/video_captions/client.py:100 schema-rejected-declared-example
+      src/fern/video_captions/client.py:140 schema-rejected-declared-example
+      src/fern/video_captions/client.py:193 schema-rejected-declared-example
+      src/fern/video_captions/client.py:242 schema-rejected-declared-example
+      src/fern/video_captions/client.py:290 schema-rejected-declared-example
+      src/fern/video_comments/client.py:78 schema-rejected-declared-example
+      src/fern/video_comments/client.py:118 schema-rejected-declared-example
+      src/fern/video_comments/client.py:157 schema-rejected-declared-example
+      src/fern/video_comments/client.py:200 schema-rejected-declared-example
+      src/fern/video_comments/client.py:241 schema-rejected-declared-example
+      src/fern/video_comments/client.py:309 schema-rejected-declared-example
+      src/fern/video_comments/client.py:357 schema-rejected-declared-example
+      src/fern/video_comments/client.py:404 schema-rejected-declared-example
+      src/fern/video_comments/client.py:455 schema-rejected-declared-example
+      src/fern/video_comments/client.py:504 schema-rejected-declared-example
+      src/fern/video_ownership_change/client.py:78 schema-rejected-declared-example
+      src/fern/video_ownership_change/client.py:108 schema-rejected-declared-example
+      src/fern/video_ownership_change/client.py:144 schema-rejected-declared-example
+      src/fern/video_ownership_change/client.py:227 schema-rejected-declared-example
+      src/fern/video_ownership_change/client.py:265 schema-rejected-declared-example
+      src/fern/video_ownership_change/client.py:309 schema-rejected-declared-example
+      src/fern/video_playlists/raw_client.py:3 form-json-encoded-field
+      src/fern/video_playlists/raw_client.py:11 form-json-encoded-field
+      src/fern/video_rates/client.py:60 schema-rejected-declared-example
+      src/fern/video_rates/client.py:118 schema-rejected-declared-example
+    timing: reference 0.15s, crozier 3.07s, speed-up 0.05x, saved -2.92s
+
+Totals: 0 matched, 1 mismatched, 0 could not check
+Timing totals (1 generator(s) where both sides ran): reference 0.15s, crozier 3.07s, speed-up 0.05x, saved -2.92s
+Result: 1 generator(s) mismatched the reference (exit 3)

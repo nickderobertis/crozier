@@ -12,7 +12,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use crozier::departures::Context;
-use crozier::example_values::{Disposition, ExampleValue, Mechanism};
+use crozier::example_values::{
+    python_value, Disposition, ExampleValue, Mechanism, ValueConstraints, Verdict,
+};
 
 use super::departures_ledger::{self, GoldenLedger, Observed};
 
@@ -173,6 +175,9 @@ pub type Pairings = BTreeMap<String, Vec<Option<usize>>>;
 /// line. Fern's line must hold Fern's value; a repaired value must be one
 /// `departures` shows its mechanism's rule applied at, which validated it
 /// against the source document. A file `pairings` holds is not compared again.
+/// `source` is that document, read only for a departure no recorded value backs
+/// ([`dropped_example_row`]).
+#[allow(clippy::too_many_arguments)] // Each is one half of a comparison its three callers already hold; a struct would only rename them.
 pub fn observed_rows(
     ledger: &GoldenLedger,
     context: &Context,
@@ -181,6 +186,7 @@ pub fn observed_rows(
     departures: &[Observed],
     compared: &dyn Fn(&str) -> bool,
     pairings: &Pairings,
+    source: Option<&Path>,
 ) -> Result<BTreeSet<Row>, Vec<String>> {
     let values = recorded(out).map_err(|error| vec![error])?;
     let mut by_file: BTreeMap<&str, Vec<&ExampleValue>> = BTreeMap::new();
@@ -484,7 +490,43 @@ pub fn observed_rows(
                         })
                         && *line <= value.line.get() + 400)
         });
-        if !backed {
+        if backed {
+            continue;
+        }
+        let read = |root: &Path| std::fs::read_to_string(root.join(file)).ok();
+        let dropped = read(out).zip(read(expected_root)).and_then(|(own, fern)| {
+            let mapped = match pairings.get(file) {
+                Some(mapped) => mapped.clone(),
+                None => {
+                    crozier::parity::compare_file_with_origins(context, file, &own, &fern)
+                        .ok()?
+                        .reference_lines
+                }
+            };
+            let fern_line = mapped.get(line.checked_sub(1)?).copied().flatten()?;
+            let (argument, fern_value, constraint) = (id == Mechanism::Name.id())
+                .then(|| {
+                    dropped_example(
+                        source?,
+                        fern.split('\n').nth(fern_line)?,
+                        own.split('\n').nth(line - 1)?,
+                    )
+                })
+                .flatten()?;
+            Some(Row {
+                golden: ledger.owner_of(file).0.to_string(),
+                file: file.clone(),
+                line: fern_line + 1,
+                argument,
+                fern_value,
+                constraint,
+                mechanism: id.clone(),
+                disposition: Disposition::Repaired.as_str().to_string(),
+            })
+        });
+        if let Some(row) = dropped {
+            rows.insert(row);
+        } else {
             failures.push(format!(
                 "{file}:{line}: `{id}` is applied where no repaired value of the inventory stands"
             ));
@@ -495,6 +537,48 @@ pub fn observed_rows(
     } else {
         Err(failures)
     }
+}
+
+/// The argument, Fern's value and the keyword rejecting it, where Fern drops the
+/// declared example of a path parameter it renamed and passes the renamed name
+/// (`id_path_param="idPathParam"`). crozier writes the declared example as it
+/// writes any other, a value it never repaired and so never recorded; Fern's
+/// is proved invalid, and crozier's valid, from the `source` document instead.
+fn dropped_example(source: &Path, fern: &str, own: &str) -> Option<(String, String, String)> {
+    let fern_value = crozier::departures::differing_literal(fern, own)?;
+    let (argument, own_value) = own.trim().trim_end_matches(',').split_once('=')?;
+    let (fern_text, own_text) = (python_value(&fern_value)?, python_value(own_value)?);
+    let document = crozier::openapi::load(source).ok()?;
+    let parameters = document.paths.values().flat_map(|item| {
+        item.parameters.iter().chain(
+            item.operations()
+                .into_iter()
+                .flat_map(|(_, operation)| &operation.parameters),
+        )
+    });
+    parameters
+        .filter(|parameter| {
+            parameter.location == Some(crozier::openapi::ParameterLocation::Path)
+                && argument
+                    == format!(
+                        "{}_path_param",
+                        crozier::naming::field_name(&parameter.name)
+                    )
+                && fern_text == format!("{}PathParam", parameter.name).as_str()
+        })
+        .find_map(|parameter| {
+            let constraints = ValueConstraints::of_parameter(parameter, &document)?;
+            let Verdict::Rejected(keyword) = constraints.verdict(&fern_text) else {
+                return None;
+            };
+            (constraints.verdict(&own_text) == Verdict::Accepted).then(|| {
+                (
+                    argument.to_string(),
+                    fern_value.clone(),
+                    keyword.to_string(),
+                )
+            })
+        })
 }
 
 /// The 1-based line at or above `line` where the lists `line` opens inside
@@ -768,6 +852,38 @@ fn the_inventory_holds_to_its_format_and_names_only_compared_goldens() {
     }
 }
 
+/// A renamed path parameter's dropped example is a row only where the source
+/// document proves it: Fern's value is the renamed name, which the schema
+/// rejects, beside a value of crozier's the schema accepts.
+#[test]
+fn a_dropped_example_is_inventoried_only_as_the_document_proves_it() {
+    let source = super::repo_root()
+        .join("docs/fern-measurements/worked-examples/spec-pool-departures/openapi.yml");
+    let line = |argument: &str, value: &str| format!("    {argument}=\"{value}\",");
+    let of = |fern: String, own: String| dropped_example(&source, &fern, &own);
+    let ulid = "01G65Z755AFWAKHE12NY0CQ9FH";
+    assert_eq!(
+        of(
+            line("id_path_param", "idPathParam"),
+            line("id_path_param", ulid)
+        ),
+        Some((
+            "id_path_param".to_string(),
+            "\"idPathParam\"".to_string(),
+            "pattern=^[0-7][0-9A-HJKMNP-TV-Z]{25}$".to_string()
+        ))
+    );
+    // Another value of Fern's, an invalid one of crozier's, and an argument
+    // that is no renamed path parameter are no such row.
+    for (argument, fern, own) in [
+        ("id_path_param", "id", ulid),
+        ("id_path_param", "idPathParam", "app-1"),
+        ("id", "idPathParam", ulid),
+    ] {
+        assert_eq!(of(line(argument, fern), line(argument, own)), None);
+    }
+}
+
 #[test]
 fn the_inventory_format_refuses_broken_rows() {
     let row = "g\tREADME.md\t3\tid\t\"id\"\tformat=uuid\tschema-rejected-name-example\trepaired";
@@ -912,6 +1028,7 @@ sdk_env_full_schema!("example_values_inventory.rs";
     ;
     "it generates no SDK (a refusal, another command or a repository tool), so it documents no worked call":
     the_inventory_holds_to_its_format_and_names_only_compared_goldens,
+    a_dropped_example_is_inventoried_only_as_the_document_proves_it,
     the_inventory_format_refuses_broken_rows,
     the_merge_replaces_recorded_goldens_and_keeps_every_other,
     the_documented_inventory_format_is_the_loaders,
