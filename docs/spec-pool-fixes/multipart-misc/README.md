@@ -19,6 +19,15 @@ with none new, none gone, and none owned by a `multipart-misc` cause. All 436
 golden gates gave the same results as [`goldens.tsv`](goldens.tsv) (`436
 passed; 0 failed`). The tables below therefore stand for both commits.
 
+**Re-run again at `31a3cd1ae0`** (the merge of `main` at `f85043c3bd`, whose
+only `src/` change is the Cortexware empty-object example rule in
+`src/emit.rs`): the 18 compares, with the same config, gave the same per-run
+counts and the same 684 rows as [`hunks.tsv`](hunks.tsv), with none new and none
+gone. `nx run crozier-e2e:test-goldens` passed all 437 golden gates: the 436
+above and `zoernert_vsi_matches_fern_output`, which `main` registered since and
+which is added to [`goldens.tsv`](goldens.tsv). Both runs used the `e2e` build
+profile rather than the release one.
+
 ## Causes and resolutions
 
 Every cause was fixed in `b27d80dfd9`. The later commits up to `7e21c5edf3`
@@ -113,8 +122,8 @@ of every hunk in them:
 
 ## Goldens ([`goldens.tsv`](goldens.tsv))
 
-Every golden gate, all 436 `*_matches_fern_output` tests (a superset of the
-goldens the change can reach), was run on the head tree with
+Every golden gate, at that head all 436 `*_matches_fern_output` tests (a superset
+of the goldens the change can reach), was run on the head tree with
 `cargo test --locked -p crozier-e2e --test e2e -- matches_fern_output`
 (`test result: ok. 436 passed; 0 failed`). Each gate compares crozier's output
 against its committed certified-pair golden, apart from its catalogued
