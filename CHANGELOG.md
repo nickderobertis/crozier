@@ -6,6 +6,18 @@ Commit messages; do not edit released sections by hand.
 
 ## [Unreleased]
 
+## [0.0.195](https://github.com/nickderobertis/crozier/compare/v0.0.194...v0.0.195) - 2026-12-24
+
+### Fixed
+
+- *(generator)* byte-match the Cortexware agent-trace differences the spec-pool search found ([#1177](https://github.com/nickderobertis/crozier/pull/1177))
+
+## [0.0.194](https://github.com/nickderobertis/crozier/compare/v0.0.193...v0.0.194) - 2026-12-24
+
+### Added
+
+- *(census)* settle the spec-pool witness searches for crozier's unwitnessed features and combinations ([#1172](https://github.com/nickderobertis/crozier/pull/1172))
+
 ## [0.0.193](https://github.com/nickderobertis/crozier/compare/v0.0.192...v0.0.193) - 2026-12-23
 
 ### Fixed
