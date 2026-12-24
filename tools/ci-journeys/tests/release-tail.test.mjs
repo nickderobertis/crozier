@@ -122,7 +122,8 @@ cat ${JSON.stringify(answers)}/"$file.json"
 const ordinary = (seconds) => ["791", seconds];
 const guarded = ["777"];
 const within = (job) => ({ lint: 1150, "test-linux": 1700, "test-windows": 1500, "test-macos": 1600 })[job.name];
-const line = (out, id) => out.split("\n").find((l) => l.startsWith(`budget ${id}:`)) ?? "";
+// The result block's opening line: its verdict, then the budget, its value and its limit.
+const line = (out, id) => out.split("\n").find((l) => new RegExp(`^(within|over|error) +${id}:`).test(l)) ?? "";
 
 test("release.yml's tail is major-tag's last step: onebudgetspec over the release-tail label, with the token alone", () => {
   const step = tailStep();
@@ -134,9 +135,9 @@ test("over 30 pull requests the tail reports each figure within its line, asking
   const before = r.published();
   const run = r.shell(tailStep().run);
   assert.equal(run.status, 0, run.stdout + run.stderr);
-  assert.match(line(run.stdout, "crozier-ci-check-time"), /actual 1700 seconds, budget 1800 seconds.* within/);
-  assert.match(line(run.stdout, "crozier-ci-job-count"), /actual 4 jobs, budget 4 jobs.* within/);
-  assert.match(line(run.stdout, "crozier-pr-read-requests"), /actual 2 requests, budget 2 requests.* within/);
+  assert.match(line(run.stdout, "crozier-ci-check-time"), /^within +crozier-ci-check-time: 1,700 seconds, max 1,800 seconds/);
+  assert.match(line(run.stdout, "crozier-ci-job-count"), /^within +crozier-ci-job-count: 4 jobs, max 4 jobs/);
+  assert.match(line(run.stdout, "crozier-pr-read-requests"), /^within +crozier-pr-read-requests: 2 requests, max 2 requests/);
   // One release read and one read per pull request, shared by all three figures.
   const calls = r.calls();
   assert.equal(calls.length, 31, calls.join("\n"));
@@ -166,7 +167,7 @@ test("a one-pull-request release is measured the same way", posix, (t) => {
   const r = release(t, [ordinary(within)]);
   const run = r.shell(tailStep().run);
   assert.equal(run.status, 0, run.stdout + run.stderr);
-  assert.match(line(run.stdout, "crozier-ci-job-count"), /actual 4 jobs/);
+  assert.match(line(run.stdout, "crozier-ci-job-count"), /: 4 jobs, max 4 jobs/);
   assert.equal(r.calls().length, 2);
 });
 
@@ -176,9 +177,9 @@ test("an over reading turns the step red after publication, changing nothing pub
   const before = r.published();
   const run = r.shell(tailStep().run);
   assert.equal(run.status, 1, run.stdout + run.stderr);
-  assert.match(line(run.stdout, "crozier-ci-check-time"), /actual 6614 seconds, budget 1800 seconds.* over/);
-  assert.match(line(run.stdout, "crozier-ci-job-count"), /within/);
-  assert.match(run.stderr, /#800:\n {2}ci \/ test-macos: 6614s/, "the breakdown is in the step's log");
+  assert.match(line(run.stdout, "crozier-ci-check-time"), /^over +crozier-ci-check-time: 6,614 seconds, max 1,800 seconds/);
+  assert.match(line(run.stdout, "crozier-ci-job-count"), /^within/);
+  assert.match(run.stdout, /\n {4}#800:\n {6}ci \/ test-macos: 6614s\n/, "the breakdown is in the step's log, under its result");
   assert.deepEqual(r.published(), before, "v0.0.2, v0 and the artifact are exactly as published");
 });
 
@@ -188,14 +189,14 @@ test("the figure is judged by onebudgetspec alone: the same answers read over a 
   const r = release(t, [ordinary(within)], { budgets: lowered });
   const run = r.shell(tailStep().run);
   assert.equal(run.status, 1);
-  assert.match(line(run.stdout, "crozier-ci-job-count"), /actual 4 jobs, budget 3 jobs.* over/);
+  assert.match(line(run.stdout, "crozier-ci-job-count"), /^over +crozier-ci-job-count: 4 jobs, max 3 jobs/);
 });
 
 test("missing data is an error, never a zero: an unread pull request, and a pull request with no run", posix, (t) => {
   const unread = release(t, [ordinary(within), ordinary(within)], { drop: [801] });
   const run = unread.shell(tailStep().run);
   assert.equal(run.status, 3, run.stdout + run.stderr);
-  for (const id of TAIL_IDS) assert.match(line(run.stdout, id), /error/, id);
+  for (const id of TAIL_IDS) assert.match(line(run.stdout, id), /^error/, id);
   assert.match(run.stderr + run.stdout, /GitHub answered 404 for #801/);
 
   const r = release(t, [ordinary(within)]);
@@ -213,6 +214,6 @@ test("the strict gate's budgets invocation leaves the tail out and asks GitHub n
   const r = release(t, [ordinary()]);
   const run = r.shell(recipe.trim().replace(/^@/, ""));
   assert.equal(run.status, 0, run.stdout + run.stderr);
-  assert.equal(run.stdout, "", "no root budget is measured by the gate");
+  assert.equal(run.stdout, "check passed: no budget was measured\n", "no root budget is measured by the gate");
   assert.deepEqual(r.calls(), []);
 });

@@ -1,0 +1,71 @@
+{
+  "note": "Every budgets file of this repository and where each of its budgets' CI figures come from: the Nx target that measures it, the ci.yml step that runs that target, the report the target saves, and the job that uploads it; or why this repository's CI does not measure it. graph.test.mjs holds this list to the budgets files, project.json targets, nx.json and the workflows (.github/budget-wiring.mjs).",
+  "files": {
+    ".github/budgets.yaml": {
+      "measured": {
+        "target": "github-workflows:budgets",
+        "step": "just ci-test --exclude=tag:tier:promoted",
+        "report": "budget-reports/github-workflows.json",
+        "job": "test-linux",
+        "budgets": [
+          "crozier-macos-jobs-per-run",
+          "crozier-macos-runs-per-change",
+          "crozier-fern-goldens-weekly-minutes"
+        ]
+      }
+    },
+    "budgets.yaml": {
+      "notMeasured": {
+        "crozier-ci-check-time": "measured only after a release, by release.yml's major-tag job (label release-tail)",
+        "crozier-ci-job-count": "measured only after a release, by release.yml's major-tag job (label release-tail)",
+        "crozier-pr-read-requests": "measured only after a release, by release.yml's major-tag job (label release-tail)",
+        "crozier-pr-gate-minutes": "measured on a person's host, by the delivery hook for each landed change (label onepipeline)"
+      }
+    },
+    "crates/crozier-e2e/budgets.yaml": {
+      "measured": {
+        "target": "crozier-e2e:budgets",
+        "step": "just ci-test --exclude=tag:tier:promoted",
+        "report": "budget-reports/crozier-e2e.json",
+        "job": "test-linux",
+        "budgets": [
+          "golden-generate-compare-seconds"
+        ]
+      }
+    },
+    "pool-maintenance/budgets.yaml": {
+      "measured": {
+        "target": "pool-maintenance:budgets-host",
+        "step": "just ci-budgets-host",
+        "report": "budget-reports/pool-maintenance.json",
+        "job": "test-linux",
+        "budgets": [
+          "crozier-pool-maintenance-seconds"
+        ]
+      }
+    },
+    "tools/golden-reach/budgets.yaml": {
+      "measured": {
+        "target": "golden-reach:budgets",
+        "step": "just ci-test --exclude=tag:tier:promoted",
+        "report": "budget-reports/golden-reach.json",
+        "job": "test-linux",
+        "budgets": [
+          "arm-search-evidence-loads"
+        ]
+      }
+    },
+    "tools/surface-census/budgets.yaml": {
+      "measured": {
+        "target": "surface-census:budgets",
+        "step": "just ci-test --exclude=tag:tier:promoted",
+        "report": "budget-reports/surface-census.json",
+        "job": "test-linux",
+        "budgets": [
+          "unchanged-comparison-reruns",
+          "full-reach-rebuild-minutes"
+        ]
+      }
+    }
+  }
+}

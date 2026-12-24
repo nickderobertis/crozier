@@ -3008,6 +3008,26 @@ class _Services(BaseHTTPRequestHandler):
                 self.reply(b"{}", "application/json")
 
 
+class RawSourceTests(unittest.TestCase):
+    """A manifest source names the file its identity does, whatever characters the path carries."""
+
+    def test_a_path_a_url_would_cut_at_a_fragment_or_query_round_trips_through_the_reader(self) -> None:
+        commit = "b" * 40
+        for path in (
+            "specs/issue/135/github_issue_#135.json",
+            "api/what?.yaml",
+            "a/100%/openapi.yaml",
+            "plain/openapi.yaml",
+        ):
+            with self.subTest(path=path):
+                source = BUILD.raw_source("owner/repo", commit, path)
+                self.assertIsNone(SCREEN.pinned_raw_failure(source))
+                self.assertIsNone(SCREEN.identity_failure("github", f"owner/repo/{path}", source))
+        # Unescaped, the fragment cuts the path and the reader refuses the row.
+        raw = f"https://raw.githubusercontent.com/owner/repo/{commit}/specs/issue/135/github_issue_#135.json"
+        self.assertIsNotNone(SCREEN.pinned_raw_failure(raw))
+
+
 class LiveSearchTests(BuildHarness):
     def services(self) -> _ServiceServer:
         services = _ServiceServer(("127.0.0.1", 0), _Services)

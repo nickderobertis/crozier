@@ -6,8 +6,7 @@ digest = "ca59104f74608a31719b69f6551a5d66a3c34d6be2e16f2b0c3607d535810b14"
 key = "additional-properties-schema"
 arm = 'src/ir.rs::InlineHoister::hoist_union_variant[if let Some\(members\) = union_value \{]'
 search = "docs/openapi-surface/witness-search-fixture-only-schemas-continuation/README.md#target-1-additional-properties-schema"
-verdict = "search-incomplete"
-renewed = "docs/openapi-surface/witness-search-fixture-only-schemas-continuation/README.md"
+verdict = "exhausted"
 
 [[covers]]
 key = "oneof-map-variant-oneof-value"
@@ -30,5 +29,4 @@ verdict = "exhausted"
 key = "anyof-map-variant-anyof-value"
 arm = 'src/ir.rs::InlineHoister::hoist_union_variant[if let Some\(members\) = union_value \{]'
 search = "docs/openapi-surface/witness-search-fixture-only-schemas-continuation/README.md#target-23-anyof-map-variant-anyof-value"
-verdict = "search-incomplete"
-renewed = "docs/openapi-surface/witness-search-fixture-only-schemas-continuation/README.md"
+verdict = "exhausted"

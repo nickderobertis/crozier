@@ -1,0 +1,13 @@
+{
+ "document": "StarCitizenWiki/API:swagger.yaml@88b4d3c25c2d022236de17c99f8755007c715afa",
+ "mode": "literals",
+ "crozier": "f662ece2ab",
+ "pair": "fern 5.216.0 / fern-python-sdk 5.42.0",
+ "exit_code": 0,
+ "status": "matched",
+ "files_compared": 676,
+ "differing": [],
+ "only_in_reference": [],
+ "only_in_crozier": [],
+ "departures_applied": 25
+}

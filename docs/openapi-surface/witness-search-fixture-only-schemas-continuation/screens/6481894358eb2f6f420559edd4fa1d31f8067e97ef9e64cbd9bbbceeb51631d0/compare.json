@@ -1,0 +1,17 @@
+{
+ "document": "ChilliCream/graphql-platform:src/HotChocolate/Adapters/test/Adapters.OpenApi.Tests/OpenApi/__snapshots__/OpenApiIntegrationTestBase.OpenApi_Includes_Initial_Routes_NET10_0.json@3123a721beb1c30ab76fc2c4c879c7f6a1eac912 (+1 identities, same bytes)",
+ "mode": "python-enums",
+ "crozier": "f662ece2ab",
+ "pair": "fern 5.216.0 / fern-python-sdk 5.42.0",
+ "exit_code": 3,
+ "status": "mismatched",
+ "files_compared": 76,
+ "differing": [
+  "reference.md",
+  "src/fern/client.py",
+  "src/fern/raw_client.py"
+ ],
+ "only_in_reference": [],
+ "only_in_crozier": [],
+ "departures_applied": 48
+}

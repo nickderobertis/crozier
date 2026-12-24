@@ -57,14 +57,25 @@
         "{workspaceRoot}/tests/fixtures/*/known-fern-failure.json",
         "{workspaceRoot}/tests/fixtures/CORPUS.md",
         "{workspaceRoot}/tests/fixtures/corpus-aliases.tsv",
-        "{workspaceRoot}/tests/fixtures/flat-goldens.txt"
+        "{workspaceRoot}/tests/fixtures/flat-goldens.txt",
+        // llmlint: ignore-block[contracts_have_one_source_or_a_drift_gate] These select the budget list's drift gate (.github/budget-wiring.mjs) for the budgets files and targets it reads. crozier-e2e's budgets.yaml and project.json, and a **/budgets.yaml glob, are left out only because the module-boundary rule refuses that edge (expensive-suites-stay-unreachable: github-workflows may not depend on crozier-e2e). The gate still runs on every change that reaches github-workflows, and a drafted follow-up carries the boundary decision.
+        "{workspaceRoot}/budgets.yaml",
+        "{workspaceRoot}/tools/golden-reach/budgets.yaml",
+        "{workspaceRoot}/tools/surface-census/budgets.yaml",
+        "{workspaceRoot}/pool-maintenance/budgets.yaml",
+        "{workspaceRoot}/tools/golden-reach/project.json",
+        "{workspaceRoot}/tools/surface-census/project.json",
+        "{workspaceRoot}/pool-maintenance/project.json",
+        "{workspaceRoot}/nx.json",
+        "{workspaceRoot}/justfile"
+        // llmlint: ignore-end[contracts_have_one_source_or_a_drift_gate]
       ]
     },
     // llmlint: ignore-end[shell_test_tiers_stay_split]
     "budgets": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "node .github/check-budgets.mjs"
+        "command": "node .github/check-budgets.mjs --save-results budget-reports/github-workflows.json"
       },
       "dependsOn": [
         "test"

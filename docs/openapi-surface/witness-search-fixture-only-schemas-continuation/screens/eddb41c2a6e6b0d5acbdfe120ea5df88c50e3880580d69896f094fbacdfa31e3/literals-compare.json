@@ -1,0 +1,13 @@
+{
+ "document": "jentic/jentic-public-apis:apis/openapi/maqqie.app/main/0.0.1/openapi.json@1700c576aa658b5dc3bd06cb376cc959d84e12f8",
+ "mode": "literals",
+ "crozier": "f662ece2ab",
+ "pair": "fern 5.216.0 / fern-python-sdk 5.42.0",
+ "exit_code": 0,
+ "status": "matched",
+ "files_compared": 169,
+ "differing": [],
+ "only_in_reference": [],
+ "only_in_crozier": [],
+ "departures_applied": 185
+}
