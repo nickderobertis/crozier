@@ -2324,6 +2324,28 @@ fixed in `error_body_type` (`src/ir.rs`), and
 authored document. The pair was measured on `oneOf`; crozier applies the same rule to an
 `anyOf` body, which no screened document writes.
 
+### Measured execution of the two witnesses
+
+`just census-repin` ran each witness's golden test alone, instrumented, at `700d4fdc24`:
+
+- **`comfy-org-kling-lip-sync`** executes both features at one schema.
+  `Builder::add_union_sibling_property_types` returns before its loop unless a schema writes a
+  union beside a non-empty `properties`; the golden runs 63 of its 75 regions, the loop over the
+  sibling properties included, and `KlingLipSyncInputObject` is the only schema of the document
+  with a `oneOf` or `anyOf`. It does **not** reach the exclusive arm the region row names
+  (`Builder::discriminated_union`, `if !schema.properties.is_empty()`): its six members repeat
+  their `mode` tags (`text2video` twice, `audio2video` four times), so the pair and crozier both
+  write a plain union. The region row therefore stays `gap` with that arm unreached. Removing the
+  sibling `properties` leaves the generated SDK unchanged; removing the `anyOf` changes the model.
+- **`roblox-toolbox-service`** executes every feature over its `allOf` children of nullable
+  parents. `Doc::nullable_parent` (`src/document_refusals/examples.rs`), which resolves an `allOf`
+  `$ref` and reads the parent's `nullable`, runs all 16 of its regions, reached from
+  `Doc::nullable_parent_example`, which asks it only of a child that adds properties (50 of 56).
+  The restated property itself goes through `merge_restated_parent_properties` (33 of 156) and
+  `shared_parent_property` (18 of 86), and the child through `Builder::add_object` (546 of 901).
+  No generator arm joins the features — removing any one of them changes the output only as it does
+  alone — so its region row stays `gap`, as row 7309's does.
+
 Both goldens were post-processed from the stored pair trees with the steps
 `generate-fern-fixture.sh` applies, so no document was generated twice; the same steps over
 row 7309's stored tree reproduce its committed golden byte for byte.
