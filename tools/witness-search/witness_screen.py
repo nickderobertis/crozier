@@ -454,7 +454,12 @@ RECOGNISED = (
     ("EPL", r"\bEPL\b|ECLIPSE PUBLIC LICEN[CS]E"),
     ("CC-BY-SA", r"\bCC[- ]BY[- ]SA\b|ATTRIBUTION[- ]SHAREALIKE"),
     ("CC-BY-ND", r"\bCC[- ]BY[- ]ND\b|ATTRIBUTION[- ]NODERIVATIVES"),
-    ("CC-BY", r"\bCC[- ]BY\b|CREATIVE COMMONS ATTRIBUTION"),
+    # The standard legal text opens `Attribution 4.0 International`; its ShareAlike,
+    # NoDerivatives and NonCommercial siblings each put that word before the version.
+    (
+        "CC-BY",
+        r"\bCC[- ]BY\b|CREATIVE COMMONS ATTRIBUTION|\bATTRIBUTION \d\.\d (?:INTERNATIONAL|UNPORTED|GENERIC)\b",
+    ),
 )
 # What the rule refuses whatever else the text says: no assertion at all, or a
 # grant whose redistribution is conditioned on terms the repository cannot meet.
