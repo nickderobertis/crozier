@@ -10385,7 +10385,8 @@ impl<'a> ExampleCtx<'a> {
                     field.requirement != Requirement::Optional
                         || values.get(&field.wire_name).is_some_and(|value| {
                             !value.is_null()
-                                && !value.as_object().is_some_and(serde_json::Map::is_empty)
+                                && (!value.as_object().is_some_and(serde_json::Map::is_empty)
+                                    || is_any_type(&field.type_ref))
                         })
                 };
                 let wanted = demanded_model_fields(&object.demands, &fields, &set);
@@ -10671,9 +10672,11 @@ impl<'a> ExampleCtx<'a> {
         values: &serde_json::Map<String, serde_json::Value>,
         forced: &[String],
     ) -> Vec<(Option<String>, Example)> {
-        let unknown_maps: Vec<String> = fields
+        let empty_object_passed: Vec<String> = fields
             .iter()
-            .filter(|field| self.resolves_to_unknown_map(&field.type_ref))
+            .filter(|field| {
+                self.resolves_to_unknown_map(&field.type_ref) || is_any_type(&field.type_ref)
+            })
             .map(|field| field.wire_name.clone())
             .collect();
         fields
@@ -10683,7 +10686,9 @@ impl<'a> ExampleCtx<'a> {
             // empty (`mosip-esignet`'s `claims.id_token: {}`). A map to
             // unknown values is the exception: there `{}` is Fern's
             // `{"key": "value"}` placeholder (ADME seismic's
-            // `ExtensionProperties: {}`).
+            // `ExtensionProperties: {}`). So is a field of unknown type, whose
+            // `{}` is a value like any other and is passed as written (Langfuse's
+            // `OtelSpan.status`, `nullable` with no `type`, given `status: {}`).
             // Nor does `null`, but for a required nullable field, which every
             // writer passes as `None` (`docstring-required-nullable-none`: the
             // pair's docstring leaves it out, sending a body without a
@@ -10700,7 +10705,7 @@ impl<'a> ExampleCtx<'a> {
                         && value.is_some_and(|value| {
                             !value.is_null()
                                 && (!value.as_object().is_some_and(serde_json::Map::is_empty)
-                                    || unknown_maps.contains(&field.wire_name))
+                                    || empty_object_passed.contains(&field.wire_name))
                         })
             })
             .filter_map(
