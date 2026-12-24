@@ -118,6 +118,8 @@ const KINDS: &[Kind] = &[
             "pythinker-cli-web",
             "geoserver-oseo-stac",
             "zoernert-vsi",
+            "comfy-org-kling-lip-sync",
+            "roblox-toolbox-service",
             "registered-literals-hashgraph-guardian-63ba2735",
             "registered-literals-francineo-easa-dxcomponents-fc03fd3c",
             "registered-literals-ai-riksarkivet-rask-672f1ef2",

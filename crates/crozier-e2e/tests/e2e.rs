@@ -10998,6 +10998,8 @@ const CORPORA: &[&Corpus] = &[
     &PYTHINKER_CLI_WEB,
     &GEOSERVER_OSEO_STAC,
     &ZOERNERT_VSI,
+    &COMFY_ORG_KLING_LIP_SYNC,
+    &ROBLOX_TOOLBOX_SERVICE,
     &LITERALS_HASHGRAPH_63BA2735,
     &LITERALS_SAMEPAGE_BEA1554A,
     &LITERALS_EASA_FC03FD3C,
@@ -18136,6 +18138,11 @@ fn arbitrary_spec_generates_valid_python() {
 /// (kept alive by the returned `TempDir`). Shared by the issue-#40 real-world
 /// regression tests below.
 fn generate_ok(spec: &str) -> (tempfile::TempDir, std::path::PathBuf) {
+    generate_ok_with(spec, &[])
+}
+
+/// [`generate_ok`] with `flags` added to the command.
+fn generate_ok_with(spec: &str, flags: &[&str]) -> (tempfile::TempDir, std::path::PathBuf) {
     let dir = tempfile::tempdir().expect("tempdir");
     let path = dir.path().join("api.yml");
     std::fs::write(&path, spec).unwrap();
@@ -18146,6 +18153,7 @@ fn generate_ok(spec: &str) -> (tempfile::TempDir, std::path::PathBuf) {
         .arg("--output")
         .arg(&out)
         .args(["--package-name", "acme"])
+        .args(flags)
         .assert()
         .success();
     assert_valid_python(&out);
@@ -18695,6 +18703,83 @@ fn conflicting_error_body_types_downgrade_status_class_to_any() {
         error.contains("body: typing.Any") && raw.contains("type_=typing.Any"),
         "a shared status with conflicting body schemas should use Any:\n{error}\n{raw}"
     );
+}
+
+/// An error body that is an inline `oneOf` marked `nullable: true` is optional wherever its
+/// exception is declared or raised, the same body without it stays bare, and neither changes
+/// the alias the body is named by.
+#[test]
+fn a_nullable_inline_union_error_body_is_optional_in_both_enum_modes() {
+    let document = r##"openapi: 3.0.3
+info: { title: Kennel API, version: 1.0.0 }
+paths:
+  /kennels/{kennel_id}:
+    get:
+      operationId: readKennel
+      tags: [kennels]
+      parameters:
+        - { name: kennel_id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: string } } } }
+        '404':
+          description: No such kennel
+          content:
+            application/json:
+              schema:
+                nullable: true
+                oneOf:
+                  - $ref: '#/components/schemas/Closed'
+                  - $ref: '#/components/schemas/Unlisted'
+        '409':
+          description: Kennel is busy
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/Closed'
+                  - $ref: '#/components/schemas/Unlisted'
+components:
+  schemas:
+    Closed: { type: object, required: [since], properties: { since: { type: string } } }
+    Unlisted: { type: object, required: [reason], properties: { reason: { type: string } } }
+"##;
+    for flags in [&[][..], &["--enum-type", "literals"]] {
+        let (_dir, out) = generate_ok_with(document, flags);
+        let read = |file: &str| {
+            std::fs::read_to_string(out.join("src/acme").join(file))
+                .unwrap_or_else(|error| panic!("{file} is generated: {error}"))
+        };
+        for (class, module, body) in [
+            (
+                "NotFoundError",
+                "not_found_error",
+                "typing.Optional[NotFoundErrorBody]",
+            ),
+            ("ConflictError", "conflict_error", "ConflictErrorBody"),
+        ] {
+            let error = read(&format!("errors/{module}.py"));
+            assert!(
+                error.contains(&format!("body: {body}, headers:")),
+                "{class} takes {body}: {error}"
+            );
+            let raw = read("kennels/raw_client.py");
+            for written in [
+                format!("type_={body},"),
+                format!("typing.cast(\n                        {body},"),
+            ] {
+                assert_eq!(
+                    raw.matches(&written).count(),
+                    2,
+                    "both clients raise {class} over {body}: {raw}"
+                );
+            }
+            let alias = read(&format!("types/{module}_body.py"));
+            assert!(
+                alias.contains(&format!("{class}Body = typing.Union[Closed, Unlisted]")),
+                "the alias stays the bare union: {alias}"
+            );
+        }
+    }
 }
 
 #[test]
@@ -34375,6 +34460,47 @@ const ZOERNERT_VSI: Corpus = Corpus {
 fn zoernert_vsi_matches_fern_output() {
     assert_committed_corpus_matches(&ZOERNERT_VSI);
     overlay_goldens::assert_literals_match(&ZOERNERT_VSI);
+}
+
+/// `comfy-org-kling-lip-sync`: corpus row 7310, Comfy Router's Kling lip-sync operation, whose
+/// `KlingLipSyncInputObject` declares `anyOf` alternatives beside its own non-empty
+/// `properties`: the first registered witness of `combo-anyof-beside-properties`.
+const COMFY_ORG_KLING_LIP_SYNC: Corpus = Corpus {
+    api: "comfy-org-kling-lip-sync",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn comfy_org_kling_lip_sync_matches_fern_output() {
+    assert_committed_corpus_matches(&COMFY_ORG_KLING_LIP_SYNC);
+    overlay_goldens::assert_literals_match(&COMFY_ORG_KLING_LIP_SYNC);
+}
+
+/// `roblox-toolbox-service`: corpus row 7311, Roblox's Creator Store toolbox service, whose
+/// `QueryOptionConfigElement` is an `allOf` child restating `contextMatch` of its nullable
+/// parent `LibraryQueryOptions`: the first registered witness of `combo-nullable-allof-parent-own-property`. Its
+/// error bodies are inline `oneOf`s marked `nullable: true`.
+const ROBLOX_TOOLBOX_SERVICE: Corpus = Corpus {
+    api: "roblox-toolbox-service",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn roblox_toolbox_service_matches_fern_output() {
+    assert_committed_corpus_matches(&ROBLOX_TOOLBOX_SERVICE);
+    overlay_goldens::assert_literals_match(&ROBLOX_TOOLBOX_SERVICE);
 }
 // llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
 

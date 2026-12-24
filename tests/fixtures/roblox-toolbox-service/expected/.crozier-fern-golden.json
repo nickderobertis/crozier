@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "roblox-toolbox-service",
+  "corpus_spec_ref": "e5efd264111baeacde11e80c8dff669768361fd7",
+  "corpus_spec_url": "https://raw.githubusercontent.com/Roblox/creator-docs/e5efd264111baeacde11e80c8dff669768361fd7/content/en-us/reference/cloud/toolbox-service/v1.json"
+}

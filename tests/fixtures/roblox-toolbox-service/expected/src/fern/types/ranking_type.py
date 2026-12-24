@@ -1,0 +1,3 @@
+
+
+RankingType = int
