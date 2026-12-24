@@ -1,7 +1,7 @@
 key	kind	region	arm	cover_at_base	verdict
 client-header-date-format	feature	parameters	-	observatory-client-date	exhausted
 nullable-array-query-explode-false	feature	parameters	-	observatory-nullable-query	exhausted
-nullable-query-array-items	feature	parameters	-	observatory-nullable-query	search-incomplete
+nullable-query-array-items	feature	parameters	-	observatory-nullable-query	exhausted
 parameter-default-extension	feature	parameters	-	observatory-query-extensions	exhausted
 parameter-ignore-extension	feature	parameters	-	observatory-query-extensions	exhausted
 parameter-name-extension	feature	parameters	-	declared-rename-control;observatory-query-extensions	exhausted
@@ -17,7 +17,7 @@ example-nested-array-two-items	feature	parameters	-	tram-route-query	exhausted
 query-anyof-const-member-example-as-enum-member	feature	parameters	-	ferry-slot-query	exhausted
 required-query-array-nullable-union-items	feature	parameters	-	sensor-batch-query	exhausted
 combo-param-example-beside-ref-schema	combination	parameters	-	harbor-parcel-requests	corpus row 5371
-security-scheme-header-extension-named	feature	security	-	meter-reader-gateway	search-incomplete
+security-scheme-header-extension-named	feature	security	-	meter-reader-gateway	exhausted
 security-scheme-token-variable-name	feature	security	-	grid-valve-console	exhausted
 security-schemes-duplicate-api-key-header	feature	security	-	twin-key-relay	exhausted
 operation-sdk-group-name-leading-underscore	feature	oas31-extensions	-	signal-box-relays	exhausted

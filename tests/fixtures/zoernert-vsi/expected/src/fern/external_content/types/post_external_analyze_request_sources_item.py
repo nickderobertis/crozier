@@ -1,0 +1,7 @@
+
+
+import typing
+
+from .post_external_analyze_request_sources_item_type import PostExternalAnalyzeRequestSourcesItemType
+
+PostExternalAnalyzeRequestSourcesItem = typing.Union[str, PostExternalAnalyzeRequestSourcesItemType]

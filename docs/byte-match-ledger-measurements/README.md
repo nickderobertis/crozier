@@ -1880,6 +1880,200 @@ tickets (census, coverage, other validator work, worked-example bookkeeping
 already in the previous ledger, and CI) change how things are measured or were
 already recorded, and no ledger row rests on them here.
 
+## Spec-pool witness search (2026-12-21 to 2026-12-23)
+
+**Closeout.** The spec-pool witness search changes no generated output itself: no commit
+of its own touches crozier's `src/`, so its own work moves no comparison and no golden
+runtime check, and [`golden-runtime-failures.tsv`](golden-runtime-failures.tsv) is unchanged
+by it. Its measurements below were taken at `f662ece2ab`. The one golden it registers,
+`zoernert-vsi` (corpus row 7309), was measured there too: its
+`zoernert_vsi_matches_fern_output` byte-matches both enum modes with `unmatched: &[]`.
+
+Its branch then merged `main` at `83cee9c049` (merge `6831412c50`), which carries two
+sibling fix nodes' generator changes: the `allof` group (#1160, `3cdf4ae598`,
+[report](../spec-pool-fixes/allof/README.md)) and the `naming-remote` group (#1162,
+`880142c625`, [report](../spec-pool-fixes/naming-remote.md)). Those change the output of
+the eight document hashes those groups' causes name, so their comparisons were re-taken
+at `eb7440e512`, a commit carrying both fixes
+([below](#reconciled-at-the-merged-head-2026-12-23)). The goldens' runtime checks those
+fixes can affect belong to their own nodes, whose reports record them.
+
+What it adds to these records is new measurement, every comparison a `crozier compare` at
+`f662ece2ab` against the document's tree in the certified-tree store:
+
+- **[`comparisons.tsv`](comparisons.tsv)** gains 58 rows over 29 documents:
+  - **2 byte-match.** `eddb41c2a6e6` is not registrable (its only grant is jentic's, under
+    rulings a4 and a5). `e0e156fdcc73` is zoernert/vsi, registered as corpus row 7309.
+  - **18 differ.** Every differing file is attributed in [`causes.tsv`](causes.tsv)
+    (manager ruling a6):
+    - 15 executors of the schema continuation's targets
+      ([record](../openapi-surface/witness-search-fixture-only-schemas-continuation/README.md#spec-pool-pass-2026-12-21));
+    - OmniTrustILM's `144ccbe10cca`, the generating executor of the first fixture-only
+      search's `undiscriminated-ref-oneof-sibling-properties-dropped`
+      ([record](../openapi-surface/witness-search-fixture-only-schemas/README.md#spec-pool-pass-2026-12-21));
+    - two revisions of `Stodulski/vibe`, the admissible declarers of
+      `schema-name-builtin-complex`
+      ([record](../openapi-surface/witness-search-clients-extensions/README.md#spec-pool-pass-2026-12-22)).
+  - **9 are `fern-refuses` with `refusal_class` `both-refuse:<class>`.** These are the
+    combination population screen's certified-screen-pending candidates that Fern refuses
+    at the pair and crozier refuses, in default and `--fern-strict` mode, for the matching
+    reason (manager ruling a10). They settle as `both-refuse` in the population screen's
+    `settlement.tsv` and derive no gap.
+- **[`causes.tsv`](causes.tsv)** gains 86 rows: 51 root causes over 19 documents, one row
+  per document and cause, with the same slug wherever one cause hits several documents.
+  One of the 19 is control-derived rather than a real-world document:
+  `output:61fc2aaff7e8/path-param-ref-schema-example-dropped-without-pattern`, from the
+  paired removal over `spdustin-nws-api`
+  ([record](../openapi-surface/witness-search-operation-combinations-parameters/README.md#spec-pool-pass-2026-12-22),
+  manager ruling a34). Each cause is classified `awaiting-fix-decision` (ruling a11), and
+  the fix nodes the manager split from this search own them (rulings a22 and a70).
+- **[`registrations.tsv`](registrations.tsv)** gains three rows:
+  - `component-same-primitive-union`, credited to corpus row 7305 `spdustin-nws-api`. A
+    census of every committed corpus source over the key's selector
+    (`components.schemas:same-primitive-union`) finds it declared by three: an
+    openapi-generator sample and an openapi-generator test resource, which the
+    eligibility rule refuses, and `spdustin-nws-api`. Its `ISO8601Interval` component is
+    a `oneOf` of two `string` patterns, which its committed golden names after the last
+    alternative, `ISO8601IntervalTwo` in `types/iso8601interval_two.py`.
+    `spdustin_nws_api_matches_fern_output` byte-matches it with `unmatched: &[]`.
+  - `combo-path-param-ref-pattern`, credited to the same row (ruling a34).
+  - `combo-property-unresolved-nested-pointer`, credited to the new corpus row 7309
+    `zoernert-vsi`.
+
+Seven combination keys stay `search-incomplete` in the population screen's
+[verdict table](../openapi-surface/witness-search-combination-populations/README.md#verdicts), and the
+ledger rules each one by the reason that table gives:
+
+- `combo-tag-only-operation-id` keeps one pending document that differs:
+  wiremock's `bbci.co.uk-swagger.json` (`4ca23f50f2e3`). crozier refuses it as
+  `unparseable-document`, and the ledger already carries that refusal as
+  `output:4ca23f50f2e3/crozier-refuses-unparseable-document`, ruled under design-review
+  ruling empty-sdk-refused. That ruled refusal is what keeps the key open; this search
+  owes no generator gap for it (manager ruling a79).
+- The six others are each past ruling a17's 5% bound of permanently unfetchable
+  candidates, so they await a ruling on that bound.
+
+The search's Fern-only refusals stay in its own records rather than here, because a
+`fern-refuses` row would carry ruling a19's text (ruling a9). They are the three of the
+`allof` `prop_type_ref` executors (continuation `screens.tsv`), the eight Persona versions
+(the parameter, security and extension continuation), and chapdel/documentation (the
+population screen's `settlement.tsv` detail).
+
+### Reconciled at the merged head (2026-12-23)
+
+Manager ruling a83 (on rulings a22 and a71/a72): this node reconciles only the 12 causes
+`main` already carries, and the other causes stay `awaiting-fix-decision`, each owned by
+its fix node (`spec-pool-fixes-union-nullable`, `spec-pool-fixes-multipart-misc`,
+`spec-pool-fixes-examples`, and `spec-pool-fixes-search-causes` for
+`path-param-ref-schema-example-dropped-without-pattern` and
+`anonymous-operations-make-header-key-optional`). `gaps-closeout` re-measures and
+re-labels those once they merge.
+
+Each run is `crozier compare crozier.yml --json report.json --diff-dir diffs` (release
+build of `eb7440e512`) of one document in one mode against its tree in the
+certified-tree store, with the corpus naming (`package-name: fern`, `project-name:
+default_package_name`) and `reference.command` copying the stored tree. The documents
+came from the pool archive ([`docs/spec-pool.md`](../spec-pool.md)), except freee
+`8f4005a727bd`, which was fetched once from
+`freee/freee-mcp@687c1673e29a807db8fe88ac4106ccd0967e407b:openapi/sm-api-schema.json` and
+checked against its SHA-256. No Fern ran.
+
+| Document | Mode | Compared | Differing | Only pair | Only crozier | Departures | At `f662ece2ab` (differing+one-sided) |
+|---|---|---|---|---|---|---|---|
+| freee `08b02606a14c` | literals | 324 | 14 | 0 | 2 | 135 | 40 |
+| freee `08b02606a14c` | python-enums | 325 | 14 | 0 | 2 | 134 | 40 |
+| freee `8f4005a727bd` | literals | 315 | 14 | 0 | 2 | 135 | 40 |
+| freee `8f4005a727bd` | python-enums | 316 | 14 | 0 | 2 | 134 | 40 |
+| Waves `09465bcdf6ce` | literals | 343 | 7 | 0 | 0 | 64 | 12 |
+| Waves `09465bcdf6ce` | python-enums | 344 | 7 | 0 | 0 | 63 | 12 |
+| PeerTube `97ef59ca8e5b` | literals | 478 | 32 | 0 | 2 | 157 | 36 |
+| PeerTube `97ef59ca8e5b` | python-enums | 479 | 32 | 0 | 2 | 156 | 36 |
+| PeerTube `1d8adb143207` | literals | 478 | 32 | 0 | 2 | 150 | 36 |
+| PeerTube `1d8adb143207` | python-enums | 479 | 32 | 0 | 2 | 149 | 36 |
+| OpenMeter `e38935942578` | literals | 482 | 7 | 0 | 0 | 127 | 8 |
+| OpenMeter `e38935942578` | python-enums | 483 | 7 | 0 | 0 | 132 | 8 |
+| OpenMeter `ec733eac0c7c` | literals | 517 | 7 | 0 | 0 | 127 | 8 |
+| OpenMeter `ec733eac0c7c` | python-enums | 518 | 7 | 0 | 0 | 132 | 8 |
+| lqepoch `de9197232b2e` | literals | 179 | 2 | 0 | 0 | 21 | 39 |
+| lqepoch `de9197232b2e` | python-enums | 180 | 2 | 0 | 0 | 20 | 40 |
+
+A cause is reclassified only where none of the run's changed lines (`-`/`+` lines of the
+normalized diff) names what the cause changes. Each cause was matched against its own
+identifiers: `BadRequestError`/`ApiError`/`bad_request_error` (Waves error body);
+`add_video_channel`, `display_name`, `is_local`, `updated_at`, `owner_account` (PeerTube
+read-only fields); `CustomPlanInput` (OpenMeter); the freee tag clients and
+`create_business`/`cancel_business`, `create_cost_budget`/the `cost_budgets` client,
+`create_delivery`/`create_sale`/`update_sale` and their reordered fields, and
+`business:`/`tax_division`/`segment_tag`; the lqepoch descriptions, `Schemas*` names,
+property-pointer types and `BAR1M` members. For all 19 rows the count is 0 in every mode
+the row was seen in, and no file only one side writes belongs to them. Three files the
+causes name still differ, and in each case the changed lines belong to another group:
+- freee's `cost_budget_detail.py` changes only `charge_employee` (union-nullable's
+  `nullable-sole-allof-ref-property-hoisted`);
+- lqepoch's `positive_decimal_string.py` carries the pair's docstring on both sides and
+  differs only by alias-versus-subclass lowering (union-nullable's
+  `allof-scalar-ref-anyof-pattern-member-subclassed`);
+- the Waves clients and PeerTube's other clients change lines the examples,
+  multipart-misc and union-nullable rows name.
+
+The classifications in [`causes.tsv`](causes.tsv) that follow from these runs:
+
+- **17 rows `fixed`**:
+  - `single-ref-allof-error-body-not-unified` (Waves);
+  - `allof-parent-readonly-body-fields-kept` (both PeerTube hashes);
+  - `sole-inline-allof-member-description-over-own` (both OpenMeter hashes);
+  - for both freee hashes: `allof-required-only-object-member-drops-body`,
+    `allof-body-overridden-parent-field-order`,
+    `required-allof-ref-to-nullable-component-not-optional` and
+    `union-variant-flattened-allof-ignores-member-required-promotion`;
+  - for lqepoch: `allof-scalar-ref-annotation-description-source`,
+    `remote-component-name-collision-not-prefixed`,
+    `remote-property-pointer-parameter-not-named-type` and
+    `enum-member-name-digit-token-dot-split`.
+- **2 rows `known-fern-matching-bug`**: `allof-object-ref-with-union-ref-body-unresolved`
+  for both freee hashes. crozier now matches Fern's omission of a union parent's fields
+  from a composed body. Under the user's Fern-defect rule that is a known Fern bug matched
+  for now, not an easy fix ([`docs/matching.md`](../matching.md), "Bodies composing a union
+  parent").
+
+**Cortexware agent-trace (`fa08d30f1984`), manager ruling a85.** The operations-extensions
+continuation selected this document for `nullable-query-array-items`. On 2026-12-01 it
+differed from the pair, and its three causes were handed off with no row here. The
+certified-tree store held no tree for it, so Fern generated both modes once at the pair,
+under the host's generation lock, through `fern-references.py`'s `run_fern`, which
+published them into the store (`sp-cortexware-*` in
+[`fern-generations.tsv`](fern-generations.tsv)). These are this node's last Fern
+generations. The two comparisons at `eb7440e512` differ in two files in each mode:
+`reference.md` and `src/fern/opentelemetry/client.py`. The only changed lines are the pair's
+`status={}` in the worked span, so one cause remains:
+`output:fa08d30f1984/empty-object-example-omitted` (both modes), classified
+`awaiting-fix-decision` and owned by `spec-pool-fixes-search-causes`. The other two handed-off
+causes (`query-union-member-nullability`, `inherited-example-field-order`) no longer differ.
+Every executor of `nullable-query-array-items` that generates differs from the pair, so its
+row is set to `residual-awaiting-ruling` under ruling a9 through
+[`../byte-match-ledger-decisions.tsv`](../byte-match-ledger-decisions.tsv). The script derives
+that state only from a `census.tsv`, and this search keeps a `candidates.tsv` instead.
+
+That leaves 68 rows `awaiting-fix-decision`, all owned by the fix nodes named above.
+
+**Fern generations (manager ruling c78.1).** This search ran 74 Fern generations at the
+pair, each a `sp-*` row in [`fern-generations.tsv`](fern-generations.tsv): 48 wrote a tree
+into the certified-tree store and 26 were refused (16 Persona versions, three schema
+candidates, two BBC iPlayer copies). It reused one stored tree, `f1daeff82cea`, published
+on 2026-11-23, and that is not a run. Each row's evidence is what survives of the run.
+Its committed log, under the search's `screens/`, `persona/` or `spec-pool-pass/`, gives
+the refusal. For a tree, its store entry's `exit-code` gives the exit and its publish
+time gives the window's end. Where the driver timed the run (the spdustin controls), that
+time is used. Otherwise a window starts at the publish of the same invocation's previous
+run, so it is an upper bound that includes lock acquisition. A value no surviving record
+holds reads `not retained`. The count is the rows this branch adds against its merge-base
+with `main`:
+
+```text
+git diff "$(git merge-base HEAD origin/main)" HEAD -- docs/byte-match-ledger-measurements/fern-generations.tsv \
+  | grep -c '^+sp-'
+```
+
 ## Sibling-file comparisons and runtime checks (2026-12-21)
 
 Re-taken on crozier `8495974e86` (v0.0.190, `cargo build --release`), against

@@ -1,0 +1,22 @@
+{
+ "document": "triggerdotdev/trigger.dev:docs/v3-openapi.yaml@8e1052608bcf7fc8097e4f48446db783ddabb3e1",
+ "mode": "literals",
+ "crozier": "f662ece2ab",
+ "pair": "fern 5.216.0 / fern-python-sdk 5.42.0",
+ "exit_code": 3,
+ "status": "mismatched",
+ "files_compared": 364,
+ "differing": [
+  "reference.md",
+  "src/fern/__init__.py",
+  "src/fern/errors/raw_client.py",
+  "src/fern/runs/client.py",
+  "src/fern/runs/raw_client.py",
+  "src/fern/types/__init__.py"
+ ],
+ "only_in_reference": [
+  "src/fern/types/list_project_runs_v1request_filter.py"
+ ],
+ "only_in_crozier": [],
+ "departures_applied": 46
+}

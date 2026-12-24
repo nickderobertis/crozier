@@ -1,6 +1,8 @@
 # The surface-census project's budgets, checked by `nx run surface-census:budgets`
-# (`bunx onebudgetspec check tools/surface-census/budgets.yaml`), which `just budgets`
-# selects when a change reaches this project. Each figure is read from telemetry
+# (check-budgets.py, over onebudgetspec), which `just budgets` selects when a change
+# reaches this project. A budget over its threshold fails that target, unless it is
+# labelled `host-variable`: that one prints a warning, and only a measurement error fails
+# it. Each figure is read from telemetry
 # a committed test records, or from the record a full rebuild left; nothing here
 # measures afresh.
 schema_version: 1
@@ -31,6 +33,7 @@ budgets:
     threshold: 0
     timeout_seconds: 30
   - id: full-reach-rebuild-minutes
+    labels: [host-variable]
     description: >-
       Full coverage rebuild time: wall-clock minutes of one full `just census-repin` that
       carries nothing, from its start to its last written file, over every registered
@@ -44,7 +47,8 @@ budgets:
       divided, and the target leaves about as much again for the build, the serial
       fixtures and derivation, and the slowest single tests. Direct: the verb times its
       own work whenever it rebuilds in full and writes the committed
-      `full-rebuild-timing.json`; no test re-runs a rebuild to time it.
+      `full-rebuild-timing.json`; no test re-runs a rebuild to time it. Host-variable: the
+      host's other work moves this figure, so over the threshold the check warns and passes.
     measure: reported
     command: [python3, full-rebuild-budget.py, --record, full-rebuild-timing.json]
     unit: minutes
