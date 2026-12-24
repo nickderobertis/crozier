@@ -27,6 +27,7 @@ decided nothing or an input is malformed; 2 on a usage error.
 from __future__ import annotations
 
 import argparse
+import http.client
 import importlib.util
 import json
 import os
@@ -38,7 +39,7 @@ from collections import Counter
 from enum import StrEnum
 from pathlib import Path
 from types import ModuleType
-from typing import Any, NamedTuple
+from typing import Any, NamedTuple, Protocol
 
 REPO = Path(__file__).resolve().parents[2]
 
@@ -75,6 +76,39 @@ class Undecided(RuntimeError):
     """An answer that says nothing either way about the document."""
 
 
+class Acquirer(Protocol):
+    """The guarded lanes `verify` asks: `witness-search-github.py`'s `Acquirer`, loaded by path."""
+
+    raw_github_url: str
+
+    def github_json(self, bucket: str, path: str) -> tuple[int, object, http.client.HTTPMessage]: ...
+
+    def raw_github_get(self, url: str, key: str, subject: str) -> tuple[int, bytes]: ...
+
+
+class Repository(NamedTuple):
+    """A repository as GitHub answers it now; every name is `-` where it answers not found."""
+
+    status: int
+    full_name: str
+    default_branch: str
+    head: str  # the default branch's head commit, or `-` where it names none
+
+
+class Answers(NamedTuple):
+    """`Verification`'s answer fields, as `verify` reads them."""
+
+    repository_status: int
+    full_name: str
+    default_branch: str
+    head_commit: str
+    recorded_commit_status: int | None
+    head_status: int | None
+    result: Reach
+    read_at: str
+    sha256: str
+
+
 class Verification(NamedTuple):
     """One line of `verifications.jsonl`: a candidate, every answer read for it, and what they give."""
 
@@ -102,6 +136,41 @@ def pinned(source: str) -> tuple[str, str, str]:
     return "/".join(segments[:2]), segments[2], urllib.parse.unquote("/".join(segments[3:]))
 
 
+def answers_failure(row: Verification) -> str | None:
+    """Why a line's answers do not give its result, or None: each status is one `verify` admits, each commit was
+    asked exactly when `verify` asks it, and the bytes are pinned at the commit that answered them."""
+    texts = (row.at, row.population, row.document, row.full_name, row.default_branch, row.head_commit)
+    if not all(isinstance(text, str) and text for text in (*texts, row.read_at, row.sha256)):
+        return "a field that must be text is not"
+    if not row.keys or not set(row.keys) <= set(SCREEN.KEYS):
+        return "its keys are not combination keys"
+    statuses = (row.recorded_commit_status, row.head_status)
+    if row.repository_status == 404:
+        given = (*statuses, row.head_commit, row.read_at, row.sha256, row.result)
+        consistent = given == (None, None, "-", "-", "-", Reach.REPOSITORY_NOT_FOUND)
+        return None if consistent else "a repository not found has no commit to ask"
+    if row.repository_status != 200:
+        return f"repository status {row.repository_status!r} decides nothing"
+    if row.head_commit != "-" and not SCREEN.COMMIT.fullmatch(row.head_commit):
+        return "its head is no commit"
+    _repository, recorded, _path = pinned(row.source)
+    match statuses:
+        case (200, None):
+            read_at = recorded
+        case (404, 200) if row.head_commit != "-":
+            read_at = row.head_commit
+        case (404, 404) if row.head_commit != "-":
+            read_at = "-"
+        case (404, None) if row.head_commit == "-":
+            read_at = "-"
+        case _:
+            return f"no run answers {statuses} for its two commits"
+    if row.read_at != read_at or bool(SCREEN.SHA.fullmatch(row.sha256)) != (read_at != "-"):
+        return "its bytes are not pinned at the commit that answered them"
+    expected = Reach.DOCUMENT_GONE if read_at == "-" else Reach.RECOVERED
+    return None if row.result is expected else f"they give {expected.value!r}"
+
+
 def read_verifications(path: Path) -> list[Verification]:
     """The ledger's lines, refusing one that names no candidate, no known key or answers that disagree."""
     if not path.is_file():
@@ -112,22 +181,17 @@ def read_verifications(path: Path) -> list[Verification]:
         row = json.loads(line)
         if not isinstance(row, dict) or set(row) != set(Verification._fields):
             raise SCREEN.ScreenError(f"{path}:{number} is no record carrying {', '.join(Verification._fields)}")
+        if not isinstance(row["source"], str) or not isinstance(row["keys"], list):
+            raise SCREEN.ScreenError(f"{path}:{number}: its source is no text or its keys no list")
+        if not all(isinstance(key, str) for key in row["keys"]):
+            raise SCREEN.ScreenError(f"{path}:{number}: a key is no text")
         if row["result"] not in {reach.value for reach in Reach}:
             raise SCREEN.ScreenError(f"{path}:{number}: result {row['result']!r} is none of {', '.join(Reach)}")
         fields: dict[str, Any] = {**row, "keys": tuple(row["keys"]), "result": Reach(row["result"])}
         found = Verification(**fields)
         pinned(found.source)
-        gone = found.repository_status == 404
-        read = 200 in (found.recorded_commit_status, found.head_status)
-        expected = Reach.REPOSITORY_NOT_FOUND if gone else Reach.RECOVERED if read else Reach.DOCUMENT_GONE
-        if (
-            found.result is not expected
-            or not found.keys
-            or not set(found.keys) <= set(SCREEN.KEYS)
-            or read != bool(SCREEN.SHA.fullmatch(found.sha256))
-            or read != bool(SCREEN.COMMIT.fullmatch(found.read_at))
-        ):
-            raise SCREEN.ScreenError(f"{path}:{number}: its answers do not give {found.result.value!r} for its keys")
+        if failure := answers_failure(found):
+            raise SCREEN.ScreenError(f"{path}:{number}: its answers do not give {found.result.value!r}: {failure}")
         candidate = (found.population, found.document, found.source)
         if candidate in seen:
             raise SCREEN.ScreenError(f"{path}:{number} verifies {found.document} a second time")
@@ -151,60 +215,57 @@ def decided(status: int, what: str, *admitted: int) -> int:
     return status
 
 
-def verify(acquirer: Any, repositories: dict[str, tuple[int, Any]], source: str) -> dict[str, Any]:
-    """Every answer for one document; `repositories` keeps each repository's, since many share one."""
-    repository, commit, path = pinned(source)
+def named(payload: object, field: str, what: str) -> str:
+    """A text field of one GitHub answer; an answer without it decides nothing."""
+    value = payload.get(field) if isinstance(payload, dict) else None
+    if not isinstance(value, str) or not value:
+        raise Undecided(f"{what} answered no {field}")
+    return value
+
+
+def repository_state(acquirer: Acquirer, repository: str) -> Repository:
+    """What GitHub answers now for one repository, and for its default branch's head where it exists."""
     quoted = urllib.parse.quote(repository, safe="/")
-    if repository not in repositories:
-        # llmlint: ignore[async_typed_clients_at_boundaries] AGENTS.md keeps the witness tooling stdlib-only and synchronous so it runs installless; the quota guard paces these one request at a time, so an async client would not verify the plan any faster.
-        status, payload, _headers = acquirer.github_json("core", f"/repos/{quoted}")
-        decided(status, f"repository {repository}", 200, 404)
-        head = ""
-        if status == 200:
-            branch = payload["default_branch"]
-            # llmlint: ignore[async_typed_clients_at_boundaries] AGENTS.md keeps the witness tooling stdlib-only and synchronous so it runs installless; this read needs the default branch the one before it answered, so nothing here could run concurrently.
-            asked, answer, _headers = acquirer.github_json(
-                "core", f"/repos/{quoted}/commits/{urllib.parse.quote(branch, safe='')}"
-            )
-            # 409 is an empty repository and 422 or 404 a default branch naming no commit: no head to read.
-            head = answer["sha"] if decided(asked, f"{repository}'s head", 200, 404, 409, 422) == 200 else "-"
-        repositories[repository] = (status, {**payload, "head": head} if status == 200 else None)
-    status, payload = repositories[repository]
-    if status == 404:
-        return {
-            "repository_status": 404,
-            "full_name": "-",
-            "default_branch": "-",
-            "head_commit": "-",
-            "recorded_commit_status": None,
-            "head_status": None,
-            "result": Reach.REPOSITORY_NOT_FOUND,
-            "read_at": "-",
-            "sha256": "-",
-        }
+    # llmlint: ignore[async_typed_clients_at_boundaries] AGENTS.md keeps the witness tooling stdlib-only and synchronous so it runs installless; the quota guard paces these one request at a time, so an async client would not verify the plan any faster.
+    status, payload, _headers = acquirer.github_json("core", f"/repos/{quoted}")
+    if decided(status, f"repository {repository}", 200, 404) == 404:
+        return Repository(404, "-", "-", "-")
+    full_name, branch = named(payload, "full_name", repository), named(payload, "default_branch", repository)
+    # llmlint: ignore[async_typed_clients_at_boundaries] AGENTS.md keeps the witness tooling stdlib-only and synchronous so it runs installless; this read needs the default branch the one before it answered, so nothing here could run concurrently.
+    asked, answer, _headers = acquirer.github_json(
+        "core", f"/repos/{quoted}/commits/{urllib.parse.quote(branch, safe='')}"
+    )
+    # 409 is an empty repository and 422 or 404 a default branch naming no commit: no head to read.
+    if decided(asked, f"{repository}'s head", 200, 404, 409, 422) != 200:
+        return Repository(200, full_name, branch, "-")
+    head = named(answer, "sha", f"{repository}'s head")
+    if not SCREEN.COMMIT.fullmatch(head):
+        raise Undecided(f"{repository}'s head answered {head!r}, which is no commit")
+    return Repository(200, full_name, branch, head)
+
+
+def verify(acquirer: Acquirer, repositories: dict[str, Repository], source: str) -> Answers:
+    """Every answer for one document; `repositories` keeps each repository's, since many share one."""
+    name, commit, path = pinned(source)
+    if name not in repositories:
+        repositories[name] = repository_state(acquirer, name)
+    repository = repositories[name]
+    if repository.status == 404:
+        return Answers(*repository, None, None, Reach.REPOSITORY_NOT_FOUND, "-", "-")
     answers: list[int | None] = []
     kept, read_at = "-", "-"
-    for at in (commit, payload["head"]):
+    for at in (commit, repository.head):
         if at == "-" or read_at != "-":
             answers.append(None)
             continue
-        url = f"{acquirer.raw_github_url}/{repository}/{at}/{urllib.parse.quote(path)}"
+        url = f"{acquirer.raw_github_url}/{name}/{at}/{urllib.parse.quote(path)}"
         # llmlint: ignore[async_typed_clients_at_boundaries] AGENTS.md keeps the witness tooling stdlib-only and synchronous so it runs installless; the raw lane is paced one request at a time, so an async client would not verify the plan any faster.
-        code, data = acquirer.raw_github_get(url, "witness-populations-reachability", f"{repository}:{path}")
+        code, data = acquirer.raw_github_get(url, "witness-populations-reachability", f"{name}:{path}")
         answers.append(decided(code, url, 200, 404))
         if code == 200:
             kept, read_at = SCREEN.store(data).name, at
-    return {
-        "repository_status": status,
-        "full_name": payload["full_name"],
-        "default_branch": payload["default_branch"],
-        "head_commit": payload["head"],
-        "recorded_commit_status": answers[0],
-        "head_status": answers[1],
-        "result": Reach.RECOVERED if read_at != "-" else Reach.DOCUMENT_GONE,
-        "read_at": read_at,
-        "sha256": kept,
-    }
+    result = Reach.RECOVERED if read_at != "-" else Reach.DOCUMENT_GONE
+    return Answers(*repository, answers[0], answers[1], result, read_at, kept)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -232,7 +293,7 @@ def main(argv: list[str] | None = None) -> int:
             "raw.githubusercontent.com",
         )
         acquirer = github.Acquirer(args.evidence, cache=Path(live) / "acquirer", raw_github_url=raw)
-        repositories: dict[str, tuple[int, Any]] = {}
+        repositories: dict[str, Repository] = {}
         for number, ((population, document, source), keys) in enumerate(sorted(owed.items()), 1):
             try:
                 answers = verify(acquirer, repositories, source)
@@ -241,9 +302,9 @@ def main(argv: list[str] | None = None) -> int:
                 continue
             acquirer.write(
                 VERIFICATIONS,
-                {"population": population, "document": document, "source": source, "keys": keys, **answers},
+                {"population": population, "document": document, "source": source, "keys": keys, **answers._asdict()},
             )
-            tally[answers["result"]] += 1
+            tally[answers.result] += 1
             if number % 50 == 0:
                 print(f"witness-populations-reachability: {number}/{len(owed)} {dict(tally)}", flush=True)
     print(f"witness-populations-reachability: {len(done)} already verified, {len(owed)} asked: {dict(tally)}")

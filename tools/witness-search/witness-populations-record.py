@@ -14,7 +14,6 @@ input is missing or malformed, or `--check` found it stale; 2 on a usage error.
 from __future__ import annotations
 
 import argparse
-import csv
 import datetime
 import fractions
 import gzip
@@ -26,6 +25,7 @@ import sys
 import tempfile
 from collections import Counter, defaultdict
 from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field
 from pathlib import Path
 from types import MappingProxyType, ModuleType
 from typing import Any, NamedTuple
@@ -51,7 +51,7 @@ SERVED_ONLY = Path("docs") / "openapi-surface" / "witness-search-apis.guru" / "u
 BUILD = _load("witness_populations_record_build", Path(__file__).with_name("witness-populations-build.py"))
 GITHUB = BUILD.github()
 GUARD = _load("rate_limit_guard", Path(__file__).with_name("rate_limit_guard.py"))
-REACH = BUILD.reachability()
+REACH = BUILD.REACH
 # The settlement's one reader: its columns, its outcomes and their agreement with `comparisons.tsv`.
 LEDGER = _load("byte_match_ledger", REPO / "tools" / "surface-census" / "byte-match-ledger.py")
 ARCHIVE = f"`{BUILD.ARCHIVE_REPOSITORY}` at `{BUILD.ARCHIVE_REVISION}`"
@@ -394,13 +394,28 @@ class Witness(NamedTuple):
     sha256: str
 
 
+@dataclass(frozen=True)
+class Registration:
+    """A row of `registrations.tsv`: its key and the witness it credits."""
+
+    key: str
+    corpus_row: str
+    fixture: str
+    source_sha256: str = field(metadata={"parse": LEDGER.digest})
+
+
 def registered_witnesses(root: Path) -> dict[str, Witness]:
     """Each key's registered witness, off the closeout registrations the gap ledger credits too."""
-    with (root / LEDGER.REGISTRATIONS).open(encoding="utf-8", newline="") as handle:
-        return {
-            row["key"]: Witness(row["corpus_row"], row["fixture"], row["source_sha256"])
-            for row in csv.DictReader(handle, delimiter="\t", quoting=csv.QUOTE_NONE)
-        }
+    witnesses: dict[str, Witness] = {}
+    try:
+        rows = LEDGER.read_records(root / LEDGER.REGISTRATIONS, Registration)
+    except LEDGER.LedgerError as error:
+        raise ValueError(str(error)) from error
+    for row in rows:
+        if row.key in witnesses:
+            raise ValueError(f"{root / LEDGER.REGISTRATIONS}: {row.key} is registered twice; keep one row")
+        witnesses[row.key] = Witness(row.corpus_row, row.fixture, row.source_sha256)
+    return witnesses
 
 
 def settled_outcomes(path: Path, root: Path) -> dict[str, str]:
@@ -417,7 +432,7 @@ def settled_outcomes(path: Path, root: Path) -> dict[str, str]:
 class Continuation(NamedTuple):
     """The evidence of the second pass: what it verified, what it searched for, and the candidates it added."""
 
-    verifications: list[Any]
+    verifications: list[REACH.Verification]
     queries: list[dict[str, Any]]
     entries: list[SCREEN.Entry]
     raw_calls: list[RawCall]
@@ -488,7 +503,7 @@ def continuation_section(
 ) -> str:
     """The second pass, per key: what was verified and removed, what the search asked, and what is left to settle."""
     reach = REACH.Reach
-    results: dict[str, Counter[Any]] = defaultdict(Counter)
+    results: dict[str, Counter[REACH.Reach]] = defaultdict(Counter)
     for row in found.verifications:
         for key in row.keys:
             results[key][row.result] += 1

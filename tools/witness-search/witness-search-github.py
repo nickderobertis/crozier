@@ -1906,18 +1906,10 @@ def _main() -> int:
         )
     except ValueError as error:
         parser.error(str(error))
-    # The offline tier drives this CLI against a loopback server; only there may
-    # the code-search spacing be shortened, so production pacing cannot be.
-    loopback = urllib.parse.urlsplit(github_url).hostname in {"localhost", "127.0.0.1", "::1"}
-    spacing = CODE_SEARCH_SPACING_S
-    override = os.environ.get("CROZIER_TEST_CODE_SEARCH_SPACING_S")
-    if loopback and override:
-        try:
-            spacing = float(override)
-        except ValueError:
-            spacing = -1.0
-        if not math.isfinite(spacing) or spacing < 0:
-            parser.error("CROZIER_TEST_CODE_SEARCH_SPACING_S must be a non-negative number of seconds")
+    try:
+        spacing = code_search_spacing(github_url)
+    except ValueError as error:
+        parser.error(str(error))
     acquirer = Acquirer(
         args.evidence,
         cache=args.cache,
@@ -2080,6 +2072,22 @@ def _main() -> int:
                 )
                 return 1
     return 0
+
+
+def code_search_spacing(github_url: str) -> float:
+    """Seconds between code searches. The offline tier drives the CLIs against a loopback server;
+    only there may the spacing be shortened, so production pacing cannot be."""
+    loopback = urllib.parse.urlsplit(github_url).hostname in {"localhost", "127.0.0.1", "::1"}
+    override = os.environ.get("CROZIER_TEST_CODE_SEARCH_SPACING_S")
+    if not loopback or not override:
+        return CODE_SEARCH_SPACING_S
+    try:
+        spacing = float(override)
+    except ValueError:
+        spacing = -1.0
+    if not math.isfinite(spacing) or spacing < 0:
+        raise ValueError("CROZIER_TEST_CODE_SEARCH_SPACING_S must be a non-negative number of seconds")
+    return spacing
 
 
 def main() -> int:

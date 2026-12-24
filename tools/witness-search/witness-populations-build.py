@@ -38,7 +38,8 @@
 Every path is read under `--root` (the repository by default).
 
 Exit status: 0 when it wrote the file; 1 when an input it reads is missing or not
-what the repository records; 2 on a usage error.
+what the repository records, or when `shapes` wrote its plan with a query still
+unanswered; 2 on a usage error.
 """
 
 from __future__ import annotations
@@ -102,6 +103,7 @@ def _load(name: str, path: Path) -> ModuleType:
 
 
 SCREEN = _load("witness_populations_population_screen", Path(__file__).with_name("population_screen.py"))
+REACH = _load("witness_populations_reachability", Path(__file__).with_name("witness-populations-reachability.py"))
 
 
 def github() -> ModuleType:
@@ -1125,13 +1127,21 @@ SOURCEGRAPH_ATTEMPTS = 4
 
 def whole_answer(row: dict[str, Any]) -> bool:
     """Whether a recorded Sourcegraph answer read every backend: done, with no skip above `info`."""
-    skipped = (row.get("progress") or {}).get("skipped", [])
-    return row["outcome"] == "answered" and all(skip.get("severity") == "info" for skip in skipped)
+    progress = row.get("progress") or {}
+    skipped = progress.get("skipped", [])
+    return (
+        row["outcome"] == "answered"
+        and progress.get("done") is True
+        and all(skip.get("severity") == "info" for skip in skipped)
+    )
 
 
-def ask_shapes(args: argparse.Namespace) -> None:
+def ask_shapes(args: argparse.Namespace) -> bool:
     """Ask each shape query not yet answered: Sourcegraph once, and every page GitHub serves of a code query it
-    counts at 1,000 results or fewer. A larger one is recorded as a partition and not paged."""
+    counts at 1,000 results or fewer. A larger one is recorded as a partition and not paged.
+
+    Whether every query was answered: a refused one, or one no Sourcegraph answer read whole, is owed another run."""
+    complete = True
     client = github()
     sourcegraph_url = client.checked_service_url(
         os.environ.get("CROZIER_SOURCEGRAPH_URL", client.SOURCEGRAPH_URL), "CROZIER_SOURCEGRAPH_URL", "sourcegraph.com"
@@ -1142,6 +1152,7 @@ def ask_shapes(args: argparse.Namespace) -> None:
             cache=SCREEN.cache_root() / "acquirer",
             first_page_only=first_page_only,
             sourcegraph_url=sourcegraph_url,
+            code_search_spacing_s=client.code_search_spacing(client.github_api_url()),
         )
         for first_page_only in (True, False)
     )
@@ -1161,6 +1172,7 @@ def ask_shapes(args: argparse.Namespace) -> None:
                     print(f"witness-populations-build: sourcegraph: {error}", file=sys.stderr)
             else:
                 print(f"witness-populations-build: sourcegraph: {key}: no whole answer; run again", file=sys.stderr)
+                complete = False
         for query in planned["github-code-search"] if "github-code-search" in args.source else ():
             try:
                 # llmlint: ignore[async_typed_clients_at_boundaries] AGENTS.md keeps the witness tooling stdlib-only and synchronous so it runs installless; the guard admits one code-search request at a time to its paced bucket.
@@ -1170,7 +1182,9 @@ def ask_shapes(args: argparse.Namespace) -> None:
                     # llmlint: ignore[async_typed_clients_at_boundaries] As above: the paced bucket admits one request at a time.
                     paged.github_search(key, query)
             except client.SearchStopped as error:
-                print(f"witness-populations-build: search stopped: {error}", file=sys.stderr)
+                print(f"witness-populations-build: search stopped: {error}; run again", file=sys.stderr)
+                complete = False
+    return complete
 
 
 # Its files are authored probes, or copies of sources the registered population screens already: no real-API candidate.
@@ -1186,7 +1200,7 @@ def shape_identities(args: argparse.Namespace) -> list[SCREEN.Identity]:
         if entry.population not in (SCREEN.Population.REGISTERED, SCREEN.Population.APIS_GURU)
     }
     # One verified gone has left the manifest, and is no more new for it.
-    known |= {row.document for row in reachability().read_verifications(args.verifications)}
+    known |= {row.document for row in REACH.read_verifications(args.verifications)}
     index = _load("witness_populations_index", Path(__file__).with_name("witness-search-github-index.py"))
     found: dict[str, SCREEN.Identity] = {}
     # A code-search hit is read first: its blob pins the bytes the query matched.
@@ -1228,13 +1242,8 @@ REMOVED_COLUMNS = (
 )
 
 
-def reachability() -> ModuleType:
-    return _load("witness_populations_reachability", Path(__file__).with_name("witness-populations-reachability.py"))
-
-
-def removed_table(verifications: list[Any]) -> str:
+def removed_table(verifications: list[REACH.Verification]) -> str:
     """`removed.tsv`: each (key, candidate) dropped from the inventory, with the answers that verified it gone."""
-    reach = reachability().Reach
     rows = [
         (
             key,
@@ -1250,14 +1259,14 @@ def removed_table(verifications: list[Any]) -> str:
             row.result.value,
         )
         for row in verifications
-        if row.result != reach.RECOVERED
+        if row.result != REACH.Reach.RECOVERED
         for key in row.keys
     ]
     lines = ["\t".join(REMOVED_COLUMNS), *("\t".join(map(str, row)) for row in sorted(rows))]
     return "".join(f"{line}\n" for line in lines)
 
 
-def less_verified(entries: list[SCREEN.Entry], verifications: list[Any]) -> list[SCREEN.Entry]:
+def less_verified(entries: list[SCREEN.Entry], verifications: list[REACH.Verification]) -> list[SCREEN.Entry]:
     """`entries`, with each refused candidate a verification settled no longer listed for the keys it settled.
 
     One verified gone is out of those keys' inventory; one recovered is listed there at the commit it was read at
@@ -1275,13 +1284,13 @@ def less_verified(entries: list[SCREEN.Entry], verifications: list[Any]) -> list
     return out
 
 
-def recovered_entries(verifications: list[Any], archived: set[str]) -> list[SCREEN.Entry]:
+def recovered_entries(verifications: list[REACH.Verification], archived: set[str]) -> list[SCREEN.Entry]:
     """Each recovered candidate, pinned at the commit its bytes were read at, owing a row for every key listing it."""
     found = []
     for row in verifications:
-        if row.result != reachability().Reach.RECOVERED:
+        if row.result != REACH.Reach.RECOVERED:
             continue
-        repository, _commit, path = reachability().pinned(row.source)
+        repository, _commit, path = REACH.pinned(row.source)
         found.append(
             SCREEN.Entry(
                 row.population,
@@ -1332,7 +1341,7 @@ def shape_entries(args: argparse.Namespace, archived: set[str]) -> list[SCREEN.E
 
 def continuation(args: argparse.Namespace) -> tuple[list[SCREEN.Entry], list[SCREEN.Entry], str]:
     """The population less its verified candidates, the continuation's own manifest, and `removed.tsv`."""
-    verifications = reachability().read_verifications(args.verifications)
+    verifications = REACH.read_verifications(args.verifications)
     population = SCREEN.read_manifest(args.population)
     archived = {entry.sha256 for entry in population if entry.population == SCREEN.Population.APIS_GURU}
     added = authored(shape_entries(args, archived)) if args.identities.is_file() else []
@@ -1393,9 +1402,7 @@ def main(argv: list[str] | None = None) -> int:
     more.add_argument("--population", type=Path, default=SCREEN.POPULATION)
     more.add_argument("--output", type=Path, default=SCREEN.CONTINUATION)
     more.add_argument("--removed", type=Path, default=SCREEN.RECORD / "removed.tsv")
-    more.add_argument(
-        "--verifications", type=Path, default=SCREEN.RECORD / "reachability" / reachability().VERIFICATIONS
-    )
+    more.add_argument("--verifications", type=Path, default=SCREEN.RECORD / "reachability" / REACH.VERIFICATIONS)
     more.add_argument("--identities", type=Path, default=SCREEN.RECORD / "shape-identities.tsv")
     more.add_argument("--acquisitions", type=Path, default=SCREEN.RECORD / "shape-acquisition" / "acquisitions.jsonl")
     more.add_argument("--search-evidence", type=Path, default=SCREEN.RECORD / "shape-search")
@@ -1403,9 +1410,7 @@ def main(argv: list[str] | None = None) -> int:
     shapes.add_argument("--evidence", type=Path, required=True)
     shapes.add_argument("--population", type=Path, default=SCREEN.POPULATION, help="the manifest already screened")
     shapes.add_argument("--output", type=Path, required=True)
-    shapes.add_argument(
-        "--verifications", type=Path, default=SCREEN.RECORD / "reachability" / reachability().VERIFICATIONS
-    )
+    shapes.add_argument("--verifications", type=Path, default=SCREEN.RECORD / "reachability" / REACH.VERIFICATIONS)
     shapes.add_argument("--key", action="append", default=[], choices=sorted(SHAPES))
     shapes.add_argument(
         "--source", action="append", choices=QUERY_SOURCES, help="ask only this source (repeatable; default both)"
@@ -1430,12 +1435,13 @@ def main(argv: list[str] | None = None) -> int:
                 args.removed.write_text(removed, encoding="utf-8", newline="\n")
                 print(f"witness-populations-build: {len(rows)} continuation entries")
             case "shapes":
-                if not args.replay:
-                    args.source = args.source or list(QUERY_SOURCES)
-                    ask_shapes(args)
+                args.source = args.source or list(QUERY_SOURCES)
+                complete = args.replay or ask_shapes(args)
                 rows = shape_identities(args)
                 write_plan(args.output, rows)
                 print(f"witness-populations-build: {len(rows)} new shape-search identities")
+                if not complete:
+                    return 1
             case "identities":
                 rows = identities(tree)
                 write_plan(args.output, rows)

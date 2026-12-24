@@ -2954,6 +2954,10 @@ class _ServiceServer(ThreadingHTTPServer):
     sourcegraph_status: int = 200
     # Sourcegraph answers naming a backend it could not reach, before one that read them all.
     partial_streams: int = 0
+    # The matches code search counts for each query, serving one a page.
+    code_total: int = 1
+    # The calls a minute each GitHub bucket reports; below 40% of it the guard waits for the next window.
+    quota: int = 10
     # The repositories a stream search matches `openapi.yaml` in.
     streamed: tuple[str, ...] = ("acme/streamed",)
     # `/repos/<path>` answers, by path: a status and its body. Any other repository answers 404.
@@ -2981,7 +2985,12 @@ class _Services(BaseHTTPRequestHandler):
         route = urllib.parse.urlsplit(self.path).path
         match route:
             case "/rate_limit":
-                bucket = {"limit": 10, "used": 1, "remaining": 9, "reset": int(time.time()) + 60}
+                bucket = {
+                    "limit": self.server.quota,
+                    "used": 1,
+                    "remaining": self.server.quota - 1,
+                    "reset": int(time.time()) + 60,
+                }
                 body = {"resources": {"code_search": bucket, "core": bucket}}
                 self.reply(json.dumps(body).encode(), "application/json")
             case "/search/code" if self.server.malformed:
@@ -2989,13 +2998,14 @@ class _Services(BaseHTTPRequestHandler):
                 self.reply(json.dumps(body).encode(), "application/json", "code_search")
             case "/search/code":
                 language = "yaml" if "YAML" in urllib.parse.unquote(self.path) else "json"
+                page = int(urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get("page", ["1"])[0])
                 item = {
                     "repository": {"full_name": "acme/found"},
-                    "path": f"spec/openapi.{language}",
+                    "path": f"spec/openapi.{language}" if page == 1 else f"spec/{page}/openapi.{language}",
                     "sha": "e" * 40,
                     "url": f"http://127.0.0.1/repos/acme/found/contents/x?ref={'f' * 40}",
                 }
-                body = {"total_count": 1, "incomplete_results": False, "items": [item]}
+                body = {"total_count": self.server.code_total, "incomplete_results": False, "items": [item]}
                 self.reply(json.dumps(body).encode(), "application/json", "code_search")
             case "/.api/search/stream" if self.server.sourcegraph_status != 200:
                 self.send_response(self.server.sourcegraph_status)
@@ -3264,6 +3274,102 @@ class SecondPassTests(BuildHarness):
         self.assertEqual(1, refused.returncode)
         self.assertIn("its answers do not give 'document-gone'", refused.stderr)
 
+    def test_a_document_is_recovered_at_its_recorded_commit_and_a_repository_with_no_head_is_asked_there_alone(
+        self,
+    ) -> None:
+        services = self.services()
+        names = ("restored", "headless", "unnamed", "misread")
+        done, table = self.screen(
+            [self.entry(name, name.encode(), [self.KEY], unfetchable=self.REFUSED) for name in names]
+        )
+        self.assertEqual(0, done.returncode, done.stderr)
+        for name in names:
+            services.repositories[f"acme/{name}"] = (200, {"full_name": f"acme/{name}", "default_branch": "main"})
+        services.repositories["acme/restored/commits/main"] = (200, {"sha": "9" * 40})
+        services.repositories["acme/headless/commits/main"] = (409, {"message": "Git Repository is empty."})
+        services.repositories["acme/unnamed"] = (200, {"full_name": "acme/unnamed"})
+        services.repositories["acme/misread/commits/main"] = (200, {"sha": "main"})
+        self.server.files[f"/acme/restored/{COMMIT}/openapi.json"] = self.defs_pointer()
+        evidence = self.scratch / "reachability"
+        verified = self.verify(table, evidence)
+        self.assertEqual(1, verified.returncode)
+        self.assertIn("undecided: acme/unnamed/openapi.json: acme/unnamed answered no default_branch", verified.stderr)
+        self.assertIn("undecided: acme/misread/openapi.json: acme/misread's head answered 'main'", verified.stderr)
+        ledger = evidence / "verifications.jsonl"
+        rows = {row["document"]: row for row in map(json.loads, ledger.read_text(encoding="utf-8").splitlines())}
+        answers = ("head_commit", "recorded_commit_status", "head_status", "result", "read_at", "sha256")
+        self.assertEqual(
+            {
+                "acme/restored/openapi.json": (
+                    *("9" * 40, 200, None, "recovered", COMMIT),
+                    hashlib.sha256(self.defs_pointer()).hexdigest(),
+                ),
+                "acme/headless/openapi.json": ("-", 404, None, "document-gone", "-", "-"),
+            },
+            {name: tuple(row[field] for field in answers) for name, row in rows.items()},
+        )
+        # The document its recorded commit answered is not asked for at the head too.
+        self.assertNotIn(f"/acme/restored/{'9' * 40}/openapi.json", self.server.requests)
+        restored = rows["acme/restored/openapi.json"]
+        for change, message in (
+            ({"repository_status": 500}, "repository status 500 decides nothing"),
+            ({"read_at": "9" * 40}, "its bytes are not pinned at the commit that answered them"),
+            ({"recorded_commit_status": 500}, "no run answers (500, None) for its two commits"),
+            ({"head_commit": "main"}, "its head is no commit"),
+            ({"keys": ["no-such-key"]}, "its keys are not combination keys"),
+            ({"at": 3}, "a field that must be text is not"),
+            ({"keys": "combo"}, "its keys no list"),
+        ):
+            with self.subTest(change=change):
+                ledger.write_text(json.dumps({**restored, **change}) + "\n", encoding="utf-8", newline="\n")
+                refused = self.verify(table, evidence)
+                self.assertEqual(1, refused.returncode)
+                self.assertIn(message, refused.stderr)
+
+    def shapes(self, evidence: Path, *extra: str) -> subprocess.CompletedProcess[str]:
+        population = self.manifest([])
+        plan = ("--evidence", str(evidence), "--population", str(population), "--output", str(self.scratch / "hits"))
+        verifications = ("--verifications", str(self.scratch / "none.jsonl"))
+        return self.build("shapes", *plan, *verifications, "--key", self.KEY, *extra)
+
+    def test_a_shape_query_sourcegraph_never_answers_whole_leaves_the_search_unfinished(self) -> None:
+        services = self.services()
+        services.partial_streams = BUILD.SOURCEGRAPH_ATTEMPTS
+        done = self.shapes(self.scratch / "search", "--source", "sourcegraph")
+        self.assertEqual(1, done.returncode, done.stderr)
+        self.assertIn(f"sourcegraph: {self.KEY}: no whole answer; run again", done.stderr)
+        streamed = [path for path in services.requests if path.startswith("/.api/search/stream")]
+        self.assertEqual(BUILD.SOURCEGRAPH_ATTEMPTS, len(streamed))
+        # What its partial answers found is planned all the same.
+        self.assertEqual(
+            ["acme/streamed/openapi.yaml"], [hit.document for hit in SCREEN.read_identities(self.scratch / "hits")]
+        )
+
+    def test_a_code_shape_query_is_paged_partitioned_or_reported_stopped(self) -> None:
+        services = self.services()
+        services.quota = 1000
+        # Honoured against a loopback server alone; the production spacing is 30 s a query.
+        self.env["CROZIER_TEST_CODE_SEARCH_SPACING_S"] = "0"
+        source = ("--source", "github-code-search")
+        queries = len(BUILD.shape_queries(self.KEY)["github-code-search"])
+        for total, outcome, pages, documents in (
+            (2, 0, 2, {f"acme/found/spec/{at}openapi.{kind}" for at in ("", "2/") for kind in ("yaml", "json")}),
+            (1001, 0, 1, set()),
+        ):
+            with self.subTest(total=total):
+                services.code_total = total
+                services.requests.clear()
+                done = self.shapes(self.scratch / f"search-{total}", *source)
+                self.assertEqual(outcome, done.returncode, done.stderr)
+                asked = [path for path in services.requests if path.startswith("/search/code")]
+                self.assertEqual(queries * pages, len(asked))
+                found = {hit.document for hit in SCREEN.read_identities(self.scratch / "hits")}
+                self.assertEqual(documents, found)
+        services.malformed = True
+        stopped = self.shapes(self.scratch / "search-stopped", *source)
+        self.assertEqual(1, stopped.returncode)
+        self.assertIn("search stopped: GitHub search returned malformed results", stopped.stderr)
+
     def test_each_shape_pattern_finds_the_trigger_it_asks_for(self) -> None:
         documents = [body for _name, body, _expected in CASES]
         for key, shape in BUILD.SHAPES.items():
@@ -3297,6 +3403,25 @@ class RecordTests(unittest.TestCase):
             cwd=REPO,
             timeout=900,
         )
+
+    def test_a_registration_naming_a_key_twice_or_no_digest_credits_nothing(self) -> None:
+        record = load("witness_populations_record_under_test", RECORD_SCRIPT)
+        registrations = self.record.parent / "root" / record.LEDGER.REGISTRATIONS
+        registrations.parent.mkdir(parents=True)
+        header = "key\tcorpus_row\tfixture\tsource_sha256\tlicence"
+        row = f"combo-a\t1\tacme\t{'a' * 64}\tMIT"
+        registrations.write_text(f"{header}\n{row}\n", encoding="utf-8", newline="\n")
+        root = self.record.parent / "root"
+        self.assertEqual({"combo-a": record.Witness("1", "acme", "a" * 64)}, record.registered_witnesses(root))
+        for lines, message in (
+            ([header, row, row], "combo-a is registered twice"),
+            ([header, row.replace("a" * 64, "unread")], "`unread` is no SHA-256 digest"),
+            ([header.replace("source_sha256", "digest"), row], "its header lacks source_sha256"),
+        ):
+            with self.subTest(message=message):
+                registrations.write_text("".join(f"{line}\n" for line in lines), encoding="utf-8", newline="\n")
+                with self.assertRaisesRegex(ValueError, message):
+                    record.registered_witnesses(root)
 
     def test_the_readme_is_written_from_its_evidence_and_a_stale_or_unreadable_record_is_refused(self) -> None:
         settlement = self.record / "settlement.tsv"
