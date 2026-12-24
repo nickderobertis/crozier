@@ -232,5 +232,54 @@
   "key": "ref-into-component-response-schema-named-by-last-segment",
   "mutation": "inlineresp",
   "sites": 4
+ },
+ {
+  "changed": [],
+  "fixture": "a87710725b8bdea9cdeab44b61390b10718280a88432f6a4896c757c8704d27a",
+  "key": "schema-example-null",
+  "mutation": "nullex",
+  "sites": 2
+ },
+ {
+  "changed": [],
+  "fixture": "1e6f231fdcbbcde28d8665e4c3d6977c5b3fc6427300bdb0f7469edd6557dec9",
+  "key": "schema-example-null",
+  "mutation": "nullex",
+  "sites": 37
+ },
+ {
+  "changed": [],
+  "fixture": "b650dd142971548e8f2654d452c0a1c0730d6f3d3fb746093ee7119182ce2d40",
+  "key": "schema-example-null",
+  "mutation": "nullex",
+  "sites": 9
+ },
+ {
+  "changed": [],
+  "fixture": "f15750dc42adacef77fa4bfb9111489e7c75a8ae2dc07947f89d3ae137f3dd1f",
+  "key": "schema-example-null",
+  "mutation": "nullex",
+  "sites": 67
+ },
+ {
+  "changed": [],
+  "fixture": "671230cab236b6507b3d6743219878427c7ccb8e72f5a5d1650bc475d7815a88",
+  "key": "schema-example-null",
+  "mutation": "nullex",
+  "sites": 12
+ },
+ {
+  "changed": [],
+  "fixture": "54c44196659442600882b155d5517e51cfdf10bc9b1200408b04553c2181163b",
+  "key": "schema-example-null",
+  "mutation": "nullex",
+  "sites": 12
+ },
+ {
+  "changed": [],
+  "fixture": "4e828cf153c4e8c744a5f85da98ce5a9d50ddecc181f9873262a5473628bdce5",
+  "key": "schema-example-null",
+  "mutation": "nullex",
+  "sites": 2
  }
 ]

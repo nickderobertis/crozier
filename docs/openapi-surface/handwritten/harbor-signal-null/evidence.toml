@@ -5,5 +5,4 @@ digest = "14de32d84f1fe9184a4adeb65a1865259e171f5daa0ae47843e48a4ee1549001"
 [[covers]]
 key = "schema-example-null"
 search = "docs/openapi-surface/witness-search-fixture-only-schemas-continuation/README.md#target-114-schema-example-null"
-verdict = "search-incomplete"
-renewed = "docs/openapi-surface/witness-search-fixture-only-schemas-continuation/README.md"
+verdict = "exhausted"

@@ -174,7 +174,7 @@ Declarer counts are `(population, digest)` pairs in [`census.tsv`](census.tsv), 
 | `schema-sdk-group-name` | `search-incomplete` | 4 github-code-search, 4 github-code-search (this search), 2 sourcegraph | manager's screening bound: 3 admissible declarers unscreened, each named in [`census.tsv`](census.tsv); handed-off differences: 3 [`crozier-refuses-component-link-ref`](#crozier-refuses-component-link-ref); the certified pair refuses 1 |
 | `schema-type-name-inline-property` | `exhausted` | 1 registered | none: every declarer is decided |
 | `string-json-format-typed-any` | `search-incomplete` | 1 sourcegraph | handed-off differences: 1 [`crozier-refuses-path-without-slash`](#crozier-refuses-path-without-slash) |
-| `undiscriminated-ref-oneof-sibling-properties-dropped` | `search-incomplete` | 1 apis.guru, 11 github-code-search, 26 github-code-search (this search), 29 sourcegraph | manager's screening bound: 60 admissible declarers unscreened, each named in [`census.tsv`](census.tsv); handed-off differences: 1 [`const-tag-variants-undiscriminated`](#const-tag-variants-undiscriminated), 1 [`crozier-invalid-duplicate-parameter`](#crozier-invalid-duplicate-parameter); the certified pair refuses 2 |
+| `undiscriminated-ref-oneof-sibling-properties-dropped` | `search-incomplete` | 1 apis.guru, 11 github-code-search, 26 github-code-search (this search), 29 sourcegraph | none unscreened: the [spec-pool pass](#spec-pool-pass-2026-12-21) settled the 60 declarers the screening bound left, and its one generating executor differs from the pair on unrelated discriminated unions; handed-off differences: 1 [`const-tag-variants-undiscriminated`](#const-tag-variants-undiscriminated), 1 [`crozier-invalid-duplicate-parameter`](#crozier-invalid-duplicate-parameter); the certified pair refuses 2 |
 | `union-of-enum-ref-const-and-string-members` | `search-incomplete` | 0 | quota-bounded: 1400 code-search results past the pages read ([queries](code-search.tsv)) |
 
 This table is the search's historical reading. Since then,
@@ -182,6 +182,40 @@ This table is the search's historical reading. Since then,
 corpus row 5515 (`registered-literals-openapitools-openapi-generator-98d94419`),
 with 0 entries outstanding. Its current verdict is
 [the continuation's target 123](../witness-search-fixture-only-schemas-continuation/README.md#target-123-undiscriminated-ref-oneof-sibling-properties-dropped).
+
+## Spec-pool pass (2026-12-21)
+
+The byte-match gap ledger's spec-pool witness search, at crozier `f662ece2ab` and the
+certified pair Fern CLI 5.216.0 / fern-python-sdk 5.42.0, settles the 60
+`undiscriminated-ref-oneof-sibling-properties-dropped` declarers that this record's
+screening bound left. Those are 52 distinct documents. Each one's bytes came from the
+spec pool or the shared response cache: the cache answered every request, recorded in
+[`spec-pool-pass/github-cache-hits.jsonl`](spec-pool-pass/github-cache-hits.jsonl), and no
+live request was made. Every relative `$ref` each document names resolved inside its
+tree. Each document then ran once through crozier's instrumented build, reading
+`src/ir.rs::Builder::add_named_shape`'s union arm, which the shape takes.
+
+- 51 documents are refused by crozier at `f662ece2ab`: `document-boundary-refusal`, naming
+  the class. 43 of them are tooling resources by their path anyway: openapi-generator's
+  `fruit` samples and test resources, and their forks.
+- One generates and executes the arm: OmniTrustILM/go-sdk's `connector/spec/authority-v2.json`
+  (`144ccbe10cca`, `Apache License, Version 2.0` in `info.license`). Its `BaseAttributeDto`
+  and `BaseAttributeContentDtoV2` are each an undiscriminated `oneOf` of two `$ref`s beside
+  `properties`, and both byte-match: crozier writes `BaseAttributeDto = typing.Union[…]`, as
+  Fern does. Taken to the pair, the document still differs, in 2 of 182 files. The causes
+  are two discriminated unions unrelated to this shape:
+  - `BaseAttributeConstraint`'s variants restate the parent's properties;
+  - `MappedField`'s variants are an `allOf` of the parent itself.
+  Both causes are attributed in
+  [`causes.tsv`](../../byte-match-ledger-measurements/causes.tsv), and the comparison is
+  in [`comparisons.tsv`](../../byte-match-ledger-measurements/comparisons.tsv) (manager
+  ruling a6). [`spec-pool-pass/screens/`](spec-pool-pass/screens/) keeps its Fern logs and
+  comparisons.
+
+No declarer is left unscreened, and none byte-matches. Fixing crozier for the
+OmniTrustILM differences would make that document a registrable witness, and whether to
+do so awaits the user (manager ruling a9). So the key stays `search-incomplete`, with no
+candidate outstanding.
 
 ## Arm verdicts
 
@@ -594,7 +628,7 @@ What became of every target this search left open. `none-registrable` means no d
 | `schema-sdk-group-name` | `none-registrable` | search cannot finish: manager's screening bound: 3 admissible declarers unscreened, each named in [`census.tsv`](census.tsv); handed-off differences: 3 [`crozier-refuses-component-link-ref`](#crozier-refuses-component-link-ref); the certified pair refuses 1 |
 | `schema-type-name-inline-property` | `none-registrable` | every candidate is decided and none is registrable: none: every declarer is decided |
 | `string-json-format-typed-any` | `none-registrable` | search cannot finish: handed-off differences: 1 [`crozier-refuses-path-without-slash`](#crozier-refuses-path-without-slash) |
-| `undiscriminated-ref-oneof-sibling-properties-dropped` | `none-registrable` | search cannot finish: manager's screening bound: 60 admissible declarers unscreened, each named in [`census.tsv`](census.tsv); handed-off differences: 1 [`const-tag-variants-undiscriminated`](#const-tag-variants-undiscriminated), 1 [`crozier-invalid-duplicate-parameter`](#crozier-invalid-duplicate-parameter); the certified pair refuses 2 |
+| `undiscriminated-ref-oneof-sibling-properties-dropped` | `none-registrable` | every declarer is screened ([spec-pool pass](#spec-pool-pass-2026-12-21)); none byte-matches: its executors differ (one on unrelated discriminated unions, two handed off) and the certified pair refuses 2; whether crozier is fixed for them awaits the user (manager ruling a9) |
 | `union-of-enum-ref-const-and-string-members` | `none-registrable` | search cannot finish: quota-bounded: 1400 code-search results past the pages read ([queries](code-search.tsv)) |
 | `additional-properties-schema` | `none-registrable` | search cannot finish: quota-bounded: 3 code-search results past the pages read ([queries](code-search.tsv)); manager's screening bound: 1352 admissible declarers the instrumented run gave no reading for, each named in [`arm-unread.tsv`](arm-unread.tsv) (492 registered or APIs.guru in the base's run: 203 timed out, 289 refused by crozier; 860 code-search and Sourcegraph: 858 refused by crozier, 2 not probed) |
 | `allof` | `none-registrable` | search cannot finish: quota-bounded: 1800 code-search results past the pages read ([queries](code-search.tsv)); manager's screening bound: 1188 admissible declarers the instrumented run gave no reading for, each named in [`arm-unread.tsv`](arm-unread.tsv) (442 registered or APIs.guru in the base's run: 70 timed out, 372 refused by crozier; 746 code-search and Sourcegraph: 745 refused by crozier, 1 not probed) |

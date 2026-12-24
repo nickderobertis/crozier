@@ -1,0 +1,5 @@
+{"at": "2026-12-21T22:04:32.619+00:00", "bucket": "code_search", "cause": "spacing", "duration_s": 29.982263326644897, "host": "github", "last_status": 200, "started_at": "2026-12-21T22:04:01.650739+00:00"}
+{"at": "2026-12-21T22:05:25.547+00:00", "bucket": "sourcegraph", "cause": "spacing", "duration_s": 9.86177659034729, "host": "sourcegraph", "last_status": 200, "started_at": "2026-12-21T22:05:15.685226+00:00"}
+{"at": "2026-12-21T22:06:35.898+00:00", "bucket": "code_search", "cause": "spacing", "duration_s": 29.97061038017273, "host": "github", "last_status": 200, "started_at": "2026-12-21T22:06:04.952391+00:00"}
+{"at": "2026-12-21T22:07:29.696+00:00", "bucket": "sourcegraph", "cause": "spacing", "duration_s": 9.994991540908813, "host": "sourcegraph", "last_status": 200, "started_at": "2026-12-21T22:07:19.701009+00:00"}
+{"at": "2026-12-21T22:14:56.160+00:00", "bucket": "sourcegraph", "cause": "spacing", "duration_s": 9.996614217758179, "host": "sourcegraph", "last_status": 200, "started_at": "2026-12-21T22:14:46.163388+00:00"}

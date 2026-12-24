@@ -8,5 +8,4 @@ digest = "239cca49e05baa1f8e39359ff99d3ff5fb27cfd0521f2cb017a1bfe3d6796d54"
 key = "ref-pointer-undeclared-component-head"
 arm = 'src/ir.rs::resolve_schema_pointer[=(?<=schemas\.get\(parts\.next\(\)\?\))\?;$]'
 search = "docs/openapi-surface/witness-search-fixture-only-schemas-continuation/README.md#target-108-ref-pointer-undeclared-component-head"
-verdict = "search-incomplete"
-renewed = "docs/openapi-surface/witness-search-fixture-only-schemas-continuation/README.md"
+verdict = "exhausted"

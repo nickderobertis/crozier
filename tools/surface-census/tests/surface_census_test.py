@@ -1186,6 +1186,34 @@ def counted_combination_search(root: Path, key: str, reason: str) -> bool:
         return False
 
 
+def exhausted_population_search(root: Path, key: str, reason: str) -> bool:
+    """Admit a combination whose population screen read every candidate and found no witness.
+
+    The reason links the population record's README and its `screen.tsv`, and the
+    README's verdict line reads `exhausted` with the table's certified-screen-pending
+    count for `key` (manager ruling a17 of the spec-pool search)."""
+    match = re.fullmatch(
+        r"`search exhausted` — \[exhausted search\]\(([^)#]+)(?:#[^)]*)?\); "
+        r"every candidate settled: \[named census\]\(([^)]+)\)",
+        reason,
+    )
+    if not match:
+        return False
+    paths = [pathlib.PurePosixPath(value.replace("\\", "/")) for value in match.groups()]
+    if any(path.is_absolute() or ".." in path.parts or pathlib.PureWindowsPath(path).drive for path in paths):
+        return False
+    record, table = [root / "docs" / path for path in paths]
+    if record.name != "README.md" or table != record.with_name("screen.tsv"):
+        return False
+    try:
+        text = record.read_text(encoding="utf-8")
+        counts = screened_pending_counts(table)
+    except (OSError, UnicodeError, ValueError):
+        return False
+    stated = re.search(rf"^\| `{re.escape(key)}` \| `exhausted` \| (\d+) \|", text, re.M)
+    return stated is not None and int(stated.group(1)) == counts[key]
+
+
 def witness_blocked(root: Path, key: str, reason: str) -> bool:
     """Admit a searched combination whose admissible witnesses unrelated residuals block.
 
@@ -1987,6 +2015,7 @@ def finished_state_failures(root: Path) -> list[str]:
             or user_ruling(named_combinations[key].why)
             or witness_blocked(root, key, named_combinations[key].why)
             or counted_combination_search(root, key, named_combinations[key].why)
+            or exhausted_population_search(root, key, named_combinations[key].why)
         ):
             failures.append(unadmitted_combination_reason(key))
     for key in sorted(set(named_combinations) - set(gap_combinations)):
@@ -20616,6 +20645,7 @@ class LegacyLocaleEncodingTests(unittest.TestCase):
         "measurement-lease.py": ("label", "\u2014"),
         "reach-carry-budget.py": ("--telemetry", "\u2014"),
         "full-rebuild-budget.py": ("--record", "\u2014"),
+        "check-budgets.py": ("--save-results", "report.json", "budgets.yaml", "\u2014"),
     }
     LEGACY: ClassVar[dict[str, str]] = {"PYTHONIOENCODING": "cp1252", "PYTHONUTF8": "0"}
 
@@ -25384,12 +25414,29 @@ class CountedOpenCombinationTests(unittest.TestCase):
             self.population_record(root, zero + missing, self.REJECTED_ROW)
             self.assertTrue(counted_combination_search(root, key, self.POPULATION_REASON))
 
+    def test_an_exhausted_population_search_is_admitted_only_as_its_record_states_it(self) -> None:
+        key = "combo-tag-only-operation-id"
+        reason = (
+            "`search exhausted` — [exhausted search](openapi-surface/combination-populations/README.md#verdicts); "
+            "every candidate settled: [named census](openapi-surface/combination-populations/screen.tsv)"
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.population_record(root, f"## Verdicts\n\n| `{key}` | `exhausted` | 0 | settled |\n", self.REJECTED_ROW)
+            self.assertTrue(exhausted_population_search(root, key, reason))
+            # A record still reading `search-incomplete`, or a count the table does not hold, is no exhausted search.
+            self.population_record(root, f"| `{key}` | `search-incomplete` | 0 | settled |\n", self.REJECTED_ROW)
+            self.assertFalse(exhausted_population_search(root, key, reason))
+            self.population_record(root, f"| `{key}` | `exhausted` | 1 | settled |\n", self.REJECTED_ROW)
+            self.assertFalse(exhausted_population_search(root, key, reason))
+            self.assertFalse(exhausted_population_search(root, key, reason.replace("openapi-surface", "..")))
+
     def test_restate_cites_the_population_record_and_refuses_a_count_the_table_does_not_hold(self) -> None:
         restate = load_script("tools/surface-census/restate-coverage.py")
         key = "combo-tag-only-operation-id"
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            self.assertEqual(restate.LEDGER_REMAINDERS_REASON, restate.open_combination_search(root, {key}))
+            self.assertEqual({key: restate.LEDGER_REMAINDERS_REASON}, restate.open_combination_search(root, {key}))
             record = root / restate.POPULATION_RECORD
             record.mkdir(parents=True)
             header = "\t".join(population_screen().COLUMNS) + "\n"
@@ -25397,7 +25444,12 @@ class CountedOpenCombinationTests(unittest.TestCase):
             (record / "README.md").write_text(
                 f"| `{key}` | `search-incomplete` | 1 | screened |\n", encoding="utf-8", newline="\n"
             )
-            self.assertEqual(restate.POPULATION_REASON, restate.open_combination_search(root, {key}))
+            self.assertEqual({key: restate.POPULATION_REASON}, restate.open_combination_search(root, {key}))
+            # A key the record reads `exhausted` cites the exhausted search instead.
+            (record / "README.md").write_text(
+                f"| `{key}` | `exhausted` | 1 | screened |\n", encoding="utf-8", newline="\n"
+            )
+            self.assertEqual({key: restate.POPULATION_EXHAUSTED_REASON}, restate.open_combination_search(root, {key}))
             (record / "README.md").write_text(
                 f"| `{key}` | `search-incomplete` | 3 | screened |\n", encoding="utf-8", newline="\n"
             )

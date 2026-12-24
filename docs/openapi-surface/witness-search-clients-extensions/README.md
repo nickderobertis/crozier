@@ -36,7 +36,7 @@ writes `types/complex_.py`.
 
 | key | verdict | remaining work |
 |---|---|---|
-| `schema-name-builtin-complex` | `search-incomplete` | The APIs.guru walk found 0 declarers among 1,970 OpenAPI 3 documents; the registered corpus declares it in 0 of 243 sources. The other declared sources were not asked. |
+| `schema-name-builtin-complex` | `search-incomplete` | Every declared source is asked ([spec-pool pass](#spec-pool-pass-2026-12-22)): none of its 16 declarers is a registrable byte-matching witness, and the two admissible ones differ from the pair on an unrelated cause whose fix awaits the user (manager ruling a9). |
 
 The certified-pair pass of 2026-12-01 records this key among the four whose search
 cannot settle inside the default bounded pool (the byte-match gap ledger's
@@ -47,6 +47,51 @@ shape. What is still owed is the five declared sources besides `apis.guru` that 
 never asked for this key: `jentic`, `github-code-search`, `github-publisher-trees`,
 `sourcegraph` and `vendor-portals` (Contract B's
 [declared sources](../../openapi-surface-coverage.md#what-makes-a-search-exhaustive)).
+
+## Spec-pool pass (2026-12-22)
+
+The byte-match gap ledger's spec-pool witness search asked
+`schema-name-builtin-complex` of every source Contract B declares, at crozier `f662ece2ab`
+and the certified pair Fern CLI 5.216.0 / fern-python-sdk 5.42.0. Each one-key census used
+this record's selector, `components.schemas:complex-module-name`. The evidence is under
+[`spec-pool-pass/`](spec-pool-pass/), and [`census.tsv`](census.tsv) names every declarer
+with its outcome.
+
+| source | what was read | declarers |
+|---|---|---:|
+| `apis.guru` | the 4,138 documents of the pinned archive | 0 |
+| `jentic` | the 74,240 pinned files of `jentic/jentic-public-apis` at `eb9d12a2684b0fbcb5aecf51e8ae54dba0929743`, each SHA-256 verified | 0 |
+| `vendor-portals` | 13,905 pinned files over 25 repositories; one kubernetes pin is absent at its commit, and the two live-endpoint portals have no immutable ref | 0 |
+| `github-publisher-trees` | 5,269 pins over 27 repositories; three repositories (810 pins) now answer "Repository not found" | 0 |
+| `github-code-search` | two phrasings, every result page (145 results), each fetched at its indexed commit through the guarded raw lane | 8 |
+| `sourcegraph` | two phrasings (34 results); the 3 the acquirer kept are in excluded repositories | 0 |
+| the re-acquired spec pool | the 58,654 documents held after the spec-pool re-download | 16 |
+
+The three walks were read through one blobless, sparse `git fetch` per repository at the
+pinned commit (spec-pool ruling a18), and each expanded tree was deleted once read. The
+census results are [`spec-pool-pass/walks/`](spec-pool-pass/walks/), and the query records,
+the guard's calls and the fetched results are
+[`spec-pool-pass/queries/`](spec-pool-pass/queries/).
+
+The 16 distinct declarers, after merging the 8 code-search results into the 16 pool
+documents:
+
+- 4 are tooling resources by their path.
+- 10 grant nothing: no `info.license` and no licence file at the pinned commit, or a
+  proprietary licence.
+- 2 are admissible: two revisions of `Stodulski/vibe`'s backend description (AGPL), and
+  crozier generates both.
+
+Taken to the pair, both write the `Complex` component as `types/complex_.py`, as Fern
+does, but both differ in 2 files on an unrelated cause. The document's operations include
+anonymous ones (`security: []`, and a root `security: [{}]`). crozier therefore makes the
+`X-CSRF-Token` header key optional, where Fern keeps it a required client argument. The
+cause, `anonymous-operations-make-header-key-optional`, is in
+[`causes.tsv`](../../byte-match-ledger-measurements/causes.tsv) and the comparisons are in
+[`comparisons.tsv`](../../byte-match-ledger-measurements/comparisons.tsv) (manager
+ruling a6). Fixing it would make `Stodulski/vibe` a registrable witness, and whether to do
+so awaits the user (ruling a9). So the key stays `search-incomplete`, with no candidate
+unscreened.
 
 ## Untagged list or set operation
 

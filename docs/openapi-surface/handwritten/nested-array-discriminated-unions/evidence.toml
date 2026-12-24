@@ -18,8 +18,7 @@ verdict = "exhausted"
 key = "oneof-discriminated-union"
 arm = 'src/ir.rs::Builder::nested_array_element[^\s*\) \{$]'
 search = "docs/openapi-surface/witness-search-fixture-only-schemas-continuation/README.md#target-84-oneof-discriminated-union"
-verdict = "search-incomplete"
-renewed = "docs/openapi-surface/witness-search-fixture-only-schemas-continuation/README.md"
+verdict = "exhausted"
 
 [[covers]]
 key = "array-item-anyof-discriminated-union"
