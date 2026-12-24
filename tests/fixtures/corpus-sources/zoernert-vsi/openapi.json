@@ -1,0 +1,3570 @@
+{
+  "openapi": "3.0.0",
+  "info": {
+    "title": "VSI Vector Store API",
+    "version": "1.0.0",
+    "description": "Turn documents into intelligence. VSI Vector Store - Because your documents have stories to tell.\n\n## External Content Integration\n\nThe VSI system now supports optional external content sources to enhance research capabilities:\n\n- **Web Search**: Search across multiple providers (DuckDuckGo, Google, Bing)\n- **Web Browsing**: Automated content extraction and analysis from web pages\n- **Configurable**: Users can enable/disable external sources per research session\n- **Safe**: External content is disabled by default and requires explicit user consent\n\nExternal content features are integrated into the agent system and can be configured through session preferences."
+  },
+  "servers": [
+    {
+      "url": "/api",
+      "description": "Main API server"
+    }
+  ],
+  "tags": [
+    { "name": "Auth", "description": "Authentication and authorization" },
+    { "name": "Users", "description": "User profile and usage management" },
+    { "name": "Collections", "description": "Vector collection management" },
+    { "name": "Clusters", "description": "Named cluster management" },
+    { "name": "Documents", "description": "Document upload and management" },
+    { "name": "Search", "description": "Search and AI-powered Q&A" },
+    { "name": "Admin", "description": "Administrative operations" },
+    { "name": "Files", "description": "File storage and retrieval" },
+    { "name": "Analytics", "description": "Usage analytics and metrics" },
+    { "name": "MCP", "description": "Model Context Protocol integration" },
+    { "name": "Agents", "description": "Autonomous research agent system" },
+    { "name": "External Content", "description": "External web content integration" }
+  ],
+  "components": {
+    "schemas": {
+      "User": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer" },
+          "username": { "type": "string" },
+          "email": { "type": "string", "format": "email" },
+          "isAdmin": { "type": "boolean" },
+          "tier": { "type": "string", "enum": ["free", "pro", "unlimited"] },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "lastLogin": { "type": "string", "format": "date-time" }
+        }
+      },
+      "Collection": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer" },
+          "name": { "type": "string" },
+          "description": { "type": "string" },
+          "user_id": { "type": "integer" },
+          "qdrant_collection_name": { "type": "string" },
+          "created_at": { "type": "string", "format": "date-time" },
+          "updated_at": { "type": "string", "format": "date-time" },
+          "document_count": { "type": "string", "description": "String representation of document count" },
+          "stats": {
+            "type": "object",
+            "properties": {
+              "document_count": { "type": "string" },
+              "total_content_size": { "type": "integer", "nullable": true },
+              "avg_content_size": { "type": "number", "nullable": true },
+              "last_updated": { "type": "string", "format": "date-time", "nullable": true }
+            }
+          }
+        }
+      },
+      "Document": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer" },
+          "filename": { "type": "string" },
+          "fileType": { "type": "string" },
+          "contentPreview": { "type": "string" },
+          "qdrantPointId": { "type": "string" },
+          "collectionId": { "type": "integer" },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "updatedAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "UsageMetric": {
+        "type": "object",
+        "properties": {
+          "current": { "type": "integer" },
+          "limit": { "type": "integer", "description": "-1 for unlimited" },
+          "percentage": { "type": "integer" }
+        }
+      },
+      "UsageStats": {
+        "type": "object",
+        "properties": {
+          "collections": { "$ref": "#/components/schemas/UsageMetric" },
+          "documents": { "$ref": "#/components/schemas/UsageMetric" },
+          "searches": { "$ref": "#/components/schemas/UsageMetric" },
+          "uploads": { "$ref": "#/components/schemas/UsageMetric" },
+          "tier": { "type": "string" },
+          "billingPeriod": {
+            "type": "object",
+            "properties": {
+              "start": { "type": "string", "format": "date" },
+              "end": { "type": "string", "format": "date" }
+            }
+          }
+        }
+      },
+      "SearchResult": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "filename": { "type": "string" },
+          "contentPreview": { "type": "string" },
+          "fileType": { "type": "string" },
+          "collectionId": { "type": "integer" },
+          "collectionName": { "type": "string" },
+          "similarity": { "type": "number", "minimum": 0, "maximum": 1 },
+          "qdrantPointId": { "type": "string" }
+        }
+      },
+      "QAResponse": {
+        "type": "object",
+        "properties": {
+          "answer": { "type": "string" },
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": { "type": "string" },
+                "filename": { "type": "string" },
+                "similarity": { "type": "number" },
+                "collectionName": { "type": "string" }
+              }
+            }
+          },
+          "generatedQueries": {
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "contextUsed": { "type": "boolean" },
+          "retrievedContext": {
+            "type": "array",
+            "items": { "type": "string" }
+          }
+        }
+      },
+      "FileInfo": {
+        "type": "object",
+        "properties": {
+          "uuid": { "type": "string" },
+          "originalName": { "type": "string" },
+          "mimeType": { "type": "string" },
+          "fileSize": { "type": "integer" },
+          "uploadedBy": { "type": "string" },
+          "uploadedAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "SystemHealth": {
+        "type": "object",
+        "properties": {
+          "database": {
+            "type": "object",
+            "properties": {
+              "status": { "type": "string" },
+              "lastCheck": { "type": "string", "format": "date-time" }
+            }
+          },
+          "qdrant": {
+            "type": "object",
+            "properties": {
+              "status": { "type": "string" },
+              "lastCheck": { "type": "string", "format": "date-time" }
+            }
+          },
+          "embeddings": {
+            "type": "object",
+            "properties": {
+              "status": { "type": "string" },
+              "lastCheck": { "type": "string", "format": "date-time" }
+            }
+          },
+          "uptime": { "type": "number" }
+        }
+      },
+      "Cluster": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer" },
+          "name": { "type": "string" },
+          "description": { "type": "string" },
+          "user_id": { "type": "integer" },
+          "cluster_type": { "type": "string", "enum": ["logical", "sharded", "replicated"] },
+          "settings": { "type": "object" },
+          "created_at": { "type": "string", "format": "date-time" },
+          "updated_at": { "type": "string", "format": "date-time" },
+          "collections": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Collection" }
+          }
+        }
+      },
+      "ClusterStats": {
+        "type": "object",
+        "properties": {
+          "collection_count": { "type": "integer" },
+          "document_count": { "type": "integer" },
+          "total_content_size": { "type": "integer" },
+          "last_updated": { "type": "string", "format": "date-time", "nullable": true }
+        }
+      }
+    },
+    "AgentSession": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "format": "uuid", "description": "Unique session identifier" },
+        "user_id": { "type": "integer", "description": "ID of the user who owns this session" },
+        "research_topic": { "type": "string", "description": "The research topic for this session" },
+        "preferences": { 
+          "type": "object",
+          "description": "Session preferences and configuration",
+          "properties": {
+            "maxSources": { "type": "integer", "minimum": 10, "maximum": 500, "default": 50 },
+            "analysisFrameworks": { 
+              "type": "array",
+              "items": { "type": "string", "enum": ["thematic", "sentiment", "trend", "comparative"] }
+            },
+            "outputFormat": { "type": "string", "enum": ["comprehensive_report", "executive_summary", "data_analysis", "literature_review"] },
+            "qualityThreshold": { "type": "number", "minimum": 0, "maximum": 1, "default": 0.7 },
+            "priority": { "type": "string", "enum": ["speed", "balanced", "thorough"], "default": "balanced" },
+            "enableExternalSources": { 
+              "type": "boolean", 
+              "default": false, 
+              "description": "Enable external web content sources for research" 
+            },
+            "enableWebSearch": { 
+              "type": "boolean", 
+              "default": false, 
+              "description": "Enable web search functionality" 
+            },
+            "enableWebBrowsing": { 
+              "type": "boolean", 
+              "default": false, 
+              "description": "Enable web page content analysis" 
+            },
+            "maxExternalSources": { 
+              "type": "integer", 
+              "minimum": 1, 
+              "maximum": 20, 
+              "default": 5,
+              "description": "Maximum number of external sources to analyze"
+            },
+            "browserApiBase": {
+              "type": "string",
+              "format": "uri",
+              "default": "https://browserless.corrently.cloud",
+              "description": "Base URL for browser automation API"
+            },
+            "searchProvider": {
+              "type": "string",
+              "enum": ["duckduckgo", "google", "bing"],
+              "default": "duckduckgo",
+              "description": "Web search provider to use"
+            }
+          }
+        },
+        "status": { 
+          "type": "string", 
+          "enum": ["created", "running", "paused", "completed", "stopped", "error"],
+          "description": "Current status of the research session"
+        },
+        "created_at": { "type": "string", "format": "date-time" },
+        "updated_at": { "type": "string", "format": "date-time" },
+        "completed_at": { "type": "string", "format": "date-time", "nullable": true }
+      },
+      "required": ["id", "user_id", "research_topic", "status"]
+    },
+    "Agent": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "format": "uuid" },
+        "session_id": { "type": "string", "format": "uuid" },
+        "agent_type": { 
+          "type": "string", 
+          "enum": ["orchestrator", "source_discovery", "content_analysis", "synthesis", "fact_checking"],
+          "description": "Type of the agent"
+        },
+        "agent_id": { "type": "string", "description": "Unique identifier for this agent instance" },
+        "config": { 
+          "type": "object", 
+          "description": "Agent-specific configuration parameters" 
+        },
+        "status": { 
+          "type": "string", 
+          "enum": ["initialized", "starting", "running", "paused", "completed", "stopped", "error"],
+          "description": "Current status of the agent"
+        },
+        "started_at": { "type": "string", "format": "date-time", "nullable": true },
+        "completed_at": { "type": "string", "format": "date-time", "nullable": true },
+        "error_message": { "type": "string", "nullable": true },
+        "created_at": { "type": "string", "format": "date-time" },
+        "updated_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "session_id", "agent_type", "agent_id", "status"]
+    },
+    "AgentArtifact": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "format": "uuid" },
+        "session_id": { "type": "string", "format": "uuid" },
+        "agent_id": { "type": "string" },
+        "artifact_type": { 
+          "type": "string",
+          "enum": ["research_report", "executive_summary", "source_list", "analysis_results", "visualization", "bibliography"],
+          "description": "Type of artifact generated"
+        },
+        "artifact_name": { "type": "string", "description": "Human-readable name for the artifact" },
+        "content": { 
+          "type": "object", 
+          "description": "The actual content of the artifact (structure varies by type)"
+        },
+        "metadata": { 
+          "type": "object",
+          "properties": {
+            "summary": { "type": "string" },
+            "keywords": { "type": "array", "items": { "type": "string" } },
+            "sources_count": { "type": "integer" },
+            "generated_at": { "type": "string", "format": "date-time" },
+            "quality_score": { "type": "number", "minimum": 0, "maximum": 1 }
+          }
+        },
+        "version": { "type": "integer", "minimum": 1, "default": 1 },
+        "status": { 
+          "type": "string", 
+          "enum": ["draft", "in_progress", "completed", "reviewed", "published"],
+          "default": "draft"
+        },
+        "created_at": { "type": "string", "format": "date-time" },
+        "updated_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "session_id", "agent_id", "artifact_type", "artifact_name", "content"]
+    },
+    "AgentProgress": {
+      "type": "object",
+      "properties": {
+        "session_id": { "type": "string", "format": "uuid" },
+        "overall": { "type": "integer", "minimum": 0, "maximum": 100, "description": "Overall progress percentage" },
+        "status": { "type": "string", "description": "Current session status" },
+        "agents": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "agent_id": { "type": "string" },
+              "type": { "type": "string" },
+              "status": { "type": "string" },
+              "progress": { "type": "integer", "minimum": 0, "maximum": 100 },
+              "started_at": { "type": "string", "format": "date-time", "nullable": true },
+              "completed_at": { "type": "string", "format": "date-time", "nullable": true }
+            }
+          }
+        },
+        "artifacts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string", "format": "uuid" },
+              "type": { "type": "string" },
+              "name": { "type": "string" },
+              "status": { "type": "string" },
+              "created_at": { "type": "string", "format": "date-time" }
+            }
+          }
+        }
+      },
+      "required": ["session_id", "overall", "status", "agents", "artifacts"]
+    },
+    "AgentFeedback": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "format": "uuid" },
+        "session_id": { "type": "string", "format": "uuid" },
+        "user_id": { "type": "integer" },
+        "agent_id": { "type": "string", "nullable": true },
+        "artifact_id": { "type": "string", "format": "uuid", "nullable": true },
+        "feedback_type": { 
+          "type": "string",
+          "enum": ["general", "quality", "relevance", "completeness", "accuracy", "suggestion"],
+          "description": "Type of feedback being provided"
+        },
+        "feedback_data": { 
+          "type": "object",
+          "properties": {
+            "rating": { "type": "integer", "minimum": 1, "maximum": 5 },
+            "message": { "type": "string" },
+            "suggestions": { "type": "array", "items": { "type": "string" } }
+          }
+        },
+        "priority": { 
+          "type": "string", 
+          "enum": ["low", "medium", "high", "urgent"],
+          "default": "medium"
+        },
+        "status": { 
+          "type": "string", 
+          "enum": ["pending", "processing", "completed", "ignored"],
+          "default": "pending"
+        },
+        "created_at": { "type": "string", "format": "date-time" },
+        "processed_at": { "type": "string", "format": "date-time", "nullable": true }
+      },
+      "required": ["id", "session_id", "user_id", "feedback_type", "feedback_data"]
+    },
+    "CreateSessionRequest": {
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "User ID (or use authenticated user)" },
+        "researchTopic": { "type": "string", "minLength": 5, "maxLength": 500 },
+        "preferences": { "$ref": "#/components/schemas/AgentSession/properties/preferences" }
+      },
+      "required": ["researchTopic"],
+      "example": {
+        "researchTopic": "Machine learning applications in healthcare",
+        "preferences": {
+          "maxSources": 100,
+          "analysisFrameworks": ["thematic", "sentiment"],
+          "outputFormat": "comprehensive_report",
+          "qualityThreshold": 0.8,
+          "priority": "thorough",
+          "enableExternalSources": true,
+          "enableWebSearch": true,
+          "enableWebBrowsing": false,
+          "maxExternalSources": 10,
+          "searchProvider": "duckduckgo"
+        }
+      }
+    },
+    "StartAgentsRequest": {
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "User ID (or use authenticated user)" },
+        "agentTypes": {
+          "type": "array",
+          "items": { "type": "string", "enum": ["orchestrator", "source_discovery", "content_analysis", "synthesis", "fact_checking"] },
+          "minItems": 1,
+          "description": "Types of agents to start for this session"
+        }
+      },
+      "required": ["agentTypes"]
+    },
+    "AgentError": {
+      "type": "object",
+      "properties": {
+        "error": { "type": "string" },
+        "message": { "type": "string" },
+        "details": { "type": "object" },
+        "timestamp": { "type": "string", "format": "date-time" }
+      }
+    },
+    "ExternalContentConfig": {
+      "type": "object",
+      "description": "Configuration for external content sources",
+      "properties": {
+        "enableWebSearch": { 
+          "type": "boolean", 
+          "default": false, 
+          "description": "Enable web search functionality" 
+        },
+        "enableWebBrowsing": { 
+          "type": "boolean", 
+          "default": false, 
+          "description": "Enable web page content analysis" 
+        },
+        "maxExternalSources": { 
+          "type": "integer", 
+          "minimum": 1, 
+          "maximum": 20, 
+          "default": 5,
+          "description": "Maximum number of external sources to analyze"
+        },
+        "searchProvider": {
+          "type": "string",
+          "enum": ["duckduckgo", "google", "bing"],
+          "default": "duckduckgo",
+          "description": "Web search provider to use"
+        },
+        "browserApiBase": {
+          "type": "string",
+          "format": "uri",
+          "default": "https://browserless.corrently.cloud",
+          "description": "Base URL for browser automation API"
+        },
+        "timeout": {
+          "type": "integer",
+          "minimum": 5000,
+          "maximum": 120000,
+          "default": 30000,
+          "description": "Timeout for external content operations in milliseconds"
+        }
+      }
+    },
+    "ExternalSource": {
+      "type": "object",
+      "description": "External content source metadata",
+      "properties": {
+        "id": { "type": "string", "description": "Unique identifier for the external source" },
+        "url": { "type": "string", "format": "uri", "description": "URL of the external content" },
+        "title": { "type": "string", "description": "Title of the external content" },
+        "description": { "type": "string", "description": "Brief description of the content" },
+        "type": { 
+          "type": "string", 
+          "enum": ["web_search", "manual_url", "discovered"],
+          "description": "How this source was discovered"
+        },
+        "relevanceScore": { 
+          "type": "number", 
+          "minimum": 0, 
+          "maximum": 1,
+          "description": "Relevance score for this source"
+        },
+        "analysisStatus": {
+          "type": "string",
+          "enum": ["pending", "analyzing", "completed", "failed"],
+          "description": "Status of content analysis"
+        },
+        "extractedAt": { 
+          "type": "string", 
+          "format": "date-time", 
+          "nullable": true,
+          "description": "When the content was extracted"
+        }
+      },
+      "required": ["id", "url", "title", "type"]
+    },
+    "SearchResult": {
+      "type": "object",
+      "description": "Web search result from external content services",
+      "properties": {
+        "title": { 
+          "type": "string", 
+          "description": "Title of the search result" 
+        },
+        "url": { 
+          "type": "string", 
+          "format": "uri", 
+          "description": "URL of the search result" 
+        },
+        "snippet": { 
+          "type": "string", 
+          "description": "Brief excerpt from the content" 
+        },
+        "content": { 
+          "type": "string", 
+          "nullable": true,
+          "description": "Full extracted content (if includeContent was true)" 
+        },
+        "publishDate": { 
+          "type": "string", 
+          "format": "date", 
+          "nullable": true,
+          "description": "Publication date of the content" 
+        },
+        "source": { 
+          "type": "string", 
+          "description": "Source domain or website name" 
+        },
+        "relevanceScore": { 
+          "type": "number", 
+          "minimum": 0, 
+          "maximum": 1,
+          "description": "Relevance score for this result"
+        },
+        "provider": { 
+          "type": "string", 
+          "enum": ["google", "bing", "duckduckgo"],
+          "description": "Search provider that returned this result"
+        }
+      },
+      "required": ["title", "url", "snippet", "source", "provider"]
+    },
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    }
+  },
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ],
+  "paths": {
+    "/auth/register": {
+      "post": {
+        "summary": "Register a new user",
+        "tags": ["Auth"],
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "username": { "type": "string", "minLength": 3 },
+                  "email": { "type": "string", "format": "email" },
+                  "password": { "type": "string", "minLength": 6 }
+                },
+                "required": ["username", "password"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "User created successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/User" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "description": "Invalid input or user already exists" }
+        }
+      }
+    },
+    "/auth/login": {
+      "post": {
+        "summary": "Login a user",
+        "tags": ["Auth"],
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "username": { "type": "string" },
+                  "password": { "type": "string" }
+                },
+                "required": ["username", "password"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Login successful",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "token": { "type": "string" },
+                    "user": { "$ref": "#/components/schemas/User" }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "description": "Invalid credentials" }
+        }
+      }
+    },
+    "/users/profile": {
+      "get": {
+        "summary": "Get current user profile",
+        "tags": ["Users"],
+        "responses": {
+          "200": {
+            "description": "User profile data with statistics",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "data": {
+                      "allOf": [
+                        { "$ref": "#/components/schemas/User" },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "stats": {
+                              "type": "object",
+                              "properties": {
+                                "collectionsCount": { "type": "integer" },
+                                "documentsCount": { "type": "integer" }
+                              }
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Update user profile",
+        "tags": ["Users"],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "username": { "type": "string" },
+                  "email": { "type": "string", "format": "email" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Profile updated successfully" }
+        }
+      }
+    },
+    "/users/change-password": {
+      "post": {
+        "summary": "Change user password",
+        "tags": ["Users"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "currentPassword": { "type": "string" },
+                  "newPassword": { "type": "string", "minLength": 6 }
+                },
+                "required": ["currentPassword", "newPassword"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Password changed successfully" },
+          "400": { "description": "Invalid current password" }
+        }
+      }
+    },
+    "/users/usage": {
+      "get": {
+        "summary": "Get current user's usage statistics",
+        "tags": ["Users"],
+        "responses": {
+          "200": {
+            "description": "Personal usage data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "data": { "$ref": "#/components/schemas/UsageStats" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/users/delete": {
+      "delete": {
+        "summary": "Delete user account",
+        "tags": ["Users"],
+        "responses": {
+          "200": { "description": "Account deleted successfully" }
+        }
+      }
+    },
+    "/collections": {
+      "get": {
+        "summary": "List user's collections",
+        "tags": ["Collections"],
+        "parameters": [
+          {
+            "name": "include_stats",
+            "in": "query",
+            "schema": { "type": "boolean" },
+            "description": "Include collection statistics"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": { "type": "integer", "minimum": 1, "default": 1 }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 10 }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List of collections with statistics",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/Collection" }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Create a new collection",
+        "tags": ["Collections"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": { "type": "string", "pattern": "^[a-zA-Z0-9_-]+$" },
+                  "description": { "type": "string" }
+                },
+                "required": ["name"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Collection created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "data": { "$ref": "#/components/schemas/Collection" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/collections/{id}": {
+      "get": {
+        "summary": "Get collection details",
+        "tags": ["Collections"],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Collection details with statistics",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "data": { "$ref": "#/components/schemas/Collection" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Update collection",
+        "tags": ["Collections"],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": { "type": "string" },
+                  "description": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Collection updated" }
+        }
+      },
+      "delete": {
+        "summary": "Delete collection and all its documents",
+        "tags": ["Collections"],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }
+        ],
+        "responses": {
+          "200": { "description": "Collection deleted" }
+        }
+      }
+    },
+    "/collections/{id}/stats": {
+      "get": {
+        "summary": "Get collection statistics",
+        "tags": ["Collections"],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Collection statistics",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "documentCount": { "type": "integer" },
+                        "totalContentSize": { "type": "integer" },
+                        "avgContentSize": { "type": "number" },
+                        "lastUpdated": { "type": "string", "format": "date-time" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/collections/{id}/documents": {
+      "get": {
+        "summary": "List documents in collection",
+        "tags": ["Documents"],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } },
+          { "name": "type", "in": "query", "schema": { "type": "string" }, "description": "Filter by document type" },
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "default": 50 } },
+          { "name": "offset", "in": "query", "schema": { "type": "integer", "default": 0 } }
+        ],
+        "responses": {
+          "200": {
+            "description": "List of documents with pagination",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "data": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/Document" }
+                    },
+                    "pagination": {
+                      "type": "object",
+                      "properties": {
+                        "total": { "type": "integer" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/collections/{id}/documents/create-text": {
+      "post": {
+        "summary": "Create a text document in collection",
+        "tags": ["Documents"],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "title": { "type": "string" },
+                  "content": { "type": "string" },
+                  "type": { "type": "string", "default": "txt", "enum": ["txt", "md"] }
+                },
+                "required": ["title", "content"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Text document created successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "message": { "type": "string" },
+                    "document": { "$ref": "#/components/schemas/Document" },
+                    "collection": { "type": "string" },
+                    "chunksStored": { "type": "integer" },
+                    "chunksSkipped": { "type": "integer" },
+                    "totalChunks": { "type": "integer" },
+                    "processingMethod": { "type": "string", "enum": ["recursive", "standard"] },
+                    "contentLength": { "type": "integer" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/upload/{collectionId}": {
+      "post": {
+        "summary": "Upload file to collection (Primary endpoint)",
+        "tags": ["Documents"],
+        "description": "Primary file upload endpoint with real-time processing feedback",
+        "parameters": [
+          { "name": "collectionId", "in": "path", "required": true, "schema": { "type": "integer" } }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": { 
+                    "type": "string", 
+                    "format": "binary",
+                    "description": "File to upload (PDF, Word, Text, Markdown, etc.)"
+                  }
+                },
+                "required": ["file"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "File uploaded and processed successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "message": { "type": "string" },
+                    "document": {
+                      "type": "object",
+                      "properties": {
+                        "id": { "type": "integer" },
+                        "filename": { "type": "string" },
+                        "file_type": { "type": "string" },
+                        "collection_id": { "type": "integer" }
+                      }
+                    },
+                    "chunksStored": { "type": "integer" },
+                    "totalChunks": { "type": "integer" },
+                    "processingTime": { "type": "integer" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/collections/{id}/documents/upload": {
+      "post": {
+        "summary": "Upload file to collection (Alternative endpoint)",
+        "tags": ["Documents"],
+        "description": "Alternative file upload endpoint - should work the same as /upload/{collectionId}",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": { 
+                    "type": "string", 
+                    "format": "binary",
+                    "description": "File to upload (PDF, Word, Text, Markdown, etc.)"
+                  }
+                },
+                "required": ["file"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "File uploaded and processed successfully"
+          },
+          "400": {
+            "description": "Invalid file or processing error"
+          }
+        }
+      }
+    },
+    "/collections/{collectionId}/documents/{documentId}": {
+      "delete": {
+        "summary": "Delete document from collection",
+        "tags": ["Documents"],
+        "parameters": [
+          { "name": "collectionId", "in": "path", "required": true, "schema": { "type": "integer" } },
+          { "name": "documentId", "in": "path", "required": true, "schema": { "type": "integer" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Document deleted successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "message": { "type": "string" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/collections/{id}/search": {
+      "post": {
+        "summary": "Search documents in collection",
+        "tags": ["Search"],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "query": { "type": "string" },
+                  "limit": { "type": "integer", "default": 10, "maximum": 100 },
+                  "threshold": { "type": "number", "default": 0.5, "minimum": 0, "maximum": 1 }
+                },
+                "required": ["query"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Search results",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "results": {
+                          "type": "array",
+                          "items": { "$ref": "#/components/schemas/SearchResult" }
+                        },
+                        "query": { "type": "string" },
+                        "total": { "type": "integer" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/collections/{id}/ask": {
+      "post": {
+        "summary": "Ask AI question about collection documents",
+        "tags": ["Search"],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "question": { "type": "string" },
+                  "systemPrompt": { "type": "string", "description": "Custom system prompt for AI" },
+                  "maxResults": { "type": "integer", "default": 5, "maximum": 20 },
+                  "maxQueries": { "type": "integer", "default": 3, "maximum": 10 }
+                },
+                "required": ["question"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "AI response with sources",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "data": { "$ref": "#/components/schemas/QAResponse" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/collections/{collectionId}/snippets/{chunkId}": {
+      "get": {
+        "summary": "Get document snippet by chunk ID",
+        "tags": ["Search"],
+        "parameters": [
+          { "name": "collectionId", "in": "path", "required": true, "schema": { "type": "integer" } },
+          { "name": "chunkId", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Document snippet content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "content": { "type": "string" },
+                        "filename": { "type": "string" },
+                        "chunkIndex": { "type": "integer" },
+                        "collectionName": { "type": "string" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": { "description": "Snippet not found or access denied" }
+        }
+      }
+    },
+    "/clusters": {
+      "get": {
+        "summary": "Get user's clusters",
+        "tags": ["Clusters"],
+        "parameters": [
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "default": 50 } },
+          { "name": "offset", "in": "query", "schema": { "type": "integer", "default": 0 } }
+        ],
+        "responses": {
+          "200": {
+            "description": "List of user clusters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "data": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/Cluster" }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Create a new cluster",
+        "tags": ["Clusters"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["name"],
+                "properties": {
+                  "name": { "type": "string" },
+                  "description": { "type": "string" },
+                  "type": { "type": "string", "enum": ["logical", "sharded", "replicated"], "default": "logical" },
+                  "settings": { "type": "object" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Cluster created successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "data": { "$ref": "#/components/schemas/Cluster" },
+                    "message": { "type": "string" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/clusters/auto-generate/{collectionId}": {
+      "post": {
+        "summary": "Auto-generate cluster for collection",
+        "tags": ["Clusters"],
+        "parameters": [
+          { "name": "collectionId", "in": "path", "required": true, "schema": { "type": "integer" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Auto-generated cluster created successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "data": { "$ref": "#/components/schemas/Cluster" },
+                    "message": { "type": "string" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/clusters/content-analysis/{collectionId}": {
+      "get": {
+        "summary": "Get content-based cluster analysis for collection",
+        "tags": ["Clusters"],
+        "parameters": [
+          { "name": "collectionId", "in": "path", "required": true, "schema": { "type": "integer" } },
+          { "name": "maxClusters", "in": "query", "schema": { "type": "integer", "default": 5 } },
+          { "name": "minClusterSize", "in": "query", "schema": { "type": "integer", "default": 3 } },
+          { "name": "similarityThreshold", "in": "query", "schema": { "type": "number", "default": 0.75 } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Content-based cluster analysis",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "collectionId": { "type": "integer" },
+                        "totalDocuments": { "type": "integer" },
+                        "clusters": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": { "type": "integer" },
+                              "name": { "type": "string" },
+                              "description": { "type": "string" },
+                              "size": { "type": "integer" },
+                              "documents": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": { "type": "string" },
+                                    "content_preview": { "type": "string" },
+                                    "filename": { "type": "string" }
+                                  }
+                                }
+                              },
+                              "stats": {
+                                "type": "object",
+                                "properties": {
+                                  "size": { "type": "integer" },
+                                  "cohesion": { "type": "number" },
+                                  "avgDistanceFromCentroid": { "type": "number" }
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "analysisMetadata": {
+                          "type": "object",
+                          "properties": {
+                            "clusteringMethod": { "type": "string" },
+                            "maxClusters": { "type": "integer" },
+                            "minClusterSize": { "type": "integer" },
+                            "similarityThreshold": { "type": "number" },
+                            "analyzedAt": { "type": "string", "format": "date-time" }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/clusters/for-collection/{collectionId}": {
+      "get": {
+        "summary": "Get or create cluster for collection",
+        "tags": ["Clusters"],
+        "parameters": [
+          { "name": "collectionId", "in": "path", "required": true, "schema": { "type": "integer" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Cluster for collection",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "data": { "$ref": "#/components/schemas/Cluster" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/clusters/{id}": {
+      "get": {
+        "summary": "Get cluster details",
+        "tags": ["Clusters"],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Cluster details with collections",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "data": { "$ref": "#/components/schemas/Cluster" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Update cluster",
+        "tags": ["Clusters"],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": { "type": "string" },
+                  "description": { "type": "string" },
+                  "settings": { "type": "object" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Cluster updated successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "data": { "$ref": "#/components/schemas/Cluster" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete cluster",
+        "tags": ["Clusters"],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Cluster deleted successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "message": { "type": "string" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/clusters/{id}/collections/{collectionId}": {
+      "post": {
+        "summary": "Add collection to cluster",
+        "tags": ["Clusters"],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } },
+          { "name": "collectionId", "in": "path", "required": true, "schema": { "type": "integer" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Collection added to cluster successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "message": { "type": "string" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/clusters/{id}/stats": {
+      "get": {
+        "summary": "Get cluster statistics",
+        "tags": ["Clusters"],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Cluster statistics",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "data": { "$ref": "#/components/schemas/ClusterStats" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/clusters/collections/{id}/cluster": {
+      "delete": {
+        "summary": "Remove collection from cluster",
+        "tags": ["Clusters"],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Collection removed from cluster successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "message": { "type": "string" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/search": {
+      "get": {
+        "summary": "Search across user's collections",
+        "tags": ["Search"],
+        "parameters": [
+          { "name": "q", "in": "query", "required": true, "schema": { "type": "string" } },
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "default": 10, "maximum": 50 } },
+          { "name": "threshold", "in": "query", "schema": { "type": "number", "default": 0.5 } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Search results across user collections",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "results": {
+                          "type": "array",
+                          "items": { "$ref": "#/components/schemas/SearchResult" }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/search/documents/{id}": {
+      "get": {
+        "summary": "Get document content",
+        "tags": ["Search"],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Document content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "data": {
+                      "allOf": [
+                        { "$ref": "#/components/schemas/Document" },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "content": { "type": "string" },
+                            "collectionName": { "type": "string" }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/search/documents/{id}/similar": {
+      "get": {
+        "summary": "Get similar documents",
+        "tags": ["Search"],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } },
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "default": 5, "maximum": 20 } },
+          { "name": "threshold", "in": "query", "schema": { "type": "number", "default": 0.7 } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Similar documents",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "sourceDocument": { "$ref": "#/components/schemas/Document" },
+                        "similarDocuments": {
+                          "type": "array",
+                          "items": { "$ref": "#/components/schemas/SearchResult" }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/files/{uuid}": {
+      "get": {
+        "summary": "Download file by UUID",
+        "tags": ["Files"],
+        "parameters": [
+          { "name": "uuid", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "File content",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": { "description": "File not found" }
+        }
+      }
+    },
+    "/files/{uuid}/info": {
+      "get": {
+        "summary": "Get file information",
+        "tags": ["Files"],
+        "parameters": [
+          { "name": "uuid", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "File information",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "data": { "$ref": "#/components/schemas/FileInfo" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/dashboard": {
+      "get": {
+        "summary": "Admin dashboard with analytics overview",
+        "tags": ["Admin"],
+        "responses": {
+          "200": {
+            "description": "Complete dashboard data with analytics",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "overview": {
+                      "type": "object",
+                      "properties": {
+                        "totalUsers": { "type": "integer" },
+                        "adminUsers": { "type": "integer" },
+                        "activeUsers": { "type": "integer" }
+                      }
+                    },
+                    "usageStats": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "resource_type": { "type": "string" },
+                          "total_usage": { "type": "integer" },
+                          "active_users": { "type": "integer" }
+                        }
+                      }
+                    },
+                    "tierDistribution": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "tier": { "type": "string" },
+                          "count": { "type": "integer" }
+                        }
+                      }
+                    },
+                    "recentActivity": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "username": { "type": "string" },
+                          "resource_type": { "type": "string" },
+                          "total": { "type": "integer" },
+                          "activity_date": { "type": "string", "format": "date" }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/users": {
+      "get": {
+        "summary": "List all users (admin only)",
+        "tags": ["Admin"],
+        "responses": {
+          "200": {
+            "description": "List of users",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "data": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/User" }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Create user (admin only)",
+        "tags": ["Admin"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "username": { "type": "string" },
+                  "email": { "type": "string", "format": "email" },
+                  "password": { "type": "string" },
+                  "isAdmin": { "type": "boolean", "default": false },
+                  "tier": { "type": "string", "enum": ["free", "pro", "unlimited"], "default": "free" }
+                },
+                "required": ["username", "password"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": { "description": "User created" }
+        }
+      }
+    },
+    "/admin/users/{username}": {
+      "put": {
+        "summary": "Update user (admin only)",
+        "tags": ["Admin"],
+        "parameters": [
+          { "name": "username", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "password": { "type": "string" },
+                  "isAdmin": { "type": "boolean" },
+                  "tier": { "type": "string", "enum": ["free", "pro", "unlimited"] }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "User updated" }
+        }
+      },
+      "delete": {
+        "summary": "Delete user (admin only)",
+        "tags": ["Admin"],
+        "parameters": [
+          { "name": "username", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "User deleted" }
+        }
+      }
+    },
+    "/admin/users/active": {
+      "get": {
+        "summary": "Get active users (admin only)",
+        "tags": ["Admin"],
+        "parameters": [
+          { "name": "days", "in": "query", "schema": { "type": "integer", "default": 30 } }
+        ],
+        "responses": {
+          "200": {
+            "description": "List of active users",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/User" }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/system/health": {
+      "get": {
+        "summary": "System health check (admin only)",
+        "tags": ["Admin"],
+        "responses": {
+          "200": {
+            "description": "System health status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "data": { "$ref": "#/components/schemas/SystemHealth" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/analytics/monthly": {
+      "get": {
+        "summary": "Get monthly analytics trends",
+        "tags": ["Analytics"],
+        "responses": {
+          "200": {
+            "description": "Monthly trends data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "month": { "type": "string" },
+                      "apiCalls": { "type": "integer" },
+                      "fileUploads": { "type": "integer" },
+                      "newUsers": { "type": "integer" }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/analytics/top-users": {
+      "get": {
+        "summary": "Get top users by usage",
+        "tags": ["Analytics"],
+        "parameters": [
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "default": 10 } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Top users data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "username": { "type": "string" },
+                      "tier": { "type": "string" },
+                      "totalUsage": { "type": "integer" },
+                      "lastActivity": { "type": "string", "format": "date-time" }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/analytics/collections": {
+      "get": {
+        "summary": "Get collection analytics",
+        "tags": ["Analytics"],
+        "responses": {
+          "200": {
+            "description": "Collection statistics",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "name": { "type": "string" },
+                      "documentCount": { "type": "integer" }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/analytics/endpoints": {
+      "get": {
+        "summary": "Get endpoint usage statistics",
+        "tags": ["Analytics"],
+        "responses": {
+          "200": {
+            "description": "Endpoint usage data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "endpoint": { "type": "string" },
+                      "count": { "type": "integer" }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/analytics/user-growth": {
+      "get": {
+        "summary": "Get user growth analytics",
+        "tags": ["Analytics"],
+        "responses": {
+          "200": {
+            "description": "User growth data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "month": { "type": "string" },
+                      "totalUsers": { "type": "integer" }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/analytics/storage": {
+      "get": {
+        "summary": "Get storage analytics",
+        "tags": ["Analytics"],
+        "responses": {
+          "200": {
+            "description": "Storage analytics data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "totalFiles": { "type": "integer" },
+                    "avgFileSize": { "type": "integer" },
+                    "totalStorage": { "type": "integer" },
+                    "usersWithStorage": { "type": "integer" },
+                    "topFileTypes": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "type": { "type": "string" },
+                          "count": { "type": "integer" }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/users/{userId}/analytics": {
+      "get": {
+        "summary": "Get detailed user analytics",
+        "tags": ["Analytics"],
+        "parameters": [
+          { "name": "userId", "in": "path", "required": true, "schema": { "type": "integer" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Detailed user analytics",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "user": { "$ref": "#/components/schemas/User" },
+                    "monthlyUsage": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "month": { "type": "string", "format": "date-time" },
+                          "resource_type": { "type": "string" },
+                          "total": { "type": "integer" }
+                        }
+                      }
+                    },
+                    "dailyUsage": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "date": { "type": "string", "format": "date" },
+                          "resource_type": { "type": "string" },
+                          "total": { "type": "integer" }
+                        }
+                      }
+                    },
+                    "limits": { "type": "object" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/clusters/intelligence/suggestions/{collectionId}": {
+      "get": {
+        "summary": "Get intelligent cluster suggestions for a collection",
+        "tags": ["Clusters"],
+        "parameters": [
+          {
+            "name": "collectionId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "integer" }
+          },
+          {
+            "name": "threshold",
+            "in": "query",
+            "schema": { "type": "number", "minimum": 0, "maximum": 1, "default": 0.7 }
+          },
+          {
+            "name": "maxSuggestions",
+            "in": "query",
+            "schema": { "type": "integer", "minimum": 1, "maximum": 10, "default": 5 }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Cluster suggestions returned successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "collectionId": { "type": "integer" },
+                        "suggestions": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "type": { "type": "string", "enum": ["move_to_existing", "create_new"] },
+                              "clusterId": { "type": "integer" },
+                              "clusterName": { "type": "string" },
+                              "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+                              "reasoning": { "type": "string" },
+                              "suggestedName": { "type": "string" }
+                            }
+                          }
+                        },
+                        "timestamp": { "type": "string", "format": "date-time" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/clusters/intelligence/suggestions/{suggestionId}/accept": {
+      "post": {
+        "summary": "Accept a cluster suggestion",
+        "tags": ["Clusters"],
+        "parameters": [
+          {
+           
+            "name": "suggestionId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "integer" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Suggestion accepted successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "suggestionId": { "type": "integer" },
+                        "action": { "type": "object" },
+                        "message": { "type": "string" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/clusters/intelligence/suggestions/{suggestionId}/dismiss": {
+      "post": {
+        "summary": "Dismiss a cluster suggestion",
+        "tags": ["Clusters"],
+        "parameters": [
+          {
+            "name": "suggestionId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "integer" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Suggestion dismissed successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "suggestionId": { "type": "integer" },
+                        "message": { "type": "string" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/clusters/analytics/overlaps": {
+      "get": {
+        "summary": "Get cluster overlap analysis",
+        "tags": ["Clusters"],
+        "responses": {
+          "200": {
+            "description": "Cluster overlap analysis",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "overlaps": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "cluster1": { "type": "object" },
+                              "cluster2": { "type": "object" },
+                              "similarity": { "type": "number" },
+                              "overlapType": { "type": "string" },
+                              "recommendations": { "type": "string" }
+                            }
+                          }
+                        },
+                        "summary": { "type": "object" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/clusters/analytics/bridges": {
+      "get": {
+        "summary": "Find bridge documents across clusters",
+        "tags": ["Clusters"],
+        "parameters": [
+          {
+            "name": "minClusters",
+            "in": "query",
+            "schema": { "type": "integer", "minimum": 2, "default": 2 }
+          },
+          {
+            "name": "similarityThreshold",
+            "in": "query",
+            "schema": { "type": "number", "minimum": 0, "maximum": 1, "default": 0.7 }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 20 }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Bridge documents analysis",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "bridgeDocuments": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "sourceDocument": { "type": "object" },
+                              "targetDocument": { "type": "object" },
+                              "bridgeStrength": { "type": "number" },
+                              "bridgeType": { "type": "string" }
+                            }
+                          }
+                        },
+                        "analysis": { "type": "object" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/clusters/health": {
+      "get": {
+        "summary": "Get cluster health analysis",
+        "tags": ["Clusters"],
+        "responses": {
+          "200": {
+            "description": "Cluster health analysis",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "healthScore": { "type": "number", "minimum": 0, "maximum": 1 },
+                        "clusters": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "clusterId": { "type": "integer" },
+                              "clusterName": { "type": "string" },
+                              "healthScore": { "type": "number" },
+                              "status": { "type": "string", "enum": ["healthy", "fair", "poor", "critical"] },
+                              "metrics": { "type": "object" },
+                              "issues": { "type": "array", "items": { "type": "string" } },
+                              "recommendations": { "type": "array", "items": { "type": "string" } }
+                            }
+                          }
+                        },
+                        "recommendations": { "type": "array", "items": { "type": "string" } },
+                        "actionItems": { "type": "array" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/clusters/{clusterId}/split": {
+      "post": {
+        "summary": "Split a cluster into smaller clusters",
+        "tags": ["Clusters"],
+        "parameters": [
+          {
+            "name": "clusterId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "integer" }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "maxClusters": { "type": "integer", "minimum": 2, "maximum": 5, "default": 3 },
+                  "minCollections": { "type": "integer", "minimum": 1, "default": 2 },
+                  "preserveOriginal": { "type": "boolean", "default": false }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Cluster split successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "originalCluster": { "type": "object" },
+                        "newClusters": { "type": "array" },
+                        "summary": { "type": "object" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/clusters/merge": {
+      "post": {
+        "summary": "Merge multiple clusters into one",
+        "tags": ["Clusters"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["clusterIds"],
+                "properties": {
+                  "clusterIds": {
+                    "type": "array",
+                    "items": { "type": "integer" },
+                    "minItems": 2,
+                    "description": "Array of cluster IDs to merge"
+                  },
+                  "newClusterName": { "type": "string", "description": "Optional name for merged cluster" },
+                  "newClusterDescription": { "type": "string", "description": "Optional description for merged cluster" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Clusters merged successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "mergedCluster": { "type": "object" },
+                        "originalClusters": { "type": "array" },
+                        "summary": { "type": "object" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/clusters/rebalance": {
+      "post": {
+        "summary": "Trigger cluster rebalancing",
+        "tags": ["Clusters"],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "maxClusterSize": { "type": "integer", "minimum": 3, "default": 8 },
+                  "minClusterSize": { "type": "integer", "minimum": 1, "default": 2 },
+                  "similarityThreshold": { "type": "number", "minimum": 0, "maximum": 1, "default": 0.6 },
+                  "dryRun": { "type": "boolean", "default": false, "description": "Preview changes without applying them" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Cluster rebalancing completed or preview generated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "dryRun": { "type": "boolean" },
+                        "analysis": { "type": "object" },
+                        "changes": { "type": "array" },
+                        "summary": { "type": "object" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/health": {
+      "get": {
+        "summary": "API health check",
+        "tags": ["Admin"],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "API is healthy",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "message": { "type": "string" },
+                    "timestamp": { "type": "string", "format": "date-time" },
+                    "version": { "type": "string" },
+                    "environment": { "type": "string" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/agents/sessions": {
+      "post": {
+        "summary": "Create a new research session",
+        "description": "Creates a new autonomous research session with specified topic and preferences",
+        "tags": ["Agents"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CreateSessionRequest" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Session created successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "data": { "$ref": "#/components/schemas/AgentSession" }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request parameters",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/AgentError" }
+              }
+            }
+          },
+          "401": { "description": "Unauthorized" }
+        }
+      },
+      "get": {
+        "summary": "List user's research sessions",
+        "description": "Retrieves all research sessions for the authenticated user",
+        "tags": ["Agents"],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "description": "Filter sessions by status",
+            "schema": {
+              "type": "string",
+              "enum": ["created", "running", "paused", "completed", "stopped", "error"]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Maximum number of sessions to return",
+            "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 20 }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "Number of sessions to skip",
+            "schema": { "type": "integer", "minimum": 0, "default": 0 }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sessions retrieved successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "data": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/AgentSession" }
+                    },
+                    "pagination": {
+                      "type": "object",
+                      "properties": {
+                        "total": { "type": "integer" },
+                        "limit": { "type": "integer" },
+                        "offset": { "type": "integer" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "description": "Unauthorized" }
+        }
+      }
+    },
+    "/agents/sessions/{sessionId}": {
+      "get": {
+        "summary": "Get session details",
+        "description": "Retrieves detailed information about a specific research session",
+        "tags": ["Agents"],
+        "parameters": [
+          {
+            "name": "sessionId",
+            "in": "path",
+            "required": true,
+            "description": "Session ID",
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Session details retrieved successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "data": { "$ref": "#/components/schemas/AgentSession" }
+                  }
+                }
+              }
+            }
+          },
+          "404": { "description": "Session not found" },
+          "401": { "description": "Unauthorized" }
+        }
+      },
+      "put": {
+        "summary": "Update session",
+        "description": "Updates session preferences or status",
+        "tags": ["Agents"],
+        "parameters": [
+          {
+            "name": "sessionId",
+            "in": "path",
+            "required": true,
+            "description": "Session ID",
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "preferences": { "$ref": "#/components/schemas/AgentSession/properties/preferences" },
+                  "status": { "$ref": "#/components/schemas/AgentSession/properties/status" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Session updated successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "data": { "$ref": "#/components/schemas/AgentSession" }
+                  }
+                }
+              }
+            }
+          },
+          "404": { "description": "Session not found" },
+          "401": { "description": "Unauthorized" }
+        }
+      },
+      "delete": {
+        "summary": "Delete session",
+        "description": "Stops all agents and deletes the research session",
+        "tags": ["Agents"],
+        "parameters": [
+          {
+            "name": "sessionId",
+            "in": "path",
+            "required": true,
+            "description": "Session ID",
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Session deleted successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "message": { "type": "string" }
+                  }
+                }
+              }
+            }
+          },
+          "404": { "description": "Session not found" },
+          "401": { "description": "Unauthorized" }
+        }
+      }
+    },
+    "/agents/sessions/{sessionId}/agents/start": {
+      "post": {
+        "summary": "Start agents for session",
+        "description": "Starts one or more agents to begin autonomous research",
+        "tags": ["Agents"],
+        "parameters": [
+          {
+            "name": "sessionId",
+            "in": "path",
+            "required": true,
+            "description": "Session ID",
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/StartAgentsRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Agents started successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "agents": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "agentId": { "type": "string" },
+                              "type": { "type": "string" },
+                              "status": { "type": "string" }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": { "description": "Session not found" },
+          "400": { "description": "Invalid agent types or session not ready" },
+          "401": { "description": "Unauthorized" }
+        }
+      }
+    },
+    "/agents/sessions/{sessionId}/agents/pause": {
+      "post": {
+        "summary": "Pause session agents",
+        "description": "Pauses all running agents in the session",
+        "tags": ["Agents"],
+        "parameters": [
+          {
+            "name": "sessionId",
+            "in": "path",
+            "required": true,
+            "description": "Session ID",
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Session paused successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "message": { "type": "string" }
+                  }
+                }
+              }
+            }
+          },
+          "404": { "description": "Session not found" },
+          "401": { "description": "Unauthorized" }
+        }
+      }
+    },
+    "/agents/sessions/{sessionId}/agents/stop": {
+      "post": {
+        "summary": "Stop session agents",
+        "description": "Stops all running agents in the session",
+        "tags": ["Agents"],
+        "parameters": [
+          {
+            "name": "sessionId",
+            "in": "path",
+            "required": true,
+            "description": "Session ID",
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Session stopped successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "message": { "type": "string" }
+                  }
+                }
+              }
+            }
+          },
+          "404": { "description": "Session not found" },
+          "401": { "description": "Unauthorized" }
+        }
+      }
+    },
+    "/agents/sessions/{sessionId}/status": {
+      "get": {
+        "summary": "Get session status",
+        "description": "Retrieves current status and agent information for a session",
+        "tags": ["Agents"],
+        "parameters": [
+          {
+            "name": "sessionId",
+            "in": "path",
+            "required": true,
+            "description": "Session ID",
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Session status retrieved successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "session": { "$ref": "#/components/schemas/AgentSession" },
+                        "agents": {
+                          "type": "array",
+                          "items": { "$ref": "#/components/schemas/Agent" }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": { "description": "Session not found" },
+          "401": { "description": "Unauthorized" }
+        }
+      }
+    },
+    "/agents/sessions/{sessionId}/progress": {
+      "get": {
+        "summary": "Get session progress",
+        "description": "Retrieves detailed progress information including agent status and generated artifacts",
+        "tags": ["Agents"],
+        "parameters": [
+          {
+            "name": "sessionId",
+            "in": "path",
+            "required": true,
+            "description": "Session ID",
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Progress information retrieved successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "data": { "$ref": "#/components/schemas/AgentProgress" }
+                  }
+                }
+              }
+            }
+          },
+          "404": { "description": "Session not found" },
+          "401": { "description": "Unauthorized" }
+        }
+      }
+    },
+    "/agents/sessions/{sessionId}/artifacts": {
+      "get": {
+        "summary": "List session artifacts",
+        "description": "Retrieves all artifacts generated by agents in this session",
+        "tags": ["Agents"],
+        "parameters": [
+          {
+            "name": "sessionId",
+            "in": "path",
+            "required": true,
+            "description": "Session ID",
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "description": "Filter artifacts by type",
+            "schema": {
+              "type": "string",
+              "enum": ["research_report", "executive_summary", "source_list", "analysis_results", "visualization", "bibliography"]
+            }
+          },
+          {
+            "name": "agent_id",
+            "in": "query",
+            "description": "Filter artifacts by agent ID",
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Artifacts retrieved successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "data": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/AgentArtifact" }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": { "description": "Session not found" },
+          "401": { "description": "Unauthorized" }
+        }
+      }
+    },
+    "/agents/sessions/{sessionId}/feedback": {
+      "post": {
+        "summary": "Provide feedback on session",
+        "description": "Submit feedback on the session, specific agents, or artifacts",
+        "tags": ["Agents"],
+        "parameters": [
+          {
+            "name": "sessionId",
+            "in": "path",
+            "required": true,
+            "description": "Session ID",
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "agentId": { "type": "string", "description": "Specific agent to provide feedback on (optional)" },
+                  "artifactId": { "type": "string", "format": "uuid", "description": "Specific artifact to provide feedback on (optional)" },
+                  "type": { "$ref": "#/components/schemas/AgentFeedback/properties/feedback_type" },
+                  "feedback": { "$ref": "#/components/schemas/AgentFeedback/properties/feedback_data" },
+                  "priority": { "$ref": "#/components/schemas/AgentFeedback/properties/priority" }
+                },
+                "required": ["type", "feedback"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Feedback submitted successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "feedbackId": { "type": "string", "format": "uuid" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": { "description": "Session not found" },
+          "400": { "description": "Invalid feedback data" },
+          "401": { "description": "Unauthorized" }
+        }
+      }
+    },
+    "/agents/sessions/{sessionId}/events": {
+      "get": {
+        "summary": "Real-time session events",
+        "description": "Server-sent events stream for real-time updates on session progress",
+        "tags": ["Agents"],
+        "parameters": [
+          {
+            "name": "sessionId",
+            "in": "path",
+            "required": true,
+            "description": "Session ID",
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Event stream established",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string",
+                  "description": "Server-sent events stream with agent updates, progress, and artifact notifications"
+                }
+              }
+            }
+          },
+          "404": { "description": "Session not found" },
+          "401": { "description": "Unauthorized" }
+        }
+      }
+    },
+    "/agents/artifacts/{artifactId}": {
+      "get": {
+        "summary": "Get specific artifact",
+        "description": "Retrieves detailed information about a specific artifact",
+        "tags": ["Agents"],
+        "parameters": [
+          {
+            "name": "artifactId",
+            "in": "path",
+            "required": true,
+            "description": "Artifact ID",
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "name": "include_content",
+            "in": "query",
+            "description": "Whether to include the full artifact content",
+            "schema": { "type": "boolean", "default": true }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Artifact retrieved successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "data": { "$ref": "#/components/schemas/AgentArtifact" }
+                  }
+                }
+              }
+            }
+          },
+          "404": { "description": "Artifact not found" },
+          "401": { "description": "Unauthorized" }
+        }
+      }
+    },
+    "/agents/artifacts/{artifactId}/download": {
+      "get": {
+        "summary": "Download artifact",
+        "description": "Downloads the artifact in the requested format",
+        "tags": ["Agents"],
+        "parameters": [
+          {
+            "name": "artifactId",
+            "in": "path",
+            "required": true,
+            "description": "Artifact ID",
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "description": "Download format",
+            "schema": { "type": "string", "enum": ["json", "pdf", "docx", "csv", "html"], "default": "json" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Artifact download",
+            "content": {
+              "application/json": {},
+              "application/pdf": {},
+              "application/vnd.openxmlformats-officedocument.wordprocessingml.document": {},
+              "text/csv": {},
+              "text/html": {}
+            }
+          },
+          "404": { "description": "Artifact not found" },
+          "400": { "description": "Unsupported format" },
+          "401": { "description": "Unauthorized" }
+        }
+      }
+    },
+    "/external/search": {
+      "post": {
+        "summary": "Perform web search",
+        "description": "Search the web for content using configured search providers",
+        "tags": ["External Content"],
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["query"],
+                "properties": {
+                  "query": {
+                    "type": "string",
+                    "description": "Search query",
+                    "example": "artificial intelligence trends 2024"
+                  },
+                  "maxResults": {
+                    "type": "integer",
+                    "description": "Maximum number of results to return",
+                    "default": 10,
+                    "minimum": 1,
+                    "maximum": 50
+                  },
+                  "provider": {
+                    "type": "string",
+                    "description": "Preferred search provider",
+                    "enum": ["google", "bing", "duckduckgo"]
+                  },
+                  "includeContent": {
+                    "type": "boolean",
+                    "description": "Whether to extract and include page content",
+                    "default": false
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Search results",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "results": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/SearchResult" }
+                    },
+                    "query": { "type": "string" },
+                    "provider": { "type": "string" },
+                    "timestamp": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "description": "Invalid request parameters" },
+          "401": { "description": "Unauthorized" },
+          "503": { "description": "External content service not available" }
+        }
+      }
+    },
+    "/external/browse": {
+      "post": {
+        "summary": "Browse and extract content from a URL",
+        "description": "Load a webpage and extract its content using AI-powered analysis",
+        "tags": ["External Content"],
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["url"],
+                "properties": {
+                  "url": {
+                    "type": "string",
+                    "format": "uri",
+                    "description": "URL to browse and extract content from",
+                    "example": "https://example.com/article"
+                  },
+                  "extractionType": {
+                    "type": "string",
+                    "description": "Type of content extraction to perform",
+                    "enum": ["summary", "full", "structured", "facts"],
+                    "default": "summary"
+                  },
+                  "includeMetadata": {
+                    "type": "boolean",
+                    "description": "Whether to include page metadata",
+                    "default": true
+                  },
+                  "waitForJs": {
+                    "type": "boolean",
+                    "description": "Whether to wait for JavaScript execution",
+                    "default": false
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Extracted content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "url": { "type": "string" },
+                    "title": { "type": "string" },
+                    "content": { "type": "string" },
+                    "extractedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "metadata": {
+                      "type": "object",
+                      "properties": {
+                        "description": { "type": "string" },
+                        "keywords": {
+                          "type": "array",
+                          "items": { "type": "string" }
+                        },
+                        "author": { "type": "string" },
+                        "publishDate": { "type": "string" }
+                      }
+                    },
+                    "extractionType": { "type": "string" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "description": "Invalid URL or parameters" },
+          "401": { "description": "Unauthorized" },
+          "503": { "description": "External content service not available" }
+        }
+      }
+    },
+    "/external/analyze": {
+      "post": {
+        "summary": "Analyze external content",
+        "description": "Perform comprehensive analysis on external web content",
+        "tags": ["External Content"],
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["sources"],
+                "properties": {
+                  "sources": {
+                    "type": "array",
+                    "description": "List of URLs or search queries to analyze",
+                    "items": {
+                      "oneOf": [
+                        {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "Direct URL to analyze"
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "enum": ["url", "search"]
+                            },
+                            "value": { "type": "string" }
+                          }
+                        }
+                      ]
+                    },
+                    "example": [
+                      "https://example.com/article1",
+                      { "type": "search", "value": "machine learning 2024" }
+                    ]
+                  },
+                  "analysisType": {
+                    "type": "string",
+                    "description": "Type of analysis to perform",
+                    "enum": ["summary", "comparison", "trends", "facts"],
+                    "default": "summary"
+                  },
+                  "maxSources": {
+                    "type": "integer",
+                    "description": "Maximum number of sources to analyze",
+                    "default": 5,
+                    "minimum": 1,
+                    "maximum": 20
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Analysis results",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "analysis": {
+                      "type": "string",
+                      "description": "Main analysis content"
+                    },
+                    "sources": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "url": { "type": "string" },
+                          "title": { "type": "string" },
+                          "summary": { "type": "string" }
+                        }
+                      }
+                    },
+                    "analysisType": { "type": "string" },
+                    "analyzedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "metadata": { "type": "object" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "description": "Invalid request parameters" },
+          "401": { "description": "Unauthorized" },
+          "503": { "description": "External content service not available" }
+        }
+      }
+    },
+    "/external/config": {
+      "get": {
+        "summary": "Get external content configuration",
+        "description": "Retrieve current external content service configuration and status",
+        "tags": ["External Content"],
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "Configuration information",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "enabled": { "type": "boolean" },
+                    "services": {
+                      "type": "object",
+                      "properties": {
+                        "webSearch": {
+                          "type": "object",
+                          "properties": {
+                            "enabled": { "type": "boolean" },
+                            "providers": {
+                              "type": "array",
+                              "items": { "type": "string" }
+                            }
+                          }
+                        },
+                        "webBrowser": {
+                          "type": "object",
+                          "properties": {
+                            "enabled": { "type": "boolean" },
+                            "headless": { "type": "boolean" }
+                          }
+                        }
+                      }
+                    },
+                    "limits": {
+                      "type": "object",
+                      "properties": {
+                        "maxSearchResults": { "type": "integer" },
+                        "maxAnalysisSources": { "type": "integer" },
+                        "requestTimeout": { "type": "integer" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "description": "Unauthorized" }
+        }
+      }
+    }
+  }
+}

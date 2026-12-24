@@ -2006,6 +2006,10 @@ tests/fixtures/xero.com-xero-payroll-au/expected	crozier-e2e::e2e	xero_payroll_a
 tests/fixtures/xfsc-oidc-identity-resolver/expected	crozier-e2e::e2e	xfsc_oidc_identity_resolver_matches_fern_output
 tests/fixtures/yourbrand-ticketing/expected	crozier-e2e::e2e	yourbrand_ticketing_matches_fern_output
 tests/fixtures/ziptax-node/expected	crozier-e2e::e2e	ziptax_node_matches_fern_output
+tests/fixtures/zoernert-vsi/expected	crozier-e2e::e2e	overlay_goldens::overlay_goldens_match_fern_output
+tests/fixtures/zoernert-vsi/expected	crozier-e2e::e2e	zoernert_vsi_matches_fern_output
+tests/fixtures/zoernert-vsi/expected-literals	crozier-e2e::e2e	overlay_goldens::overlay_goldens_match_fern_output
+tests/fixtures/zoernert-vsi/expected-literals	crozier-e2e::e2e	zoernert_vsi_matches_fern_output
 tests/fixtures/zoonk/expected	crozier-e2e::e2e	zoonk_matches_fern_output
 tests/fixtures/zulip-jentic-entry/expected	crozier-e2e::e2e	zulip_jentic_entry_matches_fern_output
 tests/fixtures/zulip-jentic/expected	crozier-e2e::e2e	zulip_jentic_matches_fern_output

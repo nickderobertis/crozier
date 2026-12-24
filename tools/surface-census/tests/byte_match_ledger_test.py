@@ -581,6 +581,257 @@ class MutatedInputTest(unittest.TestCase):
         self.assertEqual(malformed.returncode, 1, malformed.stderr)
         self.assertIn("extent `somewhat`", malformed.stderr)
 
+    def test_a_refusal_crozier_mirrors_is_parity_and_a_fern_only_one_keeps_its_a19_gap(self) -> None:
+        # Manager ruling a10: a `fern-refuses` comparison whose refusal_class names crozier's own matching refusal
+        # (`both-refuse:<class>`) settles its document as `both-refuse` and derives no gap.
+        comparisons = REPO / MEASUREMENTS / "comparisons.tsv"
+        mirrored = [row for row in table(comparisons) if row["refusal_class"].startswith("both-refuse:")]
+        self.assertTrue(mirrored, "the committed comparisons record no refusal crozier mirrors")
+        digest = mirrored[0]["sha256"]
+        settled = {row["sha256"]: row["outcome"] for row in table(REPO / SETTLEMENT)}
+        self.assertEqual(settled[digest], "both-refuse")
+        self.assertFalse(
+            [row["gap_id"] for row in committed_rows()[1] if row["gap_id"].startswith(f"output:{digest[:12]}/")]
+        )
+
+        # The same refusal with crozier's class taken away is Fern's alone: settled `differing`, with its a19 gap.
+        def fern_only(text: str) -> str:
+            return "".join(
+                line.replace("\tboth-refuse:", "\t", 1) if line.startswith(digest) else line
+                for line in text.splitlines(keepends=True)
+            )
+
+        def differing(text: str) -> str:
+            lines = text.splitlines(keepends=True)
+            for number, line in enumerate(lines):
+                cells = line.split("\t")
+                if cells[0] == digest:
+                    cells[3] = "differing"
+                    lines[number] = "\t".join(cells)
+            return "".join(lines)
+
+        root = self.overlay(f"{MEASUREMENTS}/comparisons.tsv", fern_only)
+        settlement = self.written("settlement.tsv", differing((REPO / SETTLEMENT).read_text(encoding="utf-8")))
+        result = run("--root", str(root), "--settlement", str(settlement))
+        gap = next(
+            (line.split("\t") for line in result.stdout.splitlines() if line.startswith(f"output:{digest[:12]}/")),
+            None,
+        )
+        self.assertIsNotNone(gap, result.stderr)
+        assert gap is not None
+        self.assertEqual(gap[0], f"output:{digest[:12]}/pair-refuses-crozier-generates")
+        self.assertTrue(gap[5].startswith("manager a19:"), gap[5])
+        # Still claiming `both-refuse` for it is refused: its comparisons now give `differing`.
+        result = run("--root", str(root))
+        self.assertEqual(result.returncode, 1)
+        self.assertRegex(result.stderr, rf"{digest} reads `both-refuse` where \S+comparisons\.tsv gives `differing`")
+
+    def test_a_newly_found_difference_awaits_the_users_fix_decision(self) -> None:
+        # Manager rulings a6, a9 and a11: a cause classified `awaiting-fix-decision` is a residual awaiting the user.
+        causes = [
+            row for row in table(REPO / MEASUREMENTS / "causes.tsv") if row["classification"] == "awaiting-fix-decision"
+        ]
+        self.assertTrue(causes, "no committed cause awaits the user's fix decision")
+        rows = {row["gap_id"]: row for row in committed_rows()[1]}
+        for cause in causes:
+            with self.subTest(gap=cause["gap_id"]):
+                row = rows[cause["gap_id"]]
+                self.assertEqual(row["state"], "residual-awaiting-ruling")
+                self.assertTrue(row["ruling"].startswith("awaits the user's decision whether to fix"), row["ruling"])
+        # Unclassified, the same cause is an open gap, which the ledger refuses.
+        target = causes[0]["gap_id"]
+        root = self.overlay(
+            f"{MEASUREMENTS}/causes.tsv",
+            lambda text: "".join(
+                line.replace("\tawaiting-fix-decision\t", "\t\t", 1) if line.startswith(f"{target}\t") else line
+                for line in text.splitlines(keepends=True)
+            ),
+        )
+        result = run("--root", str(root))
+        self.assertEqual(result.returncode, 1)
+        self.assertIn(f"{target}: still `open`", result.stderr)
+
+    def test_a_continuation_target_reads_its_verdict_registration_and_differing_executors(self) -> None:
+        rows = {row["gap_id"]: row for row in committed_rows()[1]}
+        verdicts = table(REPO / VERDICTS)
+        registered = next(
+            row
+            for row in verdicts
+            if row["verdict"].startswith("registered:") and row["key"] == ("property-oneof-sole-string-enum-member")
+        )
+        row = rows[f"feature:{registered['key']}@supplement"]
+        self.assertEqual(row["state"], "witness")
+        self.assertIn(f"corpus row {registered['verdict'].split(':', 1)[1]}", row["subject"])
+        # A search that read every candidate and whose executors all differ awaits the user's fix decision (a9) ...
+        prop = rows["feature:allof@prop_type_ref"]
+        self.assertEqual(prop["state"], "residual-awaiting-ruling")
+        self.assertTrue(prop["ruling"].startswith("awaits the user's decision whether to fix"), prop["ruling"])
+        # ... wherever its search record keeps a census in the continuation's columns (the first fixture-only search's).
+        undiscriminated = rows["feature:undiscriminated-ref-oneof-sibling-properties-dropped"]
+        self.assertEqual(undiscriminated["state"], "residual-awaiting-ruling")
+        self.assertTrue(undiscriminated["ruling"].startswith("awaits the user's decision whether to fix"))
+        # ... and the same search read as exhausted is exhausted.
+        text = (REPO / VERDICTS).read_text(encoding="utf-8")
+        edited = "".join(
+            line.replace("\tsearch-incomplete\tsearch-incomplete\t", "\tsearch-incomplete\texhausted\t", 1)
+            if line.startswith("allof\tarm\tsrc/ir.rs::InlineHoister::prop_type_ref")
+            else line
+            for line in text.splitlines(keepends=True)
+        )
+        self.assertNotEqual(edited, text)
+        result = run("--continuation-verdicts", str(self.written("verdicts.tsv", edited)))
+        derived = {line.split("\t")[0]: line.split("\t") for line in result.stdout.splitlines()}
+        self.assertEqual(derived["feature:allof@prop_type_ref"][3], "exhausted")
+
+    def test_an_exhausted_population_search_closes_its_gap_combination(self) -> None:
+        # Manager ruling a17 of the spec-pool search: a `gap` combination whose cited search reads `exhausted` is an
+        # exhausted row, a `search incomplete` one stays residual, and the combination tally does not move.
+        key = "combo-tag-only-operation-id"
+        incomplete = (
+            "`search incomplete` — [bounded search](openapi-surface/witness-search-combination-populations/README.md"
+            "#verdicts); outstanding candidates: [named census](openapi-surface/witness-search-combination-populations"
+            "/screen.tsv)"
+        )
+        exhausted = (
+            "`search exhausted` — [exhausted search](openapi-surface/witness-search-combination-populations/README.md"
+            "#verdicts); every candidate settled: [named census](openapi-surface/witness-search-combination-populations"
+            "/screen.tsv)"
+        )
+
+        def reason(text: str) -> Callable[[str], str]:
+            def edit(report: str) -> str:
+                line = next(line for line in report.splitlines() if line.startswith(f"| `{key}` |"))
+                return report.replace(line, f"| `{key}` | `document-paths` | {text} |", 1)
+
+            return edit
+
+        for given, state in ((exhausted, "exhausted"), (incomplete, "residual-awaiting-ruling")):
+            with self.subTest(state=state):
+                result = run("--root", str(self.overlay("docs/openapi-surface-coverage.md", reason(given))))
+                rows = {line.split("\t")[0]: line.split("\t") for line in result.stdout.splitlines()}
+                self.assertEqual(rows[f"combination:{key}"][3], state, result.stderr)
+                self.assertNotIn("combination tally", result.stderr)
+
+    def test_a_pending_document_that_differs_keeps_its_key_search_incomplete(self) -> None:
+        # The population record's verdict: settled rows exhaust a key; a pending document that differs (its fix owed
+        # first, ruling a9), one still unsettled, or a fetch still owed keeps it `search-incomplete`.
+        import importlib.util
+
+        path = REPO / "tools/witness-search/witness-populations-record.py"
+        spec = importlib.util.spec_from_file_location("witness_populations_record_under_test", path)
+        assert spec is not None and spec.loader is not None
+        record = importlib.util.module_from_spec(spec)
+        sys.modules[spec.name] = record
+        spec.loader.exec_module(record)
+        screen = record.SCREEN
+        key = "combo-tag-only-operation-id"
+
+        def row(sha: str, status: str) -> object:
+            return screen.ScreenRow(key, "github", "o/r/openapi.yaml", "-", sha, "admissible:MIT", "exact", status)
+
+        rejected = row("a" * 64, "rejected-trigger")
+        pending = row("b" * 64, "certified-screen-pending")
+        gone = row(
+            "c" * 64,
+            "unfetchable:fetched 1 time(s) at the recorded commit through the guarded raw lane, which gave HTTP 404",
+        )
+        owed = row(
+            "d" * 64,
+            "unfetchable:fetched 1 time(s) at the recorded commit through the guarded raw lane, which gave HTTP 502",
+        )
+        rows = [rejected] * 40 + [pending, gone]
+        self.assertEqual(record.key_verdicts(rows, {"b" * 64: "both-refuse"}, {})[key].verdict, "exhausted")
+        for outcomes, extra, why in (
+            ({"b" * 64: "differing"}, [], "differ from the pair"),
+            ({}, [], "unsettled"),
+            ({"b" * 64: "both-refuse"}, [owed], "owe a fetch"),
+        ):
+            with self.subTest(why=why):
+                verdict = record.key_verdicts(rows + extra, outcomes, {})[key]
+                self.assertEqual(verdict.verdict, "search-incomplete")
+                self.assertIn(why, verdict.why)
+        # Permanently unfetchable rows over 5% of the key's candidates keep it open too.
+        self.assertEqual(
+            record.key_verdicts([rejected] * 10 + [pending, gone], {"b" * 64: "both-refuse"}, {})[key].verdict,
+            "search-incomplete",
+        )
+
+    def test_an_open_population_key_is_ruled_by_the_reason_its_record_states(self) -> None:
+        # The spec-pool re-download ran, so an open combination no longer awaits it: its ruling is the reason the
+        # population record's verdict table states, a differing pending document (a9) or the unfetchable share (a17).
+        record = REPO / "docs/openapi-surface/witness-search-combination-populations"
+        readme = record / "README.md"
+        key = "combo-array-defs-pointer"
+        line = next(
+            line
+            for line in readme.read_text(encoding="utf-8").splitlines()
+            if line.startswith(f"| `{key}` | `search-incomplete` |") and line.count(" | ") == 2
+        )
+        derived_now = run()
+        self.assertEqual(derived_now.returncode, 0, derived_now.stderr)
+        rows = {
+            row["gap_id"]: row
+            for row in csv.DictReader(io.StringIO(derived_now.stdout), delimiter="\t", quoting=csv.QUOTE_NONE)
+        }
+        self.assertTrue(
+            rows[f"combination:{key}"]["ruling"].startswith("awaits the user's ruling on what settles a key past 5%"),
+            rows[f"combination:{key}"]["ruling"],
+        )
+        self.assertTrue(rows[f"combination:{key}"]["ruling"].endswith(line.split(" | ")[2].rstrip(" |")))
+        self.assertEqual(
+            rows[f"combination:{key}"]["evidence"],
+            "docs/openapi-surface/witness-search-combination-populations/README.md#verdicts",
+        )
+        differing = f"| `{key}` | `search-incomplete` | 1 certified-screen-pending documents differ from the pair |"
+        for given, opening in (
+            (differing, "awaits the user's decision whether to fix the newly found differences"),
+            ("", "awaits the user's answer on the 40-hour spec-pool re-download"),
+        ):
+            with self.subTest(given=given or "no record line"):
+                # The verdict table is read beside the settlement the ledger is given.
+                edited = self.scratch / f"population-{len(list(self.scratch.iterdir()))}"
+                edited.mkdir()
+                (edited / "settlement.tsv").write_bytes((record / "settlement.tsv").read_bytes())
+                (edited / "README.md").write_text(readme.read_text(encoding="utf-8").replace(line, given), "utf-8")
+                result = run("--settlement", str(edited / "settlement.tsv"))
+                self.assertEqual(result.returncode, 0, result.stderr)
+                derived = {row.split("\t")[0]: row.split("\t") for row in result.stdout.splitlines()}
+                self.assertEqual(derived[f"combination:{key}"][3], "residual-awaiting-ruling", result.stderr)
+                self.assertTrue(derived[f"combination:{key}"][5].startswith(opening), derived[f"combination:{key}"][5])
+
+    def test_a_key_kept_open_only_by_a_ruled_crozier_refusal_names_that_refusal(self) -> None:
+        # Manager ruling a79: combo-tag-only-operation-id's one differing pending candidate is a document crozier
+        # refuses under a refusal the ledger carries `residual-ruled`, so that refusal, not a fix decision, keeps it open.
+        record = REPO / "docs/openapi-surface/witness-search-combination-populations"
+        key = "combination:combo-tag-only-operation-id"
+        refusal = "output:4ca23f50f2e3/crozier-refuses-unparseable-document"
+        derived_now = run()
+        self.assertEqual(derived_now.returncode, 0, derived_now.stderr)
+        rows = {
+            row["gap_id"]: row
+            for row in csv.DictReader(io.StringIO(derived_now.stdout), delimiter="\t", quoting=csv.QUOTE_NONE)
+        }
+        self.assertEqual(rows[refusal]["state"], "residual-ruled")
+        self.assertEqual(rows[key]["state"], "residual-awaiting-ruling")
+        self.assertTrue(rows[key]["ruling"].startswith("awaits the user's ruling on a key whose only differing"))
+        self.assertIn(f"`{refusal}` (design-review ruling empty-sdk-refused (2026-11-01))", rows[key]["ruling"])
+        # Pending beside a differing document crozier generates (openmeter's), the key awaits a fix decision again.
+        text = (record / "settlement.tsv").read_text(encoding="utf-8")
+        line = next(line for line in text.splitlines() if line.startswith("e38935942578"))
+        cells = line.split("\t")
+        cells[2] += ",combo-tag-only-operation-id"
+        edited = self.scratch / "population-mixed"
+        edited.mkdir()
+        (edited / "settlement.tsv").write_text(text.replace(line, "\t".join(cells)), encoding="utf-8")
+        shutil.copy(record / "README.md", edited / "README.md")
+        result = run("--settlement", str(edited / "settlement.tsv"))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        derived = {row.split("\t")[0]: row.split("\t") for row in result.stdout.splitlines()}
+        self.assertTrue(
+            derived[key][5].startswith("awaits the user's decision whether to fix the newly found differences"),
+            derived[key][5],
+        )
+
     def test_a_residual_without_a_ruling_is_refused(self) -> None:
         decided = csv.DictReader(
             io.StringIO(DECISIONS.read_text(encoding="utf-8")), delimiter="\t", quoting=csv.QUOTE_NONE

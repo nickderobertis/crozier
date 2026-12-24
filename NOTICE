@@ -1591,3 +1591,9 @@ Certified literals-overlay witnesses:
     https://raw.githubusercontent.com/geoserver/geoserver/e5096dda80eea70d21167f01b08e543019852a7e/src/community/oseo/oseo-stac/src/main/resources/org/geoserver/ogcapi/v1/stac/openapi.yaml
     CC-BY 4.0 license / https://creativecommons.org/licenses/by/4.0/ (the document's own info.license); corpus row 7308 retains the publisher's immutable document
     (SHA-256 0820399fc8dd45def519f245300630de24bbd47b7ff8742e1f5a90e63127f9f3).
+
+  zoernert/vsi: public/openapi.json
+    https://raw.githubusercontent.com/zoernert/vsi/d22d7c43996397dc1c19750dd407777fb00afba1/public/openapi.json
+    Apache-2.0 (repository LICENSE at the pinned revision); corpus row 7309 retains the publisher's immutable document
+    (SHA-256 e0e156fdcc73ec24f787192fdb294d348856f3899bfa71f2d1af3ef77b6f6247).
+    Redistribution grant retained in licenses/publisher-zoernert-vsi-c71d239df917.txt.

@@ -600,6 +600,11 @@ mod recording_eligibility;
 mod generator_freshness;
 
 // llmlint: ignore-block[expensive_tests_stay_behind_their_own_edge] Each of these journeys generates one small document through the binary in both modes, on the crozier-e2e edge every other golden comparison shares; splitting that edge is the drafted follow-up "Give crozier-e2e's generator-replay journeys an Nx edge narrower than e2eReads".
+/// The spec-pool witness search's causes in the Cortexware agent-trace document
+/// (worked example values and order, a documented query type), each over one
+/// small document written for its shape.
+#[path = "e2e/spec_pool_cortexware.rs"]
+mod spec_pool_cortexware;
 /// The spec-pool witness search's `naming-remote` group of output differences
 /// (absolute-URL references and enum member naming), each over one small
 /// document written for its shape.
@@ -11005,6 +11010,7 @@ const CORPORA: &[&Corpus] = &[
     &MEOW_SCI_GATOS_SIM,
     &PYTHINKER_CLI_WEB,
     &GEOSERVER_OSEO_STAC,
+    &ZOERNERT_VSI,
     &LITERALS_HASHGRAPH_63BA2735,
     &LITERALS_SAMEPAGE_BEA1554A,
     &LITERALS_EASA_FC03FD3C,
@@ -34362,6 +34368,27 @@ fn geoserver_oseo_stac_matches_fern_output() {
     assert_committed_corpus_matches(&GEOSERVER_OSEO_STAC);
     overlay_goldens::assert_literals_match(&GEOSERVER_OSEO_STAC);
 }
+
+/// `zoernert-vsi`: corpus row 7309, the VSI Vector Store API, whose component properties
+/// `$ref` nested local pointers that name no component (`#/components/schemas/<Group>/<Name>`):
+/// the first registered witness of `combo-property-unresolved-nested-pointer`, found by the
+/// spec-pool witness search.
+const ZOERNERT_VSI: Corpus = Corpus {
+    api: "zoernert-vsi",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn zoernert_vsi_matches_fern_output() {
+    assert_committed_corpus_matches(&ZOERNERT_VSI);
+    overlay_goldens::assert_literals_match(&ZOERNERT_VSI);
+}
 // llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
 
 sdk_env_full_schema!("e2e.rs";
@@ -35127,6 +35154,7 @@ sdk_env_full_schema!("e2e.rs";
     meow_sci_gatos_sim_matches_fern_output,
     pythinker_cli_web_matches_fern_output,
     geoserver_oseo_stac_matches_fern_output,
+    zoernert_vsi_matches_fern_output,
     problem_json_component_responses_match_registered_museum_golden,
     calorieninjas_reproduces_the_exact_known_fern_failure_boundary,
     marimo_output_is_valid_python,

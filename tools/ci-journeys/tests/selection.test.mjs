@@ -247,7 +247,7 @@ test("a script both read reaches both, and the coverage floor takes every suite'
 test("every census script is a declared input of its readers, or one no other suite loads", () => {
   const { namedInputs } = JSON.parse(readFileSync(join(REPO, "nx.json"), "utf8"));
   const declared = new Set(namedInputs.censusScripts.map((input) => input.replace("{workspaceRoot}/tools/surface-census/", "")));
-  const onlyCensus = new Set(["apis-guru-gap-screen.py", "update-predicate-grammar.py", "probe-differential-isolation.py", "output-insensitive-remeasure.py", "reach-carry-budget.py"]);
+  const onlyCensus = new Set(["apis-guru-gap-screen.py", "update-predicate-grammar.py", "probe-differential-isolation.py", "output-insensitive-remeasure.py", "reach-carry-budget.py", "check-budgets.py"]);
   // A script one target alone loads is declared in that target's own inputs, so an edit to it
   // reruns that reader without reaching every suite censusScripts feeds.
   const declaredByReader = new Map([

@@ -74,6 +74,7 @@ inventory=(
   meow_sci_gatos_sim_matches_fern_output
   pythinker_cli_web_matches_fern_output
   geoserver_oseo_stac_matches_fern_output
+  zoernert_vsi_matches_fern_output
   registered_literals_hashgraph_guardian_63ba2735_matches_fern_output
   registered_literals_samepage_network_openai_samepage_bea1554a_matches_fern_output
   registered_literals_francineo_easa_dxcomponents_fc03fd3c_matches_fern_output
