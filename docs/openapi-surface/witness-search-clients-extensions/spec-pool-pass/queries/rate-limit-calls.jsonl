@@ -1,0 +1,11 @@
+{"at": "2026-12-21T22:04:01.633+00:00", "bucket": "code_search", "cost": 1, "host": "github", "limit": 10, "remaining": 9, "reserved": 1, "reset": 1797890695, "resource": "code_search", "status": 200, "used": 1}
+{"at": "2026-12-21T22:04:35.760+00:00", "bucket": "code_search", "host": "github", "limit": 10, "remaining": 8, "reserved": 1, "reset": 1797890695, "resource": "code_search", "status": 200, "used": 2}
+{"at": "2026-12-21T22:05:15.547+00:00", "host": "sourcegraph", "lane": "sourcegraph", "status": 200}
+{"at": "2026-12-21T22:06:02.800+00:00", "host": "sourcegraph", "lane": "sourcegraph", "status": 200}
+{"at": "2026-12-21T22:06:04.923+00:00", "bucket": "code_search", "cost": 1, "host": "github", "limit": 10, "remaining": 9, "reserved": 1, "reset": 1797890824, "resource": "code_search", "status": 200, "used": 1}
+{"at": "2026-12-21T22:06:37.407+00:00", "bucket": "code_search", "host": "github", "limit": 10, "remaining": 8, "reserved": 1, "reset": 1797890824, "resource": "code_search", "status": 200, "used": 2}
+{"at": "2026-12-21T22:07:19.696+00:00", "host": "sourcegraph", "lane": "sourcegraph", "status": 200}
+{"at": "2026-12-21T22:08:04.125+00:00", "host": "sourcegraph", "lane": "sourcegraph", "status": 200}
+{"at": "2026-12-21T22:08:15.898+00:00", "bucket": "code_search", "cost": 1, "host": "github", "limit": 10, "remaining": 9, "reserved": 1, "reset": 1797890955, "resource": "code_search", "status": 200, "used": 1}
+{"at": "2026-12-21T22:14:46.160+00:00", "host": "sourcegraph", "lane": "sourcegraph", "status": 200}
+{"at": "2026-12-21T22:15:40.808+00:00", "host": "sourcegraph", "lane": "sourcegraph", "status": 200}

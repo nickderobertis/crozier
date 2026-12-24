@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "zoernert-vsi",
+  "corpus_spec_ref": "d22d7c43996397dc1c19750dd407777fb00afba1",
+  "corpus_spec_url": "https://raw.githubusercontent.com/zoernert/vsi/d22d7c43996397dc1c19750dd407777fb00afba1/public/openapi.json"
+}

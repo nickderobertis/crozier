@@ -645,6 +645,12 @@ POPULATION_REASON = (
     "`search incomplete` — [bounded search](openapi-surface/witness-search-combination-populations/README.md#verdicts); "
     "outstanding candidates: [named census](openapi-surface/witness-search-combination-populations/screen.tsv)"
 )
+# A key the population screen's README reads `exhausted` (manager ruling a17 of the spec-pool search): every candidate
+# settled, so it is unproven for want of any real witness rather than for an unfinished search.
+POPULATION_EXHAUSTED_REASON = (
+    "`search exhausted` — [exhausted search](openapi-surface/witness-search-combination-populations/README.md#verdicts); "
+    "every candidate settled: [named census](openapi-surface/witness-search-combination-populations/screen.tsv)"
+)
 
 
 def population_screen() -> ModuleType:
@@ -659,27 +665,30 @@ def population_screen() -> ModuleType:
     return module
 
 
-def open_combination_search(root: Path, keys: set[str]) -> str:
-    """The `search incomplete` reason an authored open combination cites, checked against its record.
+def open_combination_search(root: Path, keys: set[str]) -> dict[str, str]:
+    """The search reason each authored open combination cites, checked against its record.
 
     Once the population screen's table is committed, each key's candidate count is
     read from it through its reader, and the record's README must state that count
-    on the key's verdict line; before then the ledger-remainders record is cited.
+    on the key's verdict line; the line's verdict picks the reason, `search exhausted`
+    or `search incomplete`. Before then the ledger-remainders record is cited.
     """
     table = root / POPULATION_RECORD / "screen.tsv"
     if not table.is_file():
-        return LEDGER_REMAINDERS_REASON
+        return dict.fromkeys(keys, LEDGER_REMAINDERS_REASON)
     screen = population_screen()
     counts = screen.pending_counts(screen.read_screen(table))
     readme = (root / POPULATION_RECORD / "README.md").read_text(encoding="utf-8")
+    reasons = {}
     for key in sorted(keys):
-        stated = re.search(rf"^\| `{re.escape(key)}` \| `search-incomplete` \| (\d+) \|", readme, re.M)
-        if stated is None or int(stated.group(1)) != counts[key]:
+        stated = re.search(rf"^\| `{re.escape(key)}` \| `(search-incomplete|exhausted)` \| (\d+) \|", readme, re.M)
+        if stated is None or int(stated.group(2)) != counts[key]:
             raise ValueError(
-                f"{POPULATION_RECORD}/README.md: {key} states {stated.group(1) if stated else 'no'} candidates, and "
+                f"{POPULATION_RECORD}/README.md: {key} states {stated.group(2) if stated else 'no'} candidates, and "
                 f"screen.tsv holds {counts[key]} certified-screen-pending; restate the README from the table"
             )
-    return POPULATION_REASON
+        reasons[key] = POPULATION_EXHAUSTED_REASON if stated.group(1) == "exhausted" else POPULATION_REASON
+    return reasons
 
 
 def restate_open_combinations(root: Path, text: str) -> str:
@@ -713,7 +722,7 @@ def restate_open_combinations(root: Path, text: str) -> str:
             named.append((key, Path(region).stem, "" if key in owned else existing.get(key, "`not searched`")))
     if any(not reason for _key, _region, reason in named):
         searched = open_combination_search(root, {key for key, _region, reason in named if not reason})
-        named = [(key, region, reason or searched) for key, region, reason in named]
+        named = [(key, region, reason or searched[key]) for key, region, reason in named]
     rendered = "".join(f"| `{key}` | `{region}` | {reason} |\n" for key, region, reason in sorted(named))
     return before + separator + prefix + header + rendered + "\n" + next_heading + after
 

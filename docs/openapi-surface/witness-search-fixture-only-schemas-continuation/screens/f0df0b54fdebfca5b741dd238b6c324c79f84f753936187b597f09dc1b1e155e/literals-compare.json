@@ -1,0 +1,17 @@
+{
+ "document": "ragunath1242001/tsg_semantic_observability-demo:website/versioned_docs/version-v0.18.0/apps/wallet/openapi.yaml@9a7ca063629f2e962e8f97c60c25f00033e287cf",
+ "mode": "literals",
+ "crozier": "f662ece2ab",
+ "pair": "fern 5.216.0 / fern-python-sdk 5.42.0",
+ "exit_code": 3,
+ "status": "mismatched",
+ "files_compared": 251,
+ "differing": [
+  "reference.md",
+  "src/fern/management_presentation/client.py",
+  "src/fern/presentation_dcp/client.py"
+ ],
+ "only_in_reference": [],
+ "only_in_crozier": [],
+ "departures_applied": 18
+}

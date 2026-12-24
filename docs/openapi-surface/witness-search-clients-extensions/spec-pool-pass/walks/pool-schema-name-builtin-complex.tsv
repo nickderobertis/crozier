@@ -1,0 +1,17 @@
+source	key	selector	document	count
+pool	schema-name-builtin-complex	components.schemas:complex-module-name	027de06427faaca26d7f3b198a2aa8b19e9e291df04f1295e5eac354960d8d9e.json	1
+pool	schema-name-builtin-complex	components.schemas:complex-module-name	2c04435f067e9637aba935b42b8430ada7d6eeeb1f54f3f54fb0a5d5be24c8f7.yaml	1
+pool	schema-name-builtin-complex	components.schemas:complex-module-name	3bc4f7e48afa15651d03007ac3d02fc9c42ff2b4f0b438691e0c4fd25042bf66.yaml	1
+pool	schema-name-builtin-complex	components.schemas:complex-module-name	3f438ded87a6217364e2d7ae9a109d3ca7a9a00040c8ee3c5aa21c58f0b12014.yaml	1
+pool	schema-name-builtin-complex	components.schemas:complex-module-name	4b3e89782898eb732e1df2d02349727c78bca021df92e4f1853aee8eddb86581.json	1
+pool	schema-name-builtin-complex	components.schemas:complex-module-name	6778053ee88d575d3323cdc90a36932869b8c0e50f8462e6837dfed37b0b11a2.yaml	1
+pool	schema-name-builtin-complex	components.schemas:complex-module-name	7f4466f1f1c064e179e17c66467daf4b2776da14c2f3729234f9bd2f09936506.yaml	1
+pool	schema-name-builtin-complex	components.schemas:complex-module-name	96eb435522fa98c686ee2d70c0e8a9d57034183bccc8ee26e141f16ba06e0347.yaml	1
+pool	schema-name-builtin-complex	components.schemas:complex-module-name	aa29ff82c60c01c7f9e331a47e80351ceeb7bab3e0ab92b7cdee9e7c401537f1.yaml	1
+pool	schema-name-builtin-complex	components.schemas:complex-module-name	ac08cff64a16a6e5fe7489e19e4fdd2206065e9d9d0daf7d42a3b22f3c5a0193.yaml	1
+pool	schema-name-builtin-complex	components.schemas:complex-module-name	c064928e0e33fe96f2e3d919b1bab25c54cb58d5699e1ad78a5a42634775fb80.yaml	1
+pool	schema-name-builtin-complex	components.schemas:complex-module-name	ccd66c7a4501266eda1722d5481037d0a811382bd6ab012aaaaefb1677089267.yaml	1
+pool	schema-name-builtin-complex	components.schemas:complex-module-name	ce69ff30189b8c49cc1244274a2507624c44f068916a9a853e8c9debc656b0b6.yaml	1
+pool	schema-name-builtin-complex	components.schemas:complex-module-name	d501dc43bf1acf957c35e952864fd5469a12efe91da3714c7aa6f004682e61f6.yaml	1
+pool	schema-name-builtin-complex	components.schemas:complex-module-name	e3f19f8f5d805b8db04e350f0bf9c53960380dd9f7e655917b19973b1f1d78c0.yaml	1
+pool	schema-name-builtin-complex	components.schemas:complex-module-name	fa65229089281e7a0559d025f629fba31e7a33a6951b2ba587da72c50be92e70.yaml	1

@@ -117,6 +117,7 @@ const KINDS: &[Kind] = &[
             "meow-sci-gatos-sim",
             "pythinker-cli-web",
             "geoserver-oseo-stac",
+            "zoernert-vsi",
             "registered-literals-hashgraph-guardian-63ba2735",
             "registered-literals-francineo-easa-dxcomponents-fc03fd3c",
             "registered-literals-ai-riksarkivet-rask-672f1ef2",

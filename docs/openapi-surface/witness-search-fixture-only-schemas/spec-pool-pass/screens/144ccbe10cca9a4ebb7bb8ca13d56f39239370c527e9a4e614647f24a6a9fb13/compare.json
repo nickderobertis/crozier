@@ -1,0 +1,16 @@
+{
+ "document": "OmniTrustILM/go-sdk:connector/spec/authority-v2.json@557b555f844458c91973f2cea2caffb63b6d8e4a",
+ "mode": "python-enums",
+ "crozier": "f662ece2ab",
+ "pair": "fern 5.216.0 / fern-python-sdk 5.42.0",
+ "exit_code": 3,
+ "status": "mismatched",
+ "files_compared": 182,
+ "differing": [
+  "src/fern/types/base_attribute_constraint.py",
+  "src/fern/types/mapped_field.py"
+ ],
+ "only_in_reference": [],
+ "only_in_crozier": [],
+ "departures_applied": 14
+}

@@ -1,0 +1,41 @@
+# crozier compare: crozier.yml python
+# normalized diff: `-` reference, `+` crozier
+
+--- reference/reference.md
++++ crozier/reference.md
+      ⋮ (2313 unchanged line(s))
+  client.forecasts.get_taf(
+      station_id="KORD",
+      date=datetime.date.fromisoformat("2025-02-23"),
+-     time="0419",
++     time="time",
+  )
+  
+  ```
+      ⋮ (1369 unchanged line(s))
+
+Unexplained original crozier line(s): 2317
+
+--- reference/src/fern/forecasts/client.py
++++ crozier/src/fern/forecasts/client.py
+      ⋮ (229 unchanged line(s))
+              date=datetime.date.fromisoformat(
+                  "2025-02-23",
+              ),
+-             time="0419",
++             time="time",
+          )
+          """
+          _response = self._raw_client.get_taf(station_id, date, time, request_options=request_options)
+      ⋮ (284 unchanged line(s))
+                  date=datetime.date.fromisoformat(
+                      "2025-02-23",
+                  ),
+-                 time="0419",
++                 time="time",
+              )
+  
+  
+      ⋮ (47 unchanged line(s))
+
+Unexplained original crozier line(s): 233, 524

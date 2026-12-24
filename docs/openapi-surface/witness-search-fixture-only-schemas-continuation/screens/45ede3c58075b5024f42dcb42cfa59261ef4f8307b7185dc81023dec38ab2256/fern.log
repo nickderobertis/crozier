@@ -1,0 +1,20 @@
+e for this enum. Enum values are:
+                    - repository
+                    - periodical
+                    - igsnCatalog
+                    - raidRegistry
+                  
+::error title=[api]%3A python-sdk::clients.yml -> service -> endpoints -> returnAClient -> examples[0] -> response%0Aclients.yml%0A[error] "clients" is not a valid example for this enum. Enum values are:%0A  - repository%0A  - periodical%0A  - igsnCatalog%0A  - raidRegistry
+[api]: python-sdk clients.yml -> service -> endpoints -> returnAListOfClientsRepositories -> examples[0] -> response
+                  clients.yml
+                  [error] "clients" is not a valid example for this enum. Enum values are:
+                    - repository
+                    - periodical
+                    - igsnCatalog
+                    - raidRegistry
+                  
+::error title=[api]%3A python-sdk::clients.yml -> service -> endpoints -> returnAListOfClientsRepositories -> examples[0] -> response%0Aclients.yml%0A[error] "clients" is not a valid example for this enum. Enum values are:%0A  - repository%0A  - periodical%0A  - igsnCatalog%0A  - raidRegistry
+[api]: python-sdk Found 2 errors and 6 warnings in 0.513 seconds. Run fern check --warnings to print out the warnings not shown.
+::error title=[api]%3A python-sdk::Found 2 errors and 6 warnings in 0.513 seconds. Run fern check --warnings to print out the warnings not shown.
+[api]: python-sdk Failed.
+[api]: python-sdk fernapi/fern-python-sdk Failed.

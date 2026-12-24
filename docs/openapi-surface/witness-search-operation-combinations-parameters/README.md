@@ -101,7 +101,7 @@ witness, further declarers keep their recorded screening state.
 | `combo-body-property-named-as-path-param` | `search-incomplete` | 1256 | proven: registered `paloalto-cspm-search-manager`; the paired removal moves the same files in both generators |
 | `combo-body-property-named-as-query-param` | `search-incomplete` | 509 | proven: registered `k8s-container-service-provider`; the paired removal moves the same files in both generators |
 | `combo-header-param-ref-string-enum` | `search-incomplete` | 32 | proven: registered `ecommerce-ai-skills-runtime` (corpus row 3400, registered by this search); the paired removal moves the same files in both generators |
-| `combo-path-param-ref-pattern` | `search-incomplete` | 268 | undecided: at Fern CLI 5.200.0 / 5.41.25 the lighthouse control moves crozier's files but no Fern file ([below](#the-pattern-crozier-reads)); not proven |
+| `combo-path-param-ref-pattern` | `search-incomplete` | 268 | witnessed by the registered `spdustin-nws-api` (corpus row 7305), [below](#spec-pool-pass-2026-12-22): it declares both features, crozier's pattern branch runs on it, and it byte-matches |
 | `combo-path-param-ref-string-enum` | `search-incomplete` | 204 | proven: registered `ramu-shogi`; the paired removal moves the same files in both generators |
 | `combo-query-param-anyof` | `search-incomplete` | 525 | proven: registered `openfoodfacts-taxonomy-editor`; the paired removal moves the same files in both generators |
 | `combo-query-param-array-default` | `search-incomplete` | 154 | decided output-insensitive in both generators ([shared table](../output-insensitive.tsv)); not proven |
@@ -290,6 +290,38 @@ client passing the name twice, which `ruff format` rejects as Python. It now
 refuses both shapes in both modes under `request-property-name-collision`, whose
 [evaluation note](../../fern-refusals/request-property-name-collision/evaluation.md)
 records the measured probes.
+
+## Spec-pool pass (2026-12-22)
+
+The byte-match gap ledger's spec-pool witness search took this key up again, at crozier
+`f662ece2ab` and the certified pair Fern CLI 5.216.0 / fern-python-sdk 5.42.0. A census of
+the committed corpus sources over the key's selector finds it declared by the registered,
+real-world `spdustin-nws-api` (corpus row 7305, MIT). Its path parameter `time` of
+`GET /stations/{stationId}/tafs/{date}/{time}` is `#/components/parameters/Time`. That
+parameter's schema `$ref`s `#/components/schemas/Time`, a `string` with a `pattern` and the
+example `"0419"`. The registered golden byte-matches
+(`spdustin_nws_api_matches_fern_output`, `unmatched: &[]`), so the ledger credits the key to
+it through [`registrations.tsv`](../../byte-match-ledger-measurements/registrations.tsv)
+(manager ruling a34).
+
+The paired removal ran over it as this record's controls do. Every `pattern` a path
+parameter's `$ref` reaches was removed (`Time`, `ATSUIdentifier`, `NWSZoneID`,
+`PointString`), and Fern generated both documents under the host generation lock:
+[`spec-pool-pass/spdustin-nws-api-reserialized.json`](spec-pool-pass/spdustin-nws-api-reserialized.json),
+the source re-serialized, and
+[`spec-pool-pass/spdustin-nws-api-pattern-stripped.json`](spec-pool-pass/spdustin-nws-api-pattern-stripped.json).
+
+- On the re-serialized document, Fern and crozier byte-match in both enum modes.
+- Removing the patterns moves no Fern file in either mode, so Fern does not read the
+  combination. This is what the lighthouse control above found.
+- crozier's output moves on the same removal. On the stripped document it writes the name
+  placeholder `time="time"` where Fern keeps the schema example `time="0419"`, in
+  `reference.md` and `src/fern/forecasts/client.py`
+  ([diffs](spec-pool-pass/spdustin-nws-api-pattern-stripped.python-enums.diff)).
+  That difference is recorded as the control-derived cause
+  `output:61fc2aaff7e8/path-param-ref-schema-example-dropped-without-pattern` in
+  [`causes.tsv`](../../byte-match-ledger-measurements/causes.tsv), awaiting its fix
+  (manager ruling a34).
 
 ## Repairs
 

@@ -5,5 +5,4 @@ digest = "c951baea929e2bb030eb2bb09019f4753d1cdf160cf02ac1da072bf34acc809d"
 [[covers]]
 key = "security-scheme-header-extension-named"
 search = "docs/openapi-surface/witness-search-fixture-only-operations-extensions-continuation/README.md#verdicts"
-verdict = "search-incomplete"
-renewed = "docs/openapi-surface/witness-search-fixture-only-operations-extensions-continuation/README.md"
+verdict = "exhausted"

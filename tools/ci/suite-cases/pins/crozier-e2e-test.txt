@@ -2109,6 +2109,7 @@ crozier-e2e::e2e yaml::tests::yaml_the_lenient_reader_refuses_stays_refused
 crozier-e2e::e2e yourbrand_ticketing_matches_fern_output
 crozier-e2e::e2e zero_led_enum_value_names_its_member_as_fern_does
 crozier-e2e::e2e ziptax_node_matches_fern_output
+crozier-e2e::e2e zoernert_vsi_matches_fern_output
 crozier-e2e::e2e zoonk_matches_fern_output
 crozier-e2e::e2e zulip_jentic_entry_matches_fern_output
 crozier-e2e::e2e zulip_jentic_matches_fern_output
