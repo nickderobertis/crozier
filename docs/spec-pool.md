@@ -36,6 +36,13 @@ now been asked for. 1,640 answer HTTP 404 at their pinned commit and are gone. E
 is in the combination population record's
 [acquisition ledger](openapi-surface/witness-search-combination-populations/acquisition/acquisitions.jsonl).
 
+The shape search of 2026-12-24 fetched 4,391 further documents, and recovered 49 from their
+repositories' default branches, into the population store beside the pool
+(`~/.cache/crozier/witness-populations/`, one file per SHA-256). They are not packed into this
+archive: [`shape-identities.tsv`](openapi-surface/witness-search-combination-populations/shape-identities.tsv)
+and [`continuation.tsv`](openapi-surface/witness-search-combination-populations/continuation.tsv)
+name them, and `population_screen.py cached <sha256>` prints where one is kept.
+
 ## Unpacking it for a search, and packing it again
 
 ```sh

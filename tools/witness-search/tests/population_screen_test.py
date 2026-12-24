@@ -1853,6 +1853,7 @@ class FlowMappingTests(ScreenHarness):
 
 
 BUILD = load("witness_populations_build_under_test", REPO / "tools/witness-search/witness-populations-build.py")
+REACH_SCRIPT = REPO / "tools/witness-search/witness-populations-reachability.py"
 RECORD_SCRIPT = REPO / "tools/witness-search/witness-populations-record.py"
 BUILD_SCRIPT = REPO / "tools/witness-search/witness-populations-build.py"
 
@@ -2951,6 +2952,12 @@ class _ServiceServer(ThreadingHTTPServer):
     # Answer code search with results naming no repository, and Sourcegraph with this status.
     malformed: bool = False
     sourcegraph_status: int = 200
+    # Sourcegraph answers naming a backend it could not reach, before one that read them all.
+    partial_streams: int = 0
+    # The repositories a stream search matches `openapi.yaml` in.
+    streamed: tuple[str, ...] = ("acme/streamed",)
+    # `/repos/<path>` answers, by path: a status and its body. Any other repository answers 404.
+    repositories: dict[str, tuple[int, dict[str, Any]]]
 
 
 class _Services(BaseHTTPRequestHandler):
@@ -2994,13 +3001,28 @@ class _Services(BaseHTTPRequestHandler):
                 self.send_response(self.server.sourcegraph_status)
                 self.send_header("Content-Length", "0")
                 self.end_headers()
+            case _ if route.startswith("/repos/"):
+                status, answer = self.server.repositories.get(route.removeprefix("/repos/"), (404, {}))
+                body = json.dumps(answer).encode()
+                self.send_response(status)
+                self.send_header("Content-Length", str(len(body)))
+                self.send_header("X-Ratelimit-Resource", "core")
+                self.end_headers()
+                self.wfile.write(body)
             case "/.api/search/stream":
-                matches = [{"repository": "github.com/acme/streamed", "path": "openapi.yaml", "commit": "a" * 40}]
+                self.server.partial_streams -= 1
+                partial = self.server.partial_streams >= 0
+                skipped = [{"reason": "repository-fork", "severity": "info"}]
+                skipped += [{"reason": "backend-missing", "severity": "warn"}] if partial else []
+                matches = [
+                    {"repository": f"github.com/{name}", "path": "openapi.yaml", "commit": "a" * 40}
+                    for name in self.server.streamed
+                ]
                 self.reply(
                     b"event: matches\ndata: "
                     + json.dumps(matches).encode()
                     + b"\n\nevent: progress\ndata: "
-                    + json.dumps({"done": True, "matchCount": 1}).encode()
+                    + json.dumps({"done": True, "matchCount": 1, "skipped": skipped}).encode()
                     + b"\n\n",
                     "text/event-stream",
                 )
@@ -3031,7 +3053,7 @@ class RawSourceTests(unittest.TestCase):
 class LiveSearchTests(BuildHarness):
     def services(self) -> _ServiceServer:
         services = _ServiceServer(("127.0.0.1", 0), _Services)
-        services.requests = []
+        services.requests, services.repositories = [], {}
         threading.Thread(target=services.serve_forever, daemon=True).start()
         self.addCleanup(services.server_close)
         self.addCleanup(services.shutdown)
@@ -3122,6 +3144,141 @@ class LiveSearchTests(BuildHarness):
         self.assertEqual(len(lines), len((evidence / "queries.jsonl").read_text(encoding="utf-8").splitlines()))
 
 
+class SecondPassTests(BuildHarness):
+    """A screen's refused candidates verified against GitHub, new ones searched for, and both screened onto it."""
+
+    services = LiveSearchTests.services
+    KEY = "combo-property-defs-pointer"
+    OTHER = "combo-query-param-inline-object"
+    REFUSED = "fetched 1 time(s) at the recorded commit through the guarded raw lane, which gave HTTP 404"
+
+    def verify(self, table: Path, evidence: Path) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            [sys.executable, str(REACH_SCRIPT), "--table", str(table), "--evidence", str(evidence), "--key", self.KEY],
+            env=self.env,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            cwd=REPO,
+            timeout=600,
+        )
+
+    @staticmethod
+    def defs_pointer() -> bytes:
+        """A document whose property reference runs through a `properties` segment to a `$defs` member."""
+        reference = "#/components/schemas/Order/properties/line/$defs/Price"
+        line = {"type": "object", "$defs": {"Price": {"type": "string"}}}
+        schemas = {"Order": {"type": "object", "properties": {"line": line, "price": {"$ref": reference}}}}
+        return json.dumps({"openapi": "3.1.0", "info": MIT, "paths": {}, "components": {"schemas": schemas}}).encode()
+
+    def test_gone_candidates_leave_the_inventory_and_recovered_and_new_ones_are_screened_onto_it(self) -> None:
+        services = self.services()
+        head = "9" * 40
+        kept = self.entry("kept", self.defs_pointer().replace(b"Price", b"Money"), [])
+        refused = [
+            self.entry(name, name.encode(), [self.KEY, self.OTHER], unfetchable=self.REFUSED)
+            for name in ("deleted", "emptied", "moved", "unsure")
+        ]
+        done, table = self.screen([kept, *refused], "--key", self.KEY)
+        self.assertEqual(0, done.returncode, done.stderr)
+        population = self.scratch / "population.tsv"
+        for name in ("emptied", "moved"):
+            services.repositories[f"acme/{name}"] = (200, {"full_name": f"acme/{name}", "default_branch": "main"})
+            services.repositories[f"acme/{name}/commits/main"] = (200, {"sha": head})
+        services.repositories["acme/unsure"] = (500, {})
+        self.server.files[f"/acme/moved/{head}/openapi.json"] = self.defs_pointer()
+
+        evidence = self.scratch / "reachability"
+        first = self.verify(table, evidence)
+        self.assertEqual(1, first.returncode)
+        self.assertIn("undecided: acme/unsure/openapi.json: repository acme/unsure answered HTTP 500", first.stderr)
+        # An undecided candidate is asked again, and nothing already verified is.
+        del services.repositories["acme/unsure"]
+        services.requests.clear()
+        second = self.verify(table, evidence)
+        self.assertEqual(0, second.returncode, second.stderr)
+        self.assertEqual(["/repos/acme/unsure"], [r for r in services.requests if r.startswith("/repos/")])
+
+        search, plan = self.scratch / "shape-search", self.scratch / "shape-identities.tsv"
+        services.partial_streams = 1
+        # This repository's own files are authored or copies, so its hit is planned nowhere.
+        services.streamed = ("acme/streamed", BUILD.OWN_REPOSITORY)
+        shapes = ("shapes", "--evidence", str(search), "--population", str(population), "--output", str(plan))
+        asked = self.build(*shapes, "--source", "sourcegraph", "--key", self.KEY)
+        self.assertEqual(0, asked.returncode, asked.stderr)
+        # The answer missing a backend is kept and the query asked again until one reads them all.
+        self.assertEqual(2, len([r for r in services.requests if r.startswith("/.api/search/stream")]))
+        self.assertEqual(["acme/streamed/openapi.yaml"], [i.document for i in SCREEN.read_identities(plan)])
+        self.server.files[f"/acme/streamed/{'a' * 40}/openapi.yaml"] = self.defs_pointer()
+        acquired = self.scratch / "shape-acquisition"
+        got = self.run_cli(
+            "acquire", "--identities", str(plan), "--evidence", str(acquired), "--responses", str(self.scratch / "none")
+        )
+        self.assertEqual(0, got.returncode, got.stderr)
+
+        continued = self.scratch / "continuation.tsv"
+        settle = (
+            "continuation",
+            *("--population", str(population), "--output", str(continued), "--removed", str(self.scratch / "gone.tsv")),
+            *("--verifications", str(evidence / "verifications.jsonl"), "--identities", str(plan)),
+            *("--acquisitions", str(acquired / "acquisitions.jsonl"), "--search-evidence", str(search)),
+        )
+        self.assertEqual(0, (built := self.build(*settle)).returncode, built.stderr)
+        with (self.scratch / "gone.tsv").open(encoding="utf-8", newline="") as handle:
+            gone = {
+                (r["key"], r["document"], r["result"], r["head_status"]) for r in csv.DictReader(handle, delimiter="\t")
+            }
+        self.assertEqual(
+            {
+                (self.KEY, "acme/deleted/openapi.json", "repository-not-found", "-"),
+                (self.KEY, "acme/unsure/openapi.json", "repository-not-found", "-"),
+                (self.KEY, "acme/emptied/openapi.json", "document-gone", "404"),
+            },
+            gone,
+        )
+        host_store = Path(self.env["XDG_CACHE_HOME"]) / "crozier" / "witness-populations"
+        onto = ("--manifest", str(continued), "--output", str(table), "--onto", str(population), "--key", self.KEY)
+        screened = self.run_cli("screen", *onto, "--store", str(host_store))
+        self.assertEqual(0, screened.returncode, screened.stderr)
+        rows = SCREEN.read_screen(table)
+        mine = {row.document: row for row in rows if row.key == self.KEY}
+        self.assertEqual({"acme/kept/openapi.json", "acme/moved/openapi.json", "acme/streamed/openapi.yaml"}, set(mine))
+        self.assertEqual({"certified-screen-pending"}, {row.status for row in mine.values()})
+        self.assertEqual(BUILD.raw_source("acme/moved", head, "openapi.json"), mine["acme/moved/openapi.json"].source)
+        # Another key's listing of the same four documents is not this pass's to change.
+        self.assertEqual(4, sum(row.key == self.OTHER and row.status.startswith("unfetchable:") for row in rows))
+        # Settling again changes nothing.
+        before = population.read_bytes()
+        self.assertEqual(0, self.build(*settle).returncode)
+        self.assertEqual(before, population.read_bytes())
+
+    def test_a_verification_whose_answers_disagree_with_its_result_is_refused(self) -> None:
+        done, table = self.screen([self.entry("deleted", b"gone", [self.KEY], unfetchable=self.REFUSED)])
+        self.assertEqual(0, done.returncode, done.stderr)
+        self.services()
+        evidence = self.scratch / "reachability"
+        self.assertEqual(0, self.verify(table, evidence).returncode)
+        ledger = evidence / "verifications.jsonl"
+        ledger.write_text(ledger.read_text(encoding="utf-8").replace("repository-not-found", "document-gone"))
+        refused = self.verify(table, evidence)
+        self.assertEqual(1, refused.returncode)
+        self.assertIn("its answers do not give 'document-gone'", refused.stderr)
+
+    def test_each_shape_pattern_finds_the_trigger_it_asks_for(self) -> None:
+        documents = [body for _name, body, _expected in CASES]
+        for key, shape in BUILD.SHAPES.items():
+            exact = [body for body in documents if SCREEN.trigger(key, body) == "exact"]
+            exact += [json.loads(self.defs_pointer())] if "defs" in key and "property" in key else []
+            with self.subTest(key=key):
+                self.assertTrue(exact, "no authored case is an exact trigger of the key")
+                for body in exact:
+                    for pattern in shape.patterns:
+                        self.assertRegex(json.dumps(body, indent=2), pattern)
+                        # A pattern anchored to a line's indentation reads no document written on one line.
+                        if not pattern.startswith("(?m)^"):
+                            self.assertRegex(json.dumps(body), pattern)
+
+
 class RecordTests(unittest.TestCase):
     """The record's README, written from and checked against a copy of the committed evidence."""
 
@@ -3151,7 +3308,7 @@ class RecordTests(unittest.TestCase):
         readme = (self.record / "README.md").read_text(encoding="utf-8")
         rows = SCREEN.read_screen(self.record / "screen.tsv")
         for key, count in SCREEN.pending_counts(rows).items():
-            self.assertIn(f"| `{key}` | `search-incomplete` | {count} |", readme)
+            self.assertRegex(readme, rf"\| `{key}` \| `(?:search-incomplete|exhausted|witness)` \| {count} \|")
         self.assertIn("### Settlement at closeout\n", readme)
         self.assertIn(
             f"Of the {len(settled):,} pending documents, {outcomes['byte-matched'] + outcomes['differing']:,} had a "
@@ -3232,6 +3389,13 @@ class RecordTests(unittest.TestCase):
                     log.unlink()
                 else:
                     log.write_text(before, encoding="utf-8", newline="\n")
+        removed = self.record / "removed.tsv"
+        whole = removed.read_text(encoding="utf-8")
+        removed.write_text(whole.rsplit("\n", 2)[0] + "\n", encoding="utf-8", newline="\n")
+        short = self.record_cli("--check")
+        self.assertEqual(1, short.returncode)
+        self.assertRegex(short.stderr, r"removed\.tsv: is not what \S+verifications\.jsonl verifies")
+        removed.write_text(whole, encoding="utf-8", newline="\n")
         (self.record / "acquisition" / "acquisitions.jsonl").unlink()
         missing = self.record_cli()
         self.assertEqual(1, missing.returncode)
@@ -3284,6 +3448,9 @@ class CommittedTableTests(unittest.TestCase):
     def test_every_candidate_the_earlier_named_censuses_list_has_a_row(self) -> None:
         build = load("witness_populations_build_under_test", REPO / "tools/witness-search/witness-populations-build.py")
         have = {(row.key, row.population, row.document) for row in self.rows}
+        # One verified gone is out of the inventory, and its removal is recorded instead.
+        with (SCREEN.RECORD / "removed.tsv").open(encoding="utf-8", newline="") as handle:
+            have |= {(r["key"], r["population"], r["document"]) for r in csv.DictReader(handle, delimiter="\t")}
         census = build.named_census(build.Tree(REPO))
         self.assertGreaterEqual(sum(len(keys) for keys in build.earlier_rows(build.Tree(REPO)).values()), 749)
         publishers = SCREEN.corpus_publishers()
@@ -3322,13 +3489,13 @@ class CommittedTableTests(unittest.TestCase):
 
     def test_every_row_names_a_manifest_candidate_with_its_digest(self) -> None:
         entries = {
-            SCREEN.candidate_identity(e.population, e.document, e.source): e
-            for e in SCREEN.read_manifest(SCREEN.POPULATION)
+            (e.population, e.document, e.source, e.sha256)
+            for manifest in (SCREEN.POPULATION, SCREEN.CONTINUATION)
+            for e in SCREEN.read_manifest(manifest)
         }
         for row in self.rows:
             with self.subTest(row=row[:3]):
-                entry = entries[SCREEN.candidate_identity(row.population, row.document, row.source)]
-                self.assertEqual((entry.source, entry.sha256), (row.source, row.sha256))
+                self.assertIn((row.population, row.document, row.source, row.sha256), entries)
 
     def test_the_registered_rows_are_reproduced_from_the_bytes_in_the_tree(self) -> None:
         registered = [row for row in self.rows if row.population == "registered"]

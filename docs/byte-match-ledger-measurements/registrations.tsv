@@ -12,3 +12,5 @@ schema-example-array-null-element	7308	geoserver-oseo-stac	0820399fc8dd45def519f
 component-same-primitive-union	7305	spdustin-nws-api	0189e6d41dd430fb73f5888f6f0dd64d3c81e1c060b37e3b1b79f9dc820253be	MIT
 combo-path-param-ref-pattern	7305	spdustin-nws-api	0189e6d41dd430fb73f5888f6f0dd64d3c81e1c060b37e3b1b79f9dc820253be	MIT
 combo-property-unresolved-nested-pointer	7309	zoernert-vsi	e0e156fdcc73ec24f787192fdb294d348856f3899bfa71f2d1af3ef77b6f6247	Apache-2.0
+combo-anyof-beside-properties	7310	comfy-org-kling-lip-sync	ed10abea862caccbd36de3708b60c770cb8e41e62749b2b26c1bef91eee90489	GPL-3.0
+combo-nullable-allof-parent-own-property	7311	roblox-toolbox-service	c2f4ca712127107e3a265242f953b86d2008f9322935901070a6f1fb463358a8	CC-BY-4.0

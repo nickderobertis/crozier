@@ -9,8 +9,9 @@
   scripts declares this project as a dependency instead.
 - `witness-screen`, `witness-search-local-census` and `quota-status` reach third
   parties and are never gate targets; so do `population_screen.py acquire`,
-  `population_screen.py screen --fetch-licence` and `witness-populations-build.py
-  search`.
+  `population_screen.py screen --fetch-licence`, `witness-populations-build.py
+  search` and `shapes` (without `--replay`), and
+  `witness-populations-reachability.py`.
 - `population_screen.py` is the only reader of
   `docs/openapi-surface/witness-search-combination-populations/screen.tsv`; read
   it through `read_screen`, never by splitting lines.

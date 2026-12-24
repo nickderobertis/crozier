@@ -2290,6 +2290,44 @@ pair's output (`.fern/metadata.json`: `cliVersion` 5.216.0, `generatorVersion`
   `python3 tools/surface-census/byte-match-ledger.py`. No row whose id ends
   `not-measured-sibling-file-missing` remains.
 
+## Unreachable candidates and the shape search (2026-12-24)
+
+Six combination keys stayed `search-incomplete` because more than 5% of their candidates
+answered HTTP 404. Which of those were verified gone, what the search for new candidates
+asked, and each key's verdict are in the population record
+([unreachable candidates and the shape search](../openapi-surface/witness-search-combination-populations/README.md#unreachable-candidates-and-the-shape-search)).
+The new candidates that declare a key's whole trigger under an admissible licence were
+generated with the certified pair in both enum modes, one run at a time under the host's
+generation lock ([`fern-generations.tsv`](fern-generations.tsv)), and compared with crozier
+at `4301700a14` ([`comparisons.tsv`](comparisons.tsv)):
+
+| Document | Key | Outcome |
+|---|---|---|
+| `Comfy-Org/docs` `ed10abea862c` | `combo-anyof-beside-properties` | byte-matches in both modes; registered as corpus row 7310 `comfy-org-kling-lip-sync` |
+| `Roblox/creator-docs` `c2f4ca712127` | `combo-nullable-allof-parent-own-property` | differed in five files in both modes; byte-matches at `4301700a14`; registered as corpus row 7311 `roblox-toolbox-service` |
+| `konfig-dev/konfig` `60b59b31da8c` | `combo-anyof-beside-properties` | both refuse it (`discriminant-value-unsuitable`), in default and `--fern-strict` mode |
+| `langgenius/dify-docs` `d5004b348600`, `1740625524b8`, `41d4d6a0da83` | `combo-anyof-beside-properties` | both refuse each (`enum-value-unnameable`), in default and `--fern-strict` mode |
+| `caido/doc-developer` `783d757f382d` | `combo-success-oneof-nullable` | both refuse it (`type-not-defined`), in default and `--fern-strict` mode |
+
+The Roblox, Dify and Caido documents were first screened `rejected-licence`: the licence reading
+knew CC-BY by its name and not by its standard legal text, which opens `Attribution 4.0
+International`. `witness_screen.py` now recognises that text, and still refuses its NonCommercial
+sibling. Of every candidate rejected for its repository's licence file, in any key, Caido's was the
+only other the correction admits.
+
+Roblox's difference has one cause,
+`output:c2f4ca712127/nullable-inline-union-error-body-not-optional` in
+[`causes.tsv`](causes.tsv): an error body that is an inline `oneOf` marked `nullable: true`
+makes the exception's body optional at the pair, and crozier read no `nullable` there. It is
+fixed in `error_body_type` (`src/ir.rs`), and
+`a_nullable_inline_union_error_body_is_optional_in_both_enum_modes` drives it over an
+authored document. The pair was measured on `oneOf`; crozier applies the same rule to an
+`anyOf` body, which no screened document writes.
+
+Both goldens were post-processed from the stored pair trees with the steps
+`generate-fern-fixture.sh` applies, so no document was generated twice; the same steps over
+row 7309's stored tree reproduce its committed golden byte for byte.
+
 ## Rebuilding the request-validation sweep
 
 The golden request-validation sweep is one committed command

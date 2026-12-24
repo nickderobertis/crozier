@@ -2548,8 +2548,8 @@ The six region files, read as one body of work. Two measurements feed it:
   pins, which `just check` now runs; neither is restated here, so it has one
   source. Since issue #352 the census's population is the
   registered rows whose committed Fern golden crozier byte-matches: the tree
-  acquires 454 sources. The walk reads the
-  **437** registered sources, of which **437** carry a committed golden; the 17
+  acquires 456 sources. The walk reads the
+  **439** registered sources, of which **439** carry a committed golden; the 17
   others carry none and are acquisition evidence only.
   `document-paths`'s evidence cells are all re-transcribed from that walk. In
   the other five region files, this walk re-derived every claim a category
@@ -3613,13 +3613,13 @@ unproven.
 
 | key | region | why it is unproven |
 |---|---|---|
-| `combo-allof-unresolved-nested-pointer` | `schemas` | `search incomplete` — [bounded search](openapi-surface/witness-search-combination-populations/README.md#verdicts); outstanding candidates: [named census](openapi-surface/witness-search-combination-populations/screen.tsv) |
+| `combo-allof-unresolved-nested-pointer` | `schemas` | `search exhausted` — [exhausted search](openapi-surface/witness-search-combination-populations/README.md#verdicts); every candidate settled: [named census](openapi-surface/witness-search-combination-populations/screen.tsv) |
 | `combo-anyof-beside-properties` | `schemas` | `interaction branch unreached` — unreached `src/ir.rs::Builder::discriminated_union[if !schema\.properties\.is_empty\(\)$]` 0/17 by golden-only witnesses `ahasend-api`, `auto-agent-protocol`, `docu-goapiserver`, `ecommerce-ai-skills-runtime`, `fergus`, `get-a-room`, `qredence-fleet-rlm`, `registered-literals-agentic-commerce-protocol-agentic-commerce-protocol-2e988128`, `registered-literals-agentic-commerce-protocol-agentic-commerce-protocol-cea60d72`, `rs-server`, `zulip`, `zulip-jentic`, `zulip-jentic-entry` |
-| `combo-array-defs-pointer` | `schemas` | `search incomplete` — [bounded search](openapi-surface/witness-search-combination-populations/README.md#verdicts); outstanding candidates: [named census](openapi-surface/witness-search-combination-populations/screen.tsv) |
-| `combo-map-unresolved-nested-pointer` | `schemas` | `search incomplete` — [bounded search](openapi-surface/witness-search-combination-populations/README.md#verdicts); outstanding candidates: [named census](openapi-surface/witness-search-combination-populations/screen.tsv) |
-| `combo-nullable-allof-parent-own-property` | `schemas` | `search incomplete` — [bounded search](openapi-surface/witness-search-combination-populations/README.md#verdicts); outstanding candidates: [named census](openapi-surface/witness-search-combination-populations/screen.tsv) |
+| `combo-array-defs-pointer` | `schemas` | `search exhausted` — [exhausted search](openapi-surface/witness-search-combination-populations/README.md#verdicts); every candidate settled: [named census](openapi-surface/witness-search-combination-populations/screen.tsv) |
+| `combo-map-unresolved-nested-pointer` | `schemas` | `search exhausted` — [exhausted search](openapi-surface/witness-search-combination-populations/README.md#verdicts); every candidate settled: [named census](openapi-surface/witness-search-combination-populations/screen.tsv) |
+| `combo-nullable-allof-parent-own-property` | `schemas` | `registered witness` — [byte-matching corpus row](openapi-surface/witness-search-combination-populations/README.md#verdicts), no interaction arm reached; every candidate settled: [named census](openapi-surface/witness-search-combination-populations/screen.tsv) |
 | `combo-path-param-ref-pattern` | `parameters` | `search incomplete` — [bounded search](openapi-surface/witness-search-operation-combinations-parameters/README.md#the-pattern-crozier-reads); outstanding candidates: [named census](openapi-surface/witness-search-operation-combinations-parameters/census.tsv) |
-| `combo-property-defs-pointer` | `schemas` | `search incomplete` — [bounded search](openapi-surface/witness-search-combination-populations/README.md#verdicts); outstanding candidates: [named census](openapi-surface/witness-search-combination-populations/screen.tsv) |
+| `combo-property-defs-pointer` | `schemas` | `search exhausted` — [exhausted search](openapi-surface/witness-search-combination-populations/README.md#verdicts); every candidate settled: [named census](openapi-surface/witness-search-combination-populations/screen.tsv) |
 | `combo-property-unresolved-nested-pointer` | `schemas` | `search incomplete` — [bounded search](openapi-surface/witness-search-combination-populations/README.md#verdicts); outstanding candidates: [named census](openapi-surface/witness-search-combination-populations/screen.tsv) |
 | `combo-tag-only-operation-id` | `document-paths` | `search incomplete` — [bounded search](openapi-surface/witness-search-combination-populations/README.md#verdicts); outstanding candidates: [named census](openapi-surface/witness-search-combination-populations/screen.tsv) |
 

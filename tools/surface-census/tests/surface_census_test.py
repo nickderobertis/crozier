@@ -1186,16 +1186,28 @@ def counted_combination_search(root: Path, key: str, reason: str) -> bool:
         return False
 
 
-def exhausted_population_search(root: Path, key: str, reason: str) -> bool:
-    """Admit a combination whose population screen read every candidate and found no witness.
+SETTLED_POPULATION_REASONS = {
+    "exhausted": r"`search exhausted` — \[exhausted search\]\(([^)#]+)(?:#[^)]*)?\); ",
+    "witness": (
+        r"`registered witness` — \[byte-matching corpus row\]\(([^)#]+)(?:#[^)]*)?\), no interaction arm reached; "
+    ),
+}
+
+
+def settled_population_search(root: Path, key: str, reason: str) -> bool:
+    """Admit a combination whose population screen settled every candidate.
 
     The reason links the population record's README and its `screen.tsv`, and the
-    README's verdict line reads `exhausted` with the table's certified-screen-pending
-    count for `key` (manager ruling a17 of the spec-pool search)."""
-    match = re.fullmatch(
-        r"`search exhausted` — \[exhausted search\]\(([^)#]+)(?:#[^)]*)?\); "
-        r"every candidate settled: \[named census\]\(([^)]+)\)",
-        reason,
+    README's verdict line reads the verdict the reason states — `exhausted` (manager
+    ruling a17 of the spec-pool search) or `witness` — with the table's
+    certified-screen-pending count for `key`."""
+    verdict, match = next(
+        (
+            (verdict, match)
+            for verdict, opening in SETTLED_POPULATION_REASONS.items()
+            if (match := re.fullmatch(opening + r"every candidate settled: \[named census\]\(([^)]+)\)", reason))
+        ),
+        ("", None),
     )
     if not match:
         return False
@@ -1210,7 +1222,7 @@ def exhausted_population_search(root: Path, key: str, reason: str) -> bool:
         counts = screened_pending_counts(table)
     except (OSError, UnicodeError, ValueError):
         return False
-    stated = re.search(rf"^\| `{re.escape(key)}` \| `exhausted` \| (\d+) \|", text, re.M)
+    stated = re.search(rf"^\| `{re.escape(key)}` \| `{verdict}` \| (\d+) \|", text, re.M)
     return stated is not None and int(stated.group(1)) == counts[key]
 
 
@@ -2015,7 +2027,7 @@ def finished_state_failures(root: Path) -> list[str]:
             or user_ruling(named_combinations[key].why)
             or witness_blocked(root, key, named_combinations[key].why)
             or counted_combination_search(root, key, named_combinations[key].why)
-            or exhausted_population_search(root, key, named_combinations[key].why)
+            or settled_population_search(root, key, named_combinations[key].why)
         ):
             failures.append(unadmitted_combination_reason(key))
     for key in sorted(set(named_combinations) - set(gap_combinations)):
@@ -25423,13 +25435,29 @@ class CountedOpenCombinationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             self.population_record(root, f"## Verdicts\n\n| `{key}` | `exhausted` | 0 | settled |\n", self.REJECTED_ROW)
-            self.assertTrue(exhausted_population_search(root, key, reason))
+            self.assertTrue(settled_population_search(root, key, reason))
             # A record still reading `search-incomplete`, or a count the table does not hold, is no exhausted search.
             self.population_record(root, f"| `{key}` | `search-incomplete` | 0 | settled |\n", self.REJECTED_ROW)
-            self.assertFalse(exhausted_population_search(root, key, reason))
+            self.assertFalse(settled_population_search(root, key, reason))
             self.population_record(root, f"| `{key}` | `exhausted` | 1 | settled |\n", self.REJECTED_ROW)
-            self.assertFalse(exhausted_population_search(root, key, reason))
-            self.assertFalse(exhausted_population_search(root, key, reason.replace("openapi-surface", "..")))
+            self.assertFalse(settled_population_search(root, key, reason))
+            self.assertFalse(settled_population_search(root, key, reason.replace("openapi-surface", "..")))
+
+    def test_a_registered_witness_is_admitted_only_where_its_record_reads_witness(self) -> None:
+        key = "combo-tag-only-operation-id"
+        reason = (
+            "`registered witness` — [byte-matching corpus row](openapi-surface/combination-populations/README.md"
+            "#verdicts), no interaction arm reached; every candidate settled: "
+            "[named census](openapi-surface/combination-populations/screen.tsv)"
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.population_record(root, f"| `{key}` | `witness` | 1 | row |\n", self.PENDING_ROW)
+            self.assertTrue(settled_population_search(root, key, reason))
+            for verdict, count in (("exhausted", 1), ("search-incomplete", 1), ("witness", 2)):
+                with self.subTest(verdict=verdict, count=count):
+                    self.population_record(root, f"| `{key}` | `{verdict}` | {count} | row |\n", self.PENDING_ROW)
+                    self.assertFalse(settled_population_search(root, key, reason))
 
     def test_restate_cites_the_population_record_and_refuses_a_count_the_table_does_not_hold(self) -> None:
         restate = load_script("tools/surface-census/restate-coverage.py")
@@ -25450,6 +25478,11 @@ class CountedOpenCombinationTests(unittest.TestCase):
                 f"| `{key}` | `exhausted` | 1 | screened |\n", encoding="utf-8", newline="\n"
             )
             self.assertEqual({key: restate.POPULATION_EXHAUSTED_REASON}, restate.open_combination_search(root, {key}))
+            # A key it reads `witness` cites the registered corpus row.
+            (record / "README.md").write_text(
+                f"| `{key}` | `witness` | 1 | corpus row |\n", encoding="utf-8", newline="\n"
+            )
+            self.assertEqual({key: restate.POPULATION_WITNESS_REASON}, restate.open_combination_search(root, {key}))
             (record / "README.md").write_text(
                 f"| `{key}` | `search-incomplete` | 3 | screened |\n", encoding="utf-8", newline="\n"
             )
