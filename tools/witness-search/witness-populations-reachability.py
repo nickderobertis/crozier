@@ -156,11 +156,13 @@ def verify(acquirer: Any, repositories: dict[str, tuple[int, Any]], source: str)
     repository, commit, path = pinned(source)
     quoted = urllib.parse.quote(repository, safe="/")
     if repository not in repositories:
+        # llmlint: ignore[async_typed_clients_at_boundaries] AGENTS.md keeps the witness tooling stdlib-only and synchronous so it runs installless; the quota guard paces these one request at a time, so an async client would not verify the plan any faster.
         status, payload, _headers = acquirer.github_json("core", f"/repos/{quoted}")
         decided(status, f"repository {repository}", 200, 404)
         head = ""
         if status == 200:
             branch = payload["default_branch"]
+            # llmlint: ignore[async_typed_clients_at_boundaries] AGENTS.md keeps the witness tooling stdlib-only and synchronous so it runs installless; this read needs the default branch the one before it answered, so nothing here could run concurrently.
             asked, answer, _headers = acquirer.github_json(
                 "core", f"/repos/{quoted}/commits/{urllib.parse.quote(branch, safe='')}"
             )
