@@ -1,0 +1,163 @@
+crozier compare report
+
+crozier.yml
+  python: mismatched (layout packaged, 325 file(s) compared)
+    reference command: cp -R ~/.cache/crozier/certified-trees/fern-5.216.0_python-5.42.0/08b02606a14cf466d3ddd6a7946ef88fa6162351a2db8c6a93b46d9fa6ab41c4/python_enums/tree/. $CROZIER_REFERENCE_OUTPUT/
+    differing (14):
+      reference.md
+      src/fern/__init__.py
+      src/fern/cost_budgets/client.py
+      src/fern/cost_budgets/raw_client.py
+      src/fern/periodic_sales/__init__.py
+      src/fern/periodic_sales/client.py
+      src/fern/periodic_sales/raw_client.py
+      src/fern/periodic_sales/types/__init__.py
+      src/fern/periodic_sales/types/get_periodic_sale_response.py
+      src/fern/sales_schedules/client.py
+      src/fern/sales_schedules/raw_client.py
+      src/fern/types/basic_line_detail.py
+      src/fern/types/basic_line_params.py
+      src/fern/types/cost_budget_detail.py
+    only in crozier (2):
+      src/fern/periodic_sales/types/get_periodic_sale_response_bills_on_rule.py
+      src/fern/periodic_sales/types/get_periodic_sale_response_collects_on_rule.py
+    intended departures applied (134):
+      README.md:59 readme-environment-constructor-arguments
+      reference.md:84 bracket-query-parameter-call-keyword
+      reference.md:87 bracket-query-parameter-call-keyword
+      reference.md:90 bracket-query-parameter-call-keyword
+      reference.md:93 bracket-query-parameter-call-keyword
+      reference.md:153 bracket-query-parameter-call-keyword
+      reference.md:161 bracket-query-parameter-call-keyword
+      reference.md:169 bracket-query-parameter-call-keyword
+      reference.md:177 bracket-query-parameter-call-keyword
+      reference.md:1026 reference-anchor-follows-corrected-client
+      reference.md:1103 bracket-query-parameter-call-keyword
+      reference.md:1110 bracket-query-parameter-call-keyword
+      reference.md:1113 bracket-query-parameter-call-keyword
+      reference.md:1116 bracket-query-parameter-call-keyword
+      reference.md:1119 bracket-query-parameter-call-keyword
+      reference.md:1122 bracket-query-parameter-call-keyword
+      reference.md:1125 bracket-query-parameter-call-keyword
+      reference.md:1128 bracket-query-parameter-call-keyword
+      reference.md:1131 bracket-query-parameter-call-keyword
+      reference.md:1201 bracket-query-parameter-call-keyword
+      reference.md:1241 bracket-query-parameter-call-keyword
+      reference.md:1257 bracket-query-parameter-call-keyword
+      reference.md:1265 bracket-query-parameter-call-keyword
+      reference.md:1281 bracket-query-parameter-call-keyword
+      reference.md:1289 bracket-query-parameter-call-keyword
+      reference.md:1297 bracket-query-parameter-call-keyword
+      reference.md:1305 bracket-query-parameter-call-keyword
+      reference.md:1313 bracket-query-parameter-call-keyword
+      reference.md:1381 reference-anchor-follows-corrected-client
+      reference.md:1488 reference-anchor-follows-corrected-client
+      reference.md:1572 reference-anchor-follows-corrected-client
+      reference.md:1855 reference-anchor-follows-corrected-client
+      reference.md:2562 bracket-query-parameter-call-keyword
+      reference.md:2565 bracket-query-parameter-call-keyword
+      reference.md:2568 bracket-query-parameter-call-keyword
+      reference.md:2644 bracket-query-parameter-call-keyword
+      reference.md:2652 bracket-query-parameter-call-keyword
+      reference.md:2660 bracket-query-parameter-call-keyword
+      reference.md:3672 bracket-query-parameter-call-keyword
+      reference.md:3675 bracket-query-parameter-call-keyword
+      reference.md:3678 bracket-query-parameter-call-keyword
+      reference.md:3758 bracket-query-parameter-call-keyword
+      reference.md:3766 bracket-query-parameter-call-keyword
+      reference.md:3774 bracket-query-parameter-call-keyword
+      reference.md:4760 bracket-query-parameter-call-keyword
+      reference.md:4763 bracket-query-parameter-call-keyword
+      reference.md:4823 bracket-query-parameter-call-keyword
+      reference.md:4831 bracket-query-parameter-call-keyword
+      reference.md:5863 bracket-query-parameter-call-keyword
+      reference.md:5866 bracket-query-parameter-call-keyword
+      reference.md:5958 bracket-query-parameter-call-keyword
+      reference.md:5966 bracket-query-parameter-call-keyword
+      reference.md:7212 bracket-query-parameter-call-keyword
+      reference.md:7215 bracket-query-parameter-call-keyword
+      reference.md:7274 bracket-query-parameter-call-keyword
+      reference.md:7282 bracket-query-parameter-call-keyword
+      reference.md:8219 reference-anchor-follows-corrected-client
+      reference.md:8326 bracket-query-parameter-call-keyword
+      reference.md:8329 bracket-query-parameter-call-keyword
+      reference.md:8332 bracket-query-parameter-call-keyword
+      reference.md:8448 bracket-query-parameter-call-keyword
+      reference.md:8456 bracket-query-parameter-call-keyword
+      reference.md:8472 bracket-query-parameter-call-keyword
+      reference.md:9389 reference-anchor-follows-corrected-client
+      reference.md:9480 bracket-query-parameter-call-keyword
+      reference.md:9487 bracket-query-parameter-call-keyword
+      reference.md:9490 bracket-query-parameter-call-keyword
+      reference.md:9543 bracket-query-parameter-call-keyword
+      reference.md:9583 bracket-query-parameter-call-keyword
+      reference.md:9599 bracket-query-parameter-call-keyword
+      reference.md:10254 bracket-query-parameter-call-keyword
+      reference.md:10302 bracket-query-parameter-call-keyword
+      reference.md:11002 bracket-query-parameter-call-keyword
+      reference.md:11005 bracket-query-parameter-call-keyword
+      reference.md:11008 bracket-query-parameter-call-keyword
+      reference.md:11084 bracket-query-parameter-call-keyword
+      reference.md:11092 bracket-query-parameter-call-keyword
+      reference.md:11100 bracket-query-parameter-call-keyword
+      reference.md:12017 bracket-query-parameter-call-keyword
+      reference.md:12020 bracket-query-parameter-call-keyword
+      reference.md:12023 bracket-query-parameter-call-keyword
+      reference.md:12106 bracket-query-parameter-call-keyword
+      reference.md:12114 bracket-query-parameter-call-keyword
+      reference.md:12122 bracket-query-parameter-call-keyword
+      src/fern/__init__.py:51 discriminated-base-enum-kept
+      src/fern/__init__.py:65 discriminated-base-enum-kept
+      src/fern/__init__.py:365 discriminated-base-enum-kept
+      src/fern/__init__.py:379 discriminated-base-enum-kept
+      src/fern/__init__.py:691 discriminated-base-enum-kept
+      src/fern/__init__.py:705 discriminated-base-enum-kept
+      src/fern/core/client_wrapper.py:36 sdk-identity-header-prefix
+      src/fern/core/client_wrapper.py:37 sdk-identity-header-prefix
+      src/fern/core/client_wrapper.py:38 sdk-identity-header-prefix
+      src/fern/core/client_wrapper.py:39 sdk-identity-header-prefix
+      src/fern/core/client_wrapper.py:40 sdk-identity-header-prefix
+      src/fern/core/http_client.py:4 form-object-field-exploded
+      src/fern/core/http_client.py:424 multipart-related-content-type
+      src/fern/core/jsonable_encoder.py:79 root-field-model-wire-object
+      src/fern/core/jsonable_encoder.py:132 object-path-parameter-simple-style
+      src/fern/core/jsonable_encoder.py:167 list-path-parameter-simple-style
+      src/fern/core/pydantic_utilities.py:291 discriminated-union-v1-wire-keys
+      src/fern/core/pydantic_utilities.py:336 xml-model-response-field-names
+      src/fern/core/query_encoder.py:5 object-query-parameter-form-style
+      src/fern/types/__init__.py:50 discriminated-base-enum-kept
+      src/fern/types/__init__.py:81 discriminated-base-enum-kept
+      src/fern/types/__init__.py:296 discriminated-base-enum-kept
+      src/fern/types/__init__.py:310 discriminated-base-enum-kept
+      src/fern/types/__init__.py:560 discriminated-base-enum-kept
+      src/fern/types/__init__.py:574 discriminated-base-enum-kept
+      src/fern/types/cost_budget_base.py:9 discriminated-base-enum-kept
+      src/fern/types/cost_budget_base.py:29 discriminated-base-enum-kept
+      src/fern/types/cost_budget_base.py:30 discriminated-base-enum-kept
+      src/fern/types/cost_budget_base.py:31 discriminated-base-enum-kept
+      src/fern/types/cost_budget_base.py:32 discriminated-base-enum-kept
+      src/fern/types/cost_budget_base.py:33 discriminated-base-enum-kept
+      src/fern/types/cost_budget_base_type.py:0 discriminated-base-enum-kept
+      src/fern/types/custom_field_definition_base.py:7 discriminated-base-enum-kept
+      src/fern/types/custom_field_definition_base.py:24 discriminated-base-enum-kept
+      src/fern/types/custom_field_definition_base.py:25 discriminated-base-enum-kept
+      src/fern/types/custom_field_definition_base.py:26 discriminated-base-enum-kept
+      src/fern/types/custom_field_definition_base.py:27 discriminated-base-enum-kept
+      src/fern/types/custom_field_definition_base.py:28 discriminated-base-enum-kept
+      src/fern/types/custom_field_definition_base.py:29 discriminated-base-enum-kept
+      src/fern/types/custom_field_definition_base.py:30 discriminated-base-enum-kept
+      src/fern/types/custom_field_definition_base.py:31 discriminated-base-enum-kept
+      src/fern/types/custom_field_definition_base.py:32 discriminated-base-enum-kept
+      src/fern/types/custom_field_definition_base.py:33 discriminated-base-enum-kept
+      src/fern/types/custom_field_definition_base.py:34 discriminated-base-enum-kept
+      src/fern/types/custom_field_definition_base.py:35 discriminated-base-enum-kept
+      src/fern/types/custom_field_definition_base.py:36 discriminated-base-enum-kept
+      src/fern/types/custom_field_definition_base.py:37 discriminated-base-enum-kept
+      src/fern/types/custom_field_definition_base.py:38 discriminated-base-enum-kept
+      src/fern/types/custom_field_definition_base.py:39 discriminated-base-enum-kept
+      src/fern/types/custom_field_definition_base_type.py:0 discriminated-base-enum-kept
+    timing: reference 0.12s, crozier 3.65s, speed-up 0.03x, saved -3.52s
+
+Totals: 0 matched, 1 mismatched, 0 could not check
+Timing totals (1 generator(s) where both sides ran): reference 0.12s, crozier 3.65s, speed-up 0.03x, saved -3.52s
+Result: 1 generator(s) mismatched the reference (exit 3)

@@ -355,6 +355,15 @@ mod gap_ledger_golden_values;
 mod gap_ledger_example_causes;
 // llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
 
+// llmlint: ignore-block[expensive_tests_stay_behind_their_own_edge] Each of these journeys generates one small document through the binary, on the crozier-e2e edge every other golden comparison shares; splitting that edge is the drafted follow-up "Give crozier-e2e's generator-replay journeys an Nx edge narrower than e2eReads".
+/// The worked-example differences the spec-pool witness search measured between
+/// crozier and the certified pair, each over one small document written for its
+/// cause's shape, with `crozier compare` holding crozier's deliberate calls to
+/// their departures.
+#[path = "e2e/spec_pool_examples.rs"]
+mod spec_pool_examples;
+// llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
+
 // llmlint: ignore-block[expensive_tests_stay_behind_their_own_edge] Each of these journeys refuses or generates one small document through the binary in both modes, on the crozier-e2e edge every other refusal journey shares; splitting that edge is the drafted follow-up "Give crozier-e2e's generator-replay journeys an Nx edge narrower than e2eReads".
 /// The certified-pair gap ledger's documents the pair refuses at `fern check`
 /// for an invalid example and crozier generated, each shape refused by its
@@ -1974,6 +1983,7 @@ fn assert_generated_tree_matches(
         &observed,
         &compared,
         &pairings,
+        Some(&spec),
     ) {
         Ok(rows) => failures.extend(example_values_inventory::check(ledger, &rows, &compared)),
         Err(found) => failures.extend(found),
@@ -2590,6 +2600,7 @@ fn golden_tree_failures_in(
         &observed,
         scope,
         &pairings,
+        Some(Path::new(source)).filter(|source| source.is_file()),
     )
     .map(|rows| example_values_inventory::check(ledger, &rows, scope))
     .unwrap_or_else(|found| found);
@@ -16394,6 +16405,7 @@ fn golden_differences_carving(
             &observed,
             &compared,
             &example_values_inventory::Pairings::new(),
+            Some(spec),
         ) {
             Ok(rows) => failures.extend(example_values_inventory::check(&ledger, &rows, &compared)),
             Err(found) => failures.extend(found),

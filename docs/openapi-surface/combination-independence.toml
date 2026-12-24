@@ -69,7 +69,7 @@ condition = "described_all_of_ref(schema)?"
 [[combinations.conditions]]
 feature = "second"
 handler = "src/ir.rs::Builder::collect_fields"
-condition = ".or_else(|| resolved_schema_example_literal(prop_schema, Some(self.schemas)))"
+condition = "resolved_schema_example_literal(prop_schema, Some(self.schemas))"
 
 [[combinations.conditions]]
 feature = "second"
