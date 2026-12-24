@@ -20,11 +20,11 @@ pub(crate) const DIR: &str = "docs/fern-measurements/worked-examples";
 
 // llmlint: ignore-block[expensive_tests_stay_behind_their_own_edge] Each journey below generates one small SDK per case and compares it whole, on the crozier-e2e edge every other golden comparison shares; splitting that edge is the drafted follow-up "Give crozier-e2e's generator-replay journeys an Nx edge narrower than e2eReads".
 /// A ticket's characteristic bytes: `(ticket, file, bytes crozier writes)`.
-type Check = (&'static str, &'static str, &'static str);
+type Check<'a> = (&'static str, &'static str, &'a str);
 
 /// Generate `case` in both enum modes, hold each SDK whole to its certified
 /// tree, and assert every check's bytes in the python-enums SDK.
-fn holds(case: &str, checks: &[Check]) {
+pub(crate) fn holds(case: &str, checks: &[Check<'_>]) {
     let temp = tempfile::tempdir().expect("output tempdir");
     let out = temp.path().join("sdk");
     generate_in(DIR, case, "python-enums", &out);

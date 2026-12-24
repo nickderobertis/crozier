@@ -252,7 +252,13 @@ fn nodes(source: &OpenApi) -> Vec<Node> {
         for word in words {
             camel.push_str(&crate::naming::to_pascal_case(&word));
         }
-        let names = vec![parameter.name.clone(), camel];
+        let mut names = vec![parameter.name.clone(), camel];
+        // A path parameter renamed for a body property of its name is passed
+        // the renamed name (openmeter's `appStripeWebhook` `id`, a ULID, as
+        // `id_path_param="idPathParam"`), its declared example dropped.
+        if parameter.location == Some(crate::openapi::ParameterLocation::Path) {
+            names.push(format!("{}PathParam", parameter.name));
+        }
         let mut arguments = arguments_of(&parameter.name);
         arguments.extend(arguments_of(parameter.sdk_name()));
         arguments.insert(Argument::Named(crate::naming::field_name(
@@ -1266,6 +1272,12 @@ fn moved_line_region(id: Mechanism, pair: &Pair<'_>) -> Option<Region> {
 /// judged as if crozier's value stood on Fern's one line.
 fn wrapped_single_item_region(id: Mechanism, pair: &Pair<'_>) -> Option<Region> {
     let (fern, crozier) = (pair.fern, pair.crozier);
+    let mut to_fern = vec![None; crozier.len()];
+    for op in pair.alignment().iter() {
+        if let crate::parity::Op::Equal(i, j) = *op {
+            to_fern[j] = Some(i);
+        }
+    }
     (1..crozier.len().saturating_sub(2)).find_map(|at| {
         let open = crozier[at];
         if !open.ends_with("=[") || crozier[at + 2].trim() != "]," {
@@ -1273,9 +1285,25 @@ fn wrapped_single_item_region(id: Mechanism, pair: &Pair<'_>) -> Option<Region> 
         }
         let value = crozier[at + 1].trim();
         let unwrapped = format!("{open}{value}],");
+        let indent = |line: &str| line.len() - line.trim_start().len();
+        // The line after the list: the same on both sides, or, where the line
+        // before is the one the alignment pairs, on each a line no deeper than
+        // the list's, so another rule's argument after it (hearthchain's `id=`
+        // and `sender=`, `allof-required-body-argument`) stays a difference of
+        // its own.
+        let closes_alike = |line: usize| {
+            fern.get(line + 1) == crozier.get(at + 3)
+                || to_fern[at - 1] == Some(line - 1)
+                    && fern
+                        .get(line + 1)
+                        .zip(crozier.get(at + 3))
+                        .is_some_and(|(next, after)| {
+                            indent(next) <= indent(open) && indent(after) == indent(open)
+                        })
+        };
         let line = (1..fern.len()).find(|&line| {
             fern[line - 1] == crozier[at - 1]
-                && fern.get(line + 1) == crozier.get(at + 3)
+                && closes_alike(line)
                 && fern[line] != unwrapped
                 && indexed(id, pair, fern[line], &unwrapped)
                 // What `holds` asks of a one-line repair: no value the document
