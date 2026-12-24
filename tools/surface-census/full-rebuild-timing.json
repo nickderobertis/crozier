@@ -1,61 +1,61 @@
 {
   "schema": 1,
-  "commit": "9bd481d711ddbbdad88b1f4bcdf1776c52369296",
-  "measured_at": "2026-12-23T13:51:42Z",
-  "reason": "assets/departures.yml changed beyond its entries' prose, and no function digest can attribute it",
+  "commit": "9fb71b59da54702bd2004d029d7f6478c03443fd",
+  "measured_at": "2026-12-24T22:15:29Z",
+  "reason": "crates/crozier-e2e/tests/e2e.rs: `assert_generated_tree_matches` changed, and the golden tests reach it",
   "jobs": 4,
   "cpus": 20,
-  "golden_tests": 436,
+  "golden_tests": 437,
   "fixtures": 43,
-  "seconds": 4699.849,
-  "lock_wait_seconds_excluded": 8683.276,
+  "seconds": 7113.595,
+  "lock_wait_seconds_excluded": 4733.659,
   "phases": {
-    "build": 217.173,
-    "golden_tests": 3850.52,
-    "fixtures": 266.138,
-    "derivation": 196.368,
-    "other": 169.648
+    "build": 354.231,
+    "golden_tests": 6081.355,
+    "fixtures": 347.167,
+    "derivation": 174.634,
+    "other": 156.208
   },
   "slowest_golden_tests": [
     {
-      "test": "registered_literals_msgbyte_tianji_1843a239_matches_fern_output",
-      "seconds": 105.261
+      "test": "nextgen_matches_fern_output",
+      "seconds": 131.63
+    },
+    {
+      "test": "netbox_dev_matches_fern_output",
+      "seconds": 113.755
+    },
+    {
+      "test": "letta_matches_fern_output",
+      "seconds": 113.023
     },
     {
       "test": "registered_literals_apis_guru_openapi_directory_d8d536ea_matches_fern_output",
-      "seconds": 104.543
+      "seconds": 111.008
     },
     {
       "test": "registered_literals_apis_guru_openapi_directory_79291d99_matches_fern_output",
-      "seconds": 95.528
+      "seconds": 100.841
     },
     {
-      "test": "registered_literals_hashgraph_guardian_63ba2735_matches_fern_output",
-      "seconds": 68.58
+      "test": "marimo_plugins_matches_fern_output",
+      "seconds": 95.955
     },
     {
-      "test": "registered_literals_nextcloud_client_sdks_adbf3118_matches_fern_output",
-      "seconds": 67.966
-    },
-    {
-      "test": "registered_literals_fossology_fossology_rest_dotnet_7da1db69_matches_fern_output",
-      "seconds": 63.176
-    },
-    {
-      "test": "registered_literals_cyoda_cyoda_go_5ce9d613_matches_fern_output",
-      "seconds": 63.058
+      "test": "spezillm_openai_matches_fern_output",
+      "seconds": 95.796
     },
     {
       "test": "free5gc_pdu_session_matches_fern_output",
-      "seconds": 62.477
+      "seconds": 93.393
     },
     {
-      "test": "registered_literals_konfig_sdks_openapi_examples_63042193_matches_fern_output",
-      "seconds": 62.067
+      "test": "komga_matches_fern_output",
+      "seconds": 88.542
     },
     {
-      "test": "registered_literals_i_am_bee_agentstack_7d68b3f8_matches_fern_output",
-      "seconds": 61.486
+      "test": "integer_enums_matches_fern_output",
+      "seconds": 87.988
     }
   ]
 }
