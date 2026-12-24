@@ -3106,9 +3106,9 @@ unreached by any Fern-accepted document.
 | 1 | `request-body-content` | `bodies-media` | **4** | **67** | **380** | open — real-specification witness search remains open |
 | 2 | `ref-pointer-composition-index` | `schemas` | **4** | **52** | **2** | owned — first-pass search record below |
 | 3 | `oneof-anyof-variant` | `schemas` | **3** | **111** | **9** | open — real-specification witness search remains open |
-| 4 | `allof` | `schemas` | **3** | **27** | **168** | open — real-specification witness search remains open |
-| 5 | `discriminator-mapping` | `schemas` | **2** | **244** | **62** | open — real-specification witness search remains open |
-| 6 | `oneof` | `schemas` | **2** | **231** | **196** | open — real-specification witness search remains open |
+| 4 | `allof` | `schemas` | **3** | **49** | **168** | open — real-specification witness search remains open |
+| 5 | `oneof` | `schemas` | **2** | **247** | **196** | open — real-specification witness search remains open |
+| 6 | `discriminator-mapping` | `schemas` | **2** | **246** | **62** | open — real-specification witness search remains open |
 | 7 | `fern-streaming-extension` | `oas31-extensions` | **2** | **57** | **7** | open — real-specification witness search remains open |
 | 8 | `parameter-schema` | `parameters` | **2** | **39** | **368** | open — real-specification witness search remains open |
 | 9 | `ref-pointer-undeclared-component-head` | `schemas` | **2** | **29** | **18** | open — real-specification witness search remains open |
