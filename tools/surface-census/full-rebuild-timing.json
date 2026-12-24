@@ -1,61 +1,61 @@
 {
   "schema": 1,
-  "commit": "99a09436160924214c63a88ed845bf3845f59ce3",
-  "measured_at": "2026-12-23T12:35:51Z",
-  "reason": "assets/departures.yml changed beyond its entries' prose, and no function digest can attribute it",
+  "commit": "3ba3d604c5de745998d26cba80d6fab000a3a6de",
+  "measured_at": "2026-12-24T07:06:48Z",
+  "reason": "crates/crozier-e2e/tests/golden_seconds_budget.rs: `check` changed, and the golden tests reach it",
   "jobs": 4,
   "cpus": 20,
   "golden_tests": 437,
   "fixtures": 43,
-  "seconds": 6066.592,
-  "lock_wait_seconds_excluded": 3490.469,
+  "seconds": 7338.701,
+  "lock_wait_seconds_excluded": 6016.609,
   "phases": {
-    "build": 849.261,
-    "golden_tests": 4578.006,
-    "fixtures": 271.888,
-    "derivation": 185.53,
-    "other": 181.907
+    "build": 328.325,
+    "golden_tests": 6182.092,
+    "fixtures": 332.481,
+    "derivation": 261.084,
+    "other": 234.719
   },
   "slowest_golden_tests": [
     {
-      "test": "adyen_capital_matches_fern_output",
-      "seconds": 110.646
+      "test": "openparser_ocr_matches_fern_output",
+      "seconds": 166.242
     },
     {
-      "test": "adyen_acs_notification_matches_fern_output",
-      "seconds": 110.478
+      "test": "opentosca_license_engine_matches_fern_output",
+      "seconds": 162.562
     },
     {
-      "test": "ably_sdk_test_proxy_matches_fern_output",
-      "seconds": 109.754
+      "test": "operation_id_non_identifier_matches_fern_output",
+      "seconds": 161.465
     },
     {
-      "test": "adyen_managed_risk_notification_matches_fern_output",
-      "seconds": 108.304
-    },
-    {
-      "test": "agco_ats_matches_fern_output",
-      "seconds": 103.497
-    },
-    {
-      "test": "airbyte_config_matches_fern_output",
-      "seconds": 101.929
-    },
-    {
-      "test": "ahasend_api_matches_fern_output",
-      "seconds": 101.024
-    },
-    {
-      "test": "adyen_report_notification_matches_fern_output",
-      "seconds": 98.097
+      "test": "registered_literals_apis_guru_openapi_directory_d8d536ea_matches_fern_output",
+      "seconds": 143.039
     },
     {
       "test": "letta_matches_fern_output",
-      "seconds": 97.965
+      "seconds": 130.609
     },
     {
-      "test": "amazonaws_com_cloudformation_matches_fern_output",
-      "seconds": 96.299
+      "test": "registered_literals_apis_guru_openapi_directory_79291d99_matches_fern_output",
+      "seconds": 130.288
+    },
+    {
+      "test": "free5gc_pdu_session_matches_fern_output",
+      "seconds": 125.117
+    },
+    {
+      "test": "nextgen_matches_fern_output",
+      "seconds": 124.804
+    },
+    {
+      "test": "oip_web_api_matches_fern_output",
+      "seconds": 113.632
+    },
+    {
+      "test": "onevoice_matches_fern_output",
+      "seconds": 109.536
     }
   ]
 }
