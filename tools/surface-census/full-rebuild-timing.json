@@ -1,61 +1,61 @@
 {
   "schema": 1,
-  "commit": "99a09436160924214c63a88ed845bf3845f59ce3",
-  "measured_at": "2026-12-23T12:35:51Z",
-  "reason": "assets/departures.yml changed beyond its entries' prose, and no function digest can attribute it",
+  "commit": "a0eb250dd9f47b9b5aa0ca401078b6a90d011e35",
+  "measured_at": "2026-12-24T12:55:42Z",
+  "reason": "crates/crozier-e2e/tests/e2e/spec_pool_cortexware.rs: `read` changed, and the golden tests reach it",
   "jobs": 4,
   "cpus": 20,
-  "golden_tests": 437,
+  "golden_tests": 439,
   "fixtures": 43,
-  "seconds": 6066.592,
-  "lock_wait_seconds_excluded": 3490.469,
+  "seconds": 9602.513,
+  "lock_wait_seconds_excluded": 2075.312,
   "phases": {
-    "build": 849.261,
-    "golden_tests": 4578.006,
-    "fixtures": 271.888,
-    "derivation": 185.53,
-    "other": 181.907
+    "build": 397.957,
+    "golden_tests": 7906.689,
+    "fixtures": 541.674,
+    "derivation": 471.906,
+    "other": 284.287
   },
   "slowest_golden_tests": [
     {
-      "test": "adyen_capital_matches_fern_output",
-      "seconds": 110.646
-    },
-    {
-      "test": "adyen_acs_notification_matches_fern_output",
-      "seconds": 110.478
-    },
-    {
-      "test": "ably_sdk_test_proxy_matches_fern_output",
-      "seconds": 109.754
-    },
-    {
-      "test": "adyen_managed_risk_notification_matches_fern_output",
-      "seconds": 108.304
-    },
-    {
-      "test": "agco_ats_matches_fern_output",
-      "seconds": 103.497
-    },
-    {
-      "test": "airbyte_config_matches_fern_output",
-      "seconds": 101.929
-    },
-    {
-      "test": "ahasend_api_matches_fern_output",
-      "seconds": 101.024
-    },
-    {
-      "test": "adyen_report_notification_matches_fern_output",
-      "seconds": 98.097
+      "test": "registered_literals_apis_guru_openapi_directory_d8d536ea_matches_fern_output",
+      "seconds": 259.56
     },
     {
       "test": "letta_matches_fern_output",
-      "seconds": 97.965
+      "seconds": 182.677
     },
     {
-      "test": "amazonaws_com_cloudformation_matches_fern_output",
-      "seconds": 96.299
+      "test": "registered_literals_apis_guru_openapi_directory_79291d99_matches_fern_output",
+      "seconds": 175.152
+    },
+    {
+      "test": "registered_literals_msgbyte_tianji_1843a239_matches_fern_output",
+      "seconds": 168.262
+    },
+    {
+      "test": "webflow_v2_matches_fern_output",
+      "seconds": 166.55
+    },
+    {
+      "test": "free5gc_pdu_session_matches_fern_output",
+      "seconds": 152.737
+    },
+    {
+      "test": "registered_literals_blues_notehub_js_9c5b2b63_matches_fern_output",
+      "seconds": 128.538
+    },
+    {
+      "test": "registered_literals_confluentinc_schema_registry_sdk_go_aa65c204_matches_fern_output",
+      "seconds": 127.433
+    },
+    {
+      "test": "registered_literals_hashgraph_guardian_63ba2735_matches_fern_output",
+      "seconds": 124.371
+    },
+    {
+      "test": "marimo_client_class_name_matches_fern_output",
+      "seconds": 121.928
     }
   ]
 }
