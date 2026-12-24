@@ -600,8 +600,8 @@ mod spec_pool_naming_remote;
 /// The spec-pool witness search's causes in the Cortexware agent-trace document
 /// (worked example values and order, a documented query type), each over one
 /// small document written for its shape.
-#[path = "e2e/spec_pool_search_causes.rs"]
-mod spec_pool_search_causes;
+#[path = "e2e/spec_pool_cortexware.rs"]
+mod spec_pool_cortexware;
 // llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
 
 /// `fixtures-report.sh` and `departures-ledger.sh`, run as their recipes run them.

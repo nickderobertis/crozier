@@ -239,7 +239,7 @@ fn a_nullable_item_query_array_is_documented_by_its_signature_s_type() {
     });
 }
 
-sdk_env_full_schema!("spec_pool_search_causes.rs";
+sdk_env_full_schema!("spec_pool_cortexware.rs";
     an_empty_object_example_of_an_untyped_property_is_passed,
     a_union_variant_s_reference_example_passes_its_inherited_fields_after_its_own,
     a_nullable_item_query_array_is_documented_by_its_signature_s_type,
