@@ -6,8 +6,17 @@ fern-python-sdk 5.42.0): 10 root causes, 19 rows, 11 document hashes. It is a
 point-in-time record that nothing re-runs. No file here holds Fern output:
 only paths, line numbers, counts and attributions are kept.
 
-Every comparison ran with the generator of the merge `0e066a6629` (`main` at
-`61f3b5045d`). The later commits change only census tables and this record.
+Every comparison recorded here ran with the generator of the merge `0e066a6629`
+(`main` at `61f3b5045d`). The later merge `efb807cf29` (`main` at `56acfcc3d8`)
+brought the Cortexware fix to `src/emit.rs`, so its generator was compared again:
+
+- the 22 document runs: each report has the same status, file count, differing
+  paths and departure lines as the one in [`compare-runs/`](compare-runs/);
+- the goldens: the `crozier-e2e` and `crozier-nested-discriminator-tests` suites,
+  which hold each comparison to its `departures-ledger.tsv` rows, passed every
+  golden comparison;
+- the six goldens only the PyPI journeys compare: `crozier compare` matched each,
+  applying as many departures as its row in [`goldens.tsv`](goldens.tsv).
 
 ## Causes and resolutions
 
