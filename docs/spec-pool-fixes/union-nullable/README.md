@@ -183,6 +183,58 @@ equal its run file here. Each of the 22 trees that build generates is also
 byte-identical to the one the pre-merge head `4cfc334bcf` generates, so the
 line checks in the run files stand.
 
+### Together with the `examples` group
+
+`a87a19f646` merges `main` at `de9b66d54b`, which carries the `examples` group's
+fixes (#1159). Both groups had changed the example a body field is worked with,
+in `src/ir.rs`; the merge keeps both. #1159's holds for an alias of, or a `$ref`
+to, an unexampled union; this group's holds for an inline union whose first
+member annotates a scalar `$ref`. No property is both, so neither replaces the
+other's value. `crozier compare` then ran over both groups' 16 documents in both
+modes ([`merged-compare-runs.tsv`](merged-compare-runs.tsv)):
+
+| Document (sha) | Mode | Group | Status | Compared | Differing | Only ref. | Only crozier | Departures applied |
+|---|---|---|---|---|---|---|---|---|
+| mcuapi `57bc04923378` | python_enums | union-nullable | matched | 127 | 0 | 0 | 0 | 13 |
+| mcuapi `57bc04923378` | literals | union-nullable | matched | 126 | 0 | 0 | 0 | 14 |
+| hearthchain `4fbb31b4d457` | python_enums | both | matched | 236 | 0 | 0 | 0 | 93 |
+| hearthchain `4fbb31b4d457` | literals | both | matched | 235 | 0 | 0 | 0 | 94 |
+| Waves `09465bcdf6ce` | python_enums | both | mismatched | 344 | 4 | 0 | 0 | 66 |
+| Waves `09465bcdf6ce` | literals | both | mismatched | 343 | 4 | 0 | 0 | 67 |
+| ChilliCream NET9 `479a98349c25` | python_enums | union-nullable | matched | 75 | 0 | 0 | 0 | 48 |
+| ChilliCream NET9 `479a98349c25` | literals | union-nullable | matched | 74 | 0 | 0 | 0 | 49 |
+| ChilliCream NET10 `6481894358eb` | python_enums | union-nullable | matched | 76 | 0 | 0 | 0 | 48 |
+| ChilliCream NET10 `6481894358eb` | literals | union-nullable | matched | 75 | 0 | 0 | 0 | 49 |
+| PeerTube (bastyon) `97ef59ca8e5b` | python_enums | both | mismatched | 477 | 18 | 0 | 0 | 189 |
+| PeerTube (bastyon) `97ef59ca8e5b` | literals | both | mismatched | 476 | 18 | 0 | 0 | 190 |
+| PeerTube `1d8adb143207` | python_enums | both | mismatched | 477 | 18 | 0 | 0 | 182 |
+| PeerTube `1d8adb143207` | literals | both | mismatched | 476 | 18 | 0 | 0 | 183 |
+| freee `8f4005a727bd` | python_enums | both | mismatched | 314 | 7 | 0 | 0 | 134 |
+| freee `8f4005a727bd` | literals | both | mismatched | 313 | 7 | 0 | 0 | 135 |
+| freee `08b02606a14c` | python_enums | both | mismatched | 323 | 7 | 0 | 0 | 134 |
+| freee `08b02606a14c` | literals | both | mismatched | 322 | 7 | 0 | 0 | 135 |
+| lqepoch `de9197232b2e` | python_enums | union-nullable | matched | 180 | 0 | 0 | 0 | 20 |
+| lqepoch `de9197232b2e` | literals | union-nullable | matched | 179 | 0 | 0 | 0 | 21 |
+| OmniTrust `144ccbe10cca` | python_enums | union-nullable | matched | 182 | 0 | 0 | 0 | 15 |
+| OmniTrust `144ccbe10cca` | literals | union-nullable | matched | 181 | 0 | 0 | 0 | 16 |
+| wallet `f0df0b54fdeb` | python_enums | examples | matched | 252 | 0 | 0 | 0 | 13 |
+| wallet `f0df0b54fdeb` | literals | examples | matched | 251 | 0 | 0 | 0 | 14 |
+| trigger.dev `6f90f61d7598` | python_enums | examples | mismatched | 289 | 6 | 1 | 0 | 45 |
+| trigger.dev `6f90f61d7598` | literals | examples | mismatched | 288 | 6 | 1 | 0 | 46 |
+| trigger.dev `441161111493` | python_enums | examples | mismatched | 365 | 6 | 1 | 0 | 45 |
+| trigger.dev `441161111493` | literals | examples | mismatched | 364 | 6 | 1 | 0 | 46 |
+| OpenMeter cloud `e38935942578` | python_enums | examples | mismatched | 483 | 3 | 0 | 0 | 139 |
+| OpenMeter cloud `e38935942578` | literals | examples | mismatched | 482 | 3 | 0 | 0 | 140 |
+| OpenMeter `ec733eac0c7c` | python_enums | examples | mismatched | 518 | 3 | 0 | 0 | 139 |
+| OpenMeter `ec733eac0c7c` | literals | examples | mismatched | 517 | 3 | 0 | 0 | 140 |
+
+hearthchain, which each group alone left mismatched, now matches in both modes.
+No run differs in a file it did not differ in before the merge. The changed
+lines of every run left were read, and each belongs to `multipart-misc`; none
+is a cause of `union-nullable` or `examples`.
+[`merged-residual-files.tsv`](merged-residual-files.tsv) names the cause of each
+file.
+
 ### Attribution of what still differs
 
 Every differing or one-sided file in every run is named by some spec-pool
@@ -224,18 +276,18 @@ changed lines are other groups' causes:
 
 The fixes live in `src/ir.rs` and `src/example_values.rs`, which every
 golden's generation passes through, and in `src/departures/`, which every
-comparison applies, so every compared golden is in scope: all 1545 in
+comparison applies, so every compared golden is in scope: all 1547 in
 `tests/fixtures/compared-goldens.json`.
 
-**Revision.** Every comparison below ran the generator at `ea780629af`, the
-merge of `main` at `56acfcc3d8` into this branch, so this group's fixes are
+**Revision.** Every comparison below ran the generator at `a87a19f646`, the
+merge of `main` at `de9b66d54b` into this branch, so this group's fixes are
 proven together with everything merged before it; the commits after it change
 only census tables and this report, neither of which generation reads.
-Earlier runs at `455ec6ae4a`, `736e0c3b94` and `93a851e20c` gave the same
+Earlier runs at `ea780629af`, `455ec6ae4a`, `736e0c3b94` and `93a851e20c` gave the same
 results over the goldens they had. No Fern ran: each comparison reads its
 committed reference tree.
 
-1. **1539 comparisons through their tests**, one row each in
+1. **1541 comparisons through their tests**, one row each in
    [`goldens/comparisons.tsv`](goldens/comparisons.tsv): the comparison, the
    test(s) `tests/fixtures/departures-contributors.tsv` lists as recording it,
    the result, and its ledger rows by departure. Every one is `PASS`, and each
@@ -244,8 +296,8 @@ committed reference tree.
    golden generates its certified bytes apart from its catalogued departures.
    The run: `cargo nextest run --locked --cargo-profile e2e -p crozier-e2e
    --no-fail-fast -E "not test(growing_reports_keep_peak_memory_bounded)"`
-   after `cargo build --locked --profile e2e -p crozier --bin crozier`: 1454
-   tests, 1454 passed, 683 skipped; and `-p
+   after `cargo build --locked --profile e2e -p crozier --bin crozier`: 1464
+   tests, 1464 passed, 691 skipped; and `-p
    crozier-nested-discriminator-tests` (the `nested-discriminator-wire`
    golden): 2 passed. Every test's result is in
    [`goldens/test-results.tsv`](goldens/test-results.tsv). The memory-bound
