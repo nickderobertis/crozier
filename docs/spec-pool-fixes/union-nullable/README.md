@@ -343,8 +343,15 @@ committed reference tree.
    re-measured (a full run: the merge changed `spec_pool_cortexware.rs`'s
    `read`, which the golden tests reach), 0 sites re-anchored (`2da1a2d486`).
    That rebuild took 5142.8 s (85.7 minutes) at eight jobs, its 13441.3 s wait
-   for the measurement lock excluded; `full-rebuild-timing.json` keeps the
-   4699.8 s record above, taken at the four-job default the budget is defined at.
+   for the measurement lock excluded, and was not recorded in
+   `full-rebuild-timing.json`, whose budget is defined at the four-job default.
+   After the merge of `main` at `de9b66d54b`, `just census-repin --verbose` at
+   `9fb71b59da` exited 0: all 437 golden tests and 43 fixtures re-measured (a
+   full run: the merge changed `e2e.rs`'s `assert_generated_tree_matches`), 0
+   sites re-anchored (`18d7ec6f19`); 633 sites still resolve across 640 rows.
+   The rebuild took 7113.6 s at four jobs, 118.6 minutes on a host that was
+   running other work, with its 4733.7 s lock wait excluded. That is over the
+   90-minute `full-reach-rebuild-minutes` budget, which warns and passes.
 
 No golden the change reaches generates bytes other than its certified pair
 output apart from its catalogued departures.
