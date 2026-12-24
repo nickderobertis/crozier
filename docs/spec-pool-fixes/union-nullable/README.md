@@ -174,6 +174,15 @@ only in census tables, their timing record and this report: every run's exit
 code, status, counts, differing files and applied departures equal its run
 file here.
 
+After the merge of `main` at `56acfcc3d8` (`ea780629af`: #1172's search
+records, #1168's budget history and #1177's Cortexware fixes, whose only
+generator change is `src/emit.rs`'s worked-example handling of an untyped
+`{}`), all 22 were run again on a build of that merge. Every run's exit code,
+status, counts, differing files and applied departures (id, file and line)
+equal its run file here. Each of the 22 trees that build generates is also
+byte-identical to the one the pre-merge head `4cfc334bcf` generates, so the
+line checks in the run files stand.
+
 ### Attribution of what still differs
 
 Every differing or one-sided file in every run is named by some spec-pool
@@ -215,21 +224,18 @@ changed lines are other groups' causes:
 
 The fixes live in `src/ir.rs` and `src/example_values.rs`, which every
 golden's generation passes through, and in `src/departures/`, which every
-comparison applies, so every compared golden is in scope: all 1543 in
+comparison applies, so every compared golden is in scope: all 1545 in
 `tests/fixtures/compared-goldens.json`.
 
-**Revision.** Every comparison below ran the generator at branch head
-`455ec6ae4a`, the merge of `main` at `d7d31cdf45` (#1153: the sibling-file
-comparisons, the `nullable-object-variant-example` departure, and changes to
-`src/ir.rs`, `src/refs.rs` and `src/emit.rs`) into this branch, so this
-group's fixes are proven together with everything merged before it; the
-commits after it change only census tables, this report and a witness-search
-test's clock, none of which generation reads. Earlier runs of
-the same set at `736e0c3b94` (the merge of `main` at `880142c625`) and at
-`93a851e20c` gave the same results over the goldens they had. No Fern ran:
-each comparison reads its committed reference tree.
+**Revision.** Every comparison below ran the generator at `ea780629af`, the
+merge of `main` at `56acfcc3d8` into this branch, so this group's fixes are
+proven together with everything merged before it; the commits after it change
+only census tables and this report, neither of which generation reads.
+Earlier runs at `455ec6ae4a`, `736e0c3b94` and `93a851e20c` gave the same
+results over the goldens they had. No Fern ran: each comparison reads its
+committed reference tree.
 
-1. **1537 comparisons through their tests**, one row each in
+1. **1539 comparisons through their tests**, one row each in
    [`goldens/comparisons.tsv`](goldens/comparisons.tsv): the comparison, the
    test(s) `tests/fixtures/departures-contributors.tsv` lists as recording it,
    the result, and its ledger rows by departure. Every one is `PASS`, and each
@@ -238,8 +244,8 @@ each comparison reads its committed reference tree.
    golden generates its certified bytes apart from its catalogued departures.
    The run: `cargo nextest run --locked --cargo-profile e2e -p crozier-e2e
    --no-fail-fast -E "not test(growing_reports_keep_peak_memory_bounded)"`
-   after `cargo build --locked --profile e2e -p crozier --bin crozier`: 1449
-   tests, 1449 passed, 680 skipped; and `-p
+   after `cargo build --locked --profile e2e -p crozier --bin crozier`: 1454
+   tests, 1454 passed, 683 skipped; and `-p
    crozier-nested-discriminator-tests` (the `nested-discriminator-wire`
    golden): 2 passed. Every test's result is in
    [`goldens/test-results.tsv`](goldens/test-results.tsv). The memory-bound
@@ -280,6 +286,13 @@ each comparison reads its committed reference tree.
    0 sites re-anchored, 4 files rewritten (`b5357bbd1b`). The rebuild took
    4699.8 s, 78.3 minutes of the 90-minute `full-reach-rebuild-minutes`
    budget, with its 8683.3 s wait for the measurement lock excluded.
+   After the merge of `main` at `56acfcc3d8`, `just census-repin --verbose
+   --jobs 8` at `ea780629af` exited 0: all 437 golden tests and 43 fixtures
+   re-measured (a full run: the merge changed `spec_pool_cortexware.rs`'s
+   `read`, which the golden tests reach), 0 sites re-anchored (`2da1a2d486`).
+   That rebuild took 5142.8 s (85.7 minutes) at eight jobs, its 13441.3 s wait
+   for the measurement lock excluded; `full-rebuild-timing.json` keeps the
+   4699.8 s record above, taken at the four-job default the budget is defined at.
 
 No golden the change reaches generates bytes other than its certified pair
 output apart from its catalogued departures.
