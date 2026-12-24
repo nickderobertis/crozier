@@ -710,7 +710,7 @@ when the two differ.
 ### `minimal-worked-call-optional-parameter`
 
 - **Kind:** `usefulness`
-- **Trigger:** A worked example (README.md, reference.md, each client.py docstring) of an operation with an optional query parameter that either annotates a $ref through allOf whose target declares an example, or is an array over $ref items with a parameter-level array example.
+- **Trigger:** A worked example (README.md, reference.md, each client.py docstring) of an operation with an optional query parameter that annotates a $ref through allOf whose target declares an example, is a $ref to a component that is such an allOf alias (followed to the end of its alias chain, whose example is the one passed), is a oneOf or anyOf whose first member is a $ref declaring a scalar example, or is an array over $ref items with a parameter-level array example.
 - **Fern writes:** Passes the optional argument with that declared value (sort="created_at desc", entity_type=["http://pcdm.org/models#Collection"]).
 - **crozier writes:** Leaves the optional argument out of the call, so the worked call is minimal.
 - **Why:** The user's design-review ruling 4, minimal-worked-call: a worked call is a minimal call carrying the required parameters only, so crozier leaves every optional parameter out of it, even one with a declared example. The certified output passes these arguments; the ruling is followed and that evidence is recorded in the note.
@@ -1052,8 +1052,8 @@ when the two differ.
 ### `schema-rejected-name-example`
 
 - **Kind:** `fern-defect`
-- **Trigger:** A string parameter or property, in a worked example of `README.md`, `reference.md` or a generated client's docstring, whose schema declares no example Fern uses and rejects the parameter's or property's own name by a `pattern`, `minLength`, `maxLength`, `enum`, `const`, a `date`, `date-time`, `time`, `uuid`, `email`, `uri`, `url`, `byte`, `duration`, `ipv4`, `ipv6` or `hostname` `format`, or a `oneOf` or `anyOf` of alternatives of which it satisfies not exactly one or none. The comparison has the parsed source document.
-- **Fern writes:** The name as the value (discord's `guild_id="guild_id"` beneath `pattern: ^(0|[1-9][0-9]*)$`).
+- **Trigger:** A string parameter or property, in a worked example of `README.md`, `reference.md` or a generated client's docstring, whose schema declares no example Fern uses and rejects the parameter's or property's own name by a `pattern`, `minLength`, `maxLength`, `enum`, `const`, a `date`, `date-time`, `time`, `uuid`, `email`, `uri`, `url`, `byte`, `duration`, `ipv4`, `ipv6` or `hostname` `format`, or a `oneOf` or `anyOf` of alternatives of which it satisfies not exactly one or none. A path parameter renamed for a body property of its name is passed its renamed name (`idPathParam`), its declared example dropped, where the body gives Fern no example to work (a required typeless property). The comparison has the parsed source document.
+- **Fern writes:** The name as the value (discord's `guild_id="guild_id"` beneath `pattern: ^(0|[1-9][0-9]*)$`; openmeter's renamed ULID path parameter `id_path_param="idPathParam"`).
 - **crozier writes:** The specification's own declared example for that schema when the schema accepts it, else its declared `default` when the schema accepts it, else a value constructed deterministically to satisfy every in-scope keyword. Where no such value exists or crozier cannot decide validity, Fern's value stays. The argument, its place and every other line are unchanged.
 - **Why:** An example value invalid for its own schema is a defect under the defect rule: the API rejects the call the example shows. Validating Fern's value against its source schema rejects it; crozier's is accepted.
 - **Evidence:** [`docs/departures/evidence/schema-rejected-name-example.md`](../../docs/departures/evidence/schema-rejected-name-example.md)
