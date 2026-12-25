@@ -2,9 +2,10 @@
 
 Evidence for the `spec-pool-fixes-search-causes` node: the two root causes the
 spec-pool witness search's final screen found that no other group owns (3 rows
-over 3 document hashes), and the comparisons run at `05b7af711b` against the
-Fern CLI 5.216.0 / fern-python-sdk 5.42.0 certified pair. This is a
-point-in-time record, and nothing re-runs it. No file here holds Fern output.
+over 3 document hashes), and the comparisons run at `ed6873b8fd`, the merge with
+the `union-nullable` group's fixes, against the Fern CLI 5.216.0 /
+fern-python-sdk 5.42.0 certified pair. This is a point-in-time record, and
+nothing re-runs it. No file here holds Fern output.
 
 ## Causes and resolutions
 
@@ -42,12 +43,17 @@ record shows. All six runs report `matched` (exit 0): no file differs except by
 catalogued departures. The vibe runs apply as many departures as
 `comparisons.tsv` recorded before the fix.
 
+At the same merge, the 11 documents of the
+[`union-nullable`](../union-nullable/README.md) record were compared again in
+both modes. All 22 runs report `matched` (exit 0), including the twelve that record
+shows as `mismatched` on causes other groups have since fixed.
+
 ## Goldens ([`goldens.tsv`](goldens.tsv))
 
 Every `*_matches_fern_output` gate passed (437), as did
 `overlay_goldens_match_fern_output` and `handwritten_fixtures_match_fern_goldens`.
 
-The generator before and after the change was also run in `python-enums` mode
-over every document of the pair's certified-tree store that the spec pool
+Before that merge, the generator without and with the change (`05b7af711b`) was
+also run in `python-enums` mode over every document of the pair's certified-tree store that the spec pool
 holds, plus the control above (206): only this group's three moved. 7 are
 refused by both.
