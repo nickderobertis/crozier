@@ -112,7 +112,12 @@ kept:
 
 ## Spec-pool document comparisons
 
-Each run is `crozier compare` (release build of the branch head `455ec6ae4a`,
+At the branch head every document matches in both modes: see
+[below](#at-the-branch-head-together-with-the-examples-and-multipart-misc-groups).
+The per-run files and the first table record the group on its own, before the
+other groups' fixes landed.
+
+Each of those runs is `crozier compare` (release build of `455ec6ae4a`,
 the merge of `main` at `d7d31cdf45` into this branch) of one pool
 document in one mode against its certified pair tree
 `~/.cache/crozier/certified-trees/fern-5.216.0_python-5.42.0/<sha>/<mode>/tree`,
@@ -183,15 +188,15 @@ equal its run file here. Each of the 22 trees that build generates is also
 byte-identical to the one the pre-merge head `4cfc334bcf` generates, so the
 line checks in the run files stand.
 
-### Together with the `examples` group
+### At the branch head, together with the `examples` and `multipart-misc` groups
 
-`a87a19f646` merges `main` at `de9b66d54b`, which carries the `examples` group's
-fixes (#1159). Both groups had changed the example a body field is worked with,
-in `src/ir.rs`; the merge keeps both. #1159's holds for an alias of, or a `$ref`
-to, an unexampled union; this group's holds for an inline union whose first
-member annotates a scalar `$ref`. No property is both, so neither replaces the
-other's value. `crozier compare` then ran over both groups' 16 documents in both
-modes ([`merged-compare-runs.tsv`](merged-compare-runs.tsv)):
+`3f8e7987fd` merges `main` at `d8a71b0036`, which carries both groups' fixes
+(#1159, #1161). `crozier compare` ran on an `e2e`-profile build of that merge
+over this group's documents and the `examples` group's, 16 documents in both
+modes ([`merged-compare-runs.tsv`](merged-compare-runs.tsv)). **All 32 exit 0,
+`matched`**: no file differs or is one-sided, so nothing is left to attribute.
+Every remaining difference the earlier runs in this section report belonged to
+another group and is closed by that group's fix.
 
 | Document (sha) | Mode | Group | Status | Compared | Differing | Only ref. | Only crozier | Departures applied |
 |---|---|---|---|---|---|---|---|---|
@@ -199,49 +204,44 @@ modes ([`merged-compare-runs.tsv`](merged-compare-runs.tsv)):
 | mcuapi `57bc04923378` | literals | union-nullable | matched | 126 | 0 | 0 | 0 | 14 |
 | hearthchain `4fbb31b4d457` | python_enums | both | matched | 236 | 0 | 0 | 0 | 93 |
 | hearthchain `4fbb31b4d457` | literals | both | matched | 235 | 0 | 0 | 0 | 94 |
-| Waves `09465bcdf6ce` | python_enums | both | mismatched | 344 | 4 | 0 | 0 | 66 |
-| Waves `09465bcdf6ce` | literals | both | mismatched | 343 | 4 | 0 | 0 | 67 |
+| Waves `09465bcdf6ce` | python_enums | both | matched | 344 | 0 | 0 | 0 | 66 |
+| Waves `09465bcdf6ce` | literals | both | matched | 343 | 0 | 0 | 0 | 67 |
 | ChilliCream NET9 `479a98349c25` | python_enums | union-nullable | matched | 75 | 0 | 0 | 0 | 48 |
 | ChilliCream NET9 `479a98349c25` | literals | union-nullable | matched | 74 | 0 | 0 | 0 | 49 |
 | ChilliCream NET10 `6481894358eb` | python_enums | union-nullable | matched | 76 | 0 | 0 | 0 | 48 |
 | ChilliCream NET10 `6481894358eb` | literals | union-nullable | matched | 75 | 0 | 0 | 0 | 49 |
-| PeerTube (bastyon) `97ef59ca8e5b` | python_enums | both | mismatched | 477 | 18 | 0 | 0 | 189 |
-| PeerTube (bastyon) `97ef59ca8e5b` | literals | both | mismatched | 476 | 18 | 0 | 0 | 190 |
-| PeerTube `1d8adb143207` | python_enums | both | mismatched | 477 | 18 | 0 | 0 | 182 |
-| PeerTube `1d8adb143207` | literals | both | mismatched | 476 | 18 | 0 | 0 | 183 |
-| freee `8f4005a727bd` | python_enums | both | mismatched | 314 | 7 | 0 | 0 | 134 |
-| freee `8f4005a727bd` | literals | both | mismatched | 313 | 7 | 0 | 0 | 135 |
-| freee `08b02606a14c` | python_enums | both | mismatched | 323 | 7 | 0 | 0 | 134 |
-| freee `08b02606a14c` | literals | both | mismatched | 322 | 7 | 0 | 0 | 135 |
+| PeerTube (bastyon) `97ef59ca8e5b` | python_enums | both | matched | 477 | 0 | 0 | 0 | 170 |
+| PeerTube (bastyon) `97ef59ca8e5b` | literals | both | matched | 476 | 0 | 0 | 0 | 171 |
+| PeerTube `1d8adb143207` | python_enums | both | matched | 477 | 0 | 0 | 0 | 164 |
+| PeerTube `1d8adb143207` | literals | both | matched | 476 | 0 | 0 | 0 | 165 |
+| freee `8f4005a727bd` | python_enums | both | matched | 314 | 0 | 0 | 0 | 135 |
+| freee `8f4005a727bd` | literals | both | matched | 313 | 0 | 0 | 0 | 136 |
+| freee `08b02606a14c` | python_enums | both | matched | 323 | 0 | 0 | 0 | 135 |
+| freee `08b02606a14c` | literals | both | matched | 322 | 0 | 0 | 0 | 136 |
 | lqepoch `de9197232b2e` | python_enums | union-nullable | matched | 180 | 0 | 0 | 0 | 20 |
 | lqepoch `de9197232b2e` | literals | union-nullable | matched | 179 | 0 | 0 | 0 | 21 |
 | OmniTrust `144ccbe10cca` | python_enums | union-nullable | matched | 182 | 0 | 0 | 0 | 15 |
 | OmniTrust `144ccbe10cca` | literals | union-nullable | matched | 181 | 0 | 0 | 0 | 16 |
 | wallet `f0df0b54fdeb` | python_enums | examples | matched | 252 | 0 | 0 | 0 | 13 |
 | wallet `f0df0b54fdeb` | literals | examples | matched | 251 | 0 | 0 | 0 | 14 |
-| trigger.dev `6f90f61d7598` | python_enums | examples | mismatched | 289 | 6 | 1 | 0 | 45 |
-| trigger.dev `6f90f61d7598` | literals | examples | mismatched | 288 | 6 | 1 | 0 | 46 |
-| trigger.dev `441161111493` | python_enums | examples | mismatched | 365 | 6 | 1 | 0 | 45 |
-| trigger.dev `441161111493` | literals | examples | mismatched | 364 | 6 | 1 | 0 | 46 |
-| OpenMeter cloud `e38935942578` | python_enums | examples | mismatched | 483 | 3 | 0 | 0 | 139 |
-| OpenMeter cloud `e38935942578` | literals | examples | mismatched | 482 | 3 | 0 | 0 | 140 |
-| OpenMeter `ec733eac0c7c` | python_enums | examples | mismatched | 518 | 3 | 0 | 0 | 139 |
-| OpenMeter `ec733eac0c7c` | literals | examples | mismatched | 517 | 3 | 0 | 0 | 140 |
+| trigger.dev `6f90f61d7598` | python_enums | examples | matched | 289 | 0 | 0 | 0 | 36 |
+| trigger.dev `6f90f61d7598` | literals | examples | matched | 288 | 0 | 0 | 0 | 37 |
+| trigger.dev `441161111493` | python_enums | examples | matched | 365 | 0 | 0 | 0 | 36 |
+| trigger.dev `441161111493` | literals | examples | matched | 364 | 0 | 0 | 0 | 37 |
+| OpenMeter cloud `e38935942578` | python_enums | examples | matched | 483 | 0 | 0 | 0 | 139 |
+| OpenMeter cloud `e38935942578` | literals | examples | matched | 482 | 0 | 0 | 0 | 140 |
+| OpenMeter `ec733eac0c7c` | python_enums | examples | matched | 518 | 0 | 0 | 0 | 139 |
+| OpenMeter `ec733eac0c7c` | literals | examples | matched | 517 | 0 | 0 | 0 | 140 |
 
-hearthchain, which each group alone left mismatched, now matches in both modes.
-No run differs in a file it did not differ in before the merge. The changed
-lines of every run left were read, and each belongs to `multipart-misc`; none
-is a cause of `union-nullable` or `examples`.
-[`merged-residual-files.tsv`](merged-residual-files.tsv) names the cause of each
-file.
+The `examples` and `union-nullable` groups had both changed the example a body
+field is worked with, in `src/ir.rs`; the merge keeps both. #1159's holds for an
+alias of, or a `$ref` to, an unexampled union; this group's holds for an inline
+union whose first member annotates a scalar `$ref`. No property is both, so
+neither replaces the other's value. #1161's changes touch other functions.
 
-`6ce1769e75` merges `main` at `8fb684851a`, whose one generator change (#1169)
-works a required JSON-content query parameter with JSON text. All 32 runs were
-repeated on a build of that merge: every exit code, status, count, differing or
-one-sided file, applied departure (id, file and line) and written diff equals
-the run at `a87a19f646`, so the table and the attribution stand.
+### Attribution of what differed at `455ec6ae4a`
 
-### Attribution of what still differs
+Everything below was another group's and matches at the branch head (above).
 
 Every differing or one-sided file in every run is named by some spec-pool
 group's row (no run has an unattributed file; each run file lists the rows by
@@ -285,11 +285,11 @@ golden's generation passes through, and in `src/departures/`, which every
 comparison applies, so every compared golden is in scope: all 1547 in
 `tests/fixtures/compared-goldens.json`.
 
-**Revision.** Every comparison below ran the generator at `6ce1769e75`, the
-merge of `main` at `8fb684851a` into this branch, so this group's fixes are
+**Revision.** Every comparison below ran the generator at `3f8e7987fd`, the
+merge of `main` at `d8a71b0036` into this branch, so this group's fixes are
 proven together with everything merged before it; the commits after it change
 only census tables and this report, neither of which generation reads.
-Earlier runs at `a87a19f646`, `ea780629af`, `455ec6ae4a`, `736e0c3b94` and `93a851e20c` gave the same
+Earlier runs at `6ce1769e75`, `a87a19f646`, `ea780629af`, `455ec6ae4a`, `736e0c3b94` and `93a851e20c` gave the same
 results over the goldens they had. No Fern ran: each comparison reads its
 committed reference tree.
 
@@ -302,8 +302,10 @@ committed reference tree.
    golden generates its certified bytes apart from its catalogued departures.
    The run: `cargo nextest run --locked --cargo-profile e2e -p crozier-e2e
    --no-fail-fast -E "not test(growing_reports_keep_peak_memory_bounded)"`
-   after `cargo build --locked --profile e2e -p crozier --bin crozier`: 1465
-   tests, 1465 passed, 692 skipped; and `-p
+   after `cargo build --locked --profile e2e -p crozier --bin crozier`: 1476
+   tests, 702 skipped, all passing (three `golden_seconds_budget` tests, which
+   compare no golden, passed on a rerun once `just install-nx` had installed
+   `onebudgetspec`); and `-p
    crozier-nested-discriminator-tests` (the `nested-discriminator-wire`
    golden): 2 passed. Every test's result is in
    [`goldens/test-results.tsv`](goldens/test-results.tsv). The memory-bound
@@ -361,8 +363,13 @@ committed reference tree.
    After the merge of `main` at `8fb684851a`, `just census-repin --verbose` at
    `65d6fd17d7` exited 0: it stepped from the base at `9fb71b59da`, and all 437
    golden tests and 43 fixtures ran again, each having executed code #1169
-   changed; 0 sites re-anchored. A step from a base leaves
-   `full-rebuild-timing.json` alone, so the figure above stands.
+   changed; 0 sites re-anchored.
+   After the merge of `main` at `d8a71b0036`, `just census-repin --verbose` at
+   `3f8e7987fd` exited 0: all 437 golden tests and 43 fixtures re-measured (a
+   full run: the merge added `spec_pool_multipart_misc.rs`'s `generate`, which
+   the golden tests reach), 0 sites re-anchored (`33508280e6`); 633 sites still
+   resolve across 640 rows. The rebuild took 5035.9 s, 83.9 minutes of the
+   90-minute budget, and is what `full-rebuild-timing.json` now records.
 
 No golden the change reaches generates bytes other than its certified pair
 output apart from its catalogued departures.
