@@ -358,6 +358,11 @@ committed reference tree.
    The rebuild took 7113.6 s at four jobs, 118.6 minutes on a host that was
    running other work, with its 4733.7 s lock wait excluded. That is over the
    90-minute `full-reach-rebuild-minutes` budget, which warns and passes.
+   After the merge of `main` at `8fb684851a`, `just census-repin --verbose` at
+   `65d6fd17d7` exited 0: it stepped from the base at `9fb71b59da`, and all 437
+   golden tests and 43 fixtures ran again, each having executed code #1169
+   changed; 0 sites re-anchored. A step from a base leaves
+   `full-rebuild-timing.json` alone, so the figure above stands.
 
 No golden the change reaches generates bytes other than its certified pair
 output apart from its catalogued departures.
