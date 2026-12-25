@@ -1037,7 +1037,7 @@ MIXED_MEDIA_ARM = (
 
 # The echo guard's last operand, which the anonymous and OAuth2 echo rows audit as
 # their shared condition rather than declare as an interaction site.
-ECHO_ARM = r"src/emit.rs::append_request_call_args[=^ {28}&& !ep\.body_schema_titled$]"
+ECHO_ARM = r"src/emit.rs::append_request_call_args[=^ {28}&& !ep\.body_schema_titled\)$]"
 ECHO_GUARD = r"src/ir.rs::body_response_same_ref[=\(false, true\) => false,]"
 BASIC_REQUIRED = r"src/emit.rs::auth_wrapper_parts[=^ {16}format!\(.*httpx\.BasicAuth\(self\._get_]"
 OBJECT_QUERY = r"src/ir.rs::requires_object_query[=!schema\.properties\.is_empty\(\)]"
@@ -1802,7 +1802,7 @@ OUTCOMES = (
             operation_document(tally_post(TALLY_FORM + TALLY_UNION)),
             ran=(FORM_UNION,),
             skipped=(FORM_JSON_MEDIA,),
-            holds=((RAW, "object_=request, annotation=typing.Optional[PostTallyRequest]"),),
+            holds=((RAW, "object_=request, annotation=PostTallyRequest,"),),
             lacks=((RAW, "json=request"),),
         ),
         Run(
@@ -1851,12 +1851,12 @@ OUTCOMES = (
             operation_document(tally_post(TALLY_FORM + TALLY_UNION, TALLY_QUERY)),
             ran=(FORM_UNION_SUFFIX,),
             skipped=(ANY_OF_BODY_SUFFIX, ONE_OF_BODY_SUFFIX),
-            holds=((CLIENT, "request: typing.Optional[PostTallyRequestBody] = None,"),),
+            holds=((CLIENT, "request: PostTallyRequestBody,"),),
         ),
         Run(
             operation_document(tally_post(TALLY_FORM + TALLY_UNION)),
             skipped=(FORM_UNION_SUFFIX, ANY_OF_BODY_SUFFIX, ONE_OF_BODY_SUFFIX),
-            holds=((CLIENT, "request: typing.Optional[PostTallyRequest] = None,"),),
+            holds=((CLIENT, "request: PostTallyRequest,"),),
             lacks=((CLIENT, "PostTallyRequestBody"),),
         ),
     ),
