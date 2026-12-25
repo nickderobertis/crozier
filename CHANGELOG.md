@@ -6,6 +6,12 @@ Commit messages; do not edit released sections by hand.
 
 ## [Unreleased]
 
+## [0.0.197](https://github.com/nickderobertis/crozier/compare/v0.0.196...v0.0.197) - 2026-12-25
+
+### Fixed
+
+- *(generator)* extend the JSON-content parameter example departure to query parameters ([#1169](https://github.com/nickderobertis/crozier/pull/1169))
+
 ## [0.0.196](https://github.com/nickderobertis/crozier/compare/v0.0.195...v0.0.196) - 2026-12-24
 
 ### Fixed
