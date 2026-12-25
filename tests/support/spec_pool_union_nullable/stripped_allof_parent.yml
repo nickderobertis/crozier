@@ -1,0 +1,52 @@
+openapi: 3.0.3
+info: {title: Lines, version: "1"}
+paths:
+  /lines:
+    get:
+      operationId: getLine
+      responses:
+        '200': {description: ok, content: {application/json: {schema: {$ref: '#/components/schemas/LineDetail'}}}}
+  /sale-lines:
+    get:
+      operationId: getSaleLine
+      responses:
+        '200': {description: ok, content: {application/json: {schema: {$ref: '#/components/schemas/SaleLineDetail'}}}}
+components:
+  schemas:
+    LineType: {type: string, enum: [basic, text]}
+    BasicLine:
+      type: object
+      required: [line_type, quantity]
+      properties:
+        line_type: {$ref: '#/components/schemas/LineType'}
+        quantity: {type: integer}
+    TextLine:
+      type: object
+      required: [line_type, text]
+      properties:
+        line_type: {$ref: '#/components/schemas/LineType'}
+        text: {type: string}
+    SaleBasicLine:
+      allOf:
+        - $ref: '#/components/schemas/BasicLine'
+        - type: object
+          properties:
+            tax_rate: {type: number}
+    LineDetail:
+      discriminator:
+        propertyName: line_type
+        mapping:
+          basic: '#/components/schemas/BasicLine'
+          text: '#/components/schemas/TextLine'
+      oneOf:
+        - $ref: '#/components/schemas/BasicLine'
+        - $ref: '#/components/schemas/TextLine'
+    SaleLineDetail:
+      discriminator:
+        propertyName: line_type
+        mapping:
+          basic: '#/components/schemas/SaleBasicLine'
+          text: '#/components/schemas/TextLine'
+      oneOf:
+        - $ref: '#/components/schemas/SaleBasicLine'
+        - $ref: '#/components/schemas/TextLine'

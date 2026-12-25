@@ -8319,11 +8319,12 @@ components:
         "{raw}"
     );
     assert!(raw.contains("\"grant_type\": grant_type,"), "{raw}");
-    // A nullable model field carries the `Optional` wrapper into the annotation.
+    // A nullable model field carries the `Optional` wrapper into the annotation,
+    // and `{allOf: [$ref X], nullable: true}` is `Optional[X]` itself, never a
+    // hoisted wrapper model (the `registered-literals-hashgraph-guardian` golden
+    // pins it in a `$ref`'d body: `vc_document: typing.Optional[SubjectDto]`).
     assert!(
-        raw.contains(
-            "object_=subject, annotation=typing.Optional[TokenRequestSubject], direction=\"write\""
-        ),
+        raw.contains("object_=subject, annotation=typing.Optional[UserClaim], direction=\"write\""),
         "{raw}"
     );
 

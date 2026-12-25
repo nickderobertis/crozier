@@ -2448,6 +2448,46 @@ body shape of its own, so under the user's Fern-bug rule crozier matches it
 rather than cataloguing a departure; before, crozier dropped the method and,
 with it, the whole `cost_budgets` client.
 
+**Union branches and nullability, as measured.** Measured on the spec-pool
+witness search's `union-nullable` documents at Fern CLI 5.216.0 /
+fern-python-sdk 5.42.0, and on authored documents of each shape, and pinned by
+`crates/crozier-e2e/tests/e2e/spec_pool_union_nullable.rs`. Most of these
+shapes follow the obvious reading: a nullable inline array item stays
+`Optional` in its list, `{nullable: true, allOf: [$ref X]}` is `Optional[X]`,
+a union member or nullable pair that only annotates a scalar `$ref` is that
+alias, an `anyOf` of `pattern`-only branches constrains a scalar `allOf` to its
+`str`, and a `uuid` path-union member is sent unconverted (a `date-time` or
+`int64` one still converts). Two are known Fern bugs crozier matches:
+
+- **Own properties an allOf union's branches restate (a known Fern bug crozier
+  matches).** A property a schema declares beside `allOf: [oneOf: [branches]]`
+  keeps its own place and requiredness but is typed as the *first* branch
+  types it: lqepoch's `LocalCapturePairChunkSummaryV2` requires its own
+  `provider` enum (`alpaca`, `synthetic`), the branches pin it to `const:
+  alpaca` and `const: synthetic`, and the pair's required field is an enum of
+  `alpaca` alone, so a `synthetic` payload fails to parse. Correcting it would
+  need a departure that rewrites the enum's module, its members and every
+  `visit` signature, so under the user's Fern-bug rule crozier matches it.
+- **Parents of overriding union branches (a known Fern bug crozier matches).**
+  An undiscriminated `allOf` union member whose `$ref` branches are each
+  `allOf: [$ref Parent, {…}]` restating a parent property lends, after every
+  branch's own properties, the overridden parents' properties with their
+  `required`, until a parent types a property an earlier parent typed
+  otherwise; that parent and every later one lend nothing, and a branch
+  restating nothing of its parent lends only its own. hearthchain's
+  `TransactionLSF` ends with `TransferTransaction`'s `assetId`, required
+  `transfers`, `transferCount` and required `attachment`, and stops at
+  `ReserveTransaction`, whose `assetId` is `AssetId` where
+  `TransferTransaction`'s is `HearthOrAssetId`; so every non-transfer
+  transaction fails to parse. Correcting it would need a departure that
+  removes or relaxes fields across a model and every worked example naming
+  them, so crozier matches it.
+
+A subtype that is nothing but `allOf: [$ref <its discriminated base>]` is the
+`self-aliased-variant-value` departure in the inheritance spelling too
+(OmniTrust's `MappedField`): crozier keeps the tag-only wrapper that parses
+the document's payloads.
+
 **A multipart `allOf` of a `$ref` parent sends only its inline members' parts
 (a known Fern bug crozier matches).** Measured on PeerTube's document at Fern
 CLI 5.216.0 / fern-python-sdk 5.42.0 (the spec-pool witness search's

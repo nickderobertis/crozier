@@ -1,0 +1,54 @@
+openapi: 3.0.3
+info: {title: Catalog, version: "1"}
+paths:
+  /search:
+    get:
+      operationId: search
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  allOf:
+                    - anyOf:
+                        - $ref: '#/components/schemas/Film'
+                        - $ref: '#/components/schemas/Series'
+                    - type: object
+                      properties:
+                        kind:
+                          type: string
+                          enum: [film, series]
+                          description: Content kind discriminator
+                        rank: {type: integer}
+components:
+  schemas:
+    Film:
+      type: object
+      properties:
+        title: {type: string}
+        kind: {type: string, description: Content kind}
+    Series:
+      type: object
+      properties:
+        title: {type: string}
+        kind: {type: string, description: Content kind}
+        seasons: {type: integer}
+    ChunkSummary:
+      type: object
+      required: [chunk, provider, feed]
+      properties:
+        chunk: {type: integer}
+        provider: {type: string, enum: [north, test]}
+        feed: {type: string, enum: [live, test]}
+        size: {type: integer}
+      allOf:
+        - oneOf:
+            - properties:
+                provider: {const: north}
+                feed: {const: live}
+            - properties:
+                provider: {const: test}
+                feed: {const: test}

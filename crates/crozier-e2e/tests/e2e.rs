@@ -398,6 +398,14 @@ mod empty_sdk_documents;
 mod spec_pool_allof;
 // llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
 
+// llmlint: ignore-block[expensive_tests_stay_behind_their_own_edge] Each of these journeys generates one small document through the binary in both modes, on the crozier-e2e edge every other golden comparison shares; splitting that edge is the drafted follow-up "Give crozier-e2e's generator-replay journeys an Nx edge narrower than e2eReads".
+/// The spec-pool witness search's `union-nullable` group of output differences
+/// (union hoisting, union branch merging, nullability), each over one small
+/// document written for its shape.
+#[path = "e2e/spec_pool_union_nullable.rs"]
+mod spec_pool_union_nullable;
+// llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
+
 // llmlint: ignore-block[expensive_tests_stay_behind_their_own_edge] These `sdk_env_*` journeys run only in the `sdk-env` project (tests/sdk_env/project.json: `tier:promoted`, `cache: false`), whose `test(/(^|::)sdk_env_/)` selector reads a test's full name and so selects a module's journey as well as one at the crate root (`every_sdk_env_journey_is_selected_by_the_sdk_env_tier` holds that); crates/crozier-e2e/AGENTS.md makes `#[ignore]` the one mechanism that routes a journey to that project.
 /// The observatory measurement's dangling `METEOR` wrapper round-trips through
 /// crozier's client and fails through the certified tree's

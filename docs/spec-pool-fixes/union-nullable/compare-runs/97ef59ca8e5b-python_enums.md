@@ -1,0 +1,191 @@
+## PeerTube (bastyon) `97ef59ca8e5b` python_enums
+`crozier compare` (branch head `455ec6ae4a`) exit 3: status mismatched; files compared 477; differing 23; only in reference 0; only in crozier 0; departures applied 156
+
+> File-level arrows list every spec-pool group row (`<group>:<cause>`) whose `files` column names the file (a file-name match, brace patterns expanded, not a judgement). The line check below counts the changed lines naming an identifier of this group's causes; every other changed line is another group's (see `../README.md`).
+
+- differing: `reference.md` -> allof:allof-parent-readonly-body-fields-kept, examples:described-allof-scalar-ref-example-lost, examples:query-oneof-first-ref-member-example, multipart-misc:form-union-body-required-undeclared-optional, multipart-misc:multipart-allof-ref-parent-body-fields-dropped, multipart-misc:property-pointer-to-bare-ref-keeps-alias, union-nullable:discriminated-variant-outer-required-base-fields-optional, union-nullable:union-member-described-allof-scalar-ref-hoisted-model  [names union-nullable]
+- differing: `src/fern/abuses/client.py` -> allof:allof-parent-readonly-body-fields-kept, examples:described-allof-scalar-ref-example-lost, examples:query-oneof-first-ref-member-example, multipart-misc:described-allof-scalar-ref-multipart-part-json-encoded, multipart-misc:form-union-body-required-undeclared-optional, multipart-misc:multipart-allof-ref-parent-body-fields-dropped, multipart-misc:property-pointer-to-bare-ref-keeps-alias, multipart-misc:typeless-object-multipart-part-not-json-encoded, union-nullable:discriminated-variant-outer-required-base-fields-optional, union-nullable:path-union-uuid-member-lowered-str-converted, union-nullable:union-member-described-allof-scalar-ref-hoisted-model  [names union-nullable]
+- differing: `src/fern/abuses/raw_client.py` -> allof:allof-parent-readonly-body-fields-kept, multipart-misc:described-allof-scalar-ref-multipart-part-json-encoded, multipart-misc:form-union-body-required-undeclared-optional, multipart-misc:multipart-allof-ref-parent-body-fields-dropped, multipart-misc:property-pointer-to-bare-ref-keeps-alias, multipart-misc:typeless-object-multipart-part-not-json-encoded, union-nullable:path-union-uuid-member-lowered-str-converted  [names union-nullable]
+- differing: `src/fern/abuses/types/post_abuses_request_comment.py` -> multipart-misc:property-pointer-to-bare-ref-keeps-alias
+- differing: `src/fern/accounts/client.py` -> allof:allof-parent-readonly-body-fields-kept, examples:described-allof-scalar-ref-example-lost, examples:query-oneof-first-ref-member-example, multipart-misc:described-allof-scalar-ref-multipart-part-json-encoded, multipart-misc:form-union-body-required-undeclared-optional, multipart-misc:multipart-allof-ref-parent-body-fields-dropped, multipart-misc:property-pointer-to-bare-ref-keeps-alias, multipart-misc:typeless-object-multipart-part-not-json-encoded, union-nullable:discriminated-variant-outer-required-base-fields-optional, union-nullable:path-union-uuid-member-lowered-str-converted, union-nullable:union-member-described-allof-scalar-ref-hoisted-model  [names union-nullable]
+- differing: `src/fern/my_subscriptions/client.py` -> allof:allof-parent-readonly-body-fields-kept, examples:described-allof-scalar-ref-example-lost, examples:query-oneof-first-ref-member-example, multipart-misc:described-allof-scalar-ref-multipart-part-json-encoded, multipart-misc:form-union-body-required-undeclared-optional, multipart-misc:multipart-allof-ref-parent-body-fields-dropped, multipart-misc:property-pointer-to-bare-ref-keeps-alias, multipart-misc:typeless-object-multipart-part-not-json-encoded, union-nullable:discriminated-variant-outer-required-base-fields-optional, union-nullable:path-union-uuid-member-lowered-str-converted, union-nullable:union-member-described-allof-scalar-ref-hoisted-model  [names union-nullable]
+- differing: `src/fern/my_user/client.py` -> allof:allof-parent-readonly-body-fields-kept, examples:described-allof-scalar-ref-example-lost, examples:query-oneof-first-ref-member-example, multipart-misc:described-allof-scalar-ref-multipart-part-json-encoded, multipart-misc:form-union-body-required-undeclared-optional, multipart-misc:multipart-allof-ref-parent-body-fields-dropped, multipart-misc:property-pointer-to-bare-ref-keeps-alias, multipart-misc:typeless-object-multipart-part-not-json-encoded, union-nullable:discriminated-variant-outer-required-base-fields-optional, union-nullable:path-union-uuid-member-lowered-str-converted, union-nullable:union-member-described-allof-scalar-ref-hoisted-model  [names union-nullable]
+- differing: `src/fern/search/client.py` -> allof:allof-parent-readonly-body-fields-kept, examples:described-allof-scalar-ref-example-lost, examples:query-oneof-first-ref-member-example, multipart-misc:described-allof-scalar-ref-multipart-part-json-encoded, multipart-misc:form-union-body-required-undeclared-optional, multipart-misc:multipart-allof-ref-parent-body-fields-dropped, multipart-misc:property-pointer-to-bare-ref-keeps-alias, multipart-misc:typeless-object-multipart-part-not-json-encoded, union-nullable:discriminated-variant-outer-required-base-fields-optional, union-nullable:path-union-uuid-member-lowered-str-converted, union-nullable:union-member-described-allof-scalar-ref-hoisted-model  [names union-nullable]
+- differing: `src/fern/session/client.py` -> allof:allof-parent-readonly-body-fields-kept, examples:described-allof-scalar-ref-example-lost, examples:query-oneof-first-ref-member-example, multipart-misc:described-allof-scalar-ref-multipart-part-json-encoded, multipart-misc:form-union-body-required-undeclared-optional, multipart-misc:multipart-allof-ref-parent-body-fields-dropped, multipart-misc:property-pointer-to-bare-ref-keeps-alias, multipart-misc:typeless-object-multipart-part-not-json-encoded, union-nullable:discriminated-variant-outer-required-base-fields-optional, union-nullable:path-union-uuid-member-lowered-str-converted, union-nullable:union-member-described-allof-scalar-ref-hoisted-model  [names union-nullable]
+- differing: `src/fern/session/raw_client.py` -> allof:allof-parent-readonly-body-fields-kept, multipart-misc:described-allof-scalar-ref-multipart-part-json-encoded, multipart-misc:form-union-body-required-undeclared-optional, multipart-misc:multipart-allof-ref-parent-body-fields-dropped, multipart-misc:property-pointer-to-bare-ref-keeps-alias, multipart-misc:typeless-object-multipart-part-not-json-encoded, union-nullable:path-union-uuid-member-lowered-str-converted  [names union-nullable]
+- differing: `src/fern/session/types/get_o_auth_token_request.py` -> multipart-misc:property-pointer-to-bare-ref-keeps-alias, union-nullable:discriminated-variant-outer-required-base-fields-optional  [names union-nullable]
+- differing: `src/fern/types/o_auth_token_password.py` -> multipart-misc:property-pointer-to-bare-ref-keeps-alias
+- differing: `src/fern/video/client.py` -> allof:allof-parent-readonly-body-fields-kept, examples:described-allof-scalar-ref-example-lost, examples:query-oneof-first-ref-member-example, multipart-misc:described-allof-scalar-ref-multipart-part-json-encoded, multipart-misc:form-union-body-required-undeclared-optional, multipart-misc:multipart-allof-ref-parent-body-fields-dropped, multipart-misc:property-pointer-to-bare-ref-keeps-alias, multipart-misc:typeless-object-multipart-part-not-json-encoded, union-nullable:discriminated-variant-outer-required-base-fields-optional, union-nullable:path-union-uuid-member-lowered-str-converted, union-nullable:union-member-described-allof-scalar-ref-hoisted-model  [names union-nullable]
+- differing: `src/fern/video/raw_client.py` -> allof:allof-parent-readonly-body-fields-kept, multipart-misc:described-allof-scalar-ref-multipart-part-json-encoded, multipart-misc:form-union-body-required-undeclared-optional, multipart-misc:multipart-allof-ref-parent-body-fields-dropped, multipart-misc:property-pointer-to-bare-ref-keeps-alias, multipart-misc:typeless-object-multipart-part-not-json-encoded, union-nullable:path-union-uuid-member-lowered-str-converted  [names union-nullable]
+- differing: `src/fern/video_comments/client.py` -> allof:allof-parent-readonly-body-fields-kept, examples:described-allof-scalar-ref-example-lost, examples:query-oneof-first-ref-member-example, multipart-misc:described-allof-scalar-ref-multipart-part-json-encoded, multipart-misc:form-union-body-required-undeclared-optional, multipart-misc:multipart-allof-ref-parent-body-fields-dropped, multipart-misc:property-pointer-to-bare-ref-keeps-alias, multipart-misc:typeless-object-multipart-part-not-json-encoded, union-nullable:discriminated-variant-outer-required-base-fields-optional, union-nullable:path-union-uuid-member-lowered-str-converted, union-nullable:union-member-described-allof-scalar-ref-hoisted-model  [names union-nullable]
+- differing: `src/fern/video_comments/raw_client.py` -> allof:allof-parent-readonly-body-fields-kept, multipart-misc:described-allof-scalar-ref-multipart-part-json-encoded, multipart-misc:form-union-body-required-undeclared-optional, multipart-misc:multipart-allof-ref-parent-body-fields-dropped, multipart-misc:property-pointer-to-bare-ref-keeps-alias, multipart-misc:typeless-object-multipart-part-not-json-encoded, union-nullable:path-union-uuid-member-lowered-str-converted  [names union-nullable]
+- differing: `src/fern/video_mirroring/client.py` -> allof:allof-parent-readonly-body-fields-kept, examples:described-allof-scalar-ref-example-lost, examples:query-oneof-first-ref-member-example, multipart-misc:described-allof-scalar-ref-multipart-part-json-encoded, multipart-misc:form-union-body-required-undeclared-optional, multipart-misc:multipart-allof-ref-parent-body-fields-dropped, multipart-misc:property-pointer-to-bare-ref-keeps-alias, multipart-misc:typeless-object-multipart-part-not-json-encoded, union-nullable:discriminated-variant-outer-required-base-fields-optional, union-nullable:path-union-uuid-member-lowered-str-converted, union-nullable:union-member-described-allof-scalar-ref-hoisted-model  [names union-nullable]
+- differing: `src/fern/video_playlists/client.py` -> allof:allof-parent-readonly-body-fields-kept, examples:described-allof-scalar-ref-example-lost, examples:query-oneof-first-ref-member-example, multipart-misc:described-allof-scalar-ref-multipart-part-json-encoded, multipart-misc:form-union-body-required-undeclared-optional, multipart-misc:multipart-allof-ref-parent-body-fields-dropped, multipart-misc:property-pointer-to-bare-ref-keeps-alias, multipart-misc:typeless-object-multipart-part-not-json-encoded, union-nullable:discriminated-variant-outer-required-base-fields-optional, union-nullable:path-union-uuid-member-lowered-str-converted, union-nullable:union-member-described-allof-scalar-ref-hoisted-model  [names union-nullable]
+- differing: `src/fern/video_playlists/raw_client.py` -> allof:allof-parent-readonly-body-fields-kept, multipart-misc:described-allof-scalar-ref-multipart-part-json-encoded, multipart-misc:form-union-body-required-undeclared-optional, multipart-misc:multipart-allof-ref-parent-body-fields-dropped, multipart-misc:property-pointer-to-bare-ref-keeps-alias, multipart-misc:typeless-object-multipart-part-not-json-encoded, union-nullable:path-union-uuid-member-lowered-str-converted  [names union-nullable]
+- differing: `src/fern/video_playlists/types/add_playlist_response_video_playlist.py` -> multipart-misc:property-pointer-to-bare-ref-keeps-alias
+- differing: `src/fern/videos/client.py` -> allof:allof-parent-readonly-body-fields-kept, examples:described-allof-scalar-ref-example-lost, examples:query-oneof-first-ref-member-example, multipart-misc:described-allof-scalar-ref-multipart-part-json-encoded, multipart-misc:form-union-body-required-undeclared-optional, multipart-misc:multipart-allof-ref-parent-body-fields-dropped, multipart-misc:property-pointer-to-bare-ref-keeps-alias, multipart-misc:typeless-object-multipart-part-not-json-encoded, union-nullable:discriminated-variant-outer-required-base-fields-optional, union-nullable:path-union-uuid-member-lowered-str-converted, union-nullable:union-member-described-allof-scalar-ref-hoisted-model  [names union-nullable]
+- differing: `src/fern/videos/raw_client.py` -> allof:allof-parent-readonly-body-fields-kept, multipart-misc:described-allof-scalar-ref-multipart-part-json-encoded, multipart-misc:form-union-body-required-undeclared-optional, multipart-misc:multipart-allof-ref-parent-body-fields-dropped, multipart-misc:property-pointer-to-bare-ref-keeps-alias, multipart-misc:typeless-object-multipart-part-not-json-encoded, union-nullable:path-union-uuid-member-lowered-str-converted  [names union-nullable]
+- differing: `tests/xml/test_xml_videos_for_xml_item.py` -> multipart-misc:xml-test-prefixed-child-name-undeclared
+
+union-nullable line check (changed `-`/`+` lines naming the cause's identifiers):
+- `discriminated-variant-outer-required-base-fields-optional`: 0
+- `union-member-described-allof-scalar-ref-hoisted-model`: 0
+- `path-union-uuid-member-lowered-str-converted`: 0
+
+departures applied (id file:line):
+- schema-rejected-name-example README.md:45
+- readme-environment-constructor-arguments README.md:58
+- schema-rejected-name-example README.md:79
+- reference-anchor-follows-corrected-client reference.md:62
+- reference-anchor-follows-corrected-client reference.md:222
+- reference-anchor-follows-corrected-client reference.md:297
+- schema-rejected-name-example reference.md:950
+- schema-rejected-name-example reference.md:1009
+- schema-rejected-name-example reference.md:1068
+- schema-rejected-name-example reference.md:1434
+- schema-rejected-name-example reference.md:1795
+- schema-rejected-name-example reference.md:1902
+- reference-anchor-follows-corrected-client reference.md:2068
+- reference-anchor-follows-corrected-client reference.md:2147
+- reference-anchor-follows-corrected-client reference.md:2721
+- reference-anchor-follows-corrected-client reference.md:2796
+- reference-anchor-follows-corrected-client reference.md:2855
+- schema-rejected-declared-example reference.md:3037
+- schema-rejected-name-example reference.md:3097
+- reference-anchor-follows-corrected-client reference.md:3135
+- reference-anchor-follows-corrected-client reference.md:3285
+- reference-anchor-follows-corrected-client reference.md:3344
+- schema-rejected-declared-example reference.md:3945
+- schema-rejected-declared-example reference.md:4004
+- schema-rejected-declared-example reference.md:4063
+- reference-anchor-follows-corrected-client reference.md:4110
+- reference-anchor-follows-corrected-client reference.md:4260
+- reference-anchor-follows-corrected-client reference.md:4309
+- reference-anchor-follows-corrected-client reference.md:4358
+- reference-anchor-follows-corrected-client reference.md:4407
+- reference-anchor-follows-corrected-client reference.md:4456
+- schema-rejected-declared-example reference.md:4478
+- reference-anchor-follows-corrected-client reference.md:4515
+- schema-rejected-declared-example reference.md:4537
+- reference-anchor-follows-corrected-client reference.md:4704
+- schema-rejected-declared-example reference.md:4726
+- reference-anchor-follows-corrected-client reference.md:4763
+- schema-rejected-declared-example reference.md:4785
+- reference-anchor-follows-corrected-client reference.md:4822
+- schema-rejected-declared-example reference.md:4844
+- reference-anchor-follows-corrected-client reference.md:4881
+- schema-rejected-declared-example reference.md:4903
+- reference-anchor-follows-corrected-client reference.md:5011
+- reference-anchor-follows-corrected-client reference.md:5240
+- reference-anchor-follows-corrected-client reference.md:5313
+- reference-anchor-follows-corrected-client reference.md:5389
+- reference-anchor-follows-corrected-client reference.md:5452
+- schema-rejected-declared-example reference.md:5817
+- schema-rejected-declared-example reference.md:5876
+- reference-anchor-follows-corrected-client reference.md:5930
+- reference-anchor-follows-corrected-client reference.md:6019
+- reference-anchor-follows-corrected-client reference.md:6172
+- reference-anchor-follows-corrected-client reference.md:6263
+- reference-anchor-follows-corrected-client reference.md:6338
+- reference-anchor-follows-corrected-client reference.md:6397
+- reference-anchor-follows-corrected-client reference.md:6456
+- reference-anchor-follows-corrected-client reference.md:6524
+- schema-rejected-declared-example reference.md:6615
+- schema-rejected-declared-example reference.md:6674
+- schema-rejected-declared-example reference.md:6827
+- schema-rejected-declared-example reference.md:6886
+- schema-rejected-declared-example reference.md:6963
+- reference-anchor-follows-corrected-client reference.md:8518
+- schema-rejected-declared-example reference.md:8540
+- reference-anchor-follows-corrected-client reference.md:8601
+- schema-rejected-declared-example reference.md:8623
+- reference-anchor-follows-corrected-client reference.md:8669
+- schema-rejected-declared-example reference.md:8691
+- reference-anchor-follows-corrected-client reference.md:8737
+- schema-rejected-declared-example reference.md:8759
+- reference-anchor-follows-corrected-client reference.md:8814
+- schema-rejected-declared-example reference.md:8836
+- schema-rejected-declared-example reference.md:8906
+- reference-anchor-follows-corrected-client reference.md:8953
+- reference-anchor-follows-corrected-client reference.md:9178
+- reference-anchor-follows-corrected-client reference.md:9279
+- sdk-identity-header-prefix src/fern/core/client_wrapper.py:36
+- sdk-identity-header-prefix src/fern/core/client_wrapper.py:37
+- sdk-identity-header-prefix src/fern/core/client_wrapper.py:38
+- sdk-identity-header-prefix src/fern/core/client_wrapper.py:39
+- sdk-identity-header-prefix src/fern/core/client_wrapper.py:40
+- form-object-field-exploded src/fern/core/http_client.py:4
+- multipart-related-content-type src/fern/core/http_client.py:424
+- root-field-model-wire-object src/fern/core/jsonable_encoder.py:79
+- object-path-parameter-simple-style src/fern/core/jsonable_encoder.py:132
+- list-path-parameter-simple-style src/fern/core/jsonable_encoder.py:167
+- discriminated-union-v1-wire-keys src/fern/core/pydantic_utilities.py:291
+- xml-model-response-field-names src/fern/core/pydantic_utilities.py:336
+- object-query-parameter-form-style src/fern/core/query_encoder.py:5
+- schema-rejected-name-example src/fern/instance_follows/client.py:108
+- schema-rejected-name-example src/fern/instance_follows/client.py:140
+- schema-rejected-name-example src/fern/instance_follows/client.py:172
+- schema-rejected-name-example src/fern/instance_follows/client.py:400
+- schema-rejected-name-example src/fern/instance_follows/client.py:440
+- schema-rejected-name-example src/fern/instance_follows/client.py:480
+- schema-rejected-declared-example src/fern/live_videos/client.py:170
+- schema-rejected-declared-example src/fern/live_videos/client.py:210
+- schema-rejected-declared-example src/fern/live_videos/client.py:380
+- schema-rejected-declared-example src/fern/live_videos/client.py:428
+- multipart-datetime-part-text src/fern/my_history/raw_client.py:4
+- multipart-datetime-part-text src/fern/my_history/raw_client.py:105
+- multipart-datetime-part-text src/fern/my_history/raw_client.py:209
+- schema-rejected-declared-example src/fern/my_subscriptions/client.py:110
+- schema-rejected-name-example src/fern/my_subscriptions/client.py:144
+- schema-rejected-declared-example src/fern/my_subscriptions/client.py:403
+- schema-rejected-name-example src/fern/my_subscriptions/client.py:445
+- schema-rejected-name-example src/fern/users/client.py:142
+- schema-rejected-name-example src/fern/users/client.py:341
+- schema-rejected-name-example src/fern/users/client.py:391
+- schema-rejected-name-example src/fern/users/client.py:557
+- schema-rejected-name-example src/fern/users/client.py:788
+- schema-rejected-name-example src/fern/users/client.py:846
+- schema-rejected-declared-example src/fern/video/client.py:272
+- schema-rejected-declared-example src/fern/video/client.py:364
+- schema-rejected-declared-example src/fern/video/client.py:411
+- schema-rejected-declared-example src/fern/video/client.py:442
+- schema-rejected-declared-example src/fern/video/client.py:470
+- schema-rejected-declared-example src/fern/video/client.py:507
+- schema-rejected-declared-example src/fern/video/client.py:1138
+- schema-rejected-declared-example src/fern/video/client.py:1238
+- schema-rejected-declared-example src/fern/video/client.py:1295
+- schema-rejected-declared-example src/fern/video/client.py:1334
+- schema-rejected-declared-example src/fern/video/client.py:1370
+- schema-rejected-declared-example src/fern/video/client.py:1415
+- multipart-datetime-part-text src/fern/video/raw_client.py:465
+- multipart-datetime-part-text src/fern/video/raw_client.py:1678
+- schema-rejected-declared-example src/fern/video_blocks/client.py:53
+- schema-rejected-declared-example src/fern/video_blocks/client.py:83
+- schema-rejected-declared-example src/fern/video_blocks/client.py:186
+- schema-rejected-declared-example src/fern/video_blocks/client.py:224
+- schema-rejected-declared-example src/fern/video_captions/client.py:59
+- schema-rejected-declared-example src/fern/video_captions/client.py:100
+- schema-rejected-declared-example src/fern/video_captions/client.py:140
+- schema-rejected-declared-example src/fern/video_captions/client.py:193
+- schema-rejected-declared-example src/fern/video_captions/client.py:242
+- schema-rejected-declared-example src/fern/video_captions/client.py:290
+- schema-rejected-declared-example src/fern/video_comments/client.py:78
+- schema-rejected-declared-example src/fern/video_comments/client.py:118
+- schema-rejected-declared-example src/fern/video_comments/client.py:157
+- schema-rejected-declared-example src/fern/video_comments/client.py:200
+- schema-rejected-declared-example src/fern/video_comments/client.py:241
+- schema-rejected-declared-example src/fern/video_comments/client.py:309
+- schema-rejected-declared-example src/fern/video_comments/client.py:357
+- schema-rejected-declared-example src/fern/video_comments/client.py:404
+- schema-rejected-declared-example src/fern/video_comments/client.py:455
+- schema-rejected-declared-example src/fern/video_comments/client.py:504
+- schema-rejected-declared-example src/fern/video_ownership_change/client.py:78
+- schema-rejected-declared-example src/fern/video_ownership_change/client.py:108
+- schema-rejected-declared-example src/fern/video_ownership_change/client.py:144
+- schema-rejected-declared-example src/fern/video_ownership_change/client.py:227
+- schema-rejected-declared-example src/fern/video_ownership_change/client.py:265
+- schema-rejected-declared-example src/fern/video_ownership_change/client.py:309
+- form-json-encoded-field src/fern/video_playlists/raw_client.py:3
+- form-json-encoded-field src/fern/video_playlists/raw_client.py:11
+- schema-rejected-declared-example src/fern/video_rates/client.py:62
+- schema-rejected-declared-example src/fern/video_rates/client.py:122

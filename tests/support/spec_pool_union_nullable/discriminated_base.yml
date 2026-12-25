@@ -1,0 +1,70 @@
+openapi: 3.0.3
+info: {title: Rules, version: "1"}
+paths:
+  /rules:
+    get:
+      operationId: getRule
+      responses:
+        '200': {description: ok, content: {application/json: {schema: {$ref: '#/components/schemas/Constraint'}}}}
+  /fields:
+    get:
+      operationId: getField
+      responses:
+        '200': {description: ok, content: {application/json: {schema: {$ref: '#/components/schemas/Field'}}}}
+components:
+  schemas:
+    Constraint:
+      type: object
+      description: A value constraint
+      discriminator:
+        propertyName: kind
+        mapping:
+          pattern: '#/components/schemas/PatternConstraint'
+          range: '#/components/schemas/RangeConstraint'
+      oneOf:
+        - $ref: '#/components/schemas/PatternConstraint'
+        - $ref: '#/components/schemas/RangeConstraint'
+      required: [kind]
+      properties:
+        note: {type: string, description: Note on the constraint}
+        errorMessage: {type: string}
+        kind: {type: string}
+    PatternConstraint:
+      type: object
+      required: [kind]
+      properties:
+        note: {type: string, description: Note on the constraint}
+        errorMessage: {type: string}
+        kind: {type: string}
+        data: {type: string}
+    RangeConstraint:
+      type: object
+      required: [kind]
+      properties:
+        note: {type: string, description: Note on the constraint}
+        errorMessage: {type: string}
+        kind: {type: string}
+        low: {type: integer}
+    Field:
+      type: object
+      description: A mapped field; its kind selects the subtype
+      discriminator:
+        propertyName: fieldKind
+        mapping:
+          name: '#/components/schemas/NameField'
+          usage: '#/components/schemas/UsageField'
+      required: [fieldKind]
+      properties:
+        fieldKind: {type: string}
+        order: {type: integer}
+    NameField:
+      allOf:
+        - $ref: '#/components/schemas/Field'
+        - type: object
+          properties:
+            label: {type: string}
+    UsageField:
+      description: The usage bits are the content
+      allOf:
+        - $ref: '#/components/schemas/Field'
+      required: [fieldKind]

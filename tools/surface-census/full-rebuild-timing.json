@@ -1,61 +1,61 @@
 {
   "schema": 1,
-  "commit": "96c61c5745fd1062fbb8ed83e3d71c81bcd92253",
-  "measured_at": "2026-12-25T14:21:43Z",
+  "commit": "3f8e7987fd086960a4d4eea5f2987fa75f1defb0",
+  "measured_at": "2026-12-25T13:16:32Z",
   "reason": "crates/crozier-e2e/tests/e2e/spec_pool_multipart_misc.rs: `generate` changed, and the golden tests reach it",
   "jobs": 4,
   "cpus": 20,
   "golden_tests": 437,
   "fixtures": 43,
-  "seconds": 4248.725,
-  "lock_wait_seconds_excluded": 2941.342,
+  "seconds": 5035.865,
+  "lock_wait_seconds_excluded": 0.001,
   "phases": {
-    "build": 227.497,
-    "golden_tests": 3355.508,
-    "fixtures": 310.681,
-    "derivation": 193.164,
-    "other": 161.876
+    "build": 302.833,
+    "golden_tests": 4080.453,
+    "fixtures": 269.862,
+    "derivation": 214.983,
+    "other": 167.734
   },
   "slowest_golden_tests": [
     {
-      "test": "registered_literals_apis_guru_openapi_directory_d8d536ea_matches_fern_output",
-      "seconds": 67.521
+      "test": "braintrust_dev_matches_fern_output",
+      "seconds": 115.202
+    },
+    {
+      "test": "bunq_matches_fern_output",
+      "seconds": 103.558
     },
     {
       "test": "free5gc_pdu_session_matches_fern_output",
-      "seconds": 58.829
+      "seconds": 102.338
     },
     {
-      "test": "registered_literals_apis_guru_openapi_directory_79291d99_matches_fern_output",
-      "seconds": 58.373
+      "test": "bungie_matches_fern_output",
+      "seconds": 91.722
     },
     {
-      "test": "letta_matches_fern_output",
-      "seconds": 55.309
+      "test": "andreychh_coopera_matches_fern_output",
+      "seconds": 89.961
     },
     {
-      "test": "registered_literals_msgbyte_tianji_1843a239_matches_fern_output",
-      "seconds": 54.901
-    },
-    {
-      "test": "webflow_v2_matches_fern_output",
-      "seconds": 53.0
-    },
-    {
-      "test": "nextgen_matches_fern_output",
-      "seconds": 52.174
-    },
-    {
-      "test": "ecommerce_ai_skills_runtime_matches_fern_output",
-      "seconds": 49.973
-    },
-    {
-      "test": "tamoss_matches_fern_output",
-      "seconds": 45.978
+      "test": "apache_airflow_matches_fern_output",
+      "seconds": 89.883
     },
     {
       "test": "discord_com_matches_fern_output",
-      "seconds": 43.712
+      "seconds": 89.231
+    },
+    {
+      "test": "apache_org_airflow_matches_fern_output",
+      "seconds": 88.613
+    },
+    {
+      "test": "apideck_ats_matches_fern_output",
+      "seconds": 87.653
+    },
+    {
+      "test": "apideck_connector_matches_fern_output",
+      "seconds": 84.886
     }
   ]
 }
