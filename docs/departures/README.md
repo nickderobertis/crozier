@@ -1115,9 +1115,9 @@ when the two differ.
 ### `self-aliased-variant-value`
 
 - **Kind:** `fern-defect`
-- **Trigger:** A discriminated `oneOf` whose mapping names, for a value, a component that is nothing but `allOf: [$ref <the union itself>]` (Komga's `SearchOperatorBoolean` maps `isTrue` to `SearchOperatorIsTrue`): the union's types module.
+- **Trigger:** A discriminated `oneOf`, or a base its `discriminator` alone makes the union of its subtypes, whose mapping names, for a value, a component that is nothing but `allOf: [$ref <the union itself>]` (Komga's `SearchOperatorBoolean` maps `isTrue` to `SearchOperatorIsTrue`; OmniTrust's `MappedField` maps `keyUsage` to `KeyUsageMappedField`): the union's types module.
 - **Fern writes:** The value's wrapper holds a required `value: "SearchOperatorIsTrue"` ahead of its `Literal` tag, typed by the alias, that is by the union itself, so a payload carrying only the tag fails to parse and no finite value builds the wrapper; the module closes with the aliases' imports and an `update_forward_refs` call per such wrapper.
-- **crozier writes:** The tag-only wrapper, which keeps any other property the payload carries (`extra="allow"`), with no `value`, no alias import and no `update_forward_refs` call for it. Every other wrapper and line is Fern's.
+- **crozier writes:** The tag-only wrapper, which keeps any other property the payload carries (`extra="allow"`), with no `value`, no alias import and no `update_forward_refs` call for it, documented by the union's description as every other flattened wrapper is. Every other wrapper and line is Fern's.
 - **Why:** The certified SDK cannot read the payload its own document declares for that variant: validating `{"operator": "isTrue"}` against the pair's `SearchOperatorBoolean` raises a ValidationError on the missing `value`, and building one needs a `value` that itself needs one, without end. crozier's wrapper parses it and sends it back unchanged.
 - **Evidence:** [`docs/departures/evidence/self-aliased-variant-value.md`](../../docs/departures/evidence/self-aliased-variant-value.md)
 

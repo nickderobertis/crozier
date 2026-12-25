@@ -1,0 +1,41 @@
+openapi: 3.1.0
+info: {title: Balances, version: "1"}
+paths:
+  /balances:
+    post:
+      operationId: getBalances
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [owner]
+              properties:
+                owner: {type: string}
+                asset: {$ref: '#/components/schemas/CoinOrAssetId'}
+      responses:
+        '200': {description: ok, content: {application/json: {schema: {type: string}}}}
+components:
+  schemas:
+    Hash: {type: string, pattern: '^[1-9A-Za-z]{32,44}$'}
+    AssetId:
+      allOf: [{$ref: '#/components/schemas/Hash'}]
+    CoinOrAssetId:
+      description: Asset identifier; null means the native coin
+      anyOf:
+        - {type: 'null'}
+        - allOf: [{$ref: '#/components/schemas/AssetId'}]
+    Decimal:
+      type: string
+      description: Exact decimal as a string.
+    PositiveDecimal:
+      description: A decimal greater than zero.
+      allOf:
+        - $ref: '#/components/schemas/Decimal'
+        - anyOf:
+            - pattern: '^[1-9][0-9]*$'
+            - pattern: '^0\.[0-9]*[1-9]$'
+    Quote:
+      type: object
+      properties:
+        size: {$ref: '#/components/schemas/PositiveDecimal'}

@@ -1,0 +1,78 @@
+openapi: 3.0.3
+info: {title: Ledger, version: "1"}
+paths:
+  /entries/{id}:
+    get:
+      operationId: getEntry
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: ok, content: {application/json: {schema: {$ref: '#/components/schemas/Entry'}}}}
+components:
+  schemas:
+    Amount: {type: integer}
+    AmountString: {type: string}
+    EntryBase:
+      type: object
+      properties:
+        id: {type: string}
+    Transfer:
+      type: object
+      properties:
+        asset: {type: string, description: Asset being moved}
+        recipient: {type: string, example: alice}
+        total: {allOf: [{$ref: '#/components/schemas/Amount'}], readOnly: true}
+    TransferView:
+      allOf:
+        - $ref: '#/components/schemas/Transfer'
+        - type: object
+          properties:
+            total: {$ref: '#/components/schemas/AmountString'}
+    Lease:
+      type: object
+      required: [lessee]
+      properties:
+        lessee: {type: string}
+    Reserve:
+      type: object
+      properties:
+        asset: {type: string}
+        amount: {$ref: '#/components/schemas/Amount'}
+        miner: {type: string}
+    ReserveView:
+      allOf:
+        - $ref: '#/components/schemas/Reserve'
+        - type: object
+          properties:
+            amount: {$ref: '#/components/schemas/AmountString'}
+    Withdraw:
+      type: object
+      properties:
+        asset: {type: integer}
+        amount: {$ref: '#/components/schemas/Amount'}
+        source: {type: string}
+    WithdrawView:
+      allOf:
+        - $ref: '#/components/schemas/Withdraw'
+        - type: object
+          properties:
+            amount: {$ref: '#/components/schemas/AmountString'}
+    Tagged:
+      type: object
+      properties:
+        tag: {type: string}
+    TaggedView:
+      allOf:
+        - $ref: '#/components/schemas/Tagged'
+        - type: object
+          properties:
+            label: {type: string}
+    Entry:
+      allOf:
+        - $ref: '#/components/schemas/EntryBase'
+        - oneOf:
+            - $ref: '#/components/schemas/TransferView'
+            - $ref: '#/components/schemas/Lease'
+            - $ref: '#/components/schemas/ReserveView'
+            - $ref: '#/components/schemas/TaggedView'
+            - $ref: '#/components/schemas/WithdrawView'

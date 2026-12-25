@@ -1,10 +1,13 @@
-//! `self-aliased-variant-value`: a discriminated `oneOf` whose mapping names,
+//! `self-aliased-variant-value`: a discriminated union whose mapping names,
 //! for a value, a component that is nothing but `allOf: [$ref <the union>]`.
-//! Komga's `SearchOperatorBoolean` maps `isTrue` to `SearchOperatorIsTrue`,
-//! which is exactly that, so the alias is the union itself. The certified pair
-//! wraps the value around a required `value: "SearchOperatorIsTrue"`, the
-//! recursive alias, which every finite payload lacks: `{"operator": "isTrue"}`
-//! fails to parse. crozier writes the tag-only wrapper that parses it.
+//! Komga's `SearchOperatorBoolean` (a `oneOf`) maps `isTrue` to
+//! `SearchOperatorIsTrue`, which is exactly that, so the alias is the union
+//! itself; OmniTrust's `MappedField`, a base whose `discriminator` alone makes
+//! it the union of its subtypes, maps `keyUsage` to `KeyUsageMappedField` the
+//! same way. The certified pair wraps the value around a required `value:
+//! "SearchOperatorIsTrue"`, the recursive alias, which every finite payload
+//! lacks: `{"operator": "isTrue"}` fails to parse. crozier writes the tag-only
+//! wrapper that parses it.
 
 use crate::openapi::OpenApi;
 
@@ -17,9 +20,15 @@ fn self_aliased_wrappers(source: &OpenApi) -> Vec<(String, Vec<(String, String)>
     let schemas = &source.components.schemas;
     let mut out = Vec::new();
     for (name, schema) in schemas {
-        let (Some(_), Some(discriminator)) = (&schema.one_of, &schema.discriminator) else {
+        // A `oneOf` under a `discriminator`, or a base the `discriminator`
+        // alone makes the union of the subtypes its mapping names.
+        let Some(discriminator) = &schema.discriminator else {
             continue;
         };
+        if schema.one_of.is_none() && (schema.any_of.is_some() || discriminator.mapping.is_empty())
+        {
+            continue;
+        }
         let own = format!("#/components/schemas/{name}");
         let union = crate::naming::class_name(name);
         let wrappers: Vec<(String, String)> = discriminator
@@ -49,30 +58,65 @@ fn self_aliased_wrappers(source: &OpenApi) -> Vec<(String, Vec<(String, String)>
 }
 
 /// Rewrite crozier's tag-only `wrapper` class as Fern's: a `value` field of the
-/// quoted `alias` ahead of the tag, and a configuration without `extra`.
-/// `false`, changing nothing, unless the class opens with its tag's `Literal`
-/// line and holds nothing else before its configuration.
+/// quoted `alias` ahead of the tag, no docstring, and a configuration without
+/// `extra`. `false`, changing nothing, unless the class (extending
+/// `UniversalBaseModel` or the union's `Base`) holds, past an optional
+/// docstring, its tag's `Literal` field alone before its configuration.
 fn value_wrapper(lines: &mut Vec<String>, wrapper: &str, alias: &str) -> bool {
-    let header = format!("class {wrapper}(UniversalBaseModel):");
-    let Some(class) = lines.iter().position(|line| *line == header) else {
+    let headers = [
+        format!("class {wrapper}(UniversalBaseModel):"),
+        format!("class {wrapper}(Base):"),
+    ];
+    let Some(class) = lines.iter().position(|line| headers.contains(line)) else {
         return false;
     };
-    let tag = lines.get(class + 1).is_some_and(|line| {
+    let header = lines[class].clone();
+    // Past the docstring, which Fern's value wrapper does not carry.
+    let mut field = class + 1;
+    if lines.get(field).is_some_and(|line| line == "    \"\"\"") {
+        let Some(close) = lines[field + 1..]
+            .iter()
+            .position(|line| line == "    \"\"\"")
+        else {
+            return false;
+        };
+        field += close + 2;
+        if !lines.get(field).is_some_and(String::is_empty) {
+            return false;
+        }
+        field += 1;
+    }
+    // The tag: one field, on one line or wrapped over several.
+    let tag = lines.get(field).is_some_and(|line| {
         line.strip_prefix("    ")
-            .is_some_and(|rest| !rest.starts_with(' ') && rest.contains(": typing.Literal["))
+            .is_some_and(|rest| !rest.starts_with(' ') && rest.contains(": "))
     });
-    let configured = lines.get(class + 2).is_some_and(String::is_empty)
+    if !tag {
+        return false;
+    }
+    let mut tag_end = field + 1;
+    while lines
+        .get(tag_end)
+        .is_some_and(|line| line.starts_with("        ") || line.starts_with("    ]"))
+    {
+        tag_end += 1;
+    }
+    let tag_lines = &lines[field..tag_end];
+    let literal = tag_lines
+        .iter()
+        .any(|line| line.contains("typing.Literal["));
+    let configured = lines.get(tag_end).is_some_and(String::is_empty)
         && lines
-            .get(class + 3)
+            .get(tag_end + 1)
             .is_some_and(|line| line == "    if IS_PYDANTIC_V2:");
-    if !tag || !configured {
+    if !literal || !configured {
         return false;
     }
     let end = lines[class + 1..]
         .iter()
         .position(|line| !line.is_empty() && !line.starts_with(' '))
         .map_or(lines.len(), |index| class + 1 + index);
-    let config: Vec<String> = lines[class + 3..end]
+    let config: Vec<String> = lines[tag_end + 1..end]
         .iter()
         .filter(|line| *line != "            extra = pydantic.Extra.allow")
         .map(|line| {
@@ -82,12 +126,9 @@ fn value_wrapper(lines: &mut Vec<String>, wrapper: &str, alias: &str) -> bool {
             )
         })
         .collect();
-    let mut rewritten = vec![
-        header,
-        format!("    value: \"{alias}\""),
-        lines[class + 1].clone(),
-        String::new(),
-    ];
+    let mut rewritten = vec![header, format!("    value: \"{alias}\"")];
+    rewritten.extend(tag_lines.iter().cloned());
+    rewritten.push(String::new());
     rewritten.extend(config);
     lines.splice(class..end, rewritten);
     true
@@ -128,40 +169,60 @@ pub(super) fn region(pair: &Pair<'_>) -> Result<Option<Region>, String> {
             lines.pop();
             closing += 1;
         }
-        let mut aliases: Vec<&str> = wrappers.iter().map(|(_, alias)| alias.as_str()).collect();
-        aliases.sort_by_key(|alias| crate::naming::module_name(alias));
-        aliases.dedup();
-        for alias in &aliases {
-            lines.push(format!(
-                "from .{} import {alias}",
-                crate::naming::module_name(alias)
-            ));
+        let mut mapped: Vec<&str> = Vec::new();
+        for (_, alias) in &wrappers {
+            if !mapped.contains(&alias.as_str()) {
+                mapped.push(alias);
+            }
         }
-        lines.push(String::new());
-        let mut names: Vec<&str> = aliases.clone();
-        names.push(&union);
-        names.sort_unstable();
-        let mut classes: Vec<&str> = wrappers
+        let mut sorted = mapped.clone();
+        sorted.sort_by_key(|alias| crate::naming::module_name(alias));
+        let mut sorted_classes: Vec<&str> = wrappers
             .iter()
             .map(|(wrapper, _)| wrapper.as_str())
             .collect();
-        classes.sort_unstable();
-        for wrapper in classes {
-            lines.push("update_forward_refs(".to_owned());
-            lines.push(format!("    {wrapper},"));
-            lines.extend(names.iter().map(|name| format!("    {name}={name},")));
-            lines.push(")".to_owned());
-        }
-        lines.extend(std::iter::repeat_n(String::new(), closing));
-        if lines
-            .iter()
-            .map(String::as_str)
-            .eq(pair.fern.iter().copied())
-        {
-            return Ok(Some(Region {
-                fern: 0..pair.fern.len(),
-                crozier: 0..pair.crozier.len(),
-            }));
+        let mapped_classes = sorted_classes.clone();
+        sorted_classes.sort_unstable();
+        // The aliases' imports and the wrappers' calls each in name order
+        // (Komga's), or in mapping order: OmniTrust's `MappedField` calls
+        // `MappedField_KeyUsage` ahead of `MappedField_ExtendedKeyUsage`, its
+        // imports in mapping order in one enum mode and in name order in the
+        // other. Any order is Fern's only where the whole file then is.
+        let orders = [
+            (&sorted, &sorted_classes),
+            (&sorted, &mapped_classes),
+            (&mapped, &sorted_classes),
+            (&mapped, &mapped_classes),
+        ];
+        for (imports, classes) in orders {
+            let mut lines = lines.clone();
+            for alias in imports {
+                lines.push(format!(
+                    "from .{} import {alias}",
+                    crate::naming::module_name(alias)
+                ));
+            }
+            lines.push(String::new());
+            let mut names: Vec<&str> = imports.clone();
+            names.push(&union);
+            names.sort_unstable();
+            for wrapper in classes {
+                lines.push("update_forward_refs(".to_owned());
+                lines.push(format!("    {wrapper},"));
+                lines.extend(names.iter().map(|name| format!("    {name}={name},")));
+                lines.push(")".to_owned());
+            }
+            lines.extend(std::iter::repeat_n(String::new(), closing));
+            if lines
+                .iter()
+                .map(String::as_str)
+                .eq(pair.fern.iter().copied())
+            {
+                return Ok(Some(Region {
+                    fern: 0..pair.fern.len(),
+                    crozier: 0..pair.crozier.len(),
+                }));
+            }
         }
     }
     Ok(None)
@@ -273,5 +334,117 @@ mod tests {
         assert_eq!(outcome(&fern, &crozier, &owned), None);
         // Nor identical files.
         assert_eq!(outcome(&crozier, &crozier, DOCUMENT), None);
+    }
+
+    /// A base the `discriminator` alone makes the union of its subtypes:
+    /// OmniTrust's `MappedField`.
+    const INHERITANCE: &str = r##"{"openapi": "3.0.3", "info": {"title": "t", "version": "1"}, "paths": {},
+      "components": {"schemas": {
+        "Field": {"type": "object", "description": "A field",
+                  "discriminator": {"propertyName": "fieldKind", "mapping": {
+                    "usage": "#/components/schemas/UsageField", "name": "#/components/schemas/NameField"}},
+                  "properties": {"fieldKind": {"type": "string"}, "order": {"type": "integer"}},
+                  "required": ["fieldKind"]},
+        "UsageField": {"allOf": [{"$ref": "#/components/schemas/Field"}], "required": ["fieldKind"]},
+        "NameField": {"allOf": [{"$ref": "#/components/schemas/Field"}], "required": ["fieldKind"]}}}}"##;
+
+    fn inheritance_wrapper(name: &str, tag: &str, value: Option<&str>) -> Vec<String> {
+        let extra = value.is_none();
+        let mut lines = vec![format!("class Field_{name}(Base):")];
+        match value {
+            Some(alias) => lines.push(format!("    value: \"{alias}\"")),
+            None => lines.extend([
+                "    \"\"\"".to_owned(),
+                "    A field".to_owned(),
+                "    \"\"\"".to_owned(),
+                String::new(),
+            ]),
+        }
+        lines.push("    field_kind: typing_extensions.Annotated[".to_owned());
+        lines.push(format!(
+            "        typing.Literal[\"{tag}\"], FieldMetadata(alias=\"fieldKind\"), pydantic.Field(alias=\"fieldKind\")"
+        ));
+        lines.push(format!("    ] = \"{tag}\""));
+        lines.push(String::new());
+        lines.push("    if IS_PYDANTIC_V2:".to_owned());
+        lines.push(if extra {
+            "        model_config: typing.ClassVar[pydantic.ConfigDict] = pydantic.ConfigDict(extra=\"allow\", frozen=True)".to_owned()
+        } else {
+            "        model_config: typing.ClassVar[pydantic.ConfigDict] = pydantic.ConfigDict(frozen=True)".to_owned()
+        });
+        lines.push("    else:".to_owned());
+        lines.push(String::new());
+        lines.push("        class Config:".to_owned());
+        lines.push("            frozen = True".to_owned());
+        lines.push("            smart_union = True".to_owned());
+        if extra {
+            lines.push("            extra = pydantic.Extra.allow".to_owned());
+        }
+        lines.push(String::new());
+        lines.push(String::new());
+        lines
+    }
+
+    fn inheritance_module(fern: bool) -> Vec<String> {
+        let mut lines = vec!["import typing".to_owned(), String::new()];
+        lines.extend(inheritance_wrapper(
+            "Usage",
+            "usage",
+            fern.then_some("UsageField"),
+        ));
+        lines.extend(inheritance_wrapper(
+            "Name",
+            "name",
+            fern.then_some("NameField"),
+        ));
+        lines.push("Field = typing_extensions.Annotated[".to_owned());
+        lines.push(
+            "    typing.Union[Field_Usage, Field_Name], pydantic.Field(discriminator=\"field_kind\")"
+                .to_owned(),
+        );
+        lines.push("]".to_owned());
+        if fern {
+            // In mapping order, not name order.
+            lines.push("from .usage_field import UsageField".to_owned());
+            lines.push("from .name_field import NameField".to_owned());
+            lines.push(String::new());
+            for class in ["Field_Usage", "Field_Name"] {
+                lines.push("update_forward_refs(".to_owned());
+                lines.push(format!("    {class},"));
+                lines.push("    Field=Field,".to_owned());
+                lines.push("    NameField=NameField,".to_owned());
+                lines.push("    UsageField=UsageField,".to_owned());
+                lines.push(")".to_owned());
+            }
+        }
+        lines.push(String::new());
+        lines
+    }
+
+    #[test]
+    fn self_aliased_variant_value_holds_on_an_inheritance_union() {
+        let (fern, crozier) = (inheritance_module(true), inheritance_module(false));
+        let region = outcome(&fern, &crozier, INHERITANCE);
+        assert_eq!(
+            region,
+            Some(Region {
+                fern: 0..fern.len(),
+                crozier: 0..crozier.len(),
+            })
+        );
+        // A subtype adding a property is no alias of the union.
+        let owned = INHERITANCE.replace(
+            r##""UsageField": {"allOf""##,
+            r##""UsageField": {"properties": {"x": {"type": "string"}}, "allOf""##,
+        );
+        assert_eq!(outcome(&fern, &crozier, &owned), None);
+        // A wrapper holding a field beside its tag is not this departure's.
+        let mut other = crozier.clone();
+        let tag = other
+            .iter()
+            .position(|line| line == "    field_kind: typing_extensions.Annotated[")
+            .expect("a tag");
+        other.insert(tag, "    order: typing.Optional[int] = None".to_owned());
+        assert_eq!(outcome(&fern, &other, INHERITANCE), None);
     }
 }

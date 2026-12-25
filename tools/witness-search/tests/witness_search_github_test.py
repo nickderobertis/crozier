@@ -60,6 +60,21 @@ components:
 """
 
 
+class SteppedClock:
+    """The guard's clock and the acquirer's ``time``: only a sleep moves it, and at once."""
+
+    def __init__(self) -> None:
+        self.now = 1_800_000_000.0
+
+    def time(self) -> float:
+        return self.now
+
+    wall = monotonic = time
+
+    def sleep(self, seconds: float) -> None:
+        self.now += seconds
+
+
 class PublisherSelectionTests(unittest.TestCase):
     def test_widened_publishers_are_confirmed_declarer_repositories(self) -> None:
         selected = {row["repository"]: row for row in SEARCH.publisher_set()}
@@ -3034,10 +3049,13 @@ components:
 
     def test_sourcegraph_refusal_then_spacing_are_waited_out(self) -> None:
         self.server.state["refuse_sourcegraph"] = True
-        # Windows wide enough that a slow runner still reaches the next
-        # acquire inside them; at 0.05s a macOS runner outlasted both.
+        # The guard and the index pacing read one clock that only a sleep moves:
+        # on the real one a slow macOS runner outlasted the 0.05s cooldown, and
+        # no wait was left to record.
+        clock = SteppedClock()
+        self.search.guards["sourcegraph"].clock = clock
         lane = guard_module.PacedLane(spacing_s=1.0, backoff_base_s=1.0, attempt_budget=5)
-        with patch.dict(guard_module.PACED_LANES, {"sourcegraph": lane}):
+        with patch.dict(guard_module.PACED_LANES, {"sourcegraph": lane}), patch.object(SEARCH, "time", clock):
             self.assertEqual([], self.search.sourcegraph_search("closed-object", "first"))
             self.assertEqual([], self.search.sourcegraph_search("closed-object", "second"))
         waits = self.search.guards["sourcegraph"].waits()
@@ -3050,6 +3068,23 @@ components:
         ]
         self.assertTrue(any(row["cause"] == "refusal-cooldown" for row in index_waits))
         self.assertEqual(1, len((self.root / "refusals.jsonl").read_text(encoding="utf-8").splitlines()))
+
+    def test_sourcegraph_waits_are_recorded_on_a_host_slower_than_every_window(self) -> None:
+        # Real time past every window goes by after each call is recorded and
+        # before the next pacing reads that record: once ahead of the refused
+        # call's retry, once between the two searches.
+        pace = self.search.wait_for_index_pacing
+        delays: list[int] = []
+
+        def pace_late(host: str, bucket: str) -> None:
+            if served := self.server.state["sourcegraph"]:
+                time.sleep(1.1)
+                delays.append(served)
+            pace(host, bucket)
+
+        with patch.object(self.search, "wait_for_index_pacing", pace_late):
+            self.test_sourcegraph_refusal_then_spacing_are_waited_out()
+        self.assertEqual([1, 2], delays)
 
     def test_sourcegraph_github_match_uses_pinned_raw_route_and_waits(self) -> None:
         self.server.state["raw_refuse"] = True
