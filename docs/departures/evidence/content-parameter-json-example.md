@@ -1,4 +1,4 @@
-# A JSON `content` path parameter passed its name
+# A JSON `content` path or query parameter passed its name
 
 **Kind:** `fern-defect`. Measured at Fern CLI 5.216.0 / fern-python-sdk 5.42.0,
 #1093.
@@ -30,7 +30,33 @@ admits a keyword line only where Fern's passes the parameter's own name and
 crozier's a JSON text, for a path parameter of the source document with
 `application/json` content and no schema or example of its own.
 
+## The query form
+
+The same defect reaches required query parameters. Every query operation of
+the golden `trpc-openapi-app-router` declares `input` with `content:
+application/json` (an object schema); the three zulip goldens declare
+`msg_ids` and `narrow` on `GET /messages/matches_narrow` the same way (array
+schemas, each with a media-level `example`). The pair's calls pass
+`input="input"` and `msg_ids="msg_ids"`, and the golden request-validation
+sweep rejected all 50 of trpc's (`query parameter 'input'=['input']: value:
+['input'] is not of type 'object'`). That is the ledger row
+`example-value:3d78deb7f904/json-content-query-parameter-name`, which this
+departure closes: the re-take over crozier's calls accepts all 140 of the
+golden's, the 50 included. crozier passes the JSON text of the
+media type's own `example` where its schema accepts it (`msg_ids="[31,32]"`),
+else of the demanded object (`input='{"name":"string"}'` in a docstring,
+whose quotes ruff picks) or an array's seeded item
+(`json_content_parameter_example` in `src/ir.rs`). Only a required query
+parameter whose media schema is an object or an array takes it: an optional
+one stays out of the call, as Fern leaves it. The offline judge reads a
+JSON-content query parameter's one repeated value as its serialized text, so
+it decodes it as it does a path parameter's.
+
+## Holding it
+
 The journey `a_json_content_path_parameter_is_passed_json_text` in
 `crates/crozier-e2e/tests/e2e/worked_call_validity.rs` holds it through
 `crozier compare`, beside an unrelated difference in the same file that still
 mismatches; its `sdk_env_` twin validates every documented call.
+`json_content_query_parameters_are_passed_json_text` holds the query form the
+same way, over an object, an exampled array and an unexampled one.

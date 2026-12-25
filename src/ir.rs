@@ -4890,7 +4890,13 @@ fn build_endpoint(
             // docs/fern-measurements/handed-off/example-values/example-optional-members/).
             let unquoted_timestamp_schema_example =
                 !required && referenced_examples_entry_is_unquoted_timestamp(doc, p);
-            let example = if omit_synthesized_example
+            let content_json = json_content_parameter_example(doc, p);
+            // That JSON text is a `str` literal, which the worked call renders
+            // as written.
+            let content_json_example = content_json.is_some();
+            let example = if content_json_example {
+                content_json
+            } else if omit_synthesized_example
                 || string_enum
                 || optional_enum_array
                 || discarded_optional_example
@@ -4971,6 +4977,7 @@ fn build_endpoint(
                     || schema.ty.as_ref().and_then(|ty| ty.primary()) == Some("array")
                         && schema.items.as_deref().is_some_and(item_is_scalar)
             });
+            let example_is_scalar = content_json_example || example_is_scalar;
             let comma_separated = p.explode == Some(false)
                 && p.style.as_deref().is_none_or(|style| style == "form")
                 && schema.is_some_and(|schema| {
@@ -6697,25 +6704,111 @@ fn referenced_examples_entry_is_unquoted_timestamp(
             })
 }
 
+/// The worked value of a path or required query parameter its `content`
+/// declares as JSON, with no `schema` or example of its own: the JSON text of
+/// the media type's own `example` where its schema accepts it (zulip's
+/// `msg_ids`, `[31, 32]`), and otherwise of the value its media schema
+/// demands: every property an object requires, an array its seeded item. The
+/// name Fern passes is no JSON (`content-parameter-json-example`,
+/// crozier#1093; trpc-openapi-app-router's query `input`). A query parameter
+/// takes it only where its media schema is an object or an array (or a
+/// nullable one); an optional one stays out of the call, as Fern leaves it.
+fn json_content_parameter_example(
+    doc: &OpenApi,
+    parameter: &crate::openapi::Parameter,
+) -> Option<String> {
+    let query = match parameter.location {
+        Some(ParameterLocation::Path) => false,
+        Some(ParameterLocation::Query) if parameter.required == Some(true) => true,
+        _ => return None,
+    };
+    if parameter.schema.is_some() || parameter_example_value(doc, parameter).is_some() {
+        return None;
+    }
+    let media = parameter
+        .content
+        .iter()
+        .find(|(media, _)| media.as_str() == "application/json")
+        .map(|(_, media)| media)?;
+    let schema = media.schema.as_ref()?;
+    let schemas = &doc.components.schemas;
+    let kind = json_container_kind(doc, schema);
+    if query && kind.is_none() {
+        return None;
+    }
+    let declared = media.example.clone().filter(|value| {
+        crate::openapi::example_validation::matches(schemas, schema, value, 0) != Some(false)
+            && crate::example_values::ValueConstraints::of(schema, schemas).is_none_or(
+                |constraints| {
+                    constraints.verdict(value) == crate::example_values::Verdict::Accepted
+                },
+            )
+    });
+    let value = declared
+        .or_else(|| match kind {
+            Some("array") => crate::example_values::seed_of(schema, schemas, 0),
+            _ => {
+                demanded_object(schema, schemas).or_else(|| required_properties_seeded(doc, schema))
+            }
+        })
+        .unwrap_or_else(|| serde_json::Value::Object(serde_json::Map::new()));
+    example_literal(&serde_json::Value::String(value.to_string()))
+}
+
+/// The object holding every property `schema` (its `$ref` followed) requires,
+/// each seeded, and an array no item of which can be seeded (its item the
+/// object itself) empty where its constraints accept that: trpc's `Category`
+/// requires `subcategories`, a list of `Category`, so its worked `input` is
+/// `{"name":"string","subcategories":[]}`. `None` where a property has
+/// neither.
+fn required_properties_seeded(doc: &OpenApi, schema: &Schema) -> Option<serde_json::Value> {
+    let schemas = &doc.components.schemas;
+    let resolved = schema
+        .reference
+        .as_deref()
+        .and_then(|reference| resolve_ref(doc, reference))
+        .unwrap_or(schema);
+    if resolved.required.is_empty() {
+        return None;
+    }
+    let mut object = serde_json::Map::new();
+    for name in &resolved.required {
+        let property = resolved.properties.get(name)?;
+        let value = crate::example_values::seed_of(property, schemas, 0).or_else(|| {
+            let empty = serde_json::Value::Array(Vec::new());
+            (json_container_kind(doc, property) == Some("array")
+                && crate::example_values::ValueConstraints::of(property, schemas).is_none_or(
+                    |constraints| {
+                        constraints.verdict(&empty) == crate::example_values::Verdict::Accepted
+                    },
+                ))
+            .then_some(empty)
+        })?;
+        object.insert(name.clone(), value);
+    }
+    Some(serde_json::Value::Object(object))
+}
+
+/// `"object"` or `"array"` where `schema`, its `$ref` followed, declares one:
+/// its `type`, declared properties (an object), or a nullable pair
+/// (`oneOf: [object, null]`) of one.
+fn json_container_kind(doc: &OpenApi, schema: &Schema) -> Option<&'static str> {
+    let resolved = schema
+        .reference
+        .as_deref()
+        .and_then(|reference| resolve_ref(doc, reference))
+        .unwrap_or(schema);
+    match resolved.ty.as_ref().and_then(TypeField::primary) {
+        Some("object") => Some("object"),
+        Some("array") => Some("array"),
+        _ if !resolved.properties.is_empty() => Some("object"),
+        _ => simple_nullable_member(resolved).and_then(|member| json_container_kind(doc, member)),
+    }
+}
+
 fn parameter_example(doc: &OpenApi, parameter: &crate::openapi::Parameter) -> Option<String> {
-    // A path parameter its `content` declares as JSON takes the JSON text of
-    // the value its media schema demands, where it declares no example: the
-    // name placeholder Fern passes is no JSON, which the operation rejects
-    // (`content-parameter-json-example`, crozier#1093).
-    if parameter.location == Some(ParameterLocation::Path)
-        && parameter.schema.is_none()
-        && parameter_example_value(doc, parameter).is_none()
-    {
-        if let Some(schema) = parameter
-            .content
-            .iter()
-            .find(|(media, _)| media.as_str() == "application/json")
-            .and_then(|(_, media)| media.schema.as_ref())
-        {
-            let value = demanded_object(schema, &doc.components.schemas)
-                .unwrap_or_else(|| serde_json::Value::Object(serde_json::Map::new()));
-            return example_literal(&serde_json::Value::String(value.to_string()));
-        }
+    if let Some(json) = json_content_parameter_example(doc, parameter) {
+        return Some(json);
     }
     // An array parameter whose own schema declares no example takes its ITEM
     // schema's, as the one-element list of it: svix's `event_types` declares
