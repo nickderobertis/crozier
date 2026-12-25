@@ -3088,7 +3088,7 @@ PORT_PINS = (
         "Census.parameter_shape_predicates",
         "src/ir.rs::hoist_param_enum",
         "that parameter item unions still satisfy the same hoisting conditions",
-        "c056657d46c65964",
+        "2dbe92356fbcf3d5",
     ),
     PortPin(
         "global_headers",

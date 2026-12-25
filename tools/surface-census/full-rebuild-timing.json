@@ -1,61 +1,61 @@
 {
   "schema": 1,
-  "commit": "9fb71b59da54702bd2004d029d7f6478c03443fd",
-  "measured_at": "2026-12-24T22:15:29Z",
+  "commit": "bec0cbe416d0d52be3c5c97ae0429282c63dc84d",
+  "measured_at": "2026-12-25T03:40:06Z",
   "reason": "crates/crozier-e2e/tests/e2e.rs: `assert_generated_tree_matches` changed, and the golden tests reach it",
   "jobs": 4,
   "cpus": 20,
   "golden_tests": 437,
   "fixtures": 43,
-  "seconds": 7113.595,
-  "lock_wait_seconds_excluded": 4733.659,
+  "seconds": 10267.986,
+  "lock_wait_seconds_excluded": 0.0,
   "phases": {
-    "build": 354.231,
-    "golden_tests": 6081.355,
-    "fixtures": 347.167,
-    "derivation": 174.634,
-    "other": 156.208
+    "build": 707.146,
+    "golden_tests": 8444.722,
+    "fixtures": 433.103,
+    "derivation": 409.324,
+    "other": 273.692
   },
   "slowest_golden_tests": [
     {
-      "test": "nextgen_matches_fern_output",
-      "seconds": 131.63
-    },
-    {
-      "test": "netbox_dev_matches_fern_output",
-      "seconds": 113.755
-    },
-    {
       "test": "letta_matches_fern_output",
-      "seconds": 113.023
+      "seconds": 267.977
     },
     {
-      "test": "registered_literals_apis_guru_openapi_directory_d8d536ea_matches_fern_output",
-      "seconds": 111.008
+      "test": "nextgen_matches_fern_output",
+      "seconds": 220.293
+    },
+    {
+      "test": "meow_sci_gatos_sim_matches_fern_output",
+      "seconds": 179.658
+    },
+    {
+      "test": "mindee_ocr_matches_fern_output",
+      "seconds": 177.929
+    },
+    {
+      "test": "mermade_openapi_converter_matches_fern_output",
+      "seconds": 171.056
     },
     {
       "test": "registered_literals_apis_guru_openapi_directory_79291d99_matches_fern_output",
-      "seconds": 100.841
+      "seconds": 169.822
     },
     {
-      "test": "marimo_plugins_matches_fern_output",
-      "seconds": 95.955
+      "test": "mistle_control_plane_matches_fern_output",
+      "seconds": 166.584
     },
     {
-      "test": "spezillm_openai_matches_fern_output",
-      "seconds": 95.796
+      "test": "missing_operation_id_matches_fern_output",
+      "seconds": 166.359
     },
     {
-      "test": "free5gc_pdu_session_matches_fern_output",
-      "seconds": 93.393
+      "test": "mnahkies_openapi_code_generator_e2e_matches_fern_output",
+      "seconds": 160.913
     },
     {
-      "test": "komga_matches_fern_output",
-      "seconds": 88.542
-    },
-    {
-      "test": "integer_enums_matches_fern_output",
-      "seconds": 87.988
+      "test": "registered_literals_msgbyte_tianji_1843a239_matches_fern_output",
+      "seconds": 149.383
     }
   ]
 }

@@ -1857,12 +1857,24 @@ impl<'a> TestSuite<'a> {
     }
 
     /// The XML models a child element of the property can be, each declaring
-    /// its own XML element.
+    /// its own XML element. A model whose element name carries a prefix no
+    /// namespace declares is no child the tests sample: PeerTube's
+    /// `VideosForXML` item lists `media:peerLink` and `media:content` with no
+    /// `xml.namespace`, and the certified pair's round trip reads `<item />`
+    /// (a sampled `<media:peerLink />` is unbound to minidom). Driven by
+    /// `crates/crozier-e2e/tests/e2e/spec_pool_multipart_misc.rs`'s
+    /// `an_xml_child_named_with_an_undeclared_prefix_is_not_sampled`.
     fn xml_children(&self, property: &TestProperty<'_>) -> Vec<&'a ObjectType> {
         self.types
             .xml_object_names(child_type(property.field), 0)
             .iter()
             .filter_map(|name| self.types.object(name))
+            .filter(|child| {
+                child
+                    .xml
+                    .as_ref()
+                    .is_none_or(|xml| xml.namespace.is_some() || !xml.name.contains(':'))
+            })
             .collect()
     }
 
