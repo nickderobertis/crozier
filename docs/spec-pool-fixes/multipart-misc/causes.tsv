@@ -1,20 +1,20 @@
 cause	run	named_files	named_files_still_differing	hunks_in_them	owners_of_those_hunks
-query-array-items-ref-to-parameter-object	09465bcdf6ce-literals	3	reference.md	1	examples:optional-param-ref-to-allof-alias-minimal-call-unrecognised x1
-query-array-items-ref-to-parameter-object	09465bcdf6ce-python_enums	3	reference.md	1	examples:optional-param-ref-to-allof-alias-minimal-call-unrecognised x1
+query-array-items-ref-to-parameter-object	09465bcdf6ce-literals	3	-	0	-
+query-array-items-ref-to-parameter-object	09465bcdf6ce-python_enums	3	-	0	-
 sequence-property-schema-typed-optional-any	09465bcdf6ce-literals	1	-	0	-
 sequence-property-schema-typed-optional-any	09465bcdf6ce-python_enums	1	-	0	-
-form-union-body-required-undeclared-optional	1d8adb143207-literals	3	reference.md	10	examples:described-allof-scalar-ref-example-lost x3; examples:query-oneof-first-ref-member-example x5; union-nullable:union-member-described-allof-scalar-ref-hoisted-model x2
-form-union-body-required-undeclared-optional	1d8adb143207-python_enums	3	reference.md	10	examples:described-allof-scalar-ref-example-lost x3; examples:query-oneof-first-ref-member-example x5; union-nullable:union-member-described-allof-scalar-ref-hoisted-model x2
-form-union-body-required-undeclared-optional	97ef59ca8e5b-literals	3	reference.md	10	examples:described-allof-scalar-ref-example-lost x3; examples:query-oneof-first-ref-member-example x5; union-nullable:union-member-described-allof-scalar-ref-hoisted-model x2
-form-union-body-required-undeclared-optional	97ef59ca8e5b-python_enums	3	reference.md	10	examples:described-allof-scalar-ref-example-lost x3; examples:query-oneof-first-ref-member-example x5; union-nullable:union-member-described-allof-scalar-ref-hoisted-model x2
-property-pointer-to-bare-ref-keeps-alias	1d8adb143207-literals	13	reference.md,src/fern/video_comments/raw_client.py,src/fern/video_playlists/client.py,src/fern/videos/client.py	27	examples:described-allof-scalar-ref-example-lost x5; examples:query-oneof-first-ref-member-example x5; union-nullable:path-union-uuid-member-lowered-str-converted x11; union-nullable:union-member-described-allof-scalar-ref-hoisted-model x6
-property-pointer-to-bare-ref-keeps-alias	1d8adb143207-python_enums	13	reference.md,src/fern/video_comments/raw_client.py,src/fern/video_playlists/client.py,src/fern/videos/client.py	27	examples:described-allof-scalar-ref-example-lost x5; examples:query-oneof-first-ref-member-example x5; union-nullable:path-union-uuid-member-lowered-str-converted x11; union-nullable:union-member-described-allof-scalar-ref-hoisted-model x6
-property-pointer-to-bare-ref-keeps-alias	97ef59ca8e5b-literals	13	reference.md,src/fern/video_comments/raw_client.py,src/fern/video_playlists/client.py,src/fern/videos/client.py	27	examples:described-allof-scalar-ref-example-lost x5; examples:query-oneof-first-ref-member-example x5; union-nullable:path-union-uuid-member-lowered-str-converted x11; union-nullable:union-member-described-allof-scalar-ref-hoisted-model x6
-property-pointer-to-bare-ref-keeps-alias	97ef59ca8e5b-python_enums	13	reference.md,src/fern/video_comments/raw_client.py,src/fern/video_playlists/client.py,src/fern/videos/client.py	27	examples:described-allof-scalar-ref-example-lost x5; examples:query-oneof-first-ref-member-example x5; union-nullable:path-union-uuid-member-lowered-str-converted x11; union-nullable:union-member-described-allof-scalar-ref-hoisted-model x6
-multipart-allof-ref-parent-body-fields-dropped	1d8adb143207-literals	3	reference.md,src/fern/video/client.py,src/fern/video/raw_client.py	26	examples:described-allof-scalar-ref-example-lost x3; examples:query-oneof-first-ref-member-example x9; union-nullable:path-union-uuid-member-lowered-str-converted x12; union-nullable:union-member-described-allof-scalar-ref-hoisted-model x2
-multipart-allof-ref-parent-body-fields-dropped	1d8adb143207-python_enums	3	reference.md,src/fern/video/client.py,src/fern/video/raw_client.py	26	examples:described-allof-scalar-ref-example-lost x3; examples:query-oneof-first-ref-member-example x9; union-nullable:path-union-uuid-member-lowered-str-converted x12; union-nullable:union-member-described-allof-scalar-ref-hoisted-model x2
-multipart-allof-ref-parent-body-fields-dropped	97ef59ca8e5b-literals	3	reference.md,src/fern/video/client.py,src/fern/video/raw_client.py	26	examples:described-allof-scalar-ref-example-lost x3; examples:query-oneof-first-ref-member-example x9; union-nullable:path-union-uuid-member-lowered-str-converted x12; union-nullable:union-member-described-allof-scalar-ref-hoisted-model x2
-multipart-allof-ref-parent-body-fields-dropped	97ef59ca8e5b-python_enums	3	reference.md,src/fern/video/client.py,src/fern/video/raw_client.py	26	examples:described-allof-scalar-ref-example-lost x3; examples:query-oneof-first-ref-member-example x9; union-nullable:path-union-uuid-member-lowered-str-converted x12; union-nullable:union-member-described-allof-scalar-ref-hoisted-model x2
+form-union-body-required-undeclared-optional	1d8adb143207-literals	3	reference.md	2	union-nullable:union-member-described-allof-scalar-ref-hoisted-model x2
+form-union-body-required-undeclared-optional	1d8adb143207-python_enums	3	reference.md	2	union-nullable:union-member-described-allof-scalar-ref-hoisted-model x2
+form-union-body-required-undeclared-optional	97ef59ca8e5b-literals	3	reference.md	2	union-nullable:union-member-described-allof-scalar-ref-hoisted-model x2
+form-union-body-required-undeclared-optional	97ef59ca8e5b-python_enums	3	reference.md	2	union-nullable:union-member-described-allof-scalar-ref-hoisted-model x2
+property-pointer-to-bare-ref-keeps-alias	1d8adb143207-literals	13	reference.md,src/fern/video_comments/raw_client.py,src/fern/videos/client.py	17	union-nullable:path-union-uuid-member-lowered-str-converted x11; union-nullable:union-member-described-allof-scalar-ref-hoisted-model x6
+property-pointer-to-bare-ref-keeps-alias	1d8adb143207-python_enums	13	reference.md,src/fern/video_comments/raw_client.py,src/fern/videos/client.py	17	union-nullable:path-union-uuid-member-lowered-str-converted x11; union-nullable:union-member-described-allof-scalar-ref-hoisted-model x6
+property-pointer-to-bare-ref-keeps-alias	97ef59ca8e5b-literals	13	reference.md,src/fern/video_comments/raw_client.py,src/fern/videos/client.py	17	union-nullable:path-union-uuid-member-lowered-str-converted x11; union-nullable:union-member-described-allof-scalar-ref-hoisted-model x6
+property-pointer-to-bare-ref-keeps-alias	97ef59ca8e5b-python_enums	13	reference.md,src/fern/video_comments/raw_client.py,src/fern/videos/client.py	17	union-nullable:path-union-uuid-member-lowered-str-converted x11; union-nullable:union-member-described-allof-scalar-ref-hoisted-model x6
+multipart-allof-ref-parent-body-fields-dropped	1d8adb143207-literals	3	reference.md,src/fern/video/raw_client.py	14	union-nullable:path-union-uuid-member-lowered-str-converted x12; union-nullable:union-member-described-allof-scalar-ref-hoisted-model x2
+multipart-allof-ref-parent-body-fields-dropped	1d8adb143207-python_enums	3	reference.md,src/fern/video/raw_client.py	14	union-nullable:path-union-uuid-member-lowered-str-converted x12; union-nullable:union-member-described-allof-scalar-ref-hoisted-model x2
+multipart-allof-ref-parent-body-fields-dropped	97ef59ca8e5b-literals	3	reference.md,src/fern/video/raw_client.py	14	union-nullable:path-union-uuid-member-lowered-str-converted x12; union-nullable:union-member-described-allof-scalar-ref-hoisted-model x2
+multipart-allof-ref-parent-body-fields-dropped	97ef59ca8e5b-python_enums	3	reference.md,src/fern/video/raw_client.py	14	union-nullable:path-union-uuid-member-lowered-str-converted x12; union-nullable:union-member-described-allof-scalar-ref-hoisted-model x2
 typeless-object-multipart-part-not-json-encoded	1d8adb143207-literals	1	src/fern/video/raw_client.py	12	union-nullable:path-union-uuid-member-lowered-str-converted x12
 typeless-object-multipart-part-not-json-encoded	1d8adb143207-python_enums	1	src/fern/video/raw_client.py	12	union-nullable:path-union-uuid-member-lowered-str-converted x12
 typeless-object-multipart-part-not-json-encoded	97ef59ca8e5b-literals	1	src/fern/video/raw_client.py	12	union-nullable:path-union-uuid-member-lowered-str-converted x12
@@ -27,10 +27,10 @@ xml-test-prefixed-child-name-undeclared	1d8adb143207-literals	1	-	0	-
 xml-test-prefixed-child-name-undeclared	1d8adb143207-python_enums	1	-	0	-
 xml-test-prefixed-child-name-undeclared	97ef59ca8e5b-literals	1	-	0	-
 xml-test-prefixed-child-name-undeclared	97ef59ca8e5b-python_enums	1	-	0	-
-query-param-allof-refs-model-not-hoisted	441161111493-literals	6	reference.md,src/fern/runs/client.py	3	examples:ref-union-first-ref-member-example x3
-query-param-allof-refs-model-not-hoisted	441161111493-python_enums	6	reference.md,src/fern/runs/client.py	3	examples:ref-union-first-ref-member-example x3
-query-param-allof-refs-model-not-hoisted	6f90f61d7598-literals	6	reference.md,src/fern/runs/client.py	3	examples:ref-union-first-ref-member-example x3
-query-param-allof-refs-model-not-hoisted	6f90f61d7598-python_enums	6	reference.md,src/fern/runs/client.py	3	examples:ref-union-first-ref-member-example x3
+query-param-allof-refs-model-not-hoisted	441161111493-literals	6	-	0	-
+query-param-allof-refs-model-not-hoisted	441161111493-python_enums	6	-	0	-
+query-param-allof-refs-model-not-hoisted	6f90f61d7598-literals	6	-	0	-
+query-param-allof-refs-model-not-hoisted	6f90f61d7598-python_enums	6	-	0	-
 errors-tag-client-sibling-error-imports	441161111493-literals	1	-	0	-
 errors-tag-client-sibling-error-imports	441161111493-python_enums	1	-	0	-
 errors-tag-client-sibling-error-imports	6f90f61d7598-literals	1	-	0	-
@@ -43,10 +43,10 @@ resource-envelope-content-type-overreach	e38935942578-literals	1	-	0	-
 resource-envelope-content-type-overreach	e38935942578-python_enums	1	-	0	-
 resource-envelope-content-type-overreach	ec733eac0c7c-literals	1	-	0	-
 resource-envelope-content-type-overreach	ec733eac0c7c-python_enums	1	-	0	-
-query-map-of-array-value-list-not-sequence	e38935942578-literals	2	src/fern/product_catalog/client.py	16	examples:required-nullable-allof-ref-object-example-used x16
-query-map-of-array-value-list-not-sequence	e38935942578-python_enums	2	src/fern/product_catalog/client.py	16	examples:required-nullable-allof-ref-object-example-used x16
-query-map-of-array-value-list-not-sequence	ec733eac0c7c-literals	2	src/fern/product_catalog/client.py	16	examples:required-nullable-allof-ref-object-example-used x16
-query-map-of-array-value-list-not-sequence	ec733eac0c7c-python_enums	2	src/fern/product_catalog/client.py	16	examples:required-nullable-allof-ref-object-example-used x16
+query-map-of-array-value-list-not-sequence	e38935942578-literals	2	-	0	-
+query-map-of-array-value-list-not-sequence	e38935942578-python_enums	2	-	0	-
+query-map-of-array-value-list-not-sequence	ec733eac0c7c-literals	2	-	0	-
+query-map-of-array-value-list-not-sequence	ec733eac0c7c-python_enums	2	-	0	-
 query-allof-ref-array-alias-not-exploded	08b02606a14c-literals	12	src/fern/periodic_sales/__init__.py,src/fern/periodic_sales/types/__init__.py,src/fern/periodic_sales/types/get_periodic_sale_response.py,src/fern/periodic_sales/types/get_periodic_sale_response_bills_on_rule.py,src/fern/periodic_sales/types/get_periodic_sale_response_collects_on_rule.py	11	union-nullable:nullable-sole-allof-ref-property-hoisted x11
 query-allof-ref-array-alias-not-exploded	08b02606a14c-python_enums	12	src/fern/periodic_sales/__init__.py,src/fern/periodic_sales/types/__init__.py,src/fern/periodic_sales/types/get_periodic_sale_response.py,src/fern/periodic_sales/types/get_periodic_sale_response_bills_on_rule.py,src/fern/periodic_sales/types/get_periodic_sale_response_collects_on_rule.py	11	union-nullable:nullable-sole-allof-ref-property-hoisted x11
 query-allof-ref-array-alias-not-exploded	8f4005a727bd-literals	12	src/fern/periodic_sales/__init__.py,src/fern/periodic_sales/types/__init__.py,src/fern/periodic_sales/types/get_periodic_sale_response.py,src/fern/periodic_sales/types/get_periodic_sale_response_bills_on_rule.py,src/fern/periodic_sales/types/get_periodic_sale_response_collects_on_rule.py	11	union-nullable:nullable-sole-allof-ref-property-hoisted x11
