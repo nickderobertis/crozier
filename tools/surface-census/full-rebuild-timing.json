@@ -1,61 +1,61 @@
 {
   "schema": 1,
-  "commit": "bec0cbe416d0d52be3c5c97ae0429282c63dc84d",
-  "measured_at": "2026-12-25T03:40:06Z",
-  "reason": "crates/crozier-e2e/tests/e2e.rs: `assert_generated_tree_matches` changed, and the golden tests reach it",
+  "commit": "3f8e7987fd086960a4d4eea5f2987fa75f1defb0",
+  "measured_at": "2026-12-25T13:16:32Z",
+  "reason": "crates/crozier-e2e/tests/e2e/spec_pool_multipart_misc.rs: `generate` changed, and the golden tests reach it",
   "jobs": 4,
   "cpus": 20,
   "golden_tests": 437,
   "fixtures": 43,
-  "seconds": 10267.986,
-  "lock_wait_seconds_excluded": 0.0,
+  "seconds": 5035.865,
+  "lock_wait_seconds_excluded": 0.001,
   "phases": {
-    "build": 707.146,
-    "golden_tests": 8444.722,
-    "fixtures": 433.103,
-    "derivation": 409.324,
-    "other": 273.692
+    "build": 302.833,
+    "golden_tests": 4080.453,
+    "fixtures": 269.862,
+    "derivation": 214.983,
+    "other": 167.734
   },
   "slowest_golden_tests": [
     {
-      "test": "letta_matches_fern_output",
-      "seconds": 267.977
+      "test": "braintrust_dev_matches_fern_output",
+      "seconds": 115.202
     },
     {
-      "test": "nextgen_matches_fern_output",
-      "seconds": 220.293
+      "test": "bunq_matches_fern_output",
+      "seconds": 103.558
     },
     {
-      "test": "meow_sci_gatos_sim_matches_fern_output",
-      "seconds": 179.658
+      "test": "free5gc_pdu_session_matches_fern_output",
+      "seconds": 102.338
     },
     {
-      "test": "mindee_ocr_matches_fern_output",
-      "seconds": 177.929
+      "test": "bungie_matches_fern_output",
+      "seconds": 91.722
     },
     {
-      "test": "mermade_openapi_converter_matches_fern_output",
-      "seconds": 171.056
+      "test": "andreychh_coopera_matches_fern_output",
+      "seconds": 89.961
     },
     {
-      "test": "registered_literals_apis_guru_openapi_directory_79291d99_matches_fern_output",
-      "seconds": 169.822
+      "test": "apache_airflow_matches_fern_output",
+      "seconds": 89.883
     },
     {
-      "test": "mistle_control_plane_matches_fern_output",
-      "seconds": 166.584
+      "test": "discord_com_matches_fern_output",
+      "seconds": 89.231
     },
     {
-      "test": "missing_operation_id_matches_fern_output",
-      "seconds": 166.359
+      "test": "apache_org_airflow_matches_fern_output",
+      "seconds": 88.613
     },
     {
-      "test": "mnahkies_openapi_code_generator_e2e_matches_fern_output",
-      "seconds": 160.913
+      "test": "apideck_ats_matches_fern_output",
+      "seconds": 87.653
     },
     {
-      "test": "registered_literals_msgbyte_tianji_1843a239_matches_fern_output",
-      "seconds": 149.383
+      "test": "apideck_connector_matches_fern_output",
+      "seconds": 84.886
     }
   ]
 }
