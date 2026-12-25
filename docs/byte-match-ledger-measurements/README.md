@@ -1807,6 +1807,17 @@ and `residual-ruled` 65 → 66. Of the sweep's 1,112 rejected calls, 498 count
 toward a gap row (the 446 before, these 50, and teldrive's 2 cookie calls) and
 614 fall to a class, as before.
 
+**Closed (2026-12-22).** The node `query-content-parameter-json-example`
+extended the departure to required query parameters whose JSON `content`
+schema is an object or an array, so trpc-openapi-app-router's calls pass
+JSON (`input='{"name":"string"}'`), and the three zulip goldens'
+`matches_narrow` calls pass their media examples (`msg_ids="[31,32]"`). The
+offline judge reads a JSON-content query parameter's one value as its
+serialized text, as it reads a path parameter's. Its re-take of the golden
+(`--goldens trpc-openapi-app-router`, the invocation above) accepts all 140
+calls in both modes, the 50 included, so the row reads `departure`
+(`content-parameter-json-example`), and `residual-ruled` is back to 65.
+
 No call is left without a judge. A call that sends no request (a placeholder
 argument nothing synthesizes) would stay a `harness-error` saying so, and so
 would a request whose schema the offline validator cannot fetch. The re-take
