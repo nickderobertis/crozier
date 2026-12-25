@@ -235,6 +235,12 @@ is a cause of `union-nullable` or `examples`.
 [`merged-residual-files.tsv`](merged-residual-files.tsv) names the cause of each
 file.
 
+`6ce1769e75` merges `main` at `8fb684851a`, whose one generator change (#1169)
+works a required JSON-content query parameter with JSON text. All 32 runs were
+repeated on a build of that merge: every exit code, status, count, differing or
+one-sided file, applied departure (id, file and line) and written diff equals
+the run at `a87a19f646`, so the table and the attribution stand.
+
 ### Attribution of what still differs
 
 Every differing or one-sided file in every run is named by some spec-pool
@@ -279,11 +285,11 @@ golden's generation passes through, and in `src/departures/`, which every
 comparison applies, so every compared golden is in scope: all 1547 in
 `tests/fixtures/compared-goldens.json`.
 
-**Revision.** Every comparison below ran the generator at `a87a19f646`, the
-merge of `main` at `de9b66d54b` into this branch, so this group's fixes are
+**Revision.** Every comparison below ran the generator at `6ce1769e75`, the
+merge of `main` at `8fb684851a` into this branch, so this group's fixes are
 proven together with everything merged before it; the commits after it change
 only census tables and this report, neither of which generation reads.
-Earlier runs at `ea780629af`, `455ec6ae4a`, `736e0c3b94` and `93a851e20c` gave the same
+Earlier runs at `a87a19f646`, `ea780629af`, `455ec6ae4a`, `736e0c3b94` and `93a851e20c` gave the same
 results over the goldens they had. No Fern ran: each comparison reads its
 committed reference tree.
 
@@ -296,8 +302,8 @@ committed reference tree.
    golden generates its certified bytes apart from its catalogued departures.
    The run: `cargo nextest run --locked --cargo-profile e2e -p crozier-e2e
    --no-fail-fast -E "not test(growing_reports_keep_peak_memory_bounded)"`
-   after `cargo build --locked --profile e2e -p crozier --bin crozier`: 1464
-   tests, 1464 passed, 691 skipped; and `-p
+   after `cargo build --locked --profile e2e -p crozier --bin crozier`: 1465
+   tests, 1465 passed, 692 skipped; and `-p
    crozier-nested-discriminator-tests` (the `nested-discriminator-wire`
    golden): 2 passed. Every test's result is in
    [`goldens/test-results.tsv`](goldens/test-results.tsv). The memory-bound
@@ -320,7 +326,7 @@ committed reference tree.
    The tsv lists every applied departure by id and `file:line`; those beyond
    the ledger rows lie in files the journeys do not scope (`src/fern/core/*`,
    and `reference.md` for depot-bin-ledger and ferry-berth-desk).
-3. `cargo test --locked --lib -p crozier`: 1105 passed (the departure rules,
+3. `cargo test --locked --lib -p crozier`: 1106 passed (the departure rules,
    the generator's measured-document tests and the rendered departure catalog
    included).
 4. **Golden reach.** `just census-repin` at `282fbb8c3a` re-measured all 436
