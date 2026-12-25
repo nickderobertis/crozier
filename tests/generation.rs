@@ -16299,6 +16299,71 @@ fn inline_named_media_examples_keep_json_headers_beside_surviving_ref_control() 
     assert!(!body.contains("\"content-type\""), "{body}");
 }
 
+/// A required query parameter whose JSON `content` schema is an object or an
+/// array is passed that JSON's text, never its own name
+/// (`content-parameter-json-example`); a scalar one keeps Fern's name and an
+/// optional one stays out of the call.
+#[test]
+fn json_content_query_parameters_pass_json_text_their_schema_accepts() {
+    let files = render(
+        r##"openapi: 3.0.3
+info: {title: Greeter, version: "1"}
+paths:
+  /greeting:
+    get:
+      operationId: greet
+      tags: [greetings]
+      parameters:
+        - {name: input, in: query, required: true, content: {application/json: {schema: {type: object, properties: {name: {type: string}}, required: [name]}}}}
+        - {name: ids, in: query, required: true, content: {application/json: {schema: {type: array, items: {type: integer}}, example: [31, 32]}}}
+        - {name: tags, in: query, required: true, content: {application/json: {schema: {type: array, items: {type: string}}, example: not-a-list}}}
+        - {name: tree, in: query, required: true, content: {application/json: {schema: {$ref: '#/components/schemas/Node'}}}}
+        - {name: untyped, in: query, required: true, content: {application/json: {schema: {properties: {size: {type: string}}, required: [size]}}}}
+        - {name: maybe, in: query, required: true, content: {application/json: {schema: {oneOf: [{$ref: '#/components/schemas/Filter'}, {type: 'null'}]}}}}
+        - {name: loose, in: query, required: true, content: {application/json: {schema: {type: object}}}}
+        - {name: chain, in: query, required: true, content: {application/json: {schema: {$ref: '#/components/schemas/Link'}}}}
+        - {name: word, in: query, required: true, content: {application/json: {schema: {type: string}}}}
+        - {name: extra, in: query, content: {application/json: {schema: {type: object}}}}
+      responses:
+        '200': {description: ok, content: {application/json: {schema: {type: object, properties: {message: {type: string}}}}}}
+components:
+  schemas:
+    Node:
+      type: object
+      properties: {name: {type: string}, children: {type: array, items: {$ref: '#/components/schemas/Node'}}}
+      required: [name, children]
+    Link:
+      type: object
+      properties: {next: {$ref: '#/components/schemas/Link'}}
+      required: [next]
+    Filter:
+      type: object
+      properties: {field: {type: string}}
+      required: [field]
+"##,
+    );
+    let reference = &files["reference.md"];
+    for line in [
+        r#"input="{\"name\":\"string\"}","#,
+        r#"ids="[31,32]","#,
+        r#"tags="[\"string\"]","#,
+        r#"tree="{\"name\":\"string\",\"children\":[]}","#,
+        r#"untyped="{\"size\":\"string\"}","#,
+        r#"maybe="{\"field\":\"string\"}","#,
+        r#"loose="{}","#,
+        // No finite value satisfies `Link`; the call still passes JSON.
+        r#"chain="{}","#,
+        r#"word="word","#,
+    ] {
+        assert!(
+            reference.contains(&format!("\n    {line}\n")),
+            "{line} is not passed:\n{reference}"
+        );
+    }
+    assert!(!reference.contains("\n    extra="));
+    assert!(files["src/acme/greetings/client.py"].contains(r#"input='{"name":"string"}',"#));
+}
+
 #[test]
 fn global_header_constructor_names_are_checked_before_python_emission() {
     let source = include_str!(

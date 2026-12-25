@@ -386,10 +386,10 @@ when the two differ.
 ### `content-parameter-json-example`
 
 - **Kind:** `fern-defect`
-- **Trigger:** A path parameter declared by `content: application/json` with no `schema` and no example, which each SDK types `str`: its worked calls in `README.md`, `reference.md` and each client docstring.
-- **Fern writes:** The parameter's own name as the string (`probe_param="probeParam"`), which is no JSON text.
-- **crozier writes:** The JSON text of the value its media schema demands, every property it requires and `{}` where it requires none (`probe_param="{}"`). Every other byte of the line is Fern's.
-- **Why:** The operation takes the parameter as the JSON its `content` declares, so Fern's documented call sends a value its schema rejects (`'probeParam' is not the JSON its content declares`, #1093).
+- **Trigger:** A path parameter, or a required query parameter whose media schema is an object or an array, declared by `content: application/json` with no `schema` and no example of its own, which each SDK types `str`: its worked calls in `README.md`, `reference.md` and each client docstring (trpc-openapi-app-router's query `input`, zulip's `msg_ids` and `narrow`).
+- **Fern writes:** The parameter's own name as the string (`probe_param="probeParam"`, `input="input"`, `msg_ids="msg_ids"`), which is no JSON text.
+- **crozier writes:** The JSON text of the media type's own `example` where its schema accepts it (`msg_ids="[31,32]"`), and otherwise of the value its media schema demands: every property an object requires and `{}` where it requires none (`probe_param="{}"`, `input='{"name":"string"}'`), an array its seeded item. Every other byte of the line is Fern's.
+- **Why:** The operation takes the parameter as the JSON its `content` declares, so Fern's documented call sends a value its schema rejects (`'probeParam' is not the JSON its content declares`, #1093; `query parameter 'input'=['input']: value: ['input'] is not of type 'object'` across trpc-openapi-app-router's 50 calls).
 - **Evidence:** [`docs/departures/evidence/content-parameter-json-example.md`](../../docs/departures/evidence/content-parameter-json-example.md)
 
 ### `cyclic-alias-forward-ref`

@@ -684,11 +684,12 @@ pub(super) fn allof_required_body_argument(pair: &Pair<'_>) -> Result<Option<Reg
     Ok(found)
 }
 
-/// `content-parameter-json-example`: in a worked call, a path parameter its
-/// `content` declares as `application/json`, with no `schema` or example of
-/// its own, passed the JSON text of a value (`probe_param="{}"`) where Fern's
-/// line passes the parameter's name (`probe_param="probeParam"`); the line is
-/// otherwise the same.
+/// `content-parameter-json-example`: in a worked call, a path or query
+/// parameter its `content` declares as `application/json`, with no `schema` or
+/// example of its own, passed the JSON text of a value (`probe_param="{}"`,
+/// trpc-openapi-app-router's `input="{\"name\": …}"`) where Fern's line passes
+/// the parameter's name (`probe_param="probeParam"`); the line is otherwise
+/// the same.
 pub(super) fn content_parameter_json_example(pair: &Pair<'_>, fern: &str, crozier: &str) -> bool {
     if !super::example_file(pair.rel) || fern == crozier {
         return false;
@@ -705,16 +706,29 @@ pub(super) fn content_parameter_json_example(pair: &Pair<'_>, fern: &str, crozie
     let Some(source) = pair.context.source_document.as_ref() else {
         return false;
     };
+    // The docstring's line is ruff's, which single-quotes a string holding a
+    // double quote (`input='{"name":"string"}'`).
     let json_text = value
         .strip_prefix('"')
         .and_then(|rest| rest.strip_suffix('"'))
         .map(|text| text.replace("\\\"", "\""))
+        .or_else(|| {
+            value
+                .strip_prefix('\'')
+                .and_then(|rest| rest.strip_suffix('\''))
+                .map(str::to_owned)
+        })
         .is_some_and(|text| serde_json::from_str::<serde_json::Value>(&text).is_ok());
     json_text
         && source_operations(source).any(|(_, parameters)| {
             parameters.iter().any(|parameter| {
-                super::is_path(parameter)
-                    && parameter.schema.is_none()
+                matches!(
+                    parameter.location,
+                    Some(
+                        crate::openapi::ParameterLocation::Path
+                            | crate::openapi::ParameterLocation::Query
+                    )
+                ) && parameter.schema.is_none()
                     && parameter.example.is_none()
                     && parameter.content.contains_key("application/json")
                     && super::argument_names(&parameter.name, name)
@@ -1625,6 +1639,56 @@ mod tests {
         assert!(!content_parameter_json_example(
             &pair("README.md"),
             "    region=\"probeParam\",",
+            "    region=\"{}\","
+        ));
+    }
+
+    #[test]
+    fn a_json_content_query_parameter_line_holds_json_text_where_fern_holds_its_name() {
+        let context = document(serde_json::json!({
+            "openapi": "3.0.3", "info": {"title": "t", "version": "1"},
+            "paths": {"/greeting": {"get": {"parameters": [
+                {"name": "input", "in": "query", "required": true,
+                 "content": {"application/json": {"schema": {"type": "object"}}}},
+                {"name": "msg_ids", "in": "query", "required": true,
+                 "content": {"application/json": {"schema": {"type": "array"}}}},
+                {"name": "region", "in": "header", "required": true,
+                 "content": {"application/json": {"schema": {"type": "object"}}}}],
+                "responses": {}}}}
+        }));
+        let pair = |rel| Pair {
+            rel,
+            fern: &[],
+            crozier: &[],
+            context: &context,
+        };
+        // The Markdown's escaped double quotes and the docstring's single
+        // quotes ruff writes for a string holding one.
+        assert!(content_parameter_json_example(
+            &pair("reference.md"),
+            "    input=\"input\",",
+            "    input=\"{\\\"name\\\":\\\"string\\\"}\","
+        ));
+        assert!(content_parameter_json_example(
+            &pair("src/fern/client.py"),
+            "                input=\"input\",",
+            "                input='{\"name\":\"string\"}',"
+        ));
+        assert!(content_parameter_json_example(
+            &pair("reference.md"),
+            "    msg_ids=\"msg_ids\",",
+            "    msg_ids=\"[31,32]\","
+        ));
+        // A single-quoted string that is no JSON, or a header parameter, is
+        // no departure.
+        assert!(!content_parameter_json_example(
+            &pair("src/fern/client.py"),
+            "                input=\"input\",",
+            "                input='{name}',"
+        ));
+        assert!(!content_parameter_json_example(
+            &pair("README.md"),
+            "    region=\"region\",",
             "    region=\"{}\","
         ));
     }
