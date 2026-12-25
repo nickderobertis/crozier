@@ -890,10 +890,12 @@ such as `basic-auth`, `oauth-client-credentials`, `inline-array-request`, and
    (`api_key: str`), so the optional branch in [`emit::auth_wrapper_parts`]
    (`api_key: typing.Optional[str] = None` plus the `if self.api_key is not None:`
    header guard) is reached by no golden. Getting there needs a document that
-   declares a root `security` with only empty requirements *and* leaves an
-   operation unauthenticated — a header api-key with no root `security` at all
-   stays required ([`ir::auth_model`], unit-tested by
-   `header_api_key_without_root_security_is_still_required`) — so confirm the
+   declares an empty root `security` list *and* leaves an operation
+   unauthenticated. A header api-key with no root `security` at all stays
+   required ([`ir::auth_model`], unit-tested by
+   `header_api_key_without_root_security_is_still_required`), and so does one
+   under an anonymous root `security: [{}]` beside `security: []` operations
+   (journey `a_header_key_stays_required_beside_anonymous_operations`), so confirm the
    branch when such a fixture lands.
 2. **Broader example coverage.** The example-value generator is proven against the
    corpus (objects, unions, enums, containers, maps, datetimes, a required `date`
