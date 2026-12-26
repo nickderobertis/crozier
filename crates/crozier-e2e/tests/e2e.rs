@@ -627,6 +627,11 @@ mod spec_pool_cortexware;
 /// document written for its shape.
 #[path = "e2e/spec_pool_naming_remote.rs"]
 mod spec_pool_naming_remote;
+/// The two causes the spec-pool witness search's final screen found outside its
+/// groups: a path parameter's referenced example beside a success body Fern
+/// reads as none, and a header key beside anonymous operations.
+#[path = "e2e/spec_pool_search_causes.rs"]
+mod spec_pool_search_causes;
 // llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
 
 /// `fixtures-report.sh` and `departures-ledger.sh`, run as their recipes run them.

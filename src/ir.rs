@@ -1189,12 +1189,16 @@ fn auth_model(doc: &OpenApi) -> Auth {
             let naming = s.header_credential();
             Auth::ApiKey {
                 header: s.name.clone().unwrap_or_default(),
+                // Only a root `security: []` lets an unauthenticated operation
+                // make a header key optional. An absent root keeps it required,
+                // and so does a non-empty one, even the anonymous `[{}]`: vibe's
+                // root is `[{}]`, some of its operations declare `security: []`,
+                // and the certified pair still requires its `X-CSRF-Token` key.
                 required: doc
                     .security
                     .as_ref()
-                    .is_some_and(|requirements| requirements.iter().any(|r| !r.is_empty()))
-                    || all_operations_authenticated(doc)
-                    || doc.security.is_none(),
+                    .is_none_or(|requirements| !requirements.is_empty())
+                    || all_operations_authenticated(doc),
                 credential: Credential::named("api_key", &naming),
                 // A declared `x-bearer-format` sends the key as a bearer token
                 // whatever prefix `x-fern-header` names, as Fern's importer does.
@@ -4673,10 +4677,8 @@ fn build_endpoint(
                 // Without an importer example Fern's IR fallback reads no declared
                 // example: Zulip's `PATCH /navigation_views/{fragment}` declares
                 // `narrow/is/alerted`, and the golden passes `fragment="fragment"`.
-                // A *schema-level* example is still read there: a path parameter
-                // declaring `schema: {examples: [lmp_8f2kq]}` on an operation
-                // answering `application/xml` passes `lmp_8f2kq` (measured in
-                // docs/fern-measurements/handed-off/example-values/schema-examples-array-parameter-value/).
+                // An inline schema's own example is still read there
+                // ([`schema_level_parameter_example`]).
                 // So is the parameter's own `example` (or `examples` map), unless
                 // it holds a `/`: notehub's `projectOrProductUID`
                 // (`app:2606f411-…`, beside a `text/plain` body) and guardian's
@@ -4689,7 +4691,6 @@ fn build_endpoint(
                 example: if fern_imports_no_endpoint_example(doc, op) {
                     own_path_parameter_example(doc, p, slashed_path_example_kept(doc, op))
                         .or_else(|| schema_level_parameter_example(p))
-                        .or_else(|| referenced_date_parameter_example(doc, p))
                         // A string path parameter is not sized by its lengths
                         // there, as a query parameter is: EvalOps'
                         // `dataset_id` (`minLength: 1`) is passed
@@ -6851,8 +6852,8 @@ fn parameter_example(doc: &OpenApi, parameter: &crate::openapi::Parameter) -> Op
 }
 
 /// Whether Fern's OpenAPI importer declines to build a worked example for the
-/// operation, which it does when the request or the success response is neither
-/// JSON, a form nor a stream (`ExampleEndpointFactory.buildEndpointExample`
+/// operation, which it does when the request is neither JSON nor a form, or the
+/// success response is text or a file (`ExampleEndpointFactory.buildEndpointExample`
 /// returns none for an *unsupported* schema). Its own example passes every string
 /// query parameter its name; only without one does Fern's IR fall back to the
 /// constraint-driven sample [`query_parameter_example`] synthesizes.
@@ -6875,36 +6876,28 @@ fn fern_imports_no_endpoint_example(doc: &OpenApi, op: &Operation) -> bool {
     // reads it as a download whatever JSON alternative it offers, and imports no
     // example from that alternative
     // (`docs/fern-measurements/handed-off/bodies-media/success-media-binary-before-json/`).
-    // A success body that is only vendor media types declaring no schema is no
-    // body to Fern (the method returns `None`), so it declines nothing: Modal's
-    // `step_v1steps_post` (`application/vnd.modal-computer-use.step;v=1: {}`)
-    // is worked with the importer's one `ComputerAction_Click()` item.
-    let schemaless_vendor_response = success_response_entry(op).is_some_and(|response| {
-        !response.content.is_empty()
-            && response.content.iter().all(|(media, body)| {
-                body.schema.is_none()
-                    && !is_text_response_media(media)
-                    && !is_download_media_type(media)
-                    && media != "*/*"
+    // A success body Fern reads as neither JSON, text, a stream nor a file is no
+    // body to it (the method returns `None`), so it declines nothing, whatever
+    // schema it declares: Modal's `step_v1steps_post`
+    // (`application/vnd.modal-computer-use.step;v=1: {}`) is worked with the
+    // importer's one `ComputerAction_Click()` item, and NWS's `get_taf`
+    // (`application/vnd.wmo.iwxxm+xml: {schema: {}}`) with its `Time`
+    // component's example, `"0419"`.
+    let unsupported_response = success_response_entry(op).is_some_and(|response| {
+        response.content.values().any(|body| {
+            body.schema
+                .as_ref()
+                .is_some_and(|schema| is_binary_string(doc, schema))
+        }) || !response
+            .content
+            .keys()
+            .any(|media| media == "text/event-stream" || is_fern_json_media_key(media))
+            && response.content.keys().any(|media| {
+                is_text_response_media(media)
+                    || is_download_media_type(media)
+                    || media.starts_with("multipart/mixed")
             })
     });
-    let unsupported_response = !schemaless_vendor_response
-        && success_response_entry(op).is_some_and(|response| {
-            response.content.values().any(|body| {
-                body.schema
-                    .as_ref()
-                    .is_some_and(|schema| is_binary_string(doc, schema))
-            }) || !response.content.is_empty()
-                && !response.content.iter().any(|(media, body)| {
-                    media == "*/*"
-                        || media == "text/event-stream"
-                            && !body
-                                .schema
-                                .as_ref()
-                                .is_some_and(|schema| is_binary_string(doc, schema))
-                        || is_json_like_media_type(media)
-                })
-        });
     // A success body naming a component the document never declares has no
     // example to build: Fern logs *Failed to generate required response example*
     // for each of Spendesk's four operations answering `$ref: ApiResponse`.
@@ -7306,28 +7299,6 @@ fn quoted_date_example(doc: &OpenApi, parameter: &crate::openapi::Parameter) -> 
                     .as_ref()
                     .is_some_and(|unquoted| unquoted.contains(text))
         })
-}
-
-/// The quoted example a `format: date` component a path parameter names by
-/// `$ref` declares, which the certified pair passes where it imports no
-/// endpoint example: NWS's `get_taf` (answering XML) passes its `Date`
-/// component's `"2025-02-23"`, where a plain string component's example is
-/// passed over (npq-registration's `IDAttribute`, above).
-fn referenced_date_parameter_example(
-    doc: &OpenApi,
-    parameter: &crate::openapi::Parameter,
-) -> Option<String> {
-    let target = resolve_ref(doc, parameter.schema.as_ref()?.reference.as_deref()?)?;
-    if target.format.as_deref() != Some("date")
-        || target.ty.as_ref().and_then(TypeField::primary) != Some("string")
-    {
-        return None;
-    }
-    let value = typed_schema_example(target)?;
-    let text = value.as_str()?;
-    crate::example_values::full_date(text)
-        .then(|| example_literal(value))
-        .flatten()
 }
 
 /// The value Fern's IR example generator gives a string query parameter with no
@@ -29762,6 +29733,24 @@ mod tests {
         assert!(!fern_imports_no_endpoint_example(&doc, &json));
         let empty = op(serde_json::json!({ "responses": { "200": { "description": "ok" } } }));
         assert!(!fern_imports_no_endpoint_example(&doc, &empty));
+        // A body that is neither JSON, text, a stream nor a file is none to Fern,
+        // with a schema or without one.
+        for media in [
+            serde_json::json!({}),
+            serde_json::json!({ "schema": {} }),
+            serde_json::json!({ "schema": { "type": "object" } }),
+        ] {
+            let vendor = op(serde_json::json!({ "responses": { "200": {
+                "description": "ok",
+                "content": { "application/vnd.harbour.tide+xml": media }
+            } } }));
+            assert!(!fern_imports_no_endpoint_example(&doc, &vendor), "{media}");
+        }
+        let text = op(serde_json::json!({ "responses": { "200": {
+            "description": "ok",
+            "content": { "text/xml": { "schema": { "type": "object" } } }
+        } } }));
+        assert!(fern_imports_no_endpoint_example(&doc, &text));
         let file = op(serde_json::json!({ "responses": { "200": {
             "description": "ok",
             "content": { "application/octet-stream": {
