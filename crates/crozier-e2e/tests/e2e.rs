@@ -34718,6 +34718,7 @@ sdk_env_full_schema!("e2e.rs";
     byte_text_response_dispatch_controls_match_certified_output [
         "client.export_bytes(": "NameError: name 'client' is not defined",
     ],
+    a_nullable_inline_union_error_body_is_optional_in_both_enum_modes,
     worked_date_time_examples_always_parse,
     clients_extensions_measurements_match_fern,
     // Known defects pinned under ruling a3, exposed by validating this journey's committed or compared documents. Certified pair: Fern matches.
@@ -35313,6 +35314,8 @@ sdk_env_full_schema!("e2e.rs";
     strict_audience_excludes_unannotated_ops_through_the_binary,
     compare_reports_original_lines_after_a_real_length_changing_example_departure,
     the_env_layer_filters_audiences_like_the_flags_do,
+    comfy_org_kling_lip_sync_matches_fern_output,
+    roblox_toolbox_service_matches_fern_output,
     ;
     "the SDK it generates documents no call that sends a request":
     a_path_parameter_object_with_a_model_field_documents_no_example_at_all,
