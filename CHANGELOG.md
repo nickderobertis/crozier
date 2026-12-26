@@ -6,6 +6,12 @@ Commit messages; do not edit released sections by hand.
 
 ## [Unreleased]
 
+## [0.0.201](https://github.com/nickderobertis/crozier/compare/v0.0.200...v0.0.201) - 2026-12-26
+
+### Added
+
+- *(census)* settle and close the six spec-pool combination keys whose candidates are unreachable ([#1178](https://github.com/nickderobertis/crozier/pull/1178))
+
 ## [0.0.200](https://github.com/nickderobertis/crozier/compare/v0.0.199...v0.0.200) - 2026-12-26
 
 ### Fixed
