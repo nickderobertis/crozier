@@ -2335,6 +2335,24 @@ fixed in `error_body_type` (`src/ir.rs`), and
 authored document. The pair was measured on `oneOf`; crozier applies the same rule to an
 `anyOf` body, which no screened document writes.
 
+### Re-compared at the merged head (2026-12-25)
+
+After `main` at `d1435e1093` (every spec-pool fix) was merged in `93a8b5ed00`, each document
+above, and the two the earlier search had left pending for these keys, was run again with a
+release build of that commit (0.0.200) against the same stored pair trees. No Fern ran.
+
+| Document | Mode | `crozier compare` exit | Compared | Differing | One-sided | Departures |
+|---|---|---:|---:|---:|---:|---:|
+| `Comfy-Org/docs` `ed10abea862c` | python-enums | 0 | 51 | 0 | 0 | 13 |
+| `Comfy-Org/docs` `ed10abea862c` | literals | 0 | 50 | 0 | 0 | 14 |
+| `Roblox/creator-docs` `c2f4ca712127` | python-enums | 0 | 107 | 0 | 0 | 14 |
+| `Roblox/creator-docs` `c2f4ca712127` | literals | 0 | 106 | 0 | 0 | 15 |
+
+The seven the pair refuses (`konfig` `60b59b31da8c`, Dify's three, Caido `783d757f382d`,
+`zaghaghi/openapi-tui` `353c161d005f` and `box/box-openapi` `0f8794edec1c`) are refused by
+crozier in both modes, default and `--fern-strict`, for the class each row already records. No
+outcome changed, so the one cause stays `fixed` and no new cause was found.
+
 ### Measured execution of the two witnesses
 
 `just census-repin` ran each witness's golden test alone, instrumented, at `700d4fdc24`:
