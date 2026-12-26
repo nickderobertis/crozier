@@ -925,7 +925,7 @@ PASSED_WHOLE = r"src/ir.rs::resolve_request_body[=^ {8}\x7c\x7c passed_whole$]"
 INLINE_MAP = r"src/ir.rs::resolve_request_body[=^ {8}\x7c\x7c is_map\(schema\)$]"
 TARGET_NULLABLE = r"src/ir.rs::Builder::collect_fields[=\.is_some_and\(\x7ctarget\x7c schema_accepts_none\(target, self\.schemas\)\)$]"
 NOT_REQUIRED = r"src/ir.rs::Builder::collect_fields[=!spec_required\)$]"
-SCHEMA_EXAMPLE = r"src/ir.rs::parameter_example_value[=parameter\.schema\.as_ref\(\)\.and_then\(typed_schema_example\)]"
+SCHEMA_EXAMPLE = r"src/ir.rs::parameter_example_value[=let schema = parameter\.schema\.as_ref\(\)\?;$]"
 URL_SCALARS = r"src/ir.rs::build_endpoint[=^ {20}hoister\.needs_convert\(&type_ref\) && !hoister\.reaches_url_as_scalars\(&type_ref\)$]"
 NAMED_STREAM = r"src/ir.rs::stream_condition_method_names[if op\.sdk_method_name\(\)\.is_some\(\) \{]"
 ID_STREAM = r"src/ir.rs::stream_condition_method_names[\} else if !id\.is_empty\(\) \{]"
@@ -1037,13 +1037,13 @@ MIXED_MEDIA_ARM = (
 
 # The echo guard's last operand, which the anonymous and OAuth2 echo rows audit as
 # their shared condition rather than declare as an interaction site.
-ECHO_ARM = r"src/emit.rs::append_request_call_args[=^ {28}&& !ep\.body_schema_titled$]"
+ECHO_ARM = r"src/emit.rs::append_request_call_args[=^ {28}&& !ep\.body_schema_titled\)$]"
 ECHO_GUARD = r"src/ir.rs::body_response_same_ref[=\(false, true\) => false,]"
 BASIC_REQUIRED = r"src/emit.rs::auth_wrapper_parts[=^ {16}format!\(.*httpx\.BasicAuth\(self\._get_]"
 OBJECT_QUERY = r"src/ir.rs::requires_object_query[=!schema\.properties\.is_empty\(\)]"
 REFERENCED_OBJECT_QUERY = r"src/ir.rs::requires_object_query[if declares_object\(target\) \{]"
 HEADER_ENUM_ARM = r"src/emit.rs::append_request_call_args[let value = if header_param\.enum_value]"
-QUERY_EXAMPLE_DROPPED = r"src/ir.rs::build_endpoint[let example = if omit_synthesized_example]"
+QUERY_EXAMPLE_DROPPED = r"src/ir.rs::build_endpoint[} else if omit_synthesized_example$]"
 QUERY_EXAMPLE_TAKEN = r"src/ir.rs::build_endpoint[=^ {16}query_parameter_example\(doc, p\)$]"
 ALIASED_TEMPORAL = r"src/ir.rs::build_endpoint[=TypeRef::Primitive\(Prim::Datetime\) => Some\(Prim::Datetime\),]"
 BODY_COLLISION = r"src/ir.rs::build_endpoint[if let Some\(prefix\) = &collision_prefix]"
@@ -1802,7 +1802,7 @@ OUTCOMES = (
             operation_document(tally_post(TALLY_FORM + TALLY_UNION)),
             ran=(FORM_UNION,),
             skipped=(FORM_JSON_MEDIA,),
-            holds=((RAW, "object_=request, annotation=typing.Optional[PostTallyRequest]"),),
+            holds=((RAW, "object_=request, annotation=PostTallyRequest,"),),
             lacks=((RAW, "json=request"),),
         ),
         Run(
@@ -1851,12 +1851,12 @@ OUTCOMES = (
             operation_document(tally_post(TALLY_FORM + TALLY_UNION, TALLY_QUERY)),
             ran=(FORM_UNION_SUFFIX,),
             skipped=(ANY_OF_BODY_SUFFIX, ONE_OF_BODY_SUFFIX),
-            holds=((CLIENT, "request: typing.Optional[PostTallyRequestBody] = None,"),),
+            holds=((CLIENT, "request: PostTallyRequestBody,"),),
         ),
         Run(
             operation_document(tally_post(TALLY_FORM + TALLY_UNION)),
             skipped=(FORM_UNION_SUFFIX, ANY_OF_BODY_SUFFIX, ONE_OF_BODY_SUFFIX),
-            holds=((CLIENT, "request: typing.Optional[PostTallyRequest] = None,"),),
+            holds=((CLIENT, "request: PostTallyRequest,"),),
             lacks=((CLIENT, "PostTallyRequestBody"),),
         ),
     ),

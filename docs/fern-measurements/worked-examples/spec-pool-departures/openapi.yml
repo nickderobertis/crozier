@@ -1,0 +1,166 @@
+openapi: 3.0.3
+info: {title: Ledger, version: "1"}
+paths:
+  /balances:
+    get:
+      operationId: get_balances
+      tags: [balances]
+      parameters:
+        - {name: height, in: query, required: true, schema: {type: integer, example: 7}}
+        - {name: asset, in: query, schema: {$ref: '#/components/schemas/AssetId'}}
+        - {name: after, in: query, schema: {$ref: '#/components/schemas/EntryId'}}
+        - name: category
+          in: query
+          schema:
+            oneOf:
+              - $ref: '#/components/schemas/Category'
+              - type: array
+                items: {$ref: '#/components/schemas/Category'}
+      responses:
+        '200': {description: ok, content: {application/json: {schema: {type: string}}}}
+  /apps/{id}/webhook:
+    post:
+      operationId: app_webhook
+      tags: [apps]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[0-7][0-9A-HJKMNP-TV-Z]{25}$'
+            example: 01G65Z755AFWAKHE12NY0CQ9FH
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id, payload]
+              properties:
+                id: {type: string, example: evt_1}
+                payload: {}
+      responses:
+        '204': {description: ok}
+  /apps/{id}/rename:
+    post:
+      operationId: rename_app
+      tags: [apps]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[0-7][0-9A-HJKMNP-TV-Z]{25}$'
+            example: 01G65Z755AFWAKHE12NY0CQ9FH
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id]
+              properties:
+                id: {type: string, example: evt_1}
+      responses:
+        '204': {description: ok}
+  /transactions/validate:
+    post:
+      operationId: validate_tx
+      tags: [debug]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Transaction'}
+      responses:
+        '200': {description: ok, content: {application/json: {schema: {type: string}}}}
+  /addons:
+    post:
+      operationId: create_addon
+      tags: [catalog]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [rate_cards]
+              properties:
+                rate_cards:
+                  type: array
+                  items: {$ref: '#/components/schemas/RateCard'}
+      responses:
+        '204': {description: ok}
+components:
+  schemas:
+    Hash:
+      type: string
+      pattern: '^[0-9a-f]{8}$'
+      example: aaaa1111
+    AssetId:
+      allOf:
+        - $ref: '#/components/schemas/Hash'
+    EntryId:
+      allOf:
+        - $ref: '#/components/schemas/AssetId'
+      example: bbbb2222
+    Category:
+      type: integer
+      example: 15
+    Proof:
+      type: string
+      pattern: '^[0-9a-fA-F]{128}$'
+    TransactionBase:
+      type: object
+      required: [fee, proofs, sender]
+      properties:
+        fee: {type: integer, example: 100}
+        proofs:
+          type: array
+          items: {$ref: '#/components/schemas/Proof'}
+        sender:
+          type: string
+          readOnly: true
+          example: thr1sender
+    Transaction:
+      allOf:
+        - $ref: '#/components/schemas/TransactionBase'
+        - type: object
+          properties:
+            memo: {type: string}
+    RateCard:
+      oneOf:
+        - $ref: '#/components/schemas/RateCardFlatFee'
+        - $ref: '#/components/schemas/RateCardUsage'
+      discriminator:
+        propertyName: type
+        mapping:
+          flat_fee: '#/components/schemas/RateCardFlatFee'
+          usage: '#/components/schemas/RateCardUsage'
+    RateCardFlatFee:
+      type: object
+      required: [type, key, price]
+      properties:
+        type: {type: string, enum: [flat_fee]}
+        key: {type: string, example: seat}
+        price:
+          type: object
+          allOf:
+            - $ref: '#/components/schemas/FlatPrice'
+          nullable: true
+          description: The price; null when free.
+          example: {type: flat, amount: '100'}
+    RateCardUsage:
+      type: object
+      required: [type, key]
+      properties:
+        type: {type: string, enum: [usage]}
+        key: {type: string}
+    FlatPrice:
+      type: object
+      required: [type, amount]
+      properties:
+        type: {type: string, enum: [flat]}
+        amount: {type: string}

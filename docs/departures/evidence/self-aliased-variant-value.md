@@ -65,3 +65,38 @@ parsed {'operator': 'isFalse'} -> SearchOperatorBoolean_IsFalse {'operator': 'is
 
 `komga_matches_fern_output` holds both modules to the golden through this
 departure; its lines are pinned in `tests/fixtures/departures-ledger.tsv`.
+
+## The inheritance spelling
+
+A base whose `discriminator` alone makes it the union of the subtypes its
+mapping names reaches the same defect. OmniTrust's connector document
+(`OmniTrustILM/go-sdk`, `connector/spec/authority-v2.json`, spec-pool document
+`144ccbe10cca`) declares `MappedField` with properties and a `fieldType`
+discriminator mapping `keyUsage` to `KeyUsageMappedField` and
+`extendedKeyUsage` to `ExtendedKeyUsageMappedField`, each
+`{"allOf": [{"$ref": "#/components/schemas/MappedField"}], "required":
+["fieldType"]}`. The certified pair's `MappedField_KeyUsage(Base)` holds
+`value: "KeyUsageMappedField"` beside the tag, and the module closes with the
+aliases' imports and an `update_forward_refs` call per such wrapper.
+
+The script above, with `MappedField` for `SearchOperatorBoolean` and the
+payloads `{"fieldType": "keyUsage"}` and `{"fieldType": "extendedKeyUsage",
+"order": 1}`, over a copy of the certified tree's `src` (Pydantic 2.13.5):
+
+```text
+failed {'fieldType': 'keyUsage'} -> ValidationError 1 validation error for tagged-union[MappedField_Rdn,MappedField_San,MappedField_Extension,MappedField_KeyUsage,MappedField_ExtendedKeyUsage] | keyUsage.value
+failed {'fieldType': 'extendedKeyUsage', 'order': 1} -> ValidationError 1 validation error for tagged-union[MappedField_Rdn,MappedField_San,MappedField_Extension,MappedField_KeyUsage,MappedField_ExtendedKeyUsage] | extendedKeyUsage.value
+```
+
+and over crozier's, whose wrappers extend `Base` with the tag alone:
+
+```text
+parsed {'fieldType': 'keyUsage'} -> MappedField_KeyUsage {'fieldType': 'keyUsage'}
+parsed {'fieldType': 'extendedKeyUsage', 'order': 1} -> MappedField_ExtendedKeyUsage {'order': 1, 'fieldType': 'extendedKeyUsage'}
+```
+
+`spec_pool_union_nullable::a_subtype_adding_nothing_keeps_the_tag_only_wrapper`
+holds the corrected wrapper on an authored document of this shape. Fern orders
+the aliases' imports and the wrappers' calls by name or by mapping order
+depending on the enum mode, so the rule accepts either order, and only where
+the whole module then equals Fern's.

@@ -386,10 +386,10 @@ when the two differ.
 ### `content-parameter-json-example`
 
 - **Kind:** `fern-defect`
-- **Trigger:** A path parameter declared by `content: application/json` with no `schema` and no example, which each SDK types `str`: its worked calls in `README.md`, `reference.md` and each client docstring.
-- **Fern writes:** The parameter's own name as the string (`probe_param="probeParam"`), which is no JSON text.
-- **crozier writes:** The JSON text of the value its media schema demands, every property it requires and `{}` where it requires none (`probe_param="{}"`). Every other byte of the line is Fern's.
-- **Why:** The operation takes the parameter as the JSON its `content` declares, so Fern's documented call sends a value its schema rejects (`'probeParam' is not the JSON its content declares`, #1093).
+- **Trigger:** A path parameter, or a required query parameter whose media schema is an object or an array, declared by `content: application/json` with no `schema` and no example of its own, which each SDK types `str`: its worked calls in `README.md`, `reference.md` and each client docstring (trpc-openapi-app-router's query `input`, zulip's `msg_ids` and `narrow`).
+- **Fern writes:** The parameter's own name as the string (`probe_param="probeParam"`, `input="input"`, `msg_ids="msg_ids"`), which is no JSON text.
+- **crozier writes:** The JSON text of the media type's own `example` where its schema accepts it (`msg_ids="[31,32]"`), and otherwise of the value its media schema demands: every property an object requires and `{}` where it requires none (`probe_param="{}"`, `input='{"name":"string"}'`), an array its seeded item. Every other byte of the line is Fern's.
+- **Why:** The operation takes the parameter as the JSON its `content` declares, so Fern's documented call sends a value its schema rejects (`'probeParam' is not the JSON its content declares`, #1093; `query parameter 'input'=['input']: value: ['input'] is not of type 'object'` across trpc-openapi-app-router's 50 calls).
 - **Evidence:** [`docs/departures/evidence/content-parameter-json-example.md`](../../docs/departures/evidence/content-parameter-json-example.md)
 
 ### `cyclic-alias-forward-ref`
@@ -710,7 +710,7 @@ when the two differ.
 ### `minimal-worked-call-optional-parameter`
 
 - **Kind:** `usefulness`
-- **Trigger:** A worked example (README.md, reference.md, each client.py docstring) of an operation with an optional query parameter that either annotates a $ref through allOf whose target declares an example, or is an array over $ref items with a parameter-level array example.
+- **Trigger:** A worked example (README.md, reference.md, each client.py docstring) of an operation with an optional query parameter that annotates a $ref through allOf whose target declares an example, is a $ref to a component that is such an allOf alias (followed to the end of its alias chain, whose example is the one passed), is a oneOf or anyOf whose first member is a $ref declaring a scalar example, or is an array over $ref items with a parameter-level array example.
 - **Fern writes:** Passes the optional argument with that declared value (sort="created_at desc", entity_type=["http://pcdm.org/models#Collection"]).
 - **crozier writes:** Leaves the optional argument out of the call, so the worked call is minimal.
 - **Why:** The user's design-review ruling 4, minimal-worked-call: a worked call is a minimal call carrying the required parameters only, so crozier leaves every optional parameter out of it, even one with a declared example. The certified output passes these arguments; the ruling is followed and that evidence is recorded in the note.
@@ -1052,8 +1052,8 @@ when the two differ.
 ### `schema-rejected-name-example`
 
 - **Kind:** `fern-defect`
-- **Trigger:** A string parameter or property, in a worked example of `README.md`, `reference.md` or a generated client's docstring, whose schema declares no example Fern uses and rejects the parameter's or property's own name by a `pattern`, `minLength`, `maxLength`, `enum`, `const`, a `date`, `date-time`, `time`, `uuid`, `email`, `uri`, `url`, `byte`, `duration`, `ipv4`, `ipv6` or `hostname` `format`, or a `oneOf` or `anyOf` of alternatives of which it satisfies not exactly one or none. The comparison has the parsed source document.
-- **Fern writes:** The name as the value (discord's `guild_id="guild_id"` beneath `pattern: ^(0|[1-9][0-9]*)$`).
+- **Trigger:** A string parameter or property, in a worked example of `README.md`, `reference.md` or a generated client's docstring, whose schema declares no example Fern uses and rejects the parameter's or property's own name by a `pattern`, `minLength`, `maxLength`, `enum`, `const`, a `date`, `date-time`, `time`, `uuid`, `email`, `uri`, `url`, `byte`, `duration`, `ipv4`, `ipv6` or `hostname` `format`, or a `oneOf` or `anyOf` of alternatives of which it satisfies not exactly one or none. A path parameter renamed for a body property of its name is passed its renamed name (`idPathParam`), its declared example dropped, where the body gives Fern no example to work (a required typeless property). The comparison has the parsed source document.
+- **Fern writes:** The name as the value (discord's `guild_id="guild_id"` beneath `pattern: ^(0|[1-9][0-9]*)$`; openmeter's renamed ULID path parameter `id_path_param="idPathParam"`).
 - **crozier writes:** The specification's own declared example for that schema when the schema accepts it, else its declared `default` when the schema accepts it, else a value constructed deterministically to satisfy every in-scope keyword. Where no such value exists or crozier cannot decide validity, Fern's value stays. The argument, its place and every other line are unchanged.
 - **Why:** An example value invalid for its own schema is a defect under the defect rule: the API rejects the call the example shows. Validating Fern's value against its source schema rejects it; crozier's is accepted.
 - **Evidence:** [`docs/departures/evidence/schema-rejected-name-example.md`](../../docs/departures/evidence/schema-rejected-name-example.md)
@@ -1115,9 +1115,9 @@ when the two differ.
 ### `self-aliased-variant-value`
 
 - **Kind:** `fern-defect`
-- **Trigger:** A discriminated `oneOf` whose mapping names, for a value, a component that is nothing but `allOf: [$ref <the union itself>]` (Komga's `SearchOperatorBoolean` maps `isTrue` to `SearchOperatorIsTrue`): the union's types module.
+- **Trigger:** A discriminated `oneOf`, or a base its `discriminator` alone makes the union of its subtypes, whose mapping names, for a value, a component that is nothing but `allOf: [$ref <the union itself>]` (Komga's `SearchOperatorBoolean` maps `isTrue` to `SearchOperatorIsTrue`; OmniTrust's `MappedField` maps `keyUsage` to `KeyUsageMappedField`): the union's types module.
 - **Fern writes:** The value's wrapper holds a required `value: "SearchOperatorIsTrue"` ahead of its `Literal` tag, typed by the alias, that is by the union itself, so a payload carrying only the tag fails to parse and no finite value builds the wrapper; the module closes with the aliases' imports and an `update_forward_refs` call per such wrapper.
-- **crozier writes:** The tag-only wrapper, which keeps any other property the payload carries (`extra="allow"`), with no `value`, no alias import and no `update_forward_refs` call for it. Every other wrapper and line is Fern's.
+- **crozier writes:** The tag-only wrapper, which keeps any other property the payload carries (`extra="allow"`), with no `value`, no alias import and no `update_forward_refs` call for it, documented by the union's description as every other flattened wrapper is. Every other wrapper and line is Fern's.
 - **Why:** The certified SDK cannot read the payload its own document declares for that variant: validating `{"operator": "isTrue"}` against the pair's `SearchOperatorBoolean` raises a ValidationError on the missing `value`, and building one needs a `value` that itself needs one, without end. crozier's wrapper parses it and sends it back unchanged.
 - **Evidence:** [`docs/departures/evidence/self-aliased-variant-value.md`](../../docs/departures/evidence/self-aliased-variant-value.md)
 

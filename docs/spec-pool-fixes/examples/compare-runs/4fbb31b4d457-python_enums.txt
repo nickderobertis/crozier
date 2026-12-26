@@ -1,0 +1,106 @@
+crozier compare report
+
+crozier.yml
+  python: mismatched (layout packaged, 236 file(s) compared)
+    reference command: cp -R ~/.cache/crozier/certified-trees/fern-5.216.0_python-5.42.0/4fbb31b4d457b244ba538d48898039c7f9b8578725905f36a3fd26b276764c91/python_enums/tree/. $CROZIER_REFERENCE_OUTPUT/
+    differing (1):
+      src/fern/types/transaction_lsf.py
+    intended departures applied (93):
+      README.md:56 readme-environment-constructor-arguments
+      reference.md:576 reference-anchor-follows-corrected-client
+      reference.md:616 minimal-worked-call-optional-parameter
+      reference.md:668 reference-anchor-follows-corrected-client
+      reference.md:759 reference-anchor-follows-corrected-client
+      reference.md:832 reference-anchor-follows-corrected-client
+      reference.md:914 reference-anchor-follows-corrected-client
+      reference.md:987 reference-anchor-follows-corrected-client
+      reference.md:3748 reference-anchor-follows-corrected-client
+      reference.md:3786 minimal-worked-call-optional-parameter
+      reference.md:3838 reference-anchor-follows-corrected-client
+      reference.md:3901 reference-anchor-follows-corrected-client
+      reference.md:3964 reference-anchor-follows-corrected-client
+      reference.md:4037 reference-anchor-follows-corrected-client
+      reference.md:4079 schema-rejected-name-example
+      reference.md:4081 allof-required-body-argument
+      reference.md:4119 reference-anchor-follows-corrected-client
+      reference.md:4163 schema-rejected-name-example
+      reference.md:4165 allof-required-body-argument
+      reference.md:4203 reference-anchor-follows-corrected-client
+      reference.md:4246 schema-rejected-name-example
+      reference.md:4248 allof-required-body-argument
+      reference.md:4294 reference-anchor-follows-corrected-client
+      reference.md:4336 schema-rejected-name-example
+      reference.md:4338 allof-required-body-argument
+      reference.md:4376 reference-anchor-follows-corrected-client
+      reference.md:4451 reference-anchor-follows-corrected-client
+      reference.md:4852 reference-anchor-follows-corrected-client
+      reference.md:4894 schema-rejected-name-example
+      reference.md:4896 allof-required-body-argument
+      reference.md:4935 reference-anchor-follows-corrected-client
+      reference.md:4972 read-only-request-example-field
+      reference.md:5016 reference-anchor-follows-corrected-client
+      reference.md:5100 reference-anchor-follows-corrected-client
+      reference.md:5182 reference-anchor-follows-corrected-client
+      reference.md:5255 reference-anchor-follows-corrected-client
+      reference.md:5330 reference-anchor-follows-corrected-client
+      reference.md:5405 reference-anchor-follows-corrected-client
+      reference.md:5478 reference-anchor-follows-corrected-client
+      reference.md:6149 reference-anchor-follows-corrected-client
+      reference.md:6191 schema-rejected-name-example
+      reference.md:6193 allof-required-body-argument
+      reference.md:6231 reference-anchor-follows-corrected-client
+      reference.md:6294 reference-anchor-follows-corrected-client
+      reference.md:6367 reference-anchor-follows-corrected-client
+      reference.md:6430 reference-anchor-follows-corrected-client
+      reference.md:6493 reference-anchor-follows-corrected-client
+      reference.md:6566 reference-anchor-follows-corrected-client
+      reference.md:6648 reference-anchor-follows-corrected-client
+      reference.md:6711 reference-anchor-follows-corrected-client
+      src/fern/addresses/client.py:337 minimal-worked-call-optional-parameter
+      src/fern/addresses/client.py:916 minimal-worked-call-optional-parameter
+      src/fern/assets/client.py:70 read-only-request-example-field
+      src/fern/assets/client.py:395 read-only-request-example-field
+      src/fern/core/client_wrapper.py:36 sdk-identity-header-prefix
+      src/fern/core/client_wrapper.py:37 sdk-identity-header-prefix
+      src/fern/core/client_wrapper.py:38 sdk-identity-header-prefix
+      src/fern/core/client_wrapper.py:39 sdk-identity-header-prefix
+      src/fern/core/client_wrapper.py:40 sdk-identity-header-prefix
+      src/fern/core/http_client.py:4 form-object-field-exploded
+      src/fern/core/http_client.py:424 multipart-related-content-type
+      src/fern/core/jsonable_encoder.py:79 root-field-model-wire-object
+      src/fern/core/jsonable_encoder.py:132 object-path-parameter-simple-style
+      src/fern/core/jsonable_encoder.py:167 list-path-parameter-simple-style
+      src/fern/core/pydantic_utilities.py:291 discriminated-union-v1-wire-keys
+      src/fern/core/pydantic_utilities.py:336 xml-model-response-field-names
+      src/fern/core/query_encoder.py:5 object-query-parameter-form-style
+      src/fern/debug/client.py:322 schema-rejected-name-example
+      src/fern/debug/client.py:325 allof-required-body-argument
+      src/fern/debug/client.py:935 schema-rejected-name-example
+      src/fern/debug/client.py:938 allof-required-body-argument
+      src/fern/transactions/client.py:397 minimal-worked-call-optional-parameter
+      src/fern/transactions/client.py:666 schema-rejected-name-example
+      src/fern/transactions/client.py:669 allof-required-body-argument
+      src/fern/transactions/client.py:899 schema-rejected-name-example
+      src/fern/transactions/client.py:902 allof-required-body-argument
+      src/fern/transactions/client.py:1135 schema-rejected-name-example
+      src/fern/transactions/client.py:1138 allof-required-body-argument
+      src/fern/transactions/client.py:1367 schema-rejected-name-example
+      src/fern/transactions/client.py:1370 allof-required-body-argument
+      src/fern/transactions/client.py:1931 minimal-worked-call-optional-parameter
+      src/fern/transactions/client.py:2236 schema-rejected-name-example
+      src/fern/transactions/client.py:2239 allof-required-body-argument
+      src/fern/transactions/client.py:2477 schema-rejected-name-example
+      src/fern/transactions/client.py:2480 allof-required-body-argument
+      src/fern/transactions/client.py:2721 schema-rejected-name-example
+      src/fern/transactions/client.py:2724 allof-required-body-argument
+      src/fern/transactions/client.py:2961 schema-rejected-name-example
+      src/fern/transactions/client.py:2964 allof-required-body-argument
+      src/fern/utils/client.py:366 schema-rejected-name-example
+      src/fern/utils/client.py:369 allof-required-body-argument
+      src/fern/utils/client.py:795 schema-rejected-name-example
+      src/fern/utils/client.py:798 allof-required-body-argument
+    timing: reference 0.07s, crozier 2.41s, speed-up 0.03x, saved -2.34s
+
+Totals: 0 matched, 1 mismatched, 0 could not check
+Timing totals (1 generator(s) where both sides ran): reference 0.07s, crozier 2.41s, speed-up 0.03x, saved -2.34s
+Result: 1 generator(s) mismatched the reference (exit 3)

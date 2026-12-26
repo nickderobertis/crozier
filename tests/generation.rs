@@ -8319,11 +8319,12 @@ components:
         "{raw}"
     );
     assert!(raw.contains("\"grant_type\": grant_type,"), "{raw}");
-    // A nullable model field carries the `Optional` wrapper into the annotation.
+    // A nullable model field carries the `Optional` wrapper into the annotation,
+    // and `{allOf: [$ref X], nullable: true}` is `Optional[X]` itself, never a
+    // hoisted wrapper model (the `registered-literals-hashgraph-guardian` golden
+    // pins it in a `$ref`'d body: `vc_document: typing.Optional[SubjectDto]`).
     assert!(
-        raw.contains(
-            "object_=subject, annotation=typing.Optional[TokenRequestSubject], direction=\"write\""
-        ),
+        raw.contains("object_=subject, annotation=typing.Optional[UserClaim], direction=\"write\""),
         "{raw}"
     );
 
@@ -9507,17 +9508,20 @@ components:
     assert!(!unit.contains("DOLLAR"), "{unit}");
 }
 
-/// A documented, mostly-`readOnly` body schema with exactly one required member
-/// keeps its explicit `content-type` header; the same shape undocumented drops
-/// it.
+/// A documented, mostly-`readOnly` body schema with exactly one required member,
+/// echoed back as the response, keeps its explicit `content-type` header only
+/// through a query parameter beside it; without one it drops the header like
+/// any other request/response same-`$ref` body.
 ///
 /// Corpus row 113's `create_container` sends a `Container` whose six `readOnly`
-/// properties surround the single required `spec`, and whose request and 201
-/// response name the same component — two shapes that each otherwise drop the
-/// header — and its fern-python-sdk 5.41.3 golden sends
-/// `content-type: application/json`.
+/// properties surround the single required `spec` beside an `id` query
+/// parameter, and its certified golden sends `content-type: application/json`.
+/// Fern CLI 5.216.0 / fern-python-sdk 5.42.0 over this spec keeps the header
+/// on `create_container` and drops it on `create_widget`; over the same spec
+/// with the `id` parameter removed it drops both, as it does on openmeter's
+/// `createPortalToken`.
 #[test]
-fn a_documented_resource_envelope_keeps_its_content_type_header() {
+fn a_resource_envelope_keeps_its_content_type_header_only_beside_a_query_parameter() {
     let files = render(
         r##"openapi: 3.0.4
 info: { title: Envelopes, version: 1.0.0 }
@@ -9526,6 +9530,11 @@ paths:
     post:
       operationId: resources_create_container
       tags: [Resources]
+      parameters:
+        - name: id
+          in: query
+          required: false
+          schema: { type: string }
       requestBody:
         required: true
         content:
@@ -9596,7 +9605,7 @@ components:
             .next()
             .unwrap()
             .contains("\"content-type\""),
-        "an undocumented envelope drops the header: {widget}"
+        "an envelope with no query parameter beside it drops the header: {widget}"
     );
 }
 
@@ -16298,6 +16307,71 @@ fn inline_named_media_examples_keep_json_headers_beside_surviving_ref_control() 
     assert!(!body.contains("\"content-type\""), "{body}");
 }
 
+/// A required query parameter whose JSON `content` schema is an object or an
+/// array is passed that JSON's text, never its own name
+/// (`content-parameter-json-example`); a scalar one keeps Fern's name and an
+/// optional one stays out of the call.
+#[test]
+fn json_content_query_parameters_pass_json_text_their_schema_accepts() {
+    let files = render(
+        r##"openapi: 3.0.3
+info: {title: Greeter, version: "1"}
+paths:
+  /greeting:
+    get:
+      operationId: greet
+      tags: [greetings]
+      parameters:
+        - {name: input, in: query, required: true, content: {application/json: {schema: {type: object, properties: {name: {type: string}}, required: [name]}}}}
+        - {name: ids, in: query, required: true, content: {application/json: {schema: {type: array, items: {type: integer}}, example: [31, 32]}}}
+        - {name: tags, in: query, required: true, content: {application/json: {schema: {type: array, items: {type: string}}, example: not-a-list}}}
+        - {name: tree, in: query, required: true, content: {application/json: {schema: {$ref: '#/components/schemas/Node'}}}}
+        - {name: untyped, in: query, required: true, content: {application/json: {schema: {properties: {size: {type: string}}, required: [size]}}}}
+        - {name: maybe, in: query, required: true, content: {application/json: {schema: {oneOf: [{$ref: '#/components/schemas/Filter'}, {type: 'null'}]}}}}
+        - {name: loose, in: query, required: true, content: {application/json: {schema: {type: object}}}}
+        - {name: chain, in: query, required: true, content: {application/json: {schema: {$ref: '#/components/schemas/Link'}}}}
+        - {name: word, in: query, required: true, content: {application/json: {schema: {type: string}}}}
+        - {name: extra, in: query, content: {application/json: {schema: {type: object}}}}
+      responses:
+        '200': {description: ok, content: {application/json: {schema: {type: object, properties: {message: {type: string}}}}}}
+components:
+  schemas:
+    Node:
+      type: object
+      properties: {name: {type: string}, children: {type: array, items: {$ref: '#/components/schemas/Node'}}}
+      required: [name, children]
+    Link:
+      type: object
+      properties: {next: {$ref: '#/components/schemas/Link'}}
+      required: [next]
+    Filter:
+      type: object
+      properties: {field: {type: string}}
+      required: [field]
+"##,
+    );
+    let reference = &files["reference.md"];
+    for line in [
+        r#"input="{\"name\":\"string\"}","#,
+        r#"ids="[31,32]","#,
+        r#"tags="[\"string\"]","#,
+        r#"tree="{\"name\":\"string\",\"children\":[]}","#,
+        r#"untyped="{\"size\":\"string\"}","#,
+        r#"maybe="{\"field\":\"string\"}","#,
+        r#"loose="{}","#,
+        // No finite value satisfies `Link`; the call still passes JSON.
+        r#"chain="{}","#,
+        r#"word="word","#,
+    ] {
+        assert!(
+            reference.contains(&format!("\n    {line}\n")),
+            "{line} is not passed:\n{reference}"
+        );
+    }
+    assert!(!reference.contains("\n    extra="));
+    assert!(files["src/acme/greetings/client.py"].contains(r#"input='{"name":"string"}',"#));
+}
+
 #[test]
 fn global_header_constructor_names_are_checked_before_python_emission() {
     let source = include_str!(
@@ -16643,4 +16717,498 @@ fn nested_discriminator_departure_keeps_every_other_byte() {
             );
         }
     }
+}
+
+// The spec-pool `multipart-misc` group's shapes, rendered in-process so the
+// crate's coverage measures the generator paths they reach. The binary journeys
+// over the same shapes, with the generated SDK driven in its own venv, are
+// `crates/crozier-e2e/tests/e2e/spec_pool_multipart_misc.rs`.
+
+/// The body of method `name` in a generated client: from its `def` to the next.
+fn multipart_misc_method<'a>(source: &'a str, name: &str) -> &'a str {
+    let start = source
+        .find(&format!("    def {name}("))
+        .unwrap_or_else(|| panic!("no method {name}:\n{source}"));
+    let rest = &source[start..];
+    let end = rest[4..].find("    def ").map_or(rest.len(), |at| at + 4);
+    &rest[..end]
+}
+
+/// A required property written as a sequence, an undeclared-`required`
+/// urlencoded union body beside an optional one, pointers to bare scalar and
+/// object `$ref`s, and multipart parts naming a `type`-less model, an annotated
+/// scalar `allOf` and an object `allOf`.
+#[test]
+fn spec_pool_bodies_pointers_and_multipart_parts_render_as_the_pair_does() {
+    let files = render(
+        r##"openapi: 3.0.1
+info: {title: T, version: "1"}
+paths:
+  /fees:
+    get:
+      operationId: getFee
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [feeAssetId]
+                properties:
+                  feeAssetId:
+                    - $ref: "#/components/schemas/AssetId"
+                  fee: {type: integer}
+  /token:
+    post:
+      operationId: getToken
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              oneOf:
+                - $ref: "#/components/schemas/PasswordGrant"
+                - $ref: "#/components/schemas/RefreshGrant"
+              discriminator: {propertyName: grant_type}
+      responses:
+        "200": {description: ok}
+  /optional-token:
+    post:
+      operationId: getOptionalToken
+      requestBody:
+        required: false
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              oneOf:
+                - $ref: "#/components/schemas/PasswordGrant"
+                - $ref: "#/components/schemas/RefreshGrant"
+              discriminator: {propertyName: grant_type}
+      responses:
+        "200": {description: ok}
+  /abuses/{abuseId}:
+    get:
+      operationId: getAbuse
+      parameters:
+        - name: abuseId
+          in: path
+          required: true
+          schema: {$ref: "#/components/schemas/Abuse/properties/id"}
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Login"}
+  /schedules/{id}:
+    put:
+      operationId: putSchedule
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                schedule: {$ref: "#/components/schemas/Schedule"}
+                channelId:
+                  description: The owning channel
+                  allOf: [{$ref: "#/components/schemas/id"}]
+                labels:
+                  allOf: [{$ref: "#/components/schemas/Labels"}]
+      responses:
+        "204": {description: ok}
+components:
+  schemas:
+    AssetId: {type: string}
+    id: {type: integer, example: 42}
+    username: {type: string, description: Immutable name of the user}
+    Labels:
+      type: object
+      properties:
+        color: {type: string}
+    Abuse:
+      type: object
+      properties:
+        id: {$ref: "#/components/schemas/id"}
+        reporter: {$ref: "#/components/schemas/User"}
+    User:
+      type: object
+      properties:
+        username: {$ref: "#/components/schemas/username"}
+    Login:
+      type: object
+      required: [username]
+      properties:
+        username: {$ref: "#/components/schemas/User/properties/username"}
+        reporter: {$ref: "#/components/schemas/Abuse/properties/reporter"}
+    PasswordGrant:
+      type: object
+      required: [grant_type, password]
+      properties:
+        grant_type: {type: string, enum: [password]}
+        password: {type: string}
+    RefreshGrant:
+      type: object
+      required: [grant_type, refresh_token]
+      properties:
+        grant_type: {type: string, enum: [refresh_token]}
+        refresh_token: {type: string}
+    Schedule:
+      required: [updateAt]
+      properties:
+        updateAt: {type: string, format: date-time}
+"##,
+    );
+    let fee = &files["src/acme/types/get_fee_response.py"];
+    assert!(
+        fee.contains("    fee_asset_id: typing_extensions.Annotated[\n        typing.Any, FieldMetadata(alias=\"feeAssetId\")"),
+        "a sequence property is the unconstrained schema: {fee}"
+    );
+    assert!(
+        fee.contains("    fee: typing.Optional[int] = None\n"),
+        "{fee}"
+    );
+    let client = &files["src/acme/client.py"];
+    assert!(
+        multipart_misc_method(client, "get_token")
+            .contains("self, *, request: GetTokenRequest, request_options"),
+        "an undeclared `required` urlencoded union is required: {client}"
+    );
+    assert!(
+        multipart_misc_method(client, "get_optional_token")
+            .contains("request: typing.Optional[GetOptionalTokenRequest] = None"),
+        "{client}"
+    );
+    assert!(
+        multipart_misc_method(client, "get_abuse")
+            .contains("self, abuse_id: int, *, request_options"),
+        "a pointer to a bare scalar `$ref` is the scalar: {client}"
+    );
+    let login = &files["src/acme/types/login.py"];
+    assert!(
+        login.contains(
+            "    username: str = pydantic.Field()\n    \"\"\"\n    Immutable name of the user\n"
+        ),
+        "{login}"
+    );
+    assert!(
+        login.contains("    reporter: typing.Optional[User] = None\n"),
+        "{login}"
+    );
+    let put = multipart_misc_method(&files["src/acme/raw_client.py"], "put_schedule");
+    assert!(
+        put.contains("\"schedule\": json.dumps(jsonable_encoder(schedule)) if schedule is not OMIT else OMIT,"),
+        "a `type`-less model part is JSON-encoded: {put}"
+    );
+    assert!(
+        put.contains("\"channelId\": channel_id,"),
+        "an annotated scalar `allOf` part is sent as is: {put}"
+    );
+    assert!(
+        put.contains(
+            "\"labels\": json.dumps(jsonable_encoder(labels)) if labels is not OMIT else OMIT,"
+        ),
+        "{put}"
+    );
+}
+
+/// A multipart `allOf` of a `$ref` parent and an inline member sends only the
+/// inline member's part, optional.
+#[test]
+fn spec_pool_multipart_allof_beside_a_parent_sends_only_the_inline_part() {
+    let files = render(
+        r##"openapi: 3.0.1
+info: {title: T, version: "1"}
+paths:
+  /uploads:
+    post:
+      operationId: upload
+      requestBody:
+        content:
+          multipart/form-data:
+            schema: {$ref: "#/components/schemas/UploadRequest"}
+      responses:
+        "204": {description: ok}
+components:
+  schemas:
+    UploadCommon:
+      type: object
+      required: [name]
+      properties:
+        name: {type: string}
+    UploadRequest:
+      allOf:
+        - $ref: "#/components/schemas/UploadCommon"
+        - type: object
+          required: [file]
+          properties:
+            file: {type: string, format: binary}
+"##,
+    );
+    let upload = multipart_misc_method(&files["src/acme/raw_client.py"], "upload");
+    assert!(
+        upload.contains("self, *, file: typing.Optional[core.File] = OMIT, request_options"),
+        "{upload}"
+    );
+    assert!(upload.contains("            data={},\n"), "{upload}");
+    assert!(
+        !upload.contains("name"),
+        "the parent's parts are not sent: {upload}"
+    );
+}
+
+/// Query typing (a `$ref`-only `allOf` model, a map of arrays, a sole `allOf`
+/// over an array or a scalar component, array items naming a Parameter Object),
+/// an `errors` group's imports, and a mostly-`readOnly` body echoed back.
+#[test]
+fn spec_pool_queries_errors_and_echoed_bodies_render_as_the_pair_does() {
+    let files = render(
+        r##"openapi: 3.0.1
+info: {title: T, version: "1"}
+paths:
+  /runs:
+    get:
+      operationId: listRuns
+      tags: [runs]
+      parameters:
+        - name: filter
+          in: query
+          style: deepObject
+          explode: true
+          schema:
+            allOf:
+              - $ref: "#/components/schemas/CommonFilter"
+              - $ref: "#/components/schemas/EnvFilter"
+        - name: keyVersion
+          in: query
+          style: deepObject
+          schema:
+            type: object
+            additionalProperties: {type: array, items: {type: integer}}
+        - name: section_ids[]
+          in: query
+          style: form
+          explode: true
+          schema:
+            allOf: [{$ref: "#/components/schemas/SectionIds"}]
+        - name: section_id
+          in: query
+          schema:
+            allOf: [{$ref: "#/components/schemas/SectionId"}]
+      responses:
+        "200": {description: ok}
+  /txs:
+    get:
+      operationId: getTxs
+      tags: [runs]
+      parameters:
+        - name: id
+          in: query
+          required: true
+          style: form
+          explode: true
+          schema:
+            type: array
+            items: {$ref: "#/components/parameters/txId"}
+        - name: tag
+          in: query
+          schema: {type: array, items: {}}
+      responses:
+        "200": {description: ok}
+  /errors:
+    get:
+      operationId: listErrors
+      tags: [errors]
+      responses:
+        "200": {description: ok}
+        "404":
+          description: missing
+          content:
+            application/json:
+              schema: {type: object, properties: {error: {type: string}}}
+  /tokens:
+    post:
+      operationId: createToken
+      tags: [portal]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/Token"}
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Token"}
+  /scoped-tokens:
+    post:
+      operationId: createScopedToken
+      tags: [portal]
+      parameters:
+        - {name: scope, in: query, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/Token"}
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Token"}
+components:
+  parameters:
+    txId:
+      name: txId
+      in: path
+      required: true
+      schema: {type: string}
+  schemas:
+    CommonFilter:
+      type: object
+      properties:
+        status: {type: string}
+    EnvFilter:
+      type: object
+      properties:
+        env: {type: string}
+    SectionIds:
+      type: array
+      items: {type: integer, example: 67890}
+    SectionId: {type: integer}
+    Token:
+      type: object
+      description: A portal token.
+      required: [subject]
+      properties:
+        id: {type: string, readOnly: true}
+        subject: {type: string}
+        expired: {type: boolean, readOnly: true}
+        createdAt: {type: string, format: date-time, readOnly: true}
+"##,
+    );
+    let client = &files["src/acme/runs/client.py"];
+    let list = multipart_misc_method(client, "list_runs");
+    for argument in [
+        "filter: typing.Optional[ListRunsRequestFilter] = None,",
+        "key_version: typing.Optional[typing.Dict[str, typing.Sequence[int]]] = None,",
+        "section_ids: typing.Optional[typing.Union[int, typing.Sequence[int]]] = None,",
+        "section_id: typing.Optional[SectionId] = None,",
+    ] {
+        assert!(list.contains(argument), "{argument}\n{list}");
+    }
+    assert!(list.contains("section_ids=[67890],"), "{list}");
+    assert!(
+        files["src/acme/types/list_runs_request_filter.py"]
+            .contains("class ListRunsRequestFilter(CommonFilter, EnvFilter):"),
+        "a `$ref`-only `allOf` is a model inheriting each"
+    );
+    let txs = multipart_misc_method(client, "get_txs");
+    assert!(
+        txs.contains("id: typing.Optional[typing.Union[str, typing.Sequence[str]]] = None,"),
+        "items naming a Parameter Object are text: {txs}"
+    );
+    assert!(txs.contains("            id=[],\n"), "{txs}");
+    assert!(
+        txs.contains(
+            "tag: typing.Optional[typing.Union[typing.Any, typing.Sequence[typing.Any]]] = None,"
+        ),
+        "{txs}"
+    );
+    let errors = &files["src/acme/errors/raw_client.py"];
+    assert!(
+        errors.contains("from .not_found_error import NotFoundError\n")
+            && !errors.contains("..errors."),
+        "an `errors` group imports its exceptions as siblings: {errors}"
+    );
+    let portal = &files["src/acme/portal/raw_client.py"];
+    assert!(
+        !multipart_misc_method(portal, "create_token").contains("content-type"),
+        "a mostly-`readOnly` body echoed back drops its content type: {portal}"
+    );
+    assert!(
+        multipart_misc_method(portal, "create_scoped_token")
+            .contains("\"content-type\": \"application/json\","),
+        "{portal}"
+    );
+}
+
+/// An XML child named with a prefix no namespace declares is not sampled; an
+/// unprefixed one is.
+#[test]
+fn spec_pool_xml_children_with_an_undeclared_prefix_are_not_sampled() {
+    let files = render(
+        r##"openapi: 3.0.1
+info: {title: T, version: "1"}
+paths:
+  /feed:
+    get:
+      operationId: getFeed
+      responses:
+        "200":
+          description: ok
+          content:
+            application/xml:
+              schema: {$ref: "#/components/schemas/Feed"}
+  /playlist:
+    get:
+      operationId: getPlaylist
+      responses:
+        "200":
+          description: ok
+          content:
+            application/xml:
+              schema: {$ref: "#/components/schemas/Playlist"}
+components:
+  schemas:
+    PeerLink:
+      type: object
+      xml: {name: "media:peerLink"}
+      properties:
+        href: {type: string, xml: {attribute: true}}
+    Track:
+      type: object
+      xml: {name: track}
+      properties:
+        href: {type: string, xml: {attribute: true}}
+    Clip:
+      type: object
+      xml: {name: clip}
+      properties:
+        url: {type: string, xml: {attribute: true}}
+    Feed:
+      type: array
+      xml: {wrapped: true, name: channel}
+      items:
+        type: object
+        xml: {name: item}
+        properties:
+          link: {type: string}
+          "media:group":
+            type: array
+            items:
+              anyOf: [{$ref: "#/components/schemas/PeerLink"}]
+    Playlist:
+      type: object
+      xml: {name: playlist}
+      properties:
+        entries:
+          type: array
+          items:
+            anyOf:
+              - $ref: "#/components/schemas/Track"
+              - $ref: "#/components/schemas/Clip"
+"##,
+    );
+    let item = &files["tests/xml/test_xml_feed_item.py"];
+    assert!(
+        item.contains("    parsed = FeedItem.from_xml(\"<item />\")\n"),
+        "{item}"
+    );
+    assert!(!item.contains("media:"), "{item}");
+    assert!(files["tests/xml/test_xml_playlist.py"].contains("<track />"));
 }

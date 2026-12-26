@@ -92,6 +92,34 @@ fn resolve<'a>(source: &'a OpenApi, schema: &'a Schema) -> &'a Schema {
         .unwrap_or(schema)
 }
 
+/// The schema at the end of `schema`'s alias chain, where `schema` is an alias:
+/// nothing but a one-`$ref` `allOf` beside annotations (no type, properties,
+/// items or alternatives of its own), followed through every alias it names.
+fn alias_chain_root<'a>(source: &'a OpenApi, schema: &'a Schema) -> Option<&'a Schema> {
+    fn alias(schema: &Schema) -> Option<&Schema> {
+        let [member] = schema.all_of.as_deref()? else {
+            return None;
+        };
+        (member.reference.is_some()
+            && schema.reference.is_none()
+            && schema.ty.is_none()
+            && schema.properties.is_empty()
+            && schema.items.is_none()
+            && schema.one_of.is_none()
+            && schema.any_of.is_none()
+            && schema.enum_values.is_none())
+        .then_some(member)
+    }
+    let mut root = schema;
+    let mut followed = false;
+    for _ in 0..8 {
+        let Some(member) = alias(root) else { break };
+        root = resolve(source, member);
+        followed = true;
+    }
+    followed.then_some(root)
+}
+
 /// Whether `keyword` is the argument a parameter is passed as.
 fn parameter_keyword(parameter: &Parameter, keyword: &str) -> bool {
     argument_names(&parameter.name, keyword)
@@ -2029,7 +2057,19 @@ fn minimal_call_omissions(source: &OpenApi) -> Vec<(&Parameter, String)> {
                 .flatten()
                 .filter(|member| member.reference.is_some())
                 .collect();
-            let declared = if let ([member], true) = (
+            let declared = if let Some(root) = schema
+                .reference
+                .is_some()
+                .then(|| alias_chain_root(source, resolve(source, schema)))
+                .flatten()
+                .filter(|_| parameter.example.is_none())
+            {
+                // The same annotation spelled once removed: hearthchain's
+                // `asset` is `$ref AssetId`, `AssetId: allOf: [$ref Hash]`,
+                // and the pair passes the chain's root example, `Hash`'s, over
+                // any example beside an alias (`after: $ref TransactionId`).
+                root.example.as_ref()
+            } else if let ([member], true) = (
                 references.as_slice(),
                 schema.properties.is_empty() && parameter.example.is_none(),
             ) {
@@ -2045,6 +2085,19 @@ fn minimal_call_omissions(source: &OpenApi) -> Vec<(&Parameter, String)> {
                 if let Some(literal) = crate::ir::example_literal(member_example) {
                     out.push((parameter, format!("[{literal}]")));
                 }
+                Some(member_example)
+            } else if let Some(member_example) = schema
+                .one_of
+                .as_deref()
+                .or(schema.any_of.as_deref())
+                .and_then(<[Schema]>::first)
+                .filter(|first| first.reference.is_some() && parameter.example.is_none())
+                .and_then(|first| resolve(source, first).example.as_ref())
+                .filter(|value| value.is_string() || value.is_number() || value.is_boolean())
+            {
+                // peertube's `categoryOneOf` is `oneOf: [$ref VideoCategorySet
+                // (example 15), array of it]`: every call passes the referenced
+                // member's scalar.
                 Some(member_example)
             } else if schema.ty.as_ref().and_then(|ty| ty.primary()) == Some("array")
                 && schema

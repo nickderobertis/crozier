@@ -1,0 +1,153 @@
+## freee `08b02606a14c` literals
+`crozier compare` (branch head `455ec6ae4a`) exit 3: status mismatched; files compared 322; differing 7; only in reference 0; only in crozier 0; departures applied 135
+
+> File-level arrows list every spec-pool group row (`<group>:<cause>`) whose `files` column names the file (a file-name match, brace patterns expanded, not a judgement). The line check below counts the changed lines naming an identifier of this group's causes; every other changed line is another group's (see `../README.md`).
+
+- differing: `reference.md` -> allof:allof-body-overridden-parent-field-order, allof:allof-object-ref-with-union-ref-body-unresolved, allof:allof-required-only-object-member-drops-body, examples:allof-body-example-keyword-order, multipart-misc:query-allof-ref-array-alias-not-exploded
+- differing: `src/fern/cost_budgets/client.py` -> allof:allof-object-ref-with-union-ref-body-unresolved, allof:allof-required-only-object-member-drops-body, examples:allof-body-example-keyword-order
+- differing: `src/fern/cost_budgets/raw_client.py` -> allof:allof-object-ref-with-union-ref-body-unresolved
+- differing: `src/fern/periodic_sales/client.py` -> allof:allof-object-ref-with-union-ref-body-unresolved, allof:allof-required-only-object-member-drops-body, examples:allof-body-example-keyword-order
+- differing: `src/fern/periodic_sales/raw_client.py` -> (no row's `files` column names it; see `../README.md`)
+- differing: `src/fern/sales_schedules/client.py` -> allof:allof-object-ref-with-union-ref-body-unresolved, allof:allof-required-only-object-member-drops-body, examples:allof-body-example-keyword-order, multipart-misc:query-allof-ref-array-alias-not-exploded
+- differing: `src/fern/sales_schedules/raw_client.py` -> multipart-misc:query-allof-ref-array-alias-not-exploded
+
+union-nullable line check (changed `-`/`+` lines naming the cause's identifiers):
+- `nullable-sole-allof-ref-property-hoisted`: 0
+- `allof-parent-use-keeps-variant-discriminant`: 0
+
+departures applied (id file:line):
+- fern-metadata-generator-config .fern/metadata.json:5
+- readme-environment-constructor-arguments README.md:59
+- bracket-query-parameter-call-keyword reference.md:84
+- bracket-query-parameter-call-keyword reference.md:87
+- bracket-query-parameter-call-keyword reference.md:90
+- bracket-query-parameter-call-keyword reference.md:93
+- bracket-query-parameter-call-keyword reference.md:153
+- bracket-query-parameter-call-keyword reference.md:161
+- bracket-query-parameter-call-keyword reference.md:169
+- bracket-query-parameter-call-keyword reference.md:177
+- reference-anchor-follows-corrected-client reference.md:1026
+- bracket-query-parameter-call-keyword reference.md:1103
+- bracket-query-parameter-call-keyword reference.md:1110
+- bracket-query-parameter-call-keyword reference.md:1113
+- bracket-query-parameter-call-keyword reference.md:1116
+- bracket-query-parameter-call-keyword reference.md:1119
+- bracket-query-parameter-call-keyword reference.md:1122
+- bracket-query-parameter-call-keyword reference.md:1125
+- bracket-query-parameter-call-keyword reference.md:1128
+- bracket-query-parameter-call-keyword reference.md:1131
+- bracket-query-parameter-call-keyword reference.md:1201
+- bracket-query-parameter-call-keyword reference.md:1241
+- bracket-query-parameter-call-keyword reference.md:1257
+- bracket-query-parameter-call-keyword reference.md:1265
+- bracket-query-parameter-call-keyword reference.md:1281
+- bracket-query-parameter-call-keyword reference.md:1289
+- bracket-query-parameter-call-keyword reference.md:1297
+- bracket-query-parameter-call-keyword reference.md:1305
+- bracket-query-parameter-call-keyword reference.md:1313
+- reference-anchor-follows-corrected-client reference.md:1381
+- reference-anchor-follows-corrected-client reference.md:1488
+- reference-anchor-follows-corrected-client reference.md:1572
+- reference-anchor-follows-corrected-client reference.md:1855
+- bracket-query-parameter-call-keyword reference.md:2560
+- bracket-query-parameter-call-keyword reference.md:2563
+- bracket-query-parameter-call-keyword reference.md:2566
+- bracket-query-parameter-call-keyword reference.md:2642
+- bracket-query-parameter-call-keyword reference.md:2650
+- bracket-query-parameter-call-keyword reference.md:2658
+- bracket-query-parameter-call-keyword reference.md:3670
+- bracket-query-parameter-call-keyword reference.md:3673
+- bracket-query-parameter-call-keyword reference.md:3676
+- bracket-query-parameter-call-keyword reference.md:3756
+- bracket-query-parameter-call-keyword reference.md:3764
+- bracket-query-parameter-call-keyword reference.md:3772
+- bracket-query-parameter-call-keyword reference.md:4758
+- bracket-query-parameter-call-keyword reference.md:4761
+- bracket-query-parameter-call-keyword reference.md:4821
+- bracket-query-parameter-call-keyword reference.md:4829
+- bracket-query-parameter-call-keyword reference.md:5861
+- bracket-query-parameter-call-keyword reference.md:5864
+- bracket-query-parameter-call-keyword reference.md:5956
+- bracket-query-parameter-call-keyword reference.md:5964
+- bracket-query-parameter-call-keyword reference.md:7210
+- bracket-query-parameter-call-keyword reference.md:7213
+- bracket-query-parameter-call-keyword reference.md:7272
+- bracket-query-parameter-call-keyword reference.md:7280
+- reference-anchor-follows-corrected-client reference.md:8217
+- bracket-query-parameter-call-keyword reference.md:8324
+- bracket-query-parameter-call-keyword reference.md:8327
+- bracket-query-parameter-call-keyword reference.md:8330
+- bracket-query-parameter-call-keyword reference.md:8446
+- bracket-query-parameter-call-keyword reference.md:8454
+- bracket-query-parameter-call-keyword reference.md:8470
+- reference-anchor-follows-corrected-client reference.md:9387
+- bracket-query-parameter-call-keyword reference.md:9478
+- bracket-query-parameter-call-keyword reference.md:9485
+- bracket-query-parameter-call-keyword reference.md:9488
+- bracket-query-parameter-call-keyword reference.md:9541
+- bracket-query-parameter-call-keyword reference.md:9581
+- bracket-query-parameter-call-keyword reference.md:9597
+- bracket-query-parameter-call-keyword reference.md:10252
+- bracket-query-parameter-call-keyword reference.md:10300
+- bracket-query-parameter-call-keyword reference.md:11000
+- bracket-query-parameter-call-keyword reference.md:11003
+- bracket-query-parameter-call-keyword reference.md:11006
+- bracket-query-parameter-call-keyword reference.md:11082
+- bracket-query-parameter-call-keyword reference.md:11090
+- bracket-query-parameter-call-keyword reference.md:11098
+- bracket-query-parameter-call-keyword reference.md:12015
+- bracket-query-parameter-call-keyword reference.md:12018
+- bracket-query-parameter-call-keyword reference.md:12021
+- bracket-query-parameter-call-keyword reference.md:12104
+- bracket-query-parameter-call-keyword reference.md:12112
+- bracket-query-parameter-call-keyword reference.md:12120
+- discriminated-base-enum-kept src/fern/__init__.py:51
+- discriminated-base-enum-kept src/fern/__init__.py:65
+- discriminated-base-enum-kept src/fern/__init__.py:359
+- discriminated-base-enum-kept src/fern/__init__.py:373
+- discriminated-base-enum-kept src/fern/__init__.py:683
+- discriminated-base-enum-kept src/fern/__init__.py:697
+- sdk-identity-header-prefix src/fern/core/client_wrapper.py:36
+- sdk-identity-header-prefix src/fern/core/client_wrapper.py:37
+- sdk-identity-header-prefix src/fern/core/client_wrapper.py:38
+- sdk-identity-header-prefix src/fern/core/client_wrapper.py:39
+- sdk-identity-header-prefix src/fern/core/client_wrapper.py:40
+- form-object-field-exploded src/fern/core/http_client.py:4
+- multipart-related-content-type src/fern/core/http_client.py:424
+- root-field-model-wire-object src/fern/core/jsonable_encoder.py:79
+- object-path-parameter-simple-style src/fern/core/jsonable_encoder.py:132
+- list-path-parameter-simple-style src/fern/core/jsonable_encoder.py:167
+- discriminated-union-v1-wire-keys src/fern/core/pydantic_utilities.py:291
+- xml-model-response-field-names src/fern/core/pydantic_utilities.py:336
+- object-query-parameter-form-style src/fern/core/query_encoder.py:5
+- discriminated-base-enum-kept src/fern/types/__init__.py:50
+- discriminated-base-enum-kept src/fern/types/__init__.py:81
+- discriminated-base-enum-kept src/fern/types/__init__.py:296
+- discriminated-base-enum-kept src/fern/types/__init__.py:310
+- discriminated-base-enum-kept src/fern/types/__init__.py:560
+- discriminated-base-enum-kept src/fern/types/__init__.py:574
+- discriminated-base-enum-kept src/fern/types/cost_budget_base.py:9
+- discriminated-base-enum-kept src/fern/types/cost_budget_base.py:29
+- discriminated-base-enum-kept src/fern/types/cost_budget_base.py:30
+- discriminated-base-enum-kept src/fern/types/cost_budget_base.py:31
+- discriminated-base-enum-kept src/fern/types/cost_budget_base.py:32
+- discriminated-base-enum-kept src/fern/types/cost_budget_base.py:33
+- discriminated-base-enum-kept src/fern/types/cost_budget_base_type.py:0
+- discriminated-base-enum-kept src/fern/types/custom_field_definition_base.py:7
+- discriminated-base-enum-kept src/fern/types/custom_field_definition_base.py:24
+- discriminated-base-enum-kept src/fern/types/custom_field_definition_base.py:25
+- discriminated-base-enum-kept src/fern/types/custom_field_definition_base.py:26
+- discriminated-base-enum-kept src/fern/types/custom_field_definition_base.py:27
+- discriminated-base-enum-kept src/fern/types/custom_field_definition_base.py:28
+- discriminated-base-enum-kept src/fern/types/custom_field_definition_base.py:29
+- discriminated-base-enum-kept src/fern/types/custom_field_definition_base.py:30
+- discriminated-base-enum-kept src/fern/types/custom_field_definition_base.py:31
+- discriminated-base-enum-kept src/fern/types/custom_field_definition_base.py:32
+- discriminated-base-enum-kept src/fern/types/custom_field_definition_base.py:33
+- discriminated-base-enum-kept src/fern/types/custom_field_definition_base.py:34
+- discriminated-base-enum-kept src/fern/types/custom_field_definition_base.py:35
+- discriminated-base-enum-kept src/fern/types/custom_field_definition_base.py:36
+- discriminated-base-enum-kept src/fern/types/custom_field_definition_base.py:37
+- discriminated-base-enum-kept src/fern/types/custom_field_definition_base.py:38
+- discriminated-base-enum-kept src/fern/types/custom_field_definition_base.py:39
+- discriminated-base-enum-kept src/fern/types/custom_field_definition_base_type.py:0

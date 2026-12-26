@@ -6,6 +6,36 @@ Commit messages; do not edit released sections by hand.
 
 ## [Unreleased]
 
+## [0.0.200](https://github.com/nickderobertis/crozier/compare/v0.0.199...v0.0.200) - 2026-12-26
+
+### Fixed
+
+- *(generator)* byte-match the spec-pool search's last two causes ([#1185](https://github.com/nickderobertis/crozier/pull/1185))
+
+## [0.0.199](https://github.com/nickderobertis/crozier/compare/v0.0.198...v0.0.199) - 2026-12-25
+
+### Fixed
+
+- *(generator)* byte-match the spec-pool search's union and nullable differences ([#1164](https://github.com/nickderobertis/crozier/pull/1164))
+
+## [0.0.198](https://github.com/nickderobertis/crozier/compare/v0.0.197...v0.0.198) - 2026-12-25
+
+### Fixed
+
+- *(generator)* byte-match the spec-pool search's multipart and remaining differences ([#1161](https://github.com/nickderobertis/crozier/pull/1161))
+
+## [0.0.197](https://github.com/nickderobertis/crozier/compare/v0.0.196...v0.0.197) - 2026-12-25
+
+### Fixed
+
+- *(generator)* extend the JSON-content parameter example departure to query parameters ([#1169](https://github.com/nickderobertis/crozier/pull/1169))
+
+## [0.0.196](https://github.com/nickderobertis/crozier/compare/v0.0.195...v0.0.196) - 2026-12-24
+
+### Fixed
+
+- *(generator)* byte-match the spec-pool search's example and worked-call differences ([#1159](https://github.com/nickderobertis/crozier/pull/1159))
+
 ## [0.0.195](https://github.com/nickderobertis/crozier/compare/v0.0.194...v0.0.195) - 2026-12-24
 
 ### Fixed

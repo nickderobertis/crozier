@@ -400,7 +400,7 @@ test('an upload that is missing, or skipped after a failure, is reported', () =>
 test('the collecting steps run last whatever ran before them, read every upload, run no budget command and cannot fail test-linux', () => {
   const steps = linuxSteps(wiring);
   assert.deepEqual(steps.slice(-2).map(s => s.name), ['Keep the budget reports', 'Report the budgets this run measured']);
-  assert.ok(collect(steps).uses.startsWith('nickderobertis/onebudgetspec-github-action@v0.5.0'));
+  assert.ok(collect(steps).uses.startsWith('nickderobertis/onebudgetspec-github-action@v1'));
   reports(plant(r => { linuxSteps(r).push({ name: 'Later', run: 'true' }); }), /test-linux: its last step is not the collect-only report/);
   reports(plant(r => { const s = linuxSteps(r); s.splice(s.length - 1, 0, { name: 'Between', run: 'true' }); }), /`Between` runs between its budget uploads and its report/);
   reports(plant(r => { delete collect(linuxSteps(r)).if; }), /`Report the budgets this run measured` does not run whatever ran before it/);

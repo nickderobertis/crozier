@@ -1,61 +1,61 @@
 {
   "schema": 1,
-  "commit": "a0eb250dd9f47b9b5aa0ca401078b6a90d011e35",
-  "measured_at": "2026-12-24T12:55:42Z",
-  "reason": "crates/crozier-e2e/tests/e2e/spec_pool_cortexware.rs: `read` changed, and the golden tests reach it",
+  "commit": "ed6873b8fd0e5bfc5d65ae450bd5bd6a84de22d2",
+  "measured_at": "2026-12-25T21:25:55Z",
+  "reason": "crates/crozier-e2e/tests/e2e/spec_pool_union_nullable.rs: `generate` changed, and the golden tests reach it",
   "jobs": 4,
   "cpus": 20,
-  "golden_tests": 439,
+  "golden_tests": 437,
   "fixtures": 43,
-  "seconds": 9602.513,
-  "lock_wait_seconds_excluded": 2075.312,
+  "seconds": 4285.673,
+  "lock_wait_seconds_excluded": 0.0,
   "phases": {
-    "build": 397.957,
-    "golden_tests": 7906.689,
-    "fixtures": 541.674,
-    "derivation": 471.906,
-    "other": 284.287
+    "build": 264.261,
+    "golden_tests": 3567.924,
+    "fixtures": 224.333,
+    "derivation": 135.686,
+    "other": 93.47
   },
   "slowest_golden_tests": [
     {
-      "test": "registered_literals_apis_guru_openapi_directory_d8d536ea_matches_fern_output",
-      "seconds": 259.56
+      "test": "webflow_v2_matches_fern_output",
+      "seconds": 74.545
     },
     {
-      "test": "letta_matches_fern_output",
-      "seconds": 182.677
+      "test": "adyen_capital_matches_fern_output",
+      "seconds": 68.334
     },
     {
-      "test": "registered_literals_apis_guru_openapi_directory_79291d99_matches_fern_output",
-      "seconds": 175.152
+      "test": "ably_sdk_test_proxy_matches_fern_output",
+      "seconds": 67.801
+    },
+    {
+      "test": "adyen_acs_notification_matches_fern_output",
+      "seconds": 67.22
+    },
+    {
+      "test": "adyen_managed_risk_notification_matches_fern_output",
+      "seconds": 67.056
     },
     {
       "test": "registered_literals_msgbyte_tianji_1843a239_matches_fern_output",
-      "seconds": 168.262
+      "seconds": 66.028
     },
     {
-      "test": "webflow_v2_matches_fern_output",
-      "seconds": 166.55
+      "test": "agco_ats_matches_fern_output",
+      "seconds": 62.363
+    },
+    {
+      "test": "tamoss_matches_fern_output",
+      "seconds": 61.902
+    },
+    {
+      "test": "ahasend_api_matches_fern_output",
+      "seconds": 59.214
     },
     {
       "test": "free5gc_pdu_session_matches_fern_output",
-      "seconds": 152.737
-    },
-    {
-      "test": "registered_literals_blues_notehub_js_9c5b2b63_matches_fern_output",
-      "seconds": 128.538
-    },
-    {
-      "test": "registered_literals_confluentinc_schema_registry_sdk_go_aa65c204_matches_fern_output",
-      "seconds": 127.433
-    },
-    {
-      "test": "registered_literals_hashgraph_guardian_63ba2735_matches_fern_output",
-      "seconds": 124.371
-    },
-    {
-      "test": "marimo_client_class_name_matches_fern_output",
-      "seconds": 121.928
+      "seconds": 58.684
     }
   ]
 }

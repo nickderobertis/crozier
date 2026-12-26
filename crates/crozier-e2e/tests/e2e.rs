@@ -308,6 +308,14 @@ mod gap_ledger_departures_c2;
 mod worked_call_validity;
 // llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
 
+// llmlint: ignore-block[expensive_tests_stay_behind_their_own_edge] Each of these journeys generates one small document through the binary, on the crozier-e2e edge every other golden comparison shares; splitting that edge is the drafted follow-up "Give crozier-e2e's generator-replay journeys an Nx edge narrower than e2eReads".
+/// The spec-pool witness search's `multipart-misc` group: multipart and form
+/// bodies, imports, XML tests and query typing crozier now writes as the
+/// certified pair does, each over one small document written for its shape.
+#[path = "e2e/spec_pool_multipart_misc.rs"]
+mod spec_pool_multipart_misc;
+// llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
+
 // llmlint: ignore-block[expensive_tests_stay_behind_their_own_edge] Each of these journeys generates one small document through the binary and runs `crozier compare` over it, on the crozier-e2e edge every other golden comparison shares; splitting that edge is the drafted follow-up "Give crozier-e2e's generator-replay journeys an Nx edge narrower than e2eReads".
 /// The SDK runtime defects the certified pair ships and crozier corrects as
 /// catalogued departures (#1080, #1082, #1083, #1086), each proven through
@@ -347,6 +355,15 @@ mod gap_ledger_golden_values;
 mod gap_ledger_example_causes;
 // llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
 
+// llmlint: ignore-block[expensive_tests_stay_behind_their_own_edge] Each of these journeys generates one small document through the binary, on the crozier-e2e edge every other golden comparison shares; splitting that edge is the drafted follow-up "Give crozier-e2e's generator-replay journeys an Nx edge narrower than e2eReads".
+/// The worked-example differences the spec-pool witness search measured between
+/// crozier and the certified pair, each over one small document written for its
+/// cause's shape, with `crozier compare` holding crozier's deliberate calls to
+/// their departures.
+#[path = "e2e/spec_pool_examples.rs"]
+mod spec_pool_examples;
+// llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
+
 // llmlint: ignore-block[expensive_tests_stay_behind_their_own_edge] Each of these journeys refuses or generates one small document through the binary in both modes, on the crozier-e2e edge every other refusal journey shares; splitting that edge is the drafted follow-up "Give crozier-e2e's generator-replay journeys an Nx edge narrower than e2eReads".
 /// The certified-pair gap ledger's documents the pair refuses at `fern check`
 /// for an invalid example and crozier generated, each shape refused by its
@@ -379,6 +396,14 @@ mod empty_sdk_documents;
 /// over one small document written for its shape.
 #[path = "e2e/spec_pool_allof.rs"]
 mod spec_pool_allof;
+// llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
+
+// llmlint: ignore-block[expensive_tests_stay_behind_their_own_edge] Each of these journeys generates one small document through the binary in both modes, on the crozier-e2e edge every other golden comparison shares; splitting that edge is the drafted follow-up "Give crozier-e2e's generator-replay journeys an Nx edge narrower than e2eReads".
+/// The spec-pool witness search's `union-nullable` group of output differences
+/// (union hoisting, union branch merging, nullability), each over one small
+/// document written for its shape.
+#[path = "e2e/spec_pool_union_nullable.rs"]
+mod spec_pool_union_nullable;
 // llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
 
 // llmlint: ignore-block[expensive_tests_stay_behind_their_own_edge] These `sdk_env_*` journeys run only in the `sdk-env` project (tests/sdk_env/project.json: `tier:promoted`, `cache: false`), whose `test(/(^|::)sdk_env_/)` selector reads a test's full name and so selects a module's journey as well as one at the crate root (`every_sdk_env_journey_is_selected_by_the_sdk_env_tier` holds that); crates/crozier-e2e/AGENTS.md makes `#[ignore]` the one mechanism that routes a journey to that project.
@@ -602,6 +627,11 @@ mod spec_pool_cortexware;
 /// document written for its shape.
 #[path = "e2e/spec_pool_naming_remote.rs"]
 mod spec_pool_naming_remote;
+/// The two causes the spec-pool witness search's final screen found outside its
+/// groups: a path parameter's referenced example beside a success body Fern
+/// reads as none, and a header key beside anonymous operations.
+#[path = "e2e/spec_pool_search_causes.rs"]
+mod spec_pool_search_causes;
 // llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
 
 /// `fixtures-report.sh` and `departures-ledger.sh`, run as their recipes run them.
@@ -1966,6 +1996,7 @@ fn assert_generated_tree_matches(
         &observed,
         &compared,
         &pairings,
+        Some(&spec),
     ) {
         Ok(rows) => failures.extend(example_values_inventory::check(ledger, &rows, &compared)),
         Err(found) => failures.extend(found),
@@ -2582,6 +2613,7 @@ fn golden_tree_failures_in(
         &observed,
         scope,
         &pairings,
+        Some(Path::new(source)).filter(|source| source.is_file()),
     )
     .map(|rows| example_values_inventory::check(ledger, &rows, scope))
     .unwrap_or_else(|found| found);
@@ -16388,6 +16420,7 @@ fn golden_differences_carving(
             &observed,
             &compared,
             &example_values_inventory::Pairings::new(),
+            Some(spec),
         ) {
             Ok(rows) => failures.extend(example_values_inventory::check(&ledger, &rows, &compared)),
             Err(found) => failures.extend(found),

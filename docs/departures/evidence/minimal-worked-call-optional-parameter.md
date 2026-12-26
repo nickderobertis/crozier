@@ -78,6 +78,28 @@ passes them, a scalar in the docstring and a one-item list in `reference.md`;
 ruling 4's principle leaves them out, so crozier writes the empty call
 (`anyof-array-parameter-example`, recorded `ruling-applied:minimal-worked-call`).
 
+## An alias component and a `oneOf` led by a `$ref`
+
+The spec-pool witness search (manager ruling a22) found two more spellings of
+the same shape at the current certified pair, Fern CLI 5.216.0 /
+fern-python-sdk 5.42.0, in both enum modes:
+
+| Document | Parameter | Shape | The pair passes |
+|---|---|---|---|
+| `wavesplatform/Waves` `node/src/main/resources/swagger-ui/openapi.yaml` (`09465bcdf6ce`) | `asset`, optional query | `$ref AssetId`, `AssetId: allOf: [$ref Hash]` | `Hash`'s example |
+| hearthchain `node-jvm/node/src/main/resources/api-docs/openapi.yaml` (`4fbb31b4d457`) | `asset`, `after`, optional query | `$ref AssetId`; `$ref TransactionId`, `TransactionId: allOf: [$ref Hash]` beside an example of its own | `Hash`'s example for both, never `TransactionId`'s |
+| `pocketnetteam/bastyon-video` and peertube 3.3.0 `openapi.yaml` (`97ef59ca8e5b`, `1d8adb143207`) | `categoryOneOf`, `licenceOneOf`, `languageOneOf`, optional query | `oneOf: [$ref VideoCategorySet, array of it]` | the referenced member's scalar example |
+
+crozier leaves each out, as ruling 4 rules. The recogniser follows a `$ref` into
+an alias chain to its root's example, and takes a `oneOf` or `anyOf`'s first
+`$ref` member's scalar example; `compare_explains_the_pair_s_calls_by_their_departures_and_nothing_else`
+in `crates/crozier-e2e/tests/e2e/spec_pool_examples.rs` drives both through
+`crozier compare`, and a value other than the declared one still fails. The
+pair's own trees for both spellings, an alias of an alias beside its own example
+included, are the measured document
+[`spec-pool-departures`](../../fern-measurements/worked-examples/spec-pool-departures/openapi.yml),
+whose omissions `tests/fixtures/departures-ledger.tsv` pins.
+
 **Historical.** This record was measured at Fern CLI 5.163.1 /
 `fernapi/fern-python-sdk` 5.41.3, the pair certified when it was taken; where it
 says "the certified pair" it means that pair. It has not been re-measured at

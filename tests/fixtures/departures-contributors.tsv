@@ -641,6 +641,8 @@ docs/fern-measurements/worked-examples/required-selector-arguments/expected-lite
 docs/fern-measurements/worked-examples/required-selector-arguments/fern-expected	crozier-e2e::e2e	worked_examples::required_selector_properties_stay_arguments
 docs/fern-measurements/worked-examples/restated-reference-descriptions/expected-literals/fern-expected	crozier-e2e::e2e	worked_examples::restated_and_typeless_fields_use_their_own_descriptions
 docs/fern-measurements/worked-examples/restated-reference-descriptions/fern-expected	crozier-e2e::e2e	worked_examples::restated_and_typeless_fields_use_their_own_descriptions
+docs/fern-measurements/worked-examples/spec-pool-departures/expected-literals/fern-expected	crozier-e2e::e2e	spec_pool_examples::the_certified_pair_s_trees_differ_only_by_the_ledger_s_departures
+docs/fern-measurements/worked-examples/spec-pool-departures/fern-expected	crozier-e2e::e2e	spec_pool_examples::the_certified_pair_s_trees_differ_only_by_the_ledger_s_departures
 docs/fern-measurements/worked-examples/typeless-body-values/expected-literals/fern-expected	crozier-e2e::e2e	worked_examples::typeless_body_values_keep_required_arguments
 docs/fern-measurements/worked-examples/typeless-body-values/fern-expected	crozier-e2e::e2e	worked_examples::typeless_body_values_keep_required_arguments
 docs/fern-measurements/worked-examples/union-example-member/expected-literals/fern-expected	crozier-e2e::e2e	worked_examples::union_examples_take_the_member_declaring_one

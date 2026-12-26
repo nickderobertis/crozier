@@ -4382,6 +4382,7 @@ fn following() { let other = 42; }
             125: "one-hundred-and-twenty-five",
             129: "one-hundred-and-twenty-nine",
             133: "one-hundred-and-thirty-three",
+            134: "one-hundred-and-thirty-four",
         }
         rows_of = [cells for rows in self.case_rows().values() for cells in rows]
         selectors = [c for c in rows_of if re.fullmatch(r"`(.+)`", c[2])]

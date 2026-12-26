@@ -1189,12 +1189,16 @@ fn auth_model(doc: &OpenApi) -> Auth {
             let naming = s.header_credential();
             Auth::ApiKey {
                 header: s.name.clone().unwrap_or_default(),
+                // Only a root `security: []` lets an unauthenticated operation
+                // make a header key optional. An absent root keeps it required,
+                // and so does a non-empty one, even the anonymous `[{}]`: vibe's
+                // root is `[{}]`, some of its operations declare `security: []`,
+                // and the certified pair still requires its `X-CSRF-Token` key.
                 required: doc
                     .security
                     .as_ref()
-                    .is_some_and(|requirements| requirements.iter().any(|r| !r.is_empty()))
-                    || all_operations_authenticated(doc)
-                    || doc.security.is_none(),
+                    .is_none_or(|requirements| !requirements.is_empty())
+                    || all_operations_authenticated(doc),
                 credential: Credential::named("api_key", &naming),
                 // A declared `x-bearer-format` sends the key as a bearer token
                 // whatever prefix `x-fern-header` names, as Fern's importer does.
@@ -1950,8 +1954,6 @@ pub struct Endpoint {
     /// Whether the referenced request schema declares a `title`. Fern's
     /// surviving-schema content-type drop turns on it; see `emit.rs`.
     pub body_schema_titled: bool,
-    /// Whether the referenced request schema also contains server-populated fields.
-    pub body_schema_is_response_heavy: bool,
     /// Whether the referenced request object leaves `additionalProperties` open.
     pub body_schema_is_open: bool,
     /// Whether an inline request object was inferred from properties with no type.
@@ -4559,6 +4561,14 @@ fn build_endpoint(
         }
         None => op,
     };
+    let seen_through;
+    let op = match with_array_alias_query_parameters(doc, op) {
+        Some(rewritten) => {
+            seen_through = rewritten;
+            &seen_through
+        }
+        None => op,
+    };
     let module = endpoint_module(op, path);
     let method = endpoint_method_name(op, http_method, path);
     // Inline (non-`$ref`) request/response objects hoist into this tag's own
@@ -4667,10 +4677,8 @@ fn build_endpoint(
                 // Without an importer example Fern's IR fallback reads no declared
                 // example: Zulip's `PATCH /navigation_views/{fragment}` declares
                 // `narrow/is/alerted`, and the golden passes `fragment="fragment"`.
-                // A *schema-level* example is still read there: a path parameter
-                // declaring `schema: {examples: [lmp_8f2kq]}` on an operation
-                // answering `application/xml` passes `lmp_8f2kq` (measured in
-                // docs/fern-measurements/handed-off/example-values/schema-examples-array-parameter-value/).
+                // An inline schema's own example is still read there
+                // ([`schema_level_parameter_example`]).
                 // So is the parameter's own `example` (or `examples` map), unless
                 // it holds a `/`: notehub's `projectOrProductUID`
                 // (`app:2606f411-…`, beside a `text/plain` body) and guardian's
@@ -4683,7 +4691,6 @@ fn build_endpoint(
                 example: if fern_imports_no_endpoint_example(doc, op) {
                     own_path_parameter_example(doc, p, slashed_path_example_kept(doc, op))
                         .or_else(|| schema_level_parameter_example(p))
-                        .or_else(|| referenced_date_parameter_example(doc, p))
                         // A string path parameter is not sized by its lengths
                         // there, as a query parameter is: EvalOps'
                         // `dataset_id` (`minLength: 1`) is passed
@@ -4793,8 +4800,11 @@ fn build_endpoint(
             // types it `Optional[str]`, while the same name declared
             // `anyOf: [{}, null]` stays `Optional[Any]` — only the parameter's
             // own schema being unknown makes it text.
+            let non_schema_items = non_schema_query_items(doc, p);
             let type_ref = schema.map_or(TypeRef::Primitive(Prim::Str), |s| {
-                if is_unknown(s) {
+                if non_schema_items {
+                    TypeRef::List(Box::new(TypeRef::Primitive(Prim::Str)))
+                } else if is_unknown(s) {
                     TypeRef::Primitive(Prim::Str)
                 } else {
                     hoister.hoist_parameter_type(&request_ctx, &p.name, s)
@@ -4890,7 +4900,13 @@ fn build_endpoint(
             // docs/fern-measurements/handed-off/example-values/example-optional-members/).
             let unquoted_timestamp_schema_example =
                 !required && referenced_examples_entry_is_unquoted_timestamp(doc, p);
-            let example = if omit_synthesized_example
+            let content_json = json_content_parameter_example(doc, p);
+            // That JSON text is a `str` literal, which the worked call renders
+            // as written.
+            let content_json_example = content_json.is_some();
+            let example = if content_json_example {
+                content_json
+            } else if omit_synthesized_example
                 || string_enum
                 || optional_enum_array
                 || discarded_optional_example
@@ -4901,6 +4917,13 @@ fn build_endpoint(
             } else {
                 query_parameter_example(doc, p)
             };
+            // Items of no type have no example, so the certified pair works
+            // the call with an empty list: Waves' `get_multiple_txs(id=[])`.
+            let example = if non_schema_items {
+                Some("[]".to_string())
+            } else {
+                example
+            };
             let example_is_scalar = schema.is_some_and(|schema| {
                 let schema = schema
                     .reference
@@ -4908,11 +4931,26 @@ fn build_endpoint(
                     .and_then(|reference| resolve_ref(doc, reference))
                     .unwrap_or(schema);
                 let scalar = |schema: &Schema| {
-                    let schema = schema
+                    let mut schema = schema
                         .reference
                         .as_deref()
                         .and_then(|reference| resolve_ref(doc, reference))
                         .unwrap_or(schema);
+                    // A required parameter's alias (an annotated one-`$ref`
+                    // `allOf`, [`alias_chain_example`]) is the scalar it names:
+                    // peertube's required `videoIds` items are `Video.id`'s
+                    // `{description, allOf: [$ref id]}`, and the certified pair
+                    // passes `id`'s `[42]`. An optional one stays out of the
+                    // minimal call (ruling 4).
+                    for _ in 0..8 {
+                        match annotated_sole_all_of_ref(schema)
+                            .filter(|_| required)
+                            .and_then(|reference| resolve_ref(doc, reference))
+                        {
+                            Some(next) => schema = next,
+                            None => break,
+                        }
+                    }
                     matches!(
                         schema.ty.as_ref().and_then(|ty| ty.primary()),
                         Some("string" | "integer" | "number" | "boolean")
@@ -4956,6 +4994,8 @@ fn build_endpoint(
                     || schema.ty.as_ref().and_then(|ty| ty.primary()) == Some("array")
                         && schema.items.as_deref().is_some_and(item_is_scalar)
             });
+            // Items of no type are worked as the empty list, a literal.
+            let example_is_scalar = content_json_example || example_is_scalar || non_schema_items;
             let comma_separated = p.explode == Some(false)
                 && p.style.as_deref().is_none_or(|style| style == "form")
                 && schema.is_some_and(|schema| {
@@ -5730,7 +5770,10 @@ fn build_endpoint(
             if schema.one_of.is_none() && schema.any_of.is_none() {
                 let structured_object = schema.ty.as_ref().and_then(TypeField::primary)
                     == Some("object")
-                    && !schema.properties.is_empty();
+                    && !schema.properties.is_empty()
+                    // So does a model composed of `$ref`s alone: trigger.dev's
+                    // optional `filter` is the root's `ListProjectRunsV1RequestFilter`.
+                    || all_of_references_only(schema);
                 // A query parameter's inline object goes to the root on the rule
                 // its union does ([`parameter_union_is_global`]): exactly when it
                 // is required and nullable, or optional and not. Webflow's optional
@@ -6255,24 +6298,6 @@ fn build_endpoint(
                     .as_deref()
                     .is_some_and(|title| !title.trim().is_empty())
             }),
-        body_schema_is_response_heavy: op
-            .request_body
-            .as_ref()
-            .and_then(|body| {
-                body.content
-                    .values()
-                    .find_map(|media| media.schema.as_ref())
-            })
-            .and_then(|schema| schema.reference.as_deref())
-            .and_then(|reference| resolve_ref(doc, reference))
-            .is_some_and(|schema| {
-                let read_only = schema
-                    .properties
-                    .values()
-                    .filter(|property| property.read_only == Some(true))
-                    .count();
-                read_only * 2 > schema.properties.len()
-            }),
         body_schema_is_open: op
             .request_body
             .as_ref()
@@ -6553,14 +6578,21 @@ fn parameter_example_value<'a>(
         .filter(|example| {
             declared == Some("string") || declared == Some("array") && example.is_array()
         })
-        .or_else(|| parameter.schema.as_ref().and_then(typed_schema_example))
+        .or_else(|| {
+            let schema = parameter.schema.as_ref()?;
+            alias_chain_example(&doc.components.schemas, schema)
+                .or_else(|| typed_schema_example(schema))
+        })
         .or_else(|| {
             parameter
                 .schema
                 .as_ref()
                 .and_then(|schema| schema.reference.as_deref())
                 .and_then(|reference| resolve_ref(doc, reference))
-                .and_then(typed_schema_example)
+                .and_then(|target| {
+                    alias_chain_example(&doc.components.schemas, target)
+                        .or_else(|| typed_schema_example(target))
+                })
         })
         .or_else(|| {
             // A `oneOf` of a referenced schema and a string `const` is worked from
@@ -6610,7 +6642,9 @@ fn array_item_example<'a>(
                 resolve_ref_from_schemas(&doc.components.schemas, reference)
             })
         })
-        .and_then(schema_example)
+        .and_then(|item| {
+            alias_chain_example(&doc.components.schemas, item).or_else(|| schema_example(item))
+        })
 }
 
 /// Whether an array parameter's own (or referenced) schema declares a whole
@@ -6673,25 +6707,111 @@ fn referenced_examples_entry_is_unquoted_timestamp(
             })
 }
 
+/// The worked value of a path or required query parameter its `content`
+/// declares as JSON, with no `schema` or example of its own: the JSON text of
+/// the media type's own `example` where its schema accepts it (zulip's
+/// `msg_ids`, `[31, 32]`), and otherwise of the value its media schema
+/// demands: every property an object requires, an array its seeded item. The
+/// name Fern passes is no JSON (`content-parameter-json-example`,
+/// crozier#1093; trpc-openapi-app-router's query `input`). A query parameter
+/// takes it only where its media schema is an object or an array (or a
+/// nullable one); an optional one stays out of the call, as Fern leaves it.
+fn json_content_parameter_example(
+    doc: &OpenApi,
+    parameter: &crate::openapi::Parameter,
+) -> Option<String> {
+    let query = match parameter.location {
+        Some(ParameterLocation::Path) => false,
+        Some(ParameterLocation::Query) if parameter.required == Some(true) => true,
+        _ => return None,
+    };
+    if parameter.schema.is_some() || parameter_example_value(doc, parameter).is_some() {
+        return None;
+    }
+    let media = parameter
+        .content
+        .iter()
+        .find(|(media, _)| media.as_str() == "application/json")
+        .map(|(_, media)| media)?;
+    let schema = media.schema.as_ref()?;
+    let schemas = &doc.components.schemas;
+    let kind = json_container_kind(doc, schema);
+    if query && kind.is_none() {
+        return None;
+    }
+    let declared = media.example.clone().filter(|value| {
+        crate::openapi::example_validation::matches(schemas, schema, value, 0) != Some(false)
+            && crate::example_values::ValueConstraints::of(schema, schemas).is_none_or(
+                |constraints| {
+                    constraints.verdict(value) == crate::example_values::Verdict::Accepted
+                },
+            )
+    });
+    let value = declared
+        .or_else(|| match kind {
+            Some("array") => crate::example_values::seed_of(schema, schemas, 0),
+            _ => {
+                demanded_object(schema, schemas).or_else(|| required_properties_seeded(doc, schema))
+            }
+        })
+        .unwrap_or_else(|| serde_json::Value::Object(serde_json::Map::new()));
+    example_literal(&serde_json::Value::String(value.to_string()))
+}
+
+/// The object holding every property `schema` (its `$ref` followed) requires,
+/// each seeded, and an array no item of which can be seeded (its item the
+/// object itself) empty where its constraints accept that: trpc's `Category`
+/// requires `subcategories`, a list of `Category`, so its worked `input` is
+/// `{"name":"string","subcategories":[]}`. `None` where a property has
+/// neither.
+fn required_properties_seeded(doc: &OpenApi, schema: &Schema) -> Option<serde_json::Value> {
+    let schemas = &doc.components.schemas;
+    let resolved = schema
+        .reference
+        .as_deref()
+        .and_then(|reference| resolve_ref(doc, reference))
+        .unwrap_or(schema);
+    if resolved.required.is_empty() {
+        return None;
+    }
+    let mut object = serde_json::Map::new();
+    for name in &resolved.required {
+        let property = resolved.properties.get(name)?;
+        let value = crate::example_values::seed_of(property, schemas, 0).or_else(|| {
+            let empty = serde_json::Value::Array(Vec::new());
+            (json_container_kind(doc, property) == Some("array")
+                && crate::example_values::ValueConstraints::of(property, schemas).is_none_or(
+                    |constraints| {
+                        constraints.verdict(&empty) == crate::example_values::Verdict::Accepted
+                    },
+                ))
+            .then_some(empty)
+        })?;
+        object.insert(name.clone(), value);
+    }
+    Some(serde_json::Value::Object(object))
+}
+
+/// `"object"` or `"array"` where `schema`, its `$ref` followed, declares one:
+/// its `type`, declared properties (an object), or a nullable pair
+/// (`oneOf: [object, null]`) of one.
+fn json_container_kind(doc: &OpenApi, schema: &Schema) -> Option<&'static str> {
+    let resolved = schema
+        .reference
+        .as_deref()
+        .and_then(|reference| resolve_ref(doc, reference))
+        .unwrap_or(schema);
+    match resolved.ty.as_ref().and_then(TypeField::primary) {
+        Some("object") => Some("object"),
+        Some("array") => Some("array"),
+        _ if !resolved.properties.is_empty() => Some("object"),
+        _ => simple_nullable_member(resolved).and_then(|member| json_container_kind(doc, member)),
+    }
+}
+
 fn parameter_example(doc: &OpenApi, parameter: &crate::openapi::Parameter) -> Option<String> {
-    // A path parameter its `content` declares as JSON takes the JSON text of
-    // the value its media schema demands, where it declares no example: the
-    // name placeholder Fern passes is no JSON, which the operation rejects
-    // (`content-parameter-json-example`, crozier#1093).
-    if parameter.location == Some(ParameterLocation::Path)
-        && parameter.schema.is_none()
-        && parameter_example_value(doc, parameter).is_none()
-    {
-        if let Some(schema) = parameter
-            .content
-            .iter()
-            .find(|(media, _)| media.as_str() == "application/json")
-            .and_then(|(_, media)| media.schema.as_ref())
-        {
-            let value = demanded_object(schema, &doc.components.schemas)
-                .unwrap_or_else(|| serde_json::Value::Object(serde_json::Map::new()));
-            return example_literal(&serde_json::Value::String(value.to_string()));
-        }
+    if let Some(json) = json_content_parameter_example(doc, parameter) {
+        return Some(json);
     }
     // An array parameter whose own schema declares no example takes its ITEM
     // schema's, as the one-element list of it: svix's `event_types` declares
@@ -6732,8 +6852,8 @@ fn parameter_example(doc: &OpenApi, parameter: &crate::openapi::Parameter) -> Op
 }
 
 /// Whether Fern's OpenAPI importer declines to build a worked example for the
-/// operation, which it does when the request or the success response is neither
-/// JSON, a form nor a stream (`ExampleEndpointFactory.buildEndpointExample`
+/// operation, which it does when the request is neither JSON nor a form, or the
+/// success response is text or a file (`ExampleEndpointFactory.buildEndpointExample`
 /// returns none for an *unsupported* schema). Its own example passes every string
 /// query parameter its name; only without one does Fern's IR fall back to the
 /// constraint-driven sample [`query_parameter_example`] synthesizes.
@@ -6756,36 +6876,28 @@ fn fern_imports_no_endpoint_example(doc: &OpenApi, op: &Operation) -> bool {
     // reads it as a download whatever JSON alternative it offers, and imports no
     // example from that alternative
     // (`docs/fern-measurements/handed-off/bodies-media/success-media-binary-before-json/`).
-    // A success body that is only vendor media types declaring no schema is no
-    // body to Fern (the method returns `None`), so it declines nothing: Modal's
-    // `step_v1steps_post` (`application/vnd.modal-computer-use.step;v=1: {}`)
-    // is worked with the importer's one `ComputerAction_Click()` item.
-    let schemaless_vendor_response = success_response_entry(op).is_some_and(|response| {
-        !response.content.is_empty()
-            && response.content.iter().all(|(media, body)| {
-                body.schema.is_none()
-                    && !is_text_response_media(media)
-                    && !is_download_media_type(media)
-                    && media != "*/*"
+    // A success body Fern reads as neither JSON, text, a stream nor a file is no
+    // body to it (the method returns `None`), so it declines nothing, whatever
+    // schema it declares: Modal's `step_v1steps_post`
+    // (`application/vnd.modal-computer-use.step;v=1: {}`) is worked with the
+    // importer's one `ComputerAction_Click()` item, and NWS's `get_taf`
+    // (`application/vnd.wmo.iwxxm+xml: {schema: {}}`) with its `Time`
+    // component's example, `"0419"`.
+    let unsupported_response = success_response_entry(op).is_some_and(|response| {
+        response.content.values().any(|body| {
+            body.schema
+                .as_ref()
+                .is_some_and(|schema| is_binary_string(doc, schema))
+        }) || !response
+            .content
+            .keys()
+            .any(|media| media == "text/event-stream" || is_fern_json_media_key(media))
+            && response.content.keys().any(|media| {
+                is_text_response_media(media)
+                    || is_download_media_type(media)
+                    || media.starts_with("multipart/mixed")
             })
     });
-    let unsupported_response = !schemaless_vendor_response
-        && success_response_entry(op).is_some_and(|response| {
-            response.content.values().any(|body| {
-                body.schema
-                    .as_ref()
-                    .is_some_and(|schema| is_binary_string(doc, schema))
-            }) || !response.content.is_empty()
-                && !response.content.iter().any(|(media, body)| {
-                    media == "*/*"
-                        || media == "text/event-stream"
-                            && !body
-                                .schema
-                                .as_ref()
-                                .is_some_and(|schema| is_binary_string(doc, schema))
-                        || is_json_like_media_type(media)
-                })
-        });
     // A success body naming a component the document never declares has no
     // example to build: Fern logs *Failed to generate required response example*
     // for each of Spendesk's four operations answering `$ref: ApiResponse`.
@@ -7189,28 +7301,6 @@ fn quoted_date_example(doc: &OpenApi, parameter: &crate::openapi::Parameter) -> 
         })
 }
 
-/// The quoted example a `format: date` component a path parameter names by
-/// `$ref` declares, which the certified pair passes where it imports no
-/// endpoint example: NWS's `get_taf` (answering XML) passes its `Date`
-/// component's `"2025-02-23"`, where a plain string component's example is
-/// passed over (npq-registration's `IDAttribute`, above).
-fn referenced_date_parameter_example(
-    doc: &OpenApi,
-    parameter: &crate::openapi::Parameter,
-) -> Option<String> {
-    let target = resolve_ref(doc, parameter.schema.as_ref()?.reference.as_deref()?)?;
-    if target.format.as_deref() != Some("date")
-        || target.ty.as_ref().and_then(TypeField::primary) != Some("string")
-    {
-        return None;
-    }
-    let value = typed_schema_example(target)?;
-    let text = value.as_str()?;
-    crate::example_values::full_date(text)
-        .then(|| example_literal(value))
-        .flatten()
-}
-
 /// The value Fern's IR example generator gives a string query parameter with no
 /// declared example (`generatePrimitiveStringExample`): its `default`, else a
 /// sample exactly `minLength` long, else one `maxLength` long when that is under
@@ -7311,6 +7401,35 @@ pub(crate) fn sample_string_of_length(length: u64) -> String {
 
 fn schema_example(schema: &Schema) -> Option<&serde_json::Value> {
     schema.example.as_ref().or_else(|| schema.examples.first())
+}
+
+/// The example of a schema that is nothing but an annotated one-`$ref` `allOf`
+/// (an alias, [`annotated_sole_all_of_ref`]), read from the end of its alias
+/// chain: Fern lowers the alias to the type it names and drops an example
+/// written beside the `allOf`. Hearthchain's `BlockId` and `TransactionId` are
+/// `allOf: [$ref Hash]` each beside an example of its own, `LeaseId` is
+/// `allOf: [$ref TransactionId]`, and the certified pair works every one of
+/// them with `Hash`'s example; peertube's `Video.id` (`{description, allOf:
+/// [$ref id]}`) is worked with `id`'s `42`. `None` where `schema` is no alias,
+/// or where no schema the chain reaches declares an example.
+fn alias_chain_example<'a>(
+    schemas: &'a IndexMap<String, Schema>,
+    schema: &'a Schema,
+) -> Option<&'a serde_json::Value> {
+    let mut source = schema;
+    let mut followed = false;
+    for _ in 0..8 {
+        match annotated_sole_all_of_ref(source)
+            .and_then(|reference| resolve_ref_from_schemas(schemas, reference))
+        {
+            Some(next) => {
+                source = next;
+                followed = true;
+            }
+            None => break,
+        }
+    }
+    followed.then(|| typed_schema_example(source)).flatten()
 }
 
 /// [`schema_example`], unless it is a JSON string on a schema typed `boolean`,
@@ -7914,7 +8033,93 @@ fn referenced_example_literal(
     if is_map(target) && target.example.is_none() {
         return None;
     }
-    schema_example_literal(target)
+    if let Some(example) = alias_chain_example(schemas, target) {
+        return bounded_example_literal(example, declares_int64(target));
+    }
+    schema_example_literal(target).or_else(|| first_referenced_member_example(target, schemas))
+}
+
+/// Whether `schema` is a one-`$ref` `allOf` declaring no structure of its own
+/// (no properties, items or alternatives) beside an example: Fern reads the
+/// property as the type the `$ref` names and drops that example. The wallet
+/// API's `InputDescriptor.constraints` is `allOf: [$ref Constraint]` beside
+/// `example: {fields: [], limit_disclosure: preferred}`, and the certified
+/// pair works it as `Constraint()`; openmeter's required nullable
+/// `RateCardFlatFee.price` (`{type: object, allOf: [$ref
+/// FlatPriceWithPaymentTerm], nullable: true, example: {...}}`) as `None`.
+fn example_beside_sole_all_of_ref(schema: &Schema) -> bool {
+    (schema.example.is_some() || !schema.examples.is_empty())
+        && sole_all_of_ref(schema).is_some()
+        && !schema.properties.declared()
+        && schema.items.is_none()
+        && schema.one_of.is_none()
+        && schema.any_of.is_none()
+        && schema.additional_properties.is_none()
+}
+
+/// Whether a property declaring no example of its own is worked from a member
+/// of the union it names by `$ref` or a one-`$ref` `allOf`
+/// ([`first_referenced_member_example`]): the value is that member's, though
+/// the field's type is the union.
+fn referenced_union_member_example(
+    prop_schema: &Schema,
+    schemas: &IndexMap<String, Schema>,
+) -> bool {
+    resolved_schema_example_literal(prop_schema, Some(schemas)).is_none()
+        && prop_schema
+            .reference
+            .as_deref()
+            .or_else(|| sole_all_of_ref(prop_schema))
+            .and_then(|reference| resolve_ref_from_schemas(schemas, reference))
+            .and_then(|target| first_referenced_member_example(target, schemas))
+            .is_some()
+}
+
+/// The worked value of an undiscriminated union declaring no example of its
+/// own, read from a member's scalar example as [`first_union_member_example`]
+/// reads an inline first member's: the first member's, where it is a `$ref`
+/// declaring one, or, where the first is an unexampled enum, the first later
+/// member's. trigger.dev's `add_run_tags_v1` body names `RunTags`, `oneOf:
+/// [$ref RunTag (example user_123456), array of RunTag]`, and the certified
+/// pair passes `tags="user_123456"`; openmeter's `SubscriptionTiming`,
+/// `oneOf: [$ref SubscriptionTimingEnum, {type: string, format: date-time,
+/// example: 2023-01-01T01:01:01.001Z}]`, is worked as that instant.
+fn first_referenced_member_example(
+    target: &Schema,
+    schemas: &IndexMap<String, Schema>,
+) -> Option<String> {
+    if target.discriminator.is_some() || schema_example(target).is_some() {
+        return None;
+    }
+    let members = target.one_of.as_deref().or(target.any_of.as_deref())?;
+    fn resolved<'a>(
+        member: &'a Schema,
+        schemas: &'a IndexMap<String, Schema>,
+    ) -> Option<&'a Schema> {
+        match member.reference.as_deref() {
+            Some(reference) => resolve_ref_from_schemas(schemas, reference),
+            None => Some(member),
+        }
+    }
+    let scalar_example = |member: &Schema| {
+        typed_schema_example(member)
+            .filter(|example| example.is_string() || example.is_number() || example.is_boolean())
+            .and_then(|example| bounded_example_literal(example, declares_int64(member)))
+    };
+    let first = members.first()?;
+    let first_target = resolved(first, schemas)?;
+    if first.reference.is_some() {
+        if let Some(example) = scalar_example(first_target) {
+            return Some(example);
+        }
+    }
+    if string_enum_values(first_target).is_none() || schema_example(first_target).is_some() {
+        return None;
+    }
+    members[1..]
+        .iter()
+        .filter_map(|member| resolved(member, schemas))
+        .find_map(scalar_example)
 }
 
 fn request_body_has_all_of(doc: &OpenApi, op: &Operation) -> bool {
@@ -8013,18 +8218,16 @@ fn request_body_composition(doc: &OpenApi, op: &Operation) -> BodyComposition {
     // from the parent's order, where the Markdown writers take the promoted field
     // first: FOSSology's `createUser` passes `id=1, name="name"` and documents
     // `name` first.
+    // So does one requiring none: freee's `OtherCostCreateRequest`, `allOf:
+    // [$ref WithCompanyId, {properties, required}]`, is worked with the
+    // parent's `company_id` first in every writer.
     if op
         .request_body
         .as_ref()
         .and_then(|body| body.content.get("application/json"))
         .and_then(|media| media.schema.as_ref())
         .and_then(parents_with_inline_members)
-        .is_some_and(|merged| {
-            merged
-                .required
-                .iter()
-                .any(|name| !merged.properties.contains_key(name))
-        })
+        .is_some()
     {
         return BodyComposition::AllOf;
     }
@@ -9408,9 +9611,14 @@ fn resolve_request_body(
                             max_length: None,
                         }));
                     }
+                    // The whole-union request is required unless the body says
+                    // `required: false`, as a JSON body's is: PeerTube's `POST
+                    // /users/token` declares no `required` over its
+                    // `grant_type`-discriminated `oneOf`, and the certified pair
+                    // takes `request: GetOAuthTokenRequest`.
                     return Some(single_with_override(
                         TypeRef::Named(name),
-                        rb.required == Some(true),
+                        rb.required != Some(false),
                         true,
                         true,
                         Some(media_type.to_string()),
@@ -9452,8 +9660,14 @@ fn resolve_request_body(
                         .or_else(|| merged_inline_all_of(obj))
                 })
                 .flatten();
+            let inline_beside_parents = (multipart && parents_and_inline.is_none())
+                .then(|| multipart_inline_members_beside_parents(obj))
+                .flatten();
             let mut fields = hoist_form_object(
-                parents_and_inline.as_ref().unwrap_or(obj),
+                parents_and_inline
+                    .as_ref()
+                    .or(inline_beside_parents.as_ref())
+                    .unwrap_or(obj),
                 &media.encoding,
                 hoister,
                 request_ctx,
@@ -10739,6 +10953,58 @@ fn with_declared_request_example(op: &Operation) -> Option<Operation> {
     Some(op)
 }
 
+/// The operation with each query parameter whose schema is nothing but
+/// `allOf: [$ref]` to an array component read as that array, as Fern's importer
+/// sees through it: freee's `reporting_section_ids[]` is `{allOf: [$ref
+/// ReportingSectionIds]}` over an array of integers, exploded, and the certified
+/// pair types it `Union[int, Sequence[int]]` like its inline-array siblings and
+/// works it from the item's example. `None` when no parameter is so written.
+fn with_array_alias_query_parameters(doc: &OpenApi, op: &Operation) -> Option<Operation> {
+    let array_target = |parameter: &crate::openapi::Parameter| {
+        (parameter.location == Some(ParameterLocation::Query))
+            .then_some(parameter.schema.as_ref()?)
+            .and_then(bare_sole_all_of_ref)
+            .and_then(|reference| resolve_ref(doc, reference))
+            .filter(|target| {
+                target.reference.is_none()
+                    && target.ty.as_ref().and_then(TypeField::primary) == Some("array")
+            })
+            .cloned()
+    };
+    if !op
+        .parameters
+        .iter()
+        .any(|parameter| array_target(parameter).is_some())
+    {
+        return None;
+    }
+    let mut op = op.clone();
+    for parameter in &mut op.parameters {
+        if let Some(target) = array_target(parameter) {
+            parameter.schema = Some(target);
+        }
+    }
+    Some(op)
+}
+
+/// Whether a query parameter is an array whose `items` is a `$ref` to a
+/// component that is not a schema: Waves' `GET /transactions/info` `id` names
+/// `#/components/parameters/txId`. Its items have no type, which a query value
+/// types as text.
+fn non_schema_query_items(doc: &OpenApi, parameter: &crate::openapi::Parameter) -> bool {
+    parameter
+        .schema
+        .as_ref()
+        .filter(|schema| schema.ty.as_ref().and_then(TypeField::primary) == Some("array"))
+        .and_then(|schema| schema.items.as_deref())
+        .and_then(|items| items.reference.as_deref())
+        .is_some_and(|reference| {
+            reference.starts_with("#/components/")
+                && !reference.starts_with("#/components/schemas/")
+                && resolve_ref(doc, reference).is_none()
+        })
+}
+
 fn selected_json_request_media(
     body: &crate::openapi::RequestBody,
 ) -> Option<(&str, &crate::openapi::MediaType)> {
@@ -10801,13 +11067,34 @@ fn hoist_inline_object(
             // `createLibrary` body declares `name: {$ref: libraryName}` and Fern
             // documents `name="My Audiobooks"` off that component's own
             // `example`.
-            example: resolved_schema_example_literal(prop_schema, hoister.schemas).or_else(|| {
-                let reference = prop_schema.reference.as_deref()?;
-                referenced_example_literal(
-                    resolve_ref_from_schemas(hoister.schemas?, reference)?,
-                    hoister.schemas?,
-                )
-            }),
+            example: resolved_schema_example_literal(prop_schema, hoister.schemas)
+                .or_else(|| {
+                    let reference = prop_schema.reference.as_deref()?;
+                    referenced_example_literal(
+                        resolve_ref_from_schemas(hoister.schemas?, reference)?,
+                        hoister.schemas?,
+                    )
+                })
+                // So does an alias written in place (peertube's
+                // `Video.id`, `{description, allOf: [$ref id]}`, copied into
+                // a body by pointer): see [`alias_chain_example`].
+                .or_else(|| {
+                    alias_chain_example(hoister.schemas?, prop_schema)
+                        .and_then(|value| bounded_example_literal(value, false))
+                })
+                // …and one naming an unexampled union by its member's example
+                // (see [`first_referenced_member_example`]).
+                .or_else(|| {
+                    let schemas = hoister.schemas?;
+                    let reference = annotated_sole_all_of_ref(prop_schema)?;
+                    first_referenced_member_example(
+                        resolve_ref_from_schemas(schemas, reference)?,
+                        schemas,
+                    )
+                })
+                // …and an inline union whose first member annotates a scalar
+                // `$ref` by that scalar's.
+                .or_else(|| first_scalar_ref_member_example(prop_schema, hoister.schemas?)),
             media_example: false,
             schema_body_example: false,
             docstring: declared_doc(
@@ -10866,7 +11153,15 @@ fn hoist_inline_object(
             deprecated: own_deprecated(prop_schema),
             declaration_order: reference_order,
             markdown_order: reference_order,
-            union_member_example: false,
+            // The member example that works the field in place of its own: an
+            // inline union's first member's (`first_scalar_ref_member_example`),
+            // or, for a `$ref` to an unexampled union, that union's member's
+            // ([`first_referenced_member_example`]).
+            union_member_example: hoister.schemas.is_some_and(|schemas| {
+                referenced_union_member_example(prop_schema, schemas)
+                    || resolved_schema_example_literal(prop_schema, hoister.schemas).is_none()
+                        && first_scalar_ref_member_example(prop_schema, schemas).is_some()
+            }),
             admits_only_empty_object: admits_only_empty_object_in(prop_schema, hoister.schemas),
         });
     }
@@ -11072,9 +11367,16 @@ impl InlineHoister<'_> {
             return None;
         }
         self.hoist_object(item_name, item_schema);
-        Some(TypeRef::List(Box::new(TypeRef::Named(
-            item_name.to_string(),
-        ))))
+        // The element keeps its own nullability, as a scalar element's does:
+        // ChilliCream's `GET /users` returns items of `{type: object, nullable:
+        // true}` (or `type: [null, object]`), and the certified pair returns
+        // `List[Optional[GetUsersResponseItem]]`.
+        let element = TypeRef::Named(item_name.to_string());
+        Some(TypeRef::List(Box::new(if is_optional(item_schema) {
+            optional_type_ref(element)
+        } else {
+            element
+        })))
     }
 
     /// Build a named [`ObjectType`] from an inline object schema, recursively
@@ -11345,6 +11647,17 @@ impl InlineHoister<'_> {
             } else {
                 named
             };
+        }
+        // A member that only annotates one `$ref` to a plain scalar component is
+        // that component: PeerTube's `videoId` body property offers `oneOf` the
+        // pointers `Video/properties/uuid` and `Video/properties/id`, each a
+        // described `allOf: [$ref UUIDv4]` (`[$ref id]`), and the certified pair's
+        // alias is `Union[UuiDv4, Id]`, never models subclassing the aliases.
+        if let Some(reference) = annotated_sole_all_of_ref(variant).filter(|reference| {
+            self.schemas
+                .is_some_and(|schemas| resolves_to_plain_scalar(schemas, reference))
+        }) {
+            return TypeRef::Named(ref_to_class(reference));
         }
         // A string enum member is an enum of its own, as the component builder's
         // variant is: Zulip's `/register` `idle_queue_timeout` is an integer or
@@ -11865,7 +12178,7 @@ impl InlineHoister<'_> {
         // default: …}`, and Fern types the field `FunctionCallActionTrigger`
         // where the action is flattened into a discriminated union's variant,
         // not a `DtmfActionActionTrigger` model of its own.
-        if let Some(reference) = annotated_sole_all_of_ref(prop_schema) {
+        if let Some(reference) = nullable_annotated_sole_all_of_ref(prop_schema) {
             return TypeRef::Named(ref_to_class(reference));
         }
         if prop_schema.reference.is_none() && is_inline_struct(prop_schema) {
@@ -12579,6 +12892,15 @@ impl InlineHoister<'_> {
                 self.hoist_object(&name, item);
                 return sequence_of(schema, TypeRef::Named(name));
             }
+            // An `allOf` of two or more `$ref`s and nothing else is a model
+            // inheriting each: trigger.dev's `deepObject` `filter` is `allOf:
+            // [$ref CommonRunsFilter, $ref EnvFilter]`, and the certified pair
+            // declares `ListProjectRunsV1RequestFilter(CommonRunsFilter, EnvFilter)`.
+            if all_of_references_only(schema) {
+                let name = request_parameter_type_name(request_ctx, param);
+                self.hoist_object(&name, schema);
+                return TypeRef::Named(name);
+            }
             if let Some(scalar) = self.described_scalar_ref(schema) {
                 return scalar;
             }
@@ -13102,6 +13424,48 @@ fn merged_inline_all_of(schema: &Schema) -> Option<Schema> {
     Some(merged)
 }
 
+/// A property-less multipart schema composed of `$ref` parents and plain inline
+/// objects, as the parts the certified pair sends: the inline members'
+/// properties alone, each required only where the schema itself requires it.
+/// PeerTube's `POST /videos/upload` body is `VideoUploadRequestLegacy`, `allOf:
+/// [$ref VideoUploadRequestCommon, {required: [videofile], properties:
+/// {videofile}}]`, and the pair's `upload_legacy` takes an optional `videofile`
+/// and nothing of the parent's. (The dropped parent fields leave the method
+/// unable to send the parent's required `name` and `channelId`: a Fern defect
+/// crozier matches.) `None` for any other schema.
+fn multipart_inline_members_beside_parents(schema: &Schema) -> Option<Schema> {
+    let members = schema.all_of.as_deref()?;
+    let plain = |member: &Schema| {
+        member.reference.is_none()
+            && member.all_of.is_none()
+            && member.one_of.is_none()
+            && member.any_of.is_none()
+            && !member.properties.is_empty()
+    };
+    if schema.reference.is_some()
+        || !schema.properties.is_empty()
+        || schema.one_of.is_some()
+        || schema.any_of.is_some()
+        || !members.iter().any(|member| member.reference.is_some())
+        || !members.iter().any(plain)
+        || !members
+            .iter()
+            .all(|member| member.reference.is_some() || plain(member))
+    {
+        return None;
+    }
+    let mut merged = schema.clone();
+    for member in members.iter().filter(|member| plain(member)) {
+        for (name, property) in &member.properties {
+            if !merged.properties.contains_key(name) {
+                merged.properties.insert(name.clone(), property.clone());
+            }
+        }
+    }
+    merged.all_of = None;
+    Some(merged)
+}
+
 /// Whether a schema's `$ref` `allOf` parents add their own property names.
 #[derive(Clone, Copy)]
 enum Parents {
@@ -13187,8 +13551,8 @@ fn non_request_referenced_schemas(doc: &OpenApi) -> std::collections::BTreeSet<S
 /// members is a primitive fern-python-sdk 5.41.3 does not send as plain data:
 /// its `HTTPX_PRIMITIVE_DATA_TYPES` admit Fern's `STRING`, `INTEGER`, `DOUBLE`
 /// and `BOOLEAN` only, so an `integer` of `format: int64`, `uint32` or `uint64`,
-/// a `number` of `format: float`, and a dated, `uuid` or `byte` string are not
-/// among them. An enum member is.
+/// a `number` of `format: float`, and a dated or `byte` string are not among
+/// them. An enum member is, and so is a `uuid` string.
 fn union_has_non_data_primitive(schema: &Schema, schemas: &IndexMap<String, Schema>) -> bool {
     fn resolve<'a>(
         schema: &'a Schema,
@@ -13216,7 +13580,13 @@ fn union_has_non_data_primitive(schema: &Schema, schemas: &IndexMap<String, Sche
             match member.ty.as_ref().and_then(TypeField::primary) {
                 Some("integer") => !matches!(format, None | Some("int32")),
                 Some("number") => !matches!(format, None | Some("double")),
-                Some("string") => matches!(format, Some("date" | "date-time" | "uuid" | "byte")),
+                // A `uuid` string is sent as data, inline or referenced, with
+                // or without a `pattern`: PeerTube's `idOrUUID` path parameter
+                // offers `$ref UUIDv4` (`format: uuid`), and the certified pair
+                // interpolates it unconverted (measured on authored documents at
+                // Fern CLI 5.216.0 / fern-python-sdk 5.42.0, where a `date-time`
+                // or `int64` member still converts).
+                Some("string") => matches!(format, Some("date" | "date-time" | "byte")),
                 _ => false,
             }
         })
@@ -13450,7 +13820,28 @@ fn hoist_form_object(
                     // `docs/fern-measurements/handed-off/bodies-media/multipart-scalar-union-part-encoding/`.
                     || (resolved.one_of.is_some() || resolved.any_of.is_some())
                         && !is_multipart_primitive(resolved, hoister.schemas, 0)
+                    // An `allOf` that only annotates one `$ref` to a form
+                    // primitive is that primitive, sent as the value itself:
+                    // PeerTube's playlist `videoChannelId` is `{allOf: [$ref id],
+                    // description}` over an integer, and the certified pair
+                    // passes it unencoded.
                     || resolved.all_of.is_some()
+                        && !annotated_sole_reference(resolved).is_some_and(|(reference, _)| {
+                            is_multipart_primitive(
+                                &Schema {
+                                    reference: Some(reference.to_string()),
+                                    ..Schema::default()
+                                },
+                                hoister.schemas,
+                                0,
+                            )
+                        })
+                    // A schema declaring properties without `type: object` is an
+                    // object part all the same: PeerTube's `PUT /videos/{id}`
+                    // `scheduleUpdate` names `VideoScheduledUpdate`, which
+                    // declares `privacy` and `updateAt` and no `type`, and the
+                    // certified pair JSON-encodes it.
+                    || resolved.ty.is_none() && resolved.properties.declared()
                     // `format: json-string` types the part `typing.Any`, and an
                     // unknown part is JSON-encoded: Azure's PID digitization
                     // `bounding_box_inclusive_str`.
@@ -13558,14 +13949,22 @@ fn hoist_form_object(
                             resolve_ref_from_schemas(hoister.schemas?, reference)?,
                             hoister.schemas?,
                         )
-                    }),
+                    })
+                    .or_else(|| first_scalar_ref_member_example(prop_schema, hoister.schemas?)),
                 media_example: false,
                 schema_body_example: false,
                 reference_order,
                 deprecated: own_deprecated(prop_schema),
                 declaration_order: reference_order,
                 markdown_order: reference_order,
-                union_member_example: false,
+                // The first member's referenced example works the union as its own
+                // example would (`first_scalar_ref_member_example`).
+                union_member_example: resolved_schema_example_literal(prop_schema, hoister.schemas)
+                    .is_none()
+                    && hoister
+                        .schemas
+                        .and_then(|schemas| first_scalar_ref_member_example(prop_schema, schemas))
+                        .is_some(),
                 admits_only_empty_object: admits_only_empty_object_in(prop_schema, hoister.schemas),
             }
         })
@@ -16214,8 +16613,38 @@ fn schema_is_null_type(schema: &Schema) -> bool {
 /// golden: 123 mapping targets, and this predicate agrees with all of them.
 fn standalone_referenced_classes(doc: &OpenApi) -> std::collections::HashSet<String> {
     let mut classes = std::collections::HashSet::new();
-    for schema in doc.components.schemas.values() {
-        collect_standalone_references(schema, &doc.components.schemas, true, &mut classes);
+    // The components each component's own `allOf` names as a parent, read
+    // apart: see below.
+    let mut extended_by: IndexMap<String, Vec<String>> = IndexMap::new();
+    for (key, schema) in &doc.components.schemas {
+        let parents: Vec<&str> = schema
+            .all_of
+            .iter()
+            .flatten()
+            .filter_map(|member| member.reference.as_deref())
+            .collect();
+        if parents.is_empty() {
+            collect_standalone_references(schema, &doc.components.schemas, true, &mut classes);
+            continue;
+        }
+        let child = ref_to_class(&format!("#/components/schemas/{key}"));
+        for parent in &parents {
+            extended_by
+                .entry(ref_to_class(parent))
+                .or_default()
+                .push(child.clone());
+        }
+        let rest = Schema {
+            all_of: schema.all_of.as_ref().map(|members| {
+                members
+                    .iter()
+                    .filter(|member| member.reference.is_none())
+                    .cloned()
+                    .collect()
+            }),
+            ..schema.clone()
+        };
+        collect_standalone_references(&rest, &doc.components.schemas, true, &mut classes);
     }
     for item in doc.paths.values().chain(doc.webhooks.values()) {
         for (method, operation) in item.operations() {
@@ -16248,6 +16677,26 @@ fn standalone_referenced_classes(doc: &OpenApi) -> std::collections::HashSet<Str
                         &mut classes,
                     );
                 }
+            }
+        }
+    }
+    // A component's `allOf` parent is a standalone use of the parent, unless the
+    // parent is itself a variant stripped of a tag and every subtype extending it
+    // is a variant stripped of the same tag: freee's `BasicLineDetail` is the
+    // `line_type`-tagged `LineDetail`'s `basic` variant and the parent of
+    // `SaleBasicLineDetail` and two more, each the `basic` variant of another
+    // `line_type` union, and the certified pair's `BasicLineDetail` declares no
+    // `line_type`.
+    if !extended_by.is_empty() {
+        let strips = discriminant_strips(&doc.components.schemas, &classes);
+        for (parent, children) in extended_by {
+            let stripped_alike = strips.get(&parent).is_some_and(|tag| {
+                children
+                    .iter()
+                    .all(|child| !classes.contains(child) && strips.get(child) == Some(tag))
+            });
+            if !stripped_alike {
+                classes.insert(parent);
             }
         }
     }
@@ -17320,7 +17769,8 @@ fn append_member_fields(
                 || base_type_ref(prop_schema),
                 |owner| TypeRef::Named(format!("{owner}{}", naming::class_name(prop))),
             )
-        } else if is_inline_struct(prop_schema) && annotated_sole_all_of_ref(prop_schema).is_none()
+        } else if is_inline_struct(prop_schema)
+            && nullable_annotated_sole_all_of_ref(prop_schema).is_none()
         {
             enum_owner.map_or_else(
                 || base_type_ref(prop_schema),
@@ -17353,10 +17803,16 @@ fn append_member_fields(
             // to `AbsolutePath`, exampled `/docs/report.txt`, and Fern's variant
             // constructor passes it.
             doc_tail_blank_lines: 0,
-            example: resolved_schema_example_literal(prop_schema, Some(schemas)).or_else(|| {
-                let reference = prop_schema.reference.as_deref()?;
-                referenced_example_literal(resolve_ref_from_schemas(schemas, reference)?, schemas)
-            }),
+            example: (!example_beside_sole_all_of_ref(prop_schema))
+                .then(|| resolved_schema_example_literal(prop_schema, Some(schemas)))
+                .flatten()
+                .or_else(|| {
+                    let reference = prop_schema.reference.as_deref()?;
+                    referenced_example_literal(
+                        resolve_ref_from_schemas(schemas, reference)?,
+                        schemas,
+                    )
+                }),
             admits_only_empty_object: admits_only_empty_object_in(prop_schema, Some(schemas)),
             inherited_from_flattened_parent: false,
             flattened_example_order: None,
@@ -18098,6 +18554,7 @@ impl Builder<'_> {
                 .and_then(|target| target.description.as_deref());
             let docstring = operation_doc(member_doc)
                 .or_else(|| clean_doc(target_doc))
+                .or_else(|| constrained_scalar_reference_doc(schema, self.schemas))
                 .or(docstring);
             self.push_alias(name, module, scalar, docstring);
             return;
@@ -18255,6 +18712,18 @@ impl Builder<'_> {
                     .collect::<Vec<_>>()
                     .as_slice()
                 {
+                    // …unless it only wraps one `$ref` to a scalar: Waves'
+                    // `WavesOrAssetId` is `anyOf: [{type: null}, {allOf: [$ref
+                    // AssetId]}]` over the string alias `AssetId`, and the
+                    // certified pair declares `WavesOrAssetId =
+                    // typing.Optional[AssetId]`, no model subclassing the alias.
+                    if let Some(reference) = annotated_sole_all_of_ref(only)
+                        .filter(|reference| resolves_to_plain_scalar(self.schemas, reference))
+                    {
+                        let target = TypeRef::Named(ref_to_class(reference));
+                        self.push_alias(name, module, optional_type_ref(target), docstring);
+                        return;
+                    }
                     if variants.len() > 1 && is_inline_object(only) {
                         self.add_object(
                             name,
@@ -19232,9 +19701,53 @@ impl Builder<'_> {
                 // branches' properties, or none when it is discriminated.
                 match branch_union_properties(member, schemas) {
                     Some(BranchUnion::Tagged) => continue,
-                    Some(BranchUnion::Merged(merged)) => {
+                    Some(BranchUnion::Merged(mut merged)) => {
+                        // A property the schema declares itself keeps its own
+                        // requiredness and place, typed as the branch lends it
+                        // (`own_lent`, below).
+                        merged
+                            .properties
+                            .retain(|prop, _| !schema.properties.contains_key(prop));
+                        // A later inline object member redeclaring a lent
+                        // property replaces it in its place: mcuapi's search
+                        // items are `allOf: [anyOf: [$ref Movie, $ref TVShow,
+                        // …], {properties: {type: {enum, description}, role}}]`,
+                        // and the certified pair types `type` with the member's
+                        // enum and description, where `Movie` lent a plain string.
+                        for later in
+                            schema
+                                .all_of
+                                .iter()
+                                .flatten()
+                                .skip(index + 1)
+                                .filter(|later| {
+                                    later.reference.is_none()
+                                        && later.one_of.is_none()
+                                        && later.any_of.is_none()
+                                })
+                        {
+                            for (prop, redeclared) in &later.properties {
+                                if let Some(lent) = merged.properties.get_mut(prop) {
+                                    lent.clone_from(redeclared);
+                                }
+                            }
+                        }
+                        if merged.properties.is_empty() {
+                            continue;
+                        }
                         let before = fields.len();
                         self.collect_fields(name, &merged, &[], &mut fields);
+                        // The parents of overriding `$ref` branches follow,
+                        // lowered under their own names, with their `required`.
+                        let taken = |prop: &str| {
+                            merged.properties.contains_key(prop)
+                                || schema.properties.contains_key(prop)
+                        };
+                        for (parent, lends) in branch_parent_properties(member, schemas, taken) {
+                            let parent_required: Vec<&str> =
+                                lends.required.iter().map(String::as_str).collect();
+                            self.collect_fields(&parent, &lends, &parent_required, &mut fields);
+                        }
                         branch_fields
                             .extend(fields[before..].iter().map(|field| field.wire_name.clone()));
                         continue;
@@ -19257,7 +19770,47 @@ impl Builder<'_> {
         }
         // Every field before this one an `allOf` member contributed.
         let member_fields = fields.len();
-        self.collect_fields(name, schema, &required, &mut fields);
+        // A property the schema declares itself that an inline `allOf` union
+        // member's branches lend too keeps its own place and requiredness, but
+        // takes the type the first branch lends: lqepoch's
+        // `LocalCapturePairChunkSummaryV2` requires its own `provider` enum
+        // (`alpaca`, `synthetic`) beside `allOf: [oneOf: [{provider: {const:
+        // alpaca}}, {provider: {const: synthetic}}]]`, and the certified pair's
+        // field is a required `…Provider` enum of `alpaca` alone. That narrower
+        // enum is a known Fern bug crozier matches (docs/matching.md, "Own
+        // properties an allOf union's branches restate").
+        let own_lent: IndexMap<String, Schema> = schema
+            .all_of
+            .iter()
+            .flatten()
+            .filter(|member| member.reference.is_none())
+            .filter_map(|member| match branch_union_properties(member, schemas) {
+                Some(BranchUnion::Merged(merged)) => Some(merged.properties.clone()),
+                _ => None,
+            })
+            .fold(IndexMap::new(), |mut lent, properties| {
+                for (prop, prop_schema) in properties.iter() {
+                    if schema.properties.contains_key(prop) && !lent.contains_key(prop) {
+                        lent.insert(prop.clone(), prop_schema.clone());
+                    }
+                }
+                lent
+            });
+        let retyped = (!own_lent.is_empty()).then(|| {
+            let mut retyped = schema.clone();
+            for (prop, lent) in &own_lent {
+                if let Some(own) = retyped.properties.get_mut(prop) {
+                    own.clone_from(lent);
+                }
+            }
+            retyped
+        });
+        self.collect_fields(
+            name,
+            retyped.as_ref().unwrap_or(schema),
+            &required,
+            &mut fields,
+        );
         if let (Some(owners), Some(member)) = (
             promoted_owners.filter(|_| !schema.properties.is_empty()),
             schema.all_of.iter().flatten().next(),
@@ -20017,7 +20570,13 @@ impl Builder<'_> {
                 doc_tail_blank_lines: doc_tail_blank_lines(prop_schema),
                 example: sibling_bound_placeholder(prop, prop_schema)
                     .or_else(|| first_union_member_example(prop_schema))
-                    .or_else(|| resolved_schema_example_literal(prop_schema, Some(self.schemas)))
+                    .or_else(|| {
+                        (!example_beside_sole_all_of_ref(prop_schema))
+                            .then(|| {
+                                resolved_schema_example_literal(prop_schema, Some(self.schemas))
+                            })
+                            .flatten()
+                    })
                     .or_else(|| {
                         prop_schema
                             .reference
@@ -20055,7 +20614,8 @@ impl Builder<'_> {
                 ),
                 inherited_from_flattened_parent: false,
                 flattened_example_order: None,
-                union_member_example: first_union_member_example(prop_schema).is_some(),
+                union_member_example: first_union_member_example(prop_schema).is_some()
+                    || referenced_union_member_example(prop_schema, self.schemas),
                 parent_declared_example: parent_declared_example(prop_schema)
                     || sibling_bound_placeholder(prop, prop_schema).is_some(),
                 min_length: string_lengths(prop_schema).0,
@@ -20689,6 +21249,21 @@ impl Builder<'_> {
             if !shared.properties.is_empty() {
                 let required: Vec<&str> = schema.required.iter().map(String::as_str).collect();
                 self.collect_fields(name, &shared, &required, &mut base_fields);
+            }
+            // …and a variant restating one leaves it to the `Base`: OmniTrust's
+            // `BaseAttributeConstraint` declares `description` and `errorMessage`
+            // beside the `type` it maps onto four components that each restate
+            // both, and the certified pair's `BaseAttributeConstraint_RegExp(Base)`
+            // declares only `type` and `data`.
+            for member in members
+                .iter_mut()
+                .filter(|member| matches!(member.layout, UnionMemberLayout::Flattened))
+            {
+                member.fields.retain(|field| {
+                    base_fields
+                        .iter()
+                        .all(|base| base.wire_name != field.wire_name)
+                });
             }
             Some(DiscriminatedUnion {
                 name: name.to_string(),
@@ -23003,7 +23578,11 @@ impl Builder<'_> {
     /// non-enum scalar component and every other member only annotates (no type,
     /// structure or reference of its own).
     fn annotated_scalar_all_of(&self, schema: &Schema) -> Option<TypeRef> {
-        let (reference, members) = annotated_sole_reference(schema)?;
+        let Some((reference, members)) = annotated_sole_reference(schema) else {
+            // An `anyOf` of constraint-only branches constrains the scalar too.
+            return constrained_scalar_reference(schema, self.schemas)
+                .map(|(target, _)| base_type_ref(target));
+        };
         let target = resolve_ref_from_schemas(self.schemas, reference)?;
         let scalar = matches!(
             target.ty.as_ref().and_then(TypeField::primary),
@@ -24253,6 +24832,95 @@ fn branch_union_properties(
         }
     }
     (!merged.properties.is_empty()).then(|| BranchUnion::Merged(Box::new(merged)))
+}
+
+/// The properties the parents of an undiscriminated union member's `$ref`
+/// branches lend, each parent's under its class name, after the branches' own
+/// (`taken` names a property already lent).
+///
+/// A `$ref` branch that is itself `allOf: [$ref Parent, {…}]` redeclaring a
+/// property of its parent lends that parent's properties too, with the
+/// parent's `required`, after every branch's own: hearthchain's
+/// `TransactionLSF` is `allOf: [$ref TransactionBaseLSF, oneOf: [$ref
+/// TransferTransactionLSF, …]]`, `TransferTransactionLSF` is `allOf: [$ref
+/// TransferTransaction, {totalAmount}]` restating `TransferTransaction`'s
+/// `totalAmount`, and the certified pair's `TransactionLsf` ends with
+/// `TransferTransaction`'s `assetId`, required `transfers`, `transferCount`
+/// and required `attachment`. The first parent typing a property differently
+/// from a parent lent before it ends the lending, itself and every parent
+/// after it lending nothing: hearthchain's `ReserveTransactionLSF` overrides
+/// `ReserveTransaction` the same way, and neither its `miner` nor the later
+/// `WithdrawTransaction`'s `fromMiner` is a field, since `ReserveTransaction`
+/// types `assetId` as `AssetId` where `TransferTransaction` types it
+/// `HearthOrAssetId`; a restatement differing only in its description lends
+/// on (measured on authored documents at Fern CLI 5.216.0 / fern-python-sdk
+/// 5.42.0). Requiring one branch's fields of every payload is a known Fern
+/// bug crozier matches (docs/matching.md, "Parents of overriding union
+/// branches").
+fn branch_parent_properties(
+    member: &Schema,
+    schemas: &IndexMap<String, Schema>,
+    taken: impl Fn(&str) -> bool,
+) -> Vec<(String, Schema)> {
+    let Some(branches) = member.one_of.as_ref().or(member.any_of.as_ref()) else {
+        return Vec::new();
+    };
+    // A property's type, its documentation aside.
+    let typed = |schema: &Schema| Schema {
+        description: None,
+        title: None,
+        example: None,
+        examples: Vec::new(),
+        ..schema.clone()
+    };
+    let mut lent_parent_properties: IndexMap<String, Schema> = IndexMap::new();
+    let mut lent = Vec::new();
+    for written in branches {
+        let Some(branch) = written
+            .reference
+            .as_deref()
+            .and_then(|reference| resolve_ref_from_schemas(schemas, reference))
+        else {
+            continue;
+        };
+        if !restates_a_base_property(schemas, branch) {
+            continue;
+        }
+        for (reference, parent) in branch.all_of.iter().flatten().filter_map(|member| {
+            let reference = member.reference.as_deref()?;
+            Some((reference, resolve_ref_from_schemas(schemas, reference)?))
+        }) {
+            let parent = all_properties_of(schemas, parent, 0);
+            if parent.properties.iter().any(|(prop, prop_schema)| {
+                lent_parent_properties
+                    .get(prop)
+                    .is_some_and(|lent| typed(lent) != typed(prop_schema))
+            }) {
+                return lent;
+            }
+            let mut lends = Schema::default();
+            for (prop, prop_schema) in &parent.properties {
+                lent_parent_properties
+                    .entry(prop.clone())
+                    .or_insert_with(|| prop_schema.clone());
+                if prop_schema.negative_only() || taken(prop) {
+                    continue;
+                }
+                lends.properties.insert(prop.clone(), prop_schema.clone());
+            }
+            lends.required = parent
+                .required
+                .iter()
+                .filter(|prop| lends.properties.contains_key(*prop))
+                .cloned()
+                .collect::<Vec<_>>()
+                .into();
+            if !lends.properties.is_empty() {
+                lent.push((ref_to_class(reference), lends));
+            }
+        }
+    }
+    lent
 }
 
 /// Whether an `allOf` member's undiscriminated `oneOf` of `$ref`s reads a tag some referenced
@@ -25514,6 +26182,18 @@ fn sole_inline_all_of(schema: &Schema) -> Option<&Schema> {
 /// annotations (`title`, `description`, `default`, …): no type, properties,
 /// map, items, alternatives or nullability of its own.
 fn annotated_sole_all_of_ref(schema: &Schema) -> Option<&str> {
+    (schema.nullable != Some(true))
+        .then(|| nullable_annotated_sole_all_of_ref(schema))
+        .flatten()
+}
+
+/// [`annotated_sole_all_of_ref`] where an OpenAPI 3.0 `nullable: true` may sit
+/// beside the `allOf` too: a property typed so is that component, made optional
+/// by its own nullability. freee's `CostBudgetBase.charge_employee` is
+/// `{nullable: true, allOf: [$ref Employee]}`, and the certified pair types it
+/// `Optional[Employee]` wherever the property is laid out, never a hoisted
+/// `…ChargeEmployee` model.
+fn nullable_annotated_sole_all_of_ref(schema: &Schema) -> Option<&str> {
     (schema.reference.is_none()
         && schema.ty.is_none()
         && !schema.properties.declared()
@@ -25522,8 +26202,7 @@ fn annotated_sole_all_of_ref(schema: &Schema) -> Option<&str> {
         && schema.one_of.is_none()
         && schema.any_of.is_none()
         && schema.enum_values.is_none()
-        && schema.const_value.is_none()
-        && schema.nullable != Some(true))
+        && schema.const_value.is_none())
     .then(|| sole_all_of_ref(schema))
     .flatten()
 }
@@ -25599,6 +26278,25 @@ fn constrained_scalar_reference_doc(
     schema: &Schema,
     schemas: &IndexMap<String, Schema>,
 ) -> Option<String> {
+    let (target, inline) = constrained_scalar_reference(schema, schemas)?;
+    operation_doc(
+        inline
+            .iter()
+            .find_map(|member| member.description.as_deref()),
+    )
+    .or_else(|| clean_doc(target.description.as_deref()))
+}
+
+/// The non-enum scalar component an `allOf` of one `$ref` to it names beside
+/// members that only constrain it, an `anyOf` of constraint-only branches
+/// included, with those members. Fern reads such an `anyOf` as annotation, so
+/// the schema is that scalar: lqepoch's `PositiveDecimalString` (`allOf: [$ref
+/// ExactDecimalString, {anyOf: [{pattern}, {pattern}]}]`) is the certified
+/// pair's `PositiveDecimalString = str`.
+fn constrained_scalar_reference<'a>(
+    schema: &'a Schema,
+    schemas: &'a IndexMap<String, Schema>,
+) -> Option<(&'a Schema, Vec<&'a Schema>)> {
     if schema.ty.is_some() || !schema.properties.is_empty() || schema.reference.is_some() {
         return None;
     }
@@ -25647,15 +26345,27 @@ fn constrained_scalar_reference_doc(
         Some("string" | "integer" | "number" | "boolean")
     ) && target.enum_values.is_none()
         && target.reference.is_none();
-    if !(all_constrain && scalar) {
-        return None;
+    (all_constrain && scalar).then_some((target, inline))
+}
+
+/// Whether `reference` names a plain scalar component, through components that
+/// are a `$ref`, or an annotated one-member `allOf`, of another.
+fn resolves_to_plain_scalar(schemas: &IndexMap<String, Schema>, reference: &str) -> bool {
+    let mut reference = reference;
+    for _ in 0..16 {
+        let Some(target) = resolve_ref_from_schemas(schemas, reference) else {
+            return false;
+        };
+        match target
+            .reference
+            .as_deref()
+            .or_else(|| annotated_sole_all_of_ref(target))
+        {
+            Some(next) => reference = next,
+            None => return is_plain_scalar(target),
+        }
     }
-    operation_doc(
-        inline
-            .iter()
-            .find_map(|member| member.description.as_deref()),
-    )
-    .or_else(|| clean_doc(target.description.as_deref()))
+    false
 }
 
 fn sole_all_of_ref(schema: &Schema) -> Option<&str> {
@@ -26452,6 +27162,26 @@ fn annotation_lost_description<'a>(
     sole_inline_all_of_element(target).map(|inner| inner.description.as_deref())
 }
 
+/// A body property's worked value when it is an inline union whose first member
+/// only annotates one `$ref` to a plain scalar component: that component's
+/// example. PeerTube's `videoId` body property offers `oneOf` the pointers
+/// `Video/properties/uuid` (a described `allOf: [$ref UUIDv4]`) and
+/// `Video/properties/id`, and the certified pair's worked call passes
+/// `UUIDv4`'s example.
+fn first_scalar_ref_member_example(
+    prop_schema: &Schema,
+    schemas: &IndexMap<String, Schema>,
+) -> Option<String> {
+    let member = prop_schema
+        .one_of
+        .as_deref()
+        .or(prop_schema.any_of.as_deref())?
+        .first()?;
+    let reference = annotated_sole_all_of_ref(member)
+        .filter(|reference| resolves_to_plain_scalar(schemas, reference))?;
+    referenced_example_literal(resolve_ref_from_schemas(schemas, reference)?, schemas)
+}
+
 /// A body property's worked value when it is an inline union: its first
 /// member's own scalar example, ahead of an example beside the union. OpenAI's
 /// `CreateEmbeddingRequest.input` is `oneOf: [string (example "This is a test."),
@@ -26824,6 +27554,24 @@ fn merged_singleton_enum_values(members: &[Schema]) -> Option<Vec<String>> {
         }
     }
     (seen > 1).then_some(values)
+}
+
+/// Whether a schema is an `allOf` of two or more `$ref`s and declares nothing
+/// else that shapes it (annotations aside).
+fn all_of_references_only(schema: &Schema) -> bool {
+    let Some(members) = schema.all_of.as_deref() else {
+        return false;
+    };
+    members.len() >= 2
+        && members.iter().all(|member| member.reference.is_some())
+        && schema.reference.is_none()
+        && schema.ty.is_none()
+        && schema.properties.is_empty()
+        && schema.additional_properties.is_none()
+        && schema.one_of.is_none()
+        && schema.any_of.is_none()
+        && schema.enum_values.is_none()
+        && schema.items.is_none()
 }
 
 /// The one `$ref` member of an `allOf` that writes nothing else, neither
@@ -28993,6 +29741,24 @@ mod tests {
         assert!(!fern_imports_no_endpoint_example(&doc, &json));
         let empty = op(serde_json::json!({ "responses": { "200": { "description": "ok" } } }));
         assert!(!fern_imports_no_endpoint_example(&doc, &empty));
+        // A body that is neither JSON, text, a stream nor a file is none to Fern,
+        // with a schema or without one.
+        for media in [
+            serde_json::json!({}),
+            serde_json::json!({ "schema": {} }),
+            serde_json::json!({ "schema": { "type": "object" } }),
+        ] {
+            let vendor = op(serde_json::json!({ "responses": { "200": {
+                "description": "ok",
+                "content": { "application/vnd.harbour.tide+xml": media }
+            } } }));
+            assert!(!fern_imports_no_endpoint_example(&doc, &vendor), "{media}");
+        }
+        let text = op(serde_json::json!({ "responses": { "200": {
+            "description": "ok",
+            "content": { "text/xml": { "schema": { "type": "object" } } }
+        } } }));
+        assert!(fern_imports_no_endpoint_example(&doc, &text));
         let file = op(serde_json::json!({ "responses": { "200": {
             "description": "ok",
             "content": { "application/octet-stream": {

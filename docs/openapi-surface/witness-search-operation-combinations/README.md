@@ -239,10 +239,13 @@ and its report is retired. Regenerate the remaining reports from the current sou
 
 ```sh
 CROZIER_UPDATE_COMBINATION_CONTROLS=1 \
-flock "${XDG_CACHE_HOME:-$HOME/.cache}/crozier/instrumented-measurement.lock" \
 just nx run surface-reach:test-handwritten-reach --skipNxCache \
   --args="-q -k test_open_control_union_reports"
 ```
+
+The test takes the host-wide instrumented-measurement lock itself and queues for
+it. Do not wrap the command in `flock` on that lock: the test would wait forever
+on its own ancestor.
 
 The enum-array experiment first encountered a refused header control, including
 a retry with an explicit array example. That initial batch did not run the

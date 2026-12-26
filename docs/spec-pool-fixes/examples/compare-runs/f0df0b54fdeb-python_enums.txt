@@ -1,0 +1,24 @@
+crozier compare report
+
+crozier.yml
+  python: matched (layout packaged, 252 file(s) compared)
+    reference command: cp -R ~/.cache/crozier/certified-trees/fern-5.216.0_python-5.42.0/f0df0b54fdebfca5b741dd238b6c324c79f84f753936187b597f09dc1b1e155e/python_enums/tree/. $CROZIER_REFERENCE_OUTPUT/
+    intended departures applied (13):
+      src/fern/core/client_wrapper.py:36 sdk-identity-header-prefix
+      src/fern/core/client_wrapper.py:37 sdk-identity-header-prefix
+      src/fern/core/client_wrapper.py:38 sdk-identity-header-prefix
+      src/fern/core/client_wrapper.py:39 sdk-identity-header-prefix
+      src/fern/core/client_wrapper.py:40 sdk-identity-header-prefix
+      src/fern/core/http_client.py:4 form-object-field-exploded
+      src/fern/core/http_client.py:424 multipart-related-content-type
+      src/fern/core/jsonable_encoder.py:79 root-field-model-wire-object
+      src/fern/core/jsonable_encoder.py:132 object-path-parameter-simple-style
+      src/fern/core/jsonable_encoder.py:167 list-path-parameter-simple-style
+      src/fern/core/pydantic_utilities.py:291 discriminated-union-v1-wire-keys
+      src/fern/core/pydantic_utilities.py:336 xml-model-response-field-names
+      src/fern/core/query_encoder.py:5 object-query-parameter-form-style
+    timing: reference 0.09s, crozier 2.78s, speed-up 0.03x, saved -2.69s
+
+Totals: 1 matched, 0 mismatched, 0 could not check
+Timing totals (1 generator(s) where both sides ran): reference 0.09s, crozier 2.78s, speed-up 0.03x, saved -2.69s
+Result: every checked generator matched the reference (1 of 1, exit 0)

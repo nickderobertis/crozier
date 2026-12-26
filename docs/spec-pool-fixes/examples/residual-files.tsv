@@ -1,0 +1,118 @@
+sha	residual_file	owning_group_and_cause
+4fbb31b4d457	src/fern/types/transaction_lsf.py	union-nullable:oneof-branch-allof-ref-parent-properties-not-merged
+09465bcdf6ce	reference.md	multipart-misc:query-array-items-ref-to-parameter-object
+09465bcdf6ce	src/fern/addresses/raw_client.py	union-nullable:nullable-anyof-allof-scalar-alias-subclassed
+09465bcdf6ce	src/fern/transactions/client.py	multipart-misc:query-array-items-ref-to-parameter-object
+09465bcdf6ce	src/fern/transactions/raw_client.py	multipart-misc:query-array-items-ref-to-parameter-object
+09465bcdf6ce	src/fern/transactions/types/calculate_tx_fee_response.py	multipart-misc:sequence-property-schema-typed-optional-any
+09465bcdf6ce	src/fern/types/waves_or_asset_id.py	union-nullable:nullable-anyof-allof-scalar-alias-subclassed
+97ef59ca8e5b	reference.md	multipart-misc:form-union-body-required-undeclared-optional; multipart-misc:property-pointer-to-bare-ref-keeps-alias; multipart-misc:multipart-allof-ref-parent-body-fields-dropped; union-nullable:discriminated-variant-outer-required-base-fields-optional; union-nullable:union-member-described-allof-scalar-ref-hoisted-model
+97ef59ca8e5b	src/fern/__init__.py	union-nullable:union-member-described-allof-scalar-ref-hoisted-model
+97ef59ca8e5b	src/fern/abuses/client.py	multipart-misc:property-pointer-to-bare-ref-keeps-alias
+97ef59ca8e5b	src/fern/abuses/raw_client.py	multipart-misc:property-pointer-to-bare-ref-keeps-alias
+97ef59ca8e5b	src/fern/abuses/types/post_abuses_request_comment.py	multipart-misc:property-pointer-to-bare-ref-keeps-alias
+97ef59ca8e5b	src/fern/live_videos/raw_client.py	union-nullable:path-union-uuid-member-lowered-str-converted
+97ef59ca8e5b	src/fern/session/client.py	multipart-misc:form-union-body-required-undeclared-optional; union-nullable:discriminated-variant-outer-required-base-fields-optional
+97ef59ca8e5b	src/fern/session/raw_client.py	multipart-misc:form-union-body-required-undeclared-optional
+97ef59ca8e5b	src/fern/session/types/get_o_auth_token_request.py	multipart-misc:property-pointer-to-bare-ref-keeps-alias; union-nullable:discriminated-variant-outer-required-base-fields-optional
+97ef59ca8e5b	src/fern/types/o_auth_token_password.py	multipart-misc:property-pointer-to-bare-ref-keeps-alias
+97ef59ca8e5b	src/fern/video/client.py	multipart-misc:multipart-allof-ref-parent-body-fields-dropped
+97ef59ca8e5b	src/fern/video/raw_client.py	multipart-misc:multipart-allof-ref-parent-body-fields-dropped; multipart-misc:typeless-object-multipart-part-not-json-encoded; union-nullable:path-union-uuid-member-lowered-str-converted
+97ef59ca8e5b	src/fern/video_blocks/raw_client.py	union-nullable:path-union-uuid-member-lowered-str-converted
+97ef59ca8e5b	src/fern/video_captions/raw_client.py	union-nullable:path-union-uuid-member-lowered-str-converted
+97ef59ca8e5b	src/fern/video_comments/client.py	multipart-misc:property-pointer-to-bare-ref-keeps-alias
+97ef59ca8e5b	src/fern/video_comments/raw_client.py	union-nullable:path-union-uuid-member-lowered-str-converted; multipart-misc:property-pointer-to-bare-ref-keeps-alias
+97ef59ca8e5b	src/fern/video_ownership_change/raw_client.py	union-nullable:path-union-uuid-member-lowered-str-converted
+97ef59ca8e5b	src/fern/video_playlists/client.py	multipart-misc:property-pointer-to-bare-ref-keeps-alias
+97ef59ca8e5b	src/fern/video_playlists/raw_client.py	multipart-misc:described-allof-scalar-ref-multipart-part-json-encoded; multipart-misc:property-pointer-to-bare-ref-keeps-alias
+97ef59ca8e5b	src/fern/video_playlists/types/add_playlist_response_video_playlist.py	multipart-misc:property-pointer-to-bare-ref-keeps-alias
+97ef59ca8e5b	src/fern/video_rates/raw_client.py	union-nullable:path-union-uuid-member-lowered-str-converted
+97ef59ca8e5b	src/fern/videos/__init__.py	union-nullable:union-member-described-allof-scalar-ref-hoisted-model
+97ef59ca8e5b	src/fern/videos/client.py	multipart-misc:property-pointer-to-bare-ref-keeps-alias; union-nullable:union-member-described-allof-scalar-ref-hoisted-model
+97ef59ca8e5b	src/fern/videos/raw_client.py	multipart-misc:property-pointer-to-bare-ref-keeps-alias
+97ef59ca8e5b	src/fern/videos/types/__init__.py	union-nullable:union-member-described-allof-scalar-ref-hoisted-model
+97ef59ca8e5b	src/fern/videos/types/add_video_playlist_video_request_video_id.py	union-nullable:union-member-described-allof-scalar-ref-hoisted-model
+97ef59ca8e5b	tests/xml/test_xml_videos_for_xml_item.py	multipart-misc:xml-test-prefixed-child-name-undeclared
+97ef59ca8e5b	src/fern/videos/types/add_video_playlist_video_request_video_id_one.py	union-nullable:union-member-described-allof-scalar-ref-hoisted-model
+97ef59ca8e5b	src/fern/videos/types/add_video_playlist_video_request_video_id_zero.py	union-nullable:union-member-described-allof-scalar-ref-hoisted-model
+1d8adb143207	reference.md	multipart-misc:form-union-body-required-undeclared-optional; multipart-misc:property-pointer-to-bare-ref-keeps-alias; multipart-misc:multipart-allof-ref-parent-body-fields-dropped; union-nullable:discriminated-variant-outer-required-base-fields-optional; union-nullable:union-member-described-allof-scalar-ref-hoisted-model
+1d8adb143207	src/fern/__init__.py	union-nullable:union-member-described-allof-scalar-ref-hoisted-model
+1d8adb143207	src/fern/abuses/client.py	multipart-misc:property-pointer-to-bare-ref-keeps-alias
+1d8adb143207	src/fern/abuses/raw_client.py	multipart-misc:property-pointer-to-bare-ref-keeps-alias
+1d8adb143207	src/fern/abuses/types/post_abuses_request_comment.py	multipart-misc:property-pointer-to-bare-ref-keeps-alias
+1d8adb143207	src/fern/live_videos/raw_client.py	union-nullable:path-union-uuid-member-lowered-str-converted
+1d8adb143207	src/fern/session/client.py	multipart-misc:form-union-body-required-undeclared-optional; union-nullable:discriminated-variant-outer-required-base-fields-optional
+1d8adb143207	src/fern/session/raw_client.py	multipart-misc:form-union-body-required-undeclared-optional
+1d8adb143207	src/fern/session/types/get_o_auth_token_request.py	multipart-misc:property-pointer-to-bare-ref-keeps-alias; union-nullable:discriminated-variant-outer-required-base-fields-optional
+1d8adb143207	src/fern/types/o_auth_token_password.py	multipart-misc:property-pointer-to-bare-ref-keeps-alias
+1d8adb143207	src/fern/video/client.py	multipart-misc:multipart-allof-ref-parent-body-fields-dropped
+1d8adb143207	src/fern/video/raw_client.py	multipart-misc:multipart-allof-ref-parent-body-fields-dropped; multipart-misc:typeless-object-multipart-part-not-json-encoded; union-nullable:path-union-uuid-member-lowered-str-converted
+1d8adb143207	src/fern/video_blocks/raw_client.py	union-nullable:path-union-uuid-member-lowered-str-converted
+1d8adb143207	src/fern/video_captions/raw_client.py	union-nullable:path-union-uuid-member-lowered-str-converted
+1d8adb143207	src/fern/video_comments/client.py	multipart-misc:property-pointer-to-bare-ref-keeps-alias
+1d8adb143207	src/fern/video_comments/raw_client.py	union-nullable:path-union-uuid-member-lowered-str-converted; multipart-misc:property-pointer-to-bare-ref-keeps-alias
+1d8adb143207	src/fern/video_ownership_change/raw_client.py	union-nullable:path-union-uuid-member-lowered-str-converted
+1d8adb143207	src/fern/video_playlists/client.py	multipart-misc:property-pointer-to-bare-ref-keeps-alias
+1d8adb143207	src/fern/video_playlists/raw_client.py	multipart-misc:described-allof-scalar-ref-multipart-part-json-encoded; multipart-misc:property-pointer-to-bare-ref-keeps-alias
+1d8adb143207	src/fern/video_playlists/types/add_playlist_response_video_playlist.py	multipart-misc:property-pointer-to-bare-ref-keeps-alias
+1d8adb143207	src/fern/video_rates/raw_client.py	union-nullable:path-union-uuid-member-lowered-str-converted
+1d8adb143207	src/fern/videos/__init__.py	union-nullable:union-member-described-allof-scalar-ref-hoisted-model
+1d8adb143207	src/fern/videos/client.py	multipart-misc:property-pointer-to-bare-ref-keeps-alias; union-nullable:union-member-described-allof-scalar-ref-hoisted-model
+1d8adb143207	src/fern/videos/raw_client.py	multipart-misc:property-pointer-to-bare-ref-keeps-alias
+1d8adb143207	src/fern/videos/types/__init__.py	union-nullable:union-member-described-allof-scalar-ref-hoisted-model
+1d8adb143207	src/fern/videos/types/add_video_playlist_video_request_video_id.py	union-nullable:union-member-described-allof-scalar-ref-hoisted-model
+1d8adb143207	tests/xml/test_xml_videos_for_xml_item.py	multipart-misc:xml-test-prefixed-child-name-undeclared
+1d8adb143207	src/fern/videos/types/add_video_playlist_video_request_video_id_one.py	union-nullable:union-member-described-allof-scalar-ref-hoisted-model
+1d8adb143207	src/fern/videos/types/add_video_playlist_video_request_video_id_zero.py	union-nullable:union-member-described-allof-scalar-ref-hoisted-model
+6f90f61d7598	reference.md	multipart-misc:query-param-allof-refs-model-not-hoisted
+6f90f61d7598	src/fern/__init__.py	multipart-misc:query-param-allof-refs-model-not-hoisted
+6f90f61d7598	src/fern/errors/raw_client.py	multipart-misc:errors-tag-client-sibling-error-imports
+6f90f61d7598	src/fern/runs/client.py	multipart-misc:query-param-allof-refs-model-not-hoisted
+6f90f61d7598	src/fern/runs/raw_client.py	multipart-misc:query-param-allof-refs-model-not-hoisted
+6f90f61d7598	src/fern/types/__init__.py	multipart-misc:query-param-allof-refs-model-not-hoisted; multipart-misc:types-init-errors-first
+6f90f61d7598	src/fern/types/list_project_runs_v1request_filter.py	multipart-misc:query-param-allof-refs-model-not-hoisted
+441161111493	reference.md	multipart-misc:query-param-allof-refs-model-not-hoisted
+441161111493	src/fern/__init__.py	multipart-misc:query-param-allof-refs-model-not-hoisted
+441161111493	src/fern/errors/raw_client.py	multipart-misc:errors-tag-client-sibling-error-imports
+441161111493	src/fern/runs/client.py	multipart-misc:query-param-allof-refs-model-not-hoisted
+441161111493	src/fern/runs/raw_client.py	multipart-misc:query-param-allof-refs-model-not-hoisted
+441161111493	src/fern/types/__init__.py	multipart-misc:query-param-allof-refs-model-not-hoisted; multipart-misc:types-init-errors-first
+441161111493	src/fern/types/list_project_runs_v1request_filter.py	multipart-misc:query-param-allof-refs-model-not-hoisted
+e38935942578	src/fern/portal/raw_client.py	multipart-misc:resource-envelope-content-type-overreach
+e38935942578	src/fern/product_catalog/client.py	multipart-misc:query-map-of-array-value-list-not-sequence
+e38935942578	src/fern/product_catalog/raw_client.py	multipart-misc:query-map-of-array-value-list-not-sequence
+ec733eac0c7c	src/fern/portal/raw_client.py	multipart-misc:resource-envelope-content-type-overreach
+ec733eac0c7c	src/fern/product_catalog/client.py	multipart-misc:query-map-of-array-value-list-not-sequence
+ec733eac0c7c	src/fern/product_catalog/raw_client.py	multipart-misc:query-map-of-array-value-list-not-sequence
+8f4005a727bd	reference.md	multipart-misc:query-allof-ref-array-alias-not-exploded
+8f4005a727bd	src/fern/__init__.py	union-nullable:nullable-sole-allof-ref-property-hoisted
+8f4005a727bd	src/fern/cost_budgets/client.py	multipart-misc:query-allof-ref-array-alias-not-exploded
+8f4005a727bd	src/fern/cost_budgets/raw_client.py	multipart-misc:query-allof-ref-array-alias-not-exploded
+8f4005a727bd	src/fern/periodic_sales/__init__.py	union-nullable:nullable-sole-allof-ref-property-hoisted
+8f4005a727bd	src/fern/periodic_sales/client.py	multipart-misc:query-allof-ref-array-alias-not-exploded
+8f4005a727bd	src/fern/periodic_sales/raw_client.py	multipart-misc:query-allof-ref-array-alias-not-exploded
+8f4005a727bd	src/fern/periodic_sales/types/__init__.py	union-nullable:nullable-sole-allof-ref-property-hoisted
+8f4005a727bd	src/fern/periodic_sales/types/get_periodic_sale_response.py	union-nullable:nullable-sole-allof-ref-property-hoisted
+8f4005a727bd	src/fern/sales_schedules/client.py	multipart-misc:query-allof-ref-array-alias-not-exploded
+8f4005a727bd	src/fern/sales_schedules/raw_client.py	multipart-misc:query-allof-ref-array-alias-not-exploded
+8f4005a727bd	src/fern/types/basic_line_detail.py	union-nullable:allof-parent-use-keeps-variant-discriminant
+8f4005a727bd	src/fern/types/basic_line_params.py	union-nullable:allof-parent-use-keeps-variant-discriminant
+8f4005a727bd	src/fern/types/cost_budget_detail.py	union-nullable:nullable-sole-allof-ref-property-hoisted
+8f4005a727bd	src/fern/periodic_sales/types/get_periodic_sale_response_bills_on_rule.py	union-nullable:nullable-sole-allof-ref-property-hoisted
+8f4005a727bd	src/fern/periodic_sales/types/get_periodic_sale_response_collects_on_rule.py	union-nullable:nullable-sole-allof-ref-property-hoisted
+08b02606a14c	reference.md	multipart-misc:query-allof-ref-array-alias-not-exploded
+08b02606a14c	src/fern/__init__.py	union-nullable:nullable-sole-allof-ref-property-hoisted
+08b02606a14c	src/fern/cost_budgets/client.py	multipart-misc:query-allof-ref-array-alias-not-exploded
+08b02606a14c	src/fern/cost_budgets/raw_client.py	multipart-misc:query-allof-ref-array-alias-not-exploded
+08b02606a14c	src/fern/periodic_sales/__init__.py	union-nullable:nullable-sole-allof-ref-property-hoisted
+08b02606a14c	src/fern/periodic_sales/client.py	multipart-misc:query-allof-ref-array-alias-not-exploded
+08b02606a14c	src/fern/periodic_sales/raw_client.py	multipart-misc:query-allof-ref-array-alias-not-exploded
+08b02606a14c	src/fern/periodic_sales/types/__init__.py	union-nullable:nullable-sole-allof-ref-property-hoisted
+08b02606a14c	src/fern/periodic_sales/types/get_periodic_sale_response.py	union-nullable:nullable-sole-allof-ref-property-hoisted
+08b02606a14c	src/fern/sales_schedules/client.py	multipart-misc:query-allof-ref-array-alias-not-exploded
+08b02606a14c	src/fern/sales_schedules/raw_client.py	multipart-misc:query-allof-ref-array-alias-not-exploded
+08b02606a14c	src/fern/types/basic_line_detail.py	union-nullable:allof-parent-use-keeps-variant-discriminant
+08b02606a14c	src/fern/types/basic_line_params.py	union-nullable:allof-parent-use-keeps-variant-discriminant
+08b02606a14c	src/fern/types/cost_budget_detail.py	union-nullable:nullable-sole-allof-ref-property-hoisted
+08b02606a14c	src/fern/periodic_sales/types/get_periodic_sale_response_bills_on_rule.py	union-nullable:nullable-sole-allof-ref-property-hoisted
+08b02606a14c	src/fern/periodic_sales/types/get_periodic_sale_response_collects_on_rule.py	union-nullable:nullable-sole-allof-ref-property-hoisted

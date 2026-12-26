@@ -845,8 +845,8 @@ fn an_annotated_scalar_allof_is_documented_by_its_target() {
 /// `anyOf` of patterns: `allOf: [$ref ExactDecimalString, {anyOf: [{pattern},
 /// {pattern}]}]` beside a description of its own. The certified pair documents
 /// it with the referenced scalar's description, as it does the plain-pattern
-/// form (measured on this shape); whether the type is an alias or a subclass
-/// is another cause's, so only the documentation is asserted.
+/// form (measured on this shape); that the type is a `str` alias is the
+/// `union-nullable` group's `an_any_of_of_patterns_constrains_the_scalar_alias`.
 const ALLOF_SCALAR_ANY_OF_DESCRIPTION: &str = "\
 openapi: 3.0.3
 info: {title: Quotes, version: \"1\"}
@@ -925,7 +925,5 @@ sdk_env_full_schema!("spec_pool_allof.rs";
     an_overridden_allof_parent_is_laid_out_after_the_bodys_own_fields,
     a_mapped_variant_takes_the_required_promotion_its_model_declares,
     an_annotated_scalar_allof_is_documented_by_its_target,
-    ;
-    "its SDK subclasses a str alias, which pydantic cannot build, until the union-nullable group's allof-scalar-ref-anyof-pattern-member-subclassed lands":
     an_any_of_constrained_scalar_allof_is_documented_by_its_target,
 );

@@ -1259,11 +1259,25 @@ impl Alternatives {
                 {
                     return None;
                 }
-                let mut types: Option<Vec<String>> = match &member.ty {
+                let declared_types = |schema: &Schema| match &schema.ty {
                     Some(crate::openapi::TypeField::Single(ty)) => Some(vec![ty.clone()]),
                     Some(crate::openapi::TypeField::Multiple(types)) => Some(types.clone()),
                     None => None,
                 };
+                // An untyped member that annotates one `$ref` has its target's
+                // types: PeerTube's `videoId` offers `oneOf` a described
+                // `allOf: [$ref UUIDv4]` and a described `allOf: [$ref id]`, and
+                // a uuid string satisfies the first alone.
+                let mut types: Option<Vec<String>> = declared_types(member).or_else(|| {
+                    let [only] = member.all_of.as_deref()? else {
+                        return None;
+                    };
+                    let key = only
+                        .reference
+                        .as_deref()?
+                        .strip_prefix("#/components/schemas/")?;
+                    declared_types(schemas.get(key)?)
+                });
                 if member.nullable == Some(true) {
                     if let Some(types) = types.as_mut() {
                         types.push("null".to_string());

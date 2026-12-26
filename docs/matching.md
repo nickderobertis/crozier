@@ -890,10 +890,12 @@ such as `basic-auth`, `oauth-client-credentials`, `inline-array-request`, and
    (`api_key: str`), so the optional branch in [`emit::auth_wrapper_parts`]
    (`api_key: typing.Optional[str] = None` plus the `if self.api_key is not None:`
    header guard) is reached by no golden. Getting there needs a document that
-   declares a root `security` with only empty requirements *and* leaves an
-   operation unauthenticated — a header api-key with no root `security` at all
-   stays required ([`ir::auth_model`], unit-tested by
-   `header_api_key_without_root_security_is_still_required`) — so confirm the
+   declares an empty root `security` list *and* leaves an operation
+   unauthenticated. A header api-key with no root `security` at all stays
+   required ([`ir::auth_model`], unit-tested by
+   `header_api_key_without_root_security_is_still_required`), and so does one
+   under an anonymous root `security: [{}]` beside `security: []` operations
+   (journey `a_header_key_stays_required_beside_anonymous_operations`), so confirm the
    branch when such a fixture lands.
 2. **Broader example coverage.** The example-value generator is proven against the
    corpus (objects, unions, enums, containers, maps, datetimes, a required `date`
@@ -2445,6 +2447,70 @@ SDK can send the variant fields the API requires. Correcting it would need a
 body shape of its own, so under the user's Fern-bug rule crozier matches it
 rather than cataloguing a departure; before, crozier dropped the method and,
 with it, the whole `cost_budgets` client.
+
+**Union branches and nullability, as measured.** Measured on the spec-pool
+witness search's `union-nullable` documents at Fern CLI 5.216.0 /
+fern-python-sdk 5.42.0, and on authored documents of each shape, and pinned by
+`crates/crozier-e2e/tests/e2e/spec_pool_union_nullable.rs`. Most of these
+shapes follow the obvious reading: a nullable inline array item stays
+`Optional` in its list, `{nullable: true, allOf: [$ref X]}` is `Optional[X]`,
+a union member or nullable pair that only annotates a scalar `$ref` is that
+alias, an `anyOf` of `pattern`-only branches constrains a scalar `allOf` to its
+`str`, and a `uuid` path-union member is sent unconverted (a `date-time` or
+`int64` one still converts). Two are known Fern bugs crozier matches:
+
+- **Own properties an allOf union's branches restate (a known Fern bug crozier
+  matches).** A property a schema declares beside `allOf: [oneOf: [branches]]`
+  keeps its own place and requiredness but is typed as the *first* branch
+  types it: lqepoch's `LocalCapturePairChunkSummaryV2` requires its own
+  `provider` enum (`alpaca`, `synthetic`), the branches pin it to `const:
+  alpaca` and `const: synthetic`, and the pair's required field is an enum of
+  `alpaca` alone, so a `synthetic` payload fails to parse. Correcting it would
+  need a departure that rewrites the enum's module, its members and every
+  `visit` signature, so under the user's Fern-bug rule crozier matches it.
+- **Parents of overriding union branches (a known Fern bug crozier matches).**
+  An undiscriminated `allOf` union member whose `$ref` branches are each
+  `allOf: [$ref Parent, {…}]` restating a parent property lends, after every
+  branch's own properties, the overridden parents' properties with their
+  `required`, until a parent types a property an earlier parent typed
+  otherwise; that parent and every later one lend nothing, and a branch
+  restating nothing of its parent lends only its own. hearthchain's
+  `TransactionLSF` ends with `TransferTransaction`'s `assetId`, required
+  `transfers`, `transferCount` and required `attachment`, and stops at
+  `ReserveTransaction`, whose `assetId` is `AssetId` where
+  `TransferTransaction`'s is `HearthOrAssetId`; so every non-transfer
+  transaction fails to parse. Correcting it would need a departure that
+  removes or relaxes fields across a model and every worked example naming
+  them, so crozier matches it.
+
+A subtype that is nothing but `allOf: [$ref <its discriminated base>]` is the
+`self-aliased-variant-value` departure in the inheritance spelling too
+(OmniTrust's `MappedField`): crozier keeps the tag-only wrapper that parses
+the document's payloads.
+
+**A multipart `allOf` of a `$ref` parent sends only its inline members' parts
+(a known Fern bug crozier matches).** Measured on PeerTube's document at Fern
+CLI 5.216.0 / fern-python-sdk 5.42.0 (the spec-pool witness search's
+`multipart-misc` group). A `multipart/form-data` body `allOf: [$ref Parent,
+{inline members}]` takes the inline members as optional parts and drops the
+parent's fields, its required ones included. PeerTube's `upload_legacy` takes
+`videofile` alone, so neither SDK can send the `name` and `channelId` the
+upload requires. Correcting it would mean designing the parent fields' part
+encoding (file versus form field, per-part content types), which the pair never
+writes, so this is no easy fix. Under the user's Fern-bug rule crozier matches
+it, pinned by
+`crates/crozier-e2e/tests/e2e/spec_pool_multipart_misc.rs`
+(`a_multipart_allof_beside_a_parent_sends_only_the_inline_members_parts`).
+
+**Query array items that `$ref` a Parameter Object are text, worked with `[]`
+(a known Fern bug crozier matches).** Measured on Waves' document at the same
+pair. An exploded query array whose `items` `$ref` a Parameter Object instead of
+a schema types its items `str` and works the call with an empty list, which
+sends nothing for a parameter the operation requires. The document itself is
+invalid (a Schema `$ref` must name a schema), so the pair's reading is one
+interpretation of a malformed input rather than an unambiguous defect, and
+crozier matches it. The pin is
+`query_array_items_naming_a_parameter_object_are_text` in the same file.
 
 **A status key is read by its leading integer.** `"429 (live)"` declares 429,
 `"404abc"` 404 and `"404-message"` 404, so each raises the error class its number

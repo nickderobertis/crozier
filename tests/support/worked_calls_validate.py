@@ -1137,6 +1137,10 @@ def validate_request(
             if media is None:
                 continue
             schema_at = f"{at}/content/{escape(media)}/schema"
+            # A content parameter is one serialized value: a query one arrives
+            # as the list of its repeated values, here that one value.
+            if location == "query" and isinstance(raw, list) and len(raw) == 1 and isinstance(raw[0], str):
+                raw = raw[0]
             value = raw
             if isinstance(raw, str) and "json" in media:
                 try:

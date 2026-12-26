@@ -158,6 +158,14 @@ docs/fern-measurements/worked-examples/required-selector-arguments/fern-expected
 docs/fern-measurements/worked-examples/required-selector-arguments/fern-expected	reference.md	24	request.signer_id	"signer_id"	allOf=2	-	unsatisfiable-schema
 docs/fern-measurements/worked-examples/required-selector-arguments/fern-expected	src/fern/ballots/client.py	56	request.signer_id	"signer_id"	allOf=2	-	unsatisfiable-schema
 docs/fern-measurements/worked-examples/required-selector-arguments/fern-expected	src/fern/ballots/client.py	113	request.signer_id	"signer_id"	allOf=2	-	unsatisfiable-schema
+docs/fern-measurements/worked-examples/spec-pool-departures/fern-expected	README.md	44	id_path_param	"idPathParam"	pattern=^[0-7][0-9A-HJKMNP-TV-Z]{25}$	schema-rejected-name-example	repaired
+docs/fern-measurements/worked-examples/spec-pool-departures/fern-expected	README.md	66	id_path_param	"idPathParam"	pattern=^[0-7][0-9A-HJKMNP-TV-Z]{25}$	schema-rejected-name-example	repaired
+docs/fern-measurements/worked-examples/spec-pool-departures/fern-expected	reference.md	108	id_path_param	"idPathParam"	pattern=^[0-7][0-9A-HJKMNP-TV-Z]{25}$	schema-rejected-name-example	repaired
+docs/fern-measurements/worked-examples/spec-pool-departures/fern-expected	reference.md	252	proofs[0]	"proofs"	pattern=^[0-9a-fA-F]{128}$	schema-rejected-name-example	repaired
+docs/fern-measurements/worked-examples/spec-pool-departures/fern-expected	src/fern/apps/client.py	60	id_path_param	"idPathParam"	pattern=^[0-7][0-9A-HJKMNP-TV-Z]{25}$	schema-rejected-name-example	repaired
+docs/fern-measurements/worked-examples/spec-pool-departures/fern-expected	src/fern/apps/client.py	153	id_path_param	"idPathParam"	pattern=^[0-7][0-9A-HJKMNP-TV-Z]{25}$	schema-rejected-name-example	repaired
+docs/fern-measurements/worked-examples/spec-pool-departures/fern-expected	src/fern/debug/client.py	66	proofs[0]	"proofs"	pattern=^[0-9a-fA-F]{128}$	schema-rejected-name-example	repaired
+docs/fern-measurements/worked-examples/spec-pool-departures/fern-expected	src/fern/debug/client.py	132	proofs[0]	"proofs"	pattern=^[0-9a-fA-F]{128}$	schema-rejected-name-example	repaired
 docs/openapi-surface/handwritten/composition-index-pointer/fern-expected	README.md	44	company_id	"companyId"	format=uuid	schema-rejected-name-example	repaired
 docs/openapi-surface/handwritten/composition-index-pointer/fern-expected	README.md	64	company_id	"companyId"	format=uuid	schema-rejected-name-example	repaired
 docs/openapi-surface/handwritten/composition-index-pointer/fern-expected	reference.md	23	company_id	"companyId"	format=uuid	schema-rejected-name-example	repaired
