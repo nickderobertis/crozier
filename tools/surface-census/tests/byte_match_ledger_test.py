@@ -750,6 +750,18 @@ class MutatedInputTest(unittest.TestCase):
                 verdict = record.key_verdicts(rows + extra, outcomes, {})[key]
                 self.assertEqual(verdict.verdict, "search-incomplete")
                 self.assertIn(why, verdict.why)
+        # A byte-matching document is the key's witness once a registration credits it to that key, and only then.
+        matched = {"b" * 64: "byte-matched"}
+        witness = record.Witness("7310", "registered-row", "b" * 64)
+        for registered, given, expected in (
+            ({key: witness}, [], "witness"),
+            ({}, [], "search-incomplete"),
+            ({key: witness._replace(sha256="e" * 64)}, [], "search-incomplete"),
+            ({"combo-array-defs-pointer": witness}, [], "search-incomplete"),
+            ({key: witness}, [owed], "search-incomplete"),
+        ):
+            with self.subTest(registered=registered, owed=bool(given)):
+                self.assertEqual(record.key_verdicts(rows + given, matched, {}, registered)[key].verdict, expected)
         # Permanently unfetchable rows over 5% of the key's candidates keep it open too.
         self.assertEqual(
             record.key_verdicts([rejected] * 10 + [pending, gone], {"b" * 64: "both-refuse"}, {})[key].verdict,
@@ -758,46 +770,41 @@ class MutatedInputTest(unittest.TestCase):
 
     def test_an_open_population_key_is_ruled_by_the_reason_its_record_states(self) -> None:
         # The spec-pool re-download ran, so an open combination no longer awaits it: its ruling is the reason the
-        # population record's verdict table states, a differing pending document (a9) or the unfetchable share (a17).
+        # population record's verdict table states. No key is past the 5% unfetchable share (a17) today, so the line
+        # that says so is authored; the differing line (a9) is the next test's.
         record = REPO / "docs/openapi-surface/witness-search-combination-populations"
-        readme = record / "README.md"
-        key = "combo-array-defs-pointer"
+        readme = (record / "README.md").read_text(encoding="utf-8")
+        key = "combo-tag-only-operation-id"
         line = next(
             line
-            for line in readme.read_text(encoding="utf-8").splitlines()
+            for line in readme.splitlines()
             if line.startswith(f"| `{key}` | `search-incomplete` |") and line.count(" | ") == 2
         )
-        derived_now = run()
-        self.assertEqual(derived_now.returncode, 0, derived_now.stderr)
-        rows = {
-            row["gap_id"]: row
-            for row in csv.DictReader(io.StringIO(derived_now.stdout), delimiter="\t", quoting=csv.QUOTE_NONE)
-        }
-        self.assertTrue(
-            rows[f"combination:{key}"]["ruling"].startswith("awaits the user's ruling on what settles a key past 5%"),
-            rows[f"combination:{key}"]["ruling"],
-        )
-        self.assertTrue(rows[f"combination:{key}"]["ruling"].endswith(line.split(" | ")[2].rstrip(" |")))
-        self.assertEqual(
-            rows[f"combination:{key}"]["evidence"],
-            "docs/openapi-surface/witness-search-combination-populations/README.md#verdicts",
-        )
-        differing = f"| `{key}` | `search-incomplete` | 1 certified-screen-pending documents differ from the pair |"
-        for given, opening in (
-            (differing, "awaits the user's decision whether to fix the newly found differences"),
-            ("", "awaits the user's answer on the 40-hour spec-pool re-download"),
+        why = "6 of its 24 candidates are permanently unfetchable, more than 5%"
+        for given, opening, closing, evidence in (
+            (
+                f"| `{key}` | `search-incomplete` | {why} |",
+                "awaits the user's ruling on what settles a key past 5%",
+                why,
+                "docs/openapi-surface/witness-search-combination-populations/README.md#verdicts",
+            ),
+            ("", "awaits the user's answer on the 40-hour spec-pool re-download", "", None),
         ):
             with self.subTest(given=given or "no record line"):
                 # The verdict table is read beside the settlement the ledger is given.
                 edited = self.scratch / f"population-{len(list(self.scratch.iterdir()))}"
                 edited.mkdir()
                 (edited / "settlement.tsv").write_bytes((record / "settlement.tsv").read_bytes())
-                (edited / "README.md").write_text(readme.read_text(encoding="utf-8").replace(line, given), "utf-8")
+                (edited / "README.md").write_text(readme.replace(line, given), "utf-8")
                 result = run("--settlement", str(edited / "settlement.tsv"))
                 self.assertEqual(result.returncode, 0, result.stderr)
                 derived = {row.split("\t")[0]: row.split("\t") for row in result.stdout.splitlines()}
-                self.assertEqual(derived[f"combination:{key}"][3], "residual-awaiting-ruling", result.stderr)
-                self.assertTrue(derived[f"combination:{key}"][5].startswith(opening), derived[f"combination:{key}"][5])
+                row = derived[f"combination:{key}"]
+                self.assertEqual(row[3], "residual-awaiting-ruling", result.stderr)
+                self.assertTrue(row[5].startswith(opening), row[5])
+                self.assertTrue(row[5].endswith(closing), row[5])
+                if evidence is not None:
+                    self.assertEqual(row[4], evidence)
 
     def test_a_key_kept_open_only_by_a_ruled_crozier_refusal_names_that_refusal(self) -> None:
         # Manager ruling a79: combo-tag-only-operation-id's one differing pending candidate is a document crozier

@@ -1597,3 +1597,15 @@ Certified literals-overlay witnesses:
     Apache-2.0 (repository LICENSE at the pinned revision); corpus row 7309 retains the publisher's immutable document
     (SHA-256 e0e156fdcc73ec24f787192fdb294d348856f3899bfa71f2d1af3ef77b6f6247).
     Redistribution grant retained in licenses/publisher-zoernert-vsi-c71d239df917.txt.
+
+  Comfy-Org/docs: router-schemas/kling/videos-lip-sync.json
+    https://raw.githubusercontent.com/Comfy-Org/docs/eea30e6a0be65d93ab0388f1a31c4f84b365814b/router-schemas/kling/videos-lip-sync.json
+    GPL-3.0 (repository LICENSE at the pinned revision); corpus row 7310 retains the publisher's immutable document
+    (SHA-256 ed10abea862caccbd36de3708b60c770cb8e41e62749b2b26c1bef91eee90489).
+    Redistribution grant retained in licenses/publisher-comfy-org-docs-3972dc9744f6.txt.
+
+  Roblox/creator-docs: content/en-us/reference/cloud/toolbox-service/v1.json
+    https://raw.githubusercontent.com/Roblox/creator-docs/e5efd264111baeacde11e80c8dff669768361fd7/content/en-us/reference/cloud/toolbox-service/v1.json
+    CC-BY-4.0 (repository LICENSE at the pinned revision); corpus row 7311 retains the publisher's immutable document
+    (SHA-256 c2f4ca712127107e3a265242f953b86d2008f9322935901070a6f1fb463358a8).
+    Redistribution grant retained in licenses/publisher-roblox-creator-docs-9ba9550ad484.txt.

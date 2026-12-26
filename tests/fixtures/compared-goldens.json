@@ -1710,6 +1710,12 @@
     "tests/fixtures/client-class-name/expected": {},
     "tests/fixtures/client-class-name/expected-flat": {},
     "tests/fixtures/color.pizza/expected": {},
+    "tests/fixtures/comfy-org-kling-lip-sync/expected": {},
+    "tests/fixtures/comfy-org-kling-lip-sync/expected-literals": {
+      "excluded": [
+        ".crozier-overlay.json"
+      ]
+    },
     "tests/fixtures/confluent-kafka-connect/expected": {},
     "tests/fixtures/contribly-com/expected": {},
     "tests/fixtures/contribly-com/expected-literals": {
@@ -2793,6 +2799,12 @@
     },
     "tests/fixtures/rice-shower/expected": {},
     "tests/fixtures/rice-shower/expected-literals": {
+      "excluded": [
+        ".crozier-overlay.json"
+      ]
+    },
+    "tests/fixtures/roblox-toolbox-service/expected": {},
+    "tests/fixtures/roblox-toolbox-service/expected-literals": {
       "excluded": [
         ".crozier-overlay.json"
       ]

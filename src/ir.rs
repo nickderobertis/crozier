@@ -8822,6 +8822,14 @@ fn error_body_type(resp: &Response, class: &str) -> TypeRef {
                 TypeRef::Named(format!("{class}Body"))
             }
             [only] => base_type_ref(only),
+            // The union's own 3.0 `nullable: true` makes the body optional and
+            // leaves the alias `{Class}Body` bare: Roblox's Creator Store
+            // asset search answers its `400` with `oneOf: [$ref, $ref],
+            // nullable: true`, and the certified pair parses, casts and declares
+            // `typing.Optional[BadRequestErrorBody]`.
+            _ if schema.is_some_and(|schema| schema.nullable == Some(true)) => {
+                optional_type_ref(TypeRef::Named(format!("{class}Body")))
+            }
             _ => TypeRef::Named(format!("{class}Body")),
         };
     }

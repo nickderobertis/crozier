@@ -24,9 +24,10 @@ import re
 import sys
 import tempfile
 from collections import Counter, defaultdict
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field
 from pathlib import Path
-from types import ModuleType
+from types import MappingProxyType, ModuleType
 from typing import Any, NamedTuple
 
 REPO = Path(__file__).resolve().parents[2]
@@ -50,6 +51,7 @@ SERVED_ONLY = Path("docs") / "openapi-surface" / "witness-search-apis.guru" / "u
 BUILD = _load("witness_populations_record_build", Path(__file__).with_name("witness-populations-build.py"))
 GITHUB = BUILD.github()
 GUARD = _load("rate_limit_guard", Path(__file__).with_name("rate_limit_guard.py"))
+REACH = BUILD.REACH
 # The settlement's one reader: its columns, its outcomes and their agreement with `comparisons.tsv`.
 LEDGER = _load("byte_match_ledger", REPO / "tools" / "surface-census" / "byte-match-ledger.py")
 ARCHIVE = f"`{BUILD.ARCHIVE_REPOSITORY}` at `{BUILD.ARCHIVE_REVISION}`"
@@ -314,20 +316,25 @@ UNFETCHABLE_SHARE = 0.05
 
 
 class KeyVerdict(NamedTuple):
-    verdict: str  # `exhausted` or `search-incomplete`
+    verdict: str  # `exhausted`, `witness` or `search-incomplete`
     why: str
 
 
 def key_verdicts(
-    rows: list[SCREEN.ScreenRow], outcomes: dict[str, str], never: dict[str, Counter[str]]
+    rows: list[SCREEN.ScreenRow],
+    outcomes: dict[str, str],
+    never: dict[str, Counter[str]],
+    registered: Mapping[str, Witness] = MappingProxyType({}),
 ) -> dict[str, KeyVerdict]:
     """Each key's verdict (manager ruling a17 of the spec-pool search).
 
     `exhausted` where every candidate row is settled: rejected, or a certified-screen-pending document whose
     settlement is `both-refuse` — or `unfetchable` for a reason no fetch can answer, and those are at most
-    `UNFETCHABLE_SHARE` of the key's rows. A pending document still unsettled, one that byte-matches (its witness
-    is registered, not searched for) or one that differs (its fix is owed first, ruling a9), a fetch still owed, or
-    a ledger document never asked keeps the key `search-incomplete`, and `why` names the first that does.
+    `UNFETCHABLE_SHARE` of the key's rows. `witness` where every candidate row is settled that way or byte-matches
+    the pair, and `registered` credits the key to one that does. A pending document still unsettled, one that
+    byte-matches while no byte-matching candidate is registered for the key, one that differs (its fix is owed
+    first, ruling a9), a fetch still owed, or a ledger document never asked keeps the key `search-incomplete`, and
+    `why` names the first that does.
     """
     verdicts: dict[str, KeyVerdict] = {}
     by_key: dict[str, list[SCREEN.ScreenRow]] = defaultdict(list)
@@ -339,9 +346,13 @@ def key_verdicts(
         unfetchable = [row for row in mine if row.status.startswith("unfetchable:")]
         owed = [row for row in unfetchable if not PERMANENT_UNFETCHABLE.search(row.status)]
         unasked = sum(never.get(key, Counter()).values())
+        witness = registered.get(key)
+        witnessed = witness is not None and any(
+            row.sha256 == witness.sha256 and outcomes.get(row.sha256) == "byte-matched" for row in mine
+        )
         if pending["unsettled"]:
             why = f"{pending['unsettled']} certified-screen-pending documents are unsettled"
-        elif pending["byte-matched"]:
+        elif pending["byte-matched"] and not witnessed:
             why = f"{pending['byte-matched']} certified-screen-pending documents byte-match: a witness, not a search"
         elif pending["differing"]:
             why = f"{pending['differing']} certified-screen-pending documents differ from the pair (manager ruling a9)"
@@ -354,6 +365,15 @@ def key_verdicts(
                 f"{len(unfetchable)} of its {len(mine)} candidates are permanently unfetchable, more than "
                 f"{UNFETCHABLE_SHARE:.0%}"
             )
+        elif witness is not None and witnessed:
+            settled = len(mine) - len(unfetchable)
+            verdicts[key] = KeyVerdict(
+                "witness",
+                f"corpus row {witness.corpus_row} `{witness.fixture}` declares the whole combination and byte-matches "
+                f"the pair in both enum modes; every candidate is settled ({settled} rows), and {len(unfetchable)} are "
+                "permanently unfetchable",
+            )
+            continue
         else:
             settled = len(mine) - len(unfetchable)
             verdicts[key] = KeyVerdict(
@@ -366,6 +386,38 @@ def key_verdicts(
     return verdicts
 
 
+class Witness(NamedTuple):
+    """The registered corpus row `registrations.tsv` credits a key to."""
+
+    corpus_row: str
+    fixture: str
+    sha256: str
+
+
+@dataclass(frozen=True)
+class Registration:
+    """A row of `registrations.tsv`: its key and the witness it credits."""
+
+    key: str
+    corpus_row: str
+    fixture: str
+    source_sha256: str = field(metadata={"parse": LEDGER.digest})
+
+
+def registered_witnesses(root: Path) -> dict[str, Witness]:
+    """Each key's registered witness, off the closeout registrations the gap ledger credits too."""
+    witnesses: dict[str, Witness] = {}
+    try:
+        rows = LEDGER.read_records(root / LEDGER.REGISTRATIONS, Registration)
+    except LEDGER.LedgerError as error:
+        raise ValueError(str(error)) from error
+    for row in rows:
+        if row.key in witnesses:
+            raise ValueError(f"{root / LEDGER.REGISTRATIONS}: {row.key} is registered twice; keep one row")
+        witnesses[row.key] = Witness(row.corpus_row, row.fixture, row.source_sha256)
+    return witnesses
+
+
 def settled_outcomes(path: Path, root: Path) -> dict[str, str]:
     """Each settled document's outcome in `settlement.tsv`, by SHA-256; empty where the record has none."""
     if not path.is_file():
@@ -375,6 +427,192 @@ def settled_outcomes(path: Path, root: Path) -> dict[str, str]:
         row.sha256: row.outcome.value
         for row in LEDGER.read_settlement(path, comparisons, set(LEDGER.combination_reasons(root)))
     }
+
+
+class Continuation(NamedTuple):
+    """The evidence of the second pass: what it verified, what it searched for, and the candidates it added."""
+
+    verifications: list[REACH.Verification]
+    answers: list[BUILD.ShapeAnswer]
+    entries: list[SCREEN.Entry]
+    raw_calls: list[RawCall]
+    core: list[GuardCall]
+    code: list[GuardCall]
+
+
+def read_continuation(record: Path, rows: list[SCREEN.ScreenRow]) -> Continuation | None:
+    """The second pass's evidence, or None before one ran; refused where the tables disagree with it."""
+    ledger = record / "reachability" / REACH.VERIFICATIONS
+    if not ledger.is_file():
+        return None
+    verifications = REACH.read_verifications(ledger)
+    removed = record / "removed.tsv"
+    if not removed.is_file() or removed.read_text(encoding="utf-8") != BUILD.removed_table(verifications):
+        raise ValueError(
+            f"{removed}: is not what {ledger} verifies; re-run `witness-populations-build.py continuation`"
+        )
+    settled = {(key, row.population, row.document, row.source) for row in verifications for key in row.keys}
+    left = [
+        row
+        for row in rows
+        if row.status.startswith("unfetchable:") and (row.key, row.population, row.document, row.source) in settled
+    ]
+    if left:
+        raise ValueError(
+            f"{record / 'screen.tsv'}: still lists {left[0].document} for {left[0].key}, which {ledger} settles; "
+            "re-run `population_screen.py screen --onto`"
+        )
+    return Continuation(
+        verifications,
+        BUILD.shape_answers(record / "shape-search"),
+        SCREEN.read_manifest(record / "continuation.tsv"),
+        [
+            call
+            for lane in ("reachability", "shape-acquisition")
+            for call in raw_calls_of(jsonl(record / lane / "raw-github-calls.jsonl", ("at", "status", "url")))
+        ],
+        guard_calls_of(jsonl(record / "reachability" / "rate-limit-calls.jsonl", ("at", "host", "status"))),
+        [
+            call
+            for call in guard_calls_of(
+                jsonl(record / "shape-search" / "rate-limit-calls.jsonl", ("at", "host", "status"))
+            )
+            if call.host == "github"
+        ],
+    )
+
+
+def lowest_allowance(calls: list[GuardCall]) -> str:
+    left = [(call.remaining, call.limit) for call in calls if call.remaining is not None and call.limit]
+    if not left:
+        return "none reported"
+    remaining, limit = min(left, key=lambda pair: pair[0] / pair[1])
+    return f"{remaining} of {limit} ({100 * remaining // limit}%)"
+
+
+def hit_documents(answer: BUILD.ShapeAnswer) -> set[str]:
+    return {
+        f"{name}/{hit.path}" for hit in answer.hits if (name := BUILD.github_repository(hit.repository)) is not None
+    }
+
+
+def continuation_section(
+    found: Continuation, rows: list[SCREEN.ScreenRow], verdicts: dict[str, KeyVerdict], outcomes: dict[str, str]
+) -> str:
+    """The second pass, per key: what was verified and removed, what the search asked, and what is left to settle."""
+    reach = REACH.Reach
+    results: dict[str, Counter[REACH.Reach]] = defaultdict(Counter)
+    for row in found.verifications:
+        for key in row.keys:
+            results[key][row.result] += 1
+    recovered = {(row.document, row.read_at) for row in found.verifications if row.result is reach.RECOVERED}
+    shaped = {
+        entry.document for entry in found.entries if entry.document not in {document for document, _at in recovered}
+    }
+    listing: dict[str, set[str]] = defaultdict(set)
+    inventory: dict[str, list[SCREEN.ScreenRow]] = defaultdict(list)
+    for row in rows:
+        inventory[row.key].append(row)
+        listing[row.key].add(row.document)
+    out = ["## Unreachable candidates and the shape search\n"]
+    out.append(
+        "The keys in this section stayed undecided because most of their candidates answered HTTP 404 at the recorded "
+        "commit. Each such candidate was asked for again, live, by `witness-populations-reachability.py`: the "
+        "repository API for its repository; where that exists, the document at its recorded commit once more and at "
+        "its default branch's head. **Repository not found** is a 404 from that API; **document gone** is a repository "
+        "that exists where neither commit holds the document. Both are out of the inventory, one line per key and "
+        "candidate with every answer in [removed.tsv](removed.tsv). **Recovered** is a document the default branch "
+        "still holds: it stays, pinned to the commit it was read at. Every answer is in "
+        "[reachability/verifications.jsonl](reachability/verifications.jsonl). A key outside this section that lists "
+        "the same document keeps its own row as it was.\n"
+    )
+    header = [
+        "key",
+        "verdict",
+        "verified",
+        "removed",
+        "repository not found",
+        "document gone",
+        "recovered",
+        "new from the search",
+        "inventory now",
+        "settled",
+        "unfetchable",
+        "unprocessed",
+    ]
+    body = []
+    for key in sorted(BUILD.SHAPES):
+        mine = inventory[key]
+        unfetchable = [row for row in mine if row.status.startswith("unfetchable:")]
+        unprocessed = [row for row in unfetchable if not PERMANENT_UNFETCHABLE.search(row.status)] + [
+            row for row in mine if row.status == SCREEN.PENDING and outcomes.get(row.sha256, "unsettled") == "unsettled"
+        ]
+        gone, missing = results[key][reach.REPOSITORY_NOT_FOUND], results[key][reach.DOCUMENT_GONE]
+        body.append(
+            [
+                f"`{key}`",
+                f"`{verdicts[key].verdict}`",
+                results[key].total(),
+                gone + missing,
+                gone,
+                missing,
+                results[key][reach.RECOVERED],
+                len(listing[key] & shaped),
+                len(mine),
+                len(mine) - len(unfetchable) - sum(1 for row in unprocessed if row.status == SCREEN.PENDING),
+                len(unfetchable),
+                len(unprocessed),
+            ]
+        )
+    out.append(table(header, body, right=len(header) - 2))
+    out.append(
+        "\nThe search for new candidates asked for each key's own trigger spelling "
+        "(`SHAPES` in `witness-populations-build.py`): regular expressions on Sourcegraph, which match the pointer "
+        "itself, and phrases on GitHub code search, which matches words. Every page GitHub serves was read for a "
+        "query it counts at 1,000 results or fewer; a larger one is `partitioned`: recorded, not paged. Documents a "
+        "population already names were screened before and are not new, and this repository's own files are authored "
+        "probes or copies of registered sources, no candidates; every other hit was fetched at the search's "
+        "commit and screened for these keys only ([shape-identities.tsv](shape-identities.tsv), "
+        "[continuation.tsv](continuation.tsv)). *New documents* counts a query's hits no population named; "
+        "*candidates added* those whose bytes declare the key.\n"
+    )
+    asked: dict[tuple[str, str, str], list[BUILD.ShapeAnswer]] = defaultdict(list)
+    for answer in found.answers:
+        asked[(answer.key, answer.source, answer.query)].append(answer)
+    lines = []
+    for (key, source, query), answers in sorted(asked.items()):
+        documents = set().union(*map(hit_documents, answers))
+        partial = source == "sourcegraph" and not any(answer.whole() for answer in answers)
+        outcomes_read = sorted({answer.outcome for answer in answers})
+        lines.append(
+            [
+                f"`{key}`",
+                source,
+                "`` " + query.replace("|", "\\|") + " ``",
+                ", ".join(outcomes_read) + (" (a Sourcegraph backend was unavailable each time)" if partial else ""),
+                max((answer.count for answer in answers if answer.count is not None), default="-"),
+                len(documents),
+                len(documents & shaped),
+                len(documents & shaped & listing[key]),
+            ]
+        )
+    out.append(
+        table(
+            ["key", "source", "query", "outcome", "hits", "documents read", "new documents", "candidates added"],
+            lines,
+            right=4,
+        )
+    )
+    status = Counter(call.status for call in found.raw_calls)
+    out.append(
+        f"\nIt spent {len(found.raw_calls)} raw-lane downloads ("
+        + ", ".join(f"HTTP {name} {count}" for name, count in sorted(status.items()))
+        + f"; {len(found.raw_calls) * GITHUB.RAW_SPACING_S / 3600:.2f} h at the lane's {GITHUB.RAW_SPACING_S:g} s "
+        f"spacing), {len(found.core)} core REST requests, whose lowest reported allowance was "
+        f"{lowest_allowance(found.core)}, and {len(found.code)} code-search requests, whose lowest was "
+        f"{lowest_allowance(found.code)}.\n"
+    )
+    return "\n".join(out)
 
 
 def render(record: Path, root: Path = REPO) -> str:
@@ -447,7 +685,9 @@ def render(record: Path, root: Path = REPO) -> str:
     )
     digest_only = Counter(row.key for row in rows if row.document.startswith("sha256:"))
     heuristic = never_asked(root, asked, set(census.listed))
-    verdicts = key_verdicts(rows, settled_outcomes(record / "settlement.tsv", root), heuristic)
+    outcomes = settled_outcomes(record / "settlement.tsv", root)
+    verdicts = key_verdicts(rows, outcomes, heuristic, registered_witnesses(root))
+    second = read_continuation(record, rows)
     raw_status = Counter(call.status for call in raw_calls)
     raw_window = (stamp(raw_calls[0].at), stamp(raw_calls[-1].at)) if raw_calls else ("-", "-")
 
@@ -460,8 +700,10 @@ def render(record: Path, root: Path = REPO) -> str:
         "admissible licence, with crozier's own census and no Fern. Its table, [`screen.tsv`](screen.tsv), is "
         "the input the four combination proof nodes generate from: one row per candidate and key, read only "
         "through `tools/witness-search/population_screen.py`'s `read_screen`, which declares the columns and "
-        "admitted values and refuses a malformed, duplicate or self-contradicting row. No Fern generation ran, "
-        "no corpus row was registered and no generator source changed. The "
+        "admitted values and refuses a malformed, duplicate or self-contradicting row. The screen itself "
+        "runs no Fern, registers no corpus row and changes no generator source; the certified screens of its pending "
+        "documents, and the rows registered from them, are in the "
+        "[measurement record](../../byte-match-ledger-measurements/README.md). The "
         "[ledger-remainders record](../witness-search-ledger-remainders/README.md) stays as history; the "
         "coverage report's `search incomplete` reasons now cite this one.\n"
     )
@@ -545,7 +787,9 @@ def render(record: Path, root: Path = REPO) -> str:
         "\nA candidate is a document whose bytes the key's census selector declares, or one the earlier "
         "[named census](../witness-search-ledger-remainders/census.tsv) already listed for the key; every one of "
         f"that census's {earlier} rows has a row here, as has every candidate the earlier combination searches' "
-        "named censuses list (below). The archive's documents are named `<provider>[/<service>]/<version>`, "
+        "named censuses list (below), or a line of [removed.tsv](removed.tsv) where its document was verified gone "
+        "([below](#unreachable-candidates-and-the-shape-search)). The table above counts the first pass, "
+        "[population.tsv](population.tsv). The archive's documents are named `<provider>[/<service>]/<version>`, "
         "the archive path less `APIs/` and the file name, since one service carries several versions.\n"
     )
     w("## Earlier named censuses\n")
@@ -553,7 +797,7 @@ def render(record: Path, root: Path = REPO) -> str:
         "Each earlier combination search's census lists candidates of these keys: "
         + ", ".join(f"[`{relative.split('/')[0]}`](../{relative})" for relative in BUILD.COMBINATION_CENSUSES)
         + f", beside the ledger-remainders one. Read as this table names them, they list {census_pairs} "
-        "(key, candidate) pairs, and every one has a row. A GitHub or Sourcegraph document one names was planned "
+        "(key, candidate) pairs, and every one has a row or was verified gone. A GitHub or Sourcegraph document one names was planned "
         "at the commit and SHA-256 the census read it at ([census-identities.tsv](census-identities.tsv); a census "
         "row that kept no digest takes the one a candidate ledger read at that commit, else is pinned by the "
         "commit alone) and fetched through the guarded raw lane; where it was refused or never reached, its row "
@@ -601,10 +845,15 @@ def render(record: Path, root: Path = REPO) -> str:
         "\nA key reads `exhausted` where every candidate row is settled, or is `unfetchable` for a reason no fetch "
         "can answer (its pinned commit answers HTTP 404, 410 or 451, or its bytes parse as no document), and those "
         f"are at most {UNFETCHABLE_SHARE:.0%} of its rows; a certified-screen-pending document counts as settled "
-        "only where both the pair and crozier refuse it (manager ruling a17 of the spec-pool search). The "
+        "only where both the pair and crozier refuse it (manager ruling a17 of the spec-pool search). It reads "
+        "`witness` where a pending document byte-matches the pair and is the registered corpus row "
+        "[registrations.tsv](../../byte-match-ledger-measurements/registrations.tsv) credits the key to, and every "
+        "other candidate is settled by the same rule. The "
         "population columns count candidate rows; the last three count rows by status.\n"
     )
     w(table(["key", "verdict", "why"], [[f"`{key}`", f"`{v.verdict}`", v.why] for key, v in sorted(verdicts.items())]))
+    if second is not None:
+        w(continuation_section(second, rows, verdicts, outcomes))
     w("## How a row is read\n")
     w(
         "* **trigger** — each key's sites are found in the parsed document, and each site's conditions are "
@@ -835,6 +1084,18 @@ def render(record: Path, root: Path = REPO) -> str:
         "  --identities docs/openapi-surface/witness-search-combination-populations/census-identities.tsv \\\n"
         "  --archive <extracted openapi-directory tree>\n"
         "uv run --locked --all-packages python tools/witness-search/population_screen.py screen --workers 8 --fetch-licence\n"
+        "# The second pass: verify what a fetch refused, search for new candidates, and screen both for its keys.\n"
+        "GITHUB_TOKEN=... uv run --locked --all-packages python tools/witness-search/witness-populations-reachability.py --key <key>...\n"
+        "GITHUB_TOKEN=... uv run --locked --all-packages python tools/witness-search/witness-populations-build.py shapes \\\n"
+        "  --evidence docs/openapi-surface/witness-search-combination-populations/shape-search \\\n"
+        "  --output docs/openapi-surface/witness-search-combination-populations/shape-identities.tsv\n"
+        "uv run --locked --all-packages python tools/witness-search/population_screen.py acquire \\\n"
+        "  --identities docs/openapi-surface/witness-search-combination-populations/shape-identities.tsv \\\n"
+        "  --evidence docs/openapi-surface/witness-search-combination-populations/shape-acquisition\n"
+        "uv run --locked --all-packages python tools/witness-search/witness-populations-build.py continuation\n"
+        "uv run --locked --all-packages python tools/witness-search/population_screen.py screen --fetch-licence \\\n"
+        "  --manifest docs/openapi-surface/witness-search-combination-populations/continuation.tsv \\\n"
+        "  --onto docs/openapi-surface/witness-search-combination-populations/population.tsv --key <key>...\n"
         "uv run --locked --all-packages python tools/witness-search/witness-populations-record.py\n"
         "# The suite holds this README to its evidence (`--check` exits 1 when it is stale).\n"
         "uv run --locked --all-packages python tools/witness-search/witness-populations-record.py --check\n"

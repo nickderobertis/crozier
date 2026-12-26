@@ -18,6 +18,13 @@
   code-search queries, and one Sourcegraph query) through the guarded lanes and
   plans its new hits by their git blob; `--replay` derives them from the recorded
   answers and asks nothing.
+* `shapes` asks each key an earlier search left undecided for its trigger's own
+  spelling (`SHAPES`), on Sourcegraph as regular expressions and on GitHub code
+  search as phrases, and plans the documents no population names yet.
+* `continuation` settles the unreachable candidates `witness-populations-reachability.py`
+  verified: it drops each from the inventory of the keys it was verified for, writes
+  those gone to `removed.tsv` with their answers, and writes `continuation.tsv`, the
+  manifest of the recovered ones and of the documents the shape search found.
 * `manifest` writes the population manifest `population_screen.py screen` reads:
   every registered corpus row, every OpenAPI document of the pinned APIs.guru
   archive (each held to the digest the committed acquisition manifest records),
@@ -31,7 +38,8 @@
 Every path is read under `--root` (the repository by default).
 
 Exit status: 0 when it wrote the file; 1 when an input it reads is missing or not
-what the repository records; 2 on a usage error.
+what the repository records, or when `shapes` wrote its plan with a query still
+unanswered; 2 on a usage error.
 """
 
 from __future__ import annotations
@@ -95,6 +103,7 @@ def _load(name: str, path: Path) -> ModuleType:
 
 
 SCREEN = _load("witness_populations_population_screen", Path(__file__).with_name("population_screen.py"))
+REACH = _load("witness_populations_reachability", Path(__file__).with_name("witness-populations-reachability.py"))
 
 
 def github() -> ModuleType:
@@ -1036,6 +1045,368 @@ def search(tree: Tree, args: argparse.Namespace) -> list[SCREEN.Identity]:
     return sorted(hits.values())
 
 
+# A `$ref` written in either serialization, up to its target, and a component pointer's head segment.
+_REF = r"""[\"']?\$ref[\"']?:\s*[\"']?"""
+_HEAD = r"""#/components/schemas/[^/\"'\s]+/"""
+_FIRST = r"""\s*(\[\s*\{|-)\s*"""  # the first member of a written list, JSON or YAML
+_TAG = r"""(const[\"']?:|enum[\"']?:\s*(\[\s*[^,\]]+\]|-[^\n]+\n\s*[^\s-]))"""  # a one-valued string property
+_OPENAPI_3 = r"""openapi[\"']?:\s*[\"']?3\."""
+
+
+class Shape(NamedTuple):
+    """What a shape search asks for one key: Sourcegraph regular expressions a file must all match, and the
+    phrases a GitHub code search (which matches words, not punctuation) must all find, in YAML's spelling."""
+
+    patterns: tuple[str, ...]
+    phrases: tuple[str, ...]
+
+
+# The keys the shape search covers: those whose earlier inventory the unreachable candidates left undecided. Each
+# asks for its trigger's own spelling, where the selector queries ask only for its field names.
+SHAPES: dict[str, Shape] = {
+    "combo-allof-unresolved-nested-pointer": Shape(
+        (r"""allOf[\"']?:""", rf"""{_REF}{_HEAD}"""), ("allOf", "$ref", "components/schemas", "definitions")
+    ),
+    "combo-anyof-beside-properties": Shape(
+        (
+            _OPENAPI_3,
+            # An inline first member (its first key no `$ref`) with a one-valued tag written near its head.
+            rf"""anyOf[\"']?:{_FIRST}[\"']?[A-Za-z][\s\S]{{0,600}}?{_TAG}""",
+        ),
+        ("anyOf", "properties", "required", "const"),
+    ),
+    "combo-array-defs-pointer": Shape(
+        (rf"""items[\"']?:\s*\{{?\s*{_REF}{_HEAD}([^\"'\s]+/)?\$defs/""",),
+        ("items", "$ref", "components/schemas", "$defs"),
+    ),
+    "combo-map-unresolved-nested-pointer": Shape(
+        (rf"""additionalProperties[\"']?:\s*\{{?\s*{_REF}{_HEAD}""",),
+        ("additionalProperties", "$ref", "components/schemas", "definitions"),
+    ),
+    "combo-nullable-allof-parent-own-property": Shape(
+        # `nullable: true` at the depth a component schema's own keys are indented to, in two- or four-space YAML and
+        # in two-space, four-space or tabbed JSON, so a nullable property does not count for a nullable parent.
+        # A document written on one line has no depth to read, so this pattern passes it by; GitHub's phrases do not.
+        (
+            rf"""allOf[\"']?:{_FIRST}{_REF}#/components/schemas/""",
+            r"""(?m)^( {6}( {6})?[\"']?|( {8}( {8})?|\t{4})\")nullable[\"']?:\s*true""",
+        ),
+        ("allOf", "$ref", "nullable: true", "type: object"),
+    ),
+    "combo-property-defs-pointer": Shape(
+        (rf"""{_REF}{_HEAD}([^\"'\s]+/)?\$defs/""",), ("properties", "$ref", "components/schemas", "$defs")
+    ),
+}
+
+
+def shape_queries(key: SCREEN.Key) -> dict[str, list[str]]:
+    """One key's shape queries by source: every document name and `path:openapi` serialization on GitHub, and
+    both serializations at once on Sourcegraph."""
+    shape = SHAPES[key]
+    code = []
+    for suffix in (
+        *(f"filename:{name}" for name in github().DOCUMENT_NAMES),
+        "path:openapi language:YAML",
+        "path:openapi language:JSON",
+    ):
+        code.append(" ".join((*(f'"{phrase}"' for phrase in shape.phrases), suffix)))
+    # A bare `/…/` is a regular expression here; under a `content:` filter, or alone in parentheses, it is a literal.
+    contents = " AND ".join(f"/{pattern.replace('/', chr(92) + '/')}/" for pattern in shape.patterns)
+    if len(shape.patterns) > 1:
+        contents = f"({contents})"
+    return {
+        "github-code-search": code,
+        "sourcegraph": [rf"file:\.(ya?ml|json)$ {contents} archived:yes patternType:standard count:all type:file"],
+    }
+
+
+# Sourcegraph answers 200 with what the backends it reached found, naming one it did not reach as a `warn` or
+# `error` skip: such an answer is recorded, its hits kept, and the query asked again.
+SOURCEGRAPH_ATTEMPTS = 4
+
+
+class Progress(NamedTuple):
+    """What a Sourcegraph answer says of its own reach: whether it finished, and how grave each skip was."""
+
+    done: bool
+    severities: tuple[str, ...]
+
+
+class ShapeAnswer(NamedTuple):
+    """One recorded answer to a shape query."""
+
+    source: str
+    key: SCREEN.Key
+    query: str
+    outcome: str
+    count: int | None  # the hits the service reported; None where it reported none
+    progress: Progress | None  # None for a code search, which reports no progress
+    hits: tuple[CodeHit, ...]
+
+    def whole(self) -> bool:
+        """Whether a Sourcegraph answer read every backend: done, with no skip above `info`."""
+        return (
+            self.outcome == "answered"
+            and self.progress is not None
+            and self.progress.done
+            and all(severity == "info" for severity in self.progress.severities)
+        )
+
+
+def answer_progress(value: object) -> Progress:
+    """A recorded Sourcegraph progress event; a stream that ended before one is recorded as `{}`, not done."""
+    if not isinstance(value, dict):
+        raise ValueError("its progress is no object")
+    done, skipped = value.get("done", False), value.get("skipped", [])
+    if not isinstance(done, bool):
+        raise ValueError("its progress does not say whether it is done")
+    if not isinstance(skipped, list) or not all(
+        isinstance(skip, dict) and isinstance(skip.get("severity"), str) for skip in skipped
+    ):
+        raise ValueError("its progress's skips are no list naming each one's severity")
+    return Progress(done, tuple(skip["severity"] for skip in skipped))
+
+
+def shape_answers(evidence: Path) -> list[ShapeAnswer]:
+    """The shape search's recorded answers, each field its readers use checked; a malformed line is refused."""
+    path = evidence / "queries.jsonl"
+    answers = []
+    for number, (row, recorded) in enumerate(zip(github().jsonl(path), recorded_queries(evidence), strict=True), 1):
+        count = row.get("result_count", row.get("reported"))
+        try:
+            if count is not None and (type(count) is not int or count < 0):
+                raise ValueError("its hit count is no whole number")
+            if count is None and recorded.outcome == "answered":
+                raise ValueError("it is an answer with no hit count")
+            streamed = recorded.source == "sourcegraph" and (recorded.outcome == "answered" or "progress" in row)
+            progress = answer_progress(row.get("progress")) if streamed else None
+        except ValueError as error:
+            fail(f"{path}:{number} is no shape answer: {error}; delete the line and ask its query again")
+        # `jsonl` has refused a line whose `query` is missing or no text (`LEDGER_REQUIRED_FIELDS`).
+        answers.append(
+            ShapeAnswer(recorded.source, recorded.key, row["query"], recorded.outcome, count, progress, recorded.hits)
+        )
+    return answers
+
+
+def ask_shapes(args: argparse.Namespace) -> bool:
+    """Ask each shape query not yet answered: Sourcegraph once, and every page GitHub serves of a code query it
+    counts at 1,000 results or fewer. A larger one is recorded as a partition and not paged.
+
+    Whether every query was answered: a refused one, or one no Sourcegraph answer read whole, is owed another run."""
+    complete = True
+    client = github()
+    sourcegraph_url = client.checked_service_url(
+        os.environ.get("CROZIER_SOURCEGRAPH_URL", client.SOURCEGRAPH_URL), "CROZIER_SOURCEGRAPH_URL", "sourcegraph.com"
+    )
+    first, paged = (
+        client.Acquirer(
+            args.evidence,
+            cache=SCREEN.cache_root() / "acquirer",
+            first_page_only=first_page_only,
+            sourcegraph_url=sourcegraph_url,
+            code_search_spacing_s=client.code_search_spacing(client.github_api_url()),
+        )
+        for first_page_only in (True, False)
+    )
+
+    def answered_whole(query: str) -> bool:
+        return any(answer.query == query and answer.whole() for answer in shape_answers(args.evidence))
+
+    for key in args.key or SHAPES:
+        planned = shape_queries(key)
+        for query in planned["sourcegraph"] if "sourcegraph" in args.source else ():
+            for _attempt in range(SOURCEGRAPH_ATTEMPTS):
+                if answered_whole(query):
+                    break
+                try:
+                    # llmlint: ignore[async_typed_clients_at_boundaries] AGENTS.md keeps the witness tooling stdlib-only and synchronous so it runs installless; the guard's paced lane admits one request at a time.
+                    first.sourcegraph_search(key, query)
+                except client.SearchStopped as error:
+                    print(f"witness-populations-build: sourcegraph: {error}", file=sys.stderr)
+            # Asked once the attempts are spent too: the last one permitted may be the one that read every backend.
+            if not answered_whole(query):
+                print(f"witness-populations-build: sourcegraph: {key}: no whole answer; run again", file=sys.stderr)
+                complete = False
+        for query in planned["github-code-search"] if "github-code-search" in args.source else ():
+            try:
+                # llmlint: ignore[async_typed_clients_at_boundaries] AGENTS.md keeps the witness tooling stdlib-only and synchronous so it runs installless; the guard admits one code-search request at a time to its paced bucket.
+                first.github_search(key, query)
+                answers = [answer for answer in shape_answers(args.evidence) if answer.query == query]
+                if not any(answer.outcome == "partitioned" for answer in answers):
+                    # llmlint: ignore[async_typed_clients_at_boundaries] As above: the paced bucket admits one request at a time.
+                    paged.github_search(key, query)
+            except client.SearchStopped as error:
+                print(f"witness-populations-build: search stopped: {error}; run again", file=sys.stderr)
+                complete = False
+    return complete
+
+
+# Its files are authored probes, or copies of sources the registered population screens already: no real-API candidate.
+OWN_REPOSITORY = "nickderobertis/crozier"
+
+
+def shape_identities(args: argparse.Namespace) -> list[SCREEN.Identity]:
+    """The recorded shape answers' documents no population already names and this repository did not write, pinned
+    by blob, or by commit where only Sourcegraph (which names no digest) found them."""
+    known = {
+        entry.document
+        for entry in SCREEN.read_manifest(args.population)
+        if entry.population not in (SCREEN.Population.REGISTERED, SCREEN.Population.APIS_GURU)
+    }
+    # One verified gone has left the manifest, and is no more new for it.
+    known |= {row.document for row in REACH.read_verifications(args.verifications)}
+    index = _load("witness_populations_index", Path(__file__).with_name("witness-search-github-index.py"))
+    found: dict[str, SCREEN.Identity] = {}
+    # A code-search hit is read first: its blob pins the bytes the query matched.
+    for row in sorted(recorded_queries(args.evidence), key=lambda row: row.source):
+        for repository, path, commit, blob, url in row.hits:
+            name = github_repository(repository)
+            if (
+                name is None
+                or (document := f"{name}/{path}") in known
+                or document in found
+                or index.excluded_repository(name)
+                or name.lower() == OWN_REPOSITORY
+                or SCREEN.is_aggregation(name)
+                or not SCREEN.COMMIT.fullmatch(commit)
+                or not SCREEN.witness_screen().repository_name(name)
+                or not SCREEN.witness_screen().repository_path(path)
+            ):
+                continue
+            source = "sourcegraph" if row.source == "sourcegraph" else "github"
+            pin = f"blob:{blob}" if source == "github" else f"commit:{commit}"
+            # A Sourcegraph match is the trigger's own spelling, so its document is asked for first.
+            rank = 2 if source == "sourcegraph" else 1
+            found[document] = SCREEN.Identity(source, document, name, commit, path, pin, url, rank)
+    return sorted(found.values())
+
+
+REMOVED_COLUMNS = (
+    "key",
+    "population",
+    "document",
+    "source",
+    "verified_at",
+    "repository_status",
+    "default_branch",
+    "head_commit",
+    "recorded_commit_status",
+    "head_status",
+    "result",
+)
+
+
+def removed_table(verifications: list[REACH.Verification]) -> str:
+    """`removed.tsv`: each (key, candidate) dropped from the inventory, with the answers that verified it gone."""
+    rows = [
+        (
+            key,
+            row.population,
+            row.document,
+            row.source,
+            row.at,
+            row.repository_status,
+            row.default_branch,
+            row.head_commit,
+            "-" if row.recorded_commit_status is None else row.recorded_commit_status,
+            "-" if row.head_status is None else row.head_status,
+            row.result.value,
+        )
+        for row in verifications
+        if row.result != REACH.Reach.RECOVERED
+        for key in row.keys
+    ]
+    lines = ["\t".join(REMOVED_COLUMNS), *("\t".join(map(str, row)) for row in sorted(rows))]
+    return "".join(f"{line}\n" for line in lines)
+
+
+def less_verified(entries: list[SCREEN.Entry], verifications: list[REACH.Verification]) -> list[SCREEN.Entry]:
+    """`entries`, with each refused candidate a verification settled no longer listed for the keys it settled.
+
+    One verified gone is out of those keys' inventory; one recovered is listed there at the commit it was read at
+    instead (`recovered_entries`). Any other key's listing of the same document is left as it was."""
+    settled = {(row.population, row.document, row.source): set(row.keys) for row in verifications}
+    out = []
+    for entry in entries:
+        keys = settled.get((entry.population, entry.document, entry.source), set())
+        if entry.unfetchable != "-" and keys:
+            left = sorted(set(entry.forced()) - keys)
+            if not left:
+                continue
+            entry = entry._replace(keys=";".join(left))
+        out.append(entry)
+    return out
+
+
+def recovered_entries(verifications: list[REACH.Verification], archived: set[str]) -> list[SCREEN.Entry]:
+    """Each recovered candidate, pinned at the commit its bytes were read at, owing a row for every key listing it."""
+    found = []
+    for row in verifications:
+        if row.result != REACH.Reach.RECOVERED:
+            continue
+        repository, _commit, path = REACH.pinned(row.source)
+        found.append(
+            SCREEN.Entry(
+                row.population,
+                row.document,
+                raw_source(repository, row.read_at, path),
+                row.sha256,
+                licence_evidence(repository, row.read_at, row.sha256, archived),
+                ";".join(sorted(row.keys)),
+                "-",
+            )
+        )
+    return found
+
+
+def shape_entries(args: argparse.Namespace, archived: set[str]) -> list[SCREEN.Entry]:
+    """Each document the shape search planned: its bytes where they were had, else unfetchable for the keys whose
+    query found it."""
+    answered: dict[tuple[str, str], list[Acquisition]] = defaultdict(list)
+    for row in acquisitions(args.acquisitions):
+        answered[(row.document, row.pin)].append(row)
+    found_by: dict[str, set[str]] = defaultdict(set)
+    for query in recorded_queries(args.search_evidence):
+        for hit in query.hits:
+            found_by[f"{github_repository(hit.repository)}/{hit.path}"].add(query.key)
+    entries = []
+    for identity in SCREEN.read_identities(args.identities):
+        rows = answered.get((identity.document, identity.pin), [])
+        if not rows:
+            fail(f"{identity.document} was planned and never asked; run `population_screen.py acquire` on the plan")
+        digest = next((row.content_sha256 for row in rows if row.held and row.content_sha256), None)
+        answer = rows[-1].how.removeprefix("refused-http-")
+        entries.append(
+            SCREEN.Entry(
+                identity.population,
+                identity.document,
+                raw_source(identity.repository, identity.commit, identity.path),
+                digest or "-",
+                licence_evidence(identity.repository, identity.commit, digest or "-", archived),
+                "-" if digest else ";".join(sorted(found_by[identity.document])),
+                "-"
+                if digest
+                else f"fetched {len(rows)} time(s) at the search's commit through the guarded raw lane, which gave "
+                + (f"HTTP {answer}" if answer.isdigit() else "bytes the search did not name"),
+            )
+        )
+    return entries
+
+
+def continuation(args: argparse.Namespace) -> tuple[list[SCREEN.Entry], list[SCREEN.Entry], str]:
+    """The population less its verified candidates, the continuation's own manifest, and `removed.tsv`."""
+    verifications = REACH.read_verifications(args.verifications)
+    population = SCREEN.read_manifest(args.population)
+    archived = {entry.sha256 for entry in population if entry.population == SCREEN.Population.APIS_GURU}
+    added = authored(shape_entries(args, archived)) if args.identities.is_file() else []
+    return (
+        less_verified(population, verifications),
+        less_verified(added, verifications) + recovered_entries(verifications, archived),
+        removed_table(verifications),
+    )
+
+
 def write_plan(path: Path, rows: list[SCREEN.Identity]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     text = "\t".join(SCREEN.IDENTITY_COLUMNS) + "\n" + "".join("\t".join(map(str, row)) + "\n" for row in rows)
@@ -1082,6 +1453,26 @@ def main(argv: list[str] | None = None) -> int:
     live.add_argument(
         "--replay", action="store_true", help="derive identities from the recorded answers, asking nothing"
     )
+    more = sub.add_parser("continuation")
+    more.add_argument("--population", type=Path, default=SCREEN.POPULATION)
+    more.add_argument("--output", type=Path, default=SCREEN.CONTINUATION)
+    more.add_argument("--removed", type=Path, default=SCREEN.RECORD / "removed.tsv")
+    more.add_argument("--verifications", type=Path, default=SCREEN.RECORD / "reachability" / REACH.VERIFICATIONS)
+    more.add_argument("--identities", type=Path, default=SCREEN.RECORD / "shape-identities.tsv")
+    more.add_argument("--acquisitions", type=Path, default=SCREEN.RECORD / "shape-acquisition" / "acquisitions.jsonl")
+    more.add_argument("--search-evidence", type=Path, default=SCREEN.RECORD / "shape-search")
+    shapes = sub.add_parser("shapes")
+    shapes.add_argument("--evidence", type=Path, required=True)
+    shapes.add_argument("--population", type=Path, default=SCREEN.POPULATION, help="the manifest already screened")
+    shapes.add_argument("--output", type=Path, required=True)
+    shapes.add_argument("--verifications", type=Path, default=SCREEN.RECORD / "reachability" / REACH.VERIFICATIONS)
+    shapes.add_argument("--key", action="append", default=[], choices=sorted(SHAPES))
+    shapes.add_argument(
+        "--source", action="append", choices=QUERY_SOURCES, help="ask only this source (repeatable; default both)"
+    )
+    shapes.add_argument(
+        "--replay", action="store_true", help="derive identities from the recorded answers, asking nothing"
+    )
     args = parser.parse_args(argv)
     tree = Tree(args.root)
     if args.command == "search" and not args.replay and (args.evidence / "queries.jsonl.gz").is_file():
@@ -1092,6 +1483,20 @@ def main(argv: list[str] | None = None) -> int:
                 rows = search(tree, args)
                 write_plan(args.output, rows)
                 print(f"witness-populations-build: {len(rows)} new code-search identities")
+            case "continuation":
+                population, rows, removed = continuation(args)
+                SCREEN.write_manifest(args.population, population)
+                SCREEN.write_manifest(args.output, rows)
+                args.removed.write_text(removed, encoding="utf-8", newline="\n")
+                print(f"witness-populations-build: {len(rows)} continuation entries")
+            case "shapes":
+                args.source = args.source or list(QUERY_SOURCES)
+                complete = args.replay or ask_shapes(args)
+                rows = shape_identities(args)
+                write_plan(args.output, rows)
+                print(f"witness-populations-build: {len(rows)} new shape-search identities")
+                if not complete:
+                    return 1
             case "identities":
                 rows = identities(tree)
                 write_plan(args.output, rows)

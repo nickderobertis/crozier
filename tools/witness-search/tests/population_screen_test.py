@@ -18,6 +18,7 @@ import csv
 import gzip
 import hashlib
 import importlib.util
+import inspect
 import json
 import os
 import re
@@ -1853,6 +1854,7 @@ class FlowMappingTests(ScreenHarness):
 
 
 BUILD = load("witness_populations_build_under_test", REPO / "tools/witness-search/witness-populations-build.py")
+REACH_SCRIPT = REPO / "tools/witness-search/witness-populations-reachability.py"
 RECORD_SCRIPT = REPO / "tools/witness-search/witness-populations-record.py"
 BUILD_SCRIPT = REPO / "tools/witness-search/witness-populations-build.py"
 
@@ -2951,6 +2953,16 @@ class _ServiceServer(ThreadingHTTPServer):
     # Answer code search with results naming no repository, and Sourcegraph with this status.
     malformed: bool = False
     sourcegraph_status: int = 200
+    # Sourcegraph answers naming a backend it could not reach, before one that read them all.
+    partial_streams: int = 0
+    # The matches code search counts for each query, serving one a page.
+    code_total: int = 1
+    # The calls a minute each GitHub bucket reports; below 40% of it the guard waits for the next window.
+    quota: int = 10
+    # The repositories a stream search matches `openapi.yaml` in.
+    streamed: tuple[str, ...] = ("acme/streamed",)
+    # `/repos/<path>` answers, by path: a status and its body. Any other repository answers 404.
+    repositories: dict[str, tuple[int, dict[str, Any]]]
 
 
 class _Services(BaseHTTPRequestHandler):
@@ -2974,7 +2986,12 @@ class _Services(BaseHTTPRequestHandler):
         route = urllib.parse.urlsplit(self.path).path
         match route:
             case "/rate_limit":
-                bucket = {"limit": 10, "used": 1, "remaining": 9, "reset": int(time.time()) + 60}
+                bucket = {
+                    "limit": self.server.quota,
+                    "used": 1,
+                    "remaining": self.server.quota - 1,
+                    "reset": int(time.time()) + 60,
+                }
                 body = {"resources": {"code_search": bucket, "core": bucket}}
                 self.reply(json.dumps(body).encode(), "application/json")
             case "/search/code" if self.server.malformed:
@@ -2982,25 +2999,41 @@ class _Services(BaseHTTPRequestHandler):
                 self.reply(json.dumps(body).encode(), "application/json", "code_search")
             case "/search/code":
                 language = "yaml" if "YAML" in urllib.parse.unquote(self.path) else "json"
+                page = int(urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get("page", ["1"])[0])
                 item = {
                     "repository": {"full_name": "acme/found"},
-                    "path": f"spec/openapi.{language}",
+                    "path": f"spec/openapi.{language}" if page == 1 else f"spec/{page}/openapi.{language}",
                     "sha": "e" * 40,
                     "url": f"http://127.0.0.1/repos/acme/found/contents/x?ref={'f' * 40}",
                 }
-                body = {"total_count": 1, "incomplete_results": False, "items": [item]}
+                body = {"total_count": self.server.code_total, "incomplete_results": False, "items": [item]}
                 self.reply(json.dumps(body).encode(), "application/json", "code_search")
             case "/.api/search/stream" if self.server.sourcegraph_status != 200:
                 self.send_response(self.server.sourcegraph_status)
                 self.send_header("Content-Length", "0")
                 self.end_headers()
+            case _ if route.startswith("/repos/"):
+                status, answer = self.server.repositories.get(route.removeprefix("/repos/"), (404, {}))
+                body = json.dumps(answer).encode()
+                self.send_response(status)
+                self.send_header("Content-Length", str(len(body)))
+                self.send_header("X-Ratelimit-Resource", "core")
+                self.end_headers()
+                self.wfile.write(body)
             case "/.api/search/stream":
-                matches = [{"repository": "github.com/acme/streamed", "path": "openapi.yaml", "commit": "a" * 40}]
+                self.server.partial_streams -= 1
+                partial = self.server.partial_streams >= 0
+                skipped = [{"reason": "repository-fork", "severity": "info"}]
+                skipped += [{"reason": "backend-missing", "severity": "warn"}] if partial else []
+                matches = [
+                    {"repository": f"github.com/{name}", "path": "openapi.yaml", "commit": "a" * 40}
+                    for name in self.server.streamed
+                ]
                 self.reply(
                     b"event: matches\ndata: "
                     + json.dumps(matches).encode()
                     + b"\n\nevent: progress\ndata: "
-                    + json.dumps({"done": True, "matchCount": 1}).encode()
+                    + json.dumps({"done": True, "matchCount": 1, "skipped": skipped}).encode()
                     + b"\n\n",
                     "text/event-stream",
                 )
@@ -3031,7 +3064,7 @@ class RawSourceTests(unittest.TestCase):
 class LiveSearchTests(BuildHarness):
     def services(self) -> _ServiceServer:
         services = _ServiceServer(("127.0.0.1", 0), _Services)
-        services.requests = []
+        services.requests, services.repositories = [], {}
         threading.Thread(target=services.serve_forever, daemon=True).start()
         self.addCleanup(services.server_close)
         self.addCleanup(services.shutdown)
@@ -3122,6 +3155,343 @@ class LiveSearchTests(BuildHarness):
         self.assertEqual(len(lines), len((evidence / "queries.jsonl").read_text(encoding="utf-8").splitlines()))
 
 
+class SecondPassTests(BuildHarness):
+    """A screen's refused candidates verified against GitHub, new ones searched for, and both screened onto it."""
+
+    services = LiveSearchTests.services
+    KEY = "combo-property-defs-pointer"
+    OTHER = "combo-query-param-inline-object"
+    REFUSED = "fetched 1 time(s) at the recorded commit through the guarded raw lane, which gave HTTP 404"
+
+    def verify(self, table: Path, evidence: Path, *keys: str) -> subprocess.CompletedProcess[str]:
+        asked = [part for key in keys or (self.KEY,) for part in ("--key", key)]
+        return subprocess.run(
+            [sys.executable, str(REACH_SCRIPT), "--table", str(table), "--evidence", str(evidence), *asked],
+            env=self.env,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            cwd=REPO,
+            timeout=600,
+        )
+
+    @staticmethod
+    def defs_pointer() -> bytes:
+        """A document whose property reference runs through a `properties` segment to a `$defs` member."""
+        reference = "#/components/schemas/Order/properties/line/$defs/Price"
+        line = {"type": "object", "$defs": {"Price": {"type": "string"}}}
+        schemas = {"Order": {"type": "object", "properties": {"line": line, "price": {"$ref": reference}}}}
+        return json.dumps({"openapi": "3.1.0", "info": MIT, "paths": {}, "components": {"schemas": schemas}}).encode()
+
+    def test_gone_candidates_leave_the_inventory_and_recovered_and_new_ones_are_screened_onto_it(self) -> None:
+        services = self.services()
+        head = "9" * 40
+        kept = self.entry("kept", self.defs_pointer().replace(b"Price", b"Money"), [])
+        refused = [
+            self.entry(name, name.encode(), [self.KEY, self.OTHER], unfetchable=self.REFUSED)
+            for name in ("deleted", "emptied", "moved", "unsure")
+        ]
+        done, table = self.screen([kept, *refused], "--key", self.KEY)
+        self.assertEqual(0, done.returncode, done.stderr)
+        population = self.scratch / "population.tsv"
+        for name in ("emptied", "moved"):
+            services.repositories[f"acme/{name}"] = (200, {"full_name": f"acme/{name}", "default_branch": "main"})
+            services.repositories[f"acme/{name}/commits/main"] = (200, {"sha": head})
+        services.repositories["acme/unsure"] = (500, {})
+        self.server.files[f"/acme/moved/{head}/openapi.json"] = self.defs_pointer()
+
+        evidence = self.scratch / "reachability"
+        first = self.verify(table, evidence)
+        self.assertEqual(1, first.returncode)
+        self.assertIn("undecided: acme/unsure/openapi.json: repository acme/unsure answered HTTP 500", first.stderr)
+        # An undecided candidate is asked again, and nothing already verified is.
+        del services.repositories["acme/unsure"]
+        services.requests.clear()
+        second = self.verify(table, evidence)
+        self.assertEqual(0, second.returncode, second.stderr)
+        self.assertEqual(["/repos/acme/unsure"], [r for r in services.requests if r.startswith("/repos/")])
+
+        search, plan = self.scratch / "shape-search", self.scratch / "shape-identities.tsv"
+        services.partial_streams = 1
+        # This repository's own files are authored or copies, so its hit is planned nowhere.
+        services.streamed = ("acme/streamed", BUILD.OWN_REPOSITORY)
+        shapes = ("shapes", "--evidence", str(search), "--population", str(population), "--output", str(plan))
+        asked = self.build(*shapes, "--source", "sourcegraph", "--key", self.KEY)
+        self.assertEqual(0, asked.returncode, asked.stderr)
+        # The answer missing a backend is kept and the query asked again until one reads them all.
+        self.assertEqual(2, len([r for r in services.requests if r.startswith("/.api/search/stream")]))
+        self.assertEqual(["acme/streamed/openapi.yaml"], [i.document for i in SCREEN.read_identities(plan)])
+        self.server.files[f"/acme/streamed/{'a' * 40}/openapi.yaml"] = self.defs_pointer()
+        acquired = self.scratch / "shape-acquisition"
+        got = self.run_cli(
+            "acquire", "--identities", str(plan), "--evidence", str(acquired), "--responses", str(self.scratch / "none")
+        )
+        self.assertEqual(0, got.returncode, got.stderr)
+
+        continued = self.scratch / "continuation.tsv"
+        settle = (
+            "continuation",
+            *("--population", str(population), "--output", str(continued), "--removed", str(self.scratch / "gone.tsv")),
+            *("--verifications", str(evidence / "verifications.jsonl"), "--identities", str(plan)),
+            *("--acquisitions", str(acquired / "acquisitions.jsonl"), "--search-evidence", str(search)),
+        )
+        self.assertEqual(0, (built := self.build(*settle)).returncode, built.stderr)
+        with (self.scratch / "gone.tsv").open(encoding="utf-8", newline="") as handle:
+            gone = {
+                (r["key"], r["document"], r["result"], r["head_status"]) for r in csv.DictReader(handle, delimiter="\t")
+            }
+        self.assertEqual(
+            {
+                (self.KEY, "acme/deleted/openapi.json", "repository-not-found", "-"),
+                (self.KEY, "acme/unsure/openapi.json", "repository-not-found", "-"),
+                (self.KEY, "acme/emptied/openapi.json", "document-gone", "404"),
+            },
+            gone,
+        )
+        host_store = Path(self.env["XDG_CACHE_HOME"]) / "crozier" / "witness-populations"
+        onto = ("--manifest", str(continued), "--output", str(table), "--onto", str(population), "--key", self.KEY)
+        screened = self.run_cli("screen", *onto, "--store", str(host_store))
+        self.assertEqual(0, screened.returncode, screened.stderr)
+        rows = SCREEN.read_screen(table)
+        mine = {row.document: row for row in rows if row.key == self.KEY}
+        self.assertEqual({"acme/kept/openapi.json", "acme/moved/openapi.json", "acme/streamed/openapi.yaml"}, set(mine))
+        self.assertEqual({"certified-screen-pending"}, {row.status for row in mine.values()})
+        self.assertEqual(BUILD.raw_source("acme/moved", head, "openapi.json"), mine["acme/moved/openapi.json"].source)
+        # Another key's listing of the same four documents is not this pass's to change.
+        self.assertEqual(4, sum(row.key == self.OTHER and row.status.startswith("unfetchable:") for row in rows))
+        # Settling again changes nothing.
+        before = population.read_bytes()
+        self.assertEqual(0, self.build(*settle).returncode)
+        self.assertEqual(before, population.read_bytes())
+
+    def test_a_verification_whose_answers_disagree_with_its_result_is_refused(self) -> None:
+        done, table = self.screen([self.entry("deleted", b"gone", [self.KEY], unfetchable=self.REFUSED)])
+        self.assertEqual(0, done.returncode, done.stderr)
+        self.services()
+        evidence = self.scratch / "reachability"
+        self.assertEqual(0, self.verify(table, evidence).returncode)
+        ledger = evidence / "verifications.jsonl"
+        ledger.write_text(ledger.read_text(encoding="utf-8").replace("repository-not-found", "document-gone"))
+        refused = self.verify(table, evidence)
+        self.assertEqual(1, refused.returncode)
+        self.assertIn("its answers do not give 'document-gone'", refused.stderr)
+
+    def test_a_key_named_by_a_later_run_takes_the_recorded_answers_and_asks_nothing(self) -> None:
+        done, table = self.screen(
+            [self.entry("deleted", b"gone", [self.KEY, self.OTHER], unfetchable=self.REFUSED)],
+            *("--key", self.KEY, "--key", self.OTHER),
+        )
+        self.assertEqual(0, done.returncode, done.stderr)
+        services = self.services()
+        evidence = self.scratch / "reachability"
+        ledger = evidence / "verifications.jsonl"
+        self.assertEqual(0, self.verify(table, evidence).returncode)
+        self.assertIn("/repos/acme/deleted", services.requests)
+        services.requests.clear()
+        later = self.verify(table, evidence, self.KEY, self.OTHER)
+        self.assertEqual(0, later.returncode, later.stderr)
+        self.assertEqual([], services.requests)
+        lines = [json.loads(line) for line in ledger.read_text(encoding="utf-8").splitlines()]
+        self.assertEqual([[self.KEY], [self.OTHER]], [line["keys"] for line in lines])
+        (settled,) = BUILD.REACH.read_verifications(ledger)
+        self.assertEqual({self.KEY, self.OTHER}, set(settled.keys))
+        # Both keys settled, a further run writes nothing.
+        before = ledger.read_bytes()
+        self.assertEqual(0, self.verify(table, evidence, self.KEY, self.OTHER).returncode)
+        self.assertEqual(before, ledger.read_bytes())
+        for second, message in (
+            ({**lines[1], "keys": [self.KEY]}, "verifies acme/deleted/openapi.json a second time"),
+            (
+                {
+                    **lines[1],
+                    "repository_status": 200,
+                    "full_name": "acme/deleted",
+                    "default_branch": "main",
+                    "recorded_commit_status": 404,
+                    "result": "document-gone",
+                },
+                "gives acme/deleted/openapi.json other answers than its first line",
+            ),
+        ):
+            with self.subTest(message=message):
+                ledger.write_text(f"{json.dumps(lines[0])}\n{json.dumps(second)}\n", encoding="utf-8", newline="\n")
+                refused = self.verify(table, evidence)
+                self.assertEqual(1, refused.returncode)
+                self.assertIn(message, refused.stderr)
+
+    def test_a_document_is_recovered_at_its_recorded_commit_and_a_repository_with_no_head_is_asked_there_alone(
+        self,
+    ) -> None:
+        services = self.services()
+        names = ("restored", "headless", "unnamed", "misread")
+        done, table = self.screen(
+            [self.entry(name, name.encode(), [self.KEY], unfetchable=self.REFUSED) for name in names]
+        )
+        self.assertEqual(0, done.returncode, done.stderr)
+        for name in names:
+            services.repositories[f"acme/{name}"] = (200, {"full_name": f"acme/{name}", "default_branch": "main"})
+        services.repositories["acme/restored/commits/main"] = (200, {"sha": "9" * 40})
+        services.repositories["acme/headless/commits/main"] = (409, {"message": "Git Repository is empty."})
+        services.repositories["acme/unnamed"] = (200, {"full_name": "acme/unnamed"})
+        services.repositories["acme/misread/commits/main"] = (200, {"sha": "main"})
+        self.server.files[f"/acme/restored/{COMMIT}/openapi.json"] = self.defs_pointer()
+        evidence = self.scratch / "reachability"
+        verified = self.verify(table, evidence)
+        self.assertEqual(1, verified.returncode)
+        self.assertIn("undecided: acme/unnamed/openapi.json: acme/unnamed answered no default_branch", verified.stderr)
+        self.assertIn("undecided: acme/misread/openapi.json: acme/misread's head answered 'main'", verified.stderr)
+        ledger = evidence / "verifications.jsonl"
+        rows = {row["document"]: row for row in map(json.loads, ledger.read_text(encoding="utf-8").splitlines())}
+        answers = ("head_commit", "recorded_commit_status", "head_status", "result", "read_at", "sha256")
+        self.assertEqual(
+            {
+                "acme/restored/openapi.json": (
+                    *("9" * 40, 200, None, "recovered", COMMIT),
+                    hashlib.sha256(self.defs_pointer()).hexdigest(),
+                ),
+                "acme/headless/openapi.json": ("-", 404, None, "document-gone", "-", "-"),
+            },
+            {name: tuple(row[field] for field in answers) for name, row in rows.items()},
+        )
+        # The document its recorded commit answered is not asked for at the head too.
+        self.assertNotIn(f"/acme/restored/{'9' * 40}/openapi.json", self.server.requests)
+        restored = rows["acme/restored/openapi.json"]
+        for change, message in (
+            ({"repository_status": 500}, "repository status 500 decides nothing"),
+            ({"read_at": "9" * 40}, "its bytes are not pinned at the commit that answered them"),
+            ({"recorded_commit_status": 500}, "no run answers (500, None) for its two commits"),
+            ({"head_commit": "main"}, "its head is no commit"),
+            ({"keys": ["no-such-key"]}, "its keys are not combination keys"),
+            ({"keys": [self.KEY, self.KEY]}, "it names a key twice"),
+            ({"at": 3}, "a field that must be text is not"),
+            ({"repository_status": 200.0}, "a status is no whole number"),
+            ({"recorded_commit_status": 200.0}, "a status is no whole number"),
+            ({"result": ["recovered"]}, "result ['recovered'] is none of"),
+            ({"keys": "combo"}, "its keys no list"),
+        ):
+            with self.subTest(change=change):
+                ledger.write_text(json.dumps({**restored, **change}) + "\n", encoding="utf-8", newline="\n")
+                refused = self.verify(table, evidence)
+                self.assertEqual(1, refused.returncode)
+                self.assertIn(message, refused.stderr)
+
+    def shapes(self, evidence: Path, *extra: str) -> subprocess.CompletedProcess[str]:
+        population = self.manifest([])
+        plan = ("--evidence", str(evidence), "--population", str(population), "--output", str(self.scratch / "hits"))
+        verifications = ("--verifications", str(self.scratch / "none.jsonl"))
+        return self.build("shapes", *plan, *verifications, "--key", self.KEY, *extra)
+
+    def test_a_shape_query_sourcegraph_never_answers_whole_leaves_the_search_unfinished(self) -> None:
+        services = self.services()
+        services.partial_streams = BUILD.SOURCEGRAPH_ATTEMPTS
+        done = self.shapes(self.scratch / "search", "--source", "sourcegraph")
+        self.assertEqual(1, done.returncode, done.stderr)
+        self.assertIn(f"sourcegraph: {self.KEY}: no whole answer; run again", done.stderr)
+        streamed = [path for path in services.requests if path.startswith("/.api/search/stream")]
+        self.assertEqual(BUILD.SOURCEGRAPH_ATTEMPTS, len(streamed))
+        # What its partial answers found is planned all the same.
+        self.assertEqual(
+            ["acme/streamed/openapi.yaml"], [hit.document for hit in SCREEN.read_identities(self.scratch / "hits")]
+        )
+
+    def test_a_whole_answer_on_the_last_attempt_finishes_the_search_and_replays_asking_nothing(self) -> None:
+        services = self.services()
+        services.partial_streams = BUILD.SOURCEGRAPH_ATTEMPTS - 1
+        evidence, plan = self.scratch / "search", self.scratch / "hits"
+        done = self.shapes(evidence, "--source", "sourcegraph")
+        self.assertEqual(0, done.returncode, done.stderr)
+        self.assertNotIn("no whole answer", done.stderr)
+        self.assertEqual(
+            BUILD.SOURCEGRAPH_ATTEMPTS, sum(path.startswith("/.api/search/stream") for path in services.requests)
+        )
+        planned, recorded = plan.read_bytes(), (evidence / "queries.jsonl").read_bytes()
+        self.assertEqual(["acme/streamed/openapi.yaml"], [hit.document for hit in SCREEN.read_identities(plan)])
+        plan.unlink()
+        services.requests.clear()
+        replayed = self.shapes(evidence, "--replay")
+        self.assertEqual(0, replayed.returncode, replayed.stderr)
+        self.assertEqual([], services.requests)
+        self.assertEqual(planned, plan.read_bytes())
+        self.assertEqual(recorded, (evidence / "queries.jsonl").read_bytes())
+
+    def test_a_malformed_shape_answer_is_refused_naming_what_is_wrong_and_asks_nothing(self) -> None:
+        services = self.services()
+        evidence = self.scratch / "search"
+        self.assertEqual(0, self.shapes(evidence, "--source", "sourcegraph").returncode)
+        ledger = evidence / "queries.jsonl"
+        (answered,) = map(json.loads, ledger.read_text(encoding="utf-8").splitlines())
+        services.requests.clear()
+        for change, message in (
+            ({"progress": None}, "its progress is no object"),
+            ({"progress": {"done": "yes"}}, "its progress does not say whether it is done"),
+            ({"progress": {"done": True, "skipped": {}}}, "its progress's skips are no list"),
+            ({"progress": {"done": True, "skipped": ["fork"]}}, "its progress's skips are no list"),
+            ({"progress": {"done": True, "skipped": [{"reason": "x"}]}}, "its progress's skips are no list"),
+            ({"result_count": "1"}, "its hit count is no whole number"),
+            ({"result_count": None}, "it is an answer with no hit count"),
+        ):
+            with self.subTest(change=change):
+                ledger.write_text(json.dumps({**answered, **change}) + "\n", encoding="utf-8", newline="\n")
+                refused = self.shapes(evidence, "--source", "sourcegraph")
+                self.assertEqual(1, refused.returncode)
+                self.assertIn(f"queries.jsonl:1 is no shape answer: {message}", refused.stderr)
+                self.assertNotIn("Traceback", refused.stderr)
+        self.assertEqual([], services.requests)
+
+    def test_the_acquirer_the_verifier_asks_is_the_one_the_guarded_client_defines(self) -> None:
+        guarded = BUILD.github().Acquirer
+        for name in ("github_json", "raw_github_get"):
+            with self.subTest(method=name):
+                asked, defined = (inspect.signature(getattr(owner, name)) for owner in (BUILD.REACH.Acquirer, guarded))
+                self.assertEqual(
+                    [(each.name, each.kind, each.annotation) for each in asked.parameters.values()],
+                    [(each.name, each.kind, each.annotation) for each in defined.parameters.values()],
+                )
+                # The verifier reads a payload as `object`, checking it itself, where the client says `Any`.
+                self.assertEqual(asked.return_annotation.replace("object", "Any"), defined.return_annotation)
+        client = guarded(self.scratch / "evidence", cache=self.scratch / "acquirer", raw_github_url="http://127.0.0.1/")
+        self.assertEqual("http://127.0.0.1", client.raw_github_url)
+
+    def test_a_code_shape_query_is_paged_partitioned_or_reported_stopped(self) -> None:
+        services = self.services()
+        services.quota = 1000
+        # Honoured against a loopback server alone; the production spacing is 30 s a query.
+        self.env["CROZIER_TEST_CODE_SEARCH_SPACING_S"] = "0"
+        source = ("--source", "github-code-search")
+        queries = len(BUILD.shape_queries(self.KEY)["github-code-search"])
+        for total, outcome, pages, documents in (
+            (2, 0, 2, {f"acme/found/spec/{at}openapi.{kind}" for at in ("", "2/") for kind in ("yaml", "json")}),
+            (1001, 0, 1, set()),
+        ):
+            with self.subTest(total=total):
+                services.code_total = total
+                services.requests.clear()
+                done = self.shapes(self.scratch / f"search-{total}", *source)
+                self.assertEqual(outcome, done.returncode, done.stderr)
+                asked = [path for path in services.requests if path.startswith("/search/code")]
+                self.assertEqual(queries * pages, len(asked))
+                found = {hit.document for hit in SCREEN.read_identities(self.scratch / "hits")}
+                self.assertEqual(documents, found)
+        services.malformed = True
+        stopped = self.shapes(self.scratch / "search-stopped", *source)
+        self.assertEqual(1, stopped.returncode)
+        self.assertIn("search stopped: GitHub search returned malformed results", stopped.stderr)
+
+    def test_each_shape_pattern_finds_the_trigger_it_asks_for(self) -> None:
+        documents = [body for _name, body, _expected in CASES]
+        for key, shape in BUILD.SHAPES.items():
+            exact = [body for body in documents if SCREEN.trigger(key, body) == "exact"]
+            exact += [json.loads(self.defs_pointer())] if "defs" in key and "property" in key else []
+            with self.subTest(key=key):
+                self.assertTrue(exact, "no authored case is an exact trigger of the key")
+                for body in exact:
+                    for pattern in shape.patterns:
+                        self.assertRegex(json.dumps(body, indent=2), pattern)
+                        # A pattern anchored to a line's indentation reads no document written on one line.
+                        if not pattern.startswith("(?m)^"):
+                            self.assertRegex(json.dumps(body), pattern)
+
+
 class RecordTests(unittest.TestCase):
     """The record's README, written from and checked against a copy of the committed evidence."""
 
@@ -3141,6 +3511,25 @@ class RecordTests(unittest.TestCase):
             timeout=900,
         )
 
+    def test_a_registration_naming_a_key_twice_or_no_digest_credits_nothing(self) -> None:
+        record = load("witness_populations_record_under_test", RECORD_SCRIPT)
+        registrations = self.record.parent / "root" / record.LEDGER.REGISTRATIONS
+        registrations.parent.mkdir(parents=True)
+        header = "key\tcorpus_row\tfixture\tsource_sha256\tlicence"
+        row = f"combo-a\t1\tacme\t{'a' * 64}\tMIT"
+        registrations.write_text(f"{header}\n{row}\n", encoding="utf-8", newline="\n")
+        root = self.record.parent / "root"
+        self.assertEqual({"combo-a": record.Witness("1", "acme", "a" * 64)}, record.registered_witnesses(root))
+        for lines, message in (
+            ([header, row, row], "combo-a is registered twice"),
+            ([header, row.replace("a" * 64, "unread")], "`unread` is no SHA-256 digest"),
+            ([header.replace("source_sha256", "digest"), row], "its header lacks source_sha256"),
+        ):
+            with self.subTest(message=message):
+                registrations.write_text("".join(f"{line}\n" for line in lines), encoding="utf-8", newline="\n")
+                with self.assertRaisesRegex(ValueError, message):
+                    record.registered_witnesses(root)
+
     def test_the_readme_is_written_from_its_evidence_and_a_stale_or_unreadable_record_is_refused(self) -> None:
         settlement = self.record / "settlement.tsv"
         committed = settlement.read_text(encoding="utf-8")
@@ -3151,7 +3540,7 @@ class RecordTests(unittest.TestCase):
         readme = (self.record / "README.md").read_text(encoding="utf-8")
         rows = SCREEN.read_screen(self.record / "screen.tsv")
         for key, count in SCREEN.pending_counts(rows).items():
-            self.assertIn(f"| `{key}` | `search-incomplete` | {count} |", readme)
+            self.assertRegex(readme, rf"\| `{key}` \| `(?:search-incomplete|exhausted|witness)` \| {count} \|")
         self.assertIn("### Settlement at closeout\n", readme)
         self.assertIn(
             f"Of the {len(settled):,} pending documents, {outcomes['byte-matched'] + outcomes['differing']:,} had a "
@@ -3221,6 +3610,12 @@ class RecordTests(unittest.TestCase):
                 '{"source": "sourcegraph", "key": "combo-nope", "outcome": "answered"}',
                 r"queries\.jsonl:1 is no record carrying source, key, outcome",
             ),
+            (
+                self.record / "shape-search" / "queries.jsonl",
+                '{"source": "sourcegraph", "key": "combo-array-defs-pointer", "query": "q", "outcome": "answered", '
+                '"result_count": 0, "results": [], "progress": {"done": true, "skipped": [{}]}}',
+                r"queries\.jsonl:\d+ is no shape answer: its progress's skips are no list",
+            ),
         ):
             with self.subTest(log=log.name):
                 before = log.read_text(encoding="utf-8") if log.is_file() else None
@@ -3232,6 +3627,13 @@ class RecordTests(unittest.TestCase):
                     log.unlink()
                 else:
                     log.write_text(before, encoding="utf-8", newline="\n")
+        removed = self.record / "removed.tsv"
+        whole = removed.read_text(encoding="utf-8")
+        removed.write_text(whole.rsplit("\n", 2)[0] + "\n", encoding="utf-8", newline="\n")
+        short = self.record_cli("--check")
+        self.assertEqual(1, short.returncode)
+        self.assertRegex(short.stderr, r"removed\.tsv: is not what \S+verifications\.jsonl verifies")
+        removed.write_text(whole, encoding="utf-8", newline="\n")
         (self.record / "acquisition" / "acquisitions.jsonl").unlink()
         missing = self.record_cli()
         self.assertEqual(1, missing.returncode)
@@ -3284,6 +3686,9 @@ class CommittedTableTests(unittest.TestCase):
     def test_every_candidate_the_earlier_named_censuses_list_has_a_row(self) -> None:
         build = load("witness_populations_build_under_test", REPO / "tools/witness-search/witness-populations-build.py")
         have = {(row.key, row.population, row.document) for row in self.rows}
+        # One verified gone is out of the inventory, and its removal is recorded instead.
+        with (SCREEN.RECORD / "removed.tsv").open(encoding="utf-8", newline="") as handle:
+            have |= {(r["key"], r["population"], r["document"]) for r in csv.DictReader(handle, delimiter="\t")}
         census = build.named_census(build.Tree(REPO))
         self.assertGreaterEqual(sum(len(keys) for keys in build.earlier_rows(build.Tree(REPO)).values()), 749)
         publishers = SCREEN.corpus_publishers()
@@ -3322,13 +3727,13 @@ class CommittedTableTests(unittest.TestCase):
 
     def test_every_row_names_a_manifest_candidate_with_its_digest(self) -> None:
         entries = {
-            SCREEN.candidate_identity(e.population, e.document, e.source): e
-            for e in SCREEN.read_manifest(SCREEN.POPULATION)
+            (e.population, e.document, e.source, e.sha256)
+            for manifest in (SCREEN.POPULATION, SCREEN.CONTINUATION)
+            for e in SCREEN.read_manifest(manifest)
         }
         for row in self.rows:
             with self.subTest(row=row[:3]):
-                entry = entries[SCREEN.candidate_identity(row.population, row.document, row.source)]
-                self.assertEqual((entry.source, entry.sha256), (row.source, row.sha256))
+                self.assertIn((row.population, row.document, row.source, row.sha256), entries)
 
     def test_the_registered_rows_are_reproduced_from_the_bytes_in_the_tree(self) -> None:
         registered = [row for row in self.rows if row.population == "registered"]

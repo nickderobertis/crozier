@@ -78,6 +78,9 @@ REPO = Path(__file__).resolve().parents[2]
 RECORD = REPO / "docs" / "openapi-surface" / "witness-search-combination-populations"
 TABLE = RECORD / "screen.tsv"
 POPULATION = RECORD / "population.tsv"
+# The candidates added after `population.tsv` was screened: the unreachable ones recovered from their repository's
+# default branch, and the shape search's. Screened only for the keys that search covers.
+CONTINUATION = RECORD / "continuation.tsv"
 
 
 Key: TypeAlias = str  # a combination key, one of `KEYS`
@@ -1784,8 +1787,9 @@ def screen_entry(
     scratch: Path,
     fetch_file: LicenceFetch,
     discover: bool,
+    scope: tuple[Key, ...] = KEYS,
 ) -> list[ScreenRow]:
-    """Every row one candidate owes: each key an earlier census lists it for, and each its bytes declare."""
+    """Every row one candidate owes: each key an earlier census lists it for, and each of `scope` its bytes declare."""
     keys = list(dict.fromkeys(entry.forced()))
     if entry.unfetchable != "-":
         reason = cell_text(entry.unfetchable)
@@ -1835,7 +1839,7 @@ def screen_entry(
         ]
     if discover:
         declared = selectors.declarations(document)
-        keys += [key for key in KEYS if declared[key] > 0 and key not in keys]
+        keys += [key for key in scope if declared[key] > 0 and key not in keys]
     rows = []
     for key in keys:
         verdict_cell = trigger(key, document)
@@ -1898,17 +1902,18 @@ def raw_licence_fetcher(evidence: Path | None, live: bool) -> LicenceFetch:
 
 
 class Job(NamedTuple):
-    """One worker's candidate: the entry, the repository it is read under, the store and whether to discover keys."""
+    """One worker's candidate: the entry, the repository it is read under, the store and which keys to discover."""
 
     entry: Entry
     root: Path
     store_root: Path
     discover: bool
+    scope: tuple[Key, ...] = KEYS
 
 
 def _screen_job(job: Job) -> tuple[list[ScreenRow], Entry | None]:
     """One entry's rows, read with cache-only licence evidence; the entry back when its licence needs a fetch."""
-    entry, root, store_root, discover = job
+    entry, root, store_root, discover, scope = job
     selectors = Selectors.read(root / "docs" / "openapi-surface" / "witness-search-keys.tsv")
     with tempfile.TemporaryDirectory(prefix="population-screen-") as scratch:
         try:
@@ -1920,6 +1925,7 @@ def _screen_job(job: Job) -> tuple[list[ScreenRow], Entry | None]:
                 scratch=Path(scratch),
                 fetch_file=raw_licence_fetcher(None, live=False),
                 discover=discover,
+                scope=scope,
             )
         except LicenceNotCached:
             return [], entry
@@ -1934,6 +1940,7 @@ def run_screen(
     fetch_file: LicenceFetch,
     discover: bool = True,
     workers: int = 1,
+    scope: tuple[Key, ...] = KEYS,
 ) -> list[ScreenRow]:
     """Every row the manifest's candidates owe.
 
@@ -1942,7 +1949,7 @@ def run_screen(
     here with `fetch_file`, which may fetch it.
     """
     store_root = store_root or cache_root()
-    jobs = [Job(entry, root, store_root, discover) for entry in entries]
+    jobs = [Job(entry, root, store_root, discover, scope) for entry in entries]
     if workers > 1:
         with concurrent.futures.ProcessPoolExecutor(workers) as pool:
             results = list(pool.map(_screen_job, jobs, chunksize=4))
@@ -1961,6 +1968,7 @@ def run_screen(
                 scratch=Path(scratch),
                 fetch_file=fetch_file,
                 discover=discover,
+                scope=scope,
             )
     seen: set[tuple[str, str, str, str]] = set()
     for row in rows:
@@ -1969,6 +1977,18 @@ def run_screen(
             raise ScreenError(f"two manifest entries screen {identity}: name each candidate once")
         seen.add(identity)
     return rows
+
+
+def owed_rows(table: Iterable[ScreenRow], entries: Iterable[Entry]) -> list[ScreenRow]:
+    """The rows of a screened table a manifest still owes: those of a candidate it names at that source and digest,
+    less an unfetchable one for a key its entry no longer lists (`continuation` drops the verified ones)."""
+    owed = {(*candidate_identity(e.population, e.document, e.source), e.source, e.sha256): e for e in entries}
+    kept = []
+    for row in table:
+        entry = owed.get((*candidate_identity(row.population, row.document, row.source), row.source, row.sha256))
+        if entry is not None and (entry.unfetchable == "-" or row.key in entry.forced()):
+            kept.append(row)
+    return kept
 
 
 # A code-search hit is pinned by its git blob, not yet by its content's SHA-256.
@@ -2233,6 +2253,14 @@ def main(argv: list[str] | None = None) -> int:
     screen.add_argument("--fetch-licence", action="store_true", help="fetch an exact candidate's uncached licence file")
     screen.add_argument("--no-discover", action="store_true", help="screen only the keys the manifest names")
     screen.add_argument("--workers", type=positive_int, default=1)
+    screen.add_argument(
+        "--key", action="append", choices=KEYS, help="discover only these keys (repeatable; default every key)"
+    )
+    screen.add_argument(
+        "--onto",
+        type=Path,
+        help="a manifest already screened into --output: keep the rows it still owes, and add this one's to them",
+    )
     grab = sub.add_parser("acquire", help="bring identities' exact bytes into the store")
     grab.add_argument("--identities", type=Path, required=True)
     grab.add_argument("--evidence", type=Path, required=True)
@@ -2256,12 +2284,14 @@ def main(argv: list[str] | None = None) -> int:
                     f"population-screen: {len(rows)} rows; " + ", ".join(f"{k} {v}" for k, v in sorted(counts.items()))
                 )
             case "screen":
-                rows = run_screen(
+                kept = owed_rows(read_screen(args.output), read_manifest(args.onto)) if args.onto else []
+                rows = kept + run_screen(
                     read_manifest(args.manifest),
                     store_root=args.store,
                     fetch_file=raw_licence_fetcher(args.evidence, args.fetch_licence),
                     discover=not args.no_discover,
                     workers=args.workers,
+                    scope=tuple(args.key or KEYS),
                 )
                 args.output.parent.mkdir(parents=True, exist_ok=True)
                 args.output.write_text(render(rows), encoding="utf-8", newline="\n")

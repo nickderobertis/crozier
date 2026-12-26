@@ -2301,6 +2301,84 @@ pair's output (`.fern/metadata.json`: `cliVersion` 5.216.0, `generatorVersion`
   `python3 tools/surface-census/byte-match-ledger.py`. No row whose id ends
   `not-measured-sibling-file-missing` remains.
 
+## Unreachable candidates and the shape search (2026-12-24)
+
+Six combination keys stayed `search-incomplete` because more than 5% of their candidates
+answered HTTP 404. Which of those were verified gone, what the search for new candidates
+asked, and each key's verdict are in the population record
+([unreachable candidates and the shape search](../openapi-surface/witness-search-combination-populations/README.md#unreachable-candidates-and-the-shape-search)).
+The new candidates that declare a key's whole trigger under an admissible licence were
+generated with the certified pair in both enum modes, one run at a time under the host's
+generation lock ([`fern-generations.tsv`](fern-generations.tsv)), and compared with crozier
+at `4301700a14` ([`comparisons.tsv`](comparisons.tsv)):
+
+| Document | Key | Outcome |
+|---|---|---|
+| `Comfy-Org/docs` `ed10abea862c` | `combo-anyof-beside-properties` | byte-matches in both modes; registered as corpus row 7310 `comfy-org-kling-lip-sync` |
+| `Roblox/creator-docs` `c2f4ca712127` | `combo-nullable-allof-parent-own-property` | differed in five files in both modes; byte-matches at `4301700a14`; registered as corpus row 7311 `roblox-toolbox-service` |
+| `konfig-dev/konfig` `60b59b31da8c` | `combo-anyof-beside-properties` | both refuse it (`discriminant-value-unsuitable`), in default and `--fern-strict` mode |
+| `langgenius/dify-docs` `d5004b348600`, `1740625524b8`, `41d4d6a0da83` | `combo-anyof-beside-properties` | both refuse each (`enum-value-unnameable`), in default and `--fern-strict` mode |
+| `caido/doc-developer` `783d757f382d` | `combo-success-oneof-nullable` | both refuse it (`type-not-defined`), in default and `--fern-strict` mode |
+
+The Roblox, Dify and Caido documents were first screened `rejected-licence`: the licence reading
+knew CC-BY by its name and not by its standard legal text, which opens `Attribution 4.0
+International`. `witness_screen.py` now recognises that text, and still refuses its NonCommercial
+sibling. Of every candidate rejected for its repository's licence file, in any key, Caido's was the
+only other the correction admits.
+
+Roblox's difference has one cause,
+`output:c2f4ca712127/nullable-inline-union-error-body-not-optional` in
+[`causes.tsv`](causes.tsv): an error body that is an inline `oneOf` marked `nullable: true`
+makes the exception's body optional at the pair, and crozier read no `nullable` there. It is
+fixed in `error_body_type` (`src/ir.rs`), and
+`a_nullable_inline_union_error_body_is_optional_in_both_enum_modes` drives it over an
+authored document. The pair was measured on `oneOf`; crozier applies the same rule to an
+`anyOf` body, which no screened document writes.
+
+### Re-compared at the merged head (2026-12-25)
+
+After `main` at `d1435e1093` (every spec-pool fix) was merged in `93a8b5ed00`, each document
+above, and the two the earlier search had left pending for these keys, was run again with a
+release build of that commit (0.0.200) against the same stored pair trees. No Fern ran.
+
+| Document | Mode | `crozier compare` exit | Compared | Differing | One-sided | Departures |
+|---|---|---:|---:|---:|---:|---:|
+| `Comfy-Org/docs` `ed10abea862c` | python-enums | 0 | 51 | 0 | 0 | 13 |
+| `Comfy-Org/docs` `ed10abea862c` | literals | 0 | 50 | 0 | 0 | 14 |
+| `Roblox/creator-docs` `c2f4ca712127` | python-enums | 0 | 107 | 0 | 0 | 14 |
+| `Roblox/creator-docs` `c2f4ca712127` | literals | 0 | 106 | 0 | 0 | 15 |
+
+The seven the pair refuses (`konfig` `60b59b31da8c`, Dify's three, Caido `783d757f382d`,
+`zaghaghi/openapi-tui` `353c161d005f` and `box/box-openapi` `0f8794edec1c`) are refused by
+crozier in both modes, default and `--fern-strict`, for the class each row already records. No
+outcome changed, so the one cause stays `fixed` and no new cause was found.
+
+### Measured execution of the two witnesses
+
+`just census-repin` ran each witness's golden test alone, instrumented, at `700d4fdc24`:
+
+- **`comfy-org-kling-lip-sync`** executes both features at one schema.
+  `Builder::add_union_sibling_property_types` returns before its loop unless a schema writes a
+  union beside a non-empty `properties`; the golden runs 63 of its 75 regions, the loop over the
+  sibling properties included, and `KlingLipSyncInputObject` is the only schema of the document
+  with a `oneOf` or `anyOf`. It does **not** reach the exclusive arm the region row names
+  (`Builder::discriminated_union`, `if !schema.properties.is_empty()`): its six members repeat
+  their `mode` tags (`text2video` twice, `audio2video` four times), so the pair and crozier both
+  write a plain union. The region row therefore stays `gap` with that arm unreached. Removing the
+  sibling `properties` leaves the generated SDK unchanged; removing the `anyOf` changes the model.
+- **`roblox-toolbox-service`** executes every feature over its `allOf` children of nullable
+  parents. `Doc::nullable_parent` (`src/document_refusals/examples.rs`), which resolves an `allOf`
+  `$ref` and reads the parent's `nullable`, runs all 16 of its regions, reached from
+  `Doc::nullable_parent_example`, which asks it only of a child that adds properties (50 of 56).
+  The restated property itself goes through `merge_restated_parent_properties` (33 of 156) and
+  `shared_parent_property` (18 of 86), and the child through `Builder::add_object` (546 of 901).
+  No generator arm joins the features — removing any one of them changes the output only as it does
+  alone — so its region row stays `gap`, as row 7309's does.
+
+Both goldens were post-processed from the stored pair trees with the steps
+`generate-fern-fixture.sh` applies, so no document was generated twice; the same steps over
+row 7309's stored tree reproduce its committed golden byte for byte.
+
 ## Rebuilding the request-validation sweep
 
 The golden request-validation sweep is one committed command

@@ -1,0 +1,8 @@
+
+
+import typing
+
+from .kling_lip_sync_input_object_five import KlingLipSyncInputObjectFive
+from .kling_lip_sync_input_object_three import KlingLipSyncInputObjectThree
+
+KlingLipSyncInputObject = typing.Union[KlingLipSyncInputObjectThree, KlingLipSyncInputObjectFive]

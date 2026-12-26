@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "comfy-org-kling-lip-sync",
+  "corpus_spec_ref": "eea30e6a0be65d93ab0388f1a31c4f84b365814b",
+  "corpus_spec_url": "https://raw.githubusercontent.com/Comfy-Org/docs/eea30e6a0be65d93ab0388f1a31c4f84b365814b/router-schemas/kling/videos-lip-sync.json"
+}

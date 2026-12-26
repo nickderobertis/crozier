@@ -645,12 +645,36 @@ POPULATION_REASON = (
     "`search incomplete` — [bounded search](openapi-surface/witness-search-combination-populations/README.md#verdicts); "
     "outstanding candidates: [named census](openapi-surface/witness-search-combination-populations/screen.tsv)"
 )
+# The search records an authored combination gap cites: a row citing either has its declaration count restated.
+GAP_SEARCH_RECORDS = ("witness-search-ledger-remainders/", "witness-search-combination-populations/")
 # A key the population screen's README reads `exhausted` (manager ruling a17 of the spec-pool search): every candidate
 # settled, so it is unproven for want of any real witness rather than for an unfinished search.
 POPULATION_EXHAUSTED_REASON = (
     "`search exhausted` — [exhausted search](openapi-surface/witness-search-combination-populations/README.md#verdicts); "
     "every candidate settled: [named census](openapi-surface/witness-search-combination-populations/screen.tsv)"
 )
+# A key it reads `witness`: a registered corpus row declares the whole combination and byte-matches it, and the region row
+# stays `gap` only because no golden run reaches an interaction arm of it.
+POPULATION_WITNESS_REASON = (
+    "`registered witness` — [byte-matching corpus row](openapi-surface/witness-search-combination-populations/README.md"
+    "#verdicts), no interaction arm reached; every candidate settled: [named census](openapi-surface/"
+    "witness-search-combination-populations/screen.tsv)"
+)
+
+
+class PopulationVerdict(StrEnum):
+    """What the population record's README reads of one key's search."""
+
+    SEARCH_INCOMPLETE = "search-incomplete"
+    EXHAUSTED = "exhausted"
+    WITNESS = "witness"
+
+
+POPULATION_REASONS = {
+    PopulationVerdict.SEARCH_INCOMPLETE: POPULATION_REASON,
+    PopulationVerdict.EXHAUSTED: POPULATION_EXHAUSTED_REASON,
+    PopulationVerdict.WITNESS: POPULATION_WITNESS_REASON,
+}
 
 
 def population_screen() -> ModuleType:
@@ -670,8 +694,8 @@ def open_combination_search(root: Path, keys: set[str]) -> dict[str, str]:
 
     Once the population screen's table is committed, each key's candidate count is
     read from it through its reader, and the record's README must state that count
-    on the key's verdict line; the line's verdict picks the reason, `search exhausted`
-    or `search incomplete`. Before then the ledger-remainders record is cited.
+    on the key's verdict line; the line's verdict picks the reason, `search exhausted`,
+    `registered witness` or `search incomplete`. Before then the ledger-remainders record is cited.
     """
     table = root / POPULATION_RECORD / "screen.tsv"
     if not table.is_file():
@@ -681,13 +705,13 @@ def open_combination_search(root: Path, keys: set[str]) -> dict[str, str]:
     readme = (root / POPULATION_RECORD / "README.md").read_text(encoding="utf-8")
     reasons = {}
     for key in sorted(keys):
-        stated = re.search(rf"^\| `{re.escape(key)}` \| `(search-incomplete|exhausted)` \| (\d+) \|", readme, re.M)
+        stated = re.search(rf"^\| `{re.escape(key)}` \| `({'|'.join(PopulationVerdict)})` \| (\d+) \|", readme, re.M)
         if stated is None or int(stated.group(2)) != counts[key]:
             raise ValueError(
                 f"{POPULATION_RECORD}/README.md: {key} states {stated.group(2) if stated else 'no'} candidates, and "
                 f"screen.tsv holds {counts[key]} certified-screen-pending; restate the README from the table"
             )
-        reasons[key] = POPULATION_EXHAUSTED_REASON if stated.group(1) == "exhausted" else POPULATION_REASON
+        reasons[key] = POPULATION_REASONS[PopulationVerdict(stated.group(1))]
     return reasons
 
 
@@ -1432,7 +1456,8 @@ def document_snapshot(root: Path, payload: object) -> dict[Path, str]:
         changed = False
         for index, line in enumerate(lines):
             cells = line.replace("\\|", "\x00").split("|")
-            if len(cells) != 10 or cells[4].strip() != "gap" or "witness-search-ledger-remainders/" not in cells[5]:
+            searched = any(record in cells[5] for record in GAP_SEARCH_RECORDS) if len(cells) == 10 else False
+            if not searched or cells[4].strip() != "gap":
                 continue
             selector = re.search(r"census `([^`]+)`", cells[5])
             if selector is None:

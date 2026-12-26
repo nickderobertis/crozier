@@ -1157,6 +1157,10 @@ tests/fixtures/chrome-webstatus-backend/expected-literals	crozier-e2e::e2e	overl
 tests/fixtures/client-class-name/expected	crozier-e2e::e2e	client_class_name_matches_fern_output
 tests/fixtures/client-class-name/expected-flat	crozier-e2e::e2e	client_class_name_flat_matches_fern
 tests/fixtures/color.pizza/expected	crozier-e2e::e2e	color_pizza_matches_fern_output
+tests/fixtures/comfy-org-kling-lip-sync/expected	crozier-e2e::e2e	comfy_org_kling_lip_sync_matches_fern_output
+tests/fixtures/comfy-org-kling-lip-sync/expected	crozier-e2e::e2e	overlay_goldens::overlay_goldens_match_fern_output
+tests/fixtures/comfy-org-kling-lip-sync/expected-literals	crozier-e2e::e2e	comfy_org_kling_lip_sync_matches_fern_output
+tests/fixtures/comfy-org-kling-lip-sync/expected-literals	crozier-e2e::e2e	overlay_goldens::overlay_goldens_match_fern_output
 tests/fixtures/confluent-kafka-connect/expected	crozier-e2e::e2e	confluent_kafka_connect_matches_fern_output
 tests/fixtures/contribly-com/expected	crozier-e2e::e2e	contribly_com_matches_fern_output
 tests/fixtures/contribly-com/expected	crozier-e2e::e2e	overlay_goldens::overlay_goldens_match_fern_output
@@ -1884,6 +1888,10 @@ tests/fixtures/rgb-lightning-node/expected-literals	crozier-e2e::e2e	overlay_gol
 tests/fixtures/rice-shower/expected	crozier-e2e::e2e	overlay_goldens::overlay_goldens_match_fern_output
 tests/fixtures/rice-shower/expected	crozier-e2e::e2e	rice_shower_matches_fern_output
 tests/fixtures/rice-shower/expected-literals	crozier-e2e::e2e	overlay_goldens::overlay_goldens_match_fern_output
+tests/fixtures/roblox-toolbox-service/expected	crozier-e2e::e2e	overlay_goldens::overlay_goldens_match_fern_output
+tests/fixtures/roblox-toolbox-service/expected	crozier-e2e::e2e	roblox_toolbox_service_matches_fern_output
+tests/fixtures/roblox-toolbox-service/expected-literals	crozier-e2e::e2e	overlay_goldens::overlay_goldens_match_fern_output
+tests/fixtures/roblox-toolbox-service/expected-literals	crozier-e2e::e2e	roblox_toolbox_service_matches_fern_output
 tests/fixtures/rs-server/expected	crozier-e2e::e2e	overlay_goldens::overlay_goldens_match_fern_output
 tests/fixtures/rs-server/expected	crozier-e2e::e2e	rs_server_matches_fern_output
 tests/fixtures/rs-server/expected-literals	crozier-e2e::e2e	overlay_goldens::overlay_goldens_match_fern_output

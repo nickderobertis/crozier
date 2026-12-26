@@ -2548,8 +2548,8 @@ The six region files, read as one body of work. Two measurements feed it:
   pins, which `just check` now runs; neither is restated here, so it has one
   source. Since issue #352 the census's population is the
   registered rows whose committed Fern golden crozier byte-matches: the tree
-  acquires 454 sources. The walk reads the
-  **437** registered sources, of which **437** carry a committed golden; the 17
+  acquires 456 sources. The walk reads the
+  **439** registered sources, of which **439** carry a committed golden; the 17
   others carry none and are acquisition evidence only.
   `document-paths`'s evidence cells are all re-transcribed from that walk. In
   the other five region files, this walk re-derived every claim a category
@@ -3103,23 +3103,23 @@ unreached by any Fern-accepted document.
 
 | rank | key | region | unreached sites | unreached regions | golden-only witnesses | boundary |
 |---|---|---|---|---|---|---|
-| 1 | `request-body-content` | `bodies-media` | **4** | **67** | **380** | open — real-specification witness search remains open |
+| 1 | `request-body-content` | `bodies-media` | **4** | **67** | **381** | open — real-specification witness search remains open |
 | 2 | `ref-pointer-composition-index` | `schemas` | **4** | **52** | **2** | owned — first-pass search record below |
 | 3 | `oneof-anyof-variant` | `schemas` | **3** | **111** | **9** | open — real-specification witness search remains open |
-| 4 | `allof` | `schemas` | **3** | **49** | **168** | open — real-specification witness search remains open |
-| 5 | `oneof` | `schemas` | **2** | **247** | **196** | open — real-specification witness search remains open |
+| 4 | `allof` | `schemas` | **3** | **49** | **170** | open — real-specification witness search remains open |
+| 5 | `oneof` | `schemas` | **2** | **247** | **197** | open — real-specification witness search remains open |
 | 6 | `discriminator-mapping` | `schemas` | **2** | **246** | **62** | open — real-specification witness search remains open |
 | 7 | `fern-streaming-extension` | `oas31-extensions` | **2** | **57** | **7** | open — real-specification witness search remains open |
-| 8 | `parameter-schema` | `parameters` | **2** | **49** | **368** | open — real-specification witness search remains open |
+| 8 | `parameter-schema` | `parameters` | **2** | **49** | **369** | open — real-specification witness search remains open |
 | 9 | `ref-pointer-undeclared-component-head` | `schemas` | **2** | **29** | **18** | open — real-specification witness search remains open |
 | 10 | `media-type-multipart` | `bodies-media` | **2** | **23** | **29** | open — real-specification witness search remains open |
-| 11 | `parameter-in-path` | `parameters` | **2** | **20** | **325** | open — real-specification witness search remains open |
+| 11 | `parameter-in-path` | `parameters` | **2** | **20** | **326** | open — real-specification witness search remains open |
 | 12 | `ref-pointer-nested-items` | `schemas` | **2** | **6** | **4** | open — real-specification witness search remains open |
 | 13 | `anyof-discriminated-union` | `schemas` | **1** | **275** | **32** | owned — first-pass search record below |
 | 14 | `array-item-anyof-discriminated-union` | `schemas` | **1** | **260** | **20** | open — real-specification witness search remains open |
 | 15 | `array-item-oneof-discriminated-union` | `schemas` | **1** | **206** | **35** | open — real-specification witness search remains open |
 | 16 | `oneof-discriminated-union` | `schemas` | **1** | **177** | **95** | owned — first-pass search record below |
-| 17 | `additional-properties-schema` | `schemas` | **1** | **119** | **275** | open — real-specification witness search remains open |
+| 17 | `additional-properties-schema` | `schemas` | **1** | **118** | **276** | open — real-specification witness search remains open |
 | 18 | `anyof-oneof-variant` | `schemas` | **1** | **97** | **17** | owned — first-pass search record below |
 | 19 | `oneof-array-variant-anyof-item` | `schemas` | **1** | **55** | **1** | open — real-specification witness search remains open |
 | 20 | `anyof-map-variant-anyof-value` | `schemas` | **1** | **48** | **5** | open — real-specification witness search remains open |
@@ -3136,15 +3136,15 @@ unreached by any Fern-accepted document.
 | 32 | `anyof-allof-variant` | `schemas` | **1** | **13** | **6** | owned — first-pass search record below |
 | 33 | `oneof-closed-empty-object-variant` | `schemas` | **1** | **13** | **1** | open — real-specification witness search remains open |
 | 34 | `array-item-empty-object` | `schemas` | **1** | **12** | **4** | open — real-specification witness search remains open |
-| 35 | `type-single` | `schemas` | **1** | **12** | **434** | open — real-specification witness search remains open |
+| 35 | `type-single` | `schemas` | **1** | **12** | **436** | open — real-specification witness search remains open |
 | 36 | `array-item-pointer-walk-allof` | `schemas` | **1** | **11** | **1** | open — real-specification witness search remains open |
 | 37 | `array-item-pointer-walk-anyof` | `schemas` | **1** | **11** | **1** | open — real-specification witness search remains open |
-| 38 | `enum` | `schemas` | **1** | **11** | **338** | open — real-specification witness search remains open |
+| 38 | `enum` | `schemas` | **1** | **11** | **340** | open — real-specification witness search remains open |
 | 39 | `anyof-array-variant-anyof-nullable-item` | `schemas` | **1** | **8** | **2** | open — real-specification witness search remains open |
 | 40 | `anyof-array-variant-oneof-nullable-item` | `schemas` | **1** | **8** | **1** | open — real-specification witness search remains open |
 | 41 | `property-sole-anyof-closed-object-member` | `schemas` | **1** | **8** | **1** | open — real-specification witness search remains open |
 | 42 | `property-sole-anyof-struct-member` | `schemas` | **1** | **8** | **1** | open — real-specification witness search remains open |
-| 43 | `parameter-in-query` | `parameters` | **1** | **7** | **310** | open — real-specification witness search remains open |
+| 43 | `parameter-in-query` | `parameters` | **1** | **7** | **311** | open — real-specification witness search remains open |
 | 44 | `http-dpop` | `security` | **1** | **5** | **3** | open — real-specification witness search remains open |
 | 45 | `http-mutual` | `security` | **1** | **5** | **1** | open — real-specification witness search remains open |
 | 46 | `http-negotiate` | `security` | **1** | **5** | **2** | open — real-specification witness search remains open |
@@ -3160,18 +3160,18 @@ unreached by any Fern-accepted document.
 | 56 | `format-email` | `schemas` | **1** | **1** | **64** | open — real-specification witness search remains open |
 | 57 | `format-hostname` | `schemas` | **1** | **1** | **5** | open — real-specification witness search remains open |
 | 58 | `format-idn-hostname` | `schemas` | **1** | **1** | **1** | open — real-specification witness search remains open |
-| 59 | `format-int64` | `schemas` | **1** | **1** | **94** | open — real-specification witness search remains open |
+| 59 | `format-int64` | `schemas` | **1** | **1** | **95** | open — real-specification witness search remains open |
 | 60 | `format-ipv4` | `schemas` | **1** | **1** | **9** | open — real-specification witness search remains open |
 | 61 | `format-iri` | `schemas` | **1** | **1** | **1** | open — real-specification witness search remains open |
 | 62 | `format-json-pointer` | `schemas` | **1** | **1** | **1** | open — real-specification witness search remains open |
 | 63 | `format-password` | `schemas` | **1** | **1** | **15** | open — real-specification witness search remains open |
 | 64 | `format-regex` | `schemas` | **1** | **1** | **2** | open — real-specification witness search remains open |
 | 65 | `format-time` | `schemas` | **1** | **1** | **1** | open — real-specification witness search remains open |
-| 66 | `format-uri` | `schemas` | **1** | **1** | **123** | open — real-specification witness search remains open |
+| 66 | `format-uri` | `schemas` | **1** | **1** | **124** | open — real-specification witness search remains open |
 | 67 | `format-uri-reference` | `schemas` | **1** | **1** | **12** | open — real-specification witness search remains open |
 | 68 | `format-uri-template` | `schemas` | **1** | **1** | **1** | owned — first-pass search record below |
 | 69 | `oneof-array-variant-array-item` | `schemas` | **1** | **1** | **2** | open — real-specification witness search remains open |
-| 70 | `property-oneof-residual` | `schemas` | **1** | **1** | **73** | open — real-specification witness search remains open |
+| 70 | `property-oneof-residual` | `schemas` | **1** | **1** | **74** | open — real-specification witness search remains open |
 
 
 #### The rows this measurement's first pass owned
@@ -3613,13 +3613,13 @@ unproven.
 
 | key | region | why it is unproven |
 |---|---|---|
-| `combo-allof-unresolved-nested-pointer` | `schemas` | `search incomplete` — [bounded search](openapi-surface/witness-search-combination-populations/README.md#verdicts); outstanding candidates: [named census](openapi-surface/witness-search-combination-populations/screen.tsv) |
-| `combo-anyof-beside-properties` | `schemas` | `interaction branch unreached` — unreached `src/ir.rs::Builder::discriminated_union[if !schema\.properties\.is_empty\(\)$]` 0/17 by golden-only witnesses `ahasend-api`, `auto-agent-protocol`, `docu-goapiserver`, `ecommerce-ai-skills-runtime`, `fergus`, `get-a-room`, `qredence-fleet-rlm`, `registered-literals-agentic-commerce-protocol-agentic-commerce-protocol-2e988128`, `registered-literals-agentic-commerce-protocol-agentic-commerce-protocol-cea60d72`, `rs-server`, `zulip`, `zulip-jentic`, `zulip-jentic-entry` |
-| `combo-array-defs-pointer` | `schemas` | `search incomplete` — [bounded search](openapi-surface/witness-search-combination-populations/README.md#verdicts); outstanding candidates: [named census](openapi-surface/witness-search-combination-populations/screen.tsv) |
-| `combo-map-unresolved-nested-pointer` | `schemas` | `search incomplete` — [bounded search](openapi-surface/witness-search-combination-populations/README.md#verdicts); outstanding candidates: [named census](openapi-surface/witness-search-combination-populations/screen.tsv) |
-| `combo-nullable-allof-parent-own-property` | `schemas` | `search incomplete` — [bounded search](openapi-surface/witness-search-combination-populations/README.md#verdicts); outstanding candidates: [named census](openapi-surface/witness-search-combination-populations/screen.tsv) |
+| `combo-allof-unresolved-nested-pointer` | `schemas` | `search exhausted` — [exhausted search](openapi-surface/witness-search-combination-populations/README.md#verdicts); every candidate settled: [named census](openapi-surface/witness-search-combination-populations/screen.tsv) |
+| `combo-anyof-beside-properties` | `schemas` | `interaction branch unreached` — unreached `src/ir.rs::Builder::discriminated_union[if !schema\.properties\.is_empty\(\)$]` 0/17 by golden-only witnesses `ahasend-api`, `auto-agent-protocol`, `comfy-org-kling-lip-sync`, `docu-goapiserver`, `ecommerce-ai-skills-runtime`, `fergus`, `get-a-room`, `qredence-fleet-rlm`, `registered-literals-agentic-commerce-protocol-agentic-commerce-protocol-2e988128`, `registered-literals-agentic-commerce-protocol-agentic-commerce-protocol-cea60d72`, `rs-server`, `zulip`, `zulip-jentic`, `zulip-jentic-entry` |
+| `combo-array-defs-pointer` | `schemas` | `search exhausted` — [exhausted search](openapi-surface/witness-search-combination-populations/README.md#verdicts); every candidate settled: [named census](openapi-surface/witness-search-combination-populations/screen.tsv) |
+| `combo-map-unresolved-nested-pointer` | `schemas` | `search exhausted` — [exhausted search](openapi-surface/witness-search-combination-populations/README.md#verdicts); every candidate settled: [named census](openapi-surface/witness-search-combination-populations/screen.tsv) |
+| `combo-nullable-allof-parent-own-property` | `schemas` | `registered witness` — [byte-matching corpus row](openapi-surface/witness-search-combination-populations/README.md#verdicts), no interaction arm reached; every candidate settled: [named census](openapi-surface/witness-search-combination-populations/screen.tsv) |
 | `combo-path-param-ref-pattern` | `parameters` | `search incomplete` — [bounded search](openapi-surface/witness-search-operation-combinations-parameters/README.md#the-pattern-crozier-reads); outstanding candidates: [named census](openapi-surface/witness-search-operation-combinations-parameters/census.tsv) |
-| `combo-property-defs-pointer` | `schemas` | `search incomplete` — [bounded search](openapi-surface/witness-search-combination-populations/README.md#verdicts); outstanding candidates: [named census](openapi-surface/witness-search-combination-populations/screen.tsv) |
+| `combo-property-defs-pointer` | `schemas` | `search exhausted` — [exhausted search](openapi-surface/witness-search-combination-populations/README.md#verdicts); every candidate settled: [named census](openapi-surface/witness-search-combination-populations/screen.tsv) |
 | `combo-property-unresolved-nested-pointer` | `schemas` | `search incomplete` — [bounded search](openapi-surface/witness-search-combination-populations/README.md#verdicts); outstanding candidates: [named census](openapi-surface/witness-search-combination-populations/screen.tsv) |
 | `combo-tag-only-operation-id` | `document-paths` | `search incomplete` — [bounded search](openapi-surface/witness-search-combination-populations/README.md#verdicts); outstanding candidates: [named census](openapi-surface/witness-search-combination-populations/screen.tsv) |
 
