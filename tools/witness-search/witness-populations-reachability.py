@@ -6,7 +6,7 @@ repository may be deleted or private, or only that commit gone from it. For ever
 `unfetchable:` row of the named keys that a fetch refused, `verify` asks the
 repository API for the repository, and where it exists, for its default branch's
 head commit; it then asks the paced raw lane for the document at the recorded
-commit again and at that head. Each distinct document gets one line of
+commit again and at that head. Each distinct document gets a line of
 `verifications.jsonl`, naming every answer and the `Reach` they give:
 
 * `repository-not-found`: the repository API answers 404;
@@ -16,7 +16,8 @@ commit again and at that head. Each distinct document gets one line of
 
 Any other answer (a server error, a refusal) decides nothing: the document is left
 unverified, and a later run asks again. The run is resumable: a document with a
-line is not asked twice. Every REST call goes through `rate_limit_guard.py`, and
+line is not asked twice, and one a later run names another key for gets a further
+line, giving that key the answers already recorded. Every REST call goes through `rate_limit_guard.py`, and
 the answers are read live rather than from the shared response cache, whose stored
 answer may predate a deletion.
 
@@ -109,6 +110,14 @@ class Answers(NamedTuple):
     sha256: str
 
 
+class Candidate(NamedTuple):
+    """What the inventory lists: a document of one population, at the URL it recorded."""
+
+    population: str
+    document: str
+    source: str
+
+
 class Verification(NamedTuple):
     """One line of `verifications.jsonl`: a candidate, every answer read for it, and what they give."""
 
@@ -127,6 +136,12 @@ class Verification(NamedTuple):
     read_at: str  # the commit the recovered bytes were read at, or `-`
     sha256: str  # those bytes' digest, or `-`
 
+    def candidate(self) -> Candidate:
+        return Candidate(self.population, self.document, self.source)
+
+    def answers(self) -> Answers:
+        return Answers(*(getattr(self, name) for name in Answers._fields))
+
 
 def pinned(source: str) -> tuple[str, str, str]:
     """The repository, commit and path a commit-pinned raw URL names."""
@@ -144,7 +159,11 @@ def answers_failure(row: Verification) -> str | None:
         return "a field that must be text is not"
     if not row.keys or not set(row.keys) <= set(SCREEN.KEYS):
         return "its keys are not combination keys"
+    if len(set(row.keys)) != len(row.keys):
+        return "it names a key twice"
     statuses = (row.recorded_commit_status, row.head_status)
+    if type(row.repository_status) is not int or not all(type(status) in (int, type(None)) for status in statuses):
+        return "a status is no whole number"
     if row.repository_status == 404:
         given = (*statuses, row.head_commit, row.read_at, row.sha256, row.result)
         consistent = given == (None, None, "-", "-", "-", Reach.REPOSITORY_NOT_FOUND)
@@ -172,11 +191,11 @@ def answers_failure(row: Verification) -> str | None:
 
 
 def read_verifications(path: Path) -> list[Verification]:
-    """The ledger's lines, refusing one that names no candidate, no known key or answers that disagree."""
+    """Each verified candidate, a later line's keys joined to its first; refuses a line that names no candidate or
+    no known key, whose answers disagree, or that repeats a key or changes the answers of an earlier line."""
     if not path.is_file():
         return []
-    out: list[Verification] = []
-    seen: set[tuple[str, str, str]] = set()
+    out: dict[Candidate, Verification] = {}
     for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
         row = json.loads(line)
         if not isinstance(row, dict) or set(row) != set(Verification._fields):
@@ -185,27 +204,30 @@ def read_verifications(path: Path) -> list[Verification]:
             raise SCREEN.ScreenError(f"{path}:{number}: its source is no text or its keys no list")
         if not all(isinstance(key, str) for key in row["keys"]):
             raise SCREEN.ScreenError(f"{path}:{number}: a key is no text")
-        if row["result"] not in {reach.value for reach in Reach}:
+        if not isinstance(row["result"], str) or row["result"] not in {reach.value for reach in Reach}:
             raise SCREEN.ScreenError(f"{path}:{number}: result {row['result']!r} is none of {', '.join(Reach)}")
         fields: dict[str, Any] = {**row, "keys": tuple(row["keys"]), "result": Reach(row["result"])}
         found = Verification(**fields)
         pinned(found.source)
         if failure := answers_failure(found):
             raise SCREEN.ScreenError(f"{path}:{number}: its answers do not give {found.result.value!r}: {failure}")
-        candidate = (found.population, found.document, found.source)
-        if candidate in seen:
+        first = out.setdefault(found.candidate(), found)
+        if first is found:
+            continue
+        if set(first.keys) & set(found.keys):
             raise SCREEN.ScreenError(f"{path}:{number} verifies {found.document} a second time")
-        seen.add(candidate)
-        out.append(found)
-    return out
+        if first._replace(at=found.at, keys=found.keys) != found:
+            raise SCREEN.ScreenError(f"{path}:{number} gives {found.document} other answers than its first line")
+        out[found.candidate()] = first._replace(keys=tuple(sorted({*first.keys, *found.keys})))
+    return list(out.values())
 
 
-def refused_candidates(table: Path, keys: list[str]) -> dict[tuple[str, str, str], list[str]]:
-    """Each `(population, document, source)` a fetch refused, with the asked keys whose inventory lists it."""
-    found: dict[tuple[str, str, str], list[str]] = {}
+def refused_candidates(table: Path, keys: list[str]) -> dict[Candidate, list[str]]:
+    """Each candidate a fetch refused, with the asked keys whose inventory lists it."""
+    found: dict[Candidate, list[str]] = {}
     for row in SCREEN.read_screen(table):
         if row.key in keys and row.status.startswith("unfetchable:") and REFUSED.search(row.status):
-            found.setdefault((row.population, row.document, row.source), []).append(row.key)
+            found.setdefault(Candidate(row.population, row.document, row.source), []).append(row.key)
     return found
 
 
@@ -277,8 +299,12 @@ def main(argv: list[str] | None = None) -> int:
     github = _load("witness_populations_github", Path(__file__).with_name("witness-search-github.py"))
     ledger = args.evidence / VERIFICATIONS
     try:
-        done = {(row.population, row.document, row.source) for row in read_verifications(ledger)}
-        owed = {name: keys for name, keys in refused_candidates(args.table, args.key).items() if name not in done}
+        done = {row.candidate(): row for row in read_verifications(ledger)}
+        listed = refused_candidates(args.table, args.key)
+        settled = {name: set(done[name].keys) if name in done else set() for name in listed}
+        owed = {
+            name: left for name, keys in listed.items() if (left := [key for key in keys if key not in settled[name]])
+        }
     except (SCREEN.ScreenError, ValueError, TypeError) as error:
         print(f"witness-populations-reachability: {error}", file=sys.stderr)
         return 1
@@ -294,20 +320,18 @@ def main(argv: list[str] | None = None) -> int:
         )
         acquirer = github.Acquirer(args.evidence, cache=Path(live) / "acquirer", raw_github_url=raw)
         repositories: dict[str, Repository] = {}
-        for number, ((population, document, source), keys) in enumerate(sorted(owed.items()), 1):
+        for number, (candidate, keys) in enumerate(sorted(owed.items()), 1):
             try:
-                answers = verify(acquirer, repositories, source)
+                known = done.get(candidate)
+                answers = known.answers() if known else verify(acquirer, repositories, candidate.source)
             except (Undecided, OSError, github.SearchStopped, github.SecondaryLimit) as error:
-                undecided.append(f"{document}: {error}")
+                undecided.append(f"{candidate.document}: {error}")
                 continue
-            acquirer.write(
-                VERIFICATIONS,
-                {"population": population, "document": document, "source": source, "keys": keys, **answers._asdict()},
-            )
+            acquirer.write(VERIFICATIONS, {**candidate._asdict(), "keys": keys, **answers._asdict()})
             tally[answers.result] += 1
             if number % 50 == 0:
                 print(f"witness-populations-reachability: {number}/{len(owed)} {dict(tally)}", flush=True)
-    print(f"witness-populations-reachability: {len(done)} already verified, {len(owed)} asked: {dict(tally)}")
+    print(f"witness-populations-reachability: {len(done)} already verified, {len(owed)} settled: {dict(tally)}")
     for line in undecided:
         print(f"witness-populations-reachability: undecided: {line}; run again to ask it again", file=sys.stderr)
     return 1 if undecided else 0

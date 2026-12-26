@@ -58,7 +58,7 @@ from collections import defaultdict
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from types import ModuleType
-from typing import Any, NamedTuple, NoReturn
+from typing import NamedTuple, NoReturn
 
 REPO = Path(__file__).resolve().parents[2]
 LEDGERS = {"github": "witness-search-github-code-search", "sourcegraph": "witness-search-sourcegraph"}
@@ -1125,15 +1125,68 @@ def shape_queries(key: SCREEN.Key) -> dict[str, list[str]]:
 SOURCEGRAPH_ATTEMPTS = 4
 
 
-def whole_answer(row: dict[str, Any]) -> bool:
-    """Whether a recorded Sourcegraph answer read every backend: done, with no skip above `info`."""
-    progress = row.get("progress") or {}
-    skipped = progress.get("skipped", [])
-    return (
-        row["outcome"] == "answered"
-        and progress.get("done") is True
-        and all(skip.get("severity") == "info" for skip in skipped)
-    )
+class Progress(NamedTuple):
+    """What a Sourcegraph answer says of its own reach: whether it finished, and how grave each skip was."""
+
+    done: bool
+    severities: tuple[str, ...]
+
+
+class ShapeAnswer(NamedTuple):
+    """One recorded answer to a shape query."""
+
+    source: str
+    key: SCREEN.Key
+    query: str
+    outcome: str
+    count: int | None  # the hits the service reported; None where it reported none
+    progress: Progress | None  # None for a code search, which reports no progress
+    hits: tuple[CodeHit, ...]
+
+    def whole(self) -> bool:
+        """Whether a Sourcegraph answer read every backend: done, with no skip above `info`."""
+        return (
+            self.outcome == "answered"
+            and self.progress is not None
+            and self.progress.done
+            and all(severity == "info" for severity in self.progress.severities)
+        )
+
+
+def answer_progress(value: object) -> Progress:
+    """A recorded Sourcegraph progress event; a stream that ended before one is recorded as `{}`, not done."""
+    if not isinstance(value, dict):
+        raise ValueError("its progress is no object")
+    done, skipped = value.get("done", False), value.get("skipped", [])
+    if not isinstance(done, bool):
+        raise ValueError("its progress does not say whether it is done")
+    if not isinstance(skipped, list) or not all(
+        isinstance(skip, dict) and isinstance(skip.get("severity"), str) for skip in skipped
+    ):
+        raise ValueError("its progress's skips are no list naming each one's severity")
+    return Progress(done, tuple(skip["severity"] for skip in skipped))
+
+
+def shape_answers(evidence: Path) -> list[ShapeAnswer]:
+    """The shape search's recorded answers, each field its readers use checked; a malformed line is refused."""
+    path = evidence / "queries.jsonl"
+    answers = []
+    for number, (row, recorded) in enumerate(zip(github().jsonl(path), recorded_queries(evidence), strict=True), 1):
+        count = row.get("result_count", row.get("reported"))
+        try:
+            if count is not None and (type(count) is not int or count < 0):
+                raise ValueError("its hit count is no whole number")
+            if count is None and recorded.outcome == "answered":
+                raise ValueError("it is an answer with no hit count")
+            streamed = recorded.source == "sourcegraph" and (recorded.outcome == "answered" or "progress" in row)
+            progress = answer_progress(row.get("progress")) if streamed else None
+        except ValueError as error:
+            fail(f"{path}:{number} is no shape answer: {error}; delete the line and ask its query again")
+        # `jsonl` has refused a line whose `query` is missing or no text (`LEDGER_REQUIRED_FIELDS`).
+        answers.append(
+            ShapeAnswer(recorded.source, recorded.key, row["query"], recorded.outcome, count, progress, recorded.hits)
+        )
+    return answers
 
 
 def ask_shapes(args: argparse.Namespace) -> bool:
@@ -1156,29 +1209,31 @@ def ask_shapes(args: argparse.Namespace) -> bool:
         )
         for first_page_only in (True, False)
     )
+
+    def answered_whole(query: str) -> bool:
+        return any(answer.query == query and answer.whole() for answer in shape_answers(args.evidence))
+
     for key in args.key or SHAPES:
         planned = shape_queries(key)
         for query in planned["sourcegraph"] if "sourcegraph" in args.source else ():
             for _attempt in range(SOURCEGRAPH_ATTEMPTS):
-                if any(
-                    row.get("query") == query and whole_answer(row)
-                    for row in client.jsonl(args.evidence / "queries.jsonl")
-                ):
+                if answered_whole(query):
                     break
                 try:
                     # llmlint: ignore[async_typed_clients_at_boundaries] AGENTS.md keeps the witness tooling stdlib-only and synchronous so it runs installless; the guard's paced lane admits one request at a time.
                     first.sourcegraph_search(key, query)
                 except client.SearchStopped as error:
                     print(f"witness-populations-build: sourcegraph: {error}", file=sys.stderr)
-            else:
+            # Asked once the attempts are spent too: the last one permitted may be the one that read every backend.
+            if not answered_whole(query):
                 print(f"witness-populations-build: sourcegraph: {key}: no whole answer; run again", file=sys.stderr)
                 complete = False
         for query in planned["github-code-search"] if "github-code-search" in args.source else ():
             try:
                 # llmlint: ignore[async_typed_clients_at_boundaries] AGENTS.md keeps the witness tooling stdlib-only and synchronous so it runs installless; the guard admits one code-search request at a time to its paced bucket.
                 first.github_search(key, query)
-                rows = [row for row in client.jsonl(args.evidence / "queries.jsonl") if row.get("query") == query]
-                if not any(row["outcome"] == "partitioned" for row in rows):
+                answers = [answer for answer in shape_answers(args.evidence) if answer.query == query]
+                if not any(answer.outcome == "partitioned" for answer in answers):
                     # llmlint: ignore[async_typed_clients_at_boundaries] As above: the paced bucket admits one request at a time.
                     paged.github_search(key, query)
             except client.SearchStopped as error:

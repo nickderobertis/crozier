@@ -18,6 +18,7 @@ import csv
 import gzip
 import hashlib
 import importlib.util
+import inspect
 import json
 import os
 import re
@@ -3162,9 +3163,10 @@ class SecondPassTests(BuildHarness):
     OTHER = "combo-query-param-inline-object"
     REFUSED = "fetched 1 time(s) at the recorded commit through the guarded raw lane, which gave HTTP 404"
 
-    def verify(self, table: Path, evidence: Path) -> subprocess.CompletedProcess[str]:
+    def verify(self, table: Path, evidence: Path, *keys: str) -> subprocess.CompletedProcess[str]:
+        asked = [part for key in keys or (self.KEY,) for part in ("--key", key)]
         return subprocess.run(
-            [sys.executable, str(REACH_SCRIPT), "--table", str(table), "--evidence", str(evidence), "--key", self.KEY],
+            [sys.executable, str(REACH_SCRIPT), "--table", str(table), "--evidence", str(evidence), *asked],
             env=self.env,
             capture_output=True,
             text=True,
@@ -3274,6 +3276,49 @@ class SecondPassTests(BuildHarness):
         self.assertEqual(1, refused.returncode)
         self.assertIn("its answers do not give 'document-gone'", refused.stderr)
 
+    def test_a_key_named_by_a_later_run_takes_the_recorded_answers_and_asks_nothing(self) -> None:
+        done, table = self.screen(
+            [self.entry("deleted", b"gone", [self.KEY, self.OTHER], unfetchable=self.REFUSED)],
+            *("--key", self.KEY, "--key", self.OTHER),
+        )
+        self.assertEqual(0, done.returncode, done.stderr)
+        services = self.services()
+        evidence = self.scratch / "reachability"
+        ledger = evidence / "verifications.jsonl"
+        self.assertEqual(0, self.verify(table, evidence).returncode)
+        self.assertIn("/repos/acme/deleted", services.requests)
+        services.requests.clear()
+        later = self.verify(table, evidence, self.KEY, self.OTHER)
+        self.assertEqual(0, later.returncode, later.stderr)
+        self.assertEqual([], services.requests)
+        lines = [json.loads(line) for line in ledger.read_text(encoding="utf-8").splitlines()]
+        self.assertEqual([[self.KEY], [self.OTHER]], [line["keys"] for line in lines])
+        (settled,) = BUILD.REACH.read_verifications(ledger)
+        self.assertEqual({self.KEY, self.OTHER}, set(settled.keys))
+        # Both keys settled, a further run writes nothing.
+        before = ledger.read_bytes()
+        self.assertEqual(0, self.verify(table, evidence, self.KEY, self.OTHER).returncode)
+        self.assertEqual(before, ledger.read_bytes())
+        for second, message in (
+            ({**lines[1], "keys": [self.KEY]}, "verifies acme/deleted/openapi.json a second time"),
+            (
+                {
+                    **lines[1],
+                    "repository_status": 200,
+                    "full_name": "acme/deleted",
+                    "default_branch": "main",
+                    "recorded_commit_status": 404,
+                    "result": "document-gone",
+                },
+                "gives acme/deleted/openapi.json other answers than its first line",
+            ),
+        ):
+            with self.subTest(message=message):
+                ledger.write_text(f"{json.dumps(lines[0])}\n{json.dumps(second)}\n", encoding="utf-8", newline="\n")
+                refused = self.verify(table, evidence)
+                self.assertEqual(1, refused.returncode)
+                self.assertIn(message, refused.stderr)
+
     def test_a_document_is_recovered_at_its_recorded_commit_and_a_repository_with_no_head_is_asked_there_alone(
         self,
     ) -> None:
@@ -3317,7 +3362,11 @@ class SecondPassTests(BuildHarness):
             ({"recorded_commit_status": 500}, "no run answers (500, None) for its two commits"),
             ({"head_commit": "main"}, "its head is no commit"),
             ({"keys": ["no-such-key"]}, "its keys are not combination keys"),
+            ({"keys": [self.KEY, self.KEY]}, "it names a key twice"),
             ({"at": 3}, "a field that must be text is not"),
+            ({"repository_status": 200.0}, "a status is no whole number"),
+            ({"recorded_commit_status": 200.0}, "a status is no whole number"),
+            ({"result": ["recovered"]}, "result ['recovered'] is none of"),
             ({"keys": "combo"}, "its keys no list"),
         ):
             with self.subTest(change=change):
@@ -3344,6 +3393,64 @@ class SecondPassTests(BuildHarness):
         self.assertEqual(
             ["acme/streamed/openapi.yaml"], [hit.document for hit in SCREEN.read_identities(self.scratch / "hits")]
         )
+
+    def test_a_whole_answer_on_the_last_attempt_finishes_the_search_and_replays_asking_nothing(self) -> None:
+        services = self.services()
+        services.partial_streams = BUILD.SOURCEGRAPH_ATTEMPTS - 1
+        evidence, plan = self.scratch / "search", self.scratch / "hits"
+        done = self.shapes(evidence, "--source", "sourcegraph")
+        self.assertEqual(0, done.returncode, done.stderr)
+        self.assertNotIn("no whole answer", done.stderr)
+        self.assertEqual(
+            BUILD.SOURCEGRAPH_ATTEMPTS, sum(path.startswith("/.api/search/stream") for path in services.requests)
+        )
+        planned, recorded = plan.read_bytes(), (evidence / "queries.jsonl").read_bytes()
+        self.assertEqual(["acme/streamed/openapi.yaml"], [hit.document for hit in SCREEN.read_identities(plan)])
+        plan.unlink()
+        services.requests.clear()
+        replayed = self.shapes(evidence, "--replay")
+        self.assertEqual(0, replayed.returncode, replayed.stderr)
+        self.assertEqual([], services.requests)
+        self.assertEqual(planned, plan.read_bytes())
+        self.assertEqual(recorded, (evidence / "queries.jsonl").read_bytes())
+
+    def test_a_malformed_shape_answer_is_refused_naming_what_is_wrong_and_asks_nothing(self) -> None:
+        services = self.services()
+        evidence = self.scratch / "search"
+        self.assertEqual(0, self.shapes(evidence, "--source", "sourcegraph").returncode)
+        ledger = evidence / "queries.jsonl"
+        (answered,) = map(json.loads, ledger.read_text(encoding="utf-8").splitlines())
+        services.requests.clear()
+        for change, message in (
+            ({"progress": None}, "its progress is no object"),
+            ({"progress": {"done": "yes"}}, "its progress does not say whether it is done"),
+            ({"progress": {"done": True, "skipped": {}}}, "its progress's skips are no list"),
+            ({"progress": {"done": True, "skipped": ["fork"]}}, "its progress's skips are no list"),
+            ({"progress": {"done": True, "skipped": [{"reason": "x"}]}}, "its progress's skips are no list"),
+            ({"result_count": "1"}, "its hit count is no whole number"),
+            ({"result_count": None}, "it is an answer with no hit count"),
+        ):
+            with self.subTest(change=change):
+                ledger.write_text(json.dumps({**answered, **change}) + "\n", encoding="utf-8", newline="\n")
+                refused = self.shapes(evidence, "--source", "sourcegraph")
+                self.assertEqual(1, refused.returncode)
+                self.assertIn(f"queries.jsonl:1 is no shape answer: {message}", refused.stderr)
+                self.assertNotIn("Traceback", refused.stderr)
+        self.assertEqual([], services.requests)
+
+    def test_the_acquirer_the_verifier_asks_is_the_one_the_guarded_client_defines(self) -> None:
+        guarded = BUILD.github().Acquirer
+        for name in ("github_json", "raw_github_get"):
+            with self.subTest(method=name):
+                asked, defined = (inspect.signature(getattr(owner, name)) for owner in (BUILD.REACH.Acquirer, guarded))
+                self.assertEqual(
+                    [(each.name, each.kind, each.annotation) for each in asked.parameters.values()],
+                    [(each.name, each.kind, each.annotation) for each in defined.parameters.values()],
+                )
+                # The verifier reads a payload as `object`, checking it itself, where the client says `Any`.
+                self.assertEqual(asked.return_annotation.replace("object", "Any"), defined.return_annotation)
+        client = guarded(self.scratch / "evidence", cache=self.scratch / "acquirer", raw_github_url="http://127.0.0.1/")
+        self.assertEqual("http://127.0.0.1", client.raw_github_url)
 
     def test_a_code_shape_query_is_paged_partitioned_or_reported_stopped(self) -> None:
         services = self.services()
@@ -3502,6 +3609,12 @@ class RecordTests(unittest.TestCase):
                 self.record / "search" / "queries.jsonl",
                 '{"source": "sourcegraph", "key": "combo-nope", "outcome": "answered"}',
                 r"queries\.jsonl:1 is no record carrying source, key, outcome",
+            ),
+            (
+                self.record / "shape-search" / "queries.jsonl",
+                '{"source": "sourcegraph", "key": "combo-array-defs-pointer", "query": "q", "outcome": "answered", '
+                '"result_count": 0, "results": [], "progress": {"done": true, "skipped": [{}]}}',
+                r"queries\.jsonl:\d+ is no shape answer: its progress's skips are no list",
             ),
         ):
             with self.subTest(log=log.name):

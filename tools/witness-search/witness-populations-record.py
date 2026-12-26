@@ -433,7 +433,7 @@ class Continuation(NamedTuple):
     """The evidence of the second pass: what it verified, what it searched for, and the candidates it added."""
 
     verifications: list[REACH.Verification]
-    queries: list[dict[str, Any]]
+    answers: list[BUILD.ShapeAnswer]
     entries: list[SCREEN.Entry]
     raw_calls: list[RawCall]
     core: list[GuardCall]
@@ -464,7 +464,7 @@ def read_continuation(record: Path, rows: list[SCREEN.ScreenRow]) -> Continuatio
         )
     return Continuation(
         verifications,
-        jsonl(record / "shape-search" / "queries.jsonl", ("source", "key", "outcome")),
+        BUILD.shape_answers(record / "shape-search"),
         SCREEN.read_manifest(record / "continuation.tsv"),
         [
             call
@@ -490,11 +490,9 @@ def lowest_allowance(calls: list[GuardCall]) -> str:
     return f"{remaining} of {limit} ({100 * remaining // limit}%)"
 
 
-def hit_documents(row: dict[str, Any]) -> set[str]:
+def hit_documents(answer: BUILD.ShapeAnswer) -> set[str]:
     return {
-        f"{name}/{hit['path']}"
-        for hit in row.get("results", [])
-        if (name := BUILD.github_repository(hit["repository"])) is not None
+        f"{name}/{hit.path}" for hit in answer.hits if (name := BUILD.github_repository(hit.repository)) is not None
     }
 
 
@@ -578,22 +576,21 @@ def continuation_section(
         "[continuation.tsv](continuation.tsv)). *New documents* counts a query's hits no population named; "
         "*candidates added* those whose bytes declare the key.\n"
     )
-    asked: dict[tuple[str, str, str], list[dict[str, Any]]] = defaultdict(list)
-    for row in found.queries:
-        asked[(row["key"], row["source"], row["query"])].append(row)
+    asked: dict[tuple[str, str, str], list[BUILD.ShapeAnswer]] = defaultdict(list)
+    for answer in found.answers:
+        asked[(answer.key, answer.source, answer.query)].append(answer)
     lines = []
     for (key, source, query), answers in sorted(asked.items()):
         documents = set().union(*map(hit_documents, answers))
-        counts = [row.get("result_count", row.get("reported")) for row in answers]
-        partial = source == "sourcegraph" and not any(map(BUILD.whole_answer, answers))
-        outcomes_read = sorted({row["outcome"] for row in answers})
+        partial = source == "sourcegraph" and not any(answer.whole() for answer in answers)
+        outcomes_read = sorted({answer.outcome for answer in answers})
         lines.append(
             [
                 f"`{key}`",
                 source,
                 "`` " + query.replace("|", "\\|") + " ``",
                 ", ".join(outcomes_read) + (" (a Sourcegraph backend was unavailable each time)" if partial else ""),
-                max((count for count in counts if count is not None), default="-"),
+                max((answer.count for answer in answers if answer.count is not None), default="-"),
                 len(documents),
                 len(documents & shaped),
                 len(documents & shaped & listing[key]),
