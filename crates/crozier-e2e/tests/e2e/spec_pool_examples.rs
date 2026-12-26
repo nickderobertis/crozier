@@ -345,6 +345,63 @@ fn a_union_is_worked_by_the_member_declaring_an_example() {
     }
 }
 
+/// A required property naming a union with a `null` member, `anyOf: [$ref
+/// EngineIds (exampled), string, null]`: the pair passes `None`, not the
+/// member's example. `wibus-wee/cradle-app`'s OpenAI simulator declares
+/// `CompactResponseMethodPublicBody.model` this way.
+const NULLABLE_UNION_MEMBER_EXAMPLE: &str = "\
+openapi: 3.1.0
+info: {title: Digests, version: \"1\"}
+paths:
+  /digests:
+    post:
+      operationId: create_digest
+      tags: [digests]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DigestBody'}
+      responses:
+        '204': {description: ok}
+components:
+  schemas:
+    DigestBody:
+      type: object
+      required: [engine]
+      properties:
+        engine: {$ref: '#/components/schemas/DigestEngine'}
+    DigestEngine:
+      description: The engine that writes the digest.
+      anyOf:
+        - $ref: '#/components/schemas/EngineIds'
+        - type: string
+        - type: 'null'
+    EngineIds:
+      anyOf:
+        - type: string
+        - type: string
+          enum: [swift-1, steady-1]
+      example: steady-1
+";
+
+#[test]
+fn a_nullable_union_is_not_worked_by_its_member_s_example() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    for mode in ["python-enums", "literals"] {
+        let out = generate(dir.path(), NULLABLE_UNION_MEMBER_EXAMPLE, mode);
+        let reference = read(&out, "reference.md");
+        let client = read(&out, "src/fern/digests/client.py");
+        assert_holds(
+            &reference,
+            "client.digests.create_digest(\n    engine=None,\n)",
+        );
+        for text in [&reference, &client] {
+            assert_lacks(text, "steady-1\"");
+        }
+    }
+}
+
 /// A union member's required nullable property written as `{type: object,
 /// allOf: [$ref FlatPrice], nullable: true, example: {...}}`: the pair drops
 /// the example beside the `allOf` and passes `None` in its Markdown (crozier's
@@ -794,6 +851,7 @@ sdk_env_full_schema!("spec_pool_examples.rs";
     a_described_scalar_alias_is_worked_with_the_referenced_example,
     a_union_is_worked_by_the_member_declaring_an_example,
     a_nullable_alias_property_drops_the_example_beside_it,
+    a_nullable_union_is_not_worked_by_its_member_s_example,
     a_composed_body_passes_its_parents_where_the_pair_does,
     the_certified_pair_s_trees_differ_only_by_the_ledger_s_departures,
     crozier_writes_these_calls_on_purpose,

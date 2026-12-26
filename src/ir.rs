@@ -8083,12 +8083,18 @@ fn referenced_union_member_example(
 /// [$ref RunTag (example user_123456), array of RunTag]`, and the certified
 /// pair passes `tags="user_123456"`; openmeter's `SubscriptionTiming`,
 /// `oneOf: [$ref SubscriptionTimingEnum, {type: string, format: date-time,
-/// example: 2023-01-01T01:01:01.001Z}]`, is worked as that instant.
+/// example: 2023-01-01T01:01:01.001Z}]`, is worked as that instant. A nullable
+/// union is worked by none of them: the pair passes a required one as `None`
+/// (cradle-app's `CompactResponseMethodPublicBody.model`, `anyOf: [$ref
+/// ModelIdsResponses (example gpt-5.1), string, null]`).
 fn first_referenced_member_example(
     target: &Schema,
     schemas: &IndexMap<String, Schema>,
 ) -> Option<String> {
-    if target.discriminator.is_some() || schema_example(target).is_some() {
+    if target.discriminator.is_some()
+        || schema_example(target).is_some()
+        || is_explicitly_nullable(target)
+    {
         return None;
     }
     let members = target.one_of.as_deref().or(target.any_of.as_deref())?;
