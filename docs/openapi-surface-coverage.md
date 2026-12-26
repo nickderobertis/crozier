@@ -3106,19 +3106,19 @@ unreached by any Fern-accepted document.
 | 1 | `request-body-content` | `bodies-media` | **4** | **67** | **381** | open — real-specification witness search remains open |
 | 2 | `ref-pointer-composition-index` | `schemas` | **4** | **52** | **2** | owned — first-pass search record below |
 | 3 | `oneof-anyof-variant` | `schemas` | **3** | **111** | **9** | open — real-specification witness search remains open |
-| 4 | `allof` | `schemas` | **3** | **27** | **170** | open — real-specification witness search remains open |
-| 5 | `discriminator-mapping` | `schemas` | **2** | **244** | **62** | open — real-specification witness search remains open |
-| 6 | `oneof` | `schemas` | **2** | **231** | **197** | open — real-specification witness search remains open |
+| 4 | `allof` | `schemas` | **3** | **49** | **170** | open — real-specification witness search remains open |
+| 5 | `oneof` | `schemas` | **2** | **247** | **197** | open — real-specification witness search remains open |
+| 6 | `discriminator-mapping` | `schemas` | **2** | **246** | **62** | open — real-specification witness search remains open |
 | 7 | `fern-streaming-extension` | `oas31-extensions` | **2** | **57** | **7** | open — real-specification witness search remains open |
-| 8 | `parameter-schema` | `parameters` | **2** | **39** | **369** | open — real-specification witness search remains open |
+| 8 | `parameter-schema` | `parameters` | **2** | **49** | **369** | open — real-specification witness search remains open |
 | 9 | `ref-pointer-undeclared-component-head` | `schemas` | **2** | **29** | **18** | open — real-specification witness search remains open |
 | 10 | `media-type-multipart` | `bodies-media` | **2** | **23** | **29** | open — real-specification witness search remains open |
 | 11 | `parameter-in-path` | `parameters` | **2** | **20** | **326** | open — real-specification witness search remains open |
 | 12 | `ref-pointer-nested-items` | `schemas` | **2** | **6** | **4** | open — real-specification witness search remains open |
-| 13 | `anyof-discriminated-union` | `schemas` | **1** | **273** | **32** | owned — first-pass search record below |
-| 14 | `array-item-anyof-discriminated-union` | `schemas` | **1** | **258** | **20** | open — real-specification witness search remains open |
-| 15 | `array-item-oneof-discriminated-union` | `schemas` | **1** | **204** | **35** | open — real-specification witness search remains open |
-| 16 | `oneof-discriminated-union` | `schemas` | **1** | **175** | **95** | owned — first-pass search record below |
+| 13 | `anyof-discriminated-union` | `schemas` | **1** | **275** | **32** | owned — first-pass search record below |
+| 14 | `array-item-anyof-discriminated-union` | `schemas` | **1** | **260** | **20** | open — real-specification witness search remains open |
+| 15 | `array-item-oneof-discriminated-union` | `schemas` | **1** | **206** | **35** | open — real-specification witness search remains open |
+| 16 | `oneof-discriminated-union` | `schemas` | **1** | **177** | **95** | owned — first-pass search record below |
 | 17 | `additional-properties-schema` | `schemas` | **1** | **118** | **276** | open — real-specification witness search remains open |
 | 18 | `anyof-oneof-variant` | `schemas` | **1** | **97** | **17** | owned — first-pass search record below |
 | 19 | `oneof-array-variant-anyof-item` | `schemas` | **1** | **55** | **1** | open — real-specification witness search remains open |
@@ -3144,7 +3144,7 @@ unreached by any Fern-accepted document.
 | 40 | `anyof-array-variant-oneof-nullable-item` | `schemas` | **1** | **8** | **1** | open — real-specification witness search remains open |
 | 41 | `property-sole-anyof-closed-object-member` | `schemas` | **1** | **8** | **1** | open — real-specification witness search remains open |
 | 42 | `property-sole-anyof-struct-member` | `schemas` | **1** | **8** | **1** | open — real-specification witness search remains open |
-| 43 | `parameter-in-query` | `parameters` | **1** | **6** | **311** | open — real-specification witness search remains open |
+| 43 | `parameter-in-query` | `parameters` | **1** | **7** | **311** | open — real-specification witness search remains open |
 | 44 | `http-dpop` | `security` | **1** | **5** | **3** | open — real-specification witness search remains open |
 | 45 | `http-mutual` | `security` | **1** | **5** | **1** | open — real-specification witness search remains open |
 | 46 | `http-negotiate` | `security` | **1** | **5** | **2** | open — real-specification witness search remains open |
