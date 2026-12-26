@@ -660,10 +660,20 @@ POPULATION_WITNESS_REASON = (
     "#verdicts), no interaction arm reached; every candidate settled: [named census](openapi-surface/"
     "witness-search-combination-populations/screen.tsv)"
 )
+
+
+class PopulationVerdict(StrEnum):
+    """What the population record's README reads of one key's search."""
+
+    SEARCH_INCOMPLETE = "search-incomplete"
+    EXHAUSTED = "exhausted"
+    WITNESS = "witness"
+
+
 POPULATION_REASONS = {
-    "search-incomplete": POPULATION_REASON,
-    "exhausted": POPULATION_EXHAUSTED_REASON,
-    "witness": POPULATION_WITNESS_REASON,
+    PopulationVerdict.SEARCH_INCOMPLETE: POPULATION_REASON,
+    PopulationVerdict.EXHAUSTED: POPULATION_EXHAUSTED_REASON,
+    PopulationVerdict.WITNESS: POPULATION_WITNESS_REASON,
 }
 
 
@@ -695,13 +705,13 @@ def open_combination_search(root: Path, keys: set[str]) -> dict[str, str]:
     readme = (root / POPULATION_RECORD / "README.md").read_text(encoding="utf-8")
     reasons = {}
     for key in sorted(keys):
-        stated = re.search(rf"^\| `{re.escape(key)}` \| `({'|'.join(POPULATION_REASONS)})` \| (\d+) \|", readme, re.M)
+        stated = re.search(rf"^\| `{re.escape(key)}` \| `({'|'.join(PopulationVerdict)})` \| (\d+) \|", readme, re.M)
         if stated is None or int(stated.group(2)) != counts[key]:
             raise ValueError(
                 f"{POPULATION_RECORD}/README.md: {key} states {stated.group(2) if stated else 'no'} candidates, and "
                 f"screen.tsv holds {counts[key]} certified-screen-pending; restate the README from the table"
             )
-        reasons[key] = POPULATION_REASONS[stated.group(1)]
+        reasons[key] = POPULATION_REASONS[PopulationVerdict(stated.group(1))]
     return reasons
 
 
