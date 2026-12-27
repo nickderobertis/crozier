@@ -785,7 +785,8 @@ class MutatedInputTest(unittest.TestCase):
 
             return edit
 
-        for given, state in ((exhausted, "exhausted"), (incomplete, "residual-awaiting-ruling")):
+        # Still incomplete, this key is ruled by the one refusal that keeps it open (manager ruling a133).
+        for given, state in ((exhausted, "exhausted"), (incomplete, "residual-ruled")):
             with self.subTest(state=state):
                 result = run("--root", str(self.overlay("docs/openapi-surface-coverage.md", reason(given))))
                 rows = {line.split("\t")[0]: line.split("\t") for line in result.stdout.splitlines()}
@@ -825,6 +826,8 @@ class MutatedInputTest(unittest.TestCase):
             ({"b" * 64: "differing"}, [], "differ from the pair"),
             ({}, [], "unsettled"),
             ({"b" * 64: "both-refuse"}, [owed], "owe a fetch"),
+            # A differing document hides no other reason: the ledger may rule a key by its differing documents alone.
+            ({"b" * 64: "differing"}, [owed], "(manager ruling a9); 1 candidates owe a fetch"),
         ):
             with self.subTest(why=why):
                 verdict = record.key_verdicts(rows + extra, outcomes, {})[key]
@@ -888,7 +891,7 @@ class MutatedInputTest(unittest.TestCase):
 
     def test_a_key_kept_open_only_by_a_ruled_crozier_refusal_names_that_refusal(self) -> None:
         # Manager ruling a79: combo-tag-only-operation-id's one differing pending candidate is a document crozier
-        # refuses under a refusal the ledger carries `residual-ruled`, so that refusal, not a fix decision, keeps it open.
+        # refuses under a refusal the ledger carries `residual-ruled`, so the key is ruled by that refusal (a132).
         record = REPO / "docs/openapi-surface/witness-search-combination-populations"
         key = "combination:combo-tag-only-operation-id"
         refusal = "output:4ca23f50f2e3/crozier-refuses-unparseable-document"
@@ -899,9 +902,10 @@ class MutatedInputTest(unittest.TestCase):
             for row in csv.DictReader(io.StringIO(derived_now.stdout), delimiter="\t", quoting=csv.QUOTE_NONE)
         }
         self.assertEqual(rows[refusal]["state"], "residual-ruled")
-        self.assertEqual(rows[key]["state"], "residual-awaiting-ruling")
-        self.assertTrue(rows[key]["ruling"].startswith("awaits the user's ruling on a key whose only differing"))
-        self.assertIn(f"`{refusal}` (design-review ruling empty-sdk-refused (2026-11-01))", rows[key]["ruling"])
+        self.assertEqual(rows[key]["state"], "residual-ruled")
+        self.assertTrue(rows[key]["ruling"].startswith("design-review ruling empty-sdk-refused (2026-11-01): "))
+        self.assertIn(f"`{refusal}`", rows[key]["ruling"])
+        self.assertIn("still has no witness", rows[key]["ruling"])
         # Pending beside a differing document crozier generates (tsg's wallet, put back as it was before its fix), the
         # key awaits a fix decision again.
         text = (record / "settlement.tsv").read_text(encoding="utf-8")
@@ -916,10 +920,73 @@ class MutatedInputTest(unittest.TestCase):
         result = run("--settlement", str(edited / "settlement.tsv"), "--comparisons", str(self.differing(cells[0])))
         self.assertEqual(result.returncode, 0, result.stderr)
         derived = {row.split("\t")[0]: row.split("\t") for row in result.stdout.splitlines()}
+        self.assertEqual(derived[key][3], "residual-awaiting-ruling")
         self.assertTrue(
             derived[key][5].startswith("awaits the user's decision whether to fix the newly found differences"),
             derived[key][5],
         )
+
+    def test_a_key_open_for_anything_beside_a_ruled_refusal_still_awaits_its_ruling(self) -> None:
+        # Manager ruling a133: a ruled refusal rules the key only where nothing else keeps it open.
+        record = REPO / "docs/openapi-surface/witness-search-combination-populations"
+        key = "combo-tag-only-operation-id"
+        refused = "4ca23f50f2e3"
+        settlement = (record / "settlement.tsv").read_text(encoding="utf-8")
+        readme = (record / "README.md").read_text(encoding="utf-8")
+        comparisons = (REPO / MEASUREMENTS / "comparisons.tsv").read_text(encoding="utf-8")
+        header = comparisons.split("\n", 1)[0].split("\t")
+
+        def pending(outcome: str) -> str:
+            """The settlement with one more candidate of the key, of a document already settled `outcome`."""
+            line = next(line for line in settlement.splitlines() if line.split("\t")[3] == outcome)
+            cells = line.split("\t")
+            cells[2] += f",{key}"
+            return settlement.replace(line, "\t".join(cells))
+
+        def differing(mode: str) -> str:
+            """The comparisons with the refused document's `mode` row reading `differs`."""
+            lines = comparisons.split("\n")
+            for number, line in enumerate(lines):
+                cells = line.split("\t")
+                if cells[0].startswith(refused) and cells[header.index("mode")] == mode:
+                    cells[header.index("outcome")] = "differs"
+                    lines[number] = "\t".join(cells)
+            return "\n".join(lines)
+
+        why = "differ from the pair (manager ruling a9) |"
+        line = next(line for line in readme.splitlines() if line.startswith(f"| `{key}` |") and line.endswith(why))
+        owed = readme.replace(line, line.removesuffix(" |") + "; 2 candidates owe a fetch that could still answer |")
+        for reason, settled, stated, compared in (
+            ("an ungenerated candidate", pending("unsettled"), readme, comparisons),
+            ("a candidate that byte-matches", pending("byte-matched"), readme, comparisons),
+            ("an unfetched candidate", settlement, owed, comparisons),
+            ("a refusal in one mode only", settlement, readme, differing("literals")),
+        ):
+            with self.subTest(reason=reason):
+                edited = self.scratch / reason.replace(" ", "-")
+                edited.mkdir()
+                (edited / "settlement.tsv").write_text(settled, encoding="utf-8")
+                (edited / "README.md").write_text(stated, encoding="utf-8")
+                (edited / "comparisons.tsv").write_text(compared, encoding="utf-8")
+                result = run(
+                    "--settlement", str(edited / "settlement.tsv"), "--comparisons", str(edited / "comparisons.tsv")
+                )
+                derived = {row.split("\t")[0]: row.split("\t") for row in result.stdout.splitlines()}
+                self.assertIn(f"combination:{key}", derived, result.stderr)
+                row = derived[f"combination:{key}"]
+                self.assertEqual(row[3], "residual-awaiting-ruling", row[5])
+                self.assertTrue(row[5].startswith("awaits the user's decision whether to fix"), row[5])
+
+        def unruled(causes: str) -> str:
+            line = next(line for line in causes.splitlines() if line.startswith(refused))
+            return causes.replace(line, line.replace("empty-sdk-refused", "awaiting-fix-decision"))
+
+        with self.subTest(reason="a refusal no ruling covers"):
+            result = run("--root", str(self.overlay(f"{MEASUREMENTS}/crozier-refusal-causes.tsv", unruled)))
+            derived = {row.split("\t")[0]: row.split("\t") for row in result.stdout.splitlines()}
+            refusal = derived[f"output:{refused}/crozier-refuses-unparseable-document"]
+            self.assertEqual(refusal[3], "residual-awaiting-ruling", result.stderr)
+            self.assertEqual(derived[f"combination:{key}"][3], "residual-awaiting-ruling", result.stderr)
 
     def test_a_residual_without_a_ruling_is_refused(self) -> None:
         decided = csv.DictReader(

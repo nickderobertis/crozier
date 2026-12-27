@@ -138,7 +138,7 @@ BOUNDED_POOL = (
 )
 UNSETTLED_GENERATION = (
     "awaits the user's decision whether to fund the certified generation of the population screen's "
-    "unsettled candidates (manager ruling a17: about 1,576 documents, 22-40 h of one-at-a-time Fern runs)"
+    "unsettled candidates (manager ruling a17)"
 )
 # What a combination `coverage-proof` left `class:open` is attributed to, as its
 # `why_no_branch` cell in `combination-cooccurrence.tsv` opens (after `search:<record>;`):
@@ -159,11 +159,11 @@ POPULATION_DIFFERS = (
 )
 # A combination whose only differing pending candidates are documents crozier refuses
 # under a refusal the ledger already carries as ruled (manager ruling a79): no fix node
-# owes it a generator change, and the ruled refusal is what keeps it open.
+# owes it a generator change, so the refusal's ruling is the key's (manager ruling a132).
+DIFFERS_ALONE = re.compile(r"\d+ certified-screen-pending documents differ from the pair \(manager ruling a9\)")
 RULED_REFUSAL_OPEN = (
-    "awaits the user's ruling on a key whose only differing pending candidates crozier refuses under an "
-    "already-ruled refusal, which a17 still counts as differing (manager ruling a79; no generator gap this run "
-    "owes): "
+    "the key's only differing pending candidates are documents crozier refuses under this ruling, so it is no "
+    "generator gap, and the combination still has no witness (manager rulings a79, a132): "
 )
 POPULATION_UNFETCHABLE = (
     "awaits the user's ruling on what settles a key past 5% permanently unfetchable candidates (manager "
@@ -1167,14 +1167,24 @@ def ruled_refusal_open(root: Path, rows: list[Row], settlement: Path, comparison
     A key the population record keeps open for a differing pending candidate awaits a fix
     decision (ruling a9), unless every such candidate is one crozier refuses under a
     refusal the ledger already carries `residual-ruled` (`output:<sha>/crozier-refuses-*`):
-    then that refusal and its ruling are what keep it open (manager ruling a79).
+    then the key is `residual-ruled` under that refusal's ruling, which is what leaves it
+    without a witness (manager rulings a79, a132). Anything else that keeps the key open
+    leaves it awaiting its decision (manager ruling a133): a reason its record names beside
+    the differing documents, a candidate neither refused by both sides nor ruled, or a
+    refusal crozier gives in only one enum mode.
     """
     comparisons = read_comparisons(comparisons_path)
     differing: dict[str, set[str]] = {}
+    otherwise_open: set[str] = set()
     for settled in read_settlement(settlement, comparisons, set(combination_reasons(root))):
         if settled.outcome is Settlement.DIFFERING:
             for key in settled.keys:
                 differing.setdefault(key, set()).add(settled.sha256[:12])
+            modes = comparisons[settled.sha256].values()
+            if any(mode.outcome is not Outcome.CROZIER_REFUSES for mode in modes):
+                otherwise_open.update(settled.keys)
+        elif settled.outcome is not Settlement.BOTH_REFUSE:
+            otherwise_open.update(settled.keys)
     refusals: dict[str, list[Row]] = {}
     for row in rows:
         prefix, _, slug = row.gap_id.partition("/")
@@ -1187,15 +1197,15 @@ def ruled_refusal_open(root: Path, rows: list[Row], settlement: Path, comparison
         if (
             row.kind is Kind.COMBINATION
             and row.ruling.startswith(POPULATION_DIFFERS)
+            and DIFFERS_ALONE.fullmatch(row.ruling.removeprefix(POPULATION_DIFFERS))
+            and key not in otherwise_open
             and shas
             and shas <= set(refusals)
         ):
-            cited = "; ".join(
-                f"`{refusal.gap_id}` ({refusal.ruling.split(':', 1)[0]})"
-                for sha in sorted(shas)
-                for refusal in refusals[sha]
-            )
-            row = replace(row, ruling=RULED_REFUSAL_OPEN + cited)
+            cited = [refusal for sha in sorted(shas) for refusal in refusals[sha]]
+            rulings = "; ".join(dict.fromkeys(refusal.ruling.split(":", 1)[0] for refusal in cited))
+            named_refusals = "; ".join(f"`{refusal.gap_id}`" for refusal in cited)
+            row = replace(row, state=State.RESIDUAL_RULED, ruling=f"{rulings}: {RULED_REFUSAL_OPEN}{named_refusals}")
         named.append(row)
     return named
 

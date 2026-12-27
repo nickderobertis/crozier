@@ -2533,15 +2533,24 @@ tree. Observed:
 | `no-change-owed` | 97 | 97 |
 | `exhausted` | 166 | 168 |
 | `stale` | 43 | 43 |
-| `residual-ruled` | 68 | 73 |
-| `residual-awaiting-ruling` | 90 | 16 |
+| `residual-ruled` | 68 | 89 |
+| `residual-awaiting-ruling` | 90 | 0 |
 
 The ledger holds 1,812 rows, up from 1,811. The one new row is the regression's cause, `fixed`.
 
-The rows still `residual-awaiting-ruling` are searches, not differences: 15
-`…@unsettled-candidates` rows ask whether to fund Fern runs over candidates never generated at
-the pair (manager ruling a17), and `combo-tag-only-operation-id` is held open only by
-`4ca23f50f2e3`'s ruled refusal (manager ruling a79).
+No row awaits a ruling any more. The last 16 are searches, not differences, and are now
+`residual-ruled` (manager ruling a132):
+
+- **15 `…@unsettled-candidates` rows** count pending candidates never generated at the pair:
+  3,306 distinct documents, 3,584 across the 15 keys. The user decided "don't rerun fern on
+  everything, we'll save that for the version upgrade after we close all gaps at current
+  version", so their Fern runs wait for that upgrade. They are untested, not known mismatches.
+  Ruling a17's older figure of about 1,576 documents predates the re-downloaded pool.
+- **`combo-tag-only-operation-id`** has seven pending candidates. Six are refused by Fern and
+  crozier alike, and the seventh, `4ca23f50f2e3`, is refused by crozier under the user's
+  `empty-sdk-refused` ruling. No generator gap is left, and the combination stays unproven: it
+  has no witness. The generator rules a key this way only where nothing else keeps it open
+  (manager ruling a133).
 
 ## Rebuilding the request-validation sweep
 
