@@ -57,7 +57,10 @@ departure there:
   among them `self-aliased-variant-value src/fern/types/mapped_field.py:1`
   ([run](compare-runs/144ccbe10cca-literals.md)).
 
-The rows the closeout adds once OmniTrust is registered, in the ledger's
+**Registered at closeout (2026-12-27)** as corpus row 7312 `omnitrust-authority-v2`, whose
+rows are now in `tests/fixtures/departures-ledger.tsv`
+([record](../../byte-match-ledger-measurements/README.md#goldens-registered-2026-12-27)). As
+planned here, the rows the closeout adds once OmniTrust is registered are, in the ledger's
 `comparison`, `golden`, `file`, `line`, `departure` columns, with `<expected>`
 the packaged python-enums golden tree it registers and `<literals>` its
 literals overlay (whose row names the owning tree as `golden`: `<expected>`

@@ -100,6 +100,17 @@ included, are the measured document
 [`spec-pool-departures`](../../fern-measurements/worked-examples/spec-pool-departures/openapi.yml),
 whose omissions `tests/fixtures/departures-ledger.tsv` pins.
 
+The measured gaps these two spellings close, each explained in both enum modes by
+the closeout re-measure of 2026-12-27
+(`docs/byte-match-ledger-measurements/comparisons.tsv`, 0 files differing):
+
+| gap | document | lines of this departure, per mode |
+|---|---|---|
+| `output:4fbb31b4d457/optional-param-ref-to-allof-alias-minimal-call-unrecognised` | hearthchain/node-jvm (`4fbb31b4d457`) | 6 |
+| `output:09465bcdf6ce/optional-param-ref-to-allof-alias-minimal-call-unrecognised` | wavesplatform/Waves (`09465bcdf6ce`) | 3 |
+| `output:97ef59ca8e5b/query-oneof-first-ref-member-example` | pocketnetteam/bastyon-video (`97ef59ca8e5b`) | 33 |
+| `output:1d8adb143207/query-oneof-first-ref-member-example` | WebFuzzing/EvoMaster's PeerTube copy (`1d8adb143207`) | 33 |
+
 **Historical.** This record was measured at Fern CLI 5.163.1 /
 `fernapi/fern-python-sdk` 5.41.3, the pair certified when it was taken; where it
 says "the certified pair" it means that pair. It has not been re-measured at

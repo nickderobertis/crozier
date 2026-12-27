@@ -281,10 +281,13 @@ unacquired relative-reference trees, which the pool does not hold. The search st
 
 > **Superseded by the [spec-pool pass](#spec-pool-pass-2026-12-21).** It refused the two jentic
 > bundles on their licence (rulings a4 and a5), so this key reads `exhausted`. Its one executor
-> that generates, Cortexware agent-trace (`fa08d30f1984`), still differs from the pair at
-> crozier `eb7440e512` on `empty-object-example-omitted`. That keeps the byte-match ledger's
-> `feature:nullable-query-array-items` row `residual-awaiting-ruling` under ruling a9 (manager
-> ruling a85; [measurement](../../byte-match-ledger-measurements/README.md#reconciled-at-the-merged-head-2026-12-23)).
+> that generates among its candidates, Cortexware agent-trace (`fa08d30f1984`), differed from
+> the pair at crozier `eb7440e512` on `empty-object-example-omitted` and matches it since that
+> fix. Two goldens registered since #808 declare the shape as well: corpus rows 5600 (Unicourt,
+> `d8d536ea`) and 5624 (Workera Langfuse, `61c2ac58`). Its only effect at the pair is the
+> catalogued departure `nullable-items-docs`, so the byte-match ledger's
+> `feature:nullable-query-array-items` row reads `departure` (manager ruling a130;
+> [measurement](../../byte-match-ledger-measurements/README.md#feature-rows-settled-2026-12-27)).
 > The bound below is the state before that pass.
 
 An intermediate `exhausted` verdict for `nullable-query-array-items` incorrectly

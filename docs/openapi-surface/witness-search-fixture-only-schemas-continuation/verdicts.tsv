@@ -101,8 +101,8 @@ ref-pointer-undeclared-component-head	arm	src/ir.rs::Builder::discriminated_unio
 ref-pointer-undeclared-component-head	arm	src/ir.rs::resolve_schema_pointer[=(?<=schemas\.get\(parts\.next\(\)\?\))\?;$]	ref-pointer-ignored-head	search-incomplete	exhausted	0	target-108-ref-pointer-undeclared-component-head
 ref-with-nullable-sibling-made-optional	feature	-	required-marker-point	search-incomplete	search-incomplete	1	target-109-ref-with-nullable-sibling-made-optional
 reference-literal-single-quote-escaped	feature	-	fortune-cookie-const	search-incomplete	exhausted	0	target-110-reference-literal-single-quote-escaped
-remote-document-local-pointer-resolved-against-root	feature	-		search-incomplete	search-incomplete	0	target-111-remote-document-local-pointer-resolved-against-root
-remote-ref-at-use-site-inlined	feature	-		search-incomplete	search-incomplete	0	target-112-remote-ref-at-use-site-inlined
+remote-document-local-pointer-resolved-against-root	feature	-		search-incomplete	exhausted	0	target-111-remote-document-local-pointer-resolved-against-root
+remote-ref-at-use-site-inlined	feature	-		search-incomplete	exhausted	0	target-112-remote-ref-at-use-site-inlined
 schema-example-array-null-element	feature	-	lunar-null-labels	search-incomplete	search-incomplete	13	target-113-schema-example-array-null-element
 schema-example-null	feature	-	harbor-signal-null	search-incomplete	exhausted	0	target-114-schema-example-null
 schema-example-outside-enum	arm	src/emit.rs::ExampleCtx::example_matches_type_through[=Some\(TypeDecl::Enum\(decl\)\) => value]	enum-media-selection	search-incomplete	exhausted	0	target-115-schema-example-outside-enum
