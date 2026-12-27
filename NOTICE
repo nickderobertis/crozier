@@ -1609,3 +1609,14 @@ Certified literals-overlay witnesses:
     CC-BY-4.0 (repository LICENSE at the pinned revision); corpus row 7311 retains the publisher's immutable document
     (SHA-256 c2f4ca712127107e3a265242f953b86d2008f9322935901070a6f1fb463358a8).
     Redistribution grant retained in licenses/publisher-roblox-creator-docs-9ba9550ad484.txt.
+
+  OmniTrustILM/go-sdk: connector/spec/authority-v2.json
+    https://raw.githubusercontent.com/OmniTrustILM/go-sdk/557b555f844458c91973f2cea2caffb63b6d8e4a/connector/spec/authority-v2.json
+    Apache-2.0 (the document's own info.license and the repository LICENSE.md at the pinned revision); corpus row 7312 retains the publisher's immutable document
+    (SHA-256 144ccbe10cca9a4ebb7bb8ca13d56f39239370c527e9a4e614647f24a6a9fb13).
+    Redistribution grant retained in licenses/publisher-omnitrustilm-go-sdk-e5d4d80eebfd.txt.
+
+  AugustoMarcelo/mcuapi: src/config/swagger.json
+    https://raw.githubusercontent.com/AugustoMarcelo/mcuapi/09295d3f8be7b24b90d46d5d6b8a87a5086ec3c9/src/config/swagger.json
+    MIT / https://opensource.org/license/mit (the document's own info.license); corpus row 7313 retains the publisher's immutable document
+    (SHA-256 57bc04923378af9c1ac4cf2a8a3ae2b4159c0961e8545b53601e6a8c7c06cbc1).

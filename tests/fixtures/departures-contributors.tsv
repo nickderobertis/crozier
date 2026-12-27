@@ -1328,6 +1328,10 @@ tests/fixtures/maximo-wxo-integration/expected	crozier-e2e::e2e	maximo_wxo_integ
 tests/fixtures/mcp-handle/expected	crozier-e2e::e2e	mcp_handle_matches_fern_output
 tests/fixtures/mcp-handle/expected	crozier-e2e::e2e	overlay_goldens::overlay_goldens_match_fern_output
 tests/fixtures/mcp-handle/expected-literals	crozier-e2e::e2e	overlay_goldens::overlay_goldens_match_fern_output
+tests/fixtures/mcuapi/expected	crozier-e2e::e2e	mcuapi_matches_fern_output
+tests/fixtures/mcuapi/expected	crozier-e2e::e2e	overlay_goldens::overlay_goldens_match_fern_output
+tests/fixtures/mcuapi/expected-literals	crozier-e2e::e2e	mcuapi_matches_fern_output
+tests/fixtures/mcuapi/expected-literals	crozier-e2e::e2e	overlay_goldens::overlay_goldens_match_fern_output
 tests/fixtures/med-anvisa-price/expected	crozier-e2e::e2e	med_anvisa_price_matches_fern_output
 tests/fixtures/meow-sci-gatos-sim/expected	crozier-e2e::e2e	meow_sci_gatos_sim_matches_fern_output
 tests/fixtures/meow-sci-gatos-sim/expected	crozier-e2e::e2e	overlay_goldens::overlay_goldens_match_fern_output
@@ -1383,6 +1387,10 @@ tests/fixtures/oip-web-api/expected	crozier-e2e::e2e	oip_web_api_matches_fern_ou
 tests/fixtures/ollama-api/expected	crozier-e2e::e2e	ollama_api_matches_fern_output
 tests/fixtures/ollama-api/expected	crozier-e2e::e2e	overlay_goldens::overlay_goldens_match_fern_output
 tests/fixtures/ollama-api/expected-literals	crozier-e2e::e2e	overlay_goldens::overlay_goldens_match_fern_output
+tests/fixtures/omnitrust-authority-v2/expected	crozier-e2e::e2e	omnitrust_authority_v2_matches_fern_output
+tests/fixtures/omnitrust-authority-v2/expected	crozier-e2e::e2e	overlay_goldens::overlay_goldens_match_fern_output
+tests/fixtures/omnitrust-authority-v2/expected-literals	crozier-e2e::e2e	omnitrust_authority_v2_matches_fern_output
+tests/fixtures/omnitrust-authority-v2/expected-literals	crozier-e2e::e2e	overlay_goldens::overlay_goldens_match_fern_output
 tests/fixtures/onevoice/expected	crozier-e2e::e2e	onevoice_matches_fern_output
 tests/fixtures/onmyshelf-api/expected	crozier-e2e::e2e	onmyshelf_api_matches_fern_output
 tests/fixtures/openaire-graph/expected	crozier-e2e::e2e	openaire_graph_matches_fern_output

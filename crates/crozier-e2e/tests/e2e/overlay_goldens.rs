@@ -120,6 +120,8 @@ const KINDS: &[Kind] = &[
             "zoernert-vsi",
             "comfy-org-kling-lip-sync",
             "roblox-toolbox-service",
+            "omnitrust-authority-v2",
+            "mcuapi",
             "registered-literals-hashgraph-guardian-63ba2735",
             "registered-literals-francineo-easa-dxcomponents-fc03fd3c",
             "registered-literals-ai-riksarkivet-rask-672f1ef2",

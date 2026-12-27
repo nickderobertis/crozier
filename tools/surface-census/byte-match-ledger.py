@@ -39,7 +39,11 @@ document now byte-matches the pair in every mode it was seen in is `departure`
 when a departure's evidence (`docs/departures/evidence/<id>.md`) names it, else
 `fixed`; a gap still measured is classified in its record (`classification`):
 `known-fern-matching-bug` (user ruling `u1`), `valid-difference-to-fix` or
-`fern-defect` (manager ruling `a18`).
+`fern-defect` (manager ruling `a18`). A cause's classification must agree with that
+measurement: once its document byte-matches it reads `catalogued-departure` where a
+departure's evidence names it and `fixed` where none does, and a stale label is
+refused. A `known-fern-matching-bug` stays one when its document byte-matches,
+because matching the bug is what closed the difference.
 
 The decisions file (`gap_id`, `state`, `evidence`, `ruling`, and an optional
 `subject`) overrides the state, evidence and ruling of any derived row, and adds
@@ -220,6 +224,8 @@ class Classification(StrEnum):
     # A valid crozier-side difference the spec-pool witness search newly found; whether to fix it awaits the
     # user (manager rulings a6, a9, a11).
     AWAITING_FIX_DECISION = "awaiting-fix-decision"
+    # A cause crozier departs from the pair on, on purpose: the departure's evidence names the gap.
+    CATALOGUED_DEPARTURE = "catalogued-departure"
 
 
 CLASSIFIED = {
@@ -1326,6 +1332,7 @@ def measured_rows(root: Path, screen: Path, comparisons: Path) -> tuple[list[Row
     """The measured rows, each stating the finished tree's measurement, and the documents measured."""
     base = root / MEASUREMENTS
     comparisons_tsv = (MEASUREMENTS / "comparisons.tsv").as_posix()
+    causes_tsv = (MEASUREMENTS / "causes.tsv").as_posix()
     cited = departure_citations(root)
     outcomes = read_comparisons(comparisons)
     rows: list[Row] = []
@@ -1346,10 +1353,21 @@ def measured_rows(root: Path, screen: Path, comparisons: Path) -> tuple[list[Row
         )
         modes = cause.measured_modes()
         seen = outcomes.get(cause.sha256, {})
-        if modes <= set(seen) and all(seen[mode].outcome is Outcome.MATCH for mode in modes):
+        matched = modes <= set(seen) and all(seen[mode].outcome is Outcome.MATCH for mode in modes)
+        if cause.classification is Classification.KNOWN_FERN_MATCHING_BUG:
+            rows.append(classified_row(row, cause.classification, causes_tsv))
+        elif matched:
+            closed = Classification.CATALOGUED_DEPARTURE if cause.gap_id in cited else Classification.FIXED
+            if cause.classification is not closed:
+                raise LedgerError(
+                    f"{causes_tsv}: {cause.gap_id} is classified `{cause.classification}`, but its document "
+                    f"byte-matches the pair and "
+                    + (f"departure {cited[cause.gap_id]}'s evidence" if cause.gap_id in cited else "no departure")
+                    + f" names it; classify it `{closed}`"
+                )
             rows.append(closed_row(row, cited, "the finished tree byte-matches the pair", comparisons_tsv))
         else:
-            rows.append(classified_row(row, cause.classification, (MEASUREMENTS / "causes.tsv").as_posix()))
+            rows.append(classified_row(row, cause.classification, causes_tsv))
     refusals: dict[Digest, list[str]] = {}
     refusal_classes: dict[Digest, Classification] = {}
     for note in read_records(base / "crozier-refusal-causes.tsv", RefusalNote):

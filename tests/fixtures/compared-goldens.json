@@ -1966,6 +1966,12 @@
         ".crozier-overlay.json"
       ]
     },
+    "tests/fixtures/mcuapi/expected": {},
+    "tests/fixtures/mcuapi/expected-literals": {
+      "excluded": [
+        ".crozier-overlay.json"
+      ]
+    },
     "tests/fixtures/med-anvisa-price/expected": {},
     "tests/fixtures/meow-sci-gatos-sim/expected": {},
     "tests/fixtures/meow-sci-gatos-sim/expected-literals": {
@@ -2045,6 +2051,12 @@
     "tests/fixtures/oip-web-api/expected": {},
     "tests/fixtures/ollama-api/expected": {},
     "tests/fixtures/ollama-api/expected-literals": {
+      "excluded": [
+        ".crozier-overlay.json"
+      ]
+    },
+    "tests/fixtures/omnitrust-authority-v2/expected": {},
+    "tests/fixtures/omnitrust-authority-v2/expected-literals": {
       "excluded": [
         ".crozier-overlay.json"
       ]
