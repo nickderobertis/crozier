@@ -2,7 +2,7 @@ key	kind	arm	covers	prior_verdict	verdict	outstanding_entries	anchor
 additional-properties-schema	arm	src/ir.rs::InlineHoister::hoist_union_variant[if let Some\(members\) = union_value \{]	survey-map-value-union	search-incomplete	exhausted	0	target-1-additional-properties-schema
 allof	arm	src/ir.rs::Builder::add_object[if let Some\(branches\) = &parent\.one_of \{]	union-sample	search-incomplete	exhausted	0	target-2-allof
 allof	arm	src/ir.rs::Builder::field_type_ref[if let Some\(declaration\) = scalar_narrowed_enum_type\(]	harbour-window, measurement-phase	search-incomplete	exhausted	0	target-3-allof
-allof	arm	src/ir.rs::InlineHoister::prop_type_ref[=^ {12}return TypeRef::Named\(ref_to_class\(reference\)\);]	kiln-variant-trigger	search-incomplete	search-incomplete	0	target-4-allof
+allof	arm	src/ir.rs::InlineHoister::prop_type_ref[=^ {12}return TypeRef::Named\(ref_to_class\(reference\)\);]	kiln-variant-trigger	search-incomplete	registered:7313	0	target-4-allof
 allof-base-in-cycle-imported-after-class	feature	-	circuit-readings	search-incomplete	exhausted	0	target-5-allof-base-in-cycle-imported-after-class
 allof-child-of-cyclic-base-imports-base-deferred	feature	-	garden-crown	search-incomplete	exhausted	0	target-6-allof-child-of-cyclic-base-imports-base-deferred
 allof-enum-ref-narrowed-by-scalar-member	feature	-	measurement-phase	search-incomplete	exhausted	0	target-7-allof-enum-ref-narrowed-by-scalar-member

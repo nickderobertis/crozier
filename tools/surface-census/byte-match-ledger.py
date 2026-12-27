@@ -844,8 +844,10 @@ def continuation_rows(root: Path, region: dict[str, tuple[str, list[str]]], path
         if target.verdict not in {"search-incomplete", "exhausted"} and not registered:
             continue
         key, covers = target.key, [cover.strip() for cover in target.covers.split(",")]
-        # A cover main has since retired leaves the arm nothing hand-written to stand on here.
-        if not all((root / SURFACE / "handwritten" / cover).is_dir() for cover in covers if cover):
+        # A cover main has since retired leaves the arm nothing hand-written to stand on here, unless a registered
+        # document superseded it: that arm keeps its row, naming the witness.
+        superseded = registered and target.kind is TargetKind.ARM
+        if not superseded and not all((root / SURFACE / "handwritten" / cover).is_dir() for cover in covers if cover):
             continue
         evidence = f"{(CONTINUATION / 'README.md').as_posix()}#{target.anchor}"
         if target.kind is TargetKind.ARM:

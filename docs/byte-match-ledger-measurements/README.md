@@ -2433,6 +2433,10 @@ recorded SHA-256, and each stored tree's `.fern/metadata.json` read 5.216.0 / 5.
   and crozier still refuses each for that class in both strictness modes. Of the six documents
   (12 rows) of manager ruling a19, crozier now refuses five in both strictness modes, and
   generates `ef93a2b8eeaa` through the departure `colliding-component-own-class`.
+- **The one control-derived cause**, `path-param-ref-schema-example-dropped-without-pattern`,
+  has no row, because its document is a derived control (`61fc2aaff7e8`, manager ruling a34).
+  Compared with its stored pair trees at the same crozier, it matches in both modes: 217 files
+  under `python-enums` and 216 under `literals`, none differing.
 
 ### The regression this re-measure found
 

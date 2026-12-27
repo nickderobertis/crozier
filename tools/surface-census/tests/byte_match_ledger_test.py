@@ -718,41 +718,50 @@ class MutatedInputTest(unittest.TestCase):
         row = rows[f"feature:{registered['key']}@supplement"]
         self.assertEqual(row["state"], "witness")
         self.assertIn(f"corpus row {registered['verdict'].split(':', 1)[1]}", row["subject"])
-        # A closeout registration credits the arm its corpus row witnesses ...
-        keys = ("allof@prop_type_ref", "undiscriminated-ref-oneof-sibling-properties-dropped")
-        for key in keys:
-            self.assertEqual(rows[f"feature:{key}"]["state"], "witness")
-        self.assertIn("corpus row 7313 `mcuapi`", rows["feature:allof@prop_type_ref"]["subject"])
-        self.assertNotIn("no registered witness", rows["feature:allof@prop_type_ref"]["subject"])
+        # An arm whose registered document superseded its hand-written cover keeps its row and names the witness ...
+        arm = "feature:allof@prop_type_ref"
+        self.assertEqual(rows[arm]["state"], "witness")
+        self.assertIn("corpus row 7313 `mcuapi`", rows[arm]["subject"])
+        self.assertNotIn("no registered witness", rows[arm]["subject"])
+        # ... while a retired cover with no registered document behind it leaves nothing to state.
+        text = (REPO / VERDICTS).read_text(encoding="utf-8")
+        unregistered = text.replace("\tregistered:7313\t", "\tsearch-incomplete\t")
+        self.assertNotEqual(unregistered, text)
+        registrations = (REPO / MEASUREMENTS / "registrations.tsv").read_text(encoding="utf-8")
+        withdrawn = "".join(
+            line for line in registrations.splitlines(keepends=True) if not line.startswith("allof@prop_type_ref\t")
+        )
+        result = run(
+            "--continuation-verdicts",
+            str(self.written("verdicts.tsv", unregistered)),
+            "--registrations",
+            str(self.written("registrations.tsv", withdrawn)),
+        )
+        self.assertNotIn(f"{arm}\t", result.stdout, result.stderr)
+        self.assertIn("feature:annotated-ref-target-anyof@prop_type_ref\t", result.stdout)
+        # A closeout registration credits the key its corpus row witnesses ...
+        key = "undiscriminated-ref-oneof-sibling-properties-dropped"
+        self.assertEqual(rows[f"feature:{key}"]["state"], "witness")
         # ... and without one, a search that read every candidate and whose executors all differed awaits the user's
         # fix decision (a9), wherever its record keeps a census in the continuation's columns (the first fixture-only
         # search's).
-        registrations = (REPO / MEASUREMENTS / "registrations.tsv").read_text(encoding="utf-8")
-        uncredited = "".join(
-            line for line in registrations.splitlines(keepends=True) if line.partition("\t")[0] not in keys
-        )
+        uncredited = "".join(line for line in registrations.splitlines(keepends=True) if line.partition("\t")[0] != key)
         result = run("--registrations", str(self.written("registrations.tsv", uncredited)))
         derived = {line.split("\t")[0]: line.split("\t") for line in result.stdout.splitlines()}
-        for key in keys:
-            self.assertEqual(derived[f"feature:{key}"][3], "residual-awaiting-ruling", result.stderr)
-            self.assertTrue(derived[f"feature:{key}"][5].startswith("awaits the user's decision whether to fix"))
-        # ... and the same search read as exhausted is exhausted.
-        text = (REPO / VERDICTS).read_text(encoding="utf-8")
+        self.assertEqual(derived[f"feature:{key}"][3], "residual-awaiting-ruling", result.stderr)
+        self.assertTrue(derived[f"feature:{key}"][5].startswith("awaits the user's decision whether to fix"))
+        # An arm whose search read every candidate is exhausted, and the same search left incomplete stays open.
+        exhausted = "annotated-ref-target-anyof\tarm\t"
+        gap = "feature:annotated-ref-target-anyof@prop_type_ref"
+        self.assertEqual(rows[gap]["state"], "exhausted")
         edited = "".join(
-            line.replace("\tsearch-incomplete\tsearch-incomplete\t", "\tsearch-incomplete\texhausted\t", 1)
-            if line.startswith("allof\tarm\tsrc/ir.rs::InlineHoister::prop_type_ref")
-            else line
+            line.replace("\texhausted\t0\t", "\tsearch-incomplete\t0\t", 1) if line.startswith(exhausted) else line
             for line in text.splitlines(keepends=True)
         )
         self.assertNotEqual(edited, text)
-        result = run(
-            "--continuation-verdicts",
-            str(self.written("verdicts.tsv", edited)),
-            "--registrations",
-            str(self.written("registrations.tsv", uncredited)),
-        )
+        result = run("--continuation-verdicts", str(self.written("verdicts.tsv", edited)))
         derived = {line.split("\t")[0]: line.split("\t") for line in result.stdout.splitlines()}
-        self.assertEqual(derived["feature:allof@prop_type_ref"][3], "exhausted")
+        self.assertEqual(derived[gap][3], "residual-awaiting-ruling", result.stderr)
 
     def test_an_exhausted_population_search_closes_its_gap_combination(self) -> None:
         # Manager ruling a17 of the spec-pool search: a `gap` combination whose cited search reads `exhausted` is an

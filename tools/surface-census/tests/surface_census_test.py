@@ -20565,9 +20565,7 @@ class HandwrittenE2eCoversTests(unittest.TestCase):
                     )
                 case "verdict":
                     registry.write_text(
-                        registry.read_text(encoding="utf-8").replace(
-                            'verdict = "search-incomplete"', 'verdict = "unknown"'
-                        ),
+                        registry.read_text(encoding="utf-8").replace('verdict = "exhausted"', 'verdict = "unknown"'),
                         encoding="utf-8",
                     )
             rows = gate.region_rows(root)

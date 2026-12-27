@@ -202,7 +202,7 @@ record stated.
 ## Verdicts
 
 Final totals over the 116 targets, after the [spec-pool pass](#spec-pool-pass-2026-12-21) and the
-[closeout](#closeout-2026-12-27): 6 registered corpus rows, 96 `exhausted`, 14 `search-incomplete`. Exhaustion is restricted to these two assigned populations;
+[closeout](#closeout-2026-12-27): 7 registered corpus rows, 101 `exhausted`, 8 `search-incomplete`. Exhaustion is restricted to these two assigned populations;
 it makes no claim about previously truncated search pages. [`census.tsv`](census.tsv)
 names every outstanding candidate for each key and arm still open and gives its current
 reason beside its prior reading.
@@ -231,7 +231,7 @@ separate from candidates awaiting their first certified screen.
 
 | key | kind | arm | verdict | result | outstanding entries |
 |---|---|---|---|---|---:|
-| `allof` | arm | `src/ir.rs::InlineHoister::prop_type_ref[=^ {12}return TypeRef::Named\(ref_to_class\(reference\)\);]` | `search-incomplete` | `none-registrable` | 0 |
+| `allof` | arm | `src/ir.rs::InlineHoister::prop_type_ref[=^ {12}return TypeRef::Named\(ref_to_class\(reference\)\);]` | `registered corpus row 7313` | `witness-registered` | 0 |
 
 ### Target 5: allof-base-in-cycle-imported-after-class
 
@@ -1219,9 +1219,10 @@ so no verdict here waits on a fix decision any more:
 
 - **`allof` `prop_type_ref`.** Corpus row 7313 `mcuapi` (`57bc04923378`) is registered and
   reaches the arm, and it byte-matches in both modes. The byte-match ledger credits it through
-  [`registrations.tsv`](../../byte-match-ledger-measurements/registrations.tsv). The verdict
-  cell above still reads `search-incomplete` because the hand-written cover
-  `kiln-variant-trigger` cites it as the search that admitted it.
+  [`registrations.tsv`](../../byte-match-ledger-measurements/registrations.tsv). The hand-written
+  fixture `kiln-variant-trigger`, which this search admitted, is therefore
+  [superseded](../../fern-measurements/superseded-fixtures/README.md), and the verdict above
+  reads `registered:7313`.
 - **`remote-document-local-pointer-resolved-against-root` and `remote-ref-at-use-site-inlined`
   are `exhausted`** (manager ruling a129). Every candidate is settled. The one executor,
   `lqepoch/market-data-platform` (`de9197232b2e`), matches the pair in both modes when crozier
