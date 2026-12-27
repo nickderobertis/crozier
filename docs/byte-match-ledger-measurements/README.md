@@ -2484,7 +2484,7 @@ Six feature rows waited on the same fixes (manager ruling a9). Rulings a126 to a
 
 | row | state | what settles it |
 |---|---|---|
-| `allof@prop_type_ref` | `witness` | corpus row 7313 `mcuapi`. A probe build reaches the arm 8 times in each mode |
+| `allof@prop_type_ref` | `witness` | corpus row 7313 `mcuapi`. The census repin reads the arm as reached by it, so the hand-written fixture `kiln-variant-trigger` is [superseded](../fern-measurements/superseded-fixtures/README.md) |
 | `undiscriminated-ref-oneof-sibling-properties-dropped` | `witness` | corpus row 5515, already registered. Removing the `oneOf` from its `Pet` moves `types/pet.py` in both modes |
 | `schema-name-builtin-complex` | `witness` | corpus row 4016, already registered. Renaming its `complex` component moves `types/complex_.py` and three more files in both modes |
 | `nullable-query-array-items` | `departure` | `nullable-items-docs`. Two registered goldens declare the shape, and the ledger pins the departure's lines in each mode: 33 for corpus row 5600 (Unicourt) and 8 for row 5624 (Workera Langfuse). crozier's signatures drop the items' nullability as the pair's do, and those `reference.md` lines are the only effect: removing `nullable` from Unicourt's 33 sites moves no file crozier writes |
