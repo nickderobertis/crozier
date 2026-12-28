@@ -3661,7 +3661,7 @@ class RecordTests(unittest.TestCase):
             if row.key != several or row.status != SCREEN.PENDING or row.sha256 in differing
         ]
 
-        def authored(key: str, name: str, licence: str, trigger: str, status: str) -> Any:
+        def authored(key: str, name: str, licence: str, trigger: str, status: str) -> SCREEN.ScreenRow:
             return SCREEN.ScreenRow(
                 key,
                 SCREEN.Population.GITHUB,
