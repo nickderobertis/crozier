@@ -6,6 +6,12 @@ Commit messages; do not edit released sections by hand.
 
 ## [Unreleased]
 
+## [0.0.202](https://github.com/nickderobertis/crozier/compare/v0.0.201...v0.0.202) - 2026-12-28
+
+### Fixed
+
+- *(ledger)* close out the certified-pair byte-match gaps on the finished generator ([#1189](https://github.com/nickderobertis/crozier/pull/1189))
+
 ## [0.0.201](https://github.com/nickderobertis/crozier/compare/v0.0.200...v0.0.201) - 2026-12-26
 
 ### Added
