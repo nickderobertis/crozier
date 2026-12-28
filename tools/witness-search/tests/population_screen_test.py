@@ -3495,6 +3495,9 @@ class SecondPassTests(BuildHarness):
 class RecordTests(unittest.TestCase):
     """The record's README, written from and checked against a copy of the committed evidence."""
 
+    # A document the GitHub ledgers tie to `combo-property-anyof-composed-sibling` by field name, in no named census.
+    LEDGER_DOCUMENT = "0xalexhex/esp8266_milight_hub_K0-FUT089/docs/openapi.yaml"
+
     def setUp(self) -> None:
         scratch = tempfile.TemporaryDirectory(prefix="witness-populations-record-")
         self.addCleanup(scratch.cleanup)
@@ -3638,6 +3641,72 @@ class RecordTests(unittest.TestCase):
         missing = self.record_cli()
         self.assertEqual(1, missing.returncode)
         self.assertIn("acquisitions.jsonl is missing", missing.stderr)
+
+    def test_a_key_a_differing_document_keeps_open_names_every_other_reason_beside_it(self) -> None:
+        # Both keys hold a pending document the committed comparisons say differs. The first is narrowed to it, then
+        # given a fetch still owed and a ledger document never asked, beside its own rows past the unfetchable share;
+        # the second is given candidates enough that the one fetch it owes stays within that share.
+        several, single = "combo-property-anyof-composed-sibling", "combo-tag-only-operation-id"
+        settlement, screen = self.record / "settlement.tsv", self.record / "screen.tsv"
+        header, *settled = [line.split("\t") for line in settlement.read_text(encoding="utf-8").splitlines()]
+        differing = {cells[0] for cells in settled if cells[3] == "differing"}
+        narrowed = []
+        for digest, document, keys, *rest in settled:
+            kept = [key for key in keys.split(",") if key != several or digest in differing]
+            if kept:
+                narrowed.append([digest, document, ",".join(kept), *rest])
+        rows = [
+            row
+            for row in SCREEN.read_screen(screen)
+            if row.key != several or row.status != SCREEN.PENDING or row.sha256 in differing
+        ]
+
+        def authored(key: str, name: str, licence: str, trigger: str, status: str) -> Any:
+            return SCREEN.ScreenRow(
+                key,
+                SCREEN.Population.GITHUB,
+                f"acme/{name}/openapi.yaml",
+                f"https://raw.githubusercontent.com/acme/{name}/{COMMIT}/openapi.yaml",
+                hashlib.sha256(name.encode()).hexdigest(),
+                licence,
+                trigger,
+                status,
+            )
+
+        why = "fetched 1 time(s) at the recorded commit through the guarded raw lane, which gave HTTP 502"
+        rows += [
+            authored(key, "owed", f"unread:{why}", f"unread:{why}", f"unfetchable:{why}") for key in (several, single)
+        ]
+        rows += [authored(single, f"rejected-{at}", "admissible:MIT", "absent", "rejected-trigger") for at in range(20)]
+        for path, table in ((settlement, [header, *narrowed]), (screen, [SCREEN.COLUMNS, *rows])):
+            path.write_text("".join("\t".join(cells) + "\n" for cells in table), encoding="utf-8", newline="\n")
+        acquisitions = self.record / "acquisition" / "acquisitions.jsonl"
+        lines = acquisitions.read_text(encoding="utf-8").splitlines(keepends=True)
+        never = [line for line in lines if json.loads(line)["document"] == self.LEDGER_DOCUMENT]
+        self.assertTrue(never, "the ledger document was never acquired, so dropping it authors nothing")
+        acquisitions.write_text("".join(line for line in lines if line not in never), encoding="utf-8", newline="\n")
+
+        written = self.record_cli()
+        self.assertEqual(0, written.returncode, written.stderr)
+        readme = (self.record / "README.md").read_text(encoding="utf-8").splitlines()
+        mine = [row for row in rows if row.key == several]
+        gone = sum(row.status.startswith("unfetchable:") for row in mine)
+        differs = "1 certified-screen-pending documents differ from the pair (manager ruling a9)"
+        owed = "1 candidates owe a fetch that could still answer"
+        for key, reasons in (
+            (
+                several,
+                [
+                    differs,
+                    owed,
+                    "1 ledger documents tied to it by field name were never asked",
+                    f"{gone} of its {len(mine)} candidates are permanently unfetchable, more than 5%",
+                ],
+            ),
+            (single, [differs, owed]),
+        ):
+            with self.subTest(key=key):
+                self.assertIn(f"| `{key}` | `search-incomplete` | {'; '.join(reasons)} |", readme)
 
 
 class JourneyTests(ScreenHarness):
