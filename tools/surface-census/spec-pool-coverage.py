@@ -30,8 +30,16 @@ they were taken with; readings of another source are refused, never mixed.
 `--unmeasured PREFIX` leaves the paths of the specs whose document name starts
 with it unread, and the output counts them.
 
+`--screened TSV` (columns `sha256` and `outcome`: accepted, refused or no-verdict)
+says what Fern did with the specs already run. The choice then starts from what
+the accepted ones hold and never takes a spec already run, and the output lists
+the new pairs still without an accepted spec, with how many specs hold each and
+how many of those Fern has not run; `--output` writes them as `open-pairs.tsv`.
+`--only-open` prints that list alone.
+
 Usage: spec-pool-coverage.py [--readings DIR] [--store DIR] [--population TSV]
                              [--output DIR] [--workers N] [--top N] [--unmeasured PREFIX]...
+                             [--screened TSV [--only-open]]
 
 Exit status: 0 when the report printed; 1 when an input is missing or malformed,
 the readings are another source's, or a measurement could not run; 2 on a usage error.
@@ -69,6 +77,7 @@ GENERATOR = ("ir", "emit", "refs", "openapi", "naming")
 MODES = ("literals", "python-enums")
 BINARY = Path("target/llvm-cov-target/e2e/crozier")
 KINDS = ("feature", "path", "pair")
+OUTCOMES = ("accepted", "refused", "no-verdict")
 SHA = re.compile(r"[0-9a-f]{64}")
 # A document that cannot be read or generated in this long is a recorded failure, not a hang.
 CENSUS_SECONDS = 420
@@ -431,14 +440,54 @@ def cover(sets: dict[str, set[tuple[str, str]]], left: set[tuple[str, str]], siz
     return chosen
 
 
-def choose(found: Findings) -> list[tuple[str, Choice]]:
-    """Part B (features and paths) in order, then part C (the pairs B's specs do not hold)."""
-    generating = {
-        key: items for key, items in found.new.items() if key not in found.refused | dict.fromkeys(found.unprobed)
-    }
+def read_screened(path: Path) -> dict[str, str]:
+    """What Fern did with each spec already run, by SHA-256."""
+    try:
+        with path.open(encoding="utf-8", newline="") as handle:
+            rows = list(csv.DictReader(handle, delimiter="\t"))
+    except OSError as error:
+        fail(f"cannot read the screened specs {path} ({error}); pass --screened a TSV of sha256 and outcome")
+    screened: dict[str, str] = {}
+    for row in rows:
+        digest, outcome = row.get("sha256") or "", row.get("outcome")
+        if not SHA.fullmatch(digest) or outcome not in OUTCOMES or digest in screened:
+            fail(f"{path} needs one row per sha256 with an outcome of {', '.join(OUTCOMES)}, not {row}")
+        screened[digest] = outcome
+    return screened
+
+
+def accepted_items(found: Findings, screened: dict[str, str]) -> set[tuple[str, str]]:
+    """The new items the specs Fern accepted hold, crozier's own refusals included."""
+    return set().union(*(found.new.get(key, set()) for key, outcome in screened.items() if outcome == "accepted"))
+
+
+def open_pairs(found: Findings, screened: dict[str, str]) -> list[tuple[int, int, str]]:
+    """Each new pair of a spec crozier generates that no accepted spec has: its holders, those not run, its name."""
+    holders: dict[str, list[str]] = defaultdict(list)
+    for key, items in found.new.items():
+        if key not in found.refused and key not in found.unprobed:
+            for kind, name in items:
+                if kind == "pair":
+                    holders[name].append(key)
+    held = accepted_items(found, screened)
+    return sorted(
+        (len(keys), sum(key not in screened for key in keys), name.replace("\t", " + "))
+        for name, keys in holders.items()
+        if ("pair", name) not in held
+    )
+
+
+def choose(found: Findings, screened: dict[str, str]) -> list[tuple[str, Choice]]:
+    """Part B (features and paths) in order, then part C (the pairs B's specs do not hold).
+
+    Both start from what the accepted `screened` specs hold and pass over every spec already run.
+    """
+    passed = found.refused.keys() | found.unprobed | screened.keys()
+    generating = {key: items for key, items in found.new.items() if key not in passed}
+    held = accepted_items(found, screened)
     first = {key: {item for item in items if item[0] != "pair"} for key, items in generating.items()}
-    part_b = cover(first, set().union(*first.values()), found.size)
-    held: set[tuple[str, str]] = set().union(*(generating[choice.key] for choice in part_b))
+    part_b = cover(first, set().union(*first.values()) - held, found.size)
+    held = held.union(*(generating[choice.key] for choice in part_b))
     part_c = cover(generating, set().union(*generating.values()) - held, found.size)
     return [("B", choice) for choice in part_b] + [("C", choice) for choice in part_c]
 
@@ -462,7 +511,29 @@ def write_table(path: Path, header: tuple[str, ...], rows: Iterable[tuple[object
         writer.writerows(rows)
 
 
-def report(found: Findings, wanted: list[Document], top: int, output: Path | None, say: Callable[[str], None]) -> None:
+OPEN_HEADER = ("specs", "not_run", "pair")
+
+
+def report_open(found: Findings, screened: dict[str, str], top: int, say: Callable[[str], None]) -> None:
+    outcomes = Counter(screened.values())
+    left = open_pairs(found, screened)
+    say(
+        f"new pairs without an accepted spec: {len(left)}, {sum(bool(not_run) for _, not_run, _ in left)} of them in a "
+        f"spec not run; Fern ran {', '.join(f'{outcomes[name]} {name}' for name in OUTCOMES)}"
+    )
+    say("\t".join(OPEN_HEADER))
+    for row in left[:top] if top else left:
+        say("\t".join(map(str, row)))
+
+
+def report(
+    found: Findings,
+    wanted: list[Document],
+    screened: dict[str, str],
+    top: int,
+    output: Path | None,
+    say: Callable[[str], None],
+) -> None:
     names = {document.key: document.name for document in wanted}
     pool = sum(document.kind == "pool" for document in wanted)
     generating = {key: found.new[key] for key in found.new if key not in found.refused and key not in found.unprobed}
@@ -483,7 +554,7 @@ def report(found: Findings, wanted: list[Document], top: int, output: Path | Non
         say(f"\nnew {kind}s\nspecs\t{kind}")
         for count, name in ranked[:top] if top else ranked:
             say(f"{-count}\t{name}")
-    chosen = choose(found)
+    chosen = choose(found, screened)
     parts = Counter(part for part, _ in chosen)
     say(f"\nchosen specs, in order: {parts['B']} in part B, {parts['C']} in part C")
     rows = [(i, p, c.key, names[c.key], found.size[c.key], c.added) for i, (p, c) in enumerate(chosen, 1)]
@@ -491,6 +562,9 @@ def report(found: Findings, wanted: list[Document], top: int, output: Path | Non
     say("\t".join(header))
     for row in rows[:top] if top else rows:
         say("\t".join(map(str, row)))
+    if screened:
+        say("")
+        report_open(found, screened, top, say)
     classes = {key: refusal_class(message) for key, message in found.refused.items()}
     say(
         f"\nrefusals by class: {len(classes)} specs, {len(set(classes.values()))} classes "
@@ -510,6 +584,8 @@ def report(found: Findings, wanted: list[Document], top: int, output: Path | Non
         refused = sorted((classes[k], names[k], k, plain(m)) for k, m in found.refused.items())
         lost = sorted((name, kind, item.replace("\t", " + ")) for name, items in adds.items() for kind, item in items)
         write_table(output / "refused-items.tsv", ("class", "kind", "item"), lost)
+        if screened:
+            write_table(output / "open-pairs.tsv", OPEN_HEADER, open_pairs(found, screened))
         write_table(output / "refusals.tsv", ("class", "document", "sha256", "message"), refused)
 
 
@@ -527,9 +603,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--workers", type=int, default=4, help="documents read at once (default 4)")
     parser.add_argument("--top", type=int, default=0, help="print only this many rows of each list (default: all)")
     parser.add_argument("--unmeasured", action="append", default=[], metavar="PREFIX")
+    parser.add_argument("--screened", type=Path, metavar="TSV", help="what Fern did with the specs already run")
+    parser.add_argument("--only-open", action="store_true", help="print only the pairs without an accepted spec")
     args = parser.parse_args(argv)
     if args.workers < 1 or args.top < 0:
         parser.error("--workers is at least 1 and --top at least 0")
+    if args.only_open and (not args.screened or args.output):
+        parser.error("--only-open needs --screened and takes no --output")
+    screened = read_screened(args.screened) if args.screened else {}
     sys.setrecursionlimit(20000)
     wanted = documents(args.population, args.store)
     unmeasured = {
@@ -540,7 +621,11 @@ def main(argv: list[str] | None = None) -> int:
     }
     claim_readings(args.readings)
     measure(args.readings, wanted, unmeasured, args.workers)
-    report(find(args.readings, wanted), wanted, args.top, args.output, print)
+    found = find(args.readings, wanted)
+    if args.only_open:
+        report_open(found, screened, args.top, print)
+    else:
+        report(found, wanted, screened, args.top, args.output, print)
     return 0
 
 

@@ -73,9 +73,10 @@ def pool(tmp_path: Path) -> dict[str, str]:
     return keys
 
 
-def run(root: Path) -> subprocess.CompletedProcess[str]:
+def run(root: Path, *extra: str) -> subprocess.CompletedProcess[str]:
     command = [sys.executable, str(SCRIPT), "--readings", str(root / "readings"), "--store", str(root / "store")]
-    command += ["--population", str(root / "population.tsv"), "--output", str(root / "out"), "--workers", "1"]
+    command += ["--population", str(root / "population.tsv"), "--workers", "1"]
+    command += extra or ("--output", str(root / "out"))
     return subprocess.run(command, capture_output=True, text=True, check=False)
 
 
@@ -108,3 +109,53 @@ def test_names_a_spec_whose_bytes_are_missing(tmp_path: Path, pool: dict[str, st
     done = run(tmp_path)
     assert done.returncode == 1
     assert pool["wide"] in done.stderr and "population_screen.py acquire" in done.stderr
+
+
+def test_chooses_again_from_what_fern_accepted(tmp_path: Path, pool: dict[str, str]) -> None:
+    pair, screened = "schema.enum + schema.title", tmp_path / "screened.tsv"
+    only_open = ("--screened", str(screened), "--only-open")
+
+    def outcomes(**outcome: str) -> None:
+        rows = "".join(f"{pool[name]}\t{value.replace('_', '-')}\n" for name, value in outcome.items())
+        screened.write_text("sha256\toutcome\n" + rows, encoding="utf-8")
+
+    # `narrow` holds the region `wide` was chosen for beside the feature and the pair only `wide` has.
+    outcomes(narrow="accepted")
+    done = run(tmp_path, "--screened", str(screened), "--output", str(tmp_path / "out"))
+    assert done.returncode == 0, done.stderr
+    with (tmp_path / "out/chosen.tsv").open(encoding="utf-8") as handle:
+        chosen = [
+            (row["part"], row["sha256"], row["new_items_added"]) for row in csv.DictReader(handle, delimiter="\t")
+        ]
+    assert chosen == [("B", pool["wide"], "1")], "only the feature is left for part B, and `narrow` is not run again"
+    assert f"1\t1\t{pair}" in done.stdout.splitlines(), "the pair is open while no accepted spec has it"
+    assert (tmp_path / "out/open-pairs.tsv").read_text(encoding="utf-8") == f"specs\tnot_run\tpair\n1\t1\t{pair}\n"
+
+    outcomes(wide="refused")
+    done = run(tmp_path, *only_open)
+    assert done.returncode == 0, done.stderr
+    assert done.stdout.splitlines()[2:] == [f"1\t0\t{pair}"], "a refused spec leaves its pair open, with none to run"
+
+    done = run(tmp_path, "--screened", str(screened), "--output", str(tmp_path / "again"))
+    assert done.returncode == 0, done.stderr
+    with (tmp_path / "again/chosen.tsv").open(encoding="utf-8") as handle:
+        chosen_again = [(row["part"], row["sha256"]) for row in csv.DictReader(handle, delimiter="\t")]
+    assert chosen_again == [("B", pool["narrow"])], "`narrow` stands in for the refused spec, which is not run again"
+
+    outcomes(wide="accepted")
+    done = run(tmp_path, *only_open)
+    assert done.stdout.startswith("new pairs without an accepted spec: 0,"), done.stdout
+
+
+def test_refuses_an_unknown_fern_outcome(tmp_path: Path, pool: dict[str, str]) -> None:
+    (tmp_path / "screened.tsv").write_text(f"sha256\toutcome\n{pool['wide']}\tmaybe\n", encoding="utf-8")
+    done = run(tmp_path, "--screened", str(tmp_path / "screened.tsv"))
+    assert done.returncode == 1
+    assert "accepted, refused, no-verdict" in done.stderr and not done.stdout
+
+
+def test_the_open_list_alone_needs_what_fern_did(tmp_path: Path, pool: dict[str, str]) -> None:
+    done = run(tmp_path, "--only-open")
+    assert done.returncode == 2 and "--only-open needs --screened" in done.stderr
+    done = run(tmp_path, "--screened", str(tmp_path / "absent.tsv"), "--only-open")
+    assert done.returncode == 1 and "cannot read the screened specs" in done.stderr and not done.stdout
