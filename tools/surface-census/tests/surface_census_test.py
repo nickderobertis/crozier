@@ -3547,7 +3547,7 @@ class RecipeWiringTests(unittest.TestCase):
             "tools/surface-census/tests/repin_base_test.py tools/surface-census/tests/repin_messages_test.py "
             "tools/surface-census/tests/repin_merge_test.py tools/surface-census/tests/repin_anchor_test.py "
             "tools/surface-census/tests/reach_document_test.py tools/surface-census/tests/output_insensitive_remeasure_test.py "
-            "tools/surface-census/tests/byte_match_ledger_test.py",
+            "tools/surface-census/tests/byte_match_ledger_test.py tools/surface-census/tests/spec_pool_coverage_test.py",
             project["targets"]["test-census"]["options"]["command"],
         )
         self.assertIn("test-census", project["targets"]["test"]["dependsOn"])
