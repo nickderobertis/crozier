@@ -19,7 +19,8 @@ It prints the new items by kind, the specs chosen to exercise every one of them
 (part `B` covers features and paths; part `C` adds the pairs `B` leaves; each
 step takes the spec adding the most items, the smaller one on a tie), and the
 specs crozier refuses, by class. `--output DIR` also writes `new-items.tsv`,
-`chosen.tsv` and `refusals.tsv` there, whole.
+`chosen.tsv`, `refusals.tsv` and `refused-items.tsv` (the new features and pairs
+each refused class's specs hold) there, whole.
 
 Readings are kept under `--readings` as `census.jsonl` and `paths.jsonl` (each
 may also be a `.jsonl.zst` beside it) and only missing ones are measured: the
@@ -491,15 +492,24 @@ def report(found: Findings, wanted: list[Document], top: int, output: Path | Non
     for row in rows[:top] if top else rows:
         say("\t".join(map(str, row)))
     classes = {key: refusal_class(message) for key, message in found.refused.items()}
-    say(f"\nrefusals by class: {len(classes)} specs, {len(set(classes.values()))} classes\nspecs\tclass")
+    say(
+        f"\nrefusals by class: {len(classes)} specs, {len(set(classes.values()))} classes "
+        "(new: neither a golden nor a spec crozier generates has it)\nspecs\tnew features\tnew pairs\tclass"
+    )
+    adds: dict[str, set[tuple[str, str]]] = defaultdict(set)
+    for key, name in classes.items():
+        adds[name] |= found.new.get(key, set()) - set(exercised)
     for name, count in Counter(classes.values()).most_common():
-        say(f"{count}\t{name}")
+        kinds = Counter(kind for kind, _ in adds[name])
+        say(f"{count}\t{kinds['feature']}\t{kinds['pair']}\t{name}")
     if output:
         output.mkdir(parents=True, exist_ok=True)
         write_table(output / "chosen.tsv", header, rows)
         items = sorted((kind, name.replace("\t", " + "), count) for (kind, name), count in exercised.items())
         write_table(output / "new-items.tsv", ("kind", "item", "specs"), items)
         refused = sorted((classes[k], names[k], k, plain(m)) for k, m in found.refused.items())
+        lost = sorted((name, kind, item.replace("\t", " + ")) for name, items in adds.items() for kind, item in items)
+        write_table(output / "refused-items.tsv", ("class", "kind", "item"), lost)
         write_table(output / "refusals.tsv", ("class", "document", "sha256", "message"), refused)
 
 

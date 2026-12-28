@@ -90,7 +90,7 @@ def test_reports_new_items_chosen_specs_and_refusals(tmp_path: Path, pool: dict[
     assert not any("x-vendor" in line or "custom" in line for line in lines), "vendor values are not features"
     assert "2\tir:5:1:6:2" in lines, "a region no golden runs is new"
     assert "1\tschema.enum + schema.title" in lines
-    assert "1\tmissing-info-object" in lines
+    assert "1\t1\t0\tmissing-info-object" in lines, "the refused spec's `schema.not` is what generating it would add"
     with (tmp_path / "out/chosen.tsv").open(encoding="utf-8") as handle:
         chosen = [(row["part"], row["sha256"]) for row in csv.DictReader(handle, delimiter="\t")]
     assert chosen == [("B", pool["wide"])], "the one spec holding every new item is chosen, and no refused one"
