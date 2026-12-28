@@ -20,7 +20,7 @@ unchanged by this group.
 
 | Cause | Documents | Resolution | e2e journey |
 |---|---|---|---|
-| `query-array-items-ref-to-parameter-object` | Waves | matches the pair | `query_array_items_naming_a_parameter_object_are_text` |
+| `query-array-items-ref-to-parameter-object` | Waves | known Fern bug, matched (`docs/matching.md`, "Query array items that `$ref` a Parameter Object") | `query_array_items_naming_a_parameter_object_are_text` |
 | `sequence-property-schema-typed-optional-any` | Waves | matches the pair | `a_required_property_written_as_a_sequence_is_typed_any` |
 | `form-union-body-required-undeclared-optional` | PeerTube | matches the pair | `an_undeclared_required_urlencoded_union_body_is_required` |
 | `property-pointer-to-bare-ref-keeps-alias` | PeerTube | matches the pair | `a_pointer_to_a_bare_scalar_reference_is_the_scalar_itself` |

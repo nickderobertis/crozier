@@ -19,7 +19,10 @@ crozier `134f33a893`, all but the runtime failures:
 supersedes every earlier figure where they differ. The four sibling-file
 comparisons and the runtime failures were re-taken last, on crozier
 `8495974e86`
-([2026-12-21](#sibling-file-comparisons-and-runtime-checks-2026-12-21)).
+([2026-12-21](#sibling-file-comparisons-and-runtime-checks-2026-12-21)). The
+[closeout of the spec-pool fixes](#closeout-of-the-spec-pool-fixes-2026-12-27)
+re-took every comparison and runtime check on crozier `6e50678773` and holds the
+current classification of every cause.
 
 Every pair tree used came from the certified-tree store
 (`~/.cache/crozier/certified-trees/fern-5.216.0_python-5.42.0/`) or was
@@ -2378,6 +2381,176 @@ outcome changed, so the one cause stays `fixed` and no new cause was found.
 Both goldens were post-processed from the stored pair trees with the steps
 `generate-fern-fixture.sh` applies, so no document was generated twice; the same steps over
 row 7309's stored tree reproduce its committed golden byte for byte.
+
+## Closeout of the spec-pool fixes (2026-12-27)
+
+Every fix of the spec-pool run is merged. This closeout registers the goldens those fixes
+left to it, re-takes the comparisons and the runtime checks, and brings every record to what
+they show. **No row is awaiting a fix decision any more, and no known difference from the
+pair is left without a fix, a catalogued departure or a matched-known-bug record.** Where a
+figure differs from an earlier section, this one supersedes it. No Fern ran.
+
+crozier is `6e50678773` (0.0.201, `cargo build --release --locked -p crozier`): `main` at
+`680538e8fa` merged into this branch, plus one generator fix found here, `8126c78365`
+([below](#the-regression-this-re-measure-found)).
+
+**Not re-taken:** the request-validation sweep and its records.
+[`registered-unmatched.tsv`](registered-unmatched.tsv) is unchanged: it is the historical
+record.
+
+### Goldens registered (2026-12-27)
+
+Both were built from the certified trees with the steps `generate-fern-fixture.sh` applies
+after Fern, and both byte-match in both enum modes with `unmatched: &[]`.
+
+| corpus row | golden | document | why |
+|---|---|---|---|
+| 7312 | `omnitrust-authority-v2` | `OmniTrustILM/go-sdk` `144ccbe10cca` (Apache-2.0) | the inheritance spelling of `self-aliased-variant-value` (manager rulings A and a58) |
+| 7313 | `mcuapi` | `AugustoMarcelo/mcuapi` `57bc04923378` (MIT) | the witness of the `allof` arm `prop_type_ref` (manager ruling a126) |
+
+### Comparisons (2026-12-27)
+
+All 411 rows of [`comparisons.tsv`](comparisons.tsv) were re-taken: `crozier compare` for the
+371 with a stored pair tree, each from its own scratch directory with the corpus naming and a
+`reference.command` copying the stored tree; `crozier generate`, in default and
+`--fern-strict` mode, for the 40 the pair refuses. Each document was checked against its
+recorded SHA-256, and each stored tree's `.fern/metadata.json` read 5.216.0 / 5.42.0.
+
+| outcome | before | after |
+|---|---:|---:|
+| `match` | 321 | 359 |
+| `differs` | 38 | 0 |
+| `crozier-refuses` | 12 | 12 |
+| `fern-refuses` | 40 | 40 |
+
+- **`match`**: 0 files differ and none is one-sided, apart from the catalogued departures each
+  row counts.
+- **`crozier-refuses`** (six documents, both modes) keep the user's `empty-sdk-refused` ruling
+  of 2026-11-01: `4ca23f50f2e3` (`unparseable-document`), and `56bfc05b8704`, `83370e017e97`,
+  `8b6ec3d44cfa`, `9b189eab08ff` and `adfa0fdf98e2` (`unresolved-reference`). `9b189eab08ff` is
+  also the one sibling-file document that does not match.
+- **`fern-refuses`**: 14 documents (28 rows) read `both-refuse:<class>` (manager ruling a10),
+  and crozier still refuses each for that class in both strictness modes. Of the six documents
+  (12 rows) of manager ruling a19, crozier now refuses five in both strictness modes, and
+  generates `ef93a2b8eeaa` through the departure `colliding-component-own-class`.
+- **The one control-derived cause**, `path-param-ref-schema-example-dropped-without-pattern`,
+  has no row, because its document is a derived control (`61fc2aaff7e8`, manager ruling a34).
+  Compared with its stored pair trees at the same crozier, it matches in both modes: 217 files
+  under `python-enums` and 216 under `literals`, none differing.
+
+### The regression this re-measure found
+
+The first re-take, on `main` at `29d8cdd0b8`, found one document that used to match and no
+longer did: `wibus-wee/cradle-app`'s OpenAI simulator (`f6ee743e78f9`) differed in
+`reference.md` in both modes, where crozier passed `model="gpt-5.1"` and the pair `model=None`.
+#1159 (`5901aed4a6`) brought it in: a `$ref`'d union was worked by a member's example even
+where the union admits `null`. `8126c78365` fixes it (`first_referenced_member_example`,
+`src/ir.rs`), and `spec_pool_examples::a_nullable_union_is_not_worked_by_its_member_s_example`
+holds it. The cause is
+`example-value:f6ee743e78f9/nullable-union-member-example-used`. Every row was then taken
+again on the fixed generator, and those are the figures above (manager ruling a128).
+
+### Causes (2026-12-27)
+
+Each of the 298 rows of [`causes.tsv`](causes.tsv) now carries a classification, and the ledger
+script refuses one its comparison contradicts. A cause whose document matches must read
+`catalogued-departure` where a departure's evidence names it, and `fixed` where none does; a
+matched known Fern bug keeps its own label.
+
+| classification before | after | rows |
+|---|---|---:|
+| none given | `fixed` | 145 |
+| none given | `catalogued-departure` | 13 |
+| `awaiting-fix-decision` | `fixed` | 55 |
+| `awaiting-fix-decision` | `catalogued-departure` | 8 |
+| `awaiting-fix-decision` | `known-fern-matching-bug` | 5 |
+| `valid-difference-to-fix` | `fixed` | 19 |
+| `fern-defect` | `catalogued-departure` | 10 |
+| `fixed` | `catalogued-departure` | 1 |
+| unchanged (`fixed` 39, `known-fern-matching-bug` 2) | the same | 41 |
+| new (the regression above) | `fixed` | 1 |
+
+That is 259 `fixed`, 32 `catalogued-departure` and 7 `known-fern-matching-bug`. The seven are
+known Fern bugs crozier matches under the user's Fern-defect rule, each explained in
+[`docs/matching.md`](../matching.md): `allof-object-ref-with-union-ref-body-unresolved` (both
+freee documents), `multipart-allof-ref-parent-body-fields-dropped` (both PeerTube documents),
+`oneof-branch-allof-ref-parent-properties-not-merged` (hearthchain),
+`own-property-overridden-by-allof-oneof-branch-merge` (lqepoch) and
+`query-array-items-ref-to-parameter-object` (Waves).
+
+### Feature rows settled (2026-12-27)
+
+Six feature rows waited on the same fixes (manager ruling a9). Rulings a126 to a130 settle them:
+
+| row | state | what settles it |
+|---|---|---|
+| `allof@prop_type_ref` | `witness` | corpus row 7313 `mcuapi`. The census repin reads the arm as reached by it, so the hand-written fixture `kiln-variant-trigger` is [superseded](../fern-measurements/superseded-fixtures/README.md) |
+| `undiscriminated-ref-oneof-sibling-properties-dropped` | `witness` | corpus row 5515, already registered. Removing the `oneOf` from its `Pet` moves `types/pet.py` in both modes |
+| `schema-name-builtin-complex` | `witness` | corpus row 4016, already registered. Renaming its `complex` component moves `types/complex_.py` and three more files in both modes |
+| `nullable-query-array-items` | `departure` | `nullable-items-docs`. Two registered goldens declare the shape, and the ledger pins the departure's lines in each mode: 33 for corpus row 5600 (Unicourt) and 8 for row 5624 (Workera Langfuse). crozier's signatures drop the items' nullability as the pair's do, and those `reference.md` lines are the only effect: removing `nullable` from Unicourt's 33 sites moves no file crozier writes |
+| `remote-document-local-pointer-resolved-against-root` | `exhausted` | see below |
+| `remote-ref-at-use-site-inlined` | `exhausted` | see below |
+
+**The two remote-document rows** (manager ruling a129). Their search settled every candidate
+([record](../openapi-surface/witness-search-fixture-only-schemas-continuation/README.md#closeout-2026-12-27)),
+and one document executes them: `lqepoch/market-data-platform` (`de9197232b2e`). It matches the
+pair in both modes over its commit-pinned URLs, but it cannot be a registered golden. A golden
+is replayed offline, `corpus_sources.py prepare` rewrites each pinned URL to a committed local
+copy, and crozier then takes its sibling-file path, which is not these features. Both keep
+durable tests that fetch over loopback HTTP:
+
+- `remote_model_components_match_the_certified_fern_tree` compares both modes of the
+  `library-records` documents against the pair's committed trees: a remote document's local
+  pointer resolves in that document, and a response that references it keeps its name;
+- `spec_pool_naming_remote::a_fetched_component_the_root_also_declares_is_prefixed_with_its_pointer_segment`
+  holds `de9197232b2e`'s shape, where the fetched document and the root declare the same names.
+
+### Runtime checks (2026-12-27)
+
+All seven rows of [`golden-runtime-failures.tsv`](golden-runtime-failures.tsv) were re-taken by
+the procedure of [the runtime checks on both trees](#runtime-checks-on-both-trees), on Python
+3.14.7 and pydantic 2.14.0, with a Prism 5.14.2 mock for the petstore call. All seven
+generations exited 0. Every check passes on crozier's tree and fails on the pair's committed
+tree. Observed:
+
+| gap | golden (mode) | crozier `6e50678773` | committed pair tree |
+|---|---|---|---|
+| `output:168b8aaa6948/client-package-shadows-client-module` | rapidata-identity (python-enums) | exit 0: `from fern import FernApi` imports | exit 1: `ImportError: cannot import name 'FernApi' from 'fern'` |
+| `output:c44f6890e394/circular-import-profit-and-loss-records` | apideck.com-accounting (python-enums) | exit 0: `from fern.types import ProfitAndLossRecords` imports | exit 1: `ImportError`, a circular import |
+| `output:895f35189bd7/circular-import-map-typing-result` | nussknacker (literals) | exit 0: `from fern.types import MapTypingResult` imports | exit 1: `ImportError`, a circular import |
+| `output:57c5f7cf776d/typeadapter-not-fully-defined-documents` | cradl (python-enums) | exit 0: `parse_obj_as(Documents, {"documents": []})` returns a `Documents` | exit 1: `PydanticUserError`, class not fully defined |
+| `output:b31aecaefae2/model-not-fully-defined-query-request` | helixdb-http-api (python-enums) | exit 0: reaches field validation (1 field error), and `QueryRequest_Read` is fully defined | exit 1: `PydanticUserError`, class not fully defined |
+| `output:754c42c97b30/enum-member-collision-created-at` | npq-registration (python-enums) | exit 0: `import fern.types` imports, and all 77 names of its `__all__` resolve | exit 1: `TypeError: 'CREATED_AT' already defined as 'created_at'` |
+| `example-value:e1a2480ffa44/pet-example-omits-required-photo-urls` | swagger-petstore (python-enums) | exit 0: the add_pet worked example sends its request and returns a `Pet` | exit 1: `TypeError: Pet.__init__() missing 1 required keyword-only argument: 'photo_urls'` |
+
+### Ledger before and after (2026-12-27)
+
+| state | before | after |
+|---|---:|---:|
+| `fixed` | 651 | 707 |
+| `departure` | 51 | 60 |
+| `witness` | 645 | 648 |
+| `no-change-owed` | 97 | 97 |
+| `exhausted` | 166 | 168 |
+| `stale` | 43 | 43 |
+| `residual-ruled` | 68 | 89 |
+| `residual-awaiting-ruling` | 90 | 0 |
+
+The ledger holds 1,812 rows, up from 1,811. The one new row is the regression's cause, `fixed`.
+
+No row awaits a ruling any more. The last 16 are searches, not differences, and are now
+`residual-ruled` (manager ruling a132):
+
+- **15 `…@unsettled-candidates` rows** count pending candidates never generated at the pair:
+  3,306 distinct documents, 3,584 across the 15 keys. The user decided "don't rerun fern on
+  everything, we'll save that for the version upgrade after we close all gaps at current
+  version", so their Fern runs wait for that upgrade. They are untested, not known mismatches.
+  Ruling a17's older figure of about 1,576 documents predates the re-downloaded pool.
+- **`combo-tag-only-operation-id`** has seven pending candidates. Six are refused by Fern and
+  crozier alike, and the seventh, `4ca23f50f2e3`, is refused by crozier under the user's
+  `empty-sdk-refused` ruling. No generator gap is left, and the combination stays unproven: it
+  has no witness. The generator rules a key this way only where nothing else keeps it open
+  (manager ruling a133).
 
 ## Rebuilding the request-validation sweep
 

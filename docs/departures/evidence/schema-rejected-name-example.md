@@ -125,3 +125,14 @@ exact copy of Fern's line. Each step requires that both lines pass the same
 keyword at the same indent, within the constructor opened by a paired line,
 and that `holds` accepts the pair. A moved value the schema also rejects is
 refused.
+
+The spec-pool witness search measured two more spellings, which the recogniser
+missed until #1159. The closeout re-measure of 2026-12-27
+(`docs/byte-match-ledger-measurements/comparisons.tsv`, 0 files differing in both
+enum modes) explains each by this departure:
+
+| gap | document | what the recogniser reads |
+|---|---|---|
+| `output:4fbb31b4d457/wrapped-docstring-call-departure-unrecognised` | hearthchain/node-jvm (`4fbb31b4d457`) | a repaired `proofs` item in a docstring call that Ruff wraps over three lines |
+| `output:e38935942578/renamed-path-param-declared-example-dropped` | openmeter's cloud API (`e38935942578`) | a path parameter renamed `id_path_param`, passed its declared ULID where the pair passes the placeholder `"idPathParam"` |
+| `output:ec733eac0c7c/renamed-path-param-declared-example-dropped` | openmeter's API (`ec733eac0c7c`) | the same |

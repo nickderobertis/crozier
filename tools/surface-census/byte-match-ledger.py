@@ -39,7 +39,11 @@ document now byte-matches the pair in every mode it was seen in is `departure`
 when a departure's evidence (`docs/departures/evidence/<id>.md`) names it, else
 `fixed`; a gap still measured is classified in its record (`classification`):
 `known-fern-matching-bug` (user ruling `u1`), `valid-difference-to-fix` or
-`fern-defect` (manager ruling `a18`).
+`fern-defect` (manager ruling `a18`). A cause's classification must agree with that
+measurement: once its document byte-matches it reads `catalogued-departure` where a
+departure's evidence names it and `fixed` where none does, and a stale label is
+refused. A `known-fern-matching-bug` stays one when its document byte-matches,
+because matching the bug is what closed the difference.
 
 The decisions file (`gap_id`, `state`, `evidence`, `ruling`, and an optional
 `subject`) overrides the state, evidence and ruling of any derived row, and adds
@@ -99,7 +103,7 @@ UNCONFIRMED = MEASUREMENTS / "unconfirmed.tsv"
 UNCONFIRMED_EVIDENCE = f"{MEASUREMENTS.as_posix()}/README.md#unconfirmed-at-the-finished-tree"
 FIXTURES = Path("tests/fixtures")
 CORPUS = FIXTURES / "CORPUS.md"
-UNWITNESSED = re.compile(r": (?:only a hand-written fixture|search-incomplete)")
+UNWITNESSED = re.compile(r": (?:only a hand-written fixture|search-incomplete|no registered witness)")
 E2E = Path("crates/crozier-e2e/tests/e2e.rs")
 COLUMNS = ("gap_id", "kind", "subject", "state", "evidence", "ruling")
 DECISION_COLUMNS = ("gap_id", "state", "evidence", "ruling")
@@ -134,7 +138,7 @@ BOUNDED_POOL = (
 )
 UNSETTLED_GENERATION = (
     "awaits the user's decision whether to fund the certified generation of the population screen's "
-    "unsettled candidates (manager ruling a17: about 1,576 documents, 22-40 h of one-at-a-time Fern runs)"
+    "unsettled candidates (manager ruling a17)"
 )
 # What a combination `coverage-proof` left `class:open` is attributed to, as its
 # `why_no_branch` cell in `combination-cooccurrence.tsv` opens (after `search:<record>;`):
@@ -155,11 +159,11 @@ POPULATION_DIFFERS = (
 )
 # A combination whose only differing pending candidates are documents crozier refuses
 # under a refusal the ledger already carries as ruled (manager ruling a79): no fix node
-# owes it a generator change, and the ruled refusal is what keeps it open.
+# owes it a generator change, so the refusal's ruling is the key's (manager ruling a132).
+DIFFERS_ALONE = re.compile(r"\d+ certified-screen-pending documents differ from the pair \(manager ruling a9\)")
 RULED_REFUSAL_OPEN = (
-    "awaits the user's ruling on a key whose only differing pending candidates crozier refuses under an "
-    "already-ruled refusal, which a17 still counts as differing (manager ruling a79; no generator gap this run "
-    "owes): "
+    "the key's only differing pending candidates are documents crozier refuses under this ruling, so it is no "
+    "generator gap, and the combination still has no witness (manager rulings a79, a132): "
 )
 POPULATION_UNFETCHABLE = (
     "awaits the user's ruling on what settles a key past 5% permanently unfetchable candidates (manager "
@@ -220,6 +224,8 @@ class Classification(StrEnum):
     # A valid crozier-side difference the spec-pool witness search newly found; whether to fix it awaits the
     # user (manager rulings a6, a9, a11).
     AWAITING_FIX_DECISION = "awaiting-fix-decision"
+    # A cause crozier departs from the pair on, on purpose: the departure's evidence names the gap.
+    CATALOGUED_DEPARTURE = "catalogued-departure"
 
 
 CLASSIFIED = {
@@ -838,8 +844,10 @@ def continuation_rows(root: Path, region: dict[str, tuple[str, list[str]]], path
         if target.verdict not in {"search-incomplete", "exhausted"} and not registered:
             continue
         key, covers = target.key, [cover.strip() for cover in target.covers.split(",")]
-        # A cover main has since retired leaves the arm nothing hand-written to stand on here.
-        if not all((root / SURFACE / "handwritten" / cover).is_dir() for cover in covers if cover):
+        # A cover main has since retired leaves the arm nothing hand-written to stand on here, unless a registered
+        # document superseded it: that arm keeps its row, naming the witness.
+        superseded = registered and target.kind is TargetKind.ARM
+        if not superseded and not all((root / SURFACE / "handwritten" / cover).is_dir() for cover in covers if cover):
             continue
         evidence = f"{(CONTINUATION / 'README.md').as_posix()}#{target.anchor}"
         if target.kind is TargetKind.ARM:
@@ -1159,14 +1167,24 @@ def ruled_refusal_open(root: Path, rows: list[Row], settlement: Path, comparison
     A key the population record keeps open for a differing pending candidate awaits a fix
     decision (ruling a9), unless every such candidate is one crozier refuses under a
     refusal the ledger already carries `residual-ruled` (`output:<sha>/crozier-refuses-*`):
-    then that refusal and its ruling are what keep it open (manager ruling a79).
+    then the key is `residual-ruled` under that refusal's ruling, which is what leaves it
+    without a witness (manager rulings a79, a132). Anything else that keeps the key open
+    leaves it awaiting its decision (manager ruling a133): a reason its record names beside
+    the differing documents, a candidate neither refused by both sides nor ruled, or a
+    refusal crozier gives in only one enum mode.
     """
     comparisons = read_comparisons(comparisons_path)
     differing: dict[str, set[str]] = {}
+    otherwise_open: set[str] = set()
     for settled in read_settlement(settlement, comparisons, set(combination_reasons(root))):
         if settled.outcome is Settlement.DIFFERING:
             for key in settled.keys:
                 differing.setdefault(key, set()).add(settled.sha256[:12])
+            modes = comparisons[settled.sha256].values()
+            if any(mode.outcome is not Outcome.CROZIER_REFUSES for mode in modes):
+                otherwise_open.update(settled.keys)
+        elif settled.outcome is not Settlement.BOTH_REFUSE:
+            otherwise_open.update(settled.keys)
     refusals: dict[str, list[Row]] = {}
     for row in rows:
         prefix, _, slug = row.gap_id.partition("/")
@@ -1179,15 +1197,15 @@ def ruled_refusal_open(root: Path, rows: list[Row], settlement: Path, comparison
         if (
             row.kind is Kind.COMBINATION
             and row.ruling.startswith(POPULATION_DIFFERS)
+            and DIFFERS_ALONE.fullmatch(row.ruling.removeprefix(POPULATION_DIFFERS))
+            and key not in otherwise_open
             and shas
             and shas <= set(refusals)
         ):
-            cited = "; ".join(
-                f"`{refusal.gap_id}` ({refusal.ruling.split(':', 1)[0]})"
-                for sha in sorted(shas)
-                for refusal in refusals[sha]
-            )
-            row = replace(row, ruling=RULED_REFUSAL_OPEN + cited)
+            cited = [refusal for sha in sorted(shas) for refusal in refusals[sha]]
+            rulings = "; ".join(dict.fromkeys(refusal.ruling.split(":", 1)[0] for refusal in cited))
+            named_refusals = "; ".join(f"`{refusal.gap_id}`" for refusal in cited)
+            row = replace(row, state=State.RESIDUAL_RULED, ruling=f"{rulings}: {RULED_REFUSAL_OPEN}{named_refusals}")
         named.append(row)
     return named
 
@@ -1326,6 +1344,7 @@ def measured_rows(root: Path, screen: Path, comparisons: Path) -> tuple[list[Row
     """The measured rows, each stating the finished tree's measurement, and the documents measured."""
     base = root / MEASUREMENTS
     comparisons_tsv = (MEASUREMENTS / "comparisons.tsv").as_posix()
+    causes_tsv = (MEASUREMENTS / "causes.tsv").as_posix()
     cited = departure_citations(root)
     outcomes = read_comparisons(comparisons)
     rows: list[Row] = []
@@ -1346,10 +1365,21 @@ def measured_rows(root: Path, screen: Path, comparisons: Path) -> tuple[list[Row
         )
         modes = cause.measured_modes()
         seen = outcomes.get(cause.sha256, {})
-        if modes <= set(seen) and all(seen[mode].outcome is Outcome.MATCH for mode in modes):
+        matched = modes <= set(seen) and all(seen[mode].outcome is Outcome.MATCH for mode in modes)
+        if cause.classification is Classification.KNOWN_FERN_MATCHING_BUG:
+            rows.append(classified_row(row, cause.classification, causes_tsv))
+        elif matched:
+            closed = Classification.CATALOGUED_DEPARTURE if cause.gap_id in cited else Classification.FIXED
+            if cause.classification is not closed:
+                raise LedgerError(
+                    f"{causes_tsv}: {cause.gap_id} is classified `{cause.classification}`, but its document "
+                    f"byte-matches the pair and "
+                    + (f"departure {cited[cause.gap_id]}'s evidence" if cause.gap_id in cited else "no departure")
+                    + f" names it; classify it `{closed}`"
+                )
             rows.append(closed_row(row, cited, "the finished tree byte-matches the pair", comparisons_tsv))
         else:
-            rows.append(classified_row(row, cause.classification, (MEASUREMENTS / "causes.tsv").as_posix()))
+            rows.append(classified_row(row, cause.classification, causes_tsv))
     refusals: dict[Digest, list[str]] = {}
     refusal_classes: dict[Digest, Classification] = {}
     for note in read_records(base / "crozier-refusal-causes.tsv", RefusalNote):

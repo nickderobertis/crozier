@@ -334,7 +334,7 @@ def key_verdicts(
     the pair, and `registered` credits the key to one that does. A pending document still unsettled, one that
     byte-matches while no byte-matching candidate is registered for the key, one that differs (its fix is owed
     first, ruling a9), a fetch still owed, or a ledger document never asked keeps the key `search-incomplete`, and
-    `why` names the first that does.
+    `why` names the first that does, and beside a document that differs, each later one too.
     """
     verdicts: dict[str, KeyVerdict] = {}
     by_key: dict[str, list[SCREEN.ScreenRow]] = defaultdict(list)
@@ -346,6 +346,16 @@ def key_verdicts(
         unfetchable = [row for row in mine if row.status.startswith("unfetchable:")]
         owed = [row for row in unfetchable if not PERMANENT_UNFETCHABLE.search(row.status)]
         unasked = sum(never.get(key, Counter()).values())
+        unread = []
+        if owed:
+            unread.append(f"{len(owed)} candidates owe a fetch that could still answer")
+        if unasked:
+            unread.append(f"{unasked} ledger documents tied to it by field name were never asked")
+        if mine and len(unfetchable) > UNFETCHABLE_SHARE * len(mine):
+            unread.append(
+                f"{len(unfetchable)} of its {len(mine)} candidates are permanently unfetchable, more than "
+                f"{UNFETCHABLE_SHARE:.0%}"
+            )
         witness = registered.get(key)
         witnessed = witness is not None and any(
             row.sha256 == witness.sha256 and outcomes.get(row.sha256) == "byte-matched" for row in mine
@@ -355,16 +365,13 @@ def key_verdicts(
         elif pending["byte-matched"] and not witnessed:
             why = f"{pending['byte-matched']} certified-screen-pending documents byte-match: a witness, not a search"
         elif pending["differing"]:
-            why = f"{pending['differing']} certified-screen-pending documents differ from the pair (manager ruling a9)"
-        elif owed:
-            why = f"{len(owed)} candidates owe a fetch that could still answer"
-        elif unasked:
-            why = f"{unasked} ledger documents tied to it by field name were never asked"
-        elif mine and len(unfetchable) > UNFETCHABLE_SHARE * len(mine):
-            why = (
-                f"{len(unfetchable)} of its {len(mine)} candidates are permanently unfetchable, more than "
-                f"{UNFETCHABLE_SHARE:.0%}"
+            # Whatever else keeps the key open is named too: the ledger rules a key by its differing documents alone.
+            differs = (
+                f"{pending['differing']} certified-screen-pending documents differ from the pair (manager ruling a9)"
             )
+            why = "; ".join([differs, *unread])
+        elif unread:
+            why = unread[0]
         elif witness is not None and witnessed:
             settled = len(mine) - len(unfetchable)
             verdicts[key] = KeyVerdict(
@@ -731,9 +738,9 @@ def render(record: Path, root: Path = REPO) -> str:
             "causes in [`causes.tsv`](../../byte-match-ledger-measurements/causes.tsv). "
             f"{settled['both-refuse']:,} are refused by Fern at the pair and by crozier for the matching reason, which "
             "is parity, not a gap (manager ruling a10); each row's `detail` names both refusals. The other "
-            f"{settled['unsettled']:,} stay `unsettled`: their certified generation is outside closeout's bound, and "
-            "whether to fund it awaits the user (manager ruling a17); "
-            "[`docs/byte-match-ledger.tsv`](../../byte-match-ledger.tsv) carries one `residual-awaiting-ruling` row "
+            f"{settled['unsettled']:,} stay `unsettled`: untested documents, not known mismatches, whose certified "
+            "generation the user left to the next version upgrade (manager rulings a17, a132); "
+            "[`docs/byte-match-ledger.tsv`](../../byte-match-ledger.tsv) carries one `residual-ruled` row "
             "per key they leave unsettled. A byte-matched row's `detail` records its registration decision (manager "
             "ruling a18): registered as a corpus row where its key had no registered byte-matching witness, else "
             "`byte-matched, unregistered: key already witnessed by corpus row N`.\n"

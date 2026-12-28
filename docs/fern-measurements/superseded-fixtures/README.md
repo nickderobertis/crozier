@@ -19,6 +19,7 @@ the cases overlaying it keep a refreshed base.
 | `ferry-berth-desk` | `operation-id-hyphenated-tag-method` | corpus row 4208, `parcelis-api` |
 | `gallery-plaque-groups` | `camel-case-tag-group-and-prefix` | corpus row 4206, `kompaz-web-frontend` |
 | `kiln-form-mode` | `media-type-form-urlencoded`'s `hoist_form_object` arm | corpus row 4201, `ummaya-agent-delegation` |
+| `kiln-variant-trigger` | `allof`'s `prop_type_ref` arm | corpus row 7313, `mcuapi` |
 | `multipart-request-name` | `request-body-content`'s `validate_ir` arm | corpus row 4204, `openparser-ocr` |
 | `multipart-nullable-array` | `format-binary`'s `hoist_form_object` `nullable_binary` arm | corpus row 4202, `speech-ai-forge`, and corpus row 4007, `dipjyotimetia-friday` |
 | `patch-inline-nullable-unrequired-props-omit` | `patch-inline-nullable-unrequired-props-omit` | corpus row 4209, `blufiles-api` |

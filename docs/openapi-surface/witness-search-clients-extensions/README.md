@@ -36,7 +36,7 @@ writes `types/complex_.py`.
 
 | key | verdict | remaining work |
 |---|---|---|
-| `schema-name-builtin-complex` | `search-incomplete` | Every declared source is asked ([spec-pool pass](#spec-pool-pass-2026-12-22)): none of its 16 declarers is a registrable byte-matching witness, and the two admissible ones differ from the pair on an unrelated cause whose fix awaits the user (manager ruling a9). |
+| `schema-name-builtin-complex` | `search-incomplete` | Every declared source is asked ([spec-pool pass](#spec-pool-pass-2026-12-22)): none of its 16 declarers is a registrable byte-matching witness, and the two admissible ones differed from the pair on an unrelated cause when they were screened. Both match since the fixes ([closeout](../../byte-match-ledger-measurements/README.md#closeout-of-the-spec-pool-fixes-2026-12-27)), and neither is registered, because the already registered corpus row 4016 `openapi-generator-model-deprecated` executes the shape: renaming its `complex` component moves `types/complex_.py` and three more files (manager ruling a129). |
 
 The certified-pair pass of 2026-12-01 records this key among the four whose search
 cannot settle inside the default bounded pool (the byte-match gap ledger's

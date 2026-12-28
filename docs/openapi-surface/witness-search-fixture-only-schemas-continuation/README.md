@@ -201,8 +201,8 @@ record stated.
 
 ## Verdicts
 
-Final totals over the 116 targets, after the [spec-pool pass](#spec-pool-pass-2026-12-21):
-6 registered corpus rows, 94 `exhausted`, 16 `search-incomplete`. Exhaustion is restricted to these two assigned populations;
+Final totals over the 116 targets, after the [spec-pool pass](#spec-pool-pass-2026-12-21) and the
+[closeout](#closeout-2026-12-27): 7 registered corpus rows, 101 `exhausted`, 8 `search-incomplete`. Exhaustion is restricted to these two assigned populations;
 it makes no claim about previously truncated search pages. [`census.tsv`](census.tsv)
 names every outstanding candidate for each key and arm still open and gives its current
 reason beside its prior reading.
@@ -231,7 +231,7 @@ separate from candidates awaiting their first certified screen.
 
 | key | kind | arm | verdict | result | outstanding entries |
 |---|---|---|---|---|---:|
-| `allof` | arm | `src/ir.rs::InlineHoister::prop_type_ref[=^ {12}return TypeRef::Named\(ref_to_class\(reference\)\);]` | `search-incomplete` | `none-registrable` | 0 |
+| `allof` | arm | `src/ir.rs::InlineHoister::prop_type_ref[=^ {12}return TypeRef::Named\(ref_to_class\(reference\)\);]` | `registered corpus row 7313` | `witness-registered` | 0 |
 
 ### Target 5: allof-base-in-cycle-imported-after-class
 
@@ -884,13 +884,13 @@ backslash or non-ASCII enum value; the 48 entries in [`census.tsv`](census.tsv) 
 
 | key | kind | arm | verdict | result | outstanding entries |
 |---|---|---|---|---|---:|
-| `remote-document-local-pointer-resolved-against-root` | feature | `-` | `search-incomplete` | `none-registrable` | 0 |
+| `remote-document-local-pointer-resolved-against-root` | feature | `-` | `exhausted` | `none-registrable` | 0 |
 
 ### Target 112: remote-ref-at-use-site-inlined
 
 | key | kind | arm | verdict | result | outstanding entries |
 |---|---|---|---|---|---:|
-| `remote-ref-at-use-site-inlined` | feature | `-` | `search-incomplete` | `none-registrable` | 0 |
+| `remote-ref-at-use-site-inlined` | feature | `-` | `exhausted` | `none-registrable` | 0 |
 
 ### Target 113: schema-example-array-null-element
 
@@ -1209,6 +1209,29 @@ of them, in the order named here. All seven removals were run at crozier `feb338
 are recorded in [`removal-sensitivity.json`](removal-sensitivity.json) under each document's
 SHA-256. So none witnesses the supplement's null argument absence, and the search is
 `exhausted`.
+
+## Closeout (2026-12-27)
+
+The spec-pool pass above is the state before the fixes. Every document it records as
+differing now matches the pair in both enum modes
+([re-measure](../../byte-match-ledger-measurements/README.md#closeout-of-the-spec-pool-fixes-2026-12-27)),
+so no verdict here waits on a fix decision any more:
+
+- **`allof` `prop_type_ref`.** Corpus row 7313 `mcuapi` (`57bc04923378`) is registered and
+  reaches the arm, and it byte-matches in both modes. The byte-match ledger credits it through
+  [`registrations.tsv`](../../byte-match-ledger-measurements/registrations.tsv). The hand-written
+  fixture `kiln-variant-trigger`, which this search admitted, is therefore
+  [superseded](../../fern-measurements/superseded-fixtures/README.md), and the verdict above
+  reads `registered:7313`.
+- **`remote-document-local-pointer-resolved-against-root` and `remote-ref-at-use-site-inlined`
+  are `exhausted`** (manager ruling a129). Every candidate is settled. The one executor,
+  `lqepoch/market-data-platform` (`de9197232b2e`), matches the pair in both modes when crozier
+  fetches its commit-pinned URLs, but it cannot be registered: a registered golden is replayed
+  offline from committed copies, `corpus_sources.py prepare` rewrites each pinned URL to a
+  local file, and crozier then takes its sibling-file path instead of these features
+  (180 generated files from the URLs, 172 from the local copies). Both features keep durable
+  tests that fetch over loopback HTTP: `remote_model_components_match_the_certified_fern_tree`
+  and `spec_pool_naming_remote::a_fetched_component_the_root_also_declares_is_prefixed_with_its_pointer_segment`.
 
 ## Handed-off differences
 

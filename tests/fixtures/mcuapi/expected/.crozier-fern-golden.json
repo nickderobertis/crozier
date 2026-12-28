@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "mcuapi",
+  "corpus_spec_ref": "09295d3f8be7b24b90d46d5d6b8a87a5086ec3c9",
+  "corpus_spec_url": "https://raw.githubusercontent.com/AugustoMarcelo/mcuapi/09295d3f8be7b24b90d46d5d6b8a87a5086ec3c9/src/config/swagger.json"
+}

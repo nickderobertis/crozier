@@ -78,6 +78,10 @@ discriminator mapping `keyUsage` to `KeyUsageMappedField` and
 ["fieldType"]}`. The certified pair's `MappedField_KeyUsage(Base)` holds
 `value: "KeyUsageMappedField"` beside the tag, and the module closes with the
 aliases' imports and an `update_forward_refs` call per such wrapper.
+This is the measured gap
+`output:144ccbe10cca/discriminated-variant-allof-of-parent-wrapped-as-value`. The
+document is registered as corpus row 7312 `omnitrust-authority-v2`, whose ledger
+rows pin the departure in both enum modes.
 
 The script above, with `MappedField` for `SearchOperatorBoolean` and the
 payloads `{"fieldType": "keyUsage"}` and `{"fieldType": "extendedKeyUsage",

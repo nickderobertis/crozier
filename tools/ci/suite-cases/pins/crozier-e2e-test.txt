@@ -1009,6 +1009,7 @@ crozier-e2e::e2e material_register_matches_certified_fern_tree
 crozier-e2e::e2e material_register_scalar_controls_reject_an_unexplained_mismatch
 crozier-e2e::e2e maximo_wxo_integration_matches_fern_output
 crozier-e2e::e2e mcp_handle_matches_fern_output
+crozier-e2e::e2e mcuapi_matches_fern_output
 crozier-e2e::e2e med_anvisa_price_matches_fern_output
 crozier-e2e::e2e meow_sci_gatos_sim_matches_fern_output
 crozier-e2e::e2e mermade_openapi_converter_matches_fern_output
@@ -1140,6 +1141,7 @@ crozier-e2e::e2e offchain_metadata_tools_matches_fern_output
 crozier-e2e::e2e oip_web_api_matches_fern_output
 crozier-e2e::e2e ollama_api_matches_fern_output
 crozier-e2e::e2e omitted_schema_type_infers_enum_and_open_map_shapes
+crozier-e2e::e2e omnitrust_authority_v2_matches_fern_output
 crozier-e2e::e2e onevoice_matches_fern_output
 crozier-e2e::e2e only_the_sdk_env_tier_builds_the_sdk_python_environment
 crozier-e2e::e2e onmyshelf_api_matches_fern_output
@@ -1790,6 +1792,7 @@ crozier-e2e::e2e spec_pool_cortexware::sdk_env_full_schema::an_empty_object_exam
 crozier-e2e::e2e spec_pool_examples::a_composed_body_passes_its_parents_where_the_pair_does
 crozier-e2e::e2e spec_pool_examples::a_described_scalar_alias_is_worked_with_the_referenced_example
 crozier-e2e::e2e spec_pool_examples::a_nullable_alias_property_drops_the_example_beside_it
+crozier-e2e::e2e spec_pool_examples::a_nullable_union_is_not_worked_by_its_member_s_example
 crozier-e2e::e2e spec_pool_examples::a_union_is_worked_by_the_member_declaring_an_example
 crozier-e2e::e2e spec_pool_examples::an_alias_chain_is_worked_with_its_root_example
 crozier-e2e::e2e spec_pool_examples::compare_explains_the_pair_s_calls_by_their_departures_and_nothing_else
@@ -1798,6 +1801,7 @@ crozier-e2e::e2e spec_pool_examples::every_journey_has_its_full_schema_twin
 crozier-e2e::e2e spec_pool_examples::sdk_env_full_schema::a_composed_body_passes_its_parents_where_the_pair_does
 crozier-e2e::e2e spec_pool_examples::sdk_env_full_schema::a_described_scalar_alias_is_worked_with_the_referenced_example
 crozier-e2e::e2e spec_pool_examples::sdk_env_full_schema::a_nullable_alias_property_drops_the_example_beside_it
+crozier-e2e::e2e spec_pool_examples::sdk_env_full_schema::a_nullable_union_is_not_worked_by_its_member_s_example
 crozier-e2e::e2e spec_pool_examples::sdk_env_full_schema::a_union_is_worked_by_the_member_declaring_an_example
 crozier-e2e::e2e spec_pool_examples::sdk_env_full_schema::an_alias_chain_is_worked_with_its_root_example
 crozier-e2e::e2e spec_pool_examples::sdk_env_full_schema::compare_explains_the_pair_s_calls_by_their_departures_and_nothing_else

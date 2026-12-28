@@ -14,3 +14,6 @@ combo-path-param-ref-pattern	7305	spdustin-nws-api	0189e6d41dd430fb73f5888f6f0dd
 combo-property-unresolved-nested-pointer	7309	zoernert-vsi	e0e156fdcc73ec24f787192fdb294d348856f3899bfa71f2d1af3ef77b6f6247	Apache-2.0
 combo-anyof-beside-properties	7310	comfy-org-kling-lip-sync	ed10abea862caccbd36de3708b60c770cb8e41e62749b2b26c1bef91eee90489	GPL-3.0
 combo-nullable-allof-parent-own-property	7311	roblox-toolbox-service	c2f4ca712127107e3a265242f953b86d2008f9322935901070a6f1fb463358a8	CC-BY-4.0
+allof@prop_type_ref	7313	mcuapi	57bc04923378af9c1ac4cf2a8a3ae2b4159c0961e8545b53601e6a8c7c06cbc1	MIT
+undiscriminated-ref-oneof-sibling-properties-dropped	5515	registered-literals-openapitools-openapi-generator-98d94419	98d94419f4faed7ed6e519115f55f38d36b30fd8fe846b3f56e563cf7af174dc	Apache-2.0
+schema-name-builtin-complex	4016	openapi-generator-model-deprecated	ce69ff30189b8c49cc1244274a2507624c44f068916a9a853e8c9debc656b0b6	MIT

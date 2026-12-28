@@ -491,6 +491,7 @@ docs/fern-measurements/superseded-fixtures/compass-member-notes/fern-expected	cr
 docs/fern-measurements/superseded-fixtures/gallery-plaque-groups/fern-expected	crozier-e2e::e2e	literals_mode::literals_mode_measurements_match_fern
 docs/fern-measurements/superseded-fixtures/gallery-plaque-groups/fern-expected	crozier-e2e::e2e	naming_wire::naming_wire_shapes_fail_on_an_unexplained_byte
 docs/fern-measurements/superseded-fixtures/kiln-form-mode/fern-expected	crozier-e2e::e2e	schema_shape_arms_match_complete_certified_trees
+docs/fern-measurements/superseded-fixtures/kiln-variant-trigger/fern-expected	crozier-e2e::e2e	schema_shape_arms_match_complete_certified_trees
 docs/fern-measurements/superseded-fixtures/multipart-nullable-array/fern-expected	crozier-e2e::e2e	multipart_nullable_and_array_body_shapes_match_certified_output_in_both_enum_modes
 docs/fern-measurements/superseded-fixtures/multipart-request-name/fern-expected	crozier-e2e::e2e	multipart_request_component_name_matches_certified_output_in_both_enum_modes
 docs/fern-measurements/superseded-fixtures/nullable-observer-notes/fern-expected	crozier-e2e::e2e	property_metadata_shapes_match_the_certified_fern_trees
@@ -773,8 +774,6 @@ docs/openapi-surface/handwritten/kiln-array-variants/fern-expected	crozier-e2e::
 docs/openapi-surface/handwritten/kiln-firing-curves/fern-expected	crozier-e2e::e2e	handwritten_fixtures_match_fern_goldens
 docs/openapi-surface/handwritten/kiln-nested-reason/fern-expected	crozier-e2e::e2e	handwritten_fixtures_match_fern_goldens
 docs/openapi-surface/handwritten/kiln-nested-reason/fern-expected	crozier-e2e::e2e	schema_shape_arms_match_complete_certified_trees
-docs/openapi-surface/handwritten/kiln-variant-trigger/fern-expected	crozier-e2e::e2e	handwritten_fixtures_match_fern_goldens
-docs/openapi-surface/handwritten/kiln-variant-trigger/fern-expected	crozier-e2e::e2e	schema_shape_arms_match_complete_certified_trees
 docs/openapi-surface/handwritten/lamp-room-log/fern-expected	crozier-e2e::e2e	compare::compare_reports_whole_file_departures_at_line_zero_and_fails_on_an_edited_moved_file
 docs/openapi-surface/handwritten/lamp-room-log/fern-expected	crozier-e2e::e2e	handwritten_fixtures_match_fern_goldens
 docs/openapi-surface/handwritten/ledger-records-offset/fern-expected	crozier-e2e::e2e	handwritten_fixtures_match_fern_goldens
@@ -1328,6 +1327,10 @@ tests/fixtures/maximo-wxo-integration/expected	crozier-e2e::e2e	maximo_wxo_integ
 tests/fixtures/mcp-handle/expected	crozier-e2e::e2e	mcp_handle_matches_fern_output
 tests/fixtures/mcp-handle/expected	crozier-e2e::e2e	overlay_goldens::overlay_goldens_match_fern_output
 tests/fixtures/mcp-handle/expected-literals	crozier-e2e::e2e	overlay_goldens::overlay_goldens_match_fern_output
+tests/fixtures/mcuapi/expected	crozier-e2e::e2e	mcuapi_matches_fern_output
+tests/fixtures/mcuapi/expected	crozier-e2e::e2e	overlay_goldens::overlay_goldens_match_fern_output
+tests/fixtures/mcuapi/expected-literals	crozier-e2e::e2e	mcuapi_matches_fern_output
+tests/fixtures/mcuapi/expected-literals	crozier-e2e::e2e	overlay_goldens::overlay_goldens_match_fern_output
 tests/fixtures/med-anvisa-price/expected	crozier-e2e::e2e	med_anvisa_price_matches_fern_output
 tests/fixtures/meow-sci-gatos-sim/expected	crozier-e2e::e2e	meow_sci_gatos_sim_matches_fern_output
 tests/fixtures/meow-sci-gatos-sim/expected	crozier-e2e::e2e	overlay_goldens::overlay_goldens_match_fern_output
@@ -1383,6 +1386,10 @@ tests/fixtures/oip-web-api/expected	crozier-e2e::e2e	oip_web_api_matches_fern_ou
 tests/fixtures/ollama-api/expected	crozier-e2e::e2e	ollama_api_matches_fern_output
 tests/fixtures/ollama-api/expected	crozier-e2e::e2e	overlay_goldens::overlay_goldens_match_fern_output
 tests/fixtures/ollama-api/expected-literals	crozier-e2e::e2e	overlay_goldens::overlay_goldens_match_fern_output
+tests/fixtures/omnitrust-authority-v2/expected	crozier-e2e::e2e	omnitrust_authority_v2_matches_fern_output
+tests/fixtures/omnitrust-authority-v2/expected	crozier-e2e::e2e	overlay_goldens::overlay_goldens_match_fern_output
+tests/fixtures/omnitrust-authority-v2/expected-literals	crozier-e2e::e2e	omnitrust_authority_v2_matches_fern_output
+tests/fixtures/omnitrust-authority-v2/expected-literals	crozier-e2e::e2e	overlay_goldens::overlay_goldens_match_fern_output
 tests/fixtures/onevoice/expected	crozier-e2e::e2e	onevoice_matches_fern_output
 tests/fixtures/onmyshelf-api/expected	crozier-e2e::e2e	onmyshelf_api_matches_fern_output
 tests/fixtures/openaire-graph/expected	crozier-e2e::e2e	openaire_graph_matches_fern_output

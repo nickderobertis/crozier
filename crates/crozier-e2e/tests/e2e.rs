@@ -11037,6 +11037,8 @@ const CORPORA: &[&Corpus] = &[
     &ZOERNERT_VSI,
     &COMFY_ORG_KLING_LIP_SYNC,
     &ROBLOX_TOOLBOX_SERVICE,
+    &OMNITRUST_AUTHORITY_V2,
+    &MCUAPI,
     &LITERALS_HASHGRAPH_63BA2735,
     &LITERALS_SAMEPAGE_BEA1554A,
     &LITERALS_EASA_FC03FD3C,
@@ -34540,6 +34542,47 @@ fn roblox_toolbox_service_matches_fern_output() {
     assert_committed_corpus_matches(&ROBLOX_TOOLBOX_SERVICE);
     overlay_goldens::assert_literals_match(&ROBLOX_TOOLBOX_SERVICE);
 }
+
+/// `omnitrust-authority-v2`: corpus row 7312, OmniTrust's authority-provider connector API,
+/// whose `MappedField` base maps two values to components that are nothing but
+/// `allOf: [$ref MappedField]`: the registered golden of `self-aliased-variant-value`'s
+/// inheritance spelling.
+const OMNITRUST_AUTHORITY_V2: Corpus = Corpus {
+    api: "omnitrust-authority-v2",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn omnitrust_authority_v2_matches_fern_output() {
+    assert_committed_corpus_matches(&OMNITRUST_AUTHORITY_V2);
+    overlay_goldens::assert_literals_match(&OMNITRUST_AUTHORITY_V2);
+}
+
+/// `mcuapi`: corpus row 7313, MCUAPI, whose list responses' inline objects declare
+/// `_links` as a described `allOf` of one `$ref`: the first registered golden to
+/// reach the `allof` arm of `InlineHoister::prop_type_ref`.
+const MCUAPI: Corpus = Corpus {
+    api: "mcuapi",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn mcuapi_matches_fern_output() {
+    assert_committed_corpus_matches(&MCUAPI);
+    overlay_goldens::assert_literals_match(&MCUAPI);
+}
 // llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
 
 sdk_env_full_schema!("e2e.rs";
@@ -35316,6 +35359,8 @@ sdk_env_full_schema!("e2e.rs";
     the_env_layer_filters_audiences_like_the_flags_do,
     comfy_org_kling_lip_sync_matches_fern_output,
     roblox_toolbox_service_matches_fern_output,
+    omnitrust_authority_v2_matches_fern_output,
+    mcuapi_matches_fern_output,
     ;
     "the SDK it generates documents no call that sends a request":
     a_path_parameter_object_with_a_model_field_documents_no_example_at_all,

@@ -218,7 +218,7 @@ schema-shapes-literals/kiln-array-variants	docs/openapi-surface/handwritten/kiln
 schema-shapes-literals/kiln-form-mode	docs/fern-measurements/superseded-fixtures/kiln-form-mode/openapi.yml	literals	packaged	-
 schema-shapes-literals/kiln-nested-reason	docs/openapi-surface/handwritten/kiln-nested-reason/openapi.yml	literals	packaged	-
 schema-shapes-literals/kiln-nullable-member	docs/fern-measurements/schema-shapes/kiln-nullable-member/openapi.yml	literals	packaged	-
-schema-shapes-literals/kiln-variant-trigger	docs/openapi-surface/handwritten/kiln-variant-trigger/openapi.yml	literals	packaged	-
+schema-shapes-literals/kiln-variant-trigger	docs/fern-measurements/superseded-fixtures/kiln-variant-trigger/openapi.yml	literals	packaged	-
 schema-shapes/kiln-annotated-body	docs/fern-measurements/schema-shapes/kiln-annotated-body/openapi.yml	python-enums	packaged	-
 schema-shapes/kiln-nullable-member	docs/fern-measurements/schema-shapes/kiln-nullable-member/openapi.yml	python-enums	packaged	-
 schema-shapes/kiln-problem-response	docs/fern-measurements/schema-shapes/kiln-problem-response/openapi.yml	python-enums	packaged	-
@@ -307,6 +307,7 @@ superseded-fixtures/event-stream-event-dispatch	docs/fern-measurements/supersede
 superseded-fixtures/ferry-berth-desk	docs/fern-measurements/superseded-fixtures/ferry-berth-desk/openapi.yml	python-enums	packaged	-
 superseded-fixtures/gallery-plaque-groups	docs/fern-measurements/superseded-fixtures/gallery-plaque-groups/openapi.yml	python-enums	packaged	-
 superseded-fixtures/kiln-form-mode	docs/fern-measurements/superseded-fixtures/kiln-form-mode/openapi.yml	python-enums	packaged	-
+superseded-fixtures/kiln-variant-trigger	docs/fern-measurements/superseded-fixtures/kiln-variant-trigger/openapi.yml	python-enums	packaged	-
 superseded-fixtures/multipart-nullable-array	docs/fern-measurements/superseded-fixtures/multipart-nullable-array/openapi.yml	python-enums	packaged	-
 superseded-fixtures/multipart-request-name	docs/fern-measurements/superseded-fixtures/multipart-request-name/openapi.yml	python-enums	packaged	-
 superseded-fixtures/patch-inline-nullable-unrequired-props-omit	docs/fern-measurements/superseded-fixtures/patch-inline-nullable-unrequired-props-omit/openapi.yml	python-enums	packaged	-

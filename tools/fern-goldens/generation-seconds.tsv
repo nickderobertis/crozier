@@ -677,7 +677,6 @@ handwritten	kiln-array-mode	6.6
 handwritten	kiln-array-variants	6.5
 handwritten	kiln-firing-curves	6.4
 handwritten	kiln-nested-reason	6.4
-handwritten	kiln-variant-trigger	6.4
 handwritten	lamp-room-log	6.7
 handwritten	ledger-records-offset	6.4
 handwritten	literal-enum-value-quote-escaping	6.4
@@ -1124,6 +1123,7 @@ measurements	superseded-fixtures/event-stream-event-dispatch	6.8
 measurements	superseded-fixtures/ferry-berth-desk	4.5
 measurements	superseded-fixtures/gallery-plaque-groups	6.6
 measurements	superseded-fixtures/kiln-form-mode	6.6
+measurements	superseded-fixtures/kiln-variant-trigger	6.4
 measurements	superseded-fixtures/multipart-nullable-array	6.8
 measurements	superseded-fixtures/multipart-request-name	6.8
 measurements	superseded-fixtures/nullable-observer-notes	6.8

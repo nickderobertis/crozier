@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "omnitrust-authority-v2",
+  "corpus_spec_ref": "557b555f844458c91973f2cea2caffb63b6d8e4a",
+  "corpus_spec_url": "https://raw.githubusercontent.com/OmniTrustILM/go-sdk/557b555f844458c91973f2cea2caffb63b6d8e4a/connector/spec/authority-v2.json"
+}
