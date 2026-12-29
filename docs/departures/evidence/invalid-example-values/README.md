@@ -165,6 +165,9 @@ value Fern or crozier chose:
   committed sweep with security stripped) its 2 calls are rejected in
   `python-enums` and `literals` for that cause; the golden byte-matches, so the
   call is the pair's.
+- Harbor's control API (`harbor-hf-control`) declares `reviewed_confirmation`
+  as a bare `{const: true}`, which Fern types as a string and documents as
+  `"reviewed_confirmation"`. No string is `true`.
 
 The object rows, one proof each (members as `name {required} (declared)`;
 every member is open unless marked closed):
@@ -220,6 +223,9 @@ every member is open unless marked closed):
   `InHeader {type, name, remove}` and `InCookie {type, name}`, each `type`
   and `name` a string, so Fern's `InQueryParam(name=…, type=…)` matches
   `InQueryParam` and `InCookie`.
+- FLIR's focus body (`flir-camweb`, `oneOf=3`) is `{} (autofocus)`,
+  `{} (distance)` and `{} (position)`, the last two integers: Fern's
+  `DeviceFocusUpdateAutofocus()` matches all three.
 
 One row of the same ruling falls outside that reading, is recorded
 nowhere in the inventory, and keeps Fern's (the specification's own) value:

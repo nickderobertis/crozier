@@ -30,7 +30,7 @@ Vendor `x-` extensions other than Fern's and crozier's, and custom `format`, `ty
 | `refused` | 1296 |
 | `represented` | 154 |
 
-745 of the `new` specs still have an item no golden holds, and 560 specs take a new
+519 of the `new` specs still have an item no golden holds, and 560 specs take a new
 generator path.
 
 [`specs.tsv`](specs.tsv) has one row per spec:
@@ -48,20 +48,19 @@ generator path.
 
 | Held by | Features | Pairs |
 |---|---|---|
-| a golden | 1 | 41 |
-| `catalog-goldens` | 2 | 174 |
-| `comparison-rules` | 0 | 23 |
-| `example-calls` | 0 | 6 |
-| `example-values` | 0 | 15 |
-| `matching-goldens` | 0 | 176 |
-| `merged-schemas` | 0 | 17 |
-| `names-imports-docs` | 2 | 28 |
-| `property-types` | 2 | 20 |
+| a golden | 3 | 250 |
+| `catalog-goldens` | 1 | 157 |
+| `comparison-rules` | 0 | 22 |
+| `example-calls` | 0 | 5 |
+| `example-values` | 0 | 14 |
+| `merged-schemas` | 0 | 16 |
+| `names-imports-docs` | 2 | 23 |
+| `property-types` | 2 | 19 |
 | `request-bodies-sent` | 0 | 8 |
 | `request-bodies-typed` | 0 | 7 |
 | `request-call-details` | 0 | 14 |
-| `unions-in-parameters-and-errors` | 1 | 14 |
-| `unions-with-inheritance` | 0 | 4 |
+| `unions-in-parameters-and-errors` | 0 | 9 |
+| `unions-with-inheritance` | 0 | 3 |
 | no golden can, or none is planned | 2 | 165 |
 | **all** | 10 | 712 |
 
