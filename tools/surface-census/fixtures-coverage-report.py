@@ -30,6 +30,7 @@ credits macro-expansion segments; regions are the headline number either way.
 from __future__ import annotations
 
 import argparse
+import functools
 import io
 import json
 import re
@@ -239,6 +240,15 @@ def _is_count(value: object) -> bool:
     return type(value) is int and value >= 0
 
 
+def _crate_source(filename: str, repo_root: Path) -> str | None:
+    """`filename` relative to the repository, or None for a file outside its `src/`."""
+    try:
+        relative = Path(filename).relative_to(repo_root).as_posix()
+    except ValueError:
+        return None  # dependency source outside the workspace
+    return relative if relative.startswith("src/") else None
+
+
 def load_tier(path: Path, repo_root: Path) -> dict[str, dict[Region, int]]:
     """Region -> max execution count, per repo-relative `src/` file, for one tier.
 
@@ -256,6 +266,8 @@ def load_tier(path: Path, repo_root: Path) -> dict[str, dict[Region, int]]:
         ) from error
     export = _validated_export(document, path)
     files: dict[str, dict[Region, int]] = defaultdict(dict)
+    # Hundreds of thousands of regions name a few hundred files, so each is placed once.
+    placed: dict[str, str | None] = {}
     for function in export["functions"]:
         if not isinstance(function, dict):
             _refuse_export(path, f"a function record is not an object: {function!r}")
@@ -282,17 +294,22 @@ def load_tier(path: Path, repo_root: Path) -> dict[str, dict[Region, int]]:
             # A code region is a span of the source: 1-based, its end not before its start.
             if min(raw[:4]) < 1 or (raw[0], raw[1]) > (raw[2], raw[3]):
                 _refuse_export(path, f"a code region is not a 1-based span ending after it starts: {raw!r}")
-            absolute = Path(filenames[raw[REGION_FILE_INDEX]])
-            try:
-                relative = absolute.relative_to(repo_root).as_posix()
-            except ValueError:
-                continue  # dependency source outside the workspace
-            if not relative.startswith("src/"):
+            filename = filenames[raw[REGION_FILE_INDEX]]
+            if filename not in placed:
+                placed[filename] = _crate_source(filename, repo_root)
+            relative = placed[filename]
+            if relative is None:
                 continue
             region = Region(raw[0], raw[1], raw[2], raw[3])
             counts = files[relative]
             counts[region] = max(counts.get(region, 0), raw[4])
     return dict(files)
+
+
+@functools.cache
+def _scanned_test_spans(source: str) -> tuple[Span, ...]:
+    """`cfg_test_spans(source)`, scanned once per content: a repin reads the same sources for every test."""
+    return tuple(cfg_test_spans(source))
 
 
 def drop_test_regions(tiers: dict[str, dict[str, dict[Region, int]]], repo_root: Path) -> dict[str, list[Span]]:
@@ -301,7 +318,7 @@ def drop_test_regions(tiers: dict[str, dict[str, dict[Region, int]]], repo_root:
     measured = {name for tier in tiers.values() for name in tier}
     for relative in sorted(measured):
         source = (repo_root / relative).read_text(encoding="utf-8")
-        spans[relative] = cfg_test_spans(source)
+        spans[relative] = list(_scanned_test_spans(source))
     for tier in tiers.values():
         for relative, counts in tier.items():
             file_spans = spans.get(relative, [])
