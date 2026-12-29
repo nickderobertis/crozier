@@ -2631,16 +2631,23 @@ def yaml_stream(data: bytes) -> list[Any]:
     it is, which is how the census's own loader reads one, so a census over this
     reading counts the same example shapes the stdlib loader's would (a plain
     timestamp example is itself a shape the census counts).
+
+    A plain `=` or `<<` written as a value (an enum of comparison operators) is
+    the text it is written as, as both that loader and crozier read it: ruamel.yaml
+    resolves each to a YAML 1.1 tag its safe constructor has no entry for. A `<<`
+    mapping key still merges, before any constructor is asked for it.
     """
     ruamel_yaml = _ruamel_yaml()
 
-    class TextTimestamps(ruamel_yaml.constructor.SafeConstructor):
+    class PlainText(ruamel_yaml.constructor.SafeConstructor):
         def construct_yaml_timestamp(self, node: Any, values: Any = None) -> Any:
             return CENSUS._YamlTimestamp(self.construct_scalar(node))
 
-    TextTimestamps.add_constructor("tag:yaml.org,2002:timestamp", TextTimestamps.construct_yaml_timestamp)
+    PlainText.add_constructor("tag:yaml.org,2002:timestamp", PlainText.construct_yaml_timestamp)
+    for tag in ("tag:yaml.org,2002:value", "tag:yaml.org,2002:merge"):
+        PlainText.add_constructor(tag, PlainText.construct_yaml_str)
     reader = ruamel_yaml.YAML(typ="safe", pure=True)
-    reader.Constructor = TextTimestamps
+    reader.Constructor = PlainText
     return list(reader.load_all(data))
 
 

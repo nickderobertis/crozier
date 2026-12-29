@@ -117,6 +117,32 @@ class FallbackAgreementTests(unittest.TestCase):
                     search.CENSUS.census_document(stream[0], root_path=path),
                 )
 
+    def test_a_plain_operator_value_is_the_text_both_loaders_read(self) -> None:
+        text = (
+            "openapi: 3.0.0\n"
+            "components:\n"
+            "  schemas:\n"
+            "    Operator:\n"
+            "      type: string\n"
+            "      default: =\n"
+            "      enum:\n"
+            "      - =\n"
+            "      - <<\n"
+            "      - '>='\n"
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "openapi.yaml"
+            path.write_text(text, encoding="utf-8")
+            stream = search.yaml_stream(path.read_bytes())
+            operator = {"type": "string", "default": "=", "enum": ["=", "<<", ">="]}
+            self.assertEqual([{"openapi": "3.0.0", "components": {"schemas": {"Operator": operator}}}], stream)
+            self.assertEqual([search.CENSUS.load_document(path)], stream)
+        # The same `<<` as a mapping key is still YAML's merge, never a property.
+        self.assertEqual(
+            [{"base": {"type": "string"}, "merged": {"type": "string"}}],
+            search.yaml_stream(b"base: &base\n  type: string\nmerged:\n  <<: *base\n"),
+        )
+
     def test_each_refused_form_reads_as_the_declarations_it_makes(self) -> None:
         with SAMPLE.open(encoding="utf-8", newline="") as handle:
             rows = list(csv.DictReader(handle, delimiter="\t"))
