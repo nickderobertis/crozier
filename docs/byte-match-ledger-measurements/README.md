@@ -2593,12 +2593,18 @@ the rule and the golden or test that holds the fix.
   files above their own directory, which its scratch layout cannot place, and crozier's
   refusal of `d4c7707cabc0` and `5180900048ee` runs over several lines, where it compares one.
 
+**A known Fern bug found while measuring the names.** A definition of a sibling file whose
+prefixed name a root component already has replaces that component, whose own fields are lost.
+No downloaded spec shows it; the small document `plans/replaced.yml` does, and crozier matches
+it (`sibling-file-definition-replaces-root-component`).
+
 **The golden not registered.** `naftiko/sandboxes` (`90b6059c0f63`) was to be a golden, but its
 publisher withdrew the repository after it was fetched, so its grant can no longer be checked
-(manager ruling a6). Two pairs of features rest on it, `schema.enum:letter-run-member` with
-`schema.example` and with `schema.example=string`. Of the downloaded specs only two others
-have both: crozier refuses `a10e693ef8b3` (`example-type-mismatch`), and `3f86981b3b5d` was
-never run through Fern. Corpus row 7590 stays unused.
+(manager ruling a6). It was chosen for two pairs of features, `schema.enum:letter-run-member`
+with `schema.example` and with `schema.example=string`, which its enum value `N_A` seemed to
+hold. The repaired rule reads no letter run in `N_A`, and the census follows it, so the spec
+holds neither pair. Of the downloaded specs only `a10e693ef8b3` does, which crozier refuses
+(`example-type-mismatch`), so no golden can hold them. Corpus row 7590 stays unused.
 
 ## Rebuilding the request-validation sweep
 
