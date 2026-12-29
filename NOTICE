@@ -1735,3 +1735,39 @@ Certified literals-overlay witnesses:
     https://raw.githubusercontent.com/waynenilsen/power-pro-v3/2c67dd8da011f4b194d693f61847a1d19b4c3e85/docs/openapi.yaml
     MIT (the document's own info.license); corpus row 7333 retains the publisher's immutable document
     (SHA-256 6f980ae14f58ebfe1946442a398d995f87c54b5d76c6e207a5b484bffac65fee).
+
+  DistributedProofreaders/dproofreaders: api/dp-openapi.yaml
+    https://raw.githubusercontent.com/DistributedProofreaders/dproofreaders/8f96bc0147a3046a0cf20ae12cd5b39c4060ad9d/api/dp-openapi.yaml
+    GPL-2.0 (repository license.txt at the pinned revision); corpus row 7445 retains the publisher's immutable document
+    (SHA-256 04594b24d4500209754b9529629974fd6034215101838f5fdbbd7cb3b6f354b5).
+    Redistribution grant retained in licenses/publisher-distributedproofreaders-dproofreaders-204d8eff92f9.txt.
+
+  dragoscv/mmo: server/openapi.yaml
+    https://raw.githubusercontent.com/dragoscv/mmo/56e3a1afbaf560c0581616f42394cf07a679e76e/server/openapi.yaml
+    AGPL-3.0 (repository LICENSE at the pinned revision); corpus row 7446 retains the publisher's immutable document
+    (SHA-256 0d50065eaa5bb6a6ad2b62ae77237d67f24545be6d0690cbcf4c73cd08b794b8).
+    Redistribution grant retained in licenses/publisher-dragoscv-mmo-0d96a4ff68ad.txt.
+
+  YaoYinYing/REvoCompute: revocompute/static/openapi.json
+    https://raw.githubusercontent.com/YaoYinYing/REvoCompute/724a155f28843f303097d886ce85718cf834e19e/revocompute/static/openapi.json
+    GPL-3.0 (repository LICENSE at the pinned revision); corpus row 7447 retains the publisher's immutable document
+    (SHA-256 355870677715ea88faa82add04f33696551dd1250d25a85cff88c710f484ecc4).
+    Redistribution grant retained in licenses/publisher-yaoyinying-revocompute-605e9047a563.txt.
+
+  onelessangel/auction-nation: src/WebUI/Server/wwwroot/api/v1/openapi.json
+    https://raw.githubusercontent.com/onelessangel/auction-nation/2ac256aaeb41c75173085ce347b074bd93c10d7b/src/WebUI/Server/wwwroot/api/v1/openapi.json
+    MIT (repository LICENSE at the pinned revision); corpus row 7448 retains the publisher's immutable document
+    (SHA-256 3bfa72d1f93aced8ef55ea64fa4e5cd0b6294c6e40819b3902a935165f1c2212).
+    Redistribution grant retained in licenses/publisher-onelessangel-auction-nation-949df2e07421.txt.
+
+  AptS-1547/shortlinker: admin-panel/generated/openapi.json
+    https://raw.githubusercontent.com/AptS-1547/shortlinker/868a065dbe1ef231e9d134df9d5deba08332b4fc/admin-panel/generated/openapi.json
+    MIT (repository LICENSE at the pinned revision); corpus row 7449 retains the publisher's immutable document
+    (SHA-256 72381eab5bab60c3f49d005e668b4ae1737be3f303fec965e1ce160fb5345694).
+    Redistribution grant retained in licenses/publisher-apts-1547-shortlinker-2ca1898e9b7d.txt.
+
+  Pikselkroken/pixlstash: website/api/v1.5/openapi.json
+    https://raw.githubusercontent.com/Pikselkroken/pixlstash/49598afeb09bf13a499531d42cbacd3244db878c/website/api/v1.5/openapi.json
+    GPL-3.0 (repository LICENSE at the pinned revision); corpus row 7450 retains the publisher's immutable document
+    (SHA-256 d1e48b0072f992b9f5a3a20b23c07398c382545aebd98223bd8379df94d3842d).
+    Redistribution grant retained in licenses/publisher-pikselkroken-pixlstash-3972dc9744f6.txt.

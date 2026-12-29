@@ -31,6 +31,7 @@
     "docs/fern-measurements/bodies-responses/multipart-request-name-literals/fern-expected": {},
     "docs/fern-measurements/bodies-responses/non-component-ref-body/fern-expected": {},
     "docs/fern-measurements/bodies-responses/request-alias-literals/fern-expected": {},
+    "docs/fern-measurements/bodies-responses/request-bodies-sent/fern-expected": {},
     "docs/fern-measurements/bodies-responses/request-convert-decision/fern-expected": {},
     "docs/fern-measurements/bodies-responses/request-media-methods-literals/fern-expected": {},
     "docs/fern-measurements/bodies-responses/schemaless-error-media/fern-expected": {},
@@ -1646,6 +1647,8 @@
     "tests/fixtures/apivideo-android-uploader/expected": {},
     "tests/fixtures/appwrite.io-client/expected": {},
     "tests/fixtures/appwrite.io-server/expected": {},
+    "tests/fixtures/apts-shortlinker/expected": {},
+    "tests/fixtures/auction-nation/expected": {},
     "tests/fixtures/audience-filter-strict/expected": {},
     "tests/fixtures/audience-filter-strict/expected-flat": {},
     "tests/fixtures/audience-filter/expected": {},
@@ -1753,6 +1756,8 @@
     "tests/fixtures/docu-goapiserver/expected": {},
     "tests/fixtures/domeneshop-go/expected": {},
     "tests/fixtures/dot-ai/expected": {},
+    "tests/fixtures/dproofreaders-api/expected": {},
+    "tests/fixtures/dragoscv-mmo/expected": {},
     "tests/fixtures/dystore-api/expected": {},
     "tests/fixtures/dystore-api/expected-literals": {
       "excluded": [
@@ -2156,6 +2161,7 @@
     },
     "tests/fixtures/paypal-catalog-products/expected": {},
     "tests/fixtures/peopledatalabs/expected": {},
+    "tests/fixtures/pixlstash/expected": {},
     "tests/fixtures/placeframe-api/expected": {},
     "tests/fixtures/portfoliooptimizer.io/expected": {},
     "tests/fixtures/power-pro-v3/expected": {},
@@ -2819,6 +2825,7 @@
       ]
     },
     "tests/fixtures/reverb.com/expected": {},
+    "tests/fixtures/revocompute/expected": {},
     "tests/fixtures/rgb-lightning-node/expected": {},
     "tests/fixtures/rgb-lightning-node/expected-literals": {
       "excluded": [

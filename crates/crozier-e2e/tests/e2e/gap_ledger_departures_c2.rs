@@ -111,8 +111,8 @@ fn assert_departure(spec: &str, edits: &[Edit], id: &str) {
 }
 
 /// corax's `GET /v1/capability-evaluations/{evaluation_id}/executions`: the
-/// required path parameter's schema says `nullable: true`; the pair annotates
-/// it `typing.Optional[str]`, crozier keeps `str`.
+/// required path parameter's schema says `nullable: true`, and the pair
+/// annotates it `typing.Optional[str]`.
 const NULLABLE_PATH_PARAMETER: &str = "\
 openapi: 3.0.3
 info: {title: Runs, version: \"1\"}
@@ -137,30 +137,34 @@ paths:
               schema: {type: array, items: {type: string}}
 ";
 
+/// `inline-nullable-path-parameter-optional`: crozier types it as the pair
+/// does, so the required spelling it used to keep, as a catalogued departure,
+/// is now a difference nothing explains.
 #[test]
-fn a_nullable_path_parameter_stays_required_as_a_catalogued_departure() {
-    let mut edits = Vec::new();
+fn a_nullable_path_parameter_is_optional_as_the_pair_types_it() {
+    let mut required = Vec::new();
     for file in ["src/fern/runs/client.py", "src/fern/runs/raw_client.py"] {
-        edits.push(edit(file, "run_id: str,", "run_id: typing.Optional[str],"));
-        edits.push(edit(file, "run_id : str", "run_id : typing.Optional[str]"));
+        required.push(edit(file, "run_id: typing.Optional[str],", "run_id: str,"));
+        required.push(edit(file, "run_id : typing.Optional[str]", "run_id : str"));
     }
-    edits.push(edit(
+    required.push(edit(
         "reference.md",
-        "**run_id:** `str`",
         "**run_id:** `typing.Optional[str]`",
+        "**run_id:** `str`",
     ));
-    assert_departure(
-        NULLABLE_PATH_PARAMETER,
-        &edits,
-        "nullable-path-parameter-required",
-    );
-    // The same lines for a parameter that admits no null are a difference no
-    // departure explains.
-    let (code, said) = compare(
-        &NULLABLE_PATH_PARAMETER.replace(", nullable: true", ""),
-        &edits,
-    );
+    let (code, said) = compare(NULLABLE_PATH_PARAMETER, &required);
     assert_eq!(code, Some(3), "{said}");
+    // A parameter that admits no null keeps the required spelling.
+    let admitting_none = NULLABLE_PATH_PARAMETER.replace(", nullable: true", "");
+    let (code, said) = compare(
+        &admitting_none,
+        &[edit(
+            "reference.md",
+            "**run_id:** `str`",
+            "**run_id:** `str`",
+        )],
+    );
+    assert_eq!(code, Some(0), "{said}");
 }
 
 /// uptimerobot's `POST /monitors/{id}/pause`: `required: false` over a bare
@@ -1181,7 +1185,7 @@ fn a_length_bounded_datetime_query_keeps_its_utc_offset_as_a_catalogued_departur
 }
 
 sdk_env_full_schema!("gap_ledger_departures_c2.rs";
-    a_nullable_path_parameter_stays_required_as_a_catalogued_departure,
+    a_nullable_path_parameter_is_optional_as_the_pair_types_it,
     an_unrequired_typeless_object_body_stays_optional_as_a_catalogued_departure,
     a_nullable_map_keeps_its_declared_values_as_a_catalogued_departure,
     a_typeless_nested_map_keeps_its_value_type_as_a_catalogued_departure,

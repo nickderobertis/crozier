@@ -1,0 +1,486 @@
+openapi: 3.1.0
+info:
+  title: Lantern Depot
+  version: 1.0.0
+paths:
+  /grants:
+    post:
+      operationId: issueGrant
+      tags: [forms]
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              oneOf:
+                - type: object
+                  required: [flow, code]
+                  properties:
+                    flow: {type: string}
+                    code: {type: string, example: from-property}
+                - type: object
+                  required: [flow, renewal]
+                  properties:
+                    flow: {type: string}
+                    renewal: {type: string}
+            examples:
+              first:
+                value: {flow: code_flow, code: lamp-42}
+              second:
+                value: {flow: renewal_flow, renewal: wick-7}
+      responses:
+        "200": {$ref: "#/components/responses/Receipt"}
+  /open-form:
+    post:
+      operationId: sendOpenForm
+      tags: [forms]
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "200": {$ref: "#/components/responses/Receipt"}
+  /open-form/{shelf}:
+    post:
+      operationId: sendShelfForm
+      tags: [forms]
+      parameters:
+        - {name: shelf, in: path, required: true, schema: {type: string}}
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "200": {$ref: "#/components/responses/Receipt"}
+  /optional-form:
+    post:
+      operationId: sendOptionalForm
+      tags: [forms]
+      requestBody:
+        required: false
+        content:
+          application/x-www-form-urlencoded:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "200": {$ref: "#/components/responses/Receipt"}
+  /typed-form:
+    post:
+      operationId: sendTypedForm
+      tags: [forms]
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema: {type: object, additionalProperties: {type: string}}
+      responses:
+        "200": {$ref: "#/components/responses/Receipt"}
+  /labelled-form:
+    post:
+      operationId: sendLabelledForm
+      tags: [forms]
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema: {$ref: "#/components/schemas/LabelMap"}
+      responses:
+        "200": {$ref: "#/components/responses/Receipt"}
+  /bare-form:
+    post:
+      operationId: sendBareForm
+      tags: [forms]
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema: {type: object}
+      responses:
+        "200": {$ref: "#/components/responses/Receipt"}
+  /untyped-form:
+    post:
+      operationId: sendUntypedForm
+      tags: [forms]
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema: {}
+      responses:
+        "200": {$ref: "#/components/responses/Receipt"}
+  /archives/gzip:
+    put:
+      operationId: storeGzip
+      tags: [archives]
+      requestBody:
+        required: true
+        content:
+          application/gzip:
+            schema: {type: object}
+      responses:
+        "200": {$ref: "#/components/responses/Receipt"}
+  /archives/gzip-schemaless:
+    put:
+      operationId: storeSchemalessGzip
+      tags: [archives]
+      requestBody:
+        required: true
+        content:
+          application/gzip: {}
+      responses:
+        "200": {$ref: "#/components/responses/Receipt"}
+  /archives/zip:
+    put:
+      operationId: storeZip
+      tags: [archives]
+      requestBody:
+        required: true
+        content:
+          application/zip:
+            schema: {type: object}
+      responses:
+        "200": {$ref: "#/components/responses/Receipt"}
+  /archives/pdf:
+    put:
+      operationId: storePdf
+      tags: [archives]
+      requestBody:
+        required: true
+        content:
+          application/pdf:
+            schema: {type: string}
+      responses:
+        "200": {$ref: "#/components/responses/Receipt"}
+  /archives/gzip-or-json:
+    put:
+      operationId: storeGzipOrJson
+      tags: [archives]
+      requestBody:
+        required: true
+        content:
+          application/gzip:
+            schema: {type: object}
+          application/json:
+            schema: {$ref: "#/components/schemas/Lamp"}
+      responses:
+        "200": {$ref: "#/components/responses/Receipt"}
+  /pictures/encoded:
+    post:
+      operationId: addEncodedPicture
+      tags: [pictures]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/Lamp"}
+          image/png:
+            schema: {type: string, contentEncoding: base64}
+      responses:
+        "200": {$ref: "#/components/responses/Receipt"}
+  /pictures/plain:
+    post:
+      operationId: addPlainPicture
+      tags: [pictures]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/Lamp"}
+          image/png:
+            schema: {type: string}
+      responses:
+        "200": {$ref: "#/components/responses/Receipt"}
+  /pictures/stream-first:
+    put:
+      operationId: putStreamFirstPicture
+      tags: [pictures]
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema: {type: string, format: binary}
+          image/png:
+            schema: {type: string, format: binary}
+      responses:
+        "200": {$ref: "#/components/responses/Receipt"}
+  /pictures/image-first:
+    put:
+      operationId: putImageFirstPicture
+      tags: [pictures]
+      requestBody:
+        required: true
+        content:
+          image/png:
+            schema: {type: string, format: binary}
+          application/octet-stream:
+            schema: {type: string, format: binary}
+      responses:
+        "200": {$ref: "#/components/responses/Receipt"}
+  /lamps/checks:
+    post:
+      operationId: checkLamps
+      tags: [lamps]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: array
+              items: {$ref: "#/components/schemas/Lamp"}
+      responses:
+        "200": {$ref: "#/components/responses/Receipt"}
+  /lamps/anything:
+    put:
+      operationId: replaceAnything
+      tags: [lamps]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: array}
+      responses:
+        "200": {$ref: "#/components/responses/Receipt"}
+  /lamps/{lampId}:
+    put:
+      operationId: updateLamp
+      tags: [lamps]
+      parameters:
+        - {name: lampId, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/StoredLamp"
+                - type: object
+                  required: [colour]
+      responses:
+        "200": {$ref: "#/components/responses/Receipt"}
+  /lamps/{lampId}/notes:
+    post:
+      operationId: noteLamp
+      tags: [lamps]
+      parameters:
+        - {name: lampId, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/StoredLamp"
+                - type: object
+                  properties:
+                    note: {type: string}
+      responses:
+        "200": {$ref: "#/components/responses/Receipt"}
+  /notices:
+    post:
+      operationId: sendNotices
+      tags: [notices]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - type: "null"
+                - type: object
+                  additionalProperties: {type: string}
+      responses:
+        "200": {$ref: "#/components/responses/Receipt"}
+  /notices/lamps:
+    post:
+      operationId: sendLampNotices
+      tags: [notices]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              anyOf:
+                - type: object
+                  additionalProperties: {$ref: "#/components/schemas/Lamp"}
+                - type: "null"
+      responses:
+        "200": {$ref: "#/components/responses/Receipt"}
+  /limits/least:
+    put:
+      operationId: setLeast
+      tags: [limits]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: integer, minimum: 0}
+      responses:
+        "200": {$ref: "#/components/responses/Receipt"}
+  /limits/most:
+    put:
+      operationId: setMost
+      tags: [limits]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: integer, maximum: 9}
+      responses:
+        "200": {$ref: "#/components/responses/Receipt"}
+  /limits/ratio:
+    put:
+      operationId: setRatio
+      tags: [limits]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: number, exclusiveMinimum: 0}
+      responses:
+        "200": {$ref: "#/components/responses/Receipt"}
+  /limits/step:
+    put:
+      operationId: setStep
+      tags: [limits]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: number, multipleOf: 0.5}
+      responses:
+        "200": {$ref: "#/components/responses/Receipt"}
+  /limits/name:
+    put:
+      operationId: setName
+      tags: [limits]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: string, minLength: 1}
+      responses:
+        "200": {$ref: "#/components/responses/Receipt"}
+  /limits/code:
+    put:
+      operationId: setCode
+      tags: [limits]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: string, pattern: "^[a-z]+$"}
+      responses:
+        "200": {$ref: "#/components/responses/Receipt"}
+  /batches:
+    post:
+      operationId: runBatch
+      tags: [batches]
+      requestBody:
+        required: true
+        content:
+          multipart/mixed:
+            schema: {type: string}
+      responses:
+        "200":
+          description: The parts.
+          content:
+            multipart/mixed:
+              schema: {type: string}
+  /batches/parts:
+    post:
+      operationId: runPartedBatch
+      tags: [batches]
+      requestBody:
+        required: true
+        content:
+          multipart/mixed:
+            schema:
+              type: object
+              required: [label]
+              properties:
+                label: {type: string}
+                file: {type: string, format: binary}
+      responses:
+        "200": {$ref: "#/components/responses/Receipt"}
+  /beacons:
+    post:
+      operationId: raiseBeacon
+      tags: [beacons]
+      requestBody:
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/Beacon"}
+      responses:
+        "204": {description: Raised}
+  /beacons/{beacon}:
+    put:
+      operationId: retuneBeacon
+      tags: [beacons]
+      parameters:
+        - {name: beacon, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/Beacon"}
+      responses:
+        "204": {description: Retuned}
+components:
+  responses:
+    Receipt:
+      description: Done.
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Receipt"}
+  schemas:
+    Beacon:
+      type: object
+      required: [name, signal, kind]
+      properties:
+        id: {type: string, readOnly: true}
+        name: {type: string}
+        signal: {type: string, enum: [guide, warn]}
+        kind: {type: string, enum: [steady, flashing]}
+      discriminator:
+        propertyName: kind
+        mapping:
+          steady: "#/components/schemas/SteadyBeacon"
+          flashing: "#/components/schemas/FlashingBeacon"
+    SteadyBeacon:
+      type: object
+      allOf:
+        - {$ref: "#/components/schemas/Beacon"}
+        - {type: object, required: [lens], properties: {lens: {$ref: "#/components/schemas/BeaconLens"}}}
+    BeaconLens:
+      type: object
+      required: [tint]
+      properties:
+        tint: {type: string}
+    FlashingBeacon:
+      type: object
+      allOf:
+        - {$ref: "#/components/schemas/Beacon"}
+        - {type: object, required: [interval], properties: {interval: {type: number}}}
+    Receipt:
+      type: object
+      required: [id]
+      properties:
+        id: {type: string}
+    Lamp:
+      type: object
+      required: [colour]
+      properties:
+        colour: {type: string}
+        wickWidth: {type: integer}
+    LabelMap:
+      type: object
+      additionalProperties: {type: string}
+    StoredLamp:
+      type: object
+      properties:
+        id: {type: string, readOnly: true}
+        colour: {type: string}
+        size: {type: integer}
+        links:
+          type: array
+          items: {type: string}
+          readOnly: true

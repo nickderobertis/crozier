@@ -657,3 +657,4 @@ sibling-comparisons/sibling-container-schemas	docs/fern-measurements/sibling-com
 sibling-comparisons/resources-tag-root-import	docs/fern-measurements/sibling-comparisons/resources-tag-root-import/openapi.yml	python-enums	packaged	-
 sibling-comparisons/annotated-union-and-copied-refs	docs/fern-measurements/sibling-comparisons/annotated-union-and-copied-refs/openapi.yml	python-enums	packaged	-
 sibling-comparisons/nullable-object-variant-example	docs/fern-measurements/sibling-comparisons/nullable-object-variant-example/openapi.yml	python-enums	packaged	-
+bodies-responses/request-bodies-sent	docs/fern-measurements/bodies-responses/request-bodies-sent/openapi.yml	python-enums	packaged	-

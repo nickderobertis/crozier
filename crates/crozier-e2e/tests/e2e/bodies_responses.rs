@@ -589,6 +589,112 @@ fn composed_reference_bodies_spread_both_parents() {
     }
     literals_match(case);
 }
+
+/// The request bodies a method takes and sends, one line per cause of the
+/// spec-pool screen (`docs/byte-match-ledger-measurements/causes.tsv`) whose
+/// real document no golden here registers, each written back as crozier wrote it
+/// before (or, where it wrote no such method, without the body or its type).
+/// `tests/runtime/test_wire.py` calls the open form and the gzip methods
+/// against a server.
+#[test]
+fn request_bodies_are_taken_and_sent_as_the_pair_sends_them() {
+    let case = "request-bodies-sent";
+    let (_temp, out) = matched(case);
+    let causes = [
+        (
+            "urlencoded-union-body-media-example-ignored",
+            "forms/client.py",
+            "code=\"lamp-42\",",
+            "code=\"from-property\",",
+        ),
+        (
+            "urlencoded-map-body-dropped",
+            "forms/raw_client.py",
+            "            \"open-form\",\n            method=\"POST\",\n            data=request,\n",
+            "            \"open-form\",\n            method=\"POST\",\n            data={},\n",
+        ),
+        (
+            "schemaless-urlencoded-body",
+            "forms/raw_client.py",
+            "            \"untyped-form\",\n            method=\"POST\",\n            data=request,\n",
+            "            \"untyped-form\",\n            method=\"POST\",\n            data={},\n",
+        ),
+        (
+            "gzip-request-body-dropped",
+            "archives/raw_client.py",
+            "            \"archives/gzip\",\n            method=\"PUT\",\n            content=request,\n",
+            "            \"archives/gzip\",\n            method=\"PUT\",\n",
+        ),
+        (
+            "base64-image-body-beats-json",
+            "pictures/raw_client.py",
+            "            \"pictures/encoded\",\n            method=\"POST\",\n            content=request,\n",
+            "            \"pictures/encoded\",\n            method=\"POST\",\n            json={\"colour\": colour, \"wickWidth\": wick_width},\n",
+        ),
+        (
+            "media-file-body-beside-octet-stream",
+            "pictures/raw_client.py",
+            "            \"pictures/image-first\",\n            method=\"PUT\",\n            content=request,\n            headers={\n                \"content-type\": \"image/png\",\n",
+            "            \"pictures/image-first\",\n            method=\"PUT\",\n            content=request,\n            headers={\n                \"content-type\": \"application/octet-stream\",\n",
+        ),
+        (
+            "optional-inline-array-body-annotation",
+            "lamps/raw_client.py",
+            "annotation=typing.Sequence[Lamp]",
+            "annotation=typing.Optional[typing.Sequence[Lamp]]",
+        ),
+        (
+            "array-body-without-items",
+            "lamps/client.py",
+            "    def replace_anything(\n        self, *, request: typing.Sequence[typing.Any], ",
+            // On one line as the pair's is, so no line a ledger row names moves.
+            "    def replace_anything(\n        self, *, request: typing.Optional[typing.Any], ",
+        ),
+        (
+            "inlined-parent-read-only-body-fields",
+            "lamps/client.py",
+            "        colour: str,\n        size: typing.Optional[int] = OMIT,\n",
+            // On `colour`'s line, so no line a ledger row names moves.
+            "        colour: str, id: typing.Optional[str] = OMIT,\n        size: typing.Optional[int] = OMIT,\n",
+        ),
+        (
+            "nullable-map-request-body-value-optional",
+            "notices/client.py",
+            "        request: typing.Optional[typing.Dict[str, typing.Optional[str]]] = None,\n",
+            "        request: typing.Optional[typing.Dict[str, str]] = None,\n",
+        ),
+        (
+            "bounded-number-body-content-type",
+            "limits/raw_client.py",
+            "            \"limits/least\",\n            method=\"PUT\",\n            json=request,\n            headers={\n                \"content-type\": \"application/json\",\n            },\n",
+            "            \"limits/least\",\n            method=\"PUT\",\n            json=request,\n",
+        ),
+        (
+            "multipart-mixed-body-and-response",
+            "batches/raw_client.py",
+            "            data={},\n            files={},\n",
+            "",
+        ),
+        (
+            "mapped-base-body-drops-client",
+            "beacons/client.py",
+            "    def raise_beacon(self, *, request: Beacon, ",
+            "    def raise_beacon(self, *, ",
+        ),
+    ];
+    for (cause, file, fern, before) in causes {
+        println!("{cause}");
+        decides(case, &out, &format!("src/fern/{file}"), fern, before);
+    }
+    println!("mapped-base-wrapper-import-order");
+    decides(
+        case,
+        &out,
+        "reference.md",
+        "from fern import FernApi, Beacon_Steady, BeaconSignal, BeaconLens\n",
+        "from fern import FernApi, Beacon_Steady, BeaconLens, BeaconSignal\n",
+    );
+}
 // llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
 
 sdk_env_full_schema!("bodies_responses.rs";
@@ -615,4 +721,5 @@ sdk_env_full_schema!("bodies_responses.rs";
     unknown_success_alias_keeps_the_empty_body_guard,
     unresolved_non_component_body_reference_is_any,
     composed_reference_bodies_spread_both_parents,
+    request_bodies_are_taken_and_sent_as_the_pair_sends_them,
 );

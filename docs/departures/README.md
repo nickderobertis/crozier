@@ -237,7 +237,7 @@ when the two differ.
 | `provenance` | 1 | crozier writes a fixed record of how the SDK was generated. |
 | `ordering` | 1 | crozier writes statements whose order has no effect in its own deterministic order. |
 | `richer-documentation` | 4 | Both outputs are valid; crozier's documents more of what the specification declares. |
-| `usefulness` | 13 | Both outputs are valid; crozier's behaves more usefully for the specification as written. |
+| `usefulness` | 12 | Both outputs are valid; crozier's behaves more usefully for the specification as written. |
 
 ### `alias-quoted-forward-names`
 
@@ -787,15 +787,6 @@ when the two differ.
 - **crozier writes:** The wrapper constructing the member from its example (GeometryGeoJson_Point(value=PointGeoJson(type=PointGeoJsonType.POINT, coordinates=[1.1]))), with the imports that construction needs. Every other line of the example is Fern's.
 - **Why:** Fern's Markdown example is not Python: the argument has no value, and point is no field of the wrapper, whose own class declares value. Its docstring builds a Point geometry with no coordinates, a request body the member's schema rejects (coordinates is required).
 - **Evidence:** [`docs/departures/evidence/nullable-object-variant-example.md`](../../docs/departures/evidence/nullable-object-variant-example.md)
-
-### `nullable-path-parameter-required`
-
-- **Kind:** `usefulness`
-- **Trigger:** A required path parameter whose own inline schema declares nullable: true (or a type list naming null): its argument in the client.py and raw_client.py signatures and docstrings, and its reference.md row.
-- **Fern writes:** The argument annotated typing.Optional[str], positional and with no default.
-- **crozier writes:** The argument annotated str, as every other required path parameter is; every other byte of each line is retained.
-- **Why:** A path segment cannot be null: passing None renders the literal text None into the URL, so the Optional annotation invites a call the API cannot serve. Kept by the certified-pair gap ledger's planner ruling that crozier-more-useful rows become catalogued departures (row nullable-path-param-optional).
-- **Evidence:** [`docs/departures/evidence/nullable-path-parameter-required.md`](../../docs/departures/evidence/nullable-path-parameter-required.md)
 
 ### `object-path-parameter-docstring-example`
 

@@ -11059,6 +11059,12 @@ const CORPORA: &[&Corpus] = &[
     &GOLEM_WORKERS,
     &GLOSSOGEN_SIMULATION,
     &POWER_PRO_V3,
+    &DPROOFREADERS_API,
+    &DRAGOSCV_MMO,
+    &REVOCOMPUTE,
+    &AUCTION_NATION,
+    &APTS_SHORTLINKER,
+    &PIXLSTASH,
     &LITERALS_HASHGRAPH_63BA2735,
     &LITERALS_SAMEPAGE_BEA1554A,
     &LITERALS_EASA_FC03FD3C,
@@ -18147,6 +18153,13 @@ fn sdk_env_crozier_matches_fern_runtime_behavior() {
         .assert()
         .success();
 
+    // The request-body pair: the methods crozier once generated with no body.
+    let bodies = repo_root().join("docs/fern-measurements/bodies-responses/request-bodies-sent");
+    let bodies_out = out.path().join("bodies");
+    probe_command(&bodies.join("openapi.yml"), &bodies_out)
+        .assert()
+        .success();
+
     let py = runtime_python_env()
         .unwrap_or_else(|reason| panic!("runtime wire tests require a Python env: {reason}"));
 
@@ -18164,6 +18177,8 @@ fn sdk_env_crozier_matches_fern_runtime_behavior() {
             collision.join("fern-expected/src"),
         )
         .env("CROZIER_COLLISION_SDK_SRC", collision_out.join("src"))
+        .env("FERN_BODIES_SDK_SRC", bodies.join("fern-expected/src"))
+        .env("CROZIER_BODIES_SDK_SRC", bodies_out.join("src"))
         .env("PYTHONDONTWRITEBYTECODE", "1")
         .output()
         .expect("run the runtime wire-test suite (pytest)");
@@ -34978,6 +34993,114 @@ const POWER_PRO_V3: Corpus = Corpus {
 fn power_pro_v3_matches_fern_output() {
     assert_committed_corpus_matches(&POWER_PRO_V3);
 }
+
+/// `dproofreaders-api`: corpus row 7445. Distributed Proofreaders' API. `PUT /projects/{projectid}/holdstates` takes a body whose
+/// schema is only `items`: `items-without-type-body-is-unknown`, one `typing.Any` argument.
+const DPROOFREADERS_API: Corpus = Corpus {
+    api: "dproofreaders-api",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn dproofreaders_api_matches_fern_output() {
+    assert_committed_corpus_matches(&DPROOFREADERS_API);
+}
+
+/// `dragoscv-mmo`: corpus row 7446. MMO Server's companion API. A form-urlencoded body whose schema is an open map is taken and
+/// sent as that form: `urlencoded-map-body-dropped`.
+const DRAGOSCV_MMO: Corpus = Corpus {
+    api: "dragoscv-mmo",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn dragoscv_mmo_matches_fern_output() {
+    assert_committed_corpus_matches(&DRAGOSCV_MMO);
+}
+
+/// `revocompute`: corpus row 7447. REvoCompute's runner API. A multipart body is `allOf` one `$ref` and a member that only
+/// requires some of its parts: `multipart-allof-ref-required-only-member`.
+const REVOCOMPUTE: Corpus = Corpus {
+    api: "revocompute",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn revocompute_matches_fern_output() {
+    assert_committed_corpus_matches(&REVOCOMPUTE);
+}
+
+/// `auction-nation`: corpus row 7448. A Clean Architecture auction site's API. Required path parameters whose inline schema is
+/// nullable are typed optional: `inline-nullable-path-parameter-optional`.
+const AUCTION_NATION: Corpus = Corpus {
+    api: "auction-nation",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn auction_nation_matches_fern_output() {
+    assert_committed_corpus_matches(&AUCTION_NATION);
+}
+
+/// `apts-shortlinker`: corpus row 7449. Shortlinker's admin API. A lone `multipart/form-data` body without a schema leaves its method
+/// without a body: `schemaless-multipart-body-ignored`.
+const APTS_SHORTLINKER: Corpus = Corpus {
+    api: "apts-shortlinker",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn apts_shortlinker_matches_fern_output() {
+    assert_committed_corpus_matches(&APTS_SHORTLINKER);
+}
+
+/// `pixlstash`: corpus row 7450. PixlStash's image library API. A nullable free-form body is an optional argument with no
+/// content-type header of its own: `nullable-free-form-body-no-content-type`.
+const PIXLSTASH: Corpus = Corpus {
+    api: "pixlstash",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn pixlstash_matches_fern_output() {
+    assert_committed_corpus_matches(&PIXLSTASH);
+}
 // llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
 
 sdk_env_full_schema!("e2e.rs";
@@ -35776,6 +35899,12 @@ sdk_env_full_schema!("e2e.rs";
     golem_workers_matches_fern_output,
     glossogen_simulation_matches_fern_output,
     power_pro_v3_matches_fern_output,
+    dproofreaders_api_matches_fern_output,
+    dragoscv_mmo_matches_fern_output,
+    revocompute_matches_fern_output,
+    auction_nation_matches_fern_output,
+    apts_shortlinker_matches_fern_output,
+    pixlstash_matches_fern_output,
     ;
     "the SDK it generates documents no call that sends a request":
     a_path_parameter_object_with_a_model_field_documents_no_example_at_all,

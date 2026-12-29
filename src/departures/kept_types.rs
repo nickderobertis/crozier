@@ -4,8 +4,6 @@
 //! certified-pair gap ledger's planner ruling grants ("crozier-more-useful rows
 //! become catalogued departures"):
 //!
-//! - `nullable-path-parameter-required`: a required path parameter whose
-//!   schema says `nullable`, which crozier keeps a plain required argument.
 //! - `nullable-map-value-declared`: a map made nullable through `anyOf [map,
 //!   null]`, whose values crozier types as the map declares them.
 //! - `typeless-nested-map-value`: a typeless map of typeless maps, which
@@ -17,7 +15,7 @@
 //! document declares the shape the departure names.
 
 use super::{argument_names, source_operations, visit_source_schemas, Pair};
-use crate::openapi::{AdditionalProperties, OpenApi, ParameterLocation, Schema};
+use crate::openapi::{AdditionalProperties, OpenApi, Schema};
 
 /// A `client.py` or `raw_client.py` module, where a method signature and its
 /// docstring live.
@@ -76,16 +74,6 @@ struct Annotated {
     tail: String,
 }
 
-impl Annotated {
-    fn identifier(&self) -> bool {
-        !self.name.is_empty()
-            && self
-                .name
-                .chars()
-                .all(|c| c.is_ascii_alphanumeric() || c == '_')
-    }
-}
-
 /// Whether a schema admits `null` by its own declaration: OpenAPI 3.0's
 /// `nullable: true` or a 3.1 type list naming `null`.
 fn declares_null(schema: &Schema) -> bool {
@@ -94,47 +82,6 @@ fn declares_null(schema: &Schema) -> bool {
             &schema.ty,
             Some(crate::openapi::TypeField::Multiple(types)) if types.iter().any(|ty| ty == "null")
         )
-}
-
-/// `nullable-path-parameter-required`: in a client module's signature or
-/// docstring, or a `reference.md` parameter row, Fern's
-/// `typing.Optional[<type>]` against crozier's `<type>` for a required path
-/// parameter whose own inline schema declares `nullable` (or a `null` type).
-/// Every other byte of the line, including the signature's trailing comma
-/// with no default, is the same.
-pub(super) fn nullable_path_parameter_required(pair: &Pair<'_>, fern: &str, crozier: &str) -> bool {
-    let Some(source) = pair.context.source_document.as_ref() else {
-        return false;
-    };
-    let Some(ours) = annotation(pair.rel, crozier) else {
-        return false;
-    };
-    if !ours.identifier() || ours.ty.starts_with("typing.Optional[") || ours.tail == " = None," {
-        return false;
-    }
-    let expected = format!("{}typing.Optional[{}]{}", ours.head, ours.ty, ours.tail);
-    expected == fern
-        && nullable_path_parameters(source).any(|wire| argument_names(&wire, &ours.name))
-}
-
-/// The wire names of required path parameters whose inline schema admits null.
-fn nullable_path_parameters(source: &OpenApi) -> impl Iterator<Item = String> + '_ {
-    source_operations(source).flat_map(|(_, parameters)| {
-        parameters
-            .into_iter()
-            .filter(|parameter| {
-                parameter.location == Some(ParameterLocation::Path)
-                    && parameter.required == Some(true)
-                    && parameter.schema.as_ref().is_some_and(|schema| {
-                        schema.reference.is_none()
-                            && schema.any_of.is_none()
-                            && schema.one_of.is_none()
-                            && declares_null(schema)
-                    })
-            })
-            .map(|parameter| parameter.name.clone())
-            .collect::<Vec<_>>()
-    })
 }
 
 /// `unrequired-typeless-object-body-optional`: in a client module's signature
@@ -427,98 +374,6 @@ mod tests {
             fern,
             crozier,
         )
-    }
-
-    fn path_document(schema: serde_json::Value) -> serde_json::Value {
-        serde_json::json!({"openapi": "3.0.3", "paths": {"/runs/{run_id}": {"get": {
-            "parameters": [{"name": "run_id", "in": "path", "required": true, "schema": schema}],
-            "responses": {}
-        }}}})
-    }
-
-    #[test]
-    fn nullable_path_parameter_required_admits_only_the_optional_wrapper() {
-        let rule: LineRule = nullable_path_parameter_required;
-        let nullable = context(path_document(
-            serde_json::json!({"type": "string", "nullable": true}),
-        ));
-        let client = "src/fern/runs/client.py";
-        for (fern, crozier, rel) in [
-            (
-                "        run_id: typing.Optional[str],",
-                "        run_id: str,",
-                client,
-            ),
-            (
-                "        run_id : typing.Optional[str]",
-                "        run_id : str",
-                client,
-            ),
-            (
-                "**run_id:** `typing.Optional[str]` ",
-                "**run_id:** `str` ",
-                "reference.md",
-            ),
-        ] {
-            assert!(holds(rule, rel, &nullable, fern, crozier), "{crozier}");
-            // Another type, another argument, or another file: no departure.
-            assert!(!holds(
-                rule,
-                rel,
-                &nullable,
-                &fern.replace("str]", "int]"),
-                crozier
-            ));
-            assert!(!holds(
-                rule,
-                rel,
-                &nullable,
-                &fern.replace("run_id", "other"),
-                &crozier.replace("run_id", "other")
-            ));
-        }
-        assert!(!holds(
-            rule,
-            "src/fern/types/run.py",
-            &nullable,
-            "    run_id: typing.Optional[str],",
-            "    run_id: str,"
-        ));
-        // A defaulted argument is not the required one the rule keeps.
-        assert!(!holds(
-            rule,
-            client,
-            &nullable,
-            "        run_id: typing.Optional[str] = None,",
-            "        run_id: str = None,"
-        ));
-        // 3.1's type list is the same declaration; a parameter that admits no
-        // null, or no document, is no departure.
-        let listed = context(path_document(
-            serde_json::json!({"type": ["string", "null"]}),
-        ));
-        assert!(holds(
-            rule,
-            client,
-            &listed,
-            "        run_id: typing.Optional[str],",
-            "        run_id: str,"
-        ));
-        let plain = context(path_document(serde_json::json!({"type": "string"})));
-        assert!(!holds(
-            rule,
-            client,
-            &plain,
-            "        run_id: typing.Optional[str],",
-            "        run_id: str,"
-        ));
-        assert!(!holds(
-            rule,
-            client,
-            &Context::default(),
-            "        run_id: typing.Optional[str],",
-            "        run_id: str,"
-        ));
     }
 
     fn body_document(required: bool, schema: serde_json::Value) -> serde_json::Value {

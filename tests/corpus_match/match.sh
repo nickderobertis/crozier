@@ -99,6 +99,12 @@ inventory=(
   golem_workers_matches_fern_output
   glossogen_simulation_matches_fern_output
   power_pro_v3_matches_fern_output
+  dproofreaders_api_matches_fern_output
+  dragoscv_mmo_matches_fern_output
+  revocompute_matches_fern_output
+  auction_nation_matches_fern_output
+  apts_shortlinker_matches_fern_output
+  pixlstash_matches_fern_output
   registered_literals_hashgraph_guardian_63ba2735_matches_fern_output
   registered_literals_samepage_network_openai_samepage_bea1554a_matches_fern_output
   registered_literals_francineo_easa_dxcomponents_fc03fd3c_matches_fern_output
