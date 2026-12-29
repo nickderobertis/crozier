@@ -399,7 +399,7 @@ class GeneratorPathTests(SmallTreeCase):
             readings = self.tree.measured()
             whole = self.tree.paths.read_bytes()
             reading = readings[sha(SPECS["split"])]
-            for wrong in ({"regions": [1]}, {"status": []}, {"status": ["ok", "fine"]}):
+            for wrong in ({"regions": [1]}, {"regions": ["ir:1"]}, {"status": []}, {"status": ["ok", "fine"]}):
                 self.tree.remeasured(readings | {sha(SPECS["split"]): reading | wrong})
                 run = self.tree.run("--paths", str(self.tree.paths))
                 self.assertEqual(run.returncode, 1)
@@ -456,6 +456,35 @@ class KeptReadingsTests(SmallTreeCase):
                 self.assertIn(f"{self.packed} holds a malformed reading", self.refused())
 
 
+class UnreadDocumentTests(SmallTreeCase):
+    """A document the census cannot read stops the run where its features would be counted."""
+
+    UNREADABLE = "openapi: [3.0.3\n"
+
+    def test_a_golden_is_never_left_out_of_the_baseline(self) -> None:
+        name = "baseline-pets"
+        self.tree.golden(name).write_bytes(self.UNREADABLE.encode())
+        readings = self.tree.measured()
+        readings[name] |= {"digest": sha(self.UNREADABLE)}
+        self.tree.remeasured(readings)
+        run = self.tree.run("--paths", str(self.tree.paths))
+        self.assertEqual(run.returncode, 1)
+        self.assertIn(f"the census cannot read golden {name}: ", run.stderr)
+
+    def test_a_represented_copy_is_refused_by_name_and_a_refused_spec_needs_no_reading(self) -> None:
+        readings = self.tree.measured()
+        for name, status in (("refused", 0), ("copy", 1)):
+            with self.subTest(name):
+                was, now = sha(self.tree.specs[name]), sha(self.UNREADABLE + f"# {name}\n")
+                self.tree.specs[name] = self.UNREADABLE + f"# {name}\n"
+                self.tree.publish()
+                readings[now] = readings[was] | {"key": now, "digest": now}
+                self.tree.remeasured(readings)
+                run = self.tree.run("--paths", str(self.tree.paths))
+                self.assertEqual(run.returncode, status, run.stderr)
+        self.assertIn("the census cannot read example/copy.yaml, whose features are counted", run.stderr)
+
+
 class CheckTests(SmallTreeCase):
     def test_the_record_a_run_wrote_holds_and_an_edited_one_does_not(self) -> None:
         self.tree.take()
@@ -473,6 +502,17 @@ class CheckTests(SmallTreeCase):
         run = self.tree.run("--check")
         self.assertEqual(run.returncode, 1)
         self.assertIn("is new with the counts ('0', '0', '0')", run.stderr)
+
+    def test_a_count_a_refused_spec_cannot_have_is_refused(self) -> None:
+        self.tree.take()
+        specs = self.tree.root / RECORD / "specs.tsv"
+        written = specs.read_text(encoding="utf-8")
+        specs.write_text(
+            written.replace("\tunresolved-reference\t\t", "\tunresolved-reference\tmany\t"), encoding="utf-8"
+        )
+        run = self.tree.run("--check")
+        self.assertEqual(run.returncode, 1)
+        self.assertIn("is refused with the counts ('many', '', '')", run.stderr)
 
     def test_an_answer_that_is_none_of_the_four_is_refused(self) -> None:
         self.tree.take()

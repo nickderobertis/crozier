@@ -75,6 +75,7 @@ REFUSAL_CLASSES = Path("docs/fern-refusals/classes.tsv")
 LAST_BASELINE_ROW = 7313
 GENERATOR = ("ir", "emit", "refs", "openapi", "naming")
 MODES = ("literals", "python-enums")
+REGION = re.compile(rf"(?:{'|'.join(GENERATOR)}):\d+:\d+:\d+:\d+")
 BINARY = Path("target/llvm-cov-target/e2e/crozier")
 SHA = re.compile(r"[0-9a-f]{64}")
 # A document that cannot be read or generated in this long is a recorded failure, not a hang.
@@ -408,7 +409,10 @@ class PathReading(NamedTuple):
             raise TypeError(f"it has {len(status)} statuses, not one for each of {', '.join(MODES)}")
         if unknown := [ended for ended in status if not STATUS.match(ended)]:
             raise TypeError(f"{unknown[0]!r:.80} is no way for crozier to end")
-        return cls(text(held["key"]), text(held["digest"]), status, texts(held["regions"]))
+        regions = texts(held["regions"])
+        if malformed := [region for region in regions if not REGION.fullmatch(region)]:
+            raise TypeError(f"{malformed[0]!r:.80} is no region of the generator")
+        return cls(text(held["key"]), text(held["digest"]), status, regions)
 
 
 Reading = TypeVar("Reading", CensusReading, PathReading)
@@ -688,6 +692,10 @@ def find(wanted: Mapping[str, Document], features: Readings, paths: Readings) ->
             new_of(document).update(set(items(Kind.PATH, run.regions)) - baseline)
     for reading in census_readings(features, wanted):
         document = wanted[reading.key]
+        if reading.error and document.is_golden:
+            fail(
+                f"the census cannot read golden {reading.key}: {reading.error}; fix the reader or its committed source"
+            )
         if reading.error:
             found.unread[reading.key] = reading.error
         elif not document.is_baseline:
@@ -832,6 +840,8 @@ def take(root: Path, record: Record, wanted: Mapping[str, Document], found: Find
         count = Counter(item.kind for item in items)
         counts = (str(count[Kind.FEATURE]), str(count[Kind.PAIR]), str(count[Kind.PATH]))
         crozier, held_by = found.refused.get(key, GENERATES), ""
+        if key in found.unread and (key not in found.refused or key in record.copies):
+            fail(f"the census cannot read {spec.document}, whose features are counted: {found.unread[key]}")
         if key in found.refused and key in record.copies:
             answer, counts = Answer.REPRESENTED, (*counts[:2], "")
             copy = record.copies[key]
@@ -845,8 +855,6 @@ def take(root: Path, record: Record, wanted: Mapping[str, Document], found: Find
         elif key in found.refused:
             answer, counts = Answer.REFUSED, ("", "", "")
             reasons = [fern_on_refused(key, record, found.refused, registry)]
-        elif key in found.unread:
-            fail(f"crozier generates {spec.document} and the census cannot read it: {found.unread[key]}")
         else:
             answer = Answer.NEW if items else Answer.NOTHING_NEW
             held_by = ",".join(holding.goldens_of(items & holding.by_golden, rows))
@@ -986,7 +994,7 @@ def check(root: Path) -> None:
             fail(f"specs.tsv: {spec.sha256} has the answer {spec.answer!r}; run just spec-pool-coverage")
         counts = spec.new_features, spec.new_pairs, spec.new_paths
         filled = {Answer.REFUSED: 0, Answer.REPRESENTED: 2}.get(Answer(spec.answer), 3)
-        if [count.isdecimal() for count in counts] != [True] * filled + [False] * (3 - filled):
+        if not all(map(str.isdecimal, counts[:filled])) or any(counts[filled:]):
             fail(f"specs.tsv: {spec.sha256} is {spec.answer} with the counts {counts}; run just spec-pool-coverage")
         if (spec.answer == Answer.NEW) != (filled == 3 and any(map(int, counts))):
             fail(f"specs.tsv: {spec.sha256} is {spec.answer} with the counts {counts}; run just spec-pool-coverage")
