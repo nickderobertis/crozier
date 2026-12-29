@@ -6,6 +6,12 @@ Commit messages; do not edit released sections by hand.
 
 ## [Unreleased]
 
+## [0.0.204](https://github.com/nickderobertis/crozier/compare/v0.0.203...v0.0.204) - 2026-12-29
+
+### Added
+
+- *(corpus)* register the downloaded specs that already match Fern ([#1234](https://github.com/nickderobertis/crozier/pull/1234))
+
 ## [0.0.203](https://github.com/nickderobertis/crozier/compare/v0.0.202...v0.0.203) - 2026-12-29
 
 ### Added
