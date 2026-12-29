@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "github-repo-branches",
+  "corpus_spec_ref": "9496c76331eaf26640a7f76a42b6557cc7f75be5",
+  "corpus_spec_url": "https://raw.githubusercontent.com/api-evangelist/github/9496c76331eaf26640a7f76a42b6557cc7f75be5/openapi/_original/github-repo-branches-api-openapi.yml"
+}

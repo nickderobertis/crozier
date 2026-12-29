@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "langevals",
+  "corpus_spec_ref": "0b5f84cf0c60e915360e7b12455d2e74117f807f",
+  "corpus_spec_url": "https://raw.githubusercontent.com/langwatch/langwatch/0b5f84cf0c60e915360e7b12455d2e74117f807f/services/langevals/docs/api-reference/openapi.json"
+}

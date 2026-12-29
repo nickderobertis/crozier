@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "contender",
+  "corpus_spec_ref": "7e5a877c32d5561e7f9d86e8a8028a908d40f28a",
+  "corpus_spec_url": "https://raw.githubusercontent.com/atk0309/project_ContenderOS/7e5a877c32d5561e7f9d86e8a8028a908d40f28a/frontend/openapi.json"
+}

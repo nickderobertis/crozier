@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "tsinterceptor",
+  "corpus_spec_ref": "adf24f590a4871f1f9f2e93cd6151b545cd6853b",
+  "corpus_spec_url": "https://raw.githubusercontent.com/TeamSparkAI/tsinterceptor/adf24f590a4871f1f9f2e93cd6151b545cd6853b/public/openapi.yaml"
+}

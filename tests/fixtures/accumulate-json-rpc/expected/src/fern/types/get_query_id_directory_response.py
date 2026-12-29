@@ -1,0 +1,8 @@
+
+
+import typing
+
+from .get_query_id_directory_response_one import GetQueryIdDirectoryResponseOne
+from .get_query_id_directory_response_zero import GetQueryIdDirectoryResponseZero
+
+GetQueryIdDirectoryResponse = typing.Union[GetQueryIdDirectoryResponseZero, GetQueryIdDirectoryResponseOne]

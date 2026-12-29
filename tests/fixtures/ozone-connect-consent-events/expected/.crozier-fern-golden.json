@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "ozone-connect-consent-events",
+  "corpus_spec_ref": "8f1c5be406495e3cebfd0a9676e0e43a9db66191",
+  "corpus_spec_url": "https://raw.githubusercontent.com/openfinance-os/docs/8f1c5be406495e3cebfd0a9676e0e43a9db66191/open-finance-api/APIHub/V8/uae-ozone-connect-consent-events-actions-openapi.yaml"
+}

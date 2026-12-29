@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "dstack-rest-plugin",
+  "corpus_spec_ref": "6e360246081f6a03a7893536cfd5d74826aa6b65",
+  "corpus_spec_url": "https://raw.githubusercontent.com/dstackai/dstack/6e360246081f6a03a7893536cfd5d74826aa6b65/website/mkdocs/docs/reference/plugins/rest/rest_plugin_openapi.json"
+}

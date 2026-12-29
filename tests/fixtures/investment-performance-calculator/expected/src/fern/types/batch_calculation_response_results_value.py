@@ -1,0 +1,7 @@
+
+
+import typing
+
+from .batch_calculation_response_results_value_error import BatchCalculationResponseResultsValueError
+
+BatchCalculationResponseResultsValue = typing.Union[typing.Any, BatchCalculationResponseResultsValueError]

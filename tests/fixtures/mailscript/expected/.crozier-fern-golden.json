@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "mailscript",
+  "corpus_spec_ref": "e00fd8af91a916b814ed8662eb3379da3467c98c",
+  "corpus_spec_url": "https://raw.githubusercontent.com/mailscript/mailscript-cli/e00fd8af91a916b814ed8662eb3379da3467c98c/api/swagger/swagger.yaml"
+}

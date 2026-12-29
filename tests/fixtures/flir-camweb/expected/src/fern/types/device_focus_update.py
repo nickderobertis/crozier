@@ -1,0 +1,9 @@
+
+
+import typing
+
+from .device_focus_update_autofocus import DeviceFocusUpdateAutofocus
+from .device_focus_update_distance import DeviceFocusUpdateDistance
+from .device_focus_update_position import DeviceFocusUpdatePosition
+
+DeviceFocusUpdate = typing.Union[DeviceFocusUpdateAutofocus, DeviceFocusUpdateDistance, DeviceFocusUpdatePosition]

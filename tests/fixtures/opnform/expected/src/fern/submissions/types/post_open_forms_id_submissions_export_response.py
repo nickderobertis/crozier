@@ -1,0 +1,7 @@
+
+
+import typing
+
+from .post_open_forms_id_submissions_export_response_is_async import PostOpenFormsIdSubmissionsExportResponseIsAsync
+
+PostOpenFormsIdSubmissionsExportResponse = typing.Union[str, PostOpenFormsIdSubmissionsExportResponseIsAsync]

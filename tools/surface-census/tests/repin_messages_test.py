@@ -219,7 +219,10 @@ def test_a_layout_only_change_reports_regions_translated_from_the_store(tmp_path
     original = {"src/lib.rs": [[1, 1, 3, 2]]}
     saved["functions"] = rs.universe_table(tree, original)
     saved["tests"] = {
-        "alpha": {"commit": saved["commit"], "regions": rs.entry_regions(tree, saved["functions"], original)}
+        "alpha": {
+            "commit": saved["commit"],
+            "regions": rs.entry_regions(tree, rs.region_index(saved["functions"]), original),
+        }
     }
     rs.save(saved, out / reach.STORE_FILE)
     (out / "tests").mkdir()

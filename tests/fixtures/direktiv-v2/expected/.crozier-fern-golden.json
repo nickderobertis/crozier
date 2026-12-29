@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "direktiv-v2",
+  "corpus_spec_ref": "9ad27a0de2aa986a85612867cf8e73c8822d0529",
+  "corpus_spec_url": "https://raw.githubusercontent.com/direktiv/direktiv/9ad27a0de2aa986a85612867cf8e73c8822d0529/docs/openapi/openapi.yaml"
+}

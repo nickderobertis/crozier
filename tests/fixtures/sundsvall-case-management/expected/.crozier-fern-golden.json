@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "sundsvall-case-management",
+  "corpus_spec_ref": "cb35eb889da121c38f3f9a1cb2e70364f68756cc",
+  "corpus_spec_url": "https://raw.githubusercontent.com/Sundsvallskommun/api-service-casemanagement/cb35eb889da121c38f3f9a1cb2e70364f68756cc/src/main/resources/api/openapi.yaml"
+}

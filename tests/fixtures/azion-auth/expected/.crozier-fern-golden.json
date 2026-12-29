@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "azion-auth",
+  "corpus_spec_ref": "16a77d0b567ce2a84f25748e75b688bddeb0c8d7",
+  "corpus_spec_url": "https://raw.githubusercontent.com/aziontech/azionapi-v4-go-sdk/16a77d0b567ce2a84f25748e75b688bddeb0c8d7/auth-api/api/openapi.yaml"
+}

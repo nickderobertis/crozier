@@ -333,7 +333,9 @@ class ReportTests(unittest.TestCase):
             "tests": {
                 path.stem: {
                     "commit": commit,
-                    "regions": rs.entry_regions(tree, functions, json.loads(path.read_text(encoding="utf-8"))),
+                    "regions": rs.entry_regions(
+                        tree, rs.region_index(functions), json.loads(path.read_text(encoding="utf-8"))
+                    ),
                 }
                 for path in (self.measurement / "tests").glob("*.json")
             },

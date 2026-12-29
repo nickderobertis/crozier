@@ -1,0 +1,7 @@
+
+
+import typing
+
+from .remove_app_access_restrictions_request_body_apps import RemoveAppAccessRestrictionsRequestBodyApps
+
+RemoveAppAccessRestrictionsRequestBody = typing.Union[RemoveAppAccessRestrictionsRequestBodyApps, typing.List[str]]

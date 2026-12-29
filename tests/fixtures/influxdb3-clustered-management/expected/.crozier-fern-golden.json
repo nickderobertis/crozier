@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "influxdb3-clustered-management",
+  "corpus_spec_ref": "eb817ba6cbaecfedbaaa0a9234afe593342124de",
+  "corpus_spec_url": "https://raw.githubusercontent.com/influxdata/docs-v2/eb817ba6cbaecfedbaaa0a9234afe593342124de/api-docs/influxdb3/clustered/management/openapi.yml"
+}

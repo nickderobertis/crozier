@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "takserver",
+  "corpus_spec_ref": "5187abd46d827d37cfc5708805eced197a837e49",
+  "corpus_spec_url": "https://raw.githubusercontent.com/TAK-Product-Center/Server/5187abd46d827d37cfc5708805eced197a837e49/src/takserver-takcl-core/src/main/openapi/takserver-openapi-spec.json"
+}

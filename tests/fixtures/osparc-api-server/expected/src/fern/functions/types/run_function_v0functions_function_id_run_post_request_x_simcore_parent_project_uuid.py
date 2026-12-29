@@ -1,0 +1,11 @@
+
+
+import typing
+
+from .run_function_v0functions_function_id_run_post_request_x_simcore_parent_project_uuid_one import (
+    RunFunctionV0FunctionsFunctionIdRunPostRequestXSimcoreParentProjectUuidOne,
+)
+
+RunFunctionV0FunctionsFunctionIdRunPostRequestXSimcoreParentProjectUuid = typing.Union[
+    str, RunFunctionV0FunctionsFunctionIdRunPostRequestXSimcoreParentProjectUuidOne
+]
