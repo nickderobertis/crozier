@@ -13,8 +13,7 @@ holding none of the document: 35 files, no client method
 [record](fern-refusal.txt)). crozier already refused the document, with a type
 error of its reader that named no class; the refusal now names the schema.
 
-Refusing departs from Fern's exit 0 by ruling `empty-sdk-refused`
-([README](../README.md#intended-departures)).
+Refusing departs from Fern's exit 0 by ruling `empty-sdk-refused`.
 
 The near miss is an empty schema, `Settings: {}`, which is any value and
 generates ([`empty-schema`](empty-schema-control.yml)).

@@ -15,8 +15,7 @@ to match. crozier used to write the operation as if it took no body, dropping
 what the document meant to send without a word; it now names the operation and
 writes nothing.
 
-Refusing departs from Fern's exit 0 by ruling `empty-sdk-refused`
-([README](../README.md#intended-departures)).
+Refusing departs from Fern's exit 0 by ruling `empty-sdk-refused`.
 
 The rule is measured on these shapes (`shapes.tsv`):
 
