@@ -136,6 +136,32 @@
         "pythonTooling"
       ]
     },
+    "test-spec-pool": {
+      "metadata": {
+        "description": "The downloaded-spec coverage record and its command, over a small tree the tests write."
+      },
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "uv run --locked --all-packages pytest --cov --cov-report= tools/surface-census/tests/spec_pool_coverage_test.py",
+        "env": {
+          "COVERAGE_FILE": ".coverage-data/surface-census/test-spec-pool/.coverage"
+        }
+      },
+      "cache": true,
+      "inputs": [
+        "default",
+        "pythonTooling",
+        "{workspaceRoot}/docs/openapi-surface/spec-pool-coverage/**/*",
+        "{workspaceRoot}/docs/openapi-surface/witness-search-combination-populations/settlement.tsv",
+        "{workspaceRoot}/docs/fern-refusals/classes.tsv",
+        "{workspaceRoot}/tests/fixtures/**/*",
+        "{workspaceRoot}/crates/crozier-e2e/tests/e2e.rs",
+        "{workspaceRoot}/tools/corpus/corpus_remote_ref_pins.py"
+      ],
+      "outputs": [
+        "{workspaceRoot}/.coverage-data/surface-census/test-spec-pool"
+      ]
+    },
     "test-reuse": {
       "executor": "nx:run-commands",
       "options": {
@@ -218,6 +244,7 @@
         "test-census",
         "test-census-verdicts",
         "test-census-cache",
+        "test-spec-pool",
         "test-budgets-check",
         "test-reuse"
       ]

@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "stellar-anchor-callbacks",
+  "corpus_spec_ref": "3b77f5c03eacbf47385efada0b5d649ddd4d2b46",
+  "corpus_spec_url": "https://raw.githubusercontent.com/stellar/stellar-docs/3b77f5c03eacbf47385efada0b5d649ddd4d2b46/openapi/anchor-platform/bundled-callbacks.yaml"
+}

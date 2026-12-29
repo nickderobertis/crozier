@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "mimo-code-opencode",
+  "corpus_spec_ref": "fe394f3dd07b9d7ffcd5d9b6858dfb9be5822bf7",
+  "corpus_spec_url": "https://raw.githubusercontent.com/XiaomiMiMo/MiMo-Code/fe394f3dd07b9d7ffcd5d9b6858dfb9be5822bf7/packages/sdk/openapi.json"
+}

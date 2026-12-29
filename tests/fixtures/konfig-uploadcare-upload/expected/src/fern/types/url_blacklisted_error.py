@@ -1,0 +1,3 @@
+
+
+UrlBlacklistedError = str

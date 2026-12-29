@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "api-evangelist-github-actions",
+  "corpus_spec_ref": "d691f77c87b54932f2489ad20875c4df2e4b4cd5",
+  "corpus_spec_url": "https://raw.githubusercontent.com/api-evangelist/github-actions/d691f77c87b54932f2489ad20875c4df2e4b4cd5/openapi/_original/github-actions-openapi.yml"
+}

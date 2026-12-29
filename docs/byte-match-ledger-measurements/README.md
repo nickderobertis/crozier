@@ -35,6 +35,7 @@ generated in this spike through `tools/fern-goldens/fern-references.py`'s
 | File | One row per | What it measured |
 | --- | --- | --- |
 | [`comparisons.tsv`](comparisons.tsv) | screened document and enum mode | `crozier compare` of crozier at main against the pair's tree: `match`, `differs` (with the differing files), `crozier-refuses`, `fern-refuses`, `fern-timeout`, or `not-measured-sibling-missing` |
+| [`comparison-siblings.tsv`](comparison-siblings.tsv) | file read beside a document | a file the document's relative `$ref`s name, the immutable URL it comes from and its SHA-256 |
 | [`causes.tsv`](causes.tsv) | gap (`gap_id`) | one attributed cause of a `differs` comparison: what the pair writes, what crozier writes, the cause in the document and crozier's source, each value's validity, the nearest departure and an assessment against the standing rulings |
 | [`crozier-refusal-causes.tsv`](crozier-refusal-causes.tsv) | crozier refusal read | why crozier refuses a document the pair generates |
 | [`golden-request-validation.tsv`](golden-request-validation.tsv) | gap (`gap_id`) | worked calls of a registered golden that a Prism 5.14.2 mock rejects under full request validation |
@@ -43,6 +44,13 @@ generated in this spike through `tools/fern-goldens/fern-references.py`'s
 | [`fern-generations.tsv`](fern-generations.tsv) | Fern generation | every Fern generation the spike ran, and the two closeout ran for the reconstructed harbor controls, with its exit, UTC window, generation time and lock wait |
 | [`registered-unmatched.tsv`](registered-unmatched.tsv) | file a registered golden lists `unmatched` | its cause and classification (manager ruling c19.0). It is the 2026-12-01 point-in-time record: both goldens now byte-match and list no `unmatched` file, and its two `fern-defect` rows are the catalogued departure `self-aliased-variant-value`, so the ledger derives each of its 61 rows as closed (`fixed`). The ledger script reads its rows, which stay as measured |
 | [`unconfirmed.tsv`](unconfirmed.tsv) | request-validation gap (`gap_id`) | a row the closeout's sweep could not re-measure (`unconfirmed`) or measured only in part (`partial`), the commit its count was measured at and why; the ledger states it on the row |
+
+`just recorded-comparisons [<sha256>...]` takes every comparison of `comparisons.tsv`
+that a stored Fern tree backs again, or only the named documents', with no Fern run, and
+fails naming each row whose result is no longer the recorded one. Run it after a
+generator change; it needs this host's certified-tree store, so it is no required check
+([#1147](https://github.com/nickderobertis/crozier/issues/1147)). It rewrites nothing: a
+row whose result was meant to change is re-taken by hand.
 
 `assessment` reads `fern-more-useful` (match Fern), `crozier-more-useful`
 (keep crozier as a catalogued departure), `fern-defect` (keep crozier,

@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "secops-academy",
+  "corpus_spec_ref": "b5de24141927d3b233834a3e770a548465928d29",
+  "corpus_spec_url": "https://raw.githubusercontent.com/sheyllacortez10/SecOps_CyberDefenders_Vanguardia/b5de24141927d3b233834a3e770a548465928d29/backend/swagger.yaml"
+}

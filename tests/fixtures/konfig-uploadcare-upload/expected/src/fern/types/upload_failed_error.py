@@ -1,0 +1,3 @@
+
+
+UploadFailedError = str

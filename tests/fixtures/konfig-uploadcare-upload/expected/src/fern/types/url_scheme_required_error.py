@@ -1,0 +1,3 @@
+
+
+UrlSchemeRequiredError = str

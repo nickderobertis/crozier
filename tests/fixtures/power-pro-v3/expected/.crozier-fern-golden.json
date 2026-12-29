@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "power-pro-v3",
+  "corpus_spec_ref": "2c67dd8da011f4b194d693f61847a1d19b4c3e85",
+  "corpus_spec_url": "https://raw.githubusercontent.com/waynenilsen/power-pro-v3/2c67dd8da011f4b194d693f61847a1d19b4c3e85/docs/openapi.yaml"
+}

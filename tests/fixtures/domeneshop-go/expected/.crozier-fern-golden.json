@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "domeneshop-go",
+  "corpus_spec_ref": "1ebc11b071f98fbe11a216469475834b90bb9eb7",
+  "corpus_spec_url": "https://raw.githubusercontent.com/halvardssm/domeneshop-go/1ebc11b071f98fbe11a216469475834b90bb9eb7/sdk/api/openapi.yaml"
+}

@@ -436,6 +436,29 @@ handwritten-byte-match:
 surface-census *args:
     "$(bash ./scripts/census-python.sh)" ./tools/surface-census/openapi-surface-census.py "$@"
 
+# Re-take docs/openapi-surface/spec-pool-coverage/: what each downloaded spec
+# exercises that no golden of corpus rows up to 7313 does, and which goldens hold
+# it now. Prints how many new items no golden holds, by kind. Reads the host's
+# stored specs and runs no Fern; what it has not measured before it measures,
+# about an hour for everything after a change to src/. Outside `check`:
+# `just test-spec-pool` holds the committed record and the command.
+# llmlint: ignore-block[tool_output_is_signal] The report is this recipe's answer, as `just fixtures-gaps`'s is: the specs by answer and the new items no golden holds, by kind. A failure prints its cause and the next action on stderr.
+spec-pool-coverage *args:
+    "$(bash ./scripts/census-python.sh)" -I ./tools/surface-census/spec-pool-coverage.py "$@"
+# llmlint: ignore-end[tool_output_is_signal]
+
+# Re-run `crozier compare` for every row of
+# docs/byte-match-ledger-measurements/comparisons.tsv that a stored Fern tree
+# backs, or only for the SHA256s named, and fail naming each row whose result is
+# no longer the recorded one. Reads the host's stored trees, so it is outside
+# `check` (issue #1147); `just test-spec-pool` drives it over small ones.
+recorded-comparisons *args:
+    "$(bash ./scripts/census-python.sh)" -I ./tools/surface-census/recorded-comparisons.py "$@"
+
+# Boundary coverage for the two commands above. Part of `check`.
+test-spec-pool:
+    @just nx run-many --projects=surface-census,surface-reach --targets=test-spec-pool,test-recorded-comparisons
+
 # Regenerate the predicate grammar list and counts from census constants.
 predicate-grammar:
     python3 tools/surface-census/update-predicate-grammar.py

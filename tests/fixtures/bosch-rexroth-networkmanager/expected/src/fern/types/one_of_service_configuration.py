@@ -1,0 +1,5 @@
+
+
+from .service_gratuitous_arp_configuration import ServiceGratuitousArpConfiguration
+
+OneOfServiceConfiguration = ServiceGratuitousArpConfiguration

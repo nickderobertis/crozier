@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "kong-mcp-registry",
+  "corpus_spec_ref": "a21be773b0b10a1d6ab43b5f84893b98265bcdac",
+  "corpus_spec_url": "https://raw.githubusercontent.com/hguerrero/kong-mcp-gateway-examples/a21be773b0b10a1d6ab43b5f84893b98265bcdac/mcp-registry/openapi.yaml"
+}

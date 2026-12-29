@@ -1,0 +1,3 @@
+
+
+MultipartUploadSizeTooSmallError = str

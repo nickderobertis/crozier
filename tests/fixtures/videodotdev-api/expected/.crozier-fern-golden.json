@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "videodotdev-api",
+  "corpus_spec_ref": "1815fa76dad5c9d26841b45f030427ae236f2ae4",
+  "corpus_spec_url": "https://raw.githubusercontent.com/videodotdev/docs/1815fa76dad5c9d26841b45f030427ae236f2ae4/reference/api/openapi.yaml"
+}

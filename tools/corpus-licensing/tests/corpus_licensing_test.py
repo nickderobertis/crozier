@@ -14,7 +14,8 @@ plant a second enumeration, or gut the rule, in a scratch repository holding
 the real script and a copy of every tracked Markdown document, and require the
 script to fail naming the file: without that, "the check passes" would be
 indistinguishable from "the check matches nothing at all". They never write the
-real tree, which other gate targets read while this one runs.
+real tree, which other gate targets read while this one runs. That copy is
+prepared once and restored before each case.
 
 Run: `just test-corpus-licensing` (part of `just check`).
 """
@@ -55,28 +56,76 @@ def run_gate(root: Path = REPO) -> subprocess.CompletedProcess[str]:
     )
 
 
-def git(root: Path, *args: str) -> None:
-    subprocess.run(["git", *args], cwd=root, check=True, capture_output=True)
+def git(root: Path, *args: str) -> str:
+    return subprocess.run(["git", *args], cwd=root, check=True, capture_output=True).stdout.decode("utf-8")
 
 
-class ScratchTree(unittest.TestCase):
-    """A scratch repository holding the real script and every tracked Markdown
-    document as the checkout has them, for the cases that must write the tree."""
+class SharedCopy:
+    """One scratch repository holding the real script and every tracked Markdown
+    document as the checkout has them, for the cases that must write the tree.
 
-    def setUp(self) -> None:
-        scratch = tempfile.TemporaryDirectory(prefix="corpus-licensing-test-")
-        self.addCleanup(scratch.cleanup)
-        self.root = Path(scratch.name)
-        listing = subprocess.run(
-            ["git", "ls-files", "-z", "--", "*.md"], cwd=REPO, check=True, capture_output=True
-        ).stdout.decode("utf-8")
+    Copying and checking thousands of documents is most of this suite's time on
+    Windows, so it happens once. `restore` hands each case the copy as it was
+    prepared, whatever an earlier case edited, deleted, added or staged.
+    """
+
+    prepared: SharedCopy | None = None
+
+    def __init__(self) -> None:
+        self.scratch = tempfile.TemporaryDirectory(prefix="corpus-licensing-test-")
+        self.root = Path(self.scratch.name)
+        listing = git(REPO, "ls-files", "-z", "--", "*.md")
         for path in [*filter(None, listing.split("\0")), SCRIPT.relative_to(REPO).as_posix()]:
             target = self.root / path
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(REPO / path, target)
         git(self.root, "init", "--quiet")
+        # Git for Windows rewrites line endings on checkout by default; a restored
+        # document has to be the bytes that were copied.
+        git(self.root, "config", "core.autocrlf", "false")
         git(self.root, "add", "--all")
-        self.assertEqual(run_gate(self.root).returncode, 0, "the copied tree does not pass as the real one does")
+        # A tree object rather than a commit: it needs no identity and runs no hook.
+        self.tree = git(self.root, "write-tree").strip()
+
+    @classmethod
+    def get(cls) -> SharedCopy:
+        """The one copy, prepared and checked by the first case that asks for it."""
+        if cls.prepared is None:
+            copy = cls()
+            if run_gate(copy.root).returncode != 0:
+                copy.scratch.cleanup()
+                raise AssertionError("the copied tree does not pass as the real one does")
+            cls.prepared = copy
+        return cls.prepared
+
+    @classmethod
+    def discard(cls) -> None:
+        if cls.prepared is not None:
+            cls.prepared.scratch.cleanup()
+            cls.prepared = None
+
+    def restore(self) -> None:
+        git(self.root, "read-tree", "--reset", "-u", self.tree)
+        git(self.root, "clean", "-ffdxq")
+
+    def changes(self) -> str:
+        """What differs from the prepared copy, in the files or in the index; empty when nothing does."""
+        staged = git(self.root, "diff-index", "--cached", self.tree)
+        return staged + git(self.root, "ls-files", "--modified", "--deleted", "--others")
+
+
+def tearDownModule() -> None:
+    SharedCopy.discard()
+
+
+class ScratchTree(unittest.TestCase):
+    """A case that writes the shared copy, which it always finds as it was prepared."""
+
+    def setUp(self) -> None:
+        copy = SharedCopy.get()
+        copy.restore()
+        self.assertEqual(copy.changes(), "", "an earlier case's writes are still in the shared copy")
+        self.root = copy.root
 
 
 class TheGateHoldsTheFinishedTree(unittest.TestCase):
@@ -190,6 +239,43 @@ class TheRuleFileIsWhereTheGateSaysItIs(ScratchTree):
         result = run_gate(self.root)
         self.assertEqual(result.returncode, 1)
         self.assertIn("no longer lists three or more", result.stderr)
+
+
+class TheSharedCopyIsUnchangedForEveryCase(unittest.TestCase):
+    """The copy is prepared once, and no case can see what another wrote to it."""
+
+    class Writes(ScratchTree):
+        def runTest(self) -> None:
+            documents = sorted((self.root / "docs").glob("*.md"))
+            edited, deleted, staged = documents[:3]
+            edited.write_text("# edited\n", encoding="utf-8")
+            deleted.unlink()
+            staged.write_text("# staged\n", encoding="utf-8")
+            git(self.root, "add", "--", str(staged))
+            (self.root / "docs" / "left-staged.md").write_text("MIT, Apache-2.0, BSD and CC0\n", encoding="utf-8")
+            git(self.root, "add", "--intent-to-add", "--", "docs/left-staged.md")
+            (self.root / "left" / "behind").mkdir(parents=True)
+            (self.root / "left" / "behind" / "untracked.md").write_text("# untracked\n", encoding="utf-8")
+
+    class Reads(ScratchTree):
+        def runTest(self) -> None:
+            for document in [*(REPO / "docs").glob("*.md"), REPO / RULE, SCRIPT]:
+                copied = self.root / document.relative_to(REPO)
+                self.assertEqual(copied.read_bytes(), document.read_bytes(), f"{copied} is not the checkout's")
+            self.assertFalse((self.root / "left").exists())
+            self.assertFalse((self.root / "docs" / "left-staged.md").exists())
+            self.assertNotIn("left-staged", git(self.root, "ls-files", "--", "docs"))
+
+    def test_a_case_sees_nothing_an_earlier_one_wrote_in_any_order(self) -> None:
+        prepared = SharedCopy.get()
+        for order in ((self.Reads, self.Writes), (self.Writes, self.Reads)):
+            for case in (kind() for kind in order):
+                # Run directly: a `TestSuite` would tear this module down after it.
+                result = unittest.TestResult()
+                case.run(result)
+                self.assertEqual([detail for _, detail in result.failures + result.errors], [])
+                self.assertEqual(case.root, prepared.root, "a case was given a copy of its own")
+        self.assertIs(SharedCopy.get(), prepared, "the copy was prepared a second time")
 
 
 class TheGateSpellsPathsTheWayGitDoes(unittest.TestCase):

@@ -1,0 +1,376 @@
+sha256	fern	said	task
+00c73b94ab21b23d306734af1c0d0ab9bd7904dc4b30c4195a0de13b6ce191ba	accepted		matching-goldens
+017879368c8d7e802f77d8232d2a326c89fef5d2d4ed3070a7eb7badbbc5af0d	refused	PaginatedEnvelopeLinks is already declared in system.yml; PaginatedEnvelopeLinks is already declared in media.yml; PaginatedEnvelopeLinks is already declared in users.yml; PaginatedEnvelopeLinks is already declared in gpm.yml; PaginatedEnvelopeLinks is already declared in scheduler.yml; Paginated...	
+0191d198e932e77551712d68f694f48ad8b24fdd7fd32290d2374ed774c0d6e2	accepted		catalog-goldens
+01a87573825ba54ad64045fa18a9e6df47ed38ee6983308ea8fd60abcfcf1b43	accepted		
+01fea140200fe7484c09fc9f3e81c575cad0d89dc830b53da8ceb878b6ac552d	refused	ParseError: bad input; Failed to run command: ruff check --fix --no-cache --ignore E741 /fern/output; b'fern/output/src/fern/client.py:145:9: SyntaxError: Expected an identifier\n |\n143 | return self._raw_client\n144 | \n145 | def (self, *, request_options: typing.Optional[RequestOptions] = None...	
+02551ce9b86b2f5a93b57b1d681ed2e38b40634e078040ebbe7f8af038e542c5	refused	ParseError: bad input; Failed to run command: ruff check --fix --no-cache --ignore E741 /fern/output; b'fern/output/src/fern/client.py:145:9: SyntaxError: Expected an identifier\n |\n143 | return self._raw_client\n144 | \n145 | def (self, *, request_options: typing.Optional[RequestOptions] = None...	
+02d88d47e4bb3956a7f8c83307c9c74579503b08c6be89a3b6673f4a405740e6	accepted		matching-goldens
+042ed5f0f31a335ee548bca9a279bf109af2a32af04f4373dff8457aefbd8aa0	accepted		
+04594b24d4500209754b9529629974fd6034215101838f5fdbbd7cb3b6f354b5	accepted		request-bodies-sent
+047dd545cec3a2c691b06457eb72ab0b30433ebe3d0b4946a4c0ac0f97871d7f	no-verdict	it did not finish in 3,149 s	
+047f433b48b1f4179a93ccce7dd83fe14a8150c151edcd4350a04b61ae8f99eb	accepted		catalog-goldens
+0556960b0d44afc0f021484d394e4602e1f77b7430b6af5cb726f3e274b25fac	accepted		matching-goldens
+05dc9d47fcf0e8d31c8031f33fd1c63fb5e51eddc2d6354bcdb1b318a4b34fac	accepted		matching-goldens
+064bf83d832fd77f0cd725f5b643c686e723e639072752b2bfb9f6e6a89970cb	accepted		catalog-goldens
+06de078dacb55166170dd0b55f630988691ba04eb8fd0291acf6373cde8e5e4f	refused	ByokV1KeyApiVersion is already declared in keysByokV1.yml; ByokV1KeyKey is already declared in keysByokV1.yml; ByokV1KeyKind is already declared in keysByokV1.yml	
+075c1eabf8de5e62e8d0453ad1fb6bd66b83a5e72ca3530dbe51e18cbec98735	accepted		names-imports-docs
+07b9f7f4eb9fc4580b27641cb6a169d04f8fbf95f83944a327e77038f25cfafe	accepted		matching-goldens
+082afc87b6638e626878b7dd4eb937bbd265d840c953b031c86ccfe09da7d9ee	accepted		matching-goldens
+0afb563ce3653a86c9382d7241ed5f73adad3df48c278d0ae801ae18792f773a	accepted		unions-with-inheritance
+0be493a8df862a670609e37c07f76ae747170a867c8ecc3d64a3f368878cd29a	refused	Multiple request properties resolve to the same generated name source after camelCase normalization. This causes broken generated code. Use the "name" property (or "x-fern-parameter-name" in OpenAPI) to disambiguate	
+0c8da2c5498378f2964c6cda96dc449507fa8225400ce9f06bdc17573f4dd7ad	accepted		matching-goldens
+0cb13dd248e9e9eabfc0c64f3b0606f69c877cae42951511ef19dd6a102ef32b	accepted		catalog-goldens
+0ce89a7f13da240700cd69598fd303ed860b248fed3d212f10a781739c0c9976	accepted		catalog-goldens
+0d50065eaa5bb6a6ad2b62ae77237d67f24545be6d0690cbcf4c73cd08b794b8	accepted		request-bodies-sent
+0d6b0477a133a08db60ee053c8b4406a46ac4eda37281314398131a860cad463	accepted		matching-goldens
+0dbac3d61bf847965371b70634a2a2dfc8f087a7dbe516ed0a3472a8ec204500	accepted		matching-goldens
+0e442958f1828d89af408b0bc5702cdebfad378a0dd906ff266d913b3e66e96a	accepted		
+0ea5f45ab1c0e6d966133262ec56cda751a57f263183d8d96deb8031a1510a57	accepted		matching-goldens
+10102c34e06bc93b9586d5cfe7bece106c5db0b12d8d3b992efe5616dcb5434d	accepted		comparison-rules
+10af74ff8da7a06134a6148839747cc62ead9e570fecf5fc46f6ff4830677407	accepted		accept-refused-specs
+117f876beb3c3abbca475c5a8f7973f3663306930615e0e8aafc7b3a3469c00b	accepted		catalog-goldens
+1235a223bbc099774593de95251550a12ef6ebd12c6cbc34890a8c81cdc3487b	refused	Type Query is not defined	
+1379f077a69a1c68f769b0b1d697cbb38d007df6dda6bf07c6ad86f5affd7ab2	refused	Unexpected property "environment"	
+14d0c552a89bb8c782f8da5b67f2d619b24cc105c640d23add9080c5c011f46b	accepted		catalog-goldens
+14d1b84cf984df6456a8ffdd5ca2e3a480c13d5c2a822895826ae129be4ffd72	accepted		
+14eb90a743fc957b2914d22de09215cd3d3e9c0fa67a46356c5bad37e162f0f5	refused	Failed to parse openapi/openapi.yml: bad indentation of a mapping entry	
+1600f19e9b9765c47f01c1ed8eedd92ac0917173c032da17b8aa02d18e6bfd67	accepted		matching-goldens
+171d0769b26529f7ac1d5ad22d6b6710db6161d689cd6a2ee29df0b6d38322a4	empty-sdk		
+1a1c449ef0eff7329bd5cde00695d622c4720c0518aec72082de6b32ea19e3e0	accepted		matching-goldens
+1a5ad433fe45a643f204d3c84f538f77ce75ffccb505d1bfbb24e9f57487c427	accepted		matching-goldens
+1a62f00fe1755725b39d27f52ccae6e953844091f2a306a434fecfb71349806e	refused	Multiple request properties have the name shortname. This is not suitable for code generation. Use the "name" property (or "x-fern-parameter-name" in OpenAPI) to deconflict	
+1b166a085f7402254012a80e393a711111c08980a0c7a4f3e38ed992ede8c69b	refused	Cannot reference generic VEC<STRING> from enum	
+1c6c6a2bcac9928bbbf2222ed64ab1be01163ca464624ff2da26bce3df5c7acc	accepted		merged-schemas
+1c9312ee1f3023273b203bed7b3b1c3d5d9993868ec2922176e58dc7962fec2a	accepted		matching-goldens
+1d3202109d05a6f494a768f089ebf052631549c0941c58158cb95f39e1105629	accepted		unions-in-parameters-and-errors
+1eb8f4b8dc4e0d43c151f51b3e0df14dfb1d809b7a60930fd822fde99c4b4a6f	refused	Failed to parse openapi/openapi.yml: duplicated mapping key	
+215d5542b4b552e5a964b7204eda2ba57a51b88a8e6bc909fc05671f1cd6e3f1	accepted		catalog-goldens
+227f8ab7fc2bcb129fd4a33e8233e1e8494cf1889d6458684ffc153b5489fae3	accepted		
+23addb229c4a5f3ac5c6c1a17917515a59ff7e5d6c0c5ec42843d54b7b3467ae	accepted		request-call-details
+243acd21a39894a3c2152054543ad16742f2c092757a4bec0ede3c79f63e89bb	refused	Expected example to be a map. Example is: "issuer"; Expected example to be a list. Example is: {"geography":"geography","law":"law","tags":"tags","ISIC":"ISIC","@context":["@context"],"id":"id","type":"type"}	
+257ac2d9358326d3bead3199a9d02b5b4483083875111d9b9251ef8b9c1ea58a	accepted		example-values
+25bcb89e2628c062611bd06d03e613b009e530bb3e57fdca7bc5818221340b2e	accepted		matching-goldens
+25f277de31b05b0445dc3eaccd9dbdf48590835789ace6917909ee09e396ab69	accepted		accept-refused-specs
+283014775cd0bfc033df52fa4ad1ad008e66fba12caa4fa3774a28fee5923554	accepted		catalog-goldens
+28a504c59183b66b14d27785765ef5c0115a14d1ee47308b1f327af698ae6c8d	accepted		matching-goldens
+29437818cc4f4a0ce157827c6dc226f5709a602d054a961d060a516b9134de57	accepted		coverage-record
+2989de730607953ccfd77e06dcdb4d0b945cbbf74c7dce702b373bcadeaecd9b	accepted		catalog-goldens
+2b0e13afcafaed7cb89696b0acf5959f4db742f16c06b2864f4ce9244b22b8ab	accepted		matching-goldens
+2d48b905eab9883adb9b8dae5bcb12f31cb484b941c421669972d9ececd51b4d	accepted		coverage-record
+2d733f32e0e9d65c35752901c0ae42e7267b077bc4f054b7a2b7f9b2f5c322fb	accepted		catalog-goldens
+2dd7286f7a240292236fb7984eda03f1b2e346603b6d680cbacb38269024fc5d	refused	Expected list. Received true; Expected list. Received true	
+2f1ca5ca15c451aa3caa1d15230bfe265da1a2577c19b9d5c1970711541851c4	accepted		request-call-details
+2fcedc87788c344e0bdb43d70e700faacb067e8785307029bc691955bc050fde	accepted		request-bodies-typed
+2fe49c51ba807605f4f5ea5279387309c8fd558a8595c074999c43270a3791f8	accepted		comparison-rules
+30d07d0fee00d8995ae85fbf019db5bf43438d0eafead8c14962f2eb19f3b3b8	accepted		coverage-record
+3166934870dc6e457b2e8cd07255e19b5a07bc8fdaaa80d33c58f75c95cb8d8a	accepted		matching-goldens
+3166fd2b445f35c619c00e29e5117948cbd5694646dd6ad4e95c9b80e1960cb1	accepted		example-values
+318c0fb8039578ed92a1546d128584745c03b1fcd02c1c536ae0769d0d9af1d2	refused	SqlV1AgentApiVersion is already declared in agentsSqlV1.yml; SqlV1AgentKind is already declared in agentsSqlV1.yml; SqlV1AgentMetadata is already declared in agentsSqlV1.yml; SqlV1ConnectionApiVersion is already declared in connectionsSqlV1.yml; SqlV1ConnectionKind is already declared in connecti...	
+32bb4cea67bebc681630f4eb10932ecdb33b90b2da273ca55fa6f3891fd0dd49	accepted		request-call-details
+331129d305926453a776f8eb2b181fa2720a67583a516abffd350f9b0acd623c	refused	Default value for list type must be an array	
+343e9266d8831a68cc25d54f35491380af37ed1f32e4bc7d1642f909fa7474f3	refused	PaginatedPageInfo is already declared in analytics.yml; PaginatedPageInfo is already declared in __package__.yml; PaginatedPageInfo is already declared in datasets.yml	
+352f9decebbea1fb0a8e50b3c4b63e7fae5f1fadabbfc255ad0b3744095352c3	refused	NetworkingV1PrivateLinkAttachmentApiVersion is already declared in privateLinkAttachmentsNetworkingV1.yml; NetworkingV1PrivateLinkAttachmentConnectionApiVersion is already declared in privateLinkAttachmentConnectionsNetworkingV1.yml; NetworkingV1PrivateLinkAttachmentConnectionKind is already decl...	
+355870677715ea88faa82add04f33696551dd1250d25a85cff88c710f484ecc4	accepted		request-bodies-sent
+356a98ed96814e8f3e3a98a181920f434591ef5ab1043fec660c60f003bc1cae	empty-sdk	Cannot read properties of null (reading 'schema')	
+356c4f6422579818aa0f499e2138dd2eebb3f852f755bc3437bdfa9d5998b084	accepted		catalog-goldens
+36c021dcf2d57537010f1f4fbf839e5382388db285f76c26a71ea113b60678a7	accepted		matching-goldens
+372ec6440ac3c521b602e353e66531e4df290b41bb7130992e584e61a3333c54	accepted		matching-goldens
+399ae505031e03e5d296b65ecdb47ef0eb72c06952f47719a428986ba8bc4e6c	accepted		matching-goldens
+3ae7decc5505e4081b2dda2fc223af06eabaeecf9316ba3637b654e0ab62f9e6	accepted		matching-goldens
+3afea8ed15f121b5710eda9a201b71bad516daf3fef0e68c448df6b4f0007fd2	refused	ParseError: bad input; Failed to run command: ruff check --fix --no-cache --ignore E741 /fern/output; b'fern/output/src/fern/accounts/client.py:292:237: SyntaxError: Duplicate keyword argument "pending_team_id"\n |\n290 | \xe2\x80\xa6\n291 | \xe2\x80\xa6\n292 | \xe2\x80\xa6murs=telefonanumurs, sa...	
+3bfa72d1f93aced8ef55ea64fa4e5cd0b6294c6e40819b3902a935165f1c2212	accepted		request-bodies-sent
+3cd05ad9bf08142a4fbc9baacd765d14241abe66298de6e6779332fb5f1c3a61	accepted		matching-goldens
+3dc9be80a519ec1c8b9bdd5457a1c83534ac5f44c8e9142ea9867d694808f1d7	accepted		property-types
+3e1fa612fe81ffd08be3176965b5872ca1983382bb999652a8dc44281aad3eb7	accepted		catalog-goldens
+3fb5114882c314de69c0e9349c895133722652c7ec9fc7384eb0efa1ba76f5ea	accepted		example-values
+40f2af0c02c204dde9227b14a6f9f91c2a6cc4222fe2c7c20983c6bc6f9e52b4	accepted		matching-goldens
+41ddf91c66b97eb84a31fa231b1eb229a7be65b242d6de8778f498d63cc90f54	accepted		matching-goldens
+428501d6c8d03ab863a144f9ca4cfe7878fbd3bb949811c1b73ff4bc9c443576	accepted		coverage-record
+42b2304ca237e4b0ad30a5a2b1aa3f6f160e9c8e30b79ab18733b6173ef90f2c	accepted		matching-goldens
+43cecbc3c30d686e978d1e8e69a22fffdc15e27d02fa82ecf87c95ad94149252	accepted		catalog-goldens
+45c5f8cacef6283f05bc6b2eb4d984dcec5d3abc7c7743e37713b76b9f49768c	accepted		request-call-details
+46412a4c45ded7191e11c9648a174c8c724b25f6aa5a147595e013eda5dfa33f	refused	Endpoint requires auth, but no auth is defined	
+46ae11b7911b49d167d02b0f0e8002c990271e087843e0b3ccb65bb67251d2f0	refused	ParseError: bad input; Failed to run command: ruff check --fix --no-cache --ignore E741 /fern/output; Traceback (most recent call last):; subprocess.CalledProcessError: Command '['ruff', 'check', '--fix', '--no-cache', '--ignore', 'E741', '/fern/output']' returned non-zero exit status 1; raise Ex...	
+46b69bba5f195e74c6cdff7a912504a93dc9095bba9d50ed9fe8fce7da2262ad	accepted		catalog-goldens
+4778d30c4e5454b0fc90cc93474127fedd37fd85e62fb9d09989e7d216feb545	refused	Example is missing required property "response.body.detail"; Example is missing required property "response.body.invalidFields.0.value"; Example is missing required property "response.body.invalidFields.1.value"	
+47c1b7f97cc6d9852988e86fedb35dc66870a78b78b2826e99733c9af1348dcf	accepted		matching-goldens
+4868926fe417a9f18e65306534ce042c2fd095ebf37df565ebb56db4274e46b4	accepted		merged-schemas
+4875eb5de13c448f6cc89777868224d56717e67c3c951085dade80080a45be25	accepted		names-imports-docs
+48ce33404548c531f33e4b25245e6b980de764d50e8cb5070300864b1c4161a4	refused	ParseError: bad input; Failed to run command: ruff check --fix --no-cache --ignore E741 /fern/output; b'fern/output/src/fern/host/client.py:394:315: SyntaxError: Duplicate keyword argument "id"\n |\n392 | \xe2\x80\xa6\n393 | \xe2\x80\xa6\n394 | \xe2\x80\xa6nd_params, default_gateway=default_gatew...	
+4a0ccd34700ea69f57b4a26889e11bea407b5d70cd2ddc1abf06063e6937c85a	accepted		property-types
+4b4da0ce2b0c6ab3d0fe912f4472532c09749481ce4cb2dc03e60660fcefee77	no-verdict	it did not finish in 969 s	
+4b9c6ed486cdd1b4407542970e84451523a97b1c6121e56fae96dc8c97d7f4bc	accepted		request-bodies-typed
+4ba51d73de4e5f8a0df9058555fe4d22e794e0ee02b85c4483e54cbcd8e47188	refused	ArtifactV1FlinkArtifactApiVersion is already declared in flinkArtifactsArtifactV1.yml; ArtifactV1FlinkArtifactKind is already declared in flinkArtifactsArtifactV1.yml; ArtifactV1FlinkArtifactMetadata is already declared in flinkArtifactsArtifactV1.yml	
+4bea6853be3d9e39f748ba70fdbe67a22f7ddf7f81cebc5a9f1c2dd95977f40d	accepted		example-calls
+4c454390b099d5c6e88cc9324a6d28e430ccdf4c44fa78c14757e16ddce52799	accepted		catalog-goldens
+4c8567b3dc35e76fb57234b5fc560a00ffcabffc5f1f0822788f067e24f3998d	accepted		example-calls
+4cb9ceaf0d8fc02f0f649d35fda8111b0e77b96dd8c82f4341dda3b783056909	refused	ParseError: bad input; Failed to run command: ruff check --fix --no-cache --ignore E741 /fern/output; b'fern/output/src/fern/book/client.py:98:77: SyntaxError: Duplicate keyword argument "id"\n |\n96 | \xe2\x80\xa6 client.book.api()\n97 | \xe2\x80\xa6 """\n98 | \xe2\x80\xa6 _response = self._raw_...	
+4d18e6fb0394056a9af1cbc263a4623b87fdd0a5d0a911879c0a3c16ae9f8656	refused	Example is missing required property "response.body.message"; Example is missing required property "response.body.type"; Example is missing required property "response.body.code"; Unexpected property "error"	
+4e15b58113426d59ffb991a82875308b3eeb64e6c916395e5c923a0632fcc67f	accepted		matching-goldens
+4e5c5ec6d558e6557f84f2e1277f4647c2268c213a80e14e3ef4e906d46cb5d8	empty-sdk	Cannot read properties of null (reading 'x-fern-sdk-namespace')	
+4e5e60d1ffae8da06f8223e4a8c8a1612cb863bd5777ed486f18872c231f9362	accepted		catalog-goldens
+4ee2137b68295f2c7fcdd1eb3e3917adac793d577dfe7fe853fdf17618dbec3a	accepted		comparison-rules
+4f3ec62c7a47052a8259acb6e1b8675c2f643a3f90256004407084ed521d64b8	accepted		matching-goldens
+4f448fa201068112c7f8973093fea9625635bdd5cd13631de63667a18b36ee44	accepted		example-values
+5031c30df4f73e880df83f21eb5a7c3c05626006dbf46e7850b4f5be55dc7cff	accepted		catalog-goldens
+50892454ee7adf1fbefb7147c0d48d6fb6912d9132727bbcef0e80fd84d911f3	accepted		matching-goldens
+50e242e096203da963dfb589006be18127743209960177d21a78099e96fa1d7e	accepted		catalog-goldens
+51043f5dede7a635ee471612f0f0983447225fa8baeae899441f6ddfa389ed0f	accepted		merged-schemas
+5180900048ee5f6f5a6ef7df8b6dee014d58e9d31208cbeca42a0cd6e1b991da	accepted		catalog-goldens
+5258d86916b508661b8cc9a91fe394d4a5adc82d2e9037c00f63477fbf429b55	refused	PaginatedEnvelopeLinks is already declared in system.yml; PaginatedEnvelopeLinks is already declared in media.yml; PaginatedEnvelopeLinks is already declared in users.yml; PaginatedEnvelopeLinks is already declared in gpm.yml; PaginatedEnvelopeLinks is already declared in scheduler.yml; Paginated...	
+5338395a49ae89b02c545dc95b0b4c407304f4d556ff519eab688073c45c766e	accepted		names-imports-docs
+5455d435d75096fabf04a4aac1851c8e70e4d9af6a2042116737796c34604483	accepted		catalog-goldens
+54bd6c55661adf809b97cc2c48f4c491818cc4cf2c91aabef251a55a53e909d1	accepted		coverage-record
+54f4fd603feb17809cf109c3d8fa007a578b92d40e204968110811319bbcc0a6	refused	BadRequestError is already declared in this file	
+5522f4a1924e89ebbde27841b04f90eea1ca057684b27618c44e2a0dc132c6e2	accepted		catalog-goldens
+55f4b4602a81c28243b8f0fd318ccc78109d1ac27dfe583506cdc6a37d99d3ec	accepted		catalog-goldens
+56032ed328085299edf063142cd6f5f80c1f33d6902905c52636db1ed5dc927b	accepted		property-types
+59112914ae0606ce9d4f11e6436a8fe3df3f9b04b171b5ae173fdcbd192b4494	accepted		comparison-rules
+595225b9e7940aae9309ce3b1e028361f9c1a675cff805fd7297a5c0e81a5676	accepted		
+59d4f56207680106033e3f9621cfe0b6b50dd6ea6a0297498c09e6faf50135a3	accepted		merged-schemas
+5a39ab4e1ec5d30a2b197f1068ddaca3fd6288143b965ebbcab9981339156c0c	accepted		matching-goldens
+5a4fb8f32e92a0b8a26d40df4def37d110f997753b1e4256df3499fc008cfea0	accepted		matching-goldens
+5b3d6475aef9dfcae6d68f5df3beb8c6db9bbb753393782e81d0a31f42624367	accepted		catalog-goldens
+5c2a4a7f9e270cf595082d435d35032fa7ef5dcfcdcdb9f2aef0bc970632ae9f	accepted		matching-goldens
+5c8ae19740fdbd440176d6456b20593587bb2aaf75c8c8b0e8f2e7350dfed7d8	accepted		unions-with-inheritance
+5cd1a16be9d07e28a236004e29c459e14a5cfa9feed2419c2eb941f1549c4cdb	accepted		matching-goldens
+5f37d72dfe5dcdde9a62ff2c42b3a95f1996eae5abafeb00e128cc73a3764b8a	accepted		coverage-record
+5f4efade03e3c86f3fca2eb1d603889dd24d787a3487c60b5bf39116682e3755	accepted		property-types
+600e1038177c463e751657e082927a6cde1b635d012dd02dc6f7689ed75ac9ec	accepted		request-call-details
+606b061fc2bce5e8f1a106271487ebc81b873760c8be240eea6ef9179555f32d	accepted		unions-with-inheritance
+60caefaab927e1b1b4a42125a5309a50300bb17552c2f5f8794108e9a7d529d4	empty-sdk	Maximum call stack size exceeded	
+617d3880e87e6afb360b5b65e005f6215d62b72f0e7a9b858f3a281cc66bc727	refused	"Invalid access token" is not a valid example for this enum. Enum values are:	
+61928fc497ff519dc5baef48b4431f455ab9aa51e67d77380337d00b71004831	accepted		catalog-goldens
+61ad3e7e2530217f019eb825bcfc2d56185d72598277ffdbb7a2041e25368d43	refused	Example is missing required property "response.body.title"; Unexpected property "message"; Unexpected property "description"	
+62810d853fc3c9cad73246ec8b75ccac64ff797940f6bf5d861c552bfe979b67	accepted		comparison-rules
+62d7e651fe895a45e3ad9206b1e6d9288cd5f1e1f1dab42630cfc19bc2b37d22	accepted		example-calls
+63549389d477eac6025be47163968287ee6a165fa3af0edee663c67f3ae86893	refused	Failed to parse openapi/openapi.yml: bad indentation of a mapping entry	
+641d41d08a032cc9e64c7452ea367ec37f7b6e6bcf820bff32bbecf36641cc8c	refused	Failed to parse openapi/openapi.yml: bad indentation of a mapping entry	
+647d28fe28b173acd2782c9408dfec43a85628007aa817bede3735a599d7738d	refused	Endpoint is a HEAD, so it cannot have a request body	
+64cea23f526a7bb6caf18d206ec1d2fdc481fb881dad83f6382cdfaea6b422b4	accepted		catalog-goldens
+650d4adb01968c95621ec3adb575ee57cfc10aa2a7a9f22621278daaccce8738	accepted		matching-goldens
+65318c70ddec204a7d1db69dbb43be18aa4212dcd6433d2667a9245c416f3fc7	accepted		property-types
+65e7d8a08f94e7af33f279ac690f10814ab424cbcea34d055c84542fec01d018	refused	Example is missing required property "response.body.title"; Unexpected property "message"; Unexpected property "description"	
+676a41c8ece2bb8d58379c0c935a0b2120bc04b2121716aa11692f42e5b16759	accepted		
+67884acaa1b2506cf1fd412b91c8db057bdf835967194beba64c49dd803af01a	accepted		matching-goldens
+685e06b8a9940d3fbded3be39379663a94db1fab8bdc4fc534e5929ba92cc1d6	accepted		
+68f64af511a0c790987fd04d9b4ccc0a73db621299ba356df6238c12bc0986d3	accepted		property-types
+6971991ca68df7e18f0a6d97bf500860417549187ea0be17bee631ad772b1613	accepted		matching-goldens
+69baa70a0479df4720adb74362f345e9fc6fb2007ac02dc40c71ea6e8061877f	refused	CreateObjectRequestLink is already declared in datatypes.yml	
+6b1edaed420cbf170c50f7438ca82ff9956a63041d03affebcc72a9ddb733ae8	empty-sdk	Failed to resolve components/parameters/UuidReference	
+6b244ffccd0898580f3734704d7383ab78d3334428473bce792b26a895d54f07	refused	ConnectV1CustomConnectorPluginApiVersion is already declared in customConnectorPluginsConnectV1.yml; ConnectV1CustomConnectorPluginKind is already declared in customConnectorPluginsConnectV1.yml; ConnectV1CustomConnectorPluginMetadata is already declared in customConnectorPluginsConnectV1.yml; Co...	
+6c1ef3c18343f4a8d2cfa1c301135c25f565bf322a6eb5986b211dbb0ae89181	refused	Unexpected property "name"; Unexpected property "steps[0].uischema.elements[0].products"; Objects can only extend other objects, and HydratedEntity is not an object	
+6c38584ac1bcba16a8e0bca457e16157d7ed21754c5e21fc4c7f7165bab3c710	accepted		matching-goldens
+6f397030b5523f4f6a8b03f76c7edbcd2d202081551cbdc87abfb46b57fa6843	accepted		coverage-record
+6f980ae14f58ebfe1946442a398d995f87c54b5d76c6e207a5b484bffac65fee	accepted		coverage-record
+6fe4de406bf4316eadf7cecc0c8ffb18dde49247e4cba696ae5078eb7b119954	accepted		matching-goldens
+702c980e5d7029bc90839c5c151ba6c289c1248d8b253151cfd8d89b75874dde	accepted		matching-goldens
+703a5244878a84b058a13f59d0ea4b9f26c25d63739c5c438e37b16e41cb377e	accepted		comparison-rules
+722b2b2d9c4bb1dcdb48cc88f3c1c6cb5dbc4107c2f6539f0d8605020f6d2823	refused	Expected example to be a string. Example is: 409; Expected example to be a string. Example is: 500; Expected example to be a string. Example is: 404	
+72381eab5bab60c3f49d005e668b4ae1737be3f303fec965e1ce160fb5345694	accepted		request-bodies-sent
+73f4a764dca6b679268b7bb47152267b5c970aef09ee36e4a4c32d59a0863658	accepted		names-imports-docs
+7482b350b6d6b00730a2c651405a6aae04bc2b9e0a2fe7444bc1ee0ebcc2ff4a	refused	ParseError: bad input; Failed to run command: ruff check --fix --no-cache --ignore E741 /fern/output; b'fern/output/src/fern/groups/client.py:64:75: SyntaxError: Expected \',\', found \':\'\n |\n62 | return _response.data\n63 | \n64 | def assign_group_permissions(self, account_id: int, group_id: ...	
+74a3bca3b6d92e4cc4d5b489820949f0428d7fea3de82934b3334a19f8c0a25f	accepted		matching-goldens
+7592b646b8db309a785645ea531633c6e7df064d9ed6980b3d530fc348473f41	accepted		catalog-goldens
+75ae6dbd9b018f39d1a2eba50803ec96ab2931dfc5444ccbb957a0c0bf5cd2c9	accepted		matching-goldens
+77062e845aeea590677d822463b91d74fd867dacc52566340f6b6a01db518cd0	accepted		merged-schemas
+790d620c299ff542954b47a14f71bbdd4fff09f85a9427ad14c8433714c27270	accepted		matching-goldens
+7927e0c129606bd78a918d564fbe57a924e39c27c6450c1e1590b69fea7cbdaa	accepted		catalog-goldens
+797ae6a08209065b113c112d89e0799b8da73333740a46c63d36e019bc00327d	refused	ProjectLifetimeStage is already declared in project.yml; ProjectReviewStatus is already declared in project.yml	
+79c63637c70faa943fcee24194f0a5b814184d9c40523927aad28bd975ee0bdf	accepted		catalog-goldens
+7a5f00357facda5dc47c49df8eb040d644275aa65aa7c9f14d21530afc783835	accepted		coverage-record
+7a84a5a545dd24982d0a2bd33e8686dba3056c876c191961125ac225ecf62513	refused	Expected list. Received true; Expected list. Received true	
+7a98f91d4000da9841dd5e0f312ae008249839a02fb182dfd2390512c9298eb4	accepted		coverage-record
+7bec3574e88c5a48054bf674c336ffe78a51e1928e6148327cc5a464e740c72c	refused	CdxV1ProviderShareApiVersion is already declared in providerSharesCdxV1.yml; CdxV1ProviderShareConsumerRestriction is already declared in providerSharesCdxV1.yml; CdxV1ProviderShareKind is already declared in providerSharesCdxV1.yml	
+7c997a2166e414718ab31dd28ada46244b1584063f5dd58c0adcc19ef5dd5fda	accepted		matching-goldens
+7cf68356a2947e68177da6b32536e0879f75507d3f787280b38a5a6c02090f95	refused	ParseError: bad input; Failed to run command: ruff check --fix --no-cache --ignore E741 /fern/output; b'fern/output/src/fern/notification_scripts/client.py:63:9: SyntaxError: Expected an identifier\n |\n61 | return _response.data\n62 | \n63 | def (self, *, account_sid: str, from_: str, auth_token...	
+7d049dd3adda7f70a1db604dd24811d606624c9d9b1168a9ffec0d678eb7979c	accepted		names-imports-docs
+7d563b9a8294a7323eff7d32665b714c6e1eeb09d0c422751b2086e87e28d7dd	accepted		request-bodies-typed
+7dc224264eed59656c28122fe7e5c872d5a9e8e4f5fc4321e8a333b307997d6f	refused	Example is missing required property "response.body.message"; Example is missing required property "response.body.type"; Example is missing required property "response.body.code"; Unexpected property "error"	
+7e9b9ca95d8fffbbfb9cc010e5b44fde56c5d80b8d0b6c1f07e81365f0cfc0b5	accepted		catalog-goldens
+7f59360d21af9075987e25faa2746aa6a2320521e6fe02e30310a69ad7126cf9	accepted		matching-goldens
+809e7dc38f9961b0d38d950cbb0981abeb13021be8a70f1968de88d93fcd9b0f	accepted		
+80ee51b76abe17fc1afcd3c5447b909bc9d11c3186aefc0277a80f2462540a5d	refused	NetworkingV1AccessPointApiVersion is already declared in accessPointsNetworkingV1.yml; NetworkingV1AccessPointKind is already declared in accessPointsNetworkingV1.yml; NetworkingV1AccessPointListApiVersion is already declared in accessPointsNetworkingV1.yml; NetworkingV1AccessPointListKind is alr...	
+8127fc491b6291efbcd9ef60962665fe3c1e3765cec4b4a98ae62f86a3bd8a79	refused	Failed to parse openapi/openapi.yml: bad indentation of a mapping entry	
+833ce4da0d6f8d2d45c7559ed185663c9bc38cef8228490395e81cea742b474e	accepted		catalog-goldens
+84495c94a978d5f68c60c2e7d64bc751a94a5492454d7bcda62e6faef91e5a77	accepted		accept-refused-specs
+85178781b4e5db18b0b6accc69c120625b9039490c394daebdd99096e1076af4	accepted		matching-goldens
+851f7147db522efd3e483e688d50011095012d9ac47be857cfc45963738dfffb	refused	Unexpected property "type"	
+89317a5fa1ac1c252c055d9d8db2e28a6cf0183e406dd9cf67ec8a4c03a1cccb	refused	CmkV2ClusterApiVersion is already declared in clustersCmkV2.yml; CmkV2ClusterKind is already declared in clustersCmkV2.yml; CmkV2ClusterListApiVersion is already declared in clustersCmkV2.yml; CmkV2ClusterListKind is already declared in clustersCmkV2.yml; CmkV2ClusterListMetadata is already decla...	
+89409c9f606e82dd0b7853e23cae8f0a48dfafa56c658ee11d01cd301133f3b8	accepted		matching-goldens
+89957ef900fcc346a0e0e82ed5d203f0aa96c1087c6a4cdabecab3931598fba8	refused	Failed to parse openapi/openapi.yml: bad indentation of a mapping entry	
+89c22c657edd116278ab98854e16a9651b1d2ada4eae5b8717ffa72e42ca026f	refused	NetworkingV1DnsForwarderApiVersion is already declared in dnsForwardersNetworkingV1.yml; NetworkingV1DnsForwarderKind is already declared in dnsForwardersNetworkingV1.yml; NetworkingV1DnsForwarderListApiVersion is already declared in dnsForwardersNetworkingV1.yml; NetworkingV1DnsForwarderListKind...	
+8ac38345cfd95dc8fe36090c500d87defbf3d053cd2c27f2d5620dc67f64568a	accepted		matching-goldens
+8cc9214706d2b2d2aaa0267c4dfe2b0d4c6753cd9c79b949f6c4f302580108e8	refused	PaginatedEnvelopeLinks is already declared in system.yml; PaginatedEnvelopeLinks is already declared in media.yml; PaginatedEnvelopeLinks is already declared in users.yml; PaginatedEnvelopeLinks is already declared in gpm.yml; PaginatedEnvelopeLinks is already declared in scheduler.yml; Paginated...	
+8cdea0ebfb2533d46275e9afcfd486a5bc7f787bb3c8706e9798d59f9d7a5537	accepted		catalog-goldens
+8d8d90adb51441c1c087039fb994b25e7000a56d3aa26fc1934b940ef31bbfa5	empty-sdk	Cannot convert undefined or null to object	
+8ebe004a0b5dca7b357b3014075c0a0333f0c083bd40a06a2e8584e467d21a68	accepted		catalog-goldens
+8ecd97277db0f933e85205477c96b8c0b2d37cc17bb40a2b5e227a3010c3abeb	accepted		matching-goldens
+9095004ab55783b06267a613613ad3accacd5fcd25fa9979e92498a3f637c4a6	accepted		coverage-record
+90b44bef91bbbf86e5cd1cbd7a1cc03b1e4f1540d8865545b39a313336bfd86c	accepted		catalog-goldens
+90b6059c0f6392f1282a9802d209bb9e105de03aae91a91d36a9eeff27256542	accepted		names-imports-docs
+91686c623af0fac0d242bd2ebac2d752f5b2c58e3d516209bfe6ef02fa7edbee	accepted		catalog-goldens
+92363b86025d012852f648554372bf5fa6146af1472fb63f3c29d7c5fe6bd19a	empty-sdk	Maximum call stack size exceeded	
+9446af8a122934d0733dbc8b4e827b3275fe4ed29fe697e92272731bfe7e4013	accepted		
+94868fb4ac08cd8ec6b23f295e321d0914ee2e2190fbd1b3b90a9aea30cdeb26	accepted		
+952adb00a41bdb64fe010606dda1e582a03e10abd76de78454b860591709cadd	accepted		
+9627692a150f0f819cf941c74bde9c2b5ecd443436d30915f4ce51ecef38479f	accepted		unions-in-parameters-and-errors
+96381b7870c1feb7316280409a869b10b36e4eadba226c8b1c5bbc0630834106	accepted		catalog-goldens
+97ed95d7344a36771b2433149ec397d9e79213f92af170fd72ee6e2865635dca	accepted		request-call-details
+9867c34ebe07112f816b8ef1a2e9488e05900878c93cdaf574a3e46d760989cf	accepted		request-call-details
+99892c26a438420f2da3466ef351b4aa5d3db127e2a7fd20a40ba4728ee03e46	accepted		matching-goldens
+9a5a5716caf4a07098e0583703f40b14c9ad0df5d61e613fe1c6786df38854e7	refused	ArtifactV1FlinkArtifactApiVersion is already declared in flinkArtifactsArtifactV1.yml; ArtifactV1FlinkArtifactKind is already declared in flinkArtifactsArtifactV1.yml; ArtifactV1FlinkArtifactMetadata is already declared in flinkArtifactsArtifactV1.yml	
+9a5e64eed653938a43c46cf9c7ec2af54675dee598eace5f533204a841f5b556	refused	PimV2IntegrationApiVersion is already declared in integrationsPimV2.yml; PimV2IntegrationConfig is already declared in integrationsPimV2.yml; PimV2IntegrationKind is already declared in integrationsPimV2.yml; PimV2IntegrationListApiVersion is already declared in integrationsPimV2.yml; PimV2Integr...	
+9af88b2b779c372a21ae9f398d0ca75b333f2e5da2afa3626df879911a442edd	accepted		
+9b5ef9a95b1f5405423ea9ae1e1dc042ef50fa642d1d9046614b76cd8f19e55a	refused	ParseError: bad input; Failed to run command: ruff check --fix --no-cache --ignore E741 /fern/output; b'fern/output/src/fern/guest/client.py:106:182: SyntaxError: Duplicate keyword argument "id"\n |\n104 | \xe2\x80\xa6\n105 | \xe2\x80\xa6\n106 | \xe2\x80\xa6port_number, user_id=user_id, context=c...	
+9b8ef8c824170248fba08d88c3c70541d131421944d2cdb3b31f8ca019abb6e3	refused	Endpoint requires auth, but no auth is defined	
+9c9e2fdbd572d4ea24bb685135c1a396b4bc3639fdbac0cb5355b97f896adf3f	accepted		comparison-rules
+9cadf958d4d8e9eab504ff198b42ef68562576190ed6f8eda7e14dc9109a930c	accepted		catalog-goldens
+a014252a312fb29883dd486e5b22b74addb7688b55f68de29501c99e9e5ccf24	accepted		request-call-details
+a11defad1f5f3d249597ac398ea59785253653da6478540390020c2c5d69a0c5	accepted		unions-in-parameters-and-errors
+a1e5af2855fe1e5e52360e1fd9488ed42df5c16b299bd4813a2e9feb6f99c206	refused	TableflowV1CatalogIntegrationApiVersion is already declared in catalogIntegrationsTableflowV1.yml; TableflowV1CatalogIntegrationKind is already declared in catalogIntegrationsTableflowV1.yml; TableflowV1CatalogIntegrationListApiVersion is already declared in catalogIntegrationsTableflowV1.yml; Ta...	
+a3a914ac67d71cc38d863322b03039f2887232a005635ce22b8e49196ef779c6	accepted		matching-goldens
+a418f0a9ac737e7844b991d0ac977c65ef0bb1224ff50a0a6715fa59db3e503c	accepted		unions-in-parameters-and-errors
+a425208d6f5304569939129a883ecf8a956dc10bce4fbc5a1f70ed7472d49a96	accepted		property-types
+a4256b115a96b4703da5556191fab3d40e74eca4f30aee21b54104285759f093	refused	Failed to parse openapi/openapi.yml: duplicated mapping key	
+a453d743c914e99cb8aec2d9a851f991b3fb8be8e893ca339b85cd55db567a56	accepted		catalog-goldens
+a55bea1b0bb15faf1fe9a1875a31d562c5b58e14a476f8306b6f1762ceeadfc4	accepted		merged-schemas
+a59ecc48f1622a3a489a706ed6af8bd85b2b0e33cb847e676337af13ab90df12	refused	Multiple request properties have the name authorization. This is not suitable for code generation. Use the "name" property (or "x-fern-parameter-name" in OpenAPI) to deconflict	
+a5fd42c5ae299bb57a66a5567a70d156c0b4c4b38b29feb25e402c0c50f83163	accepted		matching-goldens
+a6b2ae8fe57acb8544befb5dbda7b21619cea00698d701e9bf476f754d47e1af	accepted		matching-goldens
+a6fe170f07ec5790f1ef37d110e7249fc937d2d22db72db552b7c759ce224035	accepted		matching-goldens
+a703a4803c71277986c170f44ae84e7baca80390b66a9de481a02dc4f6c7dd26	accepted		catalog-goldens
+a72134c1a48d800f4da69d5c331b5b74ddde3eb71c97fc61c8e221f3aebf035f	accepted		matching-goldens
+a7da6852143c2bed286a56dec5d2d353ecb865f780686204a63a21e5d15637b3	accepted		comparison-rules
+a8818e8834d81da7716d11383c3837cdd5e26f46ae7c8a059840b542e9095273	accepted		names-imports-docs
+a8d0c69a70d25c01f26cc8fec714dda32f83d28351d240a484e9d8f83c25cbd5	accepted		catalog-goldens
+a9172fb2c71770bd976f707c15e2dd6316cb2420277a2de3820168f744c58a0b	accepted		matching-goldens
+a94399d948755917ffff572f66528782949b12695f6e04200571408ba441433f	accepted		matching-goldens
+a985e1efa69f5de4259209e65cd25537d1b4f6106ec8044c010a4d75c87e78c9	accepted		
+a9e34d23136ac9c73105d04b7e22d2ccfd51803e6971f4ca4a1cb32f32359309	accepted		catalog-goldens
+aa73dab7e92c00bc3a7afba06c550543937945fd25ef7a3255428219b191bbc7	accepted		catalog-goldens
+ab8fc8f26dad2b644b5452878b6581b82f4905ce9fffd43bb1314b5f8fc818b7	refused	Parameters path parameter 'name', query parameter 'name' all normalize to 'name' in generated SDKs. This causes broken code (duplicate keyword arguments in Python, duplicate properties in TypeScript); Unexpected property "bundled"; Unexpected property "type"	
+ad935afb0f549447b50841fdef7f4138f42a738413e6272c884b6bf3afa0968f	accepted		matching-goldens
+ae660eb360533859540d9c165e75218d43238879ac222acedddccda487758c6c	accepted		coverage-record
+aea4880655732dd26d88b8f4f2c05207b6db71620ce94457e716247fab79b05f	refused	Example is missing required property "response.body.message"; Example is missing required property "response.body.type"; Example is missing required property "response.body.code"; Unexpected property "error"	
+af510721179ce44d8af37d9fcdcb26ed6199398ef982d1ac32f75e676d139209	accepted		unions-with-inheritance
+b09094e465084f65c45436b1a5fe93bdb2c11f085946d9341613e7c2d93f3123	accepted		property-types
+b0c650b448238493bf68ad1e31a0057f2d657bf80b2fd3bba150dfc5c2f07b9c	accepted		matching-goldens
+b137e29cee3eb64df88b5cf9b6e22d2e131425ac50600571d68996d28673a9f1	refused	Object has multiple properties named "id":; Object has multiple properties named "addedAt":; Object has multiple properties named "updatedAt":	
+b1a572a8f582099a28570cdc3f7cc39e883ec56da4ed6b82cf2372040ec968e0	accepted		catalog-goldens
+b38ec179b0a904eed50825cd0b456e788569dc3fdb6efd08e131751f7cc19f52	refused	types -> type_:PaymentReference -> shape -> properties -> [0] -> valueType -> container -> optional -> primitive -> v2 -> validation -> minLength: Expected number. Received "1".; types -> type_:PaymentReference -> shap	
+b57eeb466e5a4619b346b5205d7bed42cb2ff304a7454c3dff5744455fa55fd4	accepted		example-calls
+b82d8f1a46c9441154afcf6634e1e7818c71496e134ab1569d0dca82a8ccc2bc	accepted		matching-goldens
+b8f530ccd444ef9fdea3e14a878bcca87a3e0cda584db208d897843f65d157d3	accepted		
+b9bacc15711f1e9c34260075f7226f81ddb672678b1b7c6f9b90757c21295c53	accepted		catalog-goldens
+ba0847aa79466837735282c977991118593a1c152a8f54fe560e71698cef2813	accepted		catalog-goldens
+ba765e4fd55ca5f1a1a2480c2bf7ffda0d13b3bd713c397271334da355164707	refused	ParseError: bad input; Failed to run command: ruff check --fix --no-cache --ignore E741 /fern/output; b'fern/output/src/fern/client.py:145:9: SyntaxError: Expected an identifier\n |\n143 | return self._raw_client\n144 | \n145 | def (self, *, request_options: typing.Optional[RequestOptions] = None...	
+ba77a8ecfc577f02fe41ab24df0a1a765f88d93580df34f5cc6b1a28de39d7ce	refused	Expected example to be an integer. Example is: "huntingSkill"; DeletePetByIdRequest is already declared in this file; Expected example to be a string. Example is: 1	
+ba7c4baf178a2d2ffd13d14128204a99278c267b137b26af63e44918a6cb29f8	accepted		coverage-record
+bab0b1a3a8ea3d39fe8d396df27a3f59be05c5175865717f69991e1f178d781c	refused	ParseError: bad input; Failed to run command: ruff check --fix --no-cache --ignore E741 /fern/output; b'fern/output/src/fern/configurations/client.py:92:85: SyntaxError: Duplicate keyword argument "group_id"\n |\n90 | \xe2\x80\xa6 client.configurations.create_configuration()\n91 | \xe2\x80\xa6 ""...	
+bb35a1afd41ee1f40f2654be8771f61fff6cd7b3ac959ce4c117ad3668161a19	accepted		catalog-goldens
+bca671fcc19d2b5101a0eda1fcdc37458522a4f4dae92374cbd4561c9c74e9d0	refused	Missing discriminant property ("channel")	
+bcb1f17435a96c3832ea509cdf8ae7c4f7db58e3886738012113b5a115ab4cf0	accepted		matching-goldens
+bcb5d09645398d5b23a31df65374ea95052183e20dc295f453004dcdff19f804	accepted		catalog-goldens
+be7273e50a7e37651bd3bd3a9401e749634912814a7f30b21580642eea0019f2	refused	Example is missing required property "response.body.message"; Example is missing required property "response.body.type"; Example is missing required property "response.body.code"; Unexpected property "error"	
+bfe837d92b213b0331fd0ebaf4ea6ab494fc266e57cff19d1d5c4d0909d8871c	accepted		catalog-goldens
+c02c09abead22954f9e6a888e7b91b603036ecd26124bd4ceeb3184a6f619607	refused	Example is missing required property "response.body.message"; Example is missing required property "response.body.type"; Example is missing required property "response.body.code"; Unexpected property "error"	
+c051dd2f49daa23836cbd4760d396cc3491a6a11c8470ac11ec20f7c306c32c1	empty-sdk	Cannot read properties of undefined (reading 'version')	
+c071d2bd9071da7b0bebf0f56c308c62497f132d40bd67d86b6778d97e3e0b3d	refused	Expected example to be an integer. Example is: "huntingSkill"; DeletePetByIdRequest is already declared in this file; Expected example to be a string. Example is: 1	
+c125650225866ed5f5b83e454940651303c5b3bbff19b0aa92791dc68e6a6ce6	refused	ColumnMetadataResponse is already declared in metadataManagement.yml; ConnectCardResponse is already declared in connectorManagement.yml; DbtProjectDetailsResponse is already declared in dbtTransformationManagement.yml; SchemaMetadataResponse is already declared in metadataManagement.yml; TableMe...	
+c19c19906deb361fbfbdd33b6dec65cafbf64587b392cc0b53e0fad2d2723db5	accepted		coverage-record
+c224bee50565df3da731805fb6321bfc68d921deb8fb47b9f4fc2a090e1354bc	accepted		
+c256932ea0d2f0f900a37d63d535b4a7a22d0831bd6d326afa3c81f4804d7dc7	accepted		matching-goldens
+c2ced3fe18cc51b146fd8ab81b0e5d5cee08f35d96989136221c5f2f51b51a82	refused	CcpmV1CustomConnectPluginApiVersion is already declared in customConnectPluginsCcpmV1.yml; CcpmV1CustomConnectPluginKind is already declared in customConnectPluginsCcpmV1.yml; CcpmV1CustomConnectPluginListApiVersion is already declared in customConnectPluginsCcpmV1.yml; CcpmV1CustomConnectPluginL...	
+c3b4becc6fe5aaf061e51ef90f5e8b11113ee593b723a88f156c2cb515e4af94	refused	Expected example to be a map. Example is: "issuer"; Expected example to be a list. Example is: {"geography":"geography","law":"law","tags":"tags","ISIC":"ISIC","@context":["@context"],"id":"id","type":"type"}	
+c450c562f9350f28c353be45149d4f994e834fbec2e3d7484085e17eeed03d73	accepted		matching-goldens
+c547386ec26b016f0e371d6e60263ac32bc53617a0d6f57b3d138543e590fc6e	accepted		request-call-details
+c587fc361481a04178349419b5dc4ed8a71115775b3d17b7d0c22b8039e9ada5	accepted		comparison-rules
+c5c97a55b98276485462bef027969f3eb00cdd67f7994ed4572b8a5ecf8cd44e	accepted		catalog-goldens
+c6ebe7e1a653bcc1a1c69279f7478c234062c87f8864c3236792c08a92cc5fef	accepted		property-types
+c8c3df09ae89ca1fcd513e5f733028c1ab7821cdf963c1298108f126d20b6064	accepted		names-imports-docs
+c9a21fac38ec175542df45a36d7eb02f536c252c4278ea789a78f1c96226f076	refused	Expected list. Received true; Expected list. Received true	
+c9dc7787e402baea1ed87b51a11dba2ea3f0728b7b0cc143b45483a0da4faeeb	accepted		matching-goldens
+ca055c0c452630c0c8735fc5149d0ae16cf97eb18e812c91aab3b46f47fc07b2	accepted		coverage-record
+ca0e56738e593c985a9d3ca5640deca0a3dc966f118e97f0653cd1ec54decedc	accepted		
+ca40ec65e663ff073b785a831b84add97485d8d7b36076d7849240f491ebd18c	accepted		names-imports-docs
+cabd02612aac2b2880c2f975a2df83fe90d599ef7db71a1f4dedf8499841152c	accepted		matching-goldens
+cb07c78d0e83f2b69079144d25b58649f06d2e988e37604710ab791d2263400d	accepted		request-bodies-typed
+cb1d8b169a3fcfa1f1f8bab8e2ae76e55360a59224539a20320cbf772f46aefd	refused	Traceback (most recent call last):; KeyError: 'type_:UnifiedOrderRequestVersion'	
+cb833f757de0d70088cfa7af98b85403ca14209a58a95468b015f852b672a2e5	refused	Failed to parse openapi/openapi.yml: bad indentation of a mapping entry	
+cd62e226eeea72fc3983c928bf4f8f461c9cc54d779f70df678db9889ced0328	accepted		catalog-goldens
+cfd1b54b021b4614076b77120add448134e88d12630e15ee35aafc9479d1110a	refused	PangeaResponseStatus is already declared in aidr.yml	
+cfe7ba3b4ffc18694760c7f1c7e217c718ecc81c48ee7eb8c01bcbf077b5956d	accepted		comparison-rules
+d1b013a835766de2ae558e3de374654add9b81c70b546c45a3ade3e5511e33b9	accepted		catalog-goldens
+d1ccb5e1fbe50a24a1ea231375f1371ee436d93bc34198b7cd93e0a12f597550	accepted		
+d1e48b0072f992b9f5a3a20b23c07398c382545aebd98223bd8379df94d3842d	accepted		request-bodies-sent
+d218fa80d61b143cf613d176f83779fb652181fa932657f60c962bdc3ace508e	accepted		catalog-goldens
+d21974ba1283d255605d53b0c6ba4088e0473f7d07d4730b5c51ab4175f863b4	accepted		coverage-record
+d4c7707cabc0df01ad8b75342bd556b9c0be464961297f211bb3d7ffe5302fb2	accepted		catalog-goldens
+d53a63073cc692d4316208507cf64e7a05a9cd5ad9942dc7cb1f197ed59ef913	accepted		names-imports-docs
+d540b0630aa7eadc41d2de4d75ca127ae90827a56644f2774d7888693c26b53d	accepted		matching-goldens
+d57fb6da3fc5c2b2a8cc92ee46a99360000657d400f536479d7efdba4f8100c5	refused	NetworkingV1GatewayApiVersion is already declared in gatewaysNetworkingV1.yml; NetworkingV1GatewayKind is already declared in gatewaysNetworkingV1.yml; NetworkingV1GatewayListApiVersion is already declared in gatewaysNetworkingV1.yml; NetworkingV1GatewayListKind is already declared in gatewaysNet...	
+d5dc51667d156feebe9d730545e7d396a27a74de1d5a35d68f97e01d954f31af	accepted		merged-schemas
+d677db10d38a7db49aa592ee88cdf958035ade006e65cfe076944561480bc5ec	refused	"1 hour" is not a valid example for this enum. Enum values are:; "3 days" is not a valid example for this enum. Enum values are:; "30 days" is not a valid example for this enum. Enum values are:	
+d69ca898082c0e96615e0844ed837b23cade3fdee76910dc2257a19043ea2343	refused	Unexpected property "errorDescription"	
+d74f30fe445ee9ad0c285a66af1741252d819905aefd4287c5311a53a81aa826	accepted		matching-goldens
+d7d1080c954f06061824acc270308115cf65c5c2ac13e32c72ea8b5f963acfe9	accepted		matching-goldens
+d7fe05dae9735bcfa9bc991300fcb4a1f6d2f1abe7563e7285a2e9f677f608b2	accepted		
+d82c1c2de09fc0f031fc0e81eb15c8be01ed328bf081134bf1e9a3108960bf73	accepted		property-types
+d835ec92b309a7f393799f0e6a3b5272e3db5d9c0c28193100ea63da84683641	accepted		
+d86dd4f4102b83683074ca3ca538c0f11d72533eee42d1612a1114f0eb4365d7	accepted		catalog-goldens
+d89d1fee8bb174042d04bbd112dc2b512a0f3cf36bb613dbe31dfa05908f2f5d	accepted		catalog-goldens
+db03e356ae735979a0d942ca3eacfb57cbd2e2c8ce8bf13444083253fe5dab42	refused	Type UpdateAdminAnnotationsAction is not defined	
+db6bc63fa9369a58e3c95528229609298e407c144573ad5ec5973be4b0b64015	accepted		matching-goldens
+db9079f2ec33ebb423c24fff79c489edb27053a9f55437b38ffd6d5eea5d8927	accepted		request-bodies-typed
+dcbc329275a0159c57a72c57591f7dcb98e7ee76b2d2d595057b53b998911120	accepted		example-calls
+dd45b45ff454e5b0cbea2c6c2de2fabc0b58167ec210da4fa2ecc444fc46c326	accepted		request-bodies-typed
+dd48aaa651b98cac3e9a739db769457b9015a2157ad837c6f3ce8c17504565d9	accepted		matching-goldens
+dd624528201bcb19d09b4632aec4cd1645eaa6b5908d0f670b57a0b0f0f48f92	refused	Validation for 'multipleOf' must be an integer, but found '0.01'	
+ddf59aaa6ad34901b042457c89e0e3d9ae051f5c5626ddd3f55ddd321bc7c835	refused	Endpoint is a HEAD, so it cannot have a request body	
+de4941c8b9bd860c9154dbc25a240a01d45551d5a5a3935a1a2fce4192a11a95	refused	Multiple request properties resolve to the same generated name source after camelCase normalization. This causes broken generated code. Use the "name" property (or "x-fern-parameter-name" in OpenAPI) to disambiguate	
+ded63f927266b1d5a21a3ee73580e219de56fb66a6ca923ddb03acab973b5e89	refused	AmfContext3GppRequest is already declared in amf3GppAccessRegistrationDocument.yml	
+df255fe0279b035e7f59f02ff050c0d4c944d8fc5ffd25ad8f019c5ee5d2ebbc	accepted		catalog-goldens
+df66ccb6fbdcc1edf512eb19380a9cf8370cf5a45b7c0686a77e0e28222da3d1	refused	Multiple request properties resolve to the same generated name source after camelCase normalization. This causes broken generated code. Use the "name" property (or "x-fern-parameter-name" in OpenAPI) to disambiguate	
+df6c6f510199a611a9cf66a5eeb718b08fa7440603782fd7831ce4efe8f77feb	accepted		catalog-goldens
+e111500544356d5ba5ca550229109970d19abcdfaacb20b540695a5e177413c9	accepted		matching-goldens
+e28d3a3feca43110eef5a08528f08f778a6df936f97baed25fd032de640b7103	accepted		coverage-record
+e4472f478a9df21612af3307351795170979a5be036101cd60165d43613eda1e	accepted		matching-goldens
+e52313739c9189d5120e5b874d2dc7575fd1edd17eb1bd6eae4ea132a8deca03	refused	Expected example to be an object. Example is: "payeeFspCommissionAmount"; Expected example to be an object. Example is: "payeeFspFeeAmount"; Expected example to be an object. Example is: "payeeReceiveAmount"; Expected example to be an object. Example is: "transferAmount"; Expected example to be a...	
+e5477342e0d2b2185dfb7281f72b13aff6b40c4852cfdec510893967d73ec866	accepted		catalog-goldens
+e5649051f012d0517dc0c798e877e00b14e049f560839b7dcfbd883be833ea25	accepted		catalog-goldens
+e5c1fcdaf3dd0b28552680ff41d90cd6a7b8aced8ca11c4ab5e1cd58dae8831b	accepted		matching-goldens
+e663fa51341f481ef467531d604cd3565e905db6d0452d5b4db4fdc0a005e1c7	accepted		coverage-record
+e75ccb5595a3b7efa7be088686a04080ed8587dc855a5fe9b103c12321e3690d	accepted		catalog-goldens
+e8fabbe0db83bbd10b1cd6882ae46c1fd5a46ebaa43bab8857075b18a5d21f60	accepted		comparison-rules
+ea0843a3f46e2d6465340efa898c9026ecf0ccecc373390cddac7ec7af9bf154	accepted		unions-with-inheritance
+ea34bb32f4b1ebde2ce51b8624d3a5afa453479d48d7aba9a835f38c9b8ca5b0	accepted		catalog-goldens
+eb42d2b6fdd8b86b282d1b2b42d99a2292321a8765d2a4727bfb210a9ad97f98	accepted		catalog-goldens
+ec73de4a91f3032698b920e9e4866b8114744430d46515205ffaf29df3d51982	refused	Unexpected property "ErrorCode"; Unexpected property "EventTime"; Unexpected property "Identifier"; Unexpected property "Operation"; Unexpected property "OperationStatus"; Unexpected property "RequestToken"	
+ed23127eb16ea827f5a93e7ea295d40fadc16da9f7e3749e243f50ca37989176	accepted		names-imports-docs
+eda89cb3a929304efebcfdc82fd4e8c52e333b4eb3704ba630321cf64c6558a9	refused	Unexpected property "inputFiles"; Unexpected property "outputFiles"; Expected example to be a string. Example is: 1000000; Unexpected property "content"; Unexpected property "name"; Unexpected property "token"	
+eef60ae3352402d6c93aec03addb6f005581532c62ed26601eaea9daf38868ef	refused	Failed to run command: ruff check --fix --no-cache --ignore E741 /fern/output; b'fern/output/src/fern/client.py:230:86: SyntaxError: Expected \',\', found \':\'\n |\n228 | return _response.data\n229 | \n230 | def retrieve_all_the_raise_cdt_items(self, *, type: typing.Optional[str] = None, : typin...	
+ef4149724df116c86f1f295f38d5053bf6ce33810b444469e1a7ee848ad5e80d	accepted		coverage-record
+f0604a477d0bf202b5e070aa315b2f6307f290f9fe0279d3be7e6431bb415a28	refused	WsV1WorkspaceApiVersion is already declared in workspacesWsV1.yml; WsV1WorkspaceKind is already declared in workspacesWsV1.yml	
+f0b6a4c33e771eefe115197524a4c2bdc4a000a386594d986e8a7e65fcd55443	accepted		matching-goldens
+f10a0e7705d5ff5af1bc17e975a3696fe69d075127d94b440b7126a9d68499bc	accepted		
+f1375d43d14b20f35a2de24503faea77a7448efae36afda792442266e60f62d5	accepted		example-values
+f16d01a3a9d685f9863046d68092992c988364a87e348c77c71db3106f429e6a	accepted		catalog-goldens
+f1d25a3dbd1615e6d07a6774caac17e1d471a5ab7913e34a3a2a0c06d6c0e9ad	accepted		
+f2c880b5c7cd90341c8ecc241f6b37fa693577b0755c447263ea5c7dac0be4f0	accepted		catalog-goldens
+f35007a9c231e2306d66bc6f238add95caf3c68371f65e0c627c4847c2631f8e	refused	Type name must begin with a letter	
+f4a7c03b3c26a2bd88507a85a058c764290b1bfccd317aa6c6406c9892b84d80	accepted		coverage-record
+f4c7b35d98c366a1c7d05536bf48d6577e84ee3dc73a8b0154118303d461f940	accepted		unions-in-parameters-and-errors
+f663dc3500d9bb547e31ec8814320f9f1be82763072c6d5db896c4eb2d78c58e	accepted		matching-goldens
+f73758e696dfcd327a27ad82f1961944b975baa9662b198b6fe87fbe262d6af8	accepted		matching-goldens
+fa648bcfd8d47d07e90ec1e41e1706070716b0712d9de5d04bee9c5f619e1f87	refused	Unexpected property "details"	
+fae0b400a706ed5220c346bd02f2e64efbf7e4bb7cdcbeec1be01d3f46bd709e	refused	Expected example to be a map. Example is: "issuer"; Expected example to be a list. Example is: {"geography":"geography","law":"law","tags":"tags","ISIC":"ISIC","@context":["@context"],"id":"id","type":"type"}	
+fba16690827d8f0c93bdac63d340d24378c952ed9b0df086ca096f6ba0393630	accepted		catalog-goldens
+fbb9c3dc4e8a1a357202371b69d6e420d5d9d7505b002f80c6d7c8898c465127	accepted		catalog-goldens
+fe2e45f792d9747e39133e5f0fe5047a4745d750278e9d0a2a90b76aaecf310d	accepted		unions-in-parameters-and-errors
+fe3e152654752ab8aad3525adbb838857557c5e651a621086403497b1ed4bf15	accepted		matching-goldens
+ff09ec0fa1521d3d1d1db3bda4d854fa073cc888671e6486d9482b2cf62b6eb1	accepted		catalog-goldens
+ff5bad53f139fdea6bbec0a48779da34c78d22413c45f3149f43668957be34b6	accepted		
+ff65fc34013d70bbf7c4262bfc3bbbf76148896afdca002446467fe53409fc48	accepted		matching-goldens
+ffa02b546ef3f8b9cd0a9211a020a65411688dd92ef00df229eb8bf23ec54eb1	accepted		catalog-goldens

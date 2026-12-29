@@ -1,0 +1,3 @@
+
+
+GroupFilesInvalidError = str

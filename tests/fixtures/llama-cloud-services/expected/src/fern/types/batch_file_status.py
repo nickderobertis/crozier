@@ -1,0 +1,42 @@
+
+
+import typing
+
+from ..core import enum
+
+T_Result = typing.TypeVar("T_Result")
+
+
+class BatchFileStatus(enum.StrEnum):
+    """
+    Status of an individual file in a batch job.
+    """
+
+    PENDING = "pending"
+    PROCESSING = "processing"
+    COMPLETED = "completed"
+    FAILED = "failed"
+    SKIPPED = "skipped"
+    CANCELLED = "cancelled"
+
+    def visit(
+        self,
+        pending: typing.Callable[[], T_Result],
+        processing: typing.Callable[[], T_Result],
+        completed: typing.Callable[[], T_Result],
+        failed: typing.Callable[[], T_Result],
+        skipped: typing.Callable[[], T_Result],
+        cancelled: typing.Callable[[], T_Result],
+    ) -> T_Result:
+        if self is BatchFileStatus.PENDING:
+            return pending()
+        if self is BatchFileStatus.PROCESSING:
+            return processing()
+        if self is BatchFileStatus.COMPLETED:
+            return completed()
+        if self is BatchFileStatus.FAILED:
+            return failed()
+        if self is BatchFileStatus.SKIPPED:
+            return skipped()
+        if self is BatchFileStatus.CANCELLED:
+            return cancelled()

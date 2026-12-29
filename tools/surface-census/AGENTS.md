@@ -37,6 +37,8 @@
 - Readings kept between cases are keyed by the bytes read, and
   `reuse_staleness_test.py` holds them to that. A case that rebinds a script's
   globals takes `fresh_script`, not `load_script`.
-
+- Run `just spec-pool-coverage` after registering a golden that holds a downloaded
+  spec's new item, and `just recorded-comparisons` after a generator change: no
+  required check does either, because both read this host's stores.
 - Re-read the named Rust decision against its Python port before
   `just census-repin --confirm-port NAME`, even for a local rename.

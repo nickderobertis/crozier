@@ -1,0 +1,3 @@
+
+
+MultipartPartSizeInvalidError = str

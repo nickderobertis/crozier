@@ -1,0 +1,156 @@
+
+
+from __future__ import annotations
+
+import typing
+
+import pydantic
+import typing_extensions
+from ..core.pydantic_utilities import IS_PYDANTIC_V2, UniversalBaseModel
+from .azure_open_ai_embedding import AzureOpenAiEmbedding
+from .bedrock_embedding import BedrockEmbedding
+from .cohere_embedding import CohereEmbedding
+from .gemini_embedding import GeminiEmbedding
+from .hugging_face_inference_api_embedding import HuggingFaceInferenceApiEmbedding
+from .open_ai_embedding import OpenAiEmbedding
+from .vertex_text_embedding import VertexTextEmbedding
+
+
+class EmbeddingModelConfigEmbeddingConfig_AzureEmbedding(UniversalBaseModel):
+    """
+    The embedding configuration for the embedding model config.
+    """
+
+    type: typing.Literal["AZURE_EMBEDDING"] = "AZURE_EMBEDDING"
+    component: typing.Optional[AzureOpenAiEmbedding] = None
+
+    if IS_PYDANTIC_V2:
+        model_config: typing.ClassVar[pydantic.ConfigDict] = pydantic.ConfigDict(extra="allow", frozen=True)
+    else:
+
+        class Config:
+            frozen = True
+            smart_union = True
+            extra = pydantic.Extra.allow
+
+
+class EmbeddingModelConfigEmbeddingConfig_BedrockEmbedding(UniversalBaseModel):
+    """
+    The embedding configuration for the embedding model config.
+    """
+
+    type: typing.Literal["BEDROCK_EMBEDDING"] = "BEDROCK_EMBEDDING"
+    component: typing.Optional[BedrockEmbedding] = None
+
+    if IS_PYDANTIC_V2:
+        model_config: typing.ClassVar[pydantic.ConfigDict] = pydantic.ConfigDict(extra="allow", frozen=True)
+    else:
+
+        class Config:
+            frozen = True
+            smart_union = True
+            extra = pydantic.Extra.allow
+
+
+class EmbeddingModelConfigEmbeddingConfig_CohereEmbedding(UniversalBaseModel):
+    """
+    The embedding configuration for the embedding model config.
+    """
+
+    type: typing.Literal["COHERE_EMBEDDING"] = "COHERE_EMBEDDING"
+    component: typing.Optional[CohereEmbedding] = None
+
+    if IS_PYDANTIC_V2:
+        model_config: typing.ClassVar[pydantic.ConfigDict] = pydantic.ConfigDict(extra="allow", frozen=True)
+    else:
+
+        class Config:
+            frozen = True
+            smart_union = True
+            extra = pydantic.Extra.allow
+
+
+class EmbeddingModelConfigEmbeddingConfig_GeminiEmbedding(UniversalBaseModel):
+    """
+    The embedding configuration for the embedding model config.
+    """
+
+    type: typing.Literal["GEMINI_EMBEDDING"] = "GEMINI_EMBEDDING"
+    component: typing.Optional[GeminiEmbedding] = None
+
+    if IS_PYDANTIC_V2:
+        model_config: typing.ClassVar[pydantic.ConfigDict] = pydantic.ConfigDict(extra="allow", frozen=True)
+    else:
+
+        class Config:
+            frozen = True
+            smart_union = True
+            extra = pydantic.Extra.allow
+
+
+class EmbeddingModelConfigEmbeddingConfig_HuggingfaceApiEmbedding(UniversalBaseModel):
+    """
+    The embedding configuration for the embedding model config.
+    """
+
+    type: typing.Literal["HUGGINGFACE_API_EMBEDDING"] = "HUGGINGFACE_API_EMBEDDING"
+    component: typing.Optional[HuggingFaceInferenceApiEmbedding] = None
+
+    if IS_PYDANTIC_V2:
+        model_config: typing.ClassVar[pydantic.ConfigDict] = pydantic.ConfigDict(extra="allow", frozen=True)
+    else:
+
+        class Config:
+            frozen = True
+            smart_union = True
+            extra = pydantic.Extra.allow
+
+
+class EmbeddingModelConfigEmbeddingConfig_OpenaiEmbedding(UniversalBaseModel):
+    """
+    The embedding configuration for the embedding model config.
+    """
+
+    type: typing.Literal["OPENAI_EMBEDDING"] = "OPENAI_EMBEDDING"
+    component: typing.Optional[OpenAiEmbedding] = None
+
+    if IS_PYDANTIC_V2:
+        model_config: typing.ClassVar[pydantic.ConfigDict] = pydantic.ConfigDict(extra="allow", frozen=True)
+    else:
+
+        class Config:
+            frozen = True
+            smart_union = True
+            extra = pydantic.Extra.allow
+
+
+class EmbeddingModelConfigEmbeddingConfig_VertexaiEmbedding(UniversalBaseModel):
+    """
+    The embedding configuration for the embedding model config.
+    """
+
+    type: typing.Literal["VERTEXAI_EMBEDDING"] = "VERTEXAI_EMBEDDING"
+    component: typing.Optional[VertexTextEmbedding] = None
+
+    if IS_PYDANTIC_V2:
+        model_config: typing.ClassVar[pydantic.ConfigDict] = pydantic.ConfigDict(extra="allow", frozen=True)
+    else:
+
+        class Config:
+            frozen = True
+            smart_union = True
+            extra = pydantic.Extra.allow
+
+
+EmbeddingModelConfigEmbeddingConfig = typing_extensions.Annotated[
+    typing.Union[
+        EmbeddingModelConfigEmbeddingConfig_AzureEmbedding,
+        EmbeddingModelConfigEmbeddingConfig_BedrockEmbedding,
+        EmbeddingModelConfigEmbeddingConfig_CohereEmbedding,
+        EmbeddingModelConfigEmbeddingConfig_GeminiEmbedding,
+        EmbeddingModelConfigEmbeddingConfig_HuggingfaceApiEmbedding,
+        EmbeddingModelConfigEmbeddingConfig_OpenaiEmbedding,
+        EmbeddingModelConfigEmbeddingConfig_VertexaiEmbedding,
+    ],
+    pydantic.Field(discriminator="type"),
+]

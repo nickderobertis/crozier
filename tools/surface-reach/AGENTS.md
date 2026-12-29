@@ -4,7 +4,7 @@
   scoped `fixtures-coverage` recipe (real `cargo nextest` selection, real
   instrumented `cargo llvm-cov`), the hand-written reach recipe (an
   instrumented crozier build over temporary fixtures), golden-reach against
-  the real `llvm-profdata`, and the
+  the real `llvm-profdata`, the recorded comparisons over the built crozier, and the
   instrumented-measurement lock across every measuring entry point (real `just`
   recipes, a stand-in `cargo`). They are a project of their own so the offline
   census tests stay cheap; each reads the surface-census scripts it exercises
