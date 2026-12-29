@@ -75,7 +75,15 @@ FOREIGN = """        id2: {type: string, format: vendor-id, x-vendor-column: id}
 # crozier refuses it, as it names a response the document does not declare.
 DANGLING = HEAD.replace("components:\n", '        "404": {$ref: "#/components/responses/Missing"}\ncomponents:\n')
 
-GOLDENS = {"baseline-pets": (7313, HEAD + SPLIT), "mapped-pets": (7314, HEAD + SPLIT + MAPPED)}
+
+class Golden(NamedTuple):
+    """A golden of the small tree: its `CORPUS.md` row number and its committed source."""
+
+    row: int
+    source: str
+
+
+GOLDENS = {"baseline-pets": Golden(7313, HEAD + SPLIT), "mapped-pets": Golden(7314, HEAD + SPLIT + MAPPED)}
 SPECS = {
     "split": HEAD.replace("Pets", "Split") + SPLIT,
     "joined": HEAD.replace("Pets", "Joined") + JOINED,
@@ -115,6 +123,20 @@ class Verdict(NamedTuple):
     task: str = ""
 
 
+class Item(NamedTuple):
+    """What identifies a row of `items.tsv`."""
+
+    kind: str
+    item: str
+
+
+class Holding(NamedTuple):
+    """The rest of that row: the golden that exercises the item, or why none does."""
+
+    golden: str
+    reason: str
+
+
 def sha(text: str) -> str:
     return hashlib.sha256(text.encode()).hexdigest()
 
@@ -138,13 +160,13 @@ class Tree:
         shutil.copyfile(MEASURED, self.paths) if MEASURED.is_file() else None
         self.store.mkdir()
         fixtures = self.root / "tests" / "fixtures"
-        for name, (_, text) in GOLDENS.items():
+        for name, golden in GOLDENS.items():
             (fixtures / name / "expected").mkdir(parents=True)
             self.golden(name).parent.mkdir(parents=True)
-            self.golden(name).write_bytes(text.encode())
+            self.golden(name).write_bytes(golden.source.encode())
         rows = [
-            f"| {row} | `{name}` | github-raw | https://example.test/{name}/openapi.yaml | `main` | MIT | committed | n |"
-            for name, (row, _) in GOLDENS.items()
+            f"| {golden.row} | `{name}` | github-raw | https://example.test/{name}/openapi.yaml | `main` | MIT | committed | n |"
+            for name, golden in GOLDENS.items()
         ]
         header = [
             "| # | Fixture | Fetch | URL | Pinned ref | License | Decision | Notes |",
@@ -199,9 +221,9 @@ class Tree:
             for row in table(self.root / RECORD / "specs.tsv")
         }
 
-    def items(self) -> dict[tuple[str, str], tuple[str, str]]:
+    def items(self) -> dict[Item, Holding]:
         rows = table(self.root / RECORD / "items.tsv")
-        return {(row["kind"], row["item"]): (row["golden"], row["reason"]) for row in rows}
+        return {Item(row["kind"], row["item"]): Holding(row["golden"], row["reason"]) for row in rows}
 
     def measured(self) -> dict[str, dict[str, Any]]:  # a test rewrites its fields, of the wrong type too
         with lzma.open(self.paths, "rt", encoding="utf-8") as handle:
@@ -243,14 +265,16 @@ class FeaturesAndPairsTests(SmallTreeCase):
         self.assertEqual((rows["split"]["new_features"], rows["split"]["new_pairs"]), ("0", "0"))
         for held in ("schema.maxLength", "schema.deprecated", "schema.type=string"):
             self.assertNotIn(("feature", held), items)
-        self.assertEqual(items["feature", "schema.additionalProperties"], ("mapped-pets", ""))
+        self.assertEqual(items[Item("feature", "schema.additionalProperties")], Holding("mapped-pets", ""))
         self.assertRegex(
-            items["feature", "schema.uniqueItems"][1], r"^`catalog-goldens` registers [0-9a-f]{12} \(example/unique"
+            items[Item("feature", "schema.uniqueItems")].reason,
+            r"^`catalog-goldens` registers [0-9a-f]{12} \(example/unique",
         )
         self.assertIn(
-            "no golden can hold it, of the specs that have it Fern refuses", items["feature", "schema.pattern"][1]
+            "no golden can hold it, of the specs that have it Fern refuses",
+            items[Item("feature", "schema.pattern")].reason,
         )
-        self.assertIn("no task registers a spec that has it", items["pair", PAIR][1])
+        self.assertIn("no task registers a spec that has it", items[Item("pair", PAIR)].reason)
         for golden, reason in items.values():
             self.assertNotEqual(bool(golden), bool(reason))
 
@@ -294,7 +318,7 @@ class FeaturesAndPairsTests(SmallTreeCase):
                 self.tree.verdicts["patterned"] = Verdict(fern)
                 self.tree.publish()
                 detail = self.tree.take()["patterned"]["detail"]
-                self.assertEqual(self.tree.items()["feature", "schema.pattern"], ("", reason))
+                self.assertEqual(self.tree.items()[Item("feature", "schema.pattern")], Holding("", reason))
                 self.assertIn(reason, detail)
                 self.assertEqual(self.open_features(), before + still_open)
 
@@ -307,7 +331,7 @@ class FeaturesAndPairsTests(SmallTreeCase):
         self.tree.remeasured(readings)
         row = self.tree.take()["unique"]
         self.assertEqual((row["held_by"], row["detail"]), (name, ""))
-        self.assertEqual(self.tree.items()["feature", "schema.uniqueItems"], (name, ""))
+        self.assertEqual(self.tree.items()[Item("feature", "schema.uniqueItems")], Holding(name, ""))
         self.assertNotIn("`catalog-goldens`", (self.tree.root / RECORD / "README.md").read_text(encoding="utf-8"))
 
     def test_the_fewest_specs_a_task_registers_are_named_for_what_a_spec_brings(self) -> None:
@@ -396,7 +420,7 @@ class FeaturesAndPairsTests(SmallTreeCase):
         self.tree.remeasured(readings)
         unheld = self.tree.take()
         self.assertEqual((changed["mapped"]["held_by"], unheld["mapped"]["held_by"]), ("mapped-pets", ""))
-        self.assertEqual(self.tree.items()["feature", "schema.additionalProperties"][0], "")
+        self.assertEqual(self.tree.items()[Item("feature", "schema.additionalProperties")].golden, "")
         self.assertEqual(unheld["patterned"], changed["patterned"])
 
 
