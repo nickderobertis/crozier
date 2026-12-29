@@ -1,0 +1,134 @@
+openapi: 3.0.3
+info:
+  title: Examples
+  version: 1.0.0
+paths:
+  /members:
+    post:
+      tags: [members]
+      operationId: addMember
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Member'
+      responses:
+        '200':
+          description: The member
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Member'
+  /claims:
+    put:
+      tags: [claims]
+      operationId: setClaims
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: '#/components/schemas/AddClaim'
+      responses:
+        '200':
+          description: Every claim
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Claims'
+  /flows:
+    post:
+      tags: [flows]
+      operationId: createFlow
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Flow'
+      responses:
+        '200':
+          description: The path of the new flow
+          content:
+            text/plain:
+              schema:
+                type: string
+  /orders:
+    post:
+      tags: [orders]
+      operationId: placeOrder
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Order'
+      responses:
+        '204':
+          description: Placed
+components:
+  schemas:
+    Message:
+      type: object
+      required: [kind]
+      properties:
+        kind:
+          type: string
+    Order:
+      allOf:
+        - $ref: '#/components/schemas/Message'
+        - type: object
+          required: [kind]
+          properties:
+            kind:
+              type: string
+              enum: [ORDER, REFUND]
+    StringId:
+      type: string
+      pattern: '^\w{1,64}$'
+    GroupId:
+      allOf:
+        - $ref: '#/components/schemas/StringId'
+        - example: group1
+    Member:
+      type: object
+      required: [group]
+      properties:
+        group:
+          $ref: '#/components/schemas/GroupId'
+    AddClaim:
+      type: object
+      required: [claim, value]
+      properties:
+        claim:
+          type: string
+          example: organization_name
+        value:
+          type: string
+          example: Example Organization
+    Claims:
+      type: object
+      additionalProperties: true
+      example:
+        organization_name: Example Organization
+    Transform:
+      type: object
+      required: [expression]
+      properties:
+        expression:
+          type: string
+    Flow:
+      type: object
+      required: [transforms, profiles]
+      properties:
+        transforms:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/Transform'
+        profiles:
+          type: object
+          additionalProperties:
+            type: string

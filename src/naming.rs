@@ -113,17 +113,25 @@ pub fn prose_identifier(input: &str) -> String {
 /// Fern camel-cases the summary before snake-casing it, so consecutive
 /// one-letter words after the first join as one capital run: MockServer's
 /// `load a gRPC proto descriptor set` is `loadAGRpc…`, re-split as
-/// `load_ag_rpc_…`, while `retrieve gRPC …` keeps `retrieve_g_rpc_…`.
+/// `load_ag_rpc_…`, while `retrieve gRPC …` keeps `retrieve_g_rpc_…`. A word of
+/// one letter and a digit ends such a run: LINSTOR's `modify a s3 remote` is
+/// `modifyAS3Remote`, so `modify_as3remote`.
 #[must_use]
 pub fn summary_identifier(input: &str) -> String {
     let snake = prose_identifier(&input.replace('.', " "));
     let is_letter = |word: &str| word.len() == 1 && word.chars().all(|c| c.is_ascii_alphabetic());
+    let letter_then_digit = |word: &str| {
+        matches!(word.as_bytes(), [first, second, ..]
+            if first.is_ascii_alphabetic() && second.is_ascii_digit())
+    };
     let mut words: Vec<String> = Vec::new();
     let mut previous_letter = false;
     for (index, word) in snake.split('_').enumerate() {
         let letter = is_letter(word);
         match words.last_mut() {
-            Some(last) if index > 1 && letter && previous_letter => last.push_str(word),
+            Some(last) if index > 1 && previous_letter && (letter || letter_then_digit(word)) => {
+                last.push_str(word);
+            }
             _ => words.push(word.to_string()),
         }
         previous_letter = letter;
@@ -563,6 +571,8 @@ fn enum_words(value: &str) -> String {
     // pair's `K_W`, as `kWh` is `K_WH`. Once the value has a separator they join
     // again, as camelCase joins them: haas-seventilation's `4-20 mA` is `FOUR20MA`.
     let unseparated = !spaced.contains(' ');
+    let is_name = value.starts_with(|c: char| c.is_ascii_alphabetic())
+        && value.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
     let mut merged_words: Vec<String> = Vec::with_capacity(words.len());
     let mut single_letter_run = false;
     for (word, opens_chunk) in words.into_iter().zip(opens_chunk) {
@@ -579,10 +589,14 @@ fn enum_words(value: &str) -> String {
         } else {
             merged_words.push(word);
         }
-        single_letter_run = is_single_letter;
+        // A value that already is a name is camel-cased once, which lowers its first
+        // letter out of any run of capitals: `N_A` is `nA`, so `N_A`, where the
+        // value `z-a` is `ZA`. Content Warehouse's `R_V_PARK` is `R_V_PARK`.
+        single_letter_run = is_single_letter && !(is_name && merged_words.len() == 1);
     }
     let mut words = merged_words;
-    let mut index = 1usize;
+    // The lowered first letter of a name joins no later word either.
+    let mut index = 1 + usize::from(is_name && words.first().is_some_and(|word| word.len() == 1));
     while index < words.len() {
         let previous = &words[index - 1];
         let current = &words[index];

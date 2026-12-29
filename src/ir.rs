@@ -643,6 +643,10 @@ pub struct GlobalHeader {
     /// defaults it to, a required field then checked once the client is built.
     /// `None` for a header an operation parameter promotes.
     pub credential: Option<Credential>,
+    /// The class of the component a promoted parameter's schema names by `$ref`,
+    /// which types the constructor argument: OpenSlack's `X-OpenSlack-Workspace-ID`
+    /// over `$ref Identifier` is `typing.Optional[Identifier]`.
+    pub component: Option<String>,
 }
 
 /// How a promoted header's constructor field is given. The type is that of the
@@ -703,6 +707,16 @@ impl GlobalHeader {
         match self.presence {
             HeaderPresence::Required(ty) | HeaderPresence::Optional(ty) => ty,
             HeaderPresence::Defaulted(_) | HeaderPresence::Literal(_) => HeaderType::Str,
+        }
+    }
+
+    /// The component class typing the constructor field (none for a defaulted
+    /// header, which is a `str`).
+    #[must_use]
+    pub fn component(&self) -> Option<&str> {
+        match self.presence {
+            HeaderPresence::Required(_) | HeaderPresence::Optional(_) => self.component.as_deref(),
+            HeaderPresence::Defaulted(_) | HeaderPresence::Literal(_) => None,
         }
     }
 
@@ -795,7 +809,9 @@ fn global_headers(doc: &OpenApi) -> Vec<GlobalHeader> {
     let mut total = 0usize;
     // wire name → (operations carrying it, required in every one so far, the
     // first declaration's Python type and string default), first-seen.
-    let mut seen: IndexMap<String, (usize, bool, HeaderType, Option<String>)> = IndexMap::new();
+    // …and the component class its schema names.
+    type Seen = (usize, bool, HeaderType, Option<String>, Option<String>);
+    let mut seen: IndexMap<String, Seen> = IndexMap::new();
     for item in doc.paths.values() {
         for (_, op) in item.operations() {
             total += 1;
@@ -810,6 +826,11 @@ fn global_headers(doc: &OpenApi) -> Vec<GlobalHeader> {
                             .as_ref()
                             .and_then(|schema| schema.default.as_ref()?.as_str())
                             .map(str::to_owned),
+                        p.schema
+                            .as_ref()
+                            .and_then(|schema| schema.reference.as_deref())
+                            .filter(|reference| resolve_ref(doc, reference).is_some())
+                            .map(ref_to_class),
                     ));
                     entry.0 += 1;
                     entry.1 = entry.1 && p.required == Some(true);
@@ -828,7 +849,7 @@ fn global_headers(doc: &OpenApi) -> Vec<GlobalHeader> {
         .collect();
     let mut headers: Vec<GlobalHeader> = seen
         .into_iter()
-        .filter(|(wire_name, (count, _, _, _))| {
+        .filter(|(wire_name, (count, ..))| {
             // Fern promotes a header carried by *every* operation with its own
             // declared optionality, and one carried by at least three quarters
             // of them as an unconditionally optional constructor field.
@@ -842,28 +863,33 @@ fn global_headers(doc: &OpenApi) -> Vec<GlobalHeader> {
                 && !is_promotion_reserved_header(wire_name)
                 && !api_key_wire_names.contains(wire_name.as_str())
         })
-        .map(|(wire_name, (count, required, py_type, default))| {
-            // A header short of every operation is promoted as optional
-            // whatever the operations that do declare it say.
-            // A string header's default on every operation makes the field
-            // optional, falling back to the default, required or not.
-            let presence = match default {
-                Some(default) if count == total && (!required || py_type == HeaderType::Str) => {
-                    HeaderPresence::Defaulted(default)
+        .map(
+            |(wire_name, (count, required, py_type, default, component))| {
+                // A header short of every operation is promoted as optional
+                // whatever the operations that do declare it say.
+                // A string header's default on every operation makes the field
+                // optional, falling back to the default, required or not.
+                let presence = match default {
+                    Some(default)
+                        if count == total && (!required || py_type == HeaderType::Str) =>
+                    {
+                        HeaderPresence::Defaulted(default)
+                    }
+                    _ if required && count == total => HeaderPresence::Required(py_type),
+                    Some(default) if count < total && py_type == HeaderType::Str => {
+                        HeaderPresence::Literal(default)
+                    }
+                    _ => HeaderPresence::Optional(py_type),
+                };
+                GlobalHeader {
+                    py_name: naming::field_name(header_param_stem(&wire_name)),
+                    wire_name,
+                    presence,
+                    credential: None,
+                    component,
                 }
-                _ if required && count == total => HeaderPresence::Required(py_type),
-                Some(default) if count < total && py_type == HeaderType::Str => {
-                    HeaderPresence::Literal(default)
-                }
-                _ => HeaderPresence::Optional(py_type),
-            };
-            GlobalHeader {
-                py_name: naming::field_name(header_param_stem(&wire_name)),
-                wire_name,
-                presence,
-                credential: None,
-            }
-        })
+            },
+        )
         .collect();
     // Fern also treats additional header apiKey security schemes as SDK-wide
     // constructor fields. The first apiKey scheme is the auth credential
@@ -892,6 +918,7 @@ fn global_headers(doc: &OpenApi) -> Vec<GlobalHeader> {
                 wire_name: header.header.clone(),
                 presence,
                 credential: None,
+                component: None,
             });
         }
     }
@@ -1013,6 +1040,7 @@ fn additional_api_key_global_headers(doc: &OpenApi) -> Vec<GlobalHeader> {
                 wire_name: wire_name.clone(),
                 presence: HeaderPresence::Required(HeaderType::Str),
                 credential: Some(credential),
+                component: None,
             })
         })
         .collect()
@@ -4021,8 +4049,8 @@ fn move_inline_body_enums_to_tags(
         }) else {
             continue;
         };
-        // A body redeclaring a property its base declares moves its enums and
-        // unions, but the models that member hoists stay where the component
+        // A body redeclaring a property its base declares moves its unions,
+        // but the models and enums that member hoists stay where the component
         // declared them. epilot's `CreateFlowTemplate` is `allOf: [$ref
         // FlowTemplateBase, {closing_reasons}]`, posted once, over a base that
         // declares `closing_reasons` too, and the certified pair declares
@@ -4031,6 +4059,8 @@ fn move_inline_body_enums_to_tags(
         // `RestSendRequest` extends `BaseRequest` with `messages`, and its
         // golden declares `RestSendRequestMessagesItem` in `bulk_sms`.
         let component = components.get(source).copied();
+        // BioLM's `OrderEnvelope` pins its base's `message_type` to a `const`, and
+        // the pair declares that enum in the root package too.
         let redeclared = |wire: &str| {
             component.is_some_and(|schema| {
                 let members = schema.all_of.iter().flatten();
@@ -4054,7 +4084,8 @@ fn move_inline_body_enums_to_tags(
                     .filter(|name| {
                         !stays
                             || types.iter().any(|decl| {
-                                decl.name() == name && !matches!(decl, TypeDecl::Object(_))
+                                decl.name() == name
+                                    && !matches!(decl, TypeDecl::Object(_) | TypeDecl::Enum(_))
                             })
                     })
                     .map(|name| (module.clone(), name)),
@@ -6907,7 +6938,8 @@ fn fern_imports_no_endpoint_example(doc: &OpenApi, op: &Operation) -> bool {
     // `example` fails the same way: atacan's AssemblyAI `Transcript` does, so its
     // `transcripts.submit` works only the required arguments, where the sibling
     // revision closing `Transcript` with `additionalProperties: false` keeps the
-    // request example (corpus row 5609).
+    // request example (corpus row 5609). A plain map, which declares no property,
+    // keeps its example: lighthouse's `AdditionalClaims` response does.
     let union_request_body = op.request_body.as_ref().is_some_and(|body| {
         selected_json_request_media(body)
             .and_then(|(_, media)| media.schema.as_ref())
@@ -6928,6 +6960,7 @@ fn fern_imports_no_endpoint_example(doc: &OpenApi, op: &Operation) -> bool {
                 schema.additional_properties,
                 Some(AdditionalProperties::Bool(true))
             ) && is_object_type(schema)
+                && !schema.properties.is_empty()
                 && schema_example(schema).is_some()
         });
     unsupported_request
@@ -6939,6 +6972,29 @@ fn fern_imports_no_endpoint_example(doc: &OpenApi, op: &Operation) -> bool {
         || request_declares_unlisted_required(doc, op)
         || request_requires_unexampled_unknown(doc, op)
         || path_parameter_unexampled_unknown(op)
+        || path_parameter_object(doc, op)
+}
+
+/// Whether a path parameter is typed by an object, for which Fern's importer
+/// builds no example, as it builds none for a required object query
+/// ([`requires_object_query`]): Finotest's `PUT /companies/{id}` types `id` by
+/// `$ref IdSchema`, a `type: object` declaring no property beside a string
+/// example, and the pair works its body by the fallback's placeholders.
+fn path_parameter_object(doc: &OpenApi, op: &Operation) -> bool {
+    op.parameters.iter().any(|parameter| {
+        parameter.location == Some(ParameterLocation::Path)
+            && parameter.schema.as_ref().is_some_and(|schema| {
+                schema
+                    .reference
+                    .as_deref()
+                    .and_then(|reference| resolve_ref(doc, reference))
+                    .unwrap_or(schema)
+                    .ty
+                    .as_ref()
+                    .and_then(TypeField::primary)
+                    == Some("object")
+            })
+    })
 }
 
 /// Whether a path parameter is typeless (`schema: {}`) and declares no
@@ -7412,14 +7468,24 @@ fn schema_example(schema: &Schema) -> Option<&serde_json::Value> {
 /// them with `Hash`'s example; peertube's `Video.id` (`{description, allOf:
 /// [$ref id]}`) is worked with `id`'s `42`. `None` where `schema` is no alias,
 /// or where no schema the chain reaches declares an example.
+///
+/// An annotation written as an `allOf` member of its own keeps its example, and
+/// a composition annotating that one inherits it: ShiftsNext's `GroupId` is
+/// `allOf: [$ref StringId, {example: group1}]` and its `WriteOnlyGroupId`
+/// `allOf: [$ref GroupId, {writeOnly: true}]`, and both are worked as `"group1"`.
 fn alias_chain_example<'a>(
     schemas: &'a IndexMap<String, Schema>,
     schema: &'a Schema,
 ) -> Option<&'a serde_json::Value> {
     let mut source = schema;
     let mut followed = false;
+    let mut annotated = None;
     for _ in 0..8 {
+        if annotated.is_none() {
+            annotated = annotating_member_example(source);
+        }
         match annotated_sole_all_of_ref(source)
+            .or_else(|| described_all_of_ref(source).map(|(reference, _)| reference))
             .and_then(|reference| resolve_ref_from_schemas(schemas, reference))
         {
             Some(next) => {
@@ -7429,7 +7495,29 @@ fn alias_chain_example<'a>(
             None => break,
         }
     }
+    if let Some(example) = annotated.filter(|_| scalar_schema(source)) {
+        return Some(example).filter(|example| fern_keeps_example_kind(source, example));
+    }
     followed.then(|| typed_schema_example(source)).flatten()
+}
+
+/// The example an `allOf` member annotating the one `$ref` beside it declares.
+fn annotating_member_example(schema: &Schema) -> Option<&serde_json::Value> {
+    described_all_of_ref(schema)?;
+    schema
+        .all_of
+        .iter()
+        .flatten()
+        .filter(|member| member.reference.is_none() && copied_component(member).is_none())
+        .find_map(schema_example)
+}
+
+/// Whether a schema's own `type` is a scalar one.
+fn scalar_schema(schema: &Schema) -> bool {
+    matches!(
+        schema.ty.as_ref().and_then(TypeField::primary),
+        Some("string" | "integer" | "number" | "boolean")
+    )
 }
 
 /// [`schema_example`], unless it is a JSON string on a schema typed `boolean`,
@@ -13880,11 +13968,12 @@ fn hoist_form_object(
                 hoister.copied_prop_type_ref(request_ctx, prop, prop_schema)
             };
             let convert = !is_file && hoister.needs_convert(&type_ref);
-            // A required collapsed composition is documented as its model field
-            // is (see `collapsed_member_description`).
-            let collapsed_doc = (spec_required && !is_optional(prop_schema))
-                .then(|| collapsed_member_description(prop_schema, &type_ref))
-                .flatten();
+            // A collapsed composition is documented as its model field is.
+            let collapsed_doc = collapsed_member_description(
+                prop_schema,
+                &type_ref,
+                !spec_required || is_optional(prop_schema),
+            );
             BodyField {
                 constraints: crate::example_values::ValueConstraints::of_in(
                     prop_schema,
@@ -15303,6 +15392,8 @@ fn endpoint_method_name(op: &Operation, http_method: &str, url: &str) -> String 
         } else {
             method_from_dotted_id(id, first_tag(op))
         }
+    } else if only_empty_tags(op) && !id.contains('.') {
+        method_under_empty_tag(id, url, http_method)
     } else if id.contains('_') {
         if first_tag(op).is_none() {
             naming::sanitize_identifier(&naming::to_snake_case(id))
@@ -15310,12 +15401,20 @@ fn endpoint_method_name(op: &Operation, http_method: &str, url: &str) -> String 
             naming::sanitize_identifier(&naming::to_snake_case(name))
         } else if first_segment_is_tag(op, id) {
             method_after_first_segment(id)
-        } else if let Some(name) = first_tag(op).and_then(|tag| method_after_tag_tokens(tag, id)) {
+        } else if let Some(name) = first_tag(op)
+            .filter(|tag| fern_location_tokens(tag).len() > 1)
+            .and_then(|tag| method_after_tag_tokens(tag, id))
+        {
             name
         } else if group_prefix_is_tag(op, id) {
             // A `group_method` operationId whose prefix *is* the group has its group
             // stripped, Fern-style (`widgets_getWidget` → `getwidget`).
             method_from_grouped_id(id)
+        } else if let Some(name) = first_tag(op)
+            .filter(|tag| fern_location_tokens(tag).len() == 1)
+            .and_then(|tag| method_after_tag_tokens(tag, id))
+        {
+            name
         } else {
             // When the prefix is unrelated to the tag, the tag is the group and the
             // whole id is the method (bunq's `CREATE_AttachmentPublic`).
@@ -15439,7 +15538,7 @@ fn method_from_dotted_id(id: &str, tag: Option<&str>) -> String {
         return naming::sanitize_identifier(&method.to_ascii_lowercase());
     }
     if let Some(TagLocation::Stripped { method, .. }) = tag.map(|tag| tag_location(tag, id)) {
-        return naming::sanitize_identifier(&naming::to_snake_case(&method));
+        return derived_method_name(&naming::to_snake_case(&method));
     }
     naming::sanitize_identifier(&naming::to_snake_case(id))
 }
@@ -15517,12 +15616,17 @@ fn method_from_groupless_id(id: &str, tag: Option<&str>) -> String {
         Some((tag, TagLocation::Root)) => naming::to_snake_case(tag),
         _ => naming::to_snake_case(id),
     };
-    // This name is *derived*, so — unlike the verbatim `method_from_grouped_id` —
-    // reserved words are safe-named the way Fern does it: a "list all" endpoint
-    // under tag `Activities` becomes `all_`, not the builtin-shadowing `all`. Uses
-    // the method-specific reserved set, tagged or not, so appwrite's derived
-    // `list` and an untagged `set` stay as they are.
-    let ident = naming::sanitize_identifier(&method);
+    derived_method_name(&method)
+}
+
+/// The identifier of a method name crozier *derived* from an operationId's words.
+/// Unlike the verbatim [`method_from_grouped_id`], reserved words are safe-named
+/// the way Fern does it: a "list all" endpoint under tag `Activities` becomes
+/// `all_`, not the builtin-shadowing `all`. Uses the method-specific reserved
+/// set, tagged or not, so appwrite's derived `list` and an untagged `set` stay as
+/// they are.
+fn derived_method_name(method: &str) -> String {
+    let ident = naming::sanitize_identifier(method);
     if naming::is_reserved_method(&ident) {
         format!("{ident}_")
     } else {
@@ -15871,6 +15975,14 @@ pub(crate) fn endpoint_module(op: &Operation, url: &str) -> String {
             {
                 return snake_module(tag);
             }
+            // A punctuated tag the id repeats is grouped by its words lower-cased, as
+            // an id without dots is: bITdevKit's `CoreModule.Customers.GetById`
+            // under `CoreModule.Customers` is `coremodule_customers`.
+            if !tag.chars().all(|c| c.is_ascii_alphanumeric()) {
+                if let TagLocation::Stripped { group, .. } = tag_location(tag, id) {
+                    return snake_module(&group);
+                }
+            }
             return compact_module(tag);
         }
         // Untagged, the dotted namespace names no sub-client: Fern hangs the
@@ -16028,33 +16140,37 @@ fn is_fern_camel_case(name: &str) -> bool {
         })
 }
 
-/// The method a multi-word tag leaves of an operationId it prefixes, word for
-/// word, as Fern's `getEndpointLocation` strips it: Vellum's
-/// `credential_requests_peek` under the tag `credential-requests` is `peek`. A
-/// one-word tag is [`first_segment_is_tag`]'s and [`group_prefix_is_tag`]'s.
+/// The method a tag leaves of an operationId it prefixes, word for word, as
+/// Fern's `getEndpointLocation` strips it: Vellum's `credential_requests_peek`
+/// under the tag `credential-requests` is `peek`, and Upkeeper's
+/// `health-health_check` under `health` is `health_check`. A one-word tag that an
+/// underscore ends is [`first_segment_is_tag`]'s and [`group_prefix_is_tag`]'s
+/// first. What follows the tag is a derived name, so Dockmesh's `host_tags.all`
+/// under `host-tags` is `all_`.
 fn method_after_tag_tokens(tag: &str, id: &str) -> Option<String> {
-    let tag_words = fern_location_tokens(tag);
-    let id_words = fern_location_tokens(id);
-    if tag_words.len() < 2 || id_words.len() <= tag_words.len() || !id_words.starts_with(&tag_words)
-    {
-        return None;
+    match tag_location(tag, id) {
+        TagLocation::Stripped { method, .. } => {
+            Some(derived_method_name(&naming::to_snake_case(&method)))
+        }
+        TagLocation::Root | TagLocation::Whole => None,
     }
-    let rest = &id_words[tag_words.len()..];
-    let camel = rest
-        .iter()
-        .enumerate()
-        .map(|(index, word)| {
-            if index == 0 {
-                word.clone()
-            } else {
-                let mut chars = word.chars();
-                chars.next().map_or_else(String::new, |first| {
-                    first.to_ascii_uppercase().to_string() + chars.as_str()
-                })
-            }
-        })
-        .collect::<String>();
-    Some(naming::sanitize_identifier(&naming::to_snake_case(&camel)))
+}
+
+/// The method of an operation whose only tag is the empty string. No word of the
+/// tag leads the id, so the whole id is the method, split as Fern's
+/// `getEndpointLocation` splits one ([`fern_location_tokens`]): testdevice's
+/// `getCont1a` is `getcont1a` and its `getCont1b-state` is `getcont1b_state`. The
+/// suffix FastAPI appends is dropped as under any other tag: `root__get` on
+/// `GET /` is `root`.
+fn method_under_empty_tag(id: &str, url: &str, http_method: &str) -> String {
+    if let Some(name) = fastapi_endpoint_name(id, url, http_method) {
+        return naming::sanitize_identifier(&naming::to_snake_case(name));
+    }
+    let words = fern_location_tokens(id);
+    if words.is_empty() {
+        return method_from_groupless_id(id, None);
+    }
+    derived_method_name(&naming::to_snake_case(&camel_join(&words)))
 }
 
 fn method_after_first_segment(id: &str) -> String {
@@ -16083,8 +16199,11 @@ fn module_from_grouped_id(id: &str) -> String {
     module_identifier(&naming::sanitize_identifier(&name))
 }
 
+/// A module name, a reserved word taking a trailing underscore. So does `self`,
+/// which would name a client property after the method's own receiver: kanidm's
+/// tag `self` is `client.self_`.
 fn module_identifier(name: &str) -> String {
-    if naming::is_reserved(name) {
+    if naming::is_reserved(name) || name == "self" {
         format!("{name}_")
     } else {
         name.to_string()
@@ -17595,6 +17714,8 @@ fn inheritance_dangling_member<'a>(
 #[derive(Debug, Clone, Copy)]
 enum DiscriminantContext {
     StandardUnion,
+    /// A union declaring no `discriminator`, its tag read off its members.
+    InferredUnion,
     RecoveredMapping,
 }
 
@@ -17621,13 +17742,16 @@ fn member_declared_discriminant(
             .any(|member| member.reference.is_none() && own(member));
     let literal_tag_passed = inherited && !defaulted;
     // The Markdown writers leave out an optional tag beside a dangling mapping
-    // target, one that declares a default, or one the variant inherits (which
+    // target, one of a union declaring no discriminator (Prosody's `stanza` is
+    // worked `Stanza_Message()`), one that declares a default, or one the variant inherits (which
     // the docstring passes as its string); any other is passed back.
     let documentation = if optional
         && (defaulted
             || literal_tag_passed
-            || matches!(context, DiscriminantContext::RecoveredMapping))
-    {
+            || matches!(
+                context,
+                DiscriminantContext::RecoveredMapping | DiscriminantContext::InferredUnion
+            )) {
         DiscriminantDocumentation::OmitOptional
     } else {
         DiscriminantDocumentation::Include
@@ -20516,11 +20640,7 @@ impl Builder<'_> {
             let optional = (is_optional(prop_schema) || referenced_nullable || !spec_required)
                 && !another_document_mapped_union(prop_schema);
             let type_ref = self.field_type_ref(owner, prop, prop_schema);
-            // Only an unwrapped field: an optional one's wrapper carries the
-            // property's own description, as LiveBuildings' `refMap` shows.
-            let collapsed_doc = (!optional)
-                .then(|| collapsed_member_description(prop_schema, &type_ref))
-                .flatten();
+            let collapsed_doc = collapsed_member_description(prop_schema, &type_ref, optional);
             fields.push(Field {
                 constraints: crate::example_values::ValueConstraints::of(prop_schema, self.schemas),
                 example_source: crate::ir::FieldExampleSource::Property,
@@ -20941,7 +21061,11 @@ impl Builder<'_> {
                             target,
                             &property_name,
                             self.schemas,
-                            DiscriminantContext::StandardUnion,
+                            if schema.discriminator.is_none() {
+                                DiscriminantContext::InferredUnion
+                            } else {
+                                DiscriminantContext::StandardUnion
+                            },
                         ),
                         source: target_name.clone(),
                         docstring: docstring.clone(),
@@ -26450,25 +26574,33 @@ fn copied_component(member: &Schema) -> Option<&str> {
     })
 }
 
-/// The description a required property whose alternatives all convert to one
-/// type is documented by: Fern keeps the first alternative's schema,
-/// description and all, in place of the union. LiveBuildings' required `id` is
+/// The description a property whose alternatives all convert to one type is
+/// documented by: Fern keeps the last alternative's schema, description and all,
+/// in place of the union. BTCPay's undescribed `qty` is a `oneOf` of two strings,
+/// and its field reads the second's description. LiveBuildings' required `id` is
 /// an `anyOf` of two string shapes each described `Property. Identifier format
 /// of any NGSI entity` beside its own `Unique identifier of the entity`, and its
-/// golden field reads the alternative's. A first alternative with no
-/// description of its own leaves the property's description in place, where
+/// golden field reads the alternative's. An optional property's wrapper carries
+/// the property's own description, so only an undescribed one takes the
+/// alternative's (LiveBuildings' `refMap` keeps its own). Where the last
+/// alternative has no description the first's stands, which is not measured.
+/// Alternatives with no description of their own leave the property's description in place, where
 /// Fern documents nothing: langchain-agent-server's required `assistant_id`, an
 /// `anyOf` of a uuid and a plain string described on the property, is the
 /// `collapsed-anyof-property-description` departure (crozier documents what the
 /// specification declares).
-fn collapsed_member_description<'a>(schema: &'a Schema, type_ref: &TypeRef) -> Option<&'a str> {
-    if schema.reference.is_some() {
+fn collapsed_member_description<'a>(
+    schema: &'a Schema,
+    type_ref: &TypeRef,
+    optional: bool,
+) -> Option<&'a str> {
+    if schema.reference.is_some() || optional && schema.description.is_some() {
         return None;
     }
     let members = schema.one_of.as_ref().or(schema.any_of.as_ref())?;
     let mut alternatives = members.iter().filter(|member| !is_null_variant(member));
     let first = alternatives.next()?;
-    alternatives.next()?;
+    let last = alternatives.next_back()?;
     let inner = match type_ref {
         TypeRef::Optional(inner) => inner.as_ref(),
         other => other,
@@ -26476,7 +26608,7 @@ fn collapsed_member_description<'a>(schema: &'a Schema, type_ref: &TypeRef) -> O
     if matches!(inner, TypeRef::Named(_) | TypeRef::Union(_)) {
         return None;
     }
-    first.description.as_deref()
+    last.description.as_deref().or(first.description.as_deref())
 }
 
 /// The description a property takes when it annotates a component that is
@@ -28169,9 +28301,19 @@ fn operation_doc(desc: Option<&str>) -> Option<String> {
         if indentation_line.is_some() {
             Some(format!("{trimmed}\n"))
         } else {
-            Some(trimmed.to_string())
+            // The importer's formatting takes two final line breaks; any more are
+            // blank lines of the text. Measured on readeck's three.
+            let blank_lines = trailing_line_breaks(text).saturating_sub(2);
+            Some(format!("{trimmed}{}", "\n".repeat(blank_lines)))
         }
     }
+}
+
+/// How many line breaks a text ends on.
+fn trailing_line_breaks(text: &str) -> usize {
+    text[text.trim_end_matches(['\r', '\n']).len()..]
+        .matches('\n')
+        .count()
 }
 
 /// Whitespace Fern retains at the end of an operation description in
@@ -28215,13 +28357,10 @@ fn parameter_doc(p: &crate::openapi::Parameter) -> Option<String> {
 
 /// The blank lines a description ends on: see [`Field::doc_tail_blank_lines`].
 fn doc_tail_blank_lines(schema: &Schema) -> usize {
-    schema.description.as_deref().map_or(0, |text| {
-        let breaks = text.len() - text.trim_end_matches(['\r', '\n']).len();
-        text[text.len() - breaks..]
-            .matches('\n')
-            .count()
-            .saturating_sub(1)
-    })
+    schema
+        .description
+        .as_deref()
+        .map_or(0, |text| trailing_line_breaks(text).saturating_sub(1))
 }
 
 fn declared_doc(desc: Option<&str>) -> Option<String> {

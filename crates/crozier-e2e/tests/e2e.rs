@@ -622,6 +622,10 @@ mod generator_freshness;
 /// small document written for its shape.
 #[path = "e2e/spec_pool_cortexware.rs"]
 mod spec_pool_cortexware;
+/// The `names-imports-docs` group of the downloaded specs' Fern screen: the causes
+/// no golden registered here holds, over small documents.
+#[path = "e2e/spec_pool_names_imports_docs.rs"]
+mod spec_pool_names_imports_docs;
 /// The spec-pool witness search's `naming-remote` group of output differences
 /// (absolute-URL references and enum member naming), each over one small
 /// document written for its shape.
