@@ -12,6 +12,7 @@ collected cases are pinned (`tools/ci/suite-cases/`).
 from __future__ import annotations
 
 import importlib.util
+import json
 import os
 import shutil
 import sys
@@ -130,6 +131,61 @@ class ScriptLoadingTests(unittest.TestCase):
         path = "tools/surface-census/port_pins.py"
         fresh = suite.fresh_script(path)
         self.assertIsNot(fresh, suite.load_script(path))
+
+
+class CoverageExportTests(unittest.TestCase):
+    """What one golden test's coverage export is read into, over the runs of one repin."""
+
+    def export(self, root: Path) -> Path:
+        """An export whose 300 regions name three files: one of the crate, one of its tests, one dependency."""
+        files = [str(root / "src/lib.rs"), str(root / "crates/other/lib.rs"), "/registry/dependency/src/lib.rs"]
+        # `executed` runs, `idle` does not, and `probe` runs inside the test module.
+        spans = [[1, 1, 1, 20, 2], [2, 1, 2, 20, 0], [5, 5, 5, 20, 7]]
+        regions = [[*span, file, 0, 0] for file in range(3) for span in spans] * 100
+        path = root / "export.json"
+        path.write_text(
+            json.dumps(
+                {
+                    "type": "llvm.coverage.json.export",
+                    "version": "2.0.1",
+                    "data": [{"functions": [{"filenames": files, "regions": regions}]}],
+                }
+            ),
+            encoding="utf-8",
+        )
+        return path
+
+    def test_each_file_is_placed_once_and_each_source_scanned_once_until_it_changes(self) -> None:
+        executed, idle, probe = [1, 1, 1, 20], [2, 1, 2, 20], [5, 5, 5, 20]
+        report = reach.REPORT
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            source = root / "src" / "lib.rs"
+            source.parent.mkdir()
+            source.write_text(
+                "fn executed() -> u8 { 1 }\nfn idle() -> u8 { 2 }\n#[cfg(test)]\nmod tests {\n    fn probe() {}\n}\n",
+                encoding="utf-8",
+            )
+            export = self.export(root)
+            with (
+                mock.patch.object(report, "Path", wraps=Path) as placed,
+                mock.patch.object(report, "cfg_test_spans", wraps=report.cfg_test_spans) as scanned,
+            ):
+                for _ in range(3):
+                    self.assertEqual(
+                        ({"src/lib.rs": [executed, idle]}, {"src/lib.rs": [executed]}), reach.covered(export, root)
+                    )
+                self.assertEqual(9, placed.call_count, "three exports of three files place nine, not one a region")
+                self.assertEqual(1, scanned.call_count)
+                # The test module becomes production code: its region counts at the next reading.
+                source.write_text(
+                    source.read_text(encoding="utf-8").replace("#[cfg(test)]", "// now shipped"), encoding="utf-8"
+                )
+                self.assertEqual(
+                    ({"src/lib.rs": [executed, idle, probe]}, {"src/lib.rs": [executed, probe]}),
+                    reach.covered(export, root),
+                )
+                self.assertEqual(2, scanned.call_count)
 
 
 class FinishedStateTests(unittest.TestCase):
