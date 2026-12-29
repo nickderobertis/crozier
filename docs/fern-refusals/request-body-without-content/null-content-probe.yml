@@ -1,0 +1,19 @@
+openapi: 3.0.3
+info:
+  title: Kiln Monitor
+  version: 1.0.0
+paths:
+  /kilns/{kiln_id}/vent:
+    post:
+      operationId: ventKiln
+      parameters:
+        - name: kiln_id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+      responses:
+        '204':
+          description: Done.

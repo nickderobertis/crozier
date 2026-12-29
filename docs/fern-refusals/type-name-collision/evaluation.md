@@ -1,5 +1,18 @@
 # type-name-collision
 
+## Widened for the downloaded specs (2026-12-29, Fern CLI 5.216.0 / fern-python-sdk 5.42.0)
+
+Fern declares each error an operation answers (`BadRequestError` for a 400)
+beside the root types. It steps aside for a component keyed exactly like the
+error ([`exact-error-component`](exact-error-component-control.yml)) but not for
+one only its cased name makes the same: `bad_request_error` is refused as already
+declared, whether or not the 400's body names it
+([`cased-error-component`](cased-error-component-probe.yml), the downloaded
+`54f4fd60`; Gcore's `conflictError` is refused the same way, its
+[check log](../../openapi-surface/fern-refusals/logs/e9e3e8c2e24db88e950ae00c1faf5cb82e43bd7853ac70d16757ac91dfd7bf45.check.log)).
+crozier wrote both classes under one name; it now refuses the document, in both
+modes.
+
 ## At Fern CLI 5.216.0 / fern-python-sdk 5.42.0
 
 Decision: **refuse**, unchanged. The Fern goldens run 44880783817

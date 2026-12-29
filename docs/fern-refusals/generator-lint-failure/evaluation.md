@@ -1,5 +1,23 @@
 # generator-lint-failure: refuse
 
+## Widened for the downloaded specs (2026-12-29, Fern CLI 5.216.0 / fern-python-sdk 5.42.0)
+
+Three names leave Fern's Python unreadable to its own `ruff check`, and crozier
+wrote the same Python and stopped on its formatter with no class. Each is now
+this refusal, in both modes, naming the operation and the property or parameter:
+
+- a request body property named `""`
+  ([`body-property-empty-name`](body-property-empty-name-probe.yml), the downloaded
+  `eef60ae3`);
+- a query parameter whose name holds no letter, `""` in quotes
+  ([`query-parameter-empty-name`](query-parameter-empty-name-probe.yml), `7482b350`);
+- a query parameter whose name holds a quote
+  ([`query-parameter-quoted-name`](query-parameter-quoted-name-probe.yml)), which
+  ends the string literal Fern writes it in.
+
+Other punctuation is no fault: `filter!` is the argument `filter`
+([`query-parameter-punctuated-name`](query-parameter-punctuated-name-control.yml)).
+
 ## At Fern CLI 5.216.0 / fern-python-sdk 5.42.0
 
 Decision: **refuse**, unchanged. The Fern goldens run 44880783817

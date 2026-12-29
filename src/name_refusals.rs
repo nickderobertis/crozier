@@ -80,9 +80,22 @@ pub(crate) fn load(args: &crate::GenerateArgs) -> Result<OpenApi> {
                 source_refusals(&source, args)
                     .map_err(|error| refusal_error(error, args.fern_strict))?;
             }
-            Err(error)
+            Err(loader_refusal(error, args.fern_strict))
         }
     }
+}
+
+/// The loader's own refusals (a document no reader parses, a sibling file that is
+/// not there) with the strict mark every class carries.
+fn loader_refusal(mut error: Error, strict: bool) -> Error {
+    if let Error::ParseSpec { message, .. } | Error::RemoteRef { message, .. } = &mut error {
+        let classed = message.starts_with("unparseable-document: ")
+            || message.starts_with("unresolved-reference: ");
+        if strict && classed {
+            message.push_str(" (fern-strict refusal)");
+        }
+    }
+    error
 }
 
 fn source_refusals(source: &serde_json::Value, args: &crate::GenerateArgs) -> Result<()> {

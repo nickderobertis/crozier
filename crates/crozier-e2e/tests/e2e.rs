@@ -210,6 +210,11 @@ mod worked_examples;
 mod naming_acceptance;
 // llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
 
+/// The refusal shapes behind the downloaded specs crozier answered otherwise than
+/// the certified pair, each beside the near misses both generate from.
+#[path = "e2e/accepted_specs.rs"]
+mod accepted_specs;
+
 /// The shapes the certified-pair screen's sibling-file comparisons found
 /// (`3a8dc3a8efd7`, `7aa3e80e307f`), each settled against a from-scratch
 /// document under `docs/fern-measurements/sibling-comparisons/` and held whole

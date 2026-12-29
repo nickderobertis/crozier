@@ -3660,7 +3660,9 @@ pub fn load(path: &Path) -> Result<OpenApi> {
     let unreadable = |message: String| Error::ParseSpec {
         path: path.to_path_buf(),
         message: if crate::document_refusals::value_from_str(&text).is_err() {
-            format!("unparseable-document: {message}")
+            // A refusal is one line; the reader's excerpt follows the place.
+            let place = message.lines().next().unwrap_or_default();
+            format!("unparseable-document: {place}")
         } else {
             message
         },

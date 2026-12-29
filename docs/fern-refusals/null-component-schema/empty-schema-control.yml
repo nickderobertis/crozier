@@ -1,0 +1,23 @@
+openapi: 3.0.3
+info:
+  title: Report Stream
+  version: 1.0.0
+paths:
+  /reports:
+    get:
+      operationId: getReport
+      responses:
+        '200':
+          description: The report.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Report'
+components:
+  schemas:
+    Report:
+      type: object
+      properties:
+        name:
+          type: string
+    Settings: {}

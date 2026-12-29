@@ -1104,6 +1104,10 @@ def diagnostics(log: str) -> list[str]:
     counts only when nothing more specific follows it, and a schema Fern merely
     coerces to `unknown` is a warning, not a refusal. The `TypeError` reading
     `version` off an absent or null `info` is that more specific message.
+    A document that is no YAML at all is named with the reader's own reason
+    (`Failed to parse openapi/openapi.yml: duplicated mapping key`), and a value
+    the generator cannot read by the type it wanted (`Expected list. Received
+    true.`), led by the value's place where that is a schema's.
     """
     found: list[str] = []
     formatting: list[str] = []
@@ -1126,9 +1130,10 @@ def diagnostics(log: str) -> list[str]:
         elif "[error] " in text:
             message = text.split("[error] ", 1)[1]
         elif (api := API_LINE.match(text)) and re.match(
-            r"Failed to (resolve|parse openapi document)|Unexpected error|Unsupported |Maximum call stack"
+            r"Failed to (resolve|parse openapi( document|/))|Unexpected error|Unsupported |Maximum call stack"
             r"|Response must be an object in order to return property |.* is undefined$|\w*(Error|Exception)\b.*:"
-            r"|Cannot use 'in' operator |Cannot read properties of ",
+            r"|Cannot use 'in' operator |Cannot read properties of |Cannot convert undefined or null to object"
+            r"|Expected list\. Received |types -> .*: Expected \w+\. Received ",
             api.group(1),
         ):
             message = api.group(1)
