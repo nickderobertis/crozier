@@ -6,9 +6,12 @@ keeps one, and their recorded results are what the departures ledger pins for th
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import importlib.util
+import io
 import os
+import re
 import shutil
 import socket
 import subprocess
@@ -18,6 +21,7 @@ import unittest
 from pathlib import Path
 from types import ModuleType
 from typing import NamedTuple
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[3]
 SCRIPT = ROOT / "tools" / "surface-census" / "recorded-comparisons.py"
@@ -59,8 +63,8 @@ REFUSAL = (
 )
 
 
-def load_store() -> ModuleType:
-    spec = importlib.util.spec_from_file_location("certified_tree", ROOT / "tools/fern-goldens/certified_tree.py")
+def load(name: str, path: Path) -> ModuleType:
+    spec = importlib.util.spec_from_file_location(name, path)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = module
@@ -68,7 +72,7 @@ def load_store() -> ModuleType:
     return module
 
 
-certified_tree = load_store()
+certified_tree = load("certified_tree", ROOT / "tools/fern-goldens/certified_tree.py")
 MODE = certified_tree.EnumMode.PYTHON_ENUMS
 
 
@@ -132,10 +136,13 @@ class RecordedComparisonsTests(unittest.TestCase):
         header = ("sha256", "path", "url", "sibling_sha256")
         write_table(self.at / "root" / RECORD / "comparison-siblings.tsv", header, *siblings)
 
+    def options(self) -> list[str]:
+        return [
+            part for name in ("root", "documents", "fetched", "trees") for part in (f"--{name}", str(self.at / name))
+        ]
+
     def run_command(self, *named: str, **environment: str) -> subprocess.CompletedProcess[str]:
-        where = {"root": "root", "documents": "documents", "fetched": "fetched", "trees": "trees"}
-        options = [part for option, name in where.items() for part in (f"--{option}", str(self.at / name))]
-        command = [sys.executable, str(SCRIPT), *named, *options, "--crozier", str(CROZIER)]
+        command = [sys.executable, str(SCRIPT), *named, *self.options(), "--crozier", str(CROZIER)]
         return subprocess.run(command, capture_output=True, text=True, env=os.environ | environment)
 
     def tree_of(self, name: str) -> Path:
@@ -174,6 +181,50 @@ class RecordedComparisonsTests(unittest.TestCase):
         self.assertEqual(run.returncode, 1)
         self.assertRegex(run.stderr, rf"{self.rows[treeless].sha256[:12]} .*: no stored Fern tree at ")
         self.assertRegex(run.stderr, rf"{self.rows[documentless].sha256[:12]} .*: its document is not at ")
+
+    def test_stored_bytes_that_are_not_the_named_document_fail_naming_the_row(self) -> None:
+        row = self.rows[MATCHING[0]]
+        (self.at / "documents" / row.sha256).write_bytes(b"openapi: 3.0.3\n")
+        run = self.run_command(row.sha256)
+        self.assertEqual(run.returncode, 1)
+        self.assertRegex(run.stderr, rf"{row.sha256[:12]} .* does not hold the document it is named for")
+
+    def stand_in(self, name: str, body: str) -> Path:
+        """An executable that runs `body` in place of a real tool, in a directory of its own."""
+        path = self.at / "stand-ins" / name
+        path.parent.mkdir(exist_ok=True)
+        path.write_text(f"#!/bin/sh\n{body}\n", encoding="utf-8")
+        path.chmod(0o755)
+        return path
+
+    @unittest.skipIf(os.name == "nt", "a stand-in executable is a shell script")
+    def test_a_crozier_that_gives_no_usable_answer_fails_naming_the_row(self) -> None:
+        command, row = load("recorded_comparisons", SCRIPT), self.rows[MATCHING[0]]
+        for body, said in (
+            ("exit 1", "crozier compare wrote no report"),
+            ("echo '{' > report.json", "crozier compare wrote no report"),
+            ("echo '{}' > report.json", "is not the shape docs/compare.md describes"),
+            ("exec sleep 30", "crozier did not finish in 1 s"),
+        ):
+            crozier = self.stand_in("crozier", body)
+            stderr = io.StringIO()
+            with (
+                self.subTest(body),
+                mock.patch.object(command, "COMPARE_SECONDS", 1),
+                contextlib.redirect_stderr(stderr),
+            ):
+                self.assertEqual(command.main([row.sha256, *self.options(), "--crozier", str(crozier)]), 1)
+                self.assertRegex(stderr.getvalue(), rf"{row.sha256[:12]} .*: .*{re.escape(said)}")
+
+    @unittest.skipIf(os.name == "nt", "a stand-in executable is a shell script")
+    def test_a_failed_release_build_stops_the_run_and_says_so(self) -> None:
+        cargo = self.stand_in("cargo", 'echo "error: $*" >&2; exit 101')
+        environment = os.environ | {"PATH": f"{cargo.parent}{os.pathsep}{os.environ['PATH']}"}
+        command = [sys.executable, str(SCRIPT), *self.options()]
+        run = subprocess.run(command, capture_output=True, text=True, env=environment)
+        self.assertEqual(run.returncode, 1)
+        self.assertIn("error: build --release --locked -p crozier", run.stderr)
+        self.assertIn("crozier did not build (above)", run.stderr)
 
     def test_a_recorded_refusal_holds_only_while_crozier_refuses_for_the_same_reason(self) -> None:
         source = self.at / "refused.yaml"

@@ -103,6 +103,8 @@ class Fern(StrEnum):
 
     ACCEPTED = "accepted"
     REFUSED = "refused"
+    EMPTY_SDK = "empty-sdk"
+    NO_VERDICT = "no-verdict"
 
 
 class Verdict(NamedTuple):
@@ -270,6 +272,44 @@ class FeaturesAndPairsTests(SmallTreeCase):
         ):
             self.assertNotIn(foreign, named)
 
+    def open_features(self) -> int:
+        """How many new features the last run said a golden could hold and nothing says one will."""
+        [features] = [line for line in self.tree.said.splitlines() if line.startswith("feature\t")]
+        return int(features.split("\t")[-1])
+
+    def test_what_fern_did_with_its_only_spec_decides_whether_an_item_can_be_held(self) -> None:
+        self.tree.take()  # Fern refuses it here, so its feature is not among the open ones.
+        before = self.open_features()
+        spec = sha(SPECS["patterned"])[:12]
+        for fern, reason, still_open in (
+            (
+                Fern.EMPTY_SDK,
+                f"no golden can hold it, of the specs that have it Fern writes an empty SDK for {spec}",
+                0,
+            ),
+            (Fern.NO_VERDICT, f"no golden can hold it, of the specs that have it Fern gave no verdict on {spec}", 0),
+            (Fern.ACCEPTED, f"no task registers a spec that has it, of the specs that have it Fern accepts {spec}", 1),
+        ):
+            with self.subTest(fern):
+                self.tree.verdicts["patterned"] = Verdict(fern)
+                self.tree.publish()
+                detail = self.tree.take()["patterned"]["detail"]
+                self.assertEqual(self.tree.items()["feature", "schema.pattern"], ("", reason))
+                self.assertIn(reason, detail)
+                self.assertEqual(self.open_features(), before + still_open)
+
+    def test_a_task_s_spec_is_held_by_its_golden_once_registered(self) -> None:
+        self.assertIn("`catalog-goldens` registers", self.tree.take()["unique"]["detail"])
+        name, spec = "mapped-pets", sha(SPECS["unique"])
+        self.tree.golden(name).write_bytes(SPECS["unique"].encode())
+        readings = self.tree.measured()
+        readings[name] = readings[spec] | {"key": name}
+        self.tree.remeasured(readings)
+        row = self.tree.take()["unique"]
+        self.assertEqual((row["held_by"], row["detail"]), (name, ""))
+        self.assertEqual(self.tree.items()["feature", "schema.uniqueItems"], (name, ""))
+        self.assertNotIn("`catalog-goldens`", (self.tree.root / RECORD / "README.md").read_text(encoding="utf-8"))
+
     def test_a_spec_answers_the_same_among_enough_documents_to_read_them_in_parallel(self) -> None:
         alone = self.tree.take()
         split = self.tree.measured()[sha(SPECS["split"])]
@@ -359,7 +399,7 @@ class GeneratorPathTests(SmallTreeCase):
             readings = self.tree.measured()
             whole = self.tree.paths.read_bytes()
             reading = readings[sha(SPECS["split"])]
-            for wrong in ({"regions": [1]}, {"status": []}):
+            for wrong in ({"regions": [1]}, {"status": []}, {"status": ["ok", "fine"]}):
                 self.tree.remeasured(readings | {sha(SPECS["split"]): reading | wrong})
                 run = self.tree.run("--paths", str(self.tree.paths))
                 self.assertEqual(run.returncode, 1)
@@ -433,6 +473,14 @@ class CheckTests(SmallTreeCase):
         run = self.tree.run("--check")
         self.assertEqual(run.returncode, 1)
         self.assertIn("is new with the counts ('0', '0', '0')", run.stderr)
+
+    def test_an_answer_that_is_none_of_the_four_is_refused(self) -> None:
+        self.tree.take()
+        specs = self.tree.root / RECORD / "specs.tsv"
+        specs.write_text(specs.read_text(encoding="utf-8").replace("\tnothing-new\t", "\tnothing\t"), encoding="utf-8")
+        run = self.tree.run("--check")
+        self.assertEqual(run.returncode, 1)
+        self.assertIn("has the answer 'nothing'", run.stderr)
 
     def test_a_verdict_on_a_spec_the_record_does_not_cover_is_refused(self) -> None:
         stray = (sha("stray"), *Verdict(Fern.ACCEPTED))

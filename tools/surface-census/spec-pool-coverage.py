@@ -46,6 +46,7 @@ import argparse
 import csv
 import hashlib
 import importlib.util
+import inspect
 import io
 import json
 import lzma
@@ -81,15 +82,14 @@ CENSUS_SECONDS = 420
 GENERATE_SECONDS = 150
 # Fewer documents than this are read in this process: a pool costs more than it saves.
 POOL_FROM = 16
-# Bump when a reading's shape or the pair rule changes, so no older reading answers.
-READING_VERSION = 1
-
 # The least that still sees one document's regions repeat the last one's: a seventh of what gzip leaves.
 PRESET = 2
 
 STANDARD_TYPES = "string|number|integer|boolean|object|array|null|http|apiKey|oauth2|openIdConnect|mutualTLS"
 FOREIGN = re.compile(rf"(?:^|\.)x-(?!fern|crozier)|\.format=|scheme=|\.type=(?!(?:{STANDARD_TYPES})$)")
 TIMED_OUT = "timeout"
+# How a path reading records that crozier ended in one mode.
+STATUS = re.compile(rf"(?:ok|{TIMED_OUT})\Z|exit -?\d+: ")
 # crozier's typed refusal names its class; an untyped one is classed by its message.
 TYPED = re.compile(r"invalid OpenAPI document \S*?openapi\.\w+: ([a-z0-9-]+):")
 UNTYPED = (
@@ -406,14 +406,17 @@ class PathReading(NamedTuple):
         status = texts(held["status"])
         if len(status) != len(MODES):
             raise TypeError(f"it has {len(status)} statuses, not one for each of {', '.join(MODES)}")
+        if unknown := [ended for ended in status if not STATUS.match(ended)]:
+            raise TypeError(f"{unknown[0]!r:.80} is no way for crozier to end")
         return cls(text(held["key"]), text(held["digest"]), status, texts(held["regions"]))
 
 
 Reading = TypeVar("Reading", CensusReading, PathReading)
 
 
-def source_digest(files: Iterable[Path]) -> str:
-    digest = hashlib.sha256(f"{READING_VERSION}\0".encode())
+def source_digest(files: Iterable[Path], *taken_by: Callable[..., object]) -> str:
+    """What names a file of readings: the sources read, and this script's own code that takes a reading."""
+    digest = hashlib.sha256("\0".join(map(inspect.getsource, taken_by)).encode() + b"\0")
     for path in sorted(files):
         digest.update(path.relative_to(REPOSITORY).as_posix().encode() + b"\0" + path.read_bytes() + b"\0")
     return digest.hexdigest()[:12]
@@ -979,6 +982,8 @@ def check(root: Path) -> None:
     """Hold the committed tables to each other and the README to the tables."""
     record, directory = read_record(root), root / RECORD
     for spec in record.specs:
+        if spec.answer not in {*Answer}:
+            fail(f"specs.tsv: {spec.sha256} has the answer {spec.answer!r}; run just spec-pool-coverage")
         counts = spec.new_features, spec.new_pairs, spec.new_paths
         filled = {Answer.REFUSED: 0, Answer.REPRESENTED: 2}.get(Answer(spec.answer), 3)
         if [count.isdecimal() for count in counts] != [True] * filled + [False] * (3 - filled):
@@ -1018,7 +1023,8 @@ def main(argv: list[str] | None = None) -> int:
     deep_recursion()
     record = read_record(args.root)
     wanted = {document.key: document for document in [*goldens(args.root), *stored_specs(record.specs, args.store)]}
-    features = Readings(args.readings / f"census-{source_digest([HERE / 'openapi-surface-census.py'])}.jsonl.xz")
+    walked = source_digest([HERE / "openapi-surface-census.py"], PairedCensus, read_census)
+    features = Readings(args.readings / f"census-{walked}.jsonl.xz")
     measure_census(features, wanted, args.workers)
     if args.paths:
         paths = Readings(args.paths)
@@ -1026,7 +1032,7 @@ def main(argv: list[str] | None = None) -> int:
         if missing:
             fail(f"{args.paths} has no reading of {missing[0].key} as it is now ({len(missing)} in all)")
     else:
-        source = source_digest((REPOSITORY / "src").rglob("*.rs"))
+        source = source_digest((REPOSITORY / "src").rglob("*.rs"), read_paths, executed_regions)
         paths = Readings(args.readings / f"paths-{source}.jsonl.xz")
         measure_paths(paths, wanted, args.workers)
     taken = take(args.root, record, wanted, find(wanted, features, paths))
