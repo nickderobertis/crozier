@@ -601,7 +601,9 @@ class CensusReadingTests(unittest.TestCase):
         command = load_command()
         with tempfile.TemporaryDirectory() as directory, mock.patch.object(command, "CENSUS_SECONDS", 1):
             endless = Path(directory) / "openapi.yaml"
-            os.mkfifo(endless)
+            # ty checking this module for Windows sees `os.mkfifo` only where it exists.
+            if sys.platform != "win32":
+                os.mkfifo(endless)
             reading = command.read_census(command.Document("endless", endless, "0" * 64, ".yaml"))
         self.assertEqual((reading.features, reading.pairs), ([], []))
         self.assertEqual(reading.error, "TimeoutError: over 1 s")

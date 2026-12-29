@@ -74,6 +74,8 @@ def load(name: str, path: Path) -> ModuleType:
 
 certified_tree = load("certified_tree", ROOT / "tools/fern-goldens/certified_tree.py")
 MODE = certified_tree.EnumMode.PYTHON_ENUMS
+# A comparison names its stored tree through a reference command, which docs/compare.md rules out on Windows.
+runs_a_comparison = unittest.skipIf(os.name == "nt", "crozier compare checks nothing on Windows")
 
 
 def sha(body: bytes) -> str:
@@ -148,6 +150,7 @@ class RecordedComparisonsTests(unittest.TestCase):
     def tree_of(self, name: str) -> Path:
         return self.trees[name]
 
+    @runs_a_comparison
     def test_stored_trees_that_still_match_pass(self) -> None:
         # Bytecode a runtime check left in a stored tree is not Fern's output.
         cached = self.tree_of(MATCHING[0]) / "src" / "fern" / "__pycache__" / "client.cpython-314.pyc"
@@ -157,6 +160,7 @@ class RecordedComparisonsTests(unittest.TestCase):
         self.assertEqual((run.returncode, run.stderr), (0, ""))
         self.assertIn("all 2 rows have their recorded result (2 match, 0 crozier-refuses)", run.stdout)
 
+    @runs_a_comparison
     def test_a_result_other_than_the_recorded_one_fails_naming_the_row(self) -> None:
         changed, same = MATCHING
         client = self.tree_of(changed) / "src" / "fern" / "client.py"
@@ -226,6 +230,7 @@ class RecordedComparisonsTests(unittest.TestCase):
         self.assertIn("error: build --release --locked -p crozier", run.stderr)
         self.assertIn("crozier did not build (above)", run.stderr)
 
+    @runs_a_comparison
     def test_a_recorded_refusal_holds_only_while_crozier_refuses_for_the_same_reason(self) -> None:
         source = self.at / "refused.yaml"
         source.write_bytes(REFUSED)
@@ -241,6 +246,7 @@ class RecordedComparisonsTests(unittest.TestCase):
         self.assertEqual(run.returncode, 1)
         self.assertIn(f"refusal {REFUSAL}, recorded {REFUSAL.replace('Gone', 'Other')}", run.stderr)
 
+    @runs_a_comparison
     def test_a_sibling_file_is_fetched_once_and_only_with_its_recorded_bytes(self) -> None:
         name = MATCHING[0]
         served = self.at / "served.yaml"
@@ -274,14 +280,12 @@ class RecordedComparisonsTests(unittest.TestCase):
         self.assertEqual(run.returncode, 1)
         self.assertIn(f"{path} names a column twice", run.stderr)
 
-    def test_a_document_pinned_to_a_commit_is_fetched_from_it_and_named_when_it_cannot_be(self) -> None:
+    def test_a_document_pinned_to_a_commit_is_fetched_from_it_or_named_when_it_cannot_be(self) -> None:
         name, commit = MATCHING[0], "a" * 40
         row = self.rows[name]._replace(document=f"example/{name}:docs/open api.yaml@{commit}")
         self.rows = {name: row}
         self.publish()
-        document = self.at / "documents" / row.sha256
-        body = document.read_bytes()
-        document.unlink()
+        (self.at / "documents" / row.sha256).unlink()
         # A loopback proxy nothing answers at, so no request leaves the machine.
         with socket.socket() as unanswered:
             unanswered.bind(("127.0.0.1", 0))
@@ -290,10 +294,14 @@ class RecordedComparisonsTests(unittest.TestCase):
         self.assertEqual(run.returncode, 1)
         url = f"https://raw.githubusercontent.com/example/{name}/{commit}/docs/open%20api.yaml"
         self.assertIn(f"cannot fetch {url} (", run.stderr)
-        # Put back where a fetch keeps it, it is read from there.
+
+    @runs_a_comparison
+    def test_a_document_a_fetch_kept_is_read_from_there(self) -> None:
+        digest = self.rows[MATCHING[0]].sha256
         (self.at / "fetched").mkdir()
-        (self.at / "fetched" / row.sha256).write_bytes(body)
-        self.assertEqual(self.run_command().returncode, 0)
+        (self.at / "documents" / digest).replace(self.at / "fetched" / digest)
+        run = self.run_command(digest)
+        self.assertEqual((run.returncode, run.stderr), (0, ""))
 
     def test_a_document_no_recorded_comparison_has_is_a_usage_error(self) -> None:
         run = self.run_command("f" * 64)
