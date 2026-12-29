@@ -1735,3 +1735,58 @@ Certified literals-overlay witnesses:
     https://raw.githubusercontent.com/waynenilsen/power-pro-v3/2c67dd8da011f4b194d693f61847a1d19b4c3e85/docs/openapi.yaml
     MIT (the document's own info.license); corpus row 7333 retains the publisher's immutable document
     (SHA-256 6f980ae14f58ebfe1946442a398d995f87c54b5d76c6e207a5b484bffac65fee).
+
+  APIs-guru/openapi-directory: APIs/googleapis.com/ml/v1/openapi.yaml
+    https://raw.githubusercontent.com/APIs-guru/openapi-directory/f04b8d0bcd39c52e1cf3ad7a5fe744709832ae49/APIs/googleapis.com/ml/v1/openapi.yaml
+    CC0 (repository LICENSE at the pinned revision); corpus row 7585 retains the publisher's immutable document
+    (SHA-256 075c1eabf8de5e62e8d0453ad1fb6bd66b83a5e72ca3530dbe51e18cbec98735).
+    Redistribution grant retained in licenses/publisher-apis-guru-openapi-directory-a2010f343487.txt.
+
+  BioLM/lltp: api/v0.1/openapi.yaml
+    https://raw.githubusercontent.com/BioLM/lltp/1c9158c45ee80c35571baf11d00ce959812f146f/api/v0.1/openapi.yaml
+    Apache 2.0 (the document's own info.license); corpus row 7586 retains the publisher's immutable document
+    (SHA-256 4875eb5de13c448f6cc89777868224d56717e67c3c951085dade80080a45be25).
+
+  laniri/drawings: docs/api/openapi.yaml
+    https://raw.githubusercontent.com/laniri/drawings/adcb7392b6e64aff83022bdb8e93b044d0bfbfd0/docs/api/openapi.yaml
+    MIT (the document's own info.license); corpus row 7587 retains the publisher's immutable document
+    (SHA-256 5338395a49ae89b02c545dc95b0b4c407304f4d556ff519eab688073c45c766e).
+
+  WoosterInitiative/Upkeeper: openapi.json
+    https://raw.githubusercontent.com/WoosterInitiative/Upkeeper/f7c95c7152c51c2681f39af70972c7a5c89d4029/openapi.json
+    MIT (repository LICENSE at the pinned revision); corpus row 7588 retains the publisher's immutable document
+    (SHA-256 73f4a764dca6b679268b7bb47152267b5c970aef09ee36e4a4c32d59a0863658).
+    Redistribution grant retained in licenses/publisher-woosterinitiative-upkeeper-628466acbe16.txt.
+
+  APIs-guru/openapi-directory: APIs/googleapis.com/contentwarehouse/v1/openapi.yaml
+    https://raw.githubusercontent.com/APIs-guru/openapi-directory/f04b8d0bcd39c52e1cf3ad7a5fe744709832ae49/APIs/googleapis.com/contentwarehouse/v1/openapi.yaml
+    CC0 (repository LICENSE at the pinned revision); corpus row 7589 retains the publisher's immutable document
+    (SHA-256 7d049dd3adda7f70a1db604dd24811d606624c9d9b1168a9ffec0d678eb7979c).
+    Redistribution grant retained in licenses/publisher-apis-guru-openapi-directory-a2010f343487.txt.
+
+  Godiex/finotest: Storage/Api/Docs/openapi.yaml
+    https://raw.githubusercontent.com/Godiex/finotest/00beb6ae4f1e799b9ef357e968db0992868ee95e/Storage/Api/Docs/openapi.yaml
+    Apache 2.0 (the document's own info.license); corpus row 7591 retains the publisher's immutable document
+    (SHA-256 a8818e8834d81da7716d11383c3837cdd5e26f46ae7c8a059840b542e9095273).
+
+  APIs-guru/openapi-directory: APIs/googleapis.com/cloudsearch/v1/openapi.yaml
+    https://raw.githubusercontent.com/APIs-guru/openapi-directory/f04b8d0bcd39c52e1cf3ad7a5fe744709832ae49/APIs/googleapis.com/cloudsearch/v1/openapi.yaml
+    CC0 (repository LICENSE at the pinned revision); corpus row 7592 retains the publisher's immutable document
+    (SHA-256 c8c3df09ae89ca1fcd513e5f733028c1ab7821cdf963c1298108f126d20b6064).
+    Redistribution grant retained in licenses/publisher-apis-guru-openapi-directory-a2010f343487.txt.
+
+  polymo1/atl-monorepo-test: xmpp.atl.chat/prosody-modules/mod_rest/res/openapi.yaml
+    https://raw.githubusercontent.com/polymo1/atl-monorepo-test/b1c39d77f0b2627b8c8cea7f676384d41a5fe7fd/xmpp.atl.chat/prosody-modules/mod_rest/res/openapi.yaml
+    MIT (the document's own info.license); corpus row 7593 retains the publisher's immutable document
+    (SHA-256 ca40ec65e663ff073b785a831b84add97485d8d7b36076d7849240f491ebd18c).
+
+  onosproject/config-models: models/testdevice-1.0.x/openapi.yaml
+    https://raw.githubusercontent.com/onosproject/config-models/2bf77bfde404e398fc558d3503bd0434db4523f5/models/testdevice-1.0.x/openapi.yaml
+    Apache-2.0 (the document's own info.license); corpus row 7594 retains the publisher's immutable document
+    (SHA-256 d53a63073cc692d4316208507cf64e7a05a9cd5ad9942dc7cb1f197ed59ef913).
+
+  BridgingIT-GmbH/bITdevKit.Examples.GettingStarted: src/Presentation.Web.Server/wwwroot/openapi.json
+    https://raw.githubusercontent.com/BridgingIT-GmbH/bITdevKit.Examples.GettingStarted/39881ca88353f49b5b2b95648d457f85b38b4d5e/src/Presentation.Web.Server/wwwroot/openapi.json
+    MIT (repository LICENSE at the pinned revision); corpus row 7595 retains the publisher's immutable document
+    (SHA-256 ed23127eb16ea827f5a93e7ea295d40fadc16da9f7e3749e243f50ca37989176).
+    Redistribution grant retained in licenses/publisher-bridgingit-gmbh-bitdevkit-examples-gettingstarted-b98e60831670.txt.

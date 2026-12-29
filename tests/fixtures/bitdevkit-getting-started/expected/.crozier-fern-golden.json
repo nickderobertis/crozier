@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "bitdevkit-getting-started",
+  "corpus_spec_ref": "39881ca88353f49b5b2b95648d457f85b38b4d5e",
+  "corpus_spec_url": "https://raw.githubusercontent.com/BridgingIT-GmbH/bITdevKit.Examples.GettingStarted/39881ca88353f49b5b2b95648d457f85b38b4d5e/src/Presentation.Web.Server/wwwroot/openapi.json"
+}

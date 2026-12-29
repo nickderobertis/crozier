@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "drawings-anomaly-detection",
+  "corpus_spec_ref": "adcb7392b6e64aff83022bdb8e93b044d0bfbfd0",
+  "corpus_spec_url": "https://raw.githubusercontent.com/laniri/drawings/adcb7392b6e64aff83022bdb8e93b044d0bfbfd0/docs/api/openapi.yaml"
+}
