@@ -389,6 +389,16 @@ class FeaturesAndPairsTests(SmallTreeCase):
                 self.assertEqual((row["answer"], row["crozier"]), ("refused", refused_as))
                 self.assertEqual(row["detail"], "Fern refuses it: a pattern it cannot read")
 
+    def test_a_refusal_after_long_warnings_is_kept_as_its_status(self) -> None:
+        warning = "crozier: warning: openapi.yaml#/components/schemas/A: $ref `../b.yaml#B` names ../b.yaml " * 4
+        error = "crozier: invalid OpenAPI document openapi.yaml: enum-name-unsuitable: enum value"
+        said = load_command().error_said(f'{warning}\n{warning}\n{error} "-1em"\n')
+        self.assertEqual(said, f'{error} "-1em"')
+        self.assertEqual(
+            load_command().refusal_class(f"exit 1: {said}"),
+            "enum-name-unsuitable",
+        )
+
     def test_a_spec_answers_the_same_among_enough_documents_to_read_them_in_parallel(self) -> None:
         alone = self.tree.take()
         split = self.tree.measured()[sha(SPECS["split"])]

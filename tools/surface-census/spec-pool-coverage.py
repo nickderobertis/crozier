@@ -525,6 +525,16 @@ def deep_recursion() -> None:
     sys.setrecursionlimit(20000)
 
 
+def parsed_as_crozier_reads(path: Path, written: str) -> Any:
+    """JSON, or YAML where it is none: `src/yaml.rs` reads a trailing comma that way."""
+    if written.lstrip()[:1] == "{":
+        try:
+            return json.loads(written)
+        except json.JSONDecodeError:
+            pass
+    return census._YamlReader(path, written).load()
+
+
 def read_census(document: Document) -> CensusReading:
     def late(*_: object) -> None:
         raise TimeoutError(f"over {CENSUS_SECONDS} s")
@@ -536,8 +546,7 @@ def read_census(document: Document) -> CensusReading:
         signal.alarm(CENSUS_SECONDS)
     try:
         written = document.path.read_text(encoding="utf-8").lstrip("\ufeff")
-        is_json = written.lstrip()[:1] == "{"
-        parsed = json.loads(written) if is_json else census._YamlReader(document.path, written).load()
+        parsed = parsed_as_crozier_reads(document.path, written)
         context = {} if document.tree is None else {"root_path": document.path, "tree_paths": set(document.tree)}
         walk = PairedCensus(parsed, **context)
         walk.walk(parsed, "openapi", "openapi", frozenset())
@@ -586,6 +595,12 @@ def executed_regions(profiles: list[Path], scratch: Path, profdata: str, cov: st
     return sorted(hit)
 
 
+def error_said(stderr: str) -> str:
+    """The start of crozier's error, past the warnings it printed first, which can outrun what is kept."""
+    lines = (line for line in stderr.splitlines() if not line.startswith("crozier: warning: "))
+    return " ".join(" ".join(lines).split())[:300]
+
+
 # llmlint: ignore[changed_behavior_has_e2e] The suite drives how it records each way crozier ends; the profile export needs the instrumented build, which `spec_pool_coverage_test.py record` runs it over.
 def read_paths(document: Document, profdata: str, cov: str) -> PathReading:
     with tempfile.TemporaryDirectory(prefix="spec-pool-coverage-") as directory:
@@ -603,8 +618,8 @@ def read_paths(document: Document, profdata: str, cov: str) -> PathReading:
                 run = subprocess.run(
                     command, capture_output=True, text=True, timeout=GENERATE_SECONDS, env=environment, cwd=scratch
                 )
-                said = " ".join(run.stderr.replace(f"{scratch}/", "").split())
-                status.append("ok" if run.returncode == 0 else f"exit {run.returncode}: {said[:300]}")
+                said = run.stderr.replace(f"{scratch}/", "")
+                status.append("ok" if run.returncode == 0 else f"exit {run.returncode}: {error_said(said)}")
             except subprocess.TimeoutExpired:
                 status.append(TIMED_OUT)
         profiles = sorted(scratch.glob("*.profraw"))
@@ -1038,7 +1053,7 @@ def main(argv: list[str] | None = None) -> int:
     deep_recursion()
     record = read_record(args.root)
     wanted = {document.key: document for document in [*goldens(args.root), *stored_specs(record.specs, args.store)]}
-    walked = source_digest([HERE / "openapi-surface-census.py"], PairedCensus, read_census)
+    walked = source_digest([HERE / "openapi-surface-census.py"], PairedCensus, read_census, parsed_as_crozier_reads)
     features = Readings(args.readings / f"census-{walked}.jsonl.xz")
     measure_census(features, wanted, args.workers)
     if args.paths:
@@ -1047,7 +1062,7 @@ def main(argv: list[str] | None = None) -> int:
         if missing:
             fail(f"{args.paths} has no reading of {missing[0].key} as it is now ({len(missing)} in all)")
     else:
-        source = source_digest((REPOSITORY / "src").rglob("*.rs"), read_paths, executed_regions)
+        source = source_digest((REPOSITORY / "src").rglob("*.rs"), read_paths, error_said, executed_regions)
         paths = Readings(args.readings / f"paths-{source}.jsonl.xz")
         measure_paths(paths, wanted, args.workers)
     taken = take(args.root, record, wanted, find(wanted, features, paths))

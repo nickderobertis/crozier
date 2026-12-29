@@ -12,9 +12,10 @@ feature	securityScheme.flows.password.refreshUrl		`catalog-goldens` registers 43
 pair	components.callbacks + components.schemas:cycle-into-cycle		no golden can hold it, of the specs that have it Fern refuses 01fea140200f, 02551ce9b86b, ba765e4fd55c
 pair	components.callbacks + components.schemas:fields-reach-cycles-unsorted		no golden can hold it, of the specs that have it Fern refuses 01fea140200f, 02551ce9b86b, ba765e4fd55c
 pair	components.examples + components.pathItems		no golden can hold it, of the specs that have it Fern refuses ba77a8ecfc57, c071d2bd9071
-pair	components.examples + components.schemas:normalized-collision		no golden can hold it, of the specs that have it Fern refuses dd624528201b
+pair	components.examples + components.schemas:normalized-collision		no golden can hold it, of the specs that have it Fern refuses 4778d30c4e54, dd624528201b
 pair	components.examples + components.schemas:variant-own-fields-before-base		no golden can hold it, of the specs that have it Fern refuses 4d18e6fb0394, 7dc224264eed, aea488065573, be7273e50a7e, c02c09abead2
 pair	components.headers + components.schemas:described-object-ref-union		`catalog-goldens` registers 5b3d6475aef9 (Netcracker/qubership-ratelimit/service/internal/management/openapi.yaml)
+pair	components.headers + components.schemas:variant-own-fields-before-base		`catalog-goldens` registers df6c6f510199 (Chalupa-Tech/go-schwab-api-individual/go-schwab-api-individual-go/.speakeasy/out.openapi.yaml)
 pair	components.links + components.schemas:cycle-into-cycle		no golden can hold it, of the specs that have it Fern refuses 01fea140200f, 02551ce9b86b, ba765e4fd55c
 pair	components.links + components.schemas:fields-reach-cycles-unsorted		no golden can hold it, of the specs that have it Fern refuses 01fea140200f, 02551ce9b86b, ba765e4fd55c
 pair	components.parameters + components.pathItems		no golden can hold it, of the specs that have it Fern refuses 69baa70a0479
@@ -32,6 +33,7 @@ pair	components.requestBodies + components.schemas:two-string-enum-ref-union		`p
 pair	components.responses + components.schemas:discriminated-variant-required-nullable		`example-calls` registers 4bea6853be3d (hookdeck/outpost/.speakeasy/logs/changes/old.openapi.yaml)
 pair	components.responses + components.schemas:fields-reach-cycles-unsorted		`property-types` registers 4a0ccd34700e (utomic-media/directus-extension-field-actions/directus-config/specs/openapi.json)
 pair	components.responses + components.schemas:nonidentifier-name		no golden can hold it, of the specs that have it Fern refuses 617d3880e87e
+pair	header.description + header.examples		`catalog-goldens` registers e75ccb5595a3 (BlueBirdBack/100-Days-of-GPTs/assets/98/knowledge/sd-3-openapi.json)
 pair	header.example + header.explode	cisco-secure-access-rules	
 pair	header.example + header.required		`catalog-goldens` registers 7e9b9ca95d8f (comet-ml/opik/apps/opik-documentation/documentation/fern/openapi/opik.yaml)
 pair	header.example + header.style	cisco-secure-access-rules	
@@ -78,8 +80,10 @@ pair	operation.requestBody:described-inline-scalar + operation.security		`catalo
 pair	operation.responses:contentless-two-hundred-with-created + operation.security		`catalog-goldens` registers 14d0c552a89b (eclipse-ditto/ditto/documentation/src/main/resources/openapi/ditto-api-2.yml)
 pair	operation.responses:space-suffixed-status-key + operation.summary		`matching-goldens` registers 28a504c59183 (yasosubin/yasosubin-vscode/openapi.yaml)
 pair	parameter.allowEmptyValue + parameter.example:non-scalar-query		`merged-schemas` registers 51043f5dede7 (BITSSAP20224Y/CPAD_Team1/docs/openapi.yaml)
+pair	parameter.allowEmptyValue + parameter.in=header		`catalog-goldens` registers e75ccb5595a3 (BlueBirdBack/100-Days-of-GPTs/assets/98/knowledge/sd-3-openapi.json)
 pair	parameter.allowEmptyValue + parameter.in=path		`merged-schemas` registers 51043f5dede7 (BITSSAP20224Y/CPAD_Team1/docs/openapi.yaml)
 pair	parameter.allowEmptyValue + parameter.style=form	placeframe-api	
+pair	parameter.allowEmptyValue + parameter.style=simple		`catalog-goldens` registers 64cea23f526a (STARIONGROUP/OPENAPI/RHEA.OpenApi.Tests/Data/petstore_2.openapi.json)
 pair	parameter.allowReserved + parameter.style=form	placeframe-api	
 pair	parameter.allowReserved + parameter.style=simple		`catalog-goldens` registers 64cea23f526a (STARIONGROUP/OPENAPI/RHEA.OpenApi.Tests/Data/petstore_2.openapi.json)
 pair	parameter.content + parameter.in=path		`names-imports-docs` registers d53a63073cc6 (onosproject/config-models/models/testdevice-1.0.x/openapi.yaml)
@@ -108,6 +112,7 @@ pair	pathItem.parameters + pathItem.servers		`catalog-goldens` registers a8d0c69
 pair	pathItem.patch + pathItem.servers		`matching-goldens` registers 372ec6440ac3 (kennethaasan/ha-eva-cloud/docs/eva-api.openapi.yaml)
 pair	pathItem.patch + pathItem.summary		`catalog-goldens` registers ff09ec0fa152 (konfig-dev/konfig/sdks/db/intermediate-fixed-specs/shipengine/openapi.yaml)
 pair	pathItem.put + pathItem.servers		`catalog-goldens` registers 90b44bef91bb (alejandroramirezj/API/demo/openapi.yaml)
+pair	pathItem.servers + pathItem.summary		`catalog-goldens` registers 64cea23f526a (STARIONGROUP/OPENAPI/RHEA.OpenApi.Tests/Data/petstore_2.openapi.json)
 pair	reference.$ref + reference.summary		`property-types` registers 56032ed32808 (jaxxstorm/tailscale-mcp/tools/coverage/tailscale-v2-openapi.yaml)
 pair	schema.$comment + schema.anyOf		`matching-goldens` registers 75ae6dbd9b01 (jlcanela/saas-pattern-azure/apps/api/openapi.json)
 pair	schema.$comment + schema.anyOf:several-non-null-members		`matching-goldens` registers 75ae6dbd9b01 (jlcanela/saas-pattern-azure/apps/api/openapi.json)
@@ -142,6 +147,9 @@ pair	schema.$ref + schema.xml		`matching-goldens` registers 4f3ec62c7a47 (alicod
 pair	schema.$ref:cross-document + schema.description		`catalog-goldens` registers 3e1fa612fe81 (liferay/liferay-portal/modules/apps/headless/headless-admin-fragment/headless-admin-fragment-impl/rest-openapi.yaml)
 pair	schema.$ref:cross-document + schema.readOnly		`catalog-goldens` registers 3e1fa612fe81 (liferay/liferay-portal/modules/apps/headless/headless-admin-fragment/headless-admin-fragment-impl/rest-openapi.yaml)
 pair	schema.$ref:nullable-sibling + schema.$ref:undeclared-component-head		`matching-goldens` registers 082afc87b663 (TeamSparkAI/tsinterceptor/public/openapi.yaml)
+pair	schema.$ref:nullable-sibling + schema.example		`catalog-goldens` registers d4c7707cabc0 (go-oidfed/lighthouse/api/adminapi/openapi.yaml)
+pair	schema.$ref:nullable-sibling + schema.example:on-ref-to-enum		`catalog-goldens` registers d4c7707cabc0 (go-oidfed/lighthouse/api/adminapi/openapi.yaml)
+pair	schema.$ref:nullable-sibling + schema.example=string		`catalog-goldens` registers d4c7707cabc0 (go-oidfed/lighthouse/api/adminapi/openapi.yaml)
 pair	schema.$ref:nullable-sibling + schema.type:primary=object		`matching-goldens` registers 650d4adb0196 (fixadev/docs/fixa-observe/openapi.json)
 pair	schema.$ref:nullable-sibling + schema.type=object		`matching-goldens` registers 650d4adb0196 (fixadev/docs/fixa-observe/openapi.json)
 pair	schema.$ref:properties-copy + schema.$ref:resolves-to-component	cisco-secure-access-rules	
@@ -174,7 +182,6 @@ pair	schema.$schema + schema.unevaluatedProperties		`catalog-goldens` registers 
 pair	schema.additionalProperties + schema.anyOf:sole-member		`catalog-goldens` registers 7592b646b8db (konfig-dev/konfig/sdks/db/intermediate-fixed-specs/btcpay-server/openapi.yaml)
 pair	schema.additionalProperties + schema.dependentSchemas		`catalog-goldens` registers 0191d198e932 (haiprotocol/haip/docs/protocol/openapi.json)
 pair	schema.additionalProperties + schema.else		`catalog-goldens` registers 0191d198e932 (haiprotocol/haip/docs/protocol/openapi.json)
-pair	schema.additionalProperties + schema.example:array-object-element		no golden can hold it, of the specs that have it Fern writes an empty SDK for 8d8d90adb514
 pair	schema.additionalProperties + schema.example:empty-array		`matching-goldens` registers 50892454ee7a (barchart/alerting-service-public/openapi.yaml)
 pair	schema.additionalProperties + schema.example=array		`matching-goldens` registers 50892454ee7a (barchart/alerting-service-public/openapi.yaml)
 pair	schema.additionalProperties + schema.externalDocs		`catalog-goldens` registers 064bf83d832f (storageos/go-api/autogenerated/api/openapi.yaml)
@@ -207,8 +214,6 @@ pair	schema.additionalProperties=true + schema.anyOf:sole-member		`catalog-golde
 pair	schema.additionalProperties=true + schema.dependentRequired		`matching-goldens` registers 8ecd97277db0 (AndreasWillibaldWeber/DanuBaaS/docs/openapi.yaml)
 pair	schema.additionalProperties=true + schema.discriminator		`merged-schemas` registers 1c6c6a2bcac9 (heremaps/xyz-hub/xyz-hub-service/src/main/resources/openapi.yaml)
 pair	schema.additionalProperties=true + schema.discriminator:inheritance-union		`merged-schemas` registers 1c6c6a2bcac9 (heremaps/xyz-hub/xyz-hub-service/src/main/resources/openapi.yaml)
-pair	schema.additionalProperties=true + schema.example:array-object-element		no golden can hold it, of the specs that have it Fern writes an empty SDK for 8d8d90adb514
-pair	schema.additionalProperties=true + schema.example=array		no golden can hold it, of the specs that have it Fern writes an empty SDK for 8d8d90adb514
 pair	schema.additionalProperties=true + schema.maxItems		`matching-goldens` registers 0556960b0d44 (paypal/paypal-rest-api-specifications/openapi/customer_partner_referrals_v2.json)
 pair	schema.additionalProperties=true + schema.minItems		`matching-goldens` registers 0556960b0d44 (paypal/paypal-rest-api-specifications/openapi/customer_partner_referrals_v2.json)
 pair	schema.additionalProperties=true + schema.oneOf:discriminated-union		`matching-goldens` registers ff65fc34013d (aziontech/azionapi-v4-go-sdk/auth-api/api/openapi.yaml)
@@ -414,7 +419,9 @@ pair	schema.enum:empty-member + schema.title		`matching-goldens` registers 1c931
 pair	schema.enum:empty-member + schema.type=null		`catalog-goldens` registers 46b69bba5f19 (artie-labs/artie-api-spec/openapi.yaml)
 pair	schema.enum:leading-digit-identifier + schema.enum:leading-zero-member		no golden can hold it: only release copies crozier refuses have it
 pair	schema.enum:leading-digit-identifier + schema.enum:string-valued		no golden can hold it: only release copies crozier refuses have it
+pair	schema.enum:leading-digit-identifier + schema.type=number		`catalog-goldens` registers ea34bb32f4b1 (superdesk/web-publisher/openapi.yaml)
 pair	schema.enum:leading-digit-identifier + schema.type=string		no golden can hold it: only release copies crozier refuses have it
+pair	schema.enum:leading-zero-member + schema.enum:letter-run-member		no task registers a spec that has it, of the specs that have it Fern was not run on 08c402c7eb1f
 pair	schema.enum:leading-zero-member + schema.format		`matching-goldens` registers 790d620c299f (Evokoa/polygres-sdk/src/polygres/spec/runtime-v1.openapi.json)
 pair	schema.enum:leading-zero-member + schema.readOnly		`request-call-details` registers 45c5f8cacef6 (ballerina-platform/module-ballerinax-paypal.payments/docs/spec/flattened_openapi.json)
 pair	schema.enum:leading-zero-member + schema.title		`matching-goldens` registers 5c2a4a7f9e27 (langwatch/langwatch/services/langevals/docs/api-reference/openapi.json)
@@ -491,8 +498,10 @@ pair	schema.example + schema.xml		`names-imports-docs` registers ca40ec65e663 (p
 pair	schema.example:array-object-element + schema.example:on-ref-to-union		`catalog-goldens` registers ffa02b546ef3 (FlexMeasures/flexmeasures/flexmeasures/ui/static/openapi-specs.json)
 pair	schema.example:array-object-element + schema.oneOf		`matching-goldens` registers 5cd1a16be9d0 (gamonoid/icehrm/docs/openapi/openapi3_0.yaml)
 pair	schema.example:array-object-element + schema.oneOf:several-non-null-members		`matching-goldens` registers 5cd1a16be9d0 (gamonoid/icehrm/docs/openapi/openapi3_0.yaml)
+pair	schema.example:array-object-element + schema.properties:optional-example		`catalog-goldens` registers e75ccb5595a3 (BlueBirdBack/100-Days-of-GPTs/assets/98/knowledge/sd-3-openapi.json)
 pair	schema.example:date-string + schema.readOnly		`comparison-rules` registers cfe7ba3b4ffc (Sundsvallskommun/api-service-billing-data-collector/src/integration-test/resources/openapi/openapi.yaml)
 pair	schema.example:date-string + schema.type=null		`names-imports-docs` registers ed23127eb16e (BridgingIT-GmbH/bITdevKit.Examples.GettingStarted/src/Presentation.Web.Server/wwwroot/openapi.json)
+pair	schema.example:date-time-string + schema.type=number		`catalog-goldens` registers d4c7707cabc0 (go-oidfed/lighthouse/api/adminapi/openapi.yaml)
 pair	schema.example:empty-array + schema.minItems		no golden can hold it: only release copies crozier refuses have it
 pair	schema.example:empty-array + schema.readOnly		`comparison-rules` registers 62810d853fc3 (abeykoon/Marketplace-API/modules/devportal/resources/dev-portal-swagger.yaml)
 pair	schema.example:empty-array-member + schema.example:object-on-map		`catalog-goldens` registers 064bf83d832f (storageos/go-api/autogenerated/api/openapi.yaml)
@@ -524,6 +533,7 @@ pair	schema.example:on-ref-to-alias + schema.pattern		`property-types` registers
 pair	schema.example:on-ref-to-alias + schema.type:primary=object		`catalog-goldens` registers 0cb13dd248e9 (Hyperfoil/Horreum/docs/site/content/en/openapi/openapi.yaml)
 pair	schema.example:on-ref-to-alias + schema.type=object		`catalog-goldens` registers 0cb13dd248e9 (Hyperfoil/Horreum/docs/site/content/en/openapi/openapi.yaml)
 pair	schema.example:on-ref-to-enum + schema.example=array		`matching-goldens` registers 67884acaa1b2 (InterDigitalInc/AdvantEDGE/go-apps/meep-ams/api/swagger.yaml)
+pair	schema.example:on-ref-to-enum + schema.nullable		`catalog-goldens` registers d4c7707cabc0 (go-oidfed/lighthouse/api/adminapi/openapi.yaml)
 pair	schema.example:on-ref-to-object + schema.example:schema-shaped		`merged-schemas` registers d5dc51667d15 (open5gs/open5gs/lib/sbi/support/r19-20260402-openapitools-7.20.0/modified/TS28572_PlanManagement.yaml)
 pair	schema.example:on-ref-to-object + schema.example=string		`catalog-goldens` registers cd62e226eeea (opalsecurity/opal-mcp/openapi.yaml)
 pair	schema.example:on-ref-to-object + schema.type		`merged-schemas` registers d5dc51667d15 (open5gs/open5gs/lib/sbi/support/r19-20260402-openapitools-7.20.0/modified/TS28572_PlanManagement.yaml)
@@ -544,7 +554,9 @@ pair	schema.example:undeclared-field + schema.xml		`matching-goldens` registers 
 pair	schema.example:unread-date-time + schema.examples		no golden can hold it: only release copies crozier refuses have it
 pair	schema.example:unread-date-time + schema.readOnly		`catalog-goldens` registers 283014775cd0 (nukleas/n8n-nodes-shipstation/openapi.yaml)
 pair	schema.example:unread-date-time + schema.type=null		no golden can hold it: only release copies crozier refuses have it
+pair	schema.example:unread-date-time + schema.type=number		`catalog-goldens` registers d4c7707cabc0 (go-oidfed/lighthouse/api/adminapi/openapi.yaml)
 pair	schema.example=array + schema.format		`matching-goldens` registers d74f30fe445e (kanekoshoyu/exchange-collection/asset/krakenfutures_rest_openapi.yaml)
+pair	schema.example=array + schema.properties:optional-example		`catalog-goldens` registers e75ccb5595a3 (BlueBirdBack/100-Days-of-GPTs/assets/98/knowledge/sd-3-openapi.json)
 pair	schema.example=array + schema.type=integer		`example-calls` registers b57eeb466e5a (konfig-dev/konfig/sdks/db/intermediate-fixed-specs/factorial/openapi.yaml)
 pair	schema.example=array + schema.type=null		`matching-goldens` registers 8ecd97277db0 (AndreasWillibaldWeber/DanuBaaS/docs/openapi.yaml)
 pair	schema.example=array + schema.type=number		`matching-goldens` registers d74f30fe445e (kanekoshoyu/exchange-collection/asset/krakenfutures_rest_openapi.yaml)
@@ -568,6 +580,7 @@ pair	schema.example=string + schema.exclusiveMinimum		`catalog-goldens` register
 pair	schema.example=string + schema.not	kong-mcp-registry	
 pair	schema.example=string + schema.oneOf:sole-non-null-member		`comparison-rules` registers 59112914ae06 (tutur3u/platform/apps/backend/api/openapi.yaml)
 pair	schema.example=string + schema.xml		`names-imports-docs` registers ca40ec65e663 (polymo1/atl-monorepo-test/xmpp.atl.chat/prosody-modules/mod_rest/res/openapi.yaml)
+pair	schema.examples + schema.exclusiveMaximum		`catalog-goldens` registers 64cea23f526a (STARIONGROUP/OPENAPI/RHEA.OpenApi.Tests/Data/petstore_2.openapi.json)
 pair	schema.examples + schema.exclusiveMinimum		`catalog-goldens` registers 64cea23f526a (STARIONGROUP/OPENAPI/RHEA.OpenApi.Tests/Data/petstore_2.openapi.json)
 pair	schema.examples + schema.oneOf:sole-non-null-member		`comparison-rules` registers 59112914ae06 (tutur3u/platform/apps/backend/api/openapi.yaml)
 pair	schema.examples + schema.patternProperties		no golden can hold it, of the specs that have it Fern refuses cfd1b54b021b and Fern gave no verdict on 047dd545cec3
@@ -721,3 +734,4 @@ pair	securityScheme.bearerFormat + securityScheme.in=header		`matching-goldens` 
 pair	securityScheme.flows.authorizationCode + securityScheme.flows.password		`catalog-goldens` registers 43cecbc3c30d (karrioapi/karrio/modules/connectors/hermes/vendor/openapi.yaml)
 pair	securityScheme.flows.password.refreshUrl + securityScheme.flows.password.scopes		`catalog-goldens` registers 43cecbc3c30d (karrioapi/karrio/modules/connectors/hermes/vendor/openapi.yaml)
 pair	securityScheme.flows.password.refreshUrl + securityScheme.flows.password.tokenUrl		`catalog-goldens` registers 43cecbc3c30d (karrioapi/karrio/modules/connectors/hermes/vendor/openapi.yaml)
+pair	securityScheme.scheme + securityScheme.type=apiKey		`catalog-goldens` registers e75ccb5595a3 (BlueBirdBack/100-Days-of-GPTs/assets/98/knowledge/sd-3-openapi.json)
