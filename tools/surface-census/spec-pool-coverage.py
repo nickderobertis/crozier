@@ -92,7 +92,11 @@ TIMED_OUT = "timeout"
 # How a path reading records that crozier ended in one mode.
 STATUS = re.compile(rf"(?:ok|{TIMED_OUT})\Z|exit -?\d+: ")
 # crozier's typed refusal names its class; an untyped one is classed by its message.
-TYPED = re.compile(r"invalid OpenAPI document \S*?openapi\.\w+: ([a-z0-9-]+):")
+TYPED = re.compile(
+    r"invalid OpenAPI document \S*?openapi\.\w+: ([a-z0-9-]+):"
+    r"|could not parse OpenAPI document \S*?openapi\.\w+: (unparseable-document):"
+    r"|could not resolve remote .*?: (unresolved-reference): could not read"
+)
 UNTYPED = (
     ("ruff failed", "invalid-python-generated"),
     ("expected struct Discriminator", "untyped: discriminator is a string"),
@@ -657,7 +661,7 @@ def refusal_class(status: str) -> str:
         return f"untyped: no answer in {GENERATE_SECONDS} s"
     typed = TYPED.search(status)
     if typed:
-        return typed.group(1)
+        return typed[typed.lastindex or 1]
     return next((name for text, name in UNTYPED if text in status), "untyped: not parseable as YAML or JSON")
 
 

@@ -373,6 +373,15 @@ class FeaturesAndPairsTests(SmallTreeCase):
             ("exit 1: crozier: ruff failed on the output", "invalid-python-generated"),
             ("exit 1: crozier: duplicate entry `a`", "untyped: duplicate key"),
             ("exit 1: crozier: something else", "untyped: not parseable as YAML or JSON"),
+            (
+                "exit 1: crozier: could not parse OpenAPI document /t/openapi.yaml: unparseable-document: error: line 9",
+                "unparseable-document",
+            ),
+            (
+                "exit 1: crozier: could not resolve remote $ref `./a.yaml` in /t/openapi.yaml: "
+                "unresolved-reference: could not read /t/a.yaml",
+                "unresolved-reference",
+            ),
         ):
             with self.subTest(status):
                 self.tree.remeasured(readings | {spec: readings[spec] | {"status": ["ok", status], "regions": []}})
