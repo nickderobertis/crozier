@@ -721,5 +721,8 @@ sdk_env_full_schema!("bodies_responses.rs";
     unknown_success_alias_keeps_the_empty_body_guard,
     unresolved_non_component_body_reference_is_any,
     composed_reference_bodies_spread_both_parents,
-    request_bodies_are_taken_and_sent_as_the_pair_sends_them,
+    // A bytes-streaming method's Markdown call has no client set-up in the certified pair either: Fern matches.
+    request_bodies_are_taken_and_sent_as_the_pair_sends_them [
+        "client.batches.run_batch(": "NameError: name 'client' is not defined",
+    ],
 );
