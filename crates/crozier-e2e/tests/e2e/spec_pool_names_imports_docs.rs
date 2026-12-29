@@ -175,7 +175,8 @@ fn forward_reference_repairs_name_only_what_a_models_own_fields_reach() {
 
 /// Causes `annotated-allof-member-example`, `open-map-response-example-is-no-fallback`,
 /// `fallback-typed-map-example-key` and `fallback-string-map-example-value`: the
-/// example an annotating `allOf` member declares, the one-item list of an operation
+/// example an annotating `allOf` member declares, inherited by an `allOf` over that
+/// composition, the one-item list of an operation
 /// answering a plain map with an example, and the placeholders of two required maps
 /// under an operation answering text.
 #[test]
@@ -183,7 +184,7 @@ fn worked_examples_take_declared_and_placeholder_values_as_fern_does() {
     in_both_modes("examples.yml", |out| {
         assert_has(
             &read(out, "src/fern/members/client.py"),
-            "            group=\"group1\",\n",
+            "            group=\"group1\",\n            next_group=\"group1\",\n",
         );
 
         let claims = read(out, "src/fern/claims/client.py");
@@ -215,7 +216,8 @@ fn a_body_enum_narrowing_its_bases_inline_property_stays_in_the_root_package() {
 
 /// Causes `external-file-schema-name-keeps-inner-dots` and
 /// `sibling-file-definition-name-collision`: `plan.v1.schema.json` keeps its inner
-/// dots' words, and the second file's own `governedJson` is a type of its own.
+/// dots' words, and the second and third files' own `governedJson` are types of
+/// their own.
 #[test]
 fn sibling_schema_files_keep_their_names_and_their_definitions_apart() {
     in_both_modes("plans/openapi.yml", |out| {
@@ -237,5 +239,40 @@ fn sibling_schema_files_keep_their_names_and_their_definitions_apart() {
             &read(out, "src/fern/types/defs_governed_json.py"),
             "    auditor: str\n",
         );
+        assert_has(
+            &read(
+                out,
+                "src/fern/types/plan_note_v1schema_defs_governed_json.py",
+            ),
+            "class PlanNoteV1SchemaDefsGovernedJson(UniversalBaseModel):\n    author: str\n",
+        );
     });
 }
+
+/// Cause `sibling-file-definition-replaces-root-component`, a known Fern bug crozier
+/// matches: the name the second `governedJson` takes is a component's already, and
+/// the component's own `owner` is lost to the definition.
+#[test]
+fn a_sibling_files_prefixed_definition_replaces_a_component_of_that_name() {
+    in_both_modes("plans/replaced.yml", |out| {
+        let held = read(out, "src/fern/types/defs_governed_json.py");
+        assert_has(&held, "    auditor: str\n");
+        assert_lacks(&held, "owner");
+        assert_has(
+            &read(out, "src/fern/plans/client.py"),
+            "        held: typing.Optional[DefsGovernedJson] = OMIT,\n",
+        );
+    });
+}
+
+sdk_env_full_schema!("spec_pool_names_imports_docs.rs";
+    derived_method_and_module_names_follow_fern,
+    documentation_keeps_the_surviving_description_and_its_blank_line,
+    a_global_header_keeps_its_components_class,
+    a_self_referring_inheritance_union_imports_and_opens_no_xml_sample,
+    forward_reference_repairs_name_only_what_a_models_own_fields_reach,
+    worked_examples_take_declared_and_placeholder_values_as_fern_does,
+    a_body_enum_narrowing_its_bases_inline_property_stays_in_the_root_package,
+    sibling_schema_files_keep_their_names_and_their_definitions_apart,
+    a_sibling_files_prefixed_definition_replaces_a_component_of_that_name,
+);

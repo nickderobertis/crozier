@@ -643,10 +643,27 @@ pub struct GlobalHeader {
     /// defaults it to, a required field then checked once the client is built.
     /// `None` for a header an operation parameter promotes.
     pub credential: Option<Credential>,
-    /// The class of the component a promoted parameter's schema names by `$ref`,
-    /// which types the constructor argument: OpenSlack's `X-OpenSlack-Workspace-ID`
-    /// over `$ref Identifier` is `typing.Optional[Identifier]`.
+}
+
+/// A promoted header's declared type.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HeaderAnnotation {
+    /// How the value is written into the header.
+    pub py_type: HeaderType,
+    /// The class of the component the parameter's schema names by `$ref`, which
+    /// the constructor argument is annotated with in place of `py_type`:
+    /// OpenSlack's `X-OpenSlack-Workspace-ID` over `$ref Identifier` is
+    /// `typing.Optional[Identifier]`.
     pub component: Option<String>,
+}
+
+impl From<HeaderType> for HeaderAnnotation {
+    fn from(py_type: HeaderType) -> Self {
+        Self {
+            py_type,
+            component: None,
+        }
+    }
 }
 
 /// How a promoted header's constructor field is given. The type is that of the
@@ -657,9 +674,9 @@ pub struct GlobalHeader {
 pub enum HeaderPresence {
     /// Required on every operation: a mandatory constructor argument, set
     /// unconditionally.
-    Required(HeaderType),
+    Required(HeaderAnnotation),
     /// `Optional[<type>] = None`, set only when provided.
-    Optional(HeaderType),
+    Optional(HeaderAnnotation),
     /// An optional header whose first declaration carries this string `default`.
     /// Fern types it `str` whatever its schema, moves its constructor field after
     /// `logging`, leaves it out of every example, and sends the default when the
@@ -704,8 +721,8 @@ impl GlobalHeader {
     /// The constructor field's Python type (`str` for a defaulted header).
     #[must_use]
     pub fn py_type(&self) -> HeaderType {
-        match self.presence {
-            HeaderPresence::Required(ty) | HeaderPresence::Optional(ty) => ty,
+        match &self.presence {
+            HeaderPresence::Required(ty) | HeaderPresence::Optional(ty) => ty.py_type,
             HeaderPresence::Defaulted(_) | HeaderPresence::Literal(_) => HeaderType::Str,
         }
     }
@@ -714,8 +731,8 @@ impl GlobalHeader {
     /// header, which is a `str`).
     #[must_use]
     pub fn component(&self) -> Option<&str> {
-        match self.presence {
-            HeaderPresence::Required(_) | HeaderPresence::Optional(_) => self.component.as_deref(),
+        match &self.presence {
+            HeaderPresence::Required(ty) | HeaderPresence::Optional(ty) => ty.component.as_deref(),
             HeaderPresence::Defaulted(_) | HeaderPresence::Literal(_) => None,
         }
     }
@@ -869,24 +886,24 @@ fn global_headers(doc: &OpenApi) -> Vec<GlobalHeader> {
                 // whatever the operations that do declare it say.
                 // A string header's default on every operation makes the field
                 // optional, falling back to the default, required or not.
+                let annotation = HeaderAnnotation { py_type, component };
                 let presence = match default {
                     Some(default)
                         if count == total && (!required || py_type == HeaderType::Str) =>
                     {
                         HeaderPresence::Defaulted(default)
                     }
-                    _ if required && count == total => HeaderPresence::Required(py_type),
+                    _ if required && count == total => HeaderPresence::Required(annotation),
                     Some(default) if count < total && py_type == HeaderType::Str => {
                         HeaderPresence::Literal(default)
                     }
-                    _ => HeaderPresence::Optional(py_type),
+                    _ => HeaderPresence::Optional(annotation),
                 };
                 GlobalHeader {
                     py_name: naming::field_name(header_param_stem(&wire_name)),
                     wire_name,
                     presence,
                     credential: None,
-                    component,
                 }
             },
         )
@@ -909,16 +926,15 @@ fn global_headers(doc: &OpenApi) -> Vec<GlobalHeader> {
             // and Fern types each `Optional[str] = None` and sends it only when
             // given; without the key the header stays required.
             let presence = if header.optional == Some(true) {
-                HeaderPresence::Optional(HeaderType::Str)
+                HeaderPresence::Optional(HeaderType::Str.into())
             } else {
-                HeaderPresence::Required(HeaderType::Str)
+                HeaderPresence::Required(HeaderType::Str.into())
             };
             headers.push(GlobalHeader {
                 py_name: naming::field_name(&header.name),
                 wire_name: header.header.clone(),
                 presence,
                 credential: None,
-                component: None,
             });
         }
     }
@@ -1038,9 +1054,8 @@ fn additional_api_key_global_headers(doc: &OpenApi) -> Vec<GlobalHeader> {
             Some(GlobalHeader {
                 py_name: credential.param.clone(),
                 wire_name: wire_name.clone(),
-                presence: HeaderPresence::Required(HeaderType::Str),
+                presence: HeaderPresence::Required(HeaderType::Str.into()),
                 credential: Some(credential),
-                component: None,
             })
         })
         .collect()
@@ -7512,7 +7527,6 @@ fn annotating_member_example(schema: &Schema) -> Option<&serde_json::Value> {
         .find_map(schema_example)
 }
 
-/// Whether a schema's own `type` is a scalar one.
 fn scalar_schema(schema: &Schema) -> bool {
     matches!(
         schema.ty.as_ref().and_then(TypeField::primary),
@@ -28309,7 +28323,6 @@ fn operation_doc(desc: Option<&str>) -> Option<String> {
     }
 }
 
-/// How many line breaks a text ends on.
 fn trailing_line_breaks(text: &str) -> usize {
     text[text.trim_end_matches(['\r', '\n']).len()..]
         .matches('\n')
@@ -30924,6 +30937,23 @@ mod tests {
             endpoint_method_name(&o, "GET", "/GetAvailableLocales/"),
             "getavailablelocales"
         );
+    }
+
+    /// The pair's names for ids of the downloaded specs: testdevice's under an empty
+    /// tag, Upkeeper's one-word tag before a hyphen, and Dockmesh's reserved `all`.
+    #[test]
+    fn a_method_name_is_what_its_tags_words_leave_of_the_id() {
+        use super::endpoint_method_name;
+        let o = op("getCont1b-state", "");
+        assert_eq!(endpoint_method_name(&o, "GET", "/x"), "getcont1b_state");
+        let o = op("root__get", "");
+        assert_eq!(endpoint_method_name(&o, "GET", "/"), "root");
+        let o = op("health-health_check", "health");
+        assert_eq!(endpoint_method_name(&o, "GET", "/health"), "health_check");
+        let o = op("host_tags.all", "host-tags");
+        assert_eq!(endpoint_method_name(&o, "GET", "/x"), "all_");
+        let o = op("widgets_getWidget", "widgets");
+        assert_eq!(endpoint_method_name(&o, "GET", "/x"), "getwidget");
     }
 
     #[test]

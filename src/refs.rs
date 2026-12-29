@@ -738,35 +738,39 @@ impl Resolver<'_> {
     }
 
     /// The component name the definition at `fragment` (`/$defs/governedJson`) of a
-    /// sibling file is registered under, claiming it for that definition. One whose
-    /// own name another definition took first is prefixed with the pointer segment
-    /// above it, as a fetched component is ([`Self::remote_component_name`]):
+    /// sibling file is registered under, claiming it for that definition. Where
+    /// another definition took the name first, the pointer segments above it are
+    /// prefixed one at a time, nearest first, and then the file's own name:
     /// OpenSlack's two plan schemas each define `governedJson`, and the certified
-    /// pair's second is `DefsGovernedJson`. Nothing measures a third; it takes the
-    /// prefix again rather than another definition's type.
+    /// pair's second is `DefsGovernedJson`; a third file's was measured as
+    /// `PlanNoteV1SchemaDefsGovernedJson`.
+    ///
+    /// A root component that already has the prefixed name is replaced by the
+    /// definition, as the pair replaces it: a known Fern bug crozier matches.
     fn definition_name(&mut self, path: &DocumentLocation, fragment: &str, name: &str) -> String {
         let identity = (path.key(), fragment.to_string());
-        let container = fragment
+        let document = identity.0.rsplit(['/', '\\']).next().unwrap_or_default();
+        let stem = document.rsplit_once('.').map_or(document, |(stem, _)| stem);
+        let mut prefixes = fragment
             .rsplit('/')
-            .nth(1)
+            .skip(1)
+            .filter(|segment| !segment.is_empty())
+            .chain([stem])
             .map(crate::naming::class_name)
-            .unwrap_or_default();
+            .collect::<Vec<_>>()
+            .into_iter();
         let mut candidate = name.to_string();
-        loop {
-            let taken = self
-                .registered
-                .get(&candidate)
-                .is_some_and(|taken| *taken != identity)
-                || candidate != name && self.root_schemas.contains(&candidate);
-            if !taken || container.is_empty() {
+        while self
+            .registered
+            .get(&candidate)
+            .is_some_and(|taken| *taken != identity)
+        {
+            let Some(prefix) = prefixes.next() else {
                 break;
-            }
+            };
             let mut letters = candidate.chars();
-            let upper = letters
-                .next()
-                .map(|first| first.to_ascii_uppercase().to_string() + letters.as_str())
-                .unwrap_or_default();
-            candidate = format!("{container}{upper}");
+            let upper = letters.next().map(|first| first.to_ascii_uppercase());
+            candidate = prefix.chars().chain(upper).chain(letters).collect();
         }
         self.registered.insert(candidate.clone(), identity);
         candidate

@@ -20,9 +20,11 @@ components:
   schemas:
     AcceptRequest:
       type: object
-      required: [record, audit]
+      required: [record, audit, note]
       properties:
         record:
           $ref: './plan.v1.schema.json'
         audit:
           $ref: './plan-audit.v1.schema.json'
+        note:
+          $ref: './plan-note.v1.schema.json'

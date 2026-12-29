@@ -3201,7 +3201,7 @@ fn check_example_query_parameters(
 /// is read from the SDK IR, so it is decided by the one rule that emits it.
 fn promoted_optional_array_header(doc: &OpenApi, ir: &crate::ir::Ir) -> Option<String> {
     let header = ir.global_headers.iter().find(
-        |header| matches!(header.presence, crate::ir::HeaderPresence::Optional(ty) if ty.is_list()),
+        |header| matches!(&header.presence, crate::ir::HeaderPresence::Optional(ty) if ty.py_type.is_list()),
     )?;
     let (route, method) = doc.paths.iter().find_map(|(route, item)| {
         item.operations().into_iter().find_map(|(method, op)| {

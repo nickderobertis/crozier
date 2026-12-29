@@ -1567,6 +1567,12 @@ mod tests {
         assert_eq!(enum_member_name("kW"), "K_W");
         assert_eq!(enum_member_name("kWh"), "K_WH");
         assert_eq!(enum_visit_param("kW"), "k_w");
+        // A value that is a name already keeps its first letter out of a run, as the
+        // Google Sheets and Content Warehouse trees do; `z-a` is no name.
+        assert_eq!(enum_member_name("N_A"), "N_A");
+        assert_eq!(enum_visit_param("N_A"), "n_a");
+        assert_eq!(enum_member_name("R_V_PARK"), "R_V_PARK");
+        assert_eq!(enum_member_name("z-a"), "ZA");
         assert_eq!(enum_member_name("4-20 mA"), "FOUR20MA");
     }
 

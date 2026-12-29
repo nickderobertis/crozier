@@ -35976,6 +35976,16 @@ sdk_env_full_schema!("e2e.rs";
     golem_workers_matches_fern_output,
     glossogen_simulation_matches_fern_output,
     power_pro_v3_matches_fern_output,
+    googleapis_ml_v1_matches_fern_output,
+    biolm_lltp_matches_fern_output,
+    drawings_anomaly_detection_matches_fern_output,
+    upkeeper_matches_fern_output,
+    googleapis_contentwarehouse_v1_matches_fern_output,
+    finotest_storage_matches_fern_output,
+    googleapis_cloudsearch_v1_matches_fern_output,
+    prosody_mod_rest_matches_fern_output,
+    onos_testdevice_1_0_x_matches_fern_output,
+    bitdevkit_getting_started_matches_fern_output,
     ;
     "the SDK it generates documents no call that sends a request":
     a_path_parameter_object_with_a_model_field_documents_no_example_at_all,

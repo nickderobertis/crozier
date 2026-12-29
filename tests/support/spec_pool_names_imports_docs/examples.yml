@@ -93,12 +93,18 @@ components:
       allOf:
         - $ref: '#/components/schemas/StringId'
         - example: group1
+    NextGroupId:
+      allOf:
+        - $ref: '#/components/schemas/GroupId'
+      description: The group to move to
     Member:
       type: object
-      required: [group]
+      required: [group, next_group]
       properties:
         group:
           $ref: '#/components/schemas/GroupId'
+        next_group:
+          $ref: '#/components/schemas/NextGroupId'
     AddClaim:
       type: object
       required: [claim, value]

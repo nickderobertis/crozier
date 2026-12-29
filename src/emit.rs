@@ -20364,9 +20364,8 @@ mod tests {
         let global_headers = [GlobalHeader {
             wire_name: "X-Tenant".to_string(),
             py_name: "tenant".to_string(),
-            presence: crate::ir::HeaderPresence::Required(HeaderType::Str),
+            presence: crate::ir::HeaderPresence::Required(HeaderType::Str.into()),
             credential: None,
-            component: None,
         }];
         let mut ctx = example_ctx(&[], &[], &auth);
         ctx.global_headers = &global_headers;
