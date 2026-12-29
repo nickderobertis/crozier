@@ -147,6 +147,13 @@ const ACCEPTED: &[(&str, &str, &str, &str, &str)] = &[
         "Ledger = typing.Any",
     ),
     (
+        "Google Drive v2's `propertyKey` (a prefixed body argument spelling the path's)",
+        "prefixed-body-argument-in-path",
+        "Duplicate parameter",
+        "src/fern/labels/client.py",
+        "        file_id: str,\n        label_key_: str,\n        *,\n        key: typing.Optional[str] = None,\n        label_key: typing.Optional[str] = OMIT,\n",
+    ),
+    (
         "#941",
         "boolean-component-schemas",
         "invalid OpenAPI document",

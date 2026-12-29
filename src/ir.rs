@@ -5906,6 +5906,19 @@ fn build_endpoint(
             }
         }
     }
+    // The prefix can spell a path parameter's own name: Google Drive's `Property`
+    // sends its `key`, beside a query `key`, as `property_key`, and the path's
+    // `propertyKey` then takes the `_`.
+    if let Some(RequestBody::Inline(fields)) = &request_body {
+        for path_param in &mut path_params {
+            if fields
+                .iter()
+                .any(|field| field.py_name == path_param.py_name)
+            {
+                path_param.py_name.push('_');
+            }
+        }
+    }
 
     // Today's subset: a supported (or absent) body, path/query/header params only,
     // and any declared success response crozier knows how to render (any resolved

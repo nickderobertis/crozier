@@ -658,6 +658,12 @@
       ]
     },
     "docs/fern-measurements/naming-acceptance/path-query-same-name/fern-expected": {},
+    "docs/fern-measurements/naming-acceptance/prefixed-body-argument-in-path/expected-literals/fern-expected": {
+      "excluded": [
+        ".crozier-overlay.json"
+      ]
+    },
+    "docs/fern-measurements/naming-acceptance/prefixed-body-argument-in-path/fern-expected": {},
     "docs/fern-measurements/naming-acceptance/recursive-alias-dependents/expected-literals/fern-expected": {
       "excluded": [
         ".crozier-overlay.json"
