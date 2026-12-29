@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "epilot-event-catalog",
+  "corpus_spec_ref": "d19ddfef24bdb4b9e02de01da2eb677004a5ae34",
+  "corpus_spec_url": "https://raw.githubusercontent.com/epilot-dev/sdk-js/d19ddfef24bdb4b9e02de01da2eb677004a5ae34/clients/event-catalog-client/src/openapi.json"
+}

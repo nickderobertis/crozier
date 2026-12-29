@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "moonshot-web-api",
+  "corpus_spec_ref": "03e9344dc9fc949ae05b1f38580611fce36528ab",
+  "corpus_spec_url": "https://raw.githubusercontent.com/aiverify-foundation/moonshot/03e9344dc9fc949ae05b1f38580611fce36528ab/docs/api_reference/web_api_swagger.json"
+}

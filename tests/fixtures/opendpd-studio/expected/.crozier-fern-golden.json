@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "opendpd-studio",
+  "corpus_spec_ref": "aba888b87199d7ae7802ce931987e3aa3c951410",
+  "corpus_spec_url": "https://raw.githubusercontent.com/lab-emi/OpenDPD/aba888b87199d7ae7802ce931987e3aa3c951410/docs/contracts/openapi.json"
+}

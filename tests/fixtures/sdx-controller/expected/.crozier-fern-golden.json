@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "sdx-controller",
+  "corpus_spec_ref": "5265c0e5777f82a69a4e3943a33658d5db031206",
+  "corpus_spec_url": "https://raw.githubusercontent.com/atlanticwave-sdx/sdx-controller/5265c0e5777f82a69a4e3943a33658d5db031206/sdx_controller/swagger/swagger.yaml"
+}

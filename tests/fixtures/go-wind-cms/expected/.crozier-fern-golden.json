@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "go-wind-cms",
+  "corpus_spec_ref": "093169df531a7823fea2aa3a69c0cf142d63aff5",
+  "corpus_spec_url": "https://raw.githubusercontent.com/tx7do/go-wind-cms/093169df531a7823fea2aa3a69c0cf142d63aff5/backend/app/app/service/cmd/server/assets/openapi.yaml"
+}

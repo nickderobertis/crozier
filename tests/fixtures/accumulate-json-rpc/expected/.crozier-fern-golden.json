@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "accumulate-json-rpc",
+  "corpus_spec_ref": "d1225f9ac2a851301ae902d1b6a92040a3165770",
+  "corpus_spec_url": "https://raw.githubusercontent.com/AccumulateNetwork/accumulate/d1225f9ac2a851301ae902d1b6a92040a3165770/pkg/api/v3/openapi.yml"
+}

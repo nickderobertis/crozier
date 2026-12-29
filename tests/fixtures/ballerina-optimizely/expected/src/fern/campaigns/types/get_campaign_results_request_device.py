@@ -1,0 +1,34 @@
+
+
+import typing
+
+from ...core import enum
+
+T_Result = typing.TypeVar("T_Result")
+
+
+class GetCampaignResultsRequestDevice(enum.StrEnum):
+    DESKTOP = "desktop"
+    IPAD = "ipad"
+    IPHONE = "iphone"
+    MOBILE = "mobile"
+    TABLET = "tablet"
+
+    def visit(
+        self,
+        desktop: typing.Callable[[], T_Result],
+        ipad: typing.Callable[[], T_Result],
+        iphone: typing.Callable[[], T_Result],
+        mobile: typing.Callable[[], T_Result],
+        tablet: typing.Callable[[], T_Result],
+    ) -> T_Result:
+        if self is GetCampaignResultsRequestDevice.DESKTOP:
+            return desktop()
+        if self is GetCampaignResultsRequestDevice.IPAD:
+            return ipad()
+        if self is GetCampaignResultsRequestDevice.IPHONE:
+            return iphone()
+        if self is GetCampaignResultsRequestDevice.MOBILE:
+            return mobile()
+        if self is GetCampaignResultsRequestDevice.TABLET:
+            return tablet()

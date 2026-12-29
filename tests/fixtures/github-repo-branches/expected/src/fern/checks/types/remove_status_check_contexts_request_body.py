@@ -1,0 +1,7 @@
+
+
+import typing
+
+from .remove_status_check_contexts_request_body_contexts import RemoveStatusCheckContextsRequestBodyContexts
+
+RemoveStatusCheckContextsRequestBody = typing.Union[RemoveStatusCheckContextsRequestBodyContexts, typing.List[str]]

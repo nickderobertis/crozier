@@ -1,0 +1,3 @@
+
+
+PercentageInt = int

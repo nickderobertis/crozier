@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "pixcrawler",
+  "corpus_spec_ref": "94be16b651fe98b492b88a539776e10852ce141d",
+  "corpus_spec_url": "https://raw.githubusercontent.com/alaamer12/PixCrawler/94be16b651fe98b492b88a539776e10852ce141d/postman/openapi.json"
+}

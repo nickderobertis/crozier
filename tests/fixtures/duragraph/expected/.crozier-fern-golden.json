@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "duragraph",
+  "corpus_spec_ref": "09a18ab59923758bb499e484264ff3125a942a9e",
+  "corpus_spec_url": "https://raw.githubusercontent.com/Duragraph/duragraph/09a18ab59923758bb499e484264ff3125a942a9e/schemas/openapi/duragraph.yaml"
+}

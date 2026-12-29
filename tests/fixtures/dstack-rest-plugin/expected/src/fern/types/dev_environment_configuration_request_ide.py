@@ -1,0 +1,15 @@
+
+
+import typing
+
+from .dev_environment_configuration_request_ide_one import DevEnvironmentConfigurationRequestIdeOne
+from .dev_environment_configuration_request_ide_three import DevEnvironmentConfigurationRequestIdeThree
+from .dev_environment_configuration_request_ide_two import DevEnvironmentConfigurationRequestIdeTwo
+from .dev_environment_configuration_request_ide_zero import DevEnvironmentConfigurationRequestIdeZero
+
+DevEnvironmentConfigurationRequestIde = typing.Union[
+    DevEnvironmentConfigurationRequestIdeZero,
+    DevEnvironmentConfigurationRequestIdeOne,
+    DevEnvironmentConfigurationRequestIdeTwo,
+    DevEnvironmentConfigurationRequestIdeThree,
+]

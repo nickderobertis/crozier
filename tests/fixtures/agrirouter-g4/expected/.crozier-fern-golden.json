@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "agrirouter-g4",
+  "corpus_spec_ref": "9e408b786ace5ef355676516ecf9ca2ed3275611",
+  "corpus_spec_url": "https://raw.githubusercontent.com/DKE-Data/agrirouter-sdk-go/9e408b786ace5ef355676516ecf9ca2ed3275611/openapi.yaml"
+}

@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "yasosu-public",
+  "corpus_spec_ref": "70b78dda6dfffc54056366fa53bd1b4a6f7567c7",
+  "corpus_spec_url": "https://raw.githubusercontent.com/yasosubin/yasosubin-vscode/70b78dda6dfffc54056366fa53bd1b4a6f7567c7/openapi.yaml"
+}

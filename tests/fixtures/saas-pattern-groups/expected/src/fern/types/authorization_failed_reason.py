@@ -1,0 +1,45 @@
+
+
+import typing
+
+from .authorization_failed_reason_eight import AuthorizationFailedReasonEight
+from .authorization_failed_reason_eighteen import AuthorizationFailedReasonEighteen
+from .authorization_failed_reason_eleven import AuthorizationFailedReasonEleven
+from .authorization_failed_reason_fifteen import AuthorizationFailedReasonFifteen
+from .authorization_failed_reason_five import AuthorizationFailedReasonFive
+from .authorization_failed_reason_four import AuthorizationFailedReasonFour
+from .authorization_failed_reason_fourteen import AuthorizationFailedReasonFourteen
+from .authorization_failed_reason_nine import AuthorizationFailedReasonNine
+from .authorization_failed_reason_one import AuthorizationFailedReasonOne
+from .authorization_failed_reason_seven import AuthorizationFailedReasonSeven
+from .authorization_failed_reason_seventeen import AuthorizationFailedReasonSeventeen
+from .authorization_failed_reason_six import AuthorizationFailedReasonSix
+from .authorization_failed_reason_sixteen import AuthorizationFailedReasonSixteen
+from .authorization_failed_reason_ten import AuthorizationFailedReasonTen
+from .authorization_failed_reason_thirteen import AuthorizationFailedReasonThirteen
+from .authorization_failed_reason_three import AuthorizationFailedReasonThree
+from .authorization_failed_reason_twelve import AuthorizationFailedReasonTwelve
+from .authorization_failed_reason_two import AuthorizationFailedReasonTwo
+from .authorization_failed_reason_zero import AuthorizationFailedReasonZero
+
+AuthorizationFailedReason = typing.Union[
+    AuthorizationFailedReasonZero,
+    AuthorizationFailedReasonOne,
+    AuthorizationFailedReasonTwo,
+    AuthorizationFailedReasonThree,
+    AuthorizationFailedReasonFour,
+    AuthorizationFailedReasonFive,
+    AuthorizationFailedReasonSix,
+    AuthorizationFailedReasonSeven,
+    AuthorizationFailedReasonEight,
+    AuthorizationFailedReasonNine,
+    AuthorizationFailedReasonTen,
+    AuthorizationFailedReasonEleven,
+    AuthorizationFailedReasonTwelve,
+    AuthorizationFailedReasonThirteen,
+    AuthorizationFailedReasonFourteen,
+    AuthorizationFailedReasonFifteen,
+    AuthorizationFailedReasonSixteen,
+    AuthorizationFailedReasonSeventeen,
+    AuthorizationFailedReasonEighteen,
+]
