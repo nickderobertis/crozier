@@ -1,0 +1,8 @@
+
+
+import typing
+
+from .aws_resource_principal_model import AwsResourcePrincipalModel
+from .honeybee_aws_resource_template_principal_model import HoneybeeAwsResourceTemplatePrincipalModel
+
+RequestModelPrincipal = typing.Union[AwsResourcePrincipalModel, HoneybeeAwsResourceTemplatePrincipalModel]

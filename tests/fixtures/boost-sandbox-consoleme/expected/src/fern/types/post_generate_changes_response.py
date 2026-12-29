@@ -1,0 +1,9 @@
+
+
+import typing
+
+from .inline_policy_change_model import InlinePolicyChangeModel
+from .managed_policy_change_model import ManagedPolicyChangeModel
+from .resource_policy_change_model import ResourcePolicyChangeModel
+
+PostGenerateChangesResponse = typing.Union[InlinePolicyChangeModel, ManagedPolicyChangeModel, ResourcePolicyChangeModel]

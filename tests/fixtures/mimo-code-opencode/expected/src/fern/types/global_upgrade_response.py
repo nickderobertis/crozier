@@ -1,0 +1,8 @@
+
+
+import typing
+
+from .global_upgrade_response_error import GlobalUpgradeResponseError
+from .global_upgrade_response_version import GlobalUpgradeResponseVersion
+
+GlobalUpgradeResponse = typing.Union[GlobalUpgradeResponseVersion, GlobalUpgradeResponseError]

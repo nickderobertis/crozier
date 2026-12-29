@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "golem-workers",
+  "corpus_spec_ref": "6a5f7e3eae341cf30c43fafffaba0333ed15e873",
+  "corpus_spec_url": "https://raw.githubusercontent.com/golemfactory/golem-workers/6a5f7e3eae341cf30c43fafffaba0333ed15e873/openapi.json"
+}

@@ -63,6 +63,7 @@ crozier-e2e::e2e andreychh_coopera_matches_fern_output
 crozier-e2e::e2e apache_airflow_matches_fern_output
 crozier-e2e::e2e apache_org_airflow_matches_fern_output
 crozier-e2e::e2e apache_qakka_matches_fern_output
+crozier-e2e::e2e api_evangelist_github_actions_matches_fern_output
 crozier-e2e::e2e api_evangelist_pinecone_inference_matches_fern_output
 crozier-e2e::e2e api_openverse_org_matches_fern_output
 crozier-e2e::e2e apicurio_matches_fern_output
@@ -186,6 +187,8 @@ crozier-e2e::e2e bodies_responses::unresolved_non_component_body_reference_is_an
 crozier-e2e::e2e body_conversion_ignores_ref_nullable_siblings_and_preserves_nullable_inline_and_array_types
 crozier-e2e::e2e body_name_refusal_survives_an_unrelated_parse_failure_and_preserves_recovery
 crozier-e2e::e2e body_names_colliding_with_path_names_rename_the_path_parameter_in_both_modes
+crozier-e2e::e2e boost_sandbox_consoleme_matches_fern_output
+crozier-e2e::e2e bosch_rexroth_networkmanager_matches_fern_output
 crozier-e2e::e2e bracketed_property_names_generate_valid_python
 crozier-e2e::e2e bracketed_property_names_matches_fern_output
 crozier-e2e::e2e braintrust_dev_matches_fern_output
@@ -203,6 +206,7 @@ crozier-e2e::e2e canonical_type_name_hint_names_components_like_fern_spelling
 crozier-e2e::e2e chaingateway_io_matches_fern_output
 crozier-e2e::e2e chat_rest_api_matches_fern_output
 crozier-e2e::e2e chrome_webstatus_backend_matches_fern_output
+crozier-e2e::e2e cisco_secure_access_rules_matches_fern_output
 crozier-e2e::e2e client_class_name_flat_matches_fern
 crozier-e2e::e2e client_class_name_is_configurable_via_the_config_file
 crozier-e2e::e2e client_class_name_matches_fern_output
@@ -381,6 +385,7 @@ crozier-e2e::e2e discord_com_matches_fern_output
 crozier-e2e::e2e discourse_matches_fern_output
 crozier-e2e::e2e discriminant_refusals_recover_with_a_valid_document_name
 crozier-e2e::e2e discriminated_unions_matches_fern_output
+crozier-e2e::e2e diwise_iot_things_matches_fern_output
 crozier-e2e::e2e dnd5eapi_matches_fern_output
 crozier-e2e::e2e docu_goapiserver_matches_fern_output
 crozier-e2e::e2e document_acceptance::a_missing_info_refuses_and_an_info_object_recovers
@@ -423,6 +428,7 @@ crozier-e2e::e2e documentation_audit::the_audit_prints_its_usage_for_no_tree_and
 crozier-e2e::e2e documentation_audit::the_audit_refuses_a_path_that_is_not_a_directory
 crozier-e2e::e2e documentation_audit::the_audit_reports_each_defect_class_on_its_line_and_nothing_in_crozier_s_tree
 crozier-e2e::e2e documentation_audit::the_audit_writes_utf8_under_a_legacy_code_page
+crozier-e2e::e2e domeneshop_go_matches_fern_output
 crozier-e2e::e2e dot_ai_matches_fern_output
 crozier-e2e::e2e dropped_body_enum_names_refuse_and_distinct_component_names_recover
 crozier-e2e::e2e duplicate_example_name_refusal_follows_the_examples_fern_names
@@ -863,8 +869,10 @@ crozier-e2e::e2e github_corpus_retains_its_refusal_with_parser_budgets
 crozier-e2e::e2e global_header_constructor_name_refusals_accept_both_aliases_and_canonical_precedence
 crozier-e2e::e2e global_header_wire_names_match_certified_pass_through_for_both_aliases
 crozier-e2e::e2e globally_optional_basic_auth_generates_optional_credentials
+crozier-e2e::e2e glossogen_simulation_matches_fern_output
 crozier-e2e::e2e go_kratos_casbin_admin_matches_fern_output
 crozier-e2e::e2e go_kratos_examples_blog_matches_fern_output
+crozier-e2e::e2e golem_workers_matches_fern_output
 crozier-e2e::e2e googleapis_monitoring_v1_matches_fern_output
 crozier-e2e::e2e googleapis_servicebroker_matches_fern_output
 crozier-e2e::e2e googleapis_speech_v2beta1_matches_fern_output
@@ -974,6 +982,8 @@ crozier-e2e::e2e khoainats_matches_fern_output
 crozier-e2e::e2e komga_matches_fern_output
 crozier-e2e::e2e kompaz_web_frontend_matches_fern_output
 crozier-e2e::e2e konfig_lucca_organization_matches_fern_output
+crozier-e2e::e2e konfig_uploadcare_upload_matches_fern_output
+crozier-e2e::e2e kong_mcp_registry_matches_fern_output
 crozier-e2e::e2e kytos_sdntrace_cp_matches_fern_output
 crozier-e2e::e2e langchain_agent_protocol_matches_fern_output
 crozier-e2e::e2e langchain_agent_server_matches_fern_output
@@ -996,6 +1006,7 @@ crozier-e2e::e2e literals_mode::sdk_env_full_schema::a_literals_case_refuses_pyt
 crozier-e2e::e2e literals_mode::sdk_env_full_schema::an_unexplained_literal_mismatch_fails
 crozier-e2e::e2e literals_mode::sdk_env_full_schema::literals_mode_measurements_match_fern
 crozier-e2e::e2e livepeer_ai_runner_matches_fern_output
+crozier-e2e::e2e llama_cloud_services_matches_fern_output
 crozier-e2e::e2e loonfs_matches_fern_output
 crozier-e2e::e2e lootlog_battlelog_matches_fern_output
 crozier-e2e::e2e loris_dataquery_matches_fern_output
@@ -1021,6 +1032,7 @@ crozier-e2e::e2e millenium_falcon_challenge_matches_fern_output
 crozier-e2e::e2e milvus_restful_v2_3_matches_fern_output
 crozier-e2e::e2e milvus_restful_v2_4_matches_fern_output
 crozier-e2e::e2e milvus_vector_operations_matches_fern_output
+crozier-e2e::e2e mimo_code_opencode_matches_fern_output
 crozier-e2e::e2e mindee_ocr_matches_fern_output
 crozier-e2e::e2e missing_discriminant_refusal_follows_fern_examples_and_recovers_with_a_mapped_variant
 crozier-e2e::e2e missing_golden_is_allowed_only_for_a_validated_known_fern_failure
@@ -1111,6 +1123,7 @@ crozier-e2e::e2e naming_wire::sdk_env_full_schema::naming_wire_shapes_fail_on_an
 crozier-e2e::e2e naming_wire::the_root_imports_are_written_in_the_certified_pair_s_order
 crozier-e2e::e2e narrowing_evidence_command_validates_inputs_before_importing_sdk
 crozier-e2e::e2e ndw_accessibility_map_matches_fern_output
+crozier-e2e::e2e nebras_ozone_bank_data_sharing_matches_fern_output
 crozier-e2e::e2e nested_core_imports_matches_fern_output
 crozier-e2e::e2e nested_named_example_reference_recovers_with_example_component
 crozier-e2e::e2e nested_nullability_is_preserved_and_a_nullable_scalar_union_stays_bare
@@ -1190,6 +1203,7 @@ crozier-e2e::e2e overlay_goldens::the_default_max_retries_golden_changes_only_th
 crozier-e2e::e2e overlay_goldens::the_literals_golden_is_expected_minus_removed_plus_overlay
 crozier-e2e::e2e overlay_goldens::webflow_ticket_export_ownership_matches_fern_in_literals
 crozier-e2e::e2e oversized_generated_names_refuse_without_writes_and_shorter_names_recover
+crozier-e2e::e2e oxide_omicron_gateway_matches_fern_output
 crozier-e2e::e2e paginated_nullable_response_refuses_in_both_modes_beside_a_generating_control
 crozier-e2e::e2e pagination_boolean_form_takes_the_root_contract_in_crozier_spelling
 crozier-e2e::e2e paloalto_code_technologies_matches_fern_output
@@ -1215,6 +1229,7 @@ crozier-e2e::e2e paypal_catalog_products_matches_fern_output
 crozier-e2e::e2e paypal_catalog_products_recovers_from_missing_and_malformed_source
 crozier-e2e::e2e peopledatalabs_matches_fern_output
 crozier-e2e::e2e per_generation_flags_with_multiple_generators_exit_nonzero
+crozier-e2e::e2e placeframe_api_matches_fern_output
 crozier-e2e::e2e portfoliooptimizer_io_matches_fern_output
 crozier-e2e::e2e pottery_studio_shapes::a_discriminator_beside_any_of_strips_the_typed_member_tags
 crozier-e2e::e2e pottery_studio_shapes::a_lone_member_unions_description_is_lost_on_the_required_field
@@ -1232,6 +1247,7 @@ crozier-e2e::e2e pottery_studio_shapes::sdk_env_full_schema::a_lone_tagged_membe
 crozier-e2e::e2e pottery_studio_shapes::sdk_env_full_schema::a_self_tagged_union_body_keeps_the_content_type_header
 crozier-e2e::e2e pottery_studio_shapes::sdk_env_full_schema::a_several_line_operation_description_keeps_its_indentation
 crozier-e2e::e2e pottery_studio_shapes::sdk_env_full_schema::an_all_of_around_one_array_is_that_array
+crozier-e2e::e2e power_pro_v3_matches_fern_output
 crozier-e2e::e2e primitive_default_refusal_recovers_with_declared_types
 crozier-e2e::e2e probe_manifest_accepts_a_valid_differential_pair_and_refusal
 crozier-e2e::e2e probe_manifest_refuses_a_differential_pair_that_does_not_isolate_its_feature
@@ -1727,6 +1743,7 @@ crozier-e2e::e2e sdk_runtime::sdk_env_object_path_parameters_send_their_simple_s
 crozier-e2e::e2e sdk_runtime::sdk_env_the_validator_decodes_a_simple_object_path_segment
 crozier-e2e::e2e sdk_runtime::sdk_env_type_shadowing_fields_build_and_keep_their_wire_keys
 crozier-e2e::e2e sdk_runtime::sdk_env_wildcard_binary_bodies_send_raw_bytes
+crozier-e2e::e2e secops_academy_matches_fern_output
 crozier-e2e::e2e security_reference_recovers_when_the_referenced_document_is_present
 crozier-e2e::e2e security_scheme_naming_extensions_read_crozier_spelling_over_fern
 crozier-e2e::e2e seldon_wrapper_matches_fern_output
@@ -1751,6 +1768,7 @@ crozier-e2e::e2e sigstore_rekor_matches_fern_output
 crozier-e2e::e2e sim_logs_matches_fern_output
 crozier-e2e::e2e sim_tables_matches_fern_output
 crozier-e2e::e2e single_use_request_component_enums_move_to_tag_types
+crozier-e2e::e2e ska_oso_panel_decision_matches_fern_output
 crozier-e2e::e2e skool_entry_matches_fern_output
 crozier-e2e::e2e skool_matches_fern_output
 crozier-e2e::e2e slash_only_server_url_generates_empty_default_environment
@@ -1877,6 +1895,7 @@ crozier-e2e::e2e squareup_com_matches_fern_output
 crozier-e2e::e2e sse_streaming_matches_fern_output
 crozier-e2e::e2e standrig_matches_fern_output
 crozier-e2e::e2e steaminputdb_matches_fern_output
+crozier-e2e::e2e stellar_anchor_callbacks_matches_fern_output
 crozier-e2e::e2e stellastra_com_matches_fern_output
 crozier-e2e::e2e strapi_rest_api_matches_fern_output
 crozier-e2e::e2e stream_split_request_name_collisions_refuse_in_both_modes
@@ -2038,6 +2057,7 @@ crozier-e2e::e2e unwritten_module_imports_names_a_missing_module
 crozier-e2e::e2e vellum_gateway_matches_fern_output
 crozier-e2e::e2e vendor_json_bare_object_request_body_is_open_map
 crozier-e2e::e2e version_flag_reports_crate_version
+crozier-e2e::e2e videodotdev_api_matches_fern_output
 crozier-e2e::e2e viskit_studio_matches_fern_output
 crozier-e2e::e2e vocode_core_matches_fern_output
 crozier-e2e::e2e volview_backend_contract_matches_fern_output

@@ -1,0 +1,3 @@
+
+
+SkaOsoPdmSbDefinitionCspMidcbfBand5BSubband = int

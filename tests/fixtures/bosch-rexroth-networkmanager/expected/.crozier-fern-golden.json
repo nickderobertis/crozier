@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "bosch-rexroth-networkmanager",
+  "corpus_spec_ref": "4774d1d7b353b53d1b24d674169b1d6013c67305",
+  "corpus_spec_url": "https://raw.githubusercontent.com/boschrexroth/rest-api-description/4774d1d7b353b53d1b24d674169b1d6013c67305/ctrlx-automation/ctrlx-core/rexroth-deviceadmin/networkmanager/networkmanager.v1.8.0.openapi.json"
+}

@@ -1,0 +1,8 @@
+
+
+import typing
+
+from ...types.batch_parse_job_record_create import BatchParseJobRecordCreate
+from ...types.classify_job import ClassifyJob
+
+BatchJobCreateRequestJobConfig = typing.Union[BatchParseJobRecordCreate, ClassifyJob]

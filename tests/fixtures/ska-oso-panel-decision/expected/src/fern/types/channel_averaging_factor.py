@@ -1,0 +1,3 @@
+
+
+ChannelAveragingFactor = int

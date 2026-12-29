@@ -1,0 +1,3 @@
+
+
+UrlHostMalformedError = str

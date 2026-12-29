@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "boost-sandbox-consoleme",
+  "corpus_spec_ref": "5aa30f06ca009224ad1280e84478fb903a7bddd1",
+  "corpus_spec_url": "https://raw.githubusercontent.com/boost-sandbox/scanner-e2e-test/5aa30f06ca009224ad1280e84478fb903a7bddd1/swagger.yaml"
+}

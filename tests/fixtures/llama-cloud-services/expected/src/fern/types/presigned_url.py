@@ -1,0 +1,37 @@
+
+
+import datetime as dt
+import typing
+
+import pydantic
+from ..core.pydantic_utilities import IS_PYDANTIC_V2, UniversalBaseModel
+
+
+class PresignedUrl(UniversalBaseModel):
+    """
+    Schema for a presigned URL.
+    """
+
+    url: str = pydantic.Field()
+    """
+    A presigned URL for IO operations against a private file
+    """
+
+    expires_at: dt.datetime = pydantic.Field()
+    """
+    The time at which the presigned URL expires
+    """
+
+    form_fields: typing.Optional[typing.Dict[str, typing.Optional[str]]] = pydantic.Field(default=None)
+    """
+    Form fields for a presigned POST request
+    """
+
+    if IS_PYDANTIC_V2:
+        model_config: typing.ClassVar[pydantic.ConfigDict] = pydantic.ConfigDict(extra="allow", frozen=True)
+    else:
+
+        class Config:
+            frozen = True
+            smart_union = True
+            extra = pydantic.Extra.allow

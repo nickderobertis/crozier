@@ -11039,6 +11039,26 @@ const CORPORA: &[&Corpus] = &[
     &ROBLOX_TOOLBOX_SERVICE,
     &OMNITRUST_AUTHORITY_V2,
     &MCUAPI,
+    &BOSCH_REXROTH_NETWORKMANAGER,
+    &BOOST_SANDBOX_CONSOLEME,
+    &CISCO_SECURE_ACCESS_RULES,
+    &MIMO_CODE_OPENCODE,
+    &VIDEODOTDEV_API,
+    &STELLAR_ANCHOR_CALLBACKS,
+    &PLACEFRAME_API,
+    &LLAMA_CLOUD_SERVICES,
+    &OXIDE_OMICRON_GATEWAY,
+    &NEBRAS_OZONE_BANK_DATA_SHARING,
+    &DOMENESHOP_GO,
+    &KONG_MCP_REGISTRY,
+    &API_EVANGELIST_GITHUB_ACTIONS,
+    &SKA_OSO_PANEL_DECISION,
+    &KONFIG_UPLOADCARE_UPLOAD,
+    &DIWISE_IOT_THINGS,
+    &SECOPS_ACADEMY,
+    &GOLEM_WORKERS,
+    &GLOSSOGEN_SIMULATION,
+    &POWER_PRO_V3,
     &LITERALS_HASHGRAPH_63BA2735,
     &LITERALS_SAMEPAGE_BEA1554A,
     &LITERALS_EASA_FC03FD3C,
@@ -34583,6 +34603,381 @@ fn mcuapi_matches_fern_output() {
     assert_committed_corpus_matches(&MCUAPI);
     overlay_goldens::assert_literals_match(&MCUAPI);
 }
+
+/// `bosch-rexroth-networkmanager`: corpus row 7314. Bosch Rexroth's ctrlX CORE connectivity
+/// API: request bodies and schemas whose `allOf` sits beside a `discriminator`, the first
+/// golden to run most of `ir::sole_object_member_ref` and `emit::declared_object_fields`.
+const BOSCH_REXROTH_NETWORKMANAGER: Corpus = Corpus {
+    api: "bosch-rexroth-networkmanager",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn bosch_rexroth_networkmanager_matches_fern_output() {
+    assert_committed_corpus_matches(&BOSCH_REXROTH_NETWORKMANAGER);
+}
+
+/// `boost-sandbox-consoleme`: corpus row 7315. Netflix ConsoleMe's v2 API as a scanner's test
+/// repository copies it: a string enum that also declares a `discriminator`, and an `anyOf` of
+/// one member beside one, the first golden to run `ir::select_example_member`'s and
+/// `ir::self_constrained_enum_example`'s arms for them.
+const BOOST_SANDBOX_CONSOLEME: Corpus = Corpus {
+    api: "boost-sandbox-consoleme",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn boost_sandbox_consoleme_matches_fern_output() {
+    assert_committed_corpus_matches(&BOOST_SANDBOX_CONSOLEME);
+}
+
+/// `cisco-secure-access-rules`: corpus row 7316. Cisco Secure Access's policy rules API:
+/// `$ref`s that point into another schema's `properties`, copied by
+/// `openapi::inline_schema_pointers`, beside response headers and a query parameter with
+/// examples.
+const CISCO_SECURE_ACCESS_RULES: Corpus = Corpus {
+    api: "cisco-secure-access-rules",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn cisco_secure_access_rules_matches_fern_output() {
+    assert_committed_corpus_matches(&CISCO_SECURE_ACCESS_RULES);
+}
+
+/// `mimo-code-opencode`: corpus row 7317. The opencode server API as Xiaomi's MiMo Code
+/// publishes it: inferred unions whose shared tag property is stripped from the variants, the
+/// first golden to run `ir::inferred_strip_discriminant_property`'s remaining arms.
+const MIMO_CODE_OPENCODE: Corpus = Corpus {
+    api: "mimo-code-opencode",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn mimo_code_opencode_matches_fern_output() {
+    assert_committed_corpus_matches(&MIMO_CODE_OPENCODE);
+}
+
+/// `videodotdev-api`: corpus row 7318. video.dev's v1 API: `allOf` parts inlined through
+/// `ir::inlined_part`, and numeric-looking enum members whose schema example is no member of
+/// the enum.
+const VIDEODOTDEV_API: Corpus = Corpus {
+    api: "videodotdev-api",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn videodotdev_api_matches_fern_output() {
+    assert_committed_corpus_matches(&VIDEODOTDEV_API);
+}
+
+/// `stellar-anchor-callbacks`: corpus row 7319. Stellar's Anchor Platform callback server:
+/// discriminated unions whose variant classes are named by `ir::discriminant_class_name`'s
+/// inline arms.
+const STELLAR_ANCHOR_CALLBACKS: Corpus = Corpus {
+    api: "stellar-anchor-callbacks",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn stellar_anchor_callbacks_matches_fern_output() {
+    assert_committed_corpus_matches(&STELLAR_ANCHOR_CALLBACKS);
+}
+
+/// `placeframe-api`: corpus row 7320. Placeframe's API as its C# client's generator writes it:
+/// multipart parts with `encoding.allowReserved`, no golden's before, and deprecated or
+/// reserved query and path parameters that spell out their style.
+const PLACEFRAME_API: Corpus = Corpus {
+    api: "placeframe-api",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn placeframe_api_matches_fern_output() {
+    assert_committed_corpus_matches(&PLACEFRAME_API);
+}
+
+/// `llama-cloud-services`: corpus row 7321. LlamaIndex's Llama Platform API: a nullable
+/// property's inline alternatives, the first golden to run that arm of `ir::field_type_ref`.
+const LLAMA_CLOUD_SERVICES: Corpus = Corpus {
+    api: "llama-cloud-services",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn llama_cloud_services_matches_fern_output() {
+    assert_committed_corpus_matches(&LLAMA_CLOUD_SERVICES);
+}
+
+/// `oxide-omicron-gateway`: corpus row 7322. Oxide's management gateway service API: one-valued
+/// string enums of a `oneOf` joined with their descriptions in `ir::add_named_shape`.
+const OXIDE_OMICRON_GATEWAY: Corpus = Corpus {
+    api: "oxide-omicron-gateway",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn oxide_omicron_gateway_matches_fern_output() {
+    assert_committed_corpus_matches(&OXIDE_OMICRON_GATEWAY);
+}
+
+/// `nebras-ozone-bank-data-sharing`: corpus row 7323. Ozone Connect's bank data sharing API, as
+/// Nebras publishes it: a component shape only `ir::add_named_shape`'s array arm lowers.
+const NEBRAS_OZONE_BANK_DATA_SHARING: Corpus = Corpus {
+    api: "nebras-ozone-bank-data-sharing",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn nebras_ozone_bank_data_sharing_matches_fern_output() {
+    assert_committed_corpus_matches(&NEBRAS_OZONE_BANK_DATA_SHARING);
+}
+
+/// `domeneshop-go`: corpus row 7324. The Domeneshop domain API as a Go client vendors it: a
+/// query parameter with named `examples`, and examples `emit::object_fields` reads for the
+/// first time.
+const DOMENESHOP_GO: Corpus = Corpus {
+    api: "domeneshop-go",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn domeneshop_go_matches_fern_output() {
+    assert_committed_corpus_matches(&DOMENESHOP_GO);
+}
+
+/// `kong-mcp-registry`: corpus row 7325. An MCP server registry behind Kong: a string property
+/// that declares `not` beside its length and example, the first golden whose union members
+/// `openapi::union_member` reads through one.
+const KONG_MCP_REGISTRY: Corpus = Corpus {
+    api: "kong-mcp-registry",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn kong_mcp_registry_matches_fern_output() {
+    assert_committed_corpus_matches(&KONG_MCP_REGISTRY);
+}
+
+/// `api-evangelist-github-actions`: corpus row 7326. API Evangelist's description of GitHub
+/// Actions: a path parameter that is a union of an integer and a string, the first golden to
+/// run `emit::path_model_union`'s arm for it.
+const API_EVANGELIST_GITHUB_ACTIONS: Corpus = Corpus {
+    api: "api-evangelist-github-actions",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn api_evangelist_github_actions_matches_fern_output() {
+    assert_committed_corpus_matches(&API_EVANGELIST_GITHUB_ACTIONS);
+}
+
+/// `ska-oso-panel-decision`: corpus row 7327. The SKA Observatory's panel decision API: a
+/// titled enum with a wildcard member, and the array-property arm of `ir::field_type_ref` it is
+/// reached through.
+const SKA_OSO_PANEL_DECISION: Corpus = Corpus {
+    api: "ska-oso-panel-decision",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn ska_oso_panel_decision_matches_fern_output() {
+    assert_committed_corpus_matches(&SKA_OSO_PANEL_DECISION);
+}
+
+/// `konfig-uploadcare-upload`: corpus row 7328. Uploadcare's upload API as Konfig redistributes
+/// it: an array schema that also declares `allOf`, and a deprecated property with a date-time
+/// example.
+const KONFIG_UPLOADCARE_UPLOAD: Corpus = Corpus {
+    api: "konfig-uploadcare-upload",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn konfig_uploadcare_upload_matches_fern_output() {
+    assert_committed_corpus_matches(&KONFIG_UPLOADCARE_UPLOAD);
+}
+
+/// `diwise-iot-things`: corpus row 7329. diwise's IoT Things API: a response array whose items
+/// are an inline union, the first golden to run `ir::is_array_of_inline_union`'s arm for it.
+const DIWISE_IOT_THINGS: Corpus = Corpus {
+    api: "diwise-iot-things",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn diwise_iot_things_matches_fern_output() {
+    assert_committed_corpus_matches(&DIWISE_IOT_THINGS);
+}
+
+/// `secops-academy`: corpus row 7330. A security-training platform's API: an example value
+/// `emit::named_value_inner` renders through an arm no golden ran.
+const SECOPS_ACADEMY: Corpus = Corpus {
+    api: "secops-academy",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn secops_academy_matches_fern_output() {
+    assert_committed_corpus_matches(&SECOPS_ACADEMY);
+}
+
+/// `golem-workers`: corpus row 7331. Golem Workers' cluster API: length limits beside
+/// `additionalProperties`, and a map example `emit::example_from_json_as` reads for the first
+/// time.
+const GOLEM_WORKERS: Corpus = Corpus {
+    api: "golem-workers",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn golem_workers_matches_fern_output() {
+    assert_committed_corpus_matches(&GOLEM_WORKERS);
+}
+
+/// `glossogen-simulation`: corpus row 7332. GlossoGen's simulation server: event unions
+/// discriminated by a tag, the first golden to run one whole arm of `ir::discriminated_union`.
+const GLOSSOGEN_SIMULATION: Corpus = Corpus {
+    api: "glossogen-simulation",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn glossogen_simulation_matches_fern_output() {
+    assert_committed_corpus_matches(&GLOSSOGEN_SIMULATION);
+}
+
+/// `power-pro-v3`: corpus row 7333. PowerPro's training-programme API: a schema cycle the first
+/// golden walks through `ir::walk`'s remaining arms.
+const POWER_PRO_V3: Corpus = Corpus {
+    api: "power-pro-v3",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn power_pro_v3_matches_fern_output() {
+    assert_committed_corpus_matches(&POWER_PRO_V3);
+}
 // llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
 
 sdk_env_full_schema!("e2e.rs";
@@ -35361,6 +35756,26 @@ sdk_env_full_schema!("e2e.rs";
     roblox_toolbox_service_matches_fern_output,
     omnitrust_authority_v2_matches_fern_output,
     mcuapi_matches_fern_output,
+    bosch_rexroth_networkmanager_matches_fern_output,
+    boost_sandbox_consoleme_matches_fern_output,
+    cisco_secure_access_rules_matches_fern_output,
+    mimo_code_opencode_matches_fern_output,
+    videodotdev_api_matches_fern_output,
+    stellar_anchor_callbacks_matches_fern_output,
+    placeframe_api_matches_fern_output,
+    llama_cloud_services_matches_fern_output,
+    oxide_omicron_gateway_matches_fern_output,
+    nebras_ozone_bank_data_sharing_matches_fern_output,
+    domeneshop_go_matches_fern_output,
+    kong_mcp_registry_matches_fern_output,
+    api_evangelist_github_actions_matches_fern_output,
+    ska_oso_panel_decision_matches_fern_output,
+    konfig_uploadcare_upload_matches_fern_output,
+    diwise_iot_things_matches_fern_output,
+    secops_academy_matches_fern_output,
+    golem_workers_matches_fern_output,
+    glossogen_simulation_matches_fern_output,
+    power_pro_v3_matches_fern_output,
     ;
     "the SDK it generates documents no call that sends a request":
     a_path_parameter_object_with_a_model_field_documents_no_example_at_all,

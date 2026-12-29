@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "cisco-secure-access-rules",
+  "corpus_spec_ref": "c0adbacfdcb9c44e961372a44ad635b886f442f1",
+  "corpus_spec_url": "https://raw.githubusercontent.com/CiscoDevNet/go-ciscosecureaccess/c0adbacfdcb9c44e961372a44ad635b886f442f1/rules/api/openapi.yaml"
+}

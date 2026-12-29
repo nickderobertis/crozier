@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "ska-oso-panel-decision",
+  "corpus_spec_ref": "1e4150a6e1ffea1be0de0f46c0ae26fcd155b99d",
+  "corpus_spec_url": "https://raw.githubusercontent.com/ska-telescope/ska-oso-services/1e4150a6e1ffea1be0de0f46c0ae26fcd155b99d/docs/src/external/_static/panel_decision_only_openapi.json"
+}

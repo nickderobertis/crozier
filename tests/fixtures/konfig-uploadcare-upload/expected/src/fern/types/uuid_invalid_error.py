@@ -1,0 +1,3 @@
+
+
+UuidInvalidError = str

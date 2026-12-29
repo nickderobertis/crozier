@@ -1617,6 +1617,7 @@
     "tests/fixtures/apache.org-airflow/expected": {},
     "tests/fixtures/apache.org-qakka/expected": {},
     "tests/fixtures/apache.org/expected": {},
+    "tests/fixtures/api-evangelist-github-actions/expected": {},
     "tests/fixtures/api-evangelist-pinecone-inference/expected": {},
     "tests/fixtures/api-evangelist-pinecone-inference/expected-literals": {
       "excluded": [
@@ -1681,6 +1682,8 @@
         ".crozier-overlay.json"
       ]
     },
+    "tests/fixtures/boost-sandbox-consoleme/expected": {},
+    "tests/fixtures/bosch-rexroth-networkmanager/expected": {},
     "tests/fixtures/bracketed-property-names/expected": {},
     "tests/fixtures/braintrust-dev/expected": {},
     "tests/fixtures/braintrust-dev/expected-literals": {
@@ -1707,6 +1710,7 @@
         ".crozier-overlay.json"
       ]
     },
+    "tests/fixtures/cisco-secure-access-rules/expected": {},
     "tests/fixtures/client-class-name/expected": {},
     "tests/fixtures/client-class-name/expected-flat": {},
     "tests/fixtures/color.pizza/expected": {},
@@ -1744,8 +1748,10 @@
     "tests/fixtures/discord-com/expected": {},
     "tests/fixtures/discourse.local/expected": {},
     "tests/fixtures/discriminated-unions/expected": {},
+    "tests/fixtures/diwise-iot-things/expected": {},
     "tests/fixtures/dnd5eapi.co/expected": {},
     "tests/fixtures/docu-goapiserver/expected": {},
+    "tests/fixtures/domeneshop-go/expected": {},
     "tests/fixtures/dot-ai/expected": {},
     "tests/fixtures/dystore-api/expected": {},
     "tests/fixtures/dystore-api/expected-literals": {
@@ -1844,6 +1850,7 @@
         ".crozier-overlay.json"
       ]
     },
+    "tests/fixtures/glossogen-simulation/expected": {},
     "tests/fixtures/go-kratos-casbin-admin/expected": {},
     "tests/fixtures/go-kratos-examples-blog/expected": {},
     "tests/fixtures/go-kratos-examples-blog/expected-literals": {
@@ -1851,6 +1858,7 @@
         ".crozier-overlay.json"
       ]
     },
+    "tests/fixtures/golem-workers/expected": {},
     "tests/fixtures/googleapis-monitoring-v1/expected": {},
     "tests/fixtures/googleapis-servicebroker/expected": {},
     "tests/fixtures/googleapis-speech-v2beta1/expected": {},
@@ -1929,6 +1937,8 @@
       ]
     },
     "tests/fixtures/konfig-lucca-organization/expected": {},
+    "tests/fixtures/konfig-uploadcare-upload/expected": {},
+    "tests/fixtures/kong-mcp-registry/expected": {},
     "tests/fixtures/kytos-sdntrace-cp/expected": {},
     "tests/fixtures/langchain-agent-protocol/expected": {},
     "tests/fixtures/langchain-agent-server/expected": {},
@@ -1946,6 +1956,7 @@
     "tests/fixtures/letta/expected": {},
     "tests/fixtures/listennotes/expected": {},
     "tests/fixtures/livepeer-ai-runner/expected": {},
+    "tests/fixtures/llama-cloud-services/expected": {},
     "tests/fixtures/loonfs/expected": {},
     "tests/fixtures/loonfs/expected-literals": {
       "excluded": [
@@ -1993,6 +2004,7 @@
     "tests/fixtures/milvus-restful-v2-3/expected": {},
     "tests/fixtures/milvus-restful-v2-4/expected": {},
     "tests/fixtures/milvus-vector-operations/expected": {},
+    "tests/fixtures/mimo-code-opencode/expected": {},
     "tests/fixtures/mindee-ocr/expected": {},
     "tests/fixtures/missing-operation-id/expected": {},
     "tests/fixtures/mistle-control-plane/expected": {},
@@ -2010,6 +2022,7 @@
     },
     "tests/fixtures/mosip-esignet/expected": {},
     "tests/fixtures/ndw-accessibility-map/expected": {},
+    "tests/fixtures/nebras-ozone-bank-data-sharing/expected": {},
     "tests/fixtures/nested-core-imports/expected": {},
     "tests/fixtures/netbox.dev/expected": {},
     "tests/fixtures/netgsm-sms/expected": {},
@@ -2128,6 +2141,7 @@
     "tests/fixtures/osparc-simcore-webserver/expected": {},
     "tests/fixtures/otoroshi/expected": {},
     "tests/fixtures/outreach/expected": {},
+    "tests/fixtures/oxide-omicron-gateway/expected": {},
     "tests/fixtures/paloalto-code-technologies/expected": {},
     "tests/fixtures/paloalto-cspm-alerts/expected": {},
     "tests/fixtures/paloalto-cspm-reports/expected": {},
@@ -2142,7 +2156,9 @@
     },
     "tests/fixtures/paypal-catalog-products/expected": {},
     "tests/fixtures/peopledatalabs/expected": {},
+    "tests/fixtures/placeframe-api/expected": {},
     "tests/fixtures/portfoliooptimizer.io/expected": {},
+    "tests/fixtures/power-pro-v3/expected": {},
     "tests/fixtures/prometheus-x-edge-computing/expected": {},
     "tests/fixtures/protoform-conformance/expected": {},
     "tests/fixtures/psychic-spec-helpers-testapp/expected": {},
@@ -2841,6 +2857,7 @@
       ]
     },
     "tests/fixtures/schema-constraints/expected": {},
+    "tests/fixtures/secops-academy/expected": {},
     "tests/fixtures/seldon-wrapper/expected": {},
     "tests/fixtures/seldon-wrapper/expected-literals": {
       "excluded": [
@@ -2853,6 +2870,7 @@
     "tests/fixtures/sigstore-rekor/expected": {},
     "tests/fixtures/sim-logs/expected": {},
     "tests/fixtures/sim-tables/expected": {},
+    "tests/fixtures/ska-oso-panel-decision/expected": {},
     "tests/fixtures/skool-entry/expected": {},
     "tests/fixtures/skool/expected": {},
     "tests/fixtures/slurmdb-rest/expected": {},
@@ -2890,6 +2908,7 @@
         ".crozier-overlay.json"
       ]
     },
+    "tests/fixtures/stellar-anchor-callbacks/expected": {},
     "tests/fixtures/stellastra-com/expected": {},
     "tests/fixtures/strapi-rest-api/expected": {},
     "tests/fixtures/subsloth/expected": {},
@@ -2967,6 +2986,7 @@
       ]
     },
     "tests/fixtures/vellum-gateway/expected": {},
+    "tests/fixtures/videodotdev-api/expected": {},
     "tests/fixtures/viskit-studio/expected": {},
     "tests/fixtures/vocode-core/expected": {},
     "tests/fixtures/vocode-core/expected-literals": {

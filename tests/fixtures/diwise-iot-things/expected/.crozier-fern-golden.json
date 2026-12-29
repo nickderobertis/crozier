@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "diwise-iot-things",
+  "corpus_spec_ref": "00b736b071ae9f6cdcf12a64f40216701e599ef7",
+  "corpus_spec_url": "https://raw.githubusercontent.com/diwise/iot-things/00b736b071ae9f6cdcf12a64f40216701e599ef7/assets/docs/openapi.yaml"
+}

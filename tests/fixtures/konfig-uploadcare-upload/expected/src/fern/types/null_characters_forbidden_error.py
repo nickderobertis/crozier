@@ -1,0 +1,3 @@
+
+
+NullCharactersForbiddenError = str

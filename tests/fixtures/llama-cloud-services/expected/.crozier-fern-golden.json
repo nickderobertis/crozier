@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "llama-cloud-services",
+  "corpus_spec_ref": "f385e96ab82ddb88330277c34394546398c8bed0",
+  "corpus_spec_url": "https://raw.githubusercontent.com/run-llama/llama_cloud_services/f385e96ab82ddb88330277c34394546398c8bed0/ts/llama_cloud_services/openapi.json"
+}

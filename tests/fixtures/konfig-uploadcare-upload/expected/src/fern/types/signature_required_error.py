@@ -1,0 +1,3 @@
+
+
+SignatureRequiredError = str
