@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "vault-courier-sys",
+  "corpus_spec_ref": "644de3db494ecff6809353cda490324e2a4cf023",
+  "corpus_spec_url": "https://raw.githubusercontent.com/vault-courier/vault-courier-pkl/644de3db494ecff6809353cda490324e2a4cf023/docs/openapi/sys/openapi.json"
+}

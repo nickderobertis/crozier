@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "polygres-runtime",
+  "corpus_spec_ref": "c01b90415eccca688afb5c36472ad81ebe7c55ee",
+  "corpus_spec_url": "https://raw.githubusercontent.com/Evokoa/polygres-sdk/c01b90415eccca688afb5c36472ad81ebe7c55ee/src/polygres/spec/runtime-v1.openapi.json"
+}

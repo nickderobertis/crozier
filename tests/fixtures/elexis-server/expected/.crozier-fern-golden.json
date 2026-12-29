@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "elexis-server",
+  "corpus_spec_ref": "9aa92fe2cfab74d6d2dee3457f72fbc4dc364cf1",
+  "corpus_spec_url": "https://raw.githubusercontent.com/elexis/elexis-3-core/9aa92fe2cfab74d6d2dee3457f72fbc4dc364cf1/bundles/ch.elexis.core.ee.openapi/rsc/openapi.yaml"
+}

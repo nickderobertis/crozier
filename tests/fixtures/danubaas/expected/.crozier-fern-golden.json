@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "danubaas",
+  "corpus_spec_ref": "fcb3fd103650017d2786331b998ce106565fc7e8",
+  "corpus_spec_url": "https://raw.githubusercontent.com/AndreasWillibaldWeber/DanuBaaS/fcb3fd103650017d2786331b998ce106565fc7e8/docs/openapi.yaml"
+}

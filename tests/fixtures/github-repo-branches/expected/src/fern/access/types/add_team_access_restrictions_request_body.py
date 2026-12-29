@@ -1,0 +1,7 @@
+
+
+import typing
+
+from .add_team_access_restrictions_request_body_teams import AddTeamAccessRestrictionsRequestBodyTeams
+
+AddTeamAccessRestrictionsRequestBody = typing.Union[AddTeamAccessRestrictionsRequestBodyTeams, typing.List[str]]

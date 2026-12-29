@@ -1,0 +1,5452 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Wanderbound",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/api/v1/health": {
+      "get": {
+        "tags": [
+          "health"
+        ],
+        "summary": "Health Check",
+        "operationId": "health_check",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthStatus"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/logout": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Logout",
+        "operationId": "logout",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/state": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Auth State",
+        "operationId": "auth_state",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthState"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/local": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "List Local Users",
+        "operationId": "list_local_users",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LocalUser"
+                  },
+                  "type": "array",
+                  "title": "Response List Local Users"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/local/{uid}": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Login Local User",
+        "operationId": "login_local_user",
+        "parameters": [
+          {
+            "name": "uid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Uid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/{provider}": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Authenticate",
+        "operationId": "authenticate",
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "google",
+                "microsoft"
+              ],
+              "type": "string",
+              "title": "Provider"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Credential"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/UserPublic"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Authenticate"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/users/demo": {
+      "post": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Create Demo",
+        "operationId": "create_demo",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadResult"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Delete Demo",
+        "operationId": "delete_demo",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        }
+      }
+    },
+    "/api/v1/users/process": {
+      "get": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Process User",
+        "operationId": "process_user",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "items": {
+                    "oneOf": [
+                      {
+                        "$ref": "#/components/schemas/TripStart"
+                      },
+                      {
+                        "$ref": "#/components/schemas/PhaseUpdate"
+                      },
+                      {
+                        "$ref": "#/components/schemas/SegmentsFound"
+                      },
+                      {
+                        "$ref": "#/components/schemas/ErrorData"
+                      }
+                    ],
+                    "discriminator": {
+                      "propertyName": "type",
+                      "mapping": {
+                        "trip_start": "#/components/schemas/TripStart",
+                        "phase": "#/components/schemas/PhaseUpdate",
+                        "segments_found": "#/components/schemas/SegmentsFound",
+                        "error": "#/components/schemas/ErrorData"
+                      }
+                    }
+                  },
+                  "type": "array",
+                  "title": "Response 200 Process User"
+                },
+                "itemSchema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "string"
+                    },
+                    "event": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "retry": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/users/export": {
+      "get": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Export Data",
+        "operationId": "export_data",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "items": {
+                    "oneOf": [
+                      {
+                        "$ref": "#/components/schemas/ExportProgress"
+                      },
+                      {
+                        "$ref": "#/components/schemas/ExportDone"
+                      },
+                      {
+                        "$ref": "#/components/schemas/ExportError"
+                      }
+                    ],
+                    "discriminator": {
+                      "propertyName": "type",
+                      "mapping": {
+                        "progress": "#/components/schemas/ExportProgress",
+                        "done": "#/components/schemas/ExportDone",
+                        "error": "#/components/schemas/ExportError"
+                      }
+                    }
+                  },
+                  "type": "array",
+                  "title": "Response 200 Export Data"
+                },
+                "itemSchema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "string"
+                    },
+                    "event": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "retry": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/users/export/download/{token}": {
+      "get": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Download Export",
+        "operationId": "download_export",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/users": {
+      "get": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Read User",
+        "operationId": "read_user",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserPublic"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Delete User",
+        "operationId": "delete_user",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Update User",
+        "operationId": "update_user",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/users/uploads/s3/multipart": {
+      "post": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Create Upload",
+        "operationId": "create_upload",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateUploadRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateUploadResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/users/uploads/s3/multipart/{upload_id}/{part_number}": {
+      "get": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Sign Part",
+        "operationId": "sign_part",
+        "parameters": [
+          {
+            "name": "upload_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Upload Id"
+            }
+          },
+          {
+            "name": "part_number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Part Number"
+            }
+          },
+          {
+            "name": "key",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignPartResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/users/uploads/s3/multipart/{upload_id}": {
+      "get": {
+        "tags": [
+          "users"
+        ],
+        "summary": "List Parts",
+        "operationId": "list_parts",
+        "parameters": [
+          {
+            "name": "upload_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Upload Id"
+            }
+          },
+          {
+            "name": "key",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ProviderPart"
+                  },
+                  "title": "Response List Parts"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Abort Upload",
+        "operationId": "abort_upload",
+        "parameters": [
+          {
+            "name": "upload_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Upload Id"
+            }
+          },
+          {
+            "name": "key",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Abort Upload"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/users/uploads/s3/multipart/{upload_id}/complete": {
+      "post": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Complete Upload",
+        "operationId": "complete_upload",
+        "parameters": [
+          {
+            "name": "upload_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Upload Id"
+            }
+          },
+          {
+            "name": "key",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompleteUploadRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompleteUploadResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/users/uploads/pending": {
+      "get": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Pending Upload",
+        "operationId": "pending_upload",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/PendingUpload"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Pending Upload"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/users/uploads/{upload_id}/selection": {
+      "post": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Select Upload Trips",
+        "operationId": "select_upload_trips",
+        "parameters": [
+          {
+            "name": "upload_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Upload Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TripSelectionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Select Upload Trips"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/users/uploads/{upload_id}/stream": {
+      "get": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Upload Progress",
+        "operationId": "upload_progress",
+        "parameters": [
+          {
+            "name": "upload_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Upload Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/event-stream": {
+                "itemSchema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "string"
+                    },
+                    "event": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "retry": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  }
+                },
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "oneOf": [
+                      {
+                        "$ref": "#/components/schemas/UploadProgressUpdate"
+                      },
+                      {
+                        "$ref": "#/components/schemas/SelectionRequiredEvent"
+                      },
+                      {
+                        "$ref": "#/components/schemas/UploadCompleteEvent"
+                      },
+                      {
+                        "$ref": "#/components/schemas/UploadErrorEvent"
+                      }
+                    ],
+                    "discriminator": {
+                      "propertyName": "type",
+                      "mapping": {
+                        "progress": "#/components/schemas/UploadProgressUpdate",
+                        "selection_required": "#/components/schemas/SelectionRequiredEvent",
+                        "complete": "#/components/schemas/UploadCompleteEvent",
+                        "error": "#/components/schemas/UploadErrorEvent"
+                      }
+                    }
+                  },
+                  "title": "Response 200 Upload Progress"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/users/uploads/{upload_id}/complete": {
+      "post": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Complete Ingestion",
+        "operationId": "complete_ingestion",
+        "parameters": [
+          {
+            "name": "upload_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Upload Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/albums/pdf/download/{token}": {
+      "get": {
+        "tags": [
+          "albums"
+        ],
+        "summary": "Download Pdf",
+        "operationId": "download_pdf",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/albums/{aid}": {
+      "get": {
+        "tags": [
+          "albums"
+        ],
+        "summary": "Read Album",
+        "operationId": "read_album",
+        "parameters": [
+          {
+            "name": "aid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Aid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlbumMeta"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "albums"
+        ],
+        "summary": "Update Album",
+        "operationId": "update_album",
+        "parameters": [
+          {
+            "name": "aid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Aid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AlbumUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlbumMeta"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/albums/{aid}/media": {
+      "get": {
+        "tags": [
+          "albums"
+        ],
+        "summary": "Read Media",
+        "operationId": "read_media",
+        "parameters": [
+          {
+            "name": "aid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Aid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AlbumMedia"
+                  },
+                  "title": "Response Read Media"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/albums/{aid}/steps": {
+      "get": {
+        "tags": [
+          "albums"
+        ],
+        "summary": "Read Steps",
+        "operationId": "read_steps",
+        "parameters": [
+          {
+            "name": "aid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Aid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StepRead"
+                  },
+                  "title": "Response Read Steps"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/albums/{aid}/segments": {
+      "get": {
+        "tags": [
+          "albums"
+        ],
+        "summary": "Read Segments",
+        "operationId": "read_segments",
+        "parameters": [
+          {
+            "name": "aid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Aid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SegmentOutline"
+                  },
+                  "title": "Response Read Segments"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/albums/{aid}/segments/points": {
+      "get": {
+        "tags": [
+          "albums"
+        ],
+        "summary": "Read Segment Points",
+        "operationId": "read_segment_points",
+        "parameters": [
+          {
+            "name": "aid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Aid"
+            }
+          },
+          {
+            "name": "from_time",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "title": "From Time"
+            }
+          },
+          {
+            "name": "to_time",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "title": "To Time"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Segment"
+                  },
+                  "title": "Response Read Segment Points"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/albums/{aid}/steps/{sid}": {
+      "patch": {
+        "tags": [
+          "albums"
+        ],
+        "summary": "Update Step",
+        "operationId": "update_step",
+        "parameters": [
+          {
+            "name": "aid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Aid"
+            }
+          },
+          {
+            "name": "sid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Sid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StepUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/albums/{aid}/steps/{sid}/media-layout": {
+      "put": {
+        "tags": [
+          "albums"
+        ],
+        "summary": "Update Step Media Layout",
+        "operationId": "update_step_media_layout",
+        "parameters": [
+          {
+            "name": "aid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Aid"
+            }
+          },
+          {
+            "name": "sid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Sid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StepMediaLayout"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/albums/{aid}/segments/adjust-boundary": {
+      "patch": {
+        "tags": [
+          "albums"
+        ],
+        "summary": "Adjust Segment Boundary",
+        "operationId": "adjust_segment_boundary",
+        "parameters": [
+          {
+            "name": "aid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Aid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BoundaryAdjust"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SegmentOutline"
+                  },
+                  "title": "Response Adjust Segment Boundary"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/albums/{aid}/print-bundle": {
+      "get": {
+        "tags": [
+          "albums"
+        ],
+        "summary": "Read Print Bundle",
+        "operationId": "read_print_bundle",
+        "parameters": [
+          {
+            "name": "aid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Aid"
+            }
+          },
+          {
+            "name": "chapter",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Chapter"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrintBundle"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/albums/{aid}/pdf/generate": {
+      "post": {
+        "tags": [
+          "albums"
+        ],
+        "summary": "Generate Pdf",
+        "operationId": "generate_pdf",
+        "parameters": [
+          {
+            "name": "aid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Aid"
+            }
+          },
+          {
+            "name": "dark",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": true,
+              "title": "Dark"
+            }
+          },
+          {
+            "name": "chapter",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Chapter"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/event-stream": {
+                "itemSchema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "string"
+                    },
+                    "event": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "retry": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  }
+                },
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "oneOf": [
+                      {
+                        "$ref": "#/components/schemas/PdfQueued"
+                      },
+                      {
+                        "$ref": "#/components/schemas/PdfProgress"
+                      },
+                      {
+                        "$ref": "#/components/schemas/PdfDone"
+                      },
+                      {
+                        "$ref": "#/components/schemas/PdfError"
+                      },
+                      {
+                        "$ref": "#/components/schemas/PdfBusy"
+                      }
+                    ],
+                    "discriminator": {
+                      "propertyName": "type",
+                      "mapping": {
+                        "queued": "#/components/schemas/PdfQueued",
+                        "progress": "#/components/schemas/PdfProgress",
+                        "done": "#/components/schemas/PdfDone",
+                        "error": "#/components/schemas/PdfError",
+                        "busy": "#/components/schemas/PdfBusy"
+                      }
+                    }
+                  },
+                  "title": "Response 200 Generate Pdf"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/albums/{aid}/pdf/generate-chapters": {
+      "post": {
+        "tags": [
+          "albums"
+        ],
+        "summary": "Generate Chapters Pdf",
+        "operationId": "generate_chapters_pdf",
+        "parameters": [
+          {
+            "name": "aid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Aid"
+            }
+          },
+          {
+            "name": "dark",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": true,
+              "title": "Dark"
+            }
+          },
+          {
+            "name": "separate",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Separate"
+            }
+          },
+          {
+            "name": "chapters",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Chapters"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/event-stream": {
+                "itemSchema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "string"
+                    },
+                    "event": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "retry": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  }
+                },
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "oneOf": [
+                      {
+                        "$ref": "#/components/schemas/PdfQueued"
+                      },
+                      {
+                        "$ref": "#/components/schemas/PdfProgress"
+                      },
+                      {
+                        "$ref": "#/components/schemas/PdfDone"
+                      },
+                      {
+                        "$ref": "#/components/schemas/PdfError"
+                      },
+                      {
+                        "$ref": "#/components/schemas/PdfBusy"
+                      }
+                    ],
+                    "discriminator": {
+                      "propertyName": "type",
+                      "mapping": {
+                        "queued": "#/components/schemas/PdfQueued",
+                        "progress": "#/components/schemas/PdfProgress",
+                        "done": "#/components/schemas/PdfDone",
+                        "error": "#/components/schemas/PdfError",
+                        "busy": "#/components/schemas/PdfBusy"
+                      }
+                    }
+                  },
+                  "title": "Response 200 Generate Chapters Pdf"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/albums/{aid}/external-media/add/device": {
+      "post": {
+        "tags": [
+          "external-media"
+        ],
+        "summary": "Add Device",
+        "operationId": "add_device",
+        "parameters": [
+          {
+            "name": "aid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Aid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_add_device"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportCompleted"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/albums/{aid}/external-media/replace/device": {
+      "post": {
+        "tags": [
+          "external-media"
+        ],
+        "summary": "Replace Device",
+        "operationId": "replace_device",
+        "parameters": [
+          {
+            "name": "aid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Aid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_replace_device"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlbumMedia"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/albums/{aid}/external-media/undo/{media_name}": {
+      "post": {
+        "tags": [
+          "external-media"
+        ],
+        "summary": "Undo Replacement",
+        "operationId": "undo_replacement",
+        "parameters": [
+          {
+            "name": "aid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Aid"
+            }
+          },
+          {
+            "name": "media_name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.(jpg|mp4)$",
+              "title": "Media Name"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlbumMedia"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/albums/{aid}/external-media/add/google": {
+      "post": {
+        "tags": [
+          "external-media"
+        ],
+        "summary": "Add Google Media",
+        "operationId": "add_google_media",
+        "parameters": [
+          {
+            "name": "aid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Aid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoogleImportRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/event-stream": {
+                "itemSchema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "string"
+                    },
+                    "event": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "retry": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  }
+                },
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "oneOf": [
+                      {
+                        "$ref": "#/components/schemas/ImportInProgress"
+                      },
+                      {
+                        "$ref": "#/components/schemas/ImportCompleted"
+                      },
+                      {
+                        "$ref": "#/components/schemas/ImportFailed"
+                      }
+                    ],
+                    "discriminator": {
+                      "propertyName": "type",
+                      "mapping": {
+                        "import_in_progress": "#/components/schemas/ImportInProgress",
+                        "import_completed": "#/components/schemas/ImportCompleted",
+                        "import_failed": "#/components/schemas/ImportFailed"
+                      }
+                    }
+                  },
+                  "title": "Response 200 Add Google Media"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/albums/{aid}/external-media/replace/google": {
+      "post": {
+        "tags": [
+          "external-media"
+        ],
+        "summary": "Replace Google Media",
+        "operationId": "replace_google_media",
+        "parameters": [
+          {
+            "name": "aid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Aid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoogleReplaceRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlbumMedia"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/albums/{aid}/media/{name}": {
+      "get": {
+        "tags": [
+          "assets"
+        ],
+        "summary": "Get Media",
+        "operationId": "get_media",
+        "parameters": [
+          {
+            "name": "aid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Aid"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.(jpg|mp4)$",
+              "title": "Name"
+            }
+          },
+          {
+            "name": "w",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "W"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "assets"
+        ],
+        "summary": "Update Video Frame",
+        "operationId": "update_video_frame",
+        "parameters": [
+          {
+            "name": "aid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Aid"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.(jpg|mp4)$",
+              "title": "Name"
+            }
+          },
+          {
+            "name": "timestamp",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "title": "Timestamp"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/albums/{aid}/media/{name}/panorama": {
+      "put": {
+        "tags": [
+          "panoramas"
+        ],
+        "summary": "Update Panorama",
+        "operationId": "update_panorama",
+        "parameters": [
+          {
+            "name": "aid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Aid"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.(jpg|mp4)$",
+              "title": "Name"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PanoramaConfig"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlbumMedia"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "panoramas"
+        ],
+        "summary": "Disable Panorama",
+        "operationId": "disable_panorama",
+        "parameters": [
+          {
+            "name": "aid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Aid"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.(jpg|mp4)$",
+              "title": "Name"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlbumMedia"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/albums/{aid}/media/{name}/panorama-source": {
+      "get": {
+        "tags": [
+          "panoramas"
+        ],
+        "summary": "Get Panorama Source",
+        "operationId": "get_panorama_source",
+        "parameters": [
+          {
+            "name": "aid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Aid"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.(jpg|mp4)$",
+              "title": "Name"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/albums/{aid}/media/{name}/panorama-render": {
+      "get": {
+        "tags": [
+          "panoramas"
+        ],
+        "summary": "Get Panorama Render",
+        "operationId": "get_panorama_render",
+        "parameters": [
+          {
+            "name": "aid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Aid"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.(jpg|mp4)$",
+              "title": "Name"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/google-photos/authorize": {
+      "get": {
+        "tags": [
+          "google-photos"
+        ],
+        "summary": "Authorize",
+        "operationId": "authorize",
+        "parameters": [
+          {
+            "name": "nonce",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 64,
+              "title": "Nonce"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/google-photos/callback": {
+      "get": {
+        "tags": [
+          "google-photos"
+        ],
+        "summary": "Google Photos Callback",
+        "operationId": "google_photos_callback",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Code"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "State"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/google-photos/sessions": {
+      "post": {
+        "tags": [
+          "google-photos"
+        ],
+        "summary": "Create Session",
+        "operationId": "create_session",
+        "parameters": [
+          {
+            "name": "max_item_count",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Max Item Count"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PickerSessionResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/google-photos/sessions/{session_id}": {
+      "get": {
+        "tags": [
+          "google-photos"
+        ],
+        "summary": "Poll Session",
+        "operationId": "poll_session",
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 256,
+              "pattern": "^[A-Za-z0-9._-]+$",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionStatusResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "google-photos"
+        ],
+        "summary": "Close Session",
+        "operationId": "close_session",
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 256,
+              "pattern": "^[A-Za-z0-9._-]+$",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/google-photos/match/{aid}": {
+      "get": {
+        "tags": [
+          "google-photos"
+        ],
+        "summary": "Match Media",
+        "operationId": "match_media",
+        "parameters": [
+          {
+            "name": "aid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Aid"
+            }
+          },
+          {
+            "name": "session_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PickerSessionId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/event-stream": {
+                "itemSchema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "string"
+                    },
+                    "event": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "retry": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  }
+                },
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "oneOf": [
+                      {
+                        "$ref": "#/components/schemas/MatchInProgress"
+                      },
+                      {
+                        "$ref": "#/components/schemas/DownloadInProgress"
+                      },
+                      {
+                        "$ref": "#/components/schemas/MatchCompleted"
+                      },
+                      {
+                        "$ref": "#/components/schemas/UpgradeCompleted"
+                      },
+                      {
+                        "$ref": "#/components/schemas/UpgradeFailed"
+                      }
+                    ],
+                    "discriminator": {
+                      "propertyName": "type",
+                      "mapping": {
+                        "match_in_progress": "#/components/schemas/MatchInProgress",
+                        "download_in_progress": "#/components/schemas/DownloadInProgress",
+                        "match_completed": "#/components/schemas/MatchCompleted",
+                        "upgrade_completed": "#/components/schemas/UpgradeCompleted",
+                        "upgrade_failed": "#/components/schemas/UpgradeFailed"
+                      }
+                    }
+                  },
+                  "title": "Response 200 Match Media"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/google-photos/upgrade/{aid}": {
+      "post": {
+        "tags": [
+          "google-photos"
+        ],
+        "summary": "Upgrade Media",
+        "operationId": "upgrade_media",
+        "parameters": [
+          {
+            "name": "aid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Aid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpgradeRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/event-stream": {
+                "itemSchema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "string"
+                    },
+                    "event": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "retry": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  }
+                },
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "oneOf": [
+                      {
+                        "$ref": "#/components/schemas/MatchInProgress"
+                      },
+                      {
+                        "$ref": "#/components/schemas/DownloadInProgress"
+                      },
+                      {
+                        "$ref": "#/components/schemas/MatchCompleted"
+                      },
+                      {
+                        "$ref": "#/components/schemas/UpgradeCompleted"
+                      },
+                      {
+                        "$ref": "#/components/schemas/UpgradeFailed"
+                      }
+                    ],
+                    "discriminator": {
+                      "propertyName": "type",
+                      "mapping": {
+                        "match_in_progress": "#/components/schemas/MatchInProgress",
+                        "download_in_progress": "#/components/schemas/DownloadInProgress",
+                        "match_completed": "#/components/schemas/MatchCompleted",
+                        "upgrade_completed": "#/components/schemas/UpgradeCompleted",
+                        "upgrade_failed": "#/components/schemas/UpgradeFailed"
+                      }
+                    }
+                  },
+                  "title": "Response 200 Upgrade Media"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/google-photos/connection": {
+      "delete": {
+        "tags": [
+          "google-photos"
+        ],
+        "summary": "Disconnect",
+        "operationId": "disconnect",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        }
+      }
+    },
+    "/api/v1/config": {
+      "get": {
+        "tags": [
+          "config"
+        ],
+        "summary": "Public Config",
+        "operationId": "public_config",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicSettings"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AlbumChapter": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 80,
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 255,
+            "title": "Title"
+          },
+          "subtitle": {
+            "type": "string",
+            "maxLength": 255,
+            "title": "Subtitle"
+          },
+          "step_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Step Ids"
+          },
+          "front_cover_photo": {
+            "type": "string",
+            "maxLength": 255,
+            "title": "Front Cover Photo"
+          },
+          "back_cover_photo": {
+            "type": "string",
+            "maxLength": 255,
+            "title": "Back Cover Photo"
+          },
+          "front_cover_darkness": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Front Cover Darkness",
+            "default": 0.45
+          },
+          "spine_width_mm": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Spine Width Mm",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "subtitle",
+          "front_cover_photo",
+          "back_cover_photo"
+        ],
+        "title": "AlbumChapter"
+      },
+      "AlbumMedia": {
+        "properties": {
+          "uid": {
+            "type": "integer",
+            "title": "Uid"
+          },
+          "aid": {
+            "type": "string",
+            "title": "Aid"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 255,
+            "title": "Name"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "width": {
+            "type": "integer",
+            "title": "Width"
+          },
+          "height": {
+            "type": "integer",
+            "title": "Height"
+          },
+          "byte_size": {
+            "type": "integer",
+            "title": "Byte Size"
+          },
+          "panorama": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PanoramaConfig"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "upgrade_candidate": {
+            "type": "boolean",
+            "title": "Upgrade Candidate",
+            "default": true
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          },
+          "panorama_candidate": {
+            "type": "boolean",
+            "title": "Panorama Candidate",
+            "readOnly": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "uid",
+          "aid",
+          "name",
+          "kind",
+          "width",
+          "height",
+          "byte_size",
+          "panorama_candidate"
+        ],
+        "title": "AlbumMedia"
+      },
+      "AlbumMeta": {
+        "properties": {
+          "colors": {
+            "patternProperties": {
+              "^([a-zA-Z]{2}|00)$": {
+                "type": "string",
+                "pattern": "^#[0-9a-fA-F]{6}$"
+              }
+            },
+            "type": "object",
+            "title": "Colors"
+          },
+          "hidden_steps": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Hidden Steps"
+          },
+          "hidden_headers": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "cover-front",
+                "cover-back",
+                "overview",
+                "full-map"
+              ]
+            },
+            "type": "array",
+            "title": "Hidden Headers"
+          },
+          "maps_ranges": {
+            "items": {
+              "$ref": "#/components/schemas/DateRange"
+            },
+            "type": "array",
+            "title": "Maps Ranges"
+          },
+          "chapters": {
+            "items": {
+              "$ref": "#/components/schemas/AlbumChapter"
+            },
+            "type": "array",
+            "title": "Chapters"
+          },
+          "font": {
+            "type": "string",
+            "title": "Font",
+            "default": "Assistant"
+          },
+          "body_font": {
+            "type": "string",
+            "title": "Body Font",
+            "default": "Frank Ruhl Libre"
+          },
+          "safe_margin_mm": {
+            "type": "integer",
+            "maximum": 15.0,
+            "minimum": 0.0,
+            "title": "Safe Margin Mm",
+            "default": 5
+          },
+          "show_page_numbers": {
+            "type": "boolean",
+            "title": "Show Page Numbers",
+            "default": false
+          },
+          "interior_bleed_mm": {
+            "type": "number",
+            "maximum": 20.0,
+            "minimum": 0.0,
+            "title": "Interior Bleed Mm",
+            "default": 0
+          },
+          "cover_bleed_mm": {
+            "type": "number",
+            "maximum": 20.0,
+            "minimum": 0.0,
+            "title": "Cover Bleed Mm",
+            "default": 0
+          },
+          "media_resolution_warning_preset": {
+            "type": "string",
+            "enum": [
+              "off",
+              "relaxed",
+              "print"
+            ],
+            "title": "Media Resolution Warning Preset",
+            "default": "relaxed"
+          },
+          "uid": {
+            "type": "integer",
+            "title": "Uid"
+          },
+          "id": {
+            "type": "string",
+            "title": "Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "colors",
+          "uid",
+          "id"
+        ],
+        "title": "AlbumMeta",
+        "description": "GET/PATCH response - everything except media."
+      },
+      "AlbumUpdate": {
+        "properties": {
+          "colors": {
+            "anyOf": [
+              {
+                "patternProperties": {
+                  "^([a-zA-Z]{2}|00)$": {
+                    "type": "string",
+                    "pattern": "^#[0-9a-fA-F]{6}$"
+                  }
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Colors"
+          },
+          "hidden_steps": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hidden Steps"
+          },
+          "hidden_headers": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "cover-front",
+                    "cover-back",
+                    "overview",
+                    "full-map"
+                  ]
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hidden Headers"
+          },
+          "maps_ranges": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/DateRange"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maps Ranges"
+          },
+          "chapters": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/AlbumChapter"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chapters"
+          },
+          "font": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Font",
+            "default": "Assistant"
+          },
+          "body_font": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body Font",
+            "default": "Frank Ruhl Libre"
+          },
+          "safe_margin_mm": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 15.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Safe Margin Mm",
+            "default": 5
+          },
+          "show_page_numbers": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Show Page Numbers",
+            "default": false
+          },
+          "interior_bleed_mm": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 20.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interior Bleed Mm",
+            "default": 0
+          },
+          "cover_bleed_mm": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 20.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Bleed Mm",
+            "default": 0
+          },
+          "media_resolution_warning_preset": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "off",
+                  "relaxed",
+                  "print"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Media Resolution Warning Preset",
+            "default": "relaxed"
+          }
+        },
+        "type": "object",
+        "title": "AlbumUpdate"
+      },
+      "AlbumWithMedia": {
+        "properties": {
+          "colors": {
+            "patternProperties": {
+              "^([a-zA-Z]{2}|00)$": {
+                "type": "string",
+                "pattern": "^#[0-9a-fA-F]{6}$"
+              }
+            },
+            "type": "object",
+            "title": "Colors"
+          },
+          "hidden_steps": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Hidden Steps"
+          },
+          "hidden_headers": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "cover-front",
+                "cover-back",
+                "overview",
+                "full-map"
+              ]
+            },
+            "type": "array",
+            "title": "Hidden Headers"
+          },
+          "maps_ranges": {
+            "items": {
+              "$ref": "#/components/schemas/DateRange"
+            },
+            "type": "array",
+            "title": "Maps Ranges"
+          },
+          "chapters": {
+            "items": {
+              "$ref": "#/components/schemas/AlbumChapter"
+            },
+            "type": "array",
+            "title": "Chapters"
+          },
+          "font": {
+            "type": "string",
+            "title": "Font",
+            "default": "Assistant"
+          },
+          "body_font": {
+            "type": "string",
+            "title": "Body Font",
+            "default": "Frank Ruhl Libre"
+          },
+          "safe_margin_mm": {
+            "type": "integer",
+            "maximum": 15.0,
+            "minimum": 0.0,
+            "title": "Safe Margin Mm",
+            "default": 5
+          },
+          "show_page_numbers": {
+            "type": "boolean",
+            "title": "Show Page Numbers",
+            "default": false
+          },
+          "interior_bleed_mm": {
+            "type": "number",
+            "maximum": 20.0,
+            "minimum": 0.0,
+            "title": "Interior Bleed Mm",
+            "default": 0
+          },
+          "cover_bleed_mm": {
+            "type": "number",
+            "maximum": 20.0,
+            "minimum": 0.0,
+            "title": "Cover Bleed Mm",
+            "default": 0
+          },
+          "media_resolution_warning_preset": {
+            "type": "string",
+            "enum": [
+              "off",
+              "relaxed",
+              "print"
+            ],
+            "title": "Media Resolution Warning Preset",
+            "default": "relaxed"
+          },
+          "uid": {
+            "type": "integer",
+            "title": "Uid"
+          },
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "media": {
+            "items": {
+              "$ref": "#/components/schemas/AlbumMedia"
+            },
+            "type": "array",
+            "title": "Media"
+          }
+        },
+        "type": "object",
+        "required": [
+          "colors",
+          "uid",
+          "id"
+        ],
+        "title": "AlbumWithMedia"
+      },
+      "AuthState": {
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "authenticated",
+              "pending_signup",
+              "anonymous"
+            ],
+            "title": "State"
+          },
+          "user": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UserPublic"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pending_first_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pending First Name"
+          },
+          "pending_picture": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pending Picture"
+          }
+        },
+        "type": "object",
+        "required": [
+          "state"
+        ],
+        "title": "AuthState"
+      },
+      "Body_add_device": {
+        "properties": {
+          "context": {
+            "type": "string",
+            "enum": [
+              "step",
+              "cover"
+            ],
+            "title": "Context"
+          },
+          "files": {
+            "items": {
+              "type": "string",
+              "contentMediaType": "application/octet-stream"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Files"
+          },
+          "step_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "context",
+          "files"
+        ],
+        "title": "Body_add_device"
+      },
+      "Body_replace_device": {
+        "properties": {
+          "media_name": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.(jpg|mp4)$",
+            "title": "Media Name"
+          },
+          "file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "File"
+          }
+        },
+        "type": "object",
+        "required": [
+          "media_name",
+          "file"
+        ],
+        "title": "Body_replace_device"
+      },
+      "BoundaryAdjust": {
+        "properties": {
+          "start_time": {
+            "type": "number",
+            "title": "Start Time"
+          },
+          "end_time": {
+            "type": "number",
+            "title": "End Time"
+          },
+          "handle": {
+            "type": "string",
+            "enum": [
+              "start",
+              "end"
+            ],
+            "title": "Handle"
+          },
+          "new_boundary_time": {
+            "type": "number",
+            "title": "New Boundary Time"
+          }
+        },
+        "type": "object",
+        "required": [
+          "start_time",
+          "end_time",
+          "handle",
+          "new_boundary_time"
+        ],
+        "title": "BoundaryAdjust"
+      },
+      "CompletePart": {
+        "properties": {
+          "PartNumber": {
+            "type": "integer",
+            "maximum": 64.0,
+            "minimum": 1.0,
+            "title": "Partnumber"
+          },
+          "ETag": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Etag"
+          }
+        },
+        "type": "object",
+        "required": [
+          "PartNumber",
+          "ETag"
+        ],
+        "title": "CompletePart"
+      },
+      "CompleteUploadRequest": {
+        "properties": {
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/CompletePart"
+            },
+            "type": "array",
+            "maxItems": 64,
+            "minItems": 1,
+            "title": "Parts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "parts"
+        ],
+        "title": "CompleteUploadRequest"
+      },
+      "CompleteUploadResponse": {
+        "properties": {
+          "location": {
+            "type": "string",
+            "title": "Location"
+          },
+          "key": {
+            "type": "string",
+            "title": "Key"
+          }
+        },
+        "type": "object",
+        "required": [
+          "location",
+          "key"
+        ],
+        "title": "CompleteUploadResponse"
+      },
+      "CreateUploadRequest": {
+        "properties": {
+          "filename": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Filename"
+          },
+          "type": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Type"
+          },
+          "metadata": {
+            "$ref": "#/components/schemas/UploadMetadata"
+          }
+        },
+        "type": "object",
+        "required": [
+          "filename",
+          "type",
+          "metadata"
+        ],
+        "title": "CreateUploadRequest"
+      },
+      "CreateUploadResponse": {
+        "properties": {
+          "uploadId": {
+            "type": "string",
+            "title": "Uploadid"
+          },
+          "key": {
+            "type": "string",
+            "title": "Key"
+          }
+        },
+        "type": "object",
+        "required": [
+          "uploadId",
+          "key"
+        ],
+        "title": "CreateUploadResponse"
+      },
+      "Credential": {
+        "properties": {
+          "credential": {
+            "type": "string",
+            "title": "Credential"
+          }
+        },
+        "type": "object",
+        "required": [
+          "credential"
+        ],
+        "title": "Credential"
+      },
+      "DateRange": {
+        "prefixItems": [
+          {
+            "type": "string",
+            "format": "date"
+          },
+          {
+            "type": "string",
+            "format": "date"
+          }
+        ],
+        "type": "array",
+        "maxItems": 2,
+        "minItems": 2
+      },
+      "DownloadInProgress": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "download_in_progress",
+            "title": "Type",
+            "default": "download_in_progress"
+          },
+          "done": {
+            "type": "integer",
+            "title": "Done"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "done",
+          "total"
+        ],
+        "title": "DownloadInProgress"
+      },
+      "ErrorData": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "error",
+            "title": "Type",
+            "default": "error"
+          }
+        },
+        "type": "object",
+        "title": "ErrorData"
+      },
+      "ExportDone": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "done",
+            "title": "Type",
+            "default": "done"
+          },
+          "token": {
+            "type": "string",
+            "title": "Token"
+          }
+        },
+        "type": "object",
+        "required": [
+          "token"
+        ],
+        "title": "ExportDone"
+      },
+      "ExportError": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "error",
+            "title": "Type",
+            "default": "error"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "ExportError"
+      },
+      "ExportProgress": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "progress",
+            "title": "Type",
+            "default": "progress"
+          },
+          "files_done": {
+            "type": "integer",
+            "title": "Files Done"
+          },
+          "files_total": {
+            "type": "integer",
+            "title": "Files Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "files_done",
+          "files_total"
+        ],
+        "title": "ExportProgress"
+      },
+      "GoogleImportRequest": {
+        "properties": {
+          "context": {
+            "type": "string",
+            "enum": [
+              "step",
+              "cover"
+            ],
+            "title": "Context"
+          },
+          "step_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step Id"
+          },
+          "session_id": {
+            "$ref": "#/components/schemas/PickerSessionId"
+          }
+        },
+        "type": "object",
+        "required": [
+          "context",
+          "session_id"
+        ],
+        "title": "GoogleImportRequest"
+      },
+      "GoogleMediaId": {
+        "type": "string",
+        "maxLength": 256,
+        "pattern": "^[A-Za-z0-9._-]+$"
+      },
+      "GoogleReplaceRequest": {
+        "properties": {
+          "media_name": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.(jpg|mp4)$",
+            "title": "Media Name"
+          },
+          "session_id": {
+            "$ref": "#/components/schemas/PickerSessionId"
+          }
+        },
+        "type": "object",
+        "required": [
+          "media_name",
+          "session_id"
+        ],
+        "title": "GoogleReplaceRequest"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "HealthStatus": {
+        "properties": {
+          "db": {
+            "type": "boolean",
+            "title": "Db"
+          },
+          "disk": {
+            "type": "boolean",
+            "title": "Disk"
+          },
+          "playwright": {
+            "type": "boolean",
+            "title": "Playwright"
+          }
+        },
+        "type": "object",
+        "required": [
+          "db",
+          "disk",
+          "playwright"
+        ],
+        "title": "HealthStatus"
+      },
+      "ImportCompleted": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "import_completed",
+            "title": "Type",
+            "default": "import_completed"
+          },
+          "names": {
+            "items": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.(jpg|mp4)$"
+            },
+            "type": "array",
+            "title": "Names"
+          }
+        },
+        "type": "object",
+        "required": [
+          "names"
+        ],
+        "title": "ImportCompleted"
+      },
+      "ImportFailed": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "import_failed",
+            "title": "Type",
+            "default": "import_failed"
+          },
+          "detail": {
+            "type": "string",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "detail"
+        ],
+        "title": "ImportFailed"
+      },
+      "ImportInProgress": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "import_in_progress",
+            "title": "Type",
+            "default": "import_in_progress"
+          },
+          "phase": {
+            "type": "string",
+            "title": "Phase"
+          },
+          "done": {
+            "type": "integer",
+            "title": "Done"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "phase",
+          "done",
+          "total"
+        ],
+        "title": "ImportInProgress"
+      },
+      "LocalUser": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "first_name": {
+            "type": "string",
+            "title": "First Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "first_name"
+        ],
+        "title": "LocalUser"
+      },
+      "Location": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "detail": {
+            "type": "string",
+            "title": "Detail"
+          },
+          "country_code": {
+            "type": "string",
+            "pattern": "^([a-zA-Z]{2}|00)$",
+            "title": "Country Code"
+          },
+          "lat": {
+            "type": "number",
+            "title": "Lat"
+          },
+          "lon": {
+            "type": "number",
+            "title": "Lon"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "detail",
+          "country_code",
+          "lat",
+          "lon"
+        ],
+        "title": "Location"
+      },
+      "MatchCompleted": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "match_completed",
+            "title": "Type",
+            "default": "match_completed"
+          },
+          "total_picked": {
+            "type": "integer",
+            "title": "Total Picked"
+          },
+          "matched": {
+            "type": "integer",
+            "title": "Matched"
+          },
+          "unmatched": {
+            "type": "integer",
+            "title": "Unmatched"
+          },
+          "matches": {
+            "items": {
+              "$ref": "#/components/schemas/MatchResult"
+            },
+            "type": "array",
+            "title": "Matches"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total_picked",
+          "matched",
+          "unmatched",
+          "matches"
+        ],
+        "title": "MatchCompleted"
+      },
+      "MatchInProgress": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "match_in_progress",
+            "title": "Type",
+            "default": "match_in_progress"
+          },
+          "phase": {
+            "type": "string",
+            "title": "Phase"
+          },
+          "done": {
+            "type": "integer",
+            "title": "Done"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "phase",
+          "done",
+          "total"
+        ],
+        "title": "MatchInProgress"
+      },
+      "MatchResult": {
+        "properties": {
+          "local_name": {
+            "type": "string",
+            "title": "Local Name"
+          },
+          "google_id": {
+            "$ref": "#/components/schemas/GoogleMediaId"
+          },
+          "distance": {
+            "type": "integer",
+            "title": "Distance"
+          },
+          "upgraded": {
+            "type": "boolean",
+            "title": "Upgraded",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "local_name",
+          "google_id",
+          "distance"
+        ],
+        "title": "MatchResult"
+      },
+      "PanoramaConfig": {
+        "properties": {
+          "yaw": {
+            "type": "number",
+            "maximum": 360.0,
+            "minimum": -360.0,
+            "title": "Yaw",
+            "default": 0
+          },
+          "pitch": {
+            "type": "number",
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "Pitch",
+            "default": 0
+          },
+          "perspective_fov": {
+            "type": "number",
+            "exclusiveMaximum": 180.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Perspective Fov",
+            "default": 70
+          },
+          "zoom": {
+            "type": "number",
+            "maximum": 3.0,
+            "minimum": 1.0,
+            "title": "Zoom",
+            "default": 1
+          },
+          "aspect_ratio": {
+            "type": "number",
+            "maximum": 10.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Aspect Ratio",
+            "default": 2
+          }
+        },
+        "type": "object",
+        "title": "PanoramaConfig"
+      },
+      "PdfBusy": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "busy",
+            "title": "Type",
+            "default": "busy"
+          }
+        },
+        "type": "object",
+        "title": "PdfBusy"
+      },
+      "PdfDone": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "done",
+            "title": "Type",
+            "default": "done"
+          },
+          "token": {
+            "type": "string",
+            "title": "Token"
+          }
+        },
+        "type": "object",
+        "required": [
+          "token"
+        ],
+        "title": "PdfDone"
+      },
+      "PdfError": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "error",
+            "title": "Type",
+            "default": "error"
+          },
+          "detail": {
+            "type": "string",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "detail"
+        ],
+        "title": "PdfError"
+      },
+      "PdfProgress": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "progress",
+            "title": "Type",
+            "default": "progress"
+          },
+          "phase": {
+            "type": "string",
+            "enum": [
+              "loading",
+              "rendering"
+            ],
+            "title": "Phase"
+          },
+          "done": {
+            "type": "integer",
+            "title": "Done"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "phase",
+          "done"
+        ],
+        "title": "PdfProgress"
+      },
+      "PdfQueued": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "queued",
+            "title": "Type",
+            "default": "queued"
+          }
+        },
+        "type": "object",
+        "title": "PdfQueued"
+      },
+      "PendingUpload": {
+        "properties": {
+          "upload_id": {
+            "type": "string",
+            "title": "Upload Id"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "processing",
+              "awaiting_selection"
+            ],
+            "title": "Status"
+          },
+          "choices": {
+            "items": {
+              "$ref": "#/components/schemas/TripChoice"
+            },
+            "type": "array",
+            "title": "Choices"
+          }
+        },
+        "type": "object",
+        "required": [
+          "upload_id",
+          "status",
+          "choices"
+        ],
+        "title": "PendingUpload"
+      },
+      "PhaseUpdate": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "phase",
+            "title": "Type",
+            "default": "phase"
+          },
+          "phase": {
+            "$ref": "#/components/schemas/ProcessingPhase"
+          },
+          "done": {
+            "type": "integer",
+            "title": "Done"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "phase",
+          "done",
+          "total"
+        ],
+        "title": "PhaseUpdate"
+      },
+      "PickerSessionId": {
+        "type": "string",
+        "maxLength": 256,
+        "pattern": "^[A-Za-z0-9._-]+$"
+      },
+      "PickerSessionResponse": {
+        "properties": {
+          "session_id": {
+            "$ref": "#/components/schemas/PickerSessionId"
+          },
+          "picker_uri": {
+            "type": "string",
+            "title": "Picker Uri"
+          }
+        },
+        "type": "object",
+        "required": [
+          "session_id",
+          "picker_uri"
+        ],
+        "title": "PickerSessionResponse"
+      },
+      "Point": {
+        "properties": {
+          "lat": {
+            "type": "number",
+            "title": "Lat"
+          },
+          "lon": {
+            "type": "number",
+            "title": "Lon"
+          },
+          "time": {
+            "type": "number",
+            "title": "Time"
+          }
+        },
+        "type": "object",
+        "required": [
+          "lat",
+          "lon",
+          "time"
+        ],
+        "title": "Point"
+      },
+      "PrintBundle": {
+        "properties": {
+          "album": {
+            "$ref": "#/components/schemas/AlbumWithMedia"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/StepRead"
+            },
+            "type": "array",
+            "title": "Steps"
+          },
+          "segments": {
+            "items": {
+              "$ref": "#/components/schemas/Segment"
+            },
+            "type": "array",
+            "title": "Segments"
+          },
+          "total_distance_km": {
+            "type": "number",
+            "title": "Total Distance Km"
+          }
+        },
+        "type": "object",
+        "required": [
+          "album",
+          "steps",
+          "segments",
+          "total_distance_km"
+        ],
+        "title": "PrintBundle",
+        "description": "Everything needed for PDF rendering in one response."
+      },
+      "ProcessingPhase": {
+        "type": "string",
+        "enum": [
+          "elevations",
+          "weather",
+          "layouts",
+          "segments"
+        ]
+      },
+      "ProviderPart": {
+        "properties": {
+          "PartNumber": {
+            "type": "integer",
+            "title": "Partnumber"
+          },
+          "Size": {
+            "type": "integer",
+            "title": "Size"
+          },
+          "ETag": {
+            "type": "string",
+            "title": "Etag"
+          }
+        },
+        "type": "object",
+        "required": [
+          "PartNumber",
+          "Size",
+          "ETag"
+        ],
+        "title": "ProviderPart"
+      },
+      "PublicSettings": {
+        "properties": {
+          "ENVIRONMENT": {
+            "type": "string",
+            "enum": [
+              "local",
+              "production"
+            ],
+            "title": "Environment",
+            "default": "local"
+          },
+          "APP_VERSION": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "App Version"
+          },
+          "PUBLIC_URL": {
+            "type": "string",
+            "minLength": 1,
+            "format": "uri",
+            "title": "Public Url",
+            "default": "http://localhost:8000/"
+          },
+          "GOOGLE_CLIENT_ID": {
+            "type": "string",
+            "title": "Google Client Id",
+            "default": ""
+          },
+          "MICROSOFT_CLIENT_ID": {
+            "type": "string",
+            "title": "Microsoft Client Id",
+            "default": ""
+          },
+          "MAX_UPLOAD_SIZE_BYTES": {
+            "type": "integer",
+            "maximum": 4294967296.0,
+            "minimum": 1.0,
+            "title": "Max Upload Size Bytes",
+            "default": 4294967296
+          },
+          "MAPBOX_TOKEN": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mapbox Token"
+          },
+          "CONTACT_EMAIL": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact Email"
+          },
+          "GITHUB_URL": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "format": "uri"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Github Url"
+          },
+          "AUTHOR_NAME": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Author Name"
+          },
+          "AUTHOR_URL": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "format": "uri"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Author Url"
+          },
+          "PUBLIC_SENTRY_DSN": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "format": "uri"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Public Sentry Dsn"
+          },
+          "SENTRY_TRACES_SAMPLE_RATE": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Sentry Traces Sample Rate",
+            "default": 0.1
+          }
+        },
+        "type": "object",
+        "title": "PublicSettings"
+      },
+      "Segment": {
+        "properties": {
+          "uid": {
+            "type": "integer",
+            "title": "Uid"
+          },
+          "aid": {
+            "type": "string",
+            "title": "Aid"
+          },
+          "start_time": {
+            "type": "number",
+            "title": "Start Time"
+          },
+          "end_time": {
+            "type": "number",
+            "title": "End Time"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/SegmentKind"
+          },
+          "timezone_id": {
+            "type": "string",
+            "maxLength": 255,
+            "title": "Timezone Id"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/Point"
+            },
+            "type": "array",
+            "title": "Points"
+          },
+          "route": {
+            "anyOf": [
+              {
+                "items": {
+                  "prefixItems": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ],
+                  "type": "array",
+                  "maxItems": 2,
+                  "minItems": 2
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Route"
+          }
+        },
+        "type": "object",
+        "required": [
+          "uid",
+          "aid",
+          "start_time",
+          "end_time",
+          "kind",
+          "timezone_id",
+          "points"
+        ],
+        "title": "Segment"
+      },
+      "SegmentKind": {
+        "type": "string",
+        "enum": [
+          "flight",
+          "hike",
+          "walking",
+          "driving"
+        ],
+        "title": "SegmentKind"
+      },
+      "SegmentOutline": {
+        "properties": {
+          "start_time": {
+            "type": "number",
+            "title": "Start Time"
+          },
+          "end_time": {
+            "type": "number",
+            "title": "End Time"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/SegmentKind"
+          },
+          "timezone_id": {
+            "type": "string",
+            "title": "Timezone Id"
+          },
+          "start_coord": {
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Start Coord"
+          },
+          "end_coord": {
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "End Coord"
+          }
+        },
+        "type": "object",
+        "required": [
+          "start_time",
+          "end_time",
+          "kind",
+          "timezone_id",
+          "start_coord",
+          "end_coord"
+        ],
+        "title": "SegmentOutline",
+        "description": "Lightweight segment projection - no points or route."
+      },
+      "SegmentsFound": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "segments_found",
+            "title": "Type",
+            "default": "segments_found"
+          },
+          "hikes": {
+            "type": "integer",
+            "title": "Hikes"
+          },
+          "walks": {
+            "type": "integer",
+            "title": "Walks"
+          },
+          "drives": {
+            "type": "integer",
+            "title": "Drives"
+          },
+          "flights": {
+            "type": "integer",
+            "title": "Flights"
+          }
+        },
+        "type": "object",
+        "required": [
+          "hikes",
+          "walks",
+          "drives",
+          "flights"
+        ],
+        "title": "SegmentsFound"
+      },
+      "SelectionRequiredEvent": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "selection_required",
+            "title": "Type",
+            "default": "selection_required"
+          },
+          "choices": {
+            "items": {
+              "$ref": "#/components/schemas/TripChoice"
+            },
+            "type": "array",
+            "title": "Choices"
+          }
+        },
+        "type": "object",
+        "required": [
+          "choices"
+        ],
+        "title": "SelectionRequiredEvent"
+      },
+      "SessionStatusResponse": {
+        "properties": {
+          "ready": {
+            "type": "boolean",
+            "title": "Ready"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ready"
+        ],
+        "title": "SessionStatusResponse"
+      },
+      "SignPartResponse": {
+        "properties": {
+          "method": {
+            "type": "string",
+            "const": "PUT",
+            "title": "Method",
+            "default": "PUT"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "headers": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Headers"
+          }
+        },
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "title": "SignPartResponse"
+      },
+      "StepMediaLayout": {
+        "properties": {
+          "cover": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover"
+          },
+          "pages": {
+            "items": {
+              "$ref": "#/components/schemas/StepPageLayout"
+            },
+            "type": "array",
+            "title": "Pages"
+          },
+          "unused": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Unused"
+          }
+        },
+        "type": "object",
+        "required": [
+          "cover",
+          "pages",
+          "unused"
+        ],
+        "title": "StepMediaLayout"
+      },
+      "StepPageKind": {
+        "type": "string",
+        "enum": [
+          "grid",
+          "panorama_spread"
+        ]
+      },
+      "StepPageLayout": {
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/StepPageKind"
+          },
+          "media": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Media"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "media"
+        ],
+        "title": "StepPageLayout"
+      },
+      "StepRead": {
+        "properties": {
+          "cover": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover"
+          },
+          "pages": {
+            "items": {
+              "$ref": "#/components/schemas/StepPageLayout"
+            },
+            "type": "array",
+            "title": "Pages"
+          },
+          "unused": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Unused"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 255,
+            "title": "Name"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "uid": {
+            "type": "integer",
+            "title": "Uid"
+          },
+          "aid": {
+            "type": "string",
+            "title": "Aid"
+          },
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "timestamp": {
+            "type": "number",
+            "title": "Timestamp"
+          },
+          "timezone_id": {
+            "type": "string",
+            "title": "Timezone Id"
+          },
+          "location": {
+            "$ref": "#/components/schemas/Location"
+          },
+          "elevation": {
+            "type": "integer",
+            "title": "Elevation"
+          },
+          "weather": {
+            "$ref": "#/components/schemas/Weather"
+          },
+          "datetime": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Datetime",
+            "readOnly": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "cover",
+          "pages",
+          "unused",
+          "name",
+          "description",
+          "uid",
+          "aid",
+          "id",
+          "timestamp",
+          "timezone_id",
+          "location",
+          "elevation",
+          "weather",
+          "datetime"
+        ],
+        "title": "StepRead"
+      },
+      "StepUpdate": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          }
+        },
+        "type": "object",
+        "title": "StepUpdate"
+      },
+      "TripChoice": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "label"
+        ],
+        "title": "TripChoice"
+      },
+      "TripMeta": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "step_count": {
+            "type": "integer",
+            "title": "Step Count"
+          },
+          "country_codes": {
+            "items": {
+              "type": "string",
+              "pattern": "^([a-zA-Z]{2}|00)$"
+            },
+            "type": "array",
+            "title": "Country Codes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "step_count",
+          "country_codes"
+        ],
+        "title": "TripMeta"
+      },
+      "TripSelectionRequest": {
+        "properties": {
+          "trip_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Trip Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "trip_ids"
+        ],
+        "title": "TripSelectionRequest"
+      },
+      "TripStart": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "trip_start",
+            "title": "Type",
+            "default": "trip_start"
+          },
+          "trip_index": {
+            "type": "integer",
+            "title": "Trip Index"
+          }
+        },
+        "type": "object",
+        "required": [
+          "trip_index"
+        ],
+        "title": "TripStart"
+      },
+      "UpgradeCompleted": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "upgrade_completed",
+            "title": "Type",
+            "default": "upgrade_completed"
+          },
+          "replaced": {
+            "type": "integer",
+            "title": "Replaced"
+          },
+          "skipped": {
+            "type": "integer",
+            "title": "Skipped"
+          },
+          "failed": {
+            "type": "integer",
+            "title": "Failed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "replaced",
+          "skipped",
+          "failed"
+        ],
+        "title": "UpgradeCompleted"
+      },
+      "UpgradeFailed": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "upgrade_failed",
+            "title": "Type",
+            "default": "upgrade_failed"
+          },
+          "detail": {
+            "type": "string",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "detail"
+        ],
+        "title": "UpgradeFailed"
+      },
+      "UpgradeRequest": {
+        "properties": {
+          "session_ids": {
+            "items": {
+              "$ref": "#/components/schemas/PickerSessionId"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Session Ids"
+          },
+          "matches": {
+            "items": {
+              "$ref": "#/components/schemas/MatchResult"
+            },
+            "type": "array",
+            "maxItems": 10000,
+            "title": "Matches"
+          }
+        },
+        "type": "object",
+        "required": [
+          "session_ids",
+          "matches"
+        ],
+        "title": "UpgradeRequest"
+      },
+      "UploadCompleteEvent": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "complete",
+            "title": "Type",
+            "default": "complete"
+          }
+        },
+        "type": "object",
+        "title": "UploadCompleteEvent"
+      },
+      "UploadErrorEvent": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "error",
+            "title": "Type",
+            "default": "error"
+          },
+          "error_code": {
+            "type": "string",
+            "title": "Error Code"
+          }
+        },
+        "type": "object",
+        "required": [
+          "error_code"
+        ],
+        "title": "UploadErrorEvent"
+      },
+      "UploadMetadata": {
+        "properties": {
+          "size_bytes": {
+            "type": "integer",
+            "title": "Size Bytes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "size_bytes"
+        ],
+        "title": "UploadMetadata"
+      },
+      "UploadProgressUpdate": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "progress",
+            "title": "Type",
+            "default": "progress"
+          },
+          "phase": {
+            "type": "string",
+            "enum": [
+              "downloading",
+              "validating",
+              "importing"
+            ],
+            "title": "Phase"
+          },
+          "done": {
+            "type": "integer",
+            "title": "Done"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "phase",
+          "done",
+          "total"
+        ],
+        "title": "UploadProgressUpdate"
+      },
+      "UploadResult": {
+        "properties": {
+          "user": {
+            "$ref": "#/components/schemas/UserPublic"
+          },
+          "trips": {
+            "items": {
+              "$ref": "#/components/schemas/TripMeta"
+            },
+            "type": "array",
+            "title": "Trips"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user",
+          "trips"
+        ],
+        "title": "UploadResult"
+      },
+      "UserPublic": {
+        "properties": {
+          "first_name": {
+            "type": "string",
+            "maxLength": 255,
+            "title": "First Name"
+          },
+          "locale": {
+            "type": "string",
+            "pattern": "^[a-z]{2}(-[A-Z]{2})?$",
+            "title": "Locale"
+          },
+          "unit_is_km": {
+            "type": "boolean",
+            "title": "Unit Is Km"
+          },
+          "temperature_is_celsius": {
+            "type": "boolean",
+            "title": "Temperature Is Celsius"
+          },
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "google_sub": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Google Sub"
+          },
+          "microsoft_sub": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Microsoft Sub"
+          },
+          "profile_image_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile Image Url"
+          },
+          "living_location": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Location"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "album_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Album Ids",
+            "default": []
+          },
+          "is_demo": {
+            "type": "boolean",
+            "title": "Is Demo",
+            "default": false
+          },
+          "has_data": {
+            "type": "boolean",
+            "title": "Has Data",
+            "default": false
+          },
+          "is_processed": {
+            "type": "boolean",
+            "title": "Is Processed",
+            "default": false
+          },
+          "google_photos_connected_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Google Photos Connected At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "first_name",
+          "locale",
+          "unit_is_km",
+          "temperature_is_celsius",
+          "id"
+        ],
+        "title": "UserPublic",
+        "description": "Safe-to-expose fields for API responses.\n\nSibling of User, not a parent. Both inherit from UserBase following\nthe official SQLModel multiple-models pattern."
+      },
+      "UserUpdate": {
+        "properties": {
+          "first_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Name"
+          },
+          "locale": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "maxLength": 5,
+            "minLength": 2,
+            "title": "Locale"
+          },
+          "unit_is_km": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit Is Km"
+          },
+          "temperature_is_celsius": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Temperature Is Celsius"
+          }
+        },
+        "type": "object",
+        "title": "UserUpdate"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      },
+      "Weather": {
+        "properties": {
+          "day": {
+            "$ref": "#/components/schemas/WeatherData"
+          },
+          "night": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WeatherData"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "day"
+        ],
+        "title": "Weather"
+      },
+      "WeatherData": {
+        "properties": {
+          "temp": {
+            "type": "number",
+            "title": "Temp"
+          },
+          "feels_like": {
+            "type": "number",
+            "title": "Feels Like"
+          },
+          "icon": {
+            "type": "string",
+            "title": "Icon"
+          }
+        },
+        "type": "object",
+        "required": [
+          "temp",
+          "feels_like",
+          "icon"
+        ],
+        "title": "WeatherData"
+      }
+    }
+  }
+}

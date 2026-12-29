@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "arlas-subscriptions",
+  "corpus_spec_ref": "3878ca343d8b7d11e74c4defdadc69368b3b3d5c",
+  "corpus_spec_url": "https://raw.githubusercontent.com/gisaia/ARLAS-subscriptions/3878ca343d8b7d11e74c4defdadc69368b3b3d5c/openapi/openapi.json"
+}

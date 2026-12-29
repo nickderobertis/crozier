@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "fengyuanluo-reader",
+  "corpus_spec_ref": "a7338f4a641b5da18ce73be70a43a1dc7511937b",
+  "corpus_spec_url": "https://raw.githubusercontent.com/fengyuanluo/Reader/a7338f4a641b5da18ce73be70a43a1dc7511937b/api/openapi.yaml"
+}

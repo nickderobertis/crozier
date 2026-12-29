@@ -11059,6 +11059,84 @@ const CORPORA: &[&Corpus] = &[
     &GOLEM_WORKERS,
     &GLOSSOGEN_SIMULATION,
     &POWER_PRO_V3,
+    &ADVANTEDGE_APP_MOBILITY,
+    &ANKOLE_CONSOLE,
+    &OPENDPD_STUDIO,
+    &ARLAS_SUBSCRIPTIONS,
+    &STABLE_DIFFUSION_SERVER,
+    &DURAGRAPH,
+    &MOONSHOT_WEB_API,
+    &EDCURATE,
+    &VOICEBLENDER,
+    &SUNDSVALL_EVENTLOG,
+    &SDX_CONTROLLER,
+    &LATTICE_ADMIN,
+    &INVESTMENT_PERFORMANCE_CALCULATOR,
+    &VAULTPAY,
+    &MAILSCRIPT,
+    &FENGYUANLUO_READER,
+    &SHARRY,
+    &EPILOT_EVENT_CATALOG,
+    &THINGSBOARD_DASHBOARDS,
+    &GO_WIND_CMS,
+    &AIRFLOW_GO_GIN_SERVER,
+    &GOOGLE_ADK_REST,
+    &OSPARC_API_SERVER,
+    &TAKSERVER,
+    &PAYPAL_DISPUTES,
+    &DANUBAAS,
+    &ELEXIS_SERVER,
+    &SFERENCE,
+    &WSO2_API_MANAGER_ADMIN,
+    &PAYPAL_PARTNER_REFERRALS,
+    &LANGEVALS,
+    &TSG_WALLET,
+    &SAAS_PATTERN_GROUPS,
+    &DFE_LEAD_PROVIDER,
+    &KRAKEN_FUTURES,
+    &RESCALE_HTC,
+    &HARBOR_HF_CONTROL,
+    &DSTACK_REST_PLUGIN,
+    &OZONE_CONNECT_CONSENT_EVENTS,
+    &WANDERBOUND,
+    &GITHUB_REPO_BRANCHES,
+    &PIXCRAWLER,
+    &IMMICH,
+    &YASOSU_PUBLIC,
+    &SUNDSVALL_CASE_MANAGEMENT,
+    &PRISMA_CLOUD_ENTITLEMENT,
+    &ACCUMULATE_JSON_RPC,
+    &BARCHART_ALERTING,
+    &TSINTERCEPTOR,
+    &TURA_NOTES,
+    &INFLUXDB3_CLUSTERED_MANAGEMENT,
+    &FIXA_OBSERVE,
+    &GOBII,
+    &PAYPAL_TRANSACTION_SEARCH,
+    &FLIR_CAMWEB,
+    &CONTENDER,
+    &ICEHRM,
+    &STUDIO_AI,
+    &TF26_CAMPAIGNS,
+    &VS_SERVICE,
+    &BALLERINA_OPTIMIZELY,
+    &POLYGRES_RUNTIME,
+    &VAULT_COURIER_SYS,
+    &AGRIROUTER_G4,
+    &BUCHI_ROTAVAPOR_R300,
+    &EVA_SMART_HOME,
+    &AZION_AUTH,
+    &OPNFORM,
+    &DIREKTIV_V2,
+    &APIDECK_SMS_10_14,
+    &AZURE_DATABOX_EDGE,
+    &VAULTSPEC_A2A,
+    &GANDO_PARTNER,
+    &HANZO_FLOW,
+    &CLERK_BACKEND,
+    &APIDECK_HRIS_10,
+    &LATERE_ACCOUNT,
+    &CALLFIRE_V2,
     &DPROOFREADERS_API,
     &DRAGOSCV_MMO,
     &REVOCOMPUTE,
@@ -34994,6 +35072,1444 @@ fn power_pro_v3_matches_fern_output() {
     assert_committed_corpus_matches(&POWER_PRO_V3);
 }
 
+/// `advantedge-app-mobility`: corpus row 7340. InterDigital AdvantEDGE's application mobility
+/// API, after ETSI MEC021: the first golden with one object that declares `schema.$ref` and
+/// `schema.example=array`, and the first to run one of `emit::ExampleCtx::value_from_example`'s
+/// arms.
+const ADVANTEDGE_APP_MOBILITY: Corpus = Corpus {
+    api: "advantedge-app-mobility",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn advantedge_app_mobility_matches_fern_output() {
+    assert_committed_corpus_matches(&ADVANTEDGE_APP_MOBILITY);
+}
+
+/// `ankole-console`: corpus row 7341. Ankole's console API: the first golden to run one of
+/// `emit::ExampleCtx::object_declares_field_example`'s arms.
+const ANKOLE_CONSOLE: Corpus = Corpus {
+    api: "ankole-console",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn ankole_console_matches_fern_output() {
+    assert_committed_corpus_matches(&ANKOLE_CONSOLE);
+}
+
+/// `opendpd-studio`: corpus row 7342. The OpenDPD Studio API: the first golden with one object
+/// that declares `schema.multipleOf` and `schema.title`, and the first to run one of
+/// `emit::compact_documentation_values`'s arms.
+const OPENDPD_STUDIO: Corpus = Corpus {
+    api: "opendpd-studio",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn opendpd_studio_matches_fern_output() {
+    assert_committed_corpus_matches(&OPENDPD_STUDIO);
+}
+
+/// `arlas-subscriptions`: corpus row 7343. ARLAS's subscriptions manager API: the first golden
+/// to run one of `emit::Example::forces_multiline`'s arms.
+const ARLAS_SUBSCRIPTIONS: Corpus = Corpus {
+    api: "arlas-subscriptions",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn arlas_subscriptions_matches_fern_output() {
+    assert_committed_corpus_matches(&ARLAS_SUBSCRIPTIONS);
+}
+
+/// `stable-diffusion-server`: corpus row 7344. A Stable Diffusion server's API: the first golden
+/// to run one of `ir::build_endpoint`'s arms.
+const STABLE_DIFFUSION_SERVER: Corpus = Corpus {
+    api: "stable-diffusion-server",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn stable_diffusion_server_matches_fern_output() {
+    assert_committed_corpus_matches(&STABLE_DIFFUSION_SERVER);
+}
+
+/// `duragraph`: corpus row 7345. DuraGraph's workflow orchestration API, compatible with
+/// LangGraph Cloud's: the first golden to run one of `naming::request_field_name`'s arms.
+const DURAGRAPH: Corpus = Corpus {
+    api: "duragraph",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn duragraph_matches_fern_output() {
+    assert_committed_corpus_matches(&DURAGRAPH);
+}
+
+/// `moonshot-web-api`: corpus row 7346. The web API of AI Verify's Project Moonshot: the first
+/// golden to run one of `ir::InlineHoister::hoist_response_array_item_union`'s arms.
+const MOONSHOT_WEB_API: Corpus = Corpus {
+    api: "moonshot-web-api",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn moonshot_web_api_matches_fern_output() {
+    assert_committed_corpus_matches(&MOONSHOT_WEB_API);
+}
+
+/// `edcurate`: corpus row 7347. The edcurate API: the first golden to run one of
+/// `ir::Builder::field_type_ref`'s arms.
+const EDCURATE: Corpus = Corpus {
+    api: "edcurate",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn edcurate_matches_fern_output() {
+    assert_committed_corpus_matches(&EDCURATE);
+}
+
+/// `voiceblender`: corpus row 7348. VoiceBlender's API bridging SIP and WebRTC calls: the first
+/// golden with one object that declares `schema.default` and
+/// `schema.enum:leading-digit-identifier`, and the first to run one of
+/// `openapi::normalize_sibling_one_of_constraints`'s arms.
+const VOICEBLENDER: Corpus = Corpus {
+    api: "voiceblender",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn voiceblender_matches_fern_output() {
+    assert_committed_corpus_matches(&VOICEBLENDER);
+}
+
+/// `sundsvall-eventlog`: corpus row 7349. Sundsvall municipality's event log API: the first
+/// golden with one object that declares `schema.$ref` and `schema.type=null`, and the first to
+/// run one of `ir::Builder::collect_fields`'s arms.
+const SUNDSVALL_EVENTLOG: Corpus = Corpus {
+    api: "sundsvall-eventlog",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn sundsvall_eventlog_matches_fern_output() {
+    assert_committed_corpus_matches(&SUNDSVALL_EVENTLOG);
+}
+
+/// `sdx-controller`: corpus row 7350. AtlanticWave-SDX's controller API: the first golden with
+/// one object that declares `schema.example` and `schema.xml`, and the first to run one of
+/// `emit::ExampleCtx::declared_enum_member`'s arms.
+const SDX_CONTROLLER: Corpus = Corpus {
+    api: "sdx-controller",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn sdx_controller_matches_fern_output() {
+    assert_committed_corpus_matches(&SDX_CONTROLLER);
+}
+
+/// `lattice-admin`: corpus row 7351. The Lattice service mesh's admin API: the first golden to
+/// run one of `ir::Builder::depth_shape`'s arms.
+const LATTICE_ADMIN: Corpus = Corpus {
+    api: "lattice-admin",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn lattice_admin_matches_fern_output() {
+    assert_committed_corpus_matches(&LATTICE_ADMIN);
+}
+
+/// `investment-performance-calculator`: corpus row 7352. An investment performance calculator's
+/// API: the first golden to run one of `ir::untyped_const_composition_values`'s arms.
+const INVESTMENT_PERFORMANCE_CALCULATOR: Corpus = Corpus {
+    api: "investment-performance-calculator",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn investment_performance_calculator_matches_fern_output() {
+    assert_committed_corpus_matches(&INVESTMENT_PERFORMANCE_CALCULATOR);
+}
+
+/// `vaultpay`: corpus row 7353. VaultPay's payment API: the first golden to run one of
+/// `ir::build`'s arms.
+const VAULTPAY: Corpus = Corpus {
+    api: "vaultpay",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn vaultpay_matches_fern_output() {
+    assert_committed_corpus_matches(&VAULTPAY);
+}
+
+/// `mailscript`: corpus row 7354. Mailscript's API, as its CLI vendors it: the first golden to
+/// run one of `ir::later_same_variant`'s arms.
+const MAILSCRIPT: Corpus = Corpus {
+    api: "mailscript",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn mailscript_matches_fern_output() {
+    assert_committed_corpus_matches(&MAILSCRIPT);
+}
+
+/// `fengyuanluo-reader`: corpus row 7355. The Reader web service's API: the first golden to run
+/// one of `emit::ExampleCtx::fern_example_projection`'s arms.
+const FENGYUANLUO_READER: Corpus = Corpus {
+    api: "fengyuanluo-reader",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn fengyuanluo_reader_matches_fern_output() {
+    assert_committed_corpus_matches(&FENGYUANLUO_READER);
+}
+
+/// `sharry`: corpus row 7356. The Sharry file-sharing server's API: the first golden with one
+/// object that declares `pathItem.options` and `pathItem.parameters`, and the first to run one
+/// of `refs::Resolver::resolve_path_item`'s arms.
+const SHARRY: Corpus = Corpus {
+    api: "sharry",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn sharry_matches_fern_output() {
+    assert_committed_corpus_matches(&SHARRY);
+}
+
+/// `epilot-event-catalog`: corpus row 7357. epilot's event catalog API: the first golden to run
+/// one of `ir::error_class_name`'s arms.
+const EPILOT_EVENT_CATALOG: Corpus = Corpus {
+    api: "epilot-event-catalog",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn epilot_event_catalog_matches_fern_output() {
+    assert_committed_corpus_matches(&EPILOT_EVENT_CATALOG);
+}
+
+/// `thingsboard-dashboards`: corpus row 7358. ThingsBoard's dashboards API, as API Evangelist
+/// describes it: the first golden with one object that declares `schema.example:empty-object`
+/// and `schema.examples`, and the first to run one of `ir::auth_model`'s arms.
+const THINGSBOARD_DASHBOARDS: Corpus = Corpus {
+    api: "thingsboard-dashboards",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn thingsboard_dashboards_matches_fern_output() {
+    assert_committed_corpus_matches(&THINGSBOARD_DASHBOARDS);
+}
+
+/// `go-wind-cms`: corpus row 7359. The GoWind Content Hub's app API: the first golden with one
+/// object that declares `schema.enum:reserved-member` and `schema.format`, and the first to run
+/// one of `ir::non_request_referenced_schemas`'s arms.
+const GO_WIND_CMS: Corpus = Corpus {
+    api: "go-wind-cms",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn go_wind_cms_matches_fern_output() {
+    assert_committed_corpus_matches(&GO_WIND_CMS);
+}
+
+/// `airflow-go-gin-server`: corpus row 7360. Apache Airflow's stable API, as a generated Go
+/// server stub carries it: the first golden to run one of `ir::exclusive_declared_value`'s arms.
+const AIRFLOW_GO_GIN_SERVER: Corpus = Corpus {
+    api: "airflow-go-gin-server",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn airflow_go_gin_server_matches_fern_output() {
+    assert_committed_corpus_matches(&AIRFLOW_GO_GIN_SERVER);
+}
+
+/// `google-adk-rest`: corpus row 7361. The REST API of Google's Agent Development Kit: the first
+/// golden with one object that declares `schema.contentEncoding` and `schema.contentMediaType`,
+/// and the first to run one of `ir::Builder::field_type_ref`'s arms.
+const GOOGLE_ADK_REST: Corpus = Corpus {
+    api: "google-adk-rest",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn google_adk_rest_matches_fern_output() {
+    assert_committed_corpus_matches(&GOOGLE_ADK_REST);
+}
+
+/// `osparc-api-server`: corpus row 7362. osparc.io's public API: the first golden to run one of
+/// `ir::resolve_request_body`'s arms.
+const OSPARC_API_SERVER: Corpus = Corpus {
+    api: "osparc-api-server",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn osparc_api_server_matches_fern_output() {
+    assert_committed_corpus_matches(&OSPARC_API_SERVER);
+}
+
+/// `takserver`: corpus row 7363. The TAK Server's API: the first golden with one object that
+/// declares `schema.enum` and `schema.xml`, and the first to run one of
+/// `emit::ExampleCtx::value`'s arms.
+const TAKSERVER: Corpus = Corpus {
+    api: "takserver",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn takserver_matches_fern_output() {
+    assert_committed_corpus_matches(&TAKSERVER);
+}
+
+/// `paypal-disputes`: corpus row 7364. PayPal's disputes API: the first golden with one object
+/// that declares `schema.enum:numeric-small-member` and `schema.pattern`.
+const PAYPAL_DISPUTES: Corpus = Corpus {
+    api: "paypal-disputes",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn paypal_disputes_matches_fern_output() {
+    assert_committed_corpus_matches(&PAYPAL_DISPUTES);
+}
+
+/// `danubaas`: corpus row 7365. DanuBaaS's sensor and water-level alert API: the first golden
+/// with one object that declares `schema.examples` and `schema.prefixItems`.
+const DANUBAAS: Corpus = Corpus {
+    api: "danubaas",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn danubaas_matches_fern_output() {
+    assert_committed_corpus_matches(&DANUBAAS);
+}
+
+/// `elexis-server`: corpus row 7366. The myElexis server API: the first golden with one object
+/// that declares `operation.parameters:path-order-oas-three-one` and `operation.security`.
+const ELEXIS_SERVER: Corpus = Corpus {
+    api: "elexis-server",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn elexis_server_matches_fern_output() {
+    assert_committed_corpus_matches(&ELEXIS_SERVER);
+}
+
+/// `sference`: corpus row 7367. The sference API: the first golden with one object that declares
+/// `schema.maximum` and `schema.oneOf`.
+const SFERENCE: Corpus = Corpus {
+    api: "sference",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn sference_matches_fern_output() {
+    assert_committed_corpus_matches(&SFERENCE);
+}
+
+/// `wso2-api-manager-admin`: corpus row 7368. WSO2 API Manager's admin portal API, as the Jentic
+/// directory redistributes it: the first golden with one object that declares
+/// `schema.example:empty-object` and `schema.items`.
+const WSO2_API_MANAGER_ADMIN: Corpus = Corpus {
+    api: "wso2-api-manager-admin",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn wso2_api_manager_admin_matches_fern_output() {
+    assert_committed_corpus_matches(&WSO2_API_MANAGER_ADMIN);
+}
+
+/// `paypal-partner-referrals`: corpus row 7369. PayPal's partner referrals API: the first golden
+/// with one object that declares `schema.additionalProperties` and `schema.maxItems`.
+const PAYPAL_PARTNER_REFERRALS: Corpus = Corpus {
+    api: "paypal-partner-referrals",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn paypal_partner_referrals_matches_fern_output() {
+    assert_committed_corpus_matches(&PAYPAL_PARTNER_REFERRALS);
+}
+
+/// `langevals`: corpus row 7370. LangWatch's LangEvals API: the first golden with one object
+/// that declares `schema.anyOf` and `schema.example:empty-object`.
+const LANGEVALS: Corpus = Corpus {
+    api: "langevals",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn langevals_matches_fern_output() {
+    assert_committed_corpus_matches(&LANGEVALS);
+}
+
+/// `tsg-wallet`: corpus row 7371. The TSG self-sovereign identity wallet's API: the first golden
+/// with one object that declares `schema.allOf` and `schema.example:object-on-map`, and the
+/// first to run one of `ir::Builder::field_type_ref`'s arms.
+const TSG_WALLET: Corpus = Corpus {
+    api: "tsg-wallet",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn tsg_wallet_matches_fern_output() {
+    assert_committed_corpus_matches(&TSG_WALLET);
+}
+
+/// `saas-pattern-groups`: corpus row 7372. A SaaS pattern sample's groups API: the first golden
+/// with one object that declares `schema.$id` and `schema.anyOf`.
+const SAAS_PATTERN_GROUPS: Corpus = Corpus {
+    api: "saas-pattern-groups",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn saas_pattern_groups_matches_fern_output() {
+    assert_committed_corpus_matches(&SAAS_PATTERN_GROUPS);
+}
+
+/// `dfe-lead-provider`: corpus row 7373. The Department for Education's lead provider API: the
+/// first golden with one object that declares `schema.anyOf:discriminated-union` and
+/// `schema.type`, and the first to run one of `emit::append_request_call_args`'s arms.
+const DFE_LEAD_PROVIDER: Corpus = Corpus {
+    api: "dfe-lead-provider",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn dfe_lead_provider_matches_fern_output() {
+    assert_committed_corpus_matches(&DFE_LEAD_PROVIDER);
+}
+
+/// `kraken-futures`: corpus row 7374. Kraken's futures REST API, as an exchange collection
+/// describes it: the first golden with one object that declares `schema.example=array` and
+/// `schema.format`.
+const KRAKEN_FUTURES: Corpus = Corpus {
+    api: "kraken-futures",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn kraken_futures_matches_fern_output() {
+    assert_committed_corpus_matches(&KRAKEN_FUTURES);
+}
+
+/// `rescale-htc`: corpus row 7375. Rescale's high-throughput computing API: the first golden
+/// with one object that declares `schema.uniqueItems` and `schema.writeOnly`.
+const RESCALE_HTC: Corpus = Corpus {
+    api: "rescale-htc",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn rescale_htc_matches_fern_output() {
+    assert_committed_corpus_matches(&RESCALE_HTC);
+}
+
+/// `harbor-hf-control`: corpus row 7376. Harbor-HF's control API: the first golden with one
+/// object that declares `schema.not` and `schema.pattern`.
+const HARBOR_HF_CONTROL: Corpus = Corpus {
+    api: "harbor-hf-control",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn harbor_hf_control_matches_fern_output() {
+    assert_committed_corpus_matches(&HARBOR_HF_CONTROL);
+}
+
+/// `dstack-rest-plugin`: corpus row 7377. dstack's REST plugin API: the first golden with one
+/// object that declares `schema.anyOf` and `schema.items`.
+const DSTACK_REST_PLUGIN: Corpus = Corpus {
+    api: "dstack-rest-plugin",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn dstack_rest_plugin_matches_fern_output() {
+    assert_committed_corpus_matches(&DSTACK_REST_PLUGIN);
+}
+
+/// `ozone-connect-consent-events`: corpus row 7378. Ozone Connect's consent event and action
+/// API: the first golden with one object that declares `schema.example:integral-on-number` and
+/// `schema.minLength`.
+const OZONE_CONNECT_CONSENT_EVENTS: Corpus = Corpus {
+    api: "ozone-connect-consent-events",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn ozone_connect_consent_events_matches_fern_output() {
+    assert_committed_corpus_matches(&OZONE_CONNECT_CONSENT_EVENTS);
+}
+
+/// `wanderbound`: corpus row 7379. Wanderbound's backend API: the first golden with one object
+/// that declares `schema.anyOf` and `schema.minLength`, and the first to run one of
+/// `ir::hoist_form_object`'s arms.
+const WANDERBOUND: Corpus = Corpus {
+    api: "wanderbound",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn wanderbound_matches_fern_output() {
+    assert_committed_corpus_matches(&WANDERBOUND);
+}
+
+/// `github-repo-branches`: corpus row 7380. GitHub's repository branches API, as API Evangelist
+/// describes it: the first golden with one object that declares `operation.externalDocs` and
+/// `operation.tags:multiple`.
+const GITHUB_REPO_BRANCHES: Corpus = Corpus {
+    api: "github-repo-branches",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn github_repo_branches_matches_fern_output() {
+    assert_committed_corpus_matches(&GITHUB_REPO_BRANCHES);
+}
+
+/// `pixcrawler`: corpus row 7381. PixCrawler's image dataset API: the first golden with one
+/// object that declares `schema.anyOf` and `schema.example=boolean`.
+const PIXCRAWLER: Corpus = Corpus {
+    api: "pixcrawler",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn pixcrawler_matches_fern_output() {
+    assert_committed_corpus_matches(&PIXCRAWLER);
+}
+
+/// `immich`: corpus row 7382. The Immich server's API: the first golden with one object that
+/// declares `schema.deprecated` and `schema.maximum`, and the first to run one of
+/// `emit::append_request_call_args`'s arms.
+const IMMICH: Corpus = Corpus {
+    api: "immich",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn immich_matches_fern_output() {
+    assert_committed_corpus_matches(&IMMICH);
+}
+
+/// `yasosu-public`: corpus row 7383. Yasosu's public API: the first golden with one object that
+/// declares `schema.const` and `schema.example`.
+const YASOSU_PUBLIC: Corpus = Corpus {
+    api: "yasosu-public",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn yasosu_public_matches_fern_output() {
+    assert_committed_corpus_matches(&YASOSU_PUBLIC);
+}
+
+/// `sundsvall-case-management`: corpus row 7384. Sundsvall municipality's case management API:
+/// the first golden with one object that declares `schema.minItems` and `schema.oneOf`.
+const SUNDSVALL_CASE_MANAGEMENT: Corpus = Corpus {
+    api: "sundsvall-case-management",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn sundsvall_case_management_matches_fern_output() {
+    assert_committed_corpus_matches(&SUNDSVALL_CASE_MANAGEMENT);
+}
+
+/// `prisma-cloud-entitlement`: corpus row 7385. Palo Alto Networks' platform entitlement service
+/// API: the first golden with one object that declares `schema.enum` and `schema.externalDocs`.
+const PRISMA_CLOUD_ENTITLEMENT: Corpus = Corpus {
+    api: "prisma-cloud-entitlement",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn prisma_cloud_entitlement_matches_fern_output() {
+    assert_committed_corpus_matches(&PRISMA_CLOUD_ENTITLEMENT);
+}
+
+/// `accumulate-json-rpc`: corpus row 7386. The Accumulate network's JSON-RPC API: the first
+/// golden with one object that declares `schema.allOf` and `schema.maxLength`, and the first to
+/// run one of `ir::Builder::annotated_scalar_all_of`'s arms.
+const ACCUMULATE_JSON_RPC: Corpus = Corpus {
+    api: "accumulate-json-rpc",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn accumulate_json_rpc_matches_fern_output() {
+    assert_committed_corpus_matches(&ACCUMULATE_JSON_RPC);
+}
+
+/// `barchart-alerting`: corpus row 7387. Barchart's alerting service API: the first golden with
+/// one object that declares `schema.additionalProperties` and `schema.example=array`.
+const BARCHART_ALERTING: Corpus = Corpus {
+    api: "barchart-alerting",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn barchart_alerting_matches_fern_output() {
+    assert_committed_corpus_matches(&BARCHART_ALERTING);
+}
+
+/// `tsinterceptor`: corpus row 7388. TeamSpark's TsInterceptor API: the first golden with one
+/// object that declares `schema.$ref:undeclared-component-head` and `schema.nullable`.
+const TSINTERCEPTOR: Corpus = Corpus {
+    api: "tsinterceptor",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn tsinterceptor_matches_fern_output() {
+    assert_committed_corpus_matches(&TSINTERCEPTOR);
+}
+
+/// `tura-notes`: corpus row 7389. The Tura notes server's API: the first golden with one object
+/// that declares `schema.contentEncoding` and `schema.maxLength`, and the first to run one of
+/// `ir::error_class_name`'s arms.
+const TURA_NOTES: Corpus = Corpus {
+    api: "tura-notes",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn tura_notes_matches_fern_output() {
+    assert_committed_corpus_matches(&TURA_NOTES);
+}
+
+/// `influxdb3-clustered-management`: corpus row 7390. InfluxDB 3 Clustered's management API: the
+/// first golden with one object that declares `schema.anyOf:discriminated-union` and
+/// `schema.examples`.
+const INFLUXDB3_CLUSTERED_MANAGEMENT: Corpus = Corpus {
+    api: "influxdb3-clustered-management",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn influxdb3_clustered_management_matches_fern_output() {
+    assert_committed_corpus_matches(&INFLUXDB3_CLUSTERED_MANAGEMENT);
+}
+
+/// `fixa-observe`: corpus row 7391. The fixa observability API: the first golden with one object
+/// that declares `schema.$ref:nullable-sibling` and `schema.type=object`.
+const FIXA_OBSERVE: Corpus = Corpus {
+    api: "fixa-observe",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn fixa_observe_matches_fern_output() {
+    assert_committed_corpus_matches(&FIXA_OBSERVE);
+}
+
+/// `gobii`: corpus row 7392. Gobii's agent platform API: the first golden with one object that
+/// declares `schema.maximum` and `schema.writeOnly`.
+const GOBII: Corpus = Corpus {
+    api: "gobii",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn gobii_matches_fern_output() {
+    assert_committed_corpus_matches(&GOBII);
+}
+
+/// `paypal-transaction-search`: corpus row 7393. PayPal's transaction search API: the first
+/// golden with one object that declares `schema.$ref` and `schema.maxLength`.
+const PAYPAL_TRANSACTION_SEARCH: Corpus = Corpus {
+    api: "paypal-transaction-search",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn paypal_transaction_search_matches_fern_output() {
+    assert_committed_corpus_matches(&PAYPAL_TRANSACTION_SEARCH);
+}
+
+/// `flir-camweb`: corpus row 7394. A FLIR smart camera's CamWeb API, as a driver vendors it: the
+/// first golden with one object that declares `schema.enum` and `schema.uniqueItems`.
+const FLIR_CAMWEB: Corpus = Corpus {
+    api: "flir-camweb",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn flir_camweb_matches_fern_output() {
+    assert_committed_corpus_matches(&FLIR_CAMWEB);
+}
+
+/// `contender`: corpus row 7395. The Contender CV-tailoring API: the first golden with one
+/// object that declares `schema.const` and `schema.deprecated`.
+const CONTENDER: Corpus = Corpus {
+    api: "contender",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn contender_matches_fern_output() {
+    assert_committed_corpus_matches(&CONTENDER);
+}
+
+/// `icehrm`: corpus row 7396. IceHRM Pro's human resources API: the first golden with one object
+/// that declares `schema.example:array-object-element` and `schema.oneOf`.
+const ICEHRM: Corpus = Corpus {
+    api: "icehrm",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn icehrm_matches_fern_output() {
+    assert_committed_corpus_matches(&ICEHRM);
+}
+
+/// `studio-ai`: corpus row 7397. The Studio AI API: the first golden with one object that
+/// declares `schema.$ref` and `schema.xml`, and the first to run one of
+/// `ir::InlineHoister::hoist_object_with_doc`'s arms.
+const STUDIO_AI: Corpus = Corpus {
+    api: "studio-ai",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn studio_ai_matches_fern_output() {
+    assert_committed_corpus_matches(&STUDIO_AI);
+}
+
+/// `tf26-campaigns`: corpus row 7398. A participation-banking campaigns API from TEKNOFEST 2026:
+/// the first golden with one object that declares `operation.requestBody` and
+/// `operation.responses:schemaless-text-success`, and the first to run one of
+/// `emit::build_example_inner`'s arms.
+const TF26_CAMPAIGNS: Corpus = Corpus {
+    api: "tf26-campaigns",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn tf26_campaigns_matches_fern_output() {
+    assert_committed_corpus_matches(&TF26_CAMPAIGNS);
+}
+
+/// `vs-service`: corpus row 7399. LastHearth's VS Service API, written by a gRPC gateway: the
+/// first golden with one object that declares `schema.enum:empty-member` and `schema.title`.
+const VS_SERVICE: Corpus = Corpus {
+    api: "vs-service",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn vs_service_matches_fern_output() {
+    assert_committed_corpus_matches(&VS_SERVICE);
+}
+
+/// `ballerina-optimizely`: corpus row 7400. Optimizely's API, as Ballerina's connectors carry
+/// it: the first golden with one object that declares `schema.enum:string-valued` and
+/// `schema.properties`.
+const BALLERINA_OPTIMIZELY: Corpus = Corpus {
+    api: "ballerina-optimizely",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn ballerina_optimizely_matches_fern_output() {
+    assert_committed_corpus_matches(&BALLERINA_OPTIMIZELY);
+}
+
+/// `polygres-runtime`: corpus row 7401. The Polygres runtime API: the first golden with one
+/// object that declares `schema.enum:leading-zero-member` and `schema.format`, and the first to
+/// run one of `ir::header_py_type`'s arms.
+const POLYGRES_RUNTIME: Corpus = Corpus {
+    api: "polygres-runtime",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn polygres_runtime_matches_fern_output() {
+    assert_committed_corpus_matches(&POLYGRES_RUNTIME);
+}
+
+/// `vault-courier-sys`: corpus row 7402. HashiCorp Vault's system API, as Vault Courier
+/// describes it: the first golden with one object that declares `schema.additionalProperties`
+/// and `schema.format`.
+const VAULT_COURIER_SYS: Corpus = Corpus {
+    api: "vault-courier-sys",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn vault_courier_sys_matches_fern_output() {
+    assert_committed_corpus_matches(&VAULT_COURIER_SYS);
+}
+
+/// `agrirouter-g4`: corpus row 7403. agrirouter's G4 API: the first golden with one object that
+/// declares `parameter.examples` and `parameter.in=header`.
+const AGRIROUTER_G4: Corpus = Corpus {
+    api: "agrirouter-g4",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn agrirouter_g4_matches_fern_output() {
+    assert_committed_corpus_matches(&AGRIROUTER_G4);
+}
+
+/// `buchi-rotavapor-r300`: corpus row 7404. BUCHI's Rotavapor R-300 interface, as pylabware
+/// vendors it: the first golden with one object that declares `schema.description` and
+/// `schema.multipleOf`.
+const BUCHI_ROTAVAPOR_R300: Corpus = Corpus {
+    api: "buchi-rotavapor-r300",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn buchi_rotavapor_r300_matches_fern_output() {
+    assert_committed_corpus_matches(&BUCHI_ROTAVAPOR_R300);
+}
+
+/// `eva-smart-home`: corpus row 7405. The Eva smart home API, as its users observed it: the
+/// first golden with one object that declares `pathItem.patch` and `pathItem.servers`.
+const EVA_SMART_HOME: Corpus = Corpus {
+    api: "eva-smart-home",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn eva_smart_home_matches_fern_output() {
+    assert_committed_corpus_matches(&EVA_SMART_HOME);
+}
+
+/// `azion-auth`: corpus row 7406. Azion's auth API: the first golden with one object that
+/// declares `schema.additionalProperties=true` and `schema.discriminator`.
+const AZION_AUTH: Corpus = Corpus {
+    api: "azion-auth",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn azion_auth_matches_fern_output() {
+    assert_committed_corpus_matches(&AZION_AUTH);
+}
+
+/// `opnform`: corpus row 7407. The OpnForm API: the first golden with one object that declares
+/// `schema.type=number` and `schema.writeOnly`.
+const OPNFORM: Corpus = Corpus {
+    api: "opnform",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn opnform_matches_fern_output() {
+    assert_committed_corpus_matches(&OPNFORM);
+}
+
+/// `direktiv-v2`: corpus row 7408. Direktiv's v2 API: the first golden with one object that
+/// declares `schema.properties:optional-example` and `schema.type=null`.
+const DIREKTIV_V2: Corpus = Corpus {
+    api: "direktiv-v2",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn direktiv_v2_matches_fern_output() {
+    assert_committed_corpus_matches(&DIREKTIV_V2);
+}
+
+/// `apideck-sms-10-14`: corpus row 7409. Apideck's SMS API, as the Jentic directory redistributes it:
+/// the first golden with one object that declares `schema.additionalProperties=false` and
+/// `schema.writeOnly`.
+const APIDECK_SMS_10_14: Corpus = Corpus {
+    api: "apideck-sms-10-14",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn apideck_sms_10_14_matches_fern_output() {
+    assert_committed_corpus_matches(&APIDECK_SMS_10_14);
+}
+
+/// `azure-databox-edge`: corpus row 7410. Azure's Data Box Edge management API, as a
+/// maintainability benchmark carries it: the first golden with one object that declares
+/// `schema.allOf:sole-member` and `schema.discriminator`.
+const AZURE_DATABOX_EDGE: Corpus = Corpus {
+    api: "azure-databox-edge",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn azure_databox_edge_matches_fern_output() {
+    assert_committed_corpus_matches(&AZURE_DATABOX_EDGE);
+}
+
+/// `vaultspec-a2a`: corpus row 7411. The Vaultspec A2A orchestrator's API: the first golden with
+/// one object that declares `schema.maxProperties` and `schema.propertyNames`.
+const VAULTSPEC_A2A: Corpus = Corpus {
+    api: "vaultspec-a2a",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn vaultspec_a2a_matches_fern_output() {
+    assert_committed_corpus_matches(&VAULTSPEC_A2A);
+}
+
+/// `gando-partner`: corpus row 7412. Gando's rental partner API: the first golden with one
+/// object that declares `schema.anyOf:discriminated-union` and `schema.example`.
+const GANDO_PARTNER: Corpus = Corpus {
+    api: "gando-partner",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn gando_partner_matches_fern_output() {
+    assert_committed_corpus_matches(&GANDO_PARTNER);
+}
+
+/// `hanzo-flow`: corpus row 7413. Hanzo Flow's API: the first golden with one object that
+/// declares `operation.deprecated` and `operation.requestBody:body-prefixed-single-use`, and the
+/// first to run one of `emit::compact_documentation_values`'s arms.
+const HANZO_FLOW: Corpus = Corpus {
+    api: "hanzo-flow",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn hanzo_flow_matches_fern_output() {
+    assert_committed_corpus_matches(&HANZO_FLOW);
+}
+
+/// `clerk-backend`: corpus row 7414. Clerk's backend API, as Konfig's examples carry it: the
+/// first golden with one object that declares `schema.enum` and `schema.example=boolean`.
+const CLERK_BACKEND: Corpus = Corpus {
+    api: "clerk-backend",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn clerk_backend_matches_fern_output() {
+    assert_committed_corpus_matches(&CLERK_BACKEND);
+}
+
+/// `apideck-hris-10`: corpus row 7415. Apideck's HRIS API, from the APIs.guru directory: the first
+/// golden with one object that declares `schema.example:outside-enum` and `schema.title`.
+const APIDECK_HRIS_10: Corpus = Corpus {
+    api: "apideck-hris-10",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn apideck_hris_10_matches_fern_output() {
+    assert_committed_corpus_matches(&APIDECK_HRIS_10);
+}
+
+/// `latere-account`: corpus row 7416. Latere's account API: the first golden with one object
+/// that declares `mediaType.example` and `mediaType.example:nested-null-member`.
+const LATERE_ACCOUNT: Corpus = Corpus {
+    api: "latere-account",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn latere_account_matches_fern_output() {
+    assert_committed_corpus_matches(&LATERE_ACCOUNT);
+}
+
+/// `callfire-v2`: corpus row 7417. CallFire's v2 API, from the APIs.guru directory: the first
+/// golden with one object that declares `components.requestBodies` and
+/// `components.schemas:cycle-into-cycle`.
+const CALLFIRE_V2: Corpus = Corpus {
+    api: "callfire-v2",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn callfire_v2_matches_fern_output() {
+    assert_committed_corpus_matches(&CALLFIRE_V2);
+}
+
 /// `dproofreaders-api`: corpus row 7445. Distributed Proofreaders' API. `PUT /projects/{projectid}/holdstates` takes a body whose
 /// schema is only `items`: `items-without-type-body-is-unknown`, one `typing.Any` argument.
 const DPROOFREADERS_API: Corpus = Corpus {
@@ -35899,6 +37415,84 @@ sdk_env_full_schema!("e2e.rs";
     golem_workers_matches_fern_output,
     glossogen_simulation_matches_fern_output,
     power_pro_v3_matches_fern_output,
+    advantedge_app_mobility_matches_fern_output,
+    ankole_console_matches_fern_output,
+    opendpd_studio_matches_fern_output,
+    arlas_subscriptions_matches_fern_output,
+    stable_diffusion_server_matches_fern_output,
+    duragraph_matches_fern_output,
+    moonshot_web_api_matches_fern_output,
+    edcurate_matches_fern_output,
+    voiceblender_matches_fern_output,
+    sundsvall_eventlog_matches_fern_output,
+    sdx_controller_matches_fern_output,
+    lattice_admin_matches_fern_output,
+    investment_performance_calculator_matches_fern_output,
+    vaultpay_matches_fern_output,
+    mailscript_matches_fern_output,
+    fengyuanluo_reader_matches_fern_output,
+    sharry_matches_fern_output,
+    epilot_event_catalog_matches_fern_output,
+    thingsboard_dashboards_matches_fern_output,
+    go_wind_cms_matches_fern_output,
+    airflow_go_gin_server_matches_fern_output,
+    google_adk_rest_matches_fern_output,
+    osparc_api_server_matches_fern_output,
+    takserver_matches_fern_output,
+    paypal_disputes_matches_fern_output,
+    danubaas_matches_fern_output,
+    elexis_server_matches_fern_output,
+    sference_matches_fern_output,
+    wso2_api_manager_admin_matches_fern_output,
+    paypal_partner_referrals_matches_fern_output,
+    langevals_matches_fern_output,
+    tsg_wallet_matches_fern_output,
+    saas_pattern_groups_matches_fern_output,
+    dfe_lead_provider_matches_fern_output,
+    kraken_futures_matches_fern_output,
+    rescale_htc_matches_fern_output,
+    harbor_hf_control_matches_fern_output,
+    dstack_rest_plugin_matches_fern_output,
+    ozone_connect_consent_events_matches_fern_output,
+    wanderbound_matches_fern_output,
+    github_repo_branches_matches_fern_output,
+    pixcrawler_matches_fern_output,
+    immich_matches_fern_output,
+    yasosu_public_matches_fern_output,
+    sundsvall_case_management_matches_fern_output,
+    prisma_cloud_entitlement_matches_fern_output,
+    accumulate_json_rpc_matches_fern_output,
+    barchart_alerting_matches_fern_output,
+    tsinterceptor_matches_fern_output,
+    tura_notes_matches_fern_output,
+    influxdb3_clustered_management_matches_fern_output,
+    fixa_observe_matches_fern_output,
+    gobii_matches_fern_output,
+    paypal_transaction_search_matches_fern_output,
+    flir_camweb_matches_fern_output,
+    contender_matches_fern_output,
+    icehrm_matches_fern_output,
+    studio_ai_matches_fern_output,
+    tf26_campaigns_matches_fern_output,
+    vs_service_matches_fern_output,
+    ballerina_optimizely_matches_fern_output,
+    polygres_runtime_matches_fern_output,
+    vault_courier_sys_matches_fern_output,
+    agrirouter_g4_matches_fern_output,
+    buchi_rotavapor_r300_matches_fern_output,
+    eva_smart_home_matches_fern_output,
+    azion_auth_matches_fern_output,
+    opnform_matches_fern_output,
+    direktiv_v2_matches_fern_output,
+    apideck_sms_10_14_matches_fern_output,
+    azure_databox_edge_matches_fern_output,
+    vaultspec_a2a_matches_fern_output,
+    gando_partner_matches_fern_output,
+    hanzo_flow_matches_fern_output,
+    clerk_backend_matches_fern_output,
+    apideck_hris_10_matches_fern_output,
+    latere_account_matches_fern_output,
+    callfire_v2_matches_fern_output,
     dproofreaders_api_matches_fern_output,
     dragoscv_mmo_matches_fern_output,
     revocompute_matches_fern_output,

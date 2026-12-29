@@ -246,14 +246,17 @@ pub fn observed_rows(
             {
                 continue;
             }
-            // A repaired one-item list too long for one line: the region pairs from
-            // its `name=[` opener, the line ahead of the value, with Fern's one line.
+            // A repaired list too long for one line, its one item or the first of
+            // those `minItems` asks for (Immich's `asset_ids`): the region pairs
+            // from its `name=[` opener, the line ahead of the value, with Fern's
+            // one line.
             let wrapped = line >= 2
                 && mapped.get(line - 1).copied().flatten().is_none()
                 && crozier_lines[line - 2].trim_end().ends_with("=[")
-                && crozier_lines
-                    .get(line)
-                    .is_some_and(|close| close.trim() == "],");
+                && (value.finding.argument.ends_with("[0]")
+                    || crozier_lines
+                        .get(line)
+                        .is_some_and(|close| close.trim() == "],"));
             let paired = if wrapped { line - 2 } else { line - 1 };
             // A value of an argument only crozier's call passes, because the
             // body's schema demands it (`unsatisfied-body-example-arguments`),
@@ -338,6 +341,21 @@ pub fn observed_rows(
                 && fern_lines[fern_line] == crozier_lines[line - 1]
                 && (value.finding.mechanism == Some(Mechanism::Declared)
                     || !held(&value.finding.fern))
+            {
+                continue;
+            }
+            // An object `unsatisfied-body-example-arguments` gives the fields
+            // Fern's own construction leaves out (Mailscript's `Criteria()`,
+            // whose `minProperties` is 1) is no value of Fern's either, though
+            // the union it is written for accepts no object: the departure on
+            // its line accounts for it.
+            if value.finding.disposition == Disposition::UnsatisfiableSchema
+                && !held(&value.finding.fern)
+                && departures.iter().any(|(file, departure_line, id)| {
+                    file == rel
+                        && *departure_line == line
+                        && id == "unsatisfied-body-example-arguments"
+                })
             {
                 continue;
             }

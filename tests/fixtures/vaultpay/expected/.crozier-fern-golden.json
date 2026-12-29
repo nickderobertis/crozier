@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "vaultpay",
+  "corpus_spec_ref": "c183691ddb4c672d12207eaeefe27cca16062711",
+  "corpus_spec_url": "https://raw.githubusercontent.com/SulagnaSasmal/specflow/c183691ddb4c672d12207eaeefe27cca16062711/vaultpay-openapi.yaml"
+}

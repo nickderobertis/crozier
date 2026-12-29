@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "sference",
+  "corpus_spec_ref": "d3c79ca98b713f4dcb256a7eb7781230771d4837",
+  "corpus_spec_url": "https://raw.githubusercontent.com/s-ference/sference/d3c79ca98b713f4dcb256a7eb7781230771d4837/contract/openapi.json"
+}

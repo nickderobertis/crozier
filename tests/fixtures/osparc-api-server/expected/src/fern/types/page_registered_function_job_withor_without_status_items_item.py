@@ -1,0 +1,14 @@
+
+
+import typing
+
+from .page_registered_function_job_withor_without_status_items_item_one import (
+    PageRegisteredFunctionJobWithorWithoutStatusItemsItemOne,
+)
+from .page_registered_function_job_withor_without_status_items_item_zero import (
+    PageRegisteredFunctionJobWithorWithoutStatusItemsItemZero,
+)
+
+PageRegisteredFunctionJobWithorWithoutStatusItemsItem = typing.Union[
+    PageRegisteredFunctionJobWithorWithoutStatusItemsItemZero, PageRegisteredFunctionJobWithorWithoutStatusItemsItemOne
+]

@@ -1,0 +1,7 @@
+
+
+import typing
+
+from .users_get_o_auth_access_token_response_item import UsersGetOAuthAccessTokenResponseItem
+
+UsersGetOAuthAccessTokenResponse = typing.List[UsersGetOAuthAccessTokenResponseItem]

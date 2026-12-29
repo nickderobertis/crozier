@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "saas-pattern-groups",
+  "corpus_spec_ref": "60a2264e98b0206284f9fdd45d752a8d4223bbf8",
+  "corpus_spec_url": "https://raw.githubusercontent.com/jlcanela/saas-pattern-azure/60a2264e98b0206284f9fdd45d752a8d4223bbf8/apps/api/openapi.json"
+}

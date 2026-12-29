@@ -1,0 +1,7 @@
+
+
+import typing
+
+from .device_focus_update_autofocus_autofocus_x1 import DeviceFocusUpdateAutofocusAutofocusX1
+
+DeviceFocusUpdateAutofocusAutofocus = typing.Union[bool, DeviceFocusUpdateAutofocusAutofocusX1]

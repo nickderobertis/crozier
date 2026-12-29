@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "flir-camweb",
+  "corpus_spec_ref": "21219c5aa0b1682fe1b90c5d268cd1b6c66b7c6d",
+  "corpus_spec_url": "https://raw.githubusercontent.com/MYBOTSHOP/flir_smart_camera_driver/21219c5aa0b1682fe1b90c5d268cd1b6c66b7c6d/flir_smart_camera_driver/config/swagger.json"
+}

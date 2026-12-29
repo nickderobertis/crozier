@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "tsg-wallet",
+  "corpus_spec_ref": "9a7ca063629f2e962e8f97c60c25f00033e287cf",
+  "corpus_spec_url": "https://raw.githubusercontent.com/ragunath1242001/tsg_semantic_observability-demo/9a7ca063629f2e962e8f97c60c25f00033e287cf/website/versioned_docs/version-v0.16.0/apps/wallet/openapi.yaml"
+}

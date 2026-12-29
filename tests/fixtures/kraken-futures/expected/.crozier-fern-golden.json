@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "kraken-futures",
+  "corpus_spec_ref": "68b68600603dc8f988bf2c581135fa733a0ced39",
+  "corpus_spec_url": "https://raw.githubusercontent.com/kanekoshoyu/exchange-collection/68b68600603dc8f988bf2c581135fa733a0ced39/asset/krakenfutures_rest_openapi.yaml"
+}

@@ -1,0 +1,7 @@
+
+
+import typing
+
+from .service_configuration_request_stop_duration_zero import ServiceConfigurationRequestStopDurationZero
+
+ServiceConfigurationRequestStopDuration = typing.Union[ServiceConfigurationRequestStopDurationZero, int, bool, str]

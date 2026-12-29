@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "sundsvall-eventlog",
+  "corpus_spec_ref": "c51d775bc28084ca9539588a3f11ed7101ec7541",
+  "corpus_spec_url": "https://raw.githubusercontent.com/Sundsvallskommun/api-service-eventlog/c51d775bc28084ca9539588a3f11ed7101ec7541/src/integration-test/resources/OpenApiSpecificationIT/openapi.yaml"
+}

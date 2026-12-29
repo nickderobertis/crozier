@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "stable-diffusion-server",
+  "corpus_spec_ref": "7869babf265651e36c9dd44d0d94ce83537ddfa8",
+  "corpus_spec_url": "https://raw.githubusercontent.com/irgolic/stable-diffusion-api/7869babf265651e36c9dd44d0d94ce83537ddfa8/openapi.yml"
+}

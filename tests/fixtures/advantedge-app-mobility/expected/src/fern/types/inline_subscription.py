@@ -1,0 +1,8 @@
+
+
+import typing
+
+from .adjacent_app_info_subscription import AdjacentAppInfoSubscription
+from .mobility_procedure_subscription import MobilityProcedureSubscription
+
+InlineSubscription = typing.Union[MobilityProcedureSubscription, AdjacentAppInfoSubscription]

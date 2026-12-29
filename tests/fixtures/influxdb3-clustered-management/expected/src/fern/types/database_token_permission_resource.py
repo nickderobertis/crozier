@@ -1,0 +1,8 @@
+
+
+import typing
+
+from .cluster_database_name import ClusterDatabaseName
+from .database_token_resource_all_databases import DatabaseTokenResourceAllDatabases
+
+DatabaseTokenPermissionResource = typing.Union[ClusterDatabaseName, DatabaseTokenResourceAllDatabases]

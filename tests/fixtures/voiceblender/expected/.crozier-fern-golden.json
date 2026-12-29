@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "voiceblender",
+  "corpus_spec_ref": "9083dcf7afa08a6dcf696c4555d450f30b311491",
+  "corpus_spec_url": "https://raw.githubusercontent.com/VoiceBlender/voiceblender/9083dcf7afa08a6dcf696c4555d450f30b311491/openapi.yaml"
+}

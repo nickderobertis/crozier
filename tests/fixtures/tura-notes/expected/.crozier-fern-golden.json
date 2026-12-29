@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "tura-notes",
+  "corpus_spec_ref": "e65b07110c813331495f38486cdcf4187b4a78a3",
+  "corpus_spec_url": "https://raw.githubusercontent.com/samirhvbr/tura-notes/e65b07110c813331495f38486cdcf4187b4a78a3/server/notes-server/openapi.json"
+}
