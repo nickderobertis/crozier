@@ -1120,6 +1120,7 @@ def measure_step(
             if unknown:
                 fail(f"the e2e suite registers {unknown[:3]} but its binary lists no such test; rebuild with `{REPIN}`")
         env = dict(os.environ, CROZIER_REQUIRE_CORPUS="1")
+        index = RS.region_index(functions)
 
         def one(test: str) -> tuple[Entry | None, str | None]:
             started = time.monotonic()
@@ -1133,7 +1134,7 @@ def measure_step(
                 _universe, hit = _export_regions(
                     sorted(raw.glob("*.profraw")), raw, [crozier, e2e], profdata, llvm_cov, repo_root
                 )
-            entry: Entry = {"commit": head, "regions": RS.entry_regions(tree, functions, hit)}
+            entry: Entry = {"commit": head, "regions": RS.entry_regions(tree, index, hit)}
             per_test[test] = time.monotonic() - started
             return entry, None
 
@@ -1144,10 +1145,10 @@ def measure_step(
             started = time.monotonic()
             spec, audiences = fixture_base / name / "openapi.yml", fixtures[name]
             _universe, hit = handwritten.scoped_run(spec, audiences, crozier, profdata, llvm_cov, repo_root, tools)
-            entry: Entry = {"commit": head, "regions": RS.entry_regions(tree, functions, hit)}
+            entry: Entry = {"commit": head, "regions": RS.entry_regions(tree, index, hit)}
             if audiences:
                 _universe, control = handwritten.scoped_run(spec, (), crozier, profdata, llvm_cov, repo_root, tools)
-                entry["control"] = RS.entry_regions(tree, functions, control)
+                entry["control"] = RS.entry_regions(tree, index, control)
             fixtures_seconds += time.monotonic() - started
             return entry
 
