@@ -25,7 +25,7 @@ from collections import defaultdict
 from enum import StrEnum
 from pathlib import Path
 from types import ModuleType
-from typing import NamedTuple
+from typing import Any, NamedTuple
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -203,7 +203,7 @@ class Tree:
         rows = table(self.root / RECORD / "items.tsv")
         return {(row["kind"], row["item"]): (row["golden"], row["reason"]) for row in rows}
 
-    def measured(self) -> dict[str, dict[str, object]]:
+    def measured(self) -> dict[str, dict[str, Any]]:  # a test rewrites its fields, of the wrong type too
         with lzma.open(self.paths, "rt", encoding="utf-8") as handle:
             return {reading["key"]: reading for reading in map(json.loads, handle)}
 
@@ -309,6 +309,52 @@ class FeaturesAndPairsTests(SmallTreeCase):
         self.assertEqual((row["held_by"], row["detail"]), (name, ""))
         self.assertEqual(self.tree.items()["feature", "schema.uniqueItems"], (name, ""))
         self.assertNotIn("`catalog-goldens`", (self.tree.root / RECORD / "README.md").read_text(encoding="utf-8"))
+
+    def test_the_fewest_specs_a_task_registers_are_named_for_what_a_spec_brings(self) -> None:
+        readings = self.tree.measured()
+        ran = {region for name in ("unique", "patterned") for region in readings[sha(SPECS[name])]["regions"]}
+
+        def add(name: str) -> None:
+            text = HEAD.replace("Pets", name) + UNIQUE + PATTERNED
+            self.tree.specs[name] = text
+            readings[sha(text)] = {
+                "key": sha(text),
+                "digest": sha(text),
+                "status": ["ok", "ok"],
+                "regions": sorted(ran),
+            }
+
+        add("several")
+        self.tree.verdicts["patterned"] = Verdict(Fern.ACCEPTED, task="matching-goldens")
+        self.tree.publish()
+        self.tree.remeasured(readings)
+        detail = self.tree.take()["several"]["detail"]
+        # Neither holds everything, so both are named.
+        self.assertIn(f"`catalog-goldens` registers {sha(SPECS['unique'])[:12]}", detail)
+        self.assertIn(f"`matching-goldens` registers {sha(SPECS['patterned'])[:12]}", detail)
+
+        add("everything")
+        self.tree.verdicts["everything"] = Verdict(Fern.ACCEPTED, task="holds-goldens")
+        self.tree.publish()
+        self.tree.remeasured(readings)
+        detail = self.tree.take()["several"]["detail"]
+        self.assertIn(f"`holds-goldens` registers {sha(self.tree.specs['everything'])[:12]}", detail)
+        self.assertEqual(detail.count(" registers "), 1)
+
+    def test_a_refusal_is_classed_by_what_crozier_said(self) -> None:
+        spec = sha(SPECS["patterned"])
+        readings = self.tree.measured()
+        for status, refused_as in (
+            ("timeout", "untyped: no answer in 150 s"),
+            ("exit 1: crozier: ruff failed on the output", "invalid-python-generated"),
+            ("exit 1: crozier: duplicate entry `a`", "untyped: duplicate key"),
+            ("exit 1: crozier: something else", "untyped: not parseable as YAML or JSON"),
+        ):
+            with self.subTest(status):
+                self.tree.remeasured(readings | {spec: readings[spec] | {"status": ["ok", status], "regions": []}})
+                row = self.tree.take()["patterned"]
+                self.assertEqual((row["answer"], row["crozier"]), ("refused", refused_as))
+                self.assertEqual(row["detail"], "Fern refuses it: a pattern it cannot read")
 
     def test_a_spec_answers_the_same_among_enough_documents_to_read_them_in_parallel(self) -> None:
         alone = self.tree.take()
