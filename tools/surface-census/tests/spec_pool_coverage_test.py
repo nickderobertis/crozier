@@ -1,0 +1,383 @@
+"""`just spec-pool-coverage` over a small tree of goldens and specs, and the committed record it writes.
+
+The small tree's generator paths are what a real instrumented crozier ran for each of its
+documents, recorded in `data/spec-pool-coverage-paths.jsonl.xz`. After changing a document
+here, record them again (it builds crozier instrumented) with
+
+    uv run --locked python tools/surface-census/tests/spec_pool_coverage_test.py record
+"""
+
+from __future__ import annotations
+
+import hashlib
+import importlib.util
+import json
+import lzma
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from collections import defaultdict
+from pathlib import Path
+from types import ModuleType
+
+ROOT = Path(__file__).resolve().parents[3]
+SCRIPT = ROOT / "tools" / "surface-census" / "spec-pool-coverage.py"
+MEASURED = Path(__file__).resolve().parent / "data" / "spec-pool-coverage-paths.jsonl.xz"
+RECORD = Path("docs/openapi-surface/spec-pool-coverage")
+SETTLEMENT = Path("docs/openapi-surface/witness-search-combination-populations/settlement.tsv")
+CLASSES = Path("docs/fern-refusals/classes.tsv")
+SPECS_COVERED = 3306
+
+HEAD = """openapi: 3.0.3
+info: {title: Pets, version: "1"}
+paths:
+  /pets:
+    get:
+      operationId: listPets
+      parameters:
+        - {name: limit, in: query, schema: {type: integer}}
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Pet"}
+components:
+  schemas:
+    Pet:
+      type: object
+      properties:
+        id: {type: string}
+"""
+# Two features on two properties: each is the baseline's, and no object declares both.
+SPLIT = "        name: {type: string, maxLength: 9}\n        tag: {type: string, deprecated: true}\n"
+# The same two on one property, which is a pair no baseline golden has.
+JOINED = "        name: {type: string, maxLength: 9, deprecated: true}\n"
+# A feature of its own, and the generator code a map takes.
+MAPPED = "        labels: {type: object, additionalProperties: {type: string}}\n"
+UNIQUE = "        codes: {type: array, uniqueItems: true, items: {type: string}}\n"
+PATTERNED = '        code: {type: string, pattern: "^a"}\n'
+# crozier refuses it, as it names a response the document does not declare.
+DANGLING = HEAD.replace("components:\n", '        "404": {$ref: "#/components/responses/Missing"}\ncomponents:\n')
+
+GOLDENS = {"baseline-pets": (7313, HEAD + SPLIT), "mapped-pets": (7314, HEAD + SPLIT + MAPPED)}
+SPECS = {
+    "split": HEAD.replace("Pets", "Split") + SPLIT,
+    "joined": HEAD.replace("Pets", "Joined") + JOINED,
+    "mapped": HEAD.replace("Pets", "Mapped") + MAPPED,
+    "patterned": HEAD.replace("Pets", "Patterned") + PATTERNED,
+    "unique": HEAD.replace("Pets", "Unique") + UNIQUE,
+    "refused": DANGLING.replace("Pets", "Refused"),
+    "copy": DANGLING.replace("Pets", "Copy") + PATTERNED,
+}
+PAIR = "schema.deprecated + schema.maxLength"
+E2E = """const {constant}: Corpus = Corpus {{
+    api: "{name}",
+    unmatched: &[],
+}};
+#[test]
+fn {test}_matches_fern_output() {{
+    assert_committed_corpus_matches(&{constant});
+}}
+"""
+
+
+def sha(text: str) -> str:
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+def table(path: Path) -> list[dict[str, str]]:
+    header, *lines = path.read_text(encoding="utf-8").splitlines()
+    return [dict(zip(header.split("\t"), line.split("\t"), strict=True)) for line in lines]
+
+
+def write_rows(path: Path, *rows: tuple[str, ...]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("".join("\t".join(row) + "\n" for row in rows), encoding="utf-8")
+
+
+class Tree:
+    """A repository of a few goldens and stored specs, laid out as the command reads the real one."""
+
+    def __init__(self, directory: Path) -> None:
+        self.root, self.store, self.readings = (directory / name for name in ("tree", "store", "readings"))
+        self.paths = directory / "paths.jsonl.xz"
+        shutil.copyfile(MEASURED, self.paths) if MEASURED.is_file() else None
+        self.store.mkdir()
+        fixtures = self.root / "tests" / "fixtures"
+        for name, (_, text) in GOLDENS.items():
+            (fixtures / name / "expected").mkdir(parents=True)
+            self.golden(name).parent.mkdir(parents=True)
+            self.golden(name).write_bytes(text.encode())
+        rows = [
+            f"| {row} | `{name}` | github-raw | https://example.test/{name}/openapi.yaml | `main` | MIT | committed | n |"
+            for name, (row, _) in GOLDENS.items()
+        ]
+        header = [
+            "| # | Fixture | Fetch | URL | Pinned ref | License | Decision | Notes |",
+            "|---|---|---|---|---|---|---|---|",
+        ]
+        (fixtures / "CORPUS.md").write_text("\n".join([*header, *rows]) + "\n", encoding="utf-8")
+        e2e = self.root / "crates" / "crozier-e2e" / "tests" / "e2e.rs"
+        e2e.parent.mkdir(parents=True)
+        names = [(name, name.replace("-", "_")) for name in GOLDENS]
+        e2e.write_text("".join(E2E.format(constant=c.upper(), name=n, test=c) for n, c in names), encoding="utf-8")
+        write_rows(
+            self.root / CLASSES,
+            ("class", "fern_stage", "fern_exit", "diagnostic"),
+            ("unresolved-reference", "check", "1", "Missing does not exist"),
+        )
+        self.specs = dict(SPECS)
+        self.verdicts = {
+            "patterned": ("refused", "a pattern it cannot read", ""),
+            "unique": ("accepted", "", "catalog-goldens"),
+        }
+        self.copies = {"copy": "refused"}
+        self.publish()
+
+    def golden(self, name: str) -> Path:
+        return self.root / "tests" / "fixtures" / "corpus-sources" / name / "openapi.yaml"
+
+    def publish(self) -> None:
+        """Store the specs by digest and write the files the command reads of them."""
+        for text in self.specs.values():
+            (self.store / sha(text)).write_bytes(text.encode())
+        named = sorted((sha(text), f"example/{name}.yaml") for name, text in self.specs.items())
+        write_rows(self.root / SETTLEMENT, ("sha256", "document", "outcome"), *((*row, "unsettled") for row in named))
+        columns = ("answer", "crozier", "new_features", "new_pairs", "new_paths", "held_by", "detail")
+        record = self.root / RECORD
+        write_rows(record / "specs.tsv", ("sha256", "document", *columns), *((*row, *[""] * 7) for row in named))
+        verdicts = sorted((sha(self.specs[name]), *row) for name, row in self.verdicts.items())
+        write_rows(record / "fern-verdicts.tsv", ("sha256", "fern", "said", "task"), *verdicts)
+        copies = [(sha(self.specs[name]), sha(self.specs[of])) for name, of in self.copies.items()]
+        write_rows(record / "release-copies.tsv", ("sha256", "read_on"), *copies)
+
+    def run(self, *extra: str) -> subprocess.CompletedProcess[str]:
+        where = ["--root", str(self.root), "--store", str(self.store), "--readings", str(self.readings)]
+        return subprocess.run([sys.executable, str(SCRIPT), *where, *extra], capture_output=True, text=True)
+
+    def take(self) -> dict[str, dict[str, str]]:
+        """Each spec's row after a run that builds nothing, by its short name."""
+        run = self.run("--paths", str(self.paths))
+        assert run.returncode == 0, run.stderr
+        self.said = run.stdout
+        return {
+            re.sub(r"example/(.*)\.yaml", r"\1", row["document"]): row
+            for row in table(self.root / RECORD / "specs.tsv")
+        }
+
+    def items(self) -> dict[tuple[str, str], tuple[str, str]]:
+        rows = table(self.root / RECORD / "items.tsv")
+        return {(row["kind"], row["item"]): (row["golden"], row["reason"]) for row in rows}
+
+    def measured(self) -> dict[str, dict[str, object]]:
+        with lzma.open(self.paths, "rt", encoding="utf-8") as handle:
+            return {reading["key"]: reading for reading in map(json.loads, handle)}
+
+    def remeasured(self, readings: dict[str, dict[str, object]]) -> None:
+        with lzma.open(self.paths, "wt", encoding="utf-8") as handle:
+            handle.writelines(json.dumps(reading) + "\n" for reading in readings.values())
+
+
+class SmallTreeCase(unittest.TestCase):
+    def setUp(self) -> None:
+        scratch = tempfile.TemporaryDirectory()
+        self.addCleanup(scratch.cleanup)
+        self.tree = Tree(Path(scratch.name))
+
+
+class FeaturesAndPairsTests(SmallTreeCase):
+    def test_each_spec_gets_its_answer_and_each_new_item_its_golden_or_reason(self) -> None:
+        rows = self.tree.take()
+
+        self.assertEqual(
+            {name: (row["answer"], row["crozier"]) for name, row in rows.items()},
+            {
+                "split": ("nothing-new", "generates"),
+                "joined": ("new", "generates"),
+                "mapped": ("new", "generates"),
+                "patterned": ("new", "generates"),
+                "unique": ("new", "generates"),
+                "refused": ("refused", "unresolved-reference"),
+                "copy": ("represented", "unresolved-reference"),
+            },
+        )
+        items = self.tree.items()
+        # A pair on one object is found; the same two features on two objects are none, and neither is new alone.
+        self.assertEqual((rows["joined"]["new_features"], rows["joined"]["new_pairs"]), ("0", "1"))
+        self.assertIn(("pair", PAIR), items)
+        self.assertEqual((rows["split"]["new_features"], rows["split"]["new_pairs"]), ("0", "0"))
+        for held in ("schema.maxLength", "schema.deprecated", "schema.type=string"):
+            self.assertNotIn(("feature", held), items)
+        self.assertEqual(items["feature", "schema.additionalProperties"], ("mapped-pets", ""))
+        self.assertRegex(
+            items["feature", "schema.uniqueItems"][1], r"^`catalog-goldens` registers [0-9a-f]{12} \(example/unique"
+        )
+        self.assertIn(
+            "no golden can hold it, of the specs that have it Fern refuses", items["feature", "schema.pattern"][1]
+        )
+        self.assertIn("no task registers a spec that has it", items["pair", PAIR][1])
+        for golden, reason in items.values():
+            self.assertNotEqual(bool(golden), bool(reason))
+
+        self.assertEqual(rows["mapped"]["held_by"], "mapped-pets")
+        self.assertIn("`catalog-goldens` registers", rows["unique"]["detail"])
+        self.assertEqual([rows["refused"][f"new_{kind}"] for kind in ("features", "pairs", "paths")], ["", "", ""])
+        self.assertIn("Fern was not run on it; Fern refuses the class, `fern check` exits 1", rows["refused"]["detail"])
+        self.assertIn(f"read on {sha(SPECS['refused'])[:12]} (example/refused.yaml)", rows["copy"]["detail"])
+        self.assertIn("7 specs: 1 nothing-new, 4 new, 1 refused, 1 represented", self.tree.said)
+
+    def test_a_changed_spec_or_golden_changes_the_answers_that_depend_on_it(self) -> None:
+        before = self.tree.take()
+        # The spec now declares its two features apart; `split`'s measurement is of the same generator code.
+        self.tree.specs["joined"] = SPECS["joined"].replace(JOINED, SPLIT)
+        self.tree.publish()
+        readings = self.tree.measured()
+        moved = sha(self.tree.specs["joined"])
+        readings[moved] = readings[sha(SPECS["split"])] | {"key": moved, "digest": moved}
+        self.tree.remeasured(readings)
+        changed = self.tree.take()
+        self.assertEqual((before["joined"]["answer"], changed["joined"]["answer"]), ("new", "nothing-new"))
+        self.assertNotIn(("pair", PAIR), self.tree.items())
+
+        # The registered golden loses its map, so nothing holds the spec's.
+        name = "mapped-pets"
+        self.tree.golden(name).write_bytes((HEAD + SPLIT).encode())
+        readings[name] = readings["baseline-pets"] | {"key": name}
+        self.tree.remeasured(readings)
+        unheld = self.tree.take()
+        self.assertEqual((changed["mapped"]["held_by"], unheld["mapped"]["held_by"]), ("mapped-pets", ""))
+        self.assertEqual(self.tree.items()["feature", "schema.additionalProperties"][0], "")
+        self.assertEqual(unheld["patterned"], changed["patterned"])
+
+
+class GeneratorPathTests(SmallTreeCase):
+    def regions(self, key: str) -> set[str]:
+        regions = self.tree.measured()[key]["regions"]
+        assert isinstance(regions, list)
+        return set(regions)
+
+    def test_new_paths_are_those_no_baseline_golden_takes_and_held_by_names_who_does(self) -> None:
+        baseline, golden = self.regions("baseline-pets"), self.regions("mapped-pets")
+        rows = self.tree.take()
+        for name in ("split", "joined", "mapped", "patterned", "unique"):
+            new = self.regions(sha(SPECS[name])) - baseline
+            self.assertEqual(rows[name]["new_paths"], str(len(new)), name)
+            self.assertEqual(rows[name]["held_by"], "mapped-pets" if new & golden or name == "mapped" else "", name)
+        self.assertEqual(rows["split"]["new_paths"], "0")
+        self.assertGreater(int(rows["mapped"]["new_paths"]), 0)
+
+    def test_a_changed_measurement_changes_the_path_answers_that_depend_on_it(self) -> None:
+        before = self.tree.take()
+        readings = self.tree.measured()
+        new = self.regions(sha(SPECS["mapped"])) - self.regions("baseline-pets")
+        taken = min(new)
+        # The baseline golden now takes one of the spec's new paths.
+        readings["baseline-pets"]["regions"] = sorted(self.regions("baseline-pets") | {taken})
+        self.tree.remeasured(readings)
+        self.assertEqual(int(self.tree.take()["mapped"]["new_paths"]), int(before["mapped"]["new_paths"]) - 1)
+        # And a spec with nothing else new takes one no golden does.
+        split = sha(SPECS["split"])
+        readings[split]["regions"] = sorted(self.regions(split) | {"ir:1:1:1:2"})
+        self.tree.remeasured(readings)
+        after = self.tree.take()
+        self.assertEqual((after["split"]["answer"], after["split"]["new_paths"]), ("new", "1"))
+        self.assertIn("1 path: no task registers a spec that has it", after["split"]["detail"])
+
+    def test_a_document_is_never_answered_from_a_measurement_of_other_bytes(self) -> None:
+        self.tree.take()
+        committed = (self.tree.root / RECORD / "specs.tsv").read_bytes()
+        with self.subTest("a golden"):
+            self.tree.golden("mapped-pets").write_bytes((HEAD + SPLIT + UNIQUE).encode())
+            run = self.tree.run("--paths", str(self.tree.paths))
+            self.assertEqual(run.returncode, 1)
+            self.assertIn("has no reading of mapped-pets as it is now", run.stderr)
+        with self.subTest("a stored spec"):
+            (self.tree.store / sha(SPECS["split"])).write_bytes(SPECS["joined"].encode())
+            run = self.tree.run("--paths", str(self.tree.paths))
+            self.assertEqual(run.returncode, 1)
+            self.assertIn("example/split.yaml", run.stderr)
+            self.assertIn("not the document it is named for", run.stderr)
+        self.assertEqual((self.tree.root / RECORD / "specs.tsv").read_bytes(), committed)
+
+
+class CheckTests(SmallTreeCase):
+    def test_the_record_a_run_wrote_holds_and_an_edited_one_does_not(self) -> None:
+        self.tree.take()
+        self.assertEqual(self.tree.run("--check").returncode, 0)
+        readme = self.tree.root / RECORD / "README.md"
+        written = readme.read_text(encoding="utf-8")
+        readme.write_text(written.replace("| `new` | 4 |", "| `new` | 5 |"), encoding="utf-8")
+        run = self.tree.run("--check")
+        self.assertEqual(run.returncode, 1)
+        self.assertIn("run just spec-pool-coverage", run.stderr)
+        readme.write_text(written, encoding="utf-8")
+
+        specs = self.tree.root / RECORD / "specs.tsv"
+        specs.write_text(specs.read_text(encoding="utf-8").replace("\tnothing-new\t", "\tnew\t"), encoding="utf-8")
+        run = self.tree.run("--check")
+        self.assertEqual(run.returncode, 1)
+        self.assertIn("is new with the counts ('0', '0', '0')", run.stderr)
+
+    def test_a_verdict_on_a_spec_the_record_does_not_cover_is_refused(self) -> None:
+        stray = (sha("stray"), "accepted", "", "")
+        write_rows(self.tree.root / RECORD / "fern-verdicts.tsv", ("sha256", "fern", "said", "task"), stray)
+        run = self.tree.run("--check")
+        self.assertEqual(run.returncode, 1)
+        self.assertIn(sha("stray"), run.stderr)
+
+
+def load_command() -> ModuleType:
+    spec = importlib.util.spec_from_file_location("spec_pool_coverage", SCRIPT)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+class CommittedRecordTests(unittest.TestCase):
+    def test_every_covered_spec_has_one_row_named_by_the_settlement(self) -> None:
+        rows = table(ROOT / RECORD / "specs.tsv")
+        self.assertEqual(len(rows), SPECS_COVERED)
+        self.assertEqual(len({row["sha256"] for row in rows}), SPECS_COVERED)
+        settled = {(row["sha256"], row["document"]) for row in table(ROOT / SETTLEMENT)}
+        self.assertEqual({(row["sha256"], row["document"]) for row in rows} - settled, set())
+
+    def test_the_tables_hold_to_each_other_and_the_readme_is_what_they_write(self) -> None:
+        run = subprocess.run([sys.executable, str(SCRIPT), "--check"], capture_output=True, text=True)
+        self.assertEqual((run.returncode, run.stderr), (0, ""))
+
+    def test_every_golden_an_item_names_exercises_it_in_its_committed_source(self) -> None:
+        command = load_command()
+        named: dict[str, set[tuple[str, str]]] = defaultdict(set)
+        for row in table(ROOT / RECORD / "items.tsv"):
+            if row["golden"]:
+                named[row["golden"]].add((row["kind"], row["item"]))
+        goldens = {document.key: document for document in command.goldens(ROOT)}
+        self.assertTrue(named)
+        for name, items in named.items():
+            with self.subTest(name):
+                self.assertFalse(goldens[name].is_baseline)
+                reading = command.read_census(goldens[name])
+                self.assertEqual(reading.error, "")
+                has = {("feature", f) for f in reading.features} | {("pair", p) for p in reading.pairs}
+                self.assertEqual(items - has, set())
+
+
+def record() -> None:
+    """Measure the small tree's documents with an instrumented build and commit what it ran."""
+    with tempfile.TemporaryDirectory() as directory:
+        tree = Tree(Path(directory))
+        run = tree.run()
+        if run.returncode != 0:
+            raise SystemExit(run.stderr)
+        [taken] = tree.readings.glob("paths-*.jsonl.xz")
+        shutil.copyfile(taken, MEASURED)
+
+
+if __name__ == "__main__":
+    record() if sys.argv[1:] == ["record"] else unittest.main()

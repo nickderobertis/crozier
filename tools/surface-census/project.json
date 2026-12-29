@@ -136,6 +136,41 @@
         "pythonTooling"
       ]
     },
+    "test-spec-pool": {
+      "metadata": {
+        "description": "The downloaded-spec coverage record's command and the recorded comparisons' re-check, over small trees the tests write. Apart from test-census because the re-check drives the crozier this checkout builds."
+      },
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "uv run --locked --all-packages pytest --cov --cov-report= tools/surface-census/tests/spec_pool_coverage_test.py tools/surface-census/tests/recorded_comparisons_test.py",
+        "env": {
+          "COVERAGE_FILE": ".coverage-data/surface-census/test-spec-pool/.coverage"
+        }
+      },
+      "cache": true,
+      "dependsOn": [
+        "crozier:build"
+      ],
+      "inputs": [
+        "default",
+        "crateSource",
+        "generator",
+        "pythonTooling",
+        "{workspaceRoot}/docs/openapi-surface/spec-pool-coverage/**/*",
+        "{workspaceRoot}/docs/openapi-surface/witness-search-combination-populations/settlement.tsv",
+        "{workspaceRoot}/docs/fern-refusals/classes.tsv",
+        "{workspaceRoot}/tests/fixtures/**/*",
+        "{workspaceRoot}/crates/crozier-e2e/tests/e2e.rs",
+        "{workspaceRoot}/tools/corpus/corpus_remote_ref_pins.py",
+        "{workspaceRoot}/tools/fern-goldens/certified_tree.py",
+        "{workspaceRoot}/build.rs",
+        "{workspaceRoot}/ruff.toml",
+        "{workspaceRoot}/.ruff.toml"
+      ],
+      "outputs": [
+        "{workspaceRoot}/.coverage-data/surface-census/test-spec-pool"
+      ]
+    },
     "test-reuse": {
       "executor": "nx:run-commands",
       "options": {
@@ -218,6 +253,7 @@
         "test-census",
         "test-census-verdicts",
         "test-census-cache",
+        "test-spec-pool",
         "test-budgets-check",
         "test-reuse"
       ]

@@ -159,6 +159,10 @@ Use the `just` recipes; do not hand-roll equivalents.
   sources and IS in `check`. What the census is for, and the grammar its
   selectors follow:
   [`docs/openapi-surface-coverage.md`](docs/openapi-surface-coverage.md).
+- `just spec-pool-coverage` — re-take what the downloaded specs exercise that no golden
+  does ([record](docs/openapi-surface/spec-pool-coverage/README.md)); run it after registering one.
+- `just recorded-comparisons` — after a generator change, re-check every recorded
+  comparison a stored Fern tree backs. Both read the host's stores; neither runs Fern.
 - `just lint-llm` / `just lint-llm-diff` — LLM-judge tier (llmlint), separate from
   `check` and non-deterministic; config in `llmlint.yml`. `just setup-llmlint`
   installs it.

@@ -497,6 +497,11 @@
     "corpus-offline-tools:test": [
       "linux"
     ],
+    "surface-census:test-spec-pool": [
+      "linux",
+      "macos",
+      "windows"
+    ],
     "surface-census:test-census-verdicts": [
       "linux",
       "macos",

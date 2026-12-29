@@ -21,6 +21,8 @@ The pool lives on the maintainer's host, outside every checkout, under
 | `spec-pool-2026-12-23.tar.zst` | the pool: 58,654 documents (11.2 GB unpacked, 606 MB packed), one file per document named by its SHA-256; SHA-256 `de412c1186ac0f37011db95214f4676e8695074e1fe9bcdfe89a7b070c2c8ff4` |
 | `spec-pool-2026-12-23.manifest.tsv` | one line per document in that archive: SHA-256, bytes, population, and the identity (`repository:path@commit`) the acquisition ledger records for it |
 | `spec-pool-2026-12-23-trees.tar.zst` | the witness searches' working trees: each candidate laid out at its repository path with the relative `$ref` siblings fetched at its commit, and the declarers the walks kept; SHA-256 `e24578cb76b0dbe6f1f6ada736920a5548f323ea0930aba7fd26d74da4423be3` |
+| `readings/` | what `just spec-pool-coverage` measured of each document and golden, one file per version of the census script and one per version of `src/`; a file for an older version can be deleted |
+| `documents/` | documents and sibling files `just recorded-comparisons` fetched at their pinned commits, by SHA-256 |
 | `git/` | packed, blobless partial clones at the pinned commits the walks read (`jentic/jentic-public-apis`, `persona-id/persona-openapi`), with no working tree |
 
 By population, the pool holds 52,598 GitHub code-search documents, 4,168 Sourcegraph
@@ -42,6 +44,10 @@ repositories' default branches, into the population store beside the pool
 archive: [`shape-identities.tsv`](openapi-surface/witness-search-combination-populations/shape-identities.tsv)
 and [`continuation.tsv`](openapi-surface/witness-search-combination-populations/continuation.tsv)
 name them, and `population_screen.py cached <sha256>` prints where one is kept.
+
+What each of the 3,306 downloaded specs left untested exercises that no golden did, and
+which goldens hold it, is the
+[coverage record](openapi-surface/spec-pool-coverage/README.md).
 
 ## Unpacking it for a search, and packing it again
 
