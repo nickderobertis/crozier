@@ -13,8 +13,10 @@ import hashlib
 import importlib.util
 import json
 import lzma
+import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -22,6 +24,7 @@ import unittest
 from collections import defaultdict
 from pathlib import Path
 from types import ModuleType
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[3]
 SCRIPT = ROOT / "tools" / "surface-census" / "spec-pool-coverage.py"
@@ -230,6 +233,26 @@ class FeaturesAndPairsTests(SmallTreeCase):
         self.assertIn(f"read on {sha(SPECS['refused'])[:12]} (example/refused.yaml)", rows["copy"]["detail"])
         self.assertIn("7 specs: 1 nothing-new, 4 new, 1 refused, 1 represented", self.tree.said)
 
+    def test_a_spec_answers_the_same_among_enough_documents_to_read_them_in_parallel(self) -> None:
+        alone = self.tree.take()
+        split = self.tree.measured()[sha(SPECS["split"])]
+        more: dict[str, str] = {
+            f"split-{number}": SPECS["split"].replace("Split", f"Split{number}") for number in range(20)
+        }
+        self.tree.specs.update(more)
+        self.tree.publish()
+        self.tree.remeasured(
+            self.tree.measured()
+            | {sha(text): split | {"key": sha(text), "digest": sha(text)} for text in more.values()}
+        )
+        shutil.rmtree(self.tree.readings)
+        run = self.tree.run("--paths", str(self.tree.paths), "--workers", "2")
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertIn("reading the census of 29 documents", run.stderr)
+        among = self.tree.take()
+        self.assertEqual({name: among[name] for name in alone}, alone)
+        self.assertEqual({among[name]["answer"] for name in more}, {"nothing-new"})
+
     def test_a_changed_spec_or_golden_changes_the_answers_that_depend_on_it(self) -> None:
         before = self.tree.take()
         # The spec now declares its two features apart; `split`'s measurement is of the same generator code.
@@ -295,6 +318,15 @@ class GeneratorPathTests(SmallTreeCase):
             run = self.tree.run("--paths", str(self.tree.paths))
             self.assertEqual(run.returncode, 1)
             self.assertIn("has no reading of mapped-pets as it is now", run.stderr)
+        with self.subTest("a reading that is not text"):
+            readings = self.tree.measured()
+            whole = self.tree.paths.read_bytes()
+            readings[sha(SPECS["split"])]["regions"] = [1]
+            self.tree.remeasured(readings)
+            run = self.tree.run("--paths", str(self.tree.paths))
+            self.assertEqual(run.returncode, 1)
+            self.assertIn("holds a malformed reading", run.stderr)
+            self.tree.paths.write_bytes(whole)
         with self.subTest("a stored spec"):
             (self.tree.store / sha(SPECS["split"])).write_bytes(SPECS["joined"].encode())
             run = self.tree.run("--paths", str(self.tree.paths))
@@ -337,6 +369,18 @@ def load_command() -> ModuleType:
     sys.modules[spec.name] = module
     spec.loader.exec_module(module)
     return module
+
+
+class CensusReadingTests(unittest.TestCase):
+    @unittest.skipUnless(hasattr(signal, "SIGALRM") and hasattr(os, "mkfifo"), "Windows has no alarm to stop a read")
+    def test_a_document_that_never_finishes_reading_is_recorded_as_unread(self) -> None:
+        command = load_command()
+        with tempfile.TemporaryDirectory() as directory, mock.patch.object(command, "CENSUS_SECONDS", 1):
+            endless = Path(directory) / "openapi.yaml"
+            os.mkfifo(endless)
+            reading = command.read_census(command.Document("endless", endless, "0" * 64, ".yaml"))
+        self.assertEqual((reading.features, reading.pairs), ([], []))
+        self.assertEqual(reading.error, "TimeoutError: over 1 s")
 
 
 class CommittedRecordTests(unittest.TestCase):

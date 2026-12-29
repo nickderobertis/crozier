@@ -497,6 +497,11 @@
     "corpus-offline-tools:test": [
       "linux"
     ],
+    "surface-reach:test-recorded-comparisons": [
+      "linux",
+      "macos",
+      "windows"
+    ],
     "surface-census:test-spec-pool": [
       "linux",
       "macos",

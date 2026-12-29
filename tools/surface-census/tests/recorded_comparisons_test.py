@@ -7,14 +7,16 @@ keeps one, and their recorded results are what the departures ledger pins for th
 from __future__ import annotations
 
 import hashlib
-import json
+import importlib.util
 import os
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from types import ModuleType
 
 ROOT = Path(__file__).resolve().parents[3]
 SCRIPT = ROOT / "tools" / "surface-census" / "recorded-comparisons.py"
@@ -40,6 +42,19 @@ REFUSAL = (
 )
 
 
+def load_store() -> ModuleType:
+    spec = importlib.util.spec_from_file_location("certified_tree", ROOT / "tools/fern-goldens/certified_tree.py")
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+certified_tree = load_store()
+MODE = certified_tree.EnumMode.PYTHON_ENUMS
+
+
 def sha(body: bytes) -> str:
     return hashlib.sha256(body).hexdigest()
 
@@ -55,15 +70,14 @@ class RecordedComparisonsTests(unittest.TestCase):
         scratch = tempfile.TemporaryDirectory()
         self.addCleanup(scratch.cleanup)
         self.at = Path(scratch.name)
-        pair = json.loads((ROOT / "assets/scaffolding/metadata.json").read_text(encoding="utf-8"))
-        self.trees = self.at / "trees" / f"fern-{pair['cliVersion']}_python-{pair['generatorVersion']}"
         (self.at / "documents").mkdir()
         ledger = (FIXTURES / "departures-ledger.tsv").read_text(encoding="utf-8").splitlines()
         self.rows: dict[str, dict[str, str]] = {}
+        self.trees: dict[str, Path] = {}
         for name in MATCHING:
             [source] = (FIXTURES / "corpus-sources" / name).iterdir()
             expected = FIXTURES / name / "expected"
-            self.store(source.read_bytes(), expected)
+            self.trees[name] = self.store(source.read_bytes(), expected)
             departures = sum(line.startswith(f"tests/fixtures/{name}/expected\t") for line in ledger)
             files = sum(1 for path in expected.rglob("*") if path.is_file()) - 1  # the golden's own provenance file
             self.record(name, source, "match", "0", str(files), str(departures), "")
@@ -71,20 +85,19 @@ class RecordedComparisonsTests(unittest.TestCase):
 
     def store(self, document: bytes, tree: Path) -> Path:
         """Publish `tree` as the pair's output for `document`; its path in the store."""
-        digest = sha(document)
-        (self.at / "documents" / digest).write_bytes(document)
-        entry = self.trees / digest / "python_enums"
-        shutil.copytree(tree, entry / "tree", ignore=shutil.ignore_patterns(".crozier-fern-golden.json"))
-        for name, text in (("document.sha256", digest), ("exit-code", "0"), ("fern.log", "")):
-            (entry / name).write_text(f"{text}\n", encoding="utf-8")
-        return entry / "tree"
+        kept = self.at / "documents" / sha(document)
+        kept.write_bytes(document)
+        with tempfile.TemporaryDirectory() as scratch:
+            made = Path(scratch) / "tree"
+            shutil.copytree(tree, made, ignore=shutil.ignore_patterns(".crozier-fern-golden.json"))
+            return certified_tree.publish(kept, made, MODE, root=self.at / "trees") / "tree"
 
     def record(
         self, name: str, source: Path, outcome: str, status: str, files: str, departures: str, detail: str
     ) -> None:
         row = dict.fromkeys(COLUMNS, "")
         row |= {"sha256": sha(source.read_bytes()), "document": f"example/{name}{source.suffix}", "fern_exit": "0"}
-        row |= {"mode": "python-enums", "pair_tree": "certified-tree store", "compare_exit": status, "detail": detail}
+        row |= {"mode": MODE.value, "pair_tree": "certified-tree store", "compare_exit": status, "detail": detail}
         row |= {"files_compared": files, "files_differing": "0", "departures_applied": departures, "outcome": outcome}
         self.rows[name] = row
 
@@ -96,14 +109,14 @@ class RecordedComparisonsTests(unittest.TestCase):
         header = ("sha256", "path", "url", "sibling_sha256")
         write_table(self.at / "root" / RECORD / "comparison-siblings.tsv", header, *siblings)
 
-    def run_command(self, *named: str) -> subprocess.CompletedProcess[str]:
+    def run_command(self, *named: str, **environment: str) -> subprocess.CompletedProcess[str]:
         where = {"root": "root", "documents": "documents", "fetched": "fetched", "trees": "trees"}
         options = [part for option, name in where.items() for part in (f"--{option}", str(self.at / name))]
         command = [sys.executable, str(SCRIPT), *named, *options, "--crozier", str(CROZIER)]
-        return subprocess.run(command, capture_output=True, text=True)
+        return subprocess.run(command, capture_output=True, text=True, env=os.environ | environment)
 
     def tree_of(self, name: str) -> Path:
-        return self.trees / self.rows[name]["sha256"] / "python_enums" / "tree"
+        return self.trees[name]
 
     def test_stored_trees_that_still_match_pass(self) -> None:
         # Bytecode a runtime check left in a stored tree is not Fern's output.
@@ -168,6 +181,27 @@ class RecordedComparisonsTests(unittest.TestCase):
         self.assertEqual(self.run_command(self.rows[name]["sha256"]).returncode, 0)
         served.unlink()
         self.assertEqual(self.run_command(self.rows[name]["sha256"]).returncode, 0)
+
+    def test_a_document_pinned_to_a_commit_is_fetched_from_it_and_named_when_it_cannot_be(self) -> None:
+        name, commit = MATCHING[0], "a" * 40
+        row = self.rows[name] | {"document": f"example/{name}:docs/open api.yaml@{commit}"}
+        self.rows = {name: row}
+        self.publish()
+        document = self.at / "documents" / row["sha256"]
+        body = document.read_bytes()
+        document.unlink()
+        # A loopback proxy nothing answers at, so no request leaves the machine.
+        with socket.socket() as unanswered:
+            unanswered.bind(("127.0.0.1", 0))
+            proxy = f"http://127.0.0.1:{unanswered.getsockname()[1]}"
+            run = self.run_command(https_proxy=proxy, HTTPS_PROXY=proxy, no_proxy="", NO_PROXY="")
+        self.assertEqual(run.returncode, 1)
+        url = f"https://raw.githubusercontent.com/example/{name}/{commit}/docs/open%20api.yaml"
+        self.assertIn(f"cannot fetch {url} (", run.stderr)
+        # Put back where a fetch keeps it, it is read from there.
+        (self.at / "fetched").mkdir()
+        (self.at / "fetched" / row["sha256"]).write_bytes(body)
+        self.assertEqual(self.run_command().returncode, 0)
 
     def test_a_document_no_recorded_comparison_has_is_a_usage_error(self) -> None:
         run = self.run_command("f" * 64)

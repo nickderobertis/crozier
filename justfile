@@ -455,7 +455,7 @@ recorded-comparisons *args:
 
 # Boundary coverage for the two commands above. Part of `check`.
 test-spec-pool:
-    @just nx run surface-census:test-spec-pool
+    @just nx run-many --projects=surface-census,surface-reach --targets=test-spec-pool,test-recorded-comparisons
 
 # Regenerate the predicate grammar list and counts from census constants.
 predicate-grammar:

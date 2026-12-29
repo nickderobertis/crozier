@@ -156,9 +156,6 @@ class Item(NamedTuple):
     name: str
 
 
-# --- the committed files --------------------------------------------------------
-
-
 class SpecRow(NamedTuple):
     """One row of `specs.tsv`; a count is empty where crozier refuses the spec."""
 
@@ -285,9 +282,6 @@ def refusal_diagnostics(root: Path) -> dict[str, str]:
     return held
 
 
-# --- the documents --------------------------------------------------------------
-
-
 @dataclass(frozen=True)
 class Document:
     """One document to read: a registered golden's source, or a stored spec named by its SHA-256."""
@@ -362,9 +356,6 @@ def stored_specs(specs: list[SpecRow], store: Path) -> list[Document]:
     return found
 
 
-# --- readings -------------------------------------------------------------------
-
-
 class CensusReading(NamedTuple):
     """A document's selectors and same-object pairs, or why the census could not read it."""
 
@@ -389,6 +380,11 @@ def source_digest(files: Iterable[Path]) -> str:
     for path in sorted(files):
         digest.update(path.relative_to(REPOSITORY).as_posix().encode() + b"\0" + path.read_bytes() + b"\0")
     return digest.hexdigest()[:12]
+
+
+def texts(value: object) -> bool:
+    """Whether a reading's field is what every one is: a string, or a list of them."""
+    return isinstance(value, str) or (isinstance(value, list) and all(isinstance(item, str) for item in value))
 
 
 class Readings:
@@ -418,6 +414,8 @@ class Readings:
                 reading = json.loads(line)
                 key, digest = reading["key"], reading["digest"]
                 values = {name: reading[name] for name in fields}
+                if not (isinstance(key, str) and isinstance(digest, str) and all(map(texts, values.values()))):
+                    raise TypeError(f"the reading of {key!r} holds something other than text")
             except (ValueError, KeyError, TypeError) as error:
                 fail(f"{self.packed} holds a malformed reading ({error!r}); move it aside to measure again")
             if key in wanted and wanted[key].digest == digest and key not in seen:
@@ -448,8 +446,6 @@ def census_readings(file: Readings, wanted: Mapping[str, Document]) -> Iterator[
 def path_readings(file: Readings, wanted: Mapping[str, Document]) -> Iterator[PathReading]:
     return (PathReading(**values) for values in file.each(wanted, PathReading._fields))
 
-
-# --- the census -----------------------------------------------------------------
 
 _Census: Any = census.Census  # loaded by path, so the type checker sees no class to extend
 
@@ -528,9 +524,6 @@ def measure_census(file: Readings, wanted: Mapping[str, Document], workers: int)
         file.add(pool.imap_unordered(read_census, left))
 
 
-# --- the generator paths --------------------------------------------------------
-
-
 def llvm_tool(name: str) -> str:
     sysroot = subprocess.run(["rustc", "--print", "sysroot"], cwd=REPOSITORY, capture_output=True, text=True)
     found = sorted(Path(sysroot.stdout.strip()).glob(f"lib/rustlib/*/bin/{name}")) if sysroot.returncode == 0 else []
@@ -595,6 +588,7 @@ def unmeasured_paths(file: Readings, wanted: Mapping[str, Document]) -> list[Doc
     return [document for document in wanted.values() if document.key not in held]
 
 
+# llmlint: ignore-block[changed_behavior_has_e2e] A committed test of this needs an instrumented build of crozier, minutes long on every leg; `spec_pool_coverage_test.py record` drives it to record the readings the suite answers from.
 def measure_paths(file: Readings, wanted: Mapping[str, Document], workers: int) -> None:
     left = sorted(unmeasured_paths(file, wanted), key=lambda document: document.path.stat().st_size)
     if not left:
@@ -607,7 +601,7 @@ def measure_paths(file: Readings, wanted: Mapping[str, Document], workers: int) 
             file.add(threads.map(lambda document: read_paths(document, profdata, cov), left))
 
 
-# --- what is new ----------------------------------------------------------------
+# llmlint: ignore-end[changed_behavior_has_e2e]
 
 
 @dataclass
@@ -864,9 +858,6 @@ def summary(holding: Holding, specs: list[SpecRow], copied: set[Item]) -> str:
     return "\n".join(lines)
 
 
-# --- the README -----------------------------------------------------------------
-
-
 def held_as(row: ItemRow) -> str:
     """The README's line for an item: the golden's side, the task that will hold it, or none."""
     if row.golden:
@@ -954,9 +945,6 @@ Which specs the record covers is `specs.tsv`'s own `sha256` and `document` colum
 `unsettled` rows of the [population's settlement](../witness-search-combination-populations/settlement.tsv)
 at crozier `d797624487`, whose outcomes have moved since.
 """
-
-
-# --- the command ----------------------------------------------------------------
 
 
 def check(root: Path) -> None:

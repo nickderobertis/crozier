@@ -42,7 +42,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path, PurePosixPath
 from types import ModuleType
-from typing import Any, NamedTuple, NoReturn
+from typing import NamedTuple, NoReturn
 
 REPOSITORY = Path(__file__).resolve().parents[2]
 RECORD = Path("docs/byte-match-ledger-measurements")
@@ -171,6 +171,7 @@ def stored_bytes(digest: str, url: str | None, host: Host) -> bytes:
     if url is None:
         raise Unusable(f"its document is not at {host.documents / digest} and its record pins no commit to fetch")
     try:
+        # llmlint: ignore[async_typed_clients_at_boundaries] AGENTS.md keeps this tooling stdlib-only and synchronous so it runs installless; this is one plain read of a pinned file, checked by its SHA-256.
         with urllib.request.urlopen(url, timeout=FETCH_SECONDS) as response:
             body = response.read()
     except (OSError, urllib.error.URLError) as error:
@@ -247,17 +248,29 @@ def compare(row: Comparison, beside: list[Sibling], host: Host) -> Recorded:
         return taken._replace(refusal=refused.replace(document.name, "<spec>"))
 
 
-def result(status: int, report: dict[str, Any]) -> Recorded:
+def result(status: int, report: object) -> Recorded:
     """A comparison in the record's own terms."""
-    [generator] = report["results"]
-    comparison = generator["comparison"]
-    if comparison is None:
-        if not REFUSAL.match(generator["reason"]):
-            raise Unusable(f"crozier compare could not check it: {generator['reason']}")
-        return Recorded(REFUSES, str(status), "", "0", "0", "")
-    differing = sum(len(comparison[name]) for name in ("differing", "only_in_reference", "only_in_crozier"))
-    counts = comparison["files_compared"], differing, len(comparison["departures"])
-    return Recorded(OUTCOMES.get(status, f"exit {status}"), str(status), *map(str, counts), refusal="")
+    match report:
+        case {"results": [{"comparison": None, "reason": str(reason)}]}:
+            if not REFUSAL.match(reason):
+                raise Unusable(f"crozier compare could not check it: {reason}")
+            return Recorded(REFUSES, str(status), "", "0", "0", "")
+        case {
+            "results": [
+                {
+                    "comparison": {
+                        "files_compared": int(files),
+                        "differing": [*differing],
+                        "only_in_reference": [*missing],
+                        "only_in_crozier": [*extra],
+                        "departures": [*departures],
+                    }
+                }
+            ]
+        }:
+            counts = files, len(differing) + len(missing) + len(extra), len(departures)
+            return Recorded(OUTCOMES.get(status, f"exit {status}"), str(status), *map(str, counts), refusal="")
+    raise Unusable("crozier compare's report is not the shape docs/compare.md describes; fix `result` to read it")
 
 
 def release_build() -> Path:

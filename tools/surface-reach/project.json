@@ -158,6 +158,42 @@
         "{workspaceRoot}/.coverage-data/surface-reach/test-residual-attribution"
       ]
     },
+    "test-recorded-comparisons": {
+      "metadata": {
+        "description": "`just recorded-comparisons` over small stored Fern trees, with the crozier this checkout builds."
+      },
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "uv run --locked --all-packages pytest --cov --cov-report= tools/surface-census/tests/recorded_comparisons_test.py",
+        "env": {
+          "COVERAGE_FILE": ".coverage-data/surface-reach/test-recorded-comparisons/.coverage"
+        }
+      },
+      "cache": true,
+      "dependsOn": [
+        "crozier:build"
+      ],
+      "inputs": [
+        "default",
+        "crateSource",
+        "generator",
+        "{workspaceRoot}/tools/surface-census/recorded-comparisons.py",
+        "{workspaceRoot}/tools/surface-census/tests/recorded_comparisons_test.py",
+        "{workspaceRoot}/tools/fern-goldens/certified_tree.py",
+        "{workspaceRoot}/tests/fixtures/**/*",
+        "pythonTooling",
+        "{workspaceRoot}/build.rs",
+        "{workspaceRoot}/ruff.toml",
+        "{workspaceRoot}/.ruff.toml",
+        "{workspaceRoot}/crozier.yml",
+        "{workspaceRoot}/crozier.yaml",
+        "{workspaceRoot}/.crozier.yml",
+        "{workspaceRoot}/.crozier.yaml"
+      ],
+      "outputs": [
+        "{workspaceRoot}/.coverage-data/surface-reach/test-recorded-comparisons"
+      ]
+    },
     "test": {
       "executor": "nx:noop",
       "dependsOn": [
@@ -166,6 +202,7 @@
         "test-lock",
         "test-llvm",
         "test-residual-attribution",
+        "test-recorded-comparisons",
         "test-ports"
       ]
     },
