@@ -6,6 +6,12 @@ Commit messages; do not edit released sections by hand.
 
 ## [Unreleased]
 
+## [0.0.203](https://github.com/nickderobertis/crozier/compare/v0.0.202...v0.0.203) - 2026-12-29
+
+### Added
+
+- *(census)* record what each downloaded spec exercises and re-check the recorded Fern comparisons ([#1232](https://github.com/nickderobertis/crozier/pull/1232))
+
 ## [0.0.202](https://github.com/nickderobertis/crozier/compare/v0.0.201...v0.0.202) - 2026-12-28
 
 ### Fixed
