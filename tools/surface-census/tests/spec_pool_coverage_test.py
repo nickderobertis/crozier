@@ -484,6 +484,16 @@ class UnreadDocumentTests(SmallTreeCase):
                 self.assertEqual(run.returncode, status, run.stderr)
         self.assertIn("the census cannot read example/copy.yaml, whose features are counted", run.stderr)
 
+    def test_a_golden_crozier_did_not_generate_holds_nothing(self) -> None:
+        readings = self.tree.measured()
+        for name in GOLDENS:
+            with self.subTest(name):
+                failed = readings[name] | {"status": ["ok", "timeout"]}
+                self.tree.remeasured(readings | {name: failed})
+                run = self.tree.run("--paths", str(self.tree.paths))
+                self.assertEqual(run.returncode, 1)
+                self.assertIn(f"crozier did not generate golden {name} (ok; timeout)", run.stderr)
+
 
 class CheckTests(SmallTreeCase):
     def test_the_record_a_run_wrote_holds_and_an_edited_one_does_not(self) -> None:
@@ -549,6 +559,24 @@ class CensusReadingTests(unittest.TestCase):
             reading = command.read_census(command.Document("endless", endless, "0" * 64, ".yaml"))
         self.assertEqual((reading.features, reading.pairs), ([], []))
         self.assertEqual(reading.error, "TimeoutError: over 1 s")
+
+
+@unittest.skipIf(os.name == "nt", "a stand-in crozier is a shell script")
+class PathReadingTests(unittest.TestCase):
+    def test_how_crozier_ended_in_each_mode_is_recorded(self) -> None:
+        command = load_command()
+        with tempfile.TemporaryDirectory() as directory, mock.patch.object(command, "GENERATE_SECONDS", 1):
+            source, crozier = Path(directory) / "openapi.yaml", Path(directory) / "crozier"
+            source.write_text(HEAD, encoding="utf-8")
+            crozier.write_text(
+                '#!/bin/sh\ncase "$*" in\n*python-enums) exec sleep 30;;\nesac\necho "refused: no" >&2\nexit 3\n'
+            )
+            crozier.chmod(0o755)
+            with mock.patch.object(command, "BINARY", crozier):
+                reading = command.read_paths(command.Document("spec", source, sha(HEAD), ".yaml"), "unused", "unused")
+        self.assertEqual(reading.status, ["exit 3: refused: no", "timeout"])
+        self.assertEqual(reading.regions, [])
+        self.assertEqual(command.PathReading.parse(json.dumps(reading._asdict())), reading)
 
 
 class CommittedRecordTests(unittest.TestCase):

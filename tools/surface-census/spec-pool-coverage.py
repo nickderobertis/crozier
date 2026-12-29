@@ -582,6 +582,7 @@ def executed_regions(profiles: list[Path], scratch: Path, profdata: str, cov: st
     return sorted(hit)
 
 
+# llmlint: ignore[changed_behavior_has_e2e] The suite drives how it records each way crozier ends; the profile export needs the instrumented build, which `spec_pool_coverage_test.py record` runs it over.
 def read_paths(document: Document, profdata: str, cov: str) -> PathReading:
     with tempfile.TemporaryDirectory(prefix="spec-pool-coverage-") as directory:
         scratch, source = Path(directory), document.path
@@ -677,6 +678,8 @@ def find(wanted: Mapping[str, Document], features: Readings, paths: Readings) ->
         if wanted[reading.key].is_baseline:
             baseline.update(items(Kind.FEATURE, reading.features), items(Kind.PAIR, reading.pairs))
     for run in path_readings(paths, wanted):
+        if wanted[run.key].is_golden and set(run.status) != {"ok"}:
+            fail(f"crozier did not generate golden {run.key} ({'; '.join(run.status)}); fix that, then re-run")
         if wanted[run.key].is_baseline:
             baseline.update(items(Kind.PATH, run.regions))
     found.baseline.update(item.kind for item in baseline)
