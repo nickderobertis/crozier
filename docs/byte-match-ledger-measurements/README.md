@@ -2560,6 +2560,35 @@ No row awaits a ruling any more. The last 16 are searches, not differences, and 
   has no witness. The generator rules a key this way only where nothing else keeps it open
   (manager ruling a133).
 
+## Request bodies sent (2026-12-29)
+
+The downloaded-spec screen of 2026-12-28 ran Fern once per mode on each accepted spec and
+attributed each difference to a cause. This closes the 17 causes in which a method did not
+take or send a declared request body as Fern does, and two more they had hidden
+(`mapped-base-body-drops-client`, manager ruling a3, and `mapped-base-wrapper-import-order`,
+ruling a4). No Fern ran on a downloaded spec: each of the 17 specs was compared with its
+stored tree, in each mode that has one, by the steps `just recorded-comparisons` takes.
+
+Six match and are goldens, corpus rows 7445 to 7450, and `7e9b9ca9` matches as well. Eight
+keep differences whose causes other tasks of the run own; each row of
+[`comparisons.tsv`](comparisons.tsv) that `differs` names them and the task. crozier refuses
+the last two outright, both for causes of `accept-refused-specs`: `d4c7707c`, whose `content`
+map holds a scalar entry, and `64cea23f`, a JSON document that opens with a byte order mark.
+Read as YAML, which admits the mark, `64cea23f` has no difference left; with the scalar entry
+taken out of a scratch copy, `d4c7707c` differs in worked examples only.
+Both refusals stay `awaiting-fix-decision` in
+[`crozier-refusal-causes.tsv`](crozier-refusal-causes.tsv) until that task closes them.
+
+Eighteen of the nineteen causes are `fixed`. `multipart-mixed-body-and-response` is a known
+Fern bug crozier matches: the form it sends is empty
+([`docs/matching.md`](../matching.md)).
+
+The departure `nullable-path-parameter-required` is retired (manager ruling a2): the pair
+types a path parameter whose own schema admits null as `Optional`, and crozier now does too.
+It explained nine lines of the corax document (`420b57f808e9`) in each mode, so those two
+rows' `departures_applied` falls by nine, 200 to 191 under `literals` and 199 to 190 under
+`python-enums`; no other departure's count moved there, and both rows still match.
+
 ## Rebuilding the request-validation sweep
 
 The golden request-validation sweep is one committed command
