@@ -1,61 +1,61 @@
 {
   "schema": 1,
-  "commit": "ed6873b8fd0e5bfc5d65ae450bd5bd6a84de22d2",
-  "measured_at": "2026-12-25T21:25:55Z",
-  "reason": "crates/crozier-e2e/tests/e2e/spec_pool_union_nullable.rs: `generate` changed, and the golden tests reach it",
-  "jobs": 4,
+  "commit": "3e269360410b6b4dcb8c59db0ada6f3c81d079ed",
+  "measured_at": "2026-12-29T21:45:59Z",
+  "reason": "assets/departures.yml changed beyond its entries' prose, and no function digest can attribute it",
+  "jobs": 6,
   "cpus": 20,
-  "golden_tests": 437,
-  "fixtures": 43,
-  "seconds": 4285.673,
-  "lock_wait_seconds_excluded": 0.0,
+  "golden_tests": 464,
+  "fixtures": 42,
+  "seconds": 2036.191,
+  "lock_wait_seconds_excluded": 4062.838,
   "phases": {
-    "build": 264.261,
-    "golden_tests": 3567.924,
-    "fixtures": 224.333,
-    "derivation": 135.686,
-    "other": 93.47
+    "build": 160.233,
+    "golden_tests": 1400.425,
+    "fixtures": 99.619,
+    "derivation": 232.36,
+    "other": 143.554
   },
   "slowest_golden_tests": [
     {
-      "test": "webflow_v2_matches_fern_output",
-      "seconds": 74.545
+      "test": "registered_literals_apis_guru_openapi_directory_d8d536ea_matches_fern_output",
+      "seconds": 86.458
     },
     {
-      "test": "adyen_capital_matches_fern_output",
-      "seconds": 68.334
+      "test": "registered_literals_apis_guru_openapi_directory_79291d99_matches_fern_output",
+      "seconds": 81.921
     },
     {
-      "test": "ably_sdk_test_proxy_matches_fern_output",
-      "seconds": 67.801
-    },
-    {
-      "test": "adyen_acs_notification_matches_fern_output",
-      "seconds": 67.22
-    },
-    {
-      "test": "adyen_managed_risk_notification_matches_fern_output",
-      "seconds": 67.056
+      "test": "letta_matches_fern_output",
+      "seconds": 57.208
     },
     {
       "test": "registered_literals_msgbyte_tianji_1843a239_matches_fern_output",
-      "seconds": 66.028
-    },
-    {
-      "test": "agco_ats_matches_fern_output",
-      "seconds": 62.363
-    },
-    {
-      "test": "tamoss_matches_fern_output",
-      "seconds": 61.902
-    },
-    {
-      "test": "ahasend_api_matches_fern_output",
-      "seconds": 59.214
+      "seconds": 55.442
     },
     {
       "test": "free5gc_pdu_session_matches_fern_output",
-      "seconds": 58.684
+      "seconds": 53.48
+    },
+    {
+      "test": "registered_literals_skyvern_ai_skyvern_7989ab3e_matches_fern_output",
+      "seconds": 48.425
+    },
+    {
+      "test": "nextgen_matches_fern_output",
+      "seconds": 41.841
+    },
+    {
+      "test": "tamoss_matches_fern_output",
+      "seconds": 40.947
+    },
+    {
+      "test": "webflow_v2_matches_fern_output",
+      "seconds": 40.573
+    },
+    {
+      "test": "registered_literals_skyvern_ai_skyvern_a61ee2be_matches_fern_output",
+      "seconds": 38.2
     }
   ]
 }
