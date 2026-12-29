@@ -286,7 +286,7 @@ real-specification match.
 - **Authored-probe evidence tiers (31 decided, 0 undecided):** 6 naming cases now have hand-written covers; 25 combination cases remain explicitly **open and unproven** under `exhausted-combination-fallback`. The [versioned matrix](openapi-surface/authored-probes/evidence-tiers.tsv) names each case, its source hash, census keys and decided tier. The [bounded search](openapi-surface/witness-search-ledger-remainders/README.md#authored-verdicts) lists the missing populations and every unscreened candidate. Restoring those populations and completing the exact-trigger and certified screens would finish the open searches.
 
 Where crozier deliberately differs from Fern is decided in
-[the refusal registry](fern-refusals/README.md). Each of its 44 classes has a decided detector or a fully evaluated document population
+[the refusal registry](fern-refusals/README.md). Each of its 49 classes has a decided detector or a fully evaluated document population
 ([the exception contract](fern-refusals/README.md)). A `refuse` detector stops
 generation in both modes. A `generate` decision writes by default and refuses
 under `fern-strict`; an evaluated `fern-limitation` document generates in both
