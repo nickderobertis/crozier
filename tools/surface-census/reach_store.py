@@ -1006,11 +1006,16 @@ def universe_table(tree: Tree, universe: Mapping[str, Iterable[Iterable[int]]]) 
     return table
 
 
-def entry_regions(
-    tree: Tree, functions: Mapping[str, FunctionRecord], hit: Mapping[str, Iterable[Iterable[int]]]
-) -> dict[str, list[int]]:
-    """An entry's `regions` map: per function, the indices of `hit`'s regions in `functions`."""
-    index = {key: {tuple(r): i for i, r in enumerate(value["regions"])} for key, value in functions.items()}
+RegionIndex = Mapping[str, Mapping[tuple[int, ...], int]]
+
+
+def region_index(functions: Mapping[str, FunctionRecord]) -> RegionIndex:
+    """Each function's counter regions by position: what `entry_regions` looks every executed one up in."""
+    return {key: {tuple(r): i for i, r in enumerate(value["regions"])} for key, value in functions.items()}
+
+
+def entry_regions(tree: Tree, index: RegionIndex, hit: Mapping[str, Iterable[Iterable[int]]]) -> dict[str, list[int]]:
+    """An entry's `regions` map: per function, the indices of `hit`'s regions in its `region_index`."""
     out: dict[str, set[int]] = {}
     for file, spans in hit.items():
         for span in spans:
