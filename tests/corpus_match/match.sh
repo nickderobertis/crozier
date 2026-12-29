@@ -99,6 +99,9 @@ inventory=(
   golem_workers_matches_fern_output
   glossogen_simulation_matches_fern_output
   power_pro_v3_matches_fern_output
+  wiremock_apideck_vault_matches_fern_output
+  didhub_api_matches_fern_output
+  taptech_offices_matches_fern_output
   registered_literals_hashgraph_guardian_63ba2735_matches_fern_output
   registered_literals_samepage_network_openai_samepage_bea1554a_matches_fern_output
   registered_literals_francineo_easa_dxcomponents_fc03fd3c_matches_fern_output

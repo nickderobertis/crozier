@@ -1735,3 +1735,21 @@ Certified literals-overlay witnesses:
     https://raw.githubusercontent.com/waynenilsen/power-pro-v3/2c67dd8da011f4b194d693f61847a1d19b4c3e85/docs/openapi.yaml
     MIT (the document's own info.license); corpus row 7333 retains the publisher's immutable document
     (SHA-256 6f980ae14f58ebfe1946442a398d995f87c54b5d76c6e207a5b484bffac65fee).
+
+  wiremock/api-template-library: api/A/apideck.com/vault/apideck.com-vault-swagger.json
+    https://raw.githubusercontent.com/wiremock/api-template-library/9a7c38621d2bcd156848eb6e69a37959ae61a9d4/api/A/apideck.com/vault/apideck.com-vault-swagger.json
+    Apache-2.0 (the document's own info.license); corpus row 7430 retains the publisher's immutable document
+    (SHA-256 10af74ff8da7a06134a6148839747cc62ead9e570fecf5fc46f6ff4830677407).
+    The repository's LICENSE is retained in licenses/publisher-wiremock-api-template-library-b0ec46dd1970.txt.
+
+  Kusekushi/didhub: schemas/api/openapi.yaml
+    https://raw.githubusercontent.com/Kusekushi/didhub/7ac3b320d45b041f59f3eabbc90165baa94444eb/schemas/api/openapi.yaml
+    MIT (repository LICENSE at the pinned revision); corpus row 7431 retains the publisher's immutable document
+    (SHA-256 25f277de31b05b0445dc3eaccd9dbdf48590835789ace6917909ee09e396ab69).
+    Redistribution grant retained in licenses/publisher-kusekushi-didhub-90f468a1396a.txt.
+
+  glawson6/taptech-code-accelerator: offices/src/main/resources/openapi.yaml
+    https://raw.githubusercontent.com/glawson6/taptech-code-accelerator/a503ce6799ed13db843bcae363b339cc0eba3eef/offices/src/main/resources/openapi.yaml
+    MIT (repository LICENSE at the pinned revision); corpus row 7432 retains the publisher's immutable document
+    (SHA-256 84495c94a978d5f68c60c2e7d64bc751a94a5492454d7bcda62e6faef91e5a77).
+    Redistribution grant retained in licenses/publisher-glawson6-taptech-code-accelerator-d44871c4f9da.txt.

@@ -11059,6 +11059,9 @@ const CORPORA: &[&Corpus] = &[
     &GOLEM_WORKERS,
     &GLOSSOGEN_SIMULATION,
     &POWER_PRO_V3,
+    &WIREMOCK_APIDECK_VAULT,
+    &DIDHUB_API,
+    &TAPTECH_OFFICES,
     &LITERALS_HASHGRAPH_63BA2735,
     &LITERALS_SAMEPAGE_BEA1554A,
     &LITERALS_EASA_FC03FD3C,
@@ -34978,6 +34981,62 @@ const POWER_PRO_V3: Corpus = Corpus {
 fn power_pro_v3_matches_fern_output() {
     assert_committed_corpus_matches(&POWER_PRO_V3);
 }
+
+/// `wiremock-apideck-vault`: corpus row 7430. Apideck's Vault API as WireMock's template
+/// library redistributes it: security requirements whose scopes are `null`, and a `null` media
+/// type in a component response no operation names, both of which crozier refused
+/// (`null-security-scopes`, `unreached-null-media-type`).
+const WIREMOCK_APIDECK_VAULT: Corpus = Corpus {
+    api: "wiremock-apideck-vault",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn wiremock_apideck_vault_matches_fern_output() {
+    assert_committed_corpus_matches(&WIREMOCK_APIDECK_VAULT);
+}
+
+/// `didhub-api`: corpus row 7431. DIDHub's backend API: a list under a `paths` key that is no
+/// route, which crozier refused (`non-route-paths-key-list`).
+const DIDHUB_API: Corpus = Corpus {
+    api: "didhub-api",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn didhub_api_matches_fern_output() {
+    assert_committed_corpus_matches(&DIDHUB_API);
+}
+
+/// `taptech-offices`: corpus row 7432. TapTech's office locations API: top-level `tags` written
+/// as strings, which crozier refused (`tags-list-of-strings`).
+const TAPTECH_OFFICES: Corpus = Corpus {
+    api: "taptech-offices",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn taptech_offices_matches_fern_output() {
+    assert_committed_corpus_matches(&TAPTECH_OFFICES);
+}
 // llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
 
 sdk_env_full_schema!("e2e.rs";
@@ -35776,6 +35835,9 @@ sdk_env_full_schema!("e2e.rs";
     golem_workers_matches_fern_output,
     glossogen_simulation_matches_fern_output,
     power_pro_v3_matches_fern_output,
+    wiremock_apideck_vault_matches_fern_output,
+    didhub_api_matches_fern_output,
+    taptech_offices_matches_fern_output,
     ;
     "the SDK it generates documents no call that sends a request":
     a_path_parameter_object_with_a_model_field_documents_no_example_at_all,

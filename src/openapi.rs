@@ -76,14 +76,14 @@ pub struct OpenApi {
     pub webhooks: IndexMap<String, PathItem>,
     /// Document-wide default security requirement; an operation without its own
     /// `security` inherits this.
-    #[serde(default)]
+    #[serde(default, deserialize_with = "de_security")]
     pub security: Option<Vec<SecurityRequirement>>,
     /// Declared API servers; the first drives the generated environment enum.
     #[serde(default, deserialize_with = "de_servers")]
     pub servers: Vec<Server>,
     /// Declared operation tags. Fern sometimes preserves the declared tag spelling
     /// in generated docs rather than title-casing an operation-only tag.
-    #[serde(default)]
+    #[serde(default, deserialize_with = "de_tags")]
     pub tags: Vec<ApiTag>,
     /// `x-crozier-base-path`: the base path every operation's route sits under
     /// (canonical spelling; see [`OpenApi::base_path`]).
@@ -387,8 +387,10 @@ where
             while let Some(key) = map.next_key::<String>()? {
                 if key.starts_with("x-") {
                     map.next_value::<IgnoredAny>()?;
-                } else {
+                } else if key.is_empty() || key.starts_with('/') {
                     paths.insert(key, map.next_value()?);
+                } else if let NonRoute(Some(item)) = map.next_value()? {
+                    paths.insert(key, item);
                 }
             }
             Ok(paths)
@@ -398,9 +400,119 @@ where
     deserializer.deserialize_map(PathsVisitor)
 }
 
+/// The value of a `paths` key that is no route. A list there declares no
+/// operation, so the certified pair generates the document without it: didhub's
+/// top-level `security` list, indented one level too far, is `paths.security`.
+struct NonRoute(Option<PathItem>);
+
+impl<'de> Deserialize<'de> for NonRoute {
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        struct Visit;
+        impl<'de> Visitor<'de> for Visit {
+            type Value = NonRoute;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("a path item object")
+            }
+
+            fn visit_seq<A>(self, mut list: A) -> std::result::Result<Self::Value, A::Error>
+            where
+                A: serde::de::SeqAccess<'de>,
+            {
+                while list.next_element::<IgnoredAny>()?.is_some() {}
+                Ok(NonRoute(None))
+            }
+
+            fn visit_map<A>(self, map: A) -> std::result::Result<Self::Value, A::Error>
+            where
+                A: MapAccess<'de>,
+            {
+                PathItem::deserialize(serde::de::value::MapAccessDeserializer::new(map))
+                    .map(|item| NonRoute(Some(item)))
+            }
+        }
+        deserializer.deserialize_any(Visit)
+    }
+}
+
 /// One security requirement: a map of scheme name → scopes. An empty map (`{}`)
 /// means optional auth; an empty list at the operation means no auth.
 pub type SecurityRequirement = IndexMap<String, Vec<String>>;
+
+/// Deserialize a `security` list, reading a scheme whose scopes are written as
+/// null (`- ApiKey:`) as one requiring none, as the certified pair does. Scopes
+/// that are no list at all read the same way: an operation's are the
+/// `security-scopes-not-list` refusal, which `document_refusals.rs` decides.
+fn de_security<'de, D>(
+    deserializer: D,
+) -> std::result::Result<Option<Vec<SecurityRequirement>>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let written = Option::<Vec<IndexMap<String, serde_json::Value>>>::deserialize(deserializer)?;
+    let scopes = |written: serde_json::Value| match written {
+        list @ serde_json::Value::Array(_) => {
+            Vec::<String>::deserialize(list).map_err(serde::de::Error::custom)
+        }
+        _ => Ok(Vec::new()),
+    };
+    let requirement = |written: IndexMap<String, serde_json::Value>| {
+        written
+            .into_iter()
+            .map(|(scheme, written)| Ok((scheme, scopes(written)?)))
+            .collect()
+    };
+    written
+        .map(|requirements| requirements.into_iter().map(requirement).collect())
+        .transpose()
+}
+
+/// Deserialize the document's `tags`, skipping an entry written as a bare
+/// string (`- Files`): it has neither of the two members that have an effect, a
+/// `name` and a `description`, so the certified pair generates as if it were absent.
+fn de_tags<'de, D>(deserializer: D) -> std::result::Result<Vec<ApiTag>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    struct Entry(Option<ApiTag>);
+
+    impl<'de> Deserialize<'de> for Entry {
+        fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+        where
+            D: serde::Deserializer<'de>,
+        {
+            struct Visit;
+            impl<'de> Visitor<'de> for Visit {
+                type Value = Entry;
+
+                fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                    f.write_str("a tag object")
+                }
+
+                fn visit_str<E>(self, _name: &str) -> std::result::Result<Self::Value, E> {
+                    Ok(Entry(None))
+                }
+
+                fn visit_map<A>(self, map: A) -> std::result::Result<Self::Value, A::Error>
+                where
+                    A: MapAccess<'de>,
+                {
+                    ApiTag::deserialize(serde::de::value::MapAccessDeserializer::new(map))
+                        .map(|tag| Entry(Some(tag)))
+                }
+            }
+            deserializer.deserialize_any(Visit)
+        }
+    }
+
+    Ok(Vec::<Entry>::deserialize(deserializer)?
+        .into_iter()
+        .filter_map(|entry| entry.0)
+        .collect())
+}
 
 /// A declared authentication scheme (`components.securitySchemes`). Only the
 /// fields crozier needs to shape the client wrapper are modeled. The closed
@@ -839,7 +951,7 @@ pub struct Operation {
     pub responses: IndexMap<String, Response>,
     /// Per-operation security requirement. `Some(vec![])` opts out of the
     /// document default (no auth); `None` inherits it.
-    #[serde(default)]
+    #[serde(default, deserialize_with = "de_security")]
     pub security: Option<Vec<SecurityRequirement>>,
 }
 
@@ -1553,8 +1665,7 @@ pub struct Response {
 }
 
 /// A media-type object carrying the body/response schema.
-#[derive(Debug, Default, Clone, Deserialize)]
-#[serde(from = "MediaTypeDecl")]
+#[derive(Debug, Default, Clone)]
 pub struct MediaType {
     /// Method name for this request representation, in the canonical spelling.
     sdk_method_name_crozier: Option<String>,
@@ -1594,6 +1705,47 @@ struct MediaTypeDecl {
     examples: IndexMap<String, ParameterExample>,
     #[serde(default)]
     encoding: IndexMap<String, Encoding>,
+}
+
+impl<'de> Deserialize<'de> for MediaType {
+    /// A `content` entry written as a boolean (`required: true` indented one
+    /// level too far) or as null is a media type declaring no schema, as the
+    /// certified pair reads it. A null an operation reaches never gets here: the
+    /// `null-media-type` refusal class stops it first.
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        struct Visit;
+        impl<'de> Visitor<'de> for Visit {
+            type Value = MediaType;
+
+            fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                f.write_str("a media type object")
+            }
+
+            fn visit_bool<E>(self, _value: bool) -> std::result::Result<Self::Value, E> {
+                Ok(MediaType::default())
+            }
+
+            fn visit_unit<E>(self) -> std::result::Result<Self::Value, E> {
+                Ok(MediaType::default())
+            }
+
+            fn visit_none<E>(self) -> std::result::Result<Self::Value, E> {
+                Ok(MediaType::default())
+            }
+
+            fn visit_map<A>(self, map: A) -> std::result::Result<Self::Value, A::Error>
+            where
+                A: MapAccess<'de>,
+            {
+                MediaTypeDecl::deserialize(serde::de::value::MapAccessDeserializer::new(map))
+                    .map(MediaType::from)
+            }
+        }
+        deserializer.deserialize_any(Visit)
+    }
 }
 
 impl From<MediaTypeDecl> for MediaType {
@@ -1727,6 +1879,11 @@ pub(crate) enum StandIn {
     Boolean,
     /// A sequence.
     Sequence,
+    /// The string `components.schemas` holds under its own `$ref`, naming
+    /// another document's whole map (`../openflow.openapi.yaml#/components/schemas`
+    /// in Windmill's document). [`crate::refs::resolve`] replaces the entry with
+    /// that map's schemas, so nothing after it meets one.
+    SchemasMap,
 }
 
 /// A JSON-Schema-ish node. A node is either a `$ref` (when [`Schema::reference`]
@@ -1815,7 +1972,7 @@ pub struct Schema {
     #[serde(rename = "not", default)]
     pub(crate) not_schema: Option<serde_json::Value>,
     /// Human description; becomes a docstring.
-    #[serde(default)]
+    #[serde(default, deserialize_with = "de_description")]
     pub description: Option<String>,
     /// A schema-level `example` value (Fern shows it in the worked snippet).
     #[serde(default)]
@@ -1868,7 +2025,7 @@ pub struct Schema {
     pub read_only: Option<bool>,
     /// A `oneOf`/`anyOf` discriminator: the property that selects the variant and
     /// (optionally) an explicit value → `$ref` mapping.
-    #[serde(default)]
+    #[serde(default, deserialize_with = "de_discriminator")]
     pub discriminator: Option<Discriminator>,
     /// `x-crozier-ignore`: exclude this component schema from generation (canonical
     /// spelling). Read via [`Schema::ignored`] rather than directly — that accessor
@@ -2749,11 +2906,122 @@ where
     })
 }
 
+/// Deserialize a schema's `description`. A list or an object there (an `items`
+/// holding property schemas directly, one of them named `description`) has no
+/// text to print, so the schema is undocumented, as the certified pair reads it.
+/// An unquoted number or boolean is its own text.
+fn de_description<'de, D>(deserializer: D) -> std::result::Result<Option<String>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    struct Visit;
+    impl<'de> Visitor<'de> for Visit {
+        type Value = Option<String>;
+
+        fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            f.write_str("a string")
+        }
+
+        fn visit_str<E>(self, text: &str) -> std::result::Result<Self::Value, E> {
+            Ok(Some(text.to_owned()))
+        }
+
+        fn visit_bool<E>(self, flag: bool) -> std::result::Result<Self::Value, E> {
+            Ok(Some(flag.to_string()))
+        }
+
+        fn visit_i64<E>(self, number: i64) -> std::result::Result<Self::Value, E> {
+            Ok(Some(number.to_string()))
+        }
+
+        fn visit_u64<E>(self, number: u64) -> std::result::Result<Self::Value, E> {
+            Ok(Some(number.to_string()))
+        }
+
+        fn visit_f64<E>(self, number: f64) -> std::result::Result<Self::Value, E> {
+            Ok(Some(number.to_string()))
+        }
+
+        fn visit_unit<E>(self) -> std::result::Result<Self::Value, E> {
+            Ok(None)
+        }
+
+        fn visit_none<E>(self) -> std::result::Result<Self::Value, E> {
+            Ok(None)
+        }
+
+        fn visit_some<D>(self, value: D) -> std::result::Result<Self::Value, D::Error>
+        where
+            D: serde::Deserializer<'de>,
+        {
+            value.deserialize_any(self)
+        }
+
+        fn visit_seq<A>(self, mut list: A) -> std::result::Result<Self::Value, A::Error>
+        where
+            A: serde::de::SeqAccess<'de>,
+        {
+            while list.next_element::<IgnoredAny>()?.is_some() {}
+            Ok(None)
+        }
+
+        fn visit_map<A>(self, mut map: A) -> std::result::Result<Self::Value, A::Error>
+        where
+            A: MapAccess<'de>,
+        {
+            while map.next_entry::<IgnoredAny, IgnoredAny>()?.is_some() {}
+            Ok(None)
+        }
+    }
+    deserializer.deserialize_any(Visit)
+}
+
+/// Deserialize a schema's `discriminator`. Only the property name and mapping of
+/// a Discriminator Object have an effect; Swagger 2.0's bare string
+/// (`discriminator: resourceType`, Te Whatu Ora's FHIR documents) has neither, so
+/// the certified pair generates as if none were written.
+fn de_discriminator<'de, D>(deserializer: D) -> std::result::Result<Option<Discriminator>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    struct Visit;
+    impl<'de> Visitor<'de> for Visit {
+        type Value = Option<Discriminator>;
+
+        fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            f.write_str("a discriminator object")
+        }
+
+        fn visit_str<E>(self, _property: &str) -> std::result::Result<Self::Value, E> {
+            Ok(None)
+        }
+
+        fn visit_unit<E>(self) -> std::result::Result<Self::Value, E> {
+            Ok(None)
+        }
+
+        fn visit_none<E>(self) -> std::result::Result<Self::Value, E> {
+            Ok(None)
+        }
+
+        fn visit_map<A>(self, map: A) -> std::result::Result<Self::Value, A::Error>
+        where
+            A: MapAccess<'de>,
+        {
+            Discriminator::deserialize(serde::de::value::MapAccessDeserializer::new(map)).map(Some)
+        }
+    }
+    deserializer.deserialize_any(Visit)
+}
+
 /// Deserialize `components.schemas`, where each value is a Schema Object or, in
 /// OpenAPI 3.1, a boolean schema. Fern CLI 5.216.0 / fern-python-sdk 5.42.0
 /// declares `true` and `false` alike as `typing.Any` aliases
 /// (`docs/fern-measurements/naming-acceptance/boolean-component-schemas/`, issue
-/// #941), which is the unknown node; any other value still fails the document.
+/// #941), which is the unknown node. A list has no schema keyword either, and
+/// reads the same (`AnalyticsReport: []`, Superdesk's web publisher). A string is
+/// read only as the map's own `$ref` to another document's map
+/// ([`StandIn::SchemasMap`]); any other value still fails the document.
 fn de_component_schemas<'de, D>(
     deserializer: D,
 ) -> std::result::Result<IndexMap<String, Schema>, D::Error>
@@ -2761,8 +3029,12 @@ where
     D: serde::Deserializer<'de>,
 {
     /// One `components.schemas` value: a Schema Object, read directly so every
-    /// field deserializer sees the document's own values, or a boolean schema.
-    struct ComponentSchema(Schema);
+    /// field deserializer sees the document's own values, a boolean schema, a
+    /// list, or the string the map's own `$ref` holds.
+    enum ComponentSchema {
+        Schema(Box<Schema>),
+        Text(String),
+    }
 
     impl<'de> Deserialize<'de> for ComponentSchema {
         fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
@@ -2778,7 +3050,9 @@ where
                 }
 
                 fn visit_bool<E>(self, accepts: bool) -> std::result::Result<Self::Value, E> {
-                    Ok(ComponentSchema(boolean_component_schema(accepts)))
+                    Ok(ComponentSchema::Schema(Box::new(boolean_component_schema(
+                        accepts,
+                    ))))
                 }
 
                 fn visit_map<A>(self, map: A) -> std::result::Result<Self::Value, A::Error>
@@ -2786,7 +3060,19 @@ where
                     A: serde::de::MapAccess<'de>,
                 {
                     Schema::deserialize(serde::de::value::MapAccessDeserializer::new(map))
-                        .map(ComponentSchema)
+                        .map(|schema| ComponentSchema::Schema(Box::new(schema)))
+                }
+
+                fn visit_seq<A>(self, mut list: A) -> std::result::Result<Self::Value, A::Error>
+                where
+                    A: serde::de::SeqAccess<'de>,
+                {
+                    while list.next_element::<IgnoredAny>()?.is_some() {}
+                    Ok(ComponentSchema::Schema(Box::default()))
+                }
+
+                fn visit_str<E>(self, text: &str) -> std::result::Result<Self::Value, E> {
+                    Ok(ComponentSchema::Text(text.to_owned()))
                 }
             }
             deserializer.deserialize_any(Visit)
@@ -2794,10 +3080,28 @@ where
     }
 
     let raw = IndexMap::<String, ComponentSchema>::deserialize(deserializer)?;
-    Ok(raw
-        .into_iter()
-        .map(|(name, schema)| (name, schema.0))
-        .collect())
+    raw.into_iter()
+        .map(|(name, value)| {
+            let schema = match value {
+                ComponentSchema::Schema(schema) => *schema,
+                ComponentSchema::Text(reference)
+                    if name == "$ref" && crate::refs::names_other_document(&reference) =>
+                {
+                    Schema {
+                        reference: Some(reference),
+                        stand_in: Some(StandIn::SchemasMap),
+                        ..Schema::default()
+                    }
+                }
+                ComponentSchema::Text(text) => {
+                    return Err(serde::de::Error::custom(format!(
+                        "invalid type: string {text:?} at components.schemas.{name}, expected a schema object or a boolean schema"
+                    )));
+                }
+            };
+            Ok((name, schema))
+        })
+        .collect()
 }
 
 /// The node a boolean component schema reads as: the unknown type, whether it
@@ -3350,30 +3654,21 @@ pub fn load(path: &Path) -> Result<OpenApi> {
         .and_then(|e| e.to_str())
         .map(str::to_ascii_lowercase);
 
+    // A document no reader can parse, a syntax error or a key given twice, is the
+    // `unparseable-document` refusal; one that parses but does not hold what
+    // OpenAPI says it does is reported as it is.
+    let unreadable = |message: String| Error::ParseSpec {
+        path: path.to_path_buf(),
+        message: if crate::document_refusals::value_from_str(&text).is_err() {
+            format!("unparseable-document: {message}")
+        } else {
+            message
+        },
+    };
     let is_yaml = matches!(ext.as_deref(), Some("yml" | "yaml"));
     let mut doc: OpenApi = match ext.as_deref() {
-        Some("yml" | "yaml") => crate::yaml::from_str(&text).map_err(|e| Error::ParseSpec {
-            path: path.to_path_buf(),
-            message: e.to_string(),
-        })?,
-        // A float literal past `f64::MAX` is out of range to serde_json, which
-        // refuses the whole document; JavaScript reads it as `Infinity`, and so
-        // Fern generates from it. Hasura's metadata schema bounds
-        // `Limit_MaxTime.global` by `maximum: 1.7976931348623159…e308`. JSON is
-        // YAML, whose reader takes the literal as the infinite float, so the
-        // document is read again that way — only for that refusal.
-        Some("json") => serde_json::from_str(&text)
-            .or_else(|error| {
-                if error.to_string().starts_with("number out of range") {
-                    crate::yaml::from_str(&text).map_err(|_| error)
-                } else {
-                    Err(error)
-                }
-            })
-            .map_err(|e| Error::ParseSpec {
-                path: path.to_path_buf(),
-                message: e.to_string(),
-            })?,
+        Some("yml" | "yaml") => crate::yaml::from_str(&text).map_err(unreadable)?,
+        Some("json") => crate::yaml::from_json_str(&text).map_err(unreadable)?,
         _ => {
             return Err(Error::UnknownSpecFormat {
                 path: path.to_path_buf(),
@@ -6336,6 +6631,67 @@ mod tests {
     /// values of nixtla's TimeGPT document, which Fern 5.163.1 with
     /// fern-python-sdk 5.41.3 renders as written. The third is the second's
     /// one-unit neighbour, which must stay distinct from it.
+    /// Scopes that are no list are none, and a null `security` stays unwritten:
+    /// it is not the empty list that lifts the document's own.
+    #[test]
+    fn security_scopes_that_are_no_list_read_as_none() {
+        for (written, expected) in [
+            ("null", None),
+            ("[]", Some(vec![])),
+            ("[{bearer: null}]", Some(vec![("bearer", vec![])])),
+            ("[{bearer: {}}]", Some(vec![("bearer", vec![])])),
+            ("[{oauth: [read]}]", Some(vec![("oauth", vec!["read"])])),
+        ] {
+            let operation: Operation =
+                crate::yaml::from_str(&format!("security: {written}\nresponses: {{}}\n")).unwrap();
+            let read = operation.security.as_ref().map(|requirements| {
+                requirements
+                    .iter()
+                    .flatten()
+                    .map(|(scheme, scopes)| {
+                        (scheme.as_str(), scopes.iter().map(String::as_str).collect())
+                    })
+                    .collect::<Vec<(&str, Vec<&str>)>>()
+            });
+            assert_eq!(read, expected, "{written}");
+        }
+        crate::yaml::from_str::<Operation>("security: [{oauth: [{}]}]\nresponses: {}\n")
+            .unwrap_err();
+    }
+
+    /// A schema's `description` is text or nothing: an unquoted scalar is its own
+    /// text, and a list or an object documents nothing.
+    #[test]
+    fn a_description_of_another_type_is_its_text_or_nothing() {
+        for (written, expected) in [
+            ("a kiln", Some("a kiln")),
+            ("404", Some("404")),
+            ("-4", Some("-4")),
+            ("1.5", Some("1.5")),
+            ("true", Some("true")),
+            ("null", None),
+            ("[a, b]", None),
+            ("{type: string}", None),
+        ] {
+            let schema: Schema =
+                crate::yaml::from_str(&format!("type: string\ndescription: {written}\n")).unwrap();
+            assert_eq!(schema.description.as_deref(), expected, "{written}");
+        }
+    }
+
+    /// A vendor extension of a schema keyed by integers, chatwoot's
+    /// `x-enum-mapping: {0: incoming}`, is read with its keys as text.
+    #[test]
+    fn a_buffered_extension_keyed_by_integers_reads_its_keys_as_text() {
+        let schema: Schema =
+            crate::yaml::from_str("type: integer\nx-enum-mapping:\n  0: incoming\n  1: outgoing\n")
+                .unwrap();
+        assert_eq!(
+            schema.ty.as_ref().and_then(|ty| ty.primary()),
+            Some("integer")
+        );
+    }
+
     #[test]
     fn a_documents_float_literals_read_as_their_correctly_rounded_values() {
         const LITERALS: [&str; 4] = [

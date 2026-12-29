@@ -332,7 +332,14 @@ fn validate_names(doc: &OpenApi, path: &Path, ir: &crate::ir::Ir) -> Result<()> 
             };
             for (index, parameter) in op.parameters.iter().enumerate() {
                 for (other_index, other) in op.parameters.iter().enumerate().take(index) {
-                    if parameter.location != other.location
+                    // Two headers of one operation share a name where only an
+                    // `X-` tells them apart: ghga's `authorization` beside
+                    // `x-authorization`, both `authorization` (the
+                    // `header-x-prefix` shape).
+                    let headers = parameter.location
+                        == Some(crate::openapi::ParameterLocation::Header)
+                        && !parameter.name.eq_ignore_ascii_case(&other.name);
+                    if (parameter.location != other.location || headers)
                         && names[index] == names[other_index]
                         && !promoted(parameter)
                         && !promoted(other)
@@ -346,7 +353,7 @@ fn validate_names(doc: &OpenApi, path: &Path, ir: &crate::ir::Ir) -> Result<()> 
                         } else {
                             Class::RequestPropertyNameCollision
                         };
-                        return Err(refusal(path, class, format!("{location} parameters {:?} and {:?} in different locations declare the same request name {:?}; give them distinct names", parameter.name, other.name, names[index])));
+                        return Err(refusal(path, class, format!("{location} parameters {:?} and {:?} in {} declare the same request name {:?}; give them distinct names", parameter.name, other.name, if parameter.location == other.location { "the headers" } else { "different locations" }, names[index])));
                     }
                 }
             }
@@ -630,10 +637,13 @@ fn source_document(path: &Path) -> Result<serde_json::Value> {
         path: path.to_owned(),
         source,
     })?;
-    crate::document_refusals::value_from_str(&text).map_err(|error| Error::ParseSpec {
-        path: path.to_owned(),
-        message: error.to_string(),
-    })
+    let mut source =
+        crate::document_refusals::value_from_str(&text).map_err(|error| Error::ParseSpec {
+            path: path.to_owned(),
+            message: format!("unparseable-document: {error}"),
+        })?;
+    crate::refs::declare_joined_schemas(&mut source, path);
+    Ok(source)
 }
 
 fn source_target<'a>(
@@ -1082,6 +1092,19 @@ pub(crate) fn validate_ir(
         .keys()
         .map(|name| crate::naming::class_name(name))
         .collect();
+    // The certified pair declares each error beside the root types and steps aside
+    // for a component keyed exactly like it, but not for one only its cased name
+    // makes the same (`bad_request_error` beside a 400, chatwoot's document).
+    for error in &ir.errors {
+        let component = doc.components.schemas.keys().find(|key| {
+            **key != error.class_name && crate::naming::class_name(key) == error.class_name
+        });
+        if let Some(component) =
+            component.filter(|_| ir.types.iter().any(|decl| decl.name() == error.class_name))
+        {
+            return Err(refusal_error(refusal(path, Class::TypeNameCollision, format!("component schema {component:?} and the error an operation answers are both {}; give the schema another name", error.class_name)), strict));
+        }
+    }
     let mut request_names = std::collections::HashMap::new();
     for (route, item) in &doc.paths {
         for (method, op) in item.operations() {
