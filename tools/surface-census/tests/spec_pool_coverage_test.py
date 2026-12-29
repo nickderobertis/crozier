@@ -639,6 +639,23 @@ def load_command() -> ModuleType:
 
 
 class CensusReadingTests(unittest.TestCase):
+    def test_json_with_a_trailing_comma_is_read_as_the_yaml_crozier_reads(self) -> None:
+        command = load_command()
+        clean = json.dumps({"openapi": "3.0.3", "info": {"title": "Pets", "version": "1"}, "paths": {}}, indent=2)
+        texts = {"clean": clean, "trailing": clean.replace('"paths": {}', '"paths": {},'), "broken": clean[:-1] + "]"}
+        with tempfile.TemporaryDirectory() as directory:
+            read = {}
+            for name, text in texts.items():
+                path = Path(directory) / f"{name}.json"
+                path.write_text(text, encoding="utf-8")
+                read[name] = command.read_census(command.Document(name, path, "0" * 64, ".json"))
+        with self.assertRaises(json.JSONDecodeError):
+            json.loads(texts["trailing"])
+        self.assertTrue(read["clean"].features)
+        self.assertEqual((read["trailing"].features, read["trailing"].error), (read["clean"].features, ""))
+        self.assertEqual(read["broken"].features, [])
+        self.assertNotEqual(read["broken"].error, "")
+
     @unittest.skipUnless(hasattr(signal, "SIGALRM") and hasattr(os, "mkfifo"), "Windows has no alarm to stop a read")
     def test_a_document_that_never_finishes_reading_is_recorded_as_unread(self) -> None:
         command = load_command()
