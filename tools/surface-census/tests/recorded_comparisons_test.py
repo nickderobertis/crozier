@@ -182,6 +182,17 @@ class RecordedComparisonsTests(unittest.TestCase):
         served.unlink()
         self.assertEqual(self.run_command(self.rows[name]["sha256"]).returncode, 0)
 
+    def test_a_sibling_outside_its_document_s_directory_is_refused_on_every_platform(self) -> None:
+        name, digest = MATCHING[0], sha(b"a: 1\n")
+        served = self.at / "served.yaml"
+        served.write_bytes(b"a: 1\n")
+        for path in ("", "/up.yaml", "../up.yaml", "..\\up.yaml", "a\\..\\..\\up.yaml", "C:\\up.yaml", "\\up.yaml"):
+            with self.subTest(path):
+                self.publish((self.rows[name]["sha256"], path, served.as_uri(), digest))
+                run = self.run_command(self.rows[name]["sha256"])
+                self.assertEqual(run.returncode, 1)
+                self.assertIn(f"{path} needs a path under its document's directory", run.stderr)
+
     def test_a_document_pinned_to_a_commit_is_fetched_from_it_and_named_when_it_cannot_be(self) -> None:
         name, commit = MATCHING[0], "a" * 40
         row = self.rows[name] | {"document": f"example/{name}:docs/open api.yaml@{commit}"}

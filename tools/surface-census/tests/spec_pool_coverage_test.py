@@ -63,6 +63,13 @@ JOINED = "        name: {type: string, maxLength: 9, deprecated: true}\n"
 MAPPED = "        labels: {type: object, additionalProperties: {type: string}}\n"
 UNIQUE = "        codes: {type: array, uniqueItems: true, items: {type: string}}\n"
 PATTERNED = '        code: {type: string, pattern: "^a"}\n'
+# Vendor extensions and custom formats, types and schemes, which are no features; crozier's own extension is one.
+FOREIGN = """        id2: {type: string, format: vendor-id, x-vendor-column: id}
+        kind: {type: vendor-kind}
+        name: {type: string, x-crozier-type-name: PetName}
+  securitySchemes:
+    odd: {type: http, scheme: vendor}
+"""
 # crozier refuses it, as it names a response the document does not declare.
 DANGLING = HEAD.replace("components:\n", '        "404": {$ref: "#/components/responses/Missing"}\ncomponents:\n')
 
@@ -73,6 +80,7 @@ SPECS = {
     "mapped": HEAD.replace("Pets", "Mapped") + MAPPED,
     "patterned": HEAD.replace("Pets", "Patterned") + PATTERNED,
     "unique": HEAD.replace("Pets", "Unique") + UNIQUE,
+    "foreign": HEAD.replace("Pets", "Foreign") + FOREIGN,
     "refused": DANGLING.replace("Pets", "Refused"),
     "copy": DANGLING.replace("Pets", "Copy") + PATTERNED,
 }
@@ -133,7 +141,7 @@ class Tree:
             ("class", "fern_stage", "fern_exit", "diagnostic"),
             ("unresolved-reference", "check", "1", "Missing does not exist"),
         )
-        self.specs = dict(SPECS)
+        self.specs: dict[str, str] = dict(SPECS)
         self.verdicts = {
             "patterned": ("refused", "a pattern it cannot read", ""),
             "unique": ("accepted", "", "catalog-goldens"),
@@ -204,6 +212,7 @@ class FeaturesAndPairsTests(SmallTreeCase):
                 "mapped": ("new", "generates"),
                 "patterned": ("new", "generates"),
                 "unique": ("new", "generates"),
+                "foreign": ("new", "generates"),
                 "refused": ("refused", "unresolved-reference"),
                 "copy": ("represented", "unresolved-reference"),
             },
@@ -231,7 +240,18 @@ class FeaturesAndPairsTests(SmallTreeCase):
         self.assertEqual([rows["refused"][f"new_{kind}"] for kind in ("features", "pairs", "paths")], ["", "", ""])
         self.assertIn("Fern was not run on it; Fern refuses the class, `fern check` exits 1", rows["refused"]["detail"])
         self.assertIn(f"read on {sha(SPECS['refused'])[:12]} (example/refused.yaml)", rows["copy"]["detail"])
-        self.assertIn("7 specs: 1 nothing-new, 4 new, 1 refused, 1 represented", self.tree.said)
+        self.assertIn("8 specs: 1 nothing-new, 5 new, 1 refused, 1 represented", self.tree.said)
+
+    def test_a_vendor_s_extensions_and_custom_values_are_no_features(self) -> None:
+        self.tree.take()
+        named = {feature for _, item in self.tree.items() for feature in item.split(" + ")}
+        self.assertIn("schema.x-crozier-type-name", named)
+        self.assertIn("securityScheme.scheme", named)
+        for foreign in (
+            *("schema.x-vendor-column", "schema.format=vendor-id"),
+            *("schema.type=vendor-kind", "securityScheme.scheme=vendor"),
+        ):
+            self.assertNotIn(foreign, named)
 
     def test_a_spec_answers_the_same_among_enough_documents_to_read_them_in_parallel(self) -> None:
         alone = self.tree.take()
@@ -248,7 +268,7 @@ class FeaturesAndPairsTests(SmallTreeCase):
         shutil.rmtree(self.tree.readings)
         run = self.tree.run("--paths", str(self.tree.paths), "--workers", "2")
         self.assertEqual(run.returncode, 0, run.stderr)
-        self.assertIn("reading the census of 29 documents", run.stderr)
+        self.assertIn("reading the census of 30 documents", run.stderr)
         among = self.tree.take()
         self.assertEqual({name: among[name] for name in alone}, alone)
         self.assertEqual({among[name]["answer"] for name in more}, {"nothing-new"})
@@ -336,13 +356,55 @@ class GeneratorPathTests(SmallTreeCase):
         self.assertEqual((self.tree.root / RECORD / "specs.tsv").read_bytes(), committed)
 
 
+class KeptReadingsTests(SmallTreeCase):
+    """The readings a run keeps, after a run that was stopped or a file that was damaged."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.rows = self.tree.take()
+        [self.packed] = self.tree.readings.glob("census-*.jsonl.xz")
+        with lzma.open(self.packed, "rt", encoding="utf-8") as handle:
+            self.lines = handle.readlines()
+
+    def refused(self) -> str:
+        run = self.tree.run("--paths", str(self.tree.paths))
+        self.assertEqual(run.returncode, 1)
+        return run.stderr
+
+    def test_a_stopped_run_is_taken_up_where_it_stopped(self) -> None:
+        self.packed.unlink()
+        whole, cut = self.lines[:4], self.lines[4][:40]
+        self.packed.with_suffix("").write_text("".join(whole) + cut, encoding="utf-8")
+        run = self.tree.run("--paths", str(self.tree.paths))
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertIn(f"reading the census of {len(self.lines) - len(whole)} documents", run.stderr)
+        # What it finished is packed whole, so the next run reads nothing and answers the same.
+        again = self.tree.run("--paths", str(self.tree.paths))
+        self.assertEqual((again.returncode, again.stderr), (0, ""))
+        self.assertEqual(self.tree.take(), self.rows)
+
+    def test_a_damaged_file_is_refused_by_name_and_measured_again_once_moved(self) -> None:
+        self.packed.write_bytes(self.packed.read_bytes()[:-40])
+        self.assertIn(f"cannot read {self.packed}", self.refused())
+        self.packed.unlink()
+        self.assertEqual(self.tree.take(), self.rows)
+
+    def test_a_reading_with_a_field_of_another_type_is_refused(self) -> None:
+        reading = json.loads(self.lines[0])
+        for field, value in (("features", "schema"), ("pairs", [1]), ("error", ["none"]), ("digest", None)):
+            with self.subTest(field):
+                with lzma.open(self.packed, "wt", encoding="utf-8") as handle:
+                    handle.writelines([json.dumps(reading | {field: value}) + "\n", *self.lines[1:]])
+                self.assertIn(f"{self.packed} holds a malformed reading", self.refused())
+
+
 class CheckTests(SmallTreeCase):
     def test_the_record_a_run_wrote_holds_and_an_edited_one_does_not(self) -> None:
         self.tree.take()
         self.assertEqual(self.tree.run("--check").returncode, 0)
         readme = self.tree.root / RECORD / "README.md"
         written = readme.read_text(encoding="utf-8")
-        readme.write_text(written.replace("| `new` | 4 |", "| `new` | 5 |"), encoding="utf-8")
+        readme.write_text(written.replace("| `new` | 5 |", "| `new` | 6 |"), encoding="utf-8")
         run = self.tree.run("--check")
         self.assertEqual(run.returncode, 1)
         self.assertIn("run just spec-pool-coverage", run.stderr)

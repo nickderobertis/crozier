@@ -40,7 +40,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path, PurePosixPath
+from pathlib import Path, PurePosixPath, PureWindowsPath
 from types import ModuleType
 from typing import NamedTuple, NoReturn
 
@@ -154,8 +154,10 @@ def siblings(root: Path) -> list[Sibling]:
     path = root / RECORD / "comparison-siblings.tsv"
     found = [Sibling(*(row[name] for name in Sibling._fields)) for row in table(path, Sibling._fields)]
     for sibling in found:
-        relative = PurePosixPath(sibling.path)
-        if relative.is_absolute() or ".." in relative.parts or not SHA.fullmatch(sibling.sibling_sha256):
+        # Read as Windows reads it too: there a drive or a backslash also leaves the directory.
+        posix, windows = PurePosixPath(sibling.path), PureWindowsPath(sibling.path)
+        outside = not posix.parts or posix.is_absolute() or windows.anchor or ".." in windows.parts
+        if outside or not SHA.fullmatch(sibling.sibling_sha256):
             fail(f"{path}: {sibling.path} needs a path under its document's directory and a SHA-256")
     return found
 

@@ -63,7 +63,7 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from pathlib import Path
 from types import ModuleType
-from typing import Any, NamedTuple, NoReturn
+from typing import Any, NamedTuple, NoReturn, TypeVar
 
 HERE = Path(__file__).resolve().parent
 REPOSITORY = HERE.parents[1]
@@ -356,6 +356,26 @@ def stored_specs(specs: list[SpecRow], store: Path) -> list[Document]:
     return found
 
 
+def text(value: object) -> str:
+    if not isinstance(value, str):
+        raise TypeError(f"{value!r:.80} is not a string")
+    return value
+
+
+def texts(value: object) -> list[str]:
+    if not isinstance(value, list):
+        raise TypeError(f"{value!r:.80} is not a list of strings")
+    return [text(item) for item in value]
+
+
+def fields_of(line: str, names: tuple[str, ...]) -> dict[str, object]:
+    """The fields of one reading's line, each still to be checked for its own type."""
+    held = json.loads(line)
+    if not isinstance(held, dict) or held.keys() != set(names):
+        raise TypeError(f"{line!r:.80} does not hold exactly {', '.join(names)}")
+    return held
+
+
 class CensusReading(NamedTuple):
     """A document's selectors and same-object pairs, or why the census could not read it."""
 
@@ -364,6 +384,12 @@ class CensusReading(NamedTuple):
     features: list[str]
     pairs: list[str]
     error: str
+
+    @classmethod
+    def parse(cls, line: str) -> CensusReading:
+        held = fields_of(line, cls._fields)
+        lists = texts(held["features"]), texts(held["pairs"])
+        return cls(text(held["key"]), text(held["digest"]), *lists, text(held["error"]))
 
 
 class PathReading(NamedTuple):
@@ -374,17 +400,20 @@ class PathReading(NamedTuple):
     status: list[str]
     regions: list[str]
 
+    @classmethod
+    def parse(cls, line: str) -> PathReading:
+        held = fields_of(line, cls._fields)
+        return cls(text(held["key"]), text(held["digest"]), texts(held["status"]), texts(held["regions"]))
+
+
+Reading = TypeVar("Reading", CensusReading, PathReading)
+
 
 def source_digest(files: Iterable[Path]) -> str:
     digest = hashlib.sha256(f"{READING_VERSION}\0".encode())
     for path in sorted(files):
         digest.update(path.relative_to(REPOSITORY).as_posix().encode() + b"\0" + path.read_bytes() + b"\0")
     return digest.hexdigest()[:12]
-
-
-def texts(value: object) -> bool:
-    """Whether a reading's field is what every one is: a string, or a list of them."""
-    return isinstance(value, str) or (isinstance(value, list) and all(isinstance(item, str) for item in value))
 
 
 class Readings:
@@ -406,29 +435,24 @@ class Readings:
                 # A line a stopped run cut short is measured again.
                 yield from (line for line in handle if line.endswith("\n"))
 
-    def each(self, wanted: Mapping[str, Document], fields: tuple[str, ...]) -> Iterator[dict[str, Any]]:
+    def each(self, wanted: Mapping[str, Document], parse: Callable[[str], Reading]) -> Iterator[Reading]:
         """Each wanted document's reading, once, and only one of the bytes it has now."""
         seen: set[str] = set()
         for line in self.lines():
             try:
-                reading = json.loads(line)
-                key, digest = reading["key"], reading["digest"]
-                values = {name: reading[name] for name in fields}
-                if not (isinstance(key, str) and isinstance(digest, str) and all(map(texts, values.values()))):
-                    raise TypeError(f"the reading of {key!r} holds something other than text")
-            except (ValueError, KeyError, TypeError) as error:
-                fail(f"{self.packed} holds a malformed reading ({error!r}); move it aside to measure again")
-            if key in wanted and wanted[key].digest == digest and key not in seen:
-                seen.add(key)
-                yield values
+                reading = parse(line)
+            except (ValueError, TypeError) as error:
+                fail(f"{self.packed} holds a malformed reading ({error}); move it aside to measure again")
+            if reading.key in wanted and wanted[reading.key].digest == reading.digest and reading.key not in seen:
+                seen.add(reading.key)
+                yield reading
 
     def add(self, readings: Iterable[CensusReading | PathReading]) -> None:
         self.added.parent.mkdir(parents=True, exist_ok=True)
-        with self.added.open("a+b") as handle:
-            if handle.tell():
-                handle.seek(-1, os.SEEK_END)
-                if handle.read(1) != b"\n":
-                    handle.write(b"\n")
+        if self.added.is_file():
+            # The line a stopped run cut short goes, or it would run into the next one.
+            os.truncate(self.added, self.added.read_bytes().rfind(b"\n") + 1)
+        with self.added.open("ab") as handle:
             for reading in readings:
                 handle.write(json.dumps(reading._asdict()).encode() + b"\n")
                 handle.flush()
@@ -440,11 +464,11 @@ class Readings:
 
 
 def census_readings(file: Readings, wanted: Mapping[str, Document]) -> Iterator[CensusReading]:
-    return (CensusReading(**values) for values in file.each(wanted, CensusReading._fields))
+    return file.each(wanted, CensusReading.parse)
 
 
 def path_readings(file: Readings, wanted: Mapping[str, Document]) -> Iterator[PathReading]:
-    return (PathReading(**values) for values in file.each(wanted, PathReading._fields))
+    return file.each(wanted, PathReading.parse)
 
 
 _Census: Any = census.Census  # loaded by path, so the type checker sees no class to extend
@@ -497,8 +521,9 @@ def read_census(document: Document) -> CensusReading:
         signal.signal(signal.SIGALRM, late)
         signal.alarm(CENSUS_SECONDS)
     try:
-        text = document.path.read_text(encoding="utf-8").lstrip("\ufeff")
-        parsed = json.loads(text) if text.lstrip()[:1] == "{" else census._YamlReader(document.path, text).load()
+        written = document.path.read_text(encoding="utf-8").lstrip("\ufeff")
+        is_json = written.lstrip()[:1] == "{"
+        parsed = json.loads(written) if is_json else census._YamlReader(document.path, written).load()
         context = {} if document.tree is None else {"root_path": document.path, "tree_paths": set(document.tree)}
         walk = PairedCensus(parsed, **context)
         walk.walk(parsed, "openapi", "openapi", frozenset())
