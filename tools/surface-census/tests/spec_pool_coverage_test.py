@@ -22,8 +22,10 @@ import sys
 import tempfile
 import unittest
 from collections import defaultdict
+from enum import StrEnum
 from pathlib import Path
 from types import ModuleType
+from typing import NamedTuple
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -96,6 +98,21 @@ fn {test}_matches_fern_output() {{
 """
 
 
+class Fern(StrEnum):
+    """What Fern did with a spec it was run on."""
+
+    ACCEPTED = "accepted"
+    REFUSED = "refused"
+
+
+class Verdict(NamedTuple):
+    """A row of `fern-verdicts.tsv` after its `sha256`."""
+
+    fern: Fern
+    said: str = ""
+    task: str = ""
+
+
 def sha(text: str) -> str:
     return hashlib.sha256(text.encode()).hexdigest()
 
@@ -143,8 +160,8 @@ class Tree:
         )
         self.specs: dict[str, str] = dict(SPECS)
         self.verdicts = {
-            "patterned": ("refused", "a pattern it cannot read", ""),
-            "unique": ("accepted", "", "catalog-goldens"),
+            "patterned": Verdict(Fern.REFUSED, said="a pattern it cannot read"),
+            "unique": Verdict(Fern.ACCEPTED, task="catalog-goldens"),
         }
         self.copies = {"copy": "refused"}
         self.publish()
@@ -162,7 +179,7 @@ class Tree:
         record = self.root / RECORD
         write_rows(record / "specs.tsv", ("sha256", "document", *columns), *((*row, *[""] * 7) for row in named))
         verdicts = sorted((sha(self.specs[name]), *row) for name, row in self.verdicts.items())
-        write_rows(record / "fern-verdicts.tsv", ("sha256", "fern", "said", "task"), *verdicts)
+        write_rows(record / "fern-verdicts.tsv", ("sha256", *Verdict._fields), *verdicts)
         copies = [(sha(self.specs[name]), sha(self.specs[of])) for name, of in self.copies.items()]
         write_rows(record / "release-copies.tsv", ("sha256", "read_on"), *copies)
 
@@ -338,14 +355,15 @@ class GeneratorPathTests(SmallTreeCase):
             run = self.tree.run("--paths", str(self.tree.paths))
             self.assertEqual(run.returncode, 1)
             self.assertIn("has no reading of mapped-pets as it is now", run.stderr)
-        with self.subTest("a reading that is not text"):
+        with self.subTest("a reading of another shape"):
             readings = self.tree.measured()
             whole = self.tree.paths.read_bytes()
-            readings[sha(SPECS["split"])]["regions"] = [1]
-            self.tree.remeasured(readings)
-            run = self.tree.run("--paths", str(self.tree.paths))
-            self.assertEqual(run.returncode, 1)
-            self.assertIn("holds a malformed reading", run.stderr)
+            reading = readings[sha(SPECS["split"])]
+            for wrong in ({"regions": [1]}, {"status": []}):
+                self.tree.remeasured(readings | {sha(SPECS["split"]): reading | wrong})
+                run = self.tree.run("--paths", str(self.tree.paths))
+                self.assertEqual(run.returncode, 1)
+                self.assertIn("holds a malformed reading", run.stderr)
             self.tree.paths.write_bytes(whole)
         with self.subTest("a stored spec"):
             (self.tree.store / sha(SPECS["split"])).write_bytes(SPECS["joined"].encode())
@@ -417,8 +435,8 @@ class CheckTests(SmallTreeCase):
         self.assertIn("is new with the counts ('0', '0', '0')", run.stderr)
 
     def test_a_verdict_on_a_spec_the_record_does_not_cover_is_refused(self) -> None:
-        stray = (sha("stray"), "accepted", "", "")
-        write_rows(self.tree.root / RECORD / "fern-verdicts.tsv", ("sha256", "fern", "said", "task"), stray)
+        stray = (sha("stray"), *Verdict(Fern.ACCEPTED))
+        write_rows(self.tree.root / RECORD / "fern-verdicts.tsv", ("sha256", *Verdict._fields), stray)
         run = self.tree.run("--check")
         self.assertEqual(run.returncode, 1)
         self.assertIn(sha("stray"), run.stderr)

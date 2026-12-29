@@ -129,6 +129,8 @@ def table(path: Path, columns: tuple[str, ...]) -> list[dict[str, str]]:
     names = header.split("\t")
     if missing := set(columns) - set(names):
         fail(f"{path} has no column {', '.join(sorted(missing))}; restore it with git checkout -- {path}")
+    if len(set(names)) != len(names):
+        fail(f"{path} names a column twice in its header; restore it with git checkout -- {path}")
     rows = [line.split("\t") for line in lines]
     for number, cells in enumerate(rows, 2):
         if len(cells) != len(names):

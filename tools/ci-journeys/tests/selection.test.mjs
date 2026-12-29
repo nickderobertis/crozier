@@ -247,12 +247,13 @@ test("a script both read reaches both, and the coverage floor takes every suite'
 test("every census script is a declared input of its readers, or one no other suite loads", () => {
   const { namedInputs } = JSON.parse(readFileSync(join(REPO, "nx.json"), "utf8"));
   const declared = new Set(namedInputs.censusScripts.map((input) => input.replace("{workspaceRoot}/tools/surface-census/", "")));
-  const onlyCensus = new Set(["apis-guru-gap-screen.py", "update-predicate-grammar.py", "probe-differential-isolation.py", "output-insensitive-remeasure.py", "reach-carry-budget.py", "check-budgets.py"]);
+  const onlyCensus = new Set(["apis-guru-gap-screen.py", "update-predicate-grammar.py", "probe-differential-isolation.py", "output-insensitive-remeasure.py", "reach-carry-budget.py", "check-budgets.py", "spec-pool-coverage.py"]);
   // A script one target alone loads is declared in that target's own inputs, so an edit to it
   // reruns that reader without reaching every suite censusScripts feeds.
   const declaredByReader = new Map([
     ["byte-match-ledger.py", ["tools/witness-search/project.json", "test-population-screen"]],
     ["full-rebuild-budget.py", ["tools/surface-repin/project.json", "test"]],
+    ["recorded-comparisons.py", ["tools/surface-reach/project.json", "test-recorded-comparisons"]],
   ]);
   for (const [name, [project, target]] of declaredByReader) {
     const inputs = readProject(project).targets[target].inputs;

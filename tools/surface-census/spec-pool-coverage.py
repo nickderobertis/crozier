@@ -403,7 +403,10 @@ class PathReading(NamedTuple):
     @classmethod
     def parse(cls, line: str) -> PathReading:
         held = fields_of(line, cls._fields)
-        return cls(text(held["key"]), text(held["digest"]), texts(held["status"]), texts(held["regions"]))
+        status = texts(held["status"])
+        if len(status) != len(MODES):
+            raise TypeError(f"it has {len(status)} statuses, not one for each of {', '.join(MODES)}")
+        return cls(text(held["key"]), text(held["digest"]), status, texts(held["regions"]))
 
 
 Reading = TypeVar("Reading", CensusReading, PathReading)

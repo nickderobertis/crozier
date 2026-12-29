@@ -442,8 +442,10 @@ surface-census *args:
 # stored specs and runs no Fern; what it has not measured before it measures,
 # about an hour for everything after a change to src/. Outside `check`:
 # `just test-spec-pool` holds the committed record and the command.
+# llmlint: ignore-block[tool_output_is_signal] The report is this recipe's answer, as `just fixtures-gaps`'s is: the specs by answer and the new items no golden holds, by kind. A failure prints its cause and the next action on stderr.
 spec-pool-coverage *args:
     "$(bash ./scripts/census-python.sh)" -I ./tools/surface-census/spec-pool-coverage.py "$@"
+# llmlint: ignore-end[tool_output_is_signal]
 
 # Re-run `crozier compare` for every row of
 # docs/byte-match-ledger-measurements/comparisons.tsv that a stored Fern tree

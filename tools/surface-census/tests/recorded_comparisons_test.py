@@ -17,16 +17,33 @@ import tempfile
 import unittest
 from pathlib import Path
 from types import ModuleType
+from typing import NamedTuple
 
 ROOT = Path(__file__).resolve().parents[3]
 SCRIPT = ROOT / "tools" / "surface-census" / "recorded-comparisons.py"
 CROZIER = ROOT / "target" / "debug" / ("crozier.exe" if os.name == "nt" else "crozier")
 FIXTURES = ROOT / "tests" / "fixtures"
 RECORD = Path("docs/byte-match-ledger-measurements")
-COLUMNS = (
-    *("sha256", "document", "mode", "screens", "pair_tree", "fern_exit", "compare_exit", "files_compared"),
-    *("files_differing", "departures_applied", "outcome", "refusal_class", "detail"),
-)
+
+
+class Row(NamedTuple):
+    """One row of `comparisons.tsv`; its field names are the table's columns."""
+
+    sha256: str
+    document: str = ""
+    mode: str = ""
+    screens: str = ""
+    pair_tree: str = "certified-tree store"
+    fern_exit: str = ""
+    compare_exit: str = ""
+    files_compared: str = ""
+    files_differing: str = ""
+    departures_applied: str = ""
+    outcome: str = ""
+    refusal_class: str = ""
+    detail: str = ""
+
+
 MATCHING = ("descope-authzcache", "flask-example-heroku")
 REFUSED = b"""openapi: 3.0.3
 info: {title: t, version: "1"}
@@ -72,7 +89,7 @@ class RecordedComparisonsTests(unittest.TestCase):
         self.at = Path(scratch.name)
         (self.at / "documents").mkdir()
         ledger = (FIXTURES / "departures-ledger.tsv").read_text(encoding="utf-8").splitlines()
-        self.rows: dict[str, dict[str, str]] = {}
+        self.rows: dict[str, Row] = {}
         self.trees: dict[str, Path] = {}
         for name in MATCHING:
             [source] = (FIXTURES / "corpus-sources" / name).iterdir()
@@ -95,17 +112,23 @@ class RecordedComparisonsTests(unittest.TestCase):
     def record(
         self, name: str, source: Path, outcome: str, status: str, files: str, departures: str, detail: str
     ) -> None:
-        row = dict.fromkeys(COLUMNS, "")
-        row |= {"sha256": sha(source.read_bytes()), "document": f"example/{name}{source.suffix}", "fern_exit": "0"}
-        row |= {"mode": MODE.value, "pair_tree": "certified-tree store", "compare_exit": status, "detail": detail}
-        row |= {"files_compared": files, "files_differing": "0", "departures_applied": departures, "outcome": outcome}
-        self.rows[name] = row
+        self.rows[name] = Row(
+            sha256=sha(source.read_bytes()),
+            document=f"example/{name}{source.suffix}",
+            mode=MODE.value,
+            fern_exit="0",
+            compare_exit=status,
+            files_compared=files,
+            files_differing="0",
+            departures_applied=departures,
+            outcome=outcome,
+            detail=detail,
+        )
 
     def publish(self, *siblings: tuple[str, ...]) -> None:
         # A row Fern refused has no tree and is not compared.
-        unbacked = dict.fromkeys(COLUMNS, "") | {"sha256": "0" * 64, "pair_tree": "none (Fern did not generate)"}
-        rows = [tuple(row.values()) for row in (*self.rows.values(), unbacked)]
-        write_table(self.at / "root" / RECORD / "comparisons.tsv", COLUMNS, *rows)
+        unbacked = Row("0" * 64, pair_tree="none (Fern did not generate)")
+        write_table(self.at / "root" / RECORD / "comparisons.tsv", Row._fields, *self.rows.values(), unbacked)
         header = ("sha256", "path", "url", "sibling_sha256")
         write_table(self.at / "root" / RECORD / "comparison-siblings.tsv", header, *siblings)
 
@@ -133,24 +156,24 @@ class RecordedComparisonsTests(unittest.TestCase):
         client.write_text(client.read_text(encoding="utf-8") + "\nCHANGED = 1\n", encoding="utf-8")
         run = self.run_command()
         self.assertEqual(run.returncode, 1)
-        self.assertIn(f"{self.rows[changed]['sha256'][:12]} python-enums (example/{changed}.", run.stderr)
+        self.assertIn(f"{self.rows[changed].sha256[:12]} python-enums (example/{changed}.", run.stderr)
         self.assertIn("outcome differs, recorded match; compare_exit 3, recorded 0", run.stderr)
         self.assertIn("files_differing 1, recorded 0", run.stderr)
         self.assertNotIn(same, run.stderr)
         self.assertIn("1 of 2 rows do not have their recorded result", run.stderr)
 
-        only = self.run_command(self.rows[same]["sha256"])
+        only = self.run_command(self.rows[same].sha256)
         self.assertEqual((only.returncode, only.stderr), (0, ""))
         self.assertIn("all 1 rows", only.stdout)
 
     def test_a_missing_tree_or_document_fails_naming_the_row(self) -> None:
         treeless, documentless = MATCHING
         shutil.rmtree(self.tree_of(treeless).parent)
-        (self.at / "documents" / self.rows[documentless]["sha256"]).unlink()
+        (self.at / "documents" / self.rows[documentless].sha256).unlink()
         run = self.run_command()
         self.assertEqual(run.returncode, 1)
-        self.assertRegex(run.stderr, rf"{self.rows[treeless]['sha256'][:12]} .*: no stored Fern tree at ")
-        self.assertRegex(run.stderr, rf"{self.rows[documentless]['sha256'][:12]} .*: its document is not at ")
+        self.assertRegex(run.stderr, rf"{self.rows[treeless].sha256[:12]} .*: no stored Fern tree at ")
+        self.assertRegex(run.stderr, rf"{self.rows[documentless].sha256[:12]} .*: its document is not at ")
 
     def test_a_recorded_refusal_holds_only_while_crozier_refuses_for_the_same_reason(self) -> None:
         source = self.at / "refused.yaml"
@@ -171,16 +194,16 @@ class RecordedComparisonsTests(unittest.TestCase):
         name = MATCHING[0]
         served = self.at / "served.yaml"
         served.write_bytes(b"a: 1\n")
-        sibling = (self.rows[name]["sha256"], "shared/served.yaml", served.as_uri(), sha(b"a: 1\n"))
+        sibling = (self.rows[name].sha256, "shared/served.yaml", served.as_uri(), sha(b"a: 1\n"))
         self.publish(sibling)
         served.write_bytes(b"a: 2\n")
-        run = self.run_command(self.rows[name]["sha256"])
+        run = self.run_command(self.rows[name].sha256)
         self.assertEqual(run.returncode, 1)
         self.assertIn(f"{served.as_uri()} no longer serves the recorded {sha(b'a: 1' + bytes([10]))}", run.stderr)
         served.write_bytes(b"a: 1\n")
-        self.assertEqual(self.run_command(self.rows[name]["sha256"]).returncode, 0)
+        self.assertEqual(self.run_command(self.rows[name].sha256).returncode, 0)
         served.unlink()
-        self.assertEqual(self.run_command(self.rows[name]["sha256"]).returncode, 0)
+        self.assertEqual(self.run_command(self.rows[name].sha256).returncode, 0)
 
     def test_a_sibling_outside_its_document_s_directory_is_refused_on_every_platform(self) -> None:
         name, digest = MATCHING[0], sha(b"a: 1\n")
@@ -188,17 +211,24 @@ class RecordedComparisonsTests(unittest.TestCase):
         served.write_bytes(b"a: 1\n")
         for path in ("", "/up.yaml", "../up.yaml", "..\\up.yaml", "a\\..\\..\\up.yaml", "C:\\up.yaml", "\\up.yaml"):
             with self.subTest(path):
-                self.publish((self.rows[name]["sha256"], path, served.as_uri(), digest))
-                run = self.run_command(self.rows[name]["sha256"])
+                self.publish((self.rows[name].sha256, path, served.as_uri(), digest))
+                run = self.run_command(self.rows[name].sha256)
                 self.assertEqual(run.returncode, 1)
                 self.assertIn(f"{path} needs a path under its document's directory", run.stderr)
 
+    def test_a_record_that_names_a_column_twice_is_refused(self) -> None:
+        path = self.at / "root" / RECORD / "comparisons.tsv"
+        path.write_text(path.read_text(encoding="utf-8").replace("\tscreens\t", "\tdetail\t", 1), encoding="utf-8")
+        run = self.run_command()
+        self.assertEqual(run.returncode, 1)
+        self.assertIn(f"{path} names a column twice", run.stderr)
+
     def test_a_document_pinned_to_a_commit_is_fetched_from_it_and_named_when_it_cannot_be(self) -> None:
         name, commit = MATCHING[0], "a" * 40
-        row = self.rows[name] | {"document": f"example/{name}:docs/open api.yaml@{commit}"}
+        row = self.rows[name]._replace(document=f"example/{name}:docs/open api.yaml@{commit}")
         self.rows = {name: row}
         self.publish()
-        document = self.at / "documents" / row["sha256"]
+        document = self.at / "documents" / row.sha256
         body = document.read_bytes()
         document.unlink()
         # A loopback proxy nothing answers at, so no request leaves the machine.
@@ -211,7 +241,7 @@ class RecordedComparisonsTests(unittest.TestCase):
         self.assertIn(f"cannot fetch {url} (", run.stderr)
         # Put back where a fetch keeps it, it is read from there.
         (self.at / "fetched").mkdir()
-        (self.at / "fetched" / row["sha256"]).write_bytes(body)
+        (self.at / "fetched" / row.sha256).write_bytes(body)
         self.assertEqual(self.run_command().returncode, 0)
 
     def test_a_document_no_recorded_comparison_has_is_a_usage_error(self) -> None:
