@@ -1119,6 +1119,7 @@ tests/fixtures/apis.guru/expected	crozier-e2e::e2e	apis_guru_matches_fern_output
 tests/fixtures/apivideo-android-uploader/expected	crozier-e2e::e2e	apivideo_android_uploader_matches_fern_output
 tests/fixtures/appwrite.io-client/expected	crozier-e2e::e2e	appwrite_client_matches_fern_output
 tests/fixtures/appwrite.io-server/expected	crozier-e2e::e2e	appwrite_server_matches_fern_output
+tests/fixtures/aptos-dev-api/expected	crozier-e2e::e2e	aptos_dev_api_matches_fern_output
 tests/fixtures/arlas-subscriptions/expected	crozier-e2e::e2e	arlas_subscriptions_matches_fern_output
 tests/fixtures/audience-filter-strict/expected	crozier-e2e::e2e	audience_filter_strict_matches_fern_output
 tests/fixtures/audience-filter-strict/expected-flat	crozier-e2e::e2e	audience_filter_strict_flat_matches_fern
@@ -1326,6 +1327,7 @@ tests/fixtures/hasura-metadata/expected	crozier-e2e::e2e	overlay_goldens::overla
 tests/fixtures/hasura-metadata/expected-literals	crozier-e2e::e2e	overlay_goldens::overlay_goldens_match_fern_output
 tests/fixtures/helios-verifiable-api/expected	crozier-e2e::e2e	helios_verifiable_api_matches_fern_output
 tests/fixtures/helixdb-http-api/expected	crozier-e2e::e2e	helixdb_http_api_matches_fern_output
+tests/fixtures/hookdeck-outpost-previous/expected	crozier-e2e::e2e	hookdeck_outpost_previous_matches_fern_output
 tests/fixtures/hse/expected	crozier-e2e::e2e	hse_matches_fern_output
 tests/fixtures/hse/expected	crozier-e2e::e2e	overlay_goldens::overlay_goldens_match_fern_output
 tests/fixtures/hse/expected-literals	crozier-e2e::e2e	overlay_goldens::overlay_goldens_match_fern_output
@@ -1354,6 +1356,7 @@ tests/fixtures/komga/expected	crozier-e2e::e2e	komga_matches_fern_output
 tests/fixtures/kompaz-web-frontend/expected	crozier-e2e::e2e	kompaz_web_frontend_matches_fern_output
 tests/fixtures/kompaz-web-frontend/expected	crozier-e2e::e2e	overlay_goldens::overlay_goldens_match_fern_output
 tests/fixtures/kompaz-web-frontend/expected-literals	crozier-e2e::e2e	overlay_goldens::overlay_goldens_match_fern_output
+tests/fixtures/konfig-factorial/expected	crozier-e2e::e2e	konfig_factorial_matches_fern_output
 tests/fixtures/konfig-lucca-organization/expected	crozier-e2e::e2e	konfig_lucca_organization_matches_fern_output
 tests/fixtures/konfig-uploadcare-upload/expected	crozier-e2e::e2e	konfig_uploadcare_upload_matches_fern_output
 tests/fixtures/kong-mcp-registry/expected	crozier-e2e::e2e	kong_mcp_registry_matches_fern_output
@@ -1513,6 +1516,7 @@ tests/fixtures/panoptes/expected	crozier-e2e::e2e	panoptes_matches_fern_output
 tests/fixtures/parcelis-api/expected	crozier-e2e::e2e	overlay_goldens::overlay_goldens_match_fern_output
 tests/fixtures/parcelis-api/expected	crozier-e2e::e2e	parcelis_api_matches_fern_output
 tests/fixtures/parcelis-api/expected-literals	crozier-e2e::e2e	overlay_goldens::overlay_goldens_match_fern_output
+tests/fixtures/paybox/expected	crozier-e2e::e2e	paybox_matches_fern_output
 tests/fixtures/paypal-catalog-products/expected	crozier-e2e::e2e	paypal_catalog_products_matches_fern_output
 tests/fixtures/paypal-catalog-products/expected	crozier-e2e::e2e	paypal_catalog_products_recovers_from_missing_and_malformed_source
 tests/fixtures/paypal-disputes/expected	crozier-e2e::e2e	paypal_disputes_matches_fern_output
@@ -2040,6 +2044,7 @@ tests/fixtures/subsloth/expected	crozier-e2e::e2e	overlay_goldens::overlay_golde
 tests/fixtures/subsloth/expected	crozier-e2e::e2e	subsloth_matches_fern_output
 tests/fixtures/subsloth/expected-literals	crozier-e2e::e2e	overlay_goldens::overlay_goldens_match_fern_output
 tests/fixtures/sundsvall-case-management/expected	crozier-e2e::e2e	sundsvall_case_management_matches_fern_output
+tests/fixtures/sundsvall-contactsettings/expected	crozier-e2e::e2e	sundsvall_contactsettings_matches_fern_output
 tests/fixtures/sundsvall-eventlog/expected	crozier-e2e::e2e	sundsvall_eventlog_matches_fern_output
 tests/fixtures/supabase-api-v1/expected	crozier-e2e::e2e	overlay_goldens::overlay_goldens_match_fern_output
 tests/fixtures/supabase-api-v1/expected	crozier-e2e::e2e	supabase_api_v1_matches_fern_output

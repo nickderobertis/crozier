@@ -1,0 +1,10 @@
+
+
+import typing
+
+from .get_event_metrics_request_measures_one_item import GetEventMetricsRequestMeasuresOneItem
+from .get_event_metrics_request_measures_zero import GetEventMetricsRequestMeasuresZero
+
+GetEventMetricsRequestMeasures = typing.Union[
+    GetEventMetricsRequestMeasuresZero, typing.List[GetEventMetricsRequestMeasuresOneItem]
+]

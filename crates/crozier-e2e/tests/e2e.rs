@@ -11155,6 +11155,11 @@ const CORPORA: &[&Corpus] = &[
     &PROSODY_MOD_REST,
     &ONOS_TESTDEVICE_1_0_X,
     &BITDEVKIT_GETTING_STARTED,
+    &HOOKDECK_OUTPOST_PREVIOUS,
+    &SUNDSVALL_CONTACTSETTINGS,
+    &APTOS_DEV_API,
+    &KONFIG_FACTORIAL,
+    &PAYBOX,
     &LITERALS_HASHGRAPH_63BA2735,
     &LITERALS_SAMEPAGE_BEA1554A,
     &LITERALS_EASA_FC03FD3C,
@@ -36698,6 +36703,101 @@ const BITDEVKIT_GETTING_STARTED: Corpus = Corpus {
 fn bitdevkit_getting_started_matches_fern_output() {
     assert_committed_corpus_matches(&BITDEVKIT_GETTING_STARTED);
 }
+
+/// `hookdeck-outpost-previous`: corpus row 7545. Hookdeck Outpost's event API, the previous
+/// revision its SDK generator keeps: required query parameters with examples, and an optional
+/// one, beside a required object query parameter
+/// (`object-query-fallback-ignores-query-example`).
+const HOOKDECK_OUTPOST_PREVIOUS: Corpus = Corpus {
+    api: "hookdeck-outpost-previous",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn hookdeck_outpost_previous_matches_fern_output() {
+    assert_committed_corpus_matches(&HOOKDECK_OUTPOST_PREVIOUS);
+}
+
+/// `sundsvall-contactsettings`: corpus row 7546. Sundsvall municipality's contact settings: a
+/// required query parameter with an example beside a required object query parameter
+/// (`object-query-fallback-ignores-query-example`).
+const SUNDSVALL_CONTACTSETTINGS: Corpus = Corpus {
+    api: "sundsvall-contactsettings",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn sundsvall_contactsettings_matches_fern_output() {
+    assert_committed_corpus_matches(&SUNDSVALL_CONTACTSETTINGS);
+}
+
+/// `aptos-dev-api`: corpus row 7547. Aptos's indexer API: a query array whose string items, a
+/// `$ref`, declare an unquoted `0x…` example that YAML reads as a number
+/// (`number-example-for-string-array-item`).
+const APTOS_DEV_API: Corpus = Corpus {
+    api: "aptos-dev-api",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn aptos_dev_api_matches_fern_output() {
+    assert_committed_corpus_matches(&APTOS_DEV_API);
+}
+
+/// `konfig-factorial`: corpus row 7548. Konfig's corrected copy of Factorial's HR API: an
+/// optional query array whose integer items carry a list as their example
+/// (`array-example-for-scalar-array-item`).
+const KONFIG_FACTORIAL: Corpus = Corpus {
+    api: "konfig-factorial",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn konfig_factorial_matches_fern_output() {
+    assert_committed_corpus_matches(&KONFIG_FACTORIAL);
+}
+
+/// `paybox`: corpus row 7549. PayBox's wallet API: an operation without a body that requires an
+/// object query parameter and a header (`fallback-header-name-without-body`).
+const PAYBOX: Corpus = Corpus {
+    api: "paybox",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn paybox_matches_fern_output() {
+    assert_committed_corpus_matches(&PAYBOX);
+}
 // llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
 
 sdk_env_full_schema!("e2e.rs";
@@ -37584,6 +37684,11 @@ sdk_env_full_schema!("e2e.rs";
     prosody_mod_rest_matches_fern_output,
     onos_testdevice_1_0_x_matches_fern_output,
     bitdevkit_getting_started_matches_fern_output,
+    hookdeck_outpost_previous_matches_fern_output,
+    sundsvall_contactsettings_matches_fern_output,
+    aptos_dev_api_matches_fern_output,
+    konfig_factorial_matches_fern_output,
+    paybox_matches_fern_output,
     ;
     "the SDK it generates documents no call that sends a request":
     a_path_parameter_object_with_a_model_field_documents_no_example_at_all,

@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "hookdeck-outpost-previous",
+  "corpus_spec_ref": "d0342dbf8643eebe24919ec4331ea51778d5aa2a",
+  "corpus_spec_url": "https://raw.githubusercontent.com/hookdeck/outpost/d0342dbf8643eebe24919ec4331ea51778d5aa2a/.speakeasy/logs/changes/old.openapi.yaml"
+}

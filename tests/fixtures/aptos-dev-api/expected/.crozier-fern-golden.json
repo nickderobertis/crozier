@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "aptos-dev-api",
+  "corpus_spec_ref": "c9468859083b1c97134da6e8c0e84eea426e382e",
+  "corpus_spec_url": "https://raw.githubusercontent.com/1040803788/aptos/c9468859083b1c97134da6e8c0e84eea426e382e/ecosystem/indexer-server/typescript/src/api/v1/openapi.yaml"
+}
