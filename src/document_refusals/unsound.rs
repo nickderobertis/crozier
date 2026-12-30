@@ -29,7 +29,7 @@ pub(super) fn violation(doc: &Doc<'_>) -> Option<(Class, String)> {
         .or_else(|| {
             doc.undeclared_error_example()
                 .or_else(|| doc.colliding_component())
-                .or_else(|| extension_schema_example(doc))
+                .or_else(|| extension_schema_property(doc))
                 .map(|element| (Class::ExampleUnexpectedProperty, element))
         })?;
     Some((class, format!("{element}; and {fault}")))
@@ -208,11 +208,12 @@ fn each_schema<'a>(
 
 /// A tagged operation's JSON body, or first success response, that is (or lists)
 /// an `allOf` of a component and an inline object restating one of the component's
-/// properties or requiring one. Fern then lays the component's properties out in
+/// properties. Fern then lays the component's properties out in
 /// the tag's file and declares their inline enums and objects there, where the
 /// root file already declares them (`PaginatedEnvelopeLinks is already declared
 /// in system.yml`). crozier points both uses at the one root type. An inline
-/// object that only adds properties extends the component, and generates.
+/// object that only adds or requires properties extends the component, and
+/// generates.
 fn restated_parent(doc: &Doc<'_>) -> Option<String> {
     for operation in doc.operations() {
         let tagged = operation
@@ -274,21 +275,15 @@ fn restated_parent(doc: &Doc<'_>) -> Option<String> {
     None
 }
 
-/// The property names an inline `allOf` member declares or requires.
-fn member_names(member: &Value) -> Vec<&str> {
-    let declared = member
+/// The property names an inline `allOf` member declares. One it only requires is
+/// not restated: Fern extends the component and generates.
+fn member_names(member: &Value) -> impl Iterator<Item = &str> {
+    member
         .get("properties")
         .and_then(Value::as_object)
         .into_iter()
         .flatten()
-        .map(|(name, _)| name.as_str());
-    let required = member
-        .get("required")
-        .and_then(Value::as_array)
-        .into_iter()
-        .flatten()
-        .filter_map(Value::as_str);
-    declared.chain(required).collect()
+        .map(|(name, _)| name.as_str())
 }
 
 /// Whether Fern gives an inline property schema a type of its own: a string
@@ -337,10 +332,10 @@ fn generic_enum_value(doc: &Doc<'_>) -> Option<String> {
 }
 
 /// A first success response whose schema, and an object property of it, are both
-/// `$ref`s to places other than `components.schemas`, the property's schema
-/// writing an object `example`. Fern types neither place, so the example's keys
-/// are unexpected (stackql's `components/x-cloud-control-schemas`).
-fn extension_schema_example(doc: &Doc<'_>) -> Option<String> {
+/// `$ref`s to places other than `components.schemas`. Fern types neither place,
+/// so its own example of the property has only unexpected keys (stackql's
+/// `components/x-cloud-control-schemas`).
+fn extension_schema_property(doc: &Doc<'_>) -> Option<String> {
     let outside = |schema: &Value| {
         schema
             .get("$ref")
@@ -357,8 +352,8 @@ fn extension_schema_example(doc: &Doc<'_>) -> Option<String> {
             .values()
             .filter(|schema| outside(schema))
             .find_map(|property| {
-                let example = doc.resolve(property)?.get("example")?.as_object()?;
-                let (key, _) = example.iter().next()?;
+                let fields = doc.resolve(property)?.get("properties")?.as_object()?;
+                let (key, _) = fields.iter().next()?;
                 Some(format!(
                     "{} response example of {} has {:?}, which Fern reads into no type",
                     operation.element(),

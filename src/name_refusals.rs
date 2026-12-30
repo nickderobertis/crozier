@@ -1251,17 +1251,10 @@ pub(crate) fn validate_ir(
                 })
             });
             // Two operations sharing an `operationId` across tags also share the
-            // request type Fern names for an inline list body (3GPP's
-            // `AmfContext3gpp`, two JSON Patch lists).
-            let list_body = op.request_body.as_ref().is_some_and(|body| {
-                body.content.values().any(|media| {
-                    media
-                        .schema
-                        .as_ref()
-                        .is_some_and(|schema| schema.reference.is_none() && schema.items.is_some())
-                })
-            });
-            if list_body && op.sdk_method_name().is_none() {
+            // request type Fern names for a path parameter beside any body
+            // (3GPP's `AmfContext3gpp`, two JSON Patch lists).
+            let parameters_and_body = !op.parameters.is_empty() && op.request_body.is_some();
+            if parameters_and_body && op.sdk_method_name().is_none() {
                 if let Some(id) = op.operation_id.as_deref() {
                     let namespace = crate::ir::endpoint_module(op, route);
                     if request_names
