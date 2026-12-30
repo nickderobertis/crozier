@@ -43,7 +43,7 @@
 //!   (`../openflow.openapi.yaml#/components/schemas` beside Windmill's own
 //!   schemas): each of its schemas is a component of the root, and a reference
 //!   written to either document names the one component
-//!   ([`Resolver::join_component_schemas`]).
+//!   (`Resolver::join_component_schemas`).
 //! - **A reference naming a whole document is one component named after its
 //!   file** (MockServer's draft-04 meta-schema is `Schema`), with `#` inside it
 //!   meaning that component and `#/definitions/<name>` a component of its own.
