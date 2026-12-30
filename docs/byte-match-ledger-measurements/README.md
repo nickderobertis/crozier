@@ -2733,6 +2733,15 @@ item declares a string.
 `fbb9c3dc4e8a` has no worked call: its answer streams. Answering JSON or nothing, the pair works the
 call, though the request example is the batch's text.
 
+**Four more (2026-12-30)** settled why `e75ccb5595a3`, a multipart upload answering `image/png`, has a
+worked call where the other uploads answering a file or text have none: its operation declares
+`x-codeSamples`. Of 79 operations in the first three, none of which declares samples, the pair works
+no call; they vary the declared errors and their bodies, the request and response examples, the
+document's authentication, and the media types beside the answer's. In the fourth, an upload with
+samples is worked and its twin without them is not, for a form that names its parts, one that is a
+union and a `multipart/mixed` string, answering a file or text, with or without a declared error, under
+`x-codeSamples` or `x-code-samples`.
+
 ## Rebuilding the request-validation sweep
 
 The golden request-validation sweep is one committed command

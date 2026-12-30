@@ -3465,7 +3465,7 @@ fn path_model_union(t: &TypeRef, types: &[TypeDecl], tag_decls: &[TagTypeDecl]) 
 /// anchors on that call; atacan's revision of the same operation does not.
 fn raw_body_without_worked_example(ep: &Endpoint) -> bool {
     matches!(ep.request_body, Some(RequestBody::Bytes { .. }))
-        && (ep.request_body_required || !ep.raw_body_has_code_samples)
+        && (ep.request_body_required || !ep.has_code_samples)
 }
 
 /// The endpoint Fern's README and `reference.md` anchor their worked example on:
@@ -15223,6 +15223,13 @@ fn root_binary_download_undocumented(ep: &Endpoint) -> bool {
 }
 
 fn endpoint_has_worked_example(ep: &Endpoint) -> bool {
+    let multipart_upload =
+        matches!(&ep.request_body, Some(RequestBody::Form(form)) if form.multipart);
+    // The certified pair works any multipart upload whose operation declares code
+    // samples, whatever it answers, whether or not it declares an error, and
+    // whatever its request example is (Stability's `sd3`). Held by
+    // `a_batch_has_a_worked_call_unless_its_answer_streams`.
+    let sampled_upload = multipart_upload && ep.has_code_samples;
     // Array query params always default to `None` in the generated signature, so a
     // binary download with only those params has no exampleable required argument.
     // That is a `GET`'s loss alone: HuaTuo's Pyroscope queries are argument-less
@@ -15248,7 +15255,8 @@ fn endpoint_has_worked_example(ep: &Endpoint) -> bool {
     // docs/fern-measurements/handed-off/snippet-rendering/example-presence/).
     // An object example is worked like any other: uploadcare's `base_upload`
     // names its parts in two named examples, and the certified pair works it.
-    let opaque_multipart_example = ep.body_media_example_opaque
+    let opaque_multipart_example = !sampled_upload
+        && ep.body_media_example_opaque
         && matches!(&ep.request_body, Some(RequestBody::Form(form))
             if form.fields.iter().any(|field| field.is_file)
                 && !matches!(form.fields.as_slice(), [only] if only.is_file && only.optional));
@@ -15263,8 +15271,8 @@ fn endpoint_has_worked_example(ep: &Endpoint) -> bool {
     // or nothing is worked, whether or not its example is the batch's text. Held
     // by `an_upload_answering_a_file_or_text_has_no_worked_call` and
     // `a_batch_has_a_worked_call_unless_its_answer_streams`.
-    let upload_answering_no_json = (ep.text_response || ep.binary_response)
-        && matches!(&ep.request_body, Some(RequestBody::Form(form)) if form.multipart);
+    let upload_answering_no_json =
+        multipart_upload && !sampled_upload && (ep.text_response || ep.binary_response);
     // A list-typed path parameter beside a request body defeats Fern's example
     // generator: it renders every path parameter as a plain string, which the
     // list type rejects once a body makes the wrapper validate, so the endpoint
@@ -15292,8 +15300,10 @@ fn endpoint_has_worked_example(ep: &Endpoint) -> bool {
     // the docstring shows is the first *error* example, so a download declaring
     // no error response shows none. Codat Assess's `get_excel_report` answers a
     // lone `200` of `application/octet-stream` and its golden has no example.
-    let binary_download_without_errors =
-        ep.binary_response && ep.importer_example.is_missing() && ep.errors.is_empty();
+    let binary_download_without_errors = !sampled_upload
+        && ep.binary_response
+        && ep.importer_example.is_missing()
+        && ep.errors.is_empty();
     // An argument-less binary `GET` declaring an error response is worked from
     // that error's example, as the comment above has it for an importer-declined
     // download (measured as `get_contact_sheet` in
@@ -18083,7 +18093,7 @@ mod tests {
             header_order: Vec::new(),
             request_body: None,
             request_body_required: false,
-            raw_body_has_code_samples: false,
+            has_code_samples: false,
             request_body_has_multipart_related: false,
             request_body_json_null: false,
             reference_body_type: None,
@@ -19285,6 +19295,18 @@ mod tests {
             assert!(!ctx.resolves_to_enum(&itself));
             assert!(!ctx.resolves_to_string(&itself));
         }
+    }
+
+    #[test]
+    fn only_an_unquoted_yaml_timestamp_is_no_example_of_a_date_time() {
+        let unquoted = std::iter::once("2020-12-31T23:59:59Z".to_string()).collect();
+        let mut ctx = example_ctx(&[], &[], &Auth::None);
+        assert!(!ctx.yaml_reads_a_timestamp("\"2020-12-31T23:59:59Z\""));
+        ctx.yaml_unquoted_timestamps = Some(&unquoted);
+        assert!(ctx.yaml_reads_a_timestamp("\"2020-12-31T23:59:59Z\""));
+        assert!(!ctx.yaml_reads_a_timestamp("\"2021-01-01T00:00:00Z\""));
+        assert!(!ctx.yaml_reads_a_timestamp("20201231"));
+        assert!(ctx.resolves_to_enum(&TypeRef::Literal(vec!["a".to_string()])));
     }
 
     #[test]
@@ -23921,10 +23943,15 @@ mod snippet_rendering_tests {
     use crate::ir::Ir;
 
     fn ir(case: &str) -> Ir {
-        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("docs/fern-measurements/handed-off/snippet-rendering")
-            .join(case)
-            .join("openapi.yml");
+        built(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("docs/fern-measurements/handed-off/snippet-rendering")
+                .join(case)
+                .join("openapi.yml"),
+        )
+    }
+
+    fn built(path: std::path::PathBuf) -> Ir {
         let doc = crate::openapi::load(&path).expect("the measurement document loads");
         let config = crate::config::GenerateConfig::new(
             path,
@@ -23957,6 +23984,34 @@ mod snippet_rendering_tests {
 
     fn assert_contains(text: &str, wanted: &str) {
         assert!(text.contains(wanted), "missing {wanted:?} in:\n{text}");
+    }
+
+    /// The IR of the document the `example-calls` e2e journeys generate.
+    fn worked_calls() -> Ir {
+        built(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("tests/support/spec_pool_example_calls/calls.yml"),
+        )
+    }
+
+    #[test]
+    fn a_date_time_header_takes_its_quoted_example() {
+        let reference = file(&worked_calls(), "reference.md");
+        assert_contains(
+            &reference,
+            "    ce_time=datetime.datetime.fromisoformat(\"2020-12-31T23:59:59+00:00\"),\n",
+        );
+    }
+
+    #[test]
+    fn a_required_nullable_form_field_is_none() {
+        let ir = worked_calls();
+        let call = "client.feedback.send_feedback(\n    name=None,\n    subject=\"subject\",\n)";
+        assert_contains(&file(&ir, "reference.md"), call);
+        assert_contains(
+            &file(&ir, "src/fern/feedback/client.py"),
+            &call.replace('\n', "\n        "),
+        );
     }
 
     #[test]
@@ -24085,22 +24140,17 @@ mod snippet_rendering_tests {
     }
 
     #[test]
-    fn a_multipart_body_naming_no_part_loses_its_call_to_a_text_example() {
-        // An OData `$batch` declares its `multipart/mixed` body a string, whose
-        // example is the batch's text.
-        let mut presence = ir("example-presence");
-        let batch = presence
-            .endpoints
-            .iter_mut()
-            .find(|endpoint| endpoint.method_name == "upload_negative")
-            .expect("the upload");
-        let Some(crate::ir::RequestBody::Form(form)) = &mut batch.request_body else {
-            panic!("the upload is a form");
-        };
-        form.fields.clear();
-        assert!(super::endpoint_has_worked_example(batch));
-        batch.body_media_example_opaque = true;
-        assert!(!super::endpoint_has_worked_example(batch));
+    fn an_upload_answering_a_file_keeps_its_call_only_with_code_samples() {
+        let client = file(&worked_calls(), "src/fern/batch/client.py");
+        // The answer streams, and the request example is the batch's text.
+        assert!(!client.contains("client.batch.send_batch()"), "{client}");
+        // The same operation declaring `x-codeSamples`.
+        assert_contains(&client, "client.batch.send_sampled_batch()\n");
+        // Declaring no error either, and spelling the extension `x-code-samples`.
+        assert_contains(&client, "client.batch.send_dash_sampled_batch()\n");
+        // The same example, answered with JSON or nothing.
+        assert_contains(&client, "client.batch.send_receipted_batch()\n");
+        assert_contains(&client, "client.batch.send_unanswered_batch()\n");
     }
 
     #[test]

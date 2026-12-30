@@ -1928,8 +1928,8 @@ pub struct Endpoint {
     /// Whether OpenAPI marks the operation's request body as required.
     pub request_body_required: bool,
     /// Whether the operation declares `x-codeSamples`, which gives an optional
-    /// raw byte body its worked call.
-    pub raw_body_has_code_samples: bool,
+    /// raw byte body, or an upload answering a file or text, its worked call.
+    pub has_code_samples: bool,
     /// Whether the operation also offers a `multipart/related` request encoding.
     pub request_body_has_multipart_related: bool,
     /// Whether the operation requires a JSON request body whose schema is
@@ -6194,7 +6194,7 @@ fn build_endpoint(
         header_order,
         constant_headers,
         request_body,
-        raw_body_has_code_samples: op.x_code_samples.is_some(),
+        has_code_samples: op.has_code_samples(),
         request_body_required: op
             .request_body
             .as_ref()
@@ -43846,5 +43846,61 @@ mod tagged_union_inheritance_tests {
             {"type": "object", "properties": {"data": {"type": "string"}}},
             {"oneOf": [reference("OffsetPage"), reference("CursorPage")]}]})))
         .is_none());
+    }
+}
+
+#[cfg(test)]
+mod array_item_example_tests {
+    use super::*;
+
+    /// `array-example-for-scalar-array-item` and `number-example-for-string-array-item`: an
+    /// item's example of another kind than the scalar it declares, itself or through the
+    /// component its sole `allOf` names, is no example.
+    #[test]
+    fn an_item_example_must_be_of_the_scalar_the_item_declares() {
+        let schema = |value: serde_json::Value| -> Schema {
+            serde_json::from_value(value).expect("the schema reads")
+        };
+        let mut schemas = IndexMap::new();
+        schemas.insert(
+            "Address".to_string(),
+            schema(serde_json::json!({"type": "string"})),
+        );
+        let wrapped = serde_json::json!({"allOf": [{"$ref": "#/components/schemas/Address"}]});
+        let looped = serde_json::json!({"allOf": [{"$ref": "#/components/schemas/Loop"}]});
+        schemas.insert("Loop".to_string(), schema(looped.clone()));
+        for (item, kept, dropped) in [
+            (
+                serde_json::json!({"type": "string"}),
+                serde_json::json!("a"),
+                serde_json::json!(1),
+            ),
+            (
+                serde_json::json!({"type": "integer"}),
+                serde_json::json!(5),
+                serde_json::json!([5]),
+            ),
+            (
+                serde_json::json!({"type": "boolean"}),
+                serde_json::json!(true),
+                serde_json::json!("true"),
+            ),
+            (wrapped, serde_json::json!("0xdd"), serde_json::json!(221)),
+        ] {
+            let item = schema(item);
+            assert!(!contradicts_scalar_item(&schemas, &item, &kept), "{kept}");
+            assert!(
+                contradicts_scalar_item(&schemas, &item, &dropped),
+                "{dropped}"
+            );
+        }
+        // An item of no scalar type, or one that only names itself, contradicts nothing.
+        for item in [serde_json::json!({"type": "object"}), looped] {
+            assert!(!contradicts_scalar_item(
+                &schemas,
+                &schema(item),
+                &serde_json::json!(1)
+            ));
+        }
     }
 }

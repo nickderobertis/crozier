@@ -297,7 +297,8 @@ fn an_inherited_read_only_reference_is_left_out_of_the_call() {
 
 /// Cause `multipart-mixed-body-and-response`: a `multipart/mixed` batch whose answer is
 /// one too has no worked call, and the reference calls it bare. The same batch answering
-/// JSON or nothing keeps its call, though its example is the batch's own text.
+/// JSON or nothing keeps its call, though its example is the batch's own text, and so does
+/// one whose operation declares code samples, in either spelling.
 #[test]
 fn a_batch_has_a_worked_call_unless_its_answer_streams() {
     in_both_modes(|out| {
@@ -305,6 +306,8 @@ fn a_batch_has_a_worked_call_unless_its_answer_streams() {
         let reference = read(out, "reference.md");
         for (method, worked) in [
             ("send_batch", false),
+            ("send_sampled_batch", true),
+            ("send_dash_sampled_batch", true),
             ("send_receipted_batch", true),
             ("send_unanswered_batch", true),
         ] {

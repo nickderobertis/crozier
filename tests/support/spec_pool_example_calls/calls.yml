@@ -523,6 +523,56 @@ paths:
                 type: string
         '400':
           description: Not a batch.
+  /batch/sampled:
+    post:
+      operationId: sendSampledBatch
+      tags: [batch]
+      x-codeSamples:
+        - lang: curl
+          source: curl --data-binary @batch.txt https://example.com/batch/sampled
+      requestBody:
+        required: true
+        content:
+          multipart/mixed;boundary=request-separator:
+            schema:
+              type: string
+            example: |-
+              --request-separator
+              GET Addresses HTTP/1.1
+              --request-separator--
+      responses:
+        '200':
+          description: The batch response.
+          content:
+            multipart/mixed:
+              schema:
+                type: string
+        '400':
+          description: Not a batch.
+  /batch/dash-sampled:
+    post:
+      operationId: sendDashSampledBatch
+      tags: [batch]
+      x-code-samples:
+        - lang: curl
+          source: curl --data-binary @batch.txt https://example.com/batch/dash-sampled
+      requestBody:
+        required: true
+        content:
+          multipart/mixed;boundary=request-separator:
+            schema:
+              type: string
+            example: |-
+              --request-separator
+              GET Addresses HTTP/1.1
+              --request-separator--
+      responses:
+        '200':
+          description: The batch response.
+          content:
+            multipart/mixed:
+              schema:
+                type: string
   /batch/receipts:
     post:
       operationId: sendReceiptedBatch
