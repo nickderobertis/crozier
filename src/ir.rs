@@ -6995,36 +6995,38 @@ fn requires_object_query(doc: &OpenApi, op: &Operation) -> bool {
         parameter.location == Some(ParameterLocation::Query)
             && parameter.required == Some(true)
             && parameter.schema.as_ref().is_some_and(|schema| {
-                let alternatives = schema.any_of.as_deref().or(schema.one_of.as_deref());
-                match alternatives.and_then(|members| members.iter().find(|m| !is_null_variant(m)))
+                let schema = first_alternative(doc, schema);
+                let declares_object = |schema: &Schema| {
+                    schema.ty.as_ref().and_then(|ty| ty.primary()) == Some("object")
+                };
+                if let Some(target) = schema
+                    .reference
+                    .as_deref()
+                    .and_then(|reference| resolve_ref(doc, reference))
                 {
-                    Some(first) => match sole_reference_all_of_member(first) {
-                        Some(reference) => {
-                            resolve_ref(doc, reference).is_some_and(|t| is_declared_object(doc, t))
-                        }
-                        None => is_declared_object(doc, first),
-                    },
-                    None => is_declared_object(doc, schema),
+                    if declares_object(target) {
+                        return !target.properties.is_empty();
+                    }
+                    return is_object_type(target) && !target.properties.is_empty();
                 }
+                is_object_type(schema) && !schema.properties.is_empty()
             })
     })
 }
 
-/// Whether a schema is, or names, an object that declares properties.
-fn is_declared_object(doc: &OpenApi, schema: &Schema) -> bool {
-    let declares_object =
-        |schema: &Schema| schema.ty.as_ref().and_then(|ty| ty.primary()) == Some("object");
-    if let Some(target) = schema
-        .reference
-        .as_deref()
+/// The first alternative a union written in place offers beside `null`, the
+/// component it annotates standing in for a lone `allOf` reference; any other
+/// schema is itself.
+fn first_alternative<'a>(doc: &'a OpenApi, schema: &'a Schema) -> &'a Schema {
+    let alternatives = schema.any_of.as_deref().or(schema.one_of.as_deref());
+    let Some(first) =
+        alternatives.and_then(|members| members.iter().find(|member| !is_null_variant(member)))
+    else {
+        return schema;
+    };
+    sole_reference_all_of_member(first)
         .and_then(|reference| resolve_ref(doc, reference))
-    {
-        if declares_object(target) {
-            return !target.properties.is_empty();
-        }
-        return is_object_type(target) && !target.properties.is_empty();
-    }
-    is_object_type(schema) && !schema.properties.is_empty()
+        .unwrap_or(first)
 }
 
 /// Whether Fern's importer builds no request example because the body requires a
