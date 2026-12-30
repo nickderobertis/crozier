@@ -2619,7 +2619,8 @@ the function that holds the rule and the golden or test that holds the fix.
 
 [`comparisons.tsv`](comparisons.tsv) holds the 44 comparisons of 22 of them (`screens` reads
 `spec-pool-catalog`), both enum modes of each spec. `e5649051f012` keeps the rows recorded with
-[the names](#names-imports-and-docstrings-of-the-downloaded-specs-2026-12-29). No Fern ran for them.
+[the names](#names-imports-and-docstrings-of-the-downloaded-specs-2026-12-29). No Fern ran for
+them.
 
 | outcome | rows | specs |
 |---|---:|---:|
@@ -2638,11 +2639,20 @@ the function that holds the rule and the golden or test that holds the fix.
   differences, but it has no required nullable property and its stored trees pass no `None`. It has no
   row for that cause.
 
-**An unmeasured boundary.** The pair writes no worked call for a text-answering upload whose
-required part is an array of integers declaring `contentMediaType: application/octet-stream`
-(`a9e34d23136a`). Whether any required array part does the same is not measured: no stored tree
-shows one, and Fern could not run when this was written. crozier drops the call only for the
-measured shape.
+**A known Fern bug matched.** The pair types a numeric `const` that declares no `type` as `str`
+(`bfe837d92b21`: `version: {const: 1}`), so no call its signature admits satisfies the schema. crozier
+matches the type and now the call, `version="version"`, and the ledger row reads `residual-ruled`
+(user ruling u1).
+
+**One Fern run (2026-12-30).** The pair was run once, in `python-enums`, on a small document of these
+shapes and their neighbours; the ones it settled are in `tests/support/spec_pool_example_calls/calls.yml`.
+It showed that a multipart upload answering text or a file has no worked call whatever its parts: an
+array of integers, declaring `application/octet-stream`, `image/png` or nothing; a string; or a lone
+title. It also showed three neighbours of the causes, which crozier now follows: the fallback passes
+`None` for a required nullable field of a union's variant in `reference.md` (in the docstring the pair
+leaves it out, and crozier passes it by the same departure); an optional header beside a required object
+query parameter is left out though it declares an example; and so is an optional array whose integer
+item declares a string.
 
 ## Rebuilding the request-validation sweep
 

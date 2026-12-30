@@ -1,6 +1,7 @@
 # Worked example calls, one tag per cause of the `example-calls` group of the
 # downloaded specs. Each operation is written for this document after the shape
-# of a downloaded one, whose stored Fern tree shows the call the test expects.
+# of a downloaded one, whose stored Fern tree shows the call the test expects, or
+# is one the certified pair was run on (docs/byte-match-ledger-measurements/README.md).
 openapi: 3.1.0
 info:
   title: Example Calls
@@ -77,6 +78,11 @@ paths:
           required: true
           schema:
             type: string
+        - name: X-Note
+          in: header
+          schema:
+            type: string
+          example: nightly
       responses:
         '200':
           $ref: '#/components/responses/Done'
@@ -92,6 +98,33 @@ paths:
               type: object
               required: [file]
               properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        '200':
+          description: The converted file.
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        '400':
+          description: Not a table.
+  /files/convert-optional:
+    post:
+      operationId: convertOptionalFile
+      tags: [files]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [label]
+              properties:
+                label:
+                  type: string
                 file:
                   type: string
                   format: binary
@@ -140,6 +173,23 @@ paths:
                   items:
                     type: integer
                   contentMediaType: application/octet-stream
+      responses:
+        '200':
+          $ref: '#/components/responses/Text'
+  /audio/title:
+    post:
+      operationId: sendTitle
+      tags: [audio]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [title]
+              properties:
+                title:
+                  type: string
       responses:
         '200':
           $ref: '#/components/responses/Text'
@@ -518,6 +568,13 @@ paths:
             items:
               type: integer
               example: [5]
+        - name: counts
+          in: query
+          schema:
+            type: array
+            items:
+              type: integer
+              example: '5'
       responses:
         '200':
           $ref: '#/components/responses/Done'

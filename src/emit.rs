@@ -11775,16 +11775,24 @@ impl<'a> ExampleCtx<'a> {
         }
     }
 
+    /// `t` with its aliases and optionality resolved. An alias that names itself
+    /// stays the alias, which is no type to work an example of.
+    fn underlying<'t>(&'t self, t: &'t TypeRef) -> &'t TypeRef {
+        let mut current = self.unaliased(t);
+        for _ in 0..16 {
+            let TypeRef::Optional(inner) = current else {
+                break;
+            };
+            current = self.unaliased(inner);
+        }
+        current
+    }
+
     /// Whether a type is an enum, through optionality and aliases.
     fn resolves_to_enum(&self, t: &TypeRef) -> bool {
-        match t {
+        match self.underlying(t) {
             TypeRef::Literal(_) => true,
-            TypeRef::Optional(inner) => self.resolves_to_enum(inner),
-            TypeRef::Named(name) => match self.find(name) {
-                Some(TypeDecl::Enum(_)) => true,
-                Some(TypeDecl::Alias(alias)) => self.resolves_to_enum(&alias.target),
-                _ => false,
-            },
+            TypeRef::Named(name) => matches!(self.find(name), Some(TypeDecl::Enum(_))),
             _ => false,
         }
     }
@@ -11803,15 +11811,7 @@ impl<'a> ExampleCtx<'a> {
     }
 
     fn resolves_to_string(&self, t: &TypeRef) -> bool {
-        match t {
-            TypeRef::Primitive(Prim::Str) => true,
-            TypeRef::Optional(inner) => self.resolves_to_string(inner),
-            TypeRef::Named(name) => match self.find(name) {
-                Some(TypeDecl::Alias(alias)) => self.resolves_to_string(&alias.target),
-                _ => false,
-            },
-            _ => false,
-        }
+        matches!(self.underlying(t), TypeRef::Primitive(Prim::Str))
     }
 
     /// Synthesize an example value for a type in a given slot.
@@ -12177,9 +12177,8 @@ impl<'a> ExampleCtx<'a> {
                 // docstring too where the pair's leaves it out
                 // (`docstring-required-nullable-none`).
                 let fallback = self.field_examples_ignored;
-                let shown = |f: &Field| {
-                    f.spec_required && (!f.optional || !fallback && !is_any_type(&f.type_ref))
-                };
+                let shown =
+                    |f: &Field| f.spec_required && (!f.optional || !is_any_type(&f.type_ref));
                 // A member flattened from a component whose schema declares an
                 // `example` is built from that example, every field it names
                 // included; a union-typed field is still synthesized, so a nested
@@ -12263,7 +12262,9 @@ impl<'a> ExampleCtx<'a> {
                                 f.type_ref.clone(),
                                 sourced.clone().unwrap_or_else(|| f.example.clone()),
                                 f.admits_only_empty_object,
-                                f.optional && f.example.is_none() && sourced.is_none(),
+                                f.optional
+                                    && (fallback || f.example.is_none())
+                                    && sourced.is_none(),
                                 (f.min_length, f.max_length),
                                 sourced.is_some(),
                             )
@@ -12299,7 +12300,7 @@ impl<'a> ExampleCtx<'a> {
                     .iter()
                     .filter(|f| shown(f))
                     .map(|f| {
-                        let value = if f.optional && f.example.is_none() {
+                        let value = if f.optional && (fallback || f.example.is_none()) {
                             Example::Atom("None".to_string())
                         } else if f.admits_only_empty_object {
                             self.empty_object()
@@ -12453,9 +12454,9 @@ impl<'a> ExampleCtx<'a> {
                         // in a request example: Hangang's `TcpRoute` example
                         // gives `deny_cidrs: []`, worked `["deny_cidrs"]`.
                         let example = field.example.as_deref().filter(|example| {
-                            !(field.parent_example && *example == "[]")
-                                && !(field.parent_example
-                                    && serde_json::from_str::<serde_json::Value>(example)
+                            !(field.parent_example
+                                && (*example == "[]"
+                                    || serde_json::from_str::<serde_json::Value>(example)
                                         .ok()
                                         .as_ref()
                                         .and_then(serde_json::Value::as_str)
@@ -12464,7 +12465,7 @@ impl<'a> ExampleCtx<'a> {
                                                 &field.type_ref,
                                                 value,
                                             )
-                                        }))
+                                        })))
                         });
                         let value = if nullable_shown(&field)
                             && (fallback || field.example.is_none())
@@ -13788,14 +13789,14 @@ fn build_example_inner(
         }
     }
     let mut header_args: Vec<(Option<String>, Example)> = Vec::new();
-    for header_param in ep
-        .header_params
-        .iter()
-        .filter(|header| header.required || header.example.is_some() && declared_examples)
-    {
+    for header_param in ep.header_params.iter().filter(|header| {
+        header.required
+            || header.example.is_some() && declared_examples && !ep.requires_object_query
+    }) {
         let value = header_param
             .example
             .as_ref()
+            .filter(|_| !ep.requires_object_query)
             .filter(|example| {
                 ctx.example_is_scalar(&header_param.type_ref)
                     || ctx.example_is_temporal(&header_param.type_ref)
@@ -15221,25 +15222,15 @@ fn endpoint_has_worked_example(ep: &Endpoint) -> bool {
         && matches!(&ep.request_body, Some(RequestBody::Form(form))
             if form.multipart && form.fields.is_empty() || form.fields.iter().any(|field| field.is_file)
                 && !matches!(form.fields.as_slice(), [only] if only.is_file && only.optional));
-    // A multipart upload with a required file part that answers `text/plain`,
-    // a string or `format: byte`, gets no worked example from the certified
-    // pair, and `reference.md` writes the bare `client.<group>.<method>(...)`;
+    // A multipart upload that answers text or a file gets no worked example from
+    // the certified pair, whatever its parts and whether or not it declares an
+    // error, and `reference.md` writes the bare `client.<group>.<method>(...)`;
     // the same upload answering JSON keeps one (measured in
     // docs/fern-measurements/handed-off/snippet-rendering/example-presence/ and
-    // byte-text-response-reference-snippet/).
-    // A binary answer drops it too, errors declared or not: Th1nk's
-    // `POST /converter/file` has none beside a `400`, where its sibling
-    // `/converter/preview`, answering JSON, keeps one.
-    let required_file_undocumented = (ep.text_response || ep.binary_response)
-        && matches!(&ep.request_body, Some(RequestBody::Form(form))
-            if form.fields.iter().any(|field| field.is_file && !field.optional))
-        // The certified pair works no text-answering upload of a required part
-        // that declares an octet stream and is an array of integers (Secret
-        // Project 331's `create_page_audio_file`), and works the one answering
-        // JSON. Whether a required array part alone does this is unmeasured.
-        || ep.text_response
-            && matches!(&ep.request_body, Some(RequestBody::Form(form))
-                if form.fields.iter().any(|field| field.octet_stream_part && !field.optional));
+    // byte-text-response-reference-snippet/, and by Th1nk's `/converter/file`
+    // beside `/converter/preview`).
+    let upload_answering_no_json = (ep.text_response || ep.binary_response)
+        && matches!(&ep.request_body, Some(RequestBody::Form(form)) if form.multipart);
     // A list-typed path parameter beside a request body defeats Fern's example
     // generator: it renders every path parameter as a plain string, which the
     // list type rejects once a body makes the wrapper validate, so the endpoint
@@ -15275,7 +15266,7 @@ fn endpoint_has_worked_example(ep: &Endpoint) -> bool {
     // docs/fern-measurements/handed-off/snippet-rendering/example-presence/).
     !(ep.binary_response && binary_get_has_no_required_args && ep.errors.is_empty()
         || binary_download_without_errors
-        || required_file_undocumented
+        || upload_answering_no_json
         || opaque_multipart_example
         || list_path_param_with_body)
 }
@@ -17667,7 +17658,6 @@ mod tests {
             convert: true,
             is_file: false,
             form_json: false,
-            octet_stream_part: false,
             form_content_type: None,
             urlencoded_json: false,
             collision_prefix: None,
@@ -18537,7 +18527,6 @@ mod tests {
                 convert: false,
                 is_file: false,
                 form_json: false,
-                octet_stream_part: false,
                 form_content_type: None,
                 urlencoded_json: false,
                 collision_prefix: None,
@@ -18565,7 +18554,6 @@ mod tests {
                 convert: false,
                 is_file: false,
                 form_json: false,
-                octet_stream_part: false,
                 form_content_type: None,
                 urlencoded_json: false,
                 collision_prefix: None,
@@ -18594,7 +18582,6 @@ mod tests {
                 convert: true,
                 is_file: false,
                 form_json: false,
-                octet_stream_part: false,
                 form_content_type: None,
                 urlencoded_json: false,
                 collision_prefix: None,
@@ -18677,7 +18664,6 @@ mod tests {
             convert: false,
             is_file: false,
             form_json: false,
-            octet_stream_part: false,
             form_content_type: None,
             urlencoded_json: false,
             collision_prefix: None,
@@ -18721,7 +18707,6 @@ mod tests {
                 convert: false,
                 is_file: false,
                 form_json: false,
-                octet_stream_part: false,
                 form_content_type: None,
                 urlencoded_json: false,
                 collision_prefix: None,
@@ -18748,7 +18733,6 @@ mod tests {
                 convert: false,
                 is_file: false,
                 form_json: false,
-                octet_stream_part: false,
                 form_content_type: None,
                 urlencoded_json: false,
                 collision_prefix: None,
@@ -19240,6 +19224,71 @@ mod tests {
             )]
         );
         assert!(ctx.referenced.is_empty());
+    }
+
+    #[test]
+    fn an_alias_naming_itself_is_neither_a_string_nor_an_enum() {
+        let itself = TypeRef::Named("Plan".to_string());
+        for target in [itself.clone(), TypeRef::Optional(Box::new(itself.clone()))] {
+            let types = [TypeDecl::Alias(AliasType {
+                name: "Plan".to_string(),
+                module: "plan".to_string(),
+                target,
+                docstring: None,
+                reach_refs: Vec::new(),
+                min_length: None,
+                max_length: None,
+                constraints: None,
+            })];
+            let ctx = example_ctx(&types, &[], &Auth::None);
+            assert!(!ctx.resolves_to_enum(&itself));
+            assert!(!ctx.resolves_to_string(&itself));
+        }
+    }
+
+    #[test]
+    fn a_variant_holding_its_own_union_leaves_the_example_to_the_next() {
+        let member = |class_name: &str, layout, fields| UnionMember {
+            layout,
+            class_name: class_name.to_string(),
+            discriminant: class_name.to_string(),
+            declared_discriminant: None,
+            fields,
+            source: None,
+            docstring: None,
+        };
+        let types = [TypeDecl::DiscriminatedUnion(DiscriminatedUnion {
+            base_fields: Vec::new(),
+            discriminant_name: None,
+            example_member: 0,
+            name: "Fragment".to_string(),
+            module: "fragment".to_string(),
+            discriminant_property: "type".to_string(),
+            members: vec![
+                member(
+                    "Fragment_Basic",
+                    crate::ir::UnionMemberLayout::Wrapped,
+                    vec![model_field(
+                        "value",
+                        TypeRef::Named("Fragment".to_string()),
+                        true,
+                    )],
+                ),
+                member(
+                    "Fragment_Form",
+                    crate::ir::UnionMemberLayout::Flattened,
+                    Vec::new(),
+                ),
+            ],
+            variant_targets: Vec::new(),
+            docstring: None,
+        })];
+        let mut ctx = example_ctx(&types, &[], &Auth::None);
+        assert_eq!(
+            ctx.value(&TypeRef::Named("Fragment".to_string()), Slot::Plain)
+                .flat(),
+            "Fragment_Form()"
+        );
     }
 
     #[test]
@@ -20614,7 +20663,6 @@ mod tests {
                 convert: false,
                 is_file: false,
                 form_json: false,
-                octet_stream_part: false,
                 form_content_type: None,
                 urlencoded_json: false,
                 collision_prefix: None,
@@ -20641,7 +20689,6 @@ mod tests {
                 convert: false,
                 is_file: false,
                 form_json: false,
-                octet_stream_part: false,
                 form_content_type: None,
                 urlencoded_json: false,
                 collision_prefix: None,
@@ -20710,7 +20757,6 @@ mod tests {
                 convert: false,
                 is_file: false,
                 form_json: false,
-                octet_stream_part: false,
                 form_content_type: None,
                 urlencoded_json: false,
                 collision_prefix: None,
@@ -20808,7 +20854,6 @@ mod tests {
                 convert: true,
                 is_file: false,
                 form_json: false,
-                octet_stream_part: false,
                 form_content_type: None,
                 urlencoded_json: false,
                 collision_prefix: None,
@@ -20835,7 +20880,6 @@ mod tests {
                 convert: false,
                 is_file: false,
                 form_json: false,
-                octet_stream_part: false,
                 form_content_type: None,
                 urlencoded_json: false,
                 collision_prefix: None,
@@ -20897,7 +20941,6 @@ mod tests {
                 convert: false,
                 is_file: true,
                 form_json: false,
-                octet_stream_part: false,
                 form_content_type: Some("application/vnd.3gpp.5gnas".to_string()),
                 urlencoded_json: false,
                 collision_prefix: None,
@@ -21138,7 +21181,6 @@ mod tests {
                 convert: false,
                 is_file: false,
                 form_json: false,
-                octet_stream_part: false,
                 form_content_type: None,
                 urlencoded_json: false,
                 collision_prefix: None,
@@ -23971,6 +24013,25 @@ mod snippet_rendering_tests {
             &client,
             "client.darkroom.replace_scan(\n            print_id=\"printId\",\n        )",
         );
+    }
+
+    #[test]
+    fn a_multipart_body_naming_no_part_loses_its_call_to_a_text_example() {
+        // An OData `$batch` declares its `multipart/mixed` body a string, whose
+        // example is the batch's text.
+        let mut presence = ir("example-presence");
+        let batch = presence
+            .endpoints
+            .iter_mut()
+            .find(|endpoint| endpoint.method_name == "upload_negative")
+            .expect("the upload");
+        let Some(crate::ir::RequestBody::Form(form)) = &mut batch.request_body else {
+            panic!("the upload is a form");
+        };
+        form.fields.clear();
+        assert!(super::endpoint_has_worked_example(batch));
+        batch.body_media_example_opaque = true;
+        assert!(!super::endpoint_has_worked_example(batch));
     }
 
     #[test]

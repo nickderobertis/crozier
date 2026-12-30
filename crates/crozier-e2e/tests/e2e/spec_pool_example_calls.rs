@@ -57,15 +57,15 @@ fn assert_calls(root: &Path, tag: &str, docstring: &str, reference: &str) {
 /// Causes `fallback-nested-required-nullable-none` and
 /// `fallback-required-nullable-body-none`: where a required property without a type
 /// leaves the importer no example, a required nullable property is `None`, in a nested
-/// model and at the top of the body.
+/// model, in a union's variant and at the top of the body.
 #[test]
 fn a_fallback_call_passes_none_for_a_required_nullable_property() {
     in_both_modes(|out| {
         assert_calls(
             out,
             "assertions",
-            "    attestation=Attestation(\n        id=None,\n        raw_id={\"key\": \"value\"},\n        kind=None,\n    ),",
-            "    attestation=Attestation(\n        id=None,\n        raw_id={\"key\": \"value\"},\n        kind=None,\n    ),\n",
+            "    attestation=Attestation(\n        id=None,\n        raw_id={\"key\": \"value\"},\n        kind=None,\n    ),\n    proof=Proof_Code(\n        code=None,\n    ),",
+            "    attestation=Attestation(\n        id=None,\n        raw_id={\"key\": \"value\"},\n        kind=None,\n    ),\n    proof=Proof_Code(\n        code=None,\n    ),\n",
         );
         assert_calls(
             out,
@@ -79,7 +79,7 @@ fn a_fallback_call_passes_none_for_a_required_nullable_property() {
 /// Causes `fallback-header-name-without-body` and
 /// `object-query-fallback-ignores-query-example`: beside a required object query
 /// parameter, a header is worked by its camel-case name, a required query parameter by
-/// its own name rather than its example, and an optional one is left out.
+/// its own name rather than its example, and an optional parameter or header is left out.
 #[test]
 fn a_required_object_query_leaves_its_siblings_their_names() {
     in_both_modes(|out| {
@@ -93,24 +93,30 @@ fn a_required_object_query_leaves_its_siblings_their_names() {
 }
 
 /// Causes `binary-response-file-upload-has-no-example` and
-/// `octet-stream-part-text-response-no-example`: an upload of a required file answering
-/// a file, and one of a required `application/octet-stream` part answering text, have
-/// no worked call; the same bodies answering JSON keep theirs.
+/// `octet-stream-part-text-response-no-example`: a multipart upload answering a file or
+/// text has no worked call, whatever its parts; one answering JSON keeps its call.
 #[test]
 fn an_upload_answering_a_file_or_text_has_no_worked_call() {
     in_both_modes(|out| {
         let reference = read(out, "reference.md");
         let files = read(out, "src/fern/files/client.py");
         let audio = read(out, "src/fern/audio/client.py");
-        assert!(reference.contains("\nclient.files.convert_file(...)\n"));
-        assert!(!files.contains("client.files.convert_file("), "{files}");
-        assert!(reference.contains("\nclient.audio.send_octets(...)\n"));
-        assert!(!audio.contains("client.audio.send_octets("), "{audio}");
-
-        assert!(reference.contains("\nclient.files.preview_file(\n"));
-        assert!(files.contains("client.files.preview_file(\n"), "{files}");
-        assert!(reference.contains("\nclient.audio.describe_octets(\n"));
-        assert!(audio.contains("client.audio.describe_octets(\n"), "{audio}");
+        for (client, call) in [
+            (&files, "client.files.convert_file"),
+            (&files, "client.files.convert_optional_file"),
+            (&audio, "client.audio.send_octets"),
+            (&audio, "client.audio.send_title"),
+        ] {
+            assert!(reference.contains(&format!("\n{call}(...)\n")), "{call}");
+            assert!(!client.contains(&format!("{call}(")), "{client}");
+        }
+        for (client, call) in [
+            (&files, "client.files.preview_file"),
+            (&audio, "client.audio.describe_octets"),
+        ] {
+            assert!(reference.contains(&format!("\n{call}(\n")), "{call}");
+            assert!(client.contains(&format!("{call}(\n")), "{client}");
+        }
     });
 }
 
@@ -249,8 +255,8 @@ fn an_empty_list_in_a_components_example_gives_no_value() {
 
 /// Causes `number-example-for-string-array-item` and
 /// `array-example-for-scalar-array-item`: a number given a string item (`0xdd`, which
-/// YAML reads as 221) and a list given an integer item are ignored: a required list is
-/// worked by its name, an optional one left out.
+/// YAML reads as 221), and a list or a string given an integer item, are ignored: a
+/// required list is worked by its name, an optional one left out.
 #[test]
 fn an_item_example_of_another_kind_is_ignored() {
     in_both_modes(|out| {
@@ -288,3 +294,28 @@ fn an_inherited_read_only_reference_is_left_out_of_the_call() {
         assert_calls(out, "credentials", call, call);
     });
 }
+
+sdk_env_full_schema!("spec_pool_example_calls.rs";
+    // The pair writes each rejected value too: it types the numeric `const` `str`, and
+    // sends a date-time header as `str()` spells it, with a space.
+    a_fallback_call_passes_none_for_a_required_nullable_property [
+        "POST /layouts": "1 was expected",
+        "POST /events": "is not a 'date-time'",
+    ],
+    ;
+    "it generates the one document the twin above validates whole":
+    a_required_object_query_leaves_its_siblings_their_names,
+    an_upload_answering_a_file_or_text_has_no_worked_call,
+    a_named_example_is_completed_from_the_schema_in_the_reference_too,
+    a_date_time_header_passes_its_declared_example,
+    a_body_left_out_of_the_call_is_not_imported,
+    an_object_example_of_a_string_property_is_ignored,
+    a_required_nullable_enum_or_form_field_is_none,
+    a_renamed_path_parameter_is_worked_by_its_new_name_in_the_fallback,
+    a_number_given_a_string_property_is_not_passed,
+    an_example_that_only_starts_like_a_timestamp_is_passed,
+    an_empty_list_in_a_components_example_gives_no_value,
+    an_item_example_of_another_kind_is_ignored,
+    a_parent_written_after_the_inline_member_leads_the_docstring_call,
+    an_inherited_read_only_reference_is_left_out_of_the_call;
+);

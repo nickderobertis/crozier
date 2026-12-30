@@ -2462,9 +2462,6 @@ pub struct BodyField {
     /// Fern does this for arrays, objects, unions, and unknown values, while
     /// leaving scalar form values unchanged.
     pub form_json: bool,
-    /// Whether a multipart part that is no file declares `contentMediaType:
-    /// application/octet-stream` all the same (an array of integers).
-    pub octet_stream_part: bool,
     /// Explicit MIME type for a multipart part.
     pub form_content_type: Option<String>,
     /// Whether an `application/x-www-form-urlencoded` field's `encoding`
@@ -6728,7 +6725,8 @@ fn contradicts_scalar_item(
     }
     match item.ty.as_ref().and_then(TypeField::primary) {
         Some("string") => !example.is_string(),
-        Some("integer" | "number" | "boolean") => example.is_array() || example.is_object(),
+        Some("integer" | "number") => !example.is_number(),
+        Some("boolean") => !example.is_boolean(),
         _ => false,
     }
 }
@@ -11293,7 +11291,6 @@ fn hoist_inline_object(
             ),
             is_file: false,
             form_json: false,
-            octet_stream_part: false,
             form_content_type: None,
             urlencoded_json: false,
             collision_prefix: Some(naming::field_name(ctx)),
@@ -14058,7 +14055,6 @@ fn hoist_form_object(
                 convert,
                 is_file,
                 form_json,
-                octet_stream_part: multipart && !is_file && octet_stream(prop_schema),
                 // A part's `encoding.contentType` is a multipart notion: Zulip's
                 // urlencoded `/register` declares `application/json` for nine of
                 // its fields, and Fern still sends every one of them in `data=`.
@@ -14794,7 +14790,6 @@ fn append_request_fields(
             convert: type_needs_convert(&f.type_ref, types),
             is_file: false,
             form_json: false,
-            octet_stream_part: false,
             form_content_type: None,
             urlencoded_json: false,
             collision_prefix: Some(naming::field_name(request_class)),
