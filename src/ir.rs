@@ -3581,7 +3581,7 @@ pub fn build(doc: &OpenApi, config: &GenerateConfig) -> Ir {
                 .filter(|body| selected_json_request_media(body).is_none())
                 .and_then(|body| body.content.get("multipart/form-data"))
                 .and_then(|media| media.schema.as_ref())
-                .and_then(sole_parent_with_required_members);
+                .and_then(sole_parent_beside_requiring_members);
             if let Some((reference, _)) = demanded {
                 referenced.insert(ref_to_class(reference));
             }
@@ -13733,16 +13733,18 @@ fn multipart_inline_members_beside_parents(schema: &Schema) -> Option<Schema> {
     Some(merged)
 }
 
-/// The one `$ref` of a property-less `allOf` whose every other member declares
-/// nothing but `required`, with the names those members (and the schema)
-/// require. `None` for any other schema.
-fn sole_parent_with_required_members(schema: &Schema) -> Option<(&str, Vec<String>)> {
+/// The one `$ref` of a property-less `allOf` whose every other member requires
+/// names while adding no property, map or composition of its own, with the names
+/// those members (and the schema) require. `None` for any other schema. Another
+/// keyword on such a member is ignored: the certified pair reads `{type: object,
+/// required: [..]}` as it reads `{required: [..]}`.
+fn sole_parent_beside_requiring_members(schema: &Schema) -> Option<(&str, Vec<String>)> {
     let members = schema.all_of.as_deref()?;
     let mut parents = members
         .iter()
         .filter_map(|member| member.reference.as_deref());
     let parent = parents.next().filter(|_| parents.next().is_none())?;
-    let only_requires = |member: &Schema| {
+    let requires_adding_no_property = |member: &Schema| {
         !member.required.is_empty()
             && member.properties.is_empty()
             && member.additional_properties.is_none()
@@ -13764,7 +13766,7 @@ fn sole_parent_with_required_members(schema: &Schema) -> Option<(&str, Vec<Strin
     }
     let mut required: Vec<String> = schema.required.iter().cloned().collect();
     for member in requiring {
-        if !only_requires(member) {
+        if !requires_adding_no_property(member) {
             return None;
         }
         required.extend(member.required.iter().cloned());
@@ -13772,14 +13774,14 @@ fn sole_parent_with_required_members(schema: &Schema) -> Option<(&str, Vec<Strin
     Some((parent, required))
 }
 
-/// A multipart body of [`sole_parent_with_required_members`]'s shape as its
+/// A multipart body of [`sole_parent_beside_requiring_members`]'s shape as its
 /// component's schema with the members' names required: REvoCompute's `POST
 /// /compute/api/post` is `allOf: [$ref TaskSubmissionForm, {required:
 /// [task_type]}]`, and the certified pair's method takes the component's parts
 /// with `task_type` required. (Beside an inline member declaring properties the
 /// parent's parts are dropped instead: [`multipart_inline_members_beside_parents`].)
 fn multipart_component_with_required(doc: &OpenApi, schema: &Schema) -> Option<Schema> {
-    let (parent, required) = sole_parent_with_required_members(schema)?;
+    let (parent, required) = sole_parent_beside_requiring_members(schema)?;
     let mut parts = resolve_ref(doc, parent)?.clone();
     for name in required {
         if !parts.required.contains(&name) {
