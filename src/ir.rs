@@ -12081,9 +12081,9 @@ impl InlineHoister<'_> {
         // A free-form object typed with `null` keeps it too: Dwolla's
         // micro-deposits body offers `type: [object, null]` with no properties,
         // and the certified pair's member is `Optional[Dict[str, Any]]`.
-        if is_plain_scalar(variant) && variant.nullable == Some(true)
-            || is_bare_object(variant) && member_declares_null(variant)
-        {
+        let admits_null = is_plain_scalar(variant) && variant.nullable == Some(true)
+            || is_bare_object(variant) && member_declares_null(variant);
+        if admits_null {
             return optional_type_ref(contained_binary_as_str(base_type_ref(variant)));
         }
         contained_binary_as_str(base_type_ref(variant))

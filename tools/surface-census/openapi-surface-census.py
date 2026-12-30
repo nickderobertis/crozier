@@ -2712,7 +2712,7 @@ PORT_PINS = (
         "CASES",
         "src/ir.rs::hoist_union_variant",
         "that the ordered hoist_union_variant case reading still covers the same gates, arms and fallthroughs",
-        "45b5d1f4dfebf002",
+        "71979a4a28aa1b2d",
     ),
     PortPin(
         "CASES.prop_type_ref",
