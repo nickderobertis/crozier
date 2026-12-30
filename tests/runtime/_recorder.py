@@ -531,6 +531,20 @@ class Arrived(TypedDict):
     body: str
 
 
+class AcceptedBody(TypedDict):
+    """What the sync and the async call sent, and the receipt the sync one returned."""
+
+    arrived: list[Arrived]
+    receipt: str
+
+
+class RefusedBody(TypedDict):
+    """What arrived at a server that refused it, and the error the call raised."""
+
+    arrived: list[Arrived]
+    error: ErrorObservation
+
+
 @contextmanager
 def _loopback_server(status: int, reply: dict[str, str]) -> Generator[tuple[str, list[Arrived]], None, None]:
     """A real HTTP server on a loopback port that answers `status` and `reply`:
@@ -576,31 +590,31 @@ OPEN_FORM = {"username": "ada", "wicks": 2, "colours": ["amber", "red & gold"]}
 GZIP_STATE = gzip.compress(b'{"lamps": 3}', mtime=0)
 
 
-def open_form_body(sdk: GeneratedSdk):
+def open_form_body(sdk: GeneratedSdk) -> AcceptedBody:
     """An open form-urlencoded map, the operation's only body."""
     with _loopback_server(200, {"id": "r-1"}) as (base_url, arrived):
         receipt = sdk.FernApi(base_url=base_url).forms.send_open_form(request=OPEN_FORM)
         client = sdk.AsyncFernApi(base_url=base_url)
         asyncio.run(client.forms.send_open_form(request=OPEN_FORM))
-    return {"arrived": arrived, "receipt": receipt.id}
+    return AcceptedBody(arrived=arrived, receipt=receipt.id)
 
 
-def gzip_body(sdk: GeneratedSdk):
+def gzip_body(sdk: GeneratedSdk) -> AcceptedBody:
     """An `application/gzip` body, the operation's only one."""
     with _loopback_server(200, {"id": "r-2"}) as (base_url, arrived):
         receipt = sdk.FernApi(base_url=base_url).archives.store_gzip(request=GZIP_STATE)
         client = sdk.AsyncFernApi(base_url=base_url)
         asyncio.run(client.archives.store_gzip(request=GZIP_STATE))
-    return {"arrived": arrived, "receipt": receipt.id}
+    return AcceptedBody(arrived=arrived, receipt=receipt.id)
 
 
-def refused_open_form_body(sdk: GeneratedSdk):
+def refused_open_form_body(sdk: GeneratedSdk) -> RefusedBody:
     """A server that refuses the form: the body still arrived, and the call raises."""
     with _loopback_server(422, {"reason": "no such shelf"}) as (base_url, arrived):
         try:
             sdk.FernApi(base_url=base_url).forms.send_open_form(request=OPEN_FORM)
         except sdk.ApiError as error:
-            return {"arrived": arrived, "error": {"status": error.status_code, "body": error.body}}
+            return RefusedBody(arrived=arrived, error=ErrorObservation(status=error.status_code, body=error.body))
     raise AssertionError("a 422 reply did not raise ApiError")
 
 
