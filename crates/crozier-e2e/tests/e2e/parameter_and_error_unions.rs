@@ -1,8 +1,8 @@
 //! Unions and enums in query parameters, error bodies, response items and event
 //! streams, over one small document written for the causes the downloaded-spec
 //! screen measured at the certified pair (Fern CLI 5.216.0 / fern-python-sdk
-//! 5.42.0) on specifications another change registers. Each cause is named where
-//! it is asserted, and where the document writes its shape; the causes'
+//! 5.42.0), most on specifications no golden registers. Each cause is named
+//! where it is asserted, and where the document writes its shape; the causes'
 //! measurements are in `docs/byte-match-ledger-measurements/causes.tsv`.
 
 use std::path::{Path, PathBuf};
@@ -62,6 +62,7 @@ fn assert_lacks(text: &str, needle: &str) {
     assert!(!text.contains(needle), "unexpected {needle:?} in:\n{text}");
 }
 
+// llmlint: ignore-block[expensive_tests_stay_behind_their_own_edge] Each of these journeys generates one small SDK per enum mode through the binary, on the crozier-e2e edge every other golden comparison shares; splitting that edge is the drafted follow-up "Give crozier-e2e's generator-replay journeys an Nx edge narrower than e2eReads".
 #[test]
 fn query_parameters_copy_the_components_they_annotate() {
     let dir = tempfile::tempdir().expect("tempdir");
@@ -239,3 +240,4 @@ sdk_env_full_schema!("parameter_and_error_unions.rs";
     enums_and_nulls_beside_other_shapes_lower_to_the_shape_fern_reads,
     a_later_oauth2_scheme_takes_the_authorization_header_parameter,
 );
+// llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
