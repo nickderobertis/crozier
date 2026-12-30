@@ -210,6 +210,11 @@ mod worked_examples;
 mod naming_acceptance;
 // llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
 
+/// The refusal shapes behind the downloaded specs crozier answered otherwise than
+/// the certified pair, each beside the near misses both generate from.
+#[path = "e2e/accepted_specs.rs"]
+mod accepted_specs;
+
 /// The shapes the certified-pair screen's sibling-file comparisons found
 /// (`3a8dc3a8efd7`, `7aa3e80e307f`), each settled against a from-scratch
 /// document under `docs/fern-measurements/sibling-comparisons/` and held whole
@@ -346,6 +351,10 @@ mod gap_ledger_golden_requests;
 /// first of a `oneOf`'s satisfied alternatives.
 #[path = "e2e/gap_ledger_golden_values.rs"]
 mod gap_ledger_golden_values;
+/// Unions and enums in parameters, error bodies, response items and event
+/// streams the downloaded-spec screen measured, over a small document.
+#[path = "e2e/parameter_and_error_unions.rs"]
+mod parameter_and_error_unions;
 // llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
 
 // llmlint: ignore-block[expensive_tests_stay_behind_their_own_edge] Each of these journeys generates one small document through the binary, on the crozier-e2e edge every other golden comparison shares; splitting that edge is the drafted follow-up "Give crozier-e2e's generator-replay journeys an Nx edge narrower than e2eReads".
@@ -11145,6 +11154,21 @@ const CORPORA: &[&Corpus] = &[
     &APIDECK_HRIS_10,
     &LATERE_ACCOUNT,
     &CALLFIRE_V2,
+    &WIREMOCK_APIDECK_VAULT,
+    &DIDHUB_API,
+    &TAPTECH_OFFICES,
+    &DPROOFREADERS_API,
+    &DRAGOSCV_MMO,
+    &REVOCOMPUTE,
+    &AUCTION_NATION,
+    &APTS_SHORTLINKER,
+    &PIXLSTASH,
+    &YOSHROTE_JOBBERS,
+    &SLABS_NOTES,
+    &SAYFIRST_CONTRACT,
+    &DYNATRACE_AUTOMATION,
+    &DEPLIO_PUBLIC,
+    &DUB_OPENAPI_DEDUPED,
     &GOOGLEAPIS_ML_V1,
     &BIOLM_LLTP,
     &DRAWINGS_ANOMALY_DETECTION,
@@ -18247,6 +18271,13 @@ fn sdk_env_crozier_matches_fern_runtime_behavior() {
         .assert()
         .success();
 
+    // The request-body pair: the methods crozier once generated with no body.
+    let bodies = repo_root().join("docs/fern-measurements/bodies-responses/request-bodies-sent");
+    let bodies_out = out.path().join("bodies");
+    probe_command(&bodies.join("openapi.yml"), &bodies_out)
+        .assert()
+        .success();
+
     let py = runtime_python_env()
         .unwrap_or_else(|reason| panic!("runtime wire tests require a Python env: {reason}"));
 
@@ -18264,6 +18295,8 @@ fn sdk_env_crozier_matches_fern_runtime_behavior() {
             collision.join("fern-expected/src"),
         )
         .env("CROZIER_COLLISION_SDK_SRC", collision_out.join("src"))
+        .env("FERN_BODIES_SDK_SRC", bodies.join("fern-expected/src"))
+        .env("CROZIER_BODIES_SDK_SRC", bodies_out.join("src"))
         .env("PYTHONDONTWRITEBYTECODE", "1")
         .output()
         .expect("run the runtime wire-test suite (pytest)");
@@ -36517,6 +36550,284 @@ fn callfire_v2_matches_fern_output() {
     assert_committed_corpus_matches(&CALLFIRE_V2);
 }
 
+/// `wiremock-apideck-vault`: corpus row 7430. Apideck's Vault API as WireMock's template
+/// library redistributes it: security requirements whose scopes are `null`, and a `null` media
+/// type in a component response no operation names, both of which crozier refused
+/// (`null-security-scopes`, `unreached-null-media-type`).
+const WIREMOCK_APIDECK_VAULT: Corpus = Corpus {
+    api: "wiremock-apideck-vault",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn wiremock_apideck_vault_matches_fern_output() {
+    assert_committed_corpus_matches(&WIREMOCK_APIDECK_VAULT);
+}
+
+/// `didhub-api`: corpus row 7431. DIDHub's backend API: a list under a `paths` key that is no
+/// route, which crozier refused (`non-route-paths-key-list`).
+const DIDHUB_API: Corpus = Corpus {
+    api: "didhub-api",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn didhub_api_matches_fern_output() {
+    assert_committed_corpus_matches(&DIDHUB_API);
+}
+
+/// `taptech-offices`: corpus row 7432. TapTech's office locations API: top-level `tags` written
+/// as strings, which crozier refused (`tags-list-of-strings`).
+const TAPTECH_OFFICES: Corpus = Corpus {
+    api: "taptech-offices",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn taptech_offices_matches_fern_output() {
+    assert_committed_corpus_matches(&TAPTECH_OFFICES);
+}
+
+/// `dproofreaders-api`: corpus row 7445. Distributed Proofreaders' API. `PUT /projects/{projectid}/holdstates` takes a body whose
+/// schema is only `items`: `items-without-type-body-is-unknown`, one `typing.Any` argument.
+const DPROOFREADERS_API: Corpus = Corpus {
+    api: "dproofreaders-api",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn dproofreaders_api_matches_fern_output() {
+    assert_committed_corpus_matches(&DPROOFREADERS_API);
+}
+
+/// `dragoscv-mmo`: corpus row 7446. MMO Server's companion API. A form-urlencoded body whose schema is an open map is taken and
+/// sent as that form: `urlencoded-map-body-dropped`.
+const DRAGOSCV_MMO: Corpus = Corpus {
+    api: "dragoscv-mmo",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn dragoscv_mmo_matches_fern_output() {
+    assert_committed_corpus_matches(&DRAGOSCV_MMO);
+}
+
+/// `revocompute`: corpus row 7447. REvoCompute's runner API. A multipart body is `allOf` one `$ref` and a member that only
+/// requires some of its parts: `multipart-allof-ref-required-only-member`.
+const REVOCOMPUTE: Corpus = Corpus {
+    api: "revocompute",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn revocompute_matches_fern_output() {
+    assert_committed_corpus_matches(&REVOCOMPUTE);
+}
+
+/// `auction-nation`: corpus row 7448. A Clean Architecture auction site's API. Required path parameters whose inline schema is
+/// nullable are typed optional: `inline-nullable-path-parameter-optional`.
+const AUCTION_NATION: Corpus = Corpus {
+    api: "auction-nation",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn auction_nation_matches_fern_output() {
+    assert_committed_corpus_matches(&AUCTION_NATION);
+}
+
+/// `apts-shortlinker`: corpus row 7449. Shortlinker's admin API. A lone `multipart/form-data` body without a schema leaves its method
+/// without a body: `schemaless-multipart-body-ignored`.
+const APTS_SHORTLINKER: Corpus = Corpus {
+    api: "apts-shortlinker",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn apts_shortlinker_matches_fern_output() {
+    assert_committed_corpus_matches(&APTS_SHORTLINKER);
+}
+
+/// `pixlstash`: corpus row 7450. PixlStash's image library API. A nullable free-form body is an optional argument with no
+/// content-type header of its own: `nullable-free-form-body-no-content-type`.
+const PIXLSTASH: Corpus = Corpus {
+    api: "pixlstash",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn pixlstash_matches_fern_output() {
+    assert_committed_corpus_matches(&PIXLSTASH);
+}
+
+/// `yoshrote-jobbers`: corpus row 7525. The Jobbers task-queue API: the first golden with one
+/// object that declares `schema.contentMediaType` and `schema.maxLength`, or
+/// `schema.minLength`; its form field of a string or a binary string is `bytes`.
+const YOSHROTE_JOBBERS: Corpus = Corpus {
+    api: "yoshrote-jobbers",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn yoshrote_jobbers_matches_fern_output() {
+    assert_committed_corpus_matches(&YOSHROTE_JOBBERS);
+}
+
+/// `slabs-notes`: corpus row 7526. Slabs' notes API: a query parameter that is a union of an
+/// int64 integer and a one-valued string enum, converted before it is sent.
+const SLABS_NOTES: Corpus = Corpus {
+    api: "slabs-notes",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn slabs_notes_matches_fern_output() {
+    assert_committed_corpus_matches(&SLABS_NOTES);
+}
+
+/// `sayfirst-contract`: corpus row 7527. Sayfirst's control-plane contract: the first golden
+/// with one object that declares `schema.$defs` and `schema.allOf`; its unions of references
+/// that name nothing are unknown values.
+const SAYFIRST_CONTRACT: Corpus = Corpus {
+    api: "sayfirst-contract",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn sayfirst_contract_matches_fern_output() {
+    assert_committed_corpus_matches(&SAYFIRST_CONTRACT);
+}
+
+/// `dynatrace-automation`: corpus row 7528. Dynatrace's Automation API 1.704.1: the first
+/// golden with one object that declares `schema.anyOf:sole-member` and `schema.default`,
+/// `schema.nullable` or `schema.readOnly`, and `schema.deprecated` and `schema.uniqueItems`; a
+/// union whose one member is empty is an unknown value.
+const DYNATRACE_AUTOMATION: Corpus = Corpus {
+    api: "dynatrace-automation",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn dynatrace_automation_matches_fern_output() {
+    assert_committed_corpus_matches(&DYNATRACE_AUTOMATION);
+}
+
+/// `deplio-public`: corpus row 7529. Deplio's public API: the first golden with one object that
+/// declares `schema.default` and `schema.example:date-string`; a query union whose last member
+/// is an `allOf` of one reference is that component.
+const DEPLIO_PUBLIC: Corpus = Corpus {
+    api: "deplio-public",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn deplio_public_matches_fern_output() {
+    assert_committed_corpus_matches(&DEPLIO_PUBLIC);
+}
+
+/// `dub-openapi-deduped`: corpus row 7530. Dub's API as spiceflow's SDK experiment dedupes it:
+/// the first golden with one object that declares `schema.default` and
+/// `schema.enum:wildcard-member`; a query `anyOf` of one-valued enums stays a union.
+const DUB_OPENAPI_DEDUPED: Corpus = Corpus {
+    api: "dub-openapi-deduped",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn dub_openapi_deduped_matches_fern_output() {
+    assert_committed_corpus_matches(&DUB_OPENAPI_DEDUPED);
+}
+
 /// `googleapis-ml-v1`: corpus row 7585. Google's AI Platform Training & Prediction API: a
 /// property description holding three double quotes, which Fern escapes in every docstring
 /// (`docstring-triple-quote-escape`).
@@ -37658,6 +37969,21 @@ sdk_env_full_schema!("e2e.rs";
     apideck_hris_10_matches_fern_output,
     latere_account_matches_fern_output,
     callfire_v2_matches_fern_output,
+    wiremock_apideck_vault_matches_fern_output,
+    didhub_api_matches_fern_output,
+    taptech_offices_matches_fern_output,
+    dproofreaders_api_matches_fern_output,
+    dragoscv_mmo_matches_fern_output,
+    revocompute_matches_fern_output,
+    auction_nation_matches_fern_output,
+    apts_shortlinker_matches_fern_output,
+    pixlstash_matches_fern_output,
+    yoshrote_jobbers_matches_fern_output,
+    slabs_notes_matches_fern_output,
+    sayfirst_contract_matches_fern_output,
+    dynatrace_automation_matches_fern_output,
+    deplio_public_matches_fern_output,
+    dub_openapi_deduped_matches_fern_output,
     googleapis_ml_v1_matches_fern_output,
     biolm_lltp_matches_fern_output,
     drawings_anomaly_detection_matches_fern_output,

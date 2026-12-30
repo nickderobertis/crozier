@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "pixlstash",
+  "corpus_spec_ref": "49598afeb09bf13a499531d42cbacd3244db878c",
+  "corpus_spec_url": "https://raw.githubusercontent.com/Pikselkroken/pixlstash/49598afeb09bf13a499531d42cbacd3244db878c/website/api/v1.5/openapi.json"
+}

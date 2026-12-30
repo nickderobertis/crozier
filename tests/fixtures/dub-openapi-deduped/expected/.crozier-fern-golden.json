@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "dub-openapi-deduped",
+  "corpus_spec_ref": "e833993a51144818245a6aa568cd3fa534814ed7",
+  "corpus_spec_url": "https://raw.githubusercontent.com/remorses/spiceflow/e833993a51144818245a6aa568cd3fa534814ed7/experiments/sdk/scripts/dub-openapi-deduped.yml"
+}

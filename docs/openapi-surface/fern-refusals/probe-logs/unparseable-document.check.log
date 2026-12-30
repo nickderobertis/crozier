@@ -1,0 +1,11 @@
+Warnings for generators.yml:
+	Using "api.path" is deprecated. Please use "api.specs[].openapi" or "api.specs[].asyncapi" instead.
+[api]: Failed to parse openapi/openapi.yml: bad indentation of a mapping entry
+       
+         6 |   /glazes:
+         7 |     get:
+         8 |       operationId: listGlazes
+         9 |       description: Every glaze: matte and gloss
+       ------------------------------------^
+        10 |       responses:
+        11 |         '204':

@@ -1,5 +1,13 @@
 # unresolved-reference: refuse
 
+## Widened for the downloaded specs (2026-12-29, Fern CLI 5.216.0 / fern-python-sdk 5.42.0)
+
+A parameter whose `$ref` names a file that is not there
+([`missing-sibling-parameter`](missing-sibling-parameter-probe.yml)) is this
+class to Fern. crozier refused it as well, with its reader's error and no class;
+it now names the class. The downloaded specs of this kind are `078759cf`,
+`6b1edaed`, `8c5f0df0`, `dda0ce81` and `e5231373`.
+
 ## At Fern CLI 5.216.0 / fern-python-sdk 5.42.0
 
 Decision: **refuse**, unchanged. The Fern goldens run 44880783817

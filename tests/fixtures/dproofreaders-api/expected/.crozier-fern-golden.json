@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "dproofreaders-api",
+  "corpus_spec_ref": "8f96bc0147a3046a0cf20ae12cd5b39c4060ad9d",
+  "corpus_spec_url": "https://raw.githubusercontent.com/DistributedProofreaders/dproofreaders/8f96bc0147a3046a0cf20ae12cd5b39c4060ad9d/api/dp-openapi.yaml"
+}

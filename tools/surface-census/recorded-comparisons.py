@@ -8,7 +8,9 @@ Each row of `docs/byte-match-ledger-measurements/comparisons.tsv` whose `pair_tr
 the certified-tree store is compared again with `crozier compare`, in the row's enum
 mode, against the stored tree; a SHA256 (or a prefix of one) keeps only that document's
 rows. The result must be the recorded one: outcome, exit, files compared, files
-differing and departures applied. It runs no Fern and rewrites no record.
+differing and departures applied. Of a refusal, only the message's first line is recorded
+and compared: a parser's excerpt of the document follows on lines a table cannot hold. It
+runs no Fern and rewrites no record.
 
 A document is read from the host's document store. One that is not there and whose
 recorded name pins a GitHub commit is fetched once and kept under `--fetched`, as are
@@ -69,7 +71,7 @@ class Recorded(NamedTuple):
     files_compared: str
     files_differing: str
     departures_applied: str
-    # `crozier generate`'s refusal line, its document written `<spec>`; empty for a comparison that ran.
+    # The first line of `crozier generate`'s refusal, its document written `<spec>`; empty for a comparison that ran.
     refusal: str
 
 
@@ -244,7 +246,7 @@ def compare(row: Comparison, beside: list[Sibling], host: Host) -> Recorded:
             if taken.outcome != REFUSES:
                 return taken
             # The record holds the line `generate` prints; `compare` may stop at an earlier fault of the document.
-            refused = crozier("generate", "--output", "sdk").stderr.strip()
+            refused = crozier("generate", "--output", "sdk").stderr.strip().partition("\n")[0].rstrip()
         except subprocess.TimeoutExpired as error:
             raise Unusable(f"crozier did not finish in {COMPARE_SECONDS} s") from error
         except (OSError, ValueError) as error:

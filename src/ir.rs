@@ -1116,7 +1116,12 @@ fn is_promotion_reserved_header(wire_name: &str) -> bool {
 /// (not re-measured at the certified pair), a bearer
 /// document drops an `Authorization` header parameter but keeps `authorization`
 /// and `AUTHORIZATION` as ordinary optional arguments, and an `X-Kite-Key` key
-/// scheme drops `X-Kite-Key` but keeps `x-kite-key`.
+/// scheme drops `X-Kite-Key` but keeps `x-kite-key`. A declared `oauth2` scheme
+/// owns `Authorization` even where the client sends only a key: genassist
+/// declares an `X-API-Key` scheme and then an `oauth2` one, and Fern drops the
+/// `Authorization` parameter of its `GET /api/mcp`.
+// Driven by `crates/crozier-e2e/tests/e2e/parameter_and_error_unions.rs`'s
+// `a_later_oauth2_scheme_takes_the_authorization_header_parameter`.
 fn is_auth_managed_header(doc: &OpenApi, wire_name: &str) -> bool {
     use crate::openapi::SecuritySchemeType;
 
@@ -1127,7 +1132,12 @@ fn is_auth_managed_header(doc: &OpenApi, wire_name: &str) -> bool {
     });
     api_key_header
         || wire_name == "Authorization"
-            && matches!(auth_model(doc), Auth::Bearer { .. } | Auth::Basic { .. })
+            && (matches!(auth_model(doc), Auth::Bearer { .. } | Auth::Basic { .. })
+                || doc
+                    .components
+                    .security_schemes
+                    .values()
+                    .any(|scheme| scheme.ty == SecuritySchemeType::OAuth2))
 }
 
 /// The SDK's authentication model, derived from `components.securitySchemes` and
@@ -2126,6 +2136,10 @@ pub struct PathParam {
     pub py_name: String,
     /// The parameter's type.
     pub type_ref: TypeRef,
+    /// Whether the parameter declares `required: true`, which orders it ahead
+    /// of the others in a docstring's worked call; a required one whose schema
+    /// is nullable is still typed `Optional`.
+    pub required: bool,
     /// Optional description, shown under the parameter in the docstring.
     pub docstring: Option<String>,
     /// Example literal resolved from the parameter or its component schema.
@@ -2379,6 +2393,12 @@ pub struct SingleBody {
     /// JSON alternative, whose media the JSON transport would otherwise claim
     /// (`wildcard-binary-body-raw-content`, #1086).
     pub raw_content: bool,
+    /// Whether the converter's `annotation=` names the bare type though the
+    /// argument is optional: an inline array body the operation does not
+    /// require, whose own schema admits no null. Identus' `POST
+    /// /verification/credential` passes
+    /// `annotation=typing.Sequence[VcVerificationRequest]`.
+    pub bare_annotation: bool,
 }
 
 /// A rendered body example, with the bare-schema context that changes rendering.
@@ -3562,6 +3582,19 @@ pub fn build(doc: &OpenApi, config: &GenerateConfig) -> Ir {
             for reference in parents.into_iter().flatten() {
                 referenced.insert(ref_to_class(reference));
             }
+            // So is the component a multipart body requires more of, though
+            // another operation posts it whole: REvoCompute's
+            // `TaskSubmissionForm` stays a public type.
+            let demanded = op
+                .request_body
+                .as_ref()
+                .filter(|body| selected_json_request_media(body).is_none())
+                .and_then(|body| body.content.get("multipart/form-data"))
+                .and_then(|media| media.schema.as_ref())
+                .and_then(sole_parent_beside_requiring_members);
+            if let Some((reference, _)) = demanded {
+                referenced.insert(ref_to_class(reference));
+            }
         }
     }
     let inline_sources = inline_body_source_names(doc, &endpoints);
@@ -4690,19 +4723,22 @@ fn build_endpoint(
             // A path parameter that does not declare `required: true` is
             // optional to Fern's importer: AMRC's shared `cluster` parameter is
             // `typing.Optional[str]`, still positional and still interpolated.
-            // A `$ref` to a nullable component is optional however the
-            // parameter is required: corax's `capability_id` names
-            // `Capability_Id` (`Optional[str]` alternatives), and the certified
-            // pair's argument is `typing.Optional[CapabilityIdOne]`.
-            let nullable_component = p
+            // One whose schema is nullable is optional however the parameter is
+            // required, written inline (auction-nation's `userId`, `{type:
+            // string, nullable: true}`) or through a `$ref`: corax's
+            // `capability_id` names `Capability_Id` (`Optional[str]`
+            // alternatives), and the certified pair's argument is
+            // `typing.Optional[CapabilityIdOne]`.
+            let required = p.required == Some(true);
+            let nullable = p
                 .schema
                 .as_ref()
-                .and_then(|schema| schema.reference.as_deref())
-                .and_then(|reference| resolve_ref(doc, reference))
+                .and_then(|schema| match schema.reference.as_deref() {
+                    Some(reference) => resolve_ref(doc, reference),
+                    None => Some(schema),
+                })
                 .is_some_and(is_explicitly_nullable);
-            let type_ref = if (p.required == Some(true) && !nullable_component)
-                || matches!(type_ref, TypeRef::Optional(_))
-            {
+            let type_ref = if (required && !nullable) || matches!(type_ref, TypeRef::Optional(_)) {
                 type_ref
             } else {
                 TypeRef::Optional(Box::new(type_ref))
@@ -4719,6 +4755,7 @@ fn build_endpoint(
                         || (schema.ty.is_none() && !schema.properties.is_empty())
                 });
             PathParam {
+                required,
                 simple_object_exploded,
                 constraints: crate::example_values::ValueConstraints::of_parameter(p, doc),
                 wire_name: p.name.clone(),
@@ -4823,6 +4860,7 @@ fn build_endpoint(
             continue;
         }
         path_params.push(PathParam {
+            required: true,
             constraints: None,
             wire_name: name.to_string(),
             py_name: naming::field_name(name),
@@ -5866,6 +5904,8 @@ fn build_endpoint(
         .iter()
         .map(|parameter| format!("{request_ctx}{}", naming::param_class_name(&parameter.name)))
         .collect();
+    let stream_protocol =
+        streaming.then(|| stream_protocol(doc, op, stream_chunk.as_ref(), &hoister.out));
     // Register the hoisted inline types under this tag's `types/` package.
     for decl in hoister.out {
         // A type the union itself names — its variants and their elements, all
@@ -5970,6 +6010,19 @@ fn build_endpoint(
                 }
             } else {
                 field.collision_prefix = None;
+            }
+        }
+    }
+    // The prefix can spell a path parameter's own name: Google Drive's `Property`
+    // sends its `key`, beside a query `key`, as `property_key`, and the path's
+    // `propertyKey` then takes the `_`.
+    if let Some(RequestBody::Inline(fields)) = &request_body {
+        for path_param in &mut path_params {
+            if fields
+                .iter()
+                .any(|field| field.py_name == path_param.py_name)
+            {
+                path_param.py_name.push('_');
             }
         }
     }
@@ -6426,7 +6479,7 @@ fn build_endpoint(
             .map_or_else(String::new, reference_description_suffix),
         streaming,
         stream_chunk,
-        stream_protocol: streaming.then(|| stream_protocol(doc, op)),
+        stream_protocol,
         text_response: has_text_response(op),
         binary_response: is_binary_response(doc, op),
         importer_example_missing: fern_imports_no_endpoint_example(doc, op),
@@ -6959,11 +7012,10 @@ fn fern_imports_no_endpoint_example(doc: &OpenApi, op: &Operation) -> bool {
             .content
             .keys()
             .any(|media| media == "text/event-stream" || is_fern_json_media_key(media))
-            && response.content.keys().any(|media| {
-                is_text_response_media(media)
-                    || is_download_media_type(media)
-                    || media.starts_with("multipart/mixed")
-            })
+            && response
+                .content
+                .keys()
+                .any(|media| is_text_response_media(media) || is_download_media_type(media))
     });
     // A success body naming a component the document never declares has no
     // example to build: Fern logs *Failed to generate required response example*
@@ -7068,12 +7120,16 @@ fn composition_admits_null(schema: &Schema, members: &[Schema]) -> bool {
 /// Whether the operation requires a query parameter typed by an object, for
 /// which Fern's importer builds no example: its IR fallback writes the call, so
 /// the object's array fields take two items (`stops=["stops", "stops"]`) and the
-/// operation's required query arrays are left out.
+/// operation's required query arrays are left out. A union written in place
+/// whose first alternative is such an object is one too: deplio's `messages`
+/// offers its `QMessage` and an array of them, and the call sizes its
+/// `destination` as the fallback does, `"x"` for `minLength: 1`.
 fn requires_object_query(doc: &OpenApi, op: &Operation) -> bool {
     op.parameters.iter().any(|parameter| {
         parameter.location == Some(ParameterLocation::Query)
             && parameter.required == Some(true)
             && parameter.schema.as_ref().is_some_and(|schema| {
+                let schema = first_alternative(doc, schema);
                 let declares_object = |schema: &Schema| {
                     schema.ty.as_ref().and_then(|ty| ty.primary()) == Some("object")
                 };
@@ -7090,6 +7146,21 @@ fn requires_object_query(doc: &OpenApi, op: &Operation) -> bool {
                 is_object_type(schema) && !schema.properties.is_empty()
             })
     })
+}
+
+/// The first alternative a union written in place offers beside `null`, the
+/// component it annotates standing in for a lone `allOf` reference; any other
+/// schema is itself.
+fn first_alternative<'a>(doc: &'a OpenApi, schema: &'a Schema) -> &'a Schema {
+    let alternatives = schema.any_of.as_deref().or(schema.one_of.as_deref());
+    let Some(first) =
+        alternatives.and_then(|members| members.iter().find(|member| !is_null_variant(member)))
+    else {
+        return schema;
+    };
+    sole_reference_all_of_member(first)
+        .and_then(|reference| resolve_ref(doc, reference))
+        .unwrap_or(first)
 }
 
 /// Whether Fern's importer builds no request example because the body requires a
@@ -8434,7 +8505,12 @@ fn is_binary_string(doc: &OpenApi, schema: &Schema) -> bool {
 /// streaming extension makes it stream in any framing but SSE (see
 /// [`crate::openapi::Streaming::is_sse`]), else Server-Sent Events, which the
 /// extension's `terminator` ends.
-fn stream_protocol(doc: &OpenApi, op: &Operation) -> StreamProtocol {
+fn stream_protocol(
+    doc: &OpenApi,
+    op: &Operation,
+    chunk: Option<&TypeRef>,
+    hoisted: &[TypeDecl],
+) -> StreamProtocol {
     match op.streaming() {
         Some(streaming) if streaming.streams_unconditionally() && !streaming.is_sse() => {
             StreamProtocol::JsonLines
@@ -8443,7 +8519,7 @@ fn stream_protocol(doc: &OpenApi, op: &Operation) -> StreamProtocol {
             terminator: streaming
                 .and_then(crate::openapi::Streaming::terminator)
                 .map(str::to_string),
-            events: sse_event_dispatch(doc, op),
+            events: sse_event_dispatch(doc, op, chunk, hoisted),
         },
     }
 }
@@ -8457,9 +8533,20 @@ fn stream_protocol(doc: &OpenApi, op: &Operation) -> StreamProtocol {
 /// discriminator mapping's keys in mapping order, or each variant's own `event`
 /// `const` or first enum value in `oneOf` order when there is no mapping. A
 /// variant with any other property, or another discriminator property, keeps the
-/// ordinary parse.
-fn sse_event_dispatch(doc: &OpenApi, op: &Operation) -> Vec<SseEvent> {
+/// ordinary parse. A union written in place dispatches too: see
+/// [`inline_sse_events`], which reads it among the operation's `hoisted` types.
+fn sse_event_dispatch(
+    doc: &OpenApi,
+    op: &Operation,
+    chunk: Option<&TypeRef>,
+    hoisted: &[TypeDecl],
+) -> Vec<SseEvent> {
     let view = stream_chunk_view(op);
+    if let Some(inline) = success_response_schema(&view)
+        .filter(|schema| schema.reference.is_none() && schema.discriminator.is_none())
+    {
+        return inline_sse_events(inline, chunk, hoisted);
+    }
     let Some(union) = success_response_schema(&view)
         .and_then(|schema| schema.reference.as_deref())
         .and_then(|reference| resolve_ref(doc, reference))
@@ -8512,6 +8599,52 @@ fn sse_event_dispatch(doc: &OpenApi, op: &Operation) -> Vec<SseEvent> {
             })
         })
         .collect()
+}
+
+/// The events of a stream whose `oneOf` is written in place over members written
+/// in place, with no `discriminator`: once each member's one-value `event`
+/// infers the discriminant, each value selects its member's own model, as long
+/// as every member has `data` alone left. LINSTOR's `GET /v1/events/nodes`
+/// answers six such members, and Fern parses a `node-create` event as
+/// `GetV1EventsNodesResponseNodeCreate`. A member with another property keeps the
+/// ordinary parse.
+// Driven by `crates/crozier-e2e/tests/e2e/parameter_and_error_unions.rs`'s
+// `response_items_and_inline_event_unions_name_their_members`.
+fn inline_sse_events(
+    schema: &Schema,
+    chunk: Option<&TypeRef>,
+    hoisted: &[TypeDecl],
+) -> Vec<SseEvent> {
+    let written_in_place = schema
+        .one_of
+        .as_deref()
+        .is_some_and(|members| members.iter().all(|member| member.reference.is_none()));
+    let Some(TypeRef::Named(chunk)) = chunk else {
+        return Vec::new();
+    };
+    let union = hoisted.iter().find_map(|decl| match decl {
+        TypeDecl::DiscriminatedUnion(union) if union.name == *chunk => Some(union),
+        _ => None,
+    });
+    let data_alone = |member: &UnionMember| matches!(member.fields.as_slice(), [field] if field.wire_name == "data");
+    match union {
+        Some(union)
+            if written_in_place
+                && union.discriminant_property == "event"
+                && union.members.iter().all(data_alone) =>
+        {
+            union
+                .members
+                .iter()
+                .zip(&union.variant_targets)
+                .map(|(member, model)| SseEvent {
+                    event: member.discriminant.clone(),
+                    model: model.clone(),
+                })
+                .collect()
+        }
+        _ => Vec::new(),
+    }
 }
 
 /// The operation as its stream's chunk type reads it: the success response
@@ -8661,13 +8794,24 @@ fn has_byte_text_response(doc: &OpenApi, response: &Response) -> bool {
         })
 }
 
+/// Whether a media type is `multipart/mixed`, its parameters (SAP writes
+/// `;boundary=request-separator`) apart.
+fn is_multipart_mixed(media_type: &str) -> bool {
+    media_type
+        .split_once(';')
+        .map_or(media_type, |(base, _)| base)
+        .trim()
+        .eq_ignore_ascii_case("multipart/mixed")
+}
+
 /// Whether a success media type is one Fern streams back as bytes whatever its
-/// schema says, or with none. It is narrower than the request side's
-/// [`is_binary_media_type`]: measured at Fern 5.20.0 (not re-measured at the
-/// certified pair), a schemaless `application/octet-stream`, `application/pdf`,
-/// `image/*`, `audio/*` or `video/*` response is a download, while
-/// `application/zip`, `application/gzip`, `application/x-tar`, `application/x-pdf`,
-/// `font/*` and `model/*` return nothing.
+/// schema says, or with none; `multipart/mixed` is one (SAP's OData `POST
+/// /$batch`), where `multipart/form-data` is not. It is narrower than the
+/// request side's [`is_binary_media_type`]: measured at Fern 5.20.0 (not
+/// re-measured at the certified pair), a schemaless `application/octet-stream`,
+/// `application/pdf`, `image/*`, `audio/*` or `video/*` response is a download,
+/// while `application/zip`, `application/gzip`, `application/x-tar`,
+/// `application/x-pdf`, `font/*` and `model/*` return nothing.
 fn is_download_media_type(media_type: &str) -> bool {
     let base = media_type
         .split_once(';')
@@ -8676,6 +8820,7 @@ fn is_download_media_type(media_type: &str) -> bool {
         .to_ascii_lowercase();
     base == "application/octet-stream"
         || base == "application/pdf"
+        || base == "multipart/mixed"
         || ["image/", "audio/", "video/"]
             .iter()
             .any(|family| base.starts_with(family))
@@ -8925,6 +9070,8 @@ pub(crate) fn error_class_name(status: u16) -> Option<&'static str> {
 /// The exception body type for an error response. A `$ref`/scalar/container body
 /// resolves through [`base_type_ref`] (in response context — `List`/`Dict`, never
 /// `Sequence`); an error with no body takes Fern's `typing.Any`.
+// Driven by `crates/crozier-e2e/tests/e2e/parameter_and_error_unions.rs`'s
+// `error_bodies_take_the_types_their_schemas_write`.
 fn error_body_type(resp: &Response, class: &str) -> TypeRef {
     let schema = error_body_schema(resp);
     // A body discriminated by a mapping Fern cannot resolve is its unknown
@@ -8993,11 +9140,29 @@ fn error_body_type(resp: &Response, class: &str) -> TypeRef {
         Some(schema) if schema.reference.is_some() && schema.reference_nullable => {
             optional_type_ref(base_type_ref(schema))
         }
+        // An inline string enum is hoisted like an inline object: the recruit
+        // API's `503` answers `text/plain` `enum: [Unhealthy]`, and Fern's class
+        // carries `ServiceUnavailableErrorBody`.
+        Some(schema) if is_inline_string_enum(schema) => TypeRef::Named(format!("{class}Body")),
+        // A binary string is text as an error's body: StorageOS's `502` answers
+        // `application/octet-stream` with `format: binary`, and Fern casts,
+        // parses and declares `str`.
+        Some(schema) if base_type_ref(schema) == TypeRef::Primitive(Prim::Bytes) => {
+            TypeRef::Primitive(Prim::Str)
+        }
         // A named `$ref`, scalar, or container keeps its resolved type; an
         // otherwise-untyped body is bare `Any`, the same as a body-less error.
         Some(schema) => base_type_ref(schema),
         None => TypeRef::Primitive(Prim::Any),
     }
+}
+
+/// Whether a schema writes a string enum in place, no alternatives beside it.
+fn is_inline_string_enum(schema: &Schema) -> bool {
+    schema.reference.is_none()
+        && schema.one_of.is_none()
+        && schema.any_of.is_none()
+        && string_enum_values(schema).is_some()
 }
 
 /// The primitive a union's members all are, when every member is the same plain
@@ -9053,6 +9218,8 @@ fn sole_all_of_reference_member(schema: &Schema) -> &Schema {
 /// deduplicated by name so a body reused across every endpoint is emitted once. The
 /// model is emitted whether or not the error class is typed with it (see
 /// [`unequal_error_statuses`]); it lives in the package-root `types/`.
+// Driven by `crates/crozier-e2e/tests/e2e/parameter_and_error_unions.rs`'s
+// `error_bodies_take_the_types_their_schemas_write`.
 fn hoist_error_body_types(doc: &OpenApi, builder: &mut Builder) {
     let mut bodies: IndexMap<String, Schema> = IndexMap::new();
     let mut union_declarations: Vec<(String, Schema)> = Vec::new();
@@ -9093,16 +9260,18 @@ fn hoist_error_body_types(doc: &OpenApi, builder: &mut Builder) {
                         // Uploadcare's `400` and `403` answer `text/plain`
                         // `anyOf`s of two error schemas, and the certified pair
                         // declares `BadRequestErrorBody` and `ForbiddenErrorBody`.
+                        // So does a string enum (see `error_body_type`).
                         resp.content
                             .values()
                             .filter_map(|media| media.schema.as_ref())
                             .find(|schema| {
-                                schema.reference.is_none()
-                                    && schema
-                                        .one_of
-                                        .as_ref()
-                                        .or(schema.any_of.as_ref())
-                                        .is_some_and(|members| members.len() > 1)
+                                is_inline_string_enum(schema)
+                                    || schema.reference.is_none()
+                                        && schema
+                                            .one_of
+                                            .as_ref()
+                                            .or(schema.any_of.as_ref())
+                                            .is_some_and(|members| members.len() > 1)
                             })
                     })
                 else {
@@ -9246,7 +9415,7 @@ fn hoist_error_body_types(doc: &OpenApi, builder: &mut Builder) {
                             true => bodies.insert(name, schema.clone()),
                         };
                     }
-                } else if is_inline_union(schema) {
+                } else if is_inline_union(schema) || is_inline_string_enum(schema) {
                     bodies
                         .entry(format!("{class}Body"))
                         .or_insert_with(|| schema.clone());
@@ -9263,6 +9432,13 @@ fn hoist_error_body_types(doc: &OpenApi, builder: &mut Builder) {
             }
         }
     }
+    // The names a superseded body's nested enum may not take again: a
+    // component's own, and each direct enum property settled above.
+    let settled: std::collections::HashSet<String> = declared
+        .iter()
+        .chain(superseded_enums.keys())
+        .cloned()
+        .collect();
     for (name, schema) in superseded_enums {
         builder.add_named(&name, &schema);
     }
@@ -9270,12 +9446,17 @@ fn hoist_error_body_types(doc: &OpenApi, builder: &mut Builder) {
         let before = builder.types.len();
         builder.add_named(name, schema);
         let mut nested = builder.types.split_off(before);
-        nested.retain(|decl| {
-            decl.name() != name
-                && !matches!(decl, TypeDecl::Enum(_))
-                && !builder.types.iter().any(|kept| kept.name() == decl.name())
+        // Its enums stay at any depth, the last body to spell one deciding its
+        // members: insightubc's `422`s each answer their own `fields` object,
+        // and Fern keeps `UnprocessableEntityErrorBodyFieldsTitle` and fifteen
+        // more that the last one does not declare.
+        nested.retain(|decl| match decl {
+            TypeDecl::Enum(nested_enum) => !settled.contains(&nested_enum.name),
+            _ => {
+                decl.name() != name && !builder.types.iter().any(|kept| kept.name() == decl.name())
+            }
         });
-        builder.types.extend(nested);
+        replace_declarations(&mut builder.types, nested);
     }
     // Each union declaration is converted in order, and every type it produces
     // replaces an earlier one of the same name, nested ones included: the
@@ -9308,10 +9489,7 @@ fn hoist_error_body_types(doc: &OpenApi, builder: &mut Builder) {
             None => builder.add_named(name, schema),
         }
         let produced = builder.types.split_off(before);
-        builder
-            .types
-            .retain(|decl| !produced.iter().any(|new| new.name() == decl.name()));
-        builder.types.extend(produced);
+        replace_declarations(&mut builder.types, produced);
     }
     for (name, schema) in &bodies {
         let final_union = schema.one_of.is_some() || schema.any_of.is_some();
@@ -9338,10 +9516,23 @@ fn hoist_error_body_types(doc: &OpenApi, builder: &mut Builder) {
             let before = builder.types.len();
             builder.add_named(&name, &schema);
             let produced = builder.types.split_off(before);
-            builder
-                .types
-                .retain(|decl| !produced.iter().any(|new| new.name() == decl.name()));
-            builder.types.extend(produced);
+            replace_declarations(&mut builder.types, produced);
+        }
+    }
+}
+
+/// Add an error body's `produced` declarations to `types`, each in place of an
+/// earlier one of its name and declared once: a body that is an `allOf` of a
+/// `$ref` parent and an object redeclaring one of its properties produces the
+/// parent's own inline enum twice (bandits' `409` over `Error` and its
+/// `ErrorErrorType`).
+// Driven by `crates/crozier-e2e/tests/e2e/parameter_and_error_unions.rs`'s
+// `error_bodies_take_the_types_their_schemas_write`.
+fn replace_declarations(types: &mut Vec<TypeDecl>, produced: Vec<TypeDecl>) {
+    types.retain(|decl| !produced.iter().any(|new| new.name() == decl.name()));
+    for decl in produced {
+        if !types.iter().any(|kept| kept.name() == decl.name()) {
+            types.push(decl);
         }
     }
 }
@@ -9603,11 +9794,19 @@ fn resolve_request_body(
     request_ctx: &str,
     inputs: RequestInputs,
 ) -> Option<RequestBody> {
-    // A raw `application/octet-stream` body is a bytes stream, independent of its
-    // schema — Fern types it as a fixed `Union[bytes, ...]` and sends `content=`.
+    // A binary media type is a bytes stream, independent of its schema — Fern
+    // types it as a fixed `Union[bytes, ...]` and sends `content=`. Of several,
+    // the first declared is the one sent: openESL's `PUT /api/tags/{mac}/image`
+    // offers `image/png` ahead of `application/octet-stream` and Fern sends
+    // `image/png`, where the reverse order sends the octet stream (measured in
+    // `docs/fern-measurements/bodies-responses/request-bodies-sent/`).
+    let binary_media_type = rb
+        .content
+        .keys()
+        .find(|media_type| is_binary_media_type(media_type));
     if rb.content.contains_key("application/octet-stream") {
-        return Some(RequestBody::Bytes {
-            content_type: "application/octet-stream".to_string(),
+        return binary_media_type.map(|media_type| RequestBody::Bytes {
+            content_type: media_type.clone(),
         });
     }
     // Fern prefers a JSON representation when one is available alongside
@@ -9687,6 +9886,13 @@ fn resolve_request_body(
                 .as_deref()
                 .and_then(|r| resolve_ref(doc, r))
                 .unwrap_or(schema);
+            // A multipart body composed of one component and members that only
+            // require its properties is that component's parts, required as the
+            // members say.
+            let demanding = multipart
+                .then(|| multipart_component_with_required(doc, obj))
+                .flatten();
+            let obj = demanding.as_ref().unwrap_or(obj);
             // A urlencoded body that is a union is one `request` argument, named
             // and sent whole through `data=`: Zulip's `PATCH
             // /navigation_views/{fragment}` offers two properties and requires one
@@ -9745,13 +9951,45 @@ fn resolve_request_body(
                     // /users/token` declares no `required` over its
                     // `grant_type`-discriminated `oneOf`, and the certified pair
                     // takes `request: GetOAuthTokenRequest`.
-                    return Some(single_with_override(
+                    let mut body = single_with_override(
                         TypeRef::Named(name),
                         rb.required != Some(false),
                         true,
                         true,
                         Some(media_type.to_string()),
-                    ));
+                    );
+                    // Its worked call passes the media type's example, as a JSON
+                    // union body's does: PandaDoc's `POST /oauth2/access_token`
+                    // declares two named ones and Fern passes the first.
+                    if let RequestBody::Single(single) = &mut body {
+                        single.example = media_example(doc, media)
+                            .and_then(example_literal)
+                            .map(BodyExample::Literal);
+                    }
+                    return Some(body);
+                }
+                // A map, a bare object and an empty schema name no form field, so
+                // the body is one `request` argument sent whole through `data=`,
+                // typed and required as the same JSON body is: dragoscv/mmo's
+                // `POST /rest/{method}` declares `{type: object,
+                // additionalProperties: true}` and takes `request: Dict[str,
+                // Any]`, and secret-project-331's `POST …/oauth/token` declares
+                // `{}` and takes `request: Any` (the component, typed-value and
+                // bare-object spellings are measured in
+                // `docs/fern-measurements/bodies-responses/request-bodies-sent/`).
+                if is_map(obj) || is_bare_object(obj) || is_unknown(obj) {
+                    let whole = crate::openapi::RequestBody {
+                        content: std::iter::once(("application/json".to_string(), media.clone()))
+                            .collect(),
+                        ..rb.clone()
+                    };
+                    let mut body =
+                        resolve_request_body(doc, types, &whole, hoister, request_ctx, inputs)?;
+                    if let RequestBody::Single(single) = &mut body {
+                        single.content_type = true;
+                        single.content_type_override = Some(media_type.to_string());
+                    }
+                    return Some(body);
                 }
             }
             // A multipart object whose `oneOf` sits beside its properties loses
@@ -9847,43 +10085,38 @@ fn resolve_request_body(
             return Some(RequestBody::Form(FormBody { fields, multipart }));
         }
     }
-    let binary_media = |media_type: &&String, media: &&crate::openapi::MediaType| {
-        is_binary_media_type(media_type)
-            && media.schema.as_ref().is_some_and(|schema| {
-                let schema = schema
-                    .reference
-                    .as_deref()
-                    .and_then(|reference| resolve_ref(doc, reference))
-                    .unwrap_or(schema);
-                schema.ty.as_ref().and_then(|ty| ty.primary()) == Some("string")
-                    && schema.format.as_deref() == Some("binary")
-            })
-    };
-    // Where SEVERAL media types offer the same binary schema, the one Fern sends
-    // is the first whose top-level type is itself a binary family. SFTPGo's
+    // Any other binary media type is sent as bytes too, whatever its schema and
+    // whatever JSON it is declared beside: Opik's `PUT /v1/private/ollie/state`
+    // offers only `application/gzip` over `{type: object}`, and the Swagger
+    // petstore's `POST /pet` an `image/png` string after its JSON model
+    // (measured, schemaless and beside JSON, in
+    // `docs/fern-measurements/bodies-responses/request-bodies-sent/`). SFTPGo's
     // `create_user_file` and `upload_single_to_share` each declare
     // `application/*`, `text/*`, `image/*`, `audio/*` and `video/*` over one
-    // `{type: string, format: binary}`, and both goldens send `image/*` — the
-    // `application` and `text` families are the ones Fern reads as JSON and text
-    // before it reaches the binary case, and neither carries an object or string
-    // body here. A document offering only `application/octet-stream` returned
-    // above; one offering a single range (Torrentarr, komga) has one candidate
-    // either way.
-    if let Some((media_type, _)) = rb
-        .content
-        .iter()
-        .find(|(media_type, media)| {
-            binary_media(media_type, media)
-                && matches!(
-                    media_type.split_once('/').map(|(top, _)| top),
-                    Some("image" | "audio" | "video")
-                )
-        })
-        .or_else(|| rb.content.iter().find(|(m, media)| binary_media(m, media)))
-    {
+    // `{type: string, format: binary}`, and both goldens send `image/*`, the
+    // first of them that is a binary family.
+    if let Some(media_type) = binary_media_type {
         return Some(RequestBody::Bytes {
             content_type: media_type.clone(),
         });
+    }
+    // A `multipart/mixed` body is a multipart form of its schema's named parts,
+    // which a string schema has none of: SAP's `POST /$batch` declares its OData
+    // batch as `{type: string}`, and Fern sends an empty form (`data={}`,
+    // `files={}`). That request cannot carry the batch, but Fern's method
+    // offers no argument for it either.
+    if selected_json_request_media(rb).is_none() {
+        if let Some((media, schema)) = rb.content.iter().find_map(|(media_type, media)| {
+            is_multipart_mixed(media_type)
+                .then_some(media)
+                .and_then(|media| Some((media, media.schema.as_ref()?)))
+        }) {
+            let parts = resolve_multipart_ref(schema, Some(&doc.components.schemas));
+            return Some(RequestBody::Form(FormBody {
+                fields: hoist_form_object(parts, &media.encoding, hoister, request_ctx, true, None),
+                multipart: true,
+            }));
+        }
     }
     let (media_type, media) = selected_json_request_media(rb)?;
     let Some(schema) = media.schema.as_ref() else {
@@ -10059,6 +10292,16 @@ fn resolve_request_body(
             .as_deref()
             .and_then(|inner| resolve_ref(doc, inner))
             .is_some_and(|inner| inner.one_of.is_some() || inner.any_of.is_some());
+        // So is a base whose `discriminator.mapping` names the components that
+        // extend it, though it declares no `oneOf`: opik's `POST
+        // /automations/evaluators` body is `AutomationRuleEvaluator_Write`, and
+        // Fern takes `request: AutomationRuleEvaluatorWrite` whole. As a plain
+        // object it had no field set to inline, and crozier dropped every client
+        // with such a body.
+        let mapped_base = is_inheritance_union_base(target)
+            && types.iter().any(
+                |decl| matches!(decl, TypeDecl::DiscriminatedUnion(union) if union.name == class),
+            );
         // A union beside `additionalProperties` is declared as the map it also
         // is, so nothing is converted, though the body keeps a union's
         // content-type header: the certified pair sends the Accounts API's
@@ -10067,6 +10310,7 @@ fn resolve_request_body(
         if target.one_of.is_some()
             || target.any_of.is_some()
             || renamed_union
+            || mapped_base
             || unresolvable_mapped_union(target)
         {
             let mut body = single(TypeRef::Named(class), required, true, true);
@@ -10280,30 +10524,31 @@ fn resolve_request_body(
         return None;
     }
     if let Some(member) = simple_nullable_member(schema) {
-        let type_ref = member.reference.as_deref().map_or_else(
-            || base_type_ref(member),
-            |reference| TypeRef::Named(ref_to_class(reference)),
-        );
+        let map = member.reference.is_none() && is_map(member);
+        // The null alternative makes a map's values optional too, as it does a
+        // property's: das-recruit-api's `create-notifications` body is `oneOf:
+        // [null, map of string]`, and Fern takes `Optional[Dict[str,
+        // Optional[str]]]`.
+        let type_ref = match member.reference.as_deref() {
+            Some(reference) => TypeRef::Named(ref_to_class(reference)),
+            None if map => nullable_map_value_type_ref(member),
+            None => base_type_ref(member),
+        };
         let convert = hoister.needs_convert(&type_ref);
-        // A free-form object made nullable is an optional `request` however the
-        // body declares `required` (measured in
-        // `docs/fern-measurements/bodies-responses/body-requiredness-shapes/`).
-        let free_form = member.reference.is_none()
-            && is_map(member)
-            && matches!(
-                member.additional_properties,
-                Some(AdditionalProperties::Bool(true))
-            );
         // A nullable `anyOf: [$ref, null]` body leaves its content type to
         // httpx unless a parameter rides beside it (which keeps the header at
         // emit): at the certified pair pythinker's `create_session` and
         // `reload_config` send none, its path-parameter `generate_session_title`
-        // does.
+        // does. So does a nullable map, free-form or typed, which is an optional
+        // `request` however the body declares `required`: PixlStash's scrapheap
+        // `restore` body (measured in
+        // `docs/fern-measurements/bodies-responses/body-requiredness-shapes/` and
+        // `request-bodies-sent/` beside it).
         return Some(single_with_override(
             type_ref,
-            rb.required == Some(true) && !free_form,
+            rb.required == Some(true) && !map,
             convert,
-            member.reference.is_none(),
+            member.reference.is_none() && !map,
             content_type_override,
         ));
     }
@@ -10585,6 +10830,26 @@ fn resolve_request_body(
             prune_dropped_hoisted(&mut hoister.out, hoisted_before, &dropped, &fields);
             // Own fields precede inherited fields; reuse the parent's resolved types.
             append_parent_body_fields(schema, types, &overridden, &mut fields);
+            // A parent the body overrides is inlined, and its read-only
+            // properties are the server's to fill like the body's own:
+            // InsightUBC's `PUT /courses/{course}` is `allOf: [$ref Course,
+            // {required: [title, dept, code]}]`, and Fern's method takes neither
+            // `Course`'s `id` nor its `links`. A parent the body only extends
+            // keeps them.
+            if !overridden.is_empty() {
+                let extended: Vec<String> = schema
+                    .all_of
+                    .iter()
+                    .flatten()
+                    .filter_map(|member| member.reference.as_deref())
+                    .map(ref_to_class)
+                    .filter(|class| !overridden.contains(class))
+                    .collect();
+                fields.retain(|field| {
+                    schema.properties.contains_key(&field.wire_name)
+                        || !schema_property_is_read_only(doc, schema, &field.wire_name, &extended)
+                });
+            }
             // An inline body carries its example on the schema as readily as a
             // `$ref` body does — VTEX puts the whole `rules` array on the request
             // schema — so both are applied here in the same order the `$ref` path
@@ -10631,7 +10896,17 @@ fn resolve_request_body(
     // An inline array body: a single `request` argument, carrying the JSON content
     // type exactly when its schema names or describes itself.
     if schema.ty.as_ref().and_then(|t| t.primary()) == Some("array") {
-        let items = schema.items.as_ref()?;
+        // An array declaring no `items` is a list of unknowns, as it is anywhere
+        // else: Cumulocity's dynamic mapper `PUT /deployment/defined/{id}` takes
+        // `request: Sequence[Any]`.
+        let unknown_items;
+        let items = match schema.items.as_deref() {
+            Some(items) => items,
+            None => {
+                unknown_items = Schema::default();
+                &unknown_items
+            }
+        };
         // An array of *inline* objects hoists its element into `{request_ctx}Item`
         // (Fern's structural name for an array body's element) in the tag's `types/`
         // package, so the argument is `Sequence[{Ctx}Item]` rather than
@@ -10671,6 +10946,7 @@ fn resolve_request_body(
         // array schema's own `example` is the request (measured in
         // docs/fern-measurements/handed-off/example-values/example-value-source/).
         if let RequestBody::Single(single) = &mut body {
+            single.bare_annotation = !is_optional(schema);
             single.example = media_example(doc, media)
                 .map(|example| BodyExample::Literal(example.to_string()))
                 .or_else(|| {
@@ -10683,9 +10959,7 @@ fn resolve_request_body(
                     let item = items
                         .reference
                         .as_deref()
-                        .map_or(Some(items.as_ref()), |reference| {
-                            resolve_ref(doc, reference)
-                        });
+                        .map_or(Some(items), |reference| resolve_ref(doc, reference));
                     let scalar_items = item.is_some_and(|item| {
                         item.reference.is_none()
                             && (items.reference.is_none() || item.enum_values.is_none())
@@ -10790,6 +11064,22 @@ fn resolve_request_body(
             false,
         ));
     }
+    // So is a body whose schema is only `items`, which says nothing without
+    // `type: array`: dproofreaders' `PUT /projects/{projectid}/holdstates`
+    // declares `{items: {type: string}}` and takes `request: Any`.
+    if schema.items.is_some()
+        && is_unknown(&Schema {
+            items: None,
+            ..schema.clone()
+        })
+    {
+        return Some(single(
+            TypeRef::Primitive(Prim::Any),
+            required,
+            false,
+            false,
+        ));
+    }
     if media_type == "*/*"
         && schema.ty.as_ref().and_then(|ty| ty.primary()) == Some("string")
         && schema.format.as_deref() == Some("binary")
@@ -10825,7 +11115,7 @@ fn resolve_request_body(
             type_ref,
             required,
             false,
-            content_type || described,
+            content_type || described || bounded_scalar(schema),
             content_type_override,
         );
         // The media type's example, else the schema's own: NextGen posts a bare
@@ -11149,7 +11439,15 @@ fn request_body_ignored(rb: &crate::openapi::RequestBody) -> bool {
         && rb.content.iter().all(|(media_type, media)| {
             media.schema.is_none() && media.example.is_none() && is_fern_json_media_key(media_type)
         });
+    // Nor does a lone `multipart/form-data` without a schema: shortlinker's `POST
+    // /admin/v1/links/import` keeps its method, which takes no body.
+    let schemaless_multipart = rb.content.len() == 1
+        && rb
+            .content
+            .get("multipart/form-data")
+            .is_some_and(|media| media.schema.is_none());
     schemaless_json
+        || schemaless_multipart
         || !rb.content.contains_key("application/json")
             && !rb.content.contains_key("application/octet-stream")
             && !rb.content.contains_key("multipart/form-data")
@@ -11411,6 +11709,8 @@ impl InlineHoister<'_> {
 
     /// Hoist an inline union used as a top-level response array item. Fern coins
     /// `{Operation}ResponseItem` and exposes the response as a list of that alias.
+    // Driven by `crates/crozier-e2e/tests/e2e/parameter_and_error_unions.rs`'s
+    // `response_items_and_inline_event_unions_name_their_members`.
     fn hoist_response_array_item_union(
         &mut self,
         item_name: &str,
@@ -11420,6 +11720,20 @@ impl InlineHoister<'_> {
             return None;
         }
         let item_schema = schema.items.as_deref()?;
+        // An array of arrays names the union at its bottom, one `Item` for each
+        // level: openfairdb's `GET /places/not-updated` answers one two levels
+        // down, Fern's `GetPlacesNotUpdatedResponseItemItem`.
+        if item_schema.reference.is_none()
+            && item_schema.ty.as_ref().and_then(TypeField::primary) == Some("array")
+        {
+            let element =
+                self.hoist_response_array_item_union(&format!("{item_name}Item"), item_schema)?;
+            return Some(TypeRef::List(Box::new(if is_optional(item_schema) {
+                optional_type_ref(element)
+            } else {
+                element
+            })));
+        }
         let variants = item_schema
             .one_of
             .as_ref()
@@ -12703,7 +13017,7 @@ impl InlineHoister<'_> {
                 type_ref
             }
         };
-        if let Some(values) = merged_singleton_enum_values(members) {
+        if let Some(values) = merged_singleton_enum_values(schema) {
             let mut merged = non_null[0].clone();
             merged.enum_values = None;
             merged.const_value = None;
@@ -12774,6 +13088,15 @@ impl InlineHoister<'_> {
         let siblings: Vec<Schema> = non_null.iter().map(|member| (*member).clone()).collect();
         let mut variants: Vec<TypeRef> = Vec::with_capacity(non_null.len());
         for (index, member) in non_null.iter().enumerate() {
+            // A member that is an `allOf` of one `$ref`, titled or described at
+            // most, is that component, as in a component union
+            // (`Builder::variant_ref`): deplio's `messages` is `anyOf: [{allOf:
+            // [$ref QMessage], title: Message}, array of QMessage]`, and Fern
+            // types it `Union[QMessage, List[QMessage]]`.
+            if let Some(reference) = sole_reference_all_of_member(member) {
+                variants.push(TypeRef::Named(ref_to_class(reference)));
+                continue;
+            }
             let hoisted = member
                 .reference
                 .is_none()
@@ -12925,7 +13248,11 @@ impl InlineHoister<'_> {
             variants = bare;
         }
         if variants.len() == 1 {
-            return wrap(variants.pop().expect("length checked above"));
+            // A last alternative that is a binary string makes it `bytes`, as in
+            // a component union: jobbers' `start` offers a pattern string or a
+            // `contentMediaType: application/octet-stream` one.
+            let only = collapsed_union(&siblings, &variants);
+            return wrap(only.unwrap_or_else(|| variants.remove(0)));
         }
         self.out.push(TypeDecl::Alias(AliasType {
             constraints: None,
@@ -13058,6 +13385,17 @@ impl InlineHoister<'_> {
             if let Some(scalar) = self.described_scalar_ref(schema) {
                 return scalar;
             }
+            let name = request_parameter_type_name(request_ctx, param);
+            if let Some(copy) = self.annotated_enum_copy(&name, schema) {
+                return copy;
+            }
+            if let Some(element) = schema
+                .items
+                .as_deref()
+                .and_then(|item| self.annotated_item_type(&format!("{name}Item"), item))
+            {
+                return sequence_of(schema, element);
+            }
             return base_type_ref(schema);
         }
         // A `$ref` to a nullable schema carries that nullability to its use site
@@ -13079,6 +13417,36 @@ impl InlineHoister<'_> {
             .schemas?
             .get(reference.strip_prefix("#/components/schemas/")?)?;
         is_plain_scalar(target).then(|| base_type_ref(target))
+    }
+
+    /// The copy, named `name`, that a parameter makes of a string-enum component
+    /// its `allOf` annotates: Horreum's `direction` query parameter is `allOf:
+    /// [$ref SortDirection, {default: Ascending}]`, and Fern declares
+    /// `ListTestsRequestDirection`. No annotated object was measured there.
+    // Driven by `crates/crozier-e2e/tests/e2e/parameter_and_error_unions.rs`'s
+    // `query_parameters_copy_the_components_they_annotate`.
+    fn annotated_enum_copy(&mut self, name: &str, schema: &Schema) -> Option<TypeRef> {
+        let (reference, description) = described_all_of_ref(schema)?;
+        let target = resolve_ref_from_schemas(self.schemas?, reference)?;
+        string_enum_values(target)?;
+        self.hoist_annotated_copy(name, target, description)
+    }
+
+    /// The element of an array parameter whose `items` annotate one component: a
+    /// plain scalar is that scalar, and any other component is copied as `name`
+    /// with the annotation's `xml` over its own, as a component property's
+    /// element is. EC2's `Tags` items are `allOf: [$ref Tag, {xml: {name:
+    /// Tag}}]`, Fern's `GetCreateTagsRequestTagsItem`, while its `TagKeys` items
+    /// annotate a `type: string` component and are `str`.
+    // Driven by `crates/crozier-e2e/tests/e2e/parameter_and_error_unions.rs`'s
+    // `query_parameters_copy_the_components_they_annotate`.
+    fn annotated_item_type(&mut self, name: &str, item: &Schema) -> Option<TypeRef> {
+        if let Some(scalar) = self.described_scalar_ref(item) {
+            return Some(scalar);
+        }
+        let (reference, description) = described_all_of_ref(item)?;
+        let target = resolve_ref_from_schemas(self.schemas?, reference)?.clone();
+        self.hoist_annotated_copy(name, &with_annotation_xml(target, item), description)
     }
 
     /// Hoist an inline string enum array item to `{ctx}Item`, preserving the
@@ -13133,16 +13501,17 @@ impl InlineHoister<'_> {
     }
 
     /// Whether `t` is, or names, a union one of whose members names a string
-    /// enum beside a non-string scalar.
+    /// enum beside an `int64`.
     fn has_enum_member(&self, t: &TypeRef) -> bool {
         union_has_enum_member(t, &[self.root_types, &self.out], false, &mut Vec::new())
     }
 }
 
 /// Whether `t` reaches a union (through optionality and named aliases) one of
-/// whose members names an enum beside a non-string scalar member (`anyOf:
-/// [string, $ref Weave]` goes raw); `in_union` says a union encloses `t`
-/// already.
+/// whose members names an enum beside an `int64` member; `in_union` says a
+/// union encloses `t` already. Any other scalar beside the enum goes raw:
+/// `anyOf: [string, $ref Weave]`, and slabs' required `userId`, `oneOf:
+/// [integer, {enum: [self]}]` with no `format`.
 fn union_has_enum_member<'a>(
     t: &'a TypeRef,
     types: &[&'a [TypeDecl]],
@@ -13151,12 +13520,10 @@ fn union_has_enum_member<'a>(
 ) -> bool {
     match t {
         TypeRef::Optional(inner) => union_has_enum_member(inner, types, in_union, seen),
-        // Beside a non-string scalar: a `str` member already holds an enum's
-        // value as text, and that union goes raw.
         TypeRef::Union(variants) => {
             variants
                 .iter()
-                .any(|variant| matches!(variant, TypeRef::Primitive(prim) if *prim != Prim::Str))
+                .any(|variant| matches!(variant, TypeRef::Primitive(Prim::Long)))
                 && variants
                     .iter()
                     .any(|variant| union_has_enum_member(variant, types, true, seen))
@@ -13618,6 +13985,64 @@ fn multipart_inline_members_beside_parents(schema: &Schema) -> Option<Schema> {
     }
     merged.all_of = None;
     Some(merged)
+}
+
+/// The one `$ref` of a property-less `allOf` whose every other member requires
+/// names while adding no property, map or composition of its own, with the names
+/// those members (and the schema) require. `None` for any other schema. Another
+/// keyword on such a member is ignored: the certified pair reads `{type: object,
+/// required: [..]}` as it reads `{required: [..]}`.
+fn sole_parent_beside_requiring_members(schema: &Schema) -> Option<(&str, Vec<String>)> {
+    let members = schema.all_of.as_deref()?;
+    let mut parents = members
+        .iter()
+        .filter_map(|member| member.reference.as_deref());
+    let parent = parents.next().filter(|_| parents.next().is_none())?;
+    let requires_adding_no_property = |member: &Schema| {
+        !member.required.is_empty()
+            && member.properties.is_empty()
+            && member.additional_properties.is_none()
+            && member.all_of.is_none()
+            && member.one_of.is_none()
+            && member.any_of.is_none()
+    };
+    let mut requiring = members
+        .iter()
+        .filter(|member| member.reference.is_none())
+        .peekable();
+    requiring.peek()?;
+    if schema.reference.is_some()
+        || !schema.properties.is_empty()
+        || schema.one_of.is_some()
+        || schema.any_of.is_some()
+    {
+        return None;
+    }
+    let mut required: Vec<String> = schema.required.iter().cloned().collect();
+    for member in requiring {
+        if !requires_adding_no_property(member) {
+            return None;
+        }
+        required.extend(member.required.iter().cloned());
+    }
+    Some((parent, required))
+}
+
+/// A multipart body of [`sole_parent_beside_requiring_members`]'s shape as its
+/// component's schema with the members' names required: REvoCompute's `POST
+/// /compute/api/post` is `allOf: [$ref TaskSubmissionForm, {required:
+/// [task_type]}]`, and the certified pair's method takes the component's parts
+/// with `task_type` required. (Beside an inline member declaring properties the
+/// parent's parts are dropped instead: [`multipart_inline_members_beside_parents`].)
+fn multipart_component_with_required(doc: &OpenApi, schema: &Schema) -> Option<Schema> {
+    let (parent, required) = sole_parent_beside_requiring_members(schema)?;
+    let mut parts = resolve_ref(doc, parent)?.clone();
+    for name in required {
+        if !parts.required.contains(&name) {
+            parts.required.push(name);
+        }
+    }
+    Some(parts)
 }
 
 /// Whether a schema's `$ref` `allOf` parents add their own property names.
@@ -14165,6 +14590,7 @@ fn single_with_override(
         admits_only_empty_object: false,
         demanded_object: None,
         raw_content: false,
+        bare_annotation: false,
     })
 }
 
@@ -14917,6 +15343,26 @@ fn type_is_scalar<'a>(t: &'a TypeRef, types: &[&'a [TypeDecl]], seen: &mut Vec<&
     }
 }
 
+/// Whether a scalar body declares a bound Fern writes beside its type, which
+/// carries the JSON content-type header as a description does: Lighthouse's
+/// `PUT …/constraints/max-path-length` posts `{type: integer, minimum: 0}`. A
+/// 3.1 `exclusiveMinimum` alone is none (each measured in
+/// `docs/fern-measurements/bodies-responses/request-bodies-sent/`).
+fn bounded_scalar(schema: &Schema) -> bool {
+    match schema.ty.as_ref().and_then(TypeField::primary) {
+        Some("integer" | "number") => {
+            schema.minimum.is_some()
+                || ["maximum", "multipleOf"]
+                    .iter()
+                    .any(|bound| schema.unmodeled_keywords.contains_key(*bound))
+        }
+        Some("string") => {
+            schema.min_length.is_some() || schema.max_length.is_some() || schema.pattern.is_some()
+        }
+        _ => false,
+    }
+}
+
 /// A bare scalar request-body type Fern serializes with a plain `json=request`,
 /// paired with whether it carries the content-type header. Plain scalars and the
 /// date formats omit it; the `uuid`/`byte` string formats (still rendered as `str`)
@@ -14995,7 +15441,7 @@ fn parameter_union_is_global(parameter: &crate::openapi::Parameter, schema: &Sch
         (None, Some(query_any_of)) => query_any_of,
         (None, None) => return false,
     };
-    if merged_singleton_enum_values(members).is_some() {
+    if merged_singleton_enum_values(schema).is_some() {
         return false;
     }
     let is_null = |member: &Schema| member.ty.as_ref().and_then(TypeField::primary) == Some("null");
@@ -22649,7 +23095,10 @@ impl Builder<'_> {
                                     .filter(|only| !matches!(only, TypeRef::Named(_)))
                             {
                                 self.types.truncate(hoisted);
-                                return sequence_of(prop_schema, sequence_of(items, leaf(only)));
+                                return sequence_of(
+                                    prop_schema,
+                                    sequence_of(items, leaf(contained_binary_as_str(only))),
+                                );
                             }
                             self.push_alias(
                                 &name,
@@ -22783,7 +23232,10 @@ impl Builder<'_> {
                         let element = if let Some(only) =
                             collapsed_union(members, &dedupe_union_members(variants.clone()))
                         {
-                            only
+                            // jobbers' `Task.parent_ids` holds the string or
+                            // octet-stream string its `cron_id` is `bytes` for,
+                            // and Fern's field is `List[str]`.
+                            contained_binary_as_str(only)
                         } else {
                             // Members that lower alike are one, at the last copy's
                             // place: the `type-lowering/union-member-lowering`
@@ -23435,7 +23887,10 @@ impl Builder<'_> {
                                     .filter(|only| !matches!(only, TypeRef::Named(_)))
                                     {
                                         self.types.truncate(hoisted);
-                                        return nullable_member(m, TypeRef::List(Box::new(only)));
+                                        return nullable_member(
+                                            m,
+                                            TypeRef::List(Box::new(contained_binary_as_str(only))),
+                                        );
                                     }
                                     self.push_alias(
                                         &item_name,
@@ -24029,6 +24484,16 @@ impl Builder<'_> {
     }
 }
 
+/// Whether a schema writes a binary string: 3.0's `format: binary`, or the
+/// `contentMediaType: application/octet-stream` that 3.1 spells it with.
+fn is_binary_scalar(schema: &Schema) -> bool {
+    schema.ty.as_ref().and_then(TypeField::primary) == Some("string")
+        && match schema.format.as_deref() {
+            Some(format) => format == "binary",
+            None => schema.content_media_type.as_deref() == Some("application/octet-stream"),
+        }
+}
+
 /// The one type a union's alternatives all convert to, where Fern's
 /// `processSubtypes` makes the union that type rather than an alias of it.
 /// Alternatives that merely *render* alike as `Any` stay a union, unless the
@@ -24037,6 +24502,17 @@ fn collapsed_union(members: &[Schema], variants: &[TypeRef]) -> Option<TypeRef> 
     let [only] = variants else {
         return None;
     };
+    // Alternatives that all name nothing in the document are one unknown, not an
+    // alias of it: sayfirst's `evidence-entry.body` offers five `#/$defs/…`
+    // references its document has no `$defs` for, and Fern types it `Any`. A
+    // reference that names a component is `Named`, so one typed `Any` names none.
+    let names_nothing = members
+        .iter()
+        .filter(|member| !is_null_variant(member))
+        .all(|member| member.reference.is_some());
+    if names_nothing && *only == TypeRef::Primitive(Prim::Any) {
+        return Some(only.clone());
+    }
     let identical = members
         .windows(2)
         .all(|pair| format!("{:?}", pair[0]) == format!("{:?}", pair[1]));
@@ -24044,16 +24520,15 @@ fn collapsed_union(members: &[Schema], variants: &[TypeRef]) -> Option<TypeRef> 
     // A binary string reads as `str` among alternatives, but a union that
     // collapses onto one is that last alternative itself: Mistral's
     // `AudioChunk.input_audio` is `anyOf: [string, {string, format: binary}]`
-    // and the certified pair's field is `bytes`.
+    // and the certified pair's field is `bytes`. 3.1's octet-stream string is
+    // the same: jobbers' `Task.cron_id` (a known Fern bug, matched for now: the
+    // plain string alternative no longer fits).
     let last_binary = members
         .iter()
         .rev()
         .find(|member| !is_null_variant(member))
         .is_some_and(|member| {
-            member.reference.is_none()
-                && is_plain_scalar(member)
-                && member.ty.as_ref().and_then(TypeField::primary) == Some("string")
-                && member.format.as_deref() == Some("binary")
+            member.reference.is_none() && is_plain_scalar(member) && is_binary_scalar(member)
         });
     if last_binary && *only == TypeRef::Primitive(Prim::Str) {
         return Some(TypeRef::Primitive(Prim::Bytes));
@@ -27994,13 +28469,16 @@ fn lone_unmapped_reference(schema: &Schema) -> Option<&str> {
     only.reference.as_deref().filter(|_| unmapped)
 }
 
-/// The values of a composition whose every non-`null` member is an inline
+/// The values of a `oneOf` whose every non-`null` member is an inline
 /// one-value string enum, deduplicated in document order: Fern reads such a
 /// parameter as one enum of them. Deepgram's `SpeakV1Container` offers `none`,
 /// then `wav` three times, then `ogg`, and Fern's `GenerateAudioRequestContainer`
 /// is the enum `NONE`, `WAV`, `OGG` (the `union-modelling/singleton-enum-members`
-/// measurement's `finish` the same over three members).
-fn merged_singleton_enum_values(members: &[Schema]) -> Option<Vec<String>> {
+/// measurement's `finish` the same over three members). An `anyOf` of the same
+/// members stays a union of its `…Zero` and `…One` enums: Dub's `groupBy`,
+/// `anyOf: [{enum: [domain]}, {enum: [tagId]}]`.
+fn merged_singleton_enum_values(schema: &Schema) -> Option<Vec<String>> {
+    let members = schema.one_of.as_deref()?;
     let mut values: Vec<String> = Vec::new();
     let mut seen = 0;
     for member in members.iter().filter(|member| !is_null_variant(member)) {
@@ -37417,6 +37895,7 @@ components:
         for download in [
             "application/octet-stream",
             "application/pdf",
+            "multipart/mixed;boundary=batch",
             "image/png",
             "image/*",
             "audio/mpeg",

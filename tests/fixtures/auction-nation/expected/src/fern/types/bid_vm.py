@@ -1,0 +1,33 @@
+
+
+import datetime as dt
+import typing
+
+import pydantic
+import typing_extensions
+from ..core.pydantic_utilities import IS_PYDANTIC_V2, UniversalBaseModel
+from ..core.serialization import FieldMetadata
+from .bid_dto_auction_title import BidDtoAuctionTitle
+
+
+class BidVm(UniversalBaseModel):
+    bids: typing.Optional[typing.List[BidDtoAuctionTitle]] = None
+    created_by: typing_extensions.Annotated[
+        typing.Optional[str], FieldMetadata(alias="createdBy"), pydantic.Field(alias="createdBy")
+    ] = None
+    amount: typing.Optional[float] = None
+    created_utc: typing_extensions.Annotated[
+        typing.Optional[dt.datetime], FieldMetadata(alias="createdUtc"), pydantic.Field(alias="createdUtc")
+    ] = None
+    currency_id: typing_extensions.Annotated[
+        typing.Optional[int], FieldMetadata(alias="currencyId"), pydantic.Field(alias="currencyId")
+    ] = None
+
+    if IS_PYDANTIC_V2:
+        model_config: typing.ClassVar[pydantic.ConfigDict] = pydantic.ConfigDict(extra="allow", frozen=True)
+    else:
+
+        class Config:
+            frozen = True
+            smart_union = True
+            extra = pydantic.Extra.allow

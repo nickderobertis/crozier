@@ -910,7 +910,7 @@ class MutatedInputTest(unittest.TestCase):
         # refuses under a refusal the ledger carries `residual-ruled`, so the key is ruled by that refusal (a132).
         record = REPO / "docs/openapi-surface/witness-search-combination-populations"
         key = "combination:combo-tag-only-operation-id"
-        refusal = "output:4ca23f50f2e3/crozier-refuses-unparseable-document"
+        refusal = "output:4ca23f50f2e3/crozier-refuses-null-component-schema"
         derived_now = run()
         self.assertEqual(derived_now.returncode, 0, derived_now.stderr)
         rows = {
@@ -1000,7 +1000,7 @@ class MutatedInputTest(unittest.TestCase):
         with self.subTest(reason="a refusal no ruling covers"):
             result = run("--root", str(self.overlay(f"{MEASUREMENTS}/crozier-refusal-causes.tsv", unruled)))
             derived = {row.split("\t")[0]: row.split("\t") for row in result.stdout.splitlines()}
-            refusal = derived[f"output:{refused}/crozier-refuses-unparseable-document"]
+            refusal = derived[f"output:{refused}/crozier-refuses-null-component-schema"]
             self.assertEqual(refusal[3], "residual-awaiting-ruling", result.stderr)
             self.assertEqual(derived[f"combination:{key}"][3], "residual-awaiting-ruling", result.stderr)
 

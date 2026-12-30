@@ -1,0 +1,42 @@
+openapi: 3.0.3
+info:
+  title: Brokerage
+  version: 1.0.0
+paths:
+  /positions:
+    get:
+      operationId: listPositions
+      responses:
+        '200':
+          description: The held instruments.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Instrument'
+components:
+  schemas:
+    Instrument:
+      oneOf:
+        - $ref: '#/components/schemas/Future'
+        - $ref: '#/components/schemas/Equity'
+      discriminator:
+        propertyName: assetType
+        mapping:
+          FUTURE: '#/components/schemas/Future'
+          EQUITY: '#/components/schemas/Equity'
+    Future:
+      allOf:
+        - $ref: '#/components/schemas/Instrument'
+      type: object
+      properties:
+        activeContract:
+          type: boolean
+    Equity:
+      allOf:
+        - $ref: '#/components/schemas/Instrument'
+      type: object
+      properties:
+        symbol:
+          type: string

@@ -1,5 +1,16 @@
 # unresolved-schema-reference: refuse
 
+## Widened for the downloaded specs (2026-12-29, Fern CLI 5.216.0 / fern-python-sdk 5.42.0)
+
+A component schema that only groups others (`Payments: {Payment: {...}}`) is not
+walked for a reference into it: a required property naming
+`#/components/schemas/Payments/Payment` is refused with this class's phrase
+([`grouped-schema-required`](grouped-schema-required-probe.yml), the downloaded
+`171d0769`), which crozier generated from before. Where only an optional property
+names it Fern drops nothing and generates
+([`grouped-schema-optional`](grouped-schema-optional-control.yml)), as crozier
+does. Decision unchanged: **refuse**, in both modes.
+
 ## At Fern CLI 5.216.0 / fern-python-sdk 5.42.0
 
 Decision: **refuse**, unchanged. The Fern goldens run 44880783817

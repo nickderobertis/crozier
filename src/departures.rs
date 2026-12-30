@@ -2123,6 +2123,34 @@ fn binary_body_example_line(pair: &Pair<'_>, fern: &str, crozier: &str) -> bool 
         && context.bytes_parameters.contains("request")
 }
 
+/// `renamed-path-argument-example-keyword`: a worked call's path argument that a
+/// method declares as `label_key_` beside a body argument `label_key`, where
+/// Fern passes the path's value as `label_key=`. A path parameter named
+/// `request_options` is `renamed-request-options-docs`'s.
+fn renamed_path_argument_example_keyword_line(pair: &Pair<'_>, fern: &str, crozier: &str) -> bool {
+    if !DOCS_FILES.contains(&pair.rel) {
+        return false;
+    }
+    let argument = fern.trim_start();
+    let indent = &fern[..fern.len() - argument.len()];
+    let Some((name, value)) = argument.split_once('=') else {
+        return false;
+    };
+    let renamed = format!("{name}_");
+    name != "request_options"
+        && python_identifier(name)
+        && value.ends_with(',')
+        && crozier == format!("{indent}{renamed}={value}")
+        && pair
+            .context
+            .request_examples()
+            .method_parameters
+            .values()
+            .any(|parameters| {
+                parameters.contains_key(renamed.as_str()) && parameters.contains_key(name)
+            })
+}
+
 /// `renamed-request-options-docs`: where an operation's own argument is named
 /// `request_options`, its SDK option is `_request_options` (as both sides'
 /// signatures declare it), and crozier's README retry and timeout calls and its
@@ -2918,7 +2946,6 @@ pub const RULE_IDS: [&str; 110] = [
     "nullable-items-docs",
     "nullable-map-value-declared",
     "nullable-object-variant-example",
-    "nullable-path-parameter-required",
     "object-path-parameter-docstring-example",
     "object-path-parameter-simple-style",
     "object-query-parameter-form-style",
@@ -2935,6 +2962,7 @@ pub const RULE_IDS: [&str; 110] = [
     "recursive-alias-named-type",
     "reference-anchor-follows-corrected-client",
     "reference-heading-escaped-method-name",
+    "renamed-path-argument-example-keyword",
     "renamed-request-options-docs",
     "repeated-credential-example-keyword",
     "repeated-query-body-example-keyword",
@@ -3074,10 +3102,6 @@ pub fn rule(id: &str) -> Option<Rule> {
         // llmlint: ignore[changed_behavior_has_e2e] The list-item-nested-union journey proves acceptance, and rejection where Fern's model defaults the field, through `crozier compare`; another field, another class, a multi-line value or a union opening with a required member each need a Fern tree Fern never writes, so the unit test feeds the rule those crafted inputs.
         "required-null-union-field-example" => Rule {
             added_at: Some(required_null_union_field_example),
-            ..none
-        },
-        "nullable-path-parameter-required" => Rule {
-            line: Some(kept_types::nullable_path_parameter_required),
             ..none
         },
         "nullable-map-value-declared" => Rule {
@@ -3325,6 +3349,10 @@ pub fn rule(id: &str) -> Option<Rule> {
         },
         "xml-model-response-field-names" => Rule {
             region: Some(wire_serialization::xml_model_response_field_names),
+            ..none
+        },
+        "renamed-path-argument-example-keyword" => Rule {
+            line: Some(renamed_path_argument_example_keyword_line),
             ..none
         },
         "renamed-request-options-docs" => Rule {
@@ -11838,6 +11866,43 @@ mod tests {
             "    request_options_={"
         ));
         assert!(!holds(&path, "reference.md", call, call));
+    }
+
+    #[test]
+    fn the_renamed_path_argument_rule_needs_a_method_taking_both_names() {
+        let holds = |signature: &str, rel: &str, fern: &str, crozier: &str| {
+            let raw = format!("class RawLabelsClient:\n    def update(\n        self,\n        {signature}\n    ) -> HttpResponse[Label]:\n        pass\n");
+            let context =
+                Context::from_sources([], [("src/fern/labels/raw_client.py", raw.as_str())]);
+            renamed_path_argument_example_keyword_line(
+                &Pair {
+                    rel,
+                    fern: &[fern],
+                    crozier: &[crozier],
+                    context: &context,
+                },
+                fern,
+                crozier,
+            )
+        };
+        let both = "label_key_: str,\n        *,\n        label_key: typing.Optional[str] = OMIT,";
+        let (fern, crozier) = (
+            "    label_key=\"labelKey\",",
+            "    label_key_=\"labelKey\",",
+        );
+        assert!(holds(both, "README.md", fern, crozier));
+        assert!(holds(both, "reference.md", fern, crozier));
+        assert!(!holds(both, "src/fern/labels/client.py", fern, crozier));
+        assert!(!holds(
+            both,
+            "README.md",
+            fern,
+            "    label_key_=\"another\","
+        ));
+        assert!(!holds(both, "README.md", fern, fern));
+        // A method taking one of the names alone has nothing to confuse.
+        assert!(!holds("label_key_: str,", "README.md", fern, crozier));
+        assert!(!holds("label_key: str,", "README.md", fern, crozier));
     }
 
     #[test]
