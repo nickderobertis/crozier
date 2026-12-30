@@ -3088,7 +3088,7 @@ PORT_PINS = (
         "Census.parameter_shape_predicates",
         "src/ir.rs::hoist_param_enum",
         "that parameter item unions still satisfy the same hoisting conditions",
-        "2dbe92356fbcf3d5",
+        "60f8311a549c8367",
     ),
     PortPin(
         "global_headers",
@@ -3123,7 +3123,7 @@ PORT_PINS = (
         "Census.__init__",
         "src/ir.rs::is_auth_managed_header",
         "that apiKey header schemes still suppress promotion by wire name",
-        "bcb49ca94e6e4d7d",
+        "be33736f48e01682",
     ),
     PortPin(
         "own_deprecated",
