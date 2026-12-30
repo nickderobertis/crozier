@@ -749,6 +749,17 @@ class MalformedInputs(unittest.TestCase):
                 result = self.select_over(edit)
                 self.assertIn(f"has {field}, not a non-empty string; restore it from git", result.stderr)
 
+    def test_a_downloaded_spec_without_its_digest_or_location_names_the_line(self) -> None:
+        listed = "docs/openapi-surface/fern-refusals/downloaded-specs.tsv"
+        header = "digest\trepository\tcommit\tpath\n"
+        for row, said in (
+            (f"{'z' * 64}\to/r\tc\ta.yml", "not a SHA-256 digest"),
+            (f"{'a' * 64}\to/r\t\ta.yml", "has commit '', not a non-empty string"),
+        ):
+            with self.subTest(said=said):
+                result = self.select_over((listed, header + row))
+                self.assertIn(f"{said}; restore it from git", result.stderr)
+
     def test_a_failed_screens_digest_must_be_text(self) -> None:
         result = self.select_over(
             (
@@ -1842,6 +1853,45 @@ class MeasuredAtThePair(unittest.TestCase):
         self.calls.unlink()
         self.assertEqual(self.measure(), measured)
         self.assertEqual(self.checked(), [])
+
+    def test_a_downloaded_spec_s_refused_generation_is_its_verdict_with_no_check_run(self) -> None:
+        """A downloaded spec enters by `downloaded-specs.tsv` with the generation
+        log Fern left at the pair: `measure` adds crozier's verdict and runs no
+        Fern, and `build` files it by the class that log names. The same record
+        without its log is measured afresh."""
+        self.measure()
+        self.calls.unlink()
+        data = (REGISTRY / self.CLASS / "probe.yml").read_bytes() + b"\n# downloaded\n"
+        (self.root / "documents" / "downloaded.yml").write_bytes(data)
+        digest = self.documents["downloaded"] = hashlib.sha256(data).hexdigest()
+        write_rows(
+            self.evidence / "downloaded-specs.tsv",
+            [["digest", "repository", "commit", "path"], [digest, "scratch/apis", "0" * 40, "downloaded.yml"]],
+        )
+        log = self.evidence / "logs" / f"{digest}.generate.log"
+        log.write_text(f"{PAIR_LINE}[api]: python-sdk a.yml\n  [error] {phrase(self.class_row[4])}\n", "utf-8")
+        record = {
+            "key": digest,
+            "digest": digest,
+            "generate_exit": "1",
+            "generate_files": "0",
+            "generate_log": log.relative_to(self.root).as_posix(),
+            "fern_cli": CERTIFIED["cliVersion"],
+            "fern_python_sdk": CERTIFIED["generatorVersion"],
+        }
+        with self.measurements.open("a", encoding="utf-8") as handle:
+            handle.write(json.dumps(record) + "\n")
+        row = self.measure()[digest]
+        self.assertEqual(self.checked(), [])
+        self.assertEqual((row["check_exit"], row["generate_exit"], row["crozier_strict_exit"]), ("", "1", "1"))
+        result = self.script("build")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        documents = {row[0]: row for row in rows(self.root / "docs" / "fern-refusals" / "documents.tsv")[1:]}
+        self.assertEqual(documents[digest][5:9], ["generate", "1", record["generate_log"], self.CLASS])
+        self.assertEqual(documents[digest][4], "docs/openapi-surface/fern-refusals/downloaded-specs.tsv")
+        log.unlink()
+        self.assertEqual(self.measure()[digest]["check_exit"], "1")
+        self.assertEqual(self.checked(), ["downloaded"])
 
     def test_crozier_s_strict_diagnostic_is_committed_and_holds_each_refused_record(self) -> None:
         measured = self.measure()

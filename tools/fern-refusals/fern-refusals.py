@@ -183,6 +183,9 @@ DISPOSITIONS: tuple[Disposition, ...] = get_args(Disposition)
 AGREEING: tuple[Disposition, ...] = ("generate-stage", "masked", "reported-other", "both-refuse")
 FINDINGS_HEADER = ("finding", "kind", "check_exit", "generate_exit", "diagnostic", "probe")
 DROPPED_HEADER = ("name", "corpus_line", "source", "locator", "revision", "sha256", "evidence", "reason")
+# A downloaded spec Fern's generation refused and crozier generates, whose
+# generation log at the certified pair is committed without a separate check.
+DOWNLOADED_HEADER = ("digest", "repository", "commit", "path")
 MEASUREMENT_FIELDS = (
     "key",
     "digest",
@@ -522,6 +525,24 @@ def population() -> list[Entry]:
                         "records": {record},
                     }
                 )
+    downloaded = EVIDENCE / "downloaded-specs.tsv"
+    if downloaded.is_file():
+        for number, row in enumerate(read_tsv(downloaded, DOWNLOADED_HEADER), 2):
+            require_fields(downloaded, number, row, DOWNLOADED_HEADER)
+            if not re.fullmatch(r"[0-9a-f]{64}", row["digest"]):
+                fail(
+                    f"{rel(downloaded)} line {number} has digest {row['digest']!r}, not a SHA-256 digest; "
+                    "restore it from git"
+                )
+            entries.append(
+                {
+                    "digest": row["digest"],
+                    "source": "downloaded-specs",
+                    "locator": raw_url(row["repository"], row["commit"], row["path"]),
+                    "revision": row["commit"],
+                    "records": {rel(downloaded)},
+                }
+            )
     merged: dict[str, Entry] = {}
     for entry in entries:
         key = entry["digest"] or entry["locator"] or f"{corpus}#{entry['name']}"
@@ -960,6 +981,18 @@ def check_blocks(row: dict[str, str]) -> bool:
     return row.get("check_exit") not in ("", "0") and bool(carried)
 
 
+def generation_refused_alone(row: dict[str, str]) -> bool:
+    """Whether the record is a generation Fern refused at the certified pair with
+    no separate `fern check`. A generation prints the check's diagnostics before
+    it stops, so its log alone names the document's classes."""
+    return (
+        not row.get("check_exit")
+        and at_pair(row)
+        and row.get("generate_exit") not in (None, "", "0", "timeout")
+        and logged_at_pair(row.get("generate_log", ""))
+    )
+
+
 def missing_measurements(row: dict[str, str]) -> set[str]:
     """Which of `fetch`, `check`, `generate` and `crozier-strict` a document
     still needs. Every Fern field is taken at the certified pair: a
@@ -969,7 +1002,9 @@ def missing_measurements(row: dict[str, str]) -> set[str]:
         return set() if at_pair(row) else {"fetch"}
     missing = set()
     log = row.get("check_log")
-    if not row.get("check_exit") or not at_pair(row) or (log and ran_out_below_the_heap(read_log(log))):
+    if generation_refused_alone(row):
+        pass  # Fern's verdict is on record.
+    elif not row.get("check_exit") or not at_pair(row) or (log and ran_out_below_the_heap(read_log(log))):
         # A run that ran out of Node's default heap reported the host, not Fern:
         # take it again. One that exhausts `NODE_HEAP` is Fern's own verdict.
         missing.add("check")
@@ -1023,7 +1058,7 @@ def measure(args: argparse.Namespace) -> int:
         row.update(key=entry["key"], digest=digest, unretrievable="")
         needed = (
             missing_measurements(row) - {"fetch"}
-            if row.get("check_exit") or row.get("crozier_strict_exit")
+            if row.get("check_exit") or row.get("generate_exit") or row.get("crozier_strict_exit")
             else {"check", "crozier-strict"}
         )
         if args.crozier_again:
