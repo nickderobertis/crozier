@@ -200,7 +200,94 @@ fn shapes_behind_the_downloaded_refusals_name_their_registered_class() {
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
+/// A `$ref` in `components.schemas` joins another file's schemas, and the ones
+/// that file's own map names; a name the root declares keeps the root's schema.
+/// `one.yml`, written beside `shared/two.yml`, is the document the root names
+/// `shared/one.yml`, so its `Step` is the root's too. Read as another document,
+/// as a path keyed by Windows's mixed separators was, it is a second type,
+/// `ShadeStep`. The `/` a joined reference is declared with prints nowhere, so
+/// `refs.rs`'s unit tests hold it.
+#[test]
+fn a_joined_schemas_map_reads_each_file_once_however_a_reference_spells_it() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    std::fs::create_dir(dir.path().join("shared")).expect("the shared directory");
+    for (name, text) in [
+        (
+            "openapi.yml",
+            "\
+openapi: 3.0.3
+info: {title: Joined Schemas, version: '1'}
+paths:
+  /steps:
+    post:
+      operationId: addStep
+      tags: [steps]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Step'}
+      responses:
+        '204': {description: ok}
+components:
+  schemas:
+    Step: {type: object, required: [order], properties: {order: {type: integer}}}
+    $ref: 'shared/one.yml#/components/schemas'
+",
+        ),
+        (
+            "shared/one.yml",
+            "\
+components:
+  schemas:
+    Step: {type: object, required: [name], properties: {name: {type: string}, shade: {$ref: '#/components/schemas/Shade'}}}
+    $ref: './two.yml#/components/schemas'
+",
+        ),
+        (
+            "shared/two.yml",
+            "\
+components:
+  schemas:
+    Shade: {type: object, properties: {step: {$ref: 'one.yml#/components/schemas/Step'}}}
+",
+        ),
+    ] {
+        std::fs::write(dir.path().join(name), text).expect("write a document");
+    }
+    for strict in [false, true] {
+        let out = dir.path().join(format!("out-{strict}"));
+        crozier()
+            .args(["generate", "--spec"])
+            .arg(dir.path().join("openapi.yml"))
+            .arg("--output")
+            .arg(&out)
+            .args(["--package-name", "acme"])
+            .args(strict.then_some("--fern-strict"))
+            .assert()
+            .success();
+        let types = out.join("src/acme/types");
+        let mut files: Vec<String> = std::fs::read_dir(&types)
+            .expect("the types package")
+            .map(|entry| {
+                let name = entry.expect("a type module").file_name();
+                name.to_string_lossy().into_owned()
+            })
+            .collect();
+        files.sort();
+        assert_eq!(files, ["__init__.py", "shade.py", "step.py"]);
+        for (file, field) in [
+            ("shade.py", "step: typing.Optional[Step] = None"),
+            ("step.py", "order: int"),
+        ] {
+            let text = std::fs::read_to_string(types.join(file)).expect("a type module");
+            assert!(text.contains(field), "{file}: {text}");
+        }
+    }
+}
+
 sdk_env_full_schema!("accepted_specs.rs";
+    a_joined_schemas_map_reads_each_file_once_however_a_reference_spells_it,
     ;
     "it generates no SDK (a refusal, another command or a repository tool), so it documents no worked call":
     shapes_behind_the_downloaded_refusals_name_their_registered_class,
