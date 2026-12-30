@@ -1120,6 +1120,8 @@ fn is_promotion_reserved_header(wire_name: &str) -> bool {
 /// owns `Authorization` even where the client sends only a key: genassist
 /// declares an `X-API-Key` scheme and then an `oauth2` one, and Fern drops the
 /// `Authorization` parameter of its `GET /api/mcp`.
+// Driven by `crates/crozier-e2e/tests/e2e/parameter_and_error_unions.rs`'s
+// `a_later_oauth2_scheme_takes_the_authorization_header_parameter`.
 fn is_auth_managed_header(doc: &OpenApi, wire_name: &str) -> bool {
     use crate::openapi::SecuritySchemeType;
 
@@ -8585,6 +8587,8 @@ fn sse_event_dispatch(
 /// answers six such members, and Fern parses a `node-create` event as
 /// `GetV1EventsNodesResponseNodeCreate`. A member with another property keeps the
 /// ordinary parse.
+// Driven by `crates/crozier-e2e/tests/e2e/parameter_and_error_unions.rs`'s
+// `response_items_and_inline_event_unions_name_their_members`.
 fn inline_sse_events(
     schema: &Schema,
     chunk: Option<&TypeRef>,
@@ -9045,6 +9049,8 @@ pub(crate) fn error_class_name(status: u16) -> Option<&'static str> {
 /// The exception body type for an error response. A `$ref`/scalar/container body
 /// resolves through [`base_type_ref`] (in response context — `List`/`Dict`, never
 /// `Sequence`); an error with no body takes Fern's `typing.Any`.
+// Driven by `crates/crozier-e2e/tests/e2e/parameter_and_error_unions.rs`'s
+// `error_bodies_take_the_types_their_schemas_write`.
 fn error_body_type(resp: &Response, class: &str) -> TypeRef {
     let schema = error_body_schema(resp);
     // A body discriminated by a mapping Fern cannot resolve is its unknown
@@ -9191,6 +9197,8 @@ fn sole_all_of_reference_member(schema: &Schema) -> &Schema {
 /// deduplicated by name so a body reused across every endpoint is emitted once. The
 /// model is emitted whether or not the error class is typed with it (see
 /// [`unequal_error_statuses`]); it lives in the package-root `types/`.
+// Driven by `crates/crozier-e2e/tests/e2e/parameter_and_error_unions.rs`'s
+// `error_bodies_take_the_types_their_schemas_write`.
 fn hoist_error_body_types(doc: &OpenApi, builder: &mut Builder) {
     let mut bodies: IndexMap<String, Schema> = IndexMap::new();
     let mut union_declarations: Vec<(String, Schema)> = Vec::new();
@@ -9497,6 +9505,8 @@ fn hoist_error_body_types(doc: &OpenApi, builder: &mut Builder) {
 /// `$ref` parent and an object redeclaring one of its properties produces the
 /// parent's own inline enum twice (bandits' `409` over `Error` and its
 /// `ErrorErrorType`).
+// Driven by `crates/crozier-e2e/tests/e2e/parameter_and_error_unions.rs`'s
+// `error_bodies_take_the_types_their_schemas_write`.
 fn replace_declarations(types: &mut Vec<TypeDecl>, produced: Vec<TypeDecl>) {
     types.retain(|decl| !produced.iter().any(|new| new.name() == decl.name()));
     for decl in produced {
@@ -11678,6 +11688,8 @@ impl InlineHoister<'_> {
 
     /// Hoist an inline union used as a top-level response array item. Fern coins
     /// `{Operation}ResponseItem` and exposes the response as a list of that alias.
+    // Driven by `crates/crozier-e2e/tests/e2e/parameter_and_error_unions.rs`'s
+    // `response_items_and_inline_event_unions_name_their_members`.
     fn hoist_response_array_item_union(
         &mut self,
         item_name: &str,
@@ -13365,6 +13377,8 @@ impl InlineHoister<'_> {
     /// its `allOf` annotates: Horreum's `direction` query parameter is `allOf:
     /// [$ref SortDirection, {default: Ascending}]`, and Fern declares
     /// `ListTestsRequestDirection`. No annotated object was measured there.
+    // Driven by `crates/crozier-e2e/tests/e2e/parameter_and_error_unions.rs`'s
+    // `query_parameters_copy_the_components_they_annotate`.
     fn annotated_enum_copy(&mut self, name: &str, schema: &Schema) -> Option<TypeRef> {
         let (reference, description) = described_all_of_ref(schema)?;
         let target = resolve_ref_from_schemas(self.schemas?, reference)?;
@@ -13378,6 +13392,8 @@ impl InlineHoister<'_> {
     /// element is. EC2's `Tags` items are `allOf: [$ref Tag, {xml: {name:
     /// Tag}}]`, Fern's `GetCreateTagsRequestTagsItem`, while its `TagKeys` items
     /// annotate a `type: string` component and are `str`.
+    // Driven by `crates/crozier-e2e/tests/e2e/parameter_and_error_unions.rs`'s
+    // `query_parameters_copy_the_components_they_annotate`.
     fn annotated_item_type(&mut self, name: &str, item: &Schema) -> Option<TypeRef> {
         if let Some(scalar) = self.described_scalar_ref(item) {
             return Some(scalar);
