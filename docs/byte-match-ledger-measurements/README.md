@@ -24,7 +24,9 @@ comparisons and the runtime failures were re-taken last, on crozier
 re-took every comparison and runtime check on crozier `6e50678773` and holds the
 current classification of every cause recorded by then. The rows of 29 downloaded
 specs came after it
-([2026-12-29](#names-imports-and-docstrings-of-the-downloaded-specs-2026-12-29)).
+([2026-12-29](#names-imports-and-docstrings-of-the-downloaded-specs-2026-12-29)),
+then those of 21 more
+([2026-12-29](#tagged-unions-of-the-downloaded-specs-2026-12-29)).
 
 Every pair tree used came from the certified-tree store
 (`~/.cache/crozier/certified-trees/fern-5.216.0_python-5.42.0/`) or was
@@ -2605,6 +2607,53 @@ with `schema.example` and with `schema.example=string`, which its enum value `N_
 hold. The repaired rule reads no letter run in `N_A`, and the census follows it, so the spec
 holds neither pair. Of the downloaded specs only `a10e693ef8b3` does, which crozier refuses
 (`example-type-mismatch`), so no golden can hold them. Corpus row 7590 stays unused.
+
+## Tagged unions of the downloaded specs (2026-12-29)
+
+21 of the downloaded specs that Fern accepts showed one of 18 causes in their tagged
+unions: which members a union has, which fields each inherits, and which property tells
+them apart. crozier follows the pair on 17. Each has a row in [`causes.tsv`](causes.tsv)
+for every spec showing it, naming the function that holds the rule and the golden or test
+that holds the fix.
+
+[`comparisons.tsv`](comparisons.tsv) holds the 42 comparisons (`screens` reads
+`spec-pool-catalog`), both enum modes of each spec. No Fern ran for them.
+
+| outcome | rows | specs |
+|---|---:|---:|
+| `match` | 14 | 7 |
+| `differs` | 24 | 12 |
+| `crozier-refuses` | 4 | 2 |
+
+- **`differs`**: no remaining difference comes from one of the 18 causes. `detail` names the
+  causes that do remain and the task of the same plan that owns each.
+- **`crozier-refuses`**: `accept-refused-specs` owns the refusals of `df6c6f510199` and
+  `e75ccb5595a3`. Each was compared through a copy edited past its refusal, and matches the
+  pair in both modes.
+- **`pair_tree`** reads `spec-pool archive (fern-trees-2026-12-28)` for `8cdea0ebfb25` alone,
+  as in the [section above](#names-imports-and-docstrings-of-the-downloaded-specs-2026-12-29).
+
+**Two known Fern bugs, matched** (`residual-ruled`, user ruling u1).
+`union-allof-members-alike-by-own-properties` drops a union member that differs from another
+only in the parent it extends, and with it that parent's fields.
+`webhook-payload-ref-is-no-standalone-use` strips the tag from a model a webhook sends as its
+whole payload, so a receiver cannot read the tag.
+
+**The cause crozier departs from.** `inheritance-union-self-aliased-variant` is the defect
+[`self-aliased-variant-value`](../departures/evidence/self-aliased-variant-value.md) already
+corrects, on a subtype that adds a description (manager ruling a13). `3e1fa612fe81` still
+differs: the rule does not explain the pair's one-line `update_forward_refs` call yet
+(`comparison-rules`), nor the worked example built from the variant (`example-calls`).
+
+**A base's null-only tag.** Fern strips the tag from a base only variants extend whatever it
+declares, a null-only enum included: the certified pair generated the document of
+`document_refusals::tests::variant_discriminants_are_the_inline_tags_the_model_strips`
+(SHA-256 `a9102788018d0215df30b16755724f49eb29dcbe83f5c79d467f65a884427937`, `python-enums`) with no `kind` on `Base`, where crozier had
+refused it as `generator-lint-failure`.
+
+**The golden not registered yet.** `olshanskiyvv/async_uds_api` (`606b061fc2bc`) shows a second
+cause the screen had not listed, `inheritance-union-component-body`, which #1235 closes. Corpus
+row 7507 is kept for it (manager ruling a14).
 
 ## Rebuilding the request-validation sweep
 
