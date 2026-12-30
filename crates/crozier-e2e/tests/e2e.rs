@@ -28723,8 +28723,8 @@ fn missing_discriminant_refusal_follows_fern_examples_and_recovers_with_a_mapped
 /// in both modes — exit 1, nothing written, one line naming a registry class
 /// and, only under `--fern-strict`, the strict cause — and generates each
 /// control with identical bytes in both modes. A probe of
-/// [`COMPONENT_COLLISION_SHAPES`], refused only by Fern's limitation (#991),
-/// generates as a control does.
+/// [`COMPONENT_COLLISION_SHAPES`] or [`accepted_specs::FERN_ONLY`], refused only
+/// by Fern's limitation, generates as a control does.
 #[test]
 fn every_committed_shape_follows_its_measured_role_through_the_cli() {
     let registry = repo_root().join(FERN_REFUSALS_DIR);
@@ -28801,6 +28801,7 @@ fn shape_role_failures(classes: &[String], path: &Path) -> Vec<String> {
         };
         let fern_limitation = COMPONENT_COLLISION_SHAPES
             .iter()
+            .chain(accepted_specs::FERN_ONLY)
             .any(|(class, shape)| path.ends_with(Path::new(class).join(shape)));
         if name.contains("-probe.") && !fern_limitation {
             let line = run.stderr.trim();
