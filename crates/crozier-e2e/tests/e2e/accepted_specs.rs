@@ -443,25 +443,39 @@ fn sdk_env_a_body_component_a_tag_response_extends_is_declared_and_parsed() {
         .success();
     let script = r#"
 import json
-import httpx
+import threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
 import acme
 
 sent = []
 
 
-def answer(request):
-    sent.append((request.method, request.url.path, request.content))
-    if request.method == "PATCH":
-        return httpx.Response(204)
-    return httpx.Response(200, json={"kind": "OptIn", "enabled": True, "region": "eu"})
+class OptIns(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def do_PATCH(self):
+        body = self.rfile.read(int(self.headers["Content-Length"]))
+        sent.append(("PATCH", self.path, body))
+        self.send_response(204)
+        self.end_headers()
+
+    def do_GET(self):
+        sent.append(("GET", self.path, b""))
+        body = json.dumps({"kind": "OptIn", "enabled": True, "region": "eu"}).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
 
 
-client = acme.AcmeApi(
-    base_url="http://opt-ins.test",
-    httpx_client=httpx.Client(transport=httpx.MockTransport(answer)),
-)
+server = HTTPServer(("127.0.0.1", 0), OptIns)
+threading.Thread(target=server.serve_forever, daemon=True).start()
+client = acme.AcmeApi(base_url=f"http://127.0.0.1:{server.server_port}")
 client.settings.update_opt_in(enabled=False)
 found = client.settings.get_opt_in()
+server.shutdown()
 assert [(method, path) for method, path, _ in sent] == [("PATCH", "/opt-in"), ("GET", "/opt-in")], sent
 assert json.loads(sent[0][2]) == {"enabled": False}, sent
 assert isinstance(found, acme.OptIn), type(found).__mro__

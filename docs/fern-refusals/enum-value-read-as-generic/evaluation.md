@@ -17,5 +17,5 @@ Any string is a valid enum value, so the shape alone is a limit of Fern's and
 crozier generates it. The probe's document, like the one real document
 (`1b166a08`, a downloaded spec), also gives two operations one `operationId`, which
 OpenAPI forbids. crozier refuses what Fern refuses unless the document is
-valid OpenAPI ([the rule](../README.md#a-limit-of-ferns-in-a-document-that-breaks-openapi)),
+valid OpenAPI (a limit of Fern's in a document that breaks OpenAPI),
 and the refusal names both the value and the broken rule.

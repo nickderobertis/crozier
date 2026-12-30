@@ -2,7 +2,7 @@
 
 ## Widened for the downloaded specs Fern refuses (2026-12-30, Fern CLI 5.216.0 / fern-python-sdk 5.42.0)
 
-Three shapes are [a limit of Fern's in a document that breaks OpenAPI](../README.md#a-limit-of-ferns-in-a-document-that-breaks-openapi): JSON Schema allows a property an open schema does not
+Three shapes are a limit of Fern's in a document that breaks OpenAPI: JSON Schema allows a property an open schema does not
 declare, so in a sound document crozier generates each.
 
 - An error's example with an undeclared property

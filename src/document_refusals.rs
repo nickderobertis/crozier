@@ -2168,7 +2168,7 @@ fn check_schema(
         // (Sinao's `groups`, `query-nested-array` probe).
         let list = match location {
             SchemaLocation::Field => true,
-            SchemaLocation::Query => items_are_arrays(schema, context.root),
+            SchemaLocation::Query => items_written_as_arrays(schema, context.root),
             _ => false,
         };
         if list
@@ -2291,8 +2291,9 @@ fn check_schema(
     Ok(())
 }
 
-/// Whether an array schema's items, through any `$ref`, are arrays themselves.
-fn items_are_arrays(schema: &serde_json::Value, root: &serde_json::Value) -> bool {
+/// Whether an array schema's items are written as arrays, in place or in the
+/// schema their one `$ref` names. A `$ref` to a further `$ref` is not followed.
+fn items_written_as_arrays(schema: &serde_json::Value, root: &serde_json::Value) -> bool {
     schema
         .get("items")
         .map(|items| {

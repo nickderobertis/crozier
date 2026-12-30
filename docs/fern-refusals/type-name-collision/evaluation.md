@@ -23,7 +23,7 @@ Two shapes are the document's fault, and crozier refuses each in both modes:
   ([`operation-id-in-two-tags-array-body`](operation-id-in-two-tags-array-body-control.yml),
   [`operation-id-in-two-tags-referenced-body`](operation-id-in-two-tags-referenced-body-control.yml)).
 
-One shape is [a limit of Fern's in a document that breaks OpenAPI](../README.md#a-limit-of-ferns-in-a-document-that-breaks-openapi). A tag's body or response that is an `allOf` of a component
+One shape is a limit of Fern's in a document that breaks OpenAPI. A tag's body or response that is an `allOf` of a component
 and an inline object restating one of its properties makes Fern lay
 the component out in the tag's file, declaring its inline enums and objects a
 second time ([`restated-parent-duplicate-operation-id`](restated-parent-duplicate-operation-id-probe.yml),
