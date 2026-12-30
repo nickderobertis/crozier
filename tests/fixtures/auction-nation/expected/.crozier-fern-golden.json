@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "auction-nation",
+  "corpus_spec_ref": "2ac256aaeb41c75173085ce347b074bd93c10d7b",
+  "corpus_spec_url": "https://raw.githubusercontent.com/onelessangel/auction-nation/2ac256aaeb41c75173085ce347b074bd93c10d7b/src/WebUI/Server/wwwroot/api/v1/openapi.json"
+}

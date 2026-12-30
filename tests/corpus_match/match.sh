@@ -180,6 +180,12 @@ inventory=(
   wiremock_apideck_vault_matches_fern_output
   didhub_api_matches_fern_output
   taptech_offices_matches_fern_output
+  dproofreaders_api_matches_fern_output
+  dragoscv_mmo_matches_fern_output
+  revocompute_matches_fern_output
+  auction_nation_matches_fern_output
+  apts_shortlinker_matches_fern_output
+  pixlstash_matches_fern_output
   googleapis_ml_v1_matches_fern_output
   biolm_lltp_matches_fern_output
   drawings_anomaly_detection_matches_fern_output

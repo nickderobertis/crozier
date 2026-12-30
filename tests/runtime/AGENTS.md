@@ -35,6 +35,9 @@ out of the affected tier.
   trivially. `test_wire.py` picks it up via `JOURNEY_NAMES`. Keep to the SDK's own
   runtime deps + pytest. When a new generated shape lands, add a journey that
   *calls* it — the Fern fixture supplies the expected behavior for free.
+- The request-body journeys (`test_wire.py`'s last tests) go over a real loopback
+  server instead, because what they prove is that a body arrives at all. Their Fern
+  SDK is the measurement `bodies-responses/request-bodies-sent`.
 - The collision pair's Fern SDK is a committed measurement tree: regenerate it with
   `just fern-references measurements bodies-responses/header-body-collision`.
 - **No skip.** Missing Python / venv / deps fails the test (see

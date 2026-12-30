@@ -7271,7 +7271,7 @@ fn append_request_call_args(lines: &mut Vec<String>, ep: &Endpoint, imports: &mu
         }
         Some(RequestBody::Single(s)) if s.convert => {
             imports.add_core("serialization", "convert_and_respect_annotation_metadata");
-            let annotation_type = if s.required {
+            let annotation_type = if s.required || s.bare_annotation {
                 s.type_ref.clone()
             } else {
                 TypeRef::Optional(Box::new(s.type_ref.clone()))
@@ -7295,6 +7295,11 @@ fn append_request_call_args(lines: &mut Vec<String>, ep: &Endpoint, imports: &mu
                 ")",
             );
             lines.push(format!("{},", call.flat()));
+        }
+        Some(RequestBody::Single(s))
+            if s.content_type_override.as_deref() == Some("application/x-www-form-urlencoded") =>
+        {
+            lines.push("            data=request,".to_string());
         }
         Some(RequestBody::Single(_)) => lines.push("            json=request,".to_string()),
         Some(RequestBody::Inline(fields)) => {
@@ -12193,6 +12198,20 @@ impl<'a> ExampleCtx<'a> {
                             .unwrap_or(usize::MAX)
                     });
                 }
+                // The wrapper's `Base` fields are its arguments too, after the
+                // member's own in the Python docstring and before them in the
+                // Markdown writers: xata's `BranchCreationDetails_Inherit(Base)`
+                // is worked `(parent_id=…, name="string")` in the certified
+                // pair's `client.py` and `(name="string", parent_id=…)` in its
+                // `reference.md`. Each is worked where it is written, because a
+                // Markdown import line names types in the order they are reached:
+                // opik's `reference.md` imports `AutomationRuleEvaluatorWriteAction`,
+                // a base field's enum, ahead of the member's own `code` types.
+                let base_args = if self.documentation {
+                    self.wrapper_base_args(&u.base_fields, &shown)
+                } else {
+                    Vec::new()
+                };
                 let mut args = Vec::new();
                 for (py_name, wire_name, ty, example, empty_only, null, lengths, sourced) in
                     member_fields
@@ -12231,40 +12250,10 @@ impl<'a> ExampleCtx<'a> {
                     };
                     args.push((Some(py_name), value));
                 }
-                // The wrapper's `Base` fields are its arguments too, after the
-                // member's own in the Python docstring and before them in the
-                // Markdown writers: xata's `BranchCreationDetails_Inherit(Base)`
-                // is worked `(parent_id=…, name="string")` in the certified
-                // pair's `client.py` and `(name="string", parent_id=…)` in its
-                // `reference.md`.
-                let base_args: Vec<(Option<String>, Example)> = u
-                    .base_fields
-                    .iter()
-                    .filter(|f| shown(f))
-                    .map(|f| {
-                        let value = if f.optional && f.example.is_none() {
-                            Example::Atom("None".to_string())
-                        } else if f.admits_only_empty_object {
-                            self.empty_object()
-                        } else if f.example.is_some() {
-                            self.field_example(
-                                &f.type_ref,
-                                &f.wire_name,
-                                f.example.as_deref(),
-                                (f.min_length, f.max_length),
-                            )
-                        } else {
-                            // …each valued by its type, not its name: the
-                            // pair's `name="string"`.
-                            self.value(&f.type_ref, Slot::Plain)
-                        };
-                        (Some(f.py_name.clone()), value)
-                    })
-                    .collect();
                 if self.documentation {
                     args.splice(0..0, base_args);
                 } else {
-                    args.extend(base_args);
+                    args.extend(self.wrapper_base_args(&u.base_fields, &shown));
                 }
                 // The Markdown writers leave out a tag the IR marks
                 // undocumented (see `DeclaredDiscriminant::documentation`).
@@ -12332,6 +12321,37 @@ impl<'a> ExampleCtx<'a> {
                 Example::Atom("\"value\"".to_string()),
             )]),
         }
+    }
+
+    /// The arguments a discriminated wrapper's call passes for its `Base` fields,
+    /// each valued by its example or else its type, not its name: the pair's
+    /// `name="string"`.
+    fn wrapper_base_args(
+        &mut self,
+        base_fields: &[Field],
+        shown: &dyn Fn(&Field) -> bool,
+    ) -> Vec<(Option<String>, Example)> {
+        base_fields
+            .iter()
+            .filter(|f| shown(f))
+            .map(|f| {
+                let value = if f.optional && f.example.is_none() {
+                    Example::Atom("None".to_string())
+                } else if f.admits_only_empty_object {
+                    self.empty_object()
+                } else if f.example.is_some() {
+                    self.field_example(
+                        &f.type_ref,
+                        &f.wire_name,
+                        f.example.as_deref(),
+                        (f.min_length, f.max_length),
+                    )
+                } else {
+                    self.value(&f.type_ref, Slot::Plain)
+                };
+                (Some(f.py_name.clone()), value)
+            })
+            .collect()
     }
 
     /// The body of [`named_value`], wrapped by the cycle-guard bookkeeping.
@@ -13435,12 +13455,14 @@ fn build_example_inner(
             wire.to_string()
         }
     };
-    // A docstring's worked call names the required path arguments before the
-    // optional ones, as Fern's docstring writer orders them: AMRC's
+    // A docstring's worked call names the path arguments declared required before
+    // the others, as Fern's docstring writer orders them: AMRC's
     // `delete_a_secret_value_from_an_edge_cluster` passes `key` before the
-    // optional `cluster`, `namespace` and `name` it declares first. The
-    // reference writer keeps their declared order.
-    let optional_path = |pp: &&crate::ir::PathParam| matches!(pp.type_ref, TypeRef::Optional(_));
+    // optional `cluster`, `namespace` and `name` it declares first. A required
+    // one typed `Optional` for its nullable schema keeps its place
+    // (auction-nation's `userId`). The reference writer keeps their declared
+    // order.
+    let optional_path = |pp: &&crate::ir::PathParam| !pp.required;
     let ordered_path_params = ep
         .path_params
         .iter()
@@ -17457,6 +17479,7 @@ mod tests {
             admits_only_empty_object: false,
             demanded_object: None,
             raw_content: false,
+            bare_annotation: false,
         }));
         let mut lines = Vec::new();
         let mut imports = Imports::default();
@@ -17523,6 +17546,7 @@ mod tests {
             admits_only_empty_object: false,
             demanded_object: None,
             raw_content: false,
+            bare_annotation: false,
         }));
         let auth = Auth::None;
         let mut ctx = example_ctx(&[], &[], &auth);
@@ -17980,6 +18004,7 @@ mod tests {
             admits_only_empty_object: false,
             demanded_object: None,
             raw_content: false,
+            bare_annotation: false,
         }));
 
         let ir = ir_with(vec![first_get, put_with_body]);
@@ -17994,6 +18019,7 @@ mod tests {
         let mut first_get = endpoint(
             "/one/{id}",
             vec![PathParam {
+                required: true,
                 simple_object_exploded: false,
                 constraints: None,
                 wire_name: "id".to_string(),
@@ -18059,6 +18085,7 @@ mod tests {
             admits_only_empty_object: false,
             demanded_object: None,
             raw_content: false,
+            bare_annotation: false,
         }));
 
         let ir = ir_with(vec![no_arg_post, body]);
@@ -18271,6 +18298,7 @@ mod tests {
         let interp = endpoint(
             "/things/{id}",
             vec![PathParam {
+                required: true,
                 simple_object_exploded: false,
                 constraints: None,
                 wire_name: "id".to_string(),
@@ -18295,6 +18323,7 @@ mod tests {
         let converted = endpoint(
             "/things/{id}",
             vec![PathParam {
+                required: true,
                 simple_object_exploded: false,
                 constraints: None,
                 wire_name: "id".to_string(),
@@ -18660,6 +18689,7 @@ mod tests {
         let mut ep = endpoint(
             "/upload/{id}",
             vec![PathParam {
+                required: true,
                 simple_object_exploded: false,
                 constraints: None,
                 wire_name: "id".to_string(),
@@ -20002,6 +20032,7 @@ mod tests {
         });
         let types = vec![inner, renderable, unrenderable];
         let path_param = |type_ref: TypeRef| PathParam {
+            required: true,
             simple_object_exploded: false,
             constraints: None,
             wire_name: "id".to_string(),
@@ -20281,6 +20312,7 @@ mod tests {
         let mut ep = endpoint(
             "/widgets/{id}",
             vec![PathParam {
+                required: true,
                 simple_object_exploded: false,
                 constraints: None,
                 wire_name: "id".to_string(),
@@ -20354,6 +20386,7 @@ mod tests {
             admits_only_empty_object: false,
             demanded_object: None,
             raw_content: false,
+            bare_annotation: false,
         }));
         ep.response_doc = Some("Created widget.".to_string());
 
@@ -20479,6 +20512,7 @@ mod tests {
             let mut ep = endpoint(
                 "/conversations/{id}/schedules",
                 vec![PathParam {
+                    required: true,
                     simple_object_exploded: false,
                     constraints: None,
                     wire_name: "id".to_string(),
@@ -20871,6 +20905,7 @@ mod tests {
         let mut ep = endpoint(
             "/events/{id}",
             vec![PathParam {
+                required: true,
                 simple_object_exploded: false,
                 constraints: None,
                 wire_name: "id".to_string(),

@@ -23,6 +23,7 @@ docs/fern-measurements/bodies-responses/multipart-only-body-collision/fern-expec
 docs/fern-measurements/bodies-responses/multipart-request-name-literals/fern-expected	crozier-e2e::e2e	multipart_request_component_name_matches_certified_output_in_both_enum_modes
 docs/fern-measurements/bodies-responses/non-component-ref-body/fern-expected	crozier-e2e::e2e	bodies_responses::unresolved_non_component_body_reference_is_any
 docs/fern-measurements/bodies-responses/request-alias-literals/fern-expected	crozier-e2e::e2e	alias_object_request_matches_certified_output_in_both_enum_modes
+docs/fern-measurements/bodies-responses/request-bodies-sent/fern-expected	crozier-e2e::e2e	bodies_responses::request_bodies_are_taken_and_sent_as_the_pair_sends_them
 docs/fern-measurements/bodies-responses/request-convert-decision/fern-expected	crozier-e2e::e2e	bodies_responses::request_conversion_follows_the_body_classification
 docs/fern-measurements/bodies-responses/request-media-methods-literals/fern-expected	crozier-e2e::e2e	named_request_media_match_certified_output_and_canonical_extensions
 docs/fern-measurements/bodies-responses/schemaless-error-media/fern-expected	crozier-e2e::e2e	bodies_responses::error_bodies_read_their_first_declared_media
@@ -1123,7 +1124,9 @@ tests/fixtures/apis.guru/expected	crozier-e2e::e2e	apis_guru_matches_fern_output
 tests/fixtures/apivideo-android-uploader/expected	crozier-e2e::e2e	apivideo_android_uploader_matches_fern_output
 tests/fixtures/appwrite.io-client/expected	crozier-e2e::e2e	appwrite_client_matches_fern_output
 tests/fixtures/appwrite.io-server/expected	crozier-e2e::e2e	appwrite_server_matches_fern_output
+tests/fixtures/apts-shortlinker/expected	crozier-e2e::e2e	apts_shortlinker_matches_fern_output
 tests/fixtures/arlas-subscriptions/expected	crozier-e2e::e2e	arlas_subscriptions_matches_fern_output
+tests/fixtures/auction-nation/expected	crozier-e2e::e2e	auction_nation_matches_fern_output
 tests/fixtures/audience-filter-strict/expected	crozier-e2e::e2e	audience_filter_strict_matches_fern_output
 tests/fixtures/audience-filter-strict/expected-flat	crozier-e2e::e2e	audience_filter_strict_flat_matches_fern
 tests/fixtures/audience-filter/expected	crozier-e2e::e2e	audience_filter_matches_fern_output
@@ -1217,6 +1220,8 @@ tests/fixtures/dnd5eapi.co/expected	crozier-e2e::e2e	dnd5eapi_matches_fern_outpu
 tests/fixtures/docu-goapiserver/expected	crozier-e2e::e2e	docu_goapiserver_matches_fern_output
 tests/fixtures/domeneshop-go/expected	crozier-e2e::e2e	domeneshop_go_matches_fern_output
 tests/fixtures/dot-ai/expected	crozier-e2e::e2e	dot_ai_matches_fern_output
+tests/fixtures/dproofreaders-api/expected	crozier-e2e::e2e	dproofreaders_api_matches_fern_output
+tests/fixtures/dragoscv-mmo/expected	crozier-e2e::e2e	dragoscv_mmo_matches_fern_output
 tests/fixtures/drawings-anomaly-detection/expected	crozier-e2e::e2e	drawings_anomaly_detection_matches_fern_output
 tests/fixtures/dstack-rest-plugin/expected	crozier-e2e::e2e	dstack_rest_plugin_matches_fern_output
 tests/fixtures/duragraph/expected	crozier-e2e::e2e	duragraph_matches_fern_output
@@ -1525,6 +1530,7 @@ tests/fixtures/paypal-partner-referrals/expected	crozier-e2e::e2e	paypal_partner
 tests/fixtures/paypal-transaction-search/expected	crozier-e2e::e2e	paypal_transaction_search_matches_fern_output
 tests/fixtures/peopledatalabs/expected	crozier-e2e::e2e	peopledatalabs_matches_fern_output
 tests/fixtures/pixcrawler/expected	crozier-e2e::e2e	pixcrawler_matches_fern_output
+tests/fixtures/pixlstash/expected	crozier-e2e::e2e	pixlstash_matches_fern_output
 tests/fixtures/placeframe-api/expected	crozier-e2e::e2e	placeframe_api_matches_fern_output
 tests/fixtures/polygres-runtime/expected	crozier-e2e::e2e	polygres_runtime_matches_fern_output
 tests/fixtures/portfoliooptimizer.io/expected	crozier-e2e::e2e	portfoliooptimizer_io_matches_fern_output
@@ -1975,6 +1981,7 @@ tests/fixtures/remeasured-membrane-api-gateway-8340f5da/expected-literals	crozie
 tests/fixtures/remeasured-membrane-api-gateway-8340f5da/expected-literals	crozier-e2e::e2e	remeasured_membrane_api_gateway_8340f5da_matches_fern_output
 tests/fixtures/rescale-htc/expected	crozier-e2e::e2e	rescale_htc_matches_fern_output
 tests/fixtures/reverb.com/expected	crozier-e2e::e2e	reverb_com_matches_fern_output
+tests/fixtures/revocompute/expected	crozier-e2e::e2e	revocompute_matches_fern_output
 tests/fixtures/rgb-lightning-node/expected	crozier-e2e::e2e	overlay_goldens::overlay_goldens_match_fern_output
 tests/fixtures/rgb-lightning-node/expected	crozier-e2e::e2e	rgb_lightning_node_matches_fern_output
 tests/fixtures/rgb-lightning-node/expected-literals	crozier-e2e::e2e	overlay_goldens::overlay_goldens_match_fern_output

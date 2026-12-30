@@ -22,9 +22,14 @@ nothing and matching trivially.
 """
 
 import asyncio
+import gzip
 import json
 import os
 import sys
+import threading
+from collections.abc import Generator
+from contextlib import contextmanager
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from types import SimpleNamespace
 from typing import Any, Protocol, TypeAlias, TypedDict
 
@@ -356,8 +361,8 @@ HEADER_VALUE = "header-value"
 BODY_VALUE = "body-value"
 
 
-class CollisionSdk(Protocol):
-    """What the collision journeys use of an SDK, Fern's or crozier's alike.
+class GeneratedSdk(Protocol):
+    """What the collision and request-body journeys use of an SDK, Fern's or crozier's alike.
 
     Each member is a class of a generated package imported at run time from
     `WIRE_SDK_SRC`, which no checker can see when this module is checked, and
@@ -400,8 +405,8 @@ class RecoveryObservation(TypedDict):
 PairedObservation = TypedDict("PairedObservation", {"sync": RequestObservation, "async": RequestObservation})
 
 
-def load_collision_sdk(src) -> CollisionSdk:
-    """Import the collision SDK's clients and error base from its `src/`."""
+def load_generated_sdk(src) -> GeneratedSdk:
+    """Import a generated SDK's clients and error base from its `src/`."""
     sys.path.insert(0, src)
     from fern import AsyncFernApi, FernApi
     from fern.core.api_error import ApiError
@@ -419,7 +424,7 @@ def _collision_record(request, header) -> RequestObservation:
     return _request_record(request)
 
 
-def header_and_body_keep_their_values(sdk: CollisionSdk) -> CollisionObservation:
+def header_and_body_keep_their_values(sdk: GeneratedSdk) -> CollisionObservation:
     """An optional header and a component body property sharing `kilnToken`, and
     a required header and an inline body property sharing `batchLabel`, each send
     the header argument as the header and the renamed body argument in the body."""
@@ -434,7 +439,7 @@ def header_and_body_keep_their_values(sdk: CollisionSdk) -> CollisionObservation
     return CollisionObservation(run=run, run_status=ran.status, queue=queue, queue_status=queued.status)
 
 
-def async_header_and_body_keep_their_values(sdk: CollisionSdk) -> CollisionObservation:
+def async_header_and_body_keep_their_values(sdk: GeneratedSdk) -> CollisionObservation:
     """The async client binds both values the same way."""
     transport, box = _capture(200, {"status": "ran"})
     client = sdk.AsyncFernApi(base_url=BASE_URL, httpx_client=httpx.AsyncClient(transport=transport))
@@ -457,7 +462,7 @@ def async_header_and_body_keep_their_values(sdk: CollisionSdk) -> CollisionObser
     return asyncio.run(go())
 
 
-def collision_error_then_recovery(sdk: CollisionSdk) -> RecoveryObservation:
+def collision_error_then_recovery(sdk: GeneratedSdk) -> RecoveryObservation:
     """A 400 raises the API error with the values sent in their places, and the
     next request on the same client succeeds."""
     calls = []
@@ -486,7 +491,7 @@ def collision_error_then_recovery(sdk: CollisionSdk) -> RecoveryObservation:
     )
 
 
-def shared_body_header_collision(sdk: CollisionSdk) -> PairedObservation:
+def shared_body_header_collision(sdk: GeneratedSdk) -> PairedObservation:
     """A nullable `Idempotency-Key` header beside a shared component body's
     `idempotency_key`, sync and async. Recorded as sent, without a verdict: the
     certified pair sends the header's variable as the body value (the
@@ -517,6 +522,106 @@ COLLISION_JOURNEYS = [
 COLLISION_JOURNEY_NAMES = [journey.__name__ for journey in COLLISION_JOURNEYS]
 
 
+class Arrived(TypedDict):
+    """One request as the server read it off the socket."""
+
+    method: str
+    path: str
+    content_type: str | None
+    body: str
+
+
+class AcceptedBody(TypedDict):
+    """What the sync and the async call sent, and the receipt the sync one returned."""
+
+    arrived: list[Arrived]
+    receipt: str
+
+
+class RefusedBody(TypedDict):
+    """What arrived at a server that refused it, and the error the call raised."""
+
+    arrived: list[Arrived]
+    error: ErrorObservation
+
+
+@contextmanager
+def _loopback_server(status: int, reply: dict[str, str]) -> Generator[tuple[str, list[Arrived]], None, None]:
+    """A real HTTP server on a loopback port that answers `status` and `reply`:
+    its base URL, and what arrived (the body as latin-1, so any byte is kept)."""
+    arrived: list[Arrived] = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def _answer(self):
+            body = self.rfile.read(int(self.headers.get("content-length", "0")))
+            arrived.append(
+                {
+                    "method": self.command,
+                    "path": self.path,
+                    "content_type": self.headers.get("content-type"),
+                    "body": body.decode("latin-1"),
+                }
+            )
+            payload = json.dumps(reply).encode()
+            self.send_response(status)
+            self.send_header("content-type", "application/json")
+            self.send_header("content-length", str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
+
+        do_POST = _answer
+        do_PUT = _answer
+
+        def log_message(self, format, *args):
+            """Keep the recording the only output."""
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    thread = threading.Thread(target=server.serve_forever)
+    thread.start()
+    try:
+        yield f"http://127.0.0.1:{server.server_address[1]}", arrived
+    finally:
+        server.shutdown()
+        thread.join()
+        server.server_close()
+
+
+OPEN_FORM = {"username": "ada", "wicks": 2, "colours": ["amber", "red & gold"]}
+GZIP_STATE = gzip.compress(b'{"lamps": 3}', mtime=0)
+
+
+def open_form_body(sdk: GeneratedSdk) -> AcceptedBody:
+    """An open form-urlencoded map, the operation's only body."""
+    with _loopback_server(200, {"id": "r-1"}) as (base_url, arrived):
+        receipt = sdk.FernApi(base_url=base_url).forms.send_open_form(request=OPEN_FORM)
+        client = sdk.AsyncFernApi(base_url=base_url)
+        asyncio.run(client.forms.send_open_form(request=OPEN_FORM))
+    return AcceptedBody(arrived=arrived, receipt=receipt.id)
+
+
+def gzip_body(sdk: GeneratedSdk) -> AcceptedBody:
+    """An `application/gzip` body, the operation's only one."""
+    with _loopback_server(200, {"id": "r-2"}) as (base_url, arrived):
+        receipt = sdk.FernApi(base_url=base_url).archives.store_gzip(request=GZIP_STATE)
+        client = sdk.AsyncFernApi(base_url=base_url)
+        asyncio.run(client.archives.store_gzip(request=GZIP_STATE))
+    return AcceptedBody(arrived=arrived, receipt=receipt.id)
+
+
+def refused_open_form_body(sdk: GeneratedSdk) -> RefusedBody:
+    """A server that refuses the form: the body still arrived, and the call raises."""
+    with _loopback_server(422, {"reason": "no such shelf"}) as (base_url, arrived):
+        try:
+            sdk.FernApi(base_url=base_url).forms.send_open_form(request=OPEN_FORM)
+        except sdk.ApiError as error:
+            return RefusedBody(arrived=arrived, error=ErrorObservation(status=error.status_code, body=error.body))
+    raise AssertionError("a 422 reply did not raise ApiError")
+
+
+REQUEST_BODY_JOURNEYS = [open_form_body, gzip_body, refused_open_form_body]
+REQUEST_BODY_JOURNEY_NAMES = [journey.__name__ for journey in REQUEST_BODY_JOURNEYS]
+
+
 def record(src):
     """Run every journey against the SDK at `src` and return the recording dict."""
     sdk = load_sdk(src)
@@ -525,8 +630,14 @@ def record(src):
 
 def record_collision(src):
     """Run every collision journey against the collision SDK at `src`."""
-    sdk = load_collision_sdk(src)
+    sdk = load_generated_sdk(src)
     return {journey.__name__: journey(sdk) for journey in COLLISION_JOURNEYS}
+
+
+def record_request_bodies(src):
+    """Run every request-body journey against the measurement's SDK at `src`."""
+    sdk = load_generated_sdk(src)
+    return {journey.__name__: journey(sdk) for journey in REQUEST_BODY_JOURNEYS}
 
 
 def main():
@@ -534,7 +645,11 @@ def main():
     if not src:
         print("WIRE_SDK_SRC is not set (path to the generated SDK's src/ dir)", file=sys.stderr)
         sys.exit(2)
-    recorders = {"": record, "header-body-collision": record_collision}
+    recorders = {
+        "": record,
+        "header-body-collision": record_collision,
+        "request-bodies-sent": record_request_bodies,
+    }
     selected = os.environ.get("WIRE_JOURNEYS", "")
     if selected not in recorders:
         print(

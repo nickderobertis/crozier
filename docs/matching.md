@@ -2451,6 +2451,15 @@ body shape of its own, so under the user's Fern-bug rule crozier matches it
 rather than cataloguing a departure; before, crozier dropped the method and,
 with it, the whole `cost_budgets` client.
 
+**A `multipart/mixed` body whose schema is a string (a known Fern bug crozier
+matches).** SAP's `MasterDataService` posts an OData batch to `/$batch` as
+`multipart/mixed` with `{type: string}`. A multipart body is sent as the form of
+its schema's named parts, and a string names none, so both SDKs' method takes no
+body and sends an empty form (`data={}`, `files={}`): the batch cannot be sent.
+Correcting it would need a request shape no document here describes, so under
+the user's Fern-bug rule crozier matches it. The `multipart/mixed` response is
+right: it streams as bytes.
+
 **Union branches and nullability, as measured.** Measured on the spec-pool
 witness search's `union-nullable` documents at Fern CLI 5.216.0 /
 fern-python-sdk 5.42.0, and on authored documents of each shape, and pinned by
