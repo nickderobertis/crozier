@@ -24,7 +24,9 @@ comparisons and the runtime failures were re-taken last, on crozier
 re-took every comparison and runtime check on crozier `6e50678773` and holds the
 current classification of every cause recorded by then. The rows of 29 downloaded
 specs came after it
-([2026-12-29](#names-imports-and-docstrings-of-the-downloaded-specs-2026-12-29)).
+([2026-12-29](#names-imports-and-docstrings-of-the-downloaded-specs-2026-12-29)), and
+those of 22 more
+([2026-12-30](#worked-example-calls-of-the-downloaded-specs-2026-12-30)).
 
 Every pair tree used came from the certified-tree store
 (`~/.cache/crozier/certified-trees/fern-5.216.0_python-5.42.0/`) or was
@@ -2605,6 +2607,42 @@ with `schema.example` and with `schema.example=string`, which its enum value `N_
 hold. The repaired rule reads no letter run in `N_A`, and the census follows it, so the spec
 holds neither pair. Of the downloaded specs only `a10e693ef8b3` does, which crozier refuses
 (`example-type-mismatch`), so no golden can hold them. Corpus row 7590 stays unused.
+
+## Worked example calls of the downloaded specs (2026-12-30)
+
+23 of the downloaded specs that Fern accepts showed one of 21 causes in the worked calls of
+docstrings, `README.md` and `reference.md`. crozier follows the pair on all but one:
+`form-required-nullable-none` extends the departure
+[`docstring-required-nullable-none`](../departures/evidence/docstring-required-nullable-none.md)
+to form bodies. Each has a row in [`causes.tsv`](causes.tsv) for every spec showing it, naming
+the function that holds the rule and the golden or test that holds the fix.
+
+[`comparisons.tsv`](comparisons.tsv) holds the 44 comparisons of 22 of them (`screens` reads
+`spec-pool-catalog`), both enum modes of each spec. `e5649051f012` keeps the rows recorded with
+[the names](#names-imports-and-docstrings-of-the-downloaded-specs-2026-12-29). No Fern ran for them.
+
+| outcome | rows | specs |
+|---|---:|---:|
+| `match` | 10 | 5 |
+| `differs` | 30 | 15 |
+| `crozier-refuses` | 4 | 2 |
+
+- **`differs`**: no remaining difference comes from one of the 21 causes. `detail` names the
+  causes that do remain and the task of the same plan that owns each.
+- **`crozier-refuses`**: [`crozier-refusal-causes.tsv`](crozier-refusal-causes.tsv) names the task that owns
+  each refusal. Each spec was compared through a copy edited past its refusal: `0e442958f182`
+  matches in both modes, and 2 files of `e5477342e0d2` differ, neither from these causes. Their
+  `pair_tree` reads `spec-pool archive (fern-trees-2026-12-28)`, because crozier's messages run over
+  several lines or come from ruff, which `just recorded-comparisons` does not compare.
+- **`5180900048ee`** was listed for `required-nullable-enum-example-none` by the search that grouped the
+  differences, but it has no required nullable property and its stored trees pass no `None`. It has no
+  row for that cause.
+
+**An unmeasured boundary.** The pair writes no worked call for a text-answering upload whose
+required part is an array of integers declaring `contentMediaType: application/octet-stream`
+(`a9e34d23136a`). Whether any required array part does the same is not measured: no stored tree
+shows one, and Fern could not run when this was written. crozier drops the call only for the
+measured shape.
 
 ## Rebuilding the request-validation sweep
 
