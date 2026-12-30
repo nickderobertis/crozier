@@ -2198,6 +2198,7 @@ Certified literals-overlay witnesses:
     Apache-2.0 (the document's own info.license); corpus row 7417 retains the publisher's immutable document
     (SHA-256 f663dc3500d9bb547e31ec8814320f9f1be82763072c6d5db896c4eb2d78c58e).
     The repository's LICENSE (CC0-1.0) is retained in licenses/publisher-apis-guru-openapi-directory-a2010f343487.txt.
+
   APIs-guru/openapi-directory: APIs/googleapis.com/ml/v1/openapi.yaml
     https://raw.githubusercontent.com/APIs-guru/openapi-directory/f04b8d0bcd39c52e1cf3ad7a5fe744709832ae49/APIs/googleapis.com/ml/v1/openapi.yaml
     CC0 (repository LICENSE at the pinned revision); corpus row 7585 retains the publisher's immutable document
