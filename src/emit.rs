@@ -13505,7 +13505,8 @@ fn build_example_inner(
         ctx.uses_datetime = true;
     }
     ctx.reference = reference;
-    ctx.field_examples_ignored = ep.importer_example_missing;
+    ctx.field_examples_ignored = ep.importer_example.is_missing();
+    let object_query = ep.importer_example == crate::ir::ImporterExample::MissingForObjectQuery;
     ctx.declared_request_example = ep.declared_request_example;
     // A `*/*` binary download documents its required arguments only: an optional
     // parameter is shown by its declared example, and Fern reads none for it.
@@ -13534,8 +13535,8 @@ fn build_example_inner(
     // So does one without a body where a required object query parameter is why
     // the importer has no example: payBox's `GET /txn/get` passes
     // `authorization="authorization"`.
-    let fallback_header_name = ep.importer_example_missing
-        && (ep.requires_object_query
+    let fallback_header_name = ep.importer_example.is_missing()
+        && (object_query
             || ep
                 .request_body
                 .as_ref()
@@ -13643,7 +13644,7 @@ fn build_example_inner(
                     let name = pp
                         .importer_name
                         .as_deref()
-                        .filter(|_| ep.importer_example_missing)
+                        .filter(|_| ep.importer_example.is_missing())
                         .unwrap_or(&pp.wire_name);
                     ctx.value(&pp.type_ref, Slot::Path(name))
                 })
@@ -13673,7 +13674,7 @@ fn build_example_inner(
     // it reads no sibling's example: Sundsvall's `partyId` is passed
     // `party_id="partyId"` over the UUID it declares, and an optional sibling
     // is left out.
-    let query_example = |qp: &QueryParam| qp.example.clone().filter(|_| !ep.requires_object_query);
+    let query_example = |qp: &QueryParam| qp.example.clone().filter(|_| !object_query);
     for qp in &ep.query_params {
         if qp.required && header_first_request {
             query_args.push((
@@ -13790,13 +13791,12 @@ fn build_example_inner(
     }
     let mut header_args: Vec<(Option<String>, Example)> = Vec::new();
     for header_param in ep.header_params.iter().filter(|header| {
-        header.required
-            || header.example.is_some() && declared_examples && !ep.requires_object_query
+        header.required || header.example.is_some() && declared_examples && !object_query
     }) {
         let value = header_param
             .example
             .as_ref()
-            .filter(|_| !ep.requires_object_query)
+            .filter(|_| !object_query)
             .filter(|example| {
                 ctx.example_is_scalar(&header_param.type_ref)
                     || ctx.example_is_temporal(&header_param.type_ref)
@@ -13967,7 +13967,7 @@ fn build_example_inner(
             // its golden documents `request={"string": {"key": "value"}}`.
             // So does a map the body names through its component alias:
             // CloudPDF's `doc.pages.extract` posts `$ref DocPagesExtractRequest`.
-            if ep.importer_example_missing
+            if ep.importer_example.is_missing()
                 && body_example.is_none()
                 && s.example.is_none()
                 && (matches!(&s.type_ref, TypeRef::Dict(_, value) if is_any_type(value))
@@ -13994,7 +13994,7 @@ fn build_example_inner(
             // A body the operation declares required is sent whatever its
             // signature says: a bare call sends none, which the operation
             // rejects (`required-body-fallback-argument`, crozier#1092).
-            let fallback_omits = ep.importer_example_missing
+            let fallback_omits = ep.importer_example.is_missing()
                 && !s.required
                 && !ep.body_declared_required
                 && body_example.is_none()
@@ -14030,7 +14030,7 @@ fn build_example_inner(
             // Without an importer example, Fern's IR fallback reads no example the
             // request media or its fields declare: a `text/plain` answer leaves
             // only the required fields' placeholders, and no nullable one.
-            let fallback = ep.importer_example_missing;
+            let fallback = ep.importer_example.is_missing();
             let reference_fields = body_example
                 .filter(|_| !fallback)
                 .and_then(serde_json::Value::as_object);
@@ -14342,7 +14342,7 @@ fn build_example_inner(
                         }
                     });
                 let synthesized_items =
-                    ((ep.text_response || ep.binary_response || ep.importer_example_missing)
+                    ((ep.text_response || ep.binary_response || ep.importer_example.is_missing())
                         && f.spec_required)
                         .then_some(2);
                 if let Some(min_items) = synthesized_items {
@@ -14470,7 +14470,7 @@ fn build_example_inner(
                 let v = if !f.is_file
                     && f.spec_required
                     && f.nullable
-                    && gives_no_value(f, &enums, ep.importer_example_missing)
+                    && gives_no_value(f, &enums, ep.importer_example.is_missing())
                 {
                     Example::Atom("None".to_string())
                 } else if f.is_file && (documentation || form.multipart) {
@@ -15259,7 +15259,7 @@ fn endpoint_has_worked_example(ep: &Endpoint) -> bool {
     // no error response shows none. Codat Assess's `get_excel_report` answers a
     // lone `200` of `application/octet-stream` and its golden has no example.
     let binary_download_without_errors =
-        ep.binary_response && ep.importer_example_missing && ep.errors.is_empty();
+        ep.binary_response && ep.importer_example.is_missing() && ep.errors.is_empty();
     // An argument-less binary `GET` declaring an error response is worked from
     // that error's example, as the comment above has it for an importer-declined
     // download (measured as `get_contact_sheet` in
@@ -18095,8 +18095,7 @@ mod tests {
             stream_protocol: None,
             text_response: false,
             binary_response: false,
-            importer_example_missing: false,
-            requires_object_query: false,
+            importer_example: crate::ir::ImporterExample::Built,
             declared_request_example: false,
             binary_schema_response: false,
             wildcard_binary_response: false,

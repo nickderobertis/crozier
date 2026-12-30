@@ -1861,6 +1861,27 @@ impl BodySchemaShape {
     }
 }
 
+/// Whether Fern's importer builds an operation's worked example. Where it does
+/// not, its IR's fallback generator writes the example instead (two-item lists,
+/// sized string samples); see `fern_imports_no_endpoint_example`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ImporterExample {
+    /// The importer builds it.
+    Built,
+    /// The fallback writes it.
+    Missing,
+    /// The fallback writes it, because the operation requires an object query
+    /// parameter (`requires_object_query`): no sibling's example is read.
+    MissingForObjectQuery,
+}
+
+impl ImporterExample {
+    /// Whether the fallback writes the example.
+    pub fn is_missing(self) -> bool {
+        self != Self::Built
+    }
+}
+
 /// One API operation, resolved into the shape the raw client needs.
 #[derive(Debug)]
 pub struct Endpoint {
@@ -2071,13 +2092,8 @@ pub struct Endpoint {
     /// Whether the success response is a binary download (`format: binary`).
     /// Fern emits these as context-managed byte streams instead of buffering.
     pub binary_response: bool,
-    /// Whether Fern's importer builds no worked example for this operation, so
-    /// its IR's fallback generator writes it instead (two-item lists, sized
-    /// string samples); see `fern_imports_no_endpoint_example`.
-    pub importer_example_missing: bool,
-    /// Whether a required object query parameter is why it is missing
-    /// ([`Self::importer_example_missing`]); see `requires_object_query`.
-    pub requires_object_query: bool,
+    /// Whether Fern's importer builds this operation's worked example.
+    pub importer_example: ImporterExample,
     /// Whether the body's worked example is the request of a declared
     /// `x-crozier-examples`/`x-fern-examples` entry, whose union members Fern
     /// builds from the values it gives (see
@@ -6416,8 +6432,13 @@ fn build_endpoint(
         stream_protocol: streaming.then(|| stream_protocol(doc, op)),
         text_response: has_text_response(op),
         binary_response: is_binary_response(doc, op),
-        importer_example_missing: fern_imports_no_endpoint_example(doc, op),
-        requires_object_query: requires_object_query(doc, op),
+        importer_example: if requires_object_query(doc, op) {
+            ImporterExample::MissingForObjectQuery
+        } else if fern_imports_no_endpoint_example(doc, op) {
+            ImporterExample::Missing
+        } else {
+            ImporterExample::Built
+        },
         declared_request_example: op.declared_request_example().is_some(),
         binary_schema_response: has_binary_schema_response(doc, op),
         wildcard_binary_response: has_wildcard_binary_response(op),
