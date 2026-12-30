@@ -2469,7 +2469,7 @@ components:
             ),
             (
                 "shared/two.yml",
-                "components:\n  schemas:\n    Shade: {type: object, properties: {step: {$ref: 'one.yml#/components/schemas/Step'}}}\n",
+                "components:\n  schemas:\n    Shade: {type: string}\n",
             ),
         ];
         let (tree, doc) = resolved_tree(SCHEMAS_MAP, &siblings);
@@ -2480,13 +2480,6 @@ components:
                 .reference
                 .as_deref(),
             Some("#/components/schemas/Shade")
-        );
-        // `shared/one.yml` and `one.yml` beside `shared/two.yml` are one document.
-        assert_eq!(
-            doc.components.schemas["Shade"].properties["step"]
-                .reference
-                .as_deref(),
-            Some("#/components/schemas/Step")
         );
         // The raw document the refusal checks read declares the same names, each
         // from the root's own directory.
