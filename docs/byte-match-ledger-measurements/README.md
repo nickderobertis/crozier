@@ -2635,3 +2635,30 @@ the command itself has done since contract version 3.
 `--mock-start-seconds` raises the bound on one Prism
 start (default 400; ere-ps-app needed 1,800), and `--jobs` sweeps several
 goldens at once.
+
+## Unions in parameters, errors and events (2026-12-29)
+
+The downloaded-spec screen of 2026-12-28 attributed 18 causes to the unions, enums and
+annotated references of query parameters, error bodies, response items and event streams.
+crozier follows the pair on all 18. Each of the 19 rows of [`causes.tsv`](causes.tsv) (one
+cause shows in two specs) names the function that holds the rule and the golden or test
+that holds the fix. `string-union-with-binary-member-is-bytes` is a known Fern bug, matched
+for now; the other 17 are `fixed`.
+
+[`comparisons.tsv`](comparisons.tsv) holds the 35 comparisons of the 18 specs (`screens`
+reads `spec-pool-catalog`): both enum modes, and `python-enums` alone for `a703a4803c71`,
+whose only stored tree that is. No Fern ran for them.
+
+| outcome | rows | specs |
+|---|---:|---:|
+| `match` | 15 | 7 in both modes, and `9cadf958d4d8` in `python-enums` |
+| `differs` | 19 | 9 in both modes, and `9cadf958d4d8` in `literals` |
+| `crozier-refuses` | 1 | `a703a4803c71` |
+
+No remaining difference comes from one of the 18 causes: `detail` names each cause left and
+the task that owns it. crozier refuses `a703a4803c71` for its null security scopes, a cause
+of `accept-refused-specs`; a copy that writes them as empty lists byte-matches the pair. Its
+refusal stays `awaiting-fix-decision` in
+[`crozier-refusal-causes.tsv`](crozier-refusal-causes.tsv) until that task lands. Six of the
+matching specs are goldens, corpus rows 7525 to 7530; the seventh, `685e06b8a994`, is
+another version of the Dub API of row 7530.
