@@ -1,61 +1,61 @@
 {
   "schema": 1,
-  "commit": "d53afc062727424aa71145191ce39c9c0f94da36",
-  "measured_at": "2026-12-30T10:22:32Z",
+  "commit": "a926ca28a58d20d9fd2d8c13efede067f9229de9",
+  "measured_at": "2026-12-30T12:48:20Z",
   "reason": "assets/departures.yml changed beyond its entries' prose, and no function digest can attribute it",
   "jobs": 4,
   "cpus": 20,
-  "golden_tests": 564,
+  "golden_tests": 569,
   "fixtures": 41,
-  "seconds": 4912.364,
-  "lock_wait_seconds_excluded": 191.131,
+  "seconds": 2581.719,
+  "lock_wait_seconds_excluded": 33.455,
   "phases": {
-    "build": 303.111,
-    "golden_tests": 3835.344,
-    "fixtures": 172.873,
-    "derivation": 272.139,
-    "other": 328.897
+    "build": 4.951,
+    "golden_tests": 1837.462,
+    "fixtures": 130.938,
+    "derivation": 384.051,
+    "other": 224.317
   },
   "slowest_golden_tests": [
     {
-      "test": "registered_literals_apis_guru_openapi_directory_79291d99_matches_fern_output",
-      "seconds": 155.214
-    },
-    {
       "test": "registered_literals_apis_guru_openapi_directory_d8d536ea_matches_fern_output",
-      "seconds": 135.543
+      "seconds": 67.223
     },
     {
-      "test": "discord_com_matches_fern_output",
-      "seconds": 116.85
-    },
-    {
-      "test": "letta_matches_fern_output",
-      "seconds": 111.653
+      "test": "registered_literals_apis_guru_openapi_directory_79291d99_matches_fern_output",
+      "seconds": 63.594
     },
     {
       "test": "immich_matches_fern_output",
-      "seconds": 109.057
+      "seconds": 55.046
+    },
+    {
+      "test": "registered_literals_msgbyte_tianji_1843a239_matches_fern_output",
+      "seconds": 51.638
+    },
+    {
+      "test": "free5gc_pdu_session_matches_fern_output",
+      "seconds": 49.171
     },
     {
       "test": "googleapis_contentwarehouse_v1_matches_fern_output",
-      "seconds": 108.231
+      "seconds": 47.821
+    },
+    {
+      "test": "webflow_v2_matches_fern_output",
+      "seconds": 41.155
+    },
+    {
+      "test": "amazonaws_com_cloudformation_matches_fern_output",
+      "seconds": 37.875
     },
     {
       "test": "nextgen_matches_fern_output",
-      "seconds": 101.311
+      "seconds": 37.185
     },
     {
-      "test": "netbox_dev_matches_fern_output",
-      "seconds": 86.831
-    },
-    {
-      "test": "llama_cloud_services_matches_fern_output",
-      "seconds": 85.116
-    },
-    {
-      "test": "bunq_matches_fern_output",
-      "seconds": 79.782
+      "test": "letta_matches_fern_output",
+      "seconds": 37.129
     }
   ]
 }
