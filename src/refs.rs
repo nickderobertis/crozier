@@ -57,7 +57,7 @@
 //! trait so the resolution rules above are unit-testable without a network.
 
 use std::collections::{BTreeSet, HashMap, HashSet};
-use std::path::{Path, PathBuf};
+use std::path::{is_separator, Path, PathBuf};
 use std::process::Command;
 
 use indexmap::IndexMap;
@@ -374,7 +374,7 @@ pub(crate) fn declare_joined_schemas(root: &mut serde_json::Value, spec: &Path) 
             if name == "$ref" {
                 next = value.as_str().map(str::to_owned);
             } else if !schemas.contains_key(name) {
-                let declared = format!("{}#{fragment}/{name}", address.display());
+                let declared = format!("{}#{fragment}/{name}", slashed(&address, is_separator));
                 schemas.insert(name.clone(), serde_json::json!({ "$ref": declared }));
             }
         }
@@ -423,7 +423,7 @@ impl DocumentLocation {
     fn key(&self) -> String {
         match self {
             Self::Remote(url) => url.clone(),
-            Self::Local(path) => path.to_string_lossy().into_owned(),
+            Self::Local(path) => slashed(path, is_separator),
         }
     }
 }
@@ -1304,6 +1304,14 @@ fn pointer<'a>(document: &'a serde_json::Value, fragment: &str) -> Option<&'a se
         };
     }
     Some(node)
+}
+
+/// `path` as a reference writes it: `/` between its segments, wherever
+/// `is_separator` holds. A `\` that separates nothing (a legal character of a
+/// file name on Unix) stays.
+fn slashed(path: &Path, is_separator: fn(char) -> bool) -> String {
+    let path = path.to_string_lossy();
+    path.split(is_separator).collect::<Vec<_>>().join("/")
 }
 
 #[cfg(test)]
@@ -2461,7 +2469,7 @@ components:
             ),
             (
                 "shared/two.yml",
-                "components:\n  schemas:\n    Shade: {type: string}\n",
+                "components:\n  schemas:\n    Shade: {type: object, properties: {step: {$ref: 'one.yml#/components/schemas/Step'}}}\n",
             ),
         ];
         let (tree, doc) = resolved_tree(SCHEMAS_MAP, &siblings);
@@ -2472,6 +2480,13 @@ components:
                 .reference
                 .as_deref(),
             Some("#/components/schemas/Shade")
+        );
+        // `shared/one.yml` and `one.yml` beside `shared/two.yml` are one document.
+        assert_eq!(
+            doc.components.schemas["Shade"].properties["step"]
+                .reference
+                .as_deref(),
+            Some("#/components/schemas/Step")
         );
         // The raw document the refusal checks read declares the same names, each
         // from the root's own directory.
@@ -2486,6 +2501,29 @@ components:
             schemas["Shade"]["$ref"],
             "shared/./two.yml#/components/schemas/Shade"
         );
+    }
+
+    /// A path is written with `/` whichever characters separate its segments on
+    /// the system, and keeps a backslash where that is no separator.
+    #[test]
+    fn a_path_is_slashed_at_its_systems_separators() {
+        let windows = |character| matches!(character, '/' | '\\');
+        let unix = |character| character == '/';
+        for (path, is_separator, written) in [
+            (
+                r"shared\./two.yml",
+                windows as fn(char) -> bool,
+                "shared/./two.yml",
+            ),
+            (
+                r"C:\specs\shared/one.yml",
+                windows,
+                "C:/specs/shared/one.yml",
+            ),
+            (r"shared/tide\table.yml", unix, r"shared/tide\table.yml"),
+        ] {
+            assert_eq!(slashed(Path::new(path), is_separator), written);
+        }
     }
 
     /// A map no file holds is reported by its reference.
