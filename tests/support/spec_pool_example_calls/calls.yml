@@ -523,6 +523,48 @@ paths:
                 type: string
         '400':
           description: Not a batch.
+  /batch/receipts:
+    post:
+      operationId: sendReceiptedBatch
+      tags: [batch]
+      requestBody:
+        required: true
+        content:
+          multipart/mixed;boundary=request-separator:
+            schema:
+              type: string
+            example: |-
+              --request-separator
+              GET Addresses HTTP/1.1
+              --request-separator--
+      responses:
+        '200':
+          description: The batch was taken.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id]
+                properties:
+                  id:
+                    type: string
+  /batch/unanswered:
+    post:
+      operationId: sendUnansweredBatch
+      tags: [batch]
+      requestBody:
+        required: true
+        content:
+          multipart/mixed;boundary=request-separator:
+            schema:
+              type: string
+            example: |-
+              --request-separator
+              GET Addresses HTTP/1.1
+              --request-separator--
+      responses:
+        '204':
+          description: The batch was taken.
   /fragments:
     post:
       operationId: createFragment

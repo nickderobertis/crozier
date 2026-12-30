@@ -295,17 +295,26 @@ fn an_inherited_read_only_reference_is_left_out_of_the_call() {
     });
 }
 
-/// Cause `multipart-mixed-body-and-response`: a `multipart/mixed` batch whose example is
-/// the batch's own text has no worked call; the reference calls it bare.
+/// Cause `multipart-mixed-body-and-response`: a `multipart/mixed` batch whose answer is
+/// one too has no worked call, and the reference calls it bare. The same batch answering
+/// JSON or nothing keeps its call, though its example is the batch's own text.
 #[test]
-fn a_mixed_batch_with_a_text_example_has_no_worked_call() {
+fn a_batch_has_a_worked_call_unless_its_answer_streams() {
     in_both_modes(|out| {
         let client = read(out, "src/fern/batch/client.py");
-        assert!(client.contains("def send_batch("), "{client}");
-        assert!(!client.contains("Examples\n"), "{client}");
         let reference = read(out, "reference.md");
-        let call = "```python\nclient.batch.send_batch()\n```";
-        assert!(reference.contains(call), "missing {call}\nin\n{reference}");
+        for (method, worked) in [
+            ("send_batch", false),
+            ("send_receipted_batch", true),
+            ("send_unanswered_batch", true),
+        ] {
+            let call = format!("client.batch.{method}()\n");
+            assert_eq!(client.contains(&call), worked, "{method} in\n{client}");
+            assert!(
+                reference.contains(&format!("\n{call}")),
+                "missing {call} in\n{reference}"
+            );
+        }
     });
 }
 
@@ -342,6 +351,6 @@ sdk_env_full_schema!("spec_pool_example_calls.rs";
     an_item_example_of_another_kind_is_ignored,
     a_parent_written_after_the_inline_member_leads_the_docstring_call,
     an_inherited_read_only_reference_is_left_out_of_the_call,
-    a_mixed_batch_with_a_text_example_has_no_worked_call,
+    a_batch_has_a_worked_call_unless_its_answer_streams,
     a_variant_that_is_its_own_union_is_not_the_worked_one;
 );

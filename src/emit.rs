@@ -15248,11 +15248,9 @@ fn endpoint_has_worked_example(ep: &Endpoint) -> bool {
     // docs/fern-measurements/handed-off/snippet-rendering/example-presence/).
     // An object example is worked like any other: uploadcare's `base_upload`
     // names its parts in two named examples, and the certified pair works it.
-    // So is a form naming no part, a `multipart/mixed` OData batch whose
-    // example is the batch's text.
     let opaque_multipart_example = ep.body_media_example_opaque
         && matches!(&ep.request_body, Some(RequestBody::Form(form))
-            if form.multipart && form.fields.is_empty() || form.fields.iter().any(|field| field.is_file)
+            if form.fields.iter().any(|field| field.is_file)
                 && !matches!(form.fields.as_slice(), [only] if only.is_file && only.optional));
     // A multipart upload that answers text or a file gets no worked example from
     // the certified pair, whatever its parts and whether or not it declares an
@@ -15260,7 +15258,11 @@ fn endpoint_has_worked_example(ep: &Endpoint) -> bool {
     // the same upload answering JSON keeps one (measured in
     // docs/fern-measurements/handed-off/snippet-rendering/example-presence/ and
     // byte-text-response-reference-snippet/, and by Th1nk's `/converter/file`
-    // beside `/converter/preview`).
+    // beside `/converter/preview`). SAP's OData `POST /$batch`, a form naming no
+    // part, has none because its answer streams: the same batch answering JSON
+    // or nothing is worked, whether or not its example is the batch's text. Held
+    // by `an_upload_answering_a_file_or_text_has_no_worked_call` and
+    // `a_batch_has_a_worked_call_unless_its_answer_streams`.
     let upload_answering_no_json = (ep.text_response || ep.binary_response)
         && matches!(&ep.request_body, Some(RequestBody::Form(form)) if form.multipart);
     // A list-typed path parameter beside a request body defeats Fern's example

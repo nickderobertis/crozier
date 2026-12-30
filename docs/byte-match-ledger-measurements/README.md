@@ -2729,6 +2729,10 @@ leaves it out, and crozier passes it by the same departure); an optional header 
 query parameter is left out though it declares an example; and so is an optional array whose integer
 item declares a string.
 
+**A second (2026-12-30)**, on three `multipart/mixed` batches whose schema is a string, settled why
+`fbb9c3dc4e8a` has no worked call: its answer streams. Answering JSON or nothing, the pair works the
+call, though the request example is the batch's text.
+
 ## Rebuilding the request-validation sweep
 
 The golden request-validation sweep is one committed command
