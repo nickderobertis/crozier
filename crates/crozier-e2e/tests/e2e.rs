@@ -622,6 +622,10 @@ mod generator_freshness;
 /// small document written for its shape.
 #[path = "e2e/spec_pool_cortexware.rs"]
 mod spec_pool_cortexware;
+/// The `names-imports-docs` group of the downloaded specs' Fern screen: the causes
+/// no golden registered here holds, over small documents.
+#[path = "e2e/spec_pool_names_imports_docs.rs"]
+mod spec_pool_names_imports_docs;
 /// The spec-pool witness search's `naming-remote` group of output differences
 /// (absolute-URL references and enum member naming), each over one small
 /// document written for its shape.
@@ -11143,6 +11147,16 @@ const CORPORA: &[&Corpus] = &[
     &AUCTION_NATION,
     &APTS_SHORTLINKER,
     &PIXLSTASH,
+    &GOOGLEAPIS_ML_V1,
+    &BIOLM_LLTP,
+    &DRAWINGS_ANOMALY_DETECTION,
+    &UPKEEPER,
+    &GOOGLEAPIS_CONTENTWAREHOUSE_V1,
+    &FINOTEST_STORAGE,
+    &GOOGLEAPIS_CLOUDSEARCH_V1,
+    &PROSODY_MOD_REST,
+    &ONOS_TESTDEVICE_1_0_X,
+    &BITDEVKIT_GETTING_STARTED,
     &LITERALS_HASHGRAPH_63BA2735,
     &LITERALS_SAMEPAGE_BEA1554A,
     &LITERALS_EASA_FC03FD3C,
@@ -36617,6 +36631,192 @@ const PIXLSTASH: Corpus = Corpus {
 fn pixlstash_matches_fern_output() {
     assert_committed_corpus_matches(&PIXLSTASH);
 }
+
+/// `googleapis-ml-v1`: corpus row 7585. Google's AI Platform Training & Prediction API: a
+/// property description holding three double quotes, which Fern escapes in every docstring
+/// (`docstring-triple-quote-escape`).
+const GOOGLEAPIS_ML_V1: Corpus = Corpus {
+    api: "googleapis-ml-v1",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn googleapis_ml_v1_matches_fern_output() {
+    assert_committed_corpus_matches(&GOOGLEAPIS_ML_V1);
+}
+
+/// `biolm-lltp`: corpus row 7586. BioLM's lab-protocol messages: a request body that narrows a
+/// property its base types by `$ref`, whose enum stays in the root package
+/// (`body-enum-narrowing-ref-base-property-stays-root`).
+const BIOLM_LLTP: Corpus = Corpus {
+    api: "biolm-lltp",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn biolm_lltp_matches_fern_output() {
+    assert_committed_corpus_matches(&BIOLM_LLTP);
+}
+
+/// `drawings-anomaly-detection`: corpus row 7587. A drawing-anomaly service: an operation
+/// tagged with the empty string whose id carries FastAPI's path-and-method suffix
+/// (`empty-tag-fastapi-suffix`).
+const DRAWINGS_ANOMALY_DETECTION: Corpus = Corpus {
+    api: "drawings-anomaly-detection",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn drawings_anomaly_detection_matches_fern_output() {
+    assert_committed_corpus_matches(&DRAWINGS_ANOMALY_DETECTION);
+}
+
+/// `upkeeper`: corpus row 7588. Upkeeper's home-maintenance API: an operation id that is its
+/// one-word tag, a hyphen and the name (`one-word-tag-prefix-before-hyphen`).
+const UPKEEPER: Corpus = Corpus {
+    api: "upkeeper",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn upkeeper_matches_fern_output() {
+    assert_committed_corpus_matches(&UPKEEPER);
+}
+
+/// `googleapis-contentwarehouse-v1`: corpus row 7589. Google's Document AI Warehouse API: enum
+/// values that are already names and start with a one-letter word, such as `R_V_PARK`
+/// (`enum-name-value-single-first-letter-joined`).
+const GOOGLEAPIS_CONTENTWAREHOUSE_V1: Corpus = Corpus {
+    api: "googleapis-contentwarehouse-v1",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn googleapis_contentwarehouse_v1_matches_fern_output() {
+    assert_committed_corpus_matches(&GOOGLEAPIS_CONTENTWAREHOUSE_V1);
+}
+
+/// `finotest-storage`: corpus row 7591. A company-storage API: a path parameter naming an
+/// object component, whose operation Fern works from its fallback example
+/// (`object-path-parameter-has-no-importer-example`).
+const FINOTEST_STORAGE: Corpus = Corpus {
+    api: "finotest-storage",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn finotest_storage_matches_fern_output() {
+    assert_committed_corpus_matches(&FINOTEST_STORAGE);
+}
+
+/// `googleapis-cloudsearch-v1`: corpus row 7592. Google's Cloud Search API: a component named
+/// `RequestOptions`, as the runtime's own class is (`component-named-request-options`).
+const GOOGLEAPIS_CLOUDSEARCH_V1: Corpus = Corpus {
+    api: "googleapis-cloudsearch-v1",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn googleapis_cloudsearch_v1_matches_fern_output() {
+    assert_committed_corpus_matches(&GOOGLEAPIS_CLOUDSEARCH_V1);
+}
+
+/// `prosody-mod-rest`: corpus row 7593. Prosody's REST module: a union without a discriminator
+/// whose members tag themselves with an optional one-value enum
+/// (`inferred-union-optional-tag-omitted-in-markdown`).
+const PROSODY_MOD_REST: Corpus = Corpus {
+    api: "prosody-mod-rest",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn prosody_mod_rest_matches_fern_output() {
+    assert_committed_corpus_matches(&PROSODY_MOD_REST);
+}
+
+/// `onos-testdevice-1-0-x`: corpus row 7594. ONOS's test device model: camel-case operation ids
+/// under an empty tag (`empty-tag-method-name-casing`).
+const ONOS_TESTDEVICE_1_0_X: Corpus = Corpus {
+    api: "onos-testdevice-1-0-x",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn onos_testdevice_1_0_x_matches_fern_output() {
+    assert_committed_corpus_matches(&ONOS_TESTDEVICE_1_0_X);
+}
+
+/// `bitdevkit-getting-started`: corpus row 7595. bITdevKit's example service: dotted operation
+/// ids that repeat a dotted tag (`dotted-id-repeats-punctuated-tag`).
+const BITDEVKIT_GETTING_STARTED: Corpus = Corpus {
+    api: "bitdevkit-getting-started",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn bitdevkit_getting_started_matches_fern_output() {
+    assert_committed_corpus_matches(&BITDEVKIT_GETTING_STARTED);
+}
 // llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
 
 sdk_env_full_schema!("e2e.rs";
@@ -37499,6 +37699,16 @@ sdk_env_full_schema!("e2e.rs";
     auction_nation_matches_fern_output,
     apts_shortlinker_matches_fern_output,
     pixlstash_matches_fern_output,
+    googleapis_ml_v1_matches_fern_output,
+    biolm_lltp_matches_fern_output,
+    drawings_anomaly_detection_matches_fern_output,
+    upkeeper_matches_fern_output,
+    googleapis_contentwarehouse_v1_matches_fern_output,
+    finotest_storage_matches_fern_output,
+    googleapis_cloudsearch_v1_matches_fern_output,
+    prosody_mod_rest_matches_fern_output,
+    onos_testdevice_1_0_x_matches_fern_output,
+    bitdevkit_getting_started_matches_fern_output,
     ;
     "the SDK it generates documents no call that sends a request":
     a_path_parameter_object_with_a_model_field_documents_no_example_at_all,

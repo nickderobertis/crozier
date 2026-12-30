@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "upkeeper",
+  "corpus_spec_ref": "f7c95c7152c51c2681f39af70972c7a5c89d4029",
+  "corpus_spec_url": "https://raw.githubusercontent.com/WoosterInitiative/Upkeeper/f7c95c7152c51c2681f39af70972c7a5c89d4029/openapi.json"
+}

@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "prosody-mod-rest",
+  "corpus_spec_ref": "b1c39d77f0b2627b8c8cea7f676384d41a5fe7fd",
+  "corpus_spec_url": "https://raw.githubusercontent.com/polymo1/atl-monorepo-test/b1c39d77f0b2627b8c8cea7f676384d41a5fe7fd/xmpp.atl.chat/prosody-modules/mod_rest/res/openapi.yaml"
+}

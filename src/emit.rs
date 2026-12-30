@@ -649,6 +649,27 @@ impl Imports {
         aliases
     }
 
+    /// The aliases a client's module needs because the document declares a
+    /// component of the runtime's own name `RequestOptions` that one of its methods
+    /// names: Spanner's `projects` client imports both under
+    /// [`Self::collision_aliases`]. A client naming no such component needs none.
+    fn request_options_aliases(
+        &self,
+        endpoints: &[&Endpoint],
+    ) -> BTreeMap<(String, String), String> {
+        let mut probe = Imports::at(self.loc.clone(), &self.tag_types);
+        probe.add_core("request_options", "RequestOptions");
+        for ep in endpoints {
+            method_params(ep, &mut probe, ep.http_method != "HEAD");
+            if ep.streaming {
+                sse_chunk(ep, &mut probe);
+            }
+        }
+        let mut aliases = probe.collision_aliases();
+        aliases.retain(|(_, name), _| name == "RequestOptions");
+        aliases
+    }
+
     /// The dotted prefix that reaches the package-root `core` package from this
     /// file's location. Most generated files sit one package below the root
     /// (`{pkg}/types/`, `{pkg}/{tag}/`, `{pkg}/errors/`); a tag's `types/` is two
@@ -1188,13 +1209,21 @@ pub(crate) fn decl_refs(decl: &TypeDecl) -> Vec<String> {
             // A union can be any of its mapped variant schemas — that edge is what
             // exposes a variant that recurses back through the union (issue #84).
             out.extend(u.variant_targets.iter().cloned());
-            for m in &u.members {
-                for f in &m.fields {
-                    collect_named_refs(&f.type_ref, &mut out);
-                }
+            for f in u.members.iter().flat_map(|m| &m.fields) {
+                collect_named_refs(&f.type_ref, &mut out);
             }
+            out.extend(union_base_refs(u));
         }
         TypeDecl::Enum(_) => {}
+    }
+    out
+}
+
+/// The named types the fields of a union's shared `Base` class annotate.
+fn union_base_refs(union: &crate::ir::DiscriminatedUnion) -> Vec<String> {
+    let mut out = Vec::new();
+    for field in &union.base_fields {
+        collect_named_refs(&field.type_ref, &mut out);
     }
     out
 }
@@ -1202,12 +1231,14 @@ pub(crate) fn decl_refs(decl: &TypeDecl) -> Vec<String> {
 /// Named types that occur in a declaration's emitted annotations. Unlike the
 /// cycle-detection graph, a discriminated union excludes its source variant
 /// targets: Fern emits wrapper classes, so those source models are not names
-/// `update_forward_refs` must resolve for the union module.
+/// `update_forward_refs` must resolve for the union module. An object excludes
+/// its base classes the same way: Pydantic resolves an inherited annotation in the
+/// module of the base that wrote it, so FHIR's `BundleEntry(BackboneElement)` is
+/// repaired by a bare `update_forward_refs(BundleEntry)`.
 fn decl_annotation_refs(decl: &TypeDecl) -> Vec<String> {
     let mut out = Vec::new();
     match decl {
         TypeDecl::Object(object) => {
-            out.extend(object.bases.iter().cloned());
             out.extend(object.reach_refs.iter().cloned());
             for field in &object.fields {
                 collect_named_refs(&field.type_ref, &mut out);
@@ -1215,11 +1246,10 @@ fn decl_annotation_refs(decl: &TypeDecl) -> Vec<String> {
         }
         TypeDecl::Alias(alias) => collect_named_refs(&alias.target, &mut out),
         TypeDecl::DiscriminatedUnion(union) => {
-            for member in &union.members {
-                for field in &member.fields {
-                    collect_named_refs(&field.type_ref, &mut out);
-                }
+            for field in union.members.iter().flat_map(|member| &member.fields) {
+                collect_named_refs(&field.type_ref, &mut out);
             }
+            out.extend(union_base_refs(union));
         }
         TypeDecl::Enum(_) => {}
     }
@@ -1577,9 +1607,18 @@ fn resolve_alias_forward_names(
             if !seen.insert(name) {
                 continue;
             }
-            let Some(decl @ TypeDecl::Alias(_)) = by_name.get(name).copied() else {
+            let Some(decl @ TypeDecl::Alias(alias)) = by_name.get(name).copied() else {
                 continue;
             };
+            // A union that is a direct member of itself took a component's class
+            // name, which that member meant: elasa's `fields_list` hoists its item
+            // union as `FieldsListItem`, the class of its `fields_list_item`. The
+            // component closes no cycle, so the union quotes nothing to resolve.
+            if matches!(&alias.target, TypeRef::Union(members)
+                if members.contains(&TypeRef::Named(name.to_string())))
+            {
+                continue;
+            }
             if let Some(names) = forward_map.get(name) {
                 found.extend(names.iter().cloned());
             }
@@ -1949,6 +1988,18 @@ fn forward_repair_map(
                 all.extend(names);
                 member_names.insert(member.class_name.clone(), ordered);
             }
+            // The shared `Base` resolves what its own fields reach, minus the
+            // union this module declares and the models its variants flattened.
+            let base_refs = union_base_refs(union);
+            let mut names = closure(base_refs.iter().map(String::as_str).collect());
+            names.remove(&union.name);
+            for target in &union.variant_targets {
+                names.remove(target);
+            }
+            let mut ordered: Vec<String> = names.iter().cloned().collect();
+            ordered.sort_by(|left, right| natural_cmp(left, right));
+            all.extend(names);
+            member_names.insert(UNION_BASE_CLASS.to_string(), ordered);
             all.extend(
                 union
                     .variant_targets
@@ -1967,6 +2018,11 @@ fn forward_repair_map(
                     .collect(),
             );
             names.remove(decl.name());
+            if let TypeDecl::Object(object) = decl {
+                for base in &object.bases {
+                    names.remove(base);
+                }
+            }
             names
         };
         if matches!(decl, TypeDecl::Object(_)) {
@@ -2207,11 +2263,14 @@ fn generate_files(ir: &Ir) -> Result<Vec<GeneratedFile>> {
     files.push(client_wrapper_file(
         pkg,
         packaged.then_some(ir.project_name.as_str()),
-        &ir.auth,
-        &ir.global_headers,
-        &ir.client_path_parameters,
-        ir.default_max_retries,
-        ir.environment.as_ref(),
+        &RootClientCfg {
+            auth: &ir.auth,
+            environment: ir.environment.as_ref(),
+            global_headers: &ir.global_headers,
+            client_path_parameters: &ir.client_path_parameters,
+            default_max_retries: ir.default_max_retries,
+        },
+        &tag_map,
     ));
 
     // `environment.py`: the server-environment enum, when the document declares
@@ -3261,13 +3320,15 @@ fn client_path_parameter_example(parameter: &ClientPathParameter) -> String {
     }
 }
 
-/// A promoted header's constructor annotation, before any `Optional[...]`: its
-/// scalar or list type, or the one-value `typing.Literal` a subset-promoted
-/// string header with a `default` takes.
+/// A promoted header's constructor annotation, before any `Optional[...]`: the
+/// class of the component its schema names, its scalar or list type, or the
+/// one-value `typing.Literal` a subset-promoted string header with a `default`
+/// takes.
 fn global_header_annotation(header: &crate::ir::GlobalHeader) -> String {
-    match header.literal() {
-        Some(value) => format!("typing.Literal[\"{}\"]", escape_py_str(value)),
-        None => header.py_type().python().to_string(),
+    match (header.literal(), header.component()) {
+        (Some(value), _) => format!("typing.Literal[\"{}\"]", escape_py_str(value)),
+        (None, Some(class)) => class.to_string(),
+        (None, None) => header.py_type().python().to_string(),
     }
 }
 
@@ -4195,7 +4256,7 @@ fn reference_entry(
     params.extend(optional_path_rows.take().unwrap_or_default());
     params.push(ParamRow {
         name: options_name(ep).to_string(),
-        annot: "typing.Optional[RequestOptions]".to_string(),
+        annot: format!("typing.Optional[{}]", mp.request_options),
         suffix: " — Request-specific configuration.".to_string(),
     });
 
@@ -4987,12 +5048,16 @@ fn distinct_global_header_params(global_headers: &[GlobalHeader]) -> Vec<&Global
 fn client_wrapper_file(
     pkg: &str,
     sdk_name: Option<&str>,
-    auth: &Auth,
-    global_headers: &[GlobalHeader],
-    client_path_parameters: &[ClientPathParameter],
-    default_max_retries: u32,
-    environment: Option<&crate::ir::Environment>,
+    cfg: &RootClientCfg<'_>,
+    tag_types: &BTreeMap<String, String>,
 ) -> GeneratedFile {
+    let RootClientCfg {
+        auth,
+        environment,
+        global_headers,
+        client_path_parameters,
+        default_max_retries,
+    } = *cfg;
     let a = auth_wrapper_parts(auth);
     // A defaulted header trails every built-in field instead (see
     // [`GlobalHeader::default`]), so it is split off the leading ones. The
@@ -5132,7 +5197,18 @@ fn client_wrapper_file(
     } else {
         c.push('\n');
     }
-    c.push_str("\nimport typing\n\nimport httpx\nfrom .http_client import AsyncHttpClient, HttpClient\nfrom .logging import LogConfig, Logger\n\n\nclass BaseClientWrapper:\n    def __init__(\n        self,\n        *,\n");
+    c.push_str("\nimport typing\n\nimport httpx\n");
+    // A header typed by a component imports its class.
+    let mut types = Imports::at(RefLoc::Errors, tag_types);
+    for class in global_headers.iter().filter_map(GlobalHeader::component) {
+        types.add_type(class);
+    }
+    for (module, names) in &types.from {
+        for name in names {
+            c.push_str(&format!("from {module} import {name}\n"));
+        }
+    }
+    c.push_str("from .http_client import AsyncHttpClient, HttpClient\nfrom .logging import LogConfig, Logger\n\n\nclass BaseClientWrapper:\n    def __init__(\n        self,\n        *,\n");
     c.push_str(&client_param);
     c.push_str(&a.param(&taken));
     c.push_str(&format!("        headers: typing.Optional[typing.Dict[str, str]] = None,\n        base_url: str,\n        timeout: typing.Optional[float] = None,\n        max_retries: int = {default_max_retries},\n        stream_reconnection_enabled: typing.Optional[bool] = None,\n        max_stream_reconnection_attempts: typing.Optional[int] = None,\n        logging: typing.Optional[typing.Union[LogConfig, Logger]] = None,\n{tr_param}    ):\n"));
@@ -5224,15 +5300,39 @@ fn render_alias_docstring(doc: &str, indent: usize) -> String {
     render_doc_block(doc, indent, false)
 }
 
+/// Escape the quotes that would close a docstring early: Fern writes a `"""` in a
+/// description as `\"""` (Google ML's `predictionClass`). Every third quote of a
+/// longer run is escaped, so no three stand together.
+fn escape_triple_quotes(line: &str) -> std::borrow::Cow<'_, str> {
+    if !line.contains("\"\"\"") {
+        return line.into();
+    }
+    let mut out = String::with_capacity(line.len() + 1);
+    let mut rest = line;
+    while let Some(start) = rest.find("\"\"\"") {
+        out.push_str(&rest[..start]);
+        let run = rest[start..].len() - rest[start..].trim_start_matches('"').len();
+        for index in 0..run {
+            if index % 3 == 0 {
+                out.push('\\');
+            }
+            out.push('"');
+        }
+        rest = &rest[start + run..];
+    }
+    out.push_str(rest);
+    out.into()
+}
+
 fn render_doc_block(doc: &str, indent: usize, escape: bool) -> String {
     let pad = " ".repeat(indent);
     let mut out = format!("{pad}\"\"\"\n");
     for line in doc.split('\n') {
         out.push_str(&pad);
         if escape {
-            out.push_str(&line.replace('\\', "\\\\"));
+            out.push_str(&escape_triple_quotes(&line.replace('\\', "\\\\")));
         } else {
-            out.push_str(line);
+            out.push_str(&escape_triple_quotes(line));
         }
         out.push('\n');
     }
@@ -5768,6 +5868,9 @@ fn render_recursive_alias(
     contents
 }
 
+/// The class a discriminated union with shared properties declares them on.
+const UNION_BASE_CLASS: &str = "Base";
+
 /// Render a discriminated union to its module: a `{Union}_{Variant}` pydantic
 /// model per variant (each with the discriminant as a `Literal` field), then the
 /// `{Union} = typing.Union[..]` alias over them. Built directly (not via the
@@ -5807,22 +5910,27 @@ fn render_discriminated_union(
     {
         Vec::new()
     } else {
-        union
-            .members
-            .iter()
-            .filter(|member| {
-                member.fields.iter().any(|f| {
+        // The shared `Base` is repaired ahead of the wrappers extending it.
+        std::iter::once((UNION_BASE_CLASS, &union.base_fields))
+            .chain(
+                union
+                    .members
+                    .iter()
+                    .map(|member| (member.class_name.as_str(), &member.fields)),
+            )
+            .filter(|(_, fields)| {
+                fields.iter().any(|f| {
                     type_uses_forward(&f.type_ref, forward)
                         || type_uses_forward(&f.type_ref, &repair.triggers)
                 })
             })
-            .map(|member| {
+            .map(|(class_name, _)| {
                 let names = repair
                     .member_names
-                    .get(&member.class_name)
+                    .get(class_name)
                     .cloned()
                     .unwrap_or_default();
-                (member.class_name.as_str(), names)
+                (class_name, names)
             })
             .collect()
     };
@@ -5860,10 +5968,10 @@ fn render_discriminated_union(
             .collect();
         let body = render_class_body(env, None, fields, Some(extra))?;
         classes.push(format!(
-            "class Base(UniversalBaseModel):\n{}",
+            "class {UNION_BASE_CLASS}(UniversalBaseModel):\n{}",
             body.trim_end()
         ));
-        "Base"
+        UNION_BASE_CLASS
     };
     for member in &union.members {
         // The discriminant field: `type: typing.Literal["circle"] = "circle"`. It is
@@ -6248,6 +6356,9 @@ struct MethodParams {
     header: Vec<DocParam>,
     /// The request body, as one `request` argument or the hoisted inline fields.
     body: Vec<DocParam>,
+    /// What the runtime's `RequestOptions` is written as in this file: its name, or
+    /// the alias a component of that name forces on it.
+    request_options: String,
 }
 
 /// Compute an endpoint's resolved parameters and response type, registering the
@@ -6499,6 +6610,7 @@ fn method_params(ep: &Endpoint, imports: &mut Imports, response: bool) -> Method
         query,
         header,
         body,
+        request_options: imports.core_local("request_options", "RequestOptions"),
     }
 }
 
@@ -6553,8 +6665,9 @@ fn signature(ep: &Endpoint, mp: &MethodParams, return_type: &str, is_async: bool
             .map(doc_arg),
     );
     args.push(Doc::atom(format!(
-        "{}: typing.Optional[RequestOptions] = None",
-        options_name(ep)
+        "{}: typing.Optional[{}] = None",
+        options_name(ep),
+        mp.request_options
     )));
     let sig_open = format!(
         "    {}def {}(",
@@ -6590,7 +6703,7 @@ fn raw_method(ep: &Endpoint, is_async: bool, imports: &mut Imports) -> String {
     let return_type = pager_return_type(ep, &mp.inner, is_async, imports)
         .unwrap_or_else(|| format!("{wrapper}[{}]", mp.inner));
     let signature = signature(ep, &mp, &return_type, is_async);
-    let docstring = raw_docstring(ep, &mp.path, &mp.query, &mp.header, &mp.body, &return_type);
+    let docstring = raw_docstring(ep, &mp, &return_type);
     let body = raw_body(ep, is_async, &mp.inner, imports);
     format!("{signature}\n{docstring}\n{body}")
 }
@@ -6755,14 +6868,7 @@ fn ordered_keyword_params<'a>(
 /// The method docstring (indent 8): an optional summary line, a `Parameters`
 /// section (path params, query params, the request body, then `request_options`),
 /// and a `Returns` section.
-fn raw_docstring(
-    ep: &Endpoint,
-    param_types: &[(String, String, Option<String>)],
-    query_params: &[DocParam],
-    header_params: &[DocParam],
-    body_params: &[DocParam],
-    return_type: &str,
-) -> String {
+fn raw_docstring(ep: &Endpoint, mp: &MethodParams, return_type: &str) -> String {
     let mut lines: Vec<String> = vec!["        \"\"\"".to_string()];
     if let Some(summary) = &ep.docstring {
         // A multi-line summary carries the 8-space docstring indent on every line.
@@ -6773,7 +6879,7 @@ fn raw_docstring(
     }
     lines.push("        Parameters".to_string());
     lines.push("        ----------".to_string());
-    for (name, ty, desc) in param_types {
+    for (name, ty, desc) in &mp.path {
         push_path_param(&mut lines, name, ty, desc);
     }
     // Query params, header params, then the request body/fields, each: a
@@ -6786,12 +6892,13 @@ fn raw_docstring(
         }
         lines.push(String::new());
     };
-    for dp in ordered_keyword_params(query_params, header_params, body_params) {
+    for dp in ordered_keyword_params(&mp.query, &mp.header, &mp.body) {
         push_param(dp);
     }
     lines.push(format!(
-        "        {} : typing.Optional[RequestOptions]",
-        options_name(ep)
+        "        {} : typing.Optional[{}]",
+        options_name(ep),
+        mp.request_options
     ));
     lines.push("            Request-specific configuration.".to_string());
     lines.push(String::new());
@@ -6866,12 +6973,12 @@ fn push_param_doc(lines: &mut Vec<String>, description: &str) {
 }
 
 /// One line of Python docstring prose. A backslash is escaped for the source
-/// literal, and a tab is expanded to four spaces: `ruff format` normalizes
-/// docstring indentation, so SteamInputDB's tab-indented second description line
+/// literal, as is a `"""`, and a tab is expanded to four spaces: `ruff format`
+/// normalizes docstring indentation, so SteamInputDB's tab-indented second description line
 /// reaches its golden's `client.py` as spaces while `reference.md` — which no
 /// formatter touches — keeps the tabs the document wrote.
 fn python_doc_line(line: &str) -> String {
-    line.replace('\\', "\\\\").replace('\t', "    ")
+    escape_triple_quotes(&line.replace('\\', "\\\\").replace('\t', "    ")).into_owned()
 }
 
 /// Push the `Returns` description under the return type: each line of the
@@ -6918,7 +7025,7 @@ fn raw_body(ep: &Endpoint, is_async: bool, inner: &str, imports: &mut Imports) -
         imports.core_local("http_response", "HttpResponse")
     };
     let mut lines: Vec<String> = offset_default_preamble(ep);
-    lines.extend(retries_disabled_preamble(ep));
+    lines.extend(retries_disabled_preamble(ep, imports));
     lines.push(format!(
         "        _response = {await_}self._client_wrapper.httpx_client.request("
     ));
@@ -7018,13 +7125,14 @@ fn offset_default_preamble(ep: &Endpoint) -> Vec<String> {
 /// The request options an operation with `x-fern-retries: {disabled: true}`
 /// sends in place of the caller's: theirs with `max_retries` set to 0, written
 /// ahead of the request call; nothing for any other operation.
-fn retries_disabled_preamble(ep: &Endpoint) -> Vec<String> {
+fn retries_disabled_preamble(ep: &Endpoint, imports: &Imports) -> Vec<String> {
     if !ep.extensions.retries_disabled {
         return Vec::new();
     }
     let options = options_name(ep);
+    let request_options = imports.core_local("request_options", "RequestOptions");
     vec![
-        "        _request_options_with_retries_disabled: typing.Optional[RequestOptions] = (".to_string(),
+        format!("        _request_options_with_retries_disabled: typing.Optional[{request_options}] = ("),
         format!("            {{**{options}, \"max_retries\": 0}} if {options} is not None else {{\"max_retries\": 0}}"),
         "        )".to_string(),
     ]
@@ -7865,7 +7973,7 @@ fn raw_stream_method(ep: &Endpoint, is_async: bool, imports: &mut Imports) -> St
     let sig = signature(ep, &mp, &return_type, is_async);
     let docstring = raw_stream_docstring(ep, &mp, &return_type);
 
-    let mut call: Vec<String> = retries_disabled_preamble(ep);
+    let mut call: Vec<String> = retries_disabled_preamble(ep, imports);
     call.push(format!(
         "        {async_with} self._client_wrapper.httpx_client.stream("
     ));
@@ -8055,8 +8163,9 @@ fn raw_stream_docstring(ep: &Endpoint, mp: &MethodParams, return_type: &str) -> 
         .into_iter()
         .for_each(&mut push_param);
     lines.push(format!(
-        "        {} : typing.Optional[RequestOptions]",
-        options_name(ep)
+        "        {} : typing.Optional[{}]",
+        options_name(ep),
+        mp.request_options
     ));
     lines.push("            Request-specific configuration.".to_string());
     lines.push(String::new());
@@ -8117,7 +8226,7 @@ fn raw_binary_stream_method(ep: &Endpoint, is_async: bool, imports: &mut Imports
     let sig = signature(ep, &mp, &return_type, is_async);
     let docstring = raw_binary_stream_docstring(ep, &mp, &return_type);
 
-    let mut call: Vec<String> = retries_disabled_preamble(ep);
+    let mut call: Vec<String> = retries_disabled_preamble(ep, imports);
     call.push(format!(
         "        {async_with} self._client_wrapper.httpx_client.stream("
     ));
@@ -8194,8 +8303,9 @@ fn raw_binary_stream_docstring(ep: &Endpoint, mp: &MethodParams, return_type: &s
         .into_iter()
         .for_each(&mut push_param);
     lines.push(format!(
-        "        {} : typing.Optional[RequestOptions]",
-        options_name(ep)
+        "        {} : typing.Optional[{}]",
+        options_name(ep),
+        mp.request_options
     ));
     lines.push(
         "            Request-specific configuration. You can pass in configuration such as `chunk_size`, and more to customize the request and response.".to_string(),
@@ -8303,6 +8413,9 @@ fn root_client_file(
     {
         imports.add_plain_as("datetime", "dt");
     }
+    for class in global_headers.iter().filter_map(GlobalHeader::component) {
+        imports.add_type(class);
+    }
     imports.add_plain("typing");
     imports.add_plain("httpx");
     // A credential read from the environment defaults to `os.getenv`, and a
@@ -8325,6 +8438,7 @@ fn root_client_file(
         imports.add_core("request_options", "RequestOptions");
         imports.add_from(".raw_client", &format!("Raw{client_name}"));
         imports.add_from(".raw_client", &format!("AsyncRaw{client_name}"));
+        imports.aliases = imports.request_options_aliases(root_endpoints);
     }
     if let Some(e) = environment {
         imports.add_from(".environment", &e.enum_name);
@@ -8471,7 +8585,8 @@ fn root_client_file(
 }
 
 /// The credential/environment/global-header configuration shared by both root
-/// client classes, bundled to keep [`root_client_class`] within the argument limit.
+/// client classes and `core/client_wrapper.py`, bundled to keep
+/// [`root_client_class`] and [`client_wrapper_file`] within the argument limit.
 struct RootClientCfg<'a> {
     auth: &'a Auth,
     environment: Option<&'a crate::ir::Environment>,
@@ -8521,6 +8636,7 @@ fn root_client_methods(
         children: &[],
     };
     let mut method_imports = Imports::at(RefLoc::PackageRoot, tag_map);
+    method_imports.aliases = imports.aliases.clone();
     let methods = endpoints
         .iter()
         .map(|ep| client_method(&cx, ep, is_async, &mut method_imports))
@@ -9080,6 +9196,7 @@ fn client_file(
     }
     imports.add_from(".raw_client", &format!("Raw{stem}Client"));
     imports.add_from(".raw_client", &format!("AsyncRaw{stem}Client"));
+    imports.aliases = imports.request_options_aliases(endpoints);
 
     let sync = client_class(env, cx, endpoints, false, &mut imports)?;
     let async_class = client_class(env, cx, endpoints, true, &mut imports)?;
@@ -9326,8 +9443,9 @@ fn client_stream_docstring(
         .into_iter()
         .for_each(&mut push_param);
     lines.push(format!(
-        "        {} : typing.Optional[RequestOptions]",
-        options_name(ep)
+        "        {} : typing.Optional[{}]",
+        options_name(ep),
+        mp.request_options
     ));
     lines.push("            Request-specific configuration.".to_string());
     lines.push(String::new());
@@ -9444,8 +9562,9 @@ fn client_binary_stream_docstring(
         .into_iter()
         .for_each(&mut push_param);
     lines.push(format!(
-        "        {} : typing.Optional[RequestOptions]",
-        options_name(ep)
+        "        {} : typing.Optional[{}]",
+        options_name(ep),
+        mp.request_options
     ));
     lines.push(
         "            Request-specific configuration. You can pass in configuration such as `chunk_size`, and more to customize the request and response.".to_string(),
@@ -9523,8 +9642,9 @@ fn client_docstring(cx: &ClientCtx, ep: &Endpoint, mp: &MethodParams, is_async: 
         .into_iter()
         .for_each(&mut push_param);
     lines.push(format!(
-        "        {} : typing.Optional[RequestOptions]",
-        options_name(ep)
+        "        {} : typing.Optional[{}]",
+        options_name(ep),
+        mp.request_options
     ));
     lines.push("            Request-specific configuration.".to_string());
     lines.push(String::new());
@@ -11786,8 +11906,16 @@ impl<'a> ExampleCtx<'a> {
                         Example::Dict(vec![])
                     }
                 } else {
-                    let val = self.value(v, Slot::Map);
-                    let pairs = vec![("key".to_string(), val)];
+                    // Fern's IR fallback names a named map's key and value after
+                    // the property, as it does a free-form map's key above: HAIP's
+                    // `profiles={"profiles": "profiles"}`, and Windmill's
+                    // `input_transforms={"input_transforms": InputTransform_Static()}`.
+                    let pairs = match slot {
+                        Slot::Named(name) if self.field_examples_ignored => {
+                            vec![(name.to_string(), self.value(v, slot))]
+                        }
+                        _ => vec![("key".to_string(), self.value(v, Slot::Map))],
+                    };
                     if self.reference {
                         Example::ReferenceDict(pairs)
                     } else {
@@ -20269,7 +20397,7 @@ mod tests {
         let global_headers = [GlobalHeader {
             wire_name: "X-Tenant".to_string(),
             py_name: "tenant".to_string(),
-            presence: crate::ir::HeaderPresence::Required(HeaderType::Str),
+            presence: crate::ir::HeaderPresence::Required(HeaderType::Str.into()),
             credential: None,
         }];
         let mut ctx = example_ctx(&[], &[], &auth);

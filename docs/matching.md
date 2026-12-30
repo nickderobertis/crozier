@@ -1864,7 +1864,10 @@ digests are pinned in
 and Fern and crozier receive the same layout. A pointer into one container of a
 sibling file (`./shared_definitions.yaml#/schemas/GUID`) is promoted the same
 way, under its last segment (`Guid`;
-[`sibling-comparisons/sibling-container-schemas`](fern-measurements/sibling-comparisons/sibling-container-schemas/openapi.yml)). `helios-verifiable-api` separately
+[`sibling-comparisons/sibling-container-schemas`](fern-measurements/sibling-comparisons/sibling-container-schemas/openapi.yml)).
+Where two files give definitions one name, the later one's is prefixed with the pointer
+segment above it, then with its file's name (`GovernedJson`, `DefsGovernedJson`,
+`PlanNoteV1SchemaDefsGovernedJson`). `helios-verifiable-api` separately
 names seven `ethereum/execution-apis` documents by absolute URL, which Fern
 fetches transitively. A relative reference outside a registered tree remains
 outside the corpus's reproducible evidence: the source pin names no bytes for

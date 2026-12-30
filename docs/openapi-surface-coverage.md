@@ -2548,8 +2548,8 @@ The six region files, read as one body of work. Two measurements feed it:
   pins, which `just check` now runs; neither is restated here, so it has one
   source. Since issue #352 the census's population is the
   registered rows whose committed Fern golden crozier byte-matches: the tree
-  acquires 562 sources. The walk reads the
-  **545** registered sources, of which **545** carry a committed golden; the 17
+  acquires 572 sources. The walk reads the
+  **555** registered sources, of which **555** carry a committed golden; the 17
   others carry none and are acquisition evidence only.
   `document-paths`'s evidence cells are all re-transcribed from that walk. In
   the other five region files, this walk re-derived every claim a category
@@ -3148,7 +3148,7 @@ unreached by any Fern-accepted document.
 | 44 | `http-dpop` | `security` | **1** | **5** | **3** | open — real-specification witness search remains open |
 | 45 | `http-mutual` | `security` | **1** | **5** | **1** | open — real-specification witness search remains open |
 | 46 | `http-negotiate` | `security` | **1** | **5** | **2** | open — real-specification witness search remains open |
-| 47 | `enum-leading-zero-member` | `schemas` | **1** | **4** | **12** | open — real-specification witness search remains open |
+| 47 | `enum-leading-zero-member` | `schemas` | **1** | **4** | **13** | open — real-specification witness search remains open |
 | 48 | `media-type-malformed-key` | `bodies-media` | **1** | **4** | **5** | open — real-specification witness search remains open |
 | 49 | `array-item-pointer-walk-items` | `schemas` | **1** | **3** | **3** | open — real-specification witness search remains open |
 | 50 | `property-sole-anyof-scalar-member` | `schemas` | **1** | **2** | **1** | open — real-specification witness search remains open |

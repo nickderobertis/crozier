@@ -1690,6 +1690,8 @@
     "tests/fixtures/billie-entry/expected": {},
     "tests/fixtures/billie/expected": {},
     "tests/fixtures/bintable.com/expected": {},
+    "tests/fixtures/biolm-lltp/expected": {},
+    "tests/fixtures/bitdevkit-getting-started/expected": {},
     "tests/fixtures/blackadi-oauth2/expected": {},
     "tests/fixtures/blufiles-api/expected": {},
     "tests/fixtures/blufiles-api/expected-literals": {
@@ -1777,6 +1779,7 @@
     "tests/fixtures/dot-ai/expected": {},
     "tests/fixtures/dproofreaders-api/expected": {},
     "tests/fixtures/dragoscv-mmo/expected": {},
+    "tests/fixtures/drawings-anomaly-detection/expected": {},
     "tests/fixtures/dstack-rest-plugin/expected": {},
     "tests/fixtures/duragraph/expected": {},
     "tests/fixtures/dystore-api/expected": {},
@@ -1851,6 +1854,7 @@
     },
     "tests/fixtures/fengyuanluo-reader/expected": {},
     "tests/fixtures/fergus/expected": {},
+    "tests/fixtures/finotest-storage/expected": {},
     "tests/fixtures/fiware-context-generator/expected": {},
     "tests/fixtures/fixa-observe/expected": {},
     "tests/fixtures/flask-example-heroku/expected": {},
@@ -1897,6 +1901,9 @@
     "tests/fixtures/gobii/expected": {},
     "tests/fixtures/golem-workers/expected": {},
     "tests/fixtures/google-adk-rest/expected": {},
+    "tests/fixtures/googleapis-cloudsearch-v1/expected": {},
+    "tests/fixtures/googleapis-contentwarehouse-v1/expected": {},
+    "tests/fixtures/googleapis-ml-v1/expected": {},
     "tests/fixtures/googleapis-monitoring-v1/expected": {},
     "tests/fixtures/googleapis-servicebroker/expected": {},
     "tests/fixtures/googleapis-speech-v2beta1/expected": {},
@@ -2126,6 +2133,7 @@
     },
     "tests/fixtures/onevoice/expected": {},
     "tests/fixtures/onmyshelf-api/expected": {},
+    "tests/fixtures/onos-testdevice-1-0-x/expected": {},
     "tests/fixtures/openaire-graph/expected": {},
     "tests/fixtures/openapi-generator-allof-extension-parent/expected": {},
     "tests/fixtures/openapi-generator-composed-schema-lowering/expected": {},
@@ -2221,6 +2229,7 @@
     "tests/fixtures/power-pro-v3/expected": {},
     "tests/fixtures/prisma-cloud-entitlement/expected": {},
     "tests/fixtures/prometheus-x-edge-computing/expected": {},
+    "tests/fixtures/prosody-mod-rest/expected": {},
     "tests/fixtures/protoform-conformance/expected": {},
     "tests/fixtures/psychic-spec-helpers-testapp/expected": {},
     "tests/fixtures/psychic-spec-helpers-testapp/expected-literals": {
@@ -3062,6 +3071,7 @@
         ".crozier-overlay.json"
       ]
     },
+    "tests/fixtures/upkeeper/expected": {},
     "tests/fixtures/vault-courier-sys/expected": {},
     "tests/fixtures/vaultpay/expected": {},
     "tests/fixtures/vaultspec-a2a/expected": {},

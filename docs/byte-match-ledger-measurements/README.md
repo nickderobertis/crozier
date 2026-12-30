@@ -22,7 +22,9 @@ comparisons and the runtime failures were re-taken last, on crozier
 ([2026-12-21](#sibling-file-comparisons-and-runtime-checks-2026-12-21)). The
 [closeout of the spec-pool fixes](#closeout-of-the-spec-pool-fixes-2026-12-27)
 re-took every comparison and runtime check on crozier `6e50678773` and holds the
-current classification of every cause.
+current classification of every cause recorded by then. The rows of 29 downloaded
+specs came after it
+([2026-12-29](#names-imports-and-docstrings-of-the-downloaded-specs-2026-12-29)).
 
 Every pair tree used came from the certified-tree store
 (`~/.cache/crozier/certified-trees/fern-5.216.0_python-5.42.0/`) or was
@@ -2588,6 +2590,52 @@ types a path parameter whose own schema admits null as `Optional`, and crozier n
 It explained nine lines of the corax document (`420b57f808e9`) in each mode, so those two
 rows' `departures_applied` falls by nine, 200 to 191 under `literals` and 199 to 190 under
 `python-enums`; no other departure's count moved there, and both rows still match.
+
+## Names, imports and docstrings of the downloaded specs (2026-12-29)
+
+29 of the downloaded specs that Fern accepts showed one of 26 causes in the names of
+methods, modules and types, in imports and forward references, or in docstrings and XML
+test code. crozier follows the pair on all 26; none needed a departure. Each has a `fixed`
+row in [`causes.tsv`](causes.tsv) for every spec showing it, naming the function that holds
+the rule and the golden or test that holds the fix.
+
+[`comparisons.tsv`](comparisons.tsv) holds the 57 comparisons (`screens` reads
+`spec-pool-catalog`): both enum modes of each spec, and `python-enums` alone for
+`d4c7707cabc0`, whose only stored tree that is. No Fern ran for them. The `d4c7707cabc0`
+row is shared with [the request bodies](#request-bodies-sent-2026-12-29) and reads
+`spec-pool`.
+
+| outcome | rows | specs |
+|---|---:|---:|
+| `match` | 26 | 13 |
+| `differs` | 24 | 12 |
+| `crozier-refuses` | 7 | 4 |
+
+- **`differs`**: no remaining difference comes from one of the 26 causes. `detail` names the
+  causes that do remain and the task of the same plan that owns each.
+- **`crozier-refuses`**: `accept-refused-specs` owns the refusals, so
+  [`crozier-refusal-causes.tsv`](crozier-refusal-causes.tsv) classifies them
+  `awaiting-fix-decision` until it lands, and the rows are taken again then (manager ruling
+  a7). Each was compared through a copy edited past its refusal: 8, 10, 5 and 3 files differ
+  (`d4c7707cabc0`, `df255fe0279b`, `5180900048ee`, `e5649051f012`), none from the 26 causes.
+- **`pair_tree`** reads `spec-pool archive (fern-trees-2026-12-28)` for three specs, whose
+  trees are in `~/.cache/crozier/spec-pool/fern-trees-2026-12-28/`. `just
+  recorded-comparisons` does not cover those rows: `8cdea0ebfb25` and `e5649051f012` name
+  files above their own directory, which its scratch layout cannot place, and crozier's
+  refusal of `5180900048ee` runs over several lines, where it compares one.
+
+**A known Fern bug found while measuring the names.** A definition of a sibling file whose
+prefixed name a root component already has replaces that component, whose own fields are lost.
+No downloaded spec shows it; the small document `plans/replaced.yml` does, and crozier matches
+it (`sibling-file-definition-replaces-root-component`).
+
+**The golden not registered.** `naftiko/sandboxes` (`90b6059c0f63`) was to be a golden, but its
+publisher withdrew the repository after it was fetched, so its grant can no longer be checked
+(manager ruling a6). It was chosen for two pairs of features, `schema.enum:letter-run-member`
+with `schema.example` and with `schema.example=string`, which its enum value `N_A` seemed to
+hold. The repaired rule reads no letter run in `N_A`, and the census follows it, so the spec
+holds neither pair. Of the downloaded specs only `a10e693ef8b3` does, which crozier refuses
+(`example-type-mismatch`), so no golden can hold them. Corpus row 7590 stays unused.
 
 ## Rebuilding the request-validation sweep
 
