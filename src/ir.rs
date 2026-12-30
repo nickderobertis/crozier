@@ -6986,28 +6986,45 @@ fn composition_admits_null(schema: &Schema, members: &[Schema]) -> bool {
 /// Whether the operation requires a query parameter typed by an object, for
 /// which Fern's importer builds no example: its IR fallback writes the call, so
 /// the object's array fields take two items (`stops=["stops", "stops"]`) and the
-/// operation's required query arrays are left out.
+/// operation's required query arrays are left out. A union written in place
+/// whose first alternative is such an object is one too: deplio's `messages`
+/// offers its `QMessage` and an array of them, and the call sizes its
+/// `destination` as the fallback does, `"x"` for `minLength: 1`.
 fn requires_object_query(doc: &OpenApi, op: &Operation) -> bool {
     op.parameters.iter().any(|parameter| {
         parameter.location == Some(ParameterLocation::Query)
             && parameter.required == Some(true)
             && parameter.schema.as_ref().is_some_and(|schema| {
-                let declares_object = |schema: &Schema| {
-                    schema.ty.as_ref().and_then(|ty| ty.primary()) == Some("object")
-                };
-                if let Some(target) = schema
-                    .reference
-                    .as_deref()
-                    .and_then(|reference| resolve_ref(doc, reference))
+                let alternatives = schema.any_of.as_deref().or(schema.one_of.as_deref());
+                match alternatives.and_then(|members| members.iter().find(|m| !is_null_variant(m)))
                 {
-                    if declares_object(target) {
-                        return !target.properties.is_empty();
-                    }
-                    return is_object_type(target) && !target.properties.is_empty();
+                    Some(first) => match sole_reference_all_of_member(first) {
+                        Some(reference) => {
+                            resolve_ref(doc, reference).is_some_and(|t| is_declared_object(doc, t))
+                        }
+                        None => is_declared_object(doc, first),
+                    },
+                    None => is_declared_object(doc, schema),
                 }
-                is_object_type(schema) && !schema.properties.is_empty()
             })
     })
+}
+
+/// Whether a schema is, or names, an object that declares properties.
+fn is_declared_object(doc: &OpenApi, schema: &Schema) -> bool {
+    let declares_object =
+        |schema: &Schema| schema.ty.as_ref().and_then(|ty| ty.primary()) == Some("object");
+    if let Some(target) = schema
+        .reference
+        .as_deref()
+        .and_then(|reference| resolve_ref(doc, reference))
+    {
+        if declares_object(target) {
+            return !target.properties.is_empty();
+        }
+        return is_object_type(target) && !target.properties.is_empty();
+    }
+    is_object_type(schema) && !schema.properties.is_empty()
 }
 
 /// Whether Fern's importer builds no request example because the body requires a
