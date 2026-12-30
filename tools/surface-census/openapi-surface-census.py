@@ -3109,7 +3109,7 @@ PORT_PINS = (
         "Census.parameter_shape_predicates",
         "src/ir.rs::global_headers",
         "that defaulted string headers still promote only when declared on a subset of operations",
-        "0e8f262217f02458",
+        "4dd93300bff8e8c7",
     ),
     PortPin(
         "is_transport_managed_header",
@@ -3123,7 +3123,7 @@ PORT_PINS = (
         "UNPROMOTED_HEADERS",
         "src/ir.rs::is_transport_managed_parameter",
         "that transport-owned parameter names still suppress promotion",
-        "f4d3a7a438bea6cd",
+        "6b0a28dc3a67f41a",
     ),
     PortPin(
         "is_promotion_reserved_header",
