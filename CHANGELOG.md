@@ -6,6 +6,12 @@ Commit messages; do not edit released sections by hand.
 
 ## [Unreleased]
 
+## [0.0.206](https://github.com/nickderobertis/crozier/compare/v0.0.205...v0.0.206) - 2026-12-30
+
+### Fixed
+
+- *(generator)* generate the downloaded specs that Fern accepts and crozier refuses ([#1238](https://github.com/nickderobertis/crozier/pull/1238))
+
 ## [0.0.205](https://github.com/nickderobertis/crozier/compare/v0.0.204...v0.0.205) - 2026-12-30
 
 ### Fixed
