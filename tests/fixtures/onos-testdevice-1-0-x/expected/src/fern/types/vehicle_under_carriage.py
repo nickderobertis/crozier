@@ -1,0 +1,10 @@
+
+
+import typing
+
+from .vehicle_under_carriage_traction_choice_tracks_case import VehicleUnderCarriageTractionChoiceTracksCase
+from .vehicle_under_carriage_traction_choice_wheels_case import VehicleUnderCarriageTractionChoiceWheelsCase
+
+VehicleUnderCarriage = typing.Union[
+    VehicleUnderCarriageTractionChoiceTracksCase, VehicleUnderCarriageTractionChoiceWheelsCase
+]

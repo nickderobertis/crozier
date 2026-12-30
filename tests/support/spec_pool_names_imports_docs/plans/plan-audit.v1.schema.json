@@ -1,0 +1,12 @@
+{
+  "type": "object",
+  "required": ["entry"],
+  "properties": { "entry": { "$ref": "#/$defs/governedJson" } },
+  "$defs": {
+    "governedJson": {
+      "type": "object",
+      "required": ["auditor"],
+      "properties": { "auditor": { "type": "string" } }
+    }
+  }
+}

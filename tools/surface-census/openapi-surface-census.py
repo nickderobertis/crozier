@@ -27,7 +27,7 @@ Four rules make the number honest; none of them a `grep` obeys.
   `default`, `enum`, `const`) are never descended into for the same reason.
 * **A missing source is a hard failure, not a silent skip.** A missing committed
   document would otherwise report as declaring nothing,
-  and 514 of the 545 registered sources live in `corpus-sources/` (a split
+  and 524 of the 555 registered sources live in `corpus-sources/` (a split
   `tools/surface-census/tests/surface_census_test.py` holds to the registry, so it cannot drift). Pass
   `--allow-missing` to downgrade that to a warning, or `--original-fixtures-only` to
   census only the original fixture directories on purpose.
@@ -2738,7 +2738,7 @@ PORT_PINS = (
         "enum_member_predicates",
         "src/naming.rs::enum_words",
         "that prefix, letter-run and alphanumeric-join selector traces still correspond to the same normalization arms",
-        "64922f170b8d5a91",
+        "2e2a7c0932474bd7",
     ),
     PortPin(
         "numeric_enum_identifier",
@@ -2773,7 +2773,7 @@ PORT_PINS = (
         "_id_method_name",
         "src/ir.rs::endpoint_method_name",
         "that operation IDs still follow the same extension, tag and route precedence",
-        "34ba332d5853edb8",
+        "a828e4b4509adbff",
     ),
     PortPin(
         "tag_spelling_id",
@@ -2808,14 +2808,28 @@ PORT_PINS = (
         "_id_method_name",
         "src/ir.rs::method_from_dotted_id",
         "that dotted IDs still strip only a matching group",
-        "6763701e86ed9566",
+        "3565a54ebd5a477c",
     ),
     PortPin(
         "method_from_groupless_id",
         "_groupless_method",
         "src/ir.rs::method_from_groupless_id",
         "that groupless IDs still select the same tag placement and reserved-name suffix",
-        "38db49ee61b6aa18",
+        "4ac0c53e59c4125d",
+    ),
+    PortPin(
+        "derived_method_name",
+        "_derived_method",
+        "src/ir.rs::derived_method_name",
+        "that a reserved name derived from an ID still takes one trailing underscore",
+        "03daed379e84ce17",
+    ),
+    PortPin(
+        "method_under_empty_tag",
+        "_id_method_name",
+        "src/ir.rs::method_under_empty_tag",
+        "that an ID under an empty tag still drops FastAPI's suffix and joins its location tokens",
+        "c39b59fcd7eb6798",
     ),
     PortPin(
         "tag_location",
@@ -2885,7 +2899,7 @@ PORT_PINS = (
         "_id_method_name",
         "src/ir.rs::method_after_tag_tokens",
         "that a matching multiword tag prefix still leaves the same method tokens",
-        "cbf29bdbfab69191",
+        "360c2dd2e818c6ea",
     ),
     PortPin(
         "method_after_first_segment",
@@ -3095,7 +3109,7 @@ PORT_PINS = (
         "Census.parameter_shape_predicates",
         "src/ir.rs::global_headers",
         "that defaulted string headers still promote only when declared on a subset of operations",
-        "a657793b55d46596",
+        "0e8f262217f02458",
     ),
     PortPin(
         "is_transport_managed_header",
@@ -4743,6 +4757,8 @@ def enum_identifier(value: str, trace: set[str] | None = None) -> str:
     # With no separator in the value, letters split only by their case stay apart
     # (`kW` is `K_W`); once it has one they join again (`4-20 mA` is `FOUR20MA`).
     unseparated = " " not in spaced
+    # A value that already is a name keeps its lowered first letter out of every run: `N_A` is `N_A`.
+    is_name = folded.isascii() and folded[0].isalpha() and all(char.isalnum() or char == "_" for char in folded)
     merged: list[str] = []
     previous_single = False
     for word, opens in zip(words, opens_chunk, strict=True):
@@ -4752,8 +4768,8 @@ def enum_identifier(value: str, trace: set[str] | None = None) -> str:
             trace.add("letter-run")
         else:
             merged.append(word)
-        previous_single = single
-    index = 1
+        previous_single = single and not (is_name and len(merged) == 1)
+    index = 2 if is_name and merged and len(merged[0]) == 1 else 1
     while index < len(merged):
         previous, current = merged[index - 1 : index + 1]
         short_letters = len(current) <= 2 and current.isascii() and current.isalpha()
@@ -4978,6 +4994,11 @@ def _groupless_method(text: str, tag: str | None) -> tuple[str, bool]:
             method = to_snake_case(spelled)
         case _:
             method = to_snake_case(text)
+    return _derived_method(method)
+
+
+def _derived_method(method: str) -> tuple[str, bool]:
+    """`derived_method_name`: a reserved name derived from an id's words takes a trailing underscore."""
     ident, prefixed = _sanitized(method)
     return (f"{ident}_" if is_reserved_method(ident) else ident), prefixed
 
@@ -5372,10 +5393,17 @@ def _id_method_name(operation: dict[Any, Any], method: str, url: str) -> tuple[s
         if tag is not None:
             match _tag_location(tag, text):
                 case _StrippedLocation(method=stripped):
-                    return _sanitized(to_snake_case(stripped))
+                    return _derived_method(to_snake_case(stripped))
                 case _:
                     pass
         return _sanitized(to_snake_case(text))
+    if "." not in text and tag is None and operation.get("tags"):
+        # `method_under_empty_tag`: every tag is the empty string.
+        fastapi = _fastapi_endpoint_name(text, url, method)
+        if fastapi is not None:
+            return _sanitized(to_snake_case(fastapi))
+        words = _fern_location_tokens(text)
+        return _derived_method(to_snake_case(_camel_join(words))) if words else _groupless_method(text, None)
     if "_" in text:
         if tag is None:
             return _sanitized(to_snake_case(text))
@@ -5385,12 +5413,14 @@ def _id_method_name(operation: dict[Any, Any], method: str, url: str) -> tuple[s
         first, rest = text.split("_", 1)
         if "_" in rest and _alnum_lower(first) == _alnum_lower(tag):
             return _sanitized(to_snake_case(rest))
-        tag_words, id_words = _fern_location_tokens(tag), _fern_location_tokens(text)
-        if len(tag_words) >= 2 and len(id_words) > len(tag_words) and id_words[: len(tag_words)] == tag_words:
-            remainder = id_words[len(tag_words) :]
-            camel = remainder[0] + "".join(word[:1].upper() + word[1:] for word in remainder[1:])
-            return _sanitized(to_snake_case(camel))
-        if _group_prefix_is_tag(text, tag):
+        grouped, one_word = _group_prefix_is_tag(text, tag), len(_fern_location_tokens(tag)) == 1
+        match _tag_location(tag, text):
+            # An underscore ending a one-word tag is `method_from_grouped_id`'s, below.
+            case _StrippedLocation(method=stripped) if not (one_word and grouped):
+                return _derived_method(to_snake_case(stripped))
+            case _:
+                pass
+        if grouped:
             group, _, rest = text.rpartition("_")
             return _sanitized(to_snake_case(text) if "_" in group else rest.lower())
         return _sanitized(to_snake_case(text))

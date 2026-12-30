@@ -1,61 +1,61 @@
 {
   "schema": 1,
-  "commit": "e51cbf8e2f9656ce955af122675b53dff3dd8208",
-  "measured_at": "2026-12-30T02:08:30Z",
-  "reason": "crates/crozier-e2e/tests/e2e/parameter_and_error_unions.rs: `generate` changed, and the golden tests reach it",
+  "commit": "227906a28ab8ed118c5f9051b560d8a92e3e8bda",
+  "measured_at": "2026-12-29T19:48:27Z",
+  "reason": "crates/crozier-e2e/tests/e2e/spec_pool_names_imports_docs.rs: `read` changed, and the golden tests reach it",
   "jobs": 4,
   "cpus": 20,
-  "golden_tests": 545,
+  "golden_tests": 471,
   "fixtures": 42,
-  "seconds": 3444.76,
-  "lock_wait_seconds_excluded": 0.0,
+  "seconds": 3141.748,
+  "lock_wait_seconds_excluded": 580.148,
   "phases": {
-    "build": 330.638,
-    "golden_tests": 2305.902,
-    "fixtures": 160.66,
-    "derivation": 398.661,
-    "other": 248.899
+    "build": 21.061,
+    "golden_tests": 2325.567,
+    "fixtures": 157.651,
+    "derivation": 359.32,
+    "other": 278.149
   },
   "slowest_golden_tests": [
     {
+      "test": "googleapis_contentwarehouse_v1_matches_fern_output",
+      "seconds": 139.799
+    },
+    {
       "test": "free5gc_pdu_session_matches_fern_output",
-      "seconds": 146.493
-    },
-    {
-      "test": "immich_matches_fern_output",
-      "seconds": 110.614
-    },
-    {
-      "test": "ecommerce_ai_skills_runtime_matches_fern_output",
-      "seconds": 92.937
-    },
-    {
-      "test": "letta_matches_fern_output",
-      "seconds": 71.908
-    },
-    {
-      "test": "embedpdf_cloudpdf_matches_fern_output",
-      "seconds": 69.573
-    },
-    {
-      "test": "harbor_hf_control_matches_fern_output",
-      "seconds": 56.4
-    },
-    {
-      "test": "nextgen_matches_fern_output",
-      "seconds": 54.205
+      "seconds": 108.688
     },
     {
       "test": "registered_literals_apis_guru_openapi_directory_d8d536ea_matches_fern_output",
-      "seconds": 53.088
+      "seconds": 86.891
     },
     {
       "test": "registered_literals_apis_guru_openapi_directory_79291d99_matches_fern_output",
-      "seconds": 52.754
+      "seconds": 79.471
     },
     {
-      "test": "llama_cloud_services_matches_fern_output",
-      "seconds": 52.296
+      "test": "registered_literals_msgbyte_tianji_1843a239_matches_fern_output",
+      "seconds": 74.211
+    },
+    {
+      "test": "netbox_dev_matches_fern_output",
+      "seconds": 69.551
+    },
+    {
+      "test": "nextgen_matches_fern_output",
+      "seconds": 69.423
+    },
+    {
+      "test": "ecommerce_ai_skills_runtime_matches_fern_output",
+      "seconds": 65.033
+    },
+    {
+      "test": "osparc_simcore_webserver_matches_fern_output",
+      "seconds": 60.665
+    },
+    {
+      "test": "letta_matches_fern_output",
+      "seconds": 56.835
     }
   ]
 }

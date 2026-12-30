@@ -1,0 +1,754 @@
+
+
+import typing
+
+from ..core import enum
+
+T_Result = typing.TypeVar("T_Result")
+
+
+class WatchpageLanguageWatchPageLanguageResultWatchpageLanguage(enum.StrEnum):
+    """
+    The language predicted by the V1 WatchPage Language model. For new and experimental versions use versioned_language_result.
+    """
+
+    ENGLISH = "ENGLISH"
+    DANISH = "DANISH"
+    DUTCH = "DUTCH"
+    FINNISH = "FINNISH"
+    FRENCH = "FRENCH"
+    GERMAN = "GERMAN"
+    HEBREW = "HEBREW"
+    ITALIAN = "ITALIAN"
+    JAPANESE = "JAPANESE"
+    KOREAN = "KOREAN"
+    NORWEGIAN = "NORWEGIAN"
+    POLISH = "POLISH"
+    PORTUGUESE = "PORTUGUESE"
+    RUSSIAN = "RUSSIAN"
+    SPANISH = "SPANISH"
+    SWEDISH = "SWEDISH"
+    CHINESE = "CHINESE"
+    CZECH = "CZECH"
+    GREEK = "GREEK"
+    ICELANDIC = "ICELANDIC"
+    LATVIAN = "LATVIAN"
+    LITHUANIAN = "LITHUANIAN"
+    ROMANIAN = "ROMANIAN"
+    HUNGARIAN = "HUNGARIAN"
+    ESTONIAN = "ESTONIAN"
+    TG_UNKNOWN_LANGUAGE = "TG_UNKNOWN_LANGUAGE"
+    UNKNOWN_LANGUAGE = "UNKNOWN_LANGUAGE"
+    BULGARIAN = "BULGARIAN"
+    CROATIAN = "CROATIAN"
+    SERBIAN = "SERBIAN"
+    IRISH = "IRISH"
+    GALICIAN = "GALICIAN"
+    TAGALOG = "TAGALOG"
+    TURKISH = "TURKISH"
+    UKRAINIAN = "UKRAINIAN"
+    HINDI = "HINDI"
+    MACEDONIAN = "MACEDONIAN"
+    BENGALI = "BENGALI"
+    INDONESIAN = "INDONESIAN"
+    LATIN = "LATIN"
+    MALAY = "MALAY"
+    MALAYALAM = "MALAYALAM"
+    WELSH = "WELSH"
+    NEPALI = "NEPALI"
+    TELUGU = "TELUGU"
+    ALBANIAN = "ALBANIAN"
+    TAMIL = "TAMIL"
+    BELARUSIAN = "BELARUSIAN"
+    JAVANESE = "JAVANESE"
+    OCCITAN = "OCCITAN"
+    URDU = "URDU"
+    BIHARI = "BIHARI"
+    GUJARATI = "GUJARATI"
+    THAI = "THAI"
+    ARABIC = "ARABIC"
+    CATALAN = "CATALAN"
+    ESPERANTO = "ESPERANTO"
+    BASQUE = "BASQUE"
+    INTERLINGUA = "INTERLINGUA"
+    KANNADA = "KANNADA"
+    PUNJABI = "PUNJABI"
+    SCOTS_GAELIC = "SCOTS_GAELIC"
+    SWAHILI = "SWAHILI"
+    SLOVENIAN = "SLOVENIAN"
+    MARATHI = "MARATHI"
+    MALTESE = "MALTESE"
+    VIETNAMESE = "VIETNAMESE"
+    FRISIAN = "FRISIAN"
+    SLOVAK = "SLOVAK"
+    CHINESE_T = "CHINESE_T"
+    FAROESE = "FAROESE"
+    SUNDANESE = "SUNDANESE"
+    UZBEK = "UZBEK"
+    AMHARIC = "AMHARIC"
+    AZERBAIJANI = "AZERBAIJANI"
+    GEORGIAN = "GEORGIAN"
+    TIGRINYA = "TIGRINYA"
+    PERSIAN = "PERSIAN"
+    BOSNIAN = "BOSNIAN"
+    SINHALESE = "SINHALESE"
+    NORWEGIAN_N = "NORWEGIAN_N"
+    PORTUGUESE_P = "PORTUGUESE_P"
+    PORTUGUESE_B = "PORTUGUESE_B"
+    XHOSA = "XHOSA"
+    ZULU = "ZULU"
+    GUARANI = "GUARANI"
+    SESOTHO = "SESOTHO"
+    TURKMEN = "TURKMEN"
+    KYRGYZ = "KYRGYZ"
+    BRETON = "BRETON"
+    TWI = "TWI"
+    YIDDISH = "YIDDISH"
+    SERBO_CROATIAN = "SERBO_CROATIAN"
+    SOMALI = "SOMALI"
+    UIGHUR = "UIGHUR"
+    KURDISH = "KURDISH"
+    MONGOLIAN = "MONGOLIAN"
+    ARMENIAN = "ARMENIAN"
+    LAOTHIAN = "LAOTHIAN"
+    SINDHI = "SINDHI"
+    RHAETO_ROMANCE = "RHAETO_ROMANCE"
+    AFRIKAANS = "AFRIKAANS"
+    LUXEMBOURGISH = "LUXEMBOURGISH"
+    BURMESE = "BURMESE"
+    KHMER = "KHMER"
+    TIBETAN = "TIBETAN"
+    DHIVEHI = "DHIVEHI"
+    CHEROKEE = "CHEROKEE"
+    SYRIAC = "SYRIAC"
+    LIMBU = "LIMBU"
+    ORIYA = "ORIYA"
+    ASSAMESE = "ASSAMESE"
+    CORSICAN = "CORSICAN"
+    INTERLINGUE = "INTERLINGUE"
+    KAZAKH = "KAZAKH"
+    LINGALA = "LINGALA"
+    MOLDAVIAN = "MOLDAVIAN"
+    PASHTO = "PASHTO"
+    QUECHUA = "QUECHUA"
+    SHONA = "SHONA"
+    TAJIK = "TAJIK"
+    TATAR = "TATAR"
+    TONGA = "TONGA"
+    YORUBA = "YORUBA"
+    CREOLES_AND_PIDGINS_ENGLISH_BASED = "CREOLES_AND_PIDGINS_ENGLISH_BASED"
+    CREOLES_AND_PIDGINS_FRENCH_BASED = "CREOLES_AND_PIDGINS_FRENCH_BASED"
+    CREOLES_AND_PIDGINS_PORTUGUESE_BASED = "CREOLES_AND_PIDGINS_PORTUGUESE_BASED"
+    CREOLES_AND_PIDGINS_OTHER = "CREOLES_AND_PIDGINS_OTHER"
+    MAORI = "MAORI"
+    WOLOF = "WOLOF"
+    ABKHAZIAN = "ABKHAZIAN"
+    AFAR = "AFAR"
+    AYMARA = "AYMARA"
+    BASHKIR = "BASHKIR"
+    BISLAMA = "BISLAMA"
+    DZONGKHA = "DZONGKHA"
+    FIJIAN = "FIJIAN"
+    GREENLANDIC = "GREENLANDIC"
+    HAUSA = "HAUSA"
+    HAITIAN_CREOLE = "HAITIAN_CREOLE"
+    INUPIAK = "INUPIAK"
+    INUKTITUT = "INUKTITUT"
+    KASHMIRI = "KASHMIRI"
+    KINYARWANDA = "KINYARWANDA"
+    MALAGASY = "MALAGASY"
+    NAURU = "NAURU"
+    OROMO = "OROMO"
+    RUNDI = "RUNDI"
+    SAMOAN = "SAMOAN"
+    SANGO = "SANGO"
+    SANSKRIT = "SANSKRIT"
+    SISWANT = "SISWANT"
+    TSONGA = "TSONGA"
+    TSWANA = "TSWANA"
+    VOLAPUK = "VOLAPUK"
+    ZHUANG = "ZHUANG"
+    KHASI = "KHASI"
+    SCOTS = "SCOTS"
+    GANDA = "GANDA"
+    MANX = "MANX"
+    MONTENEGRIN = "MONTENEGRIN"
+    AKAN = "AKAN"
+    IGBO = "IGBO"
+    MAURITIAN_CREOLE = "MAURITIAN_CREOLE"
+    HAWAIIAN = "HAWAIIAN"
+    CEBUANO = "CEBUANO"
+    EWE = "EWE"
+    GA = "GA"
+    HMONG = "HMONG"
+    KRIO = "KRIO"
+    LOZI = "LOZI"
+    LUBA_LULUA = "LUBA_LULUA"
+    LUO_KENYA_AND_TANZANIA = "LUO_KENYA_AND_TANZANIA"
+    NEWARI = "NEWARI"
+    NYANJA = "NYANJA"
+    OSSETIAN = "OSSETIAN"
+    PAMPANGA = "PAMPANGA"
+    PEDI = "PEDI"
+    RAJASTHANI = "RAJASTHANI"
+    SESELWA_CREOLE_FRENCH = "SESELWA_CREOLE_FRENCH"
+    TUMBUKA = "TUMBUKA"
+    VENDA = "VENDA"
+    WARAY_PHILIPPINES = "WARAY_PHILIPPINES"
+    NUM_LANGUAGES = "NUM_LANGUAGES"
+
+    def visit(
+        self,
+        english: typing.Callable[[], T_Result],
+        danish: typing.Callable[[], T_Result],
+        dutch: typing.Callable[[], T_Result],
+        finnish: typing.Callable[[], T_Result],
+        french: typing.Callable[[], T_Result],
+        german: typing.Callable[[], T_Result],
+        hebrew: typing.Callable[[], T_Result],
+        italian: typing.Callable[[], T_Result],
+        japanese: typing.Callable[[], T_Result],
+        korean: typing.Callable[[], T_Result],
+        norwegian: typing.Callable[[], T_Result],
+        polish: typing.Callable[[], T_Result],
+        portuguese: typing.Callable[[], T_Result],
+        russian: typing.Callable[[], T_Result],
+        spanish: typing.Callable[[], T_Result],
+        swedish: typing.Callable[[], T_Result],
+        chinese: typing.Callable[[], T_Result],
+        czech: typing.Callable[[], T_Result],
+        greek: typing.Callable[[], T_Result],
+        icelandic: typing.Callable[[], T_Result],
+        latvian: typing.Callable[[], T_Result],
+        lithuanian: typing.Callable[[], T_Result],
+        romanian: typing.Callable[[], T_Result],
+        hungarian: typing.Callable[[], T_Result],
+        estonian: typing.Callable[[], T_Result],
+        tg_unknown_language: typing.Callable[[], T_Result],
+        unknown_language: typing.Callable[[], T_Result],
+        bulgarian: typing.Callable[[], T_Result],
+        croatian: typing.Callable[[], T_Result],
+        serbian: typing.Callable[[], T_Result],
+        irish: typing.Callable[[], T_Result],
+        galician: typing.Callable[[], T_Result],
+        tagalog: typing.Callable[[], T_Result],
+        turkish: typing.Callable[[], T_Result],
+        ukrainian: typing.Callable[[], T_Result],
+        hindi: typing.Callable[[], T_Result],
+        macedonian: typing.Callable[[], T_Result],
+        bengali: typing.Callable[[], T_Result],
+        indonesian: typing.Callable[[], T_Result],
+        latin: typing.Callable[[], T_Result],
+        malay: typing.Callable[[], T_Result],
+        malayalam: typing.Callable[[], T_Result],
+        welsh: typing.Callable[[], T_Result],
+        nepali: typing.Callable[[], T_Result],
+        telugu: typing.Callable[[], T_Result],
+        albanian: typing.Callable[[], T_Result],
+        tamil: typing.Callable[[], T_Result],
+        belarusian: typing.Callable[[], T_Result],
+        javanese: typing.Callable[[], T_Result],
+        occitan: typing.Callable[[], T_Result],
+        urdu: typing.Callable[[], T_Result],
+        bihari: typing.Callable[[], T_Result],
+        gujarati: typing.Callable[[], T_Result],
+        thai: typing.Callable[[], T_Result],
+        arabic: typing.Callable[[], T_Result],
+        catalan: typing.Callable[[], T_Result],
+        esperanto: typing.Callable[[], T_Result],
+        basque: typing.Callable[[], T_Result],
+        interlingua: typing.Callable[[], T_Result],
+        kannada: typing.Callable[[], T_Result],
+        punjabi: typing.Callable[[], T_Result],
+        scots_gaelic: typing.Callable[[], T_Result],
+        swahili: typing.Callable[[], T_Result],
+        slovenian: typing.Callable[[], T_Result],
+        marathi: typing.Callable[[], T_Result],
+        maltese: typing.Callable[[], T_Result],
+        vietnamese: typing.Callable[[], T_Result],
+        frisian: typing.Callable[[], T_Result],
+        slovak: typing.Callable[[], T_Result],
+        chinese_t: typing.Callable[[], T_Result],
+        faroese: typing.Callable[[], T_Result],
+        sundanese: typing.Callable[[], T_Result],
+        uzbek: typing.Callable[[], T_Result],
+        amharic: typing.Callable[[], T_Result],
+        azerbaijani: typing.Callable[[], T_Result],
+        georgian: typing.Callable[[], T_Result],
+        tigrinya: typing.Callable[[], T_Result],
+        persian: typing.Callable[[], T_Result],
+        bosnian: typing.Callable[[], T_Result],
+        sinhalese: typing.Callable[[], T_Result],
+        norwegian_n: typing.Callable[[], T_Result],
+        portuguese_p: typing.Callable[[], T_Result],
+        portuguese_b: typing.Callable[[], T_Result],
+        xhosa: typing.Callable[[], T_Result],
+        zulu: typing.Callable[[], T_Result],
+        guarani: typing.Callable[[], T_Result],
+        sesotho: typing.Callable[[], T_Result],
+        turkmen: typing.Callable[[], T_Result],
+        kyrgyz: typing.Callable[[], T_Result],
+        breton: typing.Callable[[], T_Result],
+        twi: typing.Callable[[], T_Result],
+        yiddish: typing.Callable[[], T_Result],
+        serbo_croatian: typing.Callable[[], T_Result],
+        somali: typing.Callable[[], T_Result],
+        uighur: typing.Callable[[], T_Result],
+        kurdish: typing.Callable[[], T_Result],
+        mongolian: typing.Callable[[], T_Result],
+        armenian: typing.Callable[[], T_Result],
+        laothian: typing.Callable[[], T_Result],
+        sindhi: typing.Callable[[], T_Result],
+        rhaeto_romance: typing.Callable[[], T_Result],
+        afrikaans: typing.Callable[[], T_Result],
+        luxembourgish: typing.Callable[[], T_Result],
+        burmese: typing.Callable[[], T_Result],
+        khmer: typing.Callable[[], T_Result],
+        tibetan: typing.Callable[[], T_Result],
+        dhivehi: typing.Callable[[], T_Result],
+        cherokee: typing.Callable[[], T_Result],
+        syriac: typing.Callable[[], T_Result],
+        limbu: typing.Callable[[], T_Result],
+        oriya: typing.Callable[[], T_Result],
+        assamese: typing.Callable[[], T_Result],
+        corsican: typing.Callable[[], T_Result],
+        interlingue: typing.Callable[[], T_Result],
+        kazakh: typing.Callable[[], T_Result],
+        lingala: typing.Callable[[], T_Result],
+        moldavian: typing.Callable[[], T_Result],
+        pashto: typing.Callable[[], T_Result],
+        quechua: typing.Callable[[], T_Result],
+        shona: typing.Callable[[], T_Result],
+        tajik: typing.Callable[[], T_Result],
+        tatar: typing.Callable[[], T_Result],
+        tonga: typing.Callable[[], T_Result],
+        yoruba: typing.Callable[[], T_Result],
+        creoles_and_pidgins_english_based: typing.Callable[[], T_Result],
+        creoles_and_pidgins_french_based: typing.Callable[[], T_Result],
+        creoles_and_pidgins_portuguese_based: typing.Callable[[], T_Result],
+        creoles_and_pidgins_other: typing.Callable[[], T_Result],
+        maori: typing.Callable[[], T_Result],
+        wolof: typing.Callable[[], T_Result],
+        abkhazian: typing.Callable[[], T_Result],
+        afar: typing.Callable[[], T_Result],
+        aymara: typing.Callable[[], T_Result],
+        bashkir: typing.Callable[[], T_Result],
+        bislama: typing.Callable[[], T_Result],
+        dzongkha: typing.Callable[[], T_Result],
+        fijian: typing.Callable[[], T_Result],
+        greenlandic: typing.Callable[[], T_Result],
+        hausa: typing.Callable[[], T_Result],
+        haitian_creole: typing.Callable[[], T_Result],
+        inupiak: typing.Callable[[], T_Result],
+        inuktitut: typing.Callable[[], T_Result],
+        kashmiri: typing.Callable[[], T_Result],
+        kinyarwanda: typing.Callable[[], T_Result],
+        malagasy: typing.Callable[[], T_Result],
+        nauru: typing.Callable[[], T_Result],
+        oromo: typing.Callable[[], T_Result],
+        rundi: typing.Callable[[], T_Result],
+        samoan: typing.Callable[[], T_Result],
+        sango: typing.Callable[[], T_Result],
+        sanskrit: typing.Callable[[], T_Result],
+        siswant: typing.Callable[[], T_Result],
+        tsonga: typing.Callable[[], T_Result],
+        tswana: typing.Callable[[], T_Result],
+        volapuk: typing.Callable[[], T_Result],
+        zhuang: typing.Callable[[], T_Result],
+        khasi: typing.Callable[[], T_Result],
+        scots: typing.Callable[[], T_Result],
+        ganda: typing.Callable[[], T_Result],
+        manx: typing.Callable[[], T_Result],
+        montenegrin: typing.Callable[[], T_Result],
+        akan: typing.Callable[[], T_Result],
+        igbo: typing.Callable[[], T_Result],
+        mauritian_creole: typing.Callable[[], T_Result],
+        hawaiian: typing.Callable[[], T_Result],
+        cebuano: typing.Callable[[], T_Result],
+        ewe: typing.Callable[[], T_Result],
+        ga: typing.Callable[[], T_Result],
+        hmong: typing.Callable[[], T_Result],
+        krio: typing.Callable[[], T_Result],
+        lozi: typing.Callable[[], T_Result],
+        luba_lulua: typing.Callable[[], T_Result],
+        luo_kenya_and_tanzania: typing.Callable[[], T_Result],
+        newari: typing.Callable[[], T_Result],
+        nyanja: typing.Callable[[], T_Result],
+        ossetian: typing.Callable[[], T_Result],
+        pampanga: typing.Callable[[], T_Result],
+        pedi: typing.Callable[[], T_Result],
+        rajasthani: typing.Callable[[], T_Result],
+        seselwa_creole_french: typing.Callable[[], T_Result],
+        tumbuka: typing.Callable[[], T_Result],
+        venda: typing.Callable[[], T_Result],
+        waray_philippines: typing.Callable[[], T_Result],
+        num_languages: typing.Callable[[], T_Result],
+    ) -> T_Result:
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.ENGLISH:
+            return english()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.DANISH:
+            return danish()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.DUTCH:
+            return dutch()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.FINNISH:
+            return finnish()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.FRENCH:
+            return french()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.GERMAN:
+            return german()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.HEBREW:
+            return hebrew()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.ITALIAN:
+            return italian()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.JAPANESE:
+            return japanese()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.KOREAN:
+            return korean()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.NORWEGIAN:
+            return norwegian()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.POLISH:
+            return polish()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.PORTUGUESE:
+            return portuguese()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.RUSSIAN:
+            return russian()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.SPANISH:
+            return spanish()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.SWEDISH:
+            return swedish()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.CHINESE:
+            return chinese()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.CZECH:
+            return czech()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.GREEK:
+            return greek()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.ICELANDIC:
+            return icelandic()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.LATVIAN:
+            return latvian()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.LITHUANIAN:
+            return lithuanian()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.ROMANIAN:
+            return romanian()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.HUNGARIAN:
+            return hungarian()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.ESTONIAN:
+            return estonian()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.TG_UNKNOWN_LANGUAGE:
+            return tg_unknown_language()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.UNKNOWN_LANGUAGE:
+            return unknown_language()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.BULGARIAN:
+            return bulgarian()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.CROATIAN:
+            return croatian()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.SERBIAN:
+            return serbian()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.IRISH:
+            return irish()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.GALICIAN:
+            return galician()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.TAGALOG:
+            return tagalog()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.TURKISH:
+            return turkish()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.UKRAINIAN:
+            return ukrainian()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.HINDI:
+            return hindi()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.MACEDONIAN:
+            return macedonian()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.BENGALI:
+            return bengali()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.INDONESIAN:
+            return indonesian()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.LATIN:
+            return latin()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.MALAY:
+            return malay()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.MALAYALAM:
+            return malayalam()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.WELSH:
+            return welsh()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.NEPALI:
+            return nepali()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.TELUGU:
+            return telugu()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.ALBANIAN:
+            return albanian()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.TAMIL:
+            return tamil()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.BELARUSIAN:
+            return belarusian()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.JAVANESE:
+            return javanese()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.OCCITAN:
+            return occitan()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.URDU:
+            return urdu()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.BIHARI:
+            return bihari()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.GUJARATI:
+            return gujarati()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.THAI:
+            return thai()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.ARABIC:
+            return arabic()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.CATALAN:
+            return catalan()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.ESPERANTO:
+            return esperanto()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.BASQUE:
+            return basque()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.INTERLINGUA:
+            return interlingua()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.KANNADA:
+            return kannada()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.PUNJABI:
+            return punjabi()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.SCOTS_GAELIC:
+            return scots_gaelic()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.SWAHILI:
+            return swahili()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.SLOVENIAN:
+            return slovenian()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.MARATHI:
+            return marathi()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.MALTESE:
+            return maltese()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.VIETNAMESE:
+            return vietnamese()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.FRISIAN:
+            return frisian()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.SLOVAK:
+            return slovak()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.CHINESE_T:
+            return chinese_t()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.FAROESE:
+            return faroese()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.SUNDANESE:
+            return sundanese()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.UZBEK:
+            return uzbek()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.AMHARIC:
+            return amharic()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.AZERBAIJANI:
+            return azerbaijani()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.GEORGIAN:
+            return georgian()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.TIGRINYA:
+            return tigrinya()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.PERSIAN:
+            return persian()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.BOSNIAN:
+            return bosnian()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.SINHALESE:
+            return sinhalese()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.NORWEGIAN_N:
+            return norwegian_n()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.PORTUGUESE_P:
+            return portuguese_p()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.PORTUGUESE_B:
+            return portuguese_b()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.XHOSA:
+            return xhosa()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.ZULU:
+            return zulu()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.GUARANI:
+            return guarani()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.SESOTHO:
+            return sesotho()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.TURKMEN:
+            return turkmen()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.KYRGYZ:
+            return kyrgyz()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.BRETON:
+            return breton()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.TWI:
+            return twi()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.YIDDISH:
+            return yiddish()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.SERBO_CROATIAN:
+            return serbo_croatian()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.SOMALI:
+            return somali()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.UIGHUR:
+            return uighur()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.KURDISH:
+            return kurdish()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.MONGOLIAN:
+            return mongolian()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.ARMENIAN:
+            return armenian()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.LAOTHIAN:
+            return laothian()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.SINDHI:
+            return sindhi()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.RHAETO_ROMANCE:
+            return rhaeto_romance()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.AFRIKAANS:
+            return afrikaans()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.LUXEMBOURGISH:
+            return luxembourgish()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.BURMESE:
+            return burmese()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.KHMER:
+            return khmer()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.TIBETAN:
+            return tibetan()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.DHIVEHI:
+            return dhivehi()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.CHEROKEE:
+            return cherokee()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.SYRIAC:
+            return syriac()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.LIMBU:
+            return limbu()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.ORIYA:
+            return oriya()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.ASSAMESE:
+            return assamese()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.CORSICAN:
+            return corsican()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.INTERLINGUE:
+            return interlingue()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.KAZAKH:
+            return kazakh()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.LINGALA:
+            return lingala()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.MOLDAVIAN:
+            return moldavian()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.PASHTO:
+            return pashto()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.QUECHUA:
+            return quechua()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.SHONA:
+            return shona()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.TAJIK:
+            return tajik()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.TATAR:
+            return tatar()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.TONGA:
+            return tonga()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.YORUBA:
+            return yoruba()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.CREOLES_AND_PIDGINS_ENGLISH_BASED:
+            return creoles_and_pidgins_english_based()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.CREOLES_AND_PIDGINS_FRENCH_BASED:
+            return creoles_and_pidgins_french_based()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.CREOLES_AND_PIDGINS_PORTUGUESE_BASED:
+            return creoles_and_pidgins_portuguese_based()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.CREOLES_AND_PIDGINS_OTHER:
+            return creoles_and_pidgins_other()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.MAORI:
+            return maori()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.WOLOF:
+            return wolof()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.ABKHAZIAN:
+            return abkhazian()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.AFAR:
+            return afar()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.AYMARA:
+            return aymara()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.BASHKIR:
+            return bashkir()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.BISLAMA:
+            return bislama()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.DZONGKHA:
+            return dzongkha()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.FIJIAN:
+            return fijian()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.GREENLANDIC:
+            return greenlandic()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.HAUSA:
+            return hausa()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.HAITIAN_CREOLE:
+            return haitian_creole()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.INUPIAK:
+            return inupiak()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.INUKTITUT:
+            return inuktitut()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.KASHMIRI:
+            return kashmiri()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.KINYARWANDA:
+            return kinyarwanda()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.MALAGASY:
+            return malagasy()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.NAURU:
+            return nauru()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.OROMO:
+            return oromo()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.RUNDI:
+            return rundi()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.SAMOAN:
+            return samoan()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.SANGO:
+            return sango()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.SANSKRIT:
+            return sanskrit()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.SISWANT:
+            return siswant()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.TSONGA:
+            return tsonga()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.TSWANA:
+            return tswana()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.VOLAPUK:
+            return volapuk()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.ZHUANG:
+            return zhuang()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.KHASI:
+            return khasi()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.SCOTS:
+            return scots()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.GANDA:
+            return ganda()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.MANX:
+            return manx()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.MONTENEGRIN:
+            return montenegrin()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.AKAN:
+            return akan()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.IGBO:
+            return igbo()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.MAURITIAN_CREOLE:
+            return mauritian_creole()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.HAWAIIAN:
+            return hawaiian()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.CEBUANO:
+            return cebuano()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.EWE:
+            return ewe()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.GA:
+            return ga()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.HMONG:
+            return hmong()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.KRIO:
+            return krio()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.LOZI:
+            return lozi()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.LUBA_LULUA:
+            return luba_lulua()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.LUO_KENYA_AND_TANZANIA:
+            return luo_kenya_and_tanzania()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.NEWARI:
+            return newari()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.NYANJA:
+            return nyanja()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.OSSETIAN:
+            return ossetian()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.PAMPANGA:
+            return pampanga()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.PEDI:
+            return pedi()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.RAJASTHANI:
+            return rajasthani()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.SESELWA_CREOLE_FRENCH:
+            return seselwa_creole_french()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.TUMBUKA:
+            return tumbuka()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.VENDA:
+            return venda()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.WARAY_PHILIPPINES:
+            return waray_philippines()
+        if self is WatchpageLanguageWatchPageLanguageResultWatchpageLanguage.NUM_LANGUAGES:
+            return num_languages()
