@@ -1,0 +1,34 @@
+openapi: 3.0.3
+info:
+  title: Linkage
+  version: 1.0.0
+paths:
+  /Linkage:
+    get:
+      operationId: searchLinkage
+      parameters:
+        - name: source
+          in: query
+          schema:
+            type: string
+        - name: _origin
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The linkages.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Resource'
+components:
+  schemas:
+    Resource:
+      type: object
+      discriminator: resourceType
+      required:
+        - resourceType
+      properties:
+        resourceType:
+          type: string

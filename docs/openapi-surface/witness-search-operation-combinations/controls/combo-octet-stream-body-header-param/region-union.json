@@ -6,9 +6,9 @@
     "src/ir.rs::build_endpoint"
   ],
   "counts": {
-    "first": 689,
-    "second": 577,
-    "both": 740
+    "first": 691,
+    "second": 578,
+    "both": 742
   },
   "both_only": [
     [

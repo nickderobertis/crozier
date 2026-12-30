@@ -2579,21 +2579,18 @@ the rule and the golden or test that holds the fix.
 | outcome | rows | specs |
 |---|---:|---:|
 | `match` | 26 | 13 |
-| `differs` | 24 | 12 |
-| `crozier-refuses` | 7 | 4 |
+| `differs` | 31 | 16 |
 
 - **`differs`**: no remaining difference comes from one of the 26 causes. `detail` names the
   causes that do remain and the task of the same plan that owns each.
-- **`crozier-refuses`**: `accept-refused-specs` owns the refusals, so
-  [`crozier-refusal-causes.tsv`](crozier-refusal-causes.tsv) classifies them
-  `awaiting-fix-decision` until it lands, and the rows are taken again then (manager ruling
-  a7). Each was compared through a copy edited past its refusal: 8, 10, 5 and 3 files differ
-  (`d4c7707cabc0`, `df255fe0279b`, `5180900048ee`, `e5649051f012`), none from the 26 causes.
-- **`pair_tree`** reads `spec-pool archive (fern-trees-2026-12-28)` for four specs, whose
+- **Four specs crozier first refused**: `d4c7707cabc0`, `df255fe0279b`, `5180900048ee` and
+  `e5649051f012` were recorded `crozier-refuses` until `accept-refused-specs` removed the
+  refusals, and their rows were taken again then (manager ruling a7). 8, 10, 5 and 3 files
+  differ, as many as when each was compared through a copy edited past its refusal.
+- **`pair_tree`** reads `spec-pool archive (fern-trees-2026-12-28)` for two specs, whose
   trees are in `~/.cache/crozier/spec-pool/fern-trees-2026-12-28/`. `just
   recorded-comparisons` does not cover those rows: `8cdea0ebfb25` and `e5649051f012` name
-  files above their own directory, which its scratch layout cannot place, and crozier's
-  refusal of `d4c7707cabc0` and `5180900048ee` runs over several lines, where it compares one.
+  files above their own directory, which its scratch layout cannot place.
 
 **A known Fern bug found while measuring the names.** A definition of a sibling file whose
 prefixed name a root component already has replaces that component, whose own fields are lost.

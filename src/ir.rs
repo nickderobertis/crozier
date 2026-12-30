@@ -5976,6 +5976,19 @@ fn build_endpoint(
             }
         }
     }
+    // The prefix can spell a path parameter's own name (Google Drive's
+    // `propertyKey`), which then takes the `_`: `label_key_`, measured in
+    // `docs/fern-measurements/naming-acceptance/prefixed-body-argument-in-path/`.
+    if let Some(RequestBody::Inline(fields)) = &request_body {
+        for path_param in &mut path_params {
+            if fields
+                .iter()
+                .any(|field| field.py_name == path_param.py_name)
+            {
+                path_param.py_name.push('_');
+            }
+        }
+    }
 
     // Today's subset: a supported (or absent) body, path/query/header params only,
     // and any declared success response crozier knows how to render (any resolved

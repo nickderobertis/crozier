@@ -6,7 +6,7 @@
 //! Raybot and FOLIO corpus trees pin the relative-file forms, while Helios pins
 //! the absolute-URL schema form.
 //!
-//! Six rules follow from what Fern was measured to do (see the
+//! Seven rules follow from what Fern was measured to do (see the
 //! `helios-verifiable-api` corpus row, whose 27 component schemas are all remote
 //! references into `ethereum/execution-apis`, and the `mockserver` row):
 //!
@@ -39,6 +39,11 @@
 //!   Each one is reported on stderr as a `warning:` naming the file and the `$ref`'s
 //!   location, so a mistyped path is not silent. A file that exists but cannot
 //!   be read, and every other reference kind, stay errors.
+//! - **A `$ref` in `components.schemas` itself joins another document's map**
+//!   (`../openflow.openapi.yaml#/components/schemas` beside Windmill's own
+//!   schemas): each of its schemas is a component of the root, and a reference
+//!   written to either document names the one component
+//!   (`Resolver::join_component_schemas`).
 //! - **A reference naming a whole document is one component named after its
 //!   file** (MockServer's draft-04 meta-schema is `Schema`), with `#` inside it
 //!   meaning that component and `#/definitions/<name>` a component of its own.
@@ -52,7 +57,7 @@
 //! trait so the resolution rules above are unit-testable without a network.
 
 use std::collections::{BTreeSet, HashMap, HashSet};
-use std::path::{Path, PathBuf};
+use std::path::{is_separator, Path, PathBuf};
 use std::process::Command;
 
 use indexmap::IndexMap;
@@ -61,7 +66,7 @@ use crate::error::{Error, Result};
 use crate::openapi::{
     for_each_path_item_schema, for_each_root_schema, for_each_schema_in,
     referenced_component_schema, AdditionalProperties, OpenApi, Parameter, PathItem, Schema,
-    SecurityScheme,
+    SecurityScheme, StandIn,
 };
 
 /// How long `curl` may spend on one referenced document before crozier gives up
@@ -159,8 +164,10 @@ pub fn resolve(
             .map(|(name, _)| name.clone())
             .collect(),
         registered: HashMap::new(),
+        joined: HashMap::new(),
         missing: Vec::new(),
     };
+    resolver.join_component_schemas(doc)?;
     let remote_origin = register_component_schemas(doc, &mut resolver)?;
     for scheme in doc.components.security_schemes.values_mut() {
         if let Some(resolved) = resolver.resolve_security_scheme(scheme) {
@@ -317,6 +324,64 @@ fn split_external(reference: &str) -> Option<(&str, &str)> {
     Some((path, fragment))
 }
 
+/// Whether `reference` names a node of another document.
+pub(crate) fn names_other_document(reference: &str) -> bool {
+    split_external(reference).is_some()
+}
+
+/// Declare in `root`, the document at `spec` read schema-less, each schema of the
+/// map its `components.schemas` names by a `$ref` of its own, as a reference to
+/// where it stands. The refusal checks that follow a local pointer then find
+/// every component [`resolve`] joins. A map that cannot be read joins nothing
+/// here; [`resolve`] reports it.
+pub(crate) fn declare_joined_schemas(root: &mut serde_json::Value, spec: &Path) {
+    let Some(schemas) = root
+        .pointer_mut("/components/schemas")
+        .and_then(serde_json::Value::as_object_mut)
+    else {
+        return;
+    };
+    let mut next = schemas
+        .get("$ref")
+        .and_then(serde_json::Value::as_str)
+        .map(str::to_owned);
+    let mut source = DocumentLocation::Local(spec.to_path_buf());
+    let mut seen = HashSet::new();
+    while let Some(reference) = next.take() {
+        let Some((_, fragment)) = split_external(&reference) else {
+            return;
+        };
+        let location = DocumentLocation::from_reference(&reference, &source);
+        let DocumentLocation::Local(file) = &location else {
+            return;
+        };
+        if !seen.insert(location.key()) {
+            return;
+        }
+        let Some(document) = std::fs::read_to_string(file)
+            .ok()
+            .and_then(|text| crate::yaml::from_str::<serde_json::Value>(&text).ok())
+        else {
+            return;
+        };
+        // Written from the document's own directory, as its references are.
+        let address = file
+            .strip_prefix(spec.parent().unwrap_or_else(|| Path::new("")))
+            .unwrap_or(file)
+            .to_path_buf();
+        let map = pointer(&document, fragment).and_then(serde_json::Value::as_object);
+        for (name, value) in map.into_iter().flatten() {
+            if name == "$ref" {
+                next = value.as_str().map(str::to_owned);
+            } else if !schemas.contains_key(name) {
+                let declared = format!("{}#{fragment}/{name}", slashed(&address, is_separator));
+                schemas.insert(name.clone(), serde_json::json!({ "$ref": declared }));
+            }
+        }
+        source = location;
+    }
+}
+
 /// A resolved document retains whether its address is a URL or a local file.
 #[derive(Clone)]
 enum DocumentLocation {
@@ -358,7 +423,7 @@ impl DocumentLocation {
     fn key(&self) -> String {
         match self {
             Self::Remote(url) => url.clone(),
-            Self::Local(path) => path.to_string_lossy().into_owned(),
+            Self::Local(path) => slashed(path, is_separator),
         }
     }
 }
@@ -383,6 +448,9 @@ struct Resolver<'a> {
     /// Each component name an import registered, and the document and pointer
     /// it came from, so a second, different schema never takes a taken name.
     registered: HashMap<String, (String, String)>,
+    /// The component a schema of a joined map is, by the document and pointer
+    /// that declare it (see [`Self::join_component_schemas`]).
+    joined: HashMap<(String, String), String>,
     /// Each schema `$ref` naming a relative file that does not exist, typed as
     /// unknown: the referring document, the reference, and the file it names.
     missing: Vec<(DocumentLocation, String, PathBuf)>,
@@ -402,6 +470,95 @@ impl Resolver<'_> {
                     && std::fs::canonicalize(path).ok() != std::fs::canonicalize(self.spec).ok()
             }
         }
+    }
+
+    /// Replace the `$ref` that `doc`'s `components.schemas` map holds beside its
+    /// own schemas with the schemas of the map it names, in its place. A name the
+    /// root declares keeps the root's schema.
+    fn join_component_schemas(&mut self, doc: &mut OpenApi) -> Result<()> {
+        let schemas = &doc.components.schemas;
+        let Some(at) = schemas
+            .get_index_of("$ref")
+            .filter(|at| schemas[*at].stand_in == Some(StandIn::SchemasMap))
+        else {
+            return Ok(());
+        };
+        let reference = schemas[at].reference.clone().unwrap_or_default();
+        let root = DocumentLocation::Local(self.spec.to_path_buf());
+        let mut joined = IndexMap::new();
+        self.join_map(&reference, &root, &mut joined, &mut HashSet::new())?;
+        for (name, (mut schema, source)) in joined {
+            if !schemas.contains_key(&name) {
+                self.resolve_schema(&mut schema, &source)?;
+                self.imported.insert(name, schema);
+            }
+        }
+        let mut whole = std::mem::take(&mut doc.components.schemas);
+        let after = whole.split_off(at + 1);
+        whole.pop();
+        whole.append(&mut std::mem::take(&mut self.imported));
+        whole.extend(after);
+        doc.components.schemas = whole;
+        self.root_schemas = doc.components.schemas.keys().cloned().collect();
+        Ok(())
+    }
+
+    /// Collect the schemas of the map `reference` names, and of the map that one
+    /// names in turn, each with the document declaring it.
+    fn join_map(
+        &mut self,
+        reference: &str,
+        source: &DocumentLocation,
+        joined: &mut IndexMap<String, (Schema, DocumentLocation)>,
+        seen: &mut HashSet<(String, String)>,
+    ) -> Result<()> {
+        let (_, fragment) = split_external(reference).expect("the loader kept an external one");
+        let location = DocumentLocation::from_reference(reference, source);
+        if !seen.insert((location.key(), fragment.to_string())) {
+            return Ok(());
+        }
+        let node = pointer(self.document(&location, reference)?, fragment)
+            .cloned()
+            .ok_or_else(|| {
+                self.error(
+                    reference,
+                    "the referenced document has no component schemas at that pointer",
+                )
+            })?;
+        let components: crate::openapi::Components = self.deserialize_object(
+            serde_json::json!({ "schemas": node }),
+            reference,
+            "a map of component schemas",
+        )?;
+        for (name, schema) in components.schemas {
+            if schema.stand_in == Some(StandIn::SchemasMap) {
+                let next = schema.reference.unwrap_or_default();
+                self.join_map(&next, &location, joined, seen)?;
+                continue;
+            }
+            self.joined
+                .insert((location.key(), format!("{fragment}/{name}")), name.clone());
+            joined
+                .entry(name)
+                .or_insert_with(|| (schema, location.clone()));
+        }
+        Ok(())
+    }
+
+    /// The component a schema `reference`, written in `source`, names in a joined
+    /// map.
+    fn joined_component(&self, reference: &str, source: &DocumentLocation) -> Option<&String> {
+        if self.joined.is_empty() {
+            return None;
+        }
+        let (location, fragment) = match reference.strip_prefix('#') {
+            Some(fragment) => (source.clone(), fragment),
+            None => (
+                DocumentLocation::from_reference(reference, source),
+                split_external(reference)?.1,
+            ),
+        };
+        self.joined.get(&(location.key(), fragment.to_string()))
     }
 
     /// Reference targets are objects; serde's defaulted structs also accept
@@ -610,6 +767,10 @@ impl Resolver<'_> {
     /// Resolve `schema` in place, then every schema nested inside it.
     fn resolve_schema(&mut self, schema: &mut Schema, source: &DocumentLocation) -> Result<()> {
         if let Some(reference) = schema.reference.clone() {
+            if let Some(name) = self.joined_component(&reference, source) {
+                schema.reference = Some(format!("#/components/schemas/{name}"));
+                return Ok(());
+            }
             // A component pointer in a fetched document names that document's
             // component. Only a pointer the defining document actually carries
             // is promoted; legacy fragments absent there keep the root fallback.
@@ -1067,7 +1228,12 @@ impl Resolver<'_> {
                     std::fs::read_to_string(file).map_err(|error| {
                         self.error(
                             reference,
-                            &format!("could not read {}: {error}", file.display()),
+                            // Fern prints `Failed to resolve <reference>` and writes
+                            // its empty SDK (`missing-sibling-parameter` shape).
+                            &format!(
+                                "unresolved-reference: could not read {}: {error}",
+                                file.display()
+                            ),
                         )
                     })?
                 }
@@ -1138,6 +1304,14 @@ fn pointer<'a>(document: &'a serde_json::Value, fragment: &str) -> Option<&'a se
         };
     }
     Some(node)
+}
+
+/// `path` as a reference writes it: `/` between its segments, wherever
+/// `is_separator` holds. A `\` that separates nothing (a legal character of a
+/// file name on Unix) stays.
+fn slashed(path: &Path, is_separator: fn(char) -> bool) -> String {
+    let path = path.to_string_lossy();
+    path.split(is_separator).collect::<Vec<_>>().join("/")
 }
 
 #[cfg(test)]
@@ -1925,6 +2099,7 @@ components:
             root_schemas: HashSet::new(),
             root_declared: HashSet::new(),
             registered: HashMap::new(),
+            joined: HashMap::new(),
             missing: Vec::new(),
         };
         assert_eq!(
@@ -1970,6 +2145,7 @@ components:
             root_schemas: HashSet::new(),
             root_declared: HashSet::new(),
             registered: HashMap::new(),
+            joined: HashMap::new(),
             missing: Vec::new(),
         }
     }
@@ -2276,6 +2452,86 @@ components:
         assert_eq!(
             error.ty.as_ref().and_then(|ty| ty.primary()),
             Some("string")
+        );
+    }
+
+    const SCHEMAS_MAP: &str = "openapi: 3.0.3\ncomponents:\n  schemas:\n    First: {type: boolean}\n    $ref: 'shared/one.yml#/components/schemas'\n    Last: {$ref: '#/components/schemas/Step'}\n";
+
+    /// windmill's `components.schemas`, whose own `$ref` names another file's
+    /// whole map: each schema there is a component of the root, where the key
+    /// stands, and a map there that names a third is followed.
+    #[test]
+    fn a_schemas_map_reference_joins_the_other_documents_components() {
+        let siblings = [
+            (
+                "shared/one.yml",
+                "components:\n  schemas:\n    Step: {type: object, properties: {shade: {$ref: '#/components/schemas/Shade'}}}\n    $ref: './two.yml#/components/schemas'\n",
+            ),
+            (
+                "shared/two.yml",
+                "components:\n  schemas:\n    Shade: {type: string}\n",
+            ),
+        ];
+        let (tree, doc) = resolved_tree(SCHEMAS_MAP, &siblings);
+        let names: Vec<&str> = doc.components.schemas.keys().map(String::as_str).collect();
+        assert_eq!(names, ["First", "Step", "Shade", "Last"]);
+        assert_eq!(
+            doc.components.schemas["Step"].properties["shade"]
+                .reference
+                .as_deref(),
+            Some("#/components/schemas/Shade")
+        );
+        // The raw document the refusal checks read declares the same names, each
+        // from the root's own directory.
+        let mut raw: serde_json::Value = crate::yaml::from_str(SCHEMAS_MAP).unwrap();
+        declare_joined_schemas(&mut raw, &tree.path().join("api/openapi.yml"));
+        let schemas = &raw["components"]["schemas"];
+        assert_eq!(
+            schemas["Step"]["$ref"],
+            "shared/one.yml#/components/schemas/Step"
+        );
+        assert_eq!(
+            schemas["Shade"]["$ref"],
+            "shared/./two.yml#/components/schemas/Shade"
+        );
+    }
+
+    /// A path is written with `/` whichever characters separate its segments on
+    /// the system, and keeps a backslash where that is no separator.
+    #[test]
+    fn a_path_is_slashed_at_its_systems_separators() {
+        let windows = |character| matches!(character, '/' | '\\');
+        let unix = |character| character == '/';
+        for (path, is_separator, written) in [
+            (
+                r"shared\./two.yml",
+                windows as fn(char) -> bool,
+                "shared/./two.yml",
+            ),
+            (
+                r"C:\specs\shared/one.yml",
+                windows,
+                "C:/specs/shared/one.yml",
+            ),
+            (r"shared/tide\table.yml", unix, r"shared/tide\table.yml"),
+        ] {
+            assert_eq!(slashed(Path::new(path), is_separator), written);
+        }
+    }
+
+    /// A map no file holds is reported by its reference.
+    #[test]
+    fn a_missing_schemas_map_is_an_actionable_error() {
+        let directory = tempfile::tempdir().expect("temporary spec tree");
+        let spec = directory.path().join("openapi.yml");
+        std::fs::write(&spec, SCHEMAS_MAP).expect("root");
+        let mut document = parse(SCHEMAS_MAP);
+        let error = resolve(&mut document, &CurlFetcher, &spec).expect_err("missing map");
+        let message = error.to_string();
+        assert!(
+            message.contains("shared/one.yml#/components/schemas")
+                && message.contains("unresolved-reference: could not read"),
+            "{message}"
         );
     }
 }

@@ -1,0 +1,38 @@
+openapi: 3.0.3
+info:
+  title: Session Service
+  version: 1.0.0
+paths:
+  /rpc/login:
+    post:
+      operationId: login
+      parameters:
+        - name: authorization
+          in: header
+          schema:
+            type: string
+        - name: x-delegated-authorization
+          in: header
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Done.
+  /rpc/refresh:
+    post:
+      operationId: refresh
+      responses:
+        '204':
+          description: Done.
+  /rpc/register:
+    post:
+      operationId: register
+      responses:
+        '204':
+          description: Done.
+  /rpc/verify:
+    post:
+      operationId: verify
+      responses:
+        '204':
+          description: Done.

@@ -142,7 +142,11 @@ _spec.loader.exec_module(formats)
 
 class TextLoader(yaml.SafeLoader):
     """PyYAML's safe loader, leaving a timestamp the string it is, as JSON
-    Schema reads it."""
+    Schema reads it, and reading DEL and the C1 controls (U+007F to U+009F),
+    which crozier and Fern accept in a quoted scalar and YAML calls
+    unprintable."""
+
+    NON_PRINTABLE = re.compile("[^\t\n\r\x20-\ud7ff\ue000-\ufffd\U00010000-\U0010ffff]")
 
 
 TextLoader.yaml_implicit_resolvers = {

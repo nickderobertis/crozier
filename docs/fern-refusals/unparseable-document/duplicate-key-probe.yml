@@ -1,0 +1,17 @@
+openapi: 3.0.3
+info:
+  title: Glaze Library
+  version: 1.0.0
+paths:
+  /glazes:
+    get:
+      operationId: listGlazes
+      responses:
+        '204':
+          description: Done.
+  /glazes:
+    delete:
+      operationId: clearGlazes
+      responses:
+        '204':
+          description: Done.

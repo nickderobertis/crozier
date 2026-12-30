@@ -1,0 +1,23 @@
+openapi: 3.0.3
+info:
+  title: Invoices
+  version: 1.0.0
+paths:
+  /invoices:
+    get:
+      operationId: getInvoice
+      responses:
+        '200':
+          description: The invoice.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Invoice'
+components:
+  schemas:
+    Invoice:
+      type: object
+      properties:
+        reference:
+          type: string
+          minLength: 1

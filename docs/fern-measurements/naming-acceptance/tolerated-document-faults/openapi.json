@@ -1,0 +1,141 @@
+﻿{
+  "openapi": "3.0.3",
+  "info": {"title": "Orchard Desk", "version": "1.0.0", "description": "Decoded twice: ââ."},
+  "tags": ["orchard", {"name": "press", "description": "Pressing days."}],
+  "security": [{"bearer": null}],
+  "paths": {
+    "x-notes": ["planted 1998"],
+    "servers": [{"url": "https://unread.example.com"}],
+    "/orchards": {
+      "get": {
+        "operationId": "listOrchards",
+        "tags": ["orchard"],
+        "security": [{"bearer": null}],
+        "responses": {
+          "200": {
+            "description": "The orchards.",
+            "content": {
+              "application/json": {
+                "schema": {"type": "array", "items": {"$ref": "#/components/schemas/Orchard"}}
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "addOrchard",
+        "tags": ["orchard"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref": "#/components/schemas/OrchardInput"}
+            },
+            "additionalProperties": false
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The orchard.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/Orchard"}},
+              "additionalProperties": false
+            }
+          }
+        }
+      }
+    },
+    "/yields": {
+      "get": {
+        "operationId": "getYield",
+        "tags": ["press"],
+        "responses": {
+          "200": {
+            "description": "The yield.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/Yield"}}
+            }
+          }
+        }
+      }
+    },
+    "/tools": {
+      "get": {
+        "operationId": "listTools",
+        "tags": ["press"],
+        "responses": {
+          "200": {
+            "description": "The tools.",
+            "content": {
+              "application/json": {
+                "schema": {"type": "array", "items": {"$ref": "#/components/schemas/Tool"}}
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {"bearer": {"type": "http", "scheme": "bearer"}},
+    "responses": {
+      "Unreached": {"description": "No operation names this.", "content": {"text/plain": null}}
+    },
+    "schemas": {
+      "Orchard": {
+        "type": "object",
+        "discriminator": "kind",
+        "required": ["kind", "name"],
+        "properties": {
+          "kind": {"type": "string"},
+          "name": {"type": "string"},
+          "pickers": {"type": "array", "items": {"url": {"type": "string"}, "description": {"type": "string"}}},
+          "rows": {"type": "integer", "description": "Decoded twice: ââ rows."},
+          "ledger": {"$ref": "#/components/schemas/Ledger"},
+          "season": {"$ref": "#/components/schemas/Season"},
+          "variety": {"$ref": "#/components/schemas/Varieties/Pome"}
+        }
+      },
+      "OrchardInput": {
+        "type": "object",
+        "required": ["name"],
+        "properties": {"name": {"type": "string"}}
+      },
+      "Ledger": [],
+      "$ref": "./shared.yml#/components/schemas",
+      "Yield": {
+        "type": "object",
+        "properties": {
+          "season": {"$ref": "#/components/schemas/Season"},
+          "crate": {"$ref": "#/components/schemas/Crate"}
+        }
+      },
+      "Varieties": {
+        "Pome": {"type": "object", "properties": {"core": {"type": "string"}}}
+      },
+      "Tool": {
+        "oneOf": [
+          {"$ref": "#/components/schemas/Ladder"},
+          {"$ref": "#/components/schemas/Press"}
+        ],
+        "discriminator": {
+          "propertyName": "toolType",
+          "mapping": {
+            "LADDER": "#/components/schemas/Ladder",
+            "PRESS": "#/components/schemas/Press"
+          }
+        }
+      },
+      "Ladder": {
+        "allOf": [{"$ref": "#/components/schemas/Tool"}],
+        "type": "object",
+        "properties": {"rungs": {"type": "integer"}}
+      },
+      "Press": {
+        "allOf": [{"$ref": "#/components/schemas/Tool"}],
+        "type": "object",
+        "properties": {"litres": {"type": "integer"}}
+      },
+    }
+  }
+}

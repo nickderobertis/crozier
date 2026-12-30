@@ -1,5 +1,14 @@
 # request-property-name-collision
 
+## Widened for the downloaded specs (2026-12-29, Fern CLI 5.216.0 / fern-python-sdk 5.42.0)
+
+Two header parameters that differ only by an `x-` prefix, `x-authorization` and
+`authorization`, are one declared name and `fern check` refuses them with this
+class's phrase ([`header-x-prefix`](header-x-prefix-probe.yml), the downloaded
+`a59ecc48`). crozier wrote the argument twice and stopped on its formatter with
+no class; it now names both. Two headers with names of their own generate
+([`header-x-prefix`](header-x-prefix-control.yml)).
+
 ## At Fern CLI 5.216.0 / fern-python-sdk 5.42.0
 
 Decision: **refuse**, unchanged. The Fern goldens run 44880783817
