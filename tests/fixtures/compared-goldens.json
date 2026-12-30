@@ -1777,6 +1777,7 @@
     "tests/fixtures/drawings-anomaly-detection/expected": {},
     "tests/fixtures/dstack-rest-plugin/expected": {},
     "tests/fixtures/duragraph/expected": {},
+    "tests/fixtures/dwolla-funding-sources/expected": {},
     "tests/fixtures/dystore-api/expected": {},
     "tests/fixtures/dystore-api/expected-literals": {
       "excluded": [
@@ -2968,6 +2969,7 @@
         ".crozier-overlay.json"
       ]
     },
+    "tests/fixtures/splunk-cloud-action/expected": {},
     "tests/fixtures/squareup.com/expected": {},
     "tests/fixtures/sse-streaming/expected": {},
     "tests/fixtures/stable-diffusion-server/expected": {},
@@ -3065,6 +3067,7 @@
       ]
     },
     "tests/fixtures/upkeeper/expected": {},
+    "tests/fixtures/valetudo-httpclient/expected": {},
     "tests/fixtures/vault-courier-sys/expected": {},
     "tests/fixtures/vaultpay/expected": {},
     "tests/fixtures/vaultspec-a2a/expected": {},
@@ -3095,6 +3098,7 @@
         ".crozier-overlay.json"
       ]
     },
+    "tests/fixtures/webhookx-admin/expected": {},
     "tests/fixtures/wiim-httpapi/expected": {},
     "tests/fixtures/wiim-httpapi/expected-literals": {
       "excluded": [

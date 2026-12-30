@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "valetudo-httpclient",
+  "corpus_spec_ref": "93de40e0f4341f0769b304d2d068a7eb6570c4b4",
+  "corpus_spec_url": "https://raw.githubusercontent.com/AlekseyKapustyanenko/NihFix.Valetudo.Mcp/93de40e0f4341f0769b304d2d068a7eb6570c4b4/src/NihFix.Valetudo.HttpClient/ValetudoOpenApi.yml"
+}
