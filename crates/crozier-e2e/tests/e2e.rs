@@ -636,6 +636,10 @@ mod spec_pool_naming_remote;
 /// reads as none, and a header key beside anonymous operations.
 #[path = "e2e/spec_pool_search_causes.rs"]
 mod spec_pool_search_causes;
+/// The `unions-with-inheritance` group of the downloaded specs' Fern screen: the
+/// causes no golden registered here holds, over small documents.
+#[path = "e2e/spec_pool_unions_inheritance.rs"]
+mod spec_pool_unions_inheritance;
 // llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
 
 /// `fixtures-report.sh` and `departures-ledger.sh`, run as their recipes run them.

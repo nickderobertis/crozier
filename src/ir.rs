@@ -3904,24 +3904,40 @@ pub fn build(doc: &OpenApi, config: &GenerateConfig) -> Ir {
 /// model's own field types on it: RS-Server's `ItemGeometry_Point.bbox` is the
 /// `Optional[List[Any]]` of `Point.bbox`, and `ItemGeometry_Polygon.coordinates`
 /// is `Polygon`'s `List[List[PolygonCoordinatesItemItem]]`. A field the model
-/// does not declare itself (an inherited base's) keeps the type
-/// [`member_fields`] gave it.
+/// inherits is typed, and required or not, as the nearest base model declaring
+/// it has it: qubership's `InterruptedErrorResponse` extends
+/// `PartialResetErrorResponse`, which overrides `TmfErrorResponse.meta`, and the
+/// certified pair's wrapper requires `meta: PartialResetErrorResponseMeta`. One
+/// no model declares keeps what [`member_fields`] gave it.
 fn align_flattened_member_types(types: &mut [TypeDecl], tag_types: &mut [TagTypeDecl]) {
-    let models: std::collections::HashMap<String, Vec<(String, TypeRef)>> = types
+    let models: std::collections::HashMap<String, (Vec<String>, Vec<Field>)> = types
         .iter()
         .chain(tag_types.iter().map(|tagged| &tagged.decl))
         .filter_map(|decl| match decl {
             TypeDecl::Object(object) => Some((
                 object.name.clone(),
-                object
-                    .fields
-                    .iter()
-                    .map(|field| (field.wire_name.clone(), field.type_ref.clone()))
-                    .collect(),
+                (object.bases.clone(), object.fields.clone()),
             )),
             _ => None,
         })
         .collect();
+    let nearest_base_field = |bases: &[String], wire_name: &str| {
+        let mut pending: std::collections::VecDeque<&String> = bases.iter().collect();
+        let mut visited = std::collections::HashSet::new();
+        while let Some(base) = pending.pop_front() {
+            if !visited.insert(base) {
+                continue;
+            }
+            let Some((further, fields)) = models.get(base) else {
+                continue;
+            };
+            if let Some(field) = fields.iter().find(|field| field.wire_name == wire_name) {
+                return Some(field);
+            }
+            pending.extend(further);
+        }
+        None
+    };
     let unions = types
         .iter_mut()
         .chain(tag_types.iter_mut().map(|tagged| &mut tagged.decl))
@@ -3934,13 +3950,18 @@ fn align_flattened_member_types(types: &mut [TypeDecl], tag_types: &mut [TagType
             if member.layout.is_wrapped() {
                 continue;
             }
-            let Some(model) = member.source.as_ref().and_then(|source| models.get(source)) else {
+            let Some((bases, own)) = member.source.as_ref().and_then(|source| models.get(source))
+            else {
                 continue;
             };
             for field in &mut member.fields {
-                if let Some((_, type_ref)) = model.iter().find(|(wire, _)| *wire == field.wire_name)
-                {
-                    field.type_ref = type_ref.clone();
+                if let Some(declared) = own.iter().find(|own| own.wire_name == field.wire_name) {
+                    field.type_ref = declared.type_ref.clone();
+                } else if let Some(inherited) = nearest_base_field(bases, &field.wire_name) {
+                    field.type_ref = inherited.type_ref.clone();
+                    field.optional = inherited.optional;
+                    field.nullable = inherited.nullable;
+                    field.spec_required = inherited.spec_required;
                 }
             }
         }
@@ -11735,6 +11756,9 @@ impl InlineHoister<'_> {
             self.out.truncate(hoisted);
             return type_ref;
         }
+        if names_other_component_section(variant) {
+            return TypeRef::Primitive(Prim::Any);
+        }
         if let Some(reference) = &variant.reference {
             // A `$ref` to a schema declared `nullable` carries that nullability
             // into the union member, the same way it does at any other use site
@@ -11883,6 +11907,23 @@ impl InlineHoister<'_> {
                     self.hoist_object(&item_name, item);
                     return TypeRef::List(Box::new(TypeRef::Named(item_name)));
                 }
+            }
+        }
+        // An annotated `$ref` is a use-site copy of its target, as it is in a
+        // component union (`Builder::variant_ref`): PandaDoc's `upload_section`
+        // body offers `allOf: [$ref UploadSectionByTemplateRequest, {title}]`
+        // first, and the certified pair's `UploadSectionRequestBodyZero`
+        // restates that component's fields rather than extending it.
+        if let Some((reference, description)) = described_all_of_ref(variant) {
+            let target = self
+                .schemas
+                .and_then(|schemas| resolve_ref_from_schemas(schemas, reference))
+                .cloned();
+            let name = self.variant_name(parent, index, variant, siblings);
+            if let Some(copy) =
+                target.and_then(|target| self.hoist_annotated_copy(&name, &target, description))
+            {
+                return copy;
             }
         }
         // A member that is itself an inline composition is a named union, as it
@@ -12037,7 +12078,12 @@ impl InlineHoister<'_> {
         // a component's (`Builder::variant_ref`): TokenHub's multipart
         // `ImageEditRequest.image` offers a binary string or a list of them,
         // and the certified pair's alias is `Union[str, List[str]]`.
-        if is_plain_scalar(variant) && variant.nullable == Some(true) {
+        // A free-form object typed with `null` keeps it too: Dwolla's
+        // micro-deposits body offers `type: [object, null]` with no properties,
+        // and the certified pair's member is `Optional[Dict[str, Any]]`.
+        if is_plain_scalar(variant) && variant.nullable == Some(true)
+            || is_bare_object(variant) && member_declares_null(variant)
+        {
             return optional_type_ref(contained_binary_as_str(base_type_ref(variant)));
         }
         contained_binary_as_str(base_type_ref(variant))
@@ -16332,8 +16378,20 @@ pub(crate) fn inferred_discriminant_property(
                 .and_then(|reference| resolve_ref_from_schemas(schemas, reference))
                 .unwrap_or(variant)
         })
-        .map(last_composed_variant)
         .collect();
+    // A `$ref` to a component that is itself a union is no tagged member; only a
+    // union written in place is read by its last alternative. HAIP's `HitlStatus`
+    // offers `$ref HitlPoll`, a `oneOf` of four tagged states, beside an inline
+    // object tagged `status`, and the certified pair's is the plain
+    // `Union[HitlPoll, HitlStatusHitl]`.
+    if variants
+        .iter()
+        .zip(&resolved)
+        .any(|(variant, target)| variant.reference.is_some() && is_composed_member(target))
+    {
+        return None;
+    }
+    let resolved: Vec<&Schema> = resolved.into_iter().map(last_composed_variant).collect();
     let first = resolved.first()?;
     first.properties.keys().find_map(|property| {
         let values: Option<Vec<String>> = resolved
@@ -16434,7 +16492,13 @@ pub(crate) fn inferred_discriminant_property(
                             "message_type" | "mcp_server_type" => true,
                             "name" => singleton_enum,
                             _ => {
+                                // A bare `const` is no tag under any other name
+                                // either: OpenSlack's `ObservationEnvelope.
+                                // observation` offers `$ref`s each requiring
+                                // `kind: {const: …}`, and the certified pair keeps
+                                // the plain `Union` and each model's `kind` enum.
                                 variant.required.contains(property)
+                                    && !untyped_const_tag(field)
                                     && field
                                         .const_value
                                         .as_ref()
@@ -16785,7 +16849,9 @@ fn standalone_referenced_classes(doc: &OpenApi) -> std::collections::HashSet<Str
         };
         collect_standalone_references(&rest, &doc.components.schemas, true, &mut classes);
     }
-    for item in doc.paths.values().chain(doc.webhooks.values()) {
+    let paths = doc.paths.values().map(|item| (item, false));
+    let webhooks = doc.webhooks.values().map(|item| (item, true));
+    for (item, webhook) in paths.chain(webhooks) {
         for (method, operation) in item.operations() {
             // A `GET` body is dropped (see `build_endpoint`), so it uses nothing:
             // the hand-written `bakery-get-body-member` fixture's `GET` body is
@@ -16803,6 +16869,14 @@ fn standalone_referenced_classes(doc: &OpenApi) -> std::collections::HashSet<Str
                 );
             for (media_type, media) in bodies {
                 if let Some(schema) = media.schema.as_ref() {
+                    // The component a webhook names as its payload is no
+                    // standalone use: artie's `PayloadsWebhookBackfillFailed` is
+                    // the body of a webhook and a member of the `event`-mapped
+                    // `PayloadsWebhookOutgoingPayload`, and the certified pair's
+                    // model has no `event` (a known Fern bug, matched).
+                    if webhook && schema.reference.is_some() {
+                        continue;
+                    }
                     // A stream's event union leaves its members variant uses:
                     // Letta's `text/event-stream` responses are an
                     // undiscriminated `oneOf` of its message models, and Fern's
@@ -16989,95 +17063,146 @@ pub(crate) fn document_discriminant_strips(
     strips
 }
 
-/// Carry a strip onto the `allOf` bases that declare the discriminant *loosely*.
-///
-/// EN 18222 declares `objectType` once, on the `DataElementBase` every variant of
-/// `DataElement` extends, as an optional bare `type: string` — and Fern's
-/// `DataElementBase` has no `object_type` field at all. Microcks declares the
-/// same shape with a required `enum: [reqRespPair, unidirEvent]` on its
-/// `AbstractExchange` base, and Fern *keeps* it, hoisting `AbstractExchangeType`
-/// for it. The base loses the property only when its own declaration says nothing
-/// the tag does not already say, required or not: HyperDX's
-/// `RawSqlChartConfigBase` requires a one-value `configType` enum, and
-/// echopoint's `BaseFlowNode` a bare `type: string` each variant restates as a
-/// `const` in its own `allOf` member, each the base of a mapped union's
-/// variants, and the certified pair declares neither field on the base.
-fn propagate_strips_to_bases(
-    schemas: &IndexMap<String, Schema>,
-    strips: &mut std::collections::HashMap<String, String>,
-) {
-    let mut pending: Vec<(String, String)> = strips
-        .iter()
-        .map(|(class, property)| (class.clone(), property.clone()))
-        .collect();
-    // Whether every component extending `base` is a subject stripping the tag,
-    // so no other subtype still reads the base's declaration: the hand-written
-    // `error-body-shapes` fixture's `AuthorizationIssue` extends `JournalProblem`
-    // beside the two error variants restating `category`, and Fern keeps
-    // `JournalProblem.category`.
-    let subjects = strips.clone();
-    let every_subtype_strips = |base: &str| {
-        schemas.iter().all(|(name, schema)| {
-            !schema
-                .all_of
-                .iter()
-                .flatten()
-                .any(|member| member.reference.as_deref() == Some(base))
-                || subjects.contains_key(name)
-        })
-    };
-    while let Some((class, property)) = pending.pop() {
-        let Some(schema) = schemas.get(&class) else {
-            continue;
-        };
-        for base_reference in schema
+/// Every component `schema` extends through `allOf`, at any depth, by class.
+fn ancestor_classes(schema: &Schema, schemas: &IndexMap<String, Schema>) -> Vec<String> {
+    let mut ancestors = Vec::new();
+    let mut pending = vec![schema];
+    while let Some(schema) = pending.pop() {
+        for reference in schema
             .all_of
             .iter()
             .flatten()
             .filter_map(|member| member.reference.as_deref())
         {
-            let base_name = ref_to_class(base_reference);
-            // A tag the subtype restates in another `allOf` member, rather than
-            // beside the composition, is one the base's own declaration defers
-            // to: ingef's `SemanticsEventDate` restates `type` beside `allOf:
-            // [$ref SemanticsBase]`, and Fern keeps `SemanticsBase.type`.
-            let member_restates = schema.all_of.iter().flatten().any(|member| {
-                member.reference.as_deref() != Some(base_reference)
-                    && member
-                        .reference
-                        .as_deref()
-                        .and_then(|reference| resolve_ref_from_schemas(schemas, reference))
-                        .unwrap_or(member)
-                        .properties
-                        .get(&property)
-                        .is_some_and(|tag| tag.const_value.is_some() || tag.enum_values.is_some())
-            });
-            let declares = resolve_ref_from_schemas(schemas, base_reference).is_some_and(|base| {
-                base.properties.get(&property).is_some_and(|declared| {
-                    let loose = declared.enum_values.is_none()
-                        && declared.const_value.is_none()
-                        && !base.required.contains(&property);
-                    // A one-value enum is the tag itself, restated or not.
-                    let tag_only = declared
-                        .enum_values
-                        .as_ref()
-                        .is_some_and(|values| values.len() == 1 && values[0].is_string())
-                        || declared
-                            .const_value
-                            .as_ref()
-                            .is_some_and(serde_json::Value::is_string);
-                    loose
-                        || tag_only
-                        || (member_restates
-                            && declared.enum_values.is_none()
-                            && every_subtype_strips(base_reference))
-                })
-            });
-            if declares && strips.insert(base_name.clone(), property.clone()).is_none() {
-                pending.push((base_name, property.clone()));
+            let class = ref_to_class(reference);
+            if !ancestors.contains(&class) {
+                ancestors.push(class);
+                pending.extend(resolve_ref_from_schemas(schemas, reference));
             }
         }
     }
+    ancestors
+}
+
+/// Carry a strip onto the `allOf` bases that declare the discriminant.
+///
+/// Fern drops the tag from a base only union variants extend, however the base
+/// declares it: EN 18222's `DataElementBase` an optional bare string, HyperDX's
+/// `RawSqlChartConfigBase` a required one-value enum, VMware's
+/// `VspClusterConfigBase` a required bare string its variants restate as one, and
+/// Synack's `Asset` in an inline `allOf` member. It keeps it on
+///
+/// - a base some component no discriminated union names also extends, at any
+///   depth: the hand-written `error-body-shapes` fixture's `AuthorizationIssue`
+///   extends `JournalProblem` beside two variants, and `category` stays;
+/// - a base declared after every variant extending it, as ingef's `SemanticsBase`
+///   is;
+/// - and, as the `discriminated-base-enum-kept` departure, a base declaring the
+///   tag as an enum of two or more values that a subtype narrows in another
+///   `allOf` member (Microcks' `AbstractExchange`).
+fn propagate_strips_to_bases(
+    schemas: &IndexMap<String, Schema>,
+    strips: &mut std::collections::HashMap<String, String>,
+) {
+    let mut variants: std::collections::HashSet<String> = strips.keys().cloned().collect();
+    for discriminator in schemas
+        .values()
+        .filter_map(|schema| schema.discriminator.as_ref())
+    {
+        variants.extend(
+            discriminator
+                .mapping
+                .values()
+                .map(|target| ref_to_class(target)),
+        );
+    }
+    let mut kept = std::collections::HashSet::new();
+    for (key, schema) in schemas {
+        if !variants.contains(&naming::class_name(key)) {
+            kept.extend(ancestor_classes(schema, schemas));
+        }
+    }
+    let mut declared = std::collections::HashSet::new();
+    let mut stripped: Vec<(String, String)> = Vec::new();
+    // In document order, so a base is seen before the variants declared after it.
+    for (key, schema) in schemas {
+        let class = naming::class_name(key);
+        if let Some(property) = strips.get(&class) {
+            stripped.extend(
+                ancestor_classes(schema, schemas)
+                    .into_iter()
+                    .filter(|base| {
+                        declared.contains(base)
+                            && !kept.contains(base)
+                            && base_declares_tag(base, property, schemas)
+                    })
+                    .map(|base| (base, property.clone())),
+            );
+        }
+        declared.insert(class);
+    }
+    for (base, property) in stripped {
+        strips.entry(base).or_insert(property);
+    }
+}
+
+/// Whether the component `base` declares `property`, itself or in an inline
+/// `allOf` member, as a tag [`propagate_strips_to_bases`] may drop: any
+/// declaration but the multi-value enum the `discriminated-base-enum-kept`
+/// departure keeps.
+fn base_declares_tag(base: &str, property: &str, schemas: &IndexMap<String, Schema>) -> bool {
+    let Some((_, schema)) = schemas
+        .iter()
+        .find(|(key, _)| naming::class_name(key) == base)
+    else {
+        return false;
+    };
+    let several_values = schema
+        .properties
+        .get(property)
+        .and_then(|tag| tag.enum_values.as_ref())
+        .is_some_and(|values| values.len() > 1);
+    if several_values
+        && schemas
+            .values()
+            .any(|subtype| narrows_base_tag(subtype, base, property, schemas))
+    {
+        return false;
+    }
+    schema.properties.contains_key(property)
+        || schema
+            .all_of
+            .iter()
+            .flatten()
+            .any(|member| member.reference.is_none() && member.properties.contains_key(property))
+}
+
+/// Whether `subtype` extends `base` and restates `property` as a `const` or an
+/// enum in another of its `allOf` members.
+fn narrows_base_tag(
+    subtype: &Schema,
+    base: &str,
+    property: &str,
+    schemas: &IndexMap<String, Schema>,
+) -> bool {
+    let (bases, others): (Vec<&Schema>, Vec<&Schema>) =
+        subtype.all_of.iter().flatten().partition(|member| {
+            member
+                .reference
+                .as_deref()
+                .is_some_and(|reference| ref_to_class(reference) == base)
+        });
+    !bases.is_empty()
+        && others.iter().any(|member| {
+            member
+                .reference
+                .as_deref()
+                .and_then(|reference| resolve_ref_from_schemas(schemas, reference))
+                .unwrap_or(member)
+                .properties
+                .get(property)
+                .is_some_and(|tag| tag.const_value.is_some() || tag.enum_values.is_some())
+        })
 }
 
 /// Whether an `anyOf`'s explicit discriminator mapping is one Fern honours: a
@@ -17491,6 +17616,41 @@ fn append_base_fields<'a>(
     }
 }
 
+/// Append what an inheritance union's variant inherits from every `$ref` parent
+/// other than the union's own `base` (named `union`), whose fields its wrapper
+/// already has through `Base`. Zooz's `tests_response` maps
+/// `dsl_test_response`, which extends `create_test_response` and not the base,
+/// and the certified pair's wrapper closes with that parent's `revision_id` and
+/// then its own parent's `id`. The fields are typed by the parents' own models,
+/// so a parent that is itself the base of another union hoists nothing here.
+fn append_other_parent_fields(
+    union: &str,
+    base: &Schema,
+    target: &Schema,
+    schemas: &IndexMap<String, Schema>,
+    fields: &mut Vec<Field>,
+) {
+    let is_base = |reference: &str| {
+        ref_to_class(reference) == union
+            || resolve_ref_from_schemas(schemas, reference).is_some_and(|parent| {
+                parent.discriminator == base.discriminator && parent.properties == base.properties
+            })
+    };
+    let bases: Vec<String> = schemas
+        .keys()
+        .map(|key| format!("#/components/schemas/{key}"))
+        .filter(|reference| is_base(reference))
+        .collect();
+    let mut visited: Vec<&str> = bases.iter().map(String::as_str).collect();
+    let mut inherited = Vec::new();
+    append_base_fields(target, "", schemas, &mut visited, &mut inherited);
+    for field in inherited {
+        if fields.iter().all(|own| own.wire_name != field.wire_name) {
+            fields.push(field);
+        }
+    }
+}
+
 /// Append an inline `allOf` member's fields to a union wrapper's: its own
 /// properties, or, for a member that is an undiscriminated union, its branches'
 /// properties, all optional, as [`Builder::add_object`] lends them to the
@@ -17512,6 +17672,19 @@ fn append_inline_member_fields(
         }
         None => append_member_fields(member, discriminant, required, owner, schemas, fields),
     }
+}
+
+/// Whether a union member's `$ref` names an entry of another component section
+/// (`#/components/responses/Success`), which is no schema and so unknown:
+/// Krill's `POST /cas/{ca_handle}/routes/try` response offers that one,
+/// and the certified pair's alias holds `typing.Any`.
+fn names_other_component_section(member: &Schema) -> bool {
+    member
+        .reference
+        .as_deref()
+        .and_then(|reference| reference.strip_prefix("#/components/"))
+        .and_then(|pointer| pointer.split_once('/'))
+        .is_some_and(|(section, name)| section != "schemas" && !name.contains('/'))
 }
 
 /// Whether a mapping `reference` is a component pointer naming no component.
@@ -20513,7 +20686,11 @@ impl Builder<'_> {
     /// [type, period_from_date, …]}]`, and the certified pair's
     /// `CostBudgetCreateRequestDetail_Procurement` requires `period_from_date`
     /// and the rest, listed first, as `ProcurementCostBudgetCreateRequest` does.
-    /// `None` for any other target, or one whose model extends a class.
+    /// A parent promoting nothing stays a class the model extends, and its fields
+    /// follow the model's own: Splunk's `WebhookAction` requires two properties
+    /// its `WebhookActionMutable` parent leaves optional, and the certified
+    /// pair's `Action_Webhook` closes with `ActionImmutable`'s. `None` for any
+    /// other target.
     fn promoted_variant_fields(
         &mut self,
         target_name: &str,
@@ -20541,7 +20718,34 @@ impl Builder<'_> {
         if !promoted {
             return None;
         }
-        let fields = self.established_flat_fields(target_name, target)?;
+        let model = self.established_model(target_name, target)?;
+        let mut fields = model.fields;
+        let extended = Schema {
+            all_of: Some(
+                self.schemas
+                    .keys()
+                    .filter(|key| model.bases.contains(&naming::class_name(key)))
+                    .map(|key| Schema {
+                        reference: Some(format!("#/components/schemas/{key}")),
+                        ..Schema::default()
+                    })
+                    .collect(),
+            ),
+            ..Schema::default()
+        };
+        let mut inherited = Vec::new();
+        append_base_fields(
+            &extended,
+            discriminant,
+            self.schemas,
+            &mut Vec::new(),
+            &mut inherited,
+        );
+        for field in inherited {
+            if fields.iter().all(|own| own.wire_name != field.wire_name) {
+                fields.push(field);
+            }
+        }
         Some(
             fields
                 .into_iter()
@@ -20564,15 +20768,21 @@ impl Builder<'_> {
         parent_name: &str,
         parent: &Schema,
     ) -> Option<Vec<Field>> {
-        if parent.all_of.is_none() || self.building_types.contains(parent_name) {
+        self.established_model(parent_name, parent)
+            .filter(|model| model.bases.is_empty())
+            .map(|model| model.fields)
+    }
+
+    /// The model the component builder lowers the composed `schema` to, hoisting
+    /// nothing (see [`Self::established_flat_fields`]).
+    fn established_model(&mut self, name: &str, schema: &Schema) -> Option<ObjectType> {
+        if schema.all_of.is_none() || self.building_types.contains(name) {
             return None;
         }
         let mark = self.types.len();
-        self.add_object(parent_name, naming::module_name(parent_name), parent, None);
+        self.add_object(name, naming::module_name(name), schema, None);
         let established = self.types[mark..].iter().find_map(|decl| match decl {
-            TypeDecl::Object(object) if object.name == parent_name && object.bases.is_empty() => {
-                Some(object.fields.clone())
-            }
+            TypeDecl::Object(object) if object.name == name => Some(object.clone()),
             _ => None,
         });
         self.types.truncate(mark);
@@ -21230,7 +21440,19 @@ impl Builder<'_> {
                     );
                     continue;
                 }
-                let target = self.schemas.get(target_key)?;
+                let mut target_key = target_key;
+                let mut target = self.schemas.get(target_key)?;
+                // A target that is only a `$ref` is the component it ends at:
+                // webhookx's `github` maps to `GitHubProviderConfig`, a bare
+                // `$ref SecretProviderConfig`, and the certified pair's wrapper
+                // holds `SecretProviderConfigProviderConfig`.
+                for _ in 0..8 {
+                    let Some(reference) = target.reference.as_deref() else {
+                        break;
+                    };
+                    target_key = reference.rsplit('/').next().unwrap_or(reference);
+                    target = self.schemas.get(target_key)?;
+                }
                 // A mapping target that is itself a union of objects is their merge:
                 // Fern's importer (measured at CLI 5.163.1) declares one object,
                 // named after the union and the mapping value, holding every
@@ -21570,7 +21792,16 @@ impl Builder<'_> {
             // `inheritance-dangling-target` measurement's `Gadget_Lamp` beside
             // `LampGadget.kind`).
             let mut fields = self.variant_own_fields(&target_class, &target);
-            fields.retain(|field| field.wire_name != property_name);
+            append_other_parent_fields(name, schema, &target, self.schemas, &mut fields);
+            // A property the base owns is written once, on `Base`: the
+            // Stable Diffusion 3 document's `ImageToImageRequestBody` restates its
+            // base's, and the certified pair's wrapper leaves it to `Base`.
+            fields.retain(|field| {
+                field.wire_name != property_name
+                    && base_fields
+                        .iter()
+                        .all(|base| base.wire_name != field.wire_name)
+            });
             members.push(UnionMember {
                 class_name,
                 discriminant: value.clone(),
@@ -23306,6 +23537,9 @@ impl Builder<'_> {
         if let Some(reference) = sole_reference_all_of_member(variant) {
             return TypeRef::Named(ref_to_class(reference));
         }
+        if names_other_component_section(variant) {
+            return TypeRef::Primitive(Prim::Any);
+        }
         if let Some(reference) = &variant.reference {
             let named = TypeRef::Named(ref_to_class(reference));
             // A member naming a component that admits null is that component
@@ -23864,11 +24098,76 @@ fn later_same_variant(
             (None, None) => {
                 variant.nullable == other.nullable
                     && !is_null_variant(variant)
-                    && same_shape(variant, other)
+                    && (same_shape(variant, other) || same_composition(variant, other))
             }
             _ => false,
         }
     })
+}
+
+/// Whether two union members written as `allOf` compositions are alike, each
+/// read as the object its inline parts declare. Valetudo's NTP `state` offers the
+/// same composition of inline objects twice, and the certified pair declares the
+/// last alone. Members extending a `$ref` are compared by those own properties
+/// too, whatever they extend, as long as each property is also described alike:
+/// webhookx's `GET /workspaces` offers `allOf: [$ref OffsetPagination, {data}]`
+/// beside `allOf: [$ref CursorPagination, {data}]` and the certified pair returns
+/// the second, `total` undeclared (a known Fern bug, matched), where Nexmo's
+/// text and location messages declare a `text` described apart and both stay.
+fn same_composition(a: &Schema, b: &Schema) -> bool {
+    let (Some((left, left_extends)), Some((right, right_extends))) =
+        (own_composition(a), own_composition(b))
+    else {
+        return false;
+    };
+    left_extends == right_extends
+        && same_shape(&left, &right)
+        && (!left_extends
+            || left.properties.iter().all(|(name, property)| {
+                right
+                    .properties
+                    .get(name)
+                    .is_some_and(|other| other.description == property.description)
+            }))
+}
+
+/// The object a composed schema's inline `allOf` parts and its own properties
+/// declare, and whether it also extends a `$ref`. `None` for a schema that is no
+/// `allOf`, declares no properties, or holds a part that is no plain object.
+fn own_composition(schema: &Schema) -> Option<(Schema, bool)> {
+    fn collect(
+        schema: &Schema,
+        object: &mut Schema,
+        required: &mut Vec<String>,
+        extends: &mut bool,
+    ) -> Option<()> {
+        if schema.one_of.is_some()
+            || schema.any_of.is_some()
+            || schema.additional_properties.is_some()
+            || schema.enum_values.is_some()
+            || schema.items.is_some()
+            || declares_scalar_type(schema)
+        {
+            return None;
+        }
+        for part in schema.all_of.iter().flatten() {
+            if part.reference.is_some() {
+                *extends = true;
+            } else {
+                collect(part, object, required, extends)?;
+            }
+        }
+        for (name, property) in &schema.properties {
+            object.properties.insert(name.clone(), property.clone());
+        }
+        required.extend(schema.required.iter().cloned());
+        Some(())
+    }
+    schema.all_of.as_ref()?;
+    let (mut object, mut required, mut extends) = (Schema::default(), Vec::new(), false);
+    collect(schema, &mut object, &mut required, &mut extends)?;
+    object.required = required.into();
+    (!object.properties.is_empty()).then_some((object, extends))
 }
 
 /// The index of the one alternative a `oneOf`/`anyOf` without sibling
@@ -25803,12 +26102,19 @@ fn is_inline_struct(schema: &Schema) -> bool {
                 )))
 }
 
+/// A `type: object` closed by `additionalProperties: false` that declares no
+/// properties and no alternatives, which Fern types as a free-form map. One that
+/// writes a `oneOf` beside the closed object is that union: BTCPay's
+/// `GenericPaymentMethodData.data`, and the certified pair's
+/// `GenericPaymentMethodDataData` names its alternatives.
 fn is_closed_empty_object(schema: &Schema) -> bool {
     schema.reference.is_none()
         && is_object_type(schema)
         && schema.properties.is_empty()
         && !schema.properties.declared()
         && schema.all_of.is_none()
+        && schema.one_of.is_none()
+        && schema.any_of.is_none()
         && matches!(
             schema.additional_properties,
             Some(AdditionalProperties::Bool(false))
@@ -26336,10 +26642,16 @@ fn annotated_sole_all_of_ref(schema: &Schema) -> Option<&str> {
 /// by its own nullability. freee's `CostBudgetBase.charge_employee` is
 /// `{nullable: true, allOf: [$ref Employee]}`, and the certified pair types it
 /// `Optional[Employee]` wherever the property is laid out, never a hoisted
-/// `…ChargeEmployee` model.
+/// `…ChargeEmployee` model. A `type: object` beside that `nullable: true` adds
+/// nothing to the reference: async_uds_api's `purchase` is `{type: object,
+/// nullable: true, allOf: [$ref PurchaseCalc]}` and is `Optional[PurchaseCalc]`.
+/// Without `nullable` the typed form is not measured and keeps its model.
 fn nullable_annotated_sole_all_of_ref(schema: &Schema) -> Option<&str> {
+    let untyped = schema.ty.is_none()
+        || schema.nullable == Some(true)
+            && matches!(&schema.ty, Some(TypeField::Single(ty)) if ty == "object");
     (schema.reference.is_none()
-        && schema.ty.is_none()
+        && untyped
         && !schema.properties.declared()
         && schema.additional_properties.is_none()
         && schema.items.is_none()
