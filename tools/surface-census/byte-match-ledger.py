@@ -42,7 +42,8 @@ when a departure's evidence (`docs/departures/evidence/<id>.md`) names it, else
 `fern-defect` (manager ruling `a18`). A cause's classification must agree with that
 measurement: once its document byte-matches it reads `catalogued-departure` where a
 departure's evidence names it and `fixed` where none does, and a stale label is
-refused. A `known-fern-matching-bug` stays one when its document byte-matches,
+refused. A cause classified `catalogued-departure` that a departure's evidence names
+is `departure` while its document still differs by other causes. A `known-fern-matching-bug` stays one when its document byte-matches,
 because matching the bug is what closed the difference.
 
 The decisions file (`gap_id`, `state`, `evidence`, `ruling`, and an optional
@@ -1378,6 +1379,9 @@ def measured_rows(root: Path, screen: Path, comparisons: Path) -> tuple[list[Row
                     + f" names it; classify it `{closed}`"
                 )
             rows.append(closed_row(row, cited, "the finished tree byte-matches the pair", comparisons_tsv))
+        elif cause.classification is Classification.CATALOGUED_DEPARTURE and cause.gap_id in cited:
+            # The document still differs, by another cause: the departure explains this one either way.
+            rows.append(closed_row(row, cited, "crozier writes its own form on purpose", causes_tsv))
         else:
             rows.append(classified_row(row, cause.classification, causes_tsv))
     refusals: dict[Digest, list[str]] = {}
