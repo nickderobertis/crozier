@@ -1,0 +1,33 @@
+fern-refusals: Fern CLI 5.216.0, fernapi/fern-python-sdk 5.42.0
+Warnings for generators.yml:
+	Using "api.path" is deprecated. Please use "api.specs[].openapi" or "api.specs[].asyncapi" instead.
+[api]: Writing preview to <workspace>/preview
+[api]: python-sdk Started.
+[api]: python-sdk fernapi/fern-python-sdk Started.
+[api]: python-sdk __package__.yml -> types -> NetworkingV1DnsForwarderApiVersion
+                  __package__.yml
+                  [error] NetworkingV1DnsForwarderApiVersion is already declared in dnsForwardersNetworkingV1.yml
+                  
+[api]: python-sdk __package__.yml -> types -> NetworkingV1DnsForwarderKind
+                  __package__.yml
+                  [error] NetworkingV1DnsForwarderKind is already declared in dnsForwardersNetworkingV1.yml
+                  
+[api]: python-sdk __package__.yml -> types -> NetworkingV1DnsForwarderListApiVersion
+                  __package__.yml
+                  [error] NetworkingV1DnsForwarderListApiVersion is already declared in dnsForwardersNetworkingV1.yml
+                  
+[api]: python-sdk __package__.yml -> types -> NetworkingV1DnsForwarderListKind
+                  __package__.yml
+                  [error] NetworkingV1DnsForwarderListKind is already declared in dnsForwardersNetworkingV1.yml
+                  
+[api]: python-sdk __package__.yml -> types -> NetworkingV1DnsForwarderListMetadata
+                  __package__.yml
+                  [error] NetworkingV1DnsForwarderListMetadata is already declared in dnsForwardersNetworkingV1.yml
+                  
+[api]: python-sdk __package__.yml -> types -> NetworkingV1DnsForwarderMetadata
+                  __package__.yml
+                  [error] NetworkingV1DnsForwarderMetadata is already declared in dnsForwardersNetworkingV1.yml
+                  
+[api]: python-sdk Found 6 errors and 0 warnings in <n> seconds.
+[api]: python-sdk Failed.
+[api]: python-sdk fernapi/fern-python-sdk Failed.

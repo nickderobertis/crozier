@@ -1074,6 +1074,59 @@ fn check_children(
     Ok(())
 }
 
+/// Two operations of one tag whose different `operationId`s name one request type
+/// (`deletePetBy"Id` and `delete\PetById`), where each takes one: a
+/// query or header parameter, or an inline body.
+///
+/// Read from the document: the IR has already dropped the earlier operation,
+/// whose method the later one's would override.
+fn operation_ids_of_one_request_type(doc: &OpenApi) -> Option<String> {
+    use crate::openapi::ParameterLocation::{Header, Query};
+    let lifted = crate::ir::global_headers(doc);
+    let sent = |parameter: &crate::openapi::Parameter| match parameter.location {
+        Some(Query) => true,
+        Some(Header) => {
+            !crate::ir::is_transport_managed_parameter(&parameter.name)
+                && !lifted
+                    .iter()
+                    .any(|header| header.wire_name == parameter.name)
+        }
+        _ => false,
+    };
+    let mut first = std::collections::HashMap::new();
+    for (route, item) in &doc.paths {
+        for (method, op) in item.operations() {
+            let Some(id) = op.operation_id.as_deref().filter(|id| !id.is_empty()) else {
+                continue;
+            };
+            let inline_body = op.request_body.as_ref().is_some_and(|body| {
+                body.content.values().any(|media| {
+                    media.schema.as_ref().is_some_and(|schema| {
+                        schema.reference.is_none() && !schema.properties.is_empty()
+                    })
+                })
+            });
+            if op.sdk_method_name().is_some() || !(inline_body || op.parameters.iter().any(sent)) {
+                continue;
+            }
+            // The whole `operationId` names the type, where the method may drop
+            // its route (LangChain's `get_assistant_subgraphs`, one method of
+            // two types).
+            let name = format!("{}Request", crate::naming::class_name(id));
+            let module = crate::ir::endpoint_module(op, route);
+            if let Some(earlier) = first
+                .insert((module, name.clone()), id)
+                .filter(|earlier| *earlier != id)
+            {
+                return Some(format!(
+                    "{method} {route} operationId {id:?} and {earlier:?} both name the request type {name}; give the operations distinct names"
+                ));
+            }
+        }
+    }
+    None
+}
+
 /// Compare names after lowering, before any output directory is created.
 pub(crate) fn validate_ir(
     ir: &crate::ir::Ir,
@@ -1117,6 +1170,12 @@ pub(crate) fn validate_ir(
         {
             return Err(refusal_error(refusal(path, Class::TypeNameCollision, format!("component schema {component:?} and the error an operation answers are both {}; give the schema another name", error.class_name)), strict));
         }
+    }
+    if let Some(element) = operation_ids_of_one_request_type(doc) {
+        return Err(refusal_error(
+            refusal(path, Class::TypeNameCollision, element),
+            strict,
+        ));
     }
     let mut request_names = std::collections::HashMap::new();
     for (route, item) in &doc.paths {
@@ -1191,6 +1250,21 @@ pub(crate) fn validate_ir(
                     })
                 })
             });
+            // Two operations sharing an `operationId` across tags also share the
+            // request type Fern names for a path parameter beside any body
+            // (3GPP's `AmfContext3gpp`, two JSON Patch lists).
+            let parameters_and_body = !op.parameters.is_empty() && op.request_body.is_some();
+            if parameters_and_body && op.sdk_method_name().is_none() {
+                if let Some(id) = op.operation_id.as_deref() {
+                    let namespace = crate::ir::endpoint_module(op, route);
+                    if request_names
+                        .insert(id.to_owned(), namespace.clone())
+                        .is_some_and(|previous| previous != namespace)
+                    {
+                        return Err(refusal_error(refusal(path, Class::TypeNameCollision, format!("{method} {route} request type {}Request collides with that of another operation {id:?}; give each operation its own operationId", crate::ir::endpoint_pascal_context(op, method, route))), strict));
+                    }
+                }
+            }
             let has_request =
                 (!op.parameters.is_empty() && op.request_body.is_none()) || inline_body;
             if has_request {

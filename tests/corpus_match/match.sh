@@ -186,6 +186,12 @@ inventory=(
   auction_nation_matches_fern_output
   apts_shortlinker_matches_fern_output
   pixlstash_matches_fern_output
+  yoshrote_jobbers_matches_fern_output
+  slabs_notes_matches_fern_output
+  sayfirst_contract_matches_fern_output
+  dynatrace_automation_matches_fern_output
+  deplio_public_matches_fern_output
+  dub_openapi_deduped_matches_fern_output
   googleapis_ml_v1_matches_fern_output
   biolm_lltp_matches_fern_output
   drawings_anomaly_detection_matches_fern_output
@@ -196,6 +202,11 @@ inventory=(
   prosody_mod_rest_matches_fern_output
   onos_testdevice_1_0_x_matches_fern_output
   bitdevkit_getting_started_matches_fern_output
+  webhookx_admin_matches_fern_output
+  splunk_cloud_action_matches_fern_output
+  async_uds_api_matches_fern_output
+  dwolla_funding_sources_matches_fern_output
+  valetudo_httpclient_matches_fern_output
   registered_literals_hashgraph_guardian_63ba2735_matches_fern_output
   registered_literals_samepage_network_openai_samepage_bea1554a_matches_fern_output
   registered_literals_francineo_easa_dxcomponents_fc03fd3c_matches_fern_output

@@ -1,0 +1,22 @@
+openapi: 3.0.3
+info: {title: Kilns, version: '1'}
+paths:
+  /kilns:
+    get:
+      operationId: listKilns
+      tags: [kilns]
+      responses:
+        '204': {description: ok}
+        '403':
+          description: refused
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Problem'}
+              example: {code: no, details: [{text: hot}]}
+components:
+  schemas:
+    Problem:
+      type: object
+      properties:
+        code: {type: string}
+        details: {type: object}

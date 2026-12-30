@@ -1,0 +1,33 @@
+fern-refusals: Fern CLI 5.216.0, fernapi/fern-python-sdk 5.42.0
+Warnings for generators.yml:
+	Using "api.path" is deprecated. Please use "api.specs[].openapi" or "api.specs[].asyncapi" instead.
+[api]: Writing preview to <workspace>/preview
+[api]: python-sdk Started.
+[api]: python-sdk fernapi/fern-python-sdk Started.
+[api]: python-sdk __package__.yml -> types -> NetworkingV1GatewayApiVersion
+                  __package__.yml
+                  [error] NetworkingV1GatewayApiVersion is already declared in gatewaysNetworkingV1.yml
+                  
+[api]: python-sdk __package__.yml -> types -> NetworkingV1GatewayKind
+                  __package__.yml
+                  [error] NetworkingV1GatewayKind is already declared in gatewaysNetworkingV1.yml
+                  
+[api]: python-sdk __package__.yml -> types -> NetworkingV1GatewayListApiVersion
+                  __package__.yml
+                  [error] NetworkingV1GatewayListApiVersion is already declared in gatewaysNetworkingV1.yml
+                  
+[api]: python-sdk __package__.yml -> types -> NetworkingV1GatewayListKind
+                  __package__.yml
+                  [error] NetworkingV1GatewayListKind is already declared in gatewaysNetworkingV1.yml
+                  
+[api]: python-sdk __package__.yml -> types -> NetworkingV1GatewayListMetadata
+                  __package__.yml
+                  [error] NetworkingV1GatewayListMetadata is already declared in gatewaysNetworkingV1.yml
+                  
+[api]: python-sdk __package__.yml -> types -> NetworkingV1GatewayMetadata
+                  __package__.yml
+                  [error] NetworkingV1GatewayMetadata is already declared in gatewaysNetworkingV1.yml
+                  
+[api]: python-sdk Found 6 errors and 0 warnings in <n> seconds.
+[api]: python-sdk Failed.
+[api]: python-sdk fernapi/fern-python-sdk Failed.

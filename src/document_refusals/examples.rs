@@ -44,11 +44,7 @@ pub(super) fn first_violation_in(root: &Value, text: &str) -> Option<(Class, Str
         error_bodies: std::cell::RefCell::default(),
     };
     for operation in doc.operations() {
-        let element = format!(
-            "{} {}",
-            operation.method.to_ascii_uppercase(),
-            operation.route
-        );
+        let element = operation.element();
         let found = doc
             .version_header_redeclared(&operation)
             .or_else(|| doc.header_default_override(&operation))
@@ -63,7 +59,8 @@ pub(super) fn first_violation_in(root: &Value, text: &str) -> Option<(Class, Str
             .or_else(|| doc.fern_examples(&operation))
             .or_else(|| doc.error_examples(&operation))
             .or_else(|| doc.non_object_error_examples(&operation))
-            .or_else(|| doc.union_error_examples(&operation));
+            .or_else(|| doc.union_error_examples(&operation))
+            .or_else(|| doc.object_error_example(&operation, Undeclared::Allowed));
         if let Some((class, detail)) = found {
             return Some((class, format!("{element} {detail}")));
         }
@@ -81,17 +78,25 @@ pub(super) fn first_violation_in(root: &Value, text: &str) -> Option<(Class, Str
         .or_else(|| doc.scalar_taken_by_inline_object())
         .or_else(|| doc.merged_member_enum())
         .or_else(|| doc.shadowed_member_enum())
+        .or_else(|| super::unsound::violation(&doc))
 }
 
-struct Operation<'a> {
+pub(super) struct Operation<'a> {
     route: &'a str,
     method: &'a str,
     item: &'a Value,
-    op: &'a Value,
+    pub(super) op: &'a Value,
 }
 
-struct Doc<'a> {
-    root: &'a Value,
+impl Operation<'_> {
+    /// The operation as a refusal names it: `GET /kilns`.
+    pub(super) fn element(&self) -> String {
+        format!("{} {}", self.method.to_ascii_uppercase(), self.route)
+    }
+}
+
+pub(super) struct Doc<'a> {
+    pub(super) root: &'a Value,
     /// The nodes of `root` the source writes as plain YAML timestamps (see
     /// [`plain_timestamps`]), by address: one occurrence each, never a value.
     plain: HashSet<*const Value>,
@@ -511,7 +516,7 @@ impl<'a> Doc<'a> {
         bad_scalar(schema, value) && !self.plain.contains(&std::ptr::from_ref(value))
     }
 
-    fn resolve(&self, mut node: &'a Value) -> Option<&'a Value> {
+    pub(super) fn resolve(&self, mut node: &'a Value) -> Option<&'a Value> {
         for _ in 0..20 {
             let Some(reference) = str_of(node, "$ref") else {
                 return Some(node);
@@ -521,7 +526,7 @@ impl<'a> Doc<'a> {
         None
     }
 
-    fn operations(&self) -> Vec<Operation<'a>> {
+    pub(super) fn operations(&self) -> Vec<Operation<'a>> {
         let mut operations = Vec::new();
         let Some(paths) = self.root.get("paths").and_then(Value::as_object) else {
             return operations;
@@ -564,12 +569,12 @@ impl<'a> Doc<'a> {
 
     /// The JSON media of the first success response: the one Fern pairs with the
     /// endpoint's examples (a second `2XX` is never measured to be read).
-    fn response_media(&self, operation: &Operation<'a>) -> Option<&'a Value> {
+    pub(super) fn response_media(&self, operation: &Operation<'a>) -> Option<&'a Value> {
         let (_, response) = self.successes(operation).into_iter().next()?;
         json_media(response.get("content"))
     }
 
-    fn request_media(&self, operation: &Operation<'a>) -> Option<&'a Value> {
+    pub(super) fn request_media(&self, operation: &Operation<'a>) -> Option<&'a Value> {
         let body = self.resolve(operation.op.get("requestBody")?)?;
         json_media(body.get("content"))
     }
@@ -1378,6 +1383,87 @@ impl<'a> Doc<'a> {
             })
     }
 
+    /// A written object example, media-level or named, of a `4xx`/`5xx` JSON
+    /// response whose schema is a plain object, validated against that schema:
+    /// Fern checks each against the code's one error type. The Iceberg REST
+    /// catalog's `406` wraps its example in an `error` its schema does not
+    /// declare, so the required `message`, `type` and `code` are missing, and
+    /// Merenda's `401` example gives a message its enum does not list. Judged, as
+    /// [`Self::non_object_error_examples`] is, only where every operation
+    /// declaring the code declares this same body.
+    ///
+    /// A property the schema does not declare is no fault of the document: JSON
+    /// Schema admits it unless `additionalProperties` is `false`. `undeclared`
+    /// says whether it counts, as it does to Fern.
+    fn object_error_example(
+        &self,
+        operation: &Operation<'a>,
+        undeclared: Undeclared,
+    ) -> Option<(Class, String)> {
+        operation
+            .op
+            .get("responses")
+            .and_then(Value::as_object)
+            .into_iter()
+            .flatten()
+            .find_map(|(code, response)| {
+                if code.len() != 3 || !(code.starts_with('4') || code.starts_with('5')) {
+                    return None;
+                }
+                let media = json_media(self.resolve(response)?.get("content"))?;
+                let schema = self.resolve(media.get("schema")?)?;
+                if !object_or_untyped(schema)
+                    || schema.get("properties").is_none()
+                    || has_composition(schema)
+                    || !self
+                        .error_body_schemas(code)
+                        .all(|body| body.is_some_and(|body| std::ptr::eq(body, schema)))
+                {
+                    return None;
+                }
+                self.written_examples(media)
+                    .into_iter()
+                    .filter(|(_, value)| value.is_object())
+                    .find_map(|(name, value)| {
+                        let (class, detail) = self.validate_as(schema, value, 0, undeclared)?;
+                        Some((class, format!("response {code} {name} {detail}")))
+                    })
+            })
+    }
+
+    /// The first error example with a property its schema does not declare.
+    pub(super) fn undeclared_error_example(&self) -> Option<String> {
+        self.operations().into_iter().find_map(|operation| {
+            let (_, detail) = self.object_error_example(&operation, Undeclared::Refused)?;
+            Some(format!(
+                "{} {detail} is a property its schema does not declare",
+                operation.element()
+            ))
+        })
+    }
+
+    /// The examples a media type writes: its `example`, then each of its
+    /// `examples`, by the name a refusal gives it.
+    fn written_examples(&self, media: &'a Value) -> Vec<(String, &'a Value)> {
+        let named = media
+            .get("examples")
+            .and_then(Value::as_object)
+            .into_iter()
+            .flatten()
+            .filter_map(|(name, example)| {
+                Some((
+                    format!("examples/{name}"),
+                    self.resolve(example)?.get("value")?,
+                ))
+            });
+        media
+            .get("example")
+            .map(|value| ("example".to_owned(), value))
+            .into_iter()
+            .chain(named)
+            .collect()
+    }
+
     /// The JSON body schema of every operation's response for one error status
     /// code, `None` where that response declares none.
     fn error_body_schemas(&self, code: &str) -> impl Iterator<Item = Option<&'a Value>> + '_ {
@@ -1415,6 +1501,17 @@ impl<'a> Doc<'a> {
     /// string outside a string enum, a non-string for a string, a non-integer for
     /// an integer and a non-date for a `date`. A composition, a `null` and every other type pass unjudged.
     fn validate(&self, schema: &'a Value, value: &Value, depth: usize) -> Option<(Class, String)> {
+        self.validate_as(schema, value, depth, Undeclared::Refused)
+    }
+
+    /// [`Self::validate`], an undeclared property judged as `undeclared` says.
+    fn validate_as(
+        &self,
+        schema: &'a Value,
+        value: &Value,
+        depth: usize,
+        undeclared: Undeclared,
+    ) -> Option<(Class, String)> {
         if depth > 40 || value.is_null() {
             return None;
         }
@@ -1444,14 +1541,17 @@ impl<'a> Doc<'a> {
             return value
                 .as_array()?
                 .iter()
-                .find_map(|item| self.validate(item_schema, item, depth + 1));
+                .find_map(|item| self.validate_as(item_schema, item, depth + 1, undeclared));
         }
         let properties = schema.get("properties").and_then(Value::as_object);
         if !(is_type(schema, "object") || (schema.get("type").is_none() && properties.is_some())) {
             return None;
         }
         let Some(fields) = value.as_object() else {
-            return Some((Class::ExampleTypeMismatch, literal(value)));
+            // Fern reads an empty list as no example of the object, and refuses
+            // any other value (`error-example-empty-list` control).
+            let read_as_none = value.as_array().is_some_and(Vec::is_empty);
+            return (!read_as_none).then(|| (Class::ExampleTypeMismatch, literal(value)));
         };
         if let Some(missing) = required_names(schema)
             .into_iter()
@@ -1459,13 +1559,16 @@ impl<'a> Doc<'a> {
         {
             return Some((Class::ExampleMissingRequiredProperty, missing.to_owned()));
         }
-        let closed = schema
-            .get("additionalProperties")
-            .is_none_or(|value| document_boolean(value) == Some(false));
+        let closed = match undeclared {
+            Undeclared::Refused => schema
+                .get("additionalProperties")
+                .is_none_or(|value| document_boolean(value) == Some(false)),
+            Undeclared::Allowed => false,
+        };
         for (name, field) in fields {
             match properties.and_then(|properties| properties.get(name)) {
                 Some(property) => {
-                    if let Some(found) = self.validate(property, field, depth + 1) {
+                    if let Some(found) = self.validate_as(property, field, depth + 1, undeclared) {
                         return Some(found);
                     }
                 }
@@ -1504,6 +1607,49 @@ impl<'a> Doc<'a> {
                 )
             })
         })
+    }
+
+    /// A component object an operation answers, with a property that a later
+    /// component of the same class name lacks: Fern keeps the later declaration
+    /// and validates its example of the earlier one against it (Flagsmith's
+    /// `Identity` beside `_Identity`, which has no `environment`). crozier gives
+    /// each component its own class, so this is only Fern's limit (#991).
+    pub(super) fn colliding_component(&self) -> Option<String> {
+        let components = self.component_schemas();
+        let classes = class_names(&components);
+        for (index, (key, schema)) in components.iter().enumerate() {
+            let later = components[index + 1..]
+                .iter()
+                .zip(&classes[index + 1..])
+                .rfind(|(_, class)| **class == classes[index]);
+            let Some(((winner_key, winner), _)) = later else {
+                continue;
+            };
+            let closed = object_or_untyped(winner)
+                && !has_composition(winner)
+                && winner
+                    .get("additionalProperties")
+                    .is_none_or(|value| document_boolean(value) == Some(false));
+            if !closed || has_composition(schema) {
+                continue;
+            }
+            let Some(kept) = winner.get("properties").and_then(Value::as_object) else {
+                continue;
+            };
+            let lost = schema
+                .get("properties")
+                .and_then(Value::as_object)
+                .into_iter()
+                .flatten()
+                .find(|(name, _)| !kept.contains_key(name.as_str()));
+            if let (Some((name, _)), Some(element)) = (lost, self.response_reaching(schema)) {
+                return Some(format!(
+                    "{element} answers components/schemas/{key}, whose property {name:?} \
+                     {winner_key} of the same class name lacks"
+                ));
+            }
+        }
+        None
     }
 
     /// A component object's inline property schema named (owner + property)
@@ -2088,6 +2234,14 @@ fn string_led_union(schema: &Value) -> bool {
         })
 }
 
+/// Whether an example's property its closed schema does not declare is a
+/// violation: always one to Fern, never one to JSON Schema.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Undeclared {
+    Refused,
+    Allowed,
+}
+
 /// Which members a reach walk enters after visiting an object.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Descent {
@@ -2620,5 +2774,46 @@ mod tests {
         );
         assert_eq!(class("x").as_deref(), Some("example-type-mismatch: \"x\""));
         assert_eq!(class("null"), None);
+    }
+
+    /// An error example is read into its lists, item by item.
+    #[test]
+    fn an_error_example_is_judged_inside_a_list() {
+        let verdict = |reasons: &str| {
+            let text = format!(
+                "openapi: 3.0.3\ninfo: {{title: Kilns, version: '1'}}\npaths:\n  /kilns:\n    get:\n      responses:\n        '204': {{description: ok}}\n        '400':\n          description: refused\n          content:\n            application/json:\n              schema:\n                type: object\n                properties:\n                  reasons: {{type: array, items: {{type: object, required: [code], properties: {{code: {{type: string}}}}}}}}\n              example: {{reasons: {reasons}}}\n"
+            );
+            first_violation_in(&yaml(&text), &text)
+        };
+        let (class, element) = verdict("[{code: hot}, {text: cold}]").unwrap();
+        assert_eq!(class.id(), "example-missing-required-property");
+        assert!(
+            element.starts_with("GET /kilns response 400 example"),
+            "{element}"
+        );
+        assert!(verdict("[{code: hot}, {code: cold}]").is_none());
+    }
+
+    /// A component loses a property to a later one of its class name only where
+    /// that one is a closed object listing its properties.
+    #[test]
+    fn a_component_loses_properties_only_to_a_closed_object() {
+        let registry = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(
+            "docs/fern-refusals/example-unexpected-property/colliding-component-key-probe.yml",
+        );
+        let probe = std::fs::read_to_string(registry).unwrap();
+        let collides = |schema: &str| {
+            let mut root = yaml(&probe);
+            root["components"]["schemas"]["_Identity"] = yaml(schema);
+            first_violation_in(&root, "").is_some()
+        };
+        assert!(collides(
+            "{type: object, properties: {name: {type: string}}}"
+        ));
+        assert!(!collides(
+            "{type: object, additionalProperties: true, properties: {name: {type: string}}}"
+        ));
+        assert!(!collides("{type: object}"));
+        assert!(!collides("{type: string}"));
     }
 }

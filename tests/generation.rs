@@ -17587,3 +17587,189 @@ components:
         ["name=\"harbour\",", "place=\"string\",", "lens=\"lens\","]
     );
 }
+
+/// Annotated components in query parameters: an enum and an object are copied
+/// under the parameter's name, a scalar keeps its type, and an annotated member
+/// of a union is the component itself.
+#[test]
+fn annotated_query_parameters_copy_enums_and_objects_and_name_union_members() {
+    let files = render(
+        r#"openapi: 3.0.3
+info: { title: Ferry API, version: 1.0.0 }
+paths:
+  /crossings:
+    get:
+      operationId: listCrossings
+      tags: [crossings]
+      parameters:
+        - name: Decks
+          in: query
+          schema:
+            type: array
+            items: { allOf: [{ $ref: '#/components/schemas/Deck' }, { xml: { name: Deck } }] }
+        - name: DeckKeys
+          in: query
+          schema:
+            type: array
+            items: { allOf: [{ $ref: '#/components/schemas/DeckKey' }, { xml: { name: DeckKey } }] }
+        - name: tide
+          in: query
+          schema: { allOf: [{ $ref: '#/components/schemas/Tide' }, { default: high }] }
+        - name: berth
+          in: query
+          schema:
+            anyOf:
+              - { title: Berth, allOf: [{ $ref: '#/components/schemas/Deck' }] }
+              - { type: array, items: { $ref: '#/components/schemas/Deck' } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: string } } } }
+components:
+  schemas:
+    Deck: { type: object, properties: { level: { type: integer } } }
+    DeckKey: { type: string }
+    Tide: { type: string, enum: [high, low] }
+"#,
+    );
+    let raw = &files["src/acme/crossings/raw_client.py"];
+    for parameter in [
+        "typing.Union[ListCrossingsRequestDecksItem, typing.Sequence[ListCrossingsRequestDecksItem]]",
+        "deck_keys: typing.Optional[typing.Union[str, typing.Sequence[str]]] = None,",
+        "tide: typing.Optional[ListCrossingsRequestTide] = None,",
+        "berth: typing.Optional[ListCrossingsRequestBerth] = None,",
+    ] {
+        assert!(raw.contains(parameter), "{parameter}\n{raw}");
+    }
+    assert!(
+        files["src/acme/types/list_crossings_request_berth.py"]
+            .contains("ListCrossingsRequestBerth = typing.Union[Deck, typing.List[Deck]]"),
+        "{}",
+        files["src/acme/types/list_crossings_request_berth.py"]
+    );
+}
+
+/// Response shapes: an event's member is its model only while `event` and `data`
+/// are all it has, an array of arrays names the union at its bottom, and an
+/// error's binary string is text.
+#[test]
+fn event_members_nested_items_and_binary_errors_take_their_response_types() {
+    let stream = |extra: &str| {
+        render(
+            &r#"openapi: 3.1.0
+info: { title: Ferry API, version: 1.0.0 }
+paths:
+  /signals:
+    get:
+      operationId: watchSignals
+      tags: [signals]
+      responses:
+        '200':
+          description: Events
+          content:
+            text/event-stream:
+              schema:
+                oneOf:
+                  - { type: object, properties: { event: { type: string, enum: [docked] }, data: { $ref: '#/components/schemas/Deck' }EXTRA } }
+                  - { type: object, properties: { event: { type: string, enum: [sailed] }, data: { $ref: '#/components/schemas/Buoy' } } }
+        '502': { description: Bad, content: { application/octet-stream: { schema: { type: string, format: binary } } } }
+  /soundings:
+    get:
+      operationId: listSoundings
+      tags: [signals]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { type: [array, 'null'], items: { type: array, items: { oneOf: [{ type: string }, { type: integer }] } } }
+components:
+  schemas:
+    Deck: { type: object, properties: { level: { type: integer } } }
+    Buoy: { type: object, properties: { lamp: { type: string } } }
+"#
+            .replace("EXTRA", extra),
+        )
+    };
+    let files = stream("");
+    let raw = &files["src/acme/signals/raw_client.py"];
+    for (event, model) in [
+        ("docked", "WatchSignalsResponseDocked"),
+        ("sailed", "WatchSignalsResponseSailed"),
+    ] {
+        assert!(
+            raw.contains(&format!("if _sse.event == \"{event}\":")),
+            "{raw}"
+        );
+        assert!(raw.contains(&format!("type_={model},")), "{raw}");
+    }
+    assert!(
+        raw.contains(
+            "typing.List[typing.Optional[typing.List[typing.List[ListSoundingsResponseItemItemItem]]]]"
+        ),
+        "{raw}"
+    );
+    assert!(files["src/acme/errors/bad_gateway_error.py"].contains("body: str, headers:"));
+
+    let files = stream(", shard: { type: integer }");
+    let raw = &files["src/acme/signals/raw_client.py"];
+    assert!(!raw.contains("_sse.event =="), "{raw}");
+    assert!(raw.contains("type_=WatchSignalsResponse,"), "{raw}");
+}
+
+/// Schemas the pair reads as unknown or as text: an item holding a `null`
+/// property, a union of nothing but one empty schema or of references the
+/// document lacks, an untyped numeric enum beside alternatives, and a list whose
+/// alternatives are all strings, binary or not.
+#[test]
+fn nulls_empty_members_and_binary_items_lower_to_unknown_or_text() {
+    let files = render(
+        r##"openapi: 3.1.0
+info: { title: Ferry API, version: 1.0.0 }
+paths:
+  /manifests:
+    get:
+      operationId: getManifest
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Manifest' } } } }
+components:
+  schemas:
+    Changes:
+      type: array
+      items: { type: object, properties: { op: { type: string }, value: null } }
+    Manifest:
+      type: object
+      properties:
+        changes: { $ref: '#/components/schemas/Changes' }
+        outcome: { anyOf: [{}] }
+        evidence: { anyOf: [{ $ref: '#/$defs/Photo' }, { $ref: '#/$defs/Scan' }] }
+        level: { oneOf: [{ type: string }, { type: number }], enum: [0, 1] }
+        pages:
+          anyOf:
+            - type: array
+              items: { anyOf: [{ type: string, format: binary }, { type: string, contentMediaType: application/octet-stream }] }
+            - { type: integer }
+"##,
+    );
+    assert!(
+        files["src/acme/types/changes.py"].contains("Changes = typing.List[typing.Any]"),
+        "{}",
+        files["src/acme/types/changes.py"]
+    );
+    assert!(!files.contains_key("src/acme/types/changes_item.py"));
+    let manifest = &files["src/acme/types/manifest.py"];
+    for field in [
+        "outcome: typing.Optional[typing.Any] = None",
+        "evidence: typing.Optional[typing.Any] = None",
+        "level: typing.Optional[str] = None",
+        "pages: typing.Optional[ManifestPages] = None",
+    ] {
+        assert!(manifest.contains(field), "{field}\n{manifest}");
+    }
+    assert!(
+        files["src/acme/types/manifest_pages.py"]
+            .contains("ManifestPages = typing.Union[typing.List[str], int]"),
+        "{}",
+        files["src/acme/types/manifest_pages.py"]
+    );
+}

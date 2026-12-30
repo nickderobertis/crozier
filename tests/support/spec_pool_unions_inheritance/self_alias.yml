@@ -1,0 +1,34 @@
+openapi: 3.0.3
+info: {title: A described subtype that adds nothing to its base, version: 1.0.0}
+servers: [{url: https://api.example.com}]
+paths:
+  /fragments:
+    get:
+      operationId: get_fragment
+      tags: [fragments]
+      responses:
+        '200':
+          description: One fragment
+          content: {application/json: {schema: {$ref: '#/components/schemas/Fragment'}}}
+components:
+  schemas:
+    BasicFragment:
+      allOf: [{$ref: '#/components/schemas/Fragment'}]
+      description: A basic fragment entry.
+      type: object
+    FormFragment:
+      allOf:
+        - $ref: '#/components/schemas/Fragment'
+        - type: object
+          properties: {fieldTypes: {type: array, items: {type: string}}}
+    Fragment:
+      type: object
+      description: A fragment entry.
+      properties:
+        name: {type: string}
+        type: {type: string}
+      discriminator:
+        propertyName: type
+        mapping:
+          BasicFragment: '#/components/schemas/BasicFragment'
+          FormFragment: '#/components/schemas/FormFragment'

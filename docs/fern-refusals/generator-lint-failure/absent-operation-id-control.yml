@@ -1,0 +1,24 @@
+openapi: 3.0.3
+info: {title: Scripts, version: '1'}
+paths:
+  /sms:
+    post:
+      tags: [scripts]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, properties: {name: {type: string}}}
+      responses:
+        '204': {description: ok}
+  /mail:
+    post:
+      operationId: mail
+      tags: [scripts]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, properties: {name: {type: string}}}
+      responses:
+        '204': {description: ok}

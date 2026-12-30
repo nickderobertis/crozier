@@ -1,0 +1,15 @@
+
+
+import typing
+
+from .get_api_v2robot_state_response_attributes_item_one import GetApiV2RobotStateResponseAttributesItemOne
+from .get_api_v2robot_state_response_attributes_item_three import GetApiV2RobotStateResponseAttributesItemThree
+from .get_api_v2robot_state_response_attributes_item_two import GetApiV2RobotStateResponseAttributesItemTwo
+from .get_api_v2robot_state_response_attributes_item_zero import GetApiV2RobotStateResponseAttributesItemZero
+
+GetApiV2RobotStateResponseAttributesItem = typing.Union[
+    GetApiV2RobotStateResponseAttributesItemZero,
+    GetApiV2RobotStateResponseAttributesItemOne,
+    GetApiV2RobotStateResponseAttributesItemTwo,
+    GetApiV2RobotStateResponseAttributesItemThree,
+]

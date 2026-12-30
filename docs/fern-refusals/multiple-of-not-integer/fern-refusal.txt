@@ -1,0 +1,5 @@
+fern_cli_version: 5.216.0
+fern_python_sdk_version: 5.42.0
+generate_exit: 1
+diagnostic: Validation for 'multipleOf' must be an integer, but found '0.01'
+output_tree: none

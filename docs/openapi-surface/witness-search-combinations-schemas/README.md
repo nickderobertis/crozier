@@ -65,6 +65,12 @@ whole with `crozier compare`. Seven match (`repaired-here`, three of them
 through a catalogued departure); five keep an `attributed-residual` whose
 `detail` records the ticket's cause as gone and names the cause that remains.
 
+Two candidates that were a Fern limitation now read `fern-refusal`: crozier
+refuses `1b166a08…` (`enum-value-read-as-generic`, in a document that also breaks
+OpenAPI) and `6c1ef3c1…` (`object-extends-non-object`, whose generated SDK failed
+its evaluation) in both modes, as Fern does. The counts below are the original
+screen's.
+
 ## Keys
 
 Nine keys are settled. Eight are interactions on a registered witness — the

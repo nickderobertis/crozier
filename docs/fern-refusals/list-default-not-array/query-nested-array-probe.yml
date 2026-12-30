@@ -1,0 +1,11 @@
+openapi: 3.0.3
+info: {title: Stats, version: '1'}
+paths:
+  /stats:
+    get:
+      operationId: stats
+      tags: [stats]
+      parameters:
+        - {name: groups, in: query, schema: {type: array, items: {type: array, items: {type: integer}}, default: '[[1, 7]]'}}
+      responses:
+        '204': {description: ok}

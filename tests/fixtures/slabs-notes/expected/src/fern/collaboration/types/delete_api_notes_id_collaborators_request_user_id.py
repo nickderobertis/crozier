@@ -1,0 +1,7 @@
+
+
+import typing
+
+from .delete_api_notes_id_collaborators_request_user_id_one import DeleteApiNotesIdCollaboratorsRequestUserIdOne
+
+DeleteApiNotesIdCollaboratorsRequestUserId = typing.Union[int, DeleteApiNotesIdCollaboratorsRequestUserIdOne]

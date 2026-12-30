@@ -1,0 +1,11 @@
+
+
+import typing
+
+from .get_funding_source_balance_response_balance import GetFundingSourceBalanceResponseBalance
+from .get_funding_source_balance_response_closing import GetFundingSourceBalanceResponseClosing
+from .get_funding_source_balance_response_links import GetFundingSourceBalanceResponseLinks
+
+GetFundingSourceBalanceResponse = typing.Union[
+    GetFundingSourceBalanceResponseBalance, GetFundingSourceBalanceResponseClosing, GetFundingSourceBalanceResponseLinks
+]
