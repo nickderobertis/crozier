@@ -9600,6 +9600,17 @@ class YamlSubsetTests(unittest.TestCase):
                 """),
         )
 
+    def test_an_unquoted_hexadecimal_integer_is_a_number(self) -> None:
+        self.assertEqual(
+            {"plain": 221, "quoted": "0xdd", "word": "0xdg", "items": [1]},
+            self.load("""\
+                plain: 0xdd
+                quoted: '0xdd'
+                word: 0xdg
+                items: [0x1]
+                """),
+        )
+
     def test_block_scalars_fold_chomp_and_keep(self) -> None:
         loaded = self.load("""\
             literal: |
