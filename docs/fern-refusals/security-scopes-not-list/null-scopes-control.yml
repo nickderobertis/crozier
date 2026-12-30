@@ -1,0 +1,18 @@
+openapi: 3.0.3
+info:
+  title: Studio Hours
+  version: 1.0.0
+paths:
+  /hours:
+    get:
+      operationId: getHours
+      security:
+        - bearer:
+      responses:
+        '204':
+          description: Done.
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer

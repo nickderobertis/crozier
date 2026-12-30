@@ -1,0 +1,13 @@
+fern-refusals: Fern CLI 5.216.0, fernapi/fern-python-sdk 5.42.0
+check exit: 1
+Warnings for generators.yml:
+	Using "api.path" is deprecated. Please use "api.specs[].openapi" or "api.specs[].asyncapi" instead.
+[sdk] 1 error
+    [error]
+        path: __package__.yml -> service -> endpoints -> addGuest
+        issue: Multiple request properties resolve to the same generated name groupId after camelCase normalization. This causes broken generated code. Use the "name" property (or "x-fern-parameter-name" in OpenAPI) to disambiguate.
+  - Body property: <Request Body> -> groupId (name: "groupId")
+  - Body property: <Request Body> -> group_id (name: "group_id")
+
+Found 1 error and 0 warnings in <n> seconds.
+For guidance, run `fern instructions spec`.

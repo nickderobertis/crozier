@@ -1,0 +1,21 @@
+openapi: 3.0.3
+info:
+  title: Orchard Desk
+  version: 1.0.0
+paths:
+  /orchards:
+    get:
+      operationId: getOrchard
+      responses:
+        '200':
+          description: The orchard.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ledger:
+                    $ref: '#/components/schemas/Ledger'
+components:
+  schemas:
+    Ledger: []

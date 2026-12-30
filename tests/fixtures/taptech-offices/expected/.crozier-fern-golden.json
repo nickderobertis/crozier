@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "taptech-offices",
+  "corpus_spec_ref": "a503ce6799ed13db843bcae363b339cc0eba3eef",
+  "corpus_spec_url": "https://raw.githubusercontent.com/glawson6/taptech-code-accelerator/a503ce6799ed13db843bcae363b339cc0eba3eef/offices/src/main/resources/openapi.yaml"
+}

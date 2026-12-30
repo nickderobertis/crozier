@@ -2199,6 +2199,24 @@ Certified literals-overlay witnesses:
     (SHA-256 f663dc3500d9bb547e31ec8814320f9f1be82763072c6d5db896c4eb2d78c58e).
     The repository's LICENSE (CC0-1.0) is retained in licenses/publisher-apis-guru-openapi-directory-a2010f343487.txt.
 
+  wiremock/api-template-library: api/A/apideck.com/vault/apideck.com-vault-swagger.json
+    https://raw.githubusercontent.com/wiremock/api-template-library/9a7c38621d2bcd156848eb6e69a37959ae61a9d4/api/A/apideck.com/vault/apideck.com-vault-swagger.json
+    Apache-2.0 (the document's own info.license); corpus row 7430 retains the publisher's immutable document
+    (SHA-256 10af74ff8da7a06134a6148839747cc62ead9e570fecf5fc46f6ff4830677407).
+    The repository's LICENSE is retained in licenses/publisher-wiremock-api-template-library-b0ec46dd1970.txt.
+
+  Kusekushi/didhub: schemas/api/openapi.yaml
+    https://raw.githubusercontent.com/Kusekushi/didhub/7ac3b320d45b041f59f3eabbc90165baa94444eb/schemas/api/openapi.yaml
+    MIT (repository LICENSE at the pinned revision); corpus row 7431 retains the publisher's immutable document
+    (SHA-256 25f277de31b05b0445dc3eaccd9dbdf48590835789ace6917909ee09e396ab69).
+    Redistribution grant retained in licenses/publisher-kusekushi-didhub-90f468a1396a.txt.
+
+  glawson6/taptech-code-accelerator: offices/src/main/resources/openapi.yaml
+    https://raw.githubusercontent.com/glawson6/taptech-code-accelerator/a503ce6799ed13db843bcae363b339cc0eba3eef/offices/src/main/resources/openapi.yaml
+    MIT (repository LICENSE at the pinned revision); corpus row 7432 retains the publisher's immutable document
+    (SHA-256 84495c94a978d5f68c60c2e7d64bc751a94a5492454d7bcda62e6faef91e5a77).
+    Redistribution grant retained in licenses/publisher-glawson6-taptech-code-accelerator-d44871c4f9da.txt.
+
   DistributedProofreaders/dproofreaders: api/dp-openapi.yaml
     https://raw.githubusercontent.com/DistributedProofreaders/dproofreaders/8f96bc0147a3046a0cf20ae12cd5b39c4060ad9d/api/dp-openapi.yaml
     GPL-2.0 (repository license.txt at the pinned revision); corpus row 7445 retains the publisher's immutable document

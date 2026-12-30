@@ -1,0 +1,12 @@
+openapi: 3.0.3
+info:
+  title: Glaze Library
+  version: 1.0.0
+paths:
+  /glazes:
+    get:
+      operationId: listGlazes
+      description: Every glaze: matte and gloss
+      responses:
+        '204':
+          description: Done.

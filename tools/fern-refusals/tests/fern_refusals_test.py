@@ -2558,6 +2558,25 @@ class DiagnosticExtraction(unittest.TestCase):
         )
         self.assertEqual(["Cannot read properties of null (reading 'schema')"], self.module.diagnostics(log))
 
+    def test_what_the_reader_and_the_generator_could_not_read_is_their_diagnostic(self) -> None:
+        # Each class's own probe log, as the certified pair printed it.
+        for name, stage, phrase in (
+            ("request-body-without-content", "check", "Cannot convert undefined or null to object"),
+            (
+                "unparseable-document",
+                "check",
+                "Failed to parse openapi/openapi.yml: bad indentation of a mapping entry",
+            ),
+            ("security-scopes-not-list", "generate", "Expected list. Received true."),
+        ):
+            with self.subTest(name):
+                log = self.module.EVIDENCE / "probe-logs" / f"{name}.{stage}.log"
+                self.assertEqual([phrase], self.module.diagnostics(log.read_text(encoding="utf-8")))
+        log = self.module.EVIDENCE / "probe-logs" / "length-bound-not-number.generate.log"
+        (message,) = self.module.diagnostics(log.read_text(encoding="utf-8"))
+        self.assertTrue(message.startswith("types -> type_:Invoice -> "), message)
+        self.assertIn('minLength: Expected number. Received "1".', message)
+
     def test_a_missing_info_type_error_is_more_specific_than_the_parse_failure(self) -> None:
         # The certified pair's own log over the missing-info-object probe:
         # `info` absent or null fails its read of `info.version`.

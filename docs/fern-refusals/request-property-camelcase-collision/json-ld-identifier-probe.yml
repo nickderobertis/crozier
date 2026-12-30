@@ -1,0 +1,26 @@
+openapi: 3.0.3
+info:
+  title: Guest Book
+  version: 1.0.0
+paths:
+  /guests:
+    post:
+      operationId: addGuest
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Guest'
+      responses:
+        '204':
+          description: Done.
+components:
+  schemas:
+    Guest:
+      type: object
+      properties:
+        '@id':
+          type: string
+        id:
+          type: string

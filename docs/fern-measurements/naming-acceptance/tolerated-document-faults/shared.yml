@@ -1,0 +1,15 @@
+openapi: 3.0.3
+info:
+  title: Shared
+  version: 1.0.0
+paths: {}
+components:
+  schemas:
+    Season:
+      type: string
+      enum: [spring, autumn]
+    Crate:
+      type: object
+      properties:
+        kilograms:
+          type: number

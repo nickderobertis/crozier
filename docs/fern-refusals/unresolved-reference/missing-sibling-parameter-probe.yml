@@ -1,0 +1,13 @@
+openapi: 3.0.3
+info:
+  title: Skills
+  version: 1.0.0
+paths:
+  /skills/{uuid}:
+    get:
+      operationId: getSkill
+      parameters:
+        - $ref: components/parameters/UuidReference
+      responses:
+        '204':
+          description: Done.
