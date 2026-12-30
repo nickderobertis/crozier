@@ -83,6 +83,19 @@ paths:
                     type: object
                     properties:
                       kind: { type: string, enum: [late] }
+  /harvests/held:
+    # The same array with a nullable inner one.
+    get:
+      operationId: listHeld
+      tags: [harvests]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { type: [array, 'null'], items: { oneOf: [{ type: string }, { type: integer }] } }
   /harvests/events:
     # inline-event-union-stream-dispatch
     get:

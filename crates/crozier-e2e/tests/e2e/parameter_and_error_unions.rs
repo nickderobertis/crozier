@@ -157,6 +157,12 @@ fn response_items_and_inline_event_unions_name_their_members() {
             &raw,
             "HttpResponse[typing.List[typing.List[ListSkippedResponseItemItem]]]",
         );
+        // A nullable inner array is optional where docu-goapiserver's golden
+        // puts it: on the outer list's element.
+        assert_has(
+            &raw,
+            "HttpResponse[typing.List[typing.Optional[typing.List[ListHeldResponseItemItem]]]]",
+        );
         // inline-event-union-stream-dispatch: each event name selects its
         // member's model, in the sync and the async client.
         for (event, model) in [
