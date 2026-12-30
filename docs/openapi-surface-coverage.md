@@ -3132,7 +3132,7 @@ unreached by any Fern-accepted document.
 | 26 | `oneof-array-variant-closed-object-item` | `schemas` | **1** | **18** | **4** | open — real-specification witness search remains open |
 | 27 | `annotated-ref-target-anyof` | `schemas` | **1** | **17** | **1** | open — real-specification witness search remains open |
 | 29 | `inheritance-discriminated-union` | `schemas` | **1** | **17** | **9** | open — real-specification witness search remains open |
-| 30 | `parameter-in-header` | `parameters` | **1** | **16** | **124** | open — real-specification witness search remains open |
+| 30 | `parameter-in-header` | `parameters` | **1** | **16** | **123** | open — real-specification witness search remains open |
 | 31 | `anyof-array-variant-closed-object-item` | `schemas` | **1** | **14** | **5** | open — real-specification witness search remains open |
 | 32 | `anyof-allof-variant` | `schemas` | **1** | **13** | **6** | owned — first-pass search record below |
 | 33 | `oneof-closed-empty-object-variant` | `schemas` | **1** | **13** | **1** | open — real-specification witness search remains open |
