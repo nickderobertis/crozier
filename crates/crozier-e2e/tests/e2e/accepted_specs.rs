@@ -356,7 +356,7 @@ const SOUND_TWINS: &[(&str, &str, &str, &str)] = &[
 /// A shape Fern refuses in a sound document, which no detector of crozier's
 /// names: two `operationId`s of two tags whose request types Fern names alike
 /// are two methods of two clients.
-const FERN_ONLY: &[(&str, &str)] = &[(
+pub(crate) const FERN_ONLY: &[(&str, &str)] = &[(
     "type-name-collision",
     "operation-ids-of-one-name-two-tags-probe.yml",
 )];
