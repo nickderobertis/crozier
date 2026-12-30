@@ -2075,6 +2075,9 @@ pub struct Endpoint {
     /// its IR's fallback generator writes it instead (two-item lists, sized
     /// string samples); see `fern_imports_no_endpoint_example`.
     pub importer_example_missing: bool,
+    /// Whether a required object query parameter is why it is missing
+    /// ([`Self::importer_example_missing`]); see `requires_object_query`.
+    pub requires_object_query: bool,
     /// Whether the body's worked example is the request of a declared
     /// `x-crozier-examples`/`x-fern-examples` entry, whose union members Fern
     /// builds from the values it gives (see
@@ -2124,6 +2127,9 @@ pub struct PathParam {
     pub wire_name: String,
     /// The Python parameter identifier.
     pub py_name: String,
+    /// The name Fern's importer gave a parameter whose own a query parameter, a
+    /// header or a body property claims (`pathPathParam`).
+    pub importer_name: Option<String>,
     /// The parameter's type.
     pub type_ref: TypeRef,
     /// Optional description, shown under the parameter in the docstring.
@@ -2456,6 +2462,9 @@ pub struct BodyField {
     /// Fern does this for arrays, objects, unions, and unknown values, while
     /// leaving scalar form values unchanged.
     pub form_json: bool,
+    /// Whether a multipart part that is no file declares `contentMediaType:
+    /// application/octet-stream` all the same (an array of integers).
+    pub octet_stream_part: bool,
     /// Explicit MIME type for a multipart part.
     pub form_content_type: Option<String>,
     /// Whether an `application/x-www-form-urlencoded` field's `encoding`
@@ -4702,6 +4711,7 @@ fn build_endpoint(
                 constraints: crate::example_values::ValueConstraints::of_parameter(p, doc),
                 wire_name: p.name.clone(),
                 py_name: naming::path_param_name(p.sdk_name()),
+                importer_name: None,
                 // A path value that reaches nothing but scalars is interpolated as
                 // text, the same guard the query arm applies. A string enum a `$ref`
                 // names is one of them: it is a plain `str` value, with no field
@@ -4805,6 +4815,7 @@ fn build_endpoint(
             constraints: None,
             wire_name: name.to_string(),
             py_name: naming::field_name(name),
+            importer_name: None,
             type_ref: TypeRef::Primitive(Prim::Str),
             docstring: None,
             example: None,
@@ -6409,6 +6420,7 @@ fn build_endpoint(
         text_response: has_text_response(op),
         binary_response: is_binary_response(doc, op),
         importer_example_missing: fern_imports_no_endpoint_example(doc, op),
+        requires_object_query: requires_object_query(doc, op),
         declared_request_example: op.declared_request_example().is_some(),
         binary_schema_response: has_binary_schema_response(doc, op),
         wildcard_binary_response: has_wildcard_binary_response(op),
@@ -6689,8 +6701,36 @@ fn array_item_example<'a>(
             })
         })
         .and_then(|item| {
-            alias_chain_example(&doc.components.schemas, item).or_else(|| schema_example(item))
+            alias_chain_example(&doc.components.schemas, item)
+                .or_else(|| schema_example(item))
+                .filter(|example| !contradicts_scalar_item(&doc.components.schemas, item, example))
         })
+}
+
+/// Whether `example` is not of the scalar type `item` declares, which makes it
+/// no example of an array parameter's item: aptos' `Address` strings declare an
+/// unquoted `0x…`, which YAML reads as a number, and the certified pair passes
+/// `user=["user"]`; Factorial's `items: {type: integer, example: [5]}` leaves
+/// the optional argument out.
+fn contradicts_scalar_item(
+    schemas: &IndexMap<String, Schema>,
+    item: &Schema,
+    example: &serde_json::Value,
+) -> bool {
+    let mut item = item;
+    for _ in 0..8 {
+        let Some(next) = annotated_sole_all_of_ref(item)
+            .and_then(|reference| resolve_ref_from_schemas(schemas, reference))
+        else {
+            break;
+        };
+        item = next;
+    }
+    match item.ty.as_ref().and_then(TypeField::primary) {
+        Some("string") => !example.is_string(),
+        Some("integer" | "number" | "boolean") => example.is_array() || example.is_object(),
+        _ => false,
+    }
 }
 
 /// Whether an array parameter's own (or referenced) schema declares a whole
@@ -11253,6 +11293,7 @@ fn hoist_inline_object(
             ),
             is_file: false,
             form_json: false,
+            octet_stream_part: false,
             form_content_type: None,
             urlencoded_json: false,
             collision_prefix: Some(naming::field_name(ctx)),
@@ -13341,6 +13382,7 @@ fn rename_claimed_path_params(
             ordinal += 1;
         }
         param.py_name = naming::field_name(&renamed);
+        param.importer_name = Some(renamed);
     }
 }
 
@@ -14016,6 +14058,7 @@ fn hoist_form_object(
                 convert,
                 is_file,
                 form_json,
+                octet_stream_part: multipart && !is_file && octet_stream(prop_schema),
                 // A part's `encoding.contentType` is a multipart notion: Zulip's
                 // urlencoded `/register` declares `application/json` for nine of
                 // its fields, and Fern still sends every one of them in `data=`.
@@ -14751,6 +14794,7 @@ fn append_request_fields(
             convert: type_needs_convert(&f.type_ref, types),
             is_file: false,
             form_json: false,
+            octet_stream_part: false,
             form_content_type: None,
             urlencoded_json: false,
             collision_prefix: Some(naming::field_name(request_class)),
@@ -20258,7 +20302,11 @@ impl Builder<'_> {
                     field.inherited_from_flattened_parent = true;
                 }
                 fields.extend(inherited);
-                flattened_example_orders(schemas, schema, &mut fields);
+                // A model still extending a base keeps its own order unless its
+                // inline member comes before every parent it names.
+                if bases.is_empty() || parents_follow_the_inline_member(schema) {
+                    flattened_example_orders(schemas, schema, &mut fields);
+                }
             }
         }
         // Lowering a base's fields to compare them can hoist an enum no field
@@ -25684,6 +25732,18 @@ fn flattened_example_orders(
     for field in fields {
         field.flattened_example_order = declared.iter().position(|name| *name == field.wire_name);
     }
+}
+
+/// Whether `schema` is an `allOf` whose inline members all come before its
+/// `$ref`s, as Kibana's `DocumentEntryUpdateFields` writes its own fields ahead
+/// of `$ref DocumentEntryCreateFields`.
+fn parents_follow_the_inline_member(schema: &Schema) -> bool {
+    let members = schema.all_of.as_deref().unwrap_or_default();
+    let first_parent = members.iter().position(|member| member.reference.is_some());
+    let last_inline = members
+        .iter()
+        .rposition(|member| member.reference.is_none());
+    matches!((last_inline, first_parent), (Some(inline), Some(parent)) if inline < parent)
 }
 
 /// The properties only the inline members of `schema` declare, in order, where

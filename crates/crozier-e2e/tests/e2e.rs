@@ -622,6 +622,10 @@ mod generator_freshness;
 /// small document written for its shape.
 #[path = "e2e/spec_pool_cortexware.rs"]
 mod spec_pool_cortexware;
+/// The `example-calls` group of the downloaded specs' Fern screen: the worked example
+/// calls, over one small document.
+#[path = "e2e/spec_pool_example_calls.rs"]
+mod spec_pool_example_calls;
 /// The `names-imports-docs` group of the downloaded specs' Fern screen: the causes
 /// no golden registered here holds, over small documents.
 #[path = "e2e/spec_pool_names_imports_docs.rs"]
