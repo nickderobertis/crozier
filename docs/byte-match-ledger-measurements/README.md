@@ -2722,14 +2722,9 @@ whose only stored tree that is. No Fern ran for them.
 
 | outcome | rows | specs |
 |---|---:|---:|
-| `match` | 15 | 7 in both modes, and `9cadf958d4d8` in `python-enums` |
+| `match` | 16 | 7 in both modes, and `9cadf958d4d8` and `a703a4803c71` in `python-enums` |
 | `differs` | 19 | 9 in both modes, and `9cadf958d4d8` in `literals` |
-| `crozier-refuses` | 1 | `a703a4803c71` |
 
 No remaining difference comes from one of the 18 causes: `detail` names each cause left and
-the task that owns it. crozier refuses `a703a4803c71` for its null security scopes, a cause
-of `accept-refused-specs`; a copy that writes them as empty lists byte-matches the pair. Its
-refusal stays `awaiting-fix-decision` in
-[`crozier-refusal-causes.tsv`](crozier-refusal-causes.tsv) until that task lands. Six of the
-matching specs are goldens, corpus rows 7525 to 7530; the seventh, `685e06b8a994`, is
-another version of the Dub API of row 7530.
+the task that owns it. Six of the specs matching in both modes are goldens, corpus rows 7525
+to 7530; the seventh, `685e06b8a994`, is another version of the Dub API of row 7530.
