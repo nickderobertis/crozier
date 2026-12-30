@@ -1,0 +1,30 @@
+openapi: 3.0.3
+info:
+  title: Plans
+  version: 1.0.0
+paths:
+  /plans:
+    post:
+      tags: [plans]
+      operationId: acceptPlan
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AcceptRequest'
+      responses:
+        '204':
+          description: Accepted
+components:
+  schemas:
+    AcceptRequest:
+      type: object
+      required: [record, audit, note]
+      properties:
+        record:
+          $ref: './plan.v1.schema.json'
+        audit:
+          $ref: './plan-audit.v1.schema.json'
+        note:
+          $ref: './plan-note.v1.schema.json'

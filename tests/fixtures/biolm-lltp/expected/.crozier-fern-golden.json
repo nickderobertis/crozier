@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "biolm-lltp",
+  "corpus_spec_ref": "1c9158c45ee80c35571baf11d00ce959812f146f",
+  "corpus_spec_url": "https://raw.githubusercontent.com/BioLM/lltp/1c9158c45ee80c35571baf11d00ce959812f146f/api/v0.1/openapi.yaml"
+}

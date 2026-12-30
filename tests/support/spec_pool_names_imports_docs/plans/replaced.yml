@@ -1,0 +1,36 @@
+openapi: 3.0.3
+info:
+  title: Plans
+  version: 1.0.0
+paths:
+  /plans:
+    post:
+      tags: [plans]
+      operationId: acceptPlan
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AcceptRequest'
+      responses:
+        '204':
+          description: Accepted
+components:
+  schemas:
+    AcceptRequest:
+      type: object
+      required: [record, audit]
+      properties:
+        record:
+          $ref: './plan.v1.schema.json'
+        audit:
+          $ref: './plan-audit.v1.schema.json'
+        held:
+          $ref: '#/components/schemas/DefsGovernedJson'
+    DefsGovernedJson:
+      type: object
+      required: [owner]
+      properties:
+        owner:
+          type: string

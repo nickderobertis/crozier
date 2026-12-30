@@ -1,0 +1,46 @@
+
+
+import typing
+
+from ..core import enum
+
+T_Result = typing.TypeVar("T_Result")
+
+
+class ImageMoosedogCrawlStateNotCrawledReason(enum.StrEnum):
+    URL_CRAWLED = "URL_CRAWLED"
+    URL_ERROR = "URL_ERROR"
+    URL_ROBOTED = "URL_ROBOTED"
+    URL_UNREACHABLE = "URL_UNREACHABLE"
+    URL_TIMEOUT = "URL_TIMEOUT"
+    URL_REJECTED = "URL_REJECTED"
+    URL_NOT_FOLLOWED = "URL_NOT_FOLLOWED"
+    NUM_STATE_TYPES = "NUM_STATE_TYPES"
+
+    def visit(
+        self,
+        url_crawled: typing.Callable[[], T_Result],
+        url_error: typing.Callable[[], T_Result],
+        url_roboted: typing.Callable[[], T_Result],
+        url_unreachable: typing.Callable[[], T_Result],
+        url_timeout: typing.Callable[[], T_Result],
+        url_rejected: typing.Callable[[], T_Result],
+        url_not_followed: typing.Callable[[], T_Result],
+        num_state_types: typing.Callable[[], T_Result],
+    ) -> T_Result:
+        if self is ImageMoosedogCrawlStateNotCrawledReason.URL_CRAWLED:
+            return url_crawled()
+        if self is ImageMoosedogCrawlStateNotCrawledReason.URL_ERROR:
+            return url_error()
+        if self is ImageMoosedogCrawlStateNotCrawledReason.URL_ROBOTED:
+            return url_roboted()
+        if self is ImageMoosedogCrawlStateNotCrawledReason.URL_UNREACHABLE:
+            return url_unreachable()
+        if self is ImageMoosedogCrawlStateNotCrawledReason.URL_TIMEOUT:
+            return url_timeout()
+        if self is ImageMoosedogCrawlStateNotCrawledReason.URL_REJECTED:
+            return url_rejected()
+        if self is ImageMoosedogCrawlStateNotCrawledReason.URL_NOT_FOLLOWED:
+            return url_not_followed()
+        if self is ImageMoosedogCrawlStateNotCrawledReason.NUM_STATE_TYPES:
+            return num_state_types()

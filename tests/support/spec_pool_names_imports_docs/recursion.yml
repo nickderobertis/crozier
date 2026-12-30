@@ -1,0 +1,151 @@
+openapi: 3.0.3
+info:
+  title: Recursion
+  version: 1.0.0
+paths:
+  /owners/{id}:
+    get:
+      tags: [owners]
+      operationId: getOwner
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The owner
+          content:
+            application/xml:
+              schema:
+                $ref: '#/components/schemas/Owner'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Owner'
+  /issues:
+    get:
+      tags: [issues]
+      operationId: getIssue
+      responses:
+        '200':
+          description: An issue
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Issue'
+  /layouts:
+    get:
+      tags: [layouts]
+      operationId: getLayout
+      responses:
+        '200':
+          description: A layout
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  title:
+                    $ref: '#/components/schemas/fields_list'
+components:
+  schemas:
+    Owner:
+      type: object
+      properties:
+        pet:
+          oneOf:
+            - $ref: '#/components/schemas/Pet'
+            - $ref: '#/components/schemas/Tag'
+        name:
+          type: string
+      xml:
+        name: Owner
+    Tag:
+      type: object
+      properties:
+        label:
+          type: string
+      xml:
+        name: Tag
+    Pet:
+      type: object
+      required: [name]
+      discriminator:
+        propertyName: petType
+        mapping:
+          cat: '#/components/schemas/Cat'
+          dog: '#/components/schemas/Dog'
+      properties:
+        petType:
+          type: string
+        name:
+          type: string
+        friend:
+          allOf:
+            - $ref: '#/components/schemas/Pet'
+      xml:
+        name: Pet
+    Cat:
+      allOf:
+        - $ref: '#/components/schemas/Pet'
+        - type: object
+          properties:
+            lives:
+              type: integer
+    Dog:
+      allOf:
+        - $ref: '#/components/schemas/Pet'
+        - type: object
+          properties:
+            tricks:
+              type: integer
+    Element:
+      type: object
+      properties:
+        id:
+          type: string
+        extension:
+          type: array
+          items:
+            $ref: '#/components/schemas/Extension'
+    Extension:
+      allOf:
+        - $ref: '#/components/schemas/Element'
+        - type: object
+          required: [url]
+          properties:
+            url:
+              type: string
+    Issue:
+      allOf:
+        - $ref: '#/components/schemas/Element'
+        - type: object
+          required: [code]
+          properties:
+            code:
+              type: string
+            details:
+              $ref: '#/components/schemas/Extension'
+    fields_list_item:
+      type: object
+      required: [field]
+      properties:
+        field:
+          type: string
+    fields_list_group:
+      type: object
+      required: [group, fields]
+      properties:
+        group:
+          type: string
+        fields:
+          type: array
+          items:
+            $ref: '#/components/schemas/fields_list_item'
+    fields_list:
+      type: array
+      items:
+        oneOf:
+          - $ref: '#/components/schemas/fields_list_item'
+          - $ref: '#/components/schemas/fields_list_group'

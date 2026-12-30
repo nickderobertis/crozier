@@ -1,0 +1,6 @@
+
+
+Ping = bool
+"""
+A ping.
+"""

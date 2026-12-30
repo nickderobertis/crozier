@@ -1,0 +1,78 @@
+openapi: 3.0.3
+info:
+  title: Names
+  version: 1.0.0
+paths:
+  /host-tags:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceHeader'
+    get:
+      tags: [host-tags]
+      operationId: host_tags.all
+      description: "List the host tags.\n\nEvery host has some.\n\n\n"
+      responses:
+        '200':
+          description: The tags
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: string
+  /self:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceHeader'
+    get:
+      tags: [self]
+      operationId: getOwnProfile
+      responses:
+        '200':
+          description: The caller
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Withdrawal'
+  /remotes/s3/{remoteName}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceHeader'
+    put:
+      tags: [remotes]
+      summary: modify a s3 remote
+      parameters:
+        - name: remoteName
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Changed
+components:
+  parameters:
+    WorkspaceHeader:
+      name: X-Workspace-Id
+      in: header
+      schema:
+        $ref: '#/components/schemas/Identifier'
+  schemas:
+    Identifier:
+      type: string
+      minLength: 1
+    Withdrawal:
+      type: object
+      required: [qty]
+      properties:
+        qty:
+          oneOf:
+            - type: string
+              format: decimal
+              description: The quantity to withdraw.
+            - type: string
+              description: The percentage to withdraw.
+        fee:
+          oneOf:
+            - type: string
+              format: decimal
+              description: The fee as an amount.
+            - type: string
+              description: The fee as a percentage.

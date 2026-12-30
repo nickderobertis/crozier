@@ -1,0 +1,905 @@
+# LLTP v0.1 REST API Specification
+openapi: 3.1.0
+info:
+  title: LLTP (Lab-in-the-Loop Transport Protocol)
+  description: |
+    REST API for LLTP providers (design and lab providers).
+    LLTP is an async protocol for ordering lab work from bio-AI design tools.
+    This spec defines the HTTP endpoints; protocol semantics are in spec/0.1/.
+
+    Message authentication uses detached JWS in the envelope `signature` field
+    (RFC 8785 JCS canonicalization). No separate HTTP signature header is
+    required for v0.1 ORDER submission. Webhook delivery authentication is
+    deferred to SEP-0001 (`X-LLTP-Signature` header).
+  version: "0.1"
+  contact:
+    name: LLTP Project
+    url: https://lltprotocol.org
+  license:
+    name: Apache 2.0
+    url: https://www.apache.org/licenses/LICENSE-2.0.html
+
+servers:
+  - url: https://{provider}.api.lltprotocol.org
+    variables:
+      provider:
+        default: api
+    description: Base server URL (provider-specific)
+
+# v0.1 authentication is via detached JWS in the envelope `signature` field,
+# not HTTP-level security schemes. Explicitly empty to satisfy OpenAPI lint.
+security: []
+
+paths:
+  /.well-known/lltp-catalog.json:
+    get:
+      summary: Retrieve Provider Service Catalog
+      operationId: getCatalog
+      tags: [Catalog]
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProviderManifest'
+        '404':
+          description: Catalog not found
+
+  /.lltp/orders:
+    post:
+      summary: Submit a New Order
+      operationId: submitOrder
+      tags: [Orders]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrderEnvelope'
+      responses:
+        '202':
+          description: Order accepted
+          headers:
+            X-LLTP-Message-Id:
+              schema:
+                type: string
+                format: uuid
+              description: Message ID for idempotency
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderSummary'
+        '400':
+          description: Invalid envelope
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '403':
+          description: Biosecurity attestation FLAGGED or missing
+        '404':
+          description: Service not found
+
+  /.lltp/orders/{order_id}:
+    get:
+      summary: Fetch Order Record
+      operationId: getOrder
+      tags: [Orders]
+      parameters:
+        - name: order_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Order record
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderSummary'
+        '404':
+          description: Order not found
+
+  /.lltp/orders/{order_id}/status:
+    get:
+      summary: Poll Order Status
+      operationId: getOrderStatus
+      tags: [Orders]
+      parameters:
+        - name: order_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Current order status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderStatusResponse'
+        '404':
+          description: Order not found
+
+  /.lltp/orders/{order_id}/requirements/{requirement_id}:
+    post:
+      summary: Fulfill a Requirement
+      operationId: fulfillRequirement
+      tags: [Orders]
+      parameters:
+        - name: order_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: requirement_id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FulfillmentEnvelope'
+      responses:
+        '200':
+          description: Fulfillment accepted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FulfillmentAck'
+        '403':
+          description: Forbidden (wrong party assigned)
+
+  /.lltp/orders/{order_id}/cancel:
+    post:
+      summary: Cancel Order
+      operationId: cancelOrder
+      tags: [Orders]
+      parameters:
+        - name: order_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Cancellation processed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CancelAck'
+        '400':
+          description: Cannot cancel
+
+  /.lltp/webhook:
+    post:
+      summary: Receive Status/Result Webhook
+      operationId: receiveWebhook
+      tags: [Webhooks]
+      description: |
+        Receives STATUS and RESULT deltas from lab providers. Webhook
+        authentication via `X-LLTP-Signature` header is proposed in SEP-0001
+        and is not required in v0.1.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - $ref: '#/components/schemas/StatusEnvelope'
+                - $ref: '#/components/schemas/ResultEnvelope'
+      responses:
+        '200':
+          description: Webhook received
+        '400':
+          description: Invalid signature
+        '401':
+          description: Missing signature
+        '404':
+          description: Unknown order_id
+
+components:
+  schemas:
+    # Protocol Types
+    LLTPVersion:
+      type: string
+      enum: ["0.1"]
+      description: LLTP protocol version
+
+    MessageType:
+      type: string
+      enum: ["ORDER", "STATUS", "FULFILLMENT", "RESULT"]
+      description: Message type discriminator
+
+    OrderStatus:
+      type: string
+      enum: ["SUBMITTED", "ACTIVE", "BLOCKED", "IN_PROGRESS", "COMPLETED", "FAILED", "CANCELLED"]
+      description: Derived order status
+
+    RequirementStatus:
+      type: string
+      enum: ["AWAITING", "FULFILLED", "SKIPPED", "REJECTED"]
+      description: Individual requirement status
+
+    RequirementType:
+      type: string
+      enum: ["DATA", "APPROVAL", "AUTOMATED", "FULFILLMENT", "EXTERNAL"]
+      description: Requirement fulfillment type
+
+    AssignedTo:
+      type: string
+      enum: ["REQUESTER", "PROVIDER", "EXTERNAL"]
+      description: Party responsible for requirement fulfillment
+
+    BiosecurityStatus:
+      type: string
+      enum: ["CLEARED", "FLAGGED", "PENDING"]
+      description: Biosecurity screening outcome
+
+    # Identifiers
+    MessageId:
+      type: string
+      format: uuid
+      description: Unique message identifier (UUIDv4)
+
+    OrderId:
+      type: string
+      format: uuid
+      description: Order identifier (UUIDv4)
+
+    RequirementId:
+      type: string
+      description: Requirement identifier within an order
+
+    ServiceId:
+      type: string
+      pattern: ^[a-z0-9]+(\.[a-z0-9]+)*-[vV][0-9]+$
+      description: Service identifier with version
+
+    ProviderId:
+      type: string
+      format: hostname
+      description: Provider identifier (DNS hostname)
+
+    DatasetId:
+      type: string
+      format: uuid
+      description: Dataset identifier (UUIDv4)
+
+    Timestamp:
+      type: string
+      format: date-time
+      description: RFC 3339 / ISO-8601 UTC timestamp
+
+    Uri:
+      type: string
+      description: URI (HTTP(S) or S3)
+
+    Checksum:
+      type: string
+      pattern: ^[a-z0-9]+:.+$
+      description: Algorithm-prefixed checksum
+
+    # Envelope Base
+    Participant:
+      type: object
+      required: [id, role]
+      properties:
+        id:
+          $ref: '#/components/schemas/ProviderId'
+        role:
+          $ref: '#/components/schemas/ParticipantRole'
+        public_key:
+          type: string
+          description: Public key for signature verification
+      additionalProperties: false
+
+    ParticipantRole:
+      type: string
+      enum: ["DESIGN_PROVIDER", "LAB_PROVIDER"]
+      description: Network role in the exchange
+
+    BiosecurityAttestation:
+      type: object
+      required: [hop, screened_by, status, token, screened_at]
+      properties:
+        hop:
+          type: integer
+          minimum: 0
+          description: Position in provenance chain
+        screened_by:
+          $ref: '#/components/schemas/ProviderId'
+        status:
+          $ref: '#/components/schemas/BiosecurityStatus'
+        token:
+          type: string
+        screened_at:
+          $ref: '#/components/schemas/Timestamp'
+      additionalProperties: false
+
+    BiosecurityBlock:
+      type: object
+      required: [attestations]
+      properties:
+        attestations:
+          type: array
+          items:
+            $ref: '#/components/schemas/BiosecurityAttestation'
+      additionalProperties: false
+
+    Lineage:
+      type: object
+      required: [root_order_id, parent_order_id, depth, chain]
+      properties:
+        root_order_id:
+          $ref: '#/components/schemas/OrderId'
+        parent_order_id:
+          $ref: '#/components/schemas/OrderId'
+        depth:
+          type: integer
+          minimum: 0
+        chain:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProviderId'
+      additionalProperties: false
+
+    EnvelopeBase:
+      type: object
+      required: [lltp_version, message_type, message_id, order_id, timestamp, sender, recipient, biosecurity, lineage]
+      properties:
+        lltp_version:
+          $ref: '#/components/schemas/LLTPVersion'
+        message_type:
+          $ref: '#/components/schemas/MessageType'
+        message_id:
+          $ref: '#/components/schemas/MessageId'
+        order_id:
+          $ref: '#/components/schemas/OrderId'
+        timestamp:
+          $ref: '#/components/schemas/Timestamp'
+        sender:
+          $ref: '#/components/schemas/Participant'
+        recipient:
+          $ref: '#/components/schemas/Participant'
+        biosecurity:
+          $ref: '#/components/schemas/BiosecurityBlock'
+        lineage:
+          $ref: '#/components/schemas/Lineage'
+        signature:
+          type: string
+          description: Detached JWS signature over canonicalized envelope (MUST for ORDER and RESULT)
+      additionalProperties: false
+
+    RequirementInstance:
+      type: object
+      required: [requirement_id, type, assigned_to, status]
+      properties:
+        requirement_id:
+          $ref: '#/components/schemas/RequirementId'
+        label:
+          type: string
+        type:
+          $ref: '#/components/schemas/RequirementType'
+        assigned_to:
+          $ref: '#/components/schemas/AssignedTo'
+        status:
+          $ref: '#/components/schemas/RequirementStatus'
+        depends_on:
+          type: array
+          items:
+            $ref: '#/components/schemas/RequirementId'
+        fulfilled_by:
+          $ref: '#/components/schemas/ProviderId'
+        fulfilled_at:
+          $ref: '#/components/schemas/Timestamp'
+        attestation_token:
+          type: string
+        skip_reason:
+          type: string
+        rejection_reason:
+          type: string
+        relay:
+          $ref: '#/components/schemas/RelayHint'
+      additionalProperties: false
+
+    RelayHint:
+      type: object
+      required: [provider_id, service_id]
+      properties:
+        provider_id:
+          $ref: '#/components/schemas/ProviderId'
+        service_id:
+          $ref: '#/components/schemas/ServiceId'
+      additionalProperties: false
+
+    OrderEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/EnvelopeBase'
+        - type: object
+          required: [message_type, service_id, requirements, payload]
+          properties:
+            message_type:
+              type: string
+              const: ORDER
+            service_id:
+              $ref: '#/components/schemas/ServiceId'
+            requirements:
+              type: array
+              items:
+                $ref: '#/components/schemas/RequirementInstance'
+            payload:
+              type: object
+          additionalProperties: false
+
+    StatusEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/EnvelopeBase'
+        - type: object
+          required: [message_type, requirements]
+          properties:
+            message_type:
+              type: string
+              const: STATUS
+            requirements:
+              type: array
+              items:
+                $ref: '#/components/schemas/RequirementInstance'
+          additionalProperties: false
+
+    FulfillmentEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/EnvelopeBase'
+        - type: object
+          required: [message_type, requirement_id, payload]
+          properties:
+            message_type:
+              type: string
+              const: FULFILLMENT
+            requirement_id:
+              $ref: '#/components/schemas/RequirementId'
+            payload:
+              type: object
+          additionalProperties: false
+
+    Artifact:
+      type: object
+      required: [uri]
+      properties:
+        uri:
+          $ref: '#/components/schemas/Uri'
+        format:
+          type: string
+        signed_until:
+          $ref: '#/components/schemas/Timestamp'
+        checksum:
+          $ref: '#/components/schemas/Checksum'
+      additionalProperties: false
+
+    Metric:
+      type: object
+      required: [value]
+      properties:
+        value:
+          type: number
+        unit:
+          type: string
+        method:
+          type: string
+        replicate_count:
+          type: integer
+        std_dev:
+          type: number
+      additionalProperties: false
+
+    Entity:
+      type: object
+      required: [type, representation]
+      properties:
+        type:
+          type: string
+        representation:
+          type: string
+        representation_format:
+          type: string
+        entity_id:
+          type: string
+      additionalProperties: false
+
+    SequenceResult:
+      type: object
+      required: [entity]
+      properties:
+        entity:
+          $ref: '#/components/schemas/Entity'
+        parameters:
+          type: object
+          additionalProperties:
+            oneOf:
+              - type: string
+              - type: number
+              - type: boolean
+        metrics:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/Metric'
+        tags:
+          type: object
+          additionalProperties:
+            type: string
+        artifacts:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/Artifact'
+      additionalProperties: false
+
+    DataQuality:
+      type: object
+      required: [qc_passed]
+      properties:
+        qc_passed:
+          type: boolean
+        controls_passed:
+          type: boolean
+        qc_flags:
+          type: array
+          items:
+            type: string
+        training_eligible:
+          type: boolean
+        training_weight:
+          type: number
+          minimum: 0
+          maximum: 1
+      additionalProperties: false
+
+    Dataset:
+      type: object
+      required: [dataset_id, order_id, service_id, created_at, record_count, artifact]
+      properties:
+        dataset_id:
+          $ref: '#/components/schemas/DatasetId'
+        order_id:
+          $ref: '#/components/schemas/OrderId'
+        service_id:
+          $ref: '#/components/schemas/ServiceId'
+        dataset_tag:
+          type: string
+        created_at:
+          $ref: '#/components/schemas/Timestamp'
+        record_count:
+          type: integer
+          minimum: 0
+        artifact:
+          $ref: '#/components/schemas/Artifact'
+        data_quality:
+          $ref: '#/components/schemas/DataQuality'
+        records:
+          type: array
+          items:
+            $ref: '#/components/schemas/SequenceResult'
+      additionalProperties: false
+
+    ResultPayload:
+      type: object
+      required: [datasets]
+      properties:
+        datasets:
+          type: array
+          items:
+            $ref: '#/components/schemas/Dataset'
+          minItems: 1
+      additionalProperties: false
+
+    ResultEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/EnvelopeBase'
+        - type: object
+          required: [message_type, result]
+          properties:
+            message_type:
+              type: string
+              const: RESULT
+            result:
+              $ref: '#/components/schemas/ResultPayload'
+          additionalProperties: false
+
+    OrderSummary:
+      type: object
+      required: [order_id, service_id, status, requirements]
+      properties:
+        order_id:
+          $ref: '#/components/schemas/OrderId'
+        service_id:
+          $ref: '#/components/schemas/ServiceId'
+        status:
+          $ref: '#/components/schemas/OrderStatus'
+        requirements:
+          type: array
+          items:
+            $ref: '#/components/schemas/RequirementInstance'
+        created_at:
+          $ref: '#/components/schemas/Timestamp'
+        updated_at:
+          $ref: '#/components/schemas/Timestamp'
+        metadata:
+          type: object
+          additionalProperties: true
+      additionalProperties: false
+
+    OrderStatusResponse:
+      type: object
+      required: [order_id, status, requirements]
+      properties:
+        order_id:
+          $ref: '#/components/schemas/OrderId'
+        status:
+          $ref: '#/components/schemas/OrderStatus'
+        requirements:
+          type: array
+          items:
+            $ref: '#/components/schemas/RequirementInstance'
+      additionalProperties: false
+
+    FulfillmentAck:
+      type: object
+      required: [order_id, requirement_id, status]
+      properties:
+        order_id:
+          $ref: '#/components/schemas/OrderId'
+        requirement_id:
+          $ref: '#/components/schemas/RequirementId'
+        status:
+          $ref: '#/components/schemas/RequirementStatus'
+        acknowledged_at:
+          $ref: '#/components/schemas/Timestamp'
+      additionalProperties: false
+
+    CancelAck:
+      type: object
+      required: [order_id, status]
+      properties:
+        order_id:
+          $ref: '#/components/schemas/OrderId'
+        status:
+          $ref: '#/components/schemas/OrderStatus'
+        cancelled_at:
+          $ref: '#/components/schemas/Timestamp'
+        reason:
+          type: string
+      additionalProperties: false
+
+    ProblemDetails:
+      type: object
+      required: [type, title, status]
+      properties:
+        type:
+          type: string
+          format: uri
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+          format: uri
+        order_id:
+          $ref: '#/components/schemas/OrderId'
+        message_id:
+          $ref: '#/components/schemas/MessageId'
+      additionalProperties: true
+
+    ProviderPolicies:
+      type: object
+      properties:
+        terms_url:
+          type: string
+          format: uri
+        privacy_url:
+          type: string
+          format: uri
+        data_policy_url:
+          type: string
+          format: uri
+        trusted_screeners:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProviderId'
+      additionalProperties: false
+
+    ProviderWebhooks:
+      type: object
+      properties:
+        status_url:
+          type: string
+          format: uri
+      additionalProperties: false
+
+    ProviderManifest:
+      type: object
+      required: [lltp_version, provider_id, provider_name, roles, services]
+      properties:
+        lltp_version:
+          $ref: '#/components/schemas/LLTPVersion'
+        provider_id:
+          $ref: '#/components/schemas/ProviderId'
+        provider_name:
+          type: string
+        roles:
+          type: array
+          items:
+            $ref: '#/components/schemas/ParticipantRole'
+        public_keys:
+          type: array
+          items:
+            type: string
+          description: Public key(s) used to sign messages from this provider
+        policies:
+          $ref: '#/components/schemas/ProviderPolicies'
+        webhooks:
+          $ref: '#/components/schemas/ProviderWebhooks'
+        services:
+          type: array
+          items:
+            $ref: '#/components/schemas/ServiceDefinition'
+      additionalProperties: false
+
+    ServiceParameter:
+      oneOf:
+        - $ref: '#/components/schemas/EnumParameter'
+        - $ref: '#/components/schemas/NumberParameter'
+        - $ref: '#/components/schemas/StringParameter'
+        - $ref: '#/components/schemas/BooleanParameter'
+
+    EnumParameter:
+      type: object
+      required: [type, values]
+      properties:
+        type:
+          type: string
+          const: "enum"
+        values:
+          type: array
+          items:
+            type: string
+          minItems: 1
+        required:
+          type: boolean
+          default: true
+        description:
+          type: string
+      additionalProperties: false
+
+    NumberParameter:
+      type: object
+      required: [type]
+      properties:
+        type:
+          type: string
+          const: "number"
+        min:
+          type: number
+        max:
+          type: number
+        unit:
+          type: string
+        required:
+          type: boolean
+          default: true
+        description:
+          type: string
+      additionalProperties: false
+
+    StringParameter:
+      type: object
+      required: [type]
+      properties:
+        type:
+          type: string
+          const: "string"
+        pattern:
+          type: string
+        required:
+          type: boolean
+          default: true
+        description:
+          type: string
+      additionalProperties: false
+
+    BooleanParameter:
+      type: object
+      required: [type]
+      properties:
+        type:
+          type: string
+          const: "boolean"
+        required:
+          type: boolean
+          default: true
+        description:
+          type: string
+      additionalProperties: false
+
+    TurnaroundDays:
+      type: object
+      required: [min, max]
+      properties:
+        min:
+          type: integer
+          minimum: 0
+        max:
+          type: integer
+          minimum: 1
+      additionalProperties: false
+
+    ServiceDefinition:
+      type: object
+      required: [service_id, service_name, order_schema, result_schema, expected_requirements]
+      properties:
+        service_id:
+          $ref: '#/components/schemas/ServiceId'
+        service_name:
+          type: string
+        category:
+          type: string
+        description:
+          type: string
+        order_schema:
+          $ref: '#/components/schemas/Uri'
+        result_schema:
+          $ref: '#/components/schemas/Uri'
+        parameters:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/ServiceParameter'
+        expected_requirements:
+          type: array
+          items:
+            $ref: '#/components/schemas/RequirementTemplate'
+        turnaround_days:
+          $ref: '#/components/schemas/TurnaroundDays'
+        biosecurity_required:
+          type: boolean
+      additionalProperties: false
+
+    RequirementTemplate:
+      type: object
+      required: [requirement_id, type, assigned_to]
+      properties:
+        requirement_id:
+          $ref: '#/components/schemas/RequirementId'
+        label:
+          type: string
+        type:
+          $ref: '#/components/schemas/RequirementType'
+        assigned_to:
+          $ref: '#/components/schemas/AssignedTo'
+        depends_on:
+          type: array
+          items:
+            $ref: '#/components/schemas/RequirementId'
+        typical_wait_hours:
+          type: integer
+          minimum: 0
+          description: Typical wait time in hours
+        input_schema:
+          $ref: '#/components/schemas/Uri'
+        relay:
+          $ref: '#/components/schemas/RelayHint'
+      additionalProperties: false
+
+x-lltp:
+  version: "0.1"
+  protocolSpec: spec/0.1/
+  github: https://github.com/lltprotocol/lltp

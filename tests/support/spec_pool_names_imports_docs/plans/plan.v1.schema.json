@@ -1,0 +1,12 @@
+{
+  "type": "object",
+  "required": ["body"],
+  "properties": { "body": { "$ref": "#/$defs/governedJson" } },
+  "$defs": {
+    "governedJson": {
+      "type": "object",
+      "required": ["title"],
+      "properties": { "title": { "type": "string" } }
+    }
+  }
+}
