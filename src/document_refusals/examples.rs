@@ -1548,7 +1548,10 @@ impl<'a> Doc<'a> {
             return None;
         }
         let Some(fields) = value.as_object() else {
-            return Some((Class::ExampleTypeMismatch, literal(value)));
+            // Fern reads an empty list as no example of the object, and refuses
+            // any other value (`error-example-empty-list` control).
+            let read_as_none = value.as_array().is_some_and(Vec::is_empty);
+            return (!read_as_none).then(|| (Class::ExampleTypeMismatch, literal(value)));
         };
         if let Some(missing) = required_names(schema)
             .into_iter()

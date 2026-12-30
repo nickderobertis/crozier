@@ -231,6 +231,12 @@ const REFUSED: &[(&str, &str, &str, &[&str])] = &[
         &["empty-properties-base-control.yml"],
     ),
     (
+        "example-type-mismatch",
+        "error-example-list-for-object-probe.yml",
+        "GET /kilns response 403 example [{\"text\":\"hot\"}]",
+        &["error-example-empty-list-control.yml"],
+    ),
+    (
         "example-missing-required-property",
         "error-example-probe.yml",
         "POST /kilns response 406 example message",
