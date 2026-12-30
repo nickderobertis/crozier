@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "edcurate",
+  "corpus_spec_ref": "239752f2aaad461ba7abb70cd87445cc268ca5ff",
+  "corpus_spec_url": "https://raw.githubusercontent.com/wooloolies/edcurate/239752f2aaad461ba7abb70cd87445cc268ca5ff/apps/api/openapi.json"
+}

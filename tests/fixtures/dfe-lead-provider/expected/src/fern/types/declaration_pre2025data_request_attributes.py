@@ -1,0 +1,15 @@
+
+
+import typing
+
+from .declaration_pre2025completed_attributes import DeclarationPre2025CompletedAttributes
+from .declaration_pre2025extended_attributes import DeclarationPre2025ExtendedAttributes
+from .declaration_pre2025retained_attributes import DeclarationPre2025RetainedAttributes
+from .declaration_pre2025started_attributes import DeclarationPre2025StartedAttributes
+
+DeclarationPre2025DataRequestAttributes = typing.Union[
+    DeclarationPre2025StartedAttributes,
+    DeclarationPre2025RetainedAttributes,
+    DeclarationPre2025CompletedAttributes,
+    DeclarationPre2025ExtendedAttributes,
+]

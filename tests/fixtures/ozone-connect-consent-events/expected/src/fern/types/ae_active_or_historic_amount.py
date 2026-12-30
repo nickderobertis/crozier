@@ -1,0 +1,6 @@
+
+
+AeActiveOrHistoricAmount = str
+"""
+A number of monetary units specified in an active currency where the unit of currency is explicit and compliant with ISO 4217.
+"""

@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "google-adk-rest",
+  "corpus_spec_ref": "b2bf03de977b097338858dd10806b4fe6fa98be3",
+  "corpus_spec_url": "https://raw.githubusercontent.com/google/adk-docs/b2bf03de977b097338858dd10806b4fe6fa98be3/docs/api-reference/rest/openapi.json"
+}

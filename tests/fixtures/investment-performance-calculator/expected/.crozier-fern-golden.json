@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "investment-performance-calculator",
+  "corpus_spec_ref": "23b41f7c96a59b9da39c88b6e95a2a99d2f8bf32",
+  "corpus_spec_url": "https://raw.githubusercontent.com/sethdford/investment-management-platform/23b41f7c96a59b9da39c88b6e95a2a99d2f8bf32/api-handler/openapi.yaml"
+}

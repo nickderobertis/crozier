@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "gando-partner",
+  "corpus_spec_ref": "41bf30edbfa1b487e626d223d74f82a41c048a9f",
+  "corpus_spec_url": "https://raw.githubusercontent.com/Gando-Solutions/gando-partner-php/41bf30edbfa1b487e626d223d74f82a41c048a9f/.speakeasy/out.openapi.yaml"
+}

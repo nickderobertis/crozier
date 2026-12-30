@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "apideck-sms-10-14",
+  "corpus_spec_ref": "e2bbda0979aaf5453d14f8e86374ab092408d959",
+  "corpus_spec_url": "https://raw.githubusercontent.com/jentic/jentic-public-apis/e2bbda0979aaf5453d14f8e86374ab092408d959/apis/openapi/apideck.com/sms/10.14.0/openapi.json"
+}

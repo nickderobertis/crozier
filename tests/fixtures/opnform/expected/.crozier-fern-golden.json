@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "opnform",
+  "corpus_spec_ref": "48d07b0ae8838ce985a5470750b740aa5dce4921",
+  "corpus_spec_url": "https://raw.githubusercontent.com/OpnForm/OpnForm/48d07b0ae8838ce985a5470750b740aa5dce4921/docs/api-reference/openapi.yaml"
+}

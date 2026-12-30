@@ -1,0 +1,3 @@
+
+
+LogLevelInt = int

@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "ankole-console",
+  "corpus_spec_ref": "3dd204c7ddce962351801bf4343b61abc420ee48",
+  "corpus_spec_url": "https://raw.githubusercontent.com/AgentBull/ankole/3dd204c7ddce962351801bf4343b61abc420ee48/app/webapps/openapi/console.json"
+}

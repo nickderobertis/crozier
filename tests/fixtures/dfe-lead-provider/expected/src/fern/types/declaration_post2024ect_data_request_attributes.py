@@ -1,0 +1,15 @@
+
+
+import typing
+
+from .declaration_post2024ect_completed_attributes import DeclarationPost2024EctCompletedAttributes
+from .declaration_post2024ect_extended_attributes import DeclarationPost2024EctExtendedAttributes
+from .declaration_post2024ect_retained_attributes import DeclarationPost2024EctRetainedAttributes
+from .declaration_post2024ect_started_attributes import DeclarationPost2024EctStartedAttributes
+
+DeclarationPost2024EctDataRequestAttributes = typing.Union[
+    DeclarationPost2024EctStartedAttributes,
+    DeclarationPost2024EctRetainedAttributes,
+    DeclarationPost2024EctCompletedAttributes,
+    DeclarationPost2024EctExtendedAttributes,
+]

@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "studio-ai",
+  "corpus_spec_ref": "915d15922c583bea7a2bcf30249a45090c667e06",
+  "corpus_spec_url": "https://raw.githubusercontent.com/alicoding/studio-ai/915d15922c583bea7a2bcf30249a45090c667e06/web/server/api-docs/swagger.json"
+}

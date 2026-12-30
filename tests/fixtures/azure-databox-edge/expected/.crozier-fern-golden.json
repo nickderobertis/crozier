@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "azure-databox-edge",
+  "corpus_spec_ref": "5b0b2a3322d3b2b7c0e0f2c0c0ad0e524e67bf82",
+  "corpus_spec_url": "https://raw.githubusercontent.com/restful-ma/thresholds/5b0b2a3322d3b2b7c0e0f2c0c0ad0e524e67bf82/benchmark-repository/openapi/azure.com-edgegateway-2019-03-01-swagger.yaml"
+}

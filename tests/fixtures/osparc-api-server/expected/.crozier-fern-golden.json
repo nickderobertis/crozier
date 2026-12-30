@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "osparc-api-server",
+  "corpus_spec_ref": "bccba6170d4ca5493fb2d894bec3129f085f078a",
+  "corpus_spec_url": "https://raw.githubusercontent.com/ITISFoundation/osparc-simcore/bccba6170d4ca5493fb2d894bec3129f085f078a/services/api-server/openapi.json"
+}

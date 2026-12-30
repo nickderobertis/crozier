@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "advantedge-app-mobility",
+  "corpus_spec_ref": "8f6edbeaf3674b6a667ce3bc1dbef3a7fccbe2b9",
+  "corpus_spec_url": "https://raw.githubusercontent.com/InterDigitalInc/AdvantEDGE/8f6edbeaf3674b6a667ce3bc1dbef3a7fccbe2b9/go-apps/meep-ams/api/swagger.yaml"
+}

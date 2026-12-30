@@ -1,0 +1,235 @@
+
+
+
+
+import typing
+from importlib import import_module
+
+if typing.TYPE_CHECKING:
+    from .types import (
+        Book,
+        BookListResponse,
+        BookSource,
+        BookSourceListResponse,
+        BookSourceOrder,
+        BookSourceRuleReview,
+        BookSourceSummary,
+        Chapter,
+        ChapterContentResponse,
+        ChapterListResponse,
+        CheckEvent,
+        CheckEventType,
+        CheckFailureCode,
+        CheckOptions,
+        CheckStageFlow,
+        CheckStageName,
+        CheckStageResult,
+        CheckTask,
+        CheckTaskItem,
+        CheckTaskItemStatus,
+        DebugEvent,
+        DebugEventLevel,
+        DebugEventType,
+        DebugMode,
+        DebugSession,
+        DebugSessionStatus,
+        EnabledUpdate,
+        Error,
+        HealthResponse,
+        HealthResponseStatus,
+        ImportBookSourceItemResult,
+        ImportBookSourceItemResultStatus,
+        ImportBookSourcesResult,
+        ImportOptions,
+        ImportOptionsGroupMode,
+        ImportOptionsUpdatePolicy,
+        ImportRemoteError,
+        PageMeta,
+        ReplaceRule,
+        ReplaceRuleListResponse,
+        ReplaceRuleTestResponse,
+        RuleObject,
+        SearchBook,
+        SearchResponse,
+        SourceUrlsDocument,
+        SourceWarning,
+        TaskStatus,
+        Trace,
+        VersionResponse,
+    )
+    from .errors import BadGatewayError, BadRequestError, InternalServerError, NotFoundError, UnauthorizedError
+    from . import book_sources, books, check, debug, replace_rules, system, web_book
+    from ._default_clients import DefaultAioHttpClient, DefaultAsyncHttpxClient
+    from .book_sources import ImportBookSourcesRequestPayload
+    from .books import ProxyImageRequestDecodeMode
+    from .client import AsyncFernApi, FernApi
+    from .environment import FernApiEnvironment
+    from .replace_rules import ReplaceRuleTestRequestRule
+    from .version import __version__
+_dynamic_imports: typing.Dict[str, str] = {
+    "AsyncFernApi": ".client",
+    "BadGatewayError": ".errors",
+    "BadRequestError": ".errors",
+    "Book": ".types",
+    "BookListResponse": ".types",
+    "BookSource": ".types",
+    "BookSourceListResponse": ".types",
+    "BookSourceOrder": ".types",
+    "BookSourceRuleReview": ".types",
+    "BookSourceSummary": ".types",
+    "Chapter": ".types",
+    "ChapterContentResponse": ".types",
+    "ChapterListResponse": ".types",
+    "CheckEvent": ".types",
+    "CheckEventType": ".types",
+    "CheckFailureCode": ".types",
+    "CheckOptions": ".types",
+    "CheckStageFlow": ".types",
+    "CheckStageName": ".types",
+    "CheckStageResult": ".types",
+    "CheckTask": ".types",
+    "CheckTaskItem": ".types",
+    "CheckTaskItemStatus": ".types",
+    "DebugEvent": ".types",
+    "DebugEventLevel": ".types",
+    "DebugEventType": ".types",
+    "DebugMode": ".types",
+    "DebugSession": ".types",
+    "DebugSessionStatus": ".types",
+    "DefaultAioHttpClient": "._default_clients",
+    "DefaultAsyncHttpxClient": "._default_clients",
+    "EnabledUpdate": ".types",
+    "Error": ".types",
+    "FernApi": ".client",
+    "FernApiEnvironment": ".environment",
+    "HealthResponse": ".types",
+    "HealthResponseStatus": ".types",
+    "ImportBookSourceItemResult": ".types",
+    "ImportBookSourceItemResultStatus": ".types",
+    "ImportBookSourcesRequestPayload": ".book_sources",
+    "ImportBookSourcesResult": ".types",
+    "ImportOptions": ".types",
+    "ImportOptionsGroupMode": ".types",
+    "ImportOptionsUpdatePolicy": ".types",
+    "ImportRemoteError": ".types",
+    "InternalServerError": ".errors",
+    "NotFoundError": ".errors",
+    "PageMeta": ".types",
+    "ProxyImageRequestDecodeMode": ".books",
+    "ReplaceRule": ".types",
+    "ReplaceRuleListResponse": ".types",
+    "ReplaceRuleTestRequestRule": ".replace_rules",
+    "ReplaceRuleTestResponse": ".types",
+    "RuleObject": ".types",
+    "SearchBook": ".types",
+    "SearchResponse": ".types",
+    "SourceUrlsDocument": ".types",
+    "SourceWarning": ".types",
+    "TaskStatus": ".types",
+    "Trace": ".types",
+    "UnauthorizedError": ".errors",
+    "VersionResponse": ".types",
+    "__version__": ".version",
+    "book_sources": ".book_sources",
+    "books": ".books",
+    "check": ".check",
+    "debug": ".debug",
+    "replace_rules": ".replace_rules",
+    "system": ".system",
+    "web_book": ".web_book",
+}
+
+
+def __getattr__(attr_name: str) -> typing.Any:
+    module_name = _dynamic_imports.get(attr_name)
+    if module_name is None:
+        raise AttributeError(f"No {attr_name} found in _dynamic_imports for module name -> {__name__}")
+    try:
+        module = import_module(module_name, __package__)
+        if module_name == f".{attr_name}":
+            return module
+        else:
+            return getattr(module, attr_name)
+    except ImportError as e:
+        raise ImportError(f"Failed to import {attr_name} from {module_name}: {e}") from e
+    except AttributeError as e:
+        raise AttributeError(f"Failed to get {attr_name} from {module_name}: {e}") from e
+
+
+def __dir__():
+    lazy_attrs = list(_dynamic_imports.keys())
+    return sorted(lazy_attrs)
+
+
+__all__ = [
+    "AsyncFernApi",
+    "BadGatewayError",
+    "BadRequestError",
+    "Book",
+    "BookListResponse",
+    "BookSource",
+    "BookSourceListResponse",
+    "BookSourceOrder",
+    "BookSourceRuleReview",
+    "BookSourceSummary",
+    "Chapter",
+    "ChapterContentResponse",
+    "ChapterListResponse",
+    "CheckEvent",
+    "CheckEventType",
+    "CheckFailureCode",
+    "CheckOptions",
+    "CheckStageFlow",
+    "CheckStageName",
+    "CheckStageResult",
+    "CheckTask",
+    "CheckTaskItem",
+    "CheckTaskItemStatus",
+    "DebugEvent",
+    "DebugEventLevel",
+    "DebugEventType",
+    "DebugMode",
+    "DebugSession",
+    "DebugSessionStatus",
+    "DefaultAioHttpClient",
+    "DefaultAsyncHttpxClient",
+    "EnabledUpdate",
+    "Error",
+    "FernApi",
+    "FernApiEnvironment",
+    "HealthResponse",
+    "HealthResponseStatus",
+    "ImportBookSourceItemResult",
+    "ImportBookSourceItemResultStatus",
+    "ImportBookSourcesRequestPayload",
+    "ImportBookSourcesResult",
+    "ImportOptions",
+    "ImportOptionsGroupMode",
+    "ImportOptionsUpdatePolicy",
+    "ImportRemoteError",
+    "InternalServerError",
+    "NotFoundError",
+    "PageMeta",
+    "ProxyImageRequestDecodeMode",
+    "ReplaceRule",
+    "ReplaceRuleListResponse",
+    "ReplaceRuleTestRequestRule",
+    "ReplaceRuleTestResponse",
+    "RuleObject",
+    "SearchBook",
+    "SearchResponse",
+    "SourceUrlsDocument",
+    "SourceWarning",
+    "TaskStatus",
+    "Trace",
+    "UnauthorizedError",
+    "VersionResponse",
+    "__version__",
+    "book_sources",
+    "books",
+    "check",
+    "debug",
+    "replace_rules",
+    "system",
+    "web_book",
+]

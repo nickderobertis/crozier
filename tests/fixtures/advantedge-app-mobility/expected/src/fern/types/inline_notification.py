@@ -1,0 +1,9 @@
+
+
+import typing
+
+from .adjacent_app_info_notification import AdjacentAppInfoNotification
+from .expiry_notification import ExpiryNotification
+from .mobility_procedure_notification import MobilityProcedureNotification
+
+InlineNotification = typing.Union[MobilityProcedureNotification, AdjacentAppInfoNotification, ExpiryNotification]

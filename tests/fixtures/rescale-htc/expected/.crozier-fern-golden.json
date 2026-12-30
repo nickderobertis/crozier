@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "rescale-htc",
+  "corpus_spec_ref": "3f48df1b428ee3dc4f044798801b518759e43144",
+  "corpus_spec_url": "https://raw.githubusercontent.com/rescale-labs/htc-cli/3f48df1b428ee3dc4f044798801b518759e43144/v2/api/swagger.json"
+}

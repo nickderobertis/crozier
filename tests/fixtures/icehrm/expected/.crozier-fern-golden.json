@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "icehrm",
+  "corpus_spec_ref": "83d06fe4e27cb025dc0a399085958b06edae8e88",
+  "corpus_spec_url": "https://raw.githubusercontent.com/gamonoid/icehrm/83d06fe4e27cb025dc0a399085958b06edae8e88/docs/openapi/openapi3_0.yaml"
+}

@@ -1,0 +1,7 @@
+
+
+import typing
+
+from .ae_additional_account_holder_identifiers_item import AeAdditionalAccountHolderIdentifiersItem
+
+AeAdditionalAccountHolderIdentifiers = typing.List[AeAdditionalAccountHolderIdentifiersItem]

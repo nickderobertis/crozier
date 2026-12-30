@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "immich",
+  "corpus_spec_ref": "e598e108966814fe8f70f81cd2a47c66dd5e7c71",
+  "corpus_spec_url": "https://raw.githubusercontent.com/immich-app/immich/e598e108966814fe8f70f81cd2a47c66dd5e7c71/open-api/immich-openapi-specs.json"
+}
