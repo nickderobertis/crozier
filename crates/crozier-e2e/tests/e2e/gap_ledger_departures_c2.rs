@@ -155,9 +155,9 @@ fn a_nullable_path_parameter_is_optional_as_the_pair_types_it() {
     let (code, said) = compare(NULLABLE_PATH_PARAMETER, &required);
     assert_eq!(code, Some(3), "{said}");
     // A parameter that admits no null keeps the required spelling.
-    let admitting_none = NULLABLE_PATH_PARAMETER.replace(", nullable: true", "");
+    let non_nullable = NULLABLE_PATH_PARAMETER.replace(", nullable: true", "");
     let (code, said) = compare(
-        &admitting_none,
+        &non_nullable,
         &[edit(
             "reference.md",
             "**run_id:** `str`",

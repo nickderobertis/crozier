@@ -361,8 +361,8 @@ HEADER_VALUE = "header-value"
 BODY_VALUE = "body-value"
 
 
-class CollisionSdk(Protocol):
-    """What the collision journeys use of an SDK, Fern's or crozier's alike.
+class GeneratedSdk(Protocol):
+    """What the collision and request-body journeys use of an SDK, Fern's or crozier's alike.
 
     Each member is a class of a generated package imported at run time from
     `WIRE_SDK_SRC`, which no checker can see when this module is checked, and
@@ -405,8 +405,8 @@ class RecoveryObservation(TypedDict):
 PairedObservation = TypedDict("PairedObservation", {"sync": RequestObservation, "async": RequestObservation})
 
 
-def load_collision_sdk(src) -> CollisionSdk:
-    """Import the collision SDK's clients and error base from its `src/`."""
+def load_generated_sdk(src) -> GeneratedSdk:
+    """Import a generated SDK's clients and error base from its `src/`."""
     sys.path.insert(0, src)
     from fern import AsyncFernApi, FernApi
     from fern.core.api_error import ApiError
@@ -424,7 +424,7 @@ def _collision_record(request, header) -> RequestObservation:
     return _request_record(request)
 
 
-def header_and_body_keep_their_values(sdk: CollisionSdk) -> CollisionObservation:
+def header_and_body_keep_their_values(sdk: GeneratedSdk) -> CollisionObservation:
     """An optional header and a component body property sharing `kilnToken`, and
     a required header and an inline body property sharing `batchLabel`, each send
     the header argument as the header and the renamed body argument in the body."""
@@ -439,7 +439,7 @@ def header_and_body_keep_their_values(sdk: CollisionSdk) -> CollisionObservation
     return CollisionObservation(run=run, run_status=ran.status, queue=queue, queue_status=queued.status)
 
 
-def async_header_and_body_keep_their_values(sdk: CollisionSdk) -> CollisionObservation:
+def async_header_and_body_keep_their_values(sdk: GeneratedSdk) -> CollisionObservation:
     """The async client binds both values the same way."""
     transport, box = _capture(200, {"status": "ran"})
     client = sdk.AsyncFernApi(base_url=BASE_URL, httpx_client=httpx.AsyncClient(transport=transport))
@@ -462,7 +462,7 @@ def async_header_and_body_keep_their_values(sdk: CollisionSdk) -> CollisionObser
     return asyncio.run(go())
 
 
-def collision_error_then_recovery(sdk: CollisionSdk) -> RecoveryObservation:
+def collision_error_then_recovery(sdk: GeneratedSdk) -> RecoveryObservation:
     """A 400 raises the API error with the values sent in their places, and the
     next request on the same client succeeds."""
     calls = []
@@ -491,7 +491,7 @@ def collision_error_then_recovery(sdk: CollisionSdk) -> RecoveryObservation:
     )
 
 
-def shared_body_header_collision(sdk: CollisionSdk) -> PairedObservation:
+def shared_body_header_collision(sdk: GeneratedSdk) -> PairedObservation:
     """A nullable `Idempotency-Key` header beside a shared component body's
     `idempotency_key`, sync and async. Recorded as sent, without a verdict: the
     certified pair sends the header's variable as the body value (the
@@ -520,15 +520,6 @@ COLLISION_JOURNEYS = [
     shared_body_header_collision,
 ]
 COLLISION_JOURNEY_NAMES = [journey.__name__ for journey in COLLISION_JOURNEYS]
-
-
-def load_request_body_sdk(src):
-    """The SDK for `docs/fern-measurements/bodies-responses/request-bodies-sent/`."""
-    sys.path.insert(0, src)
-    from fern import AsyncFernApi, FernApi
-    from fern.core.api_error import ApiError
-
-    return SimpleNamespace(FernApi=FernApi, AsyncFernApi=AsyncFernApi, ApiError=ApiError)
 
 
 class Arrived(TypedDict):
@@ -585,7 +576,7 @@ OPEN_FORM = {"username": "ada", "wicks": 2, "colours": ["amber", "red & gold"]}
 GZIP_STATE = gzip.compress(b'{"lamps": 3}', mtime=0)
 
 
-def open_form_body(sdk):
+def open_form_body(sdk: GeneratedSdk):
     """An open form-urlencoded map, the operation's only body."""
     with _loopback_server(200, {"id": "r-1"}) as (base_url, arrived):
         receipt = sdk.FernApi(base_url=base_url).forms.send_open_form(request=OPEN_FORM)
@@ -594,7 +585,7 @@ def open_form_body(sdk):
     return {"arrived": arrived, "receipt": receipt.id}
 
 
-def gzip_body(sdk):
+def gzip_body(sdk: GeneratedSdk):
     """An `application/gzip` body, the operation's only one."""
     with _loopback_server(200, {"id": "r-2"}) as (base_url, arrived):
         receipt = sdk.FernApi(base_url=base_url).archives.store_gzip(request=GZIP_STATE)
@@ -603,7 +594,7 @@ def gzip_body(sdk):
     return {"arrived": arrived, "receipt": receipt.id}
 
 
-def refused_open_form_body(sdk):
+def refused_open_form_body(sdk: GeneratedSdk):
     """A server that refuses the form: the body still arrived, and the call raises."""
     with _loopback_server(422, {"reason": "no such shelf"}) as (base_url, arrived):
         try:
@@ -625,13 +616,13 @@ def record(src):
 
 def record_collision(src):
     """Run every collision journey against the collision SDK at `src`."""
-    sdk = load_collision_sdk(src)
+    sdk = load_generated_sdk(src)
     return {journey.__name__: journey(sdk) for journey in COLLISION_JOURNEYS}
 
 
 def record_request_bodies(src):
     """Run every request-body journey against the measurement's SDK at `src`."""
-    sdk = load_request_body_sdk(src)
+    sdk = load_generated_sdk(src)
     return {journey.__name__: journey(sdk) for journey in REQUEST_BODY_JOURNEYS}
 
 
