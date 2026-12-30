@@ -2772,4 +2772,45 @@ mod tests {
         assert_eq!(class("x").as_deref(), Some("example-type-mismatch: \"x\""));
         assert_eq!(class("null"), None);
     }
+
+    /// An error example is read into its lists, item by item.
+    #[test]
+    fn an_error_example_is_judged_inside_a_list() {
+        let verdict = |reasons: &str| {
+            let text = format!(
+                "openapi: 3.0.3\ninfo: {{title: Kilns, version: '1'}}\npaths:\n  /kilns:\n    get:\n      responses:\n        '204': {{description: ok}}\n        '400':\n          description: refused\n          content:\n            application/json:\n              schema:\n                type: object\n                properties:\n                  reasons: {{type: array, items: {{type: object, required: [code], properties: {{code: {{type: string}}}}}}}}\n              example: {{reasons: {reasons}}}\n"
+            );
+            first_violation_in(&yaml(&text), &text)
+        };
+        let (class, element) = verdict("[{code: hot}, {text: cold}]").unwrap();
+        assert_eq!(class.id(), "example-missing-required-property");
+        assert!(
+            element.starts_with("GET /kilns response 400 example"),
+            "{element}"
+        );
+        assert!(verdict("[{code: hot}, {code: cold}]").is_none());
+    }
+
+    /// A component loses a property to a later one of its class name only where
+    /// that one is a closed object listing its properties.
+    #[test]
+    fn a_component_loses_properties_only_to_a_closed_object() {
+        let registry = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(
+            "docs/fern-refusals/example-unexpected-property/colliding-component-key-probe.yml",
+        );
+        let probe = std::fs::read_to_string(registry).unwrap();
+        let collides = |schema: &str| {
+            let mut root = yaml(&probe);
+            root["components"]["schemas"]["_Identity"] = yaml(schema);
+            first_violation_in(&root, "").is_some()
+        };
+        assert!(collides(
+            "{type: object, properties: {name: {type: string}}}"
+        ));
+        assert!(!collides(
+            "{type: object, additionalProperties: true, properties: {name: {type: string}}}"
+        ));
+        assert!(!collides("{type: object}"));
+        assert!(!collides("{type: string}"));
+    }
 }

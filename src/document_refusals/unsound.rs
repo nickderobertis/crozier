@@ -363,3 +363,142 @@ fn extension_schema_property(doc: &Doc<'_>) -> Option<String> {
             })
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::super::examples::first_violation_in;
+    use super::*;
+
+    fn shape(name: &str) -> String {
+        let registry = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/fern-refusals");
+        std::fs::read_to_string(registry.join(name)).unwrap()
+    }
+
+    fn verdict(text: &str) -> Option<(&'static str, String)> {
+        let root: Value = crate::yaml::from_str(text).unwrap();
+        first_violation_in(&root, text).map(|(class, element)| (class.id(), element))
+    }
+
+    /// `text` with `from` replaced once, which it must hold.
+    fn with(text: &str, from: &str, to: &str) -> String {
+        assert!(text.contains(from), "{from:?} is not in {text}");
+        text.replacen(from, to, 1)
+    }
+
+    const PATHLESS: &str = "type-name-collision/restated-parent-pathless-key-probe.yml";
+
+    /// A path parameter reached through a Path Item `$ref` must be one the
+    /// path that refers to it names.
+    #[test]
+    fn a_path_item_reference_must_bring_only_parameters_its_path_names() {
+        let text = shape("type-name-collision/restated-parent-foreign-path-parameter-probe.yml");
+        let (class, element) = verdict(&text).unwrap();
+        assert_eq!(class, "type-name-collision");
+        assert!(
+            element.ends_with("; and path /kiln names no path parameter \"kiln\""),
+            "{element}"
+        );
+        assert_eq!(verdict(&with(&text, "  /kiln:", "  /kiln/{kiln}:")), None);
+        // A reference that resolves to no Path Item brings none.
+        let base = shape(PATHLESS);
+        for reference in ["other.yml#/paths/a", "#/paths/~1absent"] {
+            let text = with(
+                &base,
+                "TODO: describe the shelves",
+                &format!("/other: {{$ref: '{reference}'}}"),
+            );
+            assert_eq!(verdict(&text), None, "{reference}");
+        }
+    }
+
+    /// A schema's fault is found wherever the schema nests, and 3.1, whose JSON
+    /// Schema allows it, takes the empty `required` list 3.0 does not.
+    #[test]
+    fn a_component_schema_fault_is_found_at_every_depth() {
+        let base = with(&shape(PATHLESS), "TODO:", "x-todo:");
+        let fault = |schema: &str| {
+            verdict(&format!("{base}    Extra: {schema}\n"))
+                .map(|(_, element)| element.rsplit("; and ").next().unwrap().to_owned())
+        };
+        for (schema, at) in [
+            ("{type: Shelf}", ""),
+            ("{type: array, items: {type: Shelf}}", "/items"),
+            (
+                "{type: object, additionalProperties: {type: Shelf}}",
+                "/additionalProperties",
+            ),
+            ("{oneOf: [{type: string}, {type: Shelf}]}", "/oneOf/1"),
+            (
+                "{type: object, properties: {deep: {allOf: [{type: Shelf}]}}}",
+                "/properties/deep/allOf/0",
+            ),
+        ] {
+            assert_eq!(
+                fault(schema),
+                Some(format!(
+                    "components/schemas/Extra{at} has the unknown type \"Shelf\""
+                )),
+                "{schema}"
+            );
+        }
+        assert_eq!(
+            fault("{type: object, properties: {deep: {type: string}}}"),
+            None
+        );
+        let empty = format!("{base}    Extra: {{type: object, required: []}}\n");
+        assert!(verdict(&empty).is_some());
+        assert_eq!(
+            verdict(&with(&empty, "openapi: 3.0.3", "openapi: 3.1.0")),
+            None
+        );
+    }
+
+    /// Fern declares a restated component's inline enums and objects again, and
+    /// lists of either; a property it gives no type of its own collides with
+    /// nothing. A request body restates as a response does, and an operation
+    /// without a tag has no file of its own to declare the type in.
+    #[test]
+    fn a_restated_component_collides_only_through_a_property_with_a_type_of_its_own() {
+        let base = shape(PATHLESS);
+        let links =
+            "links:\n          type: object\n          properties: {next: {type: string}}\n";
+        let twice = |property: &str| {
+            verdict(&with(&base, links, &format!("links: {property}\n"))).is_some()
+        };
+        for typed in [
+            "{type: string, enum: [a, b]}",
+            "{type: array, items: {type: string, enum: [a, b]}}",
+            "{properties: {next: {type: string}}}",
+        ] {
+            assert!(twice(typed), "{typed}");
+        }
+        for plain in [
+            "{type: string}",
+            "{type: integer}",
+            "{type: array, items: {type: string}}",
+            "{type: object}",
+            "{$ref: '#/components/schemas/Page'}",
+        ] {
+            assert!(!twice(plain), "{plain}");
+        }
+        assert_eq!(verdict(&with(&base, "      tags: [kilns]\n", "")), None);
+        let body = with(
+            &with(
+                &base,
+                "      responses:\n        '200':\n          description: ok\n",
+                "      requestBody:\n",
+            ),
+            "  TODO:",
+            "      responses: {'204': {description: ok}}\n  TODO:",
+        );
+        let body = body.replace(
+            "          content:\n            application/json:\n              schema:\n",
+            "        content:\n          application/json:\n              schema:\n",
+        );
+        let (_, element) = verdict(&with(&body, "    get:", "    post:")).unwrap();
+        assert!(
+            element.starts_with("POST /kilns request body restates components/schemas/Page"),
+            "{element}"
+        );
+    }
+}
