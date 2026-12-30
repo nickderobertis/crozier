@@ -15,6 +15,7 @@ mod type_not_defined;
 use type_not_defined::undefined_type_reference;
 
 mod examples;
+mod unsound;
 
 #[derive(Clone, Copy)]
 enum Class {
@@ -56,6 +57,9 @@ enum Class {
     LengthBoundNotNumber,
     RequestPropertyCamelcaseCollision,
     MissingInfoObject,
+    EnumValueReadAsGeneric,
+    TypeNameCollision,
+    TypeNameNotLetterLed,
 }
 
 impl Class {
@@ -103,6 +107,9 @@ impl Class {
             Self::LengthBoundNotNumber => "length-bound-not-number",
             Self::RequestPropertyCamelcaseCollision => "request-property-camelcase-collision",
             Self::MissingInfoObject => "missing-info-object",
+            Self::EnumValueReadAsGeneric => "enum-value-read-as-generic",
+            Self::TypeNameCollision => "type-name-collision",
+            Self::TypeNameNotLetterLed => "type-name-not-letter-led",
         }
     }
 }
@@ -234,6 +241,9 @@ pub fn check_structure_file(path: &Path, strict: bool) -> Result<()> {
     }
     if let Some(element) = length_bound_not_number(&root) {
         return refusal(path, strict, Class::LengthBoundNotNumber, &element);
+    }
+    if let Some(element) = union_of_absent_files(&root, path) {
+        return refusal(path, strict, Class::TypeNameNotLetterLed, &element);
     }
     if let Some(components) = root.get("components") {
         for name in ["securitySchemes", "requestBodies", "headers"] {
@@ -581,6 +591,33 @@ fn length_bound_not_number(root: &serde_json::Value) -> Option<String> {
     None
 }
 
+/// The first component `oneOf`/`anyOf` whose every member is a `$ref` into a file
+/// that is not there. Fern names such a union by its members and has no name for
+/// one it cannot read, so the type name is empty (3GPP's `CellId`, over two cells
+/// of a `TS28623_ComDefs.yaml` its repository publishes elsewhere). One member it
+/// can read is enough to generate (`absent-file-union-member` control).
+fn union_of_absent_files(root: &serde_json::Value, path: &Path) -> Option<String> {
+    let folder = path.parent()?;
+    let absent = |member: &serde_json::Value| {
+        member
+            .get("$ref")
+            .and_then(serde_json::Value::as_str)
+            .and_then(|reference| reference.split('#').next())
+            .is_some_and(|file| {
+                !file.is_empty() && !file.contains("://") && !folder.join(file).exists()
+            })
+    };
+    let schemas = root.pointer("/components/schemas")?.as_object()?;
+    schemas.iter().find_map(|(name, schema)| {
+        ["oneOf", "anyOf"].iter().find_map(|key| {
+            let members = schema.get(*key)?.as_array()?;
+            (!members.is_empty() && members.iter().all(absent)).then(|| {
+                format!("components/schemas/{name}/{key} names only files that are not there")
+            })
+        })
+    })
+}
+
 #[derive(Default)]
 struct ExtensionCycles {
     active: std::collections::HashSet<String>,
@@ -918,7 +955,7 @@ fn check_object_extension(
             .and_then(|name| context.names.get(name))
             .copied()
             .unwrap_or_else(|| schema_is_model(target, context.root, &mut Vec::new()));
-        if !model && !object_union_base(target) {
+        if (!model || open_map(target)) && !object_union_base(target) {
             return refusal(
                 context.path,
                 context.strict,
@@ -928,6 +965,21 @@ fn check_object_extension(
         }
     }
     Ok(())
+}
+
+/// Whether `target` declares no property but admits any (`properties: {}` beside
+/// `additionalProperties: true`): a map to Fern and to crozier, which no object
+/// extends. epilot's `HydratedEntity` is one. Without the
+/// `additionalProperties` it is an empty object (`empty-properties-base` control).
+fn open_map(target: &serde_json::Value) -> bool {
+    target
+        .get("properties")
+        .and_then(serde_json::Value::as_object)
+        .is_some_and(serde_json::Map::is_empty)
+        && target
+            .get("additionalProperties")
+            .and_then(document_boolean)
+            == Some(true)
 }
 
 /// Whether `target` is a union: Fern extends any `oneOf` or `anyOf` base,
@@ -2111,7 +2163,15 @@ fn check_schema(
         .get("default")
         .filter(|value| !value.is_null() && !matches!(location, SchemaLocation::Type))
     {
-        if matches!(location, SchemaLocation::Field)
+        // A query array of scalars is one scalar or a list to Fern, so it takes a
+        // scalar default (`query-array` control); one of arrays is only a list
+        // (Sinao's `groups`, `query-nested-array` probe).
+        let list = match location {
+            SchemaLocation::Field => true,
+            SchemaLocation::Query => items_are_arrays(schema, context.root),
+            _ => false,
+        };
+        if list
             && schema.get("type").and_then(serde_json::Value::as_str) == Some("array")
             && default.as_array().is_none()
         {
@@ -2229,6 +2289,20 @@ fn check_schema(
         }
     }
     Ok(())
+}
+
+/// Whether an array schema's items, through any `$ref`, are arrays themselves.
+fn items_are_arrays(schema: &serde_json::Value, root: &serde_json::Value) -> bool {
+    schema
+        .get("items")
+        .map(|items| {
+            items
+                .get("$ref")
+                .and_then(serde_json::Value::as_str)
+                .and_then(|reference| yaml_pointer(root, reference.strip_prefix('#')?))
+                .unwrap_or(items)
+        })
+        .is_some_and(|items| items.get("type").and_then(serde_json::Value::as_str) == Some("array"))
 }
 
 /// Whether the IR's own enum builder keeps the member a declared default
@@ -2724,6 +2798,25 @@ fn invalid_field_alias_literal(wire_name: &str) -> Result<bool> {
     }
 }
 
+/// Two operations whose `operationId` is the empty string and which name no
+/// method otherwise. An `operationId` is unique, so the document is at fault;
+/// Fern writes `def (self` for each, which its own `ruff check` rejects. One
+/// alone is unique and generates, as CalorieNinjas' does.
+fn shared_empty_operation_id(doc: &OpenApi) -> Option<String> {
+    let mut nameless = doc.paths.iter().flat_map(|(route, item)| {
+        item.operations()
+            .into_iter()
+            .filter(|(_, op)| {
+                op.operation_id.as_deref() == Some("") && op.sdk_method_name().is_none()
+            })
+            .map(move |(method, _)| format!("{method} {route}"))
+    });
+    let (first, second) = (nameless.next()?, nameless.next()?);
+    Some(format!(
+        "{first} and {second} share the empty operationId, so neither method has a name"
+    ))
+}
+
 /// Reject an SDK whose generated Python pinned Fern's own `ruff check` rejects
 /// (`generator-lint-failure`). crozier's IR names clients, methods, union
 /// variants, fields and server variables as Fern does, so each shape is read
@@ -2742,6 +2835,9 @@ pub fn check_sdk(
         return refusal(path, strict, Class::ExampleTypeMismatch, &element);
     }
     let class = Class::GeneratorLintFailure;
+    if let Some(element) = shared_empty_operation_id(doc) {
+        return refusal(path, strict, class, &element);
+    }
     if let Some(header) = doc
         .global_header_extensions()
         .iter()
