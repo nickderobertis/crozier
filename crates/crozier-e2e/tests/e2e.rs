@@ -346,6 +346,10 @@ mod gap_ledger_golden_requests;
 /// first of a `oneOf`'s satisfied alternatives.
 #[path = "e2e/gap_ledger_golden_values.rs"]
 mod gap_ledger_golden_values;
+/// Unions and enums in parameters, error bodies, response items and event
+/// streams the downloaded-spec screen measured, over a small document.
+#[path = "e2e/parameter_and_error_unions.rs"]
+mod parameter_and_error_unions;
 // llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
 
 // llmlint: ignore-block[expensive_tests_stay_behind_their_own_edge] Each of these journeys generates one small document through the binary, on the crozier-e2e edge every other golden comparison shares; splitting that edge is the drafted follow-up "Give crozier-e2e's generator-replay journeys an Nx edge narrower than e2eReads".

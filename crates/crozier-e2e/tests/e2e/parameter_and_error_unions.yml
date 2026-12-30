@@ -1,0 +1,154 @@
+openapi: 3.1.0
+info: { title: Orchard API, version: 1.0.0 }
+paths:
+  /labels:
+    get:
+      operationId: listLabels
+      tags: [labels]
+      parameters:
+        # query-array-item-annotated-ref: an annotated object, then an annotated string.
+        - name: Tags
+          in: query
+          schema:
+            type: array
+            items: { allOf: [{ $ref: '#/components/schemas/Tag' }, { xml: { name: Tag } }] }
+        - name: TagKeys
+          in: query
+          schema:
+            type: array
+            items: { allOf: [{ $ref: '#/components/schemas/TagKey' }, { xml: { name: TagKey } }] }
+        # parameter-annotated-ref-enum-copy
+        - name: direction
+          in: query
+          schema: { allOf: [{ $ref: '#/components/schemas/SortDirection' }, { default: Ascending }] }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: string } } } }
+        # inline-string-enum-error-body
+        '503': { description: Down, content: { text/plain: { schema: { type: string, enum: [Dormant] } } } }
+        # binary-error-body-is-text
+        '502': { description: Bad, content: { application/octet-stream: { schema: { type: string, format: binary } } } }
+        # error-body-copied-parent-enum-declared-twice
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Fault'
+                  - { type: object, properties: { detail: { type: string, const: taken } } }
+  # array-item-with-null-property-is-unknown
+  /patches:
+    post:
+      operationId: applyPatch
+      tags: [labels]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/Patch' } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: string } } } }
+        # superseded-error-nested-enums: this body and the next one each nest `fields`.
+        '422':
+          description: Invalid
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  fields:
+                    type: object
+                    properties:
+                      title: { type: string, enum: [missing] }
+                      kind: { type: string, enum: [early] }
+  /harvests/skipped:
+    # nested-response-array-union-item-alias
+    get:
+      operationId: listSkipped
+      tags: [harvests]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { type: array, items: { oneOf: [{ type: string }, { type: integer }] } }
+        '422':
+          description: Invalid
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  fields:
+                    type: object
+                    properties:
+                      kind: { type: string, enum: [late] }
+  /harvests/events:
+    # inline-event-union-stream-dispatch
+    get:
+      operationId: watchHarvests
+      tags: [harvests]
+      responses:
+        '200':
+          description: Events
+          content:
+            text/event-stream:
+              schema:
+                oneOf:
+                  - type: object
+                    properties:
+                      event: { type: string, enum: [picked] }
+                      data: { $ref: '#/components/schemas/Tag' }
+                  - type: object
+                    properties:
+                      event: { type: string, enum: [spoiled] }
+                      data: { $ref: '#/components/schemas/Fault' }
+  /harvests/log:
+    # The same stream with a third property on one member keeps the ordinary parse.
+    get:
+      operationId: watchLog
+      tags: [harvests]
+      responses:
+        '200':
+          description: Events
+          content:
+            text/event-stream:
+              schema:
+                oneOf:
+                  - type: object
+                    properties:
+                      event: { type: string, enum: [opened] }
+                      data: { $ref: '#/components/schemas/Tag' }
+                      shard: { type: integer }
+                  - type: object
+                    properties:
+                      event: { type: string, enum: [closed] }
+                      data: { $ref: '#/components/schemas/Fault' }
+  /rules:
+    get:
+      operationId: getRule
+      tags: [harvests]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Rule' } } } }
+components:
+  schemas:
+    Tag: { type: object, properties: { key: { type: string }, shade: { type: string, enum: [green, red] } } }
+    TagKey: { type: string }
+    SortDirection: { type: string, enum: [Ascending, Descending] }
+    Fault:
+      type: object
+      properties:
+        fault_type: { type: string, enum: [conflict, frost] }
+        detail: { type: string }
+    Patch:
+      type: array
+      items:
+        type: object
+        properties: { op: { type: string, enum: [add] }, path: { type: string }, value: null }
+    Rule:
+      type: object
+      properties:
+        # multi-type-list-drops-enum
+        kind: { type: [string, object], enum: [SLIDER, SWITCH] }
+        # untyped-numeric-enum-beside-alternatives-is-string
+        level: { oneOf: [{ type: string }, { type: number }], enum: [0, 1] }
