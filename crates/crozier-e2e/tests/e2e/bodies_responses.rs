@@ -5,8 +5,9 @@
 //!
 //! crozier's complete SDK for each document must equal the certified pair's
 //! committed tree, and the line each repair decides must fail that comparison
-//! when written the way crozier wrote it before the repair. The header/body
-//! argument-name collision is driven on the wire too, by
+//! when written the way crozier wrote it before the repair. One journey's
+//! document has no tree of its own; it names the trees its lines come from. The
+//! header/body argument-name collision is driven on the wire too, by
 //! `tests/runtime/test_header_body_collision.py`.
 
 use std::path::{Path, PathBuf};
@@ -697,6 +698,93 @@ fn request_bodies_are_taken_and_sent_as_the_pair_sends_them() {
 }
 // llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
 
+/// Two array bodies whose argument is optional: one the operation does not
+/// require, whose schema admits no null, and one it requires, whose schema does.
+/// Hand-written after the two real documents named in the test below.
+const OPTIONAL_ARRAY_BODIES: &str = r##"openapi: 3.1.0
+info: {title: Credential Checks, version: "1"}
+paths:
+  /credentials/checks:
+    post:
+      operationId: checkCredentials
+      tags: [credentials]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: array
+              items: {$ref: "#/components/schemas/CredentialCheck"}
+      responses:
+        "204": {description: Checked.}
+  /credentials/nullable-checks:
+    post:
+      operationId: checkNullableCredentials
+      tags: [credentials]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: [array, "null"]
+              items: {$ref: "#/components/schemas/CredentialCheck"}
+      responses:
+        "204": {description: Checked.}
+components:
+  schemas:
+    CredentialCheck:
+      type: object
+      required: [credentialText]
+      properties:
+        credentialText: {type: string}
+"##;
+
+/// `optional-inline-array-body-annotation` (`SingleBody::bare_annotation`): the
+/// converter names an optional array body's bare type where the schema admits no
+/// null, and `typing.Optional` of it where the schema does; the argument stays
+/// optional in both.
+///
+/// The bare shape is the certified pair's for Identus' `POST
+/// /verification/credential`, `annotation=typing.Sequence[VcVerificationRequest]`,
+/// as `docs/byte-match-ledger-measurements/causes.tsv` records it (row
+/// `output:4e5e60d1ffae/optional-inline-array-body-annotation`); the wrapped one
+/// is the `discord-com` golden's for its required, nullable role-connection
+/// metadata body.
+#[test]
+fn an_optional_array_body_is_annotated_bare_unless_it_admits_null() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let spec = dir.path().join("openapi.yml");
+    std::fs::write(&spec, OPTIONAL_ARRAY_BODIES).expect("write spec");
+    let out = dir.path().join("sdk");
+    probe_command(&spec, &out).assert().success();
+    let raw = read(&out.join("src/fern/credentials/raw_client.py"));
+    for (method, annotation) in [
+        ("check_credentials", "typing.Sequence[CredentialCheck]"),
+        (
+            "check_nullable_credentials",
+            "typing.Optional[typing.Sequence[CredentialCheck]]",
+        ),
+    ] {
+        // The synchronous client's method, then the asynchronous one's.
+        let bodies: Vec<&str> = raw
+            .split("    def ")
+            .flat_map(|chunk| chunk.split("    async def "))
+            .filter(|chunk| chunk.starts_with(&format!("{method}(")))
+            .collect();
+        assert_eq!(bodies.len(), 2, "{method}: {raw}");
+        for body in bodies {
+            assert!(
+                body.contains("request: typing.Optional[typing.Sequence[CredentialCheck]] = None"),
+                "{method} takes an optional argument: {body}"
+            );
+            assert!(
+                body.contains(&format!("annotation={annotation}, ")),
+                "{method} converts as {annotation}: {body}"
+            );
+        }
+    }
+}
+
 sdk_env_full_schema!("bodies_responses.rs";
     single_member_union_body_spreads_the_member_fields,
     inline_union_body_keeps_its_content_type_only_when_described,
@@ -725,4 +813,5 @@ sdk_env_full_schema!("bodies_responses.rs";
     request_bodies_are_taken_and_sent_as_the_pair_sends_them [
         "client.batches.run_batch(": "NameError: name 'client' is not defined",
     ],
+    an_optional_array_body_is_annotated_bare_unless_it_admits_null,
 );
