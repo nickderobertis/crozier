@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "onos-testdevice-1-0-x",
+  "corpus_spec_ref": "2bf77bfde404e398fc558d3503bd0434db4523f5",
+  "corpus_spec_url": "https://raw.githubusercontent.com/onosproject/config-models/2bf77bfde404e398fc558d3503bd0434db4523f5/models/testdevice-1.0.x/openapi.yaml"
+}

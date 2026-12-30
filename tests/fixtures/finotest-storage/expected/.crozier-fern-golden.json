@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "finotest-storage",
+  "corpus_spec_ref": "00beb6ae4f1e799b9ef357e968db0992868ee95e",
+  "corpus_spec_url": "https://raw.githubusercontent.com/Godiex/finotest/00beb6ae4f1e799b9ef357e968db0992868ee95e/Storage/Api/Docs/openapi.yaml"
+}

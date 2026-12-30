@@ -92,6 +92,26 @@ impl<'a> XmlTypes<'a> {
         }
     }
 
+    /// Whether the first alternative `t` can be is an XML model.
+    fn leads_with_xml_object(&self, t: &TypeRef, depth: usize) -> bool {
+        if depth > 32 {
+            return false;
+        }
+        match t {
+            TypeRef::Optional(inner) => self.leads_with_xml_object(inner, depth + 1),
+            TypeRef::Union(members) => members
+                .first()
+                .is_some_and(|first| self.leads_with_xml_object(first, depth + 1)),
+            TypeRef::Named(name) => match self.find(name) {
+                Some(TypeDecl::Alias(alias)) => {
+                    self.leads_with_xml_object(&alias.target, depth + 1)
+                }
+                _ => !self.xml_object_names(t, depth).is_empty(),
+            },
+            _ => !self.xml_object_names(t, depth).is_empty(),
+        }
+    }
+
     /// Every property of `obj`, its own first and then each base's, depth first
     /// — Fern's "all properties including extensions".
     fn all_fields(&self, obj: &ObjectType, depth: usize) -> Vec<Field> {
@@ -1878,7 +1898,17 @@ impl<'a> TestSuite<'a> {
             .collect()
     }
 
+    /// The element the round trip's opening nests for the property. A union is
+    /// sampled by its first member alone, so one led by a type that is no XML model
+    /// has none: `User.pet`, a `oneOf` of the inheritance union `Pet` and the model
+    /// `Tag`, leaves `<User />`.
     fn sample_child(&self, property: &TestProperty<'_>) -> String {
+        if !self
+            .types
+            .leads_with_xml_object(child_type(property.field), 0)
+        {
+            return String::new();
+        }
         let Some(child) = self.xml_children(property).into_iter().next() else {
             return String::new();
         };

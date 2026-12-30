@@ -175,6 +175,11 @@ pub fn resolve(
         }
     }
     let root_spec = DocumentLocation::Local(spec.to_path_buf());
+    // Fern reads the component schemas ahead of the paths, which decides the
+    // definition that keeps its bare name (see [`Resolver::definition_name`]).
+    for schema in doc.components.schemas.values_mut() {
+        resolver.resolve_schema(schema, &root_spec)?;
+    }
     for parameter in doc.components.parameters.values_mut() {
         resolver.resolve_parameter(parameter, &root_spec)?;
     }
@@ -790,7 +795,8 @@ impl Resolver<'_> {
                         if !self.root_schemas.contains(name)
                             && pointer(self.document(source, &reference)?, fragment).is_some()
                         {
-                            self.import_pointer_at_path(source, name, fragment, None, &reference)?;
+                            let name = self.definition_name(source, fragment, name);
+                            self.import_pointer_at_path(source, &name, fragment, None, &reference)?;
                             schema.reference = Some(format!("#/components/schemas/{name}"));
                             return Ok(());
                         }
@@ -892,6 +898,45 @@ impl Resolver<'_> {
         }
     }
 
+    /// The component name the definition at `fragment` (`/$defs/governedJson`) of a
+    /// sibling file is registered under, claiming it for that definition. Where
+    /// another definition took the name first, the pointer segments above it are
+    /// prefixed one at a time, nearest first, and then the file's own name:
+    /// OpenSlack's two plan schemas each define `governedJson`, and the certified
+    /// pair's second is `DefsGovernedJson`; a third file's was measured as
+    /// `PlanNoteV1SchemaDefsGovernedJson`.
+    ///
+    /// A root component that already has the prefixed name is replaced by the
+    /// definition, as the pair replaces it: a known Fern bug crozier matches.
+    fn definition_name(&mut self, path: &DocumentLocation, fragment: &str, name: &str) -> String {
+        let identity = (path.key(), fragment.to_string());
+        let document = identity.0.rsplit(['/', '\\']).next().unwrap_or_default();
+        let stem = document.rsplit_once('.').map_or(document, |(stem, _)| stem);
+        let mut prefixes = fragment
+            .rsplit('/')
+            .skip(1)
+            .filter(|segment| !segment.is_empty())
+            .chain([stem])
+            .map(crate::naming::class_name)
+            .collect::<Vec<_>>()
+            .into_iter();
+        let mut candidate = name.to_string();
+        while self
+            .registered
+            .get(&candidate)
+            .is_some_and(|taken| *taken != identity)
+        {
+            let Some(prefix) = prefixes.next() else {
+                break;
+            };
+            let mut letters = candidate.chars();
+            let upper = letters.next().map(|first| first.to_ascii_uppercase());
+            candidate = prefix.chars().chain(upper).chain(letters).collect();
+        }
+        self.registered.insert(candidate.clone(), identity);
+        candidate
+    }
+
     /// An absolute-URL pointer *into* a fetched component's properties
     /// (`…/openapi.json#/components/schemas/BarsRequestV1/properties/start`) is
     /// imported as a component named after its last segment (`start`, the class
@@ -960,7 +1005,8 @@ impl Resolver<'_> {
             if self.root_schemas.contains(name) {
                 return Ok(None);
             }
-            return self.import_pointer_at_path(&path, name, fragment, None, reference);
+            let name = self.definition_name(&path, fragment, name);
+            return self.import_pointer_at_path(&path, &name, fragment, None, reference);
         }
         let Some(name) = fragment.strip_prefix('/') else {
             return Ok(None);
@@ -999,7 +1045,9 @@ impl Resolver<'_> {
             return Ok(None);
         }
         let file = address.rsplit('/').next().unwrap_or_default();
-        let name = file.split('.').next().unwrap_or_default();
+        // Only the last extension goes: `governed-plan.v1.schema.json` is the
+        // component `governed-plan.v1.schema`, so `GovernedPlanV1Schema`.
+        let name = file.rsplit_once('.').map_or(file, |(stem, _)| stem);
         if name.is_empty() {
             return Ok(None);
         }
