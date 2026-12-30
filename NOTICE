@@ -2355,6 +2355,12 @@ Certified literals-overlay witnesses:
     (SHA-256 5c8ae19740fdbd440176d6456b20593587bb2aaf75c8c8b0e8f2e7350dfed7d8).
     Redistribution grant retained in licenses/publisher-splunk-splunk-cloud-sdk-js-58d1e17ffe51.txt.
 
+  olshanskiyvv/async_uds_api: openapi/openapi.yaml
+    https://raw.githubusercontent.com/olshanskiyvv/async_uds_api/72d91d15fe7a35195c48dcd34df0ae640c1dbf03/openapi/openapi.yaml
+    MIT (repository LICENSE at the pinned revision); corpus row 7507 retains the publisher's immutable document
+    (SHA-256 606b061fc2bce5e8f1a106271487ebc81b873760c8be240eea6ef9179555f32d).
+    Redistribution grant retained in licenses/publisher-olshanskiyvv-async-uds-api-6b2ff541e143.txt.
+
   api-evangelist/dwolla: openapi/_original/dwolla-funding-sources-openapi.yml
     https://raw.githubusercontent.com/api-evangelist/dwolla/eeb8b7aef9c38df8a45d8d6494cc9aaba5e8a6c4/openapi/_original/dwolla-funding-sources-openapi.yml
     MIT (the document's own info.license); corpus row 7508 retains the publisher's immutable document

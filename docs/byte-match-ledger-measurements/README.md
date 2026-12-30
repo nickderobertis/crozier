@@ -2642,19 +2642,20 @@ for every spec showing it, naming the function that holds the rule and the golde
 that holds the fix.
 
 [`comparisons.tsv`](comparisons.tsv) holds the 42 comparisons (`screens` reads
-`spec-pool-catalog`), both enum modes of each spec. No Fern ran for them.
+`spec-pool-catalog`, and `spec-pool` for `7e9b9ca95d8f` and `c5c97a55b982`), both enum modes
+of each spec. No Fern ran for them.
 
 | outcome | rows | specs |
 |---|---:|---:|
-| `match` | 14 | 7 |
-| `differs` | 24 | 12 |
-| `crozier-refuses` | 4 | 2 |
+| `match` | 22 | 11 |
+| `differs` | 20 | 10 |
+
+They were re-taken once `request-bodies-sent` and `accept-refused-specs` had landed on the
+same tree: `7e9b9ca95d8f` and `606b061fc2bc` match since the first, `df6c6f510199` and
+`e75ccb5595a3`, which crozier had refused, since the second.
 
 - **`differs`**: no remaining difference comes from one of the 18 causes. `detail` names the
   causes that do remain and the task of the same plan that owns each.
-- **`crozier-refuses`**: `accept-refused-specs` owns the refusals of `df6c6f510199` and
-  `e75ccb5595a3`. Each was compared through a copy edited past its refusal, and matches the
-  pair in both modes.
 - **`pair_tree`** reads `spec-pool archive (fern-trees-2026-12-28)` for `8cdea0ebfb25` alone,
   as in the [section above](#names-imports-and-docstrings-of-the-downloaded-specs-2026-12-29).
 
@@ -2676,9 +2677,8 @@ declares, a null-only enum included: the certified pair generated the document o
 (SHA-256 `a9102788018d0215df30b16755724f49eb29dcbe83f5c79d467f65a884427937`, `python-enums`) with no `kind` on `Base`, where crozier had
 refused it as `generator-lint-failure`.
 
-**The golden not registered yet.** `olshanskiyvv/async_uds_api` (`606b061fc2bc`) shows a second
-cause the screen had not listed, `inheritance-union-component-body`, which #1235 closes. Corpus
-row 7507 is kept for it (manager ruling a14).
+**Registered goldens.** `0afb563ce365`, `5c8ae19740fd`, `606b061fc2bc`, `af510721179c` and
+`ea0843a3f46e` are corpus rows 7505 to 7509.
 
 ## Rebuilding the request-validation sweep
 

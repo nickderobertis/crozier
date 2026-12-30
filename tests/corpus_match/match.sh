@@ -204,6 +204,7 @@ inventory=(
   bitdevkit_getting_started_matches_fern_output
   webhookx_admin_matches_fern_output
   splunk_cloud_action_matches_fern_output
+  async_uds_api_matches_fern_output
   dwolla_funding_sources_matches_fern_output
   valetudo_httpclient_matches_fern_output
   registered_literals_hashgraph_guardian_63ba2735_matches_fern_output

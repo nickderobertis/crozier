@@ -11181,6 +11181,7 @@ const CORPORA: &[&Corpus] = &[
     &BITDEVKIT_GETTING_STARTED,
     &WEBHOOKX_ADMIN,
     &SPLUNK_CLOUD_ACTION,
+    &ASYNC_UDS_API,
     &DWOLLA_FUNDING_SOURCES,
     &VALETUDO_HTTPCLIENT,
     &LITERALS_HASHGRAPH_63BA2735,
@@ -37056,6 +37057,25 @@ fn splunk_cloud_action_matches_fern_output() {
     assert_committed_corpus_matches(&SPLUNK_CLOUD_ACTION);
 }
 
+/// `async-uds-api`: corpus row 7507. UDS's partner API: an inline response's nullable property
+/// that says `type: object` beside its sole `allOf` reference is the component it names
+/// (`typed-nullable-sole-allof-ref-property`).
+const ASYNC_UDS_API: Corpus = Corpus {
+    api: "async-uds-api",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn async_uds_api_matches_fern_output() {
+    assert_committed_corpus_matches(&ASYNC_UDS_API);
+}
+
 /// `dwolla-funding-sources`: corpus row 7508. Dwolla's funding-sources API: a union member that
 /// is a free-form object declaring null is an optional map
 /// (`nullable-free-form-union-member-optional`).
@@ -37996,6 +38016,7 @@ sdk_env_full_schema!("e2e.rs";
     bitdevkit_getting_started_matches_fern_output,
     webhookx_admin_matches_fern_output,
     splunk_cloud_action_matches_fern_output,
+    async_uds_api_matches_fern_output,
     dwolla_funding_sources_matches_fern_output,
     valetudo_httpclient_matches_fern_output,
     ;

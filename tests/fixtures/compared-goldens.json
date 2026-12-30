@@ -1668,6 +1668,7 @@
     "tests/fixtures/appwrite.io-server/expected": {},
     "tests/fixtures/apts-shortlinker/expected": {},
     "tests/fixtures/arlas-subscriptions/expected": {},
+    "tests/fixtures/async-uds-api/expected": {},
     "tests/fixtures/auction-nation/expected": {},
     "tests/fixtures/audience-filter-strict/expected": {},
     "tests/fixtures/audience-filter-strict/expected-flat": {},

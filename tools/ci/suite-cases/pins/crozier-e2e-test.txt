@@ -102,6 +102,7 @@ crozier-e2e::e2e arlas_subscriptions_matches_fern_output
 crozier-e2e::e2e array_item_enums_hoist_to_tag_types
 crozier-e2e::e2e array_ref_request_body_generates_single_named_request_argument
 crozier-e2e::e2e arrays_without_items_use_bare_any_elements
+crozier-e2e::e2e async_uds_api_matches_fern_output
 crozier-e2e::e2e auction_nation_matches_fern_output
 crozier-e2e::e2e audience_filter_matches_fern_output
 crozier-e2e::e2e audience_filter_prunes_through_the_binary_and_stays_valid
