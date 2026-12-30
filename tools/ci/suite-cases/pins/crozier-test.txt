@@ -1001,6 +1001,7 @@ crozier refs::tests::a_missing_relative_path_item_is_discarded_like_fern
 crozier refs::tests::a_missing_relative_schema_is_an_actionable_error
 crozier refs::tests::a_missing_schemas_map_is_an_actionable_error
 crozier refs::tests::a_missing_sibling_schema_pointer_in_a_response_field_becomes_unknown
+crozier refs::tests::a_path_is_slashed_at_its_systems_separators
 crozier refs::tests::a_path_item_in_a_sibling_file_imports_its_named_schema_dependencies
 crozier refs::tests::a_pointer_at_a_non_schema_node_is_an_actionable_error
 crozier refs::tests::a_pointer_name_the_document_already_declares_keeps_the_schema_in_place
