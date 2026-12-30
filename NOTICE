@@ -2198,3 +2198,39 @@ Certified literals-overlay witnesses:
     Apache-2.0 (the document's own info.license); corpus row 7417 retains the publisher's immutable document
     (SHA-256 f663dc3500d9bb547e31ec8814320f9f1be82763072c6d5db896c4eb2d78c58e).
     The repository's LICENSE (CC0-1.0) is retained in licenses/publisher-apis-guru-openapi-directory-a2010f343487.txt.
+
+  yoshrote/jobbers: openapi.json
+    https://raw.githubusercontent.com/yoshrote/jobbers/3afee095d7ee78ab6a712fed7609c31d485acb1f/openapi.json
+    MIT (repository LICENSE at the pinned revision); corpus row 7525 retains the publisher's immutable document
+    (SHA-256 1d3202109d05a6f494a768f089ebf052631549c0941c58158cb95f39e1105629).
+    Redistribution grant retained in licenses/publisher-yoshrote-jobbers-5978873f9a44.txt.
+
+  notcubik/slabs: docs/openapi.yaml
+    https://raw.githubusercontent.com/notcubik/slabs/6d8f090436853ef21cd08fe1c41a929d7cf8168f/docs/openapi.yaml
+    MIT (repository LICENSE at the pinned revision); corpus row 7526 retains the publisher's immutable document
+    (SHA-256 9627692a150f0f819cf941c74bde9c2b5ecd443436d30915f4ce51ecef38479f).
+    Redistribution grant retained in licenses/publisher-notcubik-slabs-2f214a5e9f4f.txt.
+
+  fredaime/sayfirst-control-plane: packages/contract/src/sayfirst_contract/_contracts/binding/http-unix-socket/openapi.json
+    https://raw.githubusercontent.com/fredaime/sayfirst-control-plane/f561f314f52a6adc674e720ae40fe36e33232f01/packages/contract/src/sayfirst_contract/_contracts/binding/http-unix-socket/openapi.json
+    Apache-2.0 (repository LICENSE at the pinned revision); corpus row 7527 retains the publisher's immutable document
+    (SHA-256 a11defad1f5f3d249597ac398ea59785253653da6478540390020c2c5d69a0c5).
+    Redistribution grant retained in licenses/publisher-fredaime-sayfirst-control-plane-cfc7749b96f6.txt.
+
+  dynatrace-oss/terraform-provider-dynatrace: documentation/schema-history/automation/openapi-1.704.1.yaml
+    https://raw.githubusercontent.com/dynatrace-oss/terraform-provider-dynatrace/1627c66a839c41f6f283d8b22ec975737084fa6a/documentation/schema-history/automation/openapi-1.704.1.yaml
+    Apache-2.0 (repository LICENSE at the pinned revision); corpus row 7528 retains the publisher's immutable document
+    (SHA-256 a418f0a9ac737e7844b991d0ac977c65ef0bb1224ff50a0a6715fa59db3e503c).
+    Redistribution grant retained in licenses/publisher-dynatrace-oss-terraform-provider-dynatrace-c71d239df917.txt.
+
+  isaacharrisholt/deplio: packages/public/openapi.json
+    https://raw.githubusercontent.com/isaacharrisholt/deplio/e754f7864f8c644dd764db0ae25af9942a5f7d9b/packages/public/openapi.json
+    Apache-2.0 (repository LICENSE at the pinned revision); corpus row 7529 retains the publisher's immutable document
+    (SHA-256 f4c7b35d98c366a1c7d05536bf48d6577e84ee3dc73a8b0154118303d461f940).
+    Redistribution grant retained in licenses/publisher-isaacharrisholt-deplio-c71d239df917.txt.
+
+  remorses/spiceflow: experiments/sdk/scripts/dub-openapi-deduped.yml
+    https://raw.githubusercontent.com/remorses/spiceflow/e833993a51144818245a6aa568cd3fa534814ed7/experiments/sdk/scripts/dub-openapi-deduped.yml
+    AGPL-3.0 (the document's own info.license); corpus row 7530 retains the publisher's immutable document
+    (SHA-256 fe2e45f792d9747e39133e5f0fe5047a4745d750278e9d0a2a90b76aaecf310d).
+    The repository's LICENSE (MIT) is retained in licenses/publisher-remorses-spiceflow-ddf711d83034.txt.

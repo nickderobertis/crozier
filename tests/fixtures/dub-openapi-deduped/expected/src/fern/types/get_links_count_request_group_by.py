@@ -1,0 +1,11 @@
+
+
+import typing
+
+from .get_links_count_request_group_by_one import GetLinksCountRequestGroupByOne
+from .get_links_count_request_group_by_two import GetLinksCountRequestGroupByTwo
+from .get_links_count_request_group_by_zero import GetLinksCountRequestGroupByZero
+
+GetLinksCountRequestGroupBy = typing.Union[
+    GetLinksCountRequestGroupByZero, GetLinksCountRequestGroupByOne, GetLinksCountRequestGroupByTwo
+]

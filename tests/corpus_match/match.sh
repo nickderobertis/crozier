@@ -177,6 +177,12 @@ inventory=(
   apideck_hris_10_matches_fern_output
   latere_account_matches_fern_output
   callfire_v2_matches_fern_output
+  yoshrote_jobbers_matches_fern_output
+  slabs_notes_matches_fern_output
+  sayfirst_contract_matches_fern_output
+  dynatrace_automation_matches_fern_output
+  deplio_public_matches_fern_output
+  dub_openapi_deduped_matches_fern_output
   registered_literals_hashgraph_guardian_63ba2735_matches_fern_output
   registered_literals_samepage_network_openai_samepage_bea1554a_matches_fern_output
   registered_literals_francineo_easa_dxcomponents_fc03fd3c_matches_fern_output

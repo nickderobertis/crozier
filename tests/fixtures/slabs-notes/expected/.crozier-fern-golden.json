@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "slabs-notes",
+  "corpus_spec_ref": "6d8f090436853ef21cd08fe1c41a929d7cf8168f",
+  "corpus_spec_url": "https://raw.githubusercontent.com/notcubik/slabs/6d8f090436853ef21cd08fe1c41a929d7cf8168f/docs/openapi.yaml"
+}

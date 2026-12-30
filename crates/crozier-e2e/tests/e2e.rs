@@ -11141,6 +11141,12 @@ const CORPORA: &[&Corpus] = &[
     &APIDECK_HRIS_10,
     &LATERE_ACCOUNT,
     &CALLFIRE_V2,
+    &YOSHROTE_JOBBERS,
+    &SLABS_NOTES,
+    &SAYFIRST_CONTRACT,
+    &DYNATRACE_AUTOMATION,
+    &DEPLIO_PUBLIC,
+    &DUB_OPENAPI_DEDUPED,
     &LITERALS_HASHGRAPH_63BA2735,
     &LITERALS_SAMEPAGE_BEA1554A,
     &LITERALS_EASA_FC03FD3C,
@@ -36498,6 +36504,120 @@ const CALLFIRE_V2: Corpus = Corpus {
 fn callfire_v2_matches_fern_output() {
     assert_committed_corpus_matches(&CALLFIRE_V2);
 }
+
+/// `yoshrote-jobbers`: corpus row 7525. The Jobbers task-queue API: the first golden with one
+/// object that declares `schema.contentMediaType` and `schema.maxLength`, or
+/// `schema.minLength`; its form field of a string or a binary string is `bytes`.
+const YOSHROTE_JOBBERS: Corpus = Corpus {
+    api: "yoshrote-jobbers",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn yoshrote_jobbers_matches_fern_output() {
+    assert_committed_corpus_matches(&YOSHROTE_JOBBERS);
+}
+
+/// `slabs-notes`: corpus row 7526. Slabs' notes API: a query parameter that is a union of an
+/// int64 integer and a one-valued string enum, converted before it is sent.
+const SLABS_NOTES: Corpus = Corpus {
+    api: "slabs-notes",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn slabs_notes_matches_fern_output() {
+    assert_committed_corpus_matches(&SLABS_NOTES);
+}
+
+/// `sayfirst-contract`: corpus row 7527. Sayfirst's control-plane contract: the first golden
+/// with one object that declares `schema.$defs` and `schema.allOf`; its unions of references
+/// that name nothing are unknown values.
+const SAYFIRST_CONTRACT: Corpus = Corpus {
+    api: "sayfirst-contract",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn sayfirst_contract_matches_fern_output() {
+    assert_committed_corpus_matches(&SAYFIRST_CONTRACT);
+}
+
+/// `dynatrace-automation`: corpus row 7528. Dynatrace's Automation API 1.704.1: the first
+/// golden with one object that declares `schema.anyOf:sole-member` and `schema.default`,
+/// `schema.nullable` or `schema.readOnly`, and `schema.deprecated` and `schema.uniqueItems`; a
+/// union whose one member is empty is an unknown value.
+const DYNATRACE_AUTOMATION: Corpus = Corpus {
+    api: "dynatrace-automation",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn dynatrace_automation_matches_fern_output() {
+    assert_committed_corpus_matches(&DYNATRACE_AUTOMATION);
+}
+
+/// `deplio-public`: corpus row 7529. Deplio's public API: the first golden with one object that
+/// declares `schema.default` and `schema.example:date-string`; a query union whose last member
+/// is an `allOf` of one reference is that component.
+const DEPLIO_PUBLIC: Corpus = Corpus {
+    api: "deplio-public",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn deplio_public_matches_fern_output() {
+    assert_committed_corpus_matches(&DEPLIO_PUBLIC);
+}
+
+/// `dub-openapi-deduped`: corpus row 7530. Dub's API as spiceflow's SDK experiment dedupes it:
+/// the first golden with one object that declares `schema.default` and
+/// `schema.enum:wildcard-member`; a query `anyOf` of one-valued enums stays a union.
+const DUB_OPENAPI_DEDUPED: Corpus = Corpus {
+    api: "dub-openapi-deduped",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn dub_openapi_deduped_matches_fern_output() {
+    assert_committed_corpus_matches(&DUB_OPENAPI_DEDUPED);
+}
 // llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
 
 sdk_env_full_schema!("e2e.rs";
@@ -37374,6 +37494,12 @@ sdk_env_full_schema!("e2e.rs";
     apideck_hris_10_matches_fern_output,
     latere_account_matches_fern_output,
     callfire_v2_matches_fern_output,
+    yoshrote_jobbers_matches_fern_output,
+    slabs_notes_matches_fern_output,
+    sayfirst_contract_matches_fern_output,
+    dynatrace_automation_matches_fern_output,
+    deplio_public_matches_fern_output,
+    dub_openapi_deduped_matches_fern_output,
     ;
     "the SDK it generates documents no call that sends a request":
     a_path_parameter_object_with_a_model_field_documents_no_example_at_all,

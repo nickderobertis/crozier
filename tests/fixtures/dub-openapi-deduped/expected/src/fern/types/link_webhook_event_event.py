@@ -1,0 +1,9 @@
+
+
+import typing
+
+from .link_webhook_event_event_one import LinkWebhookEventEventOne
+from .link_webhook_event_event_two import LinkWebhookEventEventTwo
+from .link_webhook_event_event_zero import LinkWebhookEventEventZero
+
+LinkWebhookEventEvent = typing.Union[LinkWebhookEventEventZero, LinkWebhookEventEventOne, LinkWebhookEventEventTwo]
