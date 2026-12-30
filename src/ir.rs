@@ -5952,9 +5952,9 @@ fn build_endpoint(
             }
         }
     }
-    // The prefix can spell a path parameter's own name: Google Drive's `Property`
-    // sends its `key`, beside a query `key`, as `property_key`, and the path's
-    // `propertyKey` then takes the `_`.
+    // The prefix can spell a path parameter's own name (Google Drive's
+    // `propertyKey`), which then takes the `_`: `label_key_`, measured in
+    // `docs/fern-measurements/naming-acceptance/prefixed-body-argument-in-path/`.
     if let Some(RequestBody::Inline(fields)) = &request_body {
         for path_param in &mut path_params {
             if fields
