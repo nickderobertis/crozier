@@ -57,7 +57,7 @@ paths:
       responses:
         "200": {$ref: "#/components/responses/Gone"}
 """
-# A `content` map holding a scalar: the YAML parser's message quotes the document over several lines.
+# A path item that is a scalar: the YAML parser's message quotes the document over several lines.
 SCALAR_ENTRY = b"""openapi: 3.0.3
 info: {title: Scalar entry, version: 1.0.0}
 paths:
