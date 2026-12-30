@@ -1,0 +1,23 @@
+openapi: 3.0.3
+info:
+  title: Kiln Monitor
+  version: 1.0.0
+paths:
+  /kilns/{kiln_id}/vent:
+    put:
+      operationId: ventKiln
+      parameters:
+        - name: kiln_id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        $ref: '#/components/requestBodies/Vent'
+      responses:
+        '204':
+          description: Done.
+components:
+  requestBodies:
+    Vent:
+      description: How far to open the vent.

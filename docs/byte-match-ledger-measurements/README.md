@@ -2562,6 +2562,32 @@ No row awaits a ruling any more. The last 16 are searches, not differences, and 
   has no witness. The generator rules a key this way only where nothing else keeps it open
   (manager ruling a133).
 
+## Request bodies sent (2026-12-29)
+
+The downloaded-spec screen of 2026-12-28 ran Fern once per mode on each accepted spec and
+attributed each difference to a cause. This closes the 17 causes in which a method did not
+take or send a declared request body as Fern does, and two more they had hidden
+(`mapped-base-body-drops-client`, manager ruling a3, and `mapped-base-wrapper-import-order`,
+ruling a4). No Fern ran on a downloaded spec: each of the 17 specs was compared with its
+stored tree, in each mode that has one, by the steps `just recorded-comparisons` takes.
+
+Six match and are goldens, corpus rows 7445 to 7450, and `7e9b9ca9` and `64cea23f` match as
+well. Nine keep differences whose causes other tasks of the run own; each row of
+[`comparisons.tsv`](comparisons.tsv) that `differs` names them and the task. crozier first
+refused two of the 17, `d4c7707c`, whose `content` map holds a scalar entry, and `64cea23f`,
+a JSON document that opens with a byte order mark; their rows were taken again once
+`accept-refused-specs` removed both refusals.
+
+Eighteen of the nineteen causes are `fixed`. `multipart-mixed-body-and-response` is a known
+Fern bug crozier matches: the form it sends is empty
+([`docs/matching.md`](../matching.md)).
+
+The departure `nullable-path-parameter-required` is retired (manager ruling a2): the pair
+types a path parameter whose own schema admits null as `Optional`, and crozier now does too.
+It explained nine lines of the corax document (`420b57f808e9`) in each mode, so those two
+rows' `departures_applied` falls by nine, 200 to 191 under `literals` and 199 to 190 under
+`python-enums`; no other departure's count moved there, and both rows still match.
+
 ## Names, imports and docstrings of the downloaded specs (2026-12-29)
 
 29 of the downloaded specs that Fern accepts showed one of 26 causes in the names of
@@ -2572,26 +2598,25 @@ the rule and the golden or test that holds the fix.
 
 [`comparisons.tsv`](comparisons.tsv) holds the 57 comparisons (`screens` reads
 `spec-pool-catalog`): both enum modes of each spec, and `python-enums` alone for
-`d4c7707cabc0`, whose only stored tree that is. No Fern ran for them.
+`d4c7707cabc0`, whose only stored tree that is. No Fern ran for them. The `d4c7707cabc0`
+row is shared with [the request bodies](#request-bodies-sent-2026-12-29).
 
 | outcome | rows | specs |
 |---|---:|---:|
 | `match` | 26 | 13 |
-| `differs` | 24 | 12 |
-| `crozier-refuses` | 7 | 4 |
+| `differs` | 31 | 16 |
 
 - **`differs`**: no remaining difference comes from one of the 26 causes. `detail` names the
   causes that do remain and the task of the same plan that owns each.
-- **`crozier-refuses`**: `accept-refused-specs` owns the refusals, so
-  [`crozier-refusal-causes.tsv`](crozier-refusal-causes.tsv) classifies them
-  `awaiting-fix-decision` until it lands, and the rows are taken again then (manager ruling
-  a7). Each was compared through a copy edited past its refusal: 8, 10, 5 and 3 files differ
-  (`d4c7707cabc0`, `df255fe0279b`, `5180900048ee`, `e5649051f012`), none from the 26 causes.
-- **`pair_tree`** reads `spec-pool archive (fern-trees-2026-12-28)` for four specs, whose
+- **Four specs crozier first refused**: `d4c7707cabc0`, `df255fe0279b`, `5180900048ee` and
+  `e5649051f012` were recorded `crozier-refuses` until `accept-refused-specs` removed the
+  refusals, and their rows were taken again then (manager ruling a7). 8, 10, 5 and 3 files
+  differed, as many as when each was compared through a copy edited past its refusal; the
+  request-body fixes have since taken `d4c7707cabc0` to 7.
+- **`pair_tree`** reads `spec-pool archive (fern-trees-2026-12-28)` for two specs, whose
   trees are in `~/.cache/crozier/spec-pool/fern-trees-2026-12-28/`. `just
   recorded-comparisons` does not cover those rows: `8cdea0ebfb25` and `e5649051f012` name
-  files above their own directory, which its scratch layout cannot place, and crozier's
-  refusal of `d4c7707cabc0` and `5180900048ee` runs over several lines, where it compares one.
+  files above their own directory, which its scratch layout cannot place.
 
 **A known Fern bug found while measuring the names.** A definition of a sibling file whose
 prefixed name a root component already has replaces that component, whose own fields are lost.

@@ -1,0 +1,21 @@
+openapi: 3.0.3
+info:
+  title: Message Feed
+  version: 1.0.0
+paths:
+  /messages:
+    get:
+      operationId: getMessage
+      responses:
+        '200':
+          description: The message.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message_type:
+                    type: integer
+                    x-enum-mapping:
+                      0: incoming
+                      1: outgoing

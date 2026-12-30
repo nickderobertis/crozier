@@ -1,0 +1,29 @@
+openapi: 3.0.0
+info: {title: Labels, version: "1"}
+servers: [{url: "https://api.example.com"}]
+paths:
+  /files/{fileId}/labels/{labelKey}:
+    put:
+      operationId: labels.update
+      tags: [labels]
+      parameters:
+        - {in: path, name: fileId, required: true, schema: {type: string}}
+        - {in: path, name: labelKey, required: true, schema: {type: string}}
+        - {in: query, name: key, schema: {type: string}}
+      requestBody:
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/Label"}
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Label"}
+components:
+  schemas:
+    Label:
+      type: object
+      properties:
+        key: {type: string}
+        value: {type: string}

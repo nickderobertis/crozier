@@ -174,12 +174,12 @@ these totals: each names its root cause and owner, under manager ruling a13
 ([record](openapi-surface/witness-search-combinations-schemas/README.md#what-the-attributed-rows-are-and-who-owns-them)).
 
 `golden` is still not `golden`-exhausted, so the handling sites are split the
-same way. The 636 `golden` rows declare 1138 handling sites in
+same way. The 636 `golden` rows declare 1137 handling sites in
 [the site table](openapi-surface/golden-reach-sites.tsv). The
 [ledger](openapi-surface/golden-reach.tsv) retains the base measurement's
 provenance and records scoped updates beside their rows.
 
-- **1053 are reached by a registered real specification.** Its scoped
+- **1051 are reached by a registered real specification.** Its scoped
   golden test executes the site; file-level residuals remain recorded separately.
 - **79 are reached only by a hand-written fixture.** Each arm-level
   cover executes the site and byte-matches the certified tree. Thus each of the 79 is still one of the 85 [unreached arms](#every-unreached-arm-and-its-search-verdict).
@@ -193,7 +193,7 @@ provenance and records scoped updates beside their rows.
 - **3 are named gaps**, whose outstanding evidence is in [Unproven arms, named](#unproven-arms-named):
   three arms this branch added that no arm search has yet been run for.
 
-1053 + 79 + 3 + 0 + 3 = 1138. The `anyof` row's `omits_required_query_arrays` site in `build_example_inner` left the table when the `required-query-array-example` repair (#1091) removed that arm: a required query array is always passed. The `enum-value-description-extension-dropped` row became `golden` on the dedicated `enum_member_description` region its five registered declarers reach (#1077). The `format-binary` arm in `build_example_inner` left the fixture-only count when the `binary-body-example` repair (#987) let real specifications reach it, and its `json-binary-path` fixture was retired. `combo-allof-with-required` replaced `co-occurrence` with its promotion arm `promote_parent_property`, which `groupe-psa` reaches, and `combo-property-anyof-composed-sibling` and the two `combo-unrequired-tag-*-reference` rows became `golden` on the dedicated arms their registered declarers reach ([their record](openapi-surface/witness-search-combinations-schemas/README.md#keys)). Nine sites replaced `co-occurrence` with the body and response
+1051 + 80 + 3 + 0 + 3 = 1137. The `format-binary` row's `resolve_request_body` site left the table when a binary request body came to be chosen by its media type alone, whatever its schema's `format`. The `anyof` row's `omits_required_query_arrays` site in `build_example_inner` left the table when the `required-query-array-example` repair (#1091) removed that arm: a required query array is always passed. The `enum-value-description-extension-dropped` row became `golden` on the dedicated `enum_member_description` region its five registered declarers reach (#1077). The `format-binary` arm in `build_example_inner` left the fixture-only count when the `binary-body-example` repair (#987) let real specifications reach it, and its `json-binary-path` fixture was retired. `combo-allof-with-required` replaced `co-occurrence` with its promotion arm `promote_parent_property`, which `groupe-psa` reaches, and `combo-property-anyof-composed-sibling` and the two `combo-unrequired-tag-*-reference` rows became `golden` on the dedicated arms their registered declarers reach ([their record](openapi-surface/witness-search-combinations-schemas/README.md#keys)). Nine sites replaced `co-occurrence` with the body and response
 interaction arms [their search record](openapi-surface/witness-search-combinations-bodies-responses/README.md#dedicated-regions)
 names, `combo-allof-schema-example` replaced it with its interaction branch in `Builder::add_object`, and the two `combo-oas31-*` rows left `golden` once decided output-insensitive. Twelve more
 replaced `co-occurrence` with the parameter, security and name-collision arms
@@ -286,7 +286,7 @@ real-specification match.
 - **Authored-probe evidence tiers (31 decided, 0 undecided):** 6 naming cases now have hand-written covers; 25 combination cases remain explicitly **open and unproven** under `exhausted-combination-fallback`. The [versioned matrix](openapi-surface/authored-probes/evidence-tiers.tsv) names each case, its source hash, census keys and decided tier. The [bounded search](openapi-surface/witness-search-ledger-remainders/README.md#authored-verdicts) lists the missing populations and every unscreened candidate. Restoring those populations and completing the exact-trigger and certified screens would finish the open searches.
 
 Where crozier deliberately differs from Fern is decided in
-[the refusal registry](fern-refusals/README.md). Each of its 44 classes has a decided detector or a fully evaluated document population
+[the refusal registry](fern-refusals/README.md). Each of its 49 classes has a decided detector or a fully evaluated document population
 ([the exception contract](fern-refusals/README.md)). A `refuse` detector stops
 generation in both modes. A `generate` decision writes by default and refuses
 under `fern-strict`; an evaluated `fern-limitation` document generates in both
@@ -2300,6 +2300,7 @@ corrections the shared comparison engine applies. All other bytes must match.
 | markdown-omitted-required-argument | README.md and reference.md worked calls of a method whose required `oneOf` body the docstring passes | Fern defect | `parity-fixes` | tests/fixtures/webflow-v2/expected | `webflow_v2_matches_fern_output` | `markdown-omitted-required-argument` |
 | self-aliased-variant-value | Discriminated-union wrapper for a mapped value whose component only re-aliases the union | Fern defect | `parity-fixes` | tests/fixtures/komga/expected | `komga_matches_fern_output` | `self-aliased-variant-value` |
 | nullable-object-variant-example | Discriminated-union wrapper of a nullable object member: worked examples construct the member from its example, where the pair writes the wrapper with no value | Fern defect | `sibling-comparisons-and-runtime` | docs/fern-measurements/sibling-comparisons/nullable-object-variant-example/fern-expected | `sibling_comparisons::sibling_comparison_documents_match_the_certified_pair` | `nullable-object-variant-example` |
+| prefixed-body-argument-names-path-parameter | A body argument renamed `<model>_<name>` that spells a path parameter: the path argument takes a trailing `_`; the README and reference.md worked calls' path keyword corrected | Fern behaviour + Fern defect | `accept-refused-specs` | docs/fern-measurements/naming-acceptance/prefixed-body-argument-in-path/fern-expected | `naming_acceptance::naming_acceptance_documents_generate_as_the_certified_pair_does` | `renamed-path-argument-example-keyword` |
 
 Additional boundaries of these rows are held by the same gate: the
 `empty-body-guard` row also uses
@@ -2548,8 +2549,8 @@ The six region files, read as one body of work. Two measurements feed it:
   pins, which `just check` now runs; neither is restated here, so it has one
   source. Since issue #352 the census's population is the
   registered rows whose committed Fern golden crozier byte-matches: the tree
-  acquires 572 sources. The walk reads the
-  **555** registered sources, of which **555** carry a committed golden; the 17
+  acquires 581 sources. The walk reads the
+  **564** registered sources, of which **564** carry a committed golden; the 17
   others carry none and are acquisition evidence only.
   `document-paths`'s evidence cells are all re-transcribed from that walk. In
   the other five region files, this walk re-derived every claim a category
@@ -3103,36 +3104,36 @@ unreached by any Fern-accepted document.
 
 | rank | key | region | unreached sites | unreached regions | golden-only witnesses | boundary |
 |---|---|---|---|---|---|---|
-| 1 | `request-body-content` | `bodies-media` | **4** | **67** | **494** | open — real-specification witness search remains open |
+| 1 | `request-body-content` | `bodies-media` | **4** | **67** | **495** | open — real-specification witness search remains open |
 | 2 | `ref-pointer-composition-index` | `schemas` | **4** | **52** | **2** | owned — first-pass search record below |
 | 3 | `oneof-anyof-variant` | `schemas` | **3** | **111** | **9** | open — real-specification witness search remains open |
-| 4 | `oneof` | `schemas` | **2** | **208** | **272** | open — real-specification witness search remains open |
-| 5 | `discriminator-mapping` | `schemas` | **2** | **206** | **79** | open — real-specification witness search remains open |
+| 4 | `oneof` | `schemas` | **2** | **208** | **273** | open — real-specification witness search remains open |
+| 5 | `discriminator-mapping` | `schemas` | **2** | **206** | **77** | open — real-specification witness search remains open |
 | 6 | `fern-streaming-extension` | `oas31-extensions` | **2** | **57** | **7** | open — real-specification witness search remains open |
-| 7 | `parameter-schema` | `parameters` | **2** | **55** | **482** | open — real-specification witness search remains open |
-| 8 | `allof` | `schemas` | **2** | **45** | **219** | open — real-specification witness search remains open |
-| 9 | `ref-pointer-undeclared-component-head` | `schemas` | **2** | **29** | **21** | open — real-specification witness search remains open |
-| 10 | `media-type-multipart` | `bodies-media` | **2** | **23** | **29** | open — real-specification witness search remains open |
-| 11 | `parameter-in-path` | `parameters` | **2** | **20** | **436** | open — real-specification witness search remains open |
+| 7 | `parameter-schema` | `parameters` | **2** | **49** | **482** | open — real-specification witness search remains open |
+| 8 | `media-type-multipart` | `bodies-media` | **2** | **47** | **29** | open — real-specification witness search remains open |
+| 9 | `allof` | `schemas` | **2** | **45** | **219** | open — real-specification witness search remains open |
+| 10 | `ref-pointer-undeclared-component-head` | `schemas` | **2** | **29** | **21** | open — real-specification witness search remains open |
+| 11 | `parameter-in-path` | `parameters` | **2** | **20** | **437** | open — real-specification witness search remains open |
 | 12 | `ref-pointer-nested-items` | `schemas` | **2** | **6** | **4** | open — real-specification witness search remains open |
 | 13 | `anyof-discriminated-union` | `schemas` | **1** | **265** | **45** | owned — first-pass search record below |
 | 14 | `array-item-anyof-discriminated-union` | `schemas` | **1** | **260** | **24** | open — real-specification witness search remains open |
-| 15 | `array-item-oneof-discriminated-union` | `schemas` | **1** | **174** | **46** | open — real-specification witness search remains open |
-| 16 | `oneof-discriminated-union` | `schemas` | **1** | **138** | **131** | owned — first-pass search record below |
+| 15 | `array-item-oneof-discriminated-union` | `schemas` | **1** | **174** | **45** | open — real-specification witness search remains open |
+| 16 | `oneof-discriminated-union` | `schemas` | **1** | **138** | **130** | owned — first-pass search record below |
 | 17 | `additional-properties-schema` | `schemas` | **1** | **118** | **373** | open — real-specification witness search remains open |
 | 18 | `anyof-oneof-variant` | `schemas` | **1** | **97** | **22** | owned — first-pass search record below |
 | 19 | `oneof-array-variant-anyof-item` | `schemas` | **1** | **55** | **1** | open — real-specification witness search remains open |
 | 20 | `anyof-map-variant-anyof-value` | `schemas` | **1** | **48** | **9** | open — real-specification witness search remains open |
 | 21 | `anyof-map-variant-oneof-value` | `schemas` | **1** | **48** | **2** | open — real-specification witness search remains open |
 | 22 | `oneof-map-variant-oneof-value` | `schemas` | **1** | **48** | **1** | open — real-specification witness search remains open |
-| 23 | `annotated-ref-shape` | `schemas` | **1** | **23** | **31** | owned — first-pass search record below |
+| 23 | `annotated-ref-shape` | `schemas` | **1** | **23** | **32** | owned — first-pass search record below |
 | 24 | `anyof-array-variant-annotated-ref-item` | `schemas` | **1** | **18** | **1** | owned — first-pass search record below |
 | 25 | `anyof-array-variant-composed-item` | `schemas` | **1** | **18** | **1** | owned — first-pass search record below |
 | 26 | `oneof-array-variant-closed-object-item` | `schemas` | **1** | **18** | **4** | open — real-specification witness search remains open |
 | 27 | `annotated-ref-target-anyof` | `schemas` | **1** | **17** | **1** | open — real-specification witness search remains open |
 | 29 | `inheritance-discriminated-union` | `schemas` | **1** | **17** | **9** | open — real-specification witness search remains open |
 | 30 | `anyof-array-variant-closed-object-item` | `schemas` | **1** | **14** | **5** | open — real-specification witness search remains open |
-| 31 | `anyof-allof-variant` | `schemas` | **1** | **13** | **7** | owned — first-pass search record below |
+| 31 | `anyof-allof-variant` | `schemas` | **1** | **13** | **6** | owned — first-pass search record below |
 | 32 | `oneof-closed-empty-object-variant` | `schemas` | **1** | **13** | **1** | open — real-specification witness search remains open |
 | 33 | `array-item-empty-object` | `schemas` | **1** | **12** | **5** | open — real-specification witness search remains open |
 | 34 | `type-single` | `schemas` | **1** | **12** | **552** | open — real-specification witness search remains open |
@@ -3140,10 +3141,10 @@ unreached by any Fern-accepted document.
 | 36 | `array-item-pointer-walk-anyof` | `schemas` | **1** | **11** | **1** | open — real-specification witness search remains open |
 | 37 | `anyof-array-variant-anyof-nullable-item` | `schemas` | **1** | **8** | **3** | open — real-specification witness search remains open |
 | 38 | `anyof-array-variant-oneof-nullable-item` | `schemas` | **1** | **8** | **1** | open — real-specification witness search remains open |
-| 39 | `enum` | `schemas` | **1** | **8** | **450** | open — real-specification witness search remains open |
+| 39 | `enum` | `schemas` | **1** | **8** | **449** | open — real-specification witness search remains open |
 | 40 | `property-sole-anyof-closed-object-member` | `schemas` | **1** | **8** | **1** | open — real-specification witness search remains open |
 | 41 | `property-sole-anyof-struct-member` | `schemas` | **1** | **8** | **1** | open — real-specification witness search remains open |
-| 42 | `parameter-in-query` | `parameters` | **1** | **7** | **409** | open — real-specification witness search remains open |
+| 42 | `parameter-in-query` | `parameters` | **1** | **7** | **408** | open — real-specification witness search remains open |
 | 43 | `http-dpop` | `security` | **1** | **5** | **3** | open — real-specification witness search remains open |
 | 44 | `http-mutual` | `security` | **1** | **5** | **1** | open — real-specification witness search remains open |
 | 45 | `http-negotiate` | `security` | **1** | **5** | **3** | open — real-specification witness search remains open |
@@ -3159,18 +3160,18 @@ unreached by any Fern-accepted document.
 | 55 | `format-email` | `schemas` | **1** | **1** | **88** | open — real-specification witness search remains open |
 | 56 | `format-hostname` | `schemas` | **1** | **1** | **8** | open — real-specification witness search remains open |
 | 57 | `format-idn-hostname` | `schemas` | **1** | **1** | **1** | open — real-specification witness search remains open |
-| 58 | `format-int64` | `schemas` | **1** | **1** | **123** | open — real-specification witness search remains open |
+| 58 | `format-int64` | `schemas` | **1** | **1** | **124** | open — real-specification witness search remains open |
 | 59 | `format-ipv4` | `schemas` | **1** | **1** | **11** | open — real-specification witness search remains open |
 | 60 | `format-iri` | `schemas` | **1** | **1** | **1** | open — real-specification witness search remains open |
 | 61 | `format-json-pointer` | `schemas` | **1** | **1** | **1** | open — real-specification witness search remains open |
-| 62 | `format-password` | `schemas` | **1** | **1** | **24** | open — real-specification witness search remains open |
+| 62 | `format-password` | `schemas` | **1** | **1** | **25** | open — real-specification witness search remains open |
 | 63 | `format-regex` | `schemas` | **1** | **1** | **2** | open — real-specification witness search remains open |
-| 64 | `format-time` | `schemas` | **1** | **1** | **2** | open — real-specification witness search remains open |
-| 65 | `format-uri` | `schemas` | **1** | **1** | **161** | open — real-specification witness search remains open |
+| 64 | `format-time` | `schemas` | **1** | **1** | **1** | open — real-specification witness search remains open |
+| 65 | `format-uri` | `schemas` | **1** | **1** | **159** | open — real-specification witness search remains open |
 | 66 | `format-uri-reference` | `schemas` | **1** | **1** | **14** | open — real-specification witness search remains open |
 | 67 | `format-uri-template` | `schemas` | **1** | **1** | **1** | owned — first-pass search record below |
 | 68 | `oneof-array-variant-array-item` | `schemas` | **1** | **1** | **3** | open — real-specification witness search remains open |
-| 69 | `property-oneof-residual` | `schemas` | **1** | **1** | **101** | open — real-specification witness search remains open |
+| 69 | `property-oneof-residual` | `schemas` | **1** | **1** | **102** | open — real-specification witness search remains open |
 
 
 #### The rows this measurement's first pass owned
@@ -3402,12 +3403,12 @@ why. The changes that took the arm off:
 | 6 | `fern-streaming-extension` | `src/ir.rs::declare_split_union_body[=tag_types\.push\(TagTypeDecl \{]` | 3 | `exhausted` | `stream-condition-union-body` |
 | 7 | `parameter-schema` | `src/ir.rs::InlineHoister::hoist_param_enum[=^\s*TypeRef::Optional\(element\) => \*element,]` | 2 | `search-incomplete` | `nullable-query-union-items` |
 | 7 | `parameter-schema` | `src/ir.rs::InlineHoister::hoist_param_enum[if composition_admits_null\(item, members\) \{]` | 2 | `search-incomplete` | `sensor-batch-query` |
-| 8 | `allof` | `src/ir.rs::Builder::add_object[if let Some\(branches\) = &parent\.one_of \{]` | 19 | `exhausted` | `union-sample` |
-| 8 | `allof` | `src/ir.rs::Builder::field_type_ref[if let Some\(declaration\) = scalar_narrowed_enum_type\(]` | 7 | `exhausted` | `harbour-window`, `measurement-phase` |
-| 9 | `ref-pointer-undeclared-component-head` | `src/ir.rs::resolve_schema_pointer[=(?<=schemas\.get\(parts\.next\(\)\?\))\?;$]` | 1 | `search-incomplete` | `ref-pointer-ignored-head` |
-| 9 | `ref-pointer-undeclared-component-head` | `src/ir.rs::Builder::discriminated_union[if all_dangling \{]` | 28 | `search-incomplete` | `ferry-mapping-outside-schemas` |
-| 10 | `media-type-multipart` | `src/ir.rs::resolve_form_object_alias[=^ {8}resolved$]` | 1 | `exhausted` | `multipart-alias-object` |
-| 10 | `media-type-multipart` | `src/emit.rs::Imports::json_module[=^ {12}self\.json_module_alias = true;$]` | 1 | `exhausted` | `multipart-json-module` |
+| 8 | `media-type-multipart` | `src/ir.rs::resolve_form_object_alias[=^ {8}resolved$]` | 1 | `exhausted` | `multipart-alias-object` |
+| 8 | `media-type-multipart` | `src/emit.rs::Imports::json_module[=^ {12}self\.json_module_alias = true;$]` | 1 | `exhausted` | `multipart-json-module` |
+| 9 | `allof` | `src/ir.rs::Builder::add_object[if let Some\(branches\) = &parent\.one_of \{]` | 19 | `exhausted` | `union-sample` |
+| 9 | `allof` | `src/ir.rs::Builder::field_type_ref[if let Some\(declaration\) = scalar_narrowed_enum_type\(]` | 7 | `exhausted` | `harbour-window`, `measurement-phase` |
+| 10 | `ref-pointer-undeclared-component-head` | `src/ir.rs::resolve_schema_pointer[=(?<=schemas\.get\(parts\.next\(\)\?\))\?;$]` | 1 | `search-incomplete` | `ref-pointer-ignored-head` |
+| 10 | `ref-pointer-undeclared-component-head` | `src/ir.rs::Builder::discriminated_union[if all_dangling \{]` | 28 | `search-incomplete` | `ferry-mapping-outside-schemas` |
 | 11 | `parameter-in-path` | `src/ir.rs::lifted_client_path_parameters[\.map\(\x7cparameter\x7c ClientPathParameter \{]` | 4 | `search-incomplete` | `base-path-client-argument` |
 | 11 | `parameter-in-path` | `src/ir.rs::lifted_client_path_parameters[if let Some\(variable\) = parameter\.sdk_variable]` | 7 | `search-incomplete` | `observatory-client-variable` |
 | 12 | `ref-pointer-nested-items` | `src/ir.rs::ref_to_class["items" => \{]` | 3 | `exhausted` | `ref-pointer-walk` |
@@ -3647,7 +3648,7 @@ file, so they confirm the map typing without proving what the example does.
 
 #### Rows resting on one document
 
-**60** golden rows rest on one document: a single golden-only witness declares
+**61** golden rows rest on one document: a single golden-only witness declares
 the feature, so withdrawing that one corpus row would leave the row without a
 golden while no line of `src/` changed. The gate recomputes this list from the
 ledger, so a registration that adds a second witness removes the row here.

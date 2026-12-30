@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "wiremock-apideck-vault",
+  "corpus_spec_ref": "9a7c38621d2bcd156848eb6e69a37959ae61a9d4",
+  "corpus_spec_url": "https://raw.githubusercontent.com/wiremock/api-template-library/9a7c38621d2bcd156848eb6e69a37959ae61a9d4/api/A/apideck.com/vault/apideck.com-vault-swagger.json"
+}

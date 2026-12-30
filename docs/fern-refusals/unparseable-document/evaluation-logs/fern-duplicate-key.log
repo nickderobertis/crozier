@@ -1,0 +1,13 @@
+fern-refusals: Fern CLI 5.216.0, fernapi/fern-python-sdk 5.42.0
+check exit: 1
+Warnings for generators.yml:
+	Using "api.path" is deprecated. Please use "api.specs[].openapi" or "api.specs[].asyncapi" instead.
+[api]: Failed to parse openapi/openapi.yml: duplicated mapping key
+       
+         9 |       responses:
+        10 |         '204':
+        11 |           description: Done.
+        12 |   /glazes:
+       --------^
+        13 |     delete:
+        14 |       operationId: clearGlazes

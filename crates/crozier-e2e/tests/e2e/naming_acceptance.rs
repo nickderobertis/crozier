@@ -130,6 +130,29 @@ const REPAIRS: &[(&str, &str, &str, &str, &str)] = &[
 /// answered it with before, and the certified bytes its SDK now carries:
 /// `(ticket, case, the old refusal's class, file, certified bytes)`.
 const ACCEPTED: &[(&str, &str, &str, &str, &str)] = &[
+    // Every document fault the pair reads past and crozier refused, in one
+    // document: `json-byte-order-mark`, `json-trailing-comma`,
+    // `c1-control-in-quoted-scalar`, `tags-list-of-strings`,
+    // `null-security-scopes`, `non-route-paths-key-list`,
+    // `scalar-entry-in-content-map`, `unreached-null-media-type`,
+    // `string-discriminator`, `non-string-schema-description`,
+    // `component-schema-sequence`, `external-component-schemas-map`, the
+    // optional property of `grouped-component-schema-reference`, and
+    // `mapped-parent-in-expanding-cycle`.
+    (
+        "the downloaded specs crozier refused",
+        "tolerated-document-faults",
+        "",
+        "src/fern/types/ledger.py",
+        "Ledger = typing.Any",
+    ),
+    (
+        "Google Drive v2's `propertyKey` (a prefixed body argument spelling the path's)",
+        "prefixed-body-argument-in-path",
+        "Duplicate parameter",
+        "src/fern/labels/client.py",
+        "        file_id: str,\n        label_key_: str,\n        *,\n        key: typing.Optional[str] = None,\n        label_key: typing.Optional[str] = OMIT,\n",
+    ),
     (
         "#941",
         "boolean-component-schemas",
@@ -196,7 +219,14 @@ const ACCEPTED: &[(&str, &str, &str, &str, &str)] = &[
 ];
 
 fn spec(case: &str) -> PathBuf {
-    repo_root().join(DIR).join(case).join("openapi.yml")
+    let case = repo_root().join(DIR).join(case);
+    // `tolerated-document-faults` holds faults only a JSON document can have.
+    let json = case.join("openapi.json");
+    if json.is_file() {
+        json
+    } else {
+        case.join("openapi.yml")
+    }
 }
 
 fn golden(case: &str) -> String {

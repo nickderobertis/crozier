@@ -25,12 +25,12 @@ Vendor `x-` extensions other than Fern's and crozier's, and custom `format`, `ty
 
 | Answer | Specs |
 |---|---|
-| `nothing-new` | 1043 |
-| `new` | 813 |
-| `refused` | 1296 |
+| `nothing-new` | 1041 |
+| `new` | 966 |
+| `refused` | 1145 |
 | `represented` | 154 |
 
-519 of the `new` specs still have an item no golden holds, and 560 specs take a new
+660 of the `new` specs still have an item no golden holds, and 713 specs take a new
 generator path.
 
 [`specs.tsv`](specs.tsv) has one row per spec:
@@ -49,7 +49,7 @@ generator path.
 | Held by | Features | Pairs |
 |---|---|---|
 | a golden | 3 | 250 |
-| `catalog-goldens` | 1 | 157 |
+| `catalog-goldens` | 1 | 173 |
 | `comparison-rules` | 0 | 22 |
 | `example-calls` | 0 | 5 |
 | `example-values` | 0 | 14 |
@@ -61,8 +61,8 @@ generator path.
 | `request-call-details` | 0 | 14 |
 | `unions-in-parameters-and-errors` | 0 | 9 |
 | `unions-with-inheritance` | 0 | 3 |
-| no golden can, or none is planned | 2 | 165 |
-| **all** | 10 | 712 |
+| no golden can, or none is planned | 2 | 163 |
+| **all** | 10 | 726 |
 
 [`items.tsv`](items.tsv) has one row per new feature or pair, with either the `golden`
 that exercises it or the `reason` none does: the task that registers a spec with it, or

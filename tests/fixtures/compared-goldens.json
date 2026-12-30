@@ -31,6 +31,7 @@
     "docs/fern-measurements/bodies-responses/multipart-request-name-literals/fern-expected": {},
     "docs/fern-measurements/bodies-responses/non-component-ref-body/fern-expected": {},
     "docs/fern-measurements/bodies-responses/request-alias-literals/fern-expected": {},
+    "docs/fern-measurements/bodies-responses/request-bodies-sent/fern-expected": {},
     "docs/fern-measurements/bodies-responses/request-convert-decision/fern-expected": {},
     "docs/fern-measurements/bodies-responses/request-media-methods-literals/fern-expected": {},
     "docs/fern-measurements/bodies-responses/schemaless-error-media/fern-expected": {},
@@ -658,6 +659,12 @@
       ]
     },
     "docs/fern-measurements/naming-acceptance/path-query-same-name/fern-expected": {},
+    "docs/fern-measurements/naming-acceptance/prefixed-body-argument-in-path/expected-literals/fern-expected": {
+      "excluded": [
+        ".crozier-overlay.json"
+      ]
+    },
+    "docs/fern-measurements/naming-acceptance/prefixed-body-argument-in-path/fern-expected": {},
     "docs/fern-measurements/naming-acceptance/recursive-alias-dependents/expected-literals/fern-expected": {
       "excluded": [
         ".crozier-overlay.json"
@@ -712,6 +719,12 @@
       ]
     },
     "docs/fern-measurements/naming-acceptance/single-letter-component-words/fern-expected": {},
+    "docs/fern-measurements/naming-acceptance/tolerated-document-faults/expected-literals/fern-expected": {
+      "excluded": [
+        ".crozier-overlay.json"
+      ]
+    },
+    "docs/fern-measurements/naming-acceptance/tolerated-document-faults/fern-expected": {},
     "docs/fern-measurements/naming-acceptance/xml-helper-import/expected-literals/fern-expected": {
       "excluded": [
         ".crozier-overlay.json"
@@ -1653,7 +1666,9 @@
     "tests/fixtures/apivideo-android-uploader/expected": {},
     "tests/fixtures/appwrite.io-client/expected": {},
     "tests/fixtures/appwrite.io-server/expected": {},
+    "tests/fixtures/apts-shortlinker/expected": {},
     "tests/fixtures/arlas-subscriptions/expected": {},
+    "tests/fixtures/auction-nation/expected": {},
     "tests/fixtures/audience-filter-strict/expected": {},
     "tests/fixtures/audience-filter-strict/expected-flat": {},
     "tests/fixtures/audience-filter/expected": {},
@@ -1764,6 +1779,7 @@
     "tests/fixtures/deplio-public/expected": {},
     "tests/fixtures/descope-authzcache/expected": {},
     "tests/fixtures/dfe-lead-provider/expected": {},
+    "tests/fixtures/didhub-api/expected": {},
     "tests/fixtures/digit-leading-property/expected": {},
     "tests/fixtures/dipjyotimetia-friday/expected": {},
     "tests/fixtures/direktiv-v2/expected": {},
@@ -1775,6 +1791,8 @@
     "tests/fixtures/docu-goapiserver/expected": {},
     "tests/fixtures/domeneshop-go/expected": {},
     "tests/fixtures/dot-ai/expected": {},
+    "tests/fixtures/dproofreaders-api/expected": {},
+    "tests/fixtures/dragoscv-mmo/expected": {},
     "tests/fixtures/drawings-anomaly-detection/expected": {},
     "tests/fixtures/dstack-rest-plugin/expected": {},
     "tests/fixtures/dub-openapi-deduped/expected": {},
@@ -2220,6 +2238,7 @@
     "tests/fixtures/paypal-transaction-search/expected": {},
     "tests/fixtures/peopledatalabs/expected": {},
     "tests/fixtures/pixcrawler/expected": {},
+    "tests/fixtures/pixlstash/expected": {},
     "tests/fixtures/placeframe-api/expected": {},
     "tests/fixtures/polygres-runtime/expected": {},
     "tests/fixtures/portfoliooptimizer.io/expected": {},
@@ -2887,6 +2906,7 @@
     },
     "tests/fixtures/rescale-htc/expected": {},
     "tests/fixtures/reverb.com/expected": {},
+    "tests/fixtures/revocompute/expected": {},
     "tests/fixtures/rgb-lightning-node/expected": {},
     "tests/fixtures/rgb-lightning-node/expected-literals": {
       "excluded": [
@@ -3022,6 +3042,7 @@
     "tests/fixtures/takserver/expected": {},
     "tests/fixtures/tally/expected": {},
     "tests/fixtures/tamoss/expected": {},
+    "tests/fixtures/taptech-offices/expected": {},
     "tests/fixtures/tf26-campaigns/expected": {},
     "tests/fixtures/thingsboard-dashboards/expected": {},
     "tests/fixtures/thrivecart/expected": {},
@@ -3106,6 +3127,7 @@
         ".crozier-overlay.json"
       ]
     },
+    "tests/fixtures/wiremock-apideck-vault/expected": {},
     "tests/fixtures/withsecure-gdpr-subject-rights/expected": {},
     "tests/fixtures/worldcoin-signup-sequencer/expected": {},
     "tests/fixtures/writeonly-fields/expected": {},

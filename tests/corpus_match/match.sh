@@ -177,6 +177,15 @@ inventory=(
   apideck_hris_10_matches_fern_output
   latere_account_matches_fern_output
   callfire_v2_matches_fern_output
+  wiremock_apideck_vault_matches_fern_output
+  didhub_api_matches_fern_output
+  taptech_offices_matches_fern_output
+  dproofreaders_api_matches_fern_output
+  dragoscv_mmo_matches_fern_output
+  revocompute_matches_fern_output
+  auction_nation_matches_fern_output
+  apts_shortlinker_matches_fern_output
+  pixlstash_matches_fern_output
   yoshrote_jobbers_matches_fern_output
   slabs_notes_matches_fern_output
   sayfirst_contract_matches_fern_output

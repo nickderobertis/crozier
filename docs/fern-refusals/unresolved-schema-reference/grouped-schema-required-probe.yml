@@ -1,0 +1,28 @@
+openapi: 3.0.3
+info:
+  title: Payments
+  version: 1.0.0
+paths:
+  /payments:
+    post:
+      operationId: createPayment
+      responses:
+        '201':
+          description: The payment.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - transaction
+                properties:
+                  transaction:
+                    $ref: '#/components/schemas/Payments/Payment'
+components:
+  schemas:
+    Payments:
+      Payment:
+        type: object
+        properties:
+          amount:
+            type: integer

@@ -1,5 +1,15 @@
 # heap-exhausted: refuse
 
+## Narrowed for the downloaded specs (2026-12-29, Fern CLI 5.216.0 / fern-python-sdk 5.42.0)
+
+One shape is measured at this pair and is no refusal: a union whose
+discriminator mapping names members that each extend the union through `allOf`
+([`mapped-union-parent`](mapped-union-parent-control.yml), the downloaded
+`df6c6f51`). Fern generates from it in seconds, because a member's mapped parent
+is a base to it and is not expanded; crozier's cycle check now leaves such a
+parent out and byte-matches. The class itself stays unsettled at this pair, as
+the next section says.
+
 ## At Fern CLI 5.216.0 / fern-python-sdk 5.42.0: not compared
 
 **Not compared at the certified pair; no refusal is certified here.** The class

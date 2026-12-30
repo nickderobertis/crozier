@@ -661,7 +661,8 @@ fn refusal_documents() -> Vec<PathBuf> {
     let mut documents = Vec::new();
     for class in std::fs::read_dir(&root).expect("read docs/fern-refusals") {
         let class = class.expect("class entry").path();
-        if !class.is_dir() {
+        // An `unparseable-document` probe holds no document to rewrite.
+        if !class.is_dir() || class.ends_with("unparseable-document") {
             continue;
         }
         for entry in std::fs::read_dir(&class).expect("read class directory") {

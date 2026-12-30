@@ -231,13 +231,13 @@ when the two differ.
 
 | Kind | Entries | Meaning |
 | --- | --- | --- |
-| `fern-defect` | 89 | Fern's output is wrong under the defect rule; crozier writes the correct output. |
+| `fern-defect` | 90 | Fern's output is wrong under the defect rule; crozier writes the correct output. |
 | `branding` | 1 | crozier names itself where Fern names itself. |
 | `packaging` | 1 | crozier writes the packaged SDK's publishing details from its own settings. |
 | `provenance` | 1 | crozier writes a fixed record of how the SDK was generated. |
 | `ordering` | 1 | crozier writes statements whose order has no effect in its own deterministic order. |
 | `richer-documentation` | 4 | Both outputs are valid; crozier's documents more of what the specification declares. |
-| `usefulness` | 13 | Both outputs are valid; crozier's behaves more usefully for the specification as written. |
+| `usefulness` | 12 | Both outputs are valid; crozier's behaves more usefully for the specification as written. |
 
 ### `alias-quoted-forward-names`
 
@@ -788,15 +788,6 @@ when the two differ.
 - **Why:** Fern's Markdown example is not Python: the argument has no value, and point is no field of the wrapper, whose own class declares value. Its docstring builds a Point geometry with no coordinates, a request body the member's schema rejects (coordinates is required).
 - **Evidence:** [`docs/departures/evidence/nullable-object-variant-example.md`](../../docs/departures/evidence/nullable-object-variant-example.md)
 
-### `nullable-path-parameter-required`
-
-- **Kind:** `usefulness`
-- **Trigger:** A required path parameter whose own inline schema declares nullable: true (or a type list naming null): its argument in the client.py and raw_client.py signatures and docstrings, and its reference.md row.
-- **Fern writes:** The argument annotated typing.Optional[str], positional and with no default.
-- **crozier writes:** The argument annotated str, as every other required path parameter is; every other byte of each line is retained.
-- **Why:** A path segment cannot be null: passing None renders the literal text None into the URL, so the Optional annotation invites a call the API cannot serve. Kept by the certified-pair gap ledger's planner ruling that crozier-more-useful rows become catalogued departures (row nullable-path-param-optional).
-- **Evidence:** [`docs/departures/evidence/nullable-path-parameter-required.md`](../../docs/departures/evidence/nullable-path-parameter-required.md)
-
 ### `object-path-parameter-docstring-example`
 
 - **Kind:** `fern-defect`
@@ -940,6 +931,15 @@ when the two differ.
 - **crozier writes:** The heading names the method the client defines (`all_`) and anchors the link at its lines, as every other heading is anchored. Every other byte of the line is retained.
 - **Why:** The heading documents a method the generated client does not have: `client.applicants.all(...)` raises `AttributeError`, and the usage example under the same heading already calls `all_`.
 - **Evidence:** [`docs/departures/evidence/reference-heading-escaped-method-name.md`](../../docs/departures/evidence/reference-heading-escaped-method-name.md)
+
+### `renamed-path-argument-example-keyword`
+
+- **Kind:** `fern-defect`
+- **Trigger:** An operation whose JSON body property shares its name with a query parameter, so the signature renames the body argument `<model>_<name>`, where that spells a path parameter's own name and the path argument takes a trailing `_`: the worked call in `README.md` and `reference.md`.
+- **Fern writes:** The path parameter's value under the body's keyword (`label_key="labelKey"`), where the signature and docstring name the path argument `label_key_`.
+- **crozier writes:** The path argument's own keyword (`label_key_="labelKey"`); every signature and every other byte of the line remain matched.
+- **Why:** The call omits the method's required path argument, so it raises TypeError before any request is sent.
+- **Evidence:** [`docs/departures/evidence/renamed-path-argument-example-keyword.md`](../../docs/departures/evidence/renamed-path-argument-example-keyword.md)
 
 ### `renamed-request-options-docs`
 

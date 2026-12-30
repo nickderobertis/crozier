@@ -1,0 +1,16 @@
+Warnings for generators.yml:
+	Using "api.path" is deprecated. Please use "api.specs[].openapi" or "api.specs[].asyncapi" instead.
+[api]: Writing preview to <tmp>/preview
+[api]: python-sdk Started.
+[api]: python-sdk fernapi/fern-python-sdk Started.
+[api]: python-sdk fernapi/fern-python-sdk Failed to parse openapi/openapi.yml: bad indentation of a mapping entry
+                                          
+                                            6 |   /glazes:
+                                            7 |     get:
+                                            8 |       operationId: listGlazes
+                                            9 |       description: Every glaze: matte and gloss
+                                          ------------------------------------^
+                                           10 |       responses:
+                                           11 |         '204':
+[api]: python-sdk fernapi/fern-python-sdk Failed.
+[api]: python-sdk Failed.

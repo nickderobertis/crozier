@@ -1,61 +1,61 @@
 {
   "schema": 1,
-  "commit": "bb3f1d48a023c72eb2f3f48b825e670b6e76a051",
-  "measured_at": "2026-12-30T05:42:38Z",
-  "reason": "crates/crozier-e2e/tests/e2e/spec_pool_names_imports_docs.rs: `read` changed, and the golden tests reach it",
-  "jobs": 4,
+  "commit": "3b67a20ef25ec6502ed1fc2ff85ab4ac3bb9498f",
+  "measured_at": "2026-12-30T06:48:32Z",
+  "reason": "crates/crozier-e2e/tests/e2e/example_values_inventory.rs: `observed_rows` changed, and the golden tests reach it",
+  "jobs": 8,
   "cpus": 20,
   "golden_tests": 555,
-  "fixtures": 41,
-  "seconds": 5590.596,
+  "fixtures": 42,
+  "seconds": 3761.905,
   "lock_wait_seconds_excluded": 0.0,
   "phases": {
-    "build": 778.283,
-    "golden_tests": 3929.083,
-    "fixtures": 165.108,
-    "derivation": 266.622,
-    "other": 451.501
+    "build": 387.298,
+    "golden_tests": 2463.444,
+    "fixtures": 150.304,
+    "derivation": 468.081,
+    "other": 292.778
   },
   "slowest_golden_tests": [
     {
-      "test": "nextgen_matches_fern_output",
-      "seconds": 147.552
-    },
-    {
-      "test": "netbox_dev_matches_fern_output",
-      "seconds": 125.667
-    },
-    {
-      "test": "immich_matches_fern_output",
-      "seconds": 120.573
-    },
-    {
-      "test": "amazonaws_com_cloudformation_matches_fern_output",
-      "seconds": 102.219
+      "test": "free5gc_pdu_session_matches_fern_output",
+      "seconds": 124.083
     },
     {
       "test": "googleapis_contentwarehouse_v1_matches_fern_output",
-      "seconds": 99.923
-    },
-    {
-      "test": "letta_matches_fern_output",
-      "seconds": 99.9
-    },
-    {
-      "test": "free5gc_pdu_session_matches_fern_output",
-      "seconds": 99.687
-    },
-    {
-      "test": "braintrust_dev_matches_fern_output",
-      "seconds": 88.772
-    },
-    {
-      "test": "registered_literals_apis_guru_openapi_directory_d8d536ea_matches_fern_output",
-      "seconds": 84.762
+      "seconds": 119.046
     },
     {
       "test": "registered_literals_apis_guru_openapi_directory_79291d99_matches_fern_output",
-      "seconds": 82.036
+      "seconds": 113.091
+    },
+    {
+      "test": "registered_literals_apis_guru_openapi_directory_d8d536ea_matches_fern_output",
+      "seconds": 111.209
+    },
+    {
+      "test": "immich_matches_fern_output",
+      "seconds": 97.673
+    },
+    {
+      "test": "bunq_matches_fern_output",
+      "seconds": 93.68
+    },
+    {
+      "test": "discord_com_matches_fern_output",
+      "seconds": 83.284
+    },
+    {
+      "test": "ecommerce_ai_skills_runtime_matches_fern_output",
+      "seconds": 82.277
+    },
+    {
+      "test": "amazonaws_com_cloudformation_matches_fern_output",
+      "seconds": 74.125
+    },
+    {
+      "test": "netbox_dev_matches_fern_output",
+      "seconds": 73.089
     }
   ]
 }

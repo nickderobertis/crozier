@@ -1,0 +1,8 @@
+
+
+import typing
+
+from .upload_alter_image_request_body_content import UploadAlterImageRequestBodyContent
+from .upload_alter_image_request_body_images import UploadAlterImageRequestBodyImages
+
+UploadAlterImageRequestBody = typing.Union[UploadAlterImageRequestBodyContent, UploadAlterImageRequestBodyImages]
