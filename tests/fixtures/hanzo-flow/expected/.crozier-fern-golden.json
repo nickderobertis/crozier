@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "hanzo-flow",
+  "corpus_spec_ref": "fe92c6d5f4b1b8e5d6a7ec3f79b73e57ebd8b476",
+  "corpus_spec_url": "https://raw.githubusercontent.com/hanzoai/flow/fe92c6d5f4b1b8e5d6a7ec3f79b73e57ebd8b476/docs/openapi/openapi.yaml"
+}

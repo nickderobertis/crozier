@@ -1,0 +1,30 @@
+
+
+import typing
+
+from ..core import enum
+
+T_Result = typing.TypeVar("T_Result")
+
+
+class FormVisibility(enum.StrEnum):
+    """
+    The current visibility state of the form.
+    """
+
+    PUBLIC = "public"
+    DRAFT = "draft"
+    CLOSED = "closed"
+
+    def visit(
+        self,
+        public: typing.Callable[[], T_Result],
+        draft: typing.Callable[[], T_Result],
+        closed: typing.Callable[[], T_Result],
+    ) -> T_Result:
+        if self is FormVisibility.PUBLIC:
+            return public()
+        if self is FormVisibility.DRAFT:
+            return draft()
+        if self is FormVisibility.CLOSED:
+            return closed()

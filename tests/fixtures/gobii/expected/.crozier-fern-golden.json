@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "gobii",
+  "corpus_spec_ref": "c9929bf8ea59b4695b99dcab59aa6c97a09c5bdb",
+  "corpus_spec_url": "https://raw.githubusercontent.com/gobii-ai/gobii-platform/c9929bf8ea59b4695b99dcab59aa6c97a09c5bdb/docs/static/openapi/GobiiAPI.yaml"
+}

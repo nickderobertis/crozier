@@ -1,0 +1,9 @@
+
+
+import typing
+
+from .ae_account_access_consent_body import AeAccountAccessConsentBody
+from .ae_insurance_consent_body import AeInsuranceConsentBody
+from .ae_payment_consent_response import AePaymentConsentResponse
+
+CbuaeConsentBody = typing.Union[AeAccountAccessConsentBody, AeInsuranceConsentBody, AePaymentConsentResponse]

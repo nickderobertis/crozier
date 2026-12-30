@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "lattice-admin",
+  "corpus_spec_ref": "f616c1a41514cc2ec82ad270f47327fbb17d866d",
+  "corpus_spec_url": "https://raw.githubusercontent.com/josedab/lattice/f616c1a41514cc2ec82ad270f47327fbb17d866d/api/openapi.yaml"
+}

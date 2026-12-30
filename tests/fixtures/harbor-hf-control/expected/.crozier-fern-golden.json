@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "harbor-hf-control",
+  "corpus_spec_ref": "f5d7394865b87569db69ff950438c5a11a975e77",
+  "corpus_spec_url": "https://raw.githubusercontent.com/huggingface/harbor-hf/f5d7394865b87569db69ff950438c5a11a975e77/docs/control-api-v1.openapi.json"
+}

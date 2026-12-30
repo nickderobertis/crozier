@@ -1,0 +1,24 @@
+
+
+import typing
+
+import pydantic
+from ..core.pydantic_utilities import IS_PYDANTIC_V2, UniversalBaseModel
+from .definitions_link_description_list import DefinitionsLinkDescriptionList
+
+
+class EscalateResponse(UniversalBaseModel):
+    """
+    The response for escalate action.
+    """
+
+    links: typing.Optional[DefinitionsLinkDescriptionList] = None
+
+    if IS_PYDANTIC_V2:
+        model_config: typing.ClassVar[pydantic.ConfigDict] = pydantic.ConfigDict(extra="allow", frozen=True)
+    else:
+
+        class Config:
+            frozen = True
+            smart_union = True
+            extra = pydantic.Extra.allow

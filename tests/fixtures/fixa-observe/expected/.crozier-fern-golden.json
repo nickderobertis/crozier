@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "fixa-observe",
+  "corpus_spec_ref": "9e401c0083829c65da2dee1f697cdff2f6c9f31e",
+  "corpus_spec_url": "https://raw.githubusercontent.com/fixadev/docs/9e401c0083829c65da2dee1f697cdff2f6c9f31e/fixa-observe/openapi.json"
+}

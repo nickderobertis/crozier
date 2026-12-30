@@ -1,0 +1,8 @@
+
+
+import typing
+
+from .get_query_id_data_response_one import GetQueryIdDataResponseOne
+from .get_query_id_data_response_zero import GetQueryIdDataResponseZero
+
+GetQueryIdDataResponse = typing.Union[GetQueryIdDataResponseZero, GetQueryIdDataResponseOne]

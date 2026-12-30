@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "buchi-rotavapor-r300",
+  "corpus_spec_ref": "fbf287c7866ad3ac1e1a3bc44845035b8ae4a7b9",
+  "corpus_spec_url": "https://raw.githubusercontent.com/croningp/pylabware/fbf287c7866ad3ac1e1a3bc44845035b8ae4a7b9/manuals/buchi_r300_openapi.yaml"
+}

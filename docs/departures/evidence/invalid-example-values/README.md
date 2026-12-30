@@ -165,6 +165,9 @@ value Fern or crozier chose:
   committed sweep with security stripped) its 2 calls are rejected in
   `python-enums` and `literals` for that cause; the golden byte-matches, so the
   call is the pair's.
+- Harbor's control API (`harbor-hf-control`) declares `reviewed_confirmation`
+  as a bare `{const: true}`, which Fern types as a string and documents as
+  `"reviewed_confirmation"`. No string is `true`.
 
 The object rows, one proof each (members as `name {required} (declared)`;
 every member is open unless marked closed):
@@ -220,6 +223,9 @@ every member is open unless marked closed):
   `InHeader {type, name, remove}` and `InCookie {type, name}`, each `type`
   and `name` a string, so Fern's `InQueryParam(name=…, type=…)` matches
   `InQueryParam` and `InCookie`.
+- FLIR's focus body (`flir-camweb`, `oneOf=3`) is `{} (autofocus)`,
+  `{} (distance)` and `{} (position)`, the last two integers: Fern's
+  `DeviceFocusUpdateAutofocus()` matches all three.
 
 One row of the same ruling falls outside that reading, is recorded
 nowhere in the inventory, and keeps Fern's (the specification's own) value:
@@ -278,8 +284,10 @@ that line, which validates crozier's generated value against the source
 document; a path parameter's scalar `oneOf` or `anyOf` repaired to its
 declared example may stand under `anyof-path-param-schema-example` instead
 (Supabase's `branch_id_or_ref`). A value of an argument only crozier's call
-passes, because the body's schema demands it
-(`unsatisfied-body-example-arguments`), or of a field only crozier's model
-holds (`empty-object-query-example`), is no value Fern wrote and has no row.
+passes, because the body's schema demands it, or an object holding fields
+crozier adds to Fern's construction for the same reason
+(`unsatisfied-body-example-arguments`), or a value of a field only crozier's
+model holds (`empty-object-query-example`), is no value Fern wrote and has no
+row.
 `the_inventory_holds_to_its_format_and_names_only_compared_goldens` holds the
 file to this format.

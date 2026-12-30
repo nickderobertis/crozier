@@ -1,0 +1,2025 @@
+openapi: 3.1.0
+info:
+  title: TeamSpark TsInterceptor API
+  version: 1.0.0
+  description: |
+    HTTP API for policy configuration, message and alert review, analytics,
+    MCP interceptor transport, retention, and application settings.
+
+    **Authentication:** Most routes accept either (1) the **`interceptor_session`** httpOnly cookie
+    after `POST /api/auth/login` in the same browser origin, or (2) **`Authorization: Bearer`**
+    with a tenant API key (`keyLookupId.secret` from Settings → API keys). Do not paste the
+    session JWT into a generic “Bearer JWT” field; use **Authorize → session cookie** or the
+    **tenant API key** scheme. `/mcp/interceptor` requires the tenant API key on every request.
+
+servers:
+  # Relative URL: Swagger "Try it out" uses the same origin as the page (localhost, ngrok, prod, etc.)
+  - url: /api/v1
+    description: API v1 (same host as the web app)
+
+tags:
+  - name: Messages
+    description: Ingested messages (JSON-RPC / filter pipeline)
+  - name: MCP
+    description: MCP interceptor Streamable HTTP transport
+  - name: Interceptors
+    description: MCP interceptor descriptors and configuration
+  - name: Policies
+    description: Policy definitions
+  - name: PolicyElements
+    description: Reusable conditions and actions
+  - name: Alerts
+    description: Policy alerts and review
+  - name: Analytics
+    description: Aggregates, time series, and filter dimensions
+  - name: Settings
+    description: Application and client UI settings
+  - name: Retention
+    description: Data retention maintenance
+  - name: MessageActions
+    description: Recommended actions for a message
+
+security:
+  - sessionCookie: []
+  - tenantApiKeyBearer: []
+
+components:
+  schemas:
+    Meta:
+      type: object
+      properties:
+        apiVersion:
+          type: string
+          enum: ["1.0"]
+        status:
+          type: integer
+          description: HTTP status code
+        message:
+          type: string
+          description: Status message
+
+    Error:
+      type: object
+      properties:
+        meta:
+          $ref: '#/components/schemas/Meta'
+
+    ServerInfo:
+      type: object
+      properties:
+        name:
+          type: string
+        version:
+          type: string
+
+    ServerStatus:
+      type: object
+      properties:
+        serverInfo:
+          $ref: '#/components/schemas/ServerInfo'
+        lastSeen:
+          type: string
+          format: date-time
+          nullable: true
+
+    McpServerConfig:
+      oneOf:
+        - type: object
+          required: [type, command]
+          properties:
+            type:
+              type: string
+              enum: [stdio]
+            command:
+              type: string
+            args:
+              type: array
+              items:
+                type: string
+            env:
+              type: object
+              additionalProperties:
+                type: string
+            direct:
+              type: boolean
+        - type: object
+          required: [type, url]
+          properties:
+            type:
+              type: string
+              enum: [sse]
+            url:
+              type: string
+            headers:
+              type: object
+              additionalProperties:
+                type: string
+            direct:
+              type: boolean
+        - type: object
+          required: [type, url]
+          properties:
+            type:
+              type: string
+              enum: [streamable]
+            url:
+              type: string
+            headers:
+              type: object
+              additionalProperties:
+                type: string
+            direct:
+              type: boolean
+
+    McpServer:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+        config:
+          $ref: '#/components/schemas/McpServerConfig'
+        enabled:
+          type: boolean
+        security:
+          type: string
+          enum: [network, container, wrapped, unmanaged]
+          nullable: true
+          description: Security type for the server
+        status:
+          type: object
+          properties:
+            serverInfo:
+              type: object
+              properties:
+                name:
+                  type: string
+                version:
+                  type: string
+            lastSeen:
+              type: string
+              nullable: true
+
+    InterceptorHook:
+      type: object
+      required: [events, phase]
+      properties:
+        events:
+          type: array
+          items:
+            type: string
+        phase:
+          type: string
+          enum: [request, response]
+
+    Interceptor:
+      type: object
+      properties:
+        interceptorId:
+          type: integer
+        name:
+          type: string
+        version:
+          type: string
+        description:
+          type: string
+        type:
+          type: string
+          enum: [validation, mutation, sink]
+        hooks:
+          type: array
+          items:
+            $ref: "#/components/schemas/InterceptorHook"
+        mode:
+          type: string
+          enum: [enforce, audit]
+        failOpen:
+          type: boolean
+        enabled:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    McpHostSettings:
+      type: object
+      properties:
+        serverInfo:
+          type: object
+          properties:
+            name:
+              type: string
+            version:
+              type: string
+            title:
+              type: string
+            description:
+              type: string
+            websiteUrl:
+              type: string
+        instructions:
+          type: string
+
+    Message:
+      type: object
+      properties:
+        interceptorId:
+          type: integer
+        id:
+          type: integer
+        timestamp:
+          type: string
+          format: date-time
+        userId:
+          type: string
+        clientId:
+          type: string
+        sourceIP:
+          type: string
+        serverName:
+          type: string
+        sessionId:
+          type: string
+        messageId:
+          type: string
+        payloadMethod:
+          type: string
+        payloadToolName:
+          type: string
+        params:
+          type: object
+          nullable: true
+        result:
+          type: object
+          nullable: true
+        error:
+          type: object
+          nullable: true
+        requestAction:
+          type: string
+        rawParams:
+          type: object
+          nullable: true
+        responseAction:
+          type: string
+        rawResult:
+          type: object
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        timestampResult:
+          type: string
+          format: date-time
+          nullable: true
+          description: Timestamp when the message received a response
+
+    MessageResponse:
+      type: object
+      properties:
+        meta:
+          $ref: '#/components/schemas/Meta'
+        message:
+          $ref: '#/components/schemas/Message'
+
+    Pagination:
+      type: object
+      properties:
+        total:
+          type: integer
+        remaining:
+          type: integer
+        hasMore:
+          type: boolean
+        nextCursor:
+          type: integer
+          nullable: true
+        limit:
+          type: integer
+        sort:
+          type: string
+          enum: [asc, desc]
+
+    TimeSeriesResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            type: object
+            properties:
+              timestamp:
+                type: string
+                format: date-time
+                description: The timestamp for this data point
+              counts:
+                type: object
+                additionalProperties:
+                  type: number
+                description: Map of dimension values to their counts at this timestamp
+        query:
+          type: object
+          properties:
+            dimension:
+              type: string
+              description: The dimension being queried
+            timeUnit:
+              type: string
+              enum: [hour, day, week, month]
+              description: The time unit used for grouping
+            timeRange:
+              type: object
+              properties:
+                start:
+                  type: string
+                  format: date-time
+                  description: Start of the time range
+                end:
+                  type: string
+                  format: date-time
+                  description: End of the time range
+            filters:
+              type: object
+              properties:
+                serverName:
+                  type: string
+                serverId:
+                  type: integer
+                userId:
+                  type: string
+                clientId:
+                  type: integer
+                clientType:
+                  type: string
+                method:
+                  type: string
+                toolName:
+                  type: string
+                sourceIP:
+                  type: string
+
+    AggregateResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            type: object
+            properties:
+              value:
+                type: string
+                description: The value of the dimension
+              count:
+                type: integer
+                description: The count of messages for this value
+              success:
+                type: integer
+                description: The count of successful messages
+              error:
+                type: integer
+                description: The count of error messages
+        query:
+          type: object
+          properties:
+            dimension:
+              type: string
+              description: The dimension being queried
+            timeRange:
+              type: object
+              properties:
+                start:
+                  type: string
+                  format: date-time
+                  description: Start of the time range
+                end:
+                  type: string
+                  format: date-time
+                  description: End of the time range
+            filters:
+              type: object
+              properties:
+                serverName:
+                  type: string
+                userId:
+                  type: string
+                clientId:
+                  type: string
+                method:
+                  type: string
+                sourceIP:
+                  type: string
+
+    DimensionsResponse:
+      type: object
+      properties:
+        data:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+          description: Map of dimension names to arrays of their values
+        query:
+          type: object
+          properties:
+            dimensions:
+              type: array
+              items:
+                type: string
+                enum: [serverName, userId, clientId, method, sourceIP]
+              description: The dimensions that were queried
+            timeRange:
+              type: object
+              properties:
+                start:
+                  type: string
+                  format: date-time
+                  description: Start of the time range
+                end:
+                  type: string
+                  format: date-time
+                  description: End of the time range
+            filters:
+              type: object
+              properties:
+                serverName:
+                  type: string
+                userId:
+                  type: string
+                clientId:
+                  type: string
+                method:
+                  type: string
+                sourceIP:
+                  type: string
+
+    MessageFilterContext:
+      type: object
+      required:
+        - user
+        - sourceIp
+        - serverToken
+        - serverName
+        - serverId
+        - clientId
+      properties:
+        user:
+          type: string
+          description: End-user identifier for policy and logging
+        sourceIp:
+          type: string
+          description: Originating IP or placeholder
+        serverToken:
+          type: string
+          description: Must match the MCP server's stored token for serverId
+        serverName:
+          type: string
+          description: Must match the registered server name for serverId
+        serverId:
+          type: integer
+          description: Managed server id
+        clientId:
+          type: integer
+          nullable: true
+          description: Client id when applicable, or null
+
+    Client:
+      type: object
+      properties:
+        id:
+          type: string
+        token:
+          type: string
+        type:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        configPath:
+          type: string
+        autoUpdate:
+          type: boolean
+        enabled:
+          type: boolean
+        lastUpdated:
+          type: string
+          format: date-time
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    Policy:
+      type: object
+      properties:
+        policyId:
+          type: integer
+        interceptorId:
+          type: integer
+        id:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        rules:
+          type: array
+          items:
+            type: object
+            properties:
+              type:
+                type: string
+                enum: [allow, deny]
+              conditions:
+                type: object
+                properties:
+                  method:
+                    type: string
+                  serverName:
+                    type: string
+                  clientId:
+                    type: string
+                  userId:
+                    type: string
+        enabled:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    Alert:
+      type: object
+      properties:
+        alertId:
+          type: integer
+          description: Unique identifier for the alert
+        messageId:
+          type: integer
+          description: ID of the message that triggered this alert
+        policyId:
+          type: integer
+          description: ID of the policy that triggered this alert
+        filterName:
+          type: string
+          description: Name of the filter that triggered this alert
+        origin:
+          type: string
+          enum: [client, server]
+          description: Origin of the message that triggered this alert
+        redactions:
+          type: object
+          nullable: true
+          description: Any redacted fields from the message
+        timestamp:
+          type: string
+          format: date-time
+          description: When the alert was triggered
+        createdAt:
+          type: string
+          format: date-time
+          description: When the alert was created
+        seenAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: When the alert was marked as seen
+        policyName:
+          type: string
+          description: Name of the policy that triggered this alert
+        policySeverity:
+          type: integer
+          description: Severity level of the policy
+        serverId:
+          type: integer
+          description: ID of the server that generated the message
+        clientId:
+          type: integer
+          description: ID of the client that generated the message
+        clientType:
+          type: string
+          description: Type of the client that generated the message
+      required:
+        - alertId
+        - messageId
+        - policyId
+        - filterName
+        - timestamp
+        - createdAt
+        - policyName
+        - policySeverity
+        - serverId
+        - clientId
+        - clientType
+
+    AlertFilter:
+      type: object
+      properties:
+        messageId:
+          type: integer
+          description: Filter by message ID
+        policyId:
+          type: integer
+          description: Filter by policy ID
+        filterName:
+          type: string
+          description: Filter by filter name
+        seen:
+          type: boolean
+          description: Filter by seen status
+        severity:
+          type: integer
+          description: Filter by policy severity
+        startTime:
+          type: string
+          format: date-time
+          description: Filter alerts created after this time
+        endTime:
+          type: string
+          format: date-time
+          description: Filter alerts created before this time
+        serverId:
+          type: integer
+          description: Filter by server ID
+        clientId:
+          type: integer
+          description: Filter by client ID
+        clientType:
+          type: string
+          description: Filter by client type
+
+    AlertTimeSeriesQuery:
+      type: object
+      properties:
+        dimension:
+          type: string
+          enum: [policyId, filterName, seen, severity, serverId, clientId, clientType]
+          description: The dimension to group by
+        timeUnit:
+          type: string
+          enum: [hour, day, week, month]
+          description: The time unit to group by
+        policyId:
+          type: integer
+          description: Filter by policy ID
+        filterName:
+          type: string
+          description: Filter by filter name
+        seen:
+          type: boolean
+          description: Filter by seen status
+        severity:
+          type: integer
+          description: Filter by policy severity
+        startTime:
+          type: string
+          format: date-time
+          description: Filter alerts created after this time
+        endTime:
+          type: string
+          format: date-time
+          description: Filter alerts created before this time
+        serverId:
+          type: integer
+          description: Filter by server ID
+        clientId:
+          type: integer
+          description: Filter by client ID
+        clientType:
+          type: string
+          description: Filter by client type
+
+    AlertAggregateQuery:
+      type: object
+      properties:
+        dimension:
+          type: string
+          enum: [policyId, filterName, seen, severity, serverId, clientId, clientType]
+          description: The dimension to group by
+        policyId:
+          type: integer
+          description: Filter by policy ID
+        filterName:
+          type: string
+          description: Filter by filter name
+        seen:
+          type: boolean
+          description: Filter by seen status
+        severity:
+          type: integer
+          description: Filter by policy severity
+        startTime:
+          type: string
+          format: date-time
+          description: Filter alerts created after this time
+        endTime:
+          type: string
+          format: date-time
+          description: Filter alerts created before this time
+        serverId:
+          type: integer
+          description: Filter by server ID
+        clientId:
+          type: integer
+          description: Filter by client ID
+        clientType:
+          type: string
+          description: Filter by client type
+
+    ClientServerData:
+      type: object
+      properties:
+        clientServerId:
+          type: integer
+          description: Unique identifier for the client-server relationship
+        clientId:
+          type: integer
+          description: ID of the client
+        serverId:
+          type: integer
+          description: ID of the server
+        clientServerName:
+          type: string
+          description: Name by which the client refers to this server
+        toolNames:
+          type: array
+          items:
+            type: string
+          description: Optional subset of tools to expose to this client
+        createdAt:
+          type: string
+          format: date-time
+          description: When the relationship was created
+        updatedAt:
+          type: string
+          format: date-time
+          description: When the relationship was last updated
+      required:
+        - clientServerId
+        - clientId
+        - serverId
+        - clientServerName
+        - createdAt
+        - updatedAt
+
+    ClientServerRelationshipWithServer:
+      allOf:
+        - $ref: '#/components/schemas/ClientServerData'
+        - type: object
+          properties:
+            server:
+              $ref: '#/components/schemas/Server'
+              nullable: true
+
+    ClientServerRelationshipWithClient:
+      allOf:
+        - $ref: '#/components/schemas/ClientServerData'
+        - type: object
+          properties:
+            client:
+              $ref: '#/components/schemas/Client'
+              nullable: true
+
+    BridgeStatus:
+      type: object
+      properties:
+        running:
+          type: boolean
+        configuration:
+          type: object
+          properties:
+            host:
+              $ref: '#/components/schemas/ServerEndpointConfig'
+
+    ClientEndpointLogEntry:
+      type: object
+      properties:
+        timestamp:
+          type: string
+          format: date-time
+        message:
+          type: string
+        type:
+          type: string
+        clientName:
+          type: string
+        data:
+          type: object
+          additionalProperties: true
+
+    ServerEndpointConfig:
+      type: object
+      properties:
+        mode:
+          type: string
+          enum: [sse, streamable]
+        host:
+          type: string
+        port:
+          type: integer
+
+    ClientComplianceData:
+      type: object
+      properties:
+        clientId:
+          type: integer
+          description: Unique identifier for the client
+        name:
+          type: string
+          description: Display name of the client
+        type:
+          type: string
+          enum: [anthropic, cursor, roocode, vscode, windsurf, generic]
+          description: Type of the client
+        enabled:
+          type: boolean
+          description: Whether the client is enabled
+        autoUpdate:
+          type: boolean
+          description: Whether the client has auto-update enabled
+        isLinked:
+          type: boolean
+          description: Whether the client has a configuration path set (linked/managed client)
+        lastScannedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: When the client was last scanned
+        hasPendingOperations:
+          type: boolean
+          description: Whether the client has pending sync operations
+        hasUnmanagedServers:
+          type: boolean
+          description: Whether the client has access to unmanaged servers
+        hasNonSecureServers:
+          type: boolean
+          description: Whether the client has access to non-secure servers
+
+    SystemComplianceData:
+      type: object
+      description: >
+        Legacy fields requireClientToken and strictServerAccess are removed from the product.
+        MCP interceptor HTTP requires `Authorization: Bearer` with a tenant API key
+        (`keyLookupId.secret`); see `/mcp/interceptor`.
+      additionalProperties: true
+
+    ComplianceData:
+      type: object
+      properties:
+        systemCompliance:
+          $ref: '#/components/schemas/SystemComplianceData'
+          description: System-level compliance settings
+        clientCompliance:
+          type: array
+          items:
+            $ref: '#/components/schemas/ClientComplianceData'
+          description: Client-level compliance data
+
+    ClientSettings:
+      type: object
+      properties:
+        logLevel:
+          type: string
+          enum: [error, warn, info, debug, trace]
+          description: The current log level for the client
+        # Future client settings can be added here
+        # theme: 'dark' | 'light';
+        # language: string;
+        # etc.
+
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: interceptor_session
+      description: |
+        Session after logging in via the app (`POST /api/auth/login`). In Swagger UI, paste the
+        cookie **value** only (from DevTools → Application → Cookies for this origin). Requests
+        then send `Cookie: interceptor_session=<value>`. This is not the tenant API key.
+    tenantApiKeyBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: keyLookupId.secret
+      description: |
+        `Authorization: Bearer` with a tenant API key. Format: `{keyLookupId}.{secret}` (split on the first dot).
+        Issued in Settings → API keys (`tenant_api_keys`). Not the session cookie value and not a global env secret.
+
+  responses:
+    BadRequest:
+      description: Invalid request
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              meta:
+                $ref: '#/components/schemas/Meta'
+    Unauthorized:
+      description: Unauthorized
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              meta:
+                $ref: '#/components/schemas/Meta'
+    Forbidden:
+      description: Forbidden
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              meta:
+                $ref: '#/components/schemas/Meta'
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              meta:
+                $ref: '#/components/schemas/Meta'
+    ServerError:
+      description: Server error
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              meta:
+                $ref: '#/components/schemas/Meta'
+
+paths:
+  /messages:
+    get:
+      tags: [Messages]
+      summary: List messages
+      parameters:
+        - name: sort
+          in: query
+          schema: { type: string, enum: [asc, desc], default: desc }
+        - name: cursor
+          in: query
+          schema: { type: integer }
+        - name: origin
+          in: query
+          schema: { type: string, enum: [client, server] }
+        - name: userId
+          in: query
+          schema: { type: string }
+        - name: source
+          in: query
+          schema: { type: string }
+        - name: payloadSource
+          in: query
+          schema: { type: string }
+        - name: payloadMethod
+          in: query
+          schema: { type: string }
+        - name: payloadToolName
+          in: query
+          schema: { type: string }
+        - name: payloadMessageId
+          in: query
+          schema: { type: string }
+        - name: interceptorId
+          in: query
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Messages and pagination
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  meta:
+                    $ref: "#/components/schemas/Meta"
+                  messages:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Message"
+                  pagination:
+                    type: object
+        "500":
+          $ref: "#/components/responses/ServerError"
+
+  /messages/{messageId}:
+    get:
+      tags: [Messages]
+      summary: Get message by ID
+      parameters:
+        - name: messageId
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Message detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+        "404":
+          description: Not found
+        "500":
+          $ref: "#/components/responses/ServerError"
+
+  /messageActions/{messageId}:
+    get:
+      tags: [MessageActions]
+      summary: Get recommended actions for a message
+      parameters:
+        - name: messageId
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: JSON-API style payloads; messageAction may be null
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "500":
+          $ref: "#/components/responses/ServerError"
+
+  /mcp/interceptor:
+    post:
+      tags: [MCP]
+      security:
+        - tenantApiKeyBearer: []
+      summary: MCP Streamable HTTP (interceptor host)
+      description: |
+        MCP Streamable HTTP transport for `interceptors/list` and `interceptor/invoke`.
+        Requires `Authorization: Bearer` with a tenant API key on every HTTP request.
+        See `docs/mcp-interceptor-design.md`.
+      responses:
+        "200":
+          description: MCP JSON-RPC response (Streamable HTTP)
+        "400":
+          description: Bad request
+        "401":
+          description: Unauthorized
+        "500":
+          description: Server error
+    get:
+      tags: [MCP]
+      security:
+        - tenantApiKeyBearer: []
+      summary: MCP Streamable HTTP SSE stream
+      description: Established for an existing MCP session (`mcp-session-id` header).
+      responses:
+        "200":
+          description: SSE stream
+        "401":
+          description: Unauthorized
+
+  /analytics/messages/timeSeries:
+    get:
+      tags: [Analytics]
+      summary: Message time series
+      description: |
+        The dimension query parameter accepts payloadMethod, payloadToolName, userId, source,
+        payloadSource, or aliases method, toolName, serverName (mapped to payload fields).
+      parameters:
+        - name: dimension
+          in: query
+          required: true
+          schema:
+            type: string
+            enum:
+              - payloadMethod
+              - payloadToolName
+              - userId
+              - source
+              - payloadSource
+              - method
+              - toolName
+              - serverName
+        - name: timeUnit
+          in: query
+          required: true
+          schema: { type: string, enum: [hour, day, week, month] }
+        - name: userId
+          in: query
+          schema: { type: string }
+        - name: source
+          in: query
+          schema: { type: string }
+        - name: payloadSource
+          in: query
+          schema: { type: string }
+        - name: payloadMethod
+          in: query
+          schema: { type: string }
+        - name: payloadToolName
+          in: query
+          schema: { type: string }
+        - name: interceptorId
+          in: query
+          schema: { type: integer }
+        - name: startTime
+          in: query
+          schema: { type: string, format: date-time }
+        - name: endTime
+          in: query
+          schema: { type: string, format: date-time }
+      responses:
+        "200":
+          description: timeSeries payload
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  meta:
+                    $ref: "#/components/schemas/Meta"
+                  timeSeries:
+                    type: object
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "500":
+          $ref: "#/components/responses/ServerError"
+
+  /analytics/messages/aggregate:
+    get:
+      tags: [Analytics]
+      summary: Message aggregates
+      description: Same dimension names and aliases as time series; optional startTime and endTime filters.
+      parameters:
+        - name: dimension
+          in: query
+          required: true
+          schema: { type: string }
+        - name: userId
+          in: query
+          schema: { type: string }
+        - name: source
+          in: query
+          schema: { type: string }
+        - name: payloadSource
+          in: query
+          schema: { type: string }
+        - name: payloadMethod
+          in: query
+          schema: { type: string }
+        - name: payloadToolName
+          in: query
+          schema: { type: string }
+        - name: startTime
+          in: query
+          schema: { type: string, format: date-time }
+        - name: endTime
+          in: query
+          schema: { type: string, format: date-time }
+      responses:
+        "200":
+          description: aggregate payload
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AggregateResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "500":
+          $ref: "#/components/responses/ServerError"
+
+  /interceptors:
+    get:
+      tags: [Interceptors]
+      summary: List interceptors
+      parameters:
+        - name: enabled
+          in: query
+          schema: { type: boolean }
+      responses:
+        "200":
+          description: Interceptor list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  meta:
+                    $ref: "#/components/schemas/Meta"
+                  interceptors:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Interceptor"
+        "500":
+          $ref: "#/components/responses/ServerError"
+    post:
+      tags: [Interceptors]
+      summary: Create interceptor
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Interceptor"
+      responses:
+        "200":
+          description: Created interceptor
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  meta:
+                    $ref: "#/components/schemas/Meta"
+                  interceptor:
+                    $ref: "#/components/schemas/Interceptor"
+        "500":
+          $ref: "#/components/responses/ServerError"
+
+  /interceptors/{interceptorId}:
+    parameters:
+      - name: interceptorId
+        in: path
+        required: true
+        schema: { type: integer }
+    get:
+      tags: [Interceptors]
+      summary: Get interceptor
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  meta:
+                    $ref: "#/components/schemas/Meta"
+                  interceptor:
+                    $ref: "#/components/schemas/Interceptor"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/ServerError"
+    put:
+      tags: [Interceptors]
+      summary: Update interceptor
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Interceptor"
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  meta:
+                    $ref: "#/components/schemas/Meta"
+                  interceptor:
+                    $ref: "#/components/schemas/Interceptor"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/ServerError"
+    delete:
+      tags: [Interceptors]
+      summary: Delete interceptor
+      responses:
+        "200":
+          description: Deleted
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/ServerError"
+
+  /interceptors/{interceptorId}/policies:
+    parameters:
+      - name: interceptorId
+        in: path
+        required: true
+        schema: { type: integer }
+    get:
+      tags: [Policies]
+      summary: List policies for an interceptor
+      responses:
+        "200":
+          description: policies list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  meta:
+                    $ref: "#/components/schemas/Meta"
+                  policies:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Policy"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/ServerError"
+    post:
+      tags: [Policies]
+      summary: Create policy on an interceptor
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        "200":
+          description: Created policy
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  meta:
+                    $ref: "#/components/schemas/Meta"
+                  policy:
+                    $ref: "#/components/schemas/Policy"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/ServerError"
+
+  /interceptors/{interceptorId}/policies/{policyId}:
+    parameters:
+      - name: interceptorId
+        in: path
+        required: true
+        schema: { type: integer }
+      - name: policyId
+        in: path
+        required: true
+        schema: { type: integer }
+    get:
+      tags: [Policies]
+      summary: Get policy
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  meta:
+                    $ref: "#/components/schemas/Meta"
+                  policy:
+                    $ref: "#/components/schemas/Policy"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/ServerError"
+    put:
+      tags: [Policies]
+      summary: Update policy
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  meta:
+                    $ref: "#/components/schemas/Meta"
+                  policy:
+                    $ref: "#/components/schemas/Policy"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/ServerError"
+    delete:
+      tags: [Policies]
+      summary: Delete policy
+      responses:
+        "204":
+          description: Deleted
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/ServerError"
+
+  /mcpHost:
+    get:
+      tags: [Settings]
+      summary: Get MCP host settings (serverInfo, instructions)
+      responses:
+        "200":
+          description: MCP host settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/McpHostSettings"
+        "500":
+          $ref: "#/components/responses/ServerError"
+    put:
+      tags: [Settings]
+      summary: Update MCP host settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/McpHostSettings"
+      responses:
+        "200":
+          description: Updated
+        "500":
+          $ref: "#/components/responses/ServerError"
+
+  /policyElements:
+    get:
+      tags: [PolicyElements]
+      summary: List policy elements (conditions/actions)
+      parameters:
+        - name: elementType
+          in: query
+          schema: { type: string, enum: [condition, action] }
+        - name: enabled
+          in: query
+          schema: { type: boolean }
+      responses:
+        "200":
+          description: policyElements payload with registry metadata
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        "500":
+          $ref: "#/components/responses/ServerError"
+    post:
+      tags: [PolicyElements]
+      summary: Create policy element
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [className, elementType]
+              properties:
+                className: { type: string }
+                elementType: { type: string, enum: [filter, action] }
+                config: {}
+                enabled: { type: boolean }
+      responses:
+        "200":
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "500":
+          $ref: "#/components/responses/ServerError"
+
+  /policyElements/{configId}:
+    parameters:
+      - name: configId
+        in: path
+        required: true
+        schema: { type: integer }
+    get:
+      tags: [PolicyElements]
+      summary: Get policy element
+      responses:
+        "200":
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/ServerError"
+    put:
+      tags: [PolicyElements]
+      summary: Update policy element (config, enabled)
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                config: {}
+                enabled: { type: boolean }
+      responses:
+        "200":
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/ServerError"
+    delete:
+      tags: [PolicyElements]
+      summary: Delete policy element
+      responses:
+        "204":
+          description: Deleted
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/ServerError"
+
+  /policyElements/{configId}/validate/config:
+    post:
+      tags: [PolicyElements]
+      summary: Validate element config JSON
+      parameters:
+        - name: configId
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                config: {}
+      responses:
+        "200":
+          description: validation payload (isValid, errors)
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/ServerError"
+
+  /policyElements/{configId}/validate/params:
+    post:
+      tags: [PolicyElements]
+      summary: Validate runtime params for element
+      parameters:
+        - name: configId
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [params]
+              properties:
+                params: {}
+      responses:
+        "200":
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/ServerError"
+
+  /appSettings:
+    get:
+      tags: [Settings]
+      summary: Get application settings
+      description: Returns persisted settings plus resolvedPublicBaseUrl for the MCP interceptor URL.
+      responses:
+        "200":
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        "500":
+          description: Plain JSON error object with an error string (not the usual meta envelope).
+    put:
+      tags: [Settings]
+      summary: Update application settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                messageRetentionDays: { type: integer, minimum: 1 }
+                alertRetentionDays: { type: integer, minimum: 1 }
+                externalBaseUrl: { type: string }
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+        "500":
+          description: Plain JSON error object with an error string.
+
+  /clientSettings:
+    get:
+      tags: [Settings]
+      summary: Get UI client settings
+      description: |
+        Requires a valid session cookie or `Authorization: Bearer` with a tenant API key.
+        Unauthenticated requests receive 401 (caller may fall back to defaults).
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  meta:
+                    $ref: "#/components/schemas/Meta"
+                  data:
+                    $ref: "#/components/schemas/ClientSettings"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/ServerError"
+
+  /alerts:
+    get:
+      tags: [Alerts]
+      summary: List alerts
+      parameters:
+        - name: sort
+          in: query
+          schema: { type: string, enum: [asc, desc] }
+        - name: cursor
+          in: query
+          schema: { type: integer }
+        - name: messageId
+          in: query
+          schema: { type: integer }
+        - name: policyId
+          in: query
+          schema: { type: integer }
+        - name: conditionName
+          in: query
+          schema: { type: string }
+        - name: seen
+          in: query
+          schema: { type: boolean }
+        - name: severity
+          in: query
+          schema: { type: integer }
+        - name: startTime
+          in: query
+          schema: { type: string, format: date-time }
+        - name: endTime
+          in: query
+          schema: { type: string, format: date-time }
+        - name: payloadSource
+          in: query
+          schema: { type: string }
+        - name: payloadToolName
+          in: query
+          schema: { type: string }
+        - name: interceptorId
+          in: query
+          schema: { type: integer }
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  meta:
+                    $ref: "#/components/schemas/Meta"
+                  alerts:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Alert"
+                  pagination:
+                    $ref: "#/components/schemas/Pagination"
+        "500":
+          $ref: "#/components/responses/ServerError"
+
+  /alerts/{alertId}:
+    parameters:
+      - name: alertId
+        in: path
+        required: true
+        schema: { type: integer }
+    get:
+      tags: [Alerts]
+      summary: Get alert
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  meta:
+                    $ref: "#/components/schemas/Meta"
+                  alert:
+                    $ref: "#/components/schemas/Alert"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    patch:
+      tags: [Alerts]
+      summary: Mark alert seen / unseen
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [seen]
+              properties:
+                seen: { type: boolean }
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  meta:
+                    $ref: "#/components/schemas/Meta"
+                  alert:
+                    $ref: "#/components/schemas/Alert"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /alerts/mark-all:
+    post:
+      tags: [Alerts]
+      summary: Mark all alerts matching optional filters
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [seen]
+              properties:
+                seen: { type: boolean }
+                messageId: { type: integer }
+                policyId: { type: integer }
+                conditionName: { type: string }
+                severity: { type: integer }
+                startTime: { type: string, format: date-time }
+                endTime: { type: string, format: date-time }
+                payloadSource: { type: string }
+                payloadToolName: { type: string }
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  meta:
+                    $ref: "#/components/schemas/Meta"
+                  success:
+                    type: boolean
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "500":
+          $ref: "#/components/responses/ServerError"
+
+  /analytics/alerts/timeSeries:
+    get:
+      tags: [Analytics]
+      summary: Alert time series
+      parameters:
+        - name: dimension
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [policyId, conditionName, seen, severity, payloadSource, payloadToolName]
+        - name: timeUnit
+          in: query
+          required: true
+          schema: { type: string, enum: [hour, day, week, month] }
+        - name: policyId
+          in: query
+          schema: { type: integer }
+        - name: conditionName
+          in: query
+          schema: { type: string }
+        - name: seen
+          in: query
+          schema: { type: boolean }
+        - name: severity
+          in: query
+          schema: { type: integer }
+        - name: startTime
+          in: query
+          schema: { type: string, format: date-time }
+        - name: endTime
+          in: query
+          schema: { type: string, format: date-time }
+        - name: payloadSource
+          in: query
+          schema: { type: string }
+        - name: payloadToolName
+          in: query
+          schema: { type: string }
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  meta:
+                    $ref: "#/components/schemas/Meta"
+                  timeSeries:
+                    $ref: "#/components/schemas/TimeSeriesResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "500":
+          $ref: "#/components/responses/ServerError"
+
+  /analytics/alerts/aggregate:
+    get:
+      tags: [Analytics]
+      summary: Alert aggregates
+      parameters:
+        - name: dimension
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [policyId, conditionName, seen, severity, payloadSource, payloadToolName]
+        - name: policyId
+          in: query
+          schema: { type: integer }
+        - name: conditionName
+          in: query
+          schema: { type: string }
+        - name: seen
+          in: query
+          schema: { type: boolean }
+        - name: severity
+          in: query
+          schema: { type: integer }
+        - name: startTime
+          in: query
+          schema: { type: string, format: date-time }
+        - name: endTime
+          in: query
+          schema: { type: string, format: date-time }
+        - name: payloadSource
+          in: query
+          schema: { type: string }
+        - name: payloadToolName
+          in: query
+          schema: { type: string }
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  meta:
+                    $ref: "#/components/schemas/Meta"
+                  aggregate:
+                    type: object
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "500":
+          $ref: "#/components/responses/ServerError"
+
+  /analytics/dimensions:
+    get:
+      tags: [Analytics]
+      summary: Dimension values for filters
+      description: |
+        Repeat the dimension query parameter for each axis. Supported values are userId, source,
+        payloadSource, payloadMethod, payloadToolName, policyId, conditionName, seen, and severity.
+      parameters:
+        - name: dimension
+          in: query
+          required: true
+          style: form
+          explode: true
+          schema:
+            type: array
+            items:
+              type: string
+              enum:
+                - userId
+                - source
+                - payloadSource
+                - payloadMethod
+                - payloadToolName
+                - policyId
+                - conditionName
+                - seen
+                - severity
+        - name: userId
+          in: query
+          schema: { type: string }
+        - name: source
+          in: query
+          schema: { type: string }
+        - name: payloadSource
+          in: query
+          schema: { type: string }
+        - name: payloadMethod
+          in: query
+          schema: { type: string }
+        - name: payloadToolName
+          in: query
+          schema: { type: string }
+        - name: policyId
+          in: query
+          schema: { type: integer }
+        - name: conditionName
+          in: query
+          schema: { type: string }
+        - name: seen
+          in: query
+          schema: { type: boolean }
+        - name: severity
+          in: query
+          schema: { type: integer }
+        - name: startTime
+          in: query
+          schema: { type: string, format: date-time }
+        - name: endTime
+          in: query
+          schema: { type: string, format: date-time }
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "500":
+          $ref: "#/components/responses/ServerError"
+
+  /retention/enforce:
+    get:
+      tags: [Retention]
+      summary: Retention statistics (dry run)
+      responses:
+        "200":
+          description: stats object
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        "500":
+          $ref: "#/components/responses/ServerError"
+    post:
+      tags: [Retention]
+      summary: Enforce retention
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        "500":
+          $ref: "#/components/responses/ServerError"

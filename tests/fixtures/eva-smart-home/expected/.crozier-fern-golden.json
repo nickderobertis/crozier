@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "eva-smart-home",
+  "corpus_spec_ref": "a271585e5a266bbeb7544bcc8ecce763e3ceee1b",
+  "corpus_spec_url": "https://raw.githubusercontent.com/kennethaasan/ha-eva-cloud/a271585e5a266bbeb7544bcc8ecce763e3ceee1b/docs/eva-api.openapi.yaml"
+}

@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "airflow-go-gin-server",
+  "corpus_spec_ref": "102f034d5e34606c7f15724910b8e0696bce61fe",
+  "corpus_spec_url": "https://raw.githubusercontent.com/api-extraction-examples/generated-server-stubs/102f034d5e34606c7f15724910b8e0696bce61fe/server-code/go-gin-server/apache-airflow/api/openapi.yaml"
+}

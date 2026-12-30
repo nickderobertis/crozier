@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "wso2-api-manager-admin",
+  "corpus_spec_ref": "449f3b8ff0ca4ce12f8e9564ded0ed6f9d18ad33",
+  "corpus_spec_url": "https://raw.githubusercontent.com/jentic/jentic-public-apis/449f3b8ff0ca4ce12f8e9564ded0ed6f9d18ad33/apis/openapi/swaggerhub.ram.grandhi/apis-for-apis-admin/0.11.0/openapi.json"
+}

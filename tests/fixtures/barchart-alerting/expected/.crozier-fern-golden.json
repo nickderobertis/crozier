@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "barchart-alerting",
+  "corpus_spec_ref": "afbc71c449ab468b06f380e4541cfb8870c56367",
+  "corpus_spec_url": "https://raw.githubusercontent.com/barchart/alerting-service-public/afbc71c449ab468b06f380e4541cfb8870c56367/openapi.yaml"
+}

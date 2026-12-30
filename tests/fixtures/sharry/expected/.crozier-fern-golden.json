@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "sharry",
+  "corpus_spec_ref": "2a766c7990b53d79527ec4490e4fe8e1317718cd",
+  "corpus_spec_url": "https://raw.githubusercontent.com/eikek/sharry/2a766c7990b53d79527ec4490e4fe8e1317718cd/modules/restapi/src/main/resources/sharry-openapi.yml"
+}

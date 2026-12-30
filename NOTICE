@@ -1736,6 +1736,469 @@ Certified literals-overlay witnesses:
     MIT (the document's own info.license); corpus row 7333 retains the publisher's immutable document
     (SHA-256 6f980ae14f58ebfe1946442a398d995f87c54b5d76c6e207a5b484bffac65fee).
 
+  InterDigitalInc/AdvantEDGE: go-apps/meep-ams/api/swagger.yaml
+    https://raw.githubusercontent.com/InterDigitalInc/AdvantEDGE/8f6edbeaf3674b6a667ce3bc1dbef3a7fccbe2b9/go-apps/meep-ams/api/swagger.yaml
+    Apache-2.0 (the document's own info.license); corpus row 7340 retains the publisher's immutable document
+    (SHA-256 67884acaa1b2506cf1fd412b91c8db057bdf835967194beba64c49dd803af01a).
+    The repository's LICENSE is retained in licenses/publisher-interdigitalinc-advantedge-c71d239df917.txt.
+
+  AgentBull/ankole: app/webapps/openapi/console.json
+    https://raw.githubusercontent.com/AgentBull/ankole/3dd204c7ddce962351801bf4343b61abc420ee48/app/webapps/openapi/console.json
+    Apache-2.0 (repository LICENSE at the pinned revision); corpus row 7341 retains the publisher's immutable document
+    (SHA-256 bcb1f17435a96c3832ea509cdf8ae7c4f7db58e3886738012113b5a115ab4cf0).
+    Redistribution grant retained in licenses/publisher-agentbull-ankole-4d10fe5f3aa1.txt.
+
+  lab-emi/OpenDPD: docs/contracts/openapi.json
+    https://raw.githubusercontent.com/lab-emi/OpenDPD/aba888b87199d7ae7802ce931987e3aa3c951410/docs/contracts/openapi.json
+    Apache-2.0 (repository LICENSE at the pinned revision); corpus row 7342 retains the publisher's immutable document
+    (SHA-256 db6bc63fa9369a58e3c95528229609298e407c144573ad5ec5973be4b0b64015).
+    Redistribution grant retained in licenses/publisher-lab-emi-opendpd-deb902d88d3c.txt.
+
+  gisaia/ARLAS-subscriptions: openapi/openapi.json
+    https://raw.githubusercontent.com/gisaia/ARLAS-subscriptions/3878ca343d8b7d11e74c4defdadc69368b3b3d5c/openapi/openapi.json
+    Apache-2.0 (the document's own info.license); corpus row 7343 retains the publisher's immutable document
+    (SHA-256 a94399d948755917ffff572f66528782949b12695f6e04200571408ba441433f).
+    The repository's LICENSE.txt is retained in licenses/publisher-gisaia-arlas-subscriptions-ca663f9d4be7.txt.
+
+  irgolic/stable-diffusion-api: openapi.yml
+    https://raw.githubusercontent.com/irgolic/stable-diffusion-api/7869babf265651e36c9dd44d0d94ce83537ddfa8/openapi.yml
+    AGPL-3.0 (repository LICENSE at the pinned revision); corpus row 7344 retains the publisher's immutable document
+    (SHA-256 85178781b4e5db18b0b6accc69c120625b9039490c394daebdd99096e1076af4).
+    Redistribution grant retained in licenses/publisher-irgolic-stable-diffusion-api-8486a10c4393.txt.
+
+  Duragraph/duragraph: schemas/openapi/duragraph.yaml
+    https://raw.githubusercontent.com/Duragraph/duragraph/09a18ab59923758bb499e484264ff3125a942a9e/schemas/openapi/duragraph.yaml
+    Apache-2.0 (the document's own info.license); corpus row 7345 retains the publisher's immutable document
+    (SHA-256 0dbac3d61bf847965371b70634a2a2dfc8f087a7dbe516ed0a3472a8ec204500).
+    The repository's LICENSE is retained in licenses/publisher-duragraph-duragraph-b1062a8ae05c.txt.
+
+  aiverify-foundation/moonshot: docs/api_reference/web_api_swagger.json
+    https://raw.githubusercontent.com/aiverify-foundation/moonshot/03e9344dc9fc949ae05b1f38580611fce36528ab/docs/api_reference/web_api_swagger.json
+    Apache-2.0 (repository LICENSE.md at the pinned revision); corpus row 7346 retains the publisher's immutable document
+    (SHA-256 2b0e13afcafaed7cb89696b0acf5959f4db742f16c06b2864f4ce9244b22b8ab).
+    Redistribution grant retained in licenses/publisher-aiverify-foundation-moonshot-e778b30d1989.txt.
+
+  wooloolies/edcurate: apps/api/openapi.json
+    https://raw.githubusercontent.com/wooloolies/edcurate/239752f2aaad461ba7abb70cd87445cc268ca5ff/apps/api/openapi.json
+    AGPL-3.0 (repository LICENSE at the pinned revision); corpus row 7347 retains the publisher's immutable document
+    (SHA-256 f73758e696dfcd327a27ad82f1961944b975baa9662b198b6fe87fbe262d6af8).
+    Redistribution grant retained in licenses/publisher-wooloolies-edcurate-8d56b405468a.txt.
+
+  VoiceBlender/voiceblender: openapi.yaml
+    https://raw.githubusercontent.com/VoiceBlender/voiceblender/9083dcf7afa08a6dcf696c4555d450f30b311491/openapi.yaml
+    MIT (the document's own info.license); corpus row 7348 retains the publisher's immutable document
+    (SHA-256 7c997a2166e414718ab31dd28ada46244b1584063f5dd58c0adcc19ef5dd5fda).
+    The repository's LICENSE is retained in licenses/publisher-voiceblender-voiceblender-092951aada3b.txt.
+
+  Sundsvallskommun/api-service-eventlog: src/integration-test/resources/OpenApiSpecificationIT/openapi.yaml
+    https://raw.githubusercontent.com/Sundsvallskommun/api-service-eventlog/c51d775bc28084ca9539588a3f11ed7101ec7541/src/integration-test/resources/OpenApiSpecificationIT/openapi.yaml
+    MIT (the document's own info.license); corpus row 7349 retains the publisher's immutable document
+    (SHA-256 25bcb89e2628c062611bd06d03e613b009e530bb3e57fdca7bc5818221340b2e).
+    The repository's LICENSE is retained in licenses/publisher-sundsvallskommun-api-service-eventlog-5ac0b53ec19a.txt.
+
+  atlanticwave-sdx/sdx-controller: sdx_controller/swagger/swagger.yaml
+    https://raw.githubusercontent.com/atlanticwave-sdx/sdx-controller/5265c0e5777f82a69a4e3943a33658d5db031206/sdx_controller/swagger/swagger.yaml
+    Apache-2.0 (the document's own info.license); corpus row 7350 retains the publisher's immutable document
+    (SHA-256 a6fe170f07ec5790f1ef37d110e7249fc937d2d22db72db552b7c759ce224035).
+    The repository's LICENSE (MIT) is retained in licenses/publisher-atlanticwave-sdx-sdx-controller-3f1b0d041bf7.txt.
+
+  josedab/lattice: api/openapi.yaml
+    https://raw.githubusercontent.com/josedab/lattice/f616c1a41514cc2ec82ad270f47327fbb17d866d/api/openapi.yaml
+    Apache-2.0 (the document's own info.license); corpus row 7351 retains the publisher's immutable document
+    (SHA-256 36c021dcf2d57537010f1f4fbf839e5382388db285f76c26a71ea113b60678a7).
+    The repository's LICENSE is retained in licenses/publisher-josedab-lattice-974116c612d4.txt.
+
+  sethdford/investment-management-platform: api-handler/openapi.yaml
+    https://raw.githubusercontent.com/sethdford/investment-management-platform/23b41f7c96a59b9da39c88b6e95a2a99d2f8bf32/api-handler/openapi.yaml
+    MIT (the document's own info.license); corpus row 7352 retains the publisher's immutable document
+    (SHA-256 1a1c449ef0eff7329bd5cde00695d622c4720c0518aec72082de6b32ea19e3e0).
+    The repository's LICENSE is retained in licenses/publisher-sethdford-investment-management-platform-d636a4ba9524.txt.
+
+  SulagnaSasmal/specflow: vaultpay-openapi.yaml
+    https://raw.githubusercontent.com/SulagnaSasmal/specflow/c183691ddb4c672d12207eaeefe27cca16062711/vaultpay-openapi.yaml
+    Apache-2.0 (the document's own info.license); corpus row 7353 retains the publisher's immutable document
+    (SHA-256 47c1b7f97cc6d9852988e86fedb35dc66870a78b78b2826e99733c9af1348dcf).
+
+  mailscript/mailscript-cli: api/swagger/swagger.yaml
+    https://raw.githubusercontent.com/mailscript/mailscript-cli/e00fd8af91a916b814ed8662eb3379da3467c98c/api/swagger/swagger.yaml
+    MIT (the document's own info.license); corpus row 7354 retains the publisher's immutable document
+    (SHA-256 3166934870dc6e457b2e8cd07255e19b5a07bc8fdaaa80d33c58f75c95cb8d8a).
+    The repository's LICENSE is retained in licenses/publisher-mailscript-mailscript-cli-18b49e26c43a.txt.
+
+  fengyuanluo/Reader: api/openapi.yaml
+    https://raw.githubusercontent.com/fengyuanluo/Reader/a7338f4a641b5da18ce73be70a43a1dc7511937b/api/openapi.yaml
+    AGPL-3.0 (repository LICENSE at the pinned revision); corpus row 7355 retains the publisher's immutable document
+    (SHA-256 e4472f478a9df21612af3307351795170979a5be036101cd60165d43613eda1e).
+    Redistribution grant retained in licenses/publisher-fengyuanluo-reader-d7526338b434.txt.
+
+  eikek/sharry: modules/restapi/src/main/resources/sharry-openapi.yml
+    https://raw.githubusercontent.com/eikek/sharry/2a766c7990b53d79527ec4490e4fe8e1317718cd/modules/restapi/src/main/resources/sharry-openapi.yml
+    GPL-3.0-or-later (the document's own info.license); corpus row 7356 retains the publisher's immutable document
+    (SHA-256 3cd05ad9bf08142a4fbc9baacd765d14241abe66298de6e6779332fb5f1c3a61).
+    The repository's LICENSE.txt is retained in licenses/publisher-eikek-sharry-3972dc9744f6.txt.
+
+  epilot-dev/sdk-js: clients/event-catalog-client/src/openapi.json
+    https://raw.githubusercontent.com/epilot-dev/sdk-js/d19ddfef24bdb4b9e02de01da2eb677004a5ae34/clients/event-catalog-client/src/openapi.json
+    MIT (repository LICENSE at the pinned revision); corpus row 7357 retains the publisher's immutable document
+    (SHA-256 74a3bca3b6d92e4cc4d5b489820949f0428d7fea3de82934b3334a19f8c0a25f).
+    Redistribution grant retained in licenses/publisher-epilot-dev-sdk-js-9703a67b4297.txt.
+
+  api-evangelist/thingsboard: openapi/_original/thingsboard-dashboards-openapi.yml
+    https://raw.githubusercontent.com/api-evangelist/thingsboard/6bb418c60d0f953920ef8fdc24695ecd6b82c1be/openapi/_original/thingsboard-dashboards-openapi.yml
+    Apache-2.0 (the document's own info.license); corpus row 7358 retains the publisher's immutable document
+    (SHA-256 702c980e5d7029bc90839c5c151ba6c289c1248d8b253151cfd8d89b75874dde).
+
+  tx7do/go-wind-cms: backend/app/app/service/cmd/server/assets/openapi.yaml
+    https://raw.githubusercontent.com/tx7do/go-wind-cms/093169df531a7823fea2aa3a69c0cf142d63aff5/backend/app/app/service/cmd/server/assets/openapi.yaml
+    MIT (the document's own info.license); corpus row 7359 retains the publisher's immutable document
+    (SHA-256 02d88d47e4bb3956a7f8c83307c9c74579503b08c6be89a3b6673f4a405740e6).
+    The repository's LICENSE is retained in licenses/publisher-tx7do-go-wind-cms-7ae9a33952d4.txt.
+
+  api-extraction-examples/generated-server-stubs: server-code/go-gin-server/apache-airflow/api/openapi.yaml
+    https://raw.githubusercontent.com/api-extraction-examples/generated-server-stubs/102f034d5e34606c7f15724910b8e0696bce61fe/server-code/go-gin-server/apache-airflow/api/openapi.yaml
+    Apache-2.0 (the document's own info.license); corpus row 7360 retains the publisher's immutable document
+    (SHA-256 3ae7decc5505e4081b2dda2fc223af06eabaeecf9316ba3637b654e0ab62f9e6).
+
+  google/adk-docs: docs/api-reference/rest/openapi.json
+    https://raw.githubusercontent.com/google/adk-docs/b2bf03de977b097338858dd10806b4fe6fa98be3/docs/api-reference/rest/openapi.json
+    Apache-2.0 (repository LICENSE at the pinned revision); corpus row 7361 retains the publisher's immutable document
+    (SHA-256 05dc9d47fcf0e8d31c8031f33fd1c63fb5e51eddc2d6354bcdb1b318a4b34fac).
+    Redistribution grant retained in licenses/publisher-google-adk-docs-cfc7749b96f6.txt.
+
+  ITISFoundation/osparc-simcore: services/api-server/openapi.json
+    https://raw.githubusercontent.com/ITISFoundation/osparc-simcore/bccba6170d4ca5493fb2d894bec3129f085f078a/services/api-server/openapi.json
+    MIT (repository LICENSE at the pinned revision); corpus row 7362 retains the publisher's immutable document
+    (SHA-256 0ea5f45ab1c0e6d966133262ec56cda751a57f263183d8d96deb8031a1510a57).
+    Redistribution grant retained in licenses/publisher-itisfoundation-osparc-simcore-12f0f7dfc3ae.txt.
+
+  TAK-Product-Center/Server: src/takserver-takcl-core/src/main/openapi/takserver-openapi-spec.json
+    https://raw.githubusercontent.com/TAK-Product-Center/Server/5187abd46d827d37cfc5708805eced197a837e49/src/takserver-takcl-core/src/main/openapi/takserver-openapi-spec.json
+    GPL-3.0 (repository LICENSE.md at the pinned revision); corpus row 7363 retains the publisher's immutable document
+    (SHA-256 d540b0630aa7eadc41d2de4d75ca127ae90827a56644f2774d7888693c26b53d).
+    Redistribution grant retained in licenses/publisher-tak-product-center-server-a9d4e51e934b.txt.
+
+  paypal/paypal-rest-api-specifications: openapi/customer_disputes_v1.json
+    https://raw.githubusercontent.com/paypal/paypal-rest-api-specifications/90e8041ffe02d80c452d2b476bedd59a8d219bdc/openapi/customer_disputes_v1.json
+    Apache-2.0 (repository LICENSE at the pinned revision); corpus row 7364 retains the publisher's immutable document
+    (SHA-256 a72134c1a48d800f4da69d5c331b5b74ddde3eb71c97fc61c8e221f3aebf035f).
+    Redistribution grant retained in licenses/publisher-paypal-paypal-rest-api-specifications-aca29b3892ad.txt.
+
+  AndreasWillibaldWeber/DanuBaaS: docs/openapi.yaml
+    https://raw.githubusercontent.com/AndreasWillibaldWeber/DanuBaaS/fcb3fd103650017d2786331b998ce106565fc7e8/docs/openapi.yaml
+    MIT (repository LICENSE at the pinned revision); corpus row 7365 retains the publisher's immutable document
+    (SHA-256 8ecd97277db0f933e85205477c96b8c0b2d37cc17bb40a2b5e227a3010c3abeb).
+    Redistribution grant retained in licenses/publisher-andreaswillibaldweber-danubaas-930977c64d45.txt.
+
+  elexis/elexis-3-core: bundles/ch.elexis.core.ee.openapi/rsc/openapi.yaml
+    https://raw.githubusercontent.com/elexis/elexis-3-core/9aa92fe2cfab74d6d2dee3457f72fbc4dc364cf1/bundles/ch.elexis.core.ee.openapi/rsc/openapi.yaml
+    EPL-2.0 (the document's own info.license); corpus row 7366 retains the publisher's immutable document
+    (SHA-256 6c38584ac1bcba16a8e0bca457e16157d7ed21754c5e21fc4c7f7165bab3c710).
+    The repository's LICENSE (EPL-1.0) is retained in licenses/publisher-elexis-elexis-3-core-22e0ff3e9463.txt.
+
+  s-ference/sference: contract/openapi.json
+    https://raw.githubusercontent.com/s-ference/sference/d3c79ca98b713f4dcb256a7eb7781230771d4837/contract/openapi.json
+    Apache-2.0 (repository LICENSE at the pinned revision); corpus row 7367 retains the publisher's immutable document
+    (SHA-256 1600f19e9b9765c47f01c1ed8eedd92ac0917173c032da17b8aa02d18e6bfd67).
+    Redistribution grant retained in licenses/publisher-s-ference-sference-baf5c81edd24.txt.
+
+  jentic/jentic-public-apis: apis/openapi/swaggerhub.ram.grandhi/apis-for-apis-admin/0.11.0/openapi.json
+    https://raw.githubusercontent.com/jentic/jentic-public-apis/449f3b8ff0ca4ce12f8e9564ded0ed6f9d18ad33/apis/openapi/swaggerhub.ram.grandhi/apis-for-apis-admin/0.11.0/openapi.json
+    Apache-2.0 (the document's own info.license); corpus row 7368 retains the publisher's immutable document
+    (SHA-256 41ddf91c66b97eb84a31fa231b1eb229a7be65b242d6de8778f498d63cc90f54).
+    The repository's LICENSE.md (CC0-1.0) is retained in licenses/publisher-jentic-jentic-public-apis-6d489af62926.txt.
+
+  paypal/paypal-rest-api-specifications: openapi/customer_partner_referrals_v2.json
+    https://raw.githubusercontent.com/paypal/paypal-rest-api-specifications/90e8041ffe02d80c452d2b476bedd59a8d219bdc/openapi/customer_partner_referrals_v2.json
+    Apache-2.0 (repository LICENSE at the pinned revision); corpus row 7369 retains the publisher's immutable document
+    (SHA-256 0556960b0d44afc0f021484d394e4602e1f77b7430b6af5cb726f3e274b25fac).
+    Redistribution grant retained in licenses/publisher-paypal-paypal-rest-api-specifications-aca29b3892ad.txt.
+
+  langwatch/langwatch: services/langevals/docs/api-reference/openapi.json
+    https://raw.githubusercontent.com/langwatch/langwatch/0b5f84cf0c60e915360e7b12455d2e74117f807f/services/langevals/docs/api-reference/openapi.json
+    Apache-2.0 (repository LICENSE.md at the pinned revision); corpus row 7370 retains the publisher's immutable document
+    (SHA-256 5c2a4a7f9e270cf595082d435d35032fa7ef5dcfcdcdb9f2aef0bc970632ae9f).
+    Redistribution grant retained in licenses/publisher-langwatch-langwatch-caf21f33178e.txt.
+    The repository's NOTICE is retained in licenses/publisher-langwatch-langwatch-notice-6043f1be6c02.txt.
+
+  ragunath1242001/tsg_semantic_observability-demo: website/versioned_docs/version-v0.16.0/apps/wallet/openapi.yaml
+    https://raw.githubusercontent.com/ragunath1242001/tsg_semantic_observability-demo/9a7ca063629f2e962e8f97c60c25f00033e287cf/website/versioned_docs/version-v0.16.0/apps/wallet/openapi.yaml
+    Apache-2.0 (the document's own info.license); corpus row 7371 retains the publisher's immutable document
+    (SHA-256 d7d1080c954f06061824acc270308115cf65c5c2ac13e32c72ea8b5f963acfe9).
+    The repository's LICENSE is retained in licenses/publisher-ragunath1242001-tsg-semantic-observability-demo-84bc047d70e4.txt.
+
+  jlcanela/saas-pattern-azure: apps/api/openapi.json
+    https://raw.githubusercontent.com/jlcanela/saas-pattern-azure/60a2264e98b0206284f9fdd45d752a8d4223bbf8/apps/api/openapi.json
+    MIT (repository LICENSE.txt at the pinned revision); corpus row 7372 retains the publisher's immutable document
+    (SHA-256 75ae6dbd9b018f39d1a2eba50803ec96ab2931dfc5444ccbb957a0c0bf5cd2c9).
+    Redistribution grant retained in licenses/publisher-jlcanela-saas-pattern-azure-0cc7c8f7e28e.txt.
+
+  DFE-Digital/register-early-career-teachers-public: public/api/docs/v3/swagger.yaml
+    https://raw.githubusercontent.com/DFE-Digital/register-early-career-teachers-public/420f793f0b5fde78615e1e775102e17e6aa9173d/public/api/docs/v3/swagger.yaml
+    MIT (repository LICENCE.md at the pinned revision); corpus row 7373 retains the publisher's immutable document
+    (SHA-256 b82d8f1a46c9441154afcf6634e1e7818c71496e134ab1569d0dca82a8ccc2bc).
+    Redistribution grant retained in licenses/publisher-dfe-digital-register-early-career-teachers-public-eb681867fa13.txt.
+
+  kanekoshoyu/exchange-collection: asset/krakenfutures_rest_openapi.yaml
+    https://raw.githubusercontent.com/kanekoshoyu/exchange-collection/68b68600603dc8f988bf2c581135fa733a0ced39/asset/krakenfutures_rest_openapi.yaml
+    MIT (repository LICENSE at the pinned revision); corpus row 7374 retains the publisher's immutable document
+    (SHA-256 d74f30fe445ee9ad0c285a66af1741252d819905aefd4287c5311a53a81aa826).
+    Redistribution grant retained in licenses/publisher-kanekoshoyu-exchange-collection-0b54639b1b18.txt.
+
+  rescale-labs/htc-cli: v2/api/swagger.json
+    https://raw.githubusercontent.com/rescale-labs/htc-cli/3f48df1b428ee3dc4f044798801b518759e43144/v2/api/swagger.json
+    MIT (repository LICENSE at the pinned revision); corpus row 7375 retains the publisher's immutable document
+    (SHA-256 a9172fb2c71770bd976f707c15e2dd6316cb2420277a2de3820168f744c58a0b).
+    Redistribution grant retained in licenses/publisher-rescale-labs-htc-cli-9387a5a00f54.txt.
+
+  huggingface/harbor-hf: docs/control-api-v1.openapi.json
+    https://raw.githubusercontent.com/huggingface/harbor-hf/f5d7394865b87569db69ff950438c5a11a975e77/docs/control-api-v1.openapi.json
+    Apache-2.0 (repository LICENSE at the pinned revision); corpus row 7376 retains the publisher's immutable document
+    (SHA-256 0d6b0477a133a08db60ee053c8b4406a46ac4eda37281314398131a860cad463).
+    Redistribution grant retained in licenses/publisher-huggingface-harbor-hf-c71d239df917.txt.
+
+  dstackai/dstack: website/mkdocs/docs/reference/plugins/rest/rest_plugin_openapi.json
+    https://raw.githubusercontent.com/dstackai/dstack/6e360246081f6a03a7893536cfd5d74826aa6b65/website/mkdocs/docs/reference/plugins/rest/rest_plugin_openapi.json
+    MPL-2.0 (repository LICENSE.md at the pinned revision); corpus row 7377 retains the publisher's immutable document
+    (SHA-256 399ae505031e03e5d296b65ecdb47ef0eb72c06952f47719a428986ba8bc4e6c).
+    Redistribution grant retained in licenses/publisher-dstackai-dstack-a830016911a3.txt.
+
+  openfinance-os/docs: open-finance-api/APIHub/V8/uae-ozone-connect-consent-events-actions-openapi.yaml
+    https://raw.githubusercontent.com/openfinance-os/docs/8f1c5be406495e3cebfd0a9676e0e43a9db66191/open-finance-api/APIHub/V8/uae-ozone-connect-consent-events-actions-openapi.yaml
+    MIT (repository LICENSE at the pinned revision); corpus row 7378 retains the publisher's immutable document
+    (SHA-256 42b2304ca237e4b0ad30a5a2b1aa3f6f160e9c8e30b79ab18733b6173ef90f2c).
+    Redistribution grant retained in licenses/publisher-openfinance-os-docs-a3bd2addc924.txt.
+
+  itay-raveh/wanderbound: backend/openapi.json
+    https://raw.githubusercontent.com/itay-raveh/wanderbound/dfab7b639d7e5bf315bc67f3ba8c7da8e497b26e/backend/openapi.json
+    AGPL-3.0 (repository LICENSE at the pinned revision); corpus row 7379 retains the publisher's immutable document
+    (SHA-256 a6b2ae8fe57acb8544befb5dbda7b21619cea00698d701e9bf476f754d47e1af).
+    Redistribution grant retained in licenses/publisher-itay-raveh-wanderbound-ae896e087726.txt.
+
+  api-evangelist/github: openapi/_original/github-repo-branches-api-openapi.yml
+    https://raw.githubusercontent.com/api-evangelist/github/9496c76331eaf26640a7f76a42b6557cc7f75be5/openapi/_original/github-repo-branches-api-openapi.yml
+    MIT (the document's own info.license); corpus row 7380 retains the publisher's immutable document
+    (SHA-256 5a39ab4e1ec5d30a2b197f1068ddaca3fd6288143b965ebbcab9981339156c0c).
+
+  alaamer12/PixCrawler: postman/openapi.json
+    https://raw.githubusercontent.com/alaamer12/PixCrawler/94be16b651fe98b492b88a539776e10852ce141d/postman/openapi.json
+    MIT (the document's own info.license); corpus row 7381 retains the publisher's immutable document
+    (SHA-256 8ac38345cfd95dc8fe36090c500d87defbf3d053cd2c27f2d5620dc67f64568a).
+    The repository's LICENSE is retained in licenses/publisher-alaamer12-pixcrawler-ec5c80cec07f.txt.
+
+  immich-app/immich: open-api/immich-openapi-specs.json
+    https://raw.githubusercontent.com/immich-app/immich/e598e108966814fe8f70f81cd2a47c66dd5e7c71/open-api/immich-openapi-specs.json
+    AGPL-3.0 (repository LICENSE at the pinned revision); corpus row 7382 retains the publisher's immutable document
+    (SHA-256 4e15b58113426d59ffb991a82875308b3eeb64e6c916395e5c923a0632fcc67f).
+    Redistribution grant retained in licenses/publisher-immich-app-immich-a3bad629f67f.txt.
+
+  yasosubin/yasosubin-vscode: openapi.yaml
+    https://raw.githubusercontent.com/yasosubin/yasosubin-vscode/70b78dda6dfffc54056366fa53bd1b4a6f7567c7/openapi.yaml
+    MIT (repository LICENSE.txt at the pinned revision); corpus row 7383 retains the publisher's immutable document
+    (SHA-256 28a504c59183b66b14d27785765ef5c0115a14d1ee47308b1f327af698ae6c8d).
+    Redistribution grant retained in licenses/publisher-yasosubin-yasosubin-vscode-508a77d2e7b5.txt.
+
+  Sundsvallskommun/api-service-casemanagement: src/main/resources/api/openapi.yaml
+    https://raw.githubusercontent.com/Sundsvallskommun/api-service-casemanagement/cb35eb889da121c38f3f9a1cb2e70364f68756cc/src/main/resources/api/openapi.yaml
+    MIT (the document's own info.license); corpus row 7384 retains the publisher's immutable document
+    (SHA-256 e5c1fcdaf3dd0b28552680ff41d90cd6a7b8aced8ca11c4ab5e1cd58dae8831b).
+    The repository's LICENSE is retained in licenses/publisher-sundsvallskommun-api-service-casemanagement-5ac0b53ec19a.txt.
+
+  PaloAltoNetworks/pan.dev: openapi-specs/cspm/CollectionsMicroservice.json
+    https://raw.githubusercontent.com/PaloAltoNetworks/pan.dev/4e989cdd4bbda669dc73c0d3f5db90bb4989bee3/openapi-specs/cspm/CollectionsMicroservice.json
+    MIT (repository LICENSE at the pinned revision); corpus row 7385 retains the publisher's immutable document
+    (SHA-256 b0c650b448238493bf68ad1e31a0057f2d657bf80b2fd3bba150dfc5c2f07b9c).
+    Redistribution grant retained in licenses/publisher-paloaltonetworks-pan-dev-283becab2c1c.txt.
+
+  AccumulateNetwork/accumulate: pkg/api/v3/openapi.yml
+    https://raw.githubusercontent.com/AccumulateNetwork/accumulate/d1225f9ac2a851301ae902d1b6a92040a3165770/pkg/api/v3/openapi.yml
+    MIT (the document's own info.license); corpus row 7386 retains the publisher's immutable document
+    (SHA-256 1a5ad433fe45a643f204d3c84f538f77ce75ffccb505d1bfbb24e9f57487c427).
+    The repository's LICENSE is retained in licenses/publisher-accumulatenetwork-accumulate-388581753a47.txt.
+
+  barchart/alerting-service-public: openapi.yaml
+    https://raw.githubusercontent.com/barchart/alerting-service-public/afbc71c449ab468b06f380e4541cfb8870c56367/openapi.yaml
+    MIT (repository LICENSE.txt at the pinned revision); corpus row 7387 retains the publisher's immutable document
+    (SHA-256 50892454ee7adf1fbefb7147c0d48d6fb6912d9132727bbcef0e80fd84d911f3).
+    Redistribution grant retained in licenses/publisher-barchart-alerting-service-public-4274ce9350b3.txt.
+
+  TeamSparkAI/tsinterceptor: public/openapi.yaml
+    https://raw.githubusercontent.com/TeamSparkAI/tsinterceptor/adf24f590a4871f1f9f2e93cd6151b545cd6853b/public/openapi.yaml
+    MIT (repository LICENSE at the pinned revision); corpus row 7388 retains the publisher's immutable document
+    (SHA-256 082afc87b6638e626878b7dd4eb937bbd265d840c953b031c86ccfe09da7d9ee).
+    Redistribution grant retained in licenses/publisher-teamsparkai-tsinterceptor-a4ac95141107.txt.
+
+  samirhvbr/tura-notes: server/notes-server/openapi.json
+    https://raw.githubusercontent.com/samirhvbr/tura-notes/e65b07110c813331495f38486cdcf4187b4a78a3/server/notes-server/openapi.json
+    MIT (repository LICENSE at the pinned revision); corpus row 7389 retains the publisher's immutable document
+    (SHA-256 fe3e152654752ab8aad3525adbb838857557c5e651a621086403497b1ed4bf15).
+    Redistribution grant retained in licenses/publisher-samirhvbr-tura-notes-46b8d58f99b4.txt.
+
+  influxdata/docs-v2: api-docs/influxdb3/clustered/management/openapi.yml
+    https://raw.githubusercontent.com/influxdata/docs-v2/eb817ba6cbaecfedbaaa0a9234afe593342124de/api-docs/influxdb3/clustered/management/openapi.yml
+    MIT (the document's own info.license); corpus row 7390 retains the publisher's immutable document
+    (SHA-256 0c8da2c5498378f2964c6cda96dc449507fa8225400ce9f06bdc17573f4dd7ad).
+    The repository's LICENSE is retained in licenses/publisher-influxdata-docs-v2-3bf9411f6141.txt.
+
+  fixadev/docs: fixa-observe/openapi.json
+    https://raw.githubusercontent.com/fixadev/docs/9e401c0083829c65da2dee1f697cdff2f6c9f31e/fixa-observe/openapi.json
+    MIT (the document's own info.license); corpus row 7391 retains the publisher's immutable document
+    (SHA-256 650d4adb01968c95621ec3adb575ee57cfc10aa2a7a9f22621278daaccce8738).
+
+  gobii-ai/gobii-platform: docs/static/openapi/GobiiAPI.yaml
+    https://raw.githubusercontent.com/gobii-ai/gobii-platform/c9929bf8ea59b4695b99dcab59aa6c97a09c5bdb/docs/static/openapi/GobiiAPI.yaml
+    MIT (repository LICENSE at the pinned revision); corpus row 7392 retains the publisher's immutable document
+    (SHA-256 c256932ea0d2f0f900a37d63d535b4a7a22d0831bd6d326afa3c81f4804d7dc7).
+    Redistribution grant retained in licenses/publisher-gobii-ai-gobii-platform-1a42ae4dd02e.txt.
+
+  paypal/paypal-rest-api-specifications: openapi/reporting_transactions_v1.json
+    https://raw.githubusercontent.com/paypal/paypal-rest-api-specifications/90e8041ffe02d80c452d2b476bedd59a8d219bdc/openapi/reporting_transactions_v1.json
+    Apache-2.0 (repository LICENSE at the pinned revision); corpus row 7393 retains the publisher's immutable document
+    (SHA-256 40f2af0c02c204dde9227b14a6f9f91c2a6cc4222fe2c7c20983c6bc6f9e52b4).
+    Redistribution grant retained in licenses/publisher-paypal-paypal-rest-api-specifications-aca29b3892ad.txt.
+
+  MYBOTSHOP/flir_smart_camera_driver: flir_smart_camera_driver/config/swagger.json
+    https://raw.githubusercontent.com/MYBOTSHOP/flir_smart_camera_driver/21219c5aa0b1682fe1b90c5d268cd1b6c66b7c6d/flir_smart_camera_driver/config/swagger.json
+    MIT (repository LICENSE at the pinned revision); corpus row 7394 retains the publisher's immutable document
+    (SHA-256 89409c9f606e82dd0b7853e23cae8f0a48dfafa56c658ee11d01cd301133f3b8).
+    Redistribution grant retained in licenses/publisher-mybotshop-flir-smart-camera-driver-18ded49b4730.txt.
+
+  atk0309/project_ContenderOS: frontend/openapi.json
+    https://raw.githubusercontent.com/atk0309/project_ContenderOS/7e5a877c32d5561e7f9d86e8a8028a908d40f28a/frontend/openapi.json
+    MIT (repository LICENSE at the pinned revision); corpus row 7395 retains the publisher's immutable document
+    (SHA-256 c9dc7787e402baea1ed87b51a11dba2ea3f0728b7b0cc143b45483a0da4faeeb).
+    Redistribution grant retained in licenses/publisher-atk0309-project-contenderos-81637bcc4715.txt.
+
+  gamonoid/icehrm: docs/openapi/openapi3_0.yaml
+    https://raw.githubusercontent.com/gamonoid/icehrm/83d06fe4e27cb025dc0a399085958b06edae8e88/docs/openapi/openapi3_0.yaml
+    MIT (the document's own info.license); corpus row 7396 retains the publisher's immutable document
+    (SHA-256 5cd1a16be9d07e28a236004e29c459e14a5cfa9feed2419c2eb941f1549c4cdb).
+    The repository's LICENSE (Elastic License 2.0) is retained in licenses/publisher-gamonoid-icehrm-1c47e07505bb.txt.
+
+  alicoding/studio-ai: web/server/api-docs/swagger.json
+    https://raw.githubusercontent.com/alicoding/studio-ai/915d15922c583bea7a2bcf30249a45090c667e06/web/server/api-docs/swagger.json
+    MIT (repository LICENSE at the pinned revision); corpus row 7397 retains the publisher's immutable document
+    (SHA-256 4f3ec62c7a47052a8259acb6e1b8675c2f643a3f90256004407084ed521d64b8).
+    Redistribution grant retained in licenses/publisher-alicoding-studio-ai-50b6d8364b93.txt.
+
+  Abdurrahman-Wahdan/TEKNOFEST2026-Yapay-Zeka-Dil-Ajanlari-Yarismasi-KERMITS: UI/openapi.json
+    https://raw.githubusercontent.com/Abdurrahman-Wahdan/TEKNOFEST2026-Yapay-Zeka-Dil-Ajanlari-Yarismasi-KERMITS/c0a65b6c0ae1e294d1202eb4a4922db3cdbea243/UI/openapi.json
+    Apache-2.0 (repository LICENSE at the pinned revision); corpus row 7398 retains the publisher's immutable document
+    (SHA-256 5a4fb8f32e92a0b8a26d40df4def37d110f997753b1e4256df3499fc008cfea0).
+    Redistribution grant retained in licenses/publisher-abdurrahman-wahdan-teknofest2026-yapay-zeka-dil-ajanlari-yarismasi-kermits-36cfc6342bb7.txt.
+
+  lasthearth/vsservice: docs/v1/openapi.yaml
+    https://raw.githubusercontent.com/lasthearth/vsservice/214a61bcc2e4e38957e6837fef895ae4cc6abf3b/docs/v1/openapi.yaml
+    MIT (repository LICENSE at the pinned revision); corpus row 7399 retains the publisher's immutable document
+    (SHA-256 1c9312ee1f3023273b203bed7b3b1c3d5d9993868ec2922176e58dc7962fec2a).
+    Redistribution grant retained in licenses/publisher-lasthearth-vsservice-d2a81f1e0408.txt.
+
+  ballerina-platform/openapi-connectors: openapi/optimizely/openapi.yaml
+    https://raw.githubusercontent.com/ballerina-platform/openapi-connectors/7c3840c93e80c711a8b317f94339b3cb08c1521c/openapi/optimizely/openapi.yaml
+    Apache-2.0 (repository LICENSE at the pinned revision); corpus row 7400 retains the publisher's immutable document
+    (SHA-256 a3a914ac67d71cc38d863322b03039f2887232a005635ce22b8e49196ef779c6).
+    Redistribution grant retained in licenses/publisher-ballerina-platform-openapi-connectors-c71d239df917.txt.
+
+  Evokoa/polygres-sdk: src/polygres/spec/runtime-v1.openapi.json
+    https://raw.githubusercontent.com/Evokoa/polygres-sdk/c01b90415eccca688afb5c36472ad81ebe7c55ee/src/polygres/spec/runtime-v1.openapi.json
+    Apache-2.0 (repository LICENSE at the pinned revision); corpus row 7401 retains the publisher's immutable document
+    (SHA-256 790d620c299ff542954b47a14f71bbdd4fff09f85a9427ad14c8433714c27270).
+    Redistribution grant retained in licenses/publisher-evokoa-polygres-sdk-cfc7749b96f6.txt.
+
+  vault-courier/vault-courier-pkl: docs/openapi/sys/openapi.json
+    https://raw.githubusercontent.com/vault-courier/vault-courier-pkl/644de3db494ecff6809353cda490324e2a4cf023/docs/openapi/sys/openapi.json
+    Apache-2.0 (the document's own info.license); corpus row 7402 retains the publisher's immutable document
+    (SHA-256 f0b6a4c33e771eefe115197524a4c2bdc4a000a386594d986e8a7e65fcd55443).
+    The repository's LICENSE is retained in licenses/publisher-vault-courier-vault-courier-pkl-c71d239df917.txt.
+
+  DKE-Data/agrirouter-sdk-go: openapi.yaml
+    https://raw.githubusercontent.com/DKE-Data/agrirouter-sdk-go/9e408b786ace5ef355676516ecf9ca2ed3275611/openapi.yaml
+    Apache-2.0 (repository LICENSE at the pinned revision); corpus row 7403 retains the publisher's immutable document
+    (SHA-256 07b9f7f4eb9fc4580b27641cb6a169d04f8fbf95f83944a327e77038f25cfafe).
+    Redistribution grant retained in licenses/publisher-dke-data-agrirouter-sdk-go-c71d239df917.txt.
+
+  croningp/pylabware: manuals/buchi_r300_openapi.yaml
+    https://raw.githubusercontent.com/croningp/pylabware/fbf287c7866ad3ac1e1a3bc44845035b8ae4a7b9/manuals/buchi_r300_openapi.yaml
+    MIT (repository LICENSE at the pinned revision); corpus row 7404 retains the publisher's immutable document
+    (SHA-256 99892c26a438420f2da3466ef351b4aa5d3db127e2a7fd20a40ba4728ee03e46).
+    Redistribution grant retained in licenses/publisher-croningp-pylabware-29e502a54888.txt.
+
+  kennethaasan/ha-eva-cloud: docs/eva-api.openapi.yaml
+    https://raw.githubusercontent.com/kennethaasan/ha-eva-cloud/a271585e5a266bbeb7544bcc8ecce763e3ceee1b/docs/eva-api.openapi.yaml
+    Apache-2.0 (the document's own info.license); corpus row 7405 retains the publisher's immutable document
+    (SHA-256 372ec6440ac3c521b602e353e66531e4df290b41bb7130992e584e61a3333c54).
+    The repository's LICENSE is retained in licenses/publisher-kennethaasan-ha-eva-cloud-4979e821f931.txt.
+
+  aziontech/azionapi-v4-go-sdk: auth-api/api/openapi.yaml
+    https://raw.githubusercontent.com/aziontech/azionapi-v4-go-sdk/16a77d0b567ce2a84f25748e75b688bddeb0c8d7/auth-api/api/openapi.yaml
+    MIT (repository LICENSE at the pinned revision); corpus row 7406 retains the publisher's immutable document
+    (SHA-256 ff65fc34013d70bbf7c4262bfc3bbbf76148896afdca002446467fe53409fc48).
+    Redistribution grant retained in licenses/publisher-aziontech-azionapi-v4-go-sdk-5da2c26dc4e6.txt.
+
+  OpnForm/OpnForm: docs/api-reference/openapi.yaml
+    https://raw.githubusercontent.com/OpnForm/OpnForm/48d07b0ae8838ce985a5470750b740aa5dce4921/docs/api-reference/openapi.yaml
+    AGPL-3.0 (repository LICENSE at the pinned revision); corpus row 7407 retains the publisher's immutable document
+    (SHA-256 a5fd42c5ae299bb57a66a5567a70d156c0b4c4b38b29feb25e402c0c50f83163).
+    Redistribution grant retained in licenses/publisher-opnform-opnform-82376200411d.txt.
+
+  direktiv/direktiv: docs/openapi/openapi.yaml
+    https://raw.githubusercontent.com/direktiv/direktiv/9ad27a0de2aa986a85612867cf8e73c8822d0529/docs/openapi/openapi.yaml
+    Apache-2.0 (repository LICENSE at the pinned revision); corpus row 7408 retains the publisher's immutable document
+    (SHA-256 ad935afb0f549447b50841fdef7f4138f42a738413e6272c884b6bf3afa0968f).
+    Redistribution grant retained in licenses/publisher-direktiv-direktiv-c71d239df917.txt.
+
+  jentic/jentic-public-apis: apis/openapi/apideck.com/sms/10.14.0/openapi.json
+    https://raw.githubusercontent.com/jentic/jentic-public-apis/e2bbda0979aaf5453d14f8e86374ab092408d959/apis/openapi/apideck.com/sms/10.14.0/openapi.json
+    Apache-2.0 (the document's own info.license); corpus row 7409 retains the publisher's immutable document
+    (SHA-256 dd48aaa651b98cac3e9a739db769457b9015a2157ad837c6f3ce8c17504565d9).
+    The repository's LICENSE.md (CC0-1.0) is retained in licenses/publisher-jentic-jentic-public-apis-6d489af62926.txt.
+
+  restful-ma/thresholds: benchmark-repository/openapi/azure.com-edgegateway-2019-03-01-swagger.yaml
+    https://raw.githubusercontent.com/restful-ma/thresholds/5b0b2a3322d3b2b7c0e0f2c0c0ad0e524e67bf82/benchmark-repository/openapi/azure.com-edgegateway-2019-03-01-swagger.yaml
+    MIT (repository LICENSE at the pinned revision); corpus row 7410 retains the publisher's immutable document
+    (SHA-256 6fe4de406bf4316eadf7cecc0c8ffb18dde49247e4cba696ae5078eb7b119954).
+    Redistribution grant retained in licenses/publisher-restful-ma-thresholds-d9e92832436f.txt.
+
+  nevenincs/vaultspec-a2a: openapi.json
+    https://raw.githubusercontent.com/nevenincs/vaultspec-a2a/5a8a4a418ac855222846e0954f9b0c113eb69bc3/openapi.json
+    MIT (repository LICENSE at the pinned revision); corpus row 7411 retains the publisher's immutable document
+    (SHA-256 e111500544356d5ba5ca550229109970d19abcdfaacb20b540695a5e177413c9).
+    Redistribution grant retained in licenses/publisher-nevenincs-vaultspec-a2a-9b00d24a1e29.txt.
+
+  Gando-Solutions/gando-partner-php: .speakeasy/out.openapi.yaml
+    https://raw.githubusercontent.com/Gando-Solutions/gando-partner-php/41bf30edbfa1b487e626d223d74f82a41c048a9f/.speakeasy/out.openapi.yaml
+    MIT (repository LICENSE at the pinned revision); corpus row 7412 retains the publisher's immutable document
+    (SHA-256 c450c562f9350f28c353be45149d4f994e834fbec2e3d7484085e17eeed03d73).
+    Redistribution grant retained in licenses/publisher-gando-solutions-gando-partner-php-00159b45fa7a.txt.
+
+  hanzoai/flow: docs/openapi/openapi.yaml
+    https://raw.githubusercontent.com/hanzoai/flow/fe92c6d5f4b1b8e5d6a7ec3f79b73e57ebd8b476/docs/openapi/openapi.yaml
+    MIT (repository LICENSE at the pinned revision); corpus row 7413 retains the publisher's immutable document
+    (SHA-256 00c73b94ab21b23d306734af1c0d0ab9bd7904dc4b30c4195a0de13b6ce191ba).
+    Redistribution grant retained in licenses/publisher-hanzoai-flow-a886287d7013.txt.
+
+  konfig-sdks/openapi-examples: clerk/backend/openapi.yaml
+    https://raw.githubusercontent.com/konfig-sdks/openapi-examples/161ab49c45e45825ca3832945c59a3ba904321ba/clerk/backend/openapi.yaml
+    MIT (the document's own info.license); corpus row 7414 retains the publisher's immutable document
+    (SHA-256 cabd02612aac2b2880c2f975a2df83fe90d599ef7db71a1f4dedf8499841152c).
+
+  APIs-guru/openapi-directory: APIs/apideck.com/hris/10.0.0/openapi.yaml
+    https://raw.githubusercontent.com/APIs-guru/openapi-directory/f04b8d0bcd39c52e1cf3ad7a5fe744709832ae49/APIs/apideck.com/hris/10.0.0/openapi.yaml
+    Apache-2.0 (the document's own info.license); corpus row 7415 retains the publisher's immutable document
+    (SHA-256 6971991ca68df7e18f0a6d97bf500860417549187ea0be17bee631ad772b1613).
+    The repository's LICENSE (CC0-1.0) is retained in licenses/publisher-apis-guru-openapi-directory-a2010f343487.txt.
+
+  latere-ai/sdk-go: openapi/account.json
+    https://raw.githubusercontent.com/latere-ai/sdk-go/b38688393702b949ab78a67fd52aad615874014d/openapi/account.json
+    Apache-2.0 (repository LICENSE at the pinned revision); corpus row 7416 retains the publisher's immutable document
+    (SHA-256 7f59360d21af9075987e25faa2746aa6a2320521e6fe02e30310a69ad7126cf9).
+    Redistribution grant retained in licenses/publisher-latere-ai-sdk-go-7939f3749531.txt.
+
+  APIs-guru/openapi-directory: APIs/callfire.com/V2/openapi.yaml
+    https://raw.githubusercontent.com/APIs-guru/openapi-directory/f04b8d0bcd39c52e1cf3ad7a5fe744709832ae49/APIs/callfire.com/V2/openapi.yaml
+    Apache-2.0 (the document's own info.license); corpus row 7417 retains the publisher's immutable document
+    (SHA-256 f663dc3500d9bb547e31ec8814320f9f1be82763072c6d5db896c4eb2d78c58e).
+    The repository's LICENSE (CC0-1.0) is retained in licenses/publisher-apis-guru-openapi-directory-a2010f343487.txt.
+
   wiremock/api-template-library: api/A/apideck.com/vault/apideck.com-vault-swagger.json
     https://raw.githubusercontent.com/wiremock/api-template-library/9a7c38621d2bcd156848eb6e69a37959ae61a9d4/api/A/apideck.com/vault/apideck.com-vault-swagger.json
     Apache-2.0 (the document's own info.license); corpus row 7430 retains the publisher's immutable document
