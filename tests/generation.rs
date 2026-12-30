@@ -17212,3 +17212,564 @@ components:
     assert!(!item.contains("media:"), "{item}");
     assert!(files["tests/xml/test_xml_playlist.py"].contains("<track />"));
 }
+
+/// Every Python module of the measurement `docs/fern-measurements/{case}`'s
+/// committed Fern tree, matched by crozier's in-process rendering of its
+/// document, the catalogued departures aside.
+fn measured_tree_matches(case: &str) {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("docs/fern-measurements")
+        .join(case);
+    let source = root.join("openapi.yml");
+    let files = render_project(
+        &std::fs::read_to_string(&source).unwrap(),
+        "fern",
+        "default-package-name",
+    );
+    let tree = root.join("fern-expected");
+    let mut paths = Vec::new();
+    python_files_below(&tree.join("src/fern"), &mut paths);
+    assert!(!paths.is_empty(), "{case} holds no Fern module");
+    let expected: Vec<(String, String)> = paths
+        .iter()
+        .map(|path| {
+            let rel = path.strip_prefix(&tree).unwrap().to_string_lossy();
+            (
+                rel.replace('\\', "/"),
+                std::fs::read_to_string(path).unwrap(),
+            )
+        })
+        .collect();
+    let context = crozier::departures::Context::from_sources(
+        expected
+            .iter()
+            .map(|(rel, text)| (rel.as_str(), text.as_str())),
+        files
+            .iter()
+            .map(|(rel, text)| (rel.as_str(), text.as_str())),
+    )
+    .with_source_document(crozier::openapi::load(&source).unwrap());
+    for (rel, fern) in &expected {
+        let actual = files
+            .get(rel)
+            .unwrap_or_else(|| panic!("{case}: crozier does not render {rel}"));
+        let compared = crozier::parity::compare_file(&context, rel, actual, fern)
+            .unwrap_or_else(|error| panic!("{case}: {rel}: {error}"));
+        assert!(
+            compared.matches(),
+            "{case}: {rel}\n{}",
+            compared.diff().unwrap_or_default()
+        );
+    }
+}
+
+/// The request bodies a method takes and sends: open, typed and untyped forms,
+/// binary media, converted arrays, bounded scalars, `multipart/mixed` and
+/// discriminated bases.
+#[test]
+fn request_bodies_sent_match_the_measured_tree() {
+    measured_tree_matches("bodies-responses/request-bodies-sent");
+}
+
+/// Unions under a property's maps, arrays and bare `const`s, each hoisted under
+/// its container's path.
+#[test]
+fn nested_union_members_match_the_measured_tree() {
+    measured_tree_matches("type-lowering/union-member-lowering");
+}
+
+/// Operation and path-item servers, which make the environment a class of
+/// several URLs and have each request name its own.
+#[test]
+fn multi_url_environments_match_the_measured_tree() {
+    measured_tree_matches("handed-off/client-structure/environment-shape");
+}
+
+/// `multipart-allof-ref-required-only-member`, `schemaless-multipart-body-ignored`
+/// and `items-without-type-body-is-unknown`: the shapes of REvoCompute's
+/// `submitTask`, shortlinker's `import_links` and dproofreaders' `PUT
+/// …/holdstates`, whose lines are their goldens' (`revocompute`,
+/// `apts-shortlinker`, `dproofreaders-api`).
+#[test]
+fn multipart_and_untyped_bodies_take_what_their_schemas_declare() {
+    let spec = r##"openapi: 3.0.3
+info: {title: Compute, version: "1"}
+paths:
+  /tasks:
+    post:
+      operationId: submitTask
+      tags: [tasks]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/TaskForm"
+                - required: [task_type]
+      responses: {"204": {description: ok}}
+  /tasks/{kind}:
+    post:
+      operationId: submitKind
+      tags: [tasks]
+      parameters:
+        - {name: kind, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: {$ref: "#/components/schemas/TaskForm"}
+      responses: {"204": {description: ok}}
+  /tasks/noted:
+    post:
+      operationId: submitNoted
+      tags: [tasks]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/TaskForm"
+                - required: [note]
+                  properties: {note: {type: string}}
+      responses: {"204": {description: ok}}
+  /links/import:
+    post:
+      operationId: importLinks
+      tags: [links]
+      requestBody: {content: {multipart/form-data: {}}}
+      responses: {"204": {description: ok}}
+  /holdstates:
+    put:
+      operationId: setHoldstates
+      tags: [holds]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {items: {type: string}}
+      responses: {"204": {description: ok}}
+components:
+  schemas:
+    TaskForm:
+      type: object
+      properties:
+        files: {type: array, items: {type: string, format: binary}}
+        task_type: {type: string}
+        workspace: {type: string}
+"##;
+    let files = render(spec);
+    let tasks = &files["src/acme/tasks/raw_client.py"];
+    let submit = multipart_misc_method(tasks, "submit_task");
+    // The member's name is required of the component's parts, the rest optional.
+    for line in [
+        "        task_type: str,\n",
+        "        files: typing.Optional[typing.List[core.File]] = OMIT,\n",
+        "        workspace: typing.Optional[str] = OMIT,\n",
+        "                \"task_type\": task_type,\n",
+        "                **({\"files\": files} if files is not None else {}),\n",
+    ] {
+        assert!(submit.contains(line), "{line:?} in\n{submit}");
+    }
+    // The body that posts the component whole requires nothing of it.
+    let kind = multipart_misc_method(tasks, "submit_kind");
+    assert!(
+        kind.contains("        task_type: typing.Optional[str] = OMIT,\n"),
+        "{kind}"
+    );
+    // A member declaring a property of its own drops the component's parts.
+    let noted = multipart_misc_method(tasks, "submit_noted");
+    assert!(
+        noted.contains("\"note\": note,") && !noted.contains("task_type"),
+        "{noted}"
+    );
+    // The component stays a public type though both methods lay it out.
+    assert!(files["src/acme/types/task_form.py"].contains("class TaskForm("));
+
+    let import = multipart_misc_method(&files["src/acme/links/raw_client.py"], "import_links");
+    assert!(
+        import.contains(
+            "def import_links(self, *, request_options: typing.Optional[RequestOptions] = None)"
+        ),
+        "a schemaless multipart body takes no argument: {import}"
+    );
+    assert!(
+        !import.contains("            data={") && !import.contains("            files={"),
+        "{import}"
+    );
+
+    let holds = multipart_misc_method(&files["src/acme/holds/raw_client.py"], "set_holdstates");
+    assert!(
+        holds.contains("self, *, request: typing.Any, request_options: "),
+        "`items` without `type: array` says nothing: {holds}"
+    );
+    assert!(
+        holds.contains("            json=request,\n") && !holds.contains("content-type"),
+        "{holds}"
+    );
+}
+
+/// `core-tag-collides-with-core-package` (Rebecca): a group named `core` shares
+/// the runtime's package, whose lazy loader exports both.
+#[test]
+fn a_core_group_merges_its_exports_into_the_runtime_package() {
+    let files = render(
+        r##"openapi: 3.0.3
+info: {title: Access, version: "1"}
+paths:
+  /core/operators:
+    get:
+      operationId: resolveOperators
+      tags: [core]
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: {name: {type: string}}
+"##,
+    );
+    let init = &files["src/acme/core/__init__.py"];
+    assert!(
+        init.contains(
+            "if typing.TYPE_CHECKING:\n    from .types import ResolveOperatorsResponse\n    from .api_error import ApiError\n"
+        ),
+        "{init}"
+    );
+    for entry in [
+        "    \"ApiError\": \".api_error\",\n",
+        "    \"ResolveOperatorsResponse\": \".types\",\n",
+        "    \"UniversalBaseModel\",\n",
+        "    \"ResolveOperatorsResponse\",\n",
+    ] {
+        assert!(init.contains(entry), "{entry:?} in\n{init}");
+    }
+}
+
+/// `nullable-map-oneof-value` (uptimerobot's `MonitorDto.customHttpHeaders`): a
+/// nullable map names its value union and makes each value optional, one that
+/// tags its members a discriminated union. A `paths` key that is a list
+/// declares no operation (`didhub-api`'s misplaced `security`).
+#[test]
+fn nullable_map_unions_are_named_and_a_list_under_paths_is_no_route() {
+    let spec = r##"openapi: 3.0.3
+info: {title: Monitors, version: "1"}
+paths:
+  /monitors:
+    get:
+      operationId: getMonitor
+      tags: [monitors]
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Monitor"}
+  security:
+    - bearerAuth: []
+components:
+  schemas:
+    Monitor:
+      type: object
+      properties:
+        customHeaders:
+          type: object
+          nullable: true
+          additionalProperties:
+            oneOf: [{type: string}, {type: number}]
+        checks:
+          type: object
+          nullable: true
+          additionalProperties:
+            oneOf:
+              - $ref: "#/components/schemas/Ping"
+              - $ref: "#/components/schemas/Probe"
+            discriminator:
+              propertyName: kind
+              mapping:
+                ping: "#/components/schemas/Ping"
+                probe: "#/components/schemas/Probe"
+    Ping:
+      type: object
+      required: [kind]
+      properties: {kind: {type: string}, host: {type: string}}
+    Probe:
+      type: object
+      required: [kind]
+      properties: {kind: {type: string}, port: {type: integer}}
+"##;
+    let files = render(spec);
+    let monitor = &files["src/acme/types/monitor.py"];
+    for value in ["MonitorCustomHeadersValue", "MonitorChecksValue"] {
+        assert!(
+            monitor.contains(&format!(
+                "typing.Optional[typing.Dict[str, typing.Optional[{value}]]]"
+            )),
+            "{value} in\n{monitor}"
+        );
+    }
+    assert!(files["src/acme/types/monitor_custom_headers_value.py"]
+        .contains("MonitorCustomHeadersValue = typing.Union[str, float]"));
+    assert!(files["src/acme/types/monitor_checks_value.py"]
+        .contains("class MonitorChecksValue_Ping(UniversalBaseModel):"));
+    assert!(files["src/acme/monitors/client.py"].contains("def get_monitor("));
+    // Only the list is no route: the same document without it is the same SDK.
+    let routed = render(&spec.replace("  security:\n    - bearerAuth: []\n", ""));
+    assert_eq!(files, routed);
+}
+
+/// A mapped base's wrapper is worked with its `Base` fields too: after the
+/// member's own in the docstring, before them in `reference.md`, as xata's
+/// `BranchCreationDetails_Inherit(Base)` is in the certified pair's tree. A
+/// declared example is the value, else the type's; an optional field without one
+/// is left out.
+#[test]
+fn a_mapped_base_wrapper_is_worked_with_its_base_fields() {
+    let files = render(
+        r##"openapi: 3.0.3
+info: {title: Beacons, version: "1"}
+paths:
+  /beacons:
+    post:
+      operationId: raiseBeacon
+      tags: [beacons]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/Beacon"}
+      responses: {"204": {description: Raised}}
+components:
+  schemas:
+    Beacon:
+      type: object
+      required: [name, place, kind]
+      properties:
+        name: {type: string, example: harbour}
+        place: {type: string}
+        note: {type: string}
+        kind: {type: string}
+      discriminator:
+        propertyName: kind
+        mapping:
+          steady: "#/components/schemas/SteadyBeacon"
+          flashing: "#/components/schemas/FlashingBeacon"
+    SteadyBeacon:
+      allOf:
+        - {$ref: "#/components/schemas/Beacon"}
+        - {type: object, required: [lens], properties: {lens: {type: string}}}
+    FlashingBeacon:
+      allOf:
+        - {$ref: "#/components/schemas/Beacon"}
+        - {type: object, required: [interval], properties: {interval: {type: number}}}
+"##,
+    );
+    let worked = |file: &str| -> Vec<String> {
+        let text = &files[file];
+        text.split_once("request=Beacon_Steady(")
+            .unwrap_or_else(|| panic!("{file} works no wrapper: {text}"))
+            .1
+            .lines()
+            .skip(1)
+            .map(|line| line.trim().to_string())
+            .take_while(|line| !line.starts_with(')'))
+            .collect()
+    };
+    assert_eq!(
+        worked("src/acme/beacons/client.py"),
+        ["lens=\"lens\",", "name=\"harbour\",", "place=\"string\","]
+    );
+    assert_eq!(
+        worked("reference.md"),
+        ["name=\"harbour\",", "place=\"string\",", "lens=\"lens\","]
+    );
+}
+
+/// Annotated components in query parameters: an enum and an object are copied
+/// under the parameter's name, a scalar keeps its type, and an annotated member
+/// of a union is the component itself.
+#[test]
+fn annotated_query_parameters_copy_enums_and_objects_and_name_union_members() {
+    let files = render(
+        r#"openapi: 3.0.3
+info: { title: Ferry API, version: 1.0.0 }
+paths:
+  /crossings:
+    get:
+      operationId: listCrossings
+      tags: [crossings]
+      parameters:
+        - name: Decks
+          in: query
+          schema:
+            type: array
+            items: { allOf: [{ $ref: '#/components/schemas/Deck' }, { xml: { name: Deck } }] }
+        - name: DeckKeys
+          in: query
+          schema:
+            type: array
+            items: { allOf: [{ $ref: '#/components/schemas/DeckKey' }, { xml: { name: DeckKey } }] }
+        - name: tide
+          in: query
+          schema: { allOf: [{ $ref: '#/components/schemas/Tide' }, { default: high }] }
+        - name: berth
+          in: query
+          schema:
+            anyOf:
+              - { title: Berth, allOf: [{ $ref: '#/components/schemas/Deck' }] }
+              - { type: array, items: { $ref: '#/components/schemas/Deck' } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: string } } } }
+components:
+  schemas:
+    Deck: { type: object, properties: { level: { type: integer } } }
+    DeckKey: { type: string }
+    Tide: { type: string, enum: [high, low] }
+"#,
+    );
+    let raw = &files["src/acme/crossings/raw_client.py"];
+    for parameter in [
+        "typing.Union[ListCrossingsRequestDecksItem, typing.Sequence[ListCrossingsRequestDecksItem]]",
+        "deck_keys: typing.Optional[typing.Union[str, typing.Sequence[str]]] = None,",
+        "tide: typing.Optional[ListCrossingsRequestTide] = None,",
+        "berth: typing.Optional[ListCrossingsRequestBerth] = None,",
+    ] {
+        assert!(raw.contains(parameter), "{parameter}\n{raw}");
+    }
+    assert!(
+        files["src/acme/types/list_crossings_request_berth.py"]
+            .contains("ListCrossingsRequestBerth = typing.Union[Deck, typing.List[Deck]]"),
+        "{}",
+        files["src/acme/types/list_crossings_request_berth.py"]
+    );
+}
+
+/// Response shapes: an event's member is its model only while `event` and `data`
+/// are all it has, an array of arrays names the union at its bottom, and an
+/// error's binary string is text.
+#[test]
+fn event_members_nested_items_and_binary_errors_take_their_response_types() {
+    let stream = |extra: &str| {
+        render(
+            &r#"openapi: 3.1.0
+info: { title: Ferry API, version: 1.0.0 }
+paths:
+  /signals:
+    get:
+      operationId: watchSignals
+      tags: [signals]
+      responses:
+        '200':
+          description: Events
+          content:
+            text/event-stream:
+              schema:
+                oneOf:
+                  - { type: object, properties: { event: { type: string, enum: [docked] }, data: { $ref: '#/components/schemas/Deck' }EXTRA } }
+                  - { type: object, properties: { event: { type: string, enum: [sailed] }, data: { $ref: '#/components/schemas/Buoy' } } }
+        '502': { description: Bad, content: { application/octet-stream: { schema: { type: string, format: binary } } } }
+  /soundings:
+    get:
+      operationId: listSoundings
+      tags: [signals]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { type: [array, 'null'], items: { type: array, items: { oneOf: [{ type: string }, { type: integer }] } } }
+components:
+  schemas:
+    Deck: { type: object, properties: { level: { type: integer } } }
+    Buoy: { type: object, properties: { lamp: { type: string } } }
+"#
+            .replace("EXTRA", extra),
+        )
+    };
+    let files = stream("");
+    let raw = &files["src/acme/signals/raw_client.py"];
+    for (event, model) in [
+        ("docked", "WatchSignalsResponseDocked"),
+        ("sailed", "WatchSignalsResponseSailed"),
+    ] {
+        assert!(
+            raw.contains(&format!("if _sse.event == \"{event}\":")),
+            "{raw}"
+        );
+        assert!(raw.contains(&format!("type_={model},")), "{raw}");
+    }
+    assert!(
+        raw.contains(
+            "typing.List[typing.Optional[typing.List[typing.List[ListSoundingsResponseItemItemItem]]]]"
+        ),
+        "{raw}"
+    );
+    assert!(files["src/acme/errors/bad_gateway_error.py"].contains("body: str, headers:"));
+
+    let files = stream(", shard: { type: integer }");
+    let raw = &files["src/acme/signals/raw_client.py"];
+    assert!(!raw.contains("_sse.event =="), "{raw}");
+    assert!(raw.contains("type_=WatchSignalsResponse,"), "{raw}");
+}
+
+/// Schemas the pair reads as unknown or as text: an item holding a `null`
+/// property, a union of nothing but one empty schema or of references the
+/// document lacks, an untyped numeric enum beside alternatives, and a list whose
+/// alternatives are all strings, binary or not.
+#[test]
+fn nulls_empty_members_and_binary_items_lower_to_unknown_or_text() {
+    let files = render(
+        r##"openapi: 3.1.0
+info: { title: Ferry API, version: 1.0.0 }
+paths:
+  /manifests:
+    get:
+      operationId: getManifest
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Manifest' } } } }
+components:
+  schemas:
+    Changes:
+      type: array
+      items: { type: object, properties: { op: { type: string }, value: null } }
+    Manifest:
+      type: object
+      properties:
+        changes: { $ref: '#/components/schemas/Changes' }
+        outcome: { anyOf: [{}] }
+        evidence: { anyOf: [{ $ref: '#/$defs/Photo' }, { $ref: '#/$defs/Scan' }] }
+        level: { oneOf: [{ type: string }, { type: number }], enum: [0, 1] }
+        pages:
+          anyOf:
+            - type: array
+              items: { anyOf: [{ type: string, format: binary }, { type: string, contentMediaType: application/octet-stream }] }
+            - { type: integer }
+"##,
+    );
+    assert!(
+        files["src/acme/types/changes.py"].contains("Changes = typing.List[typing.Any]"),
+        "{}",
+        files["src/acme/types/changes.py"]
+    );
+    assert!(!files.contains_key("src/acme/types/changes_item.py"));
+    let manifest = &files["src/acme/types/manifest.py"];
+    for field in [
+        "outcome: typing.Optional[typing.Any] = None",
+        "evidence: typing.Optional[typing.Any] = None",
+        "level: typing.Optional[str] = None",
+        "pages: typing.Optional[ManifestPages] = None",
+    ] {
+        assert!(manifest.contains(field), "{field}\n{manifest}");
+    }
+    assert!(
+        files["src/acme/types/manifest_pages.py"]
+            .contains("ManifestPages = typing.Union[typing.List[str], int]"),
+        "{}",
+        files["src/acme/types/manifest_pages.py"]
+    );
+}

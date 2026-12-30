@@ -1,0 +1,12 @@
+
+
+import typing
+
+from .valetudo_map_entities_item_one import ValetudoMapEntitiesItemOne
+from .valetudo_map_entities_item_three import ValetudoMapEntitiesItemThree
+from .valetudo_map_entities_item_two import ValetudoMapEntitiesItemTwo
+from .valetudo_map_entities_item_zero import ValetudoMapEntitiesItemZero
+
+ValetudoMapEntitiesItem = typing.Union[
+    ValetudoMapEntitiesItemZero, ValetudoMapEntitiesItemOne, ValetudoMapEntitiesItemTwo, ValetudoMapEntitiesItemThree
+]

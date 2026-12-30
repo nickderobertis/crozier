@@ -295,6 +295,30 @@ fn an_inherited_read_only_reference_is_left_out_of_the_call() {
     });
 }
 
+/// Cause `multipart-mixed-body-and-response`: a `multipart/mixed` batch whose example is
+/// the batch's own text has no worked call; the reference calls it bare.
+#[test]
+fn a_mixed_batch_with_a_text_example_has_no_worked_call() {
+    in_both_modes(|out| {
+        let client = read(out, "src/fern/batch/client.py");
+        assert!(client.contains("def send_batch("), "{client}");
+        assert!(!client.contains("Examples\n"), "{client}");
+        let reference = read(out, "reference.md");
+        let call = "```python\nclient.batch.send_batch()\n```";
+        assert!(reference.contains(call), "missing {call}\nin\n{reference}");
+    });
+}
+
+/// Cause `inheritance-union-self-aliased-variant`: a variant whose component is only the
+/// union itself is passed over, and the call builds the next one.
+#[test]
+fn a_variant_that_is_its_own_union_is_not_the_worked_one() {
+    in_both_modes(|out| {
+        let call = "    request=Fragment_FormFragment(),\n";
+        assert_calls(out, "fragment", call, call);
+    });
+}
+
 sdk_env_full_schema!("spec_pool_example_calls.rs";
     // The pair writes each rejected value too: it types the numeric `const` `str`, and
     // sends a date-time header as `str()` spells it, with a space.
@@ -317,5 +341,7 @@ sdk_env_full_schema!("spec_pool_example_calls.rs";
     an_empty_list_in_a_components_example_gives_no_value,
     an_item_example_of_another_kind_is_ignored,
     a_parent_written_after_the_inline_member_leads_the_docstring_call,
-    an_inherited_read_only_reference_is_left_out_of_the_call;
+    an_inherited_read_only_reference_is_left_out_of_the_call,
+    a_mixed_batch_with_a_text_example_has_no_worked_call,
+    a_variant_that_is_its_own_union_is_not_the_worked_one;
 );

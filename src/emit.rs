@@ -7303,7 +7303,7 @@ fn append_request_call_args(lines: &mut Vec<String>, ep: &Endpoint, imports: &mu
         }
         Some(RequestBody::Single(s)) if s.convert => {
             imports.add_core("serialization", "convert_and_respect_annotation_metadata");
-            let annotation_type = if s.required {
+            let annotation_type = if s.required || s.bare_annotation {
                 s.type_ref.clone()
             } else {
                 TypeRef::Optional(Box::new(s.type_ref.clone()))
@@ -7327,6 +7327,11 @@ fn append_request_call_args(lines: &mut Vec<String>, ep: &Endpoint, imports: &mu
                 ")",
             );
             lines.push(format!("{},", call.flat()));
+        }
+        Some(RequestBody::Single(s))
+            if s.content_type_override.as_deref() == Some("application/x-www-form-urlencoded") =>
+        {
+            lines.push("            data=request,".to_string());
         }
         Some(RequestBody::Single(_)) => lines.push("            json=request,".to_string()),
         Some(RequestBody::Inline(fields)) => {
@@ -12249,6 +12254,20 @@ impl<'a> ExampleCtx<'a> {
                             .unwrap_or(usize::MAX)
                     });
                 }
+                // The wrapper's `Base` fields are its arguments too, after the
+                // member's own in the Python docstring and before them in the
+                // Markdown writers: xata's `BranchCreationDetails_Inherit(Base)`
+                // is worked `(parent_id=…, name="string")` in the certified
+                // pair's `client.py` and `(name="string", parent_id=…)` in its
+                // `reference.md`. Each is worked where it is written, because a
+                // Markdown import line names types in the order they are reached:
+                // opik's `reference.md` imports `AutomationRuleEvaluatorWriteAction`,
+                // a base field's enum, ahead of the member's own `code` types.
+                let base_args = if self.documentation {
+                    self.wrapper_base_args(&u.base_fields, &shown)
+                } else {
+                    Vec::new()
+                };
                 let mut args = Vec::new();
                 for (py_name, wire_name, ty, example, empty_only, null, lengths, sourced) in
                     member_fields
@@ -12289,40 +12308,10 @@ impl<'a> ExampleCtx<'a> {
                     };
                     args.push((Some(py_name), value));
                 }
-                // The wrapper's `Base` fields are its arguments too, after the
-                // member's own in the Python docstring and before them in the
-                // Markdown writers: xata's `BranchCreationDetails_Inherit(Base)`
-                // is worked `(parent_id=…, name="string")` in the certified
-                // pair's `client.py` and `(name="string", parent_id=…)` in its
-                // `reference.md`.
-                let base_args: Vec<(Option<String>, Example)> = u
-                    .base_fields
-                    .iter()
-                    .filter(|f| shown(f))
-                    .map(|f| {
-                        let value = if f.optional && (fallback || f.example.is_none()) {
-                            Example::Atom("None".to_string())
-                        } else if f.admits_only_empty_object {
-                            self.empty_object()
-                        } else if f.example.is_some() {
-                            self.field_example(
-                                &f.type_ref,
-                                &f.wire_name,
-                                f.example.as_deref(),
-                                (f.min_length, f.max_length),
-                            )
-                        } else {
-                            // …each valued by its type, not its name: the
-                            // pair's `name="string"`.
-                            self.value(&f.type_ref, Slot::Plain)
-                        };
-                        (Some(f.py_name.clone()), value)
-                    })
-                    .collect();
                 if self.documentation {
                     args.splice(0..0, base_args);
                 } else {
-                    args.extend(base_args);
+                    args.extend(self.wrapper_base_args(&u.base_fields, &shown));
                 }
                 // The Markdown writers leave out a tag the IR marks
                 // undocumented (see `DeclaredDiscriminant::documentation`).
@@ -12390,6 +12379,37 @@ impl<'a> ExampleCtx<'a> {
                 Example::Atom("\"value\"".to_string()),
             )]),
         }
+    }
+
+    /// The arguments a discriminated wrapper's call passes for its `Base` fields,
+    /// each valued by its example or else its type, not its name: the pair's
+    /// `name="string"`.
+    fn wrapper_base_args(
+        &mut self,
+        base_fields: &[Field],
+        shown: &dyn Fn(&Field) -> bool,
+    ) -> Vec<(Option<String>, Example)> {
+        base_fields
+            .iter()
+            .filter(|f| shown(f))
+            .map(|f| {
+                let value = if f.optional && (self.field_examples_ignored || f.example.is_none()) {
+                    Example::Atom("None".to_string())
+                } else if f.admits_only_empty_object {
+                    self.empty_object()
+                } else if f.example.is_some() {
+                    self.field_example(
+                        &f.type_ref,
+                        &f.wire_name,
+                        f.example.as_deref(),
+                        (f.min_length, f.max_length),
+                    )
+                } else {
+                    self.value(&f.type_ref, Slot::Plain)
+                };
+                (Some(f.py_name.clone()), value)
+            })
+            .collect()
     }
 
     /// The body of [`named_value`], wrapped by the cycle-guard bookkeeping.
@@ -12557,15 +12577,25 @@ impl<'a> ExampleCtx<'a> {
                 }
             }
             Some(TypeDecl::DiscriminatedUnion(u)) => {
-                // A variant holding the union itself (Liferay's
-                // `Fragment_BasicFragment`, whose subtype adds nothing to its
-                // base) has no example: the next variant is worked.
+                // A variant that is only the union itself has no example: the
+                // next variant is worked. It holds the union as its `value`, or
+                // its component is an alias of the union, which crozier writes
+                // as a tag alone (`self-aliased-variant-value`): Liferay's
+                // `BasicFragment` adds nothing to the `Fragment` it extends, and
+                // the pair works `Fragment_FormFragment()`. Held by
+                // `a_variant_holding_its_own_union_leaves_the_example_to_the_next`
+                // and `a_variant_that_is_its_own_union_is_not_the_worked_one`.
+                let itself = TypeRef::Named(u.name.clone());
                 let holds_itself = |member: &&crate::ir::UnionMember| {
-                    member.layout.is_wrapped()
+                    let wraps_union = member.layout.is_wrapped()
                         && member
                             .fields
                             .first()
-                            .is_some_and(|field| field.type_ref == TypeRef::Named(u.name.clone()))
+                            .is_some_and(|field| field.type_ref == itself);
+                    let aliases_union = member.source.as_deref().is_some_and(|source| {
+                        matches!(self.find(source), Some(TypeDecl::Alias(alias)) if alias.target == itself)
+                    });
+                    wraps_union || aliases_union
                 };
                 let member = u
                     .members
@@ -13557,12 +13587,14 @@ fn build_example_inner(
             wire.to_string()
         }
     };
-    // A docstring's worked call names the required path arguments before the
-    // optional ones, as Fern's docstring writer orders them: AMRC's
+    // A docstring's worked call names the path arguments declared required before
+    // the others, as Fern's docstring writer orders them: AMRC's
     // `delete_a_secret_value_from_an_edge_cluster` passes `key` before the
-    // optional `cluster`, `namespace` and `name` it declares first. The
-    // reference writer keeps their declared order.
-    let optional_path = |pp: &&crate::ir::PathParam| matches!(pp.type_ref, TypeRef::Optional(_));
+    // optional `cluster`, `namespace` and `name` it declares first. A required
+    // one typed `Optional` for its nullable schema keeps its place
+    // (auction-nation's `userId`). The reference writer keeps their declared
+    // order.
+    let optional_path = |pp: &&crate::ir::PathParam| !pp.required;
     let ordered_path_params = ep
         .path_params
         .iter()
@@ -17636,6 +17668,7 @@ mod tests {
             admits_only_empty_object: false,
             demanded_object: None,
             raw_content: false,
+            bare_annotation: false,
         }));
         let mut lines = Vec::new();
         let mut imports = Imports::default();
@@ -17702,6 +17735,7 @@ mod tests {
             admits_only_empty_object: false,
             demanded_object: None,
             raw_content: false,
+            bare_annotation: false,
         }));
         let auth = Auth::None;
         let mut ctx = example_ctx(&[], &[], &auth);
@@ -18159,6 +18193,7 @@ mod tests {
             admits_only_empty_object: false,
             demanded_object: None,
             raw_content: false,
+            bare_annotation: false,
         }));
 
         let ir = ir_with(vec![first_get, put_with_body]);
@@ -18173,6 +18208,7 @@ mod tests {
         let mut first_get = endpoint(
             "/one/{id}",
             vec![PathParam {
+                required: true,
                 simple_object_exploded: false,
                 constraints: None,
                 wire_name: "id".to_string(),
@@ -18239,6 +18275,7 @@ mod tests {
             admits_only_empty_object: false,
             demanded_object: None,
             raw_content: false,
+            bare_annotation: false,
         }));
 
         let ir = ir_with(vec![no_arg_post, body]);
@@ -18451,6 +18488,7 @@ mod tests {
         let interp = endpoint(
             "/things/{id}",
             vec![PathParam {
+                required: true,
                 simple_object_exploded: false,
                 constraints: None,
                 wire_name: "id".to_string(),
@@ -18476,6 +18514,7 @@ mod tests {
         let converted = endpoint(
             "/things/{id}",
             vec![PathParam {
+                required: true,
                 simple_object_exploded: false,
                 constraints: None,
                 wire_name: "id".to_string(),
@@ -18842,6 +18881,7 @@ mod tests {
         let mut ep = endpoint(
             "/upload/{id}",
             vec![PathParam {
+                required: true,
                 simple_object_exploded: false,
                 constraints: None,
                 wire_name: "id".to_string(),
@@ -19247,47 +19287,70 @@ mod tests {
 
     #[test]
     fn a_variant_holding_its_own_union_leaves_the_example_to_the_next() {
-        let member = |class_name: &str, layout, fields| UnionMember {
+        let union = TypeRef::Named("Fragment".to_string());
+        let member = |class_name: &str, layout, fields, source: Option<&str>| UnionMember {
             layout,
             class_name: class_name.to_string(),
             discriminant: class_name.to_string(),
             declared_discriminant: None,
             fields,
-            source: None,
+            source: source.map(str::to_string),
             docstring: None,
         };
-        let types = [TypeDecl::DiscriminatedUnion(DiscriminatedUnion {
-            base_fields: Vec::new(),
-            discriminant_name: None,
-            example_member: 0,
-            name: "Fragment".to_string(),
-            module: "fragment".to_string(),
-            discriminant_property: "type".to_string(),
-            members: vec![
-                member(
-                    "Fragment_Basic",
-                    crate::ir::UnionMemberLayout::Wrapped,
-                    vec![model_field(
-                        "value",
-                        TypeRef::Named("Fragment".to_string()),
-                        true,
-                    )],
-                ),
-                member(
-                    "Fragment_Form",
-                    crate::ir::UnionMemberLayout::Flattened,
-                    Vec::new(),
-                ),
-            ],
-            variant_targets: Vec::new(),
-            docstring: None,
-        })];
-        let mut ctx = example_ctx(&types, &[], &Auth::None);
-        assert_eq!(
-            ctx.value(&TypeRef::Named("Fragment".to_string()), Slot::Plain)
-                .flat(),
-            "Fragment_Form()"
+        let wrapping = member(
+            "Fragment_Basic",
+            crate::ir::UnionMemberLayout::Wrapped,
+            vec![model_field("value", union.clone(), true)],
+            None,
         );
+        // The spelling the `self-aliased-variant-value` departure writes: a tag alone,
+        // whose component is an alias of the union.
+        let aliasing = member(
+            "Fragment_Basic",
+            crate::ir::UnionMemberLayout::Flattened,
+            Vec::new(),
+            Some("BasicFragment"),
+        );
+        let worked = |first: &UnionMember, alias_target: TypeRef| {
+            let types = [
+                TypeDecl::Alias(AliasType {
+                    name: "BasicFragment".to_string(),
+                    module: "basic_fragment".to_string(),
+                    target: alias_target,
+                    docstring: None,
+                    reach_refs: Vec::new(),
+                    min_length: None,
+                    max_length: None,
+                    constraints: None,
+                }),
+                TypeDecl::DiscriminatedUnion(DiscriminatedUnion {
+                    base_fields: Vec::new(),
+                    discriminant_name: None,
+                    example_member: 0,
+                    name: "Fragment".to_string(),
+                    module: "fragment".to_string(),
+                    discriminant_property: "type".to_string(),
+                    members: vec![
+                        first.clone(),
+                        member(
+                            "Fragment_Form",
+                            crate::ir::UnionMemberLayout::Flattened,
+                            Vec::new(),
+                            None,
+                        ),
+                    ],
+                    variant_targets: Vec::new(),
+                    docstring: None,
+                }),
+            ];
+            let mut ctx = example_ctx(&types, &[], &Auth::None);
+            ctx.value(&union, Slot::Plain).flat()
+        };
+        assert_eq!(worked(&wrapping, union.clone()), "Fragment_Form()");
+        assert_eq!(worked(&aliasing, union.clone()), "Fragment_Form()");
+        // An alias of anything else is a variant like any other.
+        let other = TypeRef::Primitive(Prim::Str);
+        assert_eq!(worked(&aliasing, other), "Fragment_Basic()");
     }
 
     #[test]
@@ -20250,6 +20313,7 @@ mod tests {
         });
         let types = vec![inner, renderable, unrenderable];
         let path_param = |type_ref: TypeRef| PathParam {
+            required: true,
             simple_object_exploded: false,
             constraints: None,
             wire_name: "id".to_string(),
@@ -20530,6 +20594,7 @@ mod tests {
         let mut ep = endpoint(
             "/widgets/{id}",
             vec![PathParam {
+                required: true,
                 simple_object_exploded: false,
                 constraints: None,
                 wire_name: "id".to_string(),
@@ -20604,6 +20669,7 @@ mod tests {
             admits_only_empty_object: false,
             demanded_object: None,
             raw_content: false,
+            bare_annotation: false,
         }));
         ep.response_doc = Some("Created widget.".to_string());
 
@@ -20729,6 +20795,7 @@ mod tests {
             let mut ep = endpoint(
                 "/conversations/{id}/schedules",
                 vec![PathParam {
+                    required: true,
                     simple_object_exploded: false,
                     constraints: None,
                     wire_name: "id".to_string(),
@@ -21122,6 +21189,7 @@ mod tests {
         let mut ep = endpoint(
             "/events/{id}",
             vec![PathParam {
+                required: true,
                 simple_object_exploded: false,
                 constraints: None,
                 wire_name: "id".to_string(),

@@ -1,0 +1,7 @@
+
+
+import typing
+
+from .get_workspaces_ws_id_attempts_request_attempted_at_gt import GetWorkspacesWsIdAttemptsRequestAttemptedAtGt
+
+GetWorkspacesWsIdAttemptsRequestAttemptedAt = typing.Union[GetWorkspacesWsIdAttemptsRequestAttemptedAtGt, int]

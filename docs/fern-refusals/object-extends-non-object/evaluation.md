@@ -1,5 +1,15 @@
 # object-extends-non-object: refuse
 
+## Widened for the downloaded specs Fern refuses (2026-12-30, Fern CLI 5.216.0 / fern-python-sdk 5.42.0)
+
+A component with `properties: {}` and `additionalProperties: true` is a map, which
+no object extends ([`open-properties-base`](open-properties-base-probe.yml);
+epilot's `HydratedEntity`, `6c1ef3c1`). crozier wrote a class with the map alias
+among its bases, which fails on import, so the SDK evaluation failed; it now
+refuses the document in both modes. Without `additionalProperties` the component
+is an empty object and generates
+([`empty-properties-base`](empty-properties-base-control.yml)).
+
 ## At Fern CLI 5.216.0 / fern-python-sdk 5.42.0
 
 Decision: **refuse**, unchanged. The Fern goldens run 44880783817

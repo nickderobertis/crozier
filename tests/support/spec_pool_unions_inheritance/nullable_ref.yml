@@ -1,0 +1,28 @@
+openapi: 3.0.1
+info: {title: A typed nullable reference in an inline response, version: 1.0.0}
+servers: [{url: https://api.example.com}]
+paths:
+  /customers/find:
+    get:
+      operationId: find_customer
+      tags: [customers]
+      responses:
+        '200':
+          description: One customer
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [code, purchase]
+                properties:
+                  code: {type: string}
+                  purchase:
+                    type: object
+                    nullable: true
+                    allOf: [{$ref: '#/components/schemas/PurchaseCalc'}]
+components:
+  schemas:
+    PurchaseCalc:
+      type: object
+      required: [total]
+      properties: {total: {type: number}}

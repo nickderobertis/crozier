@@ -6,42 +6,44 @@ duplicate-example-name	documents	check	1	Duplicate example name: <…>	109	refus
 duplicate-path-parameter	names	check	1	Endpoint has duplicate path parameter: <…>.	6	refuse	route /accounts/{account_id}/members/{account_id} repeats path parameter "account_id"	6/6
 endpoint-auth-undefined	documents	check	1	Endpoint requires auth, but no auth is defined.	23	refuse	GET /probe security/session	23/23
 enum-name-unsuitable	names	check	1	Enum name <…> for value <…> is not suitable for code generation. It must start with a letter and only contain letters, numbers, and underscores. If your API is defined using OpenAPI, you can use the x-fern-enum extension to specify a valid name: https://buildwithfern.com/learn/api-definitions/openapi/extensions/enum-descriptions-and-names	369	refuse	#/components/schemas/Color enum value "#0094FF"	369/369
+enum-value-read-as-generic	documents	check	1	Cannot reference generic <…> from enum	0	refuse	components/schemas/Param/properties/kind enum value "VEC<STRING>" reads as a generic type to Fern	0/0
 enum-value-unnameable	names	check	1	Enum value <…> is not suitable for code generation. Add a "name" property that starts with a letter and contains only letters, numbers, and underscores. If your API is defined using OpenAPI, you can use the x-fern-enum extension to specify a valid name: https://buildwithfern.com/learn/api-definitions/openapi/extensions/enum-descriptions-and-names	331	refuse	#/components/schemas/Minutes enum value "10080"	331/331
 example-missing-required-property	documents	check	1	Example is missing required property <…>	130	refuse	GET /requests/{id} response extends nullable	129/130
 example-missing-required-query-parameter	documents	check	1	Example is missing required query parameter <…>	2	refuse	GET /collections x-fern-examples/0 query parameter f	2/2
-example-not-enum-value	documents	check	1	<…> is not a valid example for this enum. Enum values are:	50	refuse	GET /activities x-fern-examples response	50/50
+example-not-enum-value	documents	check	1	<…> is not a valid example for this enum. Enum values are:	51	refuse	GET /activities x-fern-examples response	50/51
 example-summary-not-string	documents	generate	1	Cannot use 'in' operator to search for 'wireValue' in <…>	0	refuse	POST /notes request example first summary 1	0/0
-example-type-mismatch	documents	check	1	Expected example to be <…>. Example is: <…>	203	refuse	GET /probe response example	202/203
-example-unexpected-property	documents	check	1	Unexpected property <…>	196	refuse	GET /activities x-fern-examples response zzz	196/196
+example-type-mismatch	documents	check	1	Expected example to be <…>. Example is: <…>	207	refuse	GET /probe response example	202/207
+example-unexpected-property	documents	check	1	Unexpected property <…>	200	refuse	GET /activities x-fern-examples response zzz	196/200
 extension-reference-cycle	documents	check	0	Maximum call stack size exceeded	2	refuse	components/schemas/Node/x-link	2/2
 generated-file-name-too-long	names	generate	1	OSError: [Errno 36] File name too long: <…>	1	refuse	thing_level5xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx	1/1
-generator-lint-failure	documents	generate	1	Failed to run command: ruff check <…>	12	refuse	are both Event_UserAccountDeleted	12/12
+generator-lint-failure	documents	generate	1	Failed to run command: ruff check <…>	13	refuse	are both Event_UserAccountDeleted	12/13
 generator-missing-type	documents	generate	1	KeyError: <…>	1	refuse	Api-Version	1/1
 head-request-body	documents	check	1	Endpoint is a HEAD, so it cannot have a request body.	1	refuse	HEAD /patina	1/1
 header-default-differs-across-operations	documents	check	1	Expected example to be "<…>". Example is: "<…>"	0	refuse	header X-Projection	0/0
 heap-exhausted	documents	check	1	FATAL ERROR: <…> JavaScript heap out of memory	2	refuse	components/schemas/Tool/properties/composition	2/2
 length-bound-not-number	documents	generate	1	types -> <…>Length: Expected number. Received "<…>"<…>	0	refuse	components/schemas/Invoice/properties/reference/minLength	0/0
 list-default-not-array	documents	check	1	Default value for list type must be an array	7	refuse	Thing/properties/tags	7/7
-missing-discriminant-property	documents	check	1	Missing discriminant property (<…>)	14	refuse	GET /pets response 200 components/schemas/Pet discriminator kind	14/14
+missing-discriminant-property	documents	check	1	Missing discriminant property (<…>)	15	refuse	GET /pets response 200 components/schemas/Pet discriminator kind	14/15
 missing-info-object	documents	check	0	Cannot read properties of <…> (reading 'version')	0	refuse	missing-info-object: info	0/0
+multiple-of-not-integer	documents	check	1	Validation for 'multipleOf' must be an integer, but found <…>	1	unevaluated	—	—
 named-type-default	documents	check	1	Default values are not supported for the named type	11	refuse	ticket/properties/type/default	11/11
 null-component-schema	documents	check	0	Cannot read properties of null (reading 'x-fern-sdk-namespace')	0	refuse	components/schemas/Settings	0/0
 null-media-type	documents	check	0	Cannot read properties of null (reading '<…>')	0	refuse	responses/200/content/image/png	0/0
 object-extends-non-object	documents	check	1	Objects can only extend other objects, and <…> is not an object.	115	refuse	Tagged/allOf	115/115
-object-property-name-collision	names	check	1	Object has multiple properties named <…>:	11	refuse	GET /hostnames response 200 property "errors"	11/11
+object-property-name-collision	names	check	1	Object has multiple properties named <…>:	12	refuse	GET /hostnames response 200 property "errors"	11/12
 object-query-type-unsupported	documents	check	1	optional<…> is not a valid type for a query parameter	2	unevaluated	—	—
 paginated-nullable-response	documents	generate	1	Response must be an object in order to return property <…> as a response.	0	refuse	paginated-nullable-response: GET /jobs pagination reads $response.next off nullable JobPage	0/0
 path-parameter-unreferenced	documents	check	1	Path parameter is unreferenced in endpoint: <…>.	30	refuse	GET /things parameter id	30/30
 path-without-leading-slash	documents	check	1	Path must start with a slash.	5	refuse	paths/things	5/5
 request-body-without-content	documents	check	0	Cannot convert undefined or null to object	0	refuse	paths//kilns/{kiln_id}/vent/put/requestBody	0/0
 request-property-camelcase-collision	names	check	1	Multiple request properties resolve to the same generated name <…> after camelCase normalization. This causes broken generated code. Use the "name" property (or "x-fern-parameter-name" in OpenAPI) to disambiguate.	30	refuse	GET /accounts parameters "account_id" and "accountId"	30/30
-request-property-name-collision	names	check	1	Multiple request properties have the name <…>. This is not suitable for code generation. Use the "name" property (or "x-fern-parameter-name" in OpenAPI) to deconflict.	9	refuse	PATCH /requests/{id} body property "id"	9/9
+request-property-name-collision	names	check	1	Multiple request properties have the name <…>. This is not suitable for code generation. Use the "name" property (or "x-fern-parameter-name" in OpenAPI) to deconflict.	10	refuse	PATCH /requests/{id} body property "id"	9/10
 sdk-method-collision	names	check	1	SDK method <…> already exists (x-fern-sdk-group-name: <…>, x-fern-sdk-method-name: <…>)	2	refuse	SDK method analytics.create	2/2
 security-scopes-not-list	documents	generate	1	Expected list. Received <…>	0	refuse	GET /hours security/bearer	0/0
 service-auth-undefined	documents	check	1	Service requires auth, but no auth is defined.	26	refuse	security/session	26/26
-type-name-collision	names	check	1	<…> is already declared in <…>	201	refuse	type GetThingResponse	200/201
+type-name-collision	names	check	1	<…> is already declared in <…>	218	refuse	type GetThingResponse	200/218
 type-name-not-letter-led	names	check	1	Type name must begin with a letter	7	refuse	#/components/schemas/123456	7/7
-type-not-defined	documents	check	1	<…> is not defined.	7	refuse	POST /users responses/403	7/7
+type-not-defined	documents	check	1	<…> is not defined.	9	refuse	POST /users responses/403	7/9
 undefined-component-reference	documents	check	0	<…> is undefined	3	refuse	CartIdParam	3/3
 unparseable-document	documents	check	1	Failed to parse openapi/openapi.yml: <…>	0	refuse	unparseable-document	0/0
 unresolved-reference	documents	check	0	Failed to resolve <…>	44	refuse	components/securitySchemes/BearerAuth	44/44

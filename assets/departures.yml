@@ -1429,26 +1429,6 @@
     schema rejects (coordinates is required).
   evidence: docs/departures/evidence/nullable-object-variant-example.md
 
-- id: nullable-path-parameter-required
-  kind: usefulness
-  trigger: >-
-    A required path parameter whose own inline schema declares nullable: true
-    (or a type list naming null): its argument in the client.py and
-    raw_client.py signatures and docstrings, and its reference.md row.
-  fern: >-
-    The argument annotated typing.Optional[str], positional and with no
-    default.
-  crozier: >-
-    The argument annotated str, as every other required path parameter is;
-    every other byte of each line is retained.
-  reason: >-
-    A path segment cannot be null: passing None renders the literal text None
-    into the URL, so the Optional annotation invites a call the API cannot
-    serve. Kept by the certified-pair gap ledger's planner ruling that
-    crozier-more-useful rows become catalogued departures (row
-    nullable-path-param-optional).
-  evidence: docs/departures/evidence/nullable-path-parameter-required.md
-
 - id: object-path-parameter-docstring-example
   kind: fern-defect
   trigger: >-

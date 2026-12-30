@@ -104,3 +104,38 @@ holds the corrected wrapper on an authored document of this shape. Fern orders
 the aliases' imports and the wrappers' calls by name or by mapping order
 depending on the enum mode, so the rule accepts either order, and only where
 the whole module then equals Fern's.
+
+## A described subtype
+
+A subtype that adds a description and `type: object` to that alias adds no
+property either. Liferay's fragment administration document
+(`liferay/liferay-portal`,
+`modules/apps/headless/headless-admin-fragment/headless-admin-fragment-impl/rest-openapi.yaml`,
+spec-pool document `3e1fa612fe81`) maps `BasicFragment` to `{"allOf": [{"$ref":
+"#/components/schemas/Fragment"}], "description": …, "type": "object"}`, and the
+certified pair's `Fragment_BasicFragment(Base)` again holds `value:
+"BasicFragment"` beside the tag. This is the measured gap
+`output:3e1fa612fe81/inheritance-union-self-aliased-variant`.
+
+The script above, with `Fragment` for `SearchOperatorBoolean`, the dump leaving
+out unset fields and the payloads `{"name": "Banner", "type": "BasicFragment"}`
+and `{"name": "Banner", "type": "FormFragment"}`, over the certified tree's `src`
+(Pydantic 2.13.5):
+
+```text
+failed {'name': 'Banner', 'type': 'BasicFragment'} -> ValidationError 1 validation error for tagged-union[Fragment_BasicFragment,Fragment_FormFragment] | BasicFragment.value
+parsed {'name': 'Banner', 'type': 'FormFragment'} -> Fragment_FormFragment {'name': 'Banner', 'type': 'FormFragment'}
+```
+
+and over crozier's:
+
+```text
+parsed {'name': 'Banner', 'type': 'BasicFragment'} -> Fragment_BasicFragment {'name': 'Banner', 'type': 'BasicFragment'}
+parsed {'name': 'Banner', 'type': 'FormFragment'} -> Fragment_FormFragment {'name': 'Banner', 'type': 'FormFragment'}
+```
+
+`spec_pool_unions_inheritance::sdk_env_a_self_aliased_variant_parses_its_declared_payload`
+runs the first payload through crozier's wrapper on an authored document of this
+shape. The pair closes the module with one `update_forward_refs` call naming the
+alias and the union, a spelling the rule does not explain yet, so the document
+still differs there.

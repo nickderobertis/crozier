@@ -1,0 +1,24 @@
+openapi: 3.0.3
+info: {title: Events, version: '1'}
+paths:
+  /events:
+    post:
+      operationId: create
+      tags: [events]
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventResponse'
+components:
+  schemas:
+    Event:
+      type: object
+      example: {Code: string}
+      properties: {Code: {type: string}}
+    EventResponse:
+      type: object
+      properties: {Event: {$ref: '#/components/schemas/Event'}}
+    Request: {type: object, required: [], properties: {name: {type: string}}}

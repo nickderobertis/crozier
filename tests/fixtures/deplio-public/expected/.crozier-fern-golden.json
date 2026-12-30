@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "deplio-public",
+  "corpus_spec_ref": "e754f7864f8c644dd764db0ae25af9942a5f7d9b",
+  "corpus_spec_url": "https://raw.githubusercontent.com/isaacharrisholt/deplio/e754f7864f8c644dd764db0ae25af9942a5f7d9b/packages/public/openapi.json"
+}

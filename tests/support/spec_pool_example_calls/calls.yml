@@ -523,6 +523,18 @@ paths:
                 type: string
         '400':
           description: Not a batch.
+  /fragments:
+    post:
+      operationId: createFragment
+      tags: [fragment]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Fragment'
+      responses:
+        '200':
+          $ref: '#/components/responses/Done'
   /credentials:
     post:
       operationId: createCredentials
@@ -765,3 +777,30 @@ components:
     Address:
       type: string
       example: 0xdd
+    Fragment:
+      type: object
+      discriminator:
+        propertyName: type
+        mapping:
+          BasicFragment: '#/components/schemas/BasicFragment'
+          FormFragment: '#/components/schemas/FormFragment'
+      properties:
+        type:
+          type: string
+        cacheable:
+          type: boolean
+    BasicFragment:
+      description: A fragment that adds nothing to its base.
+      type: object
+      allOf:
+        - $ref: '#/components/schemas/Fragment'
+    FormFragment:
+      type: object
+      allOf:
+        - $ref: '#/components/schemas/Fragment'
+        - type: object
+          properties:
+            fieldTypes:
+              type: array
+              items:
+                type: string

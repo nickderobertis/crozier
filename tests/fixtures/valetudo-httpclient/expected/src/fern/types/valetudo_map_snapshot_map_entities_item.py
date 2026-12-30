@@ -1,0 +1,15 @@
+
+
+import typing
+
+from .valetudo_map_snapshot_map_entities_item_one import ValetudoMapSnapshotMapEntitiesItemOne
+from .valetudo_map_snapshot_map_entities_item_three import ValetudoMapSnapshotMapEntitiesItemThree
+from .valetudo_map_snapshot_map_entities_item_two import ValetudoMapSnapshotMapEntitiesItemTwo
+from .valetudo_map_snapshot_map_entities_item_zero import ValetudoMapSnapshotMapEntitiesItemZero
+
+ValetudoMapSnapshotMapEntitiesItem = typing.Union[
+    ValetudoMapSnapshotMapEntitiesItemZero,
+    ValetudoMapSnapshotMapEntitiesItemOne,
+    ValetudoMapSnapshotMapEntitiesItemTwo,
+    ValetudoMapSnapshotMapEntitiesItemThree,
+]

@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "apts-shortlinker",
+  "corpus_spec_ref": "868a065dbe1ef231e9d134df9d5deba08332b4fc",
+  "corpus_spec_url": "https://raw.githubusercontent.com/AptS-1547/shortlinker/868a065dbe1ef231e9d134df9d5deba08332b4fc/admin-panel/generated/openapi.json"
+}

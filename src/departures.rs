@@ -2884,7 +2884,7 @@ pub struct Rule {
 }
 
 /// Every rule's id, in catalog order — the order the engine tries them in.
-pub const RULE_IDS: [&str; 111] = [
+pub const RULE_IDS: [&str; 110] = [
     "alias-quoted-forward-names",
     "allof-required-body-argument",
     "anyof-path-param-schema-example",
@@ -2946,7 +2946,6 @@ pub const RULE_IDS: [&str; 111] = [
     "nullable-items-docs",
     "nullable-map-value-declared",
     "nullable-object-variant-example",
-    "nullable-path-parameter-required",
     "object-path-parameter-docstring-example",
     "object-path-parameter-simple-style",
     "object-query-parameter-form-style",
@@ -3103,10 +3102,6 @@ pub fn rule(id: &str) -> Option<Rule> {
         // llmlint: ignore[changed_behavior_has_e2e] The list-item-nested-union journey proves acceptance, and rejection where Fern's model defaults the field, through `crozier compare`; another field, another class, a multi-line value or a union opening with a required member each need a Fern tree Fern never writes, so the unit test feeds the rule those crafted inputs.
         "required-null-union-field-example" => Rule {
             added_at: Some(required_null_union_field_example),
-            ..none
-        },
-        "nullable-path-parameter-required" => Rule {
-            line: Some(kept_types::nullable_path_parameter_required),
             ..none
         },
         "nullable-map-value-declared" => Rule {

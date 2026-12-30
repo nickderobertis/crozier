@@ -669,6 +669,22 @@ class MutatedInputTest(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn(f"{target}: still `open`", result.stderr)
 
+    def test_a_departure_explains_its_cause_while_its_document_still_differs(self) -> None:
+        # Another cause keeps the document differing; the departure's evidence still settles this one.
+        target = "output:144ccbe10cca/discriminated-variant-allof-of-parent-wrapped-as-value"
+        cause = next(row for row in table(REPO / MEASUREMENTS / "causes.tsv") if row["gap_id"] == target)
+        comparisons = ("--comparisons", str(self.differing(cause["sha256"])))
+        result = run(*comparisons)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        row = next(line.split("\t") for line in result.stdout.splitlines() if line.startswith(f"{target}\t"))
+        self.assertEqual((row[3], row[4]), ("departure", "self-aliased-variant-value"))
+        # Where no departure's evidence names it, the label settles nothing.
+        evidence = "docs/departures/evidence/self-aliased-variant-value.md"
+        root = self.overlay(evidence, lambda text: text.replace(target, "another gap"))
+        result = run("--root", str(root), *comparisons)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn(f"{target}: still `open`", result.stderr)
+
     def test_a_cause_whose_classification_its_comparison_contradicts_is_refused(self) -> None:
         # Once its document byte-matches, a cause reads `catalogued-departure` where a departure's evidence names it and
         # `fixed` where none does; any other label is stale.

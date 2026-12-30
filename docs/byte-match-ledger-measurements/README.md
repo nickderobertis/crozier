@@ -24,8 +24,10 @@ comparisons and the runtime failures were re-taken last, on crozier
 re-took every comparison and runtime check on crozier `6e50678773` and holds the
 current classification of every cause recorded by then. The rows of 29 downloaded
 specs came after it
-([2026-12-29](#names-imports-and-docstrings-of-the-downloaded-specs-2026-12-29)), and
-those of 22 more
+([2026-12-29](#names-imports-and-docstrings-of-the-downloaded-specs-2026-12-29)),
+then those of 21 more
+([2026-12-29](#tagged-unions-of-the-downloaded-specs-2026-12-29)),
+and those of the 25 whose worked calls differed
 ([2026-12-30](#worked-example-calls-of-the-downloaded-specs-2026-12-30)).
 
 Every pair tree used came from the certified-tree store
@@ -2564,6 +2566,32 @@ No row awaits a ruling any more. The last 16 are searches, not differences, and 
   has no witness. The generator rules a key this way only where nothing else keeps it open
   (manager ruling a133).
 
+## Request bodies sent (2026-12-29)
+
+The downloaded-spec screen of 2026-12-28 ran Fern once per mode on each accepted spec and
+attributed each difference to a cause. This closes the 17 causes in which a method did not
+take or send a declared request body as Fern does, and two more they had hidden
+(`mapped-base-body-drops-client`, manager ruling a3, and `mapped-base-wrapper-import-order`,
+ruling a4). No Fern ran on a downloaded spec: each of the 17 specs was compared with its
+stored tree, in each mode that has one, by the steps `just recorded-comparisons` takes.
+
+Six match and are goldens, corpus rows 7445 to 7450, and `7e9b9ca9` and `64cea23f` match as
+well. Nine keep differences whose causes other tasks of the run own; each row of
+[`comparisons.tsv`](comparisons.tsv) that `differs` names them and the task. crozier first
+refused two of the 17, `d4c7707c`, whose `content` map holds a scalar entry, and `64cea23f`,
+a JSON document that opens with a byte order mark; their rows were taken again once
+`accept-refused-specs` removed both refusals.
+
+Eighteen of the nineteen causes are `fixed`. `multipart-mixed-body-and-response` is a known
+Fern bug crozier matches: the form it sends is empty
+([`docs/matching.md`](../matching.md)).
+
+The departure `nullable-path-parameter-required` is retired (manager ruling a2): the pair
+types a path parameter whose own schema admits null as `Optional`, and crozier now does too.
+It explained nine lines of the corax document (`420b57f808e9`) in each mode, so those two
+rows' `departures_applied` falls by nine, 200 to 191 under `literals` and 199 to 190 under
+`python-enums`; no other departure's count moved there, and both rows still match.
+
 ## Names, imports and docstrings of the downloaded specs (2026-12-29)
 
 29 of the downloaded specs that Fern accepts showed one of 26 causes in the names of
@@ -2574,7 +2602,8 @@ the rule and the golden or test that holds the fix.
 
 [`comparisons.tsv`](comparisons.tsv) holds the 57 comparisons (`screens` reads
 `spec-pool-catalog`): both enum modes of each spec, and `python-enums` alone for
-`d4c7707cabc0`, whose only stored tree that is. No Fern ran for them.
+`d4c7707cabc0`, whose only stored tree that is. No Fern ran for them. The `d4c7707cabc0`
+row is shared with [the request bodies](#request-bodies-sent-2026-12-29).
 
 | outcome | rows | specs |
 |---|---:|---:|
@@ -2586,7 +2615,8 @@ the rule and the golden or test that holds the fix.
 - **Four specs crozier first refused**: `d4c7707cabc0`, `df255fe0279b`, `5180900048ee` and
   `e5649051f012` were recorded `crozier-refuses` until `accept-refused-specs` removed the
   refusals, and their rows were taken again then (manager ruling a7). 8, 10, 5 and 3 files
-  differ, as many as when each was compared through a copy edited past its refusal.
+  differed, as many as when each was compared through a copy edited past its refusal; the
+  request-body fixes have since taken `d4c7707cabc0` to 7.
 - **`pair_tree`** reads `spec-pool archive (fern-trees-2026-12-28)` for two specs, whose
   trees are in `~/.cache/crozier/spec-pool/fern-trees-2026-12-28/`. `just
   recorded-comparisons` does not cover those rows: `8cdea0ebfb25` and `e5649051f012` name
@@ -2605,33 +2635,81 @@ hold. The repaired rule reads no letter run in `N_A`, and the census follows it,
 holds neither pair. Of the downloaded specs only `a10e693ef8b3` does, which crozier refuses
 (`example-type-mismatch`), so no golden can hold them. Corpus row 7590 stays unused.
 
-## Worked example calls of the downloaded specs (2026-12-30)
+## Tagged unions of the downloaded specs (2026-12-29)
 
-23 of the downloaded specs that Fern accepts showed one of 21 causes in the worked calls of
-docstrings, `README.md` and `reference.md`. crozier follows the pair on all but one:
-`form-required-nullable-none` extends the departure
-[`docstring-required-nullable-none`](../departures/evidence/docstring-required-nullable-none.md)
-to form bodies. Each has a row in [`causes.tsv`](causes.tsv) for every spec showing it, naming
-the function that holds the rule and the golden or test that holds the fix.
+21 of the downloaded specs that Fern accepts showed one of 18 causes in their tagged
+unions: which members a union has, which fields each inherits, and which property tells
+them apart. crozier follows the pair on 17. Each has a row in [`causes.tsv`](causes.tsv)
+for every spec showing it, naming the function that holds the rule and the golden or test
+that holds the fix.
 
-[`comparisons.tsv`](comparisons.tsv) holds the 44 comparisons of 22 of them (`screens` reads
-`spec-pool-catalog`), both enum modes of each spec. `e5649051f012` keeps the rows recorded with
-[the names](#names-imports-and-docstrings-of-the-downloaded-specs-2026-12-29). No Fern ran for
-them.
+[`comparisons.tsv`](comparisons.tsv) holds the 42 comparisons (`screens` reads
+`spec-pool-catalog`, and `spec-pool` for `7e9b9ca95d8f` and `c5c97a55b982`), both enum modes
+of each spec. No Fern ran for them.
 
 | outcome | rows | specs |
 |---|---:|---:|
-| `match` | 10 | 5 |
-| `differs` | 30 | 15 |
-| `crozier-refuses` | 4 | 2 |
+| `match` | 22 | 11 |
+| `differs` | 20 | 10 |
 
-- **`differs`**: no remaining difference comes from one of the 21 causes. `detail` names the
+They were re-taken once `request-bodies-sent` and `accept-refused-specs` had landed on the
+same tree: `7e9b9ca95d8f` and `606b061fc2bc` match since the first, `df6c6f510199` and
+`e75ccb5595a3`, which crozier had refused, since the second.
+
+- **`differs`**: no remaining difference comes from one of the 18 causes. `detail` names the
   causes that do remain and the task of the same plan that owns each.
-- **`crozier-refuses`**: [`crozier-refusal-causes.tsv`](crozier-refusal-causes.tsv) names the task that owns
-  each refusal. Each spec was compared through a copy edited past its refusal: `0e442958f182`
-  matches in both modes, and 2 files of `e5477342e0d2` differ, neither from these causes. Their
-  `pair_tree` reads `spec-pool archive (fern-trees-2026-12-28)`, because crozier's messages run over
-  several lines or come from ruff, which `just recorded-comparisons` does not compare.
+- **`pair_tree`** reads `spec-pool archive (fern-trees-2026-12-28)` for `8cdea0ebfb25` alone,
+  as in the [section above](#names-imports-and-docstrings-of-the-downloaded-specs-2026-12-29).
+
+**Two known Fern bugs, matched** (`residual-ruled`, user ruling u1).
+`union-allof-members-alike-by-own-properties` drops a union member that differs from another
+only in the parent it extends, and with it that parent's fields.
+`webhook-payload-ref-is-no-standalone-use` strips the tag from a model a webhook sends as its
+whole payload, so a receiver cannot read the tag.
+
+**The cause crozier departs from.** `inheritance-union-self-aliased-variant` is the defect
+[`self-aliased-variant-value`](../departures/evidence/self-aliased-variant-value.md) already
+corrects, on a subtype that adds a description (manager ruling a13). `3e1fa612fe81` still
+differs: the rule does not explain the pair's one-line `update_forward_refs` call yet
+(`comparison-rules`), nor the worked example built from the variant (`example-calls`).
+
+**A base's null-only tag.** Fern strips the tag from a base only variants extend whatever it
+declares, a null-only enum included: the certified pair generated the document of
+`document_refusals::tests::variant_discriminants_are_the_inline_tags_the_model_strips`
+(SHA-256 `a9102788018d0215df30b16755724f49eb29dcbe83f5c79d467f65a884427937`, `python-enums`) with no `kind` on `Base`, where crozier had
+refused it as `generator-lint-failure`.
+
+**Registered goldens.** `0afb563ce365`, `5c8ae19740fd`, `606b061fc2bc`, `af510721179c` and
+`ea0843a3f46e` are corpus rows 7505 to 7509.
+
+## Worked example calls of the downloaded specs (2026-12-30)
+
+25 of the downloaded specs that Fern accepts showed one of 23 causes in the worked calls of
+docstrings, `README.md` and `reference.md`. crozier follows the pair on the worked call of each but
+one: `form-required-nullable-none` extends the departure
+[`docstring-required-nullable-none`](../departures/evidence/docstring-required-nullable-none.md)
+to form bodies. Each has a row in [`causes.tsv`](causes.tsv) for every spec showing it, naming
+the function that holds the rule and the golden or test that holds the fix. Two of the causes
+belong to other tasks, which left their worked call to this one:
+`multipart-mixed-body-and-response` and `inheritance-union-self-aliased-variant`.
+
+[`comparisons.tsv`](comparisons.tsv) holds the 52 comparisons of these specs and `5180900048ee`, both
+enum modes of each, re-taken once the tasks before this one had landed on the same tree. No Fern
+ran for them.
+
+| outcome | rows | specs |
+|---|---:|---:|
+| `match` | 20 | 10 |
+| `differs` | 30 | 15 |
+| `crozier-refuses` | 2 | 1 |
+
+- **`differs`**: no remaining difference comes from one of the 23 causes. `detail` names the
+  causes that do remain and the task of the same plan that owns each.
+- **`crozier-refuses`**: `e5477342e0d2`, for the reason and the owner
+  [`crozier-refusal-causes.tsv`](crozier-refusal-causes.tsv) names. Compared through a copy whose form
+  properties are renamed, 2 files differ, neither from these causes. Its `pair_tree` reads
+  `spec-pool archive (fern-trees-2026-12-28)`, because the message comes from ruff, which
+  `just recorded-comparisons` does not compare.
 - **`5180900048ee`** was listed for `required-nullable-enum-example-none` by the search that grouped the
   differences, but it has no required nullable property and its stored trees pass no `None`. It has no
   row for that cause.
@@ -2726,3 +2804,25 @@ the command itself has done since contract version 3.
 `--mock-start-seconds` raises the bound on one Prism
 start (default 400; ere-ps-app needed 1,800), and `--jobs` sweeps several
 goldens at once.
+
+## Unions in parameters, errors and events (2026-12-29)
+
+The downloaded-spec screen of 2026-12-28 attributed 18 causes to the unions, enums and
+annotated references of query parameters, error bodies, response items and event streams.
+crozier follows the pair on all 18. Each of the 19 rows of [`causes.tsv`](causes.tsv) (one
+cause shows in two specs) names the function that holds the rule and the golden or test
+that holds the fix. `string-union-with-binary-member-is-bytes` is a known Fern bug, matched
+for now; the other 17 are `fixed`.
+
+[`comparisons.tsv`](comparisons.tsv) holds the 35 comparisons of the 18 specs (`screens`
+reads `spec-pool-catalog`): both enum modes, and `python-enums` alone for `a703a4803c71`,
+whose only stored tree that is. No Fern ran for them.
+
+| outcome | rows | specs |
+|---|---:|---:|
+| `match` | 16 | 7 in both modes, and `9cadf958d4d8` and `a703a4803c71` in `python-enums` |
+| `differs` | 19 | 9 in both modes, and `9cadf958d4d8` in `literals` |
+
+No remaining difference comes from one of the 18 causes: `detail` names each cause left and
+the task that owns it. Six of the specs matching in both modes are goldens, corpus rows 7525
+to 7530; the seventh, `685e06b8a994`, is another version of the Dub API of row 7530.
