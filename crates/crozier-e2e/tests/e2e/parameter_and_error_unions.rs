@@ -37,7 +37,6 @@ components:
 SECOND_SCHEME
 "#;
 
-/// Generate `spec` in `mode` into a fresh directory under `dir`.
 fn generate(dir: &Path, spec: &str, mode: &str) -> PathBuf {
     std::fs::write(dir.join("openapi.yml"), spec).expect("write spec");
     let out = dir.join(format!("out-{mode}"));
