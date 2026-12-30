@@ -758,6 +758,7 @@ class MalformedInputs(unittest.TestCase):
         ):
             with self.subTest(said=said):
                 result = self.select_over((listed, header + row))
+                self.assertIn(f"{listed} line 2 has", result.stderr)
                 self.assertIn(f"{said}; restore it from git", result.stderr)
 
     def test_a_failed_screens_digest_must_be_text(self) -> None:
