@@ -62,15 +62,11 @@ SCALAR_ENTRY = b"""openapi: 3.0.3
 info: {title: Scalar entry, version: 1.0.0}
 paths:
   /a:
-    post:
-      requestBody:
-        content:
-          application/json:
-            schema: {type: string}
-          required: true
+    get:
       responses: {'200': {description: Done.}}
+  /b: true
 """
-SCALAR_REFUSAL = "crozier: could not parse OpenAPI document <spec>: error: line 10 column 21: expected mapping start"
+SCALAR_REFUSAL = "crozier: could not parse OpenAPI document <spec>: error: line 7 column 7: expected mapping start"
 REFUSAL = (
     "crozier: invalid OpenAPI document <spec>: unresolved-reference: "
     "paths//a/get/responses/200: #/components/responses/Gone"
@@ -270,7 +266,7 @@ class RecordedComparisonsTests(unittest.TestCase):
         self.publish()
         run = self.run_command()
         self.assertEqual((run.returncode, run.stderr), (0, ""))
-        elsewhere = SCALAR_REFUSAL.replace("line 10", "line 11")
+        elsewhere = SCALAR_REFUSAL.replace("line 7", "line 8")
         self.record("scalar", source, "crozier-refuses", "4", "", "0", elsewhere)
         self.publish()
         run = self.run_command()
