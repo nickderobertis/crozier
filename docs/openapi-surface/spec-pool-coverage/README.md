@@ -26,11 +26,11 @@ Vendor `x-` extensions other than Fern's and crozier's, and custom `format`, `ty
 | Answer | Specs |
 |---|---|
 | `nothing-new` | 1013 |
-| `new` | 959 |
-| `refused` | 1180 |
+| `new` | 960 |
+| `refused` | 1179 |
 | `represented` | 154 |
 
-632 of the `new` specs still have an item no golden holds, and 711 specs take a new
+633 of the `new` specs still have an item no golden holds, and 712 specs take a new
 generator path.
 
 [`specs.tsv`](specs.tsv) has one row per spec:
