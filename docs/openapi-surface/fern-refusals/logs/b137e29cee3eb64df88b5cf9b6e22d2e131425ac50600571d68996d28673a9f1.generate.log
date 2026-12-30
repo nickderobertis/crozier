@@ -1,0 +1,21 @@
+fern-refusals: Fern CLI 5.216.0, fernapi/fern-python-sdk 5.42.0
+Warnings for generators.yml:
+	Using "api.path" is deprecated. Please use "api.specs[].openapi" or "api.specs[].asyncapi" instead.
+[api]: Writing preview to <workspace>/preview
+[api]: python-sdk Started.
+[api]: python-sdk fernapi/fern-python-sdk Started.
+[api]: python-sdk __package__.yml -> types -> LibraryShelfEntitiesItem
+                  __package__.yml
+                  [error] Object has multiple properties named "id":
+                    - LibraryShelfEntitiesItem -> (extends) LibraryItem -> (extends) LibraryItemBase -> id
+                    - LibraryShelfEntitiesItem -> (extends) Series -> id
+                  [error] Object has multiple properties named "addedAt":
+                    - LibraryShelfEntitiesItem -> (extends) LibraryItem -> (extends) LibraryItemBase -> addedAt
+                    - LibraryShelfEntitiesItem -> (extends) Series -> addedAt
+                  [error] Object has multiple properties named "updatedAt":
+                    - LibraryShelfEntitiesItem -> (extends) LibraryItem -> (extends) LibraryItemBase -> updatedAt
+                    - LibraryShelfEntitiesItem -> (extends) Series -> updatedAt
+                  
+[api]: python-sdk Found 3 errors and 0 warnings in <n> seconds.
+[api]: python-sdk Failed.
+[api]: python-sdk fernapi/fern-python-sdk Failed.

@@ -1,0 +1,29 @@
+openapi: 3.0.3
+info: {title: Access, version: '1'}
+paths:
+  /access:
+    patch:
+      operationId: AmfContext
+      tags: [access]
+      requestBody:
+        required: true
+        content:
+          application/json-patch+json:
+            schema: {$ref: '#/components/schemas/Patch'}
+      responses:
+        '204': {description: ok}
+  /data:
+    patch:
+      operationId: AmfContext
+      tags: [data]
+      requestBody:
+        required: true
+        content:
+          application/json-patch+json:
+            schema: {$ref: '#/components/schemas/Patch'}
+      responses:
+        '204': {description: ok}
+components:
+  schemas:
+    PatchItem: {type: object, required: [op], properties: {op: {type: string}}}
+    Patch: {type: array, items: {$ref: '#/components/schemas/PatchItem'}}

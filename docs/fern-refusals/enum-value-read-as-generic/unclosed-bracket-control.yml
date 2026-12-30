@@ -1,0 +1,33 @@
+openapi: 3.0.3
+info: {title: Params, version: '1'}
+paths:
+  /params:
+    get:
+      operationId: getParam
+      tags: [params]
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Param'
+  /health:
+    get:
+      operationId: getHealth
+      tags: [system]
+      responses:
+        '204': {description: ok}
+  /healthz:
+    get:
+      operationId: getHealth
+      tags: [system]
+      responses:
+        '204': {description: ok}
+components:
+  schemas:
+    Param:
+      type: object
+      required: [kind]
+      properties:
+        kind: {type: string, enum: [STRING, INT, 'MAP<STRING']}

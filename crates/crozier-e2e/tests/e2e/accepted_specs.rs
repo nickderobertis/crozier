@@ -8,7 +8,7 @@
 
 use std::path::{Path, PathBuf};
 
-use super::{crozier, refusal_run, refused_failures, repo_root, FERN_REFUSALS_DIR};
+use super::{crozier, refusal_run, refused_failures, repo_root, sdk_python_env, FERN_REFUSALS_DIR};
 
 /// `(class, probe, the element crozier's refusal names, near-miss controls)`.
 /// Every shape is measured at the pair in `shapes.tsv`, a class's own
@@ -142,6 +142,112 @@ const REFUSED: &[(&str, &str, &str, &[&str])] = &[
         "components/parameters/UuidReference",
         &[],
     ),
+    // The downloaded specs Fern refuses and crozier generated. Those a shape only
+    // Fern cannot take stops, in a document that also breaks OpenAPI: the same
+    // shape in a sound document generates (`SOUND_TWINS`).
+    (
+        "type-name-collision",
+        "restated-parent-duplicate-operation-id-probe.yml",
+        "GET /kilns response restates components/schemas/Page, so Fern declares PageLinks twice; and GET /health and GET /healthz share operationId \"getHealth\"",
+        &["extended-parent-duplicate-operation-id-control.yml", "required-parent-duplicate-operation-id-control.yml"],
+    ),
+    (
+        "type-name-collision",
+        "restated-parent-foreign-path-parameter-probe.yml",
+        "GET /kilns response restates components/schemas/Page, so Fern declares PageLinks twice; and path /kiln names no path parameter \"kiln\"",
+        &[],
+    ),
+    (
+        "type-name-collision",
+        "restated-parent-pathless-key-probe.yml",
+        "GET /kilns response restates components/schemas/Page, so Fern declares PageLinks twice; and paths/TODO is no path",
+        &[],
+    ),
+    (
+        "enum-value-read-as-generic",
+        "probe.yml",
+        "components/schemas/Param/properties/kind enum value \"VEC<STRING>\" reads as a generic type to Fern; and GET /health and GET /healthz share operationId \"getHealth\"",
+        &["unclosed-bracket-control.yml"],
+    ),
+    (
+        "example-unexpected-property",
+        "colliding-component-key-probe.yml",
+        "GET /identities answers components/schemas/Identity, whose property \"id\" _Identity of the same class name lacks; and components/securitySchemes key \"Sync Key\" is no name",
+        &["colliding-component-key-superset-control.yml"],
+    ),
+    (
+        "example-unexpected-property",
+        "error-example-unknown-type-probe.yml",
+        "POST /kilns response 406 example detail is a property its schema does not declare; and components/schemas/Result/properties/engine has the unknown type \"Engine\"",
+        &["error-example-open-control.yml"],
+    ),
+    (
+        "example-unexpected-property",
+        "extension-schema-example-probe.yml",
+        "POST /events response example of #/components/x-control-schemas/Event has \"Code\", which Fern reads into no type; and components/schemas/Request has an empty required list",
+        &["extension-schema-component-control.yml"],
+    ),
+    // …and those the document alone is at fault for.
+    (
+        "type-name-collision",
+        "operation-ids-of-one-name-probe.yml",
+        "both name the request type DeletePetByIdRequest",
+        &["operation-ids-of-distinct-names-control.yml"],
+    ),
+    (
+        "type-name-collision",
+        "operation-id-in-two-tags-path-and-array-body-probe.yml",
+        "PATCH /data/{ue} request type AmfContextRequest collides with that of another operation \"AmfContext\"",
+        &["operation-id-in-two-tags-array-body-control.yml", "operation-id-in-two-tags-referenced-body-control.yml"],
+    ),
+    (
+        "type-name-collision",
+        "operation-id-in-two-tags-path-and-referenced-body-probe.yml",
+        "PATCH /data/{ue} request type AmfContextRequest collides with that of another operation \"AmfContext\"",
+        &[],
+    ),
+    (
+        "type-name-not-letter-led",
+        "absent-file-union-probe.yml",
+        "components/schemas/CellId/oneOf names only files that are not there",
+        &["absent-file-union-member-control.yml"],
+    ),
+    (
+        "generator-lint-failure",
+        "shared-empty-operation-id-probe.yml",
+        "POST /sms and POST /mail share the empty operationId, so neither method has a name",
+        &["absent-operation-id-control.yml"],
+    ),
+    (
+        "list-default-not-array",
+        "query-nested-array-probe.yml",
+        "paths//stats/get/parameters/0/groups/schema default String(\"[[1, 7]]\")",
+        &["query-nested-array-list-control.yml"],
+    ),
+    (
+        "object-extends-non-object",
+        "open-properties-base-probe.yml",
+        "components/schemas/Tagged/allOf extends #/components/schemas/Label",
+        &["empty-properties-base-control.yml"],
+    ),
+    (
+        "example-missing-required-property",
+        "error-example-probe.yml",
+        "POST /kilns response 406 example message",
+        &["error-example-complete-control.yml", "error-example-two-bodies-control.yml"],
+    ),
+    (
+        "example-missing-required-property",
+        "named-error-example-probe.yml",
+        "POST /kilns response 406 examples/Refused message",
+        &[],
+    ),
+    (
+        "example-not-enum-value",
+        "error-example-probe.yml",
+        "POST /kilns response 406 examples/Refused \"expired\"",
+        &["error-example-listed-control.yml"],
+    ),
 ];
 
 fn shape(class: &str, name: &str) -> PathBuf {
@@ -198,6 +304,183 @@ fn shapes_behind_the_downloaded_refusals_name_their_registered_class() {
         }
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+/// `(class, probe, the text at fault, its repair)`: each document a shape only
+/// Fern cannot take stops, made sound OpenAPI by the repair.
+const SOUND_TWINS: &[(&str, &str, &str, &str)] = &[
+    (
+        "type-name-collision",
+        "restated-parent-duplicate-operation-id-probe.yml",
+        "  /healthz:\n    get:\n      operationId: getHealth",
+        "  /healthz:\n    get:\n      operationId: getHealthz",
+    ),
+    (
+        "type-name-collision",
+        "restated-parent-pathless-key-probe.yml",
+        "  TODO:",
+        "  x-todo:",
+    ),
+    (
+        "enum-value-read-as-generic",
+        "probe.yml",
+        "  /healthz:\n    get:\n      operationId: getHealth",
+        "  /healthz:\n    get:\n      operationId: getHealthz",
+    ),
+    (
+        "example-unexpected-property",
+        "colliding-component-key-probe.yml",
+        "Sync Key",
+        "SyncKey",
+    ),
+    (
+        "example-unexpected-property",
+        "error-example-unknown-type-probe.yml",
+        "type: Engine",
+        "type: string",
+    ),
+    (
+        "example-unexpected-property",
+        "extension-schema-example-probe.yml",
+        "required: [], ",
+        "",
+    ),
+];
+
+/// A shape Fern refuses in a sound document, which no detector of crozier's
+/// names: two `operationId`s of two tags whose request types Fern names alike
+/// are two methods of two clients.
+const FERN_ONLY: &[(&str, &str)] = &[(
+    "type-name-collision",
+    "operation-ids-of-one-name-two-tags-probe.yml",
+)];
+
+/// What makes crozier refuse a shape only Fern cannot take is the rule of
+/// OpenAPI the document breaks beside it: repaired, the document generates in
+/// both modes, as the registry's `fern-limitation` documents do.
+#[test]
+fn a_sound_document_with_a_shape_only_fern_refuses_generates() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let mut failures = Vec::new();
+    let mut generates = |class: &str, probe: &str, document: &Path| {
+        for strict in [false, true] {
+            let run = refusal_run(&crozier, document, strict).expect("run crozier");
+            if run.code != Some(0) || run.files.is_empty() {
+                failures.push(format!("{class}/{probe}: {}", run.stderr.trim()));
+            }
+        }
+    };
+    for (class, probe) in FERN_ONLY {
+        assert_eq!(fern_verdict(class, probe), "refused", "{class}/{probe}");
+        generates(class, probe, &shape(class, probe));
+    }
+    for (index, (class, probe, fault, repair)) in SOUND_TWINS.iter().enumerate() {
+        let text = std::fs::read_to_string(shape(class, probe)).expect("read a probe");
+        assert!(text.contains(fault), "{class}/{probe} lacks {fault:?}");
+        let sound = dir.path().join(format!("sound-{index}.yml"));
+        std::fs::write(&sound, text.replacen(fault, repair, 1)).expect("write the twin");
+        generates(class, probe, &sound);
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+/// A component that is one operation's whole body, flattened into its method,
+/// stays declared where a tag's response extends it, as Fern declares it. The
+/// downloaded spec is `7bec3574` (Confluent's `cdx/v1`, whose
+/// `cdx.v1.OptIn` the tag's response classes import): crozier dropped the class
+/// and wrote an SDK that failed on import.
+const EXTENDED_BODY: &str = "\
+openapi: 3.0.3
+info: {title: Opt Ins, version: '1'}
+paths:
+  /opt-in:
+    get:
+      operationId: getOptIn
+      tags: [settings]
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/OptIn'
+                  - {type: object, properties: {region: {type: string}}}
+    patch:
+      operationId: updateOptIn
+      tags: [settings]
+      requestBody:
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OptIn'}
+      responses:
+        '204': {description: ok}
+components:
+  schemas:
+    OptIn:
+      type: object
+      properties:
+        kind: {type: string, readOnly: true}
+        enabled: {type: boolean}
+";
+
+/// The `EXTENDED_BODY` SDK imports, sends the flattened body, and reads the
+/// response into the class that extends the body's component.
+#[test]
+#[ignore = "SDK Python-environment tier (builds a venv from PyPI, runs mypy/pytest); run via `just test-sdk-env`"]
+fn sdk_env_a_body_component_a_tag_response_extends_is_declared_and_parsed() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let spec = dir.path().join("openapi.yml");
+    std::fs::write(&spec, EXTENDED_BODY).expect("write the document");
+    let sdk = dir.path().join("sdk");
+    crozier()
+        .args(["--no-config", "generate", "python", "--spec"])
+        .arg(&spec)
+        .arg("--output")
+        .arg(&sdk)
+        .args(["--package-name", "acme"])
+        .assert()
+        .success();
+    let script = r#"
+import json
+import httpx
+import acme
+
+sent = []
+
+
+def answer(request):
+    sent.append((request.method, request.url.path, request.content))
+    if request.method == "PATCH":
+        return httpx.Response(204)
+    return httpx.Response(200, json={"kind": "OptIn", "enabled": True, "region": "eu"})
+
+
+client = acme.AcmeApi(
+    base_url="http://opt-ins.test",
+    httpx_client=httpx.Client(transport=httpx.MockTransport(answer)),
+)
+client.settings.update_opt_in(enabled=False)
+found = client.settings.get_opt_in()
+assert [(method, path) for method, path, _ in sent] == [("PATCH", "/opt-in"), ("GET", "/opt-in")], sent
+assert json.loads(sent[0][2]) == {"enabled": False}, sent
+assert isinstance(found, acme.OptIn), type(found).__mro__
+assert (found.kind, found.enabled, found.region) == ("OptIn", True, "eu"), found
+"#;
+    let py = sdk_python_env(&sdk.join("pyproject.toml"))
+        .unwrap_or_else(|reason| panic!("the SDK runtime check needs a Python env: {reason}"));
+    let run = std::process::Command::new(&py)
+        .args(["-c", script])
+        .current_dir(sdk.join("src"))
+        .env("PYTHONDONTWRITEBYTECODE", "1")
+        .output()
+        .expect("drive the generated SDK");
+    assert!(
+        run.status.success(),
+        "{}{}",
+        String::from_utf8_lossy(&run.stdout),
+        String::from_utf8_lossy(&run.stderr)
+    );
 }
 
 /// A `$ref` in `components.schemas` joins another file's schemas, and the ones
@@ -288,6 +571,7 @@ components:
 
 sdk_env_full_schema!("accepted_specs.rs";
     a_joined_schemas_map_reads_each_file_once_however_a_reference_spells_it,
+    a_sound_document_with_a_shape_only_fern_refuses_generates,
     ;
     "it generates no SDK (a refusal, another command or a repository tool), so it documents no worked call":
     shapes_behind_the_downloaded_refusals_name_their_registered_class,

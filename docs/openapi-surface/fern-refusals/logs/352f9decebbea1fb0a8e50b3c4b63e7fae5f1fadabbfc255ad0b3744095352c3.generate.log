@@ -1,0 +1,57 @@
+fern-refusals: Fern CLI 5.216.0, fernapi/fern-python-sdk 5.42.0
+Warnings for generators.yml:
+	Using "api.path" is deprecated. Please use "api.specs[].openapi" or "api.specs[].asyncapi" instead.
+[api]: Writing preview to <workspace>/preview
+[api]: python-sdk Started.
+[api]: python-sdk fernapi/fern-python-sdk Started.
+[api]: python-sdk __package__.yml -> types -> NetworkingV1PrivateLinkAttachmentApiVersion
+                  __package__.yml
+                  [error] NetworkingV1PrivateLinkAttachmentApiVersion is already declared in privateLinkAttachmentsNetworkingV1.yml
+                  
+[api]: python-sdk __package__.yml -> types -> NetworkingV1PrivateLinkAttachmentConnectionApiVersion
+                  __package__.yml
+                  [error] NetworkingV1PrivateLinkAttachmentConnectionApiVersion is already declared in privateLinkAttachmentConnectionsNetworkingV1.yml
+                  
+[api]: python-sdk __package__.yml -> types -> NetworkingV1PrivateLinkAttachmentConnectionKind
+                  __package__.yml
+                  [error] NetworkingV1PrivateLinkAttachmentConnectionKind is already declared in privateLinkAttachmentConnectionsNetworkingV1.yml
+                  
+[api]: python-sdk __package__.yml -> types -> NetworkingV1PrivateLinkAttachmentConnectionListApiVersion
+                  __package__.yml
+                  [error] NetworkingV1PrivateLinkAttachmentConnectionListApiVersion is already declared in privateLinkAttachmentConnectionsNetworkingV1.yml
+                  
+[api]: python-sdk __package__.yml -> types -> NetworkingV1PrivateLinkAttachmentConnectionListKind
+                  __package__.yml
+                  [error] NetworkingV1PrivateLinkAttachmentConnectionListKind is already declared in privateLinkAttachmentConnectionsNetworkingV1.yml
+                  
+[api]: python-sdk __package__.yml -> types -> NetworkingV1PrivateLinkAttachmentConnectionListMetadata
+                  __package__.yml
+                  [error] NetworkingV1PrivateLinkAttachmentConnectionListMetadata is already declared in privateLinkAttachmentConnectionsNetworkingV1.yml
+                  
+[api]: python-sdk __package__.yml -> types -> NetworkingV1PrivateLinkAttachmentConnectionMetadata
+                  __package__.yml
+                  [error] NetworkingV1PrivateLinkAttachmentConnectionMetadata is already declared in privateLinkAttachmentConnectionsNetworkingV1.yml
+                  
+[api]: python-sdk __package__.yml -> types -> NetworkingV1PrivateLinkAttachmentKind
+                  __package__.yml
+                  [error] NetworkingV1PrivateLinkAttachmentKind is already declared in privateLinkAttachmentsNetworkingV1.yml
+                  
+[api]: python-sdk __package__.yml -> types -> NetworkingV1PrivateLinkAttachmentListApiVersion
+                  __package__.yml
+                  [error] NetworkingV1PrivateLinkAttachmentListApiVersion is already declared in privateLinkAttachmentsNetworkingV1.yml
+                  
+[api]: python-sdk __package__.yml -> types -> NetworkingV1PrivateLinkAttachmentListKind
+                  __package__.yml
+                  [error] NetworkingV1PrivateLinkAttachmentListKind is already declared in privateLinkAttachmentsNetworkingV1.yml
+                  
+[api]: python-sdk __package__.yml -> types -> NetworkingV1PrivateLinkAttachmentListMetadata
+                  __package__.yml
+                  [error] NetworkingV1PrivateLinkAttachmentListMetadata is already declared in privateLinkAttachmentsNetworkingV1.yml
+                  
+[api]: python-sdk __package__.yml -> types -> NetworkingV1PrivateLinkAttachmentMetadata
+                  __package__.yml
+                  [error] NetworkingV1PrivateLinkAttachmentMetadata is already declared in privateLinkAttachmentsNetworkingV1.yml
+                  
+[api]: python-sdk Found 12 errors and 0 warnings in <n> seconds.
+[api]: python-sdk Failed.
+[api]: python-sdk fernapi/fern-python-sdk Failed.

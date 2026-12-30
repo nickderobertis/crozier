@@ -1,5 +1,24 @@
 # example-unexpected-property: refuse
 
+## Widened for the downloaded specs Fern refuses (2026-12-30, Fern CLI 5.216.0 / fern-python-sdk 5.42.0)
+
+Three shapes are [a limit of Fern's in a document that breaks OpenAPI](../README.md#a-limit-of-ferns-in-a-document-that-breaks-openapi): JSON Schema allows a property an open schema does not
+declare, so in a sound document crozier generates each.
+
+- An error's example with an undeclared property
+  ([`error-example-unknown-type`](error-example-unknown-type-probe.yml);
+  `851f7147`). A schema that says `additionalProperties: true` takes any
+  ([`error-example-open`](error-example-open-control.yml)).
+- Two components of one class name, the later lacking a property of the earlier
+  an operation answers ([`colliding-component-key`](colliding-component-key-probe.yml);
+  `1379f077`). A later one with every property generates
+  ([`colliding-component-key-superset`](colliding-component-key-superset-control.yml)).
+- A response schema and an object property of it both referenced outside
+  `components.schemas`, whether or not either writes an `example`
+  ([`extension-schema-example`](extension-schema-example-probe.yml); `ec73de4a`).
+  With both schemas components it generates
+  ([`extension-schema-component`](extension-schema-component-control.yml)).
+
 ## Gap-ledger shape at Fern CLI 5.216.0 / fern-python-sdk 5.42.0
 
 Decision: **refuse**, widened by one shape the certified-pair gap ledger

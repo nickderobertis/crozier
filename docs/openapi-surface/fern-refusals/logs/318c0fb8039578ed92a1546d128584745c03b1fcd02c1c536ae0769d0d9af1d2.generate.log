@@ -1,0 +1,77 @@
+fern-refusals: Fern CLI 5.216.0, fernapi/fern-python-sdk 5.42.0
+Warnings for generators.yml:
+	Using "api.path" is deprecated. Please use "api.specs[].openapi" or "api.specs[].asyncapi" instead.
+[api]: Writing preview to <workspace>/preview
+[api]: python-sdk Started.
+[api]: python-sdk fernapi/fern-python-sdk Started.
+[api]: python-sdk __package__.yml -> types -> SqlV1AgentApiVersion
+                  __package__.yml
+                  [error] SqlV1AgentApiVersion is already declared in agentsSqlV1.yml
+                  
+[api]: python-sdk __package__.yml -> types -> SqlV1AgentKind
+                  __package__.yml
+                  [error] SqlV1AgentKind is already declared in agentsSqlV1.yml
+                  
+[api]: python-sdk __package__.yml -> types -> SqlV1AgentMetadata
+                  __package__.yml
+                  [error] SqlV1AgentMetadata is already declared in agentsSqlV1.yml
+                  
+[api]: python-sdk __package__.yml -> types -> SqlV1ConnectionApiVersion
+                  __package__.yml
+                  [error] SqlV1ConnectionApiVersion is already declared in connectionsSqlV1.yml
+                  
+[api]: python-sdk __package__.yml -> types -> SqlV1ConnectionKind
+                  __package__.yml
+                  [error] SqlV1ConnectionKind is already declared in connectionsSqlV1.yml
+                  
+[api]: python-sdk __package__.yml -> types -> SqlV1ConnectionMetadata
+                  __package__.yml
+                  [error] SqlV1ConnectionMetadata is already declared in connectionsSqlV1.yml
+                  
+[api]: python-sdk __package__.yml -> types -> SqlV1MaterializedTableApiVersion
+                  __package__.yml
+                  [error] SqlV1MaterializedTableApiVersion is already declared in materializedTablesSqlV1.yml
+                  
+[api]: python-sdk __package__.yml -> types -> SqlV1MaterializedTableKind
+                  __package__.yml
+                  [error] SqlV1MaterializedTableKind is already declared in materializedTablesSqlV1.yml
+                  
+[api]: python-sdk __package__.yml -> types -> SqlV1MaterializedTableMetadata
+                  __package__.yml
+                  [error] SqlV1MaterializedTableMetadata is already declared in materializedTablesSqlV1.yml
+                  
+[api]: python-sdk __package__.yml -> types -> SqlV1StatementApiVersion
+                  __package__.yml
+                  [error] SqlV1StatementApiVersion is already declared in statementsSqlV1.yml
+                  
+[api]: python-sdk __package__.yml -> types -> SqlV1StatementKind
+                  __package__.yml
+                  [error] SqlV1StatementKind is already declared in statementsSqlV1.yml
+                  
+[api]: python-sdk __package__.yml -> types -> SqlV1StatementMetadata
+                  __package__.yml
+                  [error] SqlV1StatementMetadata is already declared in statementsSqlV1.yml
+                  
+[api]: python-sdk __package__.yml -> types -> SqlV1StatementResultApiVersion
+                  __package__.yml
+                  [error] SqlV1StatementResultApiVersion is already declared in statementResultsSqlV1.yml
+                  
+[api]: python-sdk __package__.yml -> types -> SqlV1StatementResultKind
+                  __package__.yml
+                  [error] SqlV1StatementResultKind is already declared in statementResultsSqlV1.yml
+                  
+[api]: python-sdk __package__.yml -> types -> SqlV1ToolApiVersion
+                  __package__.yml
+                  [error] SqlV1ToolApiVersion is already declared in toolsSqlV1.yml
+                  
+[api]: python-sdk __package__.yml -> types -> SqlV1ToolKind
+                  __package__.yml
+                  [error] SqlV1ToolKind is already declared in toolsSqlV1.yml
+                  
+[api]: python-sdk __package__.yml -> types -> SqlV1ToolMetadata
+                  __package__.yml
+                  [error] SqlV1ToolMetadata is already declared in toolsSqlV1.yml
+                  
+[api]: python-sdk Found 17 errors and 0 warnings in <n> seconds.
+[api]: python-sdk Failed.
+[api]: python-sdk fernapi/fern-python-sdk Failed.

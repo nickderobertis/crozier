@@ -1,0 +1,23 @@
+openapi: 3.0.3
+info: {title: Kilns, version: '1'}
+paths:
+  /kilns:
+    post:
+      operationId: fire
+      tags: [kilns]
+      responses:
+        '204': {description: ok}
+        '406':
+          description: refused
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Problem'}
+              examples: {Refused: {value: {message: no, reason: invalid}}}
+components:
+  schemas:
+    Problem:
+      type: object
+      required: [message]
+      properties:
+        message: {type: string}
+        reason: {type: string, enum: [missing, invalid]}

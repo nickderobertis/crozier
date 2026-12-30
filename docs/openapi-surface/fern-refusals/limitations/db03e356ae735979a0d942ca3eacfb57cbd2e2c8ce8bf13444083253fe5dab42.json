@@ -1,0 +1,420 @@
+{
+  "build": {
+    "command": [
+      "/home/whoop/ai-orchestrator/runs/Crozier-goldens-for-every-new-feature-or-combination-in-the-downloaded-specs-2026-12-28/scratch/80924-31/evw/db03e356/build-environment/bin/python",
+      "-m",
+      "build",
+      "--wheel",
+      "--no-isolation",
+      "/home/whoop/ai-orchestrator/runs/Crozier-goldens-for-every-new-feature-or-combination-in-the-downloaded-specs-2026-12-28/scratch/80924-31/evw/db03e356/strict_generation",
+      "--outdir",
+      "/home/whoop/ai-orchestrator/runs/Crozier-goldens-for-every-new-feature-or-combination-in-the-downloaded-specs-2026-12-28/scratch/80924-31/evw/db03e356/dist"
+    ],
+    "exit": 0,
+    "input_sha256": "2d48b787a4395d8bc6ade9a04bf93345759d110adc35390d7c03f77aa8763088",
+    "output": "Successfully built limitation_sdk-0.0.0-py3-none-any.whl\n* Getting build dependencies for wheel...\n* Building wheel...\n",
+    "output_sha256": "d2e5847958dc8728f8a56fe70fbb2a041cbca0edd916f4276ec2a5d3a7af9a81"
+  },
+  "crozier_binary_sha256": "5a308fbc500291876fa1d3262d097d821aea8097c4c21f62b53e9b8d03134322",
+  "crozier_commit": "e0dfb938cdaa22fd65c4be81974dee5233aaa945",
+  "default_generation": {
+    "command": [
+      "/home/whoop/ai-orchestrator/runs/Crozier-goldens-for-every-new-feature-or-combination-in-the-downloaded-specs-2026-12-28/scratch/80924-31/crozier-v3",
+      "generate",
+      "python",
+      "--no-config",
+      "--spec",
+      "/home/whoop/ai-orchestrator/runs/Crozier-goldens-for-every-new-feature-or-combination-in-the-downloaded-specs-2026-12-28/scratch/80924-31/docs58/db03e356ae735979a0d942ca3eacfb57cbd2e2c8ce8bf13444083253fe5dab42.yml",
+      "--output",
+      "/home/whoop/ai-orchestrator/runs/Crozier-goldens-for-every-new-feature-or-combination-in-the-downloaded-specs-2026-12-28/scratch/80924-31/evw/db03e356/default_generation",
+      "--package-name",
+      "limitation_sdk",
+      "--project-name",
+      "limitation-sdk"
+    ],
+    "exit": 0,
+    "input_sha256": "db03e356ae735979a0d942ca3eacfb57cbd2e2c8ce8bf13444083253fe5dab42",
+    "output": "generated 178 files into /home/whoop/ai-orchestrator/runs/Crozier-goldens-for-every-new-feature-or-combination-in-the-downloaded-specs-2026-12-28/scratch/80924-31/evw/db03e356/default_generation\n",
+    "output_sha256": "2d48b787a4395d8bc6ade9a04bf93345759d110adc35390d7c03f77aa8763088"
+  },
+  "document_sha256": "db03e356ae735979a0d942ca3eacfb57cbd2e2c8ce8bf13444083253fe5dab42",
+  "fern_cli": "5.216.0",
+  "fern_python_sdk": "5.42.0",
+  "imports": {
+    "command": [
+      "/home/whoop/ai-orchestrator/runs/Crozier-goldens-for-every-new-feature-or-combination-in-the-downloaded-specs-2026-12-28/scratch/80924-31/evw/db03e356/runtime-environment/bin/python",
+      "/home/whoop/.onevcs/workspaces/github.com-nickderobertis-crozier-df91302d473a/runs/s-bcc5755f1b05/worktree/tools/fern-refusals/sdk_evaluation_runtime.py",
+      "imports",
+      "limitation-sdk",
+      "limitation_sdk"
+    ],
+    "environment": {
+      "base_prefix": "/home/whoop/.local/share/uv/python/cpython-3.14.7-linux-x86_64-gnu",
+      "configuration_sha256": "9dd204624451fe4a452271bd54effa0d08fff400ba4cd63e43062390b25bbac5",
+      "distributions": [
+        {
+          "name": "annotated-types",
+          "sha256": "97557b05a2ce2a5c407bb74b87c59553c3eeb2dd0c5dfe6023a4d8492e4f2a9c",
+          "version": "0.9.0"
+        },
+        {
+          "name": "anyio",
+          "sha256": "5f9a6d3f75901dcecc3522af28900ebe4ded5ee2de8954fd2f64c66e7f4064f0",
+          "version": "4.17.0"
+        },
+        {
+          "name": "certifi",
+          "sha256": "bfdfdba80affd089b4c340733e9a0a9c894a7057b2e66e88bda0b31238e9402a",
+          "version": "2026.11.20"
+        },
+        {
+          "name": "h11",
+          "sha256": "0755341036b33e335be060a3073af516964b4afc09bff086a0f9e198c51e376f",
+          "version": "0.16.0"
+        },
+        {
+          "name": "httpcore",
+          "sha256": "33945ca89cb9ce3b58231e26e1ee75172e7f135a55b99c7f84384d0eef3a3595",
+          "version": "1.0.9"
+        },
+        {
+          "name": "httpx",
+          "sha256": "42467748bc0baa531e1203a6edfcf83fd991b4aecb0e13c2ef78157406b96c40",
+          "version": "0.29.0"
+        },
+        {
+          "name": "idna",
+          "sha256": "d31c6b678ca54fae594056e8922bf3b0c6d52b7aa3b368112070327b045e4227",
+          "version": "3.22"
+        },
+        {
+          "name": "limitation-sdk",
+          "sha256": "53f2f07ea37fa69965757c716d434e49d7c2f5d9264eae34fb51ef9e09aebe18",
+          "version": "0.0.0"
+        },
+        {
+          "name": "pydantic",
+          "sha256": "05b6ae96130d8bc0a06cdc53718a3e5a7df42aa65a2b43f2f67f1d6469c8c32c",
+          "version": "2.14.1"
+        },
+        {
+          "name": "pydantic-core",
+          "sha256": "2aa56dc0997550b9504aee04c845b2966dce7029d87a578f9bdc3f463adcc626",
+          "version": "2.50.1"
+        },
+        {
+          "name": "typing-extensions",
+          "sha256": "432ee7fcce14cac2de1fd80e2e2d521a4e3029c56af8f248b3efd850c4929877",
+          "version": "4.16.0"
+        },
+        {
+          "name": "typing-inspection",
+          "sha256": "58ed0f9a375580b4328db0d4a9a10da76f91778424c852217591f8529b5464da",
+          "version": "0.4.5"
+        }
+      ],
+      "executable": "/home/whoop/ai-orchestrator/runs/Crozier-goldens-for-every-new-feature-or-combination-in-the-downloaded-specs-2026-12-28/scratch/80924-31/evw/db03e356/runtime-environment/bin/python",
+      "executable_sha256": "241bf774a81580bb760adf960b48df7e6b23b1de026c9c912d4ca6be1a08241e",
+      "prefix": "/home/whoop/ai-orchestrator/runs/Crozier-goldens-for-every-new-feature-or-combination-in-the-downloaded-specs-2026-12-28/scratch/80924-31/evw/db03e356/runtime-environment",
+      "python_version": "3.14.7 (main, Sep  1 2026, 14:18:09) [Clang 22.1.3 ]"
+    },
+    "environment_sha256": "86902a31bfcc0cb1c3c8abf39d468e9d443c084cb56735c46de345bec71855e9",
+    "exit": 0,
+    "input_sha256": "53f2f07ea37fa69965757c716d434e49d7c2f5d9264eae34fb51ef9e09aebe18",
+    "modules": [
+      "limitation_sdk",
+      "limitation_sdk._default_clients",
+      "limitation_sdk.admin",
+      "limitation_sdk.admin.client",
+      "limitation_sdk.admin.raw_client",
+      "limitation_sdk.admin.types",
+      "limitation_sdk.admin.types.pending_icon_proposal_search_request_operation",
+      "limitation_sdk.admin.types.pending_icon_proposal_search_request_order",
+      "limitation_sdk.admin.types.pending_icon_proposal_search_request_signing_context",
+      "limitation_sdk.admin.types.submit_admin_action_v2request_body",
+      "limitation_sdk.admin.types.submit_admin_asset_action_v2request_body",
+      "limitation_sdk.admin.types.update_admin_annotations_action_operation",
+      "limitation_sdk.admin.types.update_admin_annotations_action_signing_context",
+      "limitation_sdk.assets",
+      "limitation_sdk.assets.client",
+      "limitation_sdk.assets.raw_client",
+      "limitation_sdk.assets.types",
+      "limitation_sdk.assets.types.migrate_asset_action_operation",
+      "limitation_sdk.assets.types.migrate_asset_action_signing_context",
+      "limitation_sdk.assets.types.register_asset_request_domain_verification_method",
+      "limitation_sdk.assets.types.search_assets_v2request_asset_type",
+      "limitation_sdk.assets.types.search_assets_v2request_category_tag_item",
+      "limitation_sdk.assets.types.search_assets_v2request_sort",
+      "limitation_sdk.assets.types.search_assets_v2request_trading_venue",
+      "limitation_sdk.audit",
+      "limitation_sdk.audit.client",
+      "limitation_sdk.audit.raw_client",
+      "limitation_sdk.audit.types",
+      "limitation_sdk.audit.types.get_asset_audit_log_v2request_order",
+      "limitation_sdk.audit.types.search_audit_log_v2request_actor",
+      "limitation_sdk.audit.types.search_audit_log_v2request_order",
+      "limitation_sdk.client",
+      "limitation_sdk.core",
+      "limitation_sdk.core.api_error",
+      "limitation_sdk.core.client_wrapper",
+      "limitation_sdk.core.datetime_utils",
+      "limitation_sdk.core.enum",
+      "limitation_sdk.core.file",
+      "limitation_sdk.core.force_multipart",
+      "limitation_sdk.core.http_client",
+      "limitation_sdk.core.http_response",
+      "limitation_sdk.core.http_sse",
+      "limitation_sdk.core.http_sse._api",
+      "limitation_sdk.core.http_sse._decoders",
+      "limitation_sdk.core.http_sse._exceptions",
+      "limitation_sdk.core.http_sse._models",
+      "limitation_sdk.core.jsonable_encoder",
+      "limitation_sdk.core.logging",
+      "limitation_sdk.core.parse_error",
+      "limitation_sdk.core.pydantic_utilities",
+      "limitation_sdk.core.query_encoder",
+      "limitation_sdk.core.remove_none_from_dict",
+      "limitation_sdk.core.request_options",
+      "limitation_sdk.core.serialization",
+      "limitation_sdk.errors",
+      "limitation_sdk.errors.bad_request_error",
+      "limitation_sdk.errors.conflict_error",
+      "limitation_sdk.errors.content_too_large_error",
+      "limitation_sdk.errors.forbidden_error",
+      "limitation_sdk.errors.not_found_error",
+      "limitation_sdk.errors.service_unavailable_error",
+      "limitation_sdk.errors.too_many_requests_error",
+      "limitation_sdk.errors.unauthorized_error",
+      "limitation_sdk.errors.unprocessable_entity_error",
+      "limitation_sdk.health",
+      "limitation_sdk.health.client",
+      "limitation_sdk.health.raw_client",
+      "limitation_sdk.issuer_actions",
+      "limitation_sdk.issuer_actions.client",
+      "limitation_sdk.issuer_actions.raw_client",
+      "limitation_sdk.issuer_actions.types",
+      "limitation_sdk.issuer_actions.types.issuer_icon_proposal_search_request_operation",
+      "limitation_sdk.issuer_actions.types.issuer_icon_proposal_search_request_order",
+      "limitation_sdk.issuer_actions.types.issuer_icon_proposal_search_request_signing_context",
+      "limitation_sdk.issuer_actions.types.submit_issuer_action_v2request_body",
+      "limitation_sdk.legacy",
+      "limitation_sdk.legacy.client",
+      "limitation_sdk.legacy.raw_client",
+      "limitation_sdk.legacy.types",
+      "limitation_sdk.legacy.types.legacy_asset_request_contract",
+      "limitation_sdk.legacy.types.legacy_asset_request_domain_verification_method",
+      "limitation_sdk.legacy.types.legacy_contract_validation_request_contract",
+      "limitation_sdk.types",
+      "limitation_sdk.types.add_admin_action",
+      "limitation_sdk.types.add_admin_action_permissions_item",
+      "limitation_sdk.types.add_admin_action_signing_context",
+      "limitation_sdk.types.admin_action_response",
+      "limitation_sdk.types.admin_action_response_status",
+      "limitation_sdk.types.admin_action_summary",
+      "limitation_sdk.types.admin_annotations",
+      "limitation_sdk.types.admin_annotations_asset_type",
+      "limitation_sdk.types.admin_annotations_update_request",
+      "limitation_sdk.types.admin_annotations_update_request_asset_type",
+      "limitation_sdk.types.approve_icon_action",
+      "limitation_sdk.types.approve_icon_action_signing_context",
+      "limitation_sdk.types.asset_icon_descriptor",
+      "limitation_sdk.types.asset_list_response",
+      "limitation_sdk.types.asset_response",
+      "limitation_sdk.types.asset_response_status",
+      "limitation_sdk.types.audit_entry",
+      "limitation_sdk.types.audit_entry_actor",
+      "limitation_sdk.types.audit_log_response",
+      "limitation_sdk.types.contract_entity",
+      "limitation_sdk.types.contract_metadata",
+      "limitation_sdk.types.contract_metadata_response",
+      "limitation_sdk.types.delete_custom_field_action",
+      "limitation_sdk.types.delete_custom_field_action_signing_context",
+      "limitation_sdk.types.deregister_action",
+      "limitation_sdk.types.deregister_action_signing_context",
+      "limitation_sdk.types.error_response",
+      "limitation_sdk.types.force_delist_asset_action",
+      "limitation_sdk.types.force_delist_asset_action_signing_context",
+      "limitation_sdk.types.force_relist_asset_action",
+      "limitation_sdk.types.force_relist_asset_action_signing_context",
+      "limitation_sdk.types.framework_error_response",
+      "limitation_sdk.types.http_validation_error",
+      "limitation_sdk.types.icon_proposal_response",
+      "limitation_sdk.types.icon_proposal_response_status",
+      "limitation_sdk.types.icon_proposal_status",
+      "limitation_sdk.types.icon_proposal_summary",
+      "limitation_sdk.types.issuer_action_response",
+      "limitation_sdk.types.issuer_action_response_status",
+      "limitation_sdk.types.issuer_icon_proposal",
+      "limitation_sdk.types.issuer_icon_proposal_list_response",
+      "limitation_sdk.types.issuer_pubkey_history_entry",
+      "limitation_sdk.types.latest_action_hash_response",
+      "limitation_sdk.types.legacy_contract_entity",
+      "limitation_sdk.types.legacy_contract_extra_value",
+      "limitation_sdk.types.legacy_contract_metadata",
+      "limitation_sdk.types.legacy_extra_value_input",
+      "limitation_sdk.types.legacy_extra_value_output",
+      "limitation_sdk.types.mutable_metadata_input",
+      "limitation_sdk.types.mutable_metadata_input_category_tags_item",
+      "limitation_sdk.types.mutable_metadata_output",
+      "limitation_sdk.types.mutable_metadata_output_category_tags_item",
+      "limitation_sdk.types.not_found_error_body",
+      "limitation_sdk.types.pending_icon_proposal",
+      "limitation_sdk.types.pending_icon_proposal_list_response",
+      "limitation_sdk.types.propose_icon_action",
+      "limitation_sdk.types.propose_icon_action_operation",
+      "limitation_sdk.types.propose_icon_action_signing_context",
+      "limitation_sdk.types.reject_icon_action",
+      "limitation_sdk.types.reject_icon_action_signing_context",
+      "limitation_sdk.types.remove_admin_action",
+      "limitation_sdk.types.remove_admin_action_signing_context",
+      "limitation_sdk.types.replace_category_tags_action",
+      "limitation_sdk.types.replace_category_tags_action_category_tags_item",
+      "limitation_sdk.types.replace_category_tags_action_signing_context",
+      "limitation_sdk.types.replace_custom_action",
+      "limitation_sdk.types.replace_custom_action_signing_context",
+      "limitation_sdk.types.replace_trading_venues_action",
+      "limitation_sdk.types.replace_trading_venues_action_signing_context",
+      "limitation_sdk.types.rotate_issuer_pubkey_action",
+      "limitation_sdk.types.rotate_issuer_pubkey_action_signing_context",
+      "limitation_sdk.types.set_custom_field_action",
+      "limitation_sdk.types.set_custom_field_action_signing_context",
+      "limitation_sdk.types.set_icon_action",
+      "limitation_sdk.types.set_icon_action_operation",
+      "limitation_sdk.types.set_icon_action_signing_context",
+      "limitation_sdk.types.trading_venue",
+      "limitation_sdk.types.trading_venue_venue",
+      "limitation_sdk.types.update_admin_name_action",
+      "limitation_sdk.types.update_admin_name_action_signing_context",
+      "limitation_sdk.types.update_admin_permissions_action",
+      "limitation_sdk.types.update_admin_permissions_action_permissions_item",
+      "limitation_sdk.types.update_admin_permissions_action_signing_context",
+      "limitation_sdk.types.validation_error",
+      "limitation_sdk.types.validation_error_loc_item",
+      "limitation_sdk.version"
+    ],
+    "output": "{\"distribution_sha256\": \"53f2f07ea37fa69965757c716d434e49d7c2f5d9264eae34fb51ef9e09aebe18\", \"environment\": {\"base_prefix\": \"/home/whoop/.local/share/uv/python/cpython-3.14.7-linux-x86_64-gnu\", \"configuration_sha256\": \"9dd204624451fe4a452271bd54effa0d08fff400ba4cd63e43062390b25bbac5\", \"distributions\": [{\"name\": \"annotated-types\", \"sha256\": \"97557b05a2ce2a5c407bb74b87c59553c3eeb2dd0c5dfe6023a4d8492e4f2a9c\", \"version\": \"0.9.0\"}, {\"name\": \"anyio\", \"sha256\": \"5f9a6d3f75901dcecc3522af28900ebe4ded5ee2de8954fd2f64c66e7f4064f0\", \"version\": \"4.17.0\"}, {\"name\": \"certifi\", \"sha256\": \"bfdfdba80affd089b4c340733e9a0a9c894a7057b2e66e88bda0b31238e9402a\", \"version\": \"2026.11.20\"}, {\"name\": \"h11\", \"sha256\": \"0755341036b33e335be060a3073af516964b4afc09bff086a0f9e198c51e376f\", \"version\": \"0.16.0\"}, {\"name\": \"httpcore\", \"sha256\": \"33945ca89cb9ce3b58231e26e1ee75172e7f135a55b99c7f84384d0eef3a3595\", \"version\": \"1.0.9\"}, {\"name\": \"httpx\", \"sha256\": \"42467748bc0baa531e1203a6edfcf83fd991b4aecb0e13c2ef78157406b96c40\", \"version\": \"0.29.0\"}, {\"name\": \"idna\", \"sha256\": \"d31c6b678ca54fae594056e8922bf3b0c6d52b7aa3b368112070327b045e4227\", \"version\": \"3.22\"}, {\"name\": \"limitation-sdk\", \"sha256\": \"53f2f07ea37fa69965757c716d434e49d7c2f5d9264eae34fb51ef9e09aebe18\", \"version\": \"0.0.0\"}, {\"name\": \"pydantic\", \"sha256\": \"05b6ae96130d8bc0a06cdc53718a3e5a7df42aa65a2b43f2f67f1d6469c8c32c\", \"version\": \"2.14.1\"}, {\"name\": \"pydantic-core\", \"sha256\": \"2aa56dc0997550b9504aee04c845b2966dce7029d87a578f9bdc3f463adcc626\", \"version\": \"2.50.1\"}, {\"name\": \"typing-extensions\", \"sha256\": \"432ee7fcce14cac2de1fd80e2e2d521a4e3029c56af8f248b3efd850c4929877\", \"version\": \"4.16.0\"}, {\"name\": \"typing-inspection\", \"sha256\": \"58ed0f9a375580b4328db0d4a9a10da76f91778424c852217591f8529b5464da\", \"version\": \"0.4.5\"}], \"executable\": \"/home/whoop/ai-orchestrator/runs/Crozier-goldens-for-every-new-feature-or-combination-in-the-downloaded-specs-2026-12-28/scratch/80924-31/evw/db03e356/runtime-environment/bin/python\", \"executable_sha256\": \"241bf774a81580bb760adf960b48df7e6b23b1de026c9c912d4ca6be1a08241e\", \"prefix\": \"/home/whoop/ai-orchestrator/runs/Crozier-goldens-for-every-new-feature-or-combination-in-the-downloaded-specs-2026-12-28/scratch/80924-31/evw/db03e356/runtime-environment\", \"python_version\": \"3.14.7 (main, Sep  1 2026, 14:18:09) [Clang 22.1.3 ]\"}, \"environment_sha256\": \"86902a31bfcc0cb1c3c8abf39d468e9d443c084cb56735c46de345bec71855e9\", \"modules\": [\"limitation_sdk\", \"limitation_sdk._default_clients\", \"limitation_sdk.admin\", \"limitation_sdk.admin.client\", \"limitation_sdk.admin.raw_client\", \"limitation_sdk.admin.types\", \"limitation_sdk.admin.types.pending_icon_proposal_search_request_operation\", \"limitation_sdk.admin.types.pending_icon_proposal_search_request_order\", \"limitation_sdk.admin.types.pending_icon_proposal_search_request_signing_context\", \"limitation_sdk.admin.types.submit_admin_action_v2request_body\", \"limitation_sdk.admin.types.submit_admin_asset_action_v2request_body\", \"limitation_sdk.admin.types.update_admin_annotations_action_operation\", \"limitation_sdk.admin.types.update_admin_annotations_action_signing_context\", \"limitation_sdk.assets\", \"limitation_sdk.assets.client\", \"limitation_sdk.assets.raw_client\", \"limitation_sdk.assets.types\", \"limitation_sdk.assets.types.migrate_asset_action_operation\", \"limitation_sdk.assets.types.migrate_asset_action_signing_context\", \"limitation_sdk.assets.types.register_asset_request_domain_verification_method\", \"limitation_sdk.assets.types.search_assets_v2request_asset_type\", \"limitation_sdk.assets.types.search_assets_v2request_category_tag_item\", \"limitation_sdk.assets.types.search_assets_v2request_sort\", \"limitation_sdk.assets.types.search_assets_v2request_trading_venue\", \"limitation_sdk.audit\", \"limitation_sdk.audit.client\", \"limitation_sdk.audit.raw_client\", \"limitation_sdk.audit.types\", \"limitation_sdk.audit.types.get_asset_audit_log_v2request_order\", \"limitation_sdk.audit.types.search_audit_log_v2request_actor\", \"limitation_sdk.audit.types.search_audit_log_v2request_order\", \"limitation_sdk.client\", \"limitation_sdk.core\", \"limitation_sdk.core.api_error\", \"limitation_sdk.core.client_wrapper\", \"limitation_sdk.core.datetime_utils\", \"limitation_sdk.core.enum\", \"limitation_sdk.core.file\", \"limitation_sdk.core.force_multipart\", \"limitation_sdk.core.http_client\", \"limitation_sdk.core.http_response\", \"limitation_sdk.core.http_sse\", \"limitation_sdk.core.http_sse._api\", \"limitation_sdk.core.http_sse._decoders\", \"limitation_sdk.core.http_sse._exceptions\", \"limitation_sdk.core.http_sse._models\", \"limitation_sdk.core.jsonable_encoder\", \"limitation_sdk.core.logging\", \"limitation_sdk.core.parse_error\", \"limitation_sdk.core.pydantic_utilities\", \"limitation_sdk.core.query_encoder\", \"limitation_sdk.core.remove_none_from_dict\", \"limitation_sdk.core.request_options\", \"limitation_sdk.core.serialization\", \"limitation_sdk.errors\", \"limitation_sdk.errors.bad_request_error\", \"limitation_sdk.errors.conflict_error\", \"limitation_sdk.errors.content_too_large_error\", \"limitation_sdk.errors.forbidden_error\", \"limitation_sdk.errors.not_found_error\", \"limitation_sdk.errors.service_unavailable_error\", \"limitation_sdk.errors.too_many_requests_error\", \"limitation_sdk.errors.unauthorized_error\", \"limitation_sdk.errors.unprocessable_entity_error\", \"limitation_sdk.health\", \"limitation_sdk.health.client\", \"limitation_sdk.health.raw_client\", \"limitation_sdk.issuer_actions\", \"limitation_sdk.issuer_actions.client\", \"limitation_sdk.issuer_actions.raw_client\", \"limitation_sdk.issuer_actions.types\", \"limitation_sdk.issuer_actions.types.issuer_icon_proposal_search_request_operation\", \"limitation_sdk.issuer_actions.types.issuer_icon_proposal_search_request_order\", \"limitation_sdk.issuer_actions.types.issuer_icon_proposal_search_request_signing_context\", \"limitation_sdk.issuer_actions.types.submit_issuer_action_v2request_body\", \"limitation_sdk.legacy\", \"limitation_sdk.legacy.client\", \"limitation_sdk.legacy.raw_client\", \"limitation_sdk.legacy.types\", \"limitation_sdk.legacy.types.legacy_asset_request_contract\", \"limitation_sdk.legacy.types.legacy_asset_request_domain_verification_method\", \"limitation_sdk.legacy.types.legacy_contract_validation_request_contract\", \"limitation_sdk.types\", \"limitation_sdk.types.add_admin_action\", \"limitation_sdk.types.add_admin_action_permissions_item\", \"limitation_sdk.types.add_admin_action_signing_context\", \"limitation_sdk.types.admin_action_response\", \"limitation_sdk.types.admin_action_response_status\", \"limitation_sdk.types.admin_action_summary\", \"limitation_sdk.types.admin_annotations\", \"limitation_sdk.types.admin_annotations_asset_type\", \"limitation_sdk.types.admin_annotations_update_request\", \"limitation_sdk.types.admin_annotations_update_request_asset_type\", \"limitation_sdk.types.approve_icon_action\", \"limitation_sdk.types.approve_icon_action_signing_context\", \"limitation_sdk.types.asset_icon_descriptor\", \"limitation_sdk.types.asset_list_response\", \"limitation_sdk.types.asset_response\", \"limitation_sdk.types.asset_response_status\", \"limitation_sdk.types.audit_entry\", \"limitation_sdk.types.audit_entry_actor\", \"limitation_sdk.types.audit_log_response\", \"limitation_sdk.types.contract_entity\", \"limitation_sdk.types.contract_metadata\", \"limitation_sdk.types.contract_metadata_response\", \"limitation_sdk.types.delete_custom_field_action\", \"limitation_sdk.types.delete_custom_field_action_signing_context\", \"limitation_sdk.types.deregister_action\", \"limitation_sdk.types.deregister_action_signing_context\", \"limitation_sdk.types.error_response\", \"limitation_sdk.types.force_delist_asset_action\", \"limitation_sdk.types.force_delist_asset_action_signing_context\", \"limitation_sdk.types.force_relist_asset_action\", \"limitation_sdk.types.force_relist_asset_action_signing_context\", \"limitation_sdk.types.framework_error_response\", \"limitation_sdk.types.http_validation_error\", \"limitation_sdk.types.icon_proposal_response\", \"limitation_sdk.types.icon_proposal_response_status\", \"limitation_sdk.types.icon_proposal_status\", \"limitation_sdk.types.icon_proposal_summary\", \"limitation_sdk.types.issuer_action_response\", \"limitation_sdk.types.issuer_action_response_status\", \"limitation_sdk.types.issuer_icon_proposal\", \"limitation_sdk.types.issuer_icon_proposal_list_response\", \"limitation_sdk.types.issuer_pubkey_history_entry\", \"limitation_sdk.types.latest_action_hash_response\", \"limitation_sdk.types.legacy_contract_entity\", \"limitation_sdk.types.legacy_contract_extra_value\", \"limitation_sdk.types.legacy_contract_metadata\", \"limitation_sdk.types.legacy_extra_value_input\", \"limitation_sdk.types.legacy_extra_value_output\", \"limitation_sdk.types.mutable_metadata_input\", \"limitation_sdk.types.mutable_metadata_input_category_tags_item\", \"limitation_sdk.types.mutable_metadata_output\", \"limitation_sdk.types.mutable_metadata_output_category_tags_item\", \"limitation_sdk.types.not_found_error_body\", \"limitation_sdk.types.pending_icon_proposal\", \"limitation_sdk.types.pending_icon_proposal_list_response\", \"limitation_sdk.types.propose_icon_action\", \"limitation_sdk.types.propose_icon_action_operation\", \"limitation_sdk.types.propose_icon_action_signing_context\", \"limitation_sdk.types.reject_icon_action\", \"limitation_sdk.types.reject_icon_action_signing_context\", \"limitation_sdk.types.remove_admin_action\", \"limitation_sdk.types.remove_admin_action_signing_context\", \"limitation_sdk.types.replace_category_tags_action\", \"limitation_sdk.types.replace_category_tags_action_category_tags_item\", \"limitation_sdk.types.replace_category_tags_action_signing_context\", \"limitation_sdk.types.replace_custom_action\", \"limitation_sdk.types.replace_custom_action_signing_context\", \"limitation_sdk.types.replace_trading_venues_action\", \"limitation_sdk.types.replace_trading_venues_action_signing_context\", \"limitation_sdk.types.rotate_issuer_pubkey_action\", \"limitation_sdk.types.rotate_issuer_pubkey_action_signing_context\", \"limitation_sdk.types.set_custom_field_action\", \"limitation_sdk.types.set_custom_field_action_signing_context\", \"limitation_sdk.types.set_icon_action\", \"limitation_sdk.types.set_icon_action_operation\", \"limitation_sdk.types.set_icon_action_signing_context\", \"limitation_sdk.types.trading_venue\", \"limitation_sdk.types.trading_venue_venue\", \"limitation_sdk.types.update_admin_name_action\", \"limitation_sdk.types.update_admin_name_action_signing_context\", \"limitation_sdk.types.update_admin_permissions_action\", \"limitation_sdk.types.update_admin_permissions_action_permissions_item\", \"limitation_sdk.types.update_admin_permissions_action_signing_context\", \"limitation_sdk.types.validation_error\", \"limitation_sdk.types.validation_error_loc_item\", \"limitation_sdk.version\"], \"modules_sha256\": \"ab7805eb1d4acfd3b0ea8c65583582adc429cf4ddb12c1e1c7ac509c13201477\"}\n",
+    "output_sha256": "ab7805eb1d4acfd3b0ea8c65583582adc429cf4ddb12c1e1c7ac509c13201477"
+  },
+  "installation": {
+    "command": [
+      "/home/whoop/.local/bin/uv",
+      "pip",
+      "install",
+      "--python",
+      "/home/whoop/ai-orchestrator/runs/Crozier-goldens-for-every-new-feature-or-combination-in-the-downloaded-specs-2026-12-28/scratch/80924-31/evw/db03e356/runtime-environment/bin/python",
+      "pydantic==2.14.1",
+      "/home/whoop/ai-orchestrator/runs/Crozier-goldens-for-every-new-feature-or-combination-in-the-downloaded-specs-2026-12-28/scratch/80924-31/evw/db03e356/dist/limitation_sdk-0.0.0-py3-none-any.whl"
+    ],
+    "environment": {
+      "base_prefix": "/home/whoop/.local/share/uv/python/cpython-3.14.7-linux-x86_64-gnu",
+      "configuration_sha256": "9dd204624451fe4a452271bd54effa0d08fff400ba4cd63e43062390b25bbac5",
+      "distributions": [
+        {
+          "name": "annotated-types",
+          "sha256": "97557b05a2ce2a5c407bb74b87c59553c3eeb2dd0c5dfe6023a4d8492e4f2a9c",
+          "version": "0.9.0"
+        },
+        {
+          "name": "anyio",
+          "sha256": "5f9a6d3f75901dcecc3522af28900ebe4ded5ee2de8954fd2f64c66e7f4064f0",
+          "version": "4.17.0"
+        },
+        {
+          "name": "certifi",
+          "sha256": "bfdfdba80affd089b4c340733e9a0a9c894a7057b2e66e88bda0b31238e9402a",
+          "version": "2026.11.20"
+        },
+        {
+          "name": "h11",
+          "sha256": "0755341036b33e335be060a3073af516964b4afc09bff086a0f9e198c51e376f",
+          "version": "0.16.0"
+        },
+        {
+          "name": "httpcore",
+          "sha256": "33945ca89cb9ce3b58231e26e1ee75172e7f135a55b99c7f84384d0eef3a3595",
+          "version": "1.0.9"
+        },
+        {
+          "name": "httpx",
+          "sha256": "42467748bc0baa531e1203a6edfcf83fd991b4aecb0e13c2ef78157406b96c40",
+          "version": "0.29.0"
+        },
+        {
+          "name": "idna",
+          "sha256": "d31c6b678ca54fae594056e8922bf3b0c6d52b7aa3b368112070327b045e4227",
+          "version": "3.22"
+        },
+        {
+          "name": "limitation-sdk",
+          "sha256": "53f2f07ea37fa69965757c716d434e49d7c2f5d9264eae34fb51ef9e09aebe18",
+          "version": "0.0.0"
+        },
+        {
+          "name": "pydantic",
+          "sha256": "05b6ae96130d8bc0a06cdc53718a3e5a7df42aa65a2b43f2f67f1d6469c8c32c",
+          "version": "2.14.1"
+        },
+        {
+          "name": "pydantic-core",
+          "sha256": "2aa56dc0997550b9504aee04c845b2966dce7029d87a578f9bdc3f463adcc626",
+          "version": "2.50.1"
+        },
+        {
+          "name": "typing-extensions",
+          "sha256": "432ee7fcce14cac2de1fd80e2e2d521a4e3029c56af8f248b3efd850c4929877",
+          "version": "4.16.0"
+        },
+        {
+          "name": "typing-inspection",
+          "sha256": "58ed0f9a375580b4328db0d4a9a10da76f91778424c852217591f8529b5464da",
+          "version": "0.4.5"
+        }
+      ],
+      "executable": "/home/whoop/ai-orchestrator/runs/Crozier-goldens-for-every-new-feature-or-combination-in-the-downloaded-specs-2026-12-28/scratch/80924-31/evw/db03e356/runtime-environment/bin/python",
+      "executable_sha256": "241bf774a81580bb760adf960b48df7e6b23b1de026c9c912d4ca6be1a08241e",
+      "prefix": "/home/whoop/ai-orchestrator/runs/Crozier-goldens-for-every-new-feature-or-combination-in-the-downloaded-specs-2026-12-28/scratch/80924-31/evw/db03e356/runtime-environment",
+      "python_version": "3.14.7 (main, Sep  1 2026, 14:18:09) [Clang 22.1.3 ]"
+    },
+    "environment_sha256": "86902a31bfcc0cb1c3c8abf39d468e9d443c084cb56735c46de345bec71855e9",
+    "exit": 0,
+    "input_sha256": "d2e5847958dc8728f8a56fe70fbb2a041cbca0edd916f4276ec2a5d3a7af9a81",
+    "output": "Using Python 3.14.7 environment at: runtime-environment\nResolved 12 packages in 357ms\nPrepared 1 package in 1.44s\nInstalled 12 packages in 902ms\n + annotated-types==0.9.0\n + anyio==4.17.0\n + certifi==2026.11.20\n + h11==0.16.0\n + httpcore==1.0.9\n + httpx==0.29.0\n + idna==3.22\n + limitation-sdk==0.0.0 (from file:///home/whoop/ai-orchestrator/runs/Crozier-goldens-for-every-new-feature-or-combination-in-the-downloaded-specs-2026-12-28/scratch/80924-31/evw/db03e356/dist/limitation_sdk-0.0.0-py3-none-any.whl)\n + pydantic==2.14.1\n + pydantic-core==2.50.1\n + typing-extensions==4.16.0\n + typing-inspection==0.4.5\n",
+    "output_sha256": "53f2f07ea37fa69965757c716d434e49d7c2f5d9264eae34fb51ef9e09aebe18"
+  },
+  "package_name": "limitation_sdk",
+  "schema_version": 2,
+  "sdk_sha256": "2d48b787a4395d8bc6ade9a04bf93345759d110adc35390d7c03f77aa8763088",
+  "strict_generation": {
+    "command": [
+      "/home/whoop/ai-orchestrator/runs/Crozier-goldens-for-every-new-feature-or-combination-in-the-downloaded-specs-2026-12-28/scratch/80924-31/crozier-v3",
+      "generate",
+      "python",
+      "--no-config",
+      "--spec",
+      "/home/whoop/ai-orchestrator/runs/Crozier-goldens-for-every-new-feature-or-combination-in-the-downloaded-specs-2026-12-28/scratch/80924-31/docs58/db03e356ae735979a0d942ca3eacfb57cbd2e2c8ce8bf13444083253fe5dab42.yml",
+      "--output",
+      "/home/whoop/ai-orchestrator/runs/Crozier-goldens-for-every-new-feature-or-combination-in-the-downloaded-specs-2026-12-28/scratch/80924-31/evw/db03e356/strict_generation",
+      "--package-name",
+      "limitation_sdk",
+      "--project-name",
+      "limitation-sdk",
+      "--fern-strict"
+    ],
+    "exit": 0,
+    "input_sha256": "db03e356ae735979a0d942ca3eacfb57cbd2e2c8ce8bf13444083253fe5dab42",
+    "output": "generated 178 files into /home/whoop/ai-orchestrator/runs/Crozier-goldens-for-every-new-feature-or-combination-in-the-downloaded-specs-2026-12-28/scratch/80924-31/evw/db03e356/strict_generation\n",
+    "output_sha256": "2d48b787a4395d8bc6ade9a04bf93345759d110adc35390d7c03f77aa8763088"
+  },
+  "validation": {
+    "command": [
+      "/home/whoop/ai-orchestrator/runs/Crozier-goldens-for-every-new-feature-or-combination-in-the-downloaded-specs-2026-12-28/scratch/80924-31/evw/db03e356/build-environment/bin/python",
+      "-m",
+      "openapi_spec_validator",
+      "/home/whoop/ai-orchestrator/runs/Crozier-goldens-for-every-new-feature-or-combination-in-the-downloaded-specs-2026-12-28/scratch/80924-31/docs58/db03e356ae735979a0d942ca3eacfb57cbd2e2c8ce8bf13444083253fe5dab42.yml"
+    ],
+    "exit": 0,
+    "input_sha256": "db03e356ae735979a0d942ca3eacfb57cbd2e2c8ce8bf13444083253fe5dab42",
+    "output": "/home/whoop/ai-orchestrator/runs/Crozier-goldens-for-every-new-feature-or-combination-in-the-downloaded-specs-2026-12-28/scratch/80924-31/docs58/db03e356ae735979a0d942ca3eacfb57cbd2e2c8ce8bf13444083253fe5dab42.yml: OK\n",
+    "output_sha256": "db03e356ae735979a0d942ca3eacfb57cbd2e2c8ce8bf13444083253fe5dab42"
+  }
+}
