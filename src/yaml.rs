@@ -34,6 +34,14 @@ pub(crate) fn from_str<T: serde::de::DeserializeOwned>(text: &str) -> Result<T, 
     }
     match serde_saphyr::from_str_with_options(text, options.clone()) {
         Ok(value) => Ok(value),
+        // A schema's vendor extensions are buffered before they are read, and
+        // the buffer keeps a key YAML reads as an integer (`x-enum-mapping: {0:
+        // incoming}`) as one. A schema-less read spells every key as text, as the
+        // reader Fern's users generate with does.
+        Err(error) if error.to_string().contains("expected a string key") => {
+            let document = from_str::<serde_json::Value>(text)?;
+            serde_json::from_value(document).map_err(|error| error.to_string())
+        }
         // Only a document the strict read refuses is ever re-indented, so a
         // document that already parses reads exactly as it did.
         Err(error) => match repaired(text) {
@@ -41,6 +49,36 @@ pub(crate) fn from_str<T: serde::de::DeserializeOwned>(text: &str) -> Result<T, 
                 .map_err(|error| error.to_string()),
             None => Err(error.to_string()),
         },
+    }
+}
+
+/// Read a `.json` document as the certified pair does: as JSON, and as YAML
+/// where that is a syntax error.
+///
+/// - A leading byte order mark is no content (scriptbee's documents open with one).
+/// - Fern reads a `.json` document as leniently as YAML, where a flow collection
+///   may end in a comma (the Stability example's `},\n  }`).
+/// - A float literal past `f64::MAX` is out of range to serde_json, which refuses
+///   the whole document; JavaScript reads it as `Infinity`, and so Fern generates
+///   from it. Hasura's metadata schema bounds `Limit_MaxTime.global` by
+///   `maximum: 1.7976931348623159…e308`, which YAML's reader takes as infinite.
+///
+/// A value of the wrong type is no syntax error and is not read again. Where
+/// YAML cannot read the document either, the JSON error is the one reported.
+pub(crate) fn from_json_str<T: serde::de::DeserializeOwned>(text: &str) -> Result<T, String> {
+    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
+    match serde_json::from_str(text) {
+        Ok(value) => Ok(value),
+        Err(error) if error.is_data() => Err(error.to_string()),
+        Err(error) => from_str(text).map_err(|reread| {
+            let readable =
+                from_str::<serde_json::Value>(text).is_ok_and(|document| document.is_object());
+            if readable {
+                reread
+            } else {
+                error.to_string()
+            }
+        }),
     }
 }
 
@@ -126,18 +164,102 @@ fn expand_merge_keys(value: &mut serde_json::Value) -> Result<bool, String> {
 /// `text` with each refusal one of this module's repairs reads the way the
 /// reader Fern's users generate with does — an under-indented quoted
 /// continuation ([`reindented`]), a flow mapping value adjacent to its plain
-/// key ([`spaced_flow_value`]) — repaired, in the order the parser meets them;
-/// `None` when the first refusal is neither.
+/// key ([`spaced_flow_value`]), a control character in a quoted scalar
+/// ([`escaped_controls`]) — repaired, in the order the parser meets them;
+/// `None` when the first refusal is none of them.
 fn repaired(text: &str) -> Option<String> {
     let mut repaired: Option<String> = None;
     loop {
         let current = repaired.as_deref().unwrap_or(text);
-        let next = reindented(current).or_else(|| spaced_flow_value(current));
+        let next = reindented(current)
+            .or_else(|| spaced_flow_value(current))
+            .or_else(|| escaped_controls(current));
         match next {
             Some(fixed) if fixed != current => repaired = Some(fixed),
             _ => return repaired,
         }
     }
+}
+
+/// Whether YAML calls `character` unprintable although JSON allows it raw in a
+/// string: DEL and the C1 controls but NEL (U+0085), which YAML does print.
+fn is_c1_control(character: char) -> bool {
+    matches!(character, '\u{7f}'..='\u{84}' | '\u{86}'..='\u{9f}')
+}
+
+/// `text` with every DEL or C1 control character inside a quoted scalar written
+/// as the escape for it, or `None` when no quoted scalar holds one.
+///
+/// YAML bars these characters everywhere, but the reader Fern's users generate
+/// with checks a quoted scalar only for what JSON bars too: readeck's
+/// description holds text decoded with the wrong charset, `â” Œâ”€` with a raw
+/// U+0090. One in a plain or a block scalar stays for the parser to refuse, as
+/// that reader does.
+fn escaped_controls(text: &str) -> Option<String> {
+    use serde_saphyr::granit_parser::{Event, Parser, ScalarStyle};
+    if !text.contains(is_c1_control) {
+        return None;
+    }
+    // The parser stops at such a character, so it is asked where the quoted
+    // scalars are over a copy holding a letter in each one's place. `y` starts
+    // no escape, so one after a backslash is still refused.
+    let stood_in: String = text
+        .chars()
+        .map(|character| {
+            if is_c1_control(character) {
+                'y'
+            } else {
+                character
+            }
+        })
+        .collect();
+    let mut quoted: Vec<(usize, usize, ScalarStyle)> = Vec::new();
+    let mut parser = Parser::new_from_str(&stood_in);
+    while let Some(Ok((event, span))) = parser.next_event() {
+        if let Event::Scalar(_, style, ..) = event {
+            if matches!(style, ScalarStyle::SingleQuoted | ScalarStyle::DoubleQuoted) {
+                quoted.push((span.start.index(), span.end.index(), style));
+            }
+        }
+    }
+    let mut escaped = String::with_capacity(text.len());
+    let mut changed = false;
+    let mut characters = text.chars().enumerate().peekable();
+    for (start, end, style) in quoted {
+        while let Some((_, character)) = characters.next_if(|(at, _)| *at < start) {
+            escaped.push(character);
+        }
+        let mut scalar = String::new();
+        while let Some((_, character)) = characters.next_if(|(at, _)| *at < end) {
+            scalar.push(character);
+        }
+        if !scalar.contains(is_c1_control) {
+            escaped.push_str(&scalar);
+            continue;
+        }
+        changed = true;
+        // Only a double-quoted scalar has escapes, so a single-quoted one is
+        // written as one; both fold line breaks alike.
+        let single = style == ScalarStyle::SingleQuoted;
+        if single {
+            let body = scalar.strip_prefix('\'')?.strip_suffix('\'')?;
+            scalar = format!(
+                "\"{}\"",
+                body.replace("''", "'")
+                    .replace('\\', "\\\\")
+                    .replace('"', "\\\"")
+            );
+        }
+        for character in scalar.chars() {
+            if is_c1_control(character) {
+                escaped.push_str(&format!("\\x{:02x}", u32::from(character)));
+            } else {
+                escaped.push(character);
+            }
+        }
+    }
+    escaped.extend(characters.map(|(_, character)| character));
+    changed.then_some(escaped)
 }
 
 /// `text` with a space after the first flow-mapping `:` the parser refuses
@@ -480,6 +602,48 @@ mod tests {
             pad_continuations("é: 'a\nb'", 4).as_deref(),
             Some("é: 'a\n   b'")
         );
+    }
+
+    /// A `.json` document's faults the pair reads past, each beside the one it
+    /// does not: a leading byte order mark, a trailing comma, and a float past
+    /// `f64::MAX`.
+    #[test]
+    fn a_json_document_reads_past_a_byte_order_mark_and_a_trailing_comma() {
+        let expected = serde_json::json!({"a": [1, 2], "b": "c"});
+        for text in [
+            "{\"a\": [1, 2], \"b\": \"c\"}",
+            "\u{feff}{\"a\": [1, 2], \"b\": \"c\"}",
+            "{\n  \"a\": [1, 2,],\n  \"b\": \"c\",\n}\n",
+        ] {
+            let value: serde_json::Value = from_json_str(text).unwrap();
+            assert_eq!(value, expected, "{text:?}");
+        }
+        // YAML's reader spells a float past `f64::MAX` as its own infinity.
+        let value: serde_json::Value = from_json_str("{\"max\": 1.8e308}").unwrap();
+        assert_eq!(value["max"], ".inf");
+        // Neither reader takes an unclosed object, and the JSON error names it.
+        let error = from_json_str::<serde_json::Value>("{\"a\": 1").unwrap_err();
+        assert!(error.contains("EOF while parsing an object"), "{error}");
+        // A value of the wrong type is no syntax error to read again.
+        let error = from_json_str::<Vec<u64>>("[1, \"two\"]").unwrap_err();
+        assert!(error.contains("invalid type: string"), "{error}");
+    }
+
+    /// DEL or a C1 control inside a quoted scalar reads as itself, whichever
+    /// quotes hold it; one in a plain scalar is still refused.
+    #[test]
+    fn a_control_character_reads_only_inside_quotes() {
+        for (text, expected) in [
+            ("a: \"x\u{90}y\"\n", "x\u{90}y"),
+            ("a: 'it''s \\ \"\u{7f}\"'\n", "it's \\ \"\u{7f}\""),
+            ("a: \"one\u{9c}\n  two\"\n", "one\u{9c} two"),
+        ] {
+            let value: serde_json::Value = from_str(text).unwrap();
+            assert_eq!(value["a"], expected, "{text:?}");
+        }
+        assert_eq!(escaped_controls("a: \"plain\"\n"), None);
+        assert_eq!(escaped_controls("a: x\u{90}y\n"), None);
+        assert!(from_str::<serde_json::Value>("a: x\u{90}y\n").is_err());
     }
 
     #[test]

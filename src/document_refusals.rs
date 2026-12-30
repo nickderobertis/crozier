@@ -50,6 +50,11 @@ enum Class {
     HeaderDefaultDiffersAcrossOperations,
     VersionHeaderRedeclaredAsParameter,
     NullMediaType,
+    RequestBodyWithoutContent,
+    NullComponentSchema,
+    SecurityScopesNotList,
+    LengthBoundNotNumber,
+    RequestPropertyCamelcaseCollision,
     MissingInfoObject,
 }
 
@@ -92,6 +97,11 @@ impl Class {
             }
             Self::VersionHeaderRedeclaredAsParameter => "version-header-redeclared-as-parameter",
             Self::NullMediaType => "null-media-type",
+            Self::RequestBodyWithoutContent => "request-body-without-content",
+            Self::NullComponentSchema => "null-component-schema",
+            Self::SecurityScopesNotList => "security-scopes-not-list",
+            Self::LengthBoundNotNumber => "length-bound-not-number",
+            Self::RequestPropertyCamelcaseCollision => "request-property-camelcase-collision",
             Self::MissingInfoObject => "missing-info-object",
         }
     }
@@ -116,7 +126,7 @@ pub fn check_version_file(path: &Path, strict: bool) -> Result<()> {
         return Ok(());
     };
     let version = if extension.as_deref() == Some("json") {
-        serde_json::from_str::<Version>(&text).ok()
+        crate::yaml::from_json_str::<Version>(&text).ok()
     } else {
         crate::yaml::from_str::<Version>(&text).ok()
     };
@@ -169,9 +179,11 @@ pub fn check_structure_file(path: &Path, strict: bool) -> Result<()> {
     let Ok(text) = std::fs::read_to_string(path) else {
         return Ok(());
     };
-    let Ok(root) = value_from_str(&text) else {
+    let Ok(mut root) = value_from_str(&text) else {
         return Ok(());
     };
+    crate::refs::declare_joined_schemas(&mut root, path);
+    let root = root;
     // The certified pair reads `info.version` before anything else, so a
     // document whose `info` is absent or written as null fails its parse and
     // yields the empty scaffold under exit 0 (docs/fern-refusals/missing-info-object/).
@@ -210,6 +222,18 @@ pub fn check_structure_file(path: &Path, strict: bool) -> Result<()> {
     }
     if let Some(element) = null_media_type(&root) {
         return refusal(path, strict, Class::NullMediaType, &element);
+    }
+    if let Some(element) = request_body_without_content(&root) {
+        return refusal(path, strict, Class::RequestBodyWithoutContent, &element);
+    }
+    if let Some(element) = null_component_schema(&root) {
+        return refusal(path, strict, Class::NullComponentSchema, &element);
+    }
+    if let Some(element) = security_scopes_not_list(&root) {
+        return refusal(path, strict, Class::SecurityScopesNotList, &element);
+    }
+    if let Some(element) = length_bound_not_number(&root) {
+        return refusal(path, strict, Class::LengthBoundNotNumber, &element);
     }
     if let Some(components) = root.get("components") {
         for name in ["securitySchemes", "requestBodies", "headers"] {
@@ -433,6 +457,123 @@ fn null_media_type(root: &serde_json::Value) -> Option<String> {
                 );
                 if let Some(found) = in_content(response, &at) {
                     return Some(found);
+                }
+            }
+        }
+    }
+    None
+}
+
+/// The first operation whose Request Body Object, written on it or in the
+/// component its `$ref` names, declares no `content`, which OpenAPI requires.
+/// Fern CLI 5.216.0 / fern-python-sdk 5.42.0 fails its whole parse there (`Cannot
+/// convert undefined or null to object`) and writes its empty SDK, so crozier
+/// refuses it in both modes under the user's `empty-sdk-refused` ruling
+/// (`docs/fern-refusals/request-body-without-content/`). It never reads a GET's
+/// body, so one there is no refusal.
+fn request_body_without_content(root: &serde_json::Value) -> Option<String> {
+    let paths = root.get("paths").and_then(serde_json::Value::as_object)?;
+    for (route, item) in paths {
+        for method in ["put", "post", "delete", "options", "patch", "trace"] {
+            let Some(operation) = item.get(method) else {
+                continue;
+            };
+            if ignored_reference_node(operation) {
+                continue;
+            }
+            let Some(body) = operation.get("requestBody").filter(|body| body.is_object()) else {
+                continue;
+            };
+            let body = match body.get("$ref").and_then(serde_json::Value::as_str) {
+                // One naming nothing is `unresolved-reference`'s to refuse, and
+                // one in another document the resolver's to read.
+                Some(reference) => match reference
+                    .strip_prefix('#')
+                    .and_then(|pointer| yaml_pointer(root, pointer))
+                    .filter(|target| target.get("$ref").is_none())
+                {
+                    Some(target) => target,
+                    None => continue,
+                },
+                None => body,
+            };
+            if body.get("content").is_none_or(serde_json::Value::is_null) {
+                return Some(format!("paths/{route}/{method}/requestBody has no content"));
+            }
+        }
+    }
+    None
+}
+
+/// The first component schema written as `null`. Fern CLI 5.216.0 /
+/// fern-python-sdk 5.42.0 fails its whole parse there (`Cannot read properties of
+/// null (reading 'x-fern-sdk-namespace')`), whether or not an operation reaches
+/// the schema, and writes its empty SDK, so crozier refuses it in both modes under
+/// the user's `empty-sdk-refused` ruling (`docs/fern-refusals/null-component-schema/`).
+fn null_component_schema(root: &serde_json::Value) -> Option<String> {
+    let schemas = root.pointer("/components/schemas")?.as_object()?;
+    let (name, _) = schemas.iter().find(|(_, schema)| schema.is_null())?;
+    Some(format!("components/schemas/{name} is null"))
+}
+
+/// The first security requirement of an operation whose scopes are neither a
+/// list nor null, `bearer: true`, which Fern refuses where it wants a list
+/// (`Expected list. Received true.`,
+/// `docs/fern-refusals/security-scopes-not-list/`). Scopes written as `null` are
+/// no scopes to it, so those generate; a scheme nothing declares is
+/// `endpoint-auth-undefined`, which Fern reports first.
+fn security_scopes_not_list(root: &serde_json::Value) -> Option<String> {
+    let paths = root.get("paths").and_then(serde_json::Value::as_object)?;
+    let declared = root
+        .pointer("/components/securitySchemes")
+        .and_then(serde_json::Value::as_object)?;
+    for (route, item) in paths {
+        for method in [
+            "get", "put", "post", "delete", "options", "head", "patch", "trace",
+        ] {
+            let Some(operation) = item
+                .get(method)
+                .filter(|operation| !ignored_reference_node(operation))
+            else {
+                continue;
+            };
+            let requirements = operation
+                .get("security")
+                .and_then(serde_json::Value::as_array);
+            for requirement in requirements.into_iter().flatten() {
+                for (scheme, scopes) in requirement.as_object().into_iter().flatten() {
+                    if !scopes.is_null() && !scopes.is_array() && declared.contains_key(scheme) {
+                        return Some(format!(
+                            "{} {route} security/{scheme} is {scopes}, not a list of scopes",
+                            method.to_ascii_uppercase()
+                        ));
+                    }
+                }
+            }
+        }
+    }
+    None
+}
+
+/// The first string property of a component schema bounding its length by a
+/// string, `minLength: '1'`, which Fern refuses where it wants a number
+/// (`minLength: Expected number. Received "1".`,
+/// `docs/fern-refusals/length-bound-not-number/`).
+fn length_bound_not_number(root: &serde_json::Value) -> Option<String> {
+    let schemas = root.pointer("/components/schemas")?.as_object()?;
+    for (name, schema) in schemas {
+        let properties = schema
+            .get("properties")
+            .and_then(serde_json::Value::as_object);
+        for (property, declared) in properties.into_iter().flatten() {
+            if declared.get("type").and_then(serde_json::Value::as_str) != Some("string") {
+                continue;
+            }
+            for bound in ["minLength", "maxLength"] {
+                if let Some(value) = declared.get(bound).and_then(serde_json::Value::as_str) {
+                    return Some(format!(
+                        "components/schemas/{name}/properties/{property}/{bound} is the string {value:?}, not a number"
+                    ));
                 }
             }
         }
@@ -1467,6 +1608,12 @@ fn check_schema_resolution(
         };
         let target = yaml_pointer(context.root, pointer);
         let schema_reference = reference.strip_prefix("#/components/schemas/");
+        // Nor does a pointer that goes below a component by no schema keyword,
+        // though the document holds a node there: measured at Fern CLI 5.216.0 /
+        // fern-python-sdk 5.42.0, a required property naming
+        // `Payments/Payment`, a schema filed in a group, fails to resolve
+        // (`grouped-schema-required` shape), where an optional one generates
+        // (`grouped-schema-optional` control).
         let unsupported_definition = schema_reference.is_some_and(|suffix| {
             let mut parts = suffix.split('/').skip(1);
             while let Some(part) = parts.next() {
@@ -1476,7 +1623,15 @@ fn check_schema_resolution(
                     | "anyOf" | "prefixItems" => {
                         parts.next();
                     }
-                    _ => {}
+                    "items"
+                    | "additionalProperties"
+                    | "not"
+                    | "contains"
+                    | "propertyNames"
+                    | "if"
+                    | "then"
+                    | "else" => {}
+                    _ => return true,
                 }
             }
             false
@@ -1696,7 +1851,18 @@ fn reference_steps(
                 segments.next();
                 segments.next().is_some_and(|segment| segment != "$defs")
             });
+        // A base whose discriminator maps its variants adds nothing to the one
+        // extending it, so the step grows nothing: measured at Fern CLI 5.216.0 /
+        // fern-python-sdk 5.42.0, Schwab's `Future`, a mapped variant of the
+        // `TransactionInstrument` it extends, generates with its own fields
+        // alone. An empty mapping is no mapping, and still expands.
+        let mapped_base = target
+            .get("discriminator")
+            .and_then(|discriminator| discriminator.get("mapping"))
+            .and_then(serde_json::Value::as_object)
+            .is_some_and(|mapping| !mapping.is_empty());
         let union_base = extends
+            && !mapped_base
             && ["oneOf", "anyOf"].iter().any(|key| {
                 target
                     .get(key)
@@ -2717,6 +2883,9 @@ pub fn check_sdk(
         if let Some(element) = idempotency_argument_fault(endpoint) {
             return refusal(path, strict, class, &format!("{route} {element}"));
         }
+        if let Some((class, element)) = argument_name_fault(endpoint)? {
+            return refusal(path, strict, class, &format!("{route} {element}"));
+        }
     }
     if let Some(environment) = &ir.environment {
         let template = &environment.url_template;
@@ -2793,6 +2962,59 @@ fn idempotency_argument_fault(endpoint: &crate::ir::Endpoint) -> Option<String> 
         taken.push(name);
     }
     None
+}
+
+/// The first query, header or body argument the method signature cannot take, by
+/// the class the certified pair's refusal names: `generator-lint-failure` where
+/// its name holds nothing an identifier can (`""` as a query parameter, an empty
+/// property) or breaks the string literal it is sent under (`"filter"`), which
+/// `ruff check` fails on as a syntax error, and
+/// `request-property-camelcase-collision` where two properties of one body have
+/// one Python name (`@id` beside `id`, `groupId` beside `group_id`). The name
+/// checks find that pair in an inline body; a referenced one reaches this.
+fn argument_name_fault(endpoint: &crate::ir::Endpoint) -> Result<Option<(Class, String)>> {
+    use crate::ir::RequestBody;
+    let query = endpoint
+        .query_params
+        .iter()
+        .map(|param| ("query parameter", &param.wire_name, &param.py_name));
+    let headers = endpoint
+        .header_params
+        .iter()
+        .map(|param| ("header", &param.wire_name, &param.py_name));
+    let fields = match &endpoint.request_body {
+        Some(RequestBody::Inline(fields)) => fields.as_slice(),
+        Some(RequestBody::Form(form)) => form.fields.as_slice(),
+        Some(RequestBody::Single(_) | RequestBody::Bytes { .. }) | None => &[],
+    };
+    let body = fields
+        .iter()
+        .map(|field| ("body property", &field.wire_name, &field.py_name));
+    for (kind, wire_name, py_name) in query.chain(headers).chain(body) {
+        let fault = if py_name.is_empty() {
+            "names no Python argument"
+        } else if invalid_field_alias_literal(wire_name)? {
+            "is no Python string as Fern writes it"
+        } else {
+            continue;
+        };
+        return Ok(Some((
+            Class::GeneratorLintFailure,
+            format!("{kind} {wire_name:?} {fault}"),
+        )));
+    }
+    Ok(fields.iter().enumerate().find_map(|(index, field)| {
+        let earlier = fields[..index]
+            .iter()
+            .find(|earlier| earlier.py_name == field.py_name)?;
+        Some((
+            Class::RequestPropertyCamelcaseCollision,
+            format!(
+                "body properties {:?} and {:?} are both the argument {}",
+                earlier.wire_name, field.wire_name, field.py_name
+            ),
+        ))
+    }))
 }
 
 /// The IR for the document as pinned Fern names its operations, or `None`

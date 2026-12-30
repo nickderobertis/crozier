@@ -1,0 +1,36 @@
+openapi: 3.0.3
+info: {title: Letter Desk, version: 1.0.0}
+paths:
+  /letters:
+    get:
+      operationId: getLetter
+      responses:
+        '200':
+          description: A letter.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Letter'}
+        '400':
+          description: Bad.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/bad_request_error'}
+    post:
+      operationId: checkLetter
+      responses:
+        '200':
+          description: A letter.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Letter'}
+components:
+  schemas:
+    Letter:
+      type: object
+      properties: {body: {type: string}, fault: {$ref: '#/components/schemas/bad_request_error'}}
+    bad_request_error:
+      type: object
+      properties: {description: {type: string}}
+    Other:
+      type: object
+      properties: {reason: {type: string}}

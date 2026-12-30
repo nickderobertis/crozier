@@ -1,0 +1,19 @@
+openapi: 3.0.3
+info:
+  title: Orchard Desk
+  version: 1.0.0
+  description: "Decoded twice: ââ."
+paths:
+  /orchards:
+    get:
+      operationId: getOrchard
+      responses:
+        '200':
+          description: The orchard.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  name:
+                    type: string

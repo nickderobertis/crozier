@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "didhub-api",
+  "corpus_spec_ref": "7ac3b320d45b041f59f3eabbc90165baa94444eb",
+  "corpus_spec_url": "https://raw.githubusercontent.com/Kusekushi/didhub/7ac3b320d45b041f59f3eabbc90165baa94444eb/schemas/api/openapi.yaml"
+}

@@ -1,5 +1,21 @@
 # request-property-camelcase-collision
 
+## Widened for the downloaded specs (2026-12-29, Fern CLI 5.216.0 / fern-python-sdk 5.42.0)
+
+- **A referenced body.** Two properties of one request body that are one argument,
+  `groupId` and `group_id`, are refused by `fern check` where the body is a `$ref`
+  too ([`referenced-body`](referenced-body-probe.yml); one of them renamed
+  generates, [`referenced-body`](referenced-body-control.yml)), and so are
+  `@id` and `id` ([`json-ld-identifier`](json-ld-identifier-probe.yml)). crozier
+  wrote the argument twice and stopped on its formatter with no class: the
+  downloaded `3afea8ed`, `4cb9ceaf`, `bab0b1a3`, `9b5ef9a9` and `48ce3340`.
+- **A string `discriminator`.** Swagger 2.0's `discriminator: resourceType` is no
+  Discriminator Object and Fern reads past it, so crozier does; what stops nine of
+  the 138 downloaded FHIR documents that write one is this class, on their search
+  parameters `source` and `_source`
+  ([`string-discriminator`](string-discriminator-probe.yml); without the pair they
+  generate, [`string-discriminator`](string-discriminator-control.yml)).
+
 ## At Fern CLI 5.216.0 / fern-python-sdk 5.42.0
 
 Decision: **refuse**, unchanged. The Fern goldens run 44880783817

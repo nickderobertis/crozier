@@ -373,12 +373,31 @@ class FeaturesAndPairsTests(SmallTreeCase):
             ("exit 1: crozier: ruff failed on the output", "invalid-python-generated"),
             ("exit 1: crozier: duplicate entry `a`", "untyped: duplicate key"),
             ("exit 1: crozier: something else", "untyped: not parseable as YAML or JSON"),
+            (
+                "exit 1: crozier: could not parse OpenAPI document /t/openapi.yaml: unparseable-document: error: line 9",
+                "unparseable-document",
+            ),
+            (
+                "exit 1: crozier: could not resolve remote $ref `./a.yaml` in /t/openapi.yaml: "
+                "unresolved-reference: could not read /t/a.yaml",
+                "unresolved-reference",
+            ),
         ):
             with self.subTest(status):
                 self.tree.remeasured(readings | {spec: readings[spec] | {"status": ["ok", status], "regions": []}})
                 row = self.tree.take()["patterned"]
                 self.assertEqual((row["answer"], row["crozier"]), ("refused", refused_as))
                 self.assertEqual(row["detail"], "Fern refuses it: a pattern it cannot read")
+
+    def test_a_refusal_after_long_warnings_is_kept_as_its_status(self) -> None:
+        warning = "crozier: warning: openapi.yaml#/components/schemas/A: $ref `../b.yaml#B` names ../b.yaml " * 4
+        error = "crozier: invalid OpenAPI document openapi.yaml: enum-name-unsuitable: enum value"
+        said = load_command().error_said(f'{warning}\n{warning}\n{error} "-1em"\n')
+        self.assertEqual(said, f'{error} "-1em"')
+        self.assertEqual(
+            load_command().refusal_class(f"exit 1: {said}"),
+            "enum-name-unsuitable",
+        )
 
     def test_a_spec_answers_the_same_among_enough_documents_to_read_them_in_parallel(self) -> None:
         alone = self.tree.take()
@@ -620,6 +639,23 @@ def load_command() -> ModuleType:
 
 
 class CensusReadingTests(unittest.TestCase):
+    def test_json_with_a_trailing_comma_is_read_as_the_yaml_crozier_reads(self) -> None:
+        command = load_command()
+        clean = json.dumps({"openapi": "3.0.3", "info": {"title": "Pets", "version": "1"}, "paths": {}}, indent=2)
+        texts = {"clean": clean, "trailing": clean.replace('"paths": {}', '"paths": {},'), "broken": clean[:-1] + "]"}
+        with tempfile.TemporaryDirectory() as directory:
+            read = {}
+            for name, text in texts.items():
+                path = Path(directory) / f"{name}.json"
+                path.write_text(text, encoding="utf-8")
+                read[name] = command.read_census(command.Document(name, path, "0" * 64, ".json"))
+        with self.assertRaises(json.JSONDecodeError):
+            json.loads(texts["trailing"])
+        self.assertTrue(read["clean"].features)
+        self.assertEqual((read["trailing"].features, read["trailing"].error), (read["clean"].features, ""))
+        self.assertEqual(read["broken"].features, [])
+        self.assertNotEqual(read["broken"].error, "")
+
     @unittest.skipUnless(hasattr(signal, "SIGALRM") and hasattr(os, "mkfifo"), "Windows has no alarm to stop a read")
     def test_a_document_that_never_finishes_reading_is_recorded_as_unread(self) -> None:
         command = load_command()

@@ -388,6 +388,8 @@ docs/fern-measurements/naming-acceptance/nullable-enum-headers/expected-literals
 docs/fern-measurements/naming-acceptance/nullable-enum-headers/fern-expected	crozier-e2e::e2e	naming_acceptance::naming_acceptance_repairs_match_the_certified_pair
 docs/fern-measurements/naming-acceptance/path-query-same-name/expected-literals/fern-expected	crozier-e2e::e2e	naming_acceptance::naming_acceptance_documents_generate_as_the_certified_pair_does
 docs/fern-measurements/naming-acceptance/path-query-same-name/fern-expected	crozier-e2e::e2e	naming_acceptance::naming_acceptance_documents_generate_as_the_certified_pair_does
+docs/fern-measurements/naming-acceptance/prefixed-body-argument-in-path/expected-literals/fern-expected	crozier-e2e::e2e	naming_acceptance::naming_acceptance_documents_generate_as_the_certified_pair_does
+docs/fern-measurements/naming-acceptance/prefixed-body-argument-in-path/fern-expected	crozier-e2e::e2e	naming_acceptance::naming_acceptance_documents_generate_as_the_certified_pair_does
 docs/fern-measurements/naming-acceptance/recursive-alias-dependents/expected-literals/fern-expected	crozier-e2e::e2e	naming_acceptance::naming_acceptance_repairs_match_the_certified_pair
 docs/fern-measurements/naming-acceptance/recursive-alias-dependents/fern-expected	crozier-e2e::e2e	naming_acceptance::naming_acceptance_repairs_match_the_certified_pair
 docs/fern-measurements/naming-acceptance/referenced-colliding-components/expected-literals/fern-expected	crozier-e2e::e2e	naming_acceptance::naming_acceptance_repairs_match_the_certified_pair
@@ -406,6 +408,8 @@ docs/fern-measurements/naming-acceptance/root-import-order/expected-literals/fer
 docs/fern-measurements/naming-acceptance/root-import-order/fern-expected	crozier-e2e::e2e	naming_acceptance::naming_acceptance_repairs_match_the_certified_pair
 docs/fern-measurements/naming-acceptance/single-letter-component-words/expected-literals/fern-expected	crozier-e2e::e2e	naming_acceptance::single_letter_component_words_use_the_certified_casing
 docs/fern-measurements/naming-acceptance/single-letter-component-words/fern-expected	crozier-e2e::e2e	naming_acceptance::single_letter_component_words_use_the_certified_casing
+docs/fern-measurements/naming-acceptance/tolerated-document-faults/expected-literals/fern-expected	crozier-e2e::e2e	naming_acceptance::naming_acceptance_documents_generate_as_the_certified_pair_does
+docs/fern-measurements/naming-acceptance/tolerated-document-faults/fern-expected	crozier-e2e::e2e	naming_acceptance::naming_acceptance_documents_generate_as_the_certified_pair_does
 docs/fern-measurements/naming-acceptance/xml-helper-import/expected-literals/fern-expected	crozier-e2e::e2e	naming_acceptance::naming_acceptance_repairs_match_the_certified_pair
 docs/fern-measurements/naming-acceptance/xml-helper-import/fern-expected	crozier-e2e::e2e	naming_acceptance::naming_acceptance_repairs_match_the_certified_pair
 docs/fern-measurements/naming-wire/enum-extension-names-dropped-under-literals/fern-expected	crozier-e2e::e2e	naming_wire::naming_wire_measurements_match_fern_under_python_enums
@@ -1201,6 +1205,7 @@ tests/fixtures/dashy-route-api/expected-literals	crozier-e2e::e2e	overlay_golden
 tests/fixtures/deepsearch-ds-v2/expected	crozier-e2e::e2e	deepsearch_ds_v2_matches_fern_output
 tests/fixtures/descope-authzcache/expected	crozier-e2e::e2e	descope_authzcache_matches_fern_output
 tests/fixtures/dfe-lead-provider/expected	crozier-e2e::e2e	dfe_lead_provider_matches_fern_output
+tests/fixtures/didhub-api/expected	crozier-e2e::e2e	didhub_api_matches_fern_output
 tests/fixtures/digit-leading-property/expected	crozier-e2e::e2e	digit_leading_property_matches_fern_output
 tests/fixtures/dipjyotimetia-friday/expected	crozier-e2e::e2e	dipjyotimetia_friday_matches_fern_output
 tests/fixtures/direktiv-v2/expected	crozier-e2e::e2e	direktiv_v2_matches_fern_output
@@ -2061,6 +2066,7 @@ tests/fixtures/takserver/expected	crozier-e2e::e2e	takserver_matches_fern_output
 tests/fixtures/tally/expected	crozier-e2e::e2e	tally_matches_fern_output
 tests/fixtures/tamoss/expected	crozier-e2e::e2e	naming_wire::naming_wire_shapes_fail_on_an_unexplained_byte
 tests/fixtures/tamoss/expected	crozier-e2e::e2e	tamoss_matches_fern_output
+tests/fixtures/taptech-offices/expected	crozier-e2e::e2e	taptech_offices_matches_fern_output
 tests/fixtures/tf26-campaigns/expected	crozier-e2e::e2e	tf26_campaigns_matches_fern_output
 tests/fixtures/thingsboard-dashboards/expected	crozier-e2e::e2e	thingsboard_dashboards_matches_fern_output
 tests/fixtures/thrivecart/expected	crozier-e2e::e2e	thrivecart_matches_fern_output
@@ -2122,6 +2128,7 @@ tests/fixtures/webflow-v2/expected-literals	crozier-e2e::e2e	overlay_goldens::we
 tests/fixtures/wiim-httpapi/expected	crozier-e2e::e2e	overlay_goldens::overlay_goldens_match_fern_output
 tests/fixtures/wiim-httpapi/expected	crozier-e2e::e2e	wiim_httpapi_matches_fern_output
 tests/fixtures/wiim-httpapi/expected-literals	crozier-e2e::e2e	overlay_goldens::overlay_goldens_match_fern_output
+tests/fixtures/wiremock-apideck-vault/expected	crozier-e2e::e2e	wiremock_apideck_vault_matches_fern_output
 tests/fixtures/withsecure-gdpr-subject-rights/expected	crozier-e2e::e2e	withsecure_gdpr_subject_rights_matches_fern_output
 tests/fixtures/worldcoin-signup-sequencer/expected	crozier-e2e::e2e	worldcoin_signup_sequencer_matches_fern_output
 tests/fixtures/writeonly-fields/expected	crozier-e2e::e2e	writeonly_fields_matches_fern_output

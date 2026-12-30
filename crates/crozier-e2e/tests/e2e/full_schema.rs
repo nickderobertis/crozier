@@ -1477,6 +1477,82 @@ fn sdk_env_full_schema_validator_fetches_a_remote_path_item_and_reports_one_it_c
     );
 }
 
+/// A path item another document holds, whose quoted example carries U+0090.
+const REMOTE_CONTROL_CHARACTER: &[(&str, &str)] = &[(
+    "/path.yaml",
+    "item:\n  get:\n    operationId: getTide\n    tags: [tides]\n    parameters:\n      - {name: gauge, in: query, required: true, schema: {type: string, minLength: 8}, example: 'ebb\u{90}tide'}\n    responses:\n      '204': {description: ok}\n",
+)];
+
+/// A byte order mark, and DEL or a C1 control in a quoted scalar, which
+/// crozier and Fern accept, are read in the source document and in one it
+/// names: each eight-character example validates whole against its `minLength`,
+/// one without its control character is rejected, and a C0 control, which
+/// crozier refuses, stays unreadable.
+#[test]
+#[ignore = "SDK Python-environment tier (builds a venv from PyPI); run via `just test-sdk-env`"]
+fn sdk_env_full_schema_validator_reads_control_characters_crozier_accepts() {
+    let server = super::LocalDocumentServer::start(REMOTE_CONTROL_CHARACTER);
+    let document = |control: char| {
+        format!(
+            "\u{feff}openapi: 3.0.3
+info: {{title: Harbor, version: '1'}}
+paths:
+  /tide:
+    $ref: '{}/path.yaml#/item'
+  /berth:
+    get:
+      operationId: getBerth
+      tags: [tides]
+      parameters:
+        - {{name: slip, in: query, required: true, schema: {{type: string, minLength: 8}}, example: 'dry{control}dock'}}
+      responses:
+        '204': {{description: ok}}
+",
+            server.base_url
+        )
+    };
+    let (dir, out) = super::generate_ok(&document('\u{7f}'));
+    let spec = dir.path().join("api.yml");
+    let (run, found) = validate_with_results(&spec, &out, &[]);
+    let stdout = String::from_utf8_lossy(&run.stdout).into_owned();
+    assert!(
+        run.status.success() && found.is_empty(),
+        "{stdout}{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+    assert!(stdout.contains("worked-call requests validate"), "{stdout}");
+    let reference = out.join("reference.md");
+    let valid = std::fs::read_to_string(&reference).expect("reference.md");
+    for (from, to, says) in [
+        (
+            "gauge=\"ebb\u{90}tide\"",
+            "gauge=\"ebbtide\"",
+            "GET /tide: query parameter 'gauge'='ebbtide': value: 'ebbtide' is too short",
+        ),
+        (
+            "slip=\"dry\u{7f}dock\"",
+            "slip=\"drydock\"",
+            "GET /berth: query parameter 'slip'='drydock': value: 'drydock' is too short",
+        ),
+    ] {
+        assert!(valid.contains(from), "{from:?} in {valid:?}");
+        std::fs::write(&reference, valid.replacen(from, to, 1)).expect("break the call");
+        let run = validate(&spec, &out, &[]);
+        let stderr = String::from_utf8_lossy(&run.stderr);
+        assert_eq!(run.status.code(), Some(1), "{from:?}: {stderr}");
+        assert!(stderr.contains(says), "{from:?}: {stderr}");
+    }
+    std::fs::write(&reference, &valid).expect("restore the calls");
+
+    std::fs::write(&spec, document('\u{1}')).expect("write a C0 control");
+    let run = validate(&spec, &out, &[]);
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    assert!(
+        !run.status.success() && stderr.contains("unacceptable character #x0001"),
+        "{stderr}"
+    );
+}
+
 /// #1097: a schema `pattern` is an ECMA 262 regular expression, evaluated by
 /// one (`regress`): `\p{Lu}\p{Ll}+` admits `Zoë` and rejects `zoë`. A pattern
 /// ECMA 262 does not define (`(?i)`, an inline modifier) is reported

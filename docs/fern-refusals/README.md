@@ -362,6 +362,15 @@ refuses. Both keep Fern's logs under
   [`../fern-measurements/handed-off/document-acceptance/`](../fern-measurements/handed-off/document-acceptance/README.md).
   No population document's `--fern-strict` verdict moved
   ([`documents.tsv`](documents.tsv) is unchanged).
+- **The downloaded specs' refusals (2026-12-29).** Five classes name what
+  crozier's reader used to stop on without one: `unparseable-document`,
+  `null-component-schema`, `request-body-without-content`,
+  `security-scopes-not-list` and `length-bound-not-number`. Five more shapes
+  Fern reads are recorded as findings, since crozier refused them:
+  `string-discriminator`, `object-schema-description`, `component-schema-list`,
+  `control-character-in-quoted-scalar` and `integer-mapping-key`. Four classes
+  gained the argument and type names that made crozier stop on its own invalid
+  Python; each `evaluation.md` records its shapes.
 - **The generator's own crashes** are classes too, measured in `fern generate`
   after a clean check: `generator-lint-failure` (the generated package fails
   `ruff check`, e.g. two union variants or a method and a sub-client given one
@@ -414,6 +423,10 @@ The classes the ruling settles, each with the ruling in its `evaluation.md`:
   example builder over valid OpenAPI, is the exception and keeps generating.
 - [`null-media-type`](null-media-type/evaluation.md): a Media Type Object
   written as `null`. That is invalid OpenAPI, so the shape is refused.
+- [`null-component-schema`](null-component-schema/evaluation.md): a component
+  schema written as `null`, invalid for the same reason.
+- [`request-body-without-content`](request-body-without-content/evaluation.md):
+  a Request Body Object with no `content`, which OpenAPI requires.
 
 Each affected document in `documents.tsv` already records crozier's strict
 refusal there: DigitalOcean, Codat's sync-for-expenses, both Setu documents,

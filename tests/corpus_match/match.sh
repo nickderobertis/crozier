@@ -177,6 +177,9 @@ inventory=(
   apideck_hris_10_matches_fern_output
   latere_account_matches_fern_output
   callfire_v2_matches_fern_output
+  wiremock_apideck_vault_matches_fern_output
+  didhub_api_matches_fern_output
+  taptech_offices_matches_fern_output
   googleapis_ml_v1_matches_fern_output
   biolm_lltp_matches_fern_output
   drawings_anomaly_detection_matches_fern_output

@@ -286,7 +286,7 @@ real-specification match.
 - **Authored-probe evidence tiers (31 decided, 0 undecided):** 6 naming cases now have hand-written covers; 25 combination cases remain explicitly **open and unproven** under `exhausted-combination-fallback`. The [versioned matrix](openapi-surface/authored-probes/evidence-tiers.tsv) names each case, its source hash, census keys and decided tier. The [bounded search](openapi-surface/witness-search-ledger-remainders/README.md#authored-verdicts) lists the missing populations and every unscreened candidate. Restoring those populations and completing the exact-trigger and certified screens would finish the open searches.
 
 Where crozier deliberately differs from Fern is decided in
-[the refusal registry](fern-refusals/README.md). Each of its 44 classes has a decided detector or a fully evaluated document population
+[the refusal registry](fern-refusals/README.md). Each of its 49 classes has a decided detector or a fully evaluated document population
 ([the exception contract](fern-refusals/README.md)). A `refuse` detector stops
 generation in both modes. A `generate` decision writes by default and refuses
 under `fern-strict`; an evaluated `fern-limitation` document generates in both
@@ -2300,6 +2300,7 @@ corrections the shared comparison engine applies. All other bytes must match.
 | markdown-omitted-required-argument | README.md and reference.md worked calls of a method whose required `oneOf` body the docstring passes | Fern defect | `parity-fixes` | tests/fixtures/webflow-v2/expected | `webflow_v2_matches_fern_output` | `markdown-omitted-required-argument` |
 | self-aliased-variant-value | Discriminated-union wrapper for a mapped value whose component only re-aliases the union | Fern defect | `parity-fixes` | tests/fixtures/komga/expected | `komga_matches_fern_output` | `self-aliased-variant-value` |
 | nullable-object-variant-example | Discriminated-union wrapper of a nullable object member: worked examples construct the member from its example, where the pair writes the wrapper with no value | Fern defect | `sibling-comparisons-and-runtime` | docs/fern-measurements/sibling-comparisons/nullable-object-variant-example/fern-expected | `sibling_comparisons::sibling_comparison_documents_match_the_certified_pair` | `nullable-object-variant-example` |
+| prefixed-body-argument-names-path-parameter | A body argument renamed `<model>_<name>` that spells a path parameter: the path argument takes a trailing `_`; the README and reference.md worked calls' path keyword corrected | Fern behaviour + Fern defect | `accept-refused-specs` | docs/fern-measurements/naming-acceptance/prefixed-body-argument-in-path/fern-expected | `naming_acceptance::naming_acceptance_documents_generate_as_the_certified_pair_does` | `renamed-path-argument-example-keyword` |
 
 Additional boundaries of these rows are held by the same gate: the
 `empty-body-guard` row also uses
@@ -2548,8 +2549,8 @@ The six region files, read as one body of work. Two measurements feed it:
   pins, which `just check` now runs; neither is restated here, so it has one
   source. Since issue #352 the census's population is the
   registered rows whose committed Fern golden crozier byte-matches: the tree
-  acquires 566 sources. The walk reads the
-  **549** registered sources, of which **549** carry a committed golden; the 17
+  acquires 569 sources. The walk reads the
+  **552** registered sources, of which **552** carry a committed golden; the 17
   others carry none and are acquisition evidence only.
   `document-paths`'s evidence cells are all re-transcribed from that walk. In
   the other five region files, this walk re-derived every claim a category
