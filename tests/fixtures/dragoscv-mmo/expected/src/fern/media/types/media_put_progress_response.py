@@ -1,0 +1,8 @@
+
+
+import typing
+
+from .media_put_progress_response_entries import MediaPutProgressResponseEntries
+from .media_put_progress_response_entry import MediaPutProgressResponseEntry
+
+MediaPutProgressResponse = typing.Union[MediaPutProgressResponseEntry, MediaPutProgressResponseEntries]

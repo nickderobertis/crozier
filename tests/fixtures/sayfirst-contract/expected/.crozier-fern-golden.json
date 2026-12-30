@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "sayfirst-contract",
+  "corpus_spec_ref": "f561f314f52a6adc674e720ae40fe36e33232f01",
+  "corpus_spec_url": "https://raw.githubusercontent.com/fredaime/sayfirst-control-plane/f561f314f52a6adc674e720ae40fe36e33232f01/packages/contract/src/sayfirst_contract/_contracts/binding/http-unix-socket/openapi.json"
+}

@@ -202,7 +202,7 @@ record stated.
 ## Verdicts
 
 Final totals over the 116 targets, after the [spec-pool pass](#spec-pool-pass-2026-12-21) and the
-[closeout](#closeout-2026-12-27): 7 registered corpus rows, 101 `exhausted`, 8 `search-incomplete`. Exhaustion is restricted to these two assigned populations;
+[closeout](#closeout-2026-12-27): 8 registered corpus rows, 100 `exhausted`, 8 `search-incomplete`. Exhaustion is restricted to these two assigned populations;
 it makes no claim about previously truncated search pages. [`census.tsv`](census.tsv)
 names every outstanding candidate for each key and arm still open and gives its current
 reason beside its prior reading.
@@ -297,7 +297,7 @@ separate from candidates awaiting their first certified screen.
 
 | key | kind | arm | verdict | result | outstanding entries |
 |---|---|---|---|---|---:|
-| `anyof-allof-variant` | arm | `src/ir.rs::InlineHoister::hoist_union_variant[^ {8}\{$]` | `exhausted` | `none-registrable` | 0 |
+| `anyof-allof-variant` | arm | `src/ir.rs::InlineHoister::hoist_union_variant[^ {8}\{$]` | `registered corpus row 7509` | `witness-registered` | 0 |
 
 ### Target 16: anyof-array-variant-annotated-ref-item
 
@@ -1232,6 +1232,12 @@ so no verdict here waits on a fix decision any more:
   (180 generated files from the URLs, 172 from the local copies). Both features keep durable
   tests that fetch over loopback HTTP: `remote_model_components_match_the_certified_fern_tree`
   and `spec_pool_naming_remote::a_fetched_component_the_root_also_declares_is_prefixed_with_its_pointer_segment`.
+
+The [Fern screen of the downloaded specs](../../byte-match-ledger-measurements/README.md#tagged-unions-of-the-downloaded-specs-2026-12-29)
+settled one more target on 2026-12-30: corpus row 7509 `valetudo-httpclient` (`ea0843a3f46e`)
+reaches the **`anyof-allof-variant` `hoist_union_variant`** arm and byte-matches in both modes.
+Its verdict above reads `registered:7509`, and the hand-written fixture `inline-anyof-variants`
+no longer covers that arm.
 
 ## Handed-off differences
 

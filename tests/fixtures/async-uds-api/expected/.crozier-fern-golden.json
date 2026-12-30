@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "async-uds-api",
+  "corpus_spec_ref": "72d91d15fe7a35195c48dcd34df0ae640c1dbf03",
+  "corpus_spec_url": "https://raw.githubusercontent.com/olshanskiyvv/async_uds_api/72d91d15fe7a35195c48dcd34df0ae640c1dbf03/openapi/openapi.yaml"
+}

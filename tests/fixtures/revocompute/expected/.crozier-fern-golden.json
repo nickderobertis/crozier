@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "revocompute",
+  "corpus_spec_ref": "724a155f28843f303097d886ce85718cf834e19e",
+  "corpus_spec_url": "https://raw.githubusercontent.com/YaoYinYing/REvoCompute/724a155f28843f303097d886ce85718cf834e19e/revocompute/static/openapi.json"
+}

@@ -1,0 +1,54 @@
+
+
+import datetime as dt
+import typing
+
+import pydantic
+import typing_extensions
+from ...core.pydantic_utilities import IS_PYDANTIC_V2, UniversalBaseModel
+from ...core.serialization import FieldMetadata
+
+
+class GetApiV2UpdaterStateResponseFour(UniversalBaseModel):
+    class_: typing_extensions.Annotated[
+        typing.Optional[str], FieldMetadata(alias="__class"), pydantic.Field(alias="__class")
+    ] = None
+    meta_data: typing_extensions.Annotated[
+        typing.Optional[typing.Dict[str, typing.Any]], FieldMetadata(alias="metaData"), pydantic.Field(alias="metaData")
+    ] = None
+    timestamp: typing.Optional[dt.datetime] = pydantic.Field(default=None)
+    """
+    The time this state was entered
+    """
+
+    version: typing.Optional[str] = pydantic.Field(default=None)
+    """
+    The valetudo version to be installed
+    """
+
+    release_timestamp: typing_extensions.Annotated[
+        typing.Optional[dt.datetime],
+        FieldMetadata(alias="releaseTimestamp"),
+        pydantic.Field(alias="releaseTimestamp", description="The release date as found in the manifest"),
+    ] = None
+    """
+    The release date as found in the manifest
+    """
+
+    download_path: typing_extensions.Annotated[
+        typing.Optional[str],
+        FieldMetadata(alias="downloadPath"),
+        pydantic.Field(alias="downloadPath", description="The path the new binary was downloaded to"),
+    ] = None
+    """
+    The path the new binary was downloaded to
+    """
+
+    if IS_PYDANTIC_V2:
+        model_config: typing.ClassVar[pydantic.ConfigDict] = pydantic.ConfigDict(extra="allow", frozen=True)
+    else:
+
+        class Config:
+            frozen = True
+            smart_union = True
+            extra = pydantic.Extra.allow

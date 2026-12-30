@@ -57,6 +57,16 @@ paths:
       responses:
         "200": {$ref: "#/components/responses/Gone"}
 """
+# A `content` map holding a scalar: the YAML parser's message quotes the document over several lines.
+SCALAR_ENTRY = b"""openapi: 3.0.3
+info: {title: Scalar entry, version: 1.0.0}
+paths:
+  /a:
+    get:
+      responses: {'200': {description: Done.}}
+  /b: true
+"""
+SCALAR_REFUSAL = "crozier: could not parse OpenAPI document <spec>: error: line 7 column 7: expected mapping start"
 REFUSAL = (
     "crozier: invalid OpenAPI document <spec>: unresolved-reference: "
     "paths//a/get/responses/200: #/components/responses/Gone"
@@ -245,6 +255,24 @@ class RecordedComparisonsTests(unittest.TestCase):
         run = self.run_command()
         self.assertEqual(run.returncode, 1)
         self.assertIn(f"refusal {REFUSAL}, recorded {REFUSAL.replace('Gone', 'Other')}", run.stderr)
+
+    @runs_a_comparison
+    def test_a_refusal_of_several_lines_is_held_to_its_first(self) -> None:
+        source = self.at / "scalar-entry.yaml"
+        source.write_bytes(SCALAR_ENTRY)
+        self.store(SCALAR_ENTRY, FIXTURES / MATCHING[0] / "expected")
+        self.rows.clear()
+        self.record("scalar", source, "crozier-refuses", "4", "", "0", SCALAR_REFUSAL)
+        self.publish()
+        run = self.run_command()
+        self.assertEqual((run.returncode, run.stderr), (0, ""))
+        elsewhere = SCALAR_REFUSAL.replace("line 7", "line 8")
+        self.record("scalar", source, "crozier-refuses", "4", "", "0", elsewhere)
+        self.publish()
+        run = self.run_command()
+        self.assertEqual(run.returncode, 1)
+        self.assertIn(f"{sha(SCALAR_ENTRY)[:12]} python-enums", run.stderr)
+        self.assertIn(f"refusal {SCALAR_REFUSAL}, recorded {elsewhere}\n", run.stderr)
 
     @runs_a_comparison
     def test_a_sibling_file_is_fetched_once_and_only_with_its_recorded_bytes(self) -> None:

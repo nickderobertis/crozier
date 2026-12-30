@@ -1879,6 +1879,8 @@ pub(crate) enum StandIn {
     Boolean,
     /// A sequence.
     Sequence,
+    /// An explicit `null`.
+    Null,
     /// The string `components.schemas` holds under its own `$ref`, naming
     /// another document's whole map (`../openflow.openapi.yaml#/components/schemas`
     /// in Windmill's document). [`crate::refs::resolve`] replaces the entry with
@@ -2143,8 +2145,9 @@ pub struct Schema {
     /// any. Not a wire field. A boolean is also retained on an object degraded
     /// because an immediate property was boolean, so example validation abstains
     /// without affecting its ancestors (see [`normalize_boolean_property_objects`]);
-    /// a `oneOf`/`anyOf` member written as either is unconstrained (see
-    /// [`composition_member`]).
+    /// a `oneOf`/`anyOf` member written as a boolean or a sequence is
+    /// unconstrained (see [`composition_member`]), and an array item one of whose
+    /// properties was a `null` is unknown (see [`de_items`]).
     #[serde(skip)]
     pub(crate) stand_in: Option<StandIn>,
     /// For a component renamed because its class collided with another's, the
@@ -2616,7 +2619,10 @@ impl<'a> IntoIterator for &'a SchemaProperties {
 /// a member: Grace Server's `GraceResult` is `oneOf: [[$ref ...], [$ref ...]]`,
 /// and the pair's `GraceResultOne` is `typing.Any`.
 fn composition_member(member: MaybeSchema) -> Schema {
-    if member.0.stand_in.is_some() {
+    if matches!(
+        member.0.stand_in,
+        Some(StandIn::Boolean | StandIn::Sequence)
+    ) {
         Schema::default()
     } else {
         member.0
@@ -3382,13 +3388,27 @@ where
 /// Deserialize array `items` through the same tolerant schema boundary as object
 /// properties. OpenAPI 3.1 admits boolean JSON Schemas here (`items: false`),
 /// which Fern accepts; Crozier degrades that non-object constraint to its unknown
-/// item type instead of rejecting the entire otherwise valid document.
+/// item type instead of rejecting the entire otherwise valid document. An item
+/// written in place with a `null` for a property's schema is unknown as a whole:
+/// Otoroshi's `Patch` is an array of `{op, path, value: null}`, and Fern declares
+/// `Patch = typing.List[typing.Any]`.
 fn de_items<'de, D>(deserializer: D) -> std::result::Result<Option<Box<Schema>>, D::Error>
 where
     D: serde::Deserializer<'de>,
 {
-    Option::<MaybeSchema>::deserialize(deserializer)
-        .map(|value| value.map(|schema| Box::new(schema.0)))
+    Option::<MaybeSchema>::deserialize(deserializer).map(|value| {
+        value.map(|MaybeSchema(item)| {
+            let null_property = item
+                .properties
+                .values()
+                .any(|property| property.stand_in == Some(StandIn::Null));
+            Box::new(if null_property {
+                Schema::default()
+            } else {
+                item
+            })
+        })
+    })
 }
 
 /// Deserialize an optional schema through the same tolerant boundary as object
@@ -3471,10 +3491,10 @@ impl<'de> serde::de::Visitor<'de> for MaybeSchemaVisitor {
         Ok(MaybeSchema(malformed_schema()))
     }
     fn visit_none<E>(self) -> std::result::Result<Self::Value, E> {
-        Ok(MaybeSchema(malformed_schema()))
+        Ok(MaybeSchema(null_schema()))
     }
     fn visit_unit<E>(self) -> std::result::Result<Self::Value, E> {
-        Ok(MaybeSchema(malformed_schema()))
+        Ok(MaybeSchema(null_schema()))
     }
 }
 
@@ -3484,6 +3504,14 @@ fn malformed_schema() -> Schema {
     Schema {
         malformed: true,
         ..Schema::default()
+    }
+}
+
+/// The [`malformed_schema`] an explicit `null` stands in for.
+fn null_schema() -> Schema {
+    Schema {
+        stand_in: Some(StandIn::Null),
+        ..malformed_schema()
     }
 }
 
@@ -4059,6 +4087,28 @@ fn normalize_empty_compositions(doc: &mut OpenApi) {
                 if members.as_ref().is_some_and(Vec::is_empty) {
                     *members = None;
                 }
+            }
+            // One alternative that admits anything is the unknown, not an alias
+            // of it: Dynatrace's `TaskExecution.result` is `anyOf: [{}]`, and
+            // the certified pair's field is `Optional[Any]`.
+            for members in [&mut node.one_of, &mut node.any_of] {
+                if matches!(members.as_deref(), Some([only]) if *only == Schema::default()) {
+                    *members = None;
+                }
+            }
+            // An untyped `enum` holding a value that is no string is a plain
+            // string, read before any alternatives beside it: the Guardian
+            // API's `FilterToolsDTO.idLvl` writes `oneOf: [string, number]` with
+            // `enum: [0, 1]`, and the certified pair's field is `Optional[str]`.
+            if node.ty.is_none()
+                && node
+                    .enum_values
+                    .iter()
+                    .flatten()
+                    .any(|value| !value.is_string() && !value.is_null())
+            {
+                node.one_of = None;
+                node.any_of = None;
             }
             if matches!(
                 node.ty.as_ref().and_then(TypeField::primary),
@@ -5092,6 +5142,10 @@ fn normalize_multi_type_schemas(doc: &mut OpenApi) {
             {
                 object.additional_properties = node.additional_properties.take();
             }
+            // An `enum` beside the list is lost: Horreum's `ConditionComponent
+            // .type` is `type: [string, object], enum: [LOG_SLIDER, …]`, and
+            // Fern's alias is `Union[str, Dict[str, Any]]`.
+            node.enum_values = None;
             node.ty = None;
             node.any_of = Some(members);
             node.multi_type_union = true;

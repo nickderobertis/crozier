@@ -1,0 +1,7 @@
+
+
+import typing
+
+from .get_workspaces_ws_id_events_request_ingested_at_gt import GetWorkspacesWsIdEventsRequestIngestedAtGt
+
+GetWorkspacesWsIdEventsRequestIngestedAt = typing.Union[GetWorkspacesWsIdEventsRequestIngestedAtGt, int]

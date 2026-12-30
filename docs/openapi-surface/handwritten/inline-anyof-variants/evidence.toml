@@ -27,12 +27,6 @@ search = "docs/openapi-surface/witness-search-fixture-only-schemas-continuation/
 verdict = "exhausted"
 
 [[covers]]
-key = "anyof-allof-variant"
-arm = 'src/ir.rs::InlineHoister::hoist_union_variant[^ {8}\{$]'
-search = "docs/openapi-surface/witness-search-fixture-only-schemas-continuation/README.md#target-15-anyof-allof-variant"
-verdict = "exhausted"
-
-[[covers]]
 key = "anyof-array-variant-anyof-nullable-item"
 arm = 'src/ir.rs::InlineHoister::hoist_union_variant[simple_nullable_member\(item\) \{]'
 search = "docs/openapi-surface/witness-search-fixture-only-schemas-continuation/README.md#target-17-anyof-array-variant-anyof-nullable-item"

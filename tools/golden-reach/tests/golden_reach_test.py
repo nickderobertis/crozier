@@ -151,11 +151,11 @@ class SiteResolutionTests(unittest.TestCase):
 
     def test_a_regex_may_hold_a_comma(self) -> None:
         cell = (
-            r"src/ir.rs::resolve_request_body[\.find\(\x7c\(media_type, media\)\x7c \{],src/ir.rs::is_binary_response"
+            r"src/ir.rs::resolve_request_body[=\(RequestInputs::Own, true\) => format!],src/ir.rs::is_binary_response"
         )
         parts = golden_reach._split_sites(cell)
         self.assertEqual(2, len(parts))
-        self.assertTrue(parts[0].endswith(r"\{]"))
+        self.assertTrue(parts[0].endswith("format!]"))
         self.resolve(parts[0])
 
     def test_an_unqualified_method_or_a_missing_site_is_refused_with_its_name(self) -> None:

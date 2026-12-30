@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "dragoscv-mmo",
+  "corpus_spec_ref": "56e3a1afbaf560c0581616f42394cf07a679e76e",
+  "corpus_spec_url": "https://raw.githubusercontent.com/dragoscv/mmo/56e3a1afbaf560c0581616f42394cf07a679e76e/server/openapi.yaml"
+}
