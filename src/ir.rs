@@ -43427,3 +43427,343 @@ mod sdk_runtime_lowering_tests {
         );
     }
 }
+
+/// The tagged unions whose members share or extend parents (the
+/// `unions-with-inheritance` causes of `docs/byte-match-ledger-measurements/`),
+/// lowered from small documents written for each shape: the crate's own proof of
+/// what `crates/crozier-e2e/tests/e2e/spec_pool_unions_inheritance.rs` drives
+/// through the binary.
+#[cfg(test)]
+mod tagged_union_inheritance_tests {
+    use super::{
+        base_declares_tag, build, own_composition, same_composition, Field, IndexMap, Ir, Prim,
+        Schema, TypeDecl, TypeRef,
+    };
+
+    fn lowered(paths: serde_json::Value, schemas: serde_json::Value) -> Ir {
+        let doc: crate::openapi::OpenApi = serde_json::from_value(serde_json::json!({
+            "openapi": "3.0.3",
+            "info": {"title": "Unions", "version": "1"},
+            "paths": paths,
+            "components": {"schemas": schemas}
+        }))
+        .expect("the document deserializes");
+        let config = crate::config::GenerateConfig::new(
+            std::path::PathBuf::from("openapi.json"),
+            std::path::PathBuf::from("out"),
+            Some("fern".into()),
+            None,
+            None,
+            crate::settings::ExtraFields::default(),
+            "FernApi",
+        )
+        .expect("the config is well formed");
+        build(&doc, &config)
+    }
+
+    /// One operation tagged `runs`, answering with `response` and sending `body`.
+    fn paths(response: serde_json::Value, body: Option<serde_json::Value>) -> serde_json::Value {
+        let mut operation = serde_json::json!({
+            "operationId": "send_run",
+            "tags": ["runs"],
+            "responses": {"200": {"description": "Sent", "content": {
+                "application/json": {"schema": response}
+            }}}
+        });
+        if let Some(body) = body {
+            operation["requestBody"] = serde_json::json!({
+                "required": true, "content": {"application/json": {"schema": body}}
+            });
+        }
+        serde_json::json!({"/runs": {"post": operation}})
+    }
+
+    fn reference(name: &str) -> serde_json::Value {
+        serde_json::json!({"$ref": format!("#/components/schemas/{name}")})
+    }
+
+    fn schemas(value: serde_json::Value) -> IndexMap<String, Schema> {
+        serde_json::from_value(value).expect("the schemas parse")
+    }
+
+    #[track_caller]
+    fn decl<'a>(ir: &'a Ir, name: &str) -> &'a TypeDecl {
+        ir.types
+            .iter()
+            .chain(ir.tag_types.iter().map(|tag| &tag.decl))
+            .find(|decl| decl.name() == name)
+            .unwrap_or_else(|| panic!("no {name}"))
+    }
+
+    /// The fields of `union`'s wrapper for `value`.
+    #[track_caller]
+    fn member<'a>(ir: &'a Ir, union: &str, value: &str) -> &'a [Field] {
+        let TypeDecl::DiscriminatedUnion(declared) = decl(ir, union) else {
+            panic!("{union} is no tagged union");
+        };
+        &declared
+            .members
+            .iter()
+            .find(|member| member.discriminant == value)
+            .unwrap_or_else(|| panic!("{union} has no {value}"))
+            .fields
+    }
+
+    fn names(fields: &[Field]) -> Vec<&str> {
+        fields
+            .iter()
+            .map(|field| field.wire_name.as_str())
+            .collect()
+    }
+
+    #[track_caller]
+    fn field<'a>(fields: &'a [Field], name: &str) -> &'a Field {
+        fields
+            .iter()
+            .find(|field| field.wire_name == name)
+            .unwrap_or_else(|| panic!("no {name} in {:?}", names(fields)))
+    }
+
+    #[test]
+    fn a_wrapper_types_an_inherited_field_as_the_nearest_base_declaring_it() {
+        let ir = lowered(
+            paths(reference("Failed"), None),
+            serde_json::json!({
+                "Envelope": {"type": "object", "required": ["code", "meta"], "properties": {
+                    "code": {"type": "string"},
+                    "meta": {"type": "object", "additionalProperties": true}}},
+                "PartialReset": {"allOf": [reference("Envelope"), {"type": "object", "properties": {
+                    "meta": {"type": "object", "required": ["request_id"],
+                             "properties": {"request_id": {"type": "string"}}}}}]},
+                "Paused": {"allOf": [reference("PartialReset")],
+                    "properties": {"since": {"type": "string"}}},
+                "Interrupted": {"allOf": [reference("Paused"), {"type": "object",
+                    "properties": {"code": {"type": "string", "enum": ["RLS-1"]}}}]},
+                "Refused": {"type": "object", "required": ["code"], "properties": {
+                    "code": {"type": "string", "enum": ["RLS-2"]}}},
+                "Failed": {"oneOf": [reference("Interrupted"), reference("Refused")],
+                    "discriminator": {"propertyName": "code", "mapping": {
+                        "RLS-1": "#/components/schemas/Interrupted",
+                        "RLS-2": "#/components/schemas/Refused"}}}
+            }),
+        );
+        let fields = member(&ir, "Failed", "RLS-1");
+        // `PartialReset`, one parent past the member's own, overrides `meta`, so
+        // what the wrapper inherits from `Envelope` is typed as that override too.
+        let metas: Vec<&TypeRef> = fields
+            .iter()
+            .filter(|field| field.wire_name == "meta")
+            .map(|field| &field.type_ref)
+            .collect();
+        assert!(!metas.is_empty(), "no meta in {:?}", names(fields));
+        let nearest = TypeRef::Named("PartialResetMeta".into());
+        assert!(metas.iter().all(|meta| **meta == nearest), "{metas:?}");
+    }
+
+    #[test]
+    fn a_wrapper_field_no_base_model_declares_keeps_the_type_its_member_gave_it() {
+        // `SolidBase` gives up `form`, the tag of its first variant's union, so
+        // the wrapper of `Faced`, tagged by `size`, finds `form` in no model.
+        let ir = lowered(
+            paths(
+                serde_json::json!({"type": "object", "properties": {
+                    "solid": reference("Solid"), "sized": reference("Sized")}}),
+                None,
+            ),
+            serde_json::json!({
+                "SolidBase": {"type": "object", "required": ["form"], "properties": {
+                    "form": {"type": "string"}, "size": {"type": "string"}}},
+                "Edged": {"allOf": [reference("SolidBase")],
+                          "properties": {"edge": {"type": "number"}}},
+                "Faced": {"allOf": [reference("SolidBase")],
+                          "properties": {"face": {"type": "number"}}},
+                "Solid": {"oneOf": [reference("Edged")],
+                    "discriminator": {"propertyName": "form", "mapping": {
+                        "edged": "#/components/schemas/Edged"}}},
+                "Sized": {"oneOf": [reference("Faced")],
+                    "discriminator": {"propertyName": "size", "mapping": {
+                        "faced": "#/components/schemas/Faced"}}}
+            }),
+        );
+        let TypeDecl::Object(base) = decl(&ir, "SolidBase") else {
+            panic!("SolidBase is a model");
+        };
+        assert_eq!(names(&base.fields), ["size"]);
+        let fields = member(&ir, "Sized", "faced");
+        assert_eq!(names(fields), ["face", "form"]);
+        let form = field(fields, "form");
+        assert_eq!(form.type_ref, TypeRef::Primitive(Prim::Str));
+        assert!(!form.optional);
+    }
+
+    #[test]
+    fn an_inheritance_variant_closes_with_its_other_parents_fields_once() {
+        let ir = lowered(
+            paths(reference("Report"), None),
+            serde_json::json!({
+                "Report": {"type": "object", "required": ["kind", "name"],
+                    "properties": {"kind": {"type": "string"}, "name": {"type": "string"}},
+                    "discriminator": {"propertyName": "kind", "mapping": {
+                        "dsl": "#/components/schemas/Dsl"}}},
+                "Dsl": {"type": "object", "allOf": [reference("Created")], "properties": {
+                    "id": {"type": "integer"},
+                    "steps": {"type": "array", "items": {"type": "string"}}}},
+                "Created": {"type": "object", "allOf": [reference("Identified")],
+                    "required": ["revision"], "properties": {"revision": {"type": "string"}}},
+                "Identified": {"type": "object", "required": ["id"], "properties": {
+                    "id": {"type": "string"}, "owner": {"type": "string"}}}
+            }),
+        );
+        let fields = member(&ir, "Report", "dsl");
+        assert_eq!(names(fields), ["id", "steps", "revision", "owner"]);
+        // The variant's own `id` stands, not its grandparent's.
+        assert_eq!(field(fields, "id").type_ref, TypeRef::Primitive(Prim::Int));
+    }
+
+    #[test]
+    fn a_variant_promoting_one_parents_property_closes_with_the_parent_it_still_extends() {
+        let ir = lowered(
+            paths(reference("Action"), None),
+            serde_json::json!({
+                "Mutable": {"type": "object", "properties": {
+                    "url": {"type": "string"}, "label": {"type": "string"}}},
+                "Immutable": {"type": "object", "required": ["id"], "properties": {
+                    "id": {"type": "string"}, "kind": {"type": "string"}}},
+                "Webhook": {"allOf": [reference("Mutable"), reference("Immutable"),
+                    {"type": "object", "required": ["url"]}]},
+                "Email": {"type": "object", "required": ["kind"], "properties": {
+                    "kind": {"type": "string"}, "to": {"type": "string"}}},
+                "Action": {"oneOf": [reference("Webhook"), reference("Email")],
+                    "discriminator": {"propertyName": "kind", "mapping": {
+                        "webhook": "#/components/schemas/Webhook",
+                        "email": "#/components/schemas/Email"}}}
+            }),
+        );
+        let fields = member(&ir, "Action", "webhook");
+        assert_eq!(names(fields), ["url", "label", "id"]);
+        assert!(!field(fields, "url").optional, "`url` is promoted");
+        assert!(field(fields, "label").optional);
+    }
+
+    #[test]
+    fn a_mapping_target_that_is_only_a_reference_is_the_component_it_ends_at() {
+        let ir = lowered(
+            paths(reference("Provider"), None),
+            serde_json::json!({
+                "Secret": {"type": "object", "required": ["secret"], "properties": {
+                    "secret": {"type": "string"}}},
+                "GitHub": reference("Secret"),
+                "Basic": {"type": "object", "properties": {"user": {"type": "string"}}},
+                "Provider": {"oneOf": [reference("GitHub"), reference("Basic")],
+                    "discriminator": {"propertyName": "type", "mapping": {
+                        "github": "#/components/schemas/GitHub",
+                        "basic": "#/components/schemas/Basic"}}}
+            }),
+        );
+        assert_eq!(names(member(&ir, "Provider", "github")), ["secret"]);
+        assert_eq!(names(member(&ir, "Provider", "basic")), ["user"]);
+    }
+
+    #[test]
+    fn a_member_naming_another_component_section_is_unknown() {
+        let union = serde_json::json!({"oneOf": [
+            {"$ref": "#/components/responses/Success"}, reference("Reason")]});
+        let ir = lowered(
+            paths(union.clone(), None),
+            serde_json::json!({
+                "Reason": {"type": "object", "properties": {"reason": {"type": "string"}}},
+                "Outcome": union
+            }),
+        );
+        for alias in ["Outcome", "SendRunResponse"] {
+            let TypeDecl::Alias(alias) = decl(&ir, alias) else {
+                panic!("{alias} is a plain union");
+            };
+            assert_eq!(
+                alias.target,
+                TypeRef::Union(vec![
+                    TypeRef::Primitive(Prim::Any),
+                    TypeRef::Named("Reason".into())
+                ])
+            );
+        }
+    }
+
+    #[test]
+    fn an_annotated_reference_in_a_body_union_is_a_copy_of_its_component() {
+        let ir = lowered(
+            paths(
+                reference("ByUrl"),
+                Some(serde_json::json!({"oneOf": [
+                    {"allOf": [reference("ByTemplate"), {"title": "By template"}]},
+                    reference("ByUrl")]})),
+            ),
+            serde_json::json!({
+                "ByTemplate": {"type": "object", "required": ["template"], "properties": {
+                    "template": {"type": "string"}}},
+                "ByUrl": {"type": "object", "properties": {"url": {"type": "string"}}}
+            }),
+        );
+        let TypeDecl::Object(copy) = decl(&ir, "SendRunRequestZero") else {
+            panic!("the copy is a model");
+        };
+        assert!(copy.bases.is_empty(), "{:?}", copy.bases);
+        assert_eq!(names(&copy.fields), ["template"]);
+    }
+
+    #[test]
+    fn a_base_gives_up_a_tag_unless_a_subtype_narrows_its_several_values() {
+        let schemas = schemas(serde_json::json!({
+            "Narrowed": {"properties": {"kind": {"type": "string", "enum": ["a", "b"]}}},
+            "KindA": {"properties": {"kind": {"type": "string", "enum": ["a"]}}},
+            "SubNarrowed": {"allOf": [reference("Narrowed"), reference("KindA")]},
+            "Restated": {"properties": {"kind": {"type": "string", "enum": ["a", "b"]}}},
+            "SubRestated": {"allOf": [reference("Restated"),
+                {"properties": {"kind": {"type": "string"}}}]},
+            "Inline": {"allOf": [{"properties": {"kind": {"type": "string"}}}]}
+        }));
+        assert!(!base_declares_tag("Narrowed", "kind", &schemas));
+        assert!(base_declares_tag("Restated", "kind", &schemas));
+        assert!(base_declares_tag("Inline", "kind", &schemas));
+        assert!(!base_declares_tag("Inline", "other", &schemas));
+        assert!(!base_declares_tag("Absent", "kind", &schemas));
+    }
+
+    #[test]
+    fn compositions_extending_a_reference_are_alike_only_when_described_alike() {
+        let page = |parent: &str, description: &str| -> Schema {
+            serde_json::from_value(serde_json::json!({"allOf": [reference(parent),
+                {"type": "object", "properties": {
+                    "data": {"type": "string", "description": description}}}]}))
+            .expect("the schema parses")
+        };
+        assert!(same_composition(
+            &page("OffsetPage", "The rows"),
+            &page("CursorPage", "The rows")
+        ));
+        assert!(!same_composition(
+            &page("OffsetPage", "The rows"),
+            &page("CursorPage", "The next rows")
+        ));
+        let schema = |value: serde_json::Value| -> Schema {
+            serde_json::from_value(value).expect("the schema parses")
+        };
+        // Without a parent the description does not tell them apart …
+        let inline = |description: &str| {
+            schema(
+                serde_json::json!({"allOf": [{"type": "object", "properties": {
+                "data": {"type": "string", "description": description}}}]}),
+            )
+        };
+        assert!(same_composition(&inline("One"), &inline("Two")));
+        assert!(!same_composition(
+            &inline("One"),
+            &page("OffsetPage", "One")
+        ));
+        // … and a part that is no plain object is no composition to compare.
+        assert!(own_composition(&schema(serde_json::json!({"allOf": [
+            {"type": "object", "properties": {"data": {"type": "string"}}},
+            {"oneOf": [reference("OffsetPage"), reference("CursorPage")]}]})))
+        .is_none());
+    }
+}

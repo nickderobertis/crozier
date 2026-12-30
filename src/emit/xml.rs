@@ -2495,6 +2495,22 @@ mod tests {
     }
 
     #[test]
+    fn a_builder_of_the_class_being_declared_returns_a_forward_reference() {
+        let files = generate(document(serde_json::json!({
+            "Pet": {"type": "object", "xml": {"name": "pet"}, "properties": {
+                "name": {"type": "string"},
+                "parents": {"type": "array", "items": {"$ref": "#/components/schemas/Pet"}},
+                "toys": {"type": "array", "items": {"$ref": "#/components/schemas/Toy"}}}},
+            "Toy": {"type": "object", "xml": {"name": "toy"}, "properties": {
+                "label": {"type": "string"}}}
+        })));
+        let pet = &files["src/zoo/types/pet.py"];
+        assert!(pet.contains(") -> \"Pet\":\n"), "{pet}");
+        assert!(pet.contains(") -> Toy:\n"), "{pet}");
+        assert!(!pet.contains("-> \"Toy\""), "{pet}");
+    }
+
+    #[test]
     fn the_writer_indents_at_line_starts_and_breaks_lines_to_indent() {
         let mut w = Writer::new(1);
         w.write("def f():");
