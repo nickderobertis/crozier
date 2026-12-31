@@ -3781,6 +3781,7 @@ pub fn load(path: &Path) -> Result<OpenApi> {
     normalize_inline_declared_type_names(&mut doc);
     normalize_schema_pointer_refs(&mut doc);
     normalize_empty_compositions(&mut doc);
+    normalize_sole_free_form_all_of(&mut doc);
     normalize_single_scalar_all_of(&mut doc);
     normalize_scalar_with_properties(&mut doc);
     normalize_lone_one_of_object(&mut doc);
@@ -5103,6 +5104,47 @@ fn normalize_format_only_string(doc: &mut OpenApi) {
     });
 }
 
+/// Read a component that is the `allOf` of one inline object declaring no
+/// properties as that free-form object, documented by it alone: kanidm's
+/// `ScimEntryPostGeneric` is `allOf: [{type: object, description}]`, and the
+/// certified pair declares it `Dict[str, Any]` and takes it whole as `request`.
+/// Driven by `merged_schemas::a_sole_inline_element_is_the_type_it_documents`.
+fn normalize_sole_free_form_all_of(doc: &mut OpenApi) {
+    for schema in doc.components.schemas.values_mut() {
+        let free_form = sole_plain_all_of_member(schema).filter(|member| {
+            member.ty.as_ref().and_then(TypeField::primary) == Some("object")
+                && !member.properties.declared()
+                && matches!(
+                    member.additional_properties,
+                    None | Some(AdditionalProperties::Bool(false))
+                )
+        });
+        if let Some(member) = free_form.cloned() {
+            *schema = member;
+        }
+    }
+}
+
+/// The one inline member of an `allOf` beside which `node` writes nothing but a
+/// `description` and a `title`, where that member has no properties and no
+/// composition of its own.
+fn sole_plain_all_of_member(node: &Schema) -> Option<&Schema> {
+    let [member] = node.all_of.as_deref()? else {
+        return None;
+    };
+    let mut rest = node.clone();
+    rest.all_of = None;
+    rest.description = None;
+    rest.title = None;
+    (rest == Schema::default()
+        && member.reference.is_none()
+        && member.properties.is_empty()
+        && member.all_of.is_none()
+        && member.one_of.is_none()
+        && member.any_of.is_none())
+    .then_some(member)
+}
+
 /// Read a schema that is nothing but an `allOf` of one inline scalar member
 /// (`allOf: [{type: number}]`, what `allOf: [{type: number}, true]` leaves once
 /// its boolean member is dropped) as that member, the schema's own description
@@ -5113,36 +5155,15 @@ fn normalize_format_only_string(doc: &mut OpenApi) {
 /// A member that is an enum documents the type alone, whatever is written beside
 /// the `allOf`, so a described property keeps its `allOf`: ShipEngine's
 /// `image_content_type` is documented by its own description on the field and by
-/// the member's on the enum it hoists.
-///
-/// A component whose member is an object that declares no properties is that
-/// free-form object, documented the same way: kanidm's `ScimEntryPostGeneric` is `allOf: [{type:
-/// object, description}]`, and the certified pair declares it `Dict[str, Any]`
-/// and takes it whole as `request`.
-/// Driven by `merged_schemas::a_sole_inline_element_is_the_type_it_documents`.
+/// the member's on the enum it hoists. Driven by
+/// `merged_schemas::a_sole_inline_element_is_the_type_it_documents`.
 fn normalize_single_scalar_all_of(doc: &mut OpenApi) {
-    fn sole_member(node: &Schema) -> Option<&Schema> {
-        let [member] = node.all_of.as_deref()? else {
-            return None;
-        };
-        let mut rest = node.clone();
-        rest.all_of = None;
-        rest.description = None;
-        rest.title = None;
-        (rest == Schema::default()
-            && member.reference.is_none()
-            && member.properties.is_empty()
-            && member.all_of.is_none()
-            && member.one_of.is_none()
-            && member.any_of.is_none())
-        .then_some(member)
-    }
     fn described_enum(node: &Schema) -> bool {
         node.description.is_some()
-            && sole_member(node).is_some_and(|member| member.enum_values.is_some())
+            && sole_plain_all_of_member(node).is_some_and(|member| member.enum_values.is_some())
     }
     fn collapse(node: &mut Schema) {
-        let Some(member) = sole_member(node).filter(|member| {
+        let Some(member) = sole_plain_all_of_member(node).filter(|member| {
             matches!(
                 member.ty.as_ref().and_then(TypeField::primary),
                 Some("string" | "number" | "integer" | "boolean")
@@ -5156,19 +5177,6 @@ fn normalize_single_scalar_all_of(doc: &mut OpenApi) {
         }
         collapsed.title = node.title.take().or(collapsed.title);
         *node = collapsed;
-    }
-    for schema in doc.components.schemas.values_mut() {
-        let free_form = sole_member(schema).filter(|member| {
-            member.ty.as_ref().and_then(TypeField::primary) == Some("object")
-                && !member.properties.declared()
-                && matches!(
-                    member.additional_properties,
-                    None | Some(AdditionalProperties::Bool(false))
-                )
-        });
-        if let Some(member) = free_form.cloned() {
-            *schema = member;
-        }
     }
     for_each_root_schema(doc, &mut |schema| {
         collapse(schema);

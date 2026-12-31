@@ -44909,7 +44909,7 @@ mod merged_schema_tests {
     }
 
     #[test]
-    fn an_annotated_scalar_is_the_end_of_its_chain_and_a_longer_chain_stops() {
+    fn an_annotated_scalar_is_the_scalar_its_chain_ends_at() {
         let ir = lowered(
             "
     Positive: {type: integer}
