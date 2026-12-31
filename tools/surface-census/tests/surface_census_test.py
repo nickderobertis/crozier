@@ -4350,6 +4350,7 @@ fn following() { let other = 42; }
             7: "seven",
             8: "eight",
             9: "nine",
+            11: "eleven",
             94: "ninety-four",
             95: "ninety-five",
             99: "ninety-nine",
@@ -4383,6 +4384,7 @@ fn following() { let other = 42; }
             129: "one-hundred-and-twenty-nine",
             133: "one-hundred-and-thirty-three",
             134: "one-hundred-and-thirty-four",
+            136: "one-hundred-and-thirty-six",
         }
         rows_of = [cells for rows in self.case_rows().values() for cells in rows]
         selectors = [c for c in rows_of if re.fullmatch(r"`(.+)`", c[2])]
@@ -9600,6 +9602,17 @@ class YamlSubsetTests(unittest.TestCase):
                 """),
         )
 
+    def test_an_unquoted_hexadecimal_integer_is_a_number(self) -> None:
+        self.assertEqual(
+            {"plain": 221, "quoted": "0xdd", "word": "0xdg", "items": [1]},
+            self.load("""\
+                plain: 0xdd
+                quoted: '0xdd'
+                word: 0xdg
+                items: [0x1]
+                """),
+        )
+
     def test_block_scalars_fold_chomp_and_keep(self) -> None:
         loaded = self.load("""\
             literal: |
@@ -14193,9 +14206,12 @@ class FinishedStateGateTests(unittest.TestCase):
         copies += [path.relative_to(REPO) for path in (REPO / "docs/fern-refusals").glob("*.tsv")]
         copies += [path.relative_to(REPO) for path in (REPO / surface / "fern-refusals/reductions").glob("*.log")]
         copies += [path.relative_to(REPO) for path in (REPO / surface / "fern-refusals/limitations").glob("*.json")]
+        with (REPO / "docs/fern-refusals/classes.tsv").open(encoding="utf-8") as handle:
+            table = csv.DictReader(handle, delimiter="\t", quoting=csv.QUOTE_NONE)
+            unevaluated = {row["class"] for row in table if row["status"] == "unevaluated"}
         with (REPO / "docs/fern-refusals/documents.tsv").open(encoding="utf-8") as handle:
             for row in csv.DictReader(handle, delimiter="\t", quoting=csv.QUOTE_NONE):
-                if "object-query-type-unsupported" in row["classes"].split(","):
+                if unevaluated & set(row["classes"].split(",")):
                     copies.append(surface / "fern-refusals/crozier-logs" / f"{row['digest']}.strict.log")
         copies += [path.relative_to(REPO) for path in HANDWRITTEN.glob("*/evidence.toml")]
         # A hand-written co-occurrence witness is held to the tree its byte-match compares.
@@ -17144,6 +17160,30 @@ class NamingMirrorTests(unittest.TestCase):
         nullable = {"oneOf": [{"type": "null"}, tagged("b")]}
         self.assertEqual(0, census.census_document(document(nullable)).get(selector, 0))
 
+    def test_a_mapping_target_that_is_a_bare_reference_is_the_component_it_ends_at(self) -> None:
+        """`discriminated_union` follows an alias target, and a chain naming nothing builds no union."""
+
+        def document(alias: str) -> dict:
+            mapping = {"cat": "#/components/schemas/Cat", "pet": "#/components/schemas/Pet"}
+            schemas = {
+                "Thing": {
+                    "oneOf": [{"$ref": target} for target in mapping.values()],
+                    "discriminator": {"propertyName": "kind", "mapping": mapping},
+                },
+                "Cat": {"type": "object", "properties": {"kind": {"type": "string"}}},
+                "Pet": {"$ref": f"#/components/schemas/{alias}"},
+            }
+            return {
+                "openapi": "3.0.3",
+                "info": {"title": "t", "version": "1"},
+                "paths": {},
+                "components": {"schemas": schemas},
+            }
+
+        selector = "schema.oneOf:discriminated-union"
+        self.assertEqual(1, census.census_document(document("Cat")).get(selector, 0))
+        self.assertEqual(0, census.census_document(document("Absent")).get(selector, 0))
+
     def test_the_success_status_port_matches_the_rust_constant(self) -> None:
         """The census reads the same success statuses, in the same order, as `src/ir.rs`."""
         source = (REPO / "src" / "ir.rs").read_text(encoding="utf-8")
@@ -18865,8 +18905,8 @@ class ShapePredicateSelectorControls(unittest.TestCase):
         """`mediaType.schema:closed-empty-object-property`, request bodies only.
 
         The positive closes two request-body properties; the decoys declare
-        `properties`, leave the object open, reach the closed object through a
-        `$ref`, or close a response, which corpus row 314 witnesses apart.
+        `properties` or alternatives, leave the object open, reach the closed
+        object through a `$ref`, or close a response, which corpus row 314 witnesses apart.
         """
         closed = {"type": "object", "additionalProperties": False}
 
@@ -18907,6 +18947,8 @@ class ShapePredicateSelectorControls(unittest.TestCase):
                                 "declared": {**closed, "properties": {}},
                                 "open": {"type": "object"},
                                 "shared": {"$ref": "#/components/schemas/Closed"},
+                                "alternatives": {**closed, "oneOf": [{"type": "string"}, {"type": "integer"}]},
+                                "choices": {**closed, "anyOf": [{"type": "string"}, {"type": "integer"}]},
                             },
                         },
                         {"200": closed, "404": closed},
@@ -19207,13 +19249,14 @@ class ShapePredicateSelectorControls(unittest.TestCase):
         self.assertEqual({(selector, "positive"): 1}, rows(completed))
 
     def test_the_union_port_reads_the_repaired_discriminant_rules(self) -> None:
-        """The four rules `inferred_discriminant_property` gained, each beside its control.
+        """The rules `inferred_discriminant_property` gained, each beside its control.
 
         A union of one member names no discriminant; a tag written as a `$ref` to a
         one-member enum is that enum, and a dangling one is no tag; an inline
         member's unrequired one-member `enum` tags it beside `$ref`ed members; and
-        a bare `const` on `$ref`-only members is no tag where a typed one is, the
-        `type` name included, whether the member requires it or not.
+        a bare `const` on `$ref`-only members is no tag where a typed one is, under
+        any name, whether the member requires it or not; and a `$ref` to a component
+        that is itself a union is no tagged member.
         """
 
         def tagged(prop: str, tag: dict, *, required: bool = True) -> dict:
@@ -19229,6 +19272,7 @@ class ShapePredicateSelectorControls(unittest.TestCase):
         def ref(name: str) -> dict:
             return {"$ref": f"#/components/schemas/{name}"}
 
+        states = [tagged("status", enum("open")), tagged("status", enum("paused"))]
         documents = {
             "lone-member": _root_document({"oneOf": [ref("Circle")]}, Circle=tagged("kind", enum("circle"))),
             "two-members": _root_document(
@@ -19258,6 +19302,23 @@ class ShapePredicateSelectorControls(unittest.TestCase):
                 {"anyOf": [ref("Sailboat"), ref("Barge")]},
                 Sailboat=tagged("hull", {"type": "string", "const": "sail"}, required=False),
                 Barge=tagged("hull", {"type": "string", "const": "barge"}, required=False),
+            ),
+            "required-bare-const": _root_document(
+                {"oneOf": [ref("Sailboat"), ref("Barge")]},
+                Sailboat=tagged("hull", {"const": "sail"}),
+                Barge=tagged("hull", {"const": "barge"}),
+            ),
+            "required-typed-const": _root_document(
+                {"oneOf": [ref("Sailboat"), ref("Barge")]},
+                Sailboat=tagged("hull", {"type": "string", "const": "sail"}),
+                Barge=tagged("hull", {"type": "string", "const": "barge"}),
+            ),
+            "referenced-union-member": _root_document(
+                {"oneOf": [ref("Poll"), tagged("status", enum("closed"))]},
+                Poll={"oneOf": states},
+            ),
+            "inline-union-member": _root_document(
+                {"oneOf": [{"oneOf": states}, tagged("status", enum("closed"))]},
             ),
             # The `type` name's own rule: a bare `const` is no tag, required or
             # not (TokenHub at the certified pair), where a typed one is.
@@ -19298,6 +19359,10 @@ class ShapePredicateSelectorControls(unittest.TestCase):
                 ("schema.anyOf:discriminated-union", "inline-unrequired-tag"): 1,
                 ("schema.anyOf:discriminated-union", "typed-const-tag"): 1,
                 ("schema.oneOf:discriminated-union", "unrequired-typed-type-const"): 1,
+                ("schema.oneOf:discriminated-union", "required-typed-const"): 1,
+                # `Poll` alone, and the inline composition beside the union holding it.
+                ("schema.oneOf:discriminated-union", "referenced-union-member"): 1,
+                ("schema.oneOf:discriminated-union", "inline-union-member"): 2,
             },
             rows(completed),
         )

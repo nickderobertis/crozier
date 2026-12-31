@@ -1,0 +1,13 @@
+
+
+import typing
+
+from .location_rule_conditions_zero_from_location import LocationRuleConditionsZeroFromLocation
+from .location_rule_conditions_zero_from_location_id import LocationRuleConditionsZeroFromLocationId
+from .location_rule_conditions_zero_from_location_url import LocationRuleConditionsZeroFromLocationUrl
+
+LocationRuleConditionsZero = typing.Union[
+    LocationRuleConditionsZeroFromLocation,
+    LocationRuleConditionsZeroFromLocationId,
+    LocationRuleConditionsZeroFromLocationUrl,
+]

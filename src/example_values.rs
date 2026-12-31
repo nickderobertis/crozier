@@ -257,8 +257,33 @@ impl BodyDemands {
         }
         let mut required = Vec::new();
         required_through_all_of(schema, schemas, 0, &mut required);
-        // The root's own required names are the model's required fields.
-        required.retain(|name| !root.required.contains(name));
+        // The root's own required names are the model's required fields. A name
+        // whose property is a `$ref` to a `readOnly` schema is demanded of no
+        // call, as the pair leaves it out: Synack's `UserRoleCredential` takes
+        // `createdBy` (`$ref OperationUserUID`) from the `Creatable` it extends.
+        // One marked `readOnly` itself is still demanded, as ConsoleMe's
+        // `account_id` is (`allof-required-body-argument`).
+        fn refers_to_read_only(
+            schema: &Schema,
+            schemas: &IndexMap<String, Schema>,
+            name: &str,
+            depth: usize,
+        ) -> bool {
+            if depth > MAX_DEPTH {
+                return false;
+            }
+            let schema = resolve(schema, schemas);
+            schema.properties.get(name).is_some_and(|property| {
+                property.reference.is_some() && resolve(property, schemas).read_only == Some(true)
+            }) || schema
+                .all_of
+                .iter()
+                .flatten()
+                .any(|member| refers_to_read_only(member, schemas, name, depth + 1))
+        }
+        required.retain(|name| {
+            !root.required.contains(name) && !refers_to_read_only(schema, schemas, name, 0)
+        });
         demands.required = (!required.is_empty()).then(|| Box::new(required));
         (demands, names)
     }

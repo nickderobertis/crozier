@@ -1,0 +1,25 @@
+fern-refusals: Fern CLI 5.216.0, fernapi/fern-python-sdk 5.42.0
+Warnings for generators.yml:
+	Using "api.path" is deprecated. Please use "api.specs[].openapi" or "api.specs[].asyncapi" instead.
+[api]: Writing preview to <workspace>/preview
+[api]: python-sdk Started.
+[api]: python-sdk fernapi/fern-python-sdk Started.
+[api]: python-sdk __package__.yml -> types -> ByokV1KeyApiVersion
+                  __package__.yml
+                  [error] ByokV1KeyApiVersion is already declared in keysByokV1.yml
+                  
+[api]: python-sdk __package__.yml -> types -> ByokV1KeyKey
+                  __package__.yml
+                  [error] ByokV1KeyKey is already declared in keysByokV1.yml
+                  
+[api]: python-sdk __package__.yml -> types -> ByokV1KeyKind
+                  __package__.yml
+                  [error] ByokV1KeyKind is already declared in keysByokV1.yml
+                  
+[api]: python-sdk __package__.yml -> types -> ByokV1KeyMetadata
+                  __package__.yml
+                  [error] ByokV1KeyMetadata is already declared in keysByokV1.yml
+                  
+[api]: python-sdk Found 4 errors and 0 warnings in <n> seconds.
+[api]: python-sdk Failed.
+[api]: python-sdk fernapi/fern-python-sdk Failed.

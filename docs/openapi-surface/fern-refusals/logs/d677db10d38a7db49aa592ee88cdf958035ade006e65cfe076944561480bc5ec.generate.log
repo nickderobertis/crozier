@@ -1,0 +1,60 @@
+fern-refusals: Fern CLI 5.216.0, fernapi/fern-python-sdk 5.42.0
+Warnings for generators.yml:
+	Using "api.path" is deprecated. Please use "api.specs[].openapi" or "api.specs[].asyncapi" instead.
+[api]: Writing preview to <workspace>/preview
+[api]: python-sdk Started.
+[api]: python-sdk fernapi/fern-python-sdk Started.
+[api]: python-sdk management.yml -> service -> endpoints -> roll-project-public-api-key -> examples[0] -> request
+                  management.yml
+                  [error] "1 hour" is not a valid example for this enum. Enum values are:
+                    - now
+                    - 1h
+                    - 1hour
+                    - 24hrs
+                    - 24hours
+                    - 3d
+                    - 3days
+                    - 7d
+                    - 7days
+                  
+[api]: python-sdk management.yml -> service -> endpoints -> roll-project-secret-api-key -> examples[0] -> request
+                  management.yml
+                  [error] "3 days" is not a valid example for this enum. Enum values are:
+                    - now
+                    - 1h
+                    - 1hour
+                    - 24hrs
+                    - 24hours
+                    - 3d
+                    - 3days
+                    - 7d
+                    - 7days
+                  [error] "30 days" is not a valid example for this enum. Enum values are:
+                    - now
+                    - 5m
+                    - 5min
+                    - 5 minutes
+                    - 3m
+                    - 3min
+                    - 3 minutes
+                    - 1h
+                    - 1hour
+                    - 48h
+                    - 48hrs
+                    - 48hours
+                    - 24hrs
+                    - 24hours
+                    - 3d
+                    - 3days
+                    - 7d
+                    - 7days
+                    - 21d
+                    - 21days
+                    - 30d
+                    - 30days
+                    - 1y
+                    - 1year
+                  
+[api]: python-sdk Found 3 errors and 0 warnings in <n> seconds.
+[api]: python-sdk Failed.
+[api]: python-sdk fernapi/fern-python-sdk Failed.

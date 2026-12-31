@@ -1,5 +1,16 @@
 # generator-lint-failure: refuse
 
+## Widened for the downloaded specs Fern refuses (2026-12-30, Fern CLI 5.216.0 / fern-python-sdk 5.42.0)
+
+Two operations whose `operationId` is the empty string share it, which OpenAPI
+forbids. Fern writes `def (self` for each and its `ruff check` fails
+([`shared-empty-operation-id`](shared-empty-operation-id-probe.yml); `01fea140`,
+`02551ce9` and `ba765e4f`). crozier refuses them in both modes. An absent
+`operationId` is named from the path
+([`absent-operation-id`](absent-operation-id-control.yml)). A single empty one is
+unique, so the document is valid and the failure only Fern's: crozier generates
+`7cf68356`, a `fern-limitation` row, as it does CalorieNinjas (corpus row 35).
+
 ## Widened for the downloaded specs (2026-12-29, Fern CLI 5.216.0 / fern-python-sdk 5.42.0)
 
 Three names leave Fern's Python unreadable to its own `ruff check`, and crozier

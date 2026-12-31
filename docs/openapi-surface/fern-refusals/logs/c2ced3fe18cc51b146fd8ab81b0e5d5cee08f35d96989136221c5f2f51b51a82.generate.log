@@ -1,0 +1,65 @@
+fern-refusals: Fern CLI 5.216.0, fernapi/fern-python-sdk 5.42.0
+Warnings for generators.yml:
+	Using "api.path" is deprecated. Please use "api.specs[].openapi" or "api.specs[].asyncapi" instead.
+[api]: Writing preview to <workspace>/preview
+[api]: python-sdk Started.
+[api]: python-sdk fernapi/fern-python-sdk Started.
+[api]: python-sdk __package__.yml -> types -> CcpmV1CustomConnectPluginApiVersion
+                  __package__.yml
+                  [error] CcpmV1CustomConnectPluginApiVersion is already declared in customConnectPluginsCcpmV1.yml
+                  
+[api]: python-sdk __package__.yml -> types -> CcpmV1CustomConnectPluginKind
+                  __package__.yml
+                  [error] CcpmV1CustomConnectPluginKind is already declared in customConnectPluginsCcpmV1.yml
+                  
+[api]: python-sdk __package__.yml -> types -> CcpmV1CustomConnectPluginListApiVersion
+                  __package__.yml
+                  [error] CcpmV1CustomConnectPluginListApiVersion is already declared in customConnectPluginsCcpmV1.yml
+                  
+[api]: python-sdk __package__.yml -> types -> CcpmV1CustomConnectPluginListKind
+                  __package__.yml
+                  [error] CcpmV1CustomConnectPluginListKind is already declared in customConnectPluginsCcpmV1.yml
+                  
+[api]: python-sdk __package__.yml -> types -> CcpmV1CustomConnectPluginListMetadata
+                  __package__.yml
+                  [error] CcpmV1CustomConnectPluginListMetadata is already declared in customConnectPluginsCcpmV1.yml
+                  
+[api]: python-sdk __package__.yml -> types -> CcpmV1CustomConnectPluginMetadata
+                  __package__.yml
+                  [error] CcpmV1CustomConnectPluginMetadata is already declared in customConnectPluginsCcpmV1.yml
+                  
+[api]: python-sdk __package__.yml -> types -> CcpmV1CustomConnectPluginVersionApiVersion
+                  __package__.yml
+                  [error] CcpmV1CustomConnectPluginVersionApiVersion is already declared in customConnectPluginVersionsCcpmV1.yml
+                  
+[api]: python-sdk __package__.yml -> types -> CcpmV1CustomConnectPluginVersionKind
+                  __package__.yml
+                  [error] CcpmV1CustomConnectPluginVersionKind is already declared in customConnectPluginVersionsCcpmV1.yml
+                  
+[api]: python-sdk __package__.yml -> types -> CcpmV1CustomConnectPluginVersionListApiVersion
+                  __package__.yml
+                  [error] CcpmV1CustomConnectPluginVersionListApiVersion is already declared in customConnectPluginVersionsCcpmV1.yml
+                  
+[api]: python-sdk __package__.yml -> types -> CcpmV1CustomConnectPluginVersionListKind
+                  __package__.yml
+                  [error] CcpmV1CustomConnectPluginVersionListKind is already declared in customConnectPluginVersionsCcpmV1.yml
+                  
+[api]: python-sdk __package__.yml -> types -> CcpmV1CustomConnectPluginVersionListMetadata
+                  __package__.yml
+                  [error] CcpmV1CustomConnectPluginVersionListMetadata is already declared in customConnectPluginVersionsCcpmV1.yml
+                  
+[api]: python-sdk __package__.yml -> types -> CcpmV1CustomConnectPluginVersionMetadata
+                  __package__.yml
+                  [error] CcpmV1CustomConnectPluginVersionMetadata is already declared in customConnectPluginVersionsCcpmV1.yml
+                  
+[api]: python-sdk __package__.yml -> types -> CcpmV1PresignedUrlApiVersion
+                  __package__.yml
+                  [error] CcpmV1PresignedUrlApiVersion is already declared in presignedUrlsCcpmV1.yml
+                  
+[api]: python-sdk __package__.yml -> types -> CcpmV1PresignedUrlKind
+                  __package__.yml
+                  [error] CcpmV1PresignedUrlKind is already declared in presignedUrlsCcpmV1.yml
+                  
+[api]: python-sdk Found 14 errors and 0 warnings in <n> seconds.
+[api]: python-sdk Failed.
+[api]: python-sdk fernapi/fern-python-sdk Failed.

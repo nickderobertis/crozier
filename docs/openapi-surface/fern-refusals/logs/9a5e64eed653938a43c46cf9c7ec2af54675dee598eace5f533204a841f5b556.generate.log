@@ -1,0 +1,33 @@
+fern-refusals: Fern CLI 5.216.0, fernapi/fern-python-sdk 5.42.0
+Warnings for generators.yml:
+	Using "api.path" is deprecated. Please use "api.specs[].openapi" or "api.specs[].asyncapi" instead.
+[api]: Writing preview to <workspace>/preview
+[api]: python-sdk Started.
+[api]: python-sdk fernapi/fern-python-sdk Started.
+[api]: python-sdk __package__.yml -> types -> PimV2IntegrationApiVersion
+                  __package__.yml
+                  [error] PimV2IntegrationApiVersion is already declared in integrationsPimV2.yml
+                  
+[api]: python-sdk __package__.yml -> types -> PimV2IntegrationConfig
+                  __package__.yml
+                  [error] PimV2IntegrationConfig is already declared in integrationsPimV2.yml
+                  
+[api]: python-sdk __package__.yml -> types -> PimV2IntegrationKind
+                  __package__.yml
+                  [error] PimV2IntegrationKind is already declared in integrationsPimV2.yml
+                  
+[api]: python-sdk __package__.yml -> types -> PimV2IntegrationListApiVersion
+                  __package__.yml
+                  [error] PimV2IntegrationListApiVersion is already declared in integrationsPimV2.yml
+                  
+[api]: python-sdk __package__.yml -> types -> PimV2IntegrationListKind
+                  __package__.yml
+                  [error] PimV2IntegrationListKind is already declared in integrationsPimV2.yml
+                  
+[api]: python-sdk __package__.yml -> types -> PimV2IntegrationListMetadata
+                  __package__.yml
+                  [error] PimV2IntegrationListMetadata is already declared in integrationsPimV2.yml
+                  
+[api]: python-sdk Found 6 errors and 0 warnings in <n> seconds.
+[api]: python-sdk Failed.
+[api]: python-sdk fernapi/fern-python-sdk Failed.

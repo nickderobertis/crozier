@@ -25,12 +25,12 @@ Vendor `x-` extensions other than Fern's and crozier's, and custom `format`, `ty
 
 | Answer | Specs |
 |---|---|
-| `nothing-new` | 1041 |
-| `new` | 966 |
-| `refused` | 1145 |
+| `nothing-new` | 1013 |
+| `new` | 960 |
+| `refused` | 1179 |
 | `represented` | 154 |
 
-660 of the `new` specs still have an item no golden holds, and 713 specs take a new
+633 of the `new` specs still have an item no golden holds, and 712 specs take a new
 generator path.
 
 [`specs.tsv`](specs.tsv) has one row per spec:
@@ -48,21 +48,20 @@ generator path.
 
 | Held by | Features | Pairs |
 |---|---|---|
-| a golden | 3 | 250 |
-| `catalog-goldens` | 1 | 173 |
+| a golden | 5 | 273 |
+| `catalog-goldens` | 1 | 172 |
 | `comparison-rules` | 0 | 22 |
 | `example-calls` | 0 | 5 |
 | `example-values` | 0 | 14 |
 | `merged-schemas` | 0 | 16 |
-| `names-imports-docs` | 2 | 23 |
-| `property-types` | 2 | 19 |
+| `property-types` | 2 | 18 |
 | `request-bodies-sent` | 0 | 8 |
 | `request-bodies-typed` | 0 | 7 |
-| `request-call-details` | 0 | 14 |
+| `request-call-details` | 0 | 12 |
 | `unions-in-parameters-and-errors` | 0 | 9 |
 | `unions-with-inheritance` | 0 | 3 |
-| no golden can, or none is planned | 2 | 163 |
-| **all** | 10 | 726 |
+| no golden can, or none is planned | 2 | 84 |
+| **all** | 10 | 643 |
 
 [`items.tsv`](items.tsv) has one row per new feature or pair, with either the `golden`
 that exercises it or the `reason` none does: the task that registers a spec with it, or

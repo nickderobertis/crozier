@@ -41,12 +41,14 @@ sha256	fern	said	task
 1a5ad433fe45a643f204d3c84f538f77ce75ffccb505d1bfbb24e9f57487c427	accepted		matching-goldens
 1a62f00fe1755725b39d27f52ccae6e953844091f2a306a434fecfb71349806e	refused	Multiple request properties have the name shortname. This is not suitable for code generation. Use the "name" property (or "x-fern-parameter-name" in OpenAPI) to deconflict	
 1b166a085f7402254012a80e393a711111c08980a0c7a4f3e38ed992ede8c69b	refused	Cannot reference generic VEC<STRING> from enum	
+1b594e32cb59234d6254a41411c322a74ad1f071432319e96ac0e8799c68dfbb	refused	Type name must begin with a letter	
 1c6c6a2bcac9928bbbf2222ed64ab1be01163ca464624ff2da26bce3df5c7acc	accepted		merged-schemas
 1c9312ee1f3023273b203bed7b3b1c3d5d9993868ec2922176e58dc7962fec2a	accepted		matching-goldens
 1d3202109d05a6f494a768f089ebf052631549c0941c58158cb95f39e1105629	accepted		unions-in-parameters-and-errors
 1eb8f4b8dc4e0d43c151f51b3e0df14dfb1d809b7a60930fd822fde99c4b4a6f	refused	Failed to parse openapi/openapi.yml: duplicated mapping key	
 215d5542b4b552e5a964b7204eda2ba57a51b88a8e6bc909fc05671f1cd6e3f1	accepted		catalog-goldens
 227f8ab7fc2bcb129fd4a33e8233e1e8494cf1889d6458684ffc153b5489fae3	accepted		
+2388027d5b3107033421fe147617902943b844713843331f6ac0d2590dfac08d	refused	Example is missing required property "response.body.name"; Example is missing required property "response.body.message"; Unexpected property "error"	
 23addb229c4a5f3ac5c6c1a17917515a59ff7e5d6c0c5ec42843d54b7b3467ae	accepted		request-call-details
 243acd21a39894a3c2152054543ad16742f2c092757a4bec0ede3c79f63e89bb	refused	Expected example to be a map. Example is: "issuer"; Expected example to be a list. Example is: {"geography":"geography","law":"law","tags":"tags","ISIC":"ISIC","@context":["@context"],"id":"id","type":"type"}	
 257ac2d9358326d3bead3199a9d02b5b4483083875111d9b9251ef8b9c1ea58a	accepted		example-values
@@ -132,6 +134,7 @@ sha256	fern	said	task
 5a39ab4e1ec5d30a2b197f1068ddaca3fd6288143b965ebbcab9981339156c0c	accepted		matching-goldens
 5a4fb8f32e92a0b8a26d40df4def37d110f997753b1e4256df3499fc008cfea0	accepted		matching-goldens
 5b3d6475aef9dfcae6d68f5df3beb8c6db9bbb753393782e81d0a31f42624367	accepted		catalog-goldens
+5bcc7ef648d239bb6f68d0060bd57cf0b6b753d9e1dfe05e2d54f6176ab5f106	refused	"ingest_disabled" is not a valid example for this enum. Enum values are:; "policy_rejected" is not a valid example for this enum. Enum values are:	
 5c2a4a7f9e270cf595082d435d35032fa7ef5dcfcdcdb9f2aef0bc970632ae9f	accepted		matching-goldens
 5c8ae19740fdbd440176d6456b20593587bb2aaf75c8c8b0e8f2e7350dfed7d8	accepted		unions-with-inheritance
 5cd1a16be9d07e28a236004e29c459e14a5cfa9feed2419c2eb941f1549c4cdb	accepted		matching-goldens
@@ -152,14 +155,17 @@ sha256	fern	said	task
 650d4adb01968c95621ec3adb575ee57cfc10aa2a7a9f22621278daaccce8738	accepted		matching-goldens
 65318c70ddec204a7d1db69dbb43be18aa4212dcd6433d2667a9245c416f3fc7	accepted		property-types
 65e7d8a08f94e7af33f279ac690f10814ab424cbcea34d055c84542fec01d018	refused	Example is missing required property "response.body.title"; Unexpected property "message"; Unexpected property "description"	
+666c8b3355c5248e68bb2b1bbf7e58c5395483e729b1b3a3524b368df0c546f7	accepted		
 676a41c8ece2bb8d58379c0c935a0b2120bc04b2121716aa11692f42e5b16759	accepted		
 67884acaa1b2506cf1fd412b91c8db057bdf835967194beba64c49dd803af01a	accepted		matching-goldens
 685e06b8a9940d3fbded3be39379663a94db1fab8bdc4fc534e5929ba92cc1d6	accepted		
 68f64af511a0c790987fd04d9b4ccc0a73db621299ba356df6238c12bc0986d3	accepted		property-types
 6971991ca68df7e18f0a6d97bf500860417549187ea0be17bee631ad772b1613	accepted		matching-goldens
 69baa70a0479df4720adb74362f345e9fc6fb2007ac02dc40c71ea6e8061877f	refused	CreateObjectRequestLink is already declared in datatypes.yml	
+6a779cb5e8d1a9d3ccac2d295ffcaf9669bbab8afc2cc642af4fe423ad95b459	refused	Objects can only extend other objects, and Entity is not an object.	
 6b1edaed420cbf170c50f7438ca82ff9956a63041d03affebcc72a9ddb733ae8	empty-sdk	Failed to resolve components/parameters/UuidReference	
 6b244ffccd0898580f3734704d7383ab78d3334428473bce792b26a895d54f07	refused	ConnectV1CustomConnectorPluginApiVersion is already declared in customConnectorPluginsConnectV1.yml; ConnectV1CustomConnectorPluginKind is already declared in customConnectorPluginsConnectV1.yml; ConnectV1CustomConnectorPluginMetadata is already declared in customConnectorPluginsConnectV1.yml; Co...	
+6bd4e7a1c632b4d644f3f037e579cf1b7773e303e6a5e1d1d74a314f4e9dadf0	refused	Example is missing required property "response.body.error"; Unexpected property "type"; Unexpected property "title"; Unexpected property "status"; Unexpected property "detail"	
 6c1ef3c18343f4a8d2cfa1c301135c25f565bf322a6eb5986b211dbb0ae89181	refused	Unexpected property "name"; Unexpected property "steps[0].uischema.elements[0].products"; Objects can only extend other objects, and HydratedEntity is not an object	
 6c38584ac1bcba16a8e0bca457e16157d7ed21754c5e21fc4c7f7165bab3c710	accepted		matching-goldens
 6f397030b5523f4f6a8b03f76c7edbcd2d202081551cbdc87abfb46b57fa6843	accepted		coverage-record
@@ -212,6 +218,7 @@ sha256	fern	said	task
 90b6059c0f6392f1282a9802d209bb9e105de03aae91a91d36a9eeff27256542	accepted		
 91686c623af0fac0d242bd2ebac2d752f5b2c58e3d516209bfe6ef02fa7edbee	accepted		catalog-goldens
 92363b86025d012852f648554372bf5fa6146af1472fb63f3c29d7c5fe6bd19a	empty-sdk	Maximum call stack size exceeded	
+92b0d71901d6ca38e6960cb47f8528b5fffee046443b60be4978fbf3fd33b440	refused	Expected example to be a string. Example is: {"code":"lease_already_active","message":"active lease already held for job 'job-lease-example' (Galaxy §4.3.1)"}; Expected example to be a string. Example	
 9446af8a122934d0733dbc8b4e827b3275fe4ed29fe697e92272731bfe7e4013	accepted		
 94868fb4ac08cd8ec6b23f295e321d0914ee2e2190fbd1b3b90a9aea30cdeb26	accepted		
 952adb00a41bdb64fe010606dda1e582a03e10abd76de78454b860591709cadd	accepted		
@@ -314,6 +321,7 @@ d57fb6da3fc5c2b2a8cc92ee46a99360000657d400f536479d7efdba4f8100c5	refused	Network
 d5dc51667d156feebe9d730545e7d396a27a74de1d5a35d68f97e01d954f31af	accepted		merged-schemas
 d677db10d38a7db49aa592ee88cdf958035ade006e65cfe076944561480bc5ec	refused	"1 hour" is not a valid example for this enum. Enum values are:; "3 days" is not a valid example for this enum. Enum values are:; "30 days" is not a valid example for this enum. Enum values are:	
 d69ca898082c0e96615e0844ed837b23cade3fdee76910dc2257a19043ea2343	refused	Unexpected property "errorDescription"	
+d6d1d783d973695b08fa5e601cd298749afe0a11c8d8ad08ada0ffb2c8f5671c	refused	Example is missing required property "response.body.error"	
 d74f30fe445ee9ad0c285a66af1741252d819905aefd4287c5311a53a81aa826	accepted		matching-goldens
 d7d1080c954f06061824acc270308115cf65c5c2ac13e32c72ea8b5f963acfe9	accepted		matching-goldens
 d7fe05dae9735bcfa9bc991300fcb4a1f6d2f1abe7563e7285a2e9f677f608b2	accepted		
@@ -335,6 +343,7 @@ df255fe0279b035e7f59f02ff050c0d4c944d8fc5ffd25ad8f019c5ee5d2ebbc	accepted		catal
 df66ccb6fbdcc1edf512eb19380a9cf8370cf5a45b7c0686a77e0e28222da3d1	refused	Multiple request properties resolve to the same generated name source after camelCase normalization. This causes broken generated code. Use the "name" property (or "x-fern-parameter-name" in OpenAPI) to disambiguate	
 df6c6f510199a611a9cf66a5eeb718b08fa7440603782fd7831ce4efe8f77feb	accepted		catalog-goldens
 e111500544356d5ba5ca550229109970d19abcdfaacb20b540695a5e177413c9	accepted		matching-goldens
+e176ecfbf458318da5a88ba727266008368b3041ced0d25497acb081fba331c4	refused	GetXApiStatementsGetRequest is already declared in this file; PutXApiStatementsPutRequest is already declared in this file	
 e28d3a3feca43110eef5a08528f08f778a6df936f97baed25fd032de640b7103	accepted		coverage-record
 e4472f478a9df21612af3307351795170979a5be036101cd60165d43613eda1e	accepted		matching-goldens
 e52313739c9189d5120e5b874d2dc7575fd1edd17eb1bd6eae4ea132a8deca03	refused	Expected example to be an object. Example is: "payeeFspCommissionAmount"; Expected example to be an object. Example is: "payeeFspFeeAmount"; Expected example to be an object. Example is: "payeeReceiveAmount"; Expected example to be an object. Example is: "transferAmount"; Expected example to be a...	

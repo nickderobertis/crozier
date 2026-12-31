@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "mysftpgo",
+  "corpus_spec_ref": "e3139f3da0ad1dc5bc25ffa88c1242475b64e40e",
+  "corpus_spec_url": "https://raw.githubusercontent.com/wowdd1/mysftpgo/e3139f3da0ad1dc5bc25ffa88c1242475b64e40e/openapi/openapi.yaml"
+}

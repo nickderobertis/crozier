@@ -452,38 +452,54 @@ fn header_enum_defaults_decide_the_enum_name_refusal() {
     }
 }
 
-/// #940: a response example and an error example each invalid for their own
-/// schema (`kind: 'wx:Point'` outside the enum, `title: 12345` for a string).
-/// Fern refuses the document (its `fern-refusal.txt`), a limitation of valid
-/// OpenAPI under manager ruling a0, so crozier generates it in both enum modes
-/// with and without `--fern-strict`. Neither tool writes a response or error
-/// example into any generated file, so no invalid value reaches the SDK: the
-/// repair rule of `schema-rejected-declared-example` has nothing to repair here,
-/// and this test fails the day one of these values is emitted unrepaired.
+/// #940: an error example invalid for its own schema (`title: 12345` for a
+/// string). Fern refuses the document (its `fern-refusal.txt`), and the example
+/// contradicting its schema is the document's fault, so crozier refuses it too,
+/// in both enum modes with and without `--fern-strict`. With both examples made
+/// valid it generates, and neither value reaches a generated file: Fern writes a
+/// response or error example into none, and crozier must not either.
 #[test]
-fn invalid_response_examples_generate_and_reach_no_generated_file() {
+fn an_error_example_its_schema_rejects_is_refused_and_a_valid_one_generates() {
     let case = "invalid-response-examples";
     let record = read(&repo_root().join(DIR).join(case).join("fern-refusal.txt"));
     assert!(
         record.contains("generate_exit: 1") && record.contains("fern_cli_version: 5.216.0"),
         "{record}"
     );
+    let temp = tempfile::tempdir().expect("tempdir");
+    let valid = temp.path().join("valid.yml");
+    let mut document = read(&spec(case));
+    for (invalid, repaired) in [("'wx:Point'", "land"), ("12345", "No point charted here")] {
+        assert!(document.contains(invalid), "{case} lacks {invalid}");
+        document = document.replacen(invalid, repaired, 1);
+    }
+    std::fs::write(&valid, document).expect("write the valid document");
     for mode in ["python-enums", "literals"] {
         for strict in [false, true] {
-            let temp = tempfile::tempdir().expect("output tempdir");
-            let out = temp.path().join("sdk");
-            let mut command = probe_command(&spec(case), &out);
-            command.args(["--enum-type", mode]);
-            if strict {
-                command.arg("--fern-strict");
-            }
-            command.assert().success();
+            let run = |document: &Path, out: &Path| {
+                let mut command = probe_command(document, out);
+                command.args(["--enum-type", mode]);
+                if strict {
+                    command.arg("--fern-strict");
+                }
+                command.assert()
+            };
+            let refused = temp.path().join(format!("refused-{mode}-{strict}"));
+            run(&spec(case), &refused)
+                .code(1)
+                .stderr(predicates::str::contains(
+                    "example-type-mismatch: GET /points response 404 example 12345",
+                ));
+            assert!(!refused.exists(), "a refusal writes nothing");
+
+            let out = temp.path().join(format!("valid-{mode}-{strict}"));
+            run(&valid, &out).success();
             for rel in walk_files(&out) {
                 let text = std::fs::read_to_string(out.join(&rel)).unwrap_or_default();
-                for value in ["wx:Point", "Grid point OKX-33-35", "12345"] {
+                for value in ["Grid point OKX-33-35", "No point charted here"] {
                     assert!(
                         !text.contains(value),
-                        "{mode} strict={strict}: {rel} writes the invalid example value {value:?}"
+                        "{mode} strict={strict}: {rel} writes the example value {value:?}"
                     );
                 }
             }
@@ -1078,7 +1094,7 @@ sdk_env_full_schema!("naming_acceptance.rs";
     a_reference_section_is_titled_by_its_first_operation_with_an_id,
     naming_acceptance_repairs_match_the_certified_pair,
     naming_acceptance_documents_generate_as_the_certified_pair_does,
-    invalid_response_examples_generate_and_reach_no_generated_file,
+    an_error_example_its_schema_rejects_is_refused_and_a_valid_one_generates,
     colliding_response_components_each_keep_their_own_class,
     the_colliding_component_departure_explains_only_the_renamed_class,
     single_letter_component_words_use_the_certified_casing,

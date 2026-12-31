@@ -1,0 +1,16 @@
+openapi: 3.0.3
+info: {title: Cells, version: '1'}
+paths:
+  /cells:
+    get:
+      operationId: listCells
+      tags: [cells]
+      responses:
+        '204': {description: ok}
+components:
+  schemas:
+    Named: {type: object, properties: {id: {type: string}}}
+    CellId:
+      oneOf:
+        - $ref: 'absent.yaml#/components/schemas/Eutra'
+        - $ref: 'absent.yaml#/components/schemas/Nr'

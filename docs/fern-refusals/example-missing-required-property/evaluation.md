@@ -1,5 +1,16 @@
 # example-missing-required-property: refuse
 
+## Widened for the downloaded specs Fern refuses (2026-12-30, Fern CLI 5.216.0 / fern-python-sdk 5.42.0)
+
+An error's example without a property its schema requires fails that schema, and
+is refused in both modes: a media type's one `example`
+([`error-example`](error-example-probe.yml); `4d18e6fb`, `be7273e5`, `c02c09ab`,
+`7dc22426`, `aea48806`, `65e7d8a0`, `61ad3e7e`) or a named one
+([`named-error-example`](named-error-example-probe.yml)). A complete example
+generates ([`error-example-complete`](error-example-complete-control.yml)), and so
+does the same example where the status has two bodies, which Fern leaves untyped
+([`error-example-two-bodies`](error-example-two-bodies-control.yml)).
+
 ## Gap-ledger shapes at Fern CLI 5.216.0 / fern-python-sdk 5.42.0
 
 Decision: **refuse**, widened by two shapes the certified-pair gap ledger

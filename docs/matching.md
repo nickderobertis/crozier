@@ -2451,6 +2451,26 @@ body shape of its own, so under the user's Fern-bug rule crozier matches it
 rather than cataloguing a departure; before, crozier dropped the method and,
 with it, the whole `cost_budgets` client.
 
+**A body with properties of its own over an unmapped union parent (a known Fern
+bug crozier matches).** Where the body declares properties beside `allOf: [$ref
+Union]`, the union a `oneOf` of inline objects whose `discriminator` maps
+nothing, every branch's properties become the method's arguments and the tag is
+typed by the last branch alone. Froglet's `/v1/provider/quotes` therefore cannot
+name any other kind of workload it is sending. Correcting it would need a body
+shape of its own, so under the user's Fern-bug rule crozier matches it.
+
+**What a body's type and worked call come from.** Measured on
+[`request-bodies-typed`](fern-measurements/bodies-responses/request-bodies-typed/openapi.yml)
+and pinned by `crates/crozier-e2e/tests/e2e/spec_pool_request_bodies.rs`. An
+inline enum or object a map holds is a type of its own, and so is an inline string
+enum body, which is always a required argument and names its content type, where
+nothing else forces the header, only if titled or described. A scalar's `properties`
+say nothing, and a `oneOf` of one object is that object's fields. The worked call
+takes the body's own `example`, then its component's or its array item's, with
+these exceptions: a string enum's own example is unread, though its media type's
+is read; an empty object is no example; and Fern's importer builds no example for
+an operation answering text or a file, so none of these is read there.
+
 **A `multipart/mixed` body whose schema is a string (a known Fern bug crozier
 matches).** SAP's `MasterDataService` posts an OData batch to `/$batch` as
 `multipart/mixed` with `{type: string}`. A multipart body is sent as the form of

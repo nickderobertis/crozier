@@ -631,6 +631,10 @@ mod generator_freshness;
 /// small document written for its shape.
 #[path = "e2e/spec_pool_cortexware.rs"]
 mod spec_pool_cortexware;
+/// The `example-calls` group of the downloaded specs' Fern screen: the worked example
+/// calls, over one small document.
+#[path = "e2e/spec_pool_example_calls.rs"]
+mod spec_pool_example_calls;
 /// The `names-imports-docs` group of the downloaded specs' Fern screen: the causes
 /// no golden registered here holds, over small documents.
 #[path = "e2e/spec_pool_names_imports_docs.rs"]
@@ -640,11 +644,19 @@ mod spec_pool_names_imports_docs;
 /// document written for its shape.
 #[path = "e2e/spec_pool_naming_remote.rs"]
 mod spec_pool_naming_remote;
+/// The `request-bodies-typed` group of the downloaded specs' Fern screen: the type,
+/// arguments and worked example of a request body, over one small document.
+#[path = "e2e/spec_pool_request_bodies.rs"]
+mod spec_pool_request_bodies;
 /// The two causes the spec-pool witness search's final screen found outside its
 /// groups: a path parameter's referenced example beside a success body Fern
 /// reads as none, and a header key beside anonymous operations.
 #[path = "e2e/spec_pool_search_causes.rs"]
 mod spec_pool_search_causes;
+/// The `unions-with-inheritance` group of the downloaded specs' Fern screen: the
+/// causes no golden registered here holds, over small documents.
+#[path = "e2e/spec_pool_unions_inheritance.rs"]
+mod spec_pool_unions_inheritance;
 // llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
 
 /// `fixtures-report.sh` and `departures-ledger.sh`, run as their recipes run them.
@@ -11175,6 +11187,21 @@ const CORPORA: &[&Corpus] = &[
     &PROSODY_MOD_REST,
     &ONOS_TESTDEVICE_1_0_X,
     &BITDEVKIT_GETTING_STARTED,
+    &WEBHOOKX_ADMIN,
+    &SPLUNK_CLOUD_ACTION,
+    &ASYNC_UDS_API,
+    &DWOLLA_FUNDING_SOURCES,
+    &VALETUDO_HTTPCLIENT,
+    &DOCS_PRIVACYTRACKER,
+    &DAPPSTEROS_APP_MANAGEMENT,
+    &INTELLIFI_BRAIN,
+    &MYSFTPGO,
+    &ECN_VIEWER,
+    &HOOKDECK_OUTPOST_PREVIOUS,
+    &SUNDSVALL_CONTACTSETTINGS,
+    &APTOS_DEV_API,
+    &KONFIG_FACTORIAL,
+    &PAYBOX,
     &LITERALS_HASHGRAPH_63BA2735,
     &LITERALS_SAMEPAGE_BEA1554A,
     &LITERALS_EASA_FC03FD3C,
@@ -28714,8 +28741,8 @@ fn missing_discriminant_refusal_follows_fern_examples_and_recovers_with_a_mapped
 /// in both modes — exit 1, nothing written, one line naming a registry class
 /// and, only under `--fern-strict`, the strict cause — and generates each
 /// control with identical bytes in both modes. A probe of
-/// [`COMPONENT_COLLISION_SHAPES`], refused only by Fern's limitation (#991),
-/// generates as a control does.
+/// [`COMPONENT_COLLISION_SHAPES`] or [`accepted_specs::FERN_ONLY`], refused only
+/// by Fern's limitation, generates as a control does.
 #[test]
 fn every_committed_shape_follows_its_measured_role_through_the_cli() {
     let registry = repo_root().join(FERN_REFUSALS_DIR);
@@ -28792,6 +28819,7 @@ fn shape_role_failures(classes: &[String], path: &Path) -> Vec<String> {
         };
         let fern_limitation = COMPONENT_COLLISION_SHAPES
             .iter()
+            .chain(accepted_specs::FERN_ONLY)
             .any(|(class, shape)| path.ends_with(Path::new(class).join(shape)));
         if name.contains("-probe.") && !fern_limitation {
             let line = run.stderr.trim();
@@ -37005,6 +37033,298 @@ const BITDEVKIT_GETTING_STARTED: Corpus = Corpus {
 fn bitdevkit_getting_started_matches_fern_output() {
     assert_committed_corpus_matches(&BITDEVKIT_GETTING_STARTED);
 }
+
+/// `webhookx-admin`: corpus row 7505. WebhookX's admin API: a discriminator mapping whose
+/// targets are bare references to other components (`mapped-union-target-ref-alias`), and a
+/// response union whose two members extend different parents and declare the same properties of
+/// their own, of which Fern keeps the last (`union-allof-members-alike-by-own-properties`, a
+/// known Fern bug crozier matches).
+const WEBHOOKX_ADMIN: Corpus = Corpus {
+    api: "webhookx-admin",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn webhookx_admin_matches_fern_output() {
+    assert_committed_corpus_matches(&WEBHOOKX_ADMIN);
+}
+
+/// `splunk-cloud-action`: corpus row 7506. Splunk Cloud's action service: the variants of a
+/// mapped union restate a tag their shared base requires, which the base then loses
+/// (`discriminant-strip-base-bare-restatement`), and a variant requires properties that base
+/// leaves optional, written after its own
+/// (`mapped-variant-promoted-required-own-fields-first`).
+const SPLUNK_CLOUD_ACTION: Corpus = Corpus {
+    api: "splunk-cloud-action",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn splunk_cloud_action_matches_fern_output() {
+    assert_committed_corpus_matches(&SPLUNK_CLOUD_ACTION);
+}
+
+/// `async-uds-api`: corpus row 7507. UDS's partner API: an inline response's nullable property
+/// that says `type: object` beside its sole `allOf` reference is the component it names
+/// (`typed-nullable-sole-allof-ref-property`).
+const ASYNC_UDS_API: Corpus = Corpus {
+    api: "async-uds-api",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn async_uds_api_matches_fern_output() {
+    assert_committed_corpus_matches(&ASYNC_UDS_API);
+}
+
+/// `dwolla-funding-sources`: corpus row 7508. Dwolla's funding-sources API: a union member that
+/// is a free-form object declaring null is an optional map
+/// (`nullable-free-form-union-member-optional`).
+const DWOLLA_FUNDING_SOURCES: Corpus = Corpus {
+    api: "dwolla-funding-sources",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn dwolla_funding_sources_matches_fern_output() {
+    assert_committed_corpus_matches(&DWOLLA_FUNDING_SOURCES);
+}
+
+/// `valetudo-httpclient`: corpus row 7509. The Valetudo robot-vacuum REST API as an MCP
+/// server's client vendors it: identical inline `allOf` members of a union are one member
+/// (`identical-inline-allof-union-members-collapse`).
+const VALETUDO_HTTPCLIENT: Corpus = Corpus {
+    api: "valetudo-httpclient",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn valetudo_httpclient_matches_fern_output() {
+    assert_committed_corpus_matches(&VALETUDO_HTTPCLIENT);
+}
+
+/// `hookdeck-outpost-previous`: corpus row 7545. Hookdeck Outpost's event API, the previous
+/// revision its SDK generator keeps: required query parameters with examples, and an optional
+/// one, beside a required object query parameter
+/// (`object-query-fallback-ignores-query-example`).
+const HOOKDECK_OUTPOST_PREVIOUS: Corpus = Corpus {
+    api: "hookdeck-outpost-previous",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn hookdeck_outpost_previous_matches_fern_output() {
+    assert_committed_corpus_matches(&HOOKDECK_OUTPOST_PREVIOUS);
+}
+
+/// `sundsvall-contactsettings`: corpus row 7546. Sundsvall municipality's contact settings: a
+/// required query parameter with an example beside a required object query parameter
+/// (`object-query-fallback-ignores-query-example`).
+const SUNDSVALL_CONTACTSETTINGS: Corpus = Corpus {
+    api: "sundsvall-contactsettings",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn sundsvall_contactsettings_matches_fern_output() {
+    assert_committed_corpus_matches(&SUNDSVALL_CONTACTSETTINGS);
+}
+
+/// `aptos-dev-api`: corpus row 7547. Aptos's indexer API: a query array whose string items, a
+/// `$ref`, declare an unquoted `0x…` example that YAML reads as a number
+/// (`number-example-for-string-array-item`).
+const APTOS_DEV_API: Corpus = Corpus {
+    api: "aptos-dev-api",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn aptos_dev_api_matches_fern_output() {
+    assert_committed_corpus_matches(&APTOS_DEV_API);
+}
+
+/// `konfig-factorial`: corpus row 7548. Konfig's corrected copy of Factorial's HR API: an
+/// optional query array whose integer items carry a list as their example
+/// (`array-example-for-scalar-array-item`).
+const KONFIG_FACTORIAL: Corpus = Corpus {
+    api: "konfig-factorial",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn konfig_factorial_matches_fern_output() {
+    assert_committed_corpus_matches(&KONFIG_FACTORIAL);
+}
+
+/// `paybox`: corpus row 7549. PayBox's wallet API: an operation without a body that requires an
+/// object query parameter and a header (`fallback-header-name-without-body`).
+const PAYBOX: Corpus = Corpus {
+    api: "paybox",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn paybox_matches_fern_output() {
+    assert_committed_corpus_matches(&PAYBOX);
+}
+
+/// `docs-privacytracker`: corpus row 7465. Privacytracker's API: a request body and a
+/// component that map names to an inline string enum, whose value is a type of its own
+/// (`map-of-inline-enum-hoists-value`), the body worked from the example beside its
+/// `additionalProperties` (`inline-map-body-schema-example`).
+const DOCS_PRIVACYTRACKER: Corpus = Corpus {
+    api: "docs-privacytracker",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn docs_privacytracker_matches_fern_output() {
+    assert_committed_corpus_matches(&DOCS_PRIVACYTRACKER);
+}
+
+/// `dappsteros-app-management`: corpus row 7466. DappsterOS' app-management API: a request
+/// body that is an inline string enum, which is a type of its own
+/// (`inline-string-enum-request-body`). The first golden with one object that declares
+/// `schema.example:empty-object-member` and `schema.readOnly`.
+const DAPPSTEROS_APP_MANAGEMENT: Corpus = Corpus {
+    api: "dappsteros-app-management",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn dappsteros_app_management_matches_fern_output() {
+    assert_committed_corpus_matches(&DAPPSTEROS_APP_MANAGEMENT);
+}
+
+/// `intellifi-brain`: corpus row 7467. Intellifi's Brain API: an array component's request
+/// body worked from the example its item component declares
+/// (`array-component-body-ref-item-example`). The first golden with one object that declares
+/// `schema.enum:reserved-member` and `schema.maxLength` or `schema.minLength`.
+const INTELLIFI_BRAIN: Corpus = Corpus {
+    api: "intellifi-brain",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn intellifi_brain_matches_fern_output() {
+    assert_committed_corpus_matches(&INTELLIFI_BRAIN);
+}
+
+/// `mysftpgo`: corpus row 7468. SFTPGo's admin API at 2.2.2: an array body worked from the
+/// example its inline string item declares (`inline-scalar-item-example-in-list-body`). The
+/// first golden with one object that declares `schema.example=object` and `schema.minItems`.
+const MYSFTPGO: Corpus = Corpus {
+    api: "mysftpgo",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn mysftpgo_matches_fern_output() {
+    assert_committed_corpus_matches(&MYSFTPGO);
+}
+
+/// `ecn-viewer`: corpus row 7469. Eclipse ioFog's Controller API: a component whose scalar
+/// `type` sits beside `properties` is the scalar, and a body naming it sends it whole
+/// (`scalar-type-with-properties-is-scalar`).
+const ECN_VIEWER: Corpus = Corpus {
+    api: "ecn-viewer",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn ecn_viewer_matches_fern_output() {
+    assert_committed_corpus_matches(&ECN_VIEWER);
+}
 // llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
 
 sdk_env_full_schema!("e2e.rs";
@@ -37906,6 +38226,21 @@ sdk_env_full_schema!("e2e.rs";
     prosody_mod_rest_matches_fern_output,
     onos_testdevice_1_0_x_matches_fern_output,
     bitdevkit_getting_started_matches_fern_output,
+    webhookx_admin_matches_fern_output,
+    splunk_cloud_action_matches_fern_output,
+    async_uds_api_matches_fern_output,
+    dwolla_funding_sources_matches_fern_output,
+    valetudo_httpclient_matches_fern_output,
+    hookdeck_outpost_previous_matches_fern_output,
+    sundsvall_contactsettings_matches_fern_output,
+    aptos_dev_api_matches_fern_output,
+    konfig_factorial_matches_fern_output,
+    paybox_matches_fern_output,
+    docs_privacytracker_matches_fern_output,
+    dappsteros_app_management_matches_fern_output,
+    intellifi_brain_matches_fern_output,
+    mysftpgo_matches_fern_output,
+    ecn_viewer_matches_fern_output,
     ;
     "the SDK it generates documents no call that sends a request":
     a_path_parameter_object_with_a_model_field_documents_no_example_at_all,

@@ -1,0 +1,9 @@
+Warnings for generators.yml:
+	Using "api.path" is deprecated. Please use "api.specs[].openapi" or "api.specs[].asyncapi" instead.
+[sdk] 1 error
+    [error]
+        path: invoices.yml -> service -> endpoints -> createInvoice -> request -> body -> properties -> taxRate -> type
+        issue: Validation for 'multipleOf' must be an integer, but found '0.01'
+
+Found 1 error and 0 warnings in <n> seconds.
+For guidance, run `fern instructions spec`.

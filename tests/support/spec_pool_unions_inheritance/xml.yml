@@ -1,0 +1,21 @@
+openapi: 3.0.3
+info: {title: An XML model holding a list of itself, version: 1.0.0}
+servers: [{url: https://api.example.com}]
+paths:
+  /entries:
+    post:
+      operationId: add_entry
+      tags: [entries]
+      requestBody:
+        required: true
+        content: {application/xml: {schema: {$ref: '#/components/schemas/Entry'}}}
+      responses:
+        '204': {description: Added}
+components:
+  schemas:
+    Entry:
+      type: object
+      properties:
+        title: {type: string}
+        previous: {type: array, items: {$ref: '#/components/schemas/Entry'}}
+      xml: {name: Entry}

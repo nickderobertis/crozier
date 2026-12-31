@@ -1,5 +1,15 @@
 # example-type-mismatch: refuse
 
+## Widened for the downloaded specs (2026-12-30, Fern CLI 5.216.0 / fern-python-sdk 5.42.0)
+
+A written object example of an error response is now read against its schema. A
+value of another kind where an object belongs is refused
+([`error-example-list-for-object`](error-example-list-for-object-probe.yml);
+poolAI's `92b0d719` writes an object where a string belongs), but Fern reads an
+empty list there as no example and generates
+([`error-example-empty-list`](error-example-empty-list-control.yml); Palo Alto
+Networks' `666c8b33`).
+
 ## At Fern CLI 5.216.0 / fern-python-sdk 5.42.0
 
 Decision: **refuse**, unchanged. The Fern goldens run 44880783817
