@@ -1,0 +1,19 @@
+
+
+import typing
+
+from .service_settings_services_ntp_servers_primary_ntp_server_authentication_type_autokey import (
+    ServiceSettingsServicesNtpServersPrimaryNtpServerAuthenticationTypeAutokey,
+)
+from .service_settings_services_ntp_servers_primary_ntp_server_authentication_type_none import (
+    ServiceSettingsServicesNtpServersPrimaryNtpServerAuthenticationTypeNone,
+)
+from .service_settings_services_ntp_servers_primary_ntp_server_authentication_type_symmetric_key import (
+    ServiceSettingsServicesNtpServersPrimaryNtpServerAuthenticationTypeSymmetricKey,
+)
+
+ServiceSettingsServicesNtpServersPrimaryNtpServerAuthenticationType = typing.Union[
+    ServiceSettingsServicesNtpServersPrimaryNtpServerAuthenticationTypeNone,
+    ServiceSettingsServicesNtpServersPrimaryNtpServerAuthenticationTypeSymmetricKey,
+    ServiceSettingsServicesNtpServersPrimaryNtpServerAuthenticationTypeAutokey,
+]

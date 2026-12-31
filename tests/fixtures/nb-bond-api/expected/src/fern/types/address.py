@@ -1,0 +1,6 @@
+
+
+Address = str
+"""
+Ethereum address
+"""

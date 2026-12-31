@@ -2469,3 +2469,70 @@ Certified literals-overlay witnesses:
     MIT (repository LICENSE at the pinned revision, whose copyright line reads "Copyright (c) 2023 Mintlify"); corpus row 7611 retains the publisher's immutable document
     (SHA-256 f16d01a3a9d685f9863046d68092992c988364a87e348c77c71db3106f429e6a).
     Redistribution grant retained in licenses/publisher-synack-synack-docs-25b2b8ffd5ed.txt.
+
+  microsoft/adme-samples: rest-apis/M23/reservoir_ddms_openapi.yaml
+    https://raw.githubusercontent.com/microsoft/adme-samples/df39d22ed32acfe80fcdbc5b554871b2c752a39a/rest-apis/M23/reservoir_ddms_openapi.yaml
+    MIT (repository LICENSE at the pinned revision; the document names Apache-2.0); corpus row 7625 retains the
+    publisher's immutable document
+    (SHA-256 3dc9be80a519ec1c8b9bdd5457a1c83534ac5f44c8e9142ea9867d694808f1d7).
+    Redistribution grant retained in licenses/microsoft-adme-samples.txt.
+
+  utomic-media/directus-extension-field-actions: directus-config/specs/openapi.json
+    https://raw.githubusercontent.com/utomic-media/directus-extension-field-actions/3aac9dd438d967ae828cede402092bce1a31b183/directus-config/specs/openapi.json
+    GPL-3.0 (repository LICENSE at the pinned revision; the document declares no info.license); corpus row 7626
+    retains the publisher's immutable document
+    (SHA-256 4a0ccd34700ea69f57b4a26889e11bea407b5d70cd2ddc1abf06063e6937c85a).
+    Redistribution grant retained in licenses/publisher-utomic-media-directus-extension-field-actions-3972dc9744f6.txt.
+
+  jaxxstorm/tailscale-mcp: tools/coverage/tailscale-v2-openapi.yaml
+    https://raw.githubusercontent.com/jaxxstorm/tailscale-mcp/c31bacc01e9aa181791f2c90d8ea8847230a911a/tools/coverage/tailscale-v2-openapi.yaml
+    BSD-3-Clause (the document's own info.license; the repository has no LICENSE); corpus row 7627 retains the
+    publisher's immutable document
+    (SHA-256 56032ed328085299edf063142cd6f5f80c1f33d6902905c52636db1ed5dc927b).
+
+  samchon/nestia: website/public/swaggers/fireblocks.json
+    https://raw.githubusercontent.com/samchon/nestia/08fb0588329c9731e65d84a5b8de3f646ad7c87e/website/public/swaggers/fireblocks.json
+    MIT (repository LICENSE at the pinned revision; the document declares no info.license); corpus row 7628 retains
+    the publisher's immutable document
+    (SHA-256 5f4efade03e3c86f3fca2eb1d603889dd24d787a3487c60b5bf39116682e3755).
+    Redistribution grant retained in licenses/publisher-samchon-nestia-5c1b18466aee.txt.
+
+  PavelShevchenko1/myprojointapi: public/swagger.json
+    https://raw.githubusercontent.com/PavelShevchenko1/myprojointapi/79c755f1a82eebd739b47e4e4a6486a2306c1ac0/public/swagger.json
+    Apache-2.0 (repository LICENSE at the pinned revision; the document declares no info.license); corpus row 7629
+    retains the publisher's immutable document
+    (SHA-256 65318c70ddec204a7d1db69dbb43be18aa4212dcd6433d2667a9245c416f3fc7).
+    Redistribution grant retained in licenses/publisher-pavelshevchenko1-myprojointapi-c71d239df917.txt.
+
+  cxcscmu/General-AgentBench: benchmarks/OpenHands/docs/openapi.json
+    https://raw.githubusercontent.com/cxcscmu/General-AgentBench/32c94b711183aeddc012fc586198d0ae47e14de0/benchmarks/OpenHands/docs/openapi.json
+    MIT (the vendored project's own LICENSE beside the document at the pinned revision, MIT outside its enterprise/
+    directory; the document declares no info.license); corpus row 7630 retains the publisher's immutable document
+    (SHA-256 68f64af511a0c790987fd04d9b4ccc0a73db621299ba356df6238c12bc0986d3).
+    Redistribution grant retained in licenses/publisher-cxcscmu-general-agentbench-90bd960a6d24.txt.
+
+  Flagsmith/flagsmith-mcp: .speakeasy/out.openapi.yaml
+    https://raw.githubusercontent.com/Flagsmith/flagsmith-mcp/2d82e20257b1447fc8aa6ba9af04cc097cf7ef00/.speakeasy/out.openapi.yaml
+    BSD-3-Clause (the document's own info.license; the repository has no LICENSE); corpus row 7631 retains the
+    publisher's immutable document
+    (SHA-256 a425208d6f5304569939129a883ecf8a956dc10bce4fbc5a1f70ed7472d49a96).
+
+  api-evangelist/application-research: openapi/_original/cloud-native-application-bundle-openapi.yml
+    https://raw.githubusercontent.com/api-evangelist/application-research/523a369255adc49c56d4cb0cfbb576f55f1f781a/openapi/_original/cloud-native-application-bundle-openapi.yml
+    Apache-2.0 (the document's own info.license; the repository has no LICENSE); corpus row 7632 retains the
+    publisher's immutable document
+    (SHA-256 b09094e465084f65c45436b1a5fe93bdb2c11f085946d9341613e7c2d93f3123).
+
+  Norges-Bank-CBDC-Lab/cbdc-tokenization-sandbox: services/nb-bond-api/openapi.json
+    https://raw.githubusercontent.com/Norges-Bank-CBDC-Lab/cbdc-tokenization-sandbox/938d159c3bc047c9f573d5b865384b06e2e0f5bb/services/nb-bond-api/openapi.json
+    Apache-2.0 (repository LICENSE at the pinned revision, and the document's own info.license); corpus row 7633
+    retains the publisher's immutable document
+    (SHA-256 c6ebe7e1a653bcc1a1c69279f7478c234062c87f8864c3236792c08a92cc5fef).
+    Redistribution grant retained in licenses/publisher-norges-bank-cbdc-lab-cbdc-tokenization-sandbox-cfc7749b96f6.txt.
+
+  PaloAltoNetworks/pan.dev: openapi-specs/scm/config/ngfw/device/device-settings.yaml
+    https://raw.githubusercontent.com/PaloAltoNetworks/pan.dev/4e989cdd4bbda669dc73c0d3f5db90bb4989bee3/openapi-specs/scm/config/ngfw/device/device-settings.yaml
+    MIT (repository LICENSE at the pinned revision, and the document's own info.license); corpus row 7634 retains the
+    publisher's immutable document
+    (SHA-256 d82c1c2de09fc0f031fc0e81eb15c8be01ed328bf081134bf1e9a3108960bf73).
+    Redistribution grant retained in licenses/publisher-paloaltonetworks-pan-dev-283becab2c1c.txt.

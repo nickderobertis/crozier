@@ -1,0 +1,19 @@
+
+
+import typing
+
+from .update_schedule_update_schedule_threats_recurring_daily import UpdateScheduleUpdateScheduleThreatsRecurringDaily
+from .update_schedule_update_schedule_threats_recurring_every30mins import (
+    UpdateScheduleUpdateScheduleThreatsRecurringEvery30Mins,
+)
+from .update_schedule_update_schedule_threats_recurring_hourly import UpdateScheduleUpdateScheduleThreatsRecurringHourly
+from .update_schedule_update_schedule_threats_recurring_none import UpdateScheduleUpdateScheduleThreatsRecurringNone
+from .update_schedule_update_schedule_threats_recurring_weekly import UpdateScheduleUpdateScheduleThreatsRecurringWeekly
+
+UpdateScheduleUpdateScheduleThreatsRecurring = typing.Union[
+    UpdateScheduleUpdateScheduleThreatsRecurringNone,
+    UpdateScheduleUpdateScheduleThreatsRecurringEvery30Mins,
+    UpdateScheduleUpdateScheduleThreatsRecurringHourly,
+    UpdateScheduleUpdateScheduleThreatsRecurringDaily,
+    UpdateScheduleUpdateScheduleThreatsRecurringWeekly,
+]

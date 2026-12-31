@@ -224,6 +224,16 @@ inventory=(
   openiotrsp_matches_fern_output
   shumoku_matches_fern_output
   synack_asset_v2_matches_fern_output
+  microsoft_adme_reservoir_matches_fern_output
+  directus_field_actions_matches_fern_output
+  tailscale_api_matches_fern_output
+  nestia_fireblocks_matches_fern_output
+  myprojointapi_matches_fern_output
+  agentbench_openhands_matches_fern_output
+  flagsmith_mcp_matches_fern_output
+  cnab_bundle_api_matches_fern_output
+  nb_bond_api_matches_fern_output
+  pan_device_settings_matches_fern_output
   registered_literals_hashgraph_guardian_63ba2735_matches_fern_output
   registered_literals_samepage_network_openai_samepage_bea1554a_matches_fern_output
   registered_literals_francineo_easa_dxcomponents_fc03fd3c_matches_fern_output

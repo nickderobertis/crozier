@@ -1,0 +1,9 @@
+
+
+import typing
+
+from .content_cloud_settings_device import ContentCloudSettingsDevice
+from .content_cloud_settings_folder import ContentCloudSettingsFolder
+from .content_cloud_settings_snippet import ContentCloudSettingsSnippet
+
+ContentCloudSettings = typing.Union[ContentCloudSettingsFolder, ContentCloudSettingsSnippet, ContentCloudSettingsDevice]

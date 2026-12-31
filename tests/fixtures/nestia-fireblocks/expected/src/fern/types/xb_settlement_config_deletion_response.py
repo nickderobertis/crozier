@@ -1,0 +1,5 @@
+
+
+from .xb_settlement_config_model import XbSettlementConfigModel
+
+XbSettlementConfigDeletionResponse = XbSettlementConfigModel

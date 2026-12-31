@@ -1618,6 +1618,7 @@
     "tests/fixtures/adyen-managed-risk-notification/expected": {},
     "tests/fixtures/adyen-report-notification/expected": {},
     "tests/fixtures/agco-ats/expected": {},
+    "tests/fixtures/agentbench-openhands/expected": {},
     "tests/fixtures/agrirouter-g4/expected": {},
     "tests/fixtures/ahasend-api/expected": {},
     "tests/fixtures/ahasend-api/expected-literals": {
@@ -1759,6 +1760,7 @@
     "tests/fixtures/clerk-backend/expected": {},
     "tests/fixtures/client-class-name/expected": {},
     "tests/fixtures/client-class-name/expected-flat": {},
+    "tests/fixtures/cnab-bundle-api/expected": {},
     "tests/fixtures/color.pizza/expected": {},
     "tests/fixtures/comfy-org-kling-lip-sync/expected": {},
     "tests/fixtures/comfy-org-kling-lip-sync/expected-literals": {
@@ -1798,6 +1800,7 @@
     "tests/fixtures/didhub-api/expected": {},
     "tests/fixtures/digit-leading-property/expected": {},
     "tests/fixtures/dipjyotimetia-friday/expected": {},
+    "tests/fixtures/directus-field-actions/expected": {},
     "tests/fixtures/direktiv-v2/expected": {},
     "tests/fixtures/discord-com/expected": {},
     "tests/fixtures/discourse.local/expected": {},
@@ -1893,6 +1896,7 @@
     "tests/fixtures/finotest-storage/expected": {},
     "tests/fixtures/fiware-context-generator/expected": {},
     "tests/fixtures/fixa-observe/expected": {},
+    "tests/fixtures/flagsmith-mcp/expected": {},
     "tests/fixtures/flask-example-heroku/expected": {},
     "tests/fixtures/fletch-mcp/expected": {},
     "tests/fixtures/flir-camweb/expected": {},
@@ -2094,6 +2098,7 @@
         ".crozier-overlay.json"
       ]
     },
+    "tests/fixtures/microsoft-adme-reservoir/expected": {},
     "tests/fixtures/microsoft-adme-seismic/expected": {},
     "tests/fixtures/millenium-falcon-challenge/expected": {},
     "tests/fixtures/milvus-restful-v2-3/expected": {},
@@ -2117,10 +2122,13 @@
     },
     "tests/fixtures/moonshot-web-api/expected": {},
     "tests/fixtures/mosip-esignet/expected": {},
+    "tests/fixtures/myprojointapi/expected": {},
     "tests/fixtures/mysftpgo/expected": {},
+    "tests/fixtures/nb-bond-api/expected": {},
     "tests/fixtures/ndw-accessibility-map/expected": {},
     "tests/fixtures/nebras-ozone-bank-data-sharing/expected": {},
     "tests/fixtures/nested-core-imports/expected": {},
+    "tests/fixtures/nestia-fireblocks/expected": {},
     "tests/fixtures/netbox.dev/expected": {},
     "tests/fixtures/netgsm-sms/expected": {},
     "tests/fixtures/nexmo-messages/expected": {},
@@ -2250,6 +2258,7 @@
     "tests/fixtures/paloalto-cspm-reports/expected": {},
     "tests/fixtures/paloalto-cspm-search-manager/expected": {},
     "tests/fixtures/paloalto-remote-networks/expected": {},
+    "tests/fixtures/pan-device-settings/expected": {},
     "tests/fixtures/panoptes/expected": {},
     "tests/fixtures/parcelis-api/expected": {},
     "tests/fixtures/parcelis-api/expected-literals": {
@@ -3070,6 +3079,7 @@
       ]
     },
     "tests/fixtures/tag-based-grouping/expected": {},
+    "tests/fixtures/tailscale-api/expected": {},
     "tests/fixtures/takserver/expected": {},
     "tests/fixtures/tally/expected": {},
     "tests/fixtures/tamoss/expected": {},

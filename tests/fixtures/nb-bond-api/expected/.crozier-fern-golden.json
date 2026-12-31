@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "nb-bond-api",
+  "corpus_spec_ref": "938d159c3bc047c9f573d5b865384b06e2e0f5bb",
+  "corpus_spec_url": "https://raw.githubusercontent.com/Norges-Bank-CBDC-Lab/cbdc-tokenization-sandbox/938d159c3bc047c9f573d5b865384b06e2e0f5bb/services/nb-bond-api/openapi.json"
+}

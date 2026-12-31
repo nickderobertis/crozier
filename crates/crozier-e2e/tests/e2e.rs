@@ -11224,6 +11224,16 @@ const CORPORA: &[&Corpus] = &[
     &OPENIOTRSP,
     &SHUMOKU,
     &SYNACK_ASSET_V2,
+    &MICROSOFT_ADME_RESERVOIR,
+    &DIRECTUS_FIELD_ACTIONS,
+    &TAILSCALE_API,
+    &NESTIA_FIREBLOCKS,
+    &MYPROJOINTAPI,
+    &AGENTBENCH_OPENHANDS,
+    &FLAGSMITH_MCP,
+    &CNAB_BUNDLE_API,
+    &NB_BOND_API,
+    &PAN_DEVICE_SETTINGS,
     &LITERALS_HASHGRAPH_63BA2735,
     &LITERALS_SAMEPAGE_BEA1554A,
     &LITERALS_EASA_FC03FD3C,
@@ -37487,6 +37497,209 @@ const SYNACK_ASSET_V2: Corpus = Corpus {
 fn synack_asset_v2_matches_fern_output() {
     assert_committed_corpus_matches(&SYNACK_ASSET_V2);
 }
+
+/// `microsoft-adme-reservoir`: corpus row 7625. Microsoft's reservoir data API: an open
+/// map beside a `oneOf` is the map (`inline-open-map-with-alternatives-is-map`). The
+/// first golden with one object that declares `schema.additionalProperties=false` and
+/// `schema.maxItems`.
+const MICROSOFT_ADME_RESERVOIR: Corpus = Corpus {
+    api: "microsoft-adme-reservoir",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn microsoft_adme_reservoir_matches_fern_output() {
+    assert_committed_corpus_matches(&MICROSOFT_ADME_RESERVOIR);
+}
+
+/// `directus-field-actions`: corpus row 7626. A Directus instance's API: a body property
+/// offering one `$ref` is that component (`inline-body-sole-ref-union-property`). The
+/// first golden to declare `schema.example:fractional-on-integer`, and
+/// `components.responses` beside `components.schemas:fields-reach-cycles-unsorted`.
+const DIRECTUS_FIELD_ACTIONS: Corpus = Corpus {
+    api: "directus-field-actions",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn directus_field_actions_matches_fern_output() {
+    assert_committed_corpus_matches(&DIRECTUS_FIELD_ACTIONS);
+}
+
+/// `tailscale-api`: corpus row 7627. Tailscale's API: a nullable object inside a map of
+/// maps is a model of its own, optional where the map holds it
+/// (`nullable-object-leaf-of-nested-map`). The first golden to declare
+/// `reference.summary`.
+const TAILSCALE_API: Corpus = Corpus {
+    api: "tailscale-api",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn tailscale_api_matches_fern_output() {
+    assert_committed_corpus_matches(&TAILSCALE_API);
+}
+
+/// `nestia-fireblocks`: corpus row 7628. The Fireblocks custody API as nestia publishes
+/// it: a response list whose element is an `allOf` of one `$ref` is a list of that
+/// component (`response-array-item-sole-allof-ref-copied`). The first golden to declare
+/// `components.requestBodies` beside `components.schemas:two-string-enum-ref-union`.
+const NESTIA_FIREBLOCKS: Corpus = Corpus {
+    api: "nestia-fireblocks",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn nestia_fireblocks_matches_fern_output() {
+    assert_committed_corpus_matches(&NESTIA_FIREBLOCKS);
+}
+
+/// `myprojointapi`: corpus row 7629. A Laravel project-management API: a nullable
+/// response property offering one `$ref` is that component
+/// (`inline-nullable-sole-ref-union-property`). The first golden with one operation that
+/// declares `operation.operationId:digit-leading-method` and `operation.parameters` or
+/// `operation.security`.
+const MYPROJOINTAPI: Corpus = Corpus {
+    api: "myprojointapi",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn myprojointapi_matches_fern_output() {
+    assert_committed_corpus_matches(&MYPROJOINTAPI);
+}
+
+/// `agentbench-openhands`: corpus row 7630. The OpenHands agent server's API: a nullable
+/// map whose value is a nullable string keeps both
+/// (`nullable-map-of-nullable-scalar-value`).
+const AGENTBENCH_OPENHANDS: Corpus = Corpus {
+    api: "agentbench-openhands",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn agentbench_openhands_matches_fern_output() {
+    assert_committed_corpus_matches(&AGENTBENCH_OPENHANDS);
+}
+
+/// `flagsmith-mcp`: corpus row 7631. Flagsmith's feature-flag API: a component that is
+/// only `null` is optional in the union naming it
+/// (`null-component-union-member-not-optional`). The first golden with one object that
+/// declares `schema.writeOnly` and `schema.oneOf`,
+/// `schema.oneOf:several-non-null-members` or `schema.type=null`, and with one that
+/// declares `schema.oneOf:sole-non-null-member` and `schema.readOnly`.
+const FLAGSMITH_MCP: Corpus = Corpus {
+    api: "flagsmith-mcp",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn flagsmith_mcp_matches_fern_output() {
+    assert_committed_corpus_matches(&FLAGSMITH_MCP);
+}
+
+/// `cnab-bundle-api`: corpus row 7632. The Cloud Native Application Bundle API: a `type`
+/// list of `object` and `boolean` whose properties hold a bare boolean is a union of a
+/// map and a boolean (`multi-type-object-with-boolean-property`). The first golden with
+/// one object that declares `schema.properties` and `schema.type=boolean`.
+const CNAB_BUNDLE_API: Corpus = Corpus {
+    api: "cnab-bundle-api",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn cnab_bundle_api_matches_fern_output() {
+    assert_committed_corpus_matches(&CNAB_BUNDLE_API);
+}
+
+/// `nb-bond-api`: corpus row 7633. Norges Bank's bond-auction API: a required property
+/// offering a component beside `null` is worked by that component's example
+/// (`required-nullable-scalar-ref-example`), and a nullable lone object drops the
+/// description beside it (`nullable-lone-object-outer-description-dropped`). The first
+/// golden with one object that declares `schema.example:on-ref-to-alias` and
+/// `schema.pattern`.
+const NB_BOND_API: Corpus = Corpus {
+    api: "nb-bond-api",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn nb_bond_api_matches_fern_output() {
+    assert_committed_corpus_matches(&NB_BOND_API);
+}
+
+/// `pan-device-settings`: corpus row 7634. Palo Alto Networks' device-settings API: the
+/// types nested in the properties beside an element's `oneOf` are declared though the
+/// element drops them (`array-item-union-sibling-property-types-declared`).
+const PAN_DEVICE_SETTINGS: Corpus = Corpus {
+    api: "pan-device-settings",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn pan_device_settings_matches_fern_output() {
+    assert_committed_corpus_matches(&PAN_DEVICE_SETTINGS);
+}
 // llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
 
 sdk_env_full_schema!("e2e.rs";
@@ -38410,6 +38623,16 @@ sdk_env_full_schema!("e2e.rs";
     openiotrsp_matches_fern_output,
     shumoku_matches_fern_output,
     synack_asset_v2_matches_fern_output,
+    microsoft_adme_reservoir_matches_fern_output,
+    directus_field_actions_matches_fern_output,
+    tailscale_api_matches_fern_output,
+    nestia_fireblocks_matches_fern_output,
+    myprojointapi_matches_fern_output,
+    agentbench_openhands_matches_fern_output,
+    flagsmith_mcp_matches_fern_output,
+    cnab_bundle_api_matches_fern_output,
+    nb_bond_api_matches_fern_output,
+    pan_device_settings_matches_fern_output,
     ;
     "the SDK it generates documents no call that sends a request":
     a_path_parameter_object_with_a_model_field_documents_no_example_at_all,

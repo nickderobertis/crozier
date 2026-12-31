@@ -1,0 +1,14 @@
+
+
+import typing
+
+from .post_external_wallets_wallet_id_asset_id_request_body_additional_info import (
+    PostExternalWalletsWalletIdAssetIdRequestBodyAdditionalInfo,
+)
+from .post_external_wallets_wallet_id_asset_id_request_body_address import (
+    PostExternalWalletsWalletIdAssetIdRequestBodyAddress,
+)
+
+PostExternalWalletsWalletIdAssetIdRequestBody = typing.Union[
+    PostExternalWalletsWalletIdAssetIdRequestBodyAddress, PostExternalWalletsWalletIdAssetIdRequestBodyAdditionalInfo
+]
