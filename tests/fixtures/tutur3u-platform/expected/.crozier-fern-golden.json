@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "tutur3u-platform",
+  "corpus_spec_ref": "58c806c6cb9005badf6df4facb484f5096975b0c",
+  "corpus_spec_url": "https://raw.githubusercontent.com/tutur3u/platform/58c806c6cb9005badf6df4facb484f5096975b0c/apps/backend/api/openapi.yaml"
+}

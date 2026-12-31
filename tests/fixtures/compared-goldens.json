@@ -1656,6 +1656,7 @@
     },
     "tests/fixtures/api-openverse-org/expected": {},
     "tests/fixtures/apicurio.local-registry/expected": {},
+    "tests/fixtures/apideck-file-storage-10/expected": {},
     "tests/fixtures/apideck-hris-10/expected": {},
     "tests/fixtures/apideck-sms-10-14/expected": {},
     "tests/fixtures/apideck.com-accounting/expected": {},
@@ -1704,6 +1705,7 @@
         ".crozier-overlay.json"
       ]
     },
+    "tests/fixtures/ballerina-microsoft-teams/expected": {},
     "tests/fixtures/ballerina-optimizely/expected": {},
     "tests/fixtures/ballerina-paypal-payments/expected": {},
     "tests/fixtures/barchart-alerting/expected": {},
@@ -1716,6 +1718,7 @@
     },
     "tests/fixtures/billie-entry/expected": {},
     "tests/fixtures/billie/expected": {},
+    "tests/fixtures/billingo-python/expected": {},
     "tests/fixtures/bintable.com/expected": {},
     "tests/fixtures/biolm-lltp/expected": {},
     "tests/fixtures/bitdevkit-getting-started/expected": {},
@@ -1915,6 +1918,7 @@
     "tests/fixtures/g4brym-download-manager/expected": {},
     "tests/fixtures/gambitcomm.local-mimic/expected": {},
     "tests/fixtures/gando-partner/expected": {},
+    "tests/fixtures/gatcha-games-admin/expected": {},
     "tests/fixtures/geoserver-oseo-stac/expected": {},
     "tests/fixtures/geoserver-oseo-stac/expected-literals": {
       "excluded": [
@@ -2030,6 +2034,7 @@
     },
     "tests/fixtures/konfig-factorial/expected": {},
     "tests/fixtures/konfig-lucca-organization/expected": {},
+    "tests/fixtures/konfig-redkik/expected": {},
     "tests/fixtures/konfig-uploadcare-upload/expected": {},
     "tests/fixtures/kong-mcp-registry/expected": {},
     "tests/fixtures/kraken-futures/expected": {},
@@ -2277,6 +2282,7 @@
     "tests/fixtures/powerx-capability/expected": {},
     "tests/fixtures/prism-agent-dereferenced/expected": {},
     "tests/fixtures/prisma-cloud-entitlement/expected": {},
+    "tests/fixtures/prl-harvester/expected": {},
     "tests/fixtures/prometheus-x-edge-computing/expected": {},
     "tests/fixtures/prosody-mod-rest/expected": {},
     "tests/fixtures/protoform-conformance/expected": {},
@@ -3049,6 +3055,8 @@
         ".crozier-overlay.json"
       ]
     },
+    "tests/fixtures/sundsvall-billing-data-collector/expected": {},
+    "tests/fixtures/sundsvall-caremanagement/expected": {},
     "tests/fixtures/sundsvall-case-management/expected": {},
     "tests/fixtures/sundsvall-contactsettings/expected": {},
     "tests/fixtures/sundsvall-eventlog/expected": {},
@@ -3113,6 +3121,7 @@
     "tests/fixtures/tsg-wallet/expected": {},
     "tests/fixtures/tsinterceptor/expected": {},
     "tests/fixtures/tura-notes/expected": {},
+    "tests/fixtures/tutur3u-platform/expected": {},
     "tests/fixtures/tuxedo-dapp/expected": {},
     "tests/fixtures/tuxedo-dapp/expected-literals": {
       "excluded": [
@@ -3135,6 +3144,7 @@
     "tests/fixtures/vaultpay/expected": {},
     "tests/fixtures/vaultspec-a2a/expected": {},
     "tests/fixtures/vellum-gateway/expected": {},
+    "tests/fixtures/veriworkly/expected": {},
     "tests/fixtures/videodotdev-api/expected": {},
     "tests/fixtures/viskit-studio/expected": {},
     "tests/fixtures/vocode-core/expected": {},
@@ -3173,6 +3183,7 @@
     "tests/fixtures/worldcoin-signup-sequencer/expected": {},
     "tests/fixtures/writeonly-fields/expected": {},
     "tests/fixtures/wso2-api-manager-admin/expected": {},
+    "tests/fixtures/wso2-devportal/expected": {},
     "tests/fixtures/xero.com-xero-payroll-au/expected": {},
     "tests/fixtures/xfsc-oidc-identity-resolver/expected": {},
     "tests/fixtures/yasosu-public/expected": {},

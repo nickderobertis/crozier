@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "billingo-python",
+  "corpus_spec_ref": "d856314cee1f3e73114e63e814459c42d51af074",
+  "corpus_spec_url": "https://raw.githubusercontent.com/client-api/billingo-python/d856314cee1f3e73114e63e814459c42d51af074/.github/specs/openapi.yml"
+}

@@ -1,0 +1,7 @@
+
+
+import typing
+
+from .image import Image
+
+DriveItemImage = typing.Union[Image, typing.Optional[typing.Dict[str, typing.Any]]]

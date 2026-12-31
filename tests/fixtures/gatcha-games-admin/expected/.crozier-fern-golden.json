@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "gatcha-games-admin",
+  "corpus_spec_ref": "102d893f60d3959a9a9785860ce190e26ef63268",
+  "corpus_spec_url": "https://raw.githubusercontent.com/LeonardoPantani/UNIPI-GatchaAndGames/102d893f60d3959a9a9785860ce190e26ef63268/services/admin/openapi_server/openapi/openapi.yaml"
+}

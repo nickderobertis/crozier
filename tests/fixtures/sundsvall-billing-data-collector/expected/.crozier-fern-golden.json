@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "sundsvall-billing-data-collector",
+  "corpus_spec_ref": "22efdad111568b912b73b4252d88f6091f671e47",
+  "corpus_spec_url": "https://raw.githubusercontent.com/Sundsvallskommun/api-service-billing-data-collector/22efdad111568b912b73b4252d88f6091f671e47/src/integration-test/resources/openapi/openapi.yaml"
+}

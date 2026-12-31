@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "ballerina-microsoft-teams",
+  "corpus_spec_ref": "3da7f68479d79cd11f8d44378b9f2b4b2ba7d05c",
+  "corpus_spec_url": "https://raw.githubusercontent.com/ballerina-platform/module-ballerinax-microsoft.teams/3da7f68479d79cd11f8d44378b9f2b4b2ba7d05c/docs/spec/aligned_ballerina_openapi.json"
+}
