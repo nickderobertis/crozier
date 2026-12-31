@@ -390,3 +390,18 @@ client.services.create_service(
         assert_calls(out, "services", call, call);
     });
 }
+
+sdk_env_full_schema!("spec_pool_example_values.rs";
+    a_value_the_field_cannot_take_leaves_its_own_example_or_placeholder,
+    the_readme_keeps_an_untyped_value_on_one_line,
+    ;
+    "it generates the one document the first twin above validates whole":
+    a_union_example_without_a_known_tag_works_the_first_member,
+    a_tagged_example_gives_the_shared_properties_their_values,
+    a_synthesized_member_passes_the_exampled_base_properties,
+    an_empty_untyped_list_leaves_its_model_out,
+    an_empty_list_in_a_map_takes_the_propertys_name,
+    an_untyped_property_passes_its_example_less_empty_values,
+    a_union_led_by_an_unexampled_member_empties_its_list,
+    a_scalar_for_a_union_of_models_works_its_first_member,
+);
