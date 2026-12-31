@@ -27718,10 +27718,13 @@ fn referenced_schema_accepts_none(schema: &Schema, schemas: &IndexMap<String, Sc
         // that is `type: "null"` admits nothing else: Flagsmith's
         // `Union[SignUpTypeEnum, BlankEnum, Optional[NullEnum]]`. Driven by
         // `property_types::null_is_carried_where_the_value_admits_it`.
-        if target.reference.is_none()
-            && (target.nullable_at_references() || is_null_variant(target))
-        {
-            return true;
+        if target.reference.is_none() {
+            if target.nullable_at_references() {
+                return true;
+            }
+            if is_null_variant(target) {
+                return true;
+            }
         }
         current = target;
     }
@@ -29879,12 +29882,13 @@ fn inline_enum_value(value: &Schema) -> Option<Vec<String>> {
 /// `const: jwt_vc_json`, and the certified pair's enum has that one member.
 /// Driven by `property_types::a_const_narrows_the_enum_beside_it`.
 fn string_enum_values(schema: &Schema) -> Option<Vec<String>> {
-    let const_values;
-    let values = if let Some(values) = schema
-        .enum_values
-        .as_ref()
-        .filter(|_| !matches!(&schema.const_value, Some(serde_json::Value::String(_))))
+    if let (Some(_), Some(serde_json::Value::String(value))) =
+        (&schema.enum_values, &schema.const_value)
     {
+        return (is_string_type(schema) || schema.ty.is_none()).then(|| vec![value.clone()]);
+    }
+    let const_values;
+    let values = if let Some(values) = schema.enum_values.as_ref() {
         values
     } else {
         const_values = if let Some(value) = &schema.const_value {
