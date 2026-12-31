@@ -337,3 +337,30 @@ fn a_body_shape_is_read_from_its_json_media() {
         }
     });
 }
+
+sdk_env_full_schema!("spec_pool_request_details.rs";
+    // A typed list under a non-JSON encoding is passed to httpx as it is, which
+    // cannot send it. Certified pair: Fern matches.
+    a_constant_header_counts_as_a_parameter_beside_a_body [
+        "upload_sensor_data": "'list' object has no attribute 'read'",
+    ],
+    ;
+    "it generates the one document the twin above validates whole":
+    an_optional_array_query_with_an_exampled_item_shows_its_own_array,
+    an_encoded_list_of_unknown_items_is_json_text,
+    a_followed_bare_required_member_requires_nothing_in_a_body,
+    a_union_body_is_an_alias_only_as_one_reference,
+    a_component_inside_another_body_does_not_claim_a_path_name,
+    a_response_union_of_one_inline_object_is_that_object,
+    a_null_member_leaves_the_rest_of_an_example,
+    a_fallback_call_reads_no_schema_level_path_example,
+    a_multipart_list_of_a_binary_component_is_repeated,
+    a_vendor_json_composed_body_lists_its_parents_first,
+    a_binary_urlencoded_field_is_bytes,
+    a_tagged_webhook_places_its_payload_with_its_tag,
+    a_form_field_named_as_a_query_parameter_takes_the_request_prefix,
+    an_array_item_that_is_no_array_takes_its_components_example,
+    an_inline_wrapper_of_one_reference_sends_the_content_type,
+    an_octet_stream_array_of_files_is_a_list_of_files,
+    a_body_shape_is_read_from_its_json_media,
+);

@@ -227,7 +227,6 @@ paths:
           application/json:
             schema:
               description: The database to add
-              required: [title]
               allOf: [{$ref: "#/components/schemas/Database"}]
       responses: {"204": {description: Created}}
     put:

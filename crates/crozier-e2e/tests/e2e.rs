@@ -37432,6 +37432,7 @@ sdk_env_full_schema!("e2e.rs";
     reference_preserves_terminal_description_paragraphs,
     readme_skips_binary_endpoints_for_worked_examples,
     readme_marks_referenced_object_bodies_as_complex,
+    an_exampled_optional_body_used_elsewhere_leaves_the_content_type_to_the_transport,
     inline_response_array_objects_hoist_through_the_cli,
     openapi_31_null_types_generate_optional_fields,
     openapi_31_null_only_array_items_collapse_to_bare_any,
@@ -38269,6 +38270,15 @@ sdk_env_full_schema!("e2e.rs";
     intellifi_brain_matches_fern_output,
     mysftpgo_matches_fern_output,
     ecn_viewer_matches_fern_output,
+    speakeasy_blah_matches_fern_output,
+    mem0_search_matches_fern_output,
+    froglet_matches_fern_output,
+    sinch_contacts_matches_fern_output,
+    powerx_capability_matches_fern_output,
+    claudius_sdk_matches_fern_output,
+    latere_apps_matches_fern_output,
+    mojaloop_connection_manager_matches_fern_output,
+    ballerina_paypal_payments_matches_fern_output,
     ;
     "the SDK it generates documents no call that sends a request":
     a_path_parameter_object_with_a_model_field_documents_no_example_at_all,
