@@ -333,10 +333,18 @@ fn a_variant_that_is_its_own_union_is_not_the_worked_one() {
 
 sdk_env_full_schema!("spec_pool_example_calls.rs";
     // The pair writes each rejected value too: it types the numeric `const` `str`, and
-    // sends a date-time header as `str()` spells it, with a space.
+    // sends a date-time header as `str()` spells it, with a space. It works a batch whose
+    // schema is a string with no argument and sends an empty form (the known Fern bug of
+    // `multipart-mixed-body-and-response`), and the reference calls the one it does not work
+    // with no client built, as `fbb9c3dc4e8a`'s stored tree does.
     a_fallback_call_passes_none_for_a_required_nullable_property [
         "POST /layouts": "1 was expected",
         "POST /events": "is not a 'date-time'",
+        "POST /batch/sampled": "{} is not of type 'string'",
+        "POST /batch/dash-sampled": "{} is not of type 'string'",
+        "POST /batch/receipts": "{} is not of type 'string'",
+        "POST /batch/unanswered": "{} is not of type 'string'",
+        "client.batch.send_batch(": "NameError: name 'client' is not defined",
     ],
     ;
     "it generates the one document the twin above validates whole":
