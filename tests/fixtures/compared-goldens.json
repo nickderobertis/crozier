@@ -1782,6 +1782,7 @@
     "tests/fixtures/cyclonedx-transparency-exchange/expected": {},
     "tests/fixtures/daniweb-connect/expected": {},
     "tests/fixtures/danubaas/expected": {},
+    "tests/fixtures/dappsteros-app-management/expected": {},
     "tests/fixtures/dashy-route-api/expected": {},
     "tests/fixtures/dashy-route-api/expected-literals": {
       "excluded": [
@@ -1801,6 +1802,7 @@
     "tests/fixtures/discriminated-unions/expected": {},
     "tests/fixtures/diwise-iot-things/expected": {},
     "tests/fixtures/dnd5eapi.co/expected": {},
+    "tests/fixtures/docs-privacytracker/expected": {},
     "tests/fixtures/docu-goapiserver/expected": {},
     "tests/fixtures/domeneshop-go/expected": {},
     "tests/fixtures/dot-ai/expected": {},
@@ -1824,6 +1826,7 @@
         ".crozier-overlay.json"
       ]
     },
+    "tests/fixtures/ecn-viewer/expected": {},
     "tests/fixtures/ecommerce-ai-skills-runtime/expected": {},
     "tests/fixtures/ecommerce-ai-skills-runtime/expected-literals": {
       "excluded": [
@@ -2001,6 +2004,7 @@
     "tests/fixtures/inline-array-request/expected": {},
     "tests/fixtures/inline-request-response/expected": {},
     "tests/fixtures/integer-enums/expected": {},
+    "tests/fixtures/intellifi-brain/expected": {},
     "tests/fixtures/investment-performance-calculator/expected": {},
     "tests/fixtures/jobster-api/expected": {},
     "tests/fixtures/jobster-api/expected-literals": {
@@ -2108,6 +2112,7 @@
     },
     "tests/fixtures/moonshot-web-api/expected": {},
     "tests/fixtures/mosip-esignet/expected": {},
+    "tests/fixtures/mysftpgo/expected": {},
     "tests/fixtures/ndw-accessibility-map/expected": {},
     "tests/fixtures/nebras-ozone-bank-data-sharing/expected": {},
     "tests/fixtures/nested-core-imports/expected": {},

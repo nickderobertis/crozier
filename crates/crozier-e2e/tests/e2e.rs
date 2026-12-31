@@ -11188,6 +11188,11 @@ const CORPORA: &[&Corpus] = &[
     &ASYNC_UDS_API,
     &DWOLLA_FUNDING_SOURCES,
     &VALETUDO_HTTPCLIENT,
+    &DOCS_PRIVACYTRACKER,
+    &DAPPSTEROS_APP_MANAGEMENT,
+    &INTELLIFI_BRAIN,
+    &MYSFTPGO,
+    &ECN_VIEWER,
     &LITERALS_HASHGRAPH_63BA2735,
     &LITERALS_SAMEPAGE_BEA1554A,
     &LITERALS_EASA_FC03FD3C,
@@ -37117,6 +37122,104 @@ const VALETUDO_HTTPCLIENT: Corpus = Corpus {
 #[test]
 fn valetudo_httpclient_matches_fern_output() {
     assert_committed_corpus_matches(&VALETUDO_HTTPCLIENT);
+}
+
+/// `docs-privacytracker`: corpus row 7465. Privacytracker's API: a request body and a
+/// component that map names to an inline string enum, whose value is a type of its own
+/// (`map-of-inline-enum-hoists-value`), the body worked from the example beside its
+/// `additionalProperties` (`inline-map-body-schema-example`).
+const DOCS_PRIVACYTRACKER: Corpus = Corpus {
+    api: "docs-privacytracker",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn docs_privacytracker_matches_fern_output() {
+    assert_committed_corpus_matches(&DOCS_PRIVACYTRACKER);
+}
+
+/// `dappsteros-app-management`: corpus row 7466. DappsterOS' app-management API: a request
+/// body that is an inline string enum, which is a type of its own
+/// (`inline-string-enum-request-body`). The first golden with one object that declares
+/// `schema.example:empty-object-member` and `schema.readOnly`.
+const DAPPSTEROS_APP_MANAGEMENT: Corpus = Corpus {
+    api: "dappsteros-app-management",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn dappsteros_app_management_matches_fern_output() {
+    assert_committed_corpus_matches(&DAPPSTEROS_APP_MANAGEMENT);
+}
+
+/// `intellifi-brain`: corpus row 7467. Intellifi's Brain API: an array component's request
+/// body worked from the example its item component declares
+/// (`array-component-body-ref-item-example`). The first golden with one object that declares
+/// `schema.enum:reserved-member` and `schema.maxLength` or `schema.minLength`.
+const INTELLIFI_BRAIN: Corpus = Corpus {
+    api: "intellifi-brain",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn intellifi_brain_matches_fern_output() {
+    assert_committed_corpus_matches(&INTELLIFI_BRAIN);
+}
+
+/// `mysftpgo`: corpus row 7468. SFTPGo's admin API at 2.2.2: an array body worked from the
+/// example its inline string item declares (`inline-scalar-item-example-in-list-body`). The
+/// first golden with one object that declares `schema.example=object` and `schema.minItems`.
+const MYSFTPGO: Corpus = Corpus {
+    api: "mysftpgo",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn mysftpgo_matches_fern_output() {
+    assert_committed_corpus_matches(&MYSFTPGO);
+}
+
+/// `ecn-viewer`: corpus row 7469. Eclipse ioFog's Controller API: a component whose scalar
+/// `type` sits beside `properties` is the scalar, and a body naming it sends it whole
+/// (`scalar-type-with-properties-is-scalar`).
+const ECN_VIEWER: Corpus = Corpus {
+    api: "ecn-viewer",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn ecn_viewer_matches_fern_output() {
+    assert_committed_corpus_matches(&ECN_VIEWER);
 }
 // llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
 

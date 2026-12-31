@@ -1,0 +1,10 @@
+
+
+import typing
+
+from .compose_app_validation_errors_ports_in_use import ComposeAppValidationErrorsPortsInUse
+from .compose_app_validation_errors_ports_out_of_range import ComposeAppValidationErrorsPortsOutOfRange
+
+ComposeAppValidationErrors = typing.Union[
+    ComposeAppValidationErrorsPortsInUse, ComposeAppValidationErrorsPortsOutOfRange
+]

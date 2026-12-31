@@ -355,6 +355,7 @@ crozier-e2e::e2e cyberark_conjur_api_matches_fern_output
 crozier-e2e::e2e cyclonedx_transparency_exchange_matches_fern_output
 crozier-e2e::e2e daniweb_connect_matches_fern_output
 crozier-e2e::e2e danubaas_matches_fern_output
+crozier-e2e::e2e dappsteros_app_management_matches_fern_output
 crozier-e2e::e2e dashy_route_api_matches_fern_output
 crozier-e2e::e2e date_query_examples_use_dates_while_wire_values_use_str
 crozier-e2e::e2e declared_empty_schema_descriptions_emit_class_docstrings
@@ -428,6 +429,7 @@ crozier-e2e::e2e discriminant_refusals_recover_with_a_valid_document_name
 crozier-e2e::e2e discriminated_unions_matches_fern_output
 crozier-e2e::e2e diwise_iot_things_matches_fern_output
 crozier-e2e::e2e dnd5eapi_matches_fern_output
+crozier-e2e::e2e docs_privacytracker_matches_fern_output
 crozier-e2e::e2e docu_goapiserver_matches_fern_output
 crozier-e2e::e2e document_acceptance::a_missing_info_refuses_and_an_info_object_recovers
 crozier-e2e::e2e document_acceptance::each_refused_cause_is_refused_in_both_modes
@@ -483,6 +485,7 @@ crozier-e2e::e2e dwolla_funding_sources_matches_fern_output
 crozier-e2e::e2e dynatrace_automation_matches_fern_output
 crozier-e2e::e2e dystore_api_matches_fern_output
 crozier-e2e::e2e ebusd_matches_fern_output
+crozier-e2e::e2e ecn_viewer_matches_fern_output
 crozier-e2e::e2e ecommerce_ai_skills_runtime_matches_fern_output
 crozier-e2e::e2e edcurate_matches_fern_output
 crozier-e2e::e2e ego_microservices_matches_fern_output
@@ -1039,6 +1042,7 @@ crozier-e2e::e2e inline_response_array_objects_hoist_through_the_cli
 crozier-e2e::e2e inline_type_names_read_crozier_spelling_over_fern
 crozier-e2e::e2e inline_unnameable_enums_report_their_operation_and_recover
 crozier-e2e::e2e integer_enums_matches_fern_output
+crozier-e2e::e2e intellifi_brain_matches_fern_output
 crozier-e2e::e2e invalid_example_compare::compare_admits_a_free_form_object_s_declared_example_only_over_fern_s_placeholder
 crozier-e2e::e2e invalid_example_compare::compare_matches_fern_s_contradicted_union_variant_through_its_departure_alone
 crozier-e2e::e2e invalid_example_compare::compare_matches_fern_s_invalid_examples_through_their_departures_and_nothing_else
@@ -1135,6 +1139,7 @@ crozier-e2e::e2e multipart_request_component_name_matches_certified_output_in_bo
 crozier-e2e::e2e multipart_request_enums_hoist_through_the_cli
 crozier-e2e::e2e multipart_unknown_fields_model_only_field_absence_through_the_cli
 crozier-e2e::e2e multiple_config_files_layer_later_wins_through_the_binary
+crozier-e2e::e2e mysftpgo_matches_fern_output
 crozier-e2e::e2e name_refusals_escape_line_breaks_in_offending_schema_names
 crozier-e2e::e2e named_components_and_virtual_requests_refuse_their_measured_collisions
 crozier-e2e::e2e named_default_refusal_preserves_declared_aliases_and_recovers_without_a_default
