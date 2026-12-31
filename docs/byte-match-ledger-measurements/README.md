@@ -3017,3 +3017,11 @@ Ten of the matching specs are goldens, corpus rows 7625 to 7634.
 `crates/crozier-e2e/tests/e2e/property_types.yml` shows every cause in one document written
 for them; it compares clean with the pair's own output in both enum modes (Fern generations
 of that document, 2026-12-31).
+
+## Re-taken with every repair together (2026-12-31)
+
+The six sections above, from the typed request bodies on, each count what the comparisons read
+when that task finished, with the differences other tasks owned still in them. One tree now holds all
+six, and the 40 rows (20 specs, both enum modes) that still read `differs` were re-taken on it:
+every one is `match`. `comparisons.tsv` holds those results, and none of its rows reads `differs`.
+No Fern ran for them.

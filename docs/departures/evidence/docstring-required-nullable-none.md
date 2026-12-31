@@ -67,6 +67,9 @@ property `name`. The case is
 `a_required_nullable_property_is_passed_none_in_the_docstring`, and the journey
 is `spec_pool_example_calls::a_required_nullable_enum_or_form_field_is_none`.
 
+The [measurement record](../../byte-match-ledger-measurements/causes.tsv) holds this gap
+as `output:e5477342e0d2/form-required-nullable-none`.
+
 Where the argument belongs to a constructor Fern writes on one line, the
 added `content=None,` keeps ruff's magic trailing comma, so crozier writes
 the constructor exploded. In the witness 37659aafcad6 (both enum modes),
