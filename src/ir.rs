@@ -14809,10 +14809,13 @@ fn hoist_form_object(
             // `format: binary` property of an urlencoded body as `bytes` and sends
             // it in `data=` (e2e `a_binary_urlencoded_field_is_bytes`).
             let array = prop_schema.ty.as_ref().and_then(|t| t.primary()) == Some("array");
-            let is_file = multipart
-                && (nullable_binary
-                    || binary_scalar(prop_schema)
-                    || array && prop_schema.items.as_deref().is_some_and(binary_scalar));
+            let is_file = if nullable_binary {
+                true
+            } else {
+                multipart
+                    && (binary_scalar(prop_schema)
+                        || array && prop_schema.items.as_deref().is_some_and(binary_scalar))
+            };
             let resolved = prop_schema
                 .reference
                 .as_deref()
