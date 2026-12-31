@@ -1,0 +1,364 @@
+openapi: 3.1.0
+info: {title: Unions whose members share a parent, version: 1.0.0}
+servers: [{url: https://api.example.com}]
+paths:
+  /tests:
+    get:
+      operationId: list_tests
+      tags: [tests]
+      responses:
+        '200':
+          description: Tests
+          content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/TestReport'}}}}
+    post:
+      operationId: create_test
+      tags: [tests]
+      responses:
+        '200':
+          description: Feedback
+          content: {application/json: {schema: {$ref: '#/components/schemas/FeedbackView'}}}
+        '400':
+          description: The mask was refused
+          content: {application/json: {schema: {$ref: '#/components/schemas/MaskRequest'}}}
+        '500':
+          description: The run failed
+          content: {application/json: {schema: {$ref: '#/components/schemas/FailedRun'}}}
+  /observations:
+    get:
+      operationId: get_observation
+      tags: [observations]
+      responses:
+        '200':
+          description: One observation
+          content: {application/json: {schema: {$ref: '#/components/schemas/ObservationEnvelope'}}}
+  /reviews:
+    get:
+      operationId: get_review
+      tags: [reviews]
+      responses:
+        '200':
+          description: One review
+          content: {application/json: {schema: {$ref: '#/components/schemas/ReviewStatus'}}}
+  /payments:
+    get:
+      operationId: get_payment
+      tags: [payments]
+      responses:
+        '200':
+          description: One payment
+          content: {application/json: {schema: {$ref: '#/components/schemas/PaymentMethod'}}}
+  /routes/try:
+    post:
+      operationId: try_route
+      tags: [routes]
+      responses:
+        '200':
+          description: The outcome
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/responses/Success'
+                  - type: object
+                    required: [reason]
+                    properties: {reason: {type: string}}
+  /uploads:
+    post:
+      operationId: upload_section
+      tags: [uploads]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - allOf: [{$ref: '#/components/schemas/UploadByTemplate'}, {title: By template}]
+                - $ref: '#/components/schemas/UploadByUrl'
+      responses:
+        '204': {description: Uploaded}
+  /events:
+    get:
+      operationId: list_events
+      tags: [events]
+      responses:
+        '200':
+          description: Events
+          content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/Event'}}}}
+  /shapes:
+    get:
+      operationId: get_shapes
+      tags: [shapes]
+      responses:
+        '200':
+          description: Shapes
+          content: {application/json: {schema: {$ref: '#/components/schemas/Shapes'}}}
+webhooks:
+  backfill.failed:
+    post:
+      operationId: backfill_failed
+      requestBody:
+        content: {application/json: {schema: {$ref: '#/components/schemas/BackfillFailed'}}}
+      responses:
+        '200': {description: Received}
+components:
+  responses:
+    Success:
+      description: Success
+      content: {application/json: {schema: {type: object, properties: {ok: {type: boolean}}}}}
+  schemas:
+    # An inheritance union whose targets extend another parent.
+    TestReport:
+      type: object
+      required: [kind, name]
+      properties:
+        kind: {type: string}
+        name: {type: string}
+      discriminator:
+        propertyName: kind
+        mapping: {dsl: '#/components/schemas/DslTest'}
+    DslTest:
+      type: object
+      allOf: [{$ref: '#/components/schemas/CreatedTest'}]
+      properties: {scenarios: {type: array, items: {type: string}}}
+    CreatedTest:
+      type: object
+      allOf: [{$ref: '#/components/schemas/Identified'}]
+      required: [revision_id]
+      properties: {revision_id: {type: string, description: The revision}}
+    Identified:
+      type: object
+      required: [id]
+      properties: {id: {type: string}}
+    # … and one whose targets' other parent is the base of another union.
+    FeedbackView:
+      type: object
+      required: [name, type]
+      properties:
+        name: {type: string}
+        type: {type: string, enum: [numeric, plain]}
+      discriminator:
+        propertyName: type
+        mapping: {numeric: '#/components/schemas/NumericFeedback'}
+    Feedback:
+      type: object
+      required: [name, type]
+      properties:
+        name: {type: string}
+        author: {type: string}
+        type: {type: string, enum: [numeric, plain]}
+      discriminator:
+        propertyName: type
+        mapping: {numeric: '#/components/schemas/NumericFeedback'}
+    NumericFeedback:
+      allOf:
+        - $ref: '#/components/schemas/Feedback'
+        - type: object
+          properties: {score: {type: number}}
+    # A variant restating its base's property.
+    MaskRequest:
+      type: object
+      required: [source, image]
+      properties:
+        source: {type: string}
+        image: {type: string}
+      discriminator:
+        propertyName: source
+        mapping: {alpha: '#/components/schemas/MaskByAlpha'}
+    MaskByAlpha:
+      type: object
+      required: [source, image]
+      properties:
+        source: {type: string}
+        image: {type: string}
+        threshold: {type: integer}
+    # Bare `const` tags on referenced members.
+    ObservationEnvelope:
+      type: object
+      required: [observation]
+      properties:
+        observation:
+          oneOf:
+            - $ref: '#/components/schemas/PlanObservation'
+            - $ref: '#/components/schemas/RunObservation'
+    PlanObservation:
+      type: object
+      required: [kind, plan]
+      properties: {kind: {const: plan}, plan: {type: string}}
+    RunObservation:
+      type: object
+      required: [kind, run]
+      properties: {kind: {const: run}, run: {type: string}}
+    # A referenced union beside a tagged object.
+    ReviewStatus:
+      oneOf:
+        - $ref: '#/components/schemas/ReviewPoll'
+        - type: object
+          title: Requested
+          required: [status, url]
+          properties: {status: {type: string, const: requested}, url: {type: string}}
+    ReviewPoll:
+      oneOf:
+        - type: object
+          required: [status]
+          properties: {status: {type: string, const: pending}}
+        - type: object
+          required: [status, reviewer]
+          properties: {status: {type: string, const: approved}, reviewer: {type: string}}
+    # A closed object beside alternatives.
+    PaymentMethod:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          oneOf:
+            - $ref: '#/components/schemas/CardData'
+            - $ref: '#/components/schemas/WalletData'
+        sealed: {type: object, additionalProperties: false}
+        labels:
+          type: object
+          additionalProperties: true
+          oneOf:
+            - $ref: '#/components/schemas/CardData'
+            - $ref: '#/components/schemas/WalletData'
+    CardData:
+      type: object
+      required: [last4]
+      properties: {last4: {type: string}}
+    WalletData:
+      type: object
+      required: [address]
+      properties: {address: {type: string}}
+    # A union member whose annotation is a second `allOf` element.
+    UploadBase:
+      type: object
+      required: [name]
+      properties: {name: {type: string}}
+    UploadByTemplate:
+      allOf:
+        - $ref: '#/components/schemas/UploadBase'
+        - type: object
+          required: [template_id]
+          properties:
+            template_id: {type: string}
+            placeholders:
+              type: array
+              items: {type: object, required: [block], properties: {block: {type: string}}}
+    UploadByUrl:
+      type: object
+      required: [url]
+      properties: {url: {type: string}}
+    # Members of a mapped union, one of them a webhook's payload.
+    Envelope:
+      type: object
+      required: [event, timestamp]
+      properties: {event: {type: string}, timestamp: {type: string}}
+    BackfillFailed:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties: {event: {type: string, enum: [backfill.failed]}, error: {type: string}}
+    BackfillDone:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties: {event: {type: string, enum: [backfill.done]}}
+    Event:
+      oneOf:
+        - $ref: '#/components/schemas/BackfillFailed'
+        - $ref: '#/components/schemas/BackfillDone'
+      discriminator:
+        propertyName: event
+        mapping:
+          backfill.failed: '#/components/schemas/BackfillFailed'
+          backfill.done: '#/components/schemas/BackfillDone'
+    # A member extending a component that overrides its own parent's property.
+    ErrorEnvelope:
+      type: object
+      required: [code, meta]
+      properties:
+        code: {type: string}
+        meta: {type: object, additionalProperties: true}
+    PartialReset:
+      allOf:
+        - $ref: '#/components/schemas/ErrorEnvelope'
+        - type: object
+          properties:
+            meta:
+              type: object
+              required: [request_id]
+              properties: {request_id: {type: string}}
+    Interrupted:
+      allOf:
+        - $ref: '#/components/schemas/PartialReset'
+        - type: object
+          properties: {code: {type: string, enum: [RLS-1]}}
+    Refused:
+      type: object
+      required: [code]
+      properties: {code: {type: string, enum: [RLS-2]}}
+    FailedRun:
+      oneOf:
+        - $ref: '#/components/schemas/Interrupted'
+        - $ref: '#/components/schemas/Refused'
+      discriminator:
+        propertyName: code
+        mapping:
+          RLS-1: '#/components/schemas/Interrupted'
+          RLS-2: '#/components/schemas/Refused'
+    # Which bases of mapped variants lose the tag.
+    Shapes:
+      type: object
+      properties:
+        solid: {$ref: '#/components/schemas/Solid'}
+        flat: {$ref: '#/components/schemas/Flat'}
+        late: {$ref: '#/components/schemas/Late'}
+        poster: {$ref: '#/components/schemas/Poster'}
+    SolidBase:
+      type: object
+      required: [form]
+      properties: {form: {type: string}, volume: {type: number}}
+    Cube:
+      allOf:
+        - $ref: '#/components/schemas/SolidBase'
+        - type: object
+          properties: {form: {type: string}, edge: {type: number}}
+    Ball:
+      allOf: [{$ref: '#/components/schemas/SolidBase'}]
+      properties: {radius: {type: number}}
+    Solid:
+      oneOf: [{$ref: '#/components/schemas/Cube'}, {$ref: '#/components/schemas/Ball'}]
+      discriminator:
+        propertyName: form
+        mapping: {cube: '#/components/schemas/Cube', ball: '#/components/schemas/Ball'}
+    FlatBase:
+      type: object
+      required: [form]
+      properties: {form: {type: string}, area: {type: number}}
+    Square:
+      allOf: [{$ref: '#/components/schemas/FlatBase'}]
+      properties: {edge: {type: number}}
+    Poster:
+      allOf: [{$ref: '#/components/schemas/FlatBase'}]
+      properties: {caption: {type: string}}
+    Flat:
+      oneOf: [{$ref: '#/components/schemas/Square'}, {$ref: '#/components/schemas/CardData'}]
+      discriminator:
+        propertyName: form
+        mapping: {square: '#/components/schemas/Square', card: '#/components/schemas/CardData'}
+    Dusk:
+      allOf: [{$ref: '#/components/schemas/LateBase'}]
+      properties: {glow: {type: number}}
+    Dawn:
+      allOf: [{$ref: '#/components/schemas/LateBase'}]
+      properties: {dew: {type: number}}
+    LateBase:
+      type: object
+      required: [phase]
+      properties: {phase: {type: string}, hour: {type: integer}}
+    Late:
+      oneOf: [{$ref: '#/components/schemas/Dusk'}, {$ref: '#/components/schemas/Dawn'}]
+      discriminator:
+        propertyName: phase
+        mapping: {dusk: '#/components/schemas/Dusk', dawn: '#/components/schemas/Dawn'}

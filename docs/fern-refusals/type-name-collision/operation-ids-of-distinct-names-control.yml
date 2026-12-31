@@ -1,0 +1,19 @@
+openapi: 3.0.3
+info: {title: Pets, version: '1'}
+paths:
+  /pet:
+    delete:
+      operationId: 'deletePetBy"Id'
+      tags: [pet]
+      parameters:
+        - {name: force, in: query, schema: {type: boolean}}
+      responses:
+        '204': {description: ok}
+  /pets:
+    delete:
+      operationId: 'delete\PetsById'
+      tags: [pet]
+      parameters:
+        - {name: force, in: query, schema: {type: boolean}}
+      responses:
+        '204': {description: ok}

@@ -34,6 +34,39 @@ The docstring call passes `phone=None`, as `reference.md` does. The same holds
 for a typeless property the schema makes nullable (`expected: {nullable:
 true}`).
 
+### A form body
+
+A URL-encoded or multipart form is the same case. GlitchTip's
+`POST /api/embed/error-page/` (`e5477342e0d2`, OpenAPI 3.0.3) takes an
+`application/x-www-form-urlencoded` body whose `name`, `email` and `comments`
+are each `type: string, nullable: true` and all in `required`. The pair's stored
+trees, in both enum modes, pass
+`apps_event_ingest_embed_api_submit_embed_error_page_request_name=None`,
+`..._request_email=None` and `comments=None` in `reference.md`, and none of the
+three in the `src/fern/client.py` docstring.
+
+Validated with jsonschema 4.26.0 against the operation's own form schema, with
+`nullable: true` read as OpenAPI 3.0 defines it (null beside the declared type):
+
+```text
+fern docstring rejected: 'name' is a required property; 'email' is a required property; 'comments' is a required property
+crozier docstring accepted
+```
+
+Both calls were also made through the pair's own `literals` SDK over an
+`httpx.MockTransport`. The body each one sends:
+
+```text
+fern docstring    b''
+crozier docstring b'name=&email=&comments='
+```
+
+A form property whose name a query parameter already has is passed under its
+prefixed argument (`<request>_request_name`), which the rule reads as the
+property `name`. The case is
+`a_required_nullable_property_is_passed_none_in_the_docstring`, and the journey
+is `spec_pool_example_calls::a_required_nullable_enum_or_form_field_is_none`.
+
 Where the argument belongs to a constructor Fern writes on one line, the
 added `content=None,` keeps ruff's magic trailing comma, so crozier writes
 the constructor exploded. In the witness 37659aafcad6 (both enum modes),

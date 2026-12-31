@@ -30,8 +30,20 @@
     "docs/fern-measurements/bodies-responses/multipart-only-body-collision/fern-expected": {},
     "docs/fern-measurements/bodies-responses/multipart-request-name-literals/fern-expected": {},
     "docs/fern-measurements/bodies-responses/non-component-ref-body/fern-expected": {},
+    "docs/fern-measurements/bodies-responses/nullable-null-member-body/expected-literals/fern-expected": {
+      "excluded": [
+        ".crozier-overlay.json"
+      ]
+    },
+    "docs/fern-measurements/bodies-responses/nullable-null-member-body/fern-expected": {},
     "docs/fern-measurements/bodies-responses/request-alias-literals/fern-expected": {},
     "docs/fern-measurements/bodies-responses/request-bodies-sent/fern-expected": {},
+    "docs/fern-measurements/bodies-responses/request-bodies-typed/expected-literals/fern-expected": {
+      "excluded": [
+        ".crozier-overlay.json"
+      ]
+    },
+    "docs/fern-measurements/bodies-responses/request-bodies-typed/fern-expected": {},
     "docs/fern-measurements/bodies-responses/request-convert-decision/fern-expected": {},
     "docs/fern-measurements/bodies-responses/request-media-methods-literals/fern-expected": {},
     "docs/fern-measurements/bodies-responses/schemaless-error-media/fern-expected": {},
@@ -1666,8 +1678,10 @@
     "tests/fixtures/apivideo-android-uploader/expected": {},
     "tests/fixtures/appwrite.io-client/expected": {},
     "tests/fixtures/appwrite.io-server/expected": {},
+    "tests/fixtures/aptos-dev-api/expected": {},
     "tests/fixtures/apts-shortlinker/expected": {},
     "tests/fixtures/arlas-subscriptions/expected": {},
+    "tests/fixtures/async-uds-api/expected": {},
     "tests/fixtures/auction-nation/expected": {},
     "tests/fixtures/audience-filter-strict/expected": {},
     "tests/fixtures/audience-filter-strict/expected-flat": {},
@@ -1769,6 +1783,7 @@
     "tests/fixtures/cyclonedx-transparency-exchange/expected": {},
     "tests/fixtures/daniweb-connect/expected": {},
     "tests/fixtures/danubaas/expected": {},
+    "tests/fixtures/dappsteros-app-management/expected": {},
     "tests/fixtures/dashy-route-api/expected": {},
     "tests/fixtures/dashy-route-api/expected-literals": {
       "excluded": [
@@ -1788,6 +1803,7 @@
     "tests/fixtures/discriminated-unions/expected": {},
     "tests/fixtures/diwise-iot-things/expected": {},
     "tests/fixtures/dnd5eapi.co/expected": {},
+    "tests/fixtures/docs-privacytracker/expected": {},
     "tests/fixtures/docu-goapiserver/expected": {},
     "tests/fixtures/domeneshop-go/expected": {},
     "tests/fixtures/dot-ai/expected": {},
@@ -1797,6 +1813,7 @@
     "tests/fixtures/dstack-rest-plugin/expected": {},
     "tests/fixtures/dub-openapi-deduped/expected": {},
     "tests/fixtures/duragraph/expected": {},
+    "tests/fixtures/dwolla-funding-sources/expected": {},
     "tests/fixtures/dynatrace-automation/expected": {},
     "tests/fixtures/dystore-api/expected": {},
     "tests/fixtures/dystore-api/expected-literals": {
@@ -1810,6 +1827,7 @@
         ".crozier-overlay.json"
       ]
     },
+    "tests/fixtures/ecn-viewer/expected": {},
     "tests/fixtures/ecommerce-ai-skills-runtime/expected": {},
     "tests/fixtures/ecommerce-ai-skills-runtime/expected-literals": {
       "excluded": [
@@ -1963,6 +1981,7 @@
     },
     "tests/fixtures/helios-verifiable-api/expected": {},
     "tests/fixtures/helixdb-http-api/expected": {},
+    "tests/fixtures/hookdeck-outpost-previous/expected": {},
     "tests/fixtures/hse/expected": {},
     "tests/fixtures/hse/expected-literals": {
       "excluded": [
@@ -1987,6 +2006,7 @@
     "tests/fixtures/inline-array-request/expected": {},
     "tests/fixtures/inline-request-response/expected": {},
     "tests/fixtures/integer-enums/expected": {},
+    "tests/fixtures/intellifi-brain/expected": {},
     "tests/fixtures/investment-performance-calculator/expected": {},
     "tests/fixtures/jobster-api/expected": {},
     "tests/fixtures/jobster-api/expected-literals": {
@@ -2003,6 +2023,7 @@
         ".crozier-overlay.json"
       ]
     },
+    "tests/fixtures/konfig-factorial/expected": {},
     "tests/fixtures/konfig-lucca-organization/expected": {},
     "tests/fixtures/konfig-uploadcare-upload/expected": {},
     "tests/fixtures/kong-mcp-registry/expected": {},
@@ -2094,6 +2115,7 @@
     },
     "tests/fixtures/moonshot-web-api/expected": {},
     "tests/fixtures/mosip-esignet/expected": {},
+    "tests/fixtures/mysftpgo/expected": {},
     "tests/fixtures/ndw-accessibility-map/expected": {},
     "tests/fixtures/nebras-ozone-bank-data-sharing/expected": {},
     "tests/fixtures/nested-core-imports/expected": {},
@@ -2232,6 +2254,7 @@
         ".crozier-overlay.json"
       ]
     },
+    "tests/fixtures/paybox/expected": {},
     "tests/fixtures/paypal-catalog-products/expected": {},
     "tests/fixtures/paypal-disputes/expected": {},
     "tests/fixtures/paypal-partner-referrals/expected": {},
@@ -2993,6 +3016,7 @@
         ".crozier-overlay.json"
       ]
     },
+    "tests/fixtures/splunk-cloud-action/expected": {},
     "tests/fixtures/squareup.com/expected": {},
     "tests/fixtures/sse-streaming/expected": {},
     "tests/fixtures/stable-diffusion-server/expected": {},
@@ -3014,6 +3038,7 @@
       ]
     },
     "tests/fixtures/sundsvall-case-management/expected": {},
+    "tests/fixtures/sundsvall-contactsettings/expected": {},
     "tests/fixtures/sundsvall-eventlog/expected": {},
     "tests/fixtures/supabase-api-v1/expected": {},
     "tests/fixtures/supabase-api-v1/expected-literals": {
@@ -3091,6 +3116,7 @@
       ]
     },
     "tests/fixtures/upkeeper/expected": {},
+    "tests/fixtures/valetudo-httpclient/expected": {},
     "tests/fixtures/vault-courier-sys/expected": {},
     "tests/fixtures/vaultpay/expected": {},
     "tests/fixtures/vaultspec-a2a/expected": {},
@@ -3121,6 +3147,7 @@
         ".crozier-overlay.json"
       ]
     },
+    "tests/fixtures/webhookx-admin/expected": {},
     "tests/fixtures/wiim-httpapi/expected": {},
     "tests/fixtures/wiim-httpapi/expected-literals": {
       "excluded": [

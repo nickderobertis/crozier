@@ -20,9 +20,9 @@ use serde::Serialize;
 use crate::error::{Error, Result};
 use crate::ir::{
     is_json_like_media_type, Auth, BodyExample, BodyField, BodySchemaShape, ClientPathParameter,
-    Credential, DiscriminantDocumentation, Endpoint, EndpointPagination, ErrorClass, Field,
-    FormObject, GlobalHeader, HeaderItem, HeaderType, Ir, ObjectType, PageAdvance, Prim,
-    QueryParam, RequestBody, StreamProtocol, TagTypeDecl, TypeDecl, TypeRef,
+    ConverterAnnotation, Credential, DiscriminantDocumentation, Endpoint, EndpointPagination,
+    ErrorClass, Field, FormObject, GlobalHeader, HeaderItem, HeaderType, Ir, ObjectType,
+    PageAdvance, Prim, QueryParam, RequestBody, StreamProtocol, TagTypeDecl, TypeDecl, TypeRef,
 };
 use crate::naming;
 use crate::settings::{EnumType, ExtraFields, Layout};
@@ -62,8 +62,40 @@ pub(crate) fn yaml_resolves_as_timestamp(value: &str) -> bool {
                 && digits(11..13)
                 && bytes[13] == b':'
                 && digits(14..16)
+                && ends_a_timestamp(&value[16..])
         }
     }
+}
+
+/// Whether `rest`, what a scalar holds after `hh:mm`, ends a timestamp: its
+/// seconds and fraction, then its zone, each optional. YAML matches the whole
+/// scalar, so `1970-01-01T00:00:00+00:00 or an integer` is a string.
+fn ends_a_timestamp(rest: &str) -> bool {
+    let digits = |text: &str| !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit());
+    let zone_at = rest
+        .find(|c: char| !(c.is_ascii_digit() || matches!(c, ':' | '.')))
+        .unwrap_or(rest.len());
+    let (clock, zone) = rest.split_at(zone_at);
+    let clock_ends = clock.is_empty()
+        || clock.strip_prefix(':').is_some_and(|clock| {
+            let (seconds, fraction) = clock.split_once('.').unwrap_or((clock, ""));
+            seconds.len() == 2 && digits(seconds) && (fraction.is_empty() || digits(fraction))
+        });
+    let zone = zone.trim_start_matches([' ', '\t']);
+    let zone_ends = matches!(zone, "" | "Z" | "z")
+        || zone.strip_prefix(['+', '-']).is_some_and(|offset| {
+            let (hours, minutes) = match offset.split_once(':') {
+                Some((hours, minutes)) => (hours, Some(minutes)),
+                None if offset.len() == 4 && offset.is_ascii() => {
+                    (&offset[..2], Some(&offset[2..]))
+                }
+                None => (offset, None),
+            };
+            matches!(hours.len(), 1 | 2)
+                && digits(hours)
+                && minutes.is_none_or(|minutes| minutes.len() == 2 && digits(minutes))
+        });
+    clock_ends && zone_ends
 }
 
 /// Escape a spec-controlled value for embedding inside a double-quoted Python
@@ -3433,7 +3465,7 @@ fn path_model_union(t: &TypeRef, types: &[TypeDecl], tag_decls: &[TagTypeDecl]) 
 /// anchors on that call; atacan's revision of the same operation does not.
 fn raw_body_without_worked_example(ep: &Endpoint) -> bool {
     matches!(ep.request_body, Some(RequestBody::Bytes { .. }))
-        && (ep.request_body_required || !ep.raw_body_has_code_samples)
+        && (ep.request_body_required || !ep.has_code_samples)
 }
 
 /// The endpoint Fern's README and `reference.md` anchor their worked example on:
@@ -7271,11 +7303,12 @@ fn append_request_call_args(lines: &mut Vec<String>, ep: &Endpoint, imports: &mu
         }
         Some(RequestBody::Single(s)) if s.convert => {
             imports.add_core("serialization", "convert_and_respect_annotation_metadata");
-            let annotation_type = if s.required || s.bare_annotation {
-                s.type_ref.clone()
-            } else {
-                TypeRef::Optional(Box::new(s.type_ref.clone()))
-            };
+            let annotation_type =
+                if s.required || s.converter_annotation == ConverterAnnotation::BareType {
+                    s.type_ref.clone()
+                } else {
+                    TypeRef::Optional(Box::new(s.type_ref.clone()))
+                };
             let annotation = raw_type_str_ctx(&annotation_type, imports, true);
             // A urlencoded single body is sent as form data.
             let key = if s.content_type_override.as_deref()
@@ -10274,6 +10307,17 @@ impl<'a> ExampleCtx<'a> {
         }
     }
 
+    /// Whether `example`, a string literal, is written unquoted in a YAML
+    /// document whose parser reads it as a timestamp, which is no example to
+    /// Fern.
+    fn yaml_reads_a_timestamp(&self, example: &str) -> bool {
+        serde_json::from_str::<String>(example).is_ok_and(|value| {
+            self.yaml_unquoted_timestamps
+                .is_some_and(|unquoted| unquoted.contains(&value))
+                && yaml_resolves_as_timestamp(&value)
+        })
+    }
+
     fn value_from_example(&mut self, t: &TypeRef, example: &str) -> Option<Example> {
         if let TypeRef::Optional(inner) = t {
             return self.value_from_example(inner, example);
@@ -11737,6 +11781,28 @@ impl<'a> ExampleCtx<'a> {
         }
     }
 
+    /// `t` with its aliases and optionality resolved. An alias that names itself
+    /// stays the alias, which is no type to work an example of.
+    fn underlying<'t>(&'t self, t: &'t TypeRef) -> &'t TypeRef {
+        let mut current = self.unaliased(t);
+        for _ in 0..16 {
+            let TypeRef::Optional(inner) = current else {
+                break;
+            };
+            current = self.unaliased(inner);
+        }
+        current
+    }
+
+    /// Whether a type is an enum, through optionality and aliases.
+    fn resolves_to_enum(&self, t: &TypeRef) -> bool {
+        match self.underlying(t) {
+            TypeRef::Literal(_) => true,
+            TypeRef::Named(name) => matches!(self.find(name), Some(TypeDecl::Enum(_))),
+            _ => false,
+        }
+    }
+
     /// Whether a type is `bytes`, through optionality and aliases.
     fn resolves_to_bytes(&self, t: &TypeRef) -> bool {
         match t {
@@ -11751,15 +11817,7 @@ impl<'a> ExampleCtx<'a> {
     }
 
     fn resolves_to_string(&self, t: &TypeRef) -> bool {
-        match t {
-            TypeRef::Primitive(Prim::Str) => true,
-            TypeRef::Optional(inner) => self.resolves_to_string(inner),
-            TypeRef::Named(name) => match self.find(name) {
-                Some(TypeDecl::Alias(alias)) => self.resolves_to_string(&alias.target),
-                _ => false,
-            },
-            _ => false,
-        }
+        matches!(self.underlying(t), TypeRef::Primitive(Prim::Str))
     }
 
     /// Synthesize an example value for a type in a given slot.
@@ -12125,9 +12183,8 @@ impl<'a> ExampleCtx<'a> {
                 // docstring too where the pair's leaves it out
                 // (`docstring-required-nullable-none`).
                 let fallback = self.field_examples_ignored;
-                let shown = |f: &Field| {
-                    f.spec_required && (!f.optional || !fallback && !is_any_type(&f.type_ref))
-                };
+                let shown =
+                    |f: &Field| f.spec_required && (!f.optional || !is_any_type(&f.type_ref));
                 // A member flattened from a component whose schema declares an
                 // `example` is built from that example, every field it names
                 // included; a union-typed field is still synthesized, so a nested
@@ -12225,7 +12282,9 @@ impl<'a> ExampleCtx<'a> {
                                 f.type_ref.clone(),
                                 sourced.clone().unwrap_or_else(|| f.example.clone()),
                                 f.admits_only_empty_object,
-                                f.optional && f.example.is_none() && sourced.is_none(),
+                                f.optional
+                                    && (fallback || f.example.is_none())
+                                    && sourced.is_none(),
                                 (f.min_length, f.max_length),
                                 sourced.is_some(),
                             )
@@ -12335,7 +12394,7 @@ impl<'a> ExampleCtx<'a> {
             .iter()
             .filter(|f| shown(f))
             .map(|f| {
-                let value = if f.optional && f.example.is_none() {
+                let value = if f.optional && (self.field_examples_ignored || f.example.is_none()) {
                     Example::Atom("None".to_string())
                 } else if f.admits_only_empty_object {
                     self.empty_object()
@@ -12370,9 +12429,8 @@ impl<'a> ExampleCtx<'a> {
                 // leaves both out, and crozier's passes them
                 // (`docstring-required-nullable-none`).
                 let fallback = self.field_examples_ignored;
-                let nullable_shown = |field: &ExampleField| {
-                    field.requirement == Requirement::RequiredNullable && !fallback
-                };
+                let nullable_shown =
+                    |field: &ExampleField| field.requirement == Requirement::RequiredNullable;
                 // An optional list of a model already being built is cut to `[]`
                 // by the recursion break; the certified pair leaves such a field
                 // out even where the schema-level example names it (payload's
@@ -12413,17 +12471,26 @@ impl<'a> ExampleCtx<'a> {
                         }
                         // A value the schema-level example gives the field is
                         // read as `example_call_args` reads an object example's.
+                        // An empty list there names the field without a value, as
+                        // in a request example: Hangang's `TcpRoute` example
+                        // gives `deny_cidrs: []`, worked `["deny_cidrs"]`.
                         let example = field.example.as_deref().filter(|example| {
                             !(field.parent_example
-                                && serde_json::from_str::<serde_json::Value>(example)
-                                    .ok()
-                                    .as_ref()
-                                    .and_then(serde_json::Value::as_str)
-                                    .is_some_and(|value| {
-                                        self.object_example_string_dropped(&field.type_ref, value)
-                                    }))
+                                && (*example == "[]"
+                                    || serde_json::from_str::<serde_json::Value>(example)
+                                        .ok()
+                                        .as_ref()
+                                        .and_then(serde_json::Value::as_str)
+                                        .is_some_and(|value| {
+                                            self.object_example_string_dropped(
+                                                &field.type_ref,
+                                                value,
+                                            )
+                                        })))
                         });
-                        let value = if nullable_shown(&field) && field.example.is_none() {
+                        let value = if nullable_shown(&field)
+                            && (fallback || field.example.is_none())
+                        {
                             Example::Atom("None".to_string())
                         } else if let Some(value) = example
                             .filter(|_| field.parent_declared_example)
@@ -12510,11 +12577,35 @@ impl<'a> ExampleCtx<'a> {
                     None => Example::Atom("None".to_string()),
                 }
             }
-            Some(TypeDecl::DiscriminatedUnion(u)) => self.discriminated_union_value(
-                u,
-                u.members.get(u.example_member).or(u.members.first()),
-                slot,
-            ),
+            Some(TypeDecl::DiscriminatedUnion(u)) => {
+                // A variant that is only the union itself has no example: the
+                // next variant is worked. It holds the union as its `value`, or
+                // its component is an alias of the union, which crozier writes
+                // as a tag alone (`self-aliased-variant-value`): Liferay's
+                // `BasicFragment` adds nothing to the `Fragment` it extends, and
+                // the pair works `Fragment_FormFragment()`. Held by
+                // `a_variant_holding_its_own_union_leaves_the_example_to_the_next`
+                // and `a_variant_that_is_its_own_union_is_not_the_worked_one`.
+                let itself = TypeRef::Named(u.name.clone());
+                let holds_itself = |member: &&crate::ir::UnionMember| {
+                    let wraps_union = member.layout.is_wrapped()
+                        && member
+                            .fields
+                            .first()
+                            .is_some_and(|field| field.type_ref == itself);
+                    let aliases_union = member.source.as_deref().is_some_and(|source| {
+                        matches!(self.find(source), Some(TypeDecl::Alias(alias)) if alias.target == itself)
+                    });
+                    wraps_union || aliases_union
+                };
+                let member = u
+                    .members
+                    .get(u.example_member)
+                    .filter(|member| !holds_itself(member))
+                    .or_else(|| u.members.iter().find(|member| !holds_itself(member)))
+                    .or(u.members.first());
+                self.discriminated_union_value(u, member, slot)
+            }
             None => Example::Dict(vec![(
                 "key".to_string(),
                 Example::Atom("\"value\"".to_string()),
@@ -12633,7 +12724,11 @@ impl<'a> ExampleCtx<'a> {
         // Without an importer example Fern's IR fallback reads no field's own
         // example: NPQ's `accept_an_npq_application` documents `type="type"`
         // over the `npq-application-accept` its schema declares.
-        let example = example.filter(|_| !self.field_examples_ignored);
+        // Nor is an object an example of a string field (see
+        // `build_example_inner`).
+        let example = example
+            .filter(|_| !self.field_examples_ignored)
+            .filter(|example| !(example.starts_with('{') && self.resolves_to_string(ty)));
         let literal = match example {
             // A date/date-time field's declared example is used like any other:
             // EN 18222's `last_updated` is typed by the `Timestamp` alias and
@@ -12730,20 +12825,24 @@ impl<'a> ExampleCtx<'a> {
         // still extending a base keeps its own order: the Vonage Messages API's
         // `SendMessageRequestZero` extends `ChannelOptionsSms` and
         // `BaseMessageType`, and its example writes the flattened `Text`'s
-        // `message_type` after its own `text`.
-        let leads = |f: &&Field| {
-            !self.documentation && obj.bases.is_empty() && f.inherited_from_flattened_parent
-        };
+        // `message_type` after its own `text`. One whose `allOf` writes the
+        // flattened parent after its own member does not: Kibana's
+        // `DocumentEntryUpdateFields` passes the parent's `name` before its own
+        // `id` (`crate::ir::Field::flattened_example_order`).
+        let parents_lead = !self.documentation
+            && (obj.bases.is_empty()
+                || obj
+                    .fields
+                    .iter()
+                    .any(|field| field.flattened_example_order.is_some()));
+        let leads = |f: &&Field| parents_lead && f.inherited_from_flattened_parent;
         let inherited_first = obj
             .fields
             .iter()
             .filter(leads)
             .chain(obj.fields.iter().filter(|f| !leads(f)));
         let mut ordered: Vec<&Field> = inherited_first.collect();
-        if !self.documentation
-            && obj.bases.is_empty()
-            && obj.fields.iter().any(|f| f.inherited_from_flattened_parent)
-        {
+        if parents_lead && obj.fields.iter().any(|f| f.inherited_from_flattened_parent) {
             // A field the order does not place stays after the ones it does.
             ordered.sort_by_key(|field| {
                 (
@@ -13361,13 +13460,42 @@ fn build_documentation_example(
     )
 }
 
+/// The wire names of the body `fields` typed by an enum.
+fn enum_fields<'f>(ctx: &ExampleCtx, fields: &'f [BodyField]) -> BTreeSet<&'f str> {
+    fields
+        .iter()
+        .filter(|field| ctx.resolves_to_enum(&field.type_ref))
+        .map(|field| field.wire_name.as_str())
+        .collect()
+}
+
+/// Whether no example Fern reads gives `field` a value: the fallback reads
+/// none, and its importer reads no enum property's own.
+fn gives_no_value(field: &BodyField, enums: &BTreeSet<&str>, fallback: bool) -> bool {
+    fallback
+        || field.example.is_none()
+        || !field.media_example && enums.contains(field.wire_name.as_str())
+}
+
+/// Whether `example`, a JSON literal, is a number, a boolean or an object, none
+/// of which is an example of a string.
+fn is_unquoted_scalar_or_object(example: &str) -> bool {
+    serde_json::from_str::<serde_json::Value>(example)
+        .is_ok_and(|value| value.is_number() || value.is_boolean() || value.is_object())
+}
+
 /// The rendered value of a required query parameter in a header-first worked
 /// example — the ordering a wildcard or form request body takes. The value is the
 /// one the ordinary ordering renders: a literal the type cannot hold is not an
 /// example Fern shows, so an enum parameter whose example names no member falls
 /// back to the enum's own synthesized value rather than to the raw literal.
-fn header_first_query_example(ctx: &mut ExampleCtx, qp: &QueryParam) -> Example {
-    if let Some(example) = qp.example.as_ref().filter(|_| qp.example_is_scalar) {
+/// `example` is the declared one the call reads.
+fn header_first_query_example(
+    ctx: &mut ExampleCtx,
+    qp: &QueryParam,
+    example: Option<&str>,
+) -> Example {
+    if let Some(example) = example.filter(|_| qp.example_is_scalar) {
         return ctx
             .value_from_example(&qp.type_ref, example)
             .unwrap_or_else(|| ctx.value(&qp.type_ref, Slot::Named(&qp.wire_name)));
@@ -13408,7 +13536,8 @@ fn build_example_inner(
         ctx.uses_datetime = true;
     }
     ctx.reference = reference;
-    ctx.field_examples_ignored = ep.importer_example_missing;
+    ctx.field_examples_ignored = ep.importer_example.is_missing();
+    let object_query = ep.importer_example == crate::ir::ImporterExample::MissingForObjectQuery;
     ctx.declared_request_example = ep.declared_request_example;
     // A `*/*` binary download documents its required arguments only: an optional
     // parameter is shown by its declared example, and Fern reads none for it.
@@ -13434,11 +13563,15 @@ fn build_example_inner(
     // pass the wire name `"Idempotency-Key"`. An operation whose body Fern
     // drops keeps the wire name: the same document's `text/csv` evidence import
     // passes `evidence_filename="X-Evidence-Filename"`.
-    let fallback_header_name = ep.importer_example_missing
-        && ep
-            .request_body
-            .as_ref()
-            .is_some_and(|body| !matches!(body, RequestBody::Bytes { .. }));
+    // So does one without a body where a required object query parameter is why
+    // the importer has no example: payBox's `GET /txn/get` passes
+    // `authorization="authorization"`.
+    let fallback_header_name = ep.importer_example.is_missing()
+        && (object_query
+            || ep
+                .request_body
+                .as_ref()
+                .is_some_and(|body| !matches!(body, RequestBody::Bytes { .. })));
     // The camelCase name is the header's SDK name, so a `X-` prefix the
     // argument drops is dropped there too: tilecast's `X-CSRF-Token` passes
     // `csrf_token="csrfToken"` (measured in
@@ -13536,7 +13669,18 @@ fn build_example_inner(
                         ctx.union_parameter_string_example(&pp.type_ref, example)
                     }
                 })
-                .unwrap_or_else(|| ctx.value(&pp.type_ref, Slot::Path(&pp.wire_name)))
+                .unwrap_or_else(|| {
+                    // The fallback samples a string by the name the importer
+                    // gave a renamed parameter: Windmill's text-answering
+                    // `POST /w/{workspace}/variables/update/{path}` passes
+                    // `path_path_param="pathPathParam"`.
+                    let name = pp
+                        .importer_name
+                        .as_deref()
+                        .filter(|_| ep.importer_example.is_missing())
+                        .unwrap_or(&pp.wire_name);
+                    ctx.value(&pp.type_ref, Slot::Path(name))
+                })
         };
         args.push((Some(pp.py_name.clone()), v));
     }
@@ -13559,11 +13703,16 @@ fn build_example_inner(
     // measurement shows the same for an optional header declared before a
     // required one. An optional parameter is shown only by its declared example.
     let mut query_args: Vec<(Option<String>, Example)> = Vec::new();
+    // Beside a required object query parameter the fallback works the call, and
+    // it reads no sibling's example: Sundsvall's `partyId` is passed
+    // `party_id="partyId"` over the UUID it declares, and an optional sibling
+    // is left out.
+    let query_example = |qp: &QueryParam| qp.example.clone().filter(|_| !object_query);
     for qp in &ep.query_params {
         if qp.required && header_first_request {
             query_args.push((
                 Some(qp.py_name.clone()),
-                header_first_query_example(ctx, qp),
+                header_first_query_example(ctx, qp, query_example(qp).as_deref()),
             ));
         } else if qp.required {
             // A required array is shown with one sampled item, whatever its item
@@ -13584,14 +13733,14 @@ fn build_example_inner(
             // (the `required-query-array-example` departure), since a call
             // leaving it out sends a request without a parameter the operation
             // requires.
-            let union_example = qp
-                .example
+            let example = query_example(qp);
+            let union_example = example
                 .as_deref()
                 .filter(|_| !qp.example_is_scalar)
                 .and_then(|example| ctx.union_parameter_string_example(&qp.type_ref, example));
             let v = if let Some(union_example) = union_example {
                 union_example
-            } else if let Some(ex) = qp.example.as_ref().filter(|_| qp.example_is_scalar) {
+            } else if let Some(ex) = example.as_ref().filter(|_| qp.example_is_scalar) {
                 // A literal the type cannot hold is not an example Fern renders: an
                 // enum parameter whose example names no member takes the enum's own
                 // synthesized value (`mosip-esignet`'s `scope: openid profile`, which
@@ -13644,10 +13793,12 @@ fn build_example_inner(
             let v = ctx.non_empty_query_model(&qp.type_ref, v);
             query_args.push((Some(qp.py_name.clone()), v));
         } else {
-            if qp.example.is_none() || !qp.example_is_scalar || !declared_examples {
+            let Some(example) =
+                query_example(qp).filter(|_| qp.example_is_scalar && declared_examples)
+            else {
                 continue;
-            }
-            let example = qp.example.as_deref().unwrap_or_default();
+            };
+            let example = example.as_str();
             // A YAML timestamp is a date to Fern's parser, so it is no example for a
             // parameter that is not temporal, and an optional one then goes
             // unshown: the hand-written `ref-pointer-walk` fixture's `since` writes
@@ -13672,15 +13823,18 @@ fn build_example_inner(
         }
     }
     let mut header_args: Vec<(Option<String>, Example)> = Vec::new();
-    for header_param in ep
-        .header_params
-        .iter()
-        .filter(|header| header.required || header.example.is_some() && declared_examples)
-    {
+    for header_param in ep.header_params.iter().filter(|header| {
+        header.required || header.example.is_some() && declared_examples && !object_query
+    }) {
         let value = header_param
             .example
             .as_ref()
-            .filter(|_| ctx.example_is_scalar(&header_param.type_ref))
+            .filter(|_| !object_query)
+            .filter(|example| {
+                ctx.example_is_scalar(&header_param.type_ref)
+                    || ctx.example_is_temporal(&header_param.type_ref)
+                        && !ctx.yaml_reads_a_timestamp(example)
+            })
             .and_then(|example| ctx.value_from_example(&header_param.type_ref, example))
             .unwrap_or_else(|| {
                 let slot = header_slot(&header_param.wire_name, &header_param.py_name);
@@ -13716,6 +13870,7 @@ fn build_example_inner(
     // Markdown does (the `constant-header-docs-arguments` departure).
     match &ep.request_body {
         Some(RequestBody::Single(s)) => {
+            let recorded = ctx.recorded();
             let free_form_map =
                 matches!(&s.type_ref, TypeRef::Dict(_, value) if is_any_type(value));
             // An example a scalar body cannot hold is none (see
@@ -13791,6 +13946,34 @@ fn build_example_inner(
                         }
                     })
             };
+            // A docstring keeps the entries of a free-form example that are
+            // `null`, which `reference.md` leaves out; one nested deeper leaves
+            // both (the e2e suite's
+            // `a_component_body_is_worked_from_the_example_it_declares`).
+            if !documentation && !ctx.reference && ctx.resolves_to_unknown_map(&s.type_ref) {
+                let example = body_example
+                    .cloned()
+                    .or_else(|| parse_example_value(s.example.as_deref()?));
+                if let (Example::Dict(pairs), Some(serde_json::Value::Object(fields))) =
+                    (&mut v, example)
+                {
+                    if pairs.iter().all(|(key, _)| fields.contains_key(key)) {
+                        let mut kept: std::collections::HashMap<_, _> =
+                            std::mem::take(pairs).into_iter().collect();
+                        *pairs = fields
+                            .into_iter()
+                            .filter_map(|(key, field)| {
+                                let value = if field.is_null() {
+                                    Example::Atom("None".to_string())
+                                } else {
+                                    kept.remove(&key)?
+                                };
+                                Some((key, value))
+                            })
+                            .collect();
+                    }
+                }
+            }
             // A free-form map body's declared example puts one entry per line in
             // the README as `reference.md` does (measured in
             // docs/fern-measurements/handed-off/example-values/map-body-media-example/).
@@ -13845,7 +14028,7 @@ fn build_example_inner(
             // its golden documents `request={"string": {"key": "value"}}`.
             // So does a map the body names through its component alias:
             // CloudPDF's `doc.pages.extract` posts `$ref DocPagesExtractRequest`.
-            if ep.importer_example_missing
+            if ep.importer_example.is_missing()
                 && body_example.is_none()
                 && s.example.is_none()
                 && (matches!(&s.type_ref, TypeRef::Dict(_, value) if is_any_type(value))
@@ -13872,7 +14055,7 @@ fn build_example_inner(
             // A body the operation declares required is sent whatever its
             // signature says: a bare call sends none, which the operation
             // rejects (`required-body-fallback-argument`, crozier#1092).
-            let fallback_omits = ep.importer_example_missing
+            let fallback_omits = ep.importer_example.is_missing()
                 && !s.required
                 && !ep.body_declared_required
                 && body_example.is_none()
@@ -13888,6 +14071,11 @@ fn build_example_inner(
                         || !(is_any_type(&s.type_ref) || ctx.resolves_to_any(&s.type_ref)))
             {
                 args.push((Some("request".to_string()), v));
+            } else {
+                // Nor does the call import what the body left out would have
+                // named: Kibana's osquery export takes an optional nullable
+                // `ExportRequestBody`.
+                ctx.restore_recorded(recorded);
             }
         }
         Some(RequestBody::Inline(fields)) => {
@@ -13903,7 +14091,7 @@ fn build_example_inner(
             // Without an importer example, Fern's IR fallback reads no example the
             // request media or its fields declare: a `text/plain` answer leaves
             // only the required fields' placeholders, and no nullable one.
-            let fallback = ep.importer_example_missing;
+            let fallback = ep.importer_example.is_missing();
             let reference_fields = body_example
                 .filter(|_| !fallback)
                 .and_then(serde_json::Value::as_object);
@@ -13941,14 +14129,20 @@ fn build_example_inner(
             let required_nullable = |f: &BodyField| {
                 required_nullable(f) && !nullable_models.contains(f.wire_name.as_str())
             };
+            // A required nullable field no example gives a value is `None`:
+            // one the named request example leaves out (FlexMeasures'
+            // `update_a_user`), one the fallback works, which reads no example
+            // (Luff's `sethealthcheck` `endpoint`), and an enum whose only
+            // example is its property's own, which Fern's importer does not
+            // read.
+            let enums = enum_fields(ctx, fields);
+            let valueless =
+                |f: &BodyField| required_nullable(f) && gives_no_value(f, &enums, fallback);
             let example_null = |f: &BodyField| match reference_fields {
                 Some(values) => values
                     .get(&f.wire_name)
-                    .is_some_and(serde_json::Value::is_null),
-                None => {
-                    f.media_example && f.example.as_deref() == Some("null")
-                        || !fallback && required_nullable(f) && f.example.is_none()
-                }
+                    .map_or_else(|| valueless(f), serde_json::Value::is_null),
+                None => f.media_example && f.example.as_deref() == Some("null") || valueless(f),
             };
             let named_present = |f: &BodyField| {
                 reference_fields
@@ -13977,7 +14171,6 @@ fn build_example_inner(
                     return f.spec_required;
                 }
                 f.spec_required
-                    && !(required_nullable(f) && (fallback || reference_fields.is_some()))
                     || !f.deprecated
                         && (named_present(f)
                             || reference_fields.is_none() && f.media_example && !fallback)
@@ -14070,7 +14263,12 @@ fn build_example_inner(
                     .example
                     .as_deref()
                     .filter(|_| {
-                        (reference_fields.is_none() || named_present(f) && named_value(f).is_none())
+                        // A required field the named example leaves out takes its
+                        // own example in every writer: FlexMeasures'
+                        // `update_a_sensor` passes `unit="EUR/kWh"`. One the
+                        // docstring's example gives holds that value instead.
+                        (reference_fields.is_none()
+                            || named_value(f).is_none() && (named_present(f) || !f.media_example))
                             && !example_null(f)
                             && !fallback
                     })
@@ -14086,6 +14284,14 @@ fn build_example_inner(
                     // docs/fern-measurements/handed-off/example-values/mistyped-scalar-example/).
                     .filter(|example| {
                         !(ctx.resolves_to_number_or_bool(&f.type_ref) && example.starts_with('"'))
+                    })
+                    // Nor is a number, a boolean or an object an example of a
+                    // string: the `const: 1` Fern types `str` is worked
+                    // `version="version"`, and Cumulocity's `sourceTemplate`,
+                    // whose own example is an object, `"sourceTemplate"`.
+                    .filter(|example| {
+                        !(ctx.resolves_to_string(&f.type_ref)
+                            && is_unquoted_scalar_or_object(example))
                     })
                     .filter(|example| !ctx.nested_array_for_model_list(&f.type_ref, example));
                 let supplied_example = supplied_example.map(|example| {
@@ -14197,7 +14403,7 @@ fn build_example_inner(
                         }
                     });
                 let synthesized_items =
-                    ((ep.text_response || ep.binary_response || ep.importer_example_missing)
+                    ((ep.text_response || ep.binary_response || ep.importer_example.is_missing())
                         && f.spec_required)
                         .then_some(2);
                 if let Some(min_items) = synthesized_items {
@@ -14317,8 +14523,18 @@ fn build_example_inner(
                 example_fields.sort_by_key(|field| field.declaration_order);
             }
             demanded_fields(&ep.body_demands, &form.fields, &mut example_fields);
+            let enums = enum_fields(ctx, &form.fields);
             for f in example_fields {
-                let v = if f.is_file && (documentation || form.multipart) {
+                // A required nullable field without a value is `None`, as a JSON
+                // body's is: GlitchTip's `POST /api/embed/error-page/` requires
+                // a nullable `name`.
+                let v = if !f.is_file
+                    && f.spec_required
+                    && f.nullable
+                    && gives_no_value(f, &enums, ep.importer_example.is_missing())
+                {
+                    Example::Atom("None".to_string())
+                } else if f.is_file && (documentation || form.multipart) {
                     if matches!(f.type_ref, TypeRef::List(_) | TypeRef::Set(_)) {
                         // A list of files is one flat placeholder list, not an
                         // exploded one: SFTPGo's `filenames` documents
@@ -15036,6 +15252,13 @@ fn root_binary_download_undocumented(ep: &Endpoint) -> bool {
 }
 
 fn endpoint_has_worked_example(ep: &Endpoint) -> bool {
+    let multipart_upload =
+        matches!(&ep.request_body, Some(RequestBody::Form(form)) if form.multipart);
+    // The certified pair works any multipart upload whose operation declares code
+    // samples, whatever it answers, whether or not it declares an error, and
+    // whatever its request example is (Stability's `sd3`). Held by
+    // `a_batch_has_a_worked_call_unless_its_answer_streams`.
+    let sampled_upload = multipart_upload && ep.has_code_samples;
     // Array query params always default to `None` in the generated signature, so a
     // binary download with only those params has no exampleable required argument.
     // That is a `GET`'s loss alone: HuaTuo's Pyroscope queries are argument-less
@@ -15061,19 +15284,24 @@ fn endpoint_has_worked_example(ep: &Endpoint) -> bool {
     // docs/fern-measurements/handed-off/snippet-rendering/example-presence/).
     // An object example is worked like any other: uploadcare's `base_upload`
     // names its parts in two named examples, and the certified pair works it.
-    let opaque_multipart_example = ep.body_media_example_opaque
+    let opaque_multipart_example = !sampled_upload
+        && ep.body_media_example_opaque
         && matches!(&ep.request_body, Some(RequestBody::Form(form))
             if form.fields.iter().any(|field| field.is_file)
                 && !matches!(form.fields.as_slice(), [only] if only.is_file && only.optional));
-    // A multipart upload with a required file part that answers `text/plain`,
-    // a string or `format: byte`, gets no worked example from the certified
-    // pair, and `reference.md` writes the bare `client.<group>.<method>(...)`;
+    // A multipart upload that answers text or a file gets no worked example from
+    // the certified pair, whatever its parts and whether or not it declares an
+    // error, and `reference.md` writes the bare `client.<group>.<method>(...)`;
     // the same upload answering JSON keeps one (measured in
     // docs/fern-measurements/handed-off/snippet-rendering/example-presence/ and
-    // byte-text-response-reference-snippet/).
-    let required_file_text_upload = ep.text_response
-        && matches!(&ep.request_body, Some(RequestBody::Form(form))
-            if form.fields.iter().any(|field| field.is_file && !field.optional));
+    // byte-text-response-reference-snippet/, and by Th1nk's `/converter/file`
+    // beside `/converter/preview`). SAP's OData `POST /$batch`, a form naming no
+    // part, has none because its answer streams: the same batch answering JSON
+    // or nothing is worked, whether or not its example is the batch's text. Held
+    // by `an_upload_answering_a_file_or_text_has_no_worked_call` and
+    // `a_batch_has_a_worked_call_unless_its_answer_streams`.
+    let upload_answering_no_json =
+        multipart_upload && !sampled_upload && (ep.text_response || ep.binary_response);
     // A list-typed path parameter beside a request body defeats Fern's example
     // generator: it renders every path parameter as a plain string, which the
     // list type rejects once a body makes the wrapper validate, so the endpoint
@@ -15101,15 +15329,17 @@ fn endpoint_has_worked_example(ep: &Endpoint) -> bool {
     // the docstring shows is the first *error* example, so a download declaring
     // no error response shows none. Codat Assess's `get_excel_report` answers a
     // lone `200` of `application/octet-stream` and its golden has no example.
-    let binary_download_without_errors =
-        ep.binary_response && ep.importer_example_missing && ep.errors.is_empty();
+    let binary_download_without_errors = !sampled_upload
+        && ep.binary_response
+        && ep.importer_example.is_missing()
+        && ep.errors.is_empty();
     // An argument-less binary `GET` declaring an error response is worked from
     // that error's example, as the comment above has it for an importer-declined
     // download (measured as `get_contact_sheet` in
     // docs/fern-measurements/handed-off/snippet-rendering/example-presence/).
     !(ep.binary_response && binary_get_has_no_required_args && ep.errors.is_empty()
         || binary_download_without_errors
-        || required_file_text_upload
+        || upload_answering_no_json
         || opaque_multipart_example
         || list_path_param_with_body)
 }
@@ -15435,10 +15665,10 @@ mod tests {
     };
     use crate::ir::Credential;
     use crate::ir::{
-        AliasType, Auth, BodyField, DiscriminatedUnion, Endpoint, EnumMember, EnumType,
-        ErrorResponse, Field, FormBody, GlobalHeader, HeaderParam, HeaderType, Ir, ObjectType,
-        PathParam, Prim, QueryParam, RequestBody, SingleBody, TagTypeDecl, TypeDecl, TypeRef,
-        UnionMember,
+        AliasType, Auth, BodyField, ConverterAnnotation, DiscriminatedUnion, Endpoint, EnumMember,
+        EnumType, ErrorResponse, Field, FormBody, GlobalHeader, HeaderParam, HeaderType, Ir,
+        ObjectType, PathParam, Prim, QueryParam, RequestBody, SingleBody, TagTypeDecl, TypeDecl,
+        TypeRef, UnionMember,
     };
     use crate::wrap::Doc;
 
@@ -17479,7 +17709,7 @@ mod tests {
             admits_only_empty_object: false,
             demanded_object: None,
             raw_content: false,
-            bare_annotation: false,
+            converter_annotation: ConverterAnnotation::Argument,
         }));
         let mut lines = Vec::new();
         let mut imports = Imports::default();
@@ -17546,7 +17776,7 @@ mod tests {
             admits_only_empty_object: false,
             demanded_object: None,
             raw_content: false,
-            bare_annotation: false,
+            converter_annotation: ConverterAnnotation::Argument,
         }));
         let auth = Auth::None;
         let mut ctx = example_ctx(&[], &[], &auth);
@@ -17892,7 +18122,7 @@ mod tests {
             header_order: Vec::new(),
             request_body: None,
             request_body_required: false,
-            raw_body_has_code_samples: false,
+            has_code_samples: false,
             request_body_has_multipart_related: false,
             request_body_json_null: false,
             reference_body_type: None,
@@ -17940,7 +18170,7 @@ mod tests {
             stream_protocol: None,
             text_response: false,
             binary_response: false,
-            importer_example_missing: false,
+            importer_example: crate::ir::ImporterExample::Built,
             declared_request_example: false,
             binary_schema_response: false,
             wildcard_binary_response: false,
@@ -18004,7 +18234,7 @@ mod tests {
             admits_only_empty_object: false,
             demanded_object: None,
             raw_content: false,
-            bare_annotation: false,
+            converter_annotation: ConverterAnnotation::Argument,
         }));
 
         let ir = ir_with(vec![first_get, put_with_body]);
@@ -18024,6 +18254,7 @@ mod tests {
                 constraints: None,
                 wire_name: "id".to_string(),
                 py_name: "id".to_string(),
+                importer_name: None,
                 type_ref: TypeRef::Primitive(Prim::Int),
                 docstring: None,
                 example: None,
@@ -18085,7 +18316,7 @@ mod tests {
             admits_only_empty_object: false,
             demanded_object: None,
             raw_content: false,
-            bare_annotation: false,
+            converter_annotation: ConverterAnnotation::Argument,
         }));
 
         let ir = ir_with(vec![no_arg_post, body]);
@@ -18303,6 +18534,7 @@ mod tests {
                 constraints: None,
                 wire_name: "id".to_string(),
                 py_name: "id".to_string(),
+                importer_name: None,
                 type_ref: TypeRef::Primitive(Prim::Str),
                 docstring: None,
                 example: None,
@@ -18328,6 +18560,7 @@ mod tests {
                 constraints: None,
                 wire_name: "id".to_string(),
                 py_name: "id".to_string(),
+                importer_name: None,
                 type_ref: TypeRef::Named("Thing".to_string()),
                 docstring: None,
                 example: None,
@@ -18694,6 +18927,7 @@ mod tests {
                 constraints: None,
                 wire_name: "id".to_string(),
                 py_name: "id".to_string(),
+                importer_name: None,
                 type_ref: TypeRef::Primitive(Prim::Str),
                 docstring: None,
                 example: None,
@@ -19070,6 +19304,106 @@ mod tests {
             )]
         );
         assert!(ctx.referenced.is_empty());
+    }
+
+    #[test]
+    fn an_alias_naming_itself_is_neither_a_string_nor_an_enum() {
+        let itself = TypeRef::Named("Plan".to_string());
+        for target in [itself.clone(), TypeRef::Optional(Box::new(itself.clone()))] {
+            let types = [TypeDecl::Alias(AliasType {
+                name: "Plan".to_string(),
+                module: "plan".to_string(),
+                target,
+                docstring: None,
+                reach_refs: Vec::new(),
+                min_length: None,
+                max_length: None,
+                constraints: None,
+            })];
+            let ctx = example_ctx(&types, &[], &Auth::None);
+            assert!(!ctx.resolves_to_enum(&itself));
+            assert!(!ctx.resolves_to_string(&itself));
+        }
+    }
+
+    #[test]
+    fn only_an_unquoted_yaml_timestamp_is_no_example_of_a_date_time() {
+        let unquoted = std::iter::once("2020-12-31T23:59:59Z".to_string()).collect();
+        let mut ctx = example_ctx(&[], &[], &Auth::None);
+        assert!(!ctx.yaml_reads_a_timestamp("\"2020-12-31T23:59:59Z\""));
+        ctx.yaml_unquoted_timestamps = Some(&unquoted);
+        assert!(ctx.yaml_reads_a_timestamp("\"2020-12-31T23:59:59Z\""));
+        assert!(!ctx.yaml_reads_a_timestamp("\"2021-01-01T00:00:00Z\""));
+        assert!(!ctx.yaml_reads_a_timestamp("20201231"));
+        assert!(ctx.resolves_to_enum(&TypeRef::Literal(vec!["a".to_string()])));
+    }
+
+    #[test]
+    fn a_variant_holding_its_own_union_leaves_the_example_to_the_next() {
+        let union = TypeRef::Named("Fragment".to_string());
+        let member = |class_name: &str, layout, fields, source: Option<&str>| UnionMember {
+            layout,
+            class_name: class_name.to_string(),
+            discriminant: class_name.to_string(),
+            declared_discriminant: None,
+            fields,
+            source: source.map(str::to_string),
+            docstring: None,
+        };
+        let wrapping = member(
+            "Fragment_Basic",
+            crate::ir::UnionMemberLayout::Wrapped,
+            vec![model_field("value", union.clone(), true)],
+            None,
+        );
+        // The spelling the `self-aliased-variant-value` departure writes: a tag alone,
+        // whose component is an alias of the union.
+        let aliasing = member(
+            "Fragment_Basic",
+            crate::ir::UnionMemberLayout::Flattened,
+            Vec::new(),
+            Some("BasicFragment"),
+        );
+        let worked = |first: &UnionMember, alias_target: TypeRef| {
+            let types = [
+                TypeDecl::Alias(AliasType {
+                    name: "BasicFragment".to_string(),
+                    module: "basic_fragment".to_string(),
+                    target: alias_target,
+                    docstring: None,
+                    reach_refs: Vec::new(),
+                    min_length: None,
+                    max_length: None,
+                    constraints: None,
+                }),
+                TypeDecl::DiscriminatedUnion(DiscriminatedUnion {
+                    base_fields: Vec::new(),
+                    discriminant_name: None,
+                    example_member: 0,
+                    name: "Fragment".to_string(),
+                    module: "fragment".to_string(),
+                    discriminant_property: "type".to_string(),
+                    members: vec![
+                        first.clone(),
+                        member(
+                            "Fragment_Form",
+                            crate::ir::UnionMemberLayout::Flattened,
+                            Vec::new(),
+                            None,
+                        ),
+                    ],
+                    variant_targets: Vec::new(),
+                    docstring: None,
+                }),
+            ];
+            let mut ctx = example_ctx(&types, &[], &Auth::None);
+            ctx.value(&union, Slot::Plain).flat()
+        };
+        assert_eq!(worked(&wrapping, union.clone()), "Fragment_Form()");
+        assert_eq!(worked(&aliasing, union.clone()), "Fragment_Form()");
+        // An alias of anything else is a variant like any other.
+        let other = TypeRef::Primitive(Prim::Str);
+        assert_eq!(worked(&aliasing, other), "Fragment_Basic()");
     }
 
     #[test]
@@ -20037,6 +20371,7 @@ mod tests {
             constraints: None,
             wire_name: "id".to_string(),
             py_name: "id".to_string(),
+            importer_name: None,
             type_ref,
             docstring: None,
             example: None,
@@ -20317,6 +20652,7 @@ mod tests {
                 constraints: None,
                 wire_name: "id".to_string(),
                 py_name: "id".to_string(),
+                importer_name: None,
                 type_ref: TypeRef::Primitive(Prim::Str),
                 docstring: Some("Widget identifier.".to_string()),
                 example: None,
@@ -20386,7 +20722,7 @@ mod tests {
             admits_only_empty_object: false,
             demanded_object: None,
             raw_content: false,
-            bare_annotation: false,
+            converter_annotation: ConverterAnnotation::Argument,
         }));
         ep.response_doc = Some("Created widget.".to_string());
 
@@ -20517,6 +20853,7 @@ mod tests {
                     constraints: None,
                     wire_name: "id".to_string(),
                     py_name: "id".to_string(),
+                    importer_name: None,
                     type_ref,
                     docstring: None,
                     example: None,
@@ -20910,6 +21247,7 @@ mod tests {
                 constraints: None,
                 wire_name: "id".to_string(),
                 py_name: "id".to_string(),
+                importer_name: None,
                 type_ref: TypeRef::Primitive(Prim::Str),
                 docstring: Some("Event identifier.\nSecond line.".to_string()),
                 example: None,
@@ -23363,6 +23701,29 @@ mod handed_off_example_value_tests {
     /// does: an unquoted YAML timestamp is no `int64` example, and the
     /// `2000-01-23T04:56:07` sentinel is no date-time one.
     #[test]
+    fn only_a_whole_scalar_is_a_yaml_timestamp() {
+        for value in [
+            "1970-01-01T00:00",
+            "1970-01-01T00:00:00",
+            "1970-01-01 00:00:00.25 Z",
+            "1970-01-01T00:00:00+00:00",
+            "1970-01-01T00:00:00-0530",
+            "1970-01-01T00:00:00+5",
+        ] {
+            assert!(super::yaml_resolves_as_timestamp(value), "{value}");
+        }
+        for value in [
+            "1970-01-01T00:00:00+00:00 or an integer",
+            "1970-01-01T00:00:0",
+            "1970-01-01T00:00:00+00:0",
+            // Four bytes, and no character boundary after the second.
+            "1970-01-01T00:00+\u{20ac}x",
+        ] {
+            assert!(!super::yaml_resolves_as_timestamp(value), "{value}");
+        }
+    }
+
+    #[test]
     fn an_array_bodys_schema_example_drops_its_yaml_timestamps() {
         assert_lines(
             "example-value-source",
@@ -23611,10 +23972,15 @@ mod snippet_rendering_tests {
     use crate::ir::Ir;
 
     fn ir(case: &str) -> Ir {
-        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("docs/fern-measurements/handed-off/snippet-rendering")
-            .join(case)
-            .join("openapi.yml");
+        built(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("docs/fern-measurements/handed-off/snippet-rendering")
+                .join(case)
+                .join("openapi.yml"),
+        )
+    }
+
+    fn built(path: std::path::PathBuf) -> Ir {
         let doc = crate::openapi::load(&path).expect("the measurement document loads");
         let config = crate::config::GenerateConfig::new(
             path,
@@ -23647,6 +24013,34 @@ mod snippet_rendering_tests {
 
     fn assert_contains(text: &str, wanted: &str) {
         assert!(text.contains(wanted), "missing {wanted:?} in:\n{text}");
+    }
+
+    /// The IR of the document the `example-calls` e2e journeys generate.
+    fn worked_calls() -> Ir {
+        built(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("tests/support/spec_pool_example_calls/calls.yml"),
+        )
+    }
+
+    #[test]
+    fn a_date_time_header_takes_its_quoted_example() {
+        let reference = file(&worked_calls(), "reference.md");
+        assert_contains(
+            &reference,
+            "    ce_time=datetime.datetime.fromisoformat(\"2020-12-31T23:59:59+00:00\"),\n",
+        );
+    }
+
+    #[test]
+    fn a_required_nullable_form_field_is_none() {
+        let ir = worked_calls();
+        let call = "client.feedback.send_feedback(\n    name=None,\n    subject=\"subject\",\n)";
+        assert_contains(&file(&ir, "reference.md"), call);
+        assert_contains(
+            &file(&ir, "src/fern/feedback/client.py"),
+            &call.replace('\n', "\n        "),
+        );
     }
 
     #[test]
@@ -23772,6 +24166,20 @@ mod snippet_rendering_tests {
             &client,
             "client.darkroom.replace_scan(\n            print_id=\"printId\",\n        )",
         );
+    }
+
+    #[test]
+    fn an_upload_answering_a_file_keeps_its_call_only_with_code_samples() {
+        let client = file(&worked_calls(), "src/fern/batch/client.py");
+        // The answer streams, and the request example is the batch's text.
+        assert!(!client.contains("client.batch.send_batch()"), "{client}");
+        // The same operation declaring `x-codeSamples`.
+        assert_contains(&client, "client.batch.send_sampled_batch()\n");
+        // Declaring no error either, and spelling the extension `x-code-samples`.
+        assert_contains(&client, "client.batch.send_dash_sampled_batch()\n");
+        // The same example, answered with JSON or nothing.
+        assert_contains(&client, "client.batch.send_receipted_batch()\n");
+        assert_contains(&client, "client.batch.send_unanswered_batch()\n");
     }
 
     #[test]

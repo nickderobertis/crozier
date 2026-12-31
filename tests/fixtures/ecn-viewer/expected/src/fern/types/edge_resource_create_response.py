@@ -1,0 +1,5 @@
+
+
+from .edge_resource_get_response import EdgeResourceGetResponse
+
+EdgeResourceCreateResponse = EdgeResourceGetResponse

@@ -1112,7 +1112,7 @@ impl ExampleCtx<'_> {
     }
 
     /// `t` with its scalar aliases resolved but its `Optional` kept.
-    fn unaliased<'t>(&'t self, t: &'t TypeRef) -> &'t TypeRef {
+    pub(super) fn unaliased<'t>(&'t self, t: &'t TypeRef) -> &'t TypeRef {
         let mut current = t;
         for _ in 0..16 {
             match current {

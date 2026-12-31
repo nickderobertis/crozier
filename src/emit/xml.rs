@@ -1447,8 +1447,11 @@ impl<'a> XmlModel<'a> {
             return;
         };
         let constructor = self.class_reference(class, imports);
+        // A builder of the class being declared names it as a forward reference:
+        // flutter_go's `ReferredData` holds a list of itself, and the certified
+        // pair's builder is annotated `-> "ReferredData"`.
         let returns = if class == self.obj.name {
-            class.to_string()
+            format!("\"{class}\"")
         } else {
             render_type(&TypeRef::Named(class.to_string()), imports).flat()
         };
@@ -2489,6 +2492,22 @@ mod tests {
             seen.contains("to_xml") && seen.contains("add_child"),
             "{seen:?}"
         );
+    }
+
+    #[test]
+    fn a_builder_of_the_class_being_declared_returns_a_forward_reference() {
+        let files = generate(document(serde_json::json!({
+            "Pet": {"type": "object", "xml": {"name": "pet"}, "properties": {
+                "name": {"type": "string"},
+                "parents": {"type": "array", "items": {"$ref": "#/components/schemas/Pet"}},
+                "toys": {"type": "array", "items": {"$ref": "#/components/schemas/Toy"}}}},
+            "Toy": {"type": "object", "xml": {"name": "toy"}, "properties": {
+                "label": {"type": "string"}}}
+        })));
+        let pet = &files["src/zoo/types/pet.py"];
+        assert!(pet.contains(") -> \"Pet\":\n"), "{pet}");
+        assert!(pet.contains(") -> Toy:\n"), "{pet}");
+        assert!(!pet.contains("-> \"Toy\""), "{pet}");
     }
 
     #[test]

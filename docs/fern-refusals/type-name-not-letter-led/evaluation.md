@@ -1,5 +1,13 @@
 # type-name-not-letter-led
 
+## Widened for the downloaded specs Fern refuses (2026-12-30, Fern CLI 5.216.0 / fern-python-sdk 5.42.0)
+
+A component `oneOf` or `anyOf` whose every member is a `$ref` into a file that
+is not there has no name in Fern ([`absent-file-union`](absent-file-union-probe.yml);
+3GPP's `CellId`, `f35007a9`). crozier refuses it in both modes. With one member it
+can read, Fern generates
+([`absent-file-union-member`](absent-file-union-member-control.yml)).
+
 ## At Fern CLI 5.216.0 / fern-python-sdk 5.42.0
 
 Decision: **refuse**, unchanged. The Fern goldens run 44880783817

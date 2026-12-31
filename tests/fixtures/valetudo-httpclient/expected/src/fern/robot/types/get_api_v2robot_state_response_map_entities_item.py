@@ -1,0 +1,15 @@
+
+
+import typing
+
+from .get_api_v2robot_state_response_map_entities_item_one import GetApiV2RobotStateResponseMapEntitiesItemOne
+from .get_api_v2robot_state_response_map_entities_item_three import GetApiV2RobotStateResponseMapEntitiesItemThree
+from .get_api_v2robot_state_response_map_entities_item_two import GetApiV2RobotStateResponseMapEntitiesItemTwo
+from .get_api_v2robot_state_response_map_entities_item_zero import GetApiV2RobotStateResponseMapEntitiesItemZero
+
+GetApiV2RobotStateResponseMapEntitiesItem = typing.Union[
+    GetApiV2RobotStateResponseMapEntitiesItemZero,
+    GetApiV2RobotStateResponseMapEntitiesItemOne,
+    GetApiV2RobotStateResponseMapEntitiesItemTwo,
+    GetApiV2RobotStateResponseMapEntitiesItemThree,
+]

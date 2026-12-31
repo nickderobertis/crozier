@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "ecn-viewer",
+  "corpus_spec_ref": "c755d91478859e81a5cc26a4e8f47b7ed457e9d5",
+  "corpus_spec_url": "https://raw.githubusercontent.com/eclipse-iofog/ECN-Viewer/c755d91478859e81a5cc26a4e8f47b7ed457e9d5/public/swagger.yaml"
+}

@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "sundsvall-contactsettings",
+  "corpus_spec_ref": "a6151b2349cae8cd242cfbbd171342c84290ba49",
+  "corpus_spec_url": "https://raw.githubusercontent.com/Sundsvallskommun/api-service-contactsettings/a6151b2349cae8cd242cfbbd171342c84290ba49/src/integration-test/resources/OpenApiSpecificationIT/openapi.yaml"
+}

@@ -1,0 +1,898 @@
+# Worked example calls, one tag per cause of the `example-calls` group of the
+# downloaded specs. Each operation is written for this document after the shape
+# of a downloaded one, whose stored Fern tree shows the call the test expects, or
+# is one the certified pair was run on (docs/byte-match-ledger-measurements/README.md).
+openapi: 3.1.0
+info:
+  title: Example Calls
+  version: 1.0.0
+paths:
+  /assertions:
+    post:
+      operationId: verifyAssertion
+      tags: [assertions]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [attestation, proof]
+              properties:
+                attestation:
+                  $ref: '#/components/schemas/Attestation'
+                proof:
+                  $ref: '#/components/schemas/Proof'
+      responses:
+        '200':
+          $ref: '#/components/responses/Done'
+  /health:
+    put:
+      operationId: setHealth
+      tags: [health]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, endpoint, timeoutSeconds]
+              properties:
+                name:
+                  type: string
+                endpoint:
+                  type: [string, 'null']
+                timeoutSeconds:
+                  format: int32
+      responses:
+        '200':
+          $ref: '#/components/responses/Done'
+  /metrics:
+    get:
+      operationId: getMetrics
+      tags: [metrics]
+      parameters:
+        - name: window
+          in: query
+          required: true
+          style: deepObject
+          schema:
+            type: object
+            required: [start]
+            properties:
+              start:
+                type: string
+        - name: series
+          in: query
+          required: true
+          schema:
+            type: string
+          example: cpu
+        - name: granularity
+          in: query
+          schema:
+            type: string
+          example: 1h
+        - name: X-Trace-Id
+          in: header
+          required: true
+          schema:
+            type: string
+        - name: X-Note
+          in: header
+          schema:
+            type: string
+          example: nightly
+      responses:
+        '200':
+          $ref: '#/components/responses/Done'
+  /files/convert:
+    post:
+      operationId: convertFile
+      tags: [files]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        '200':
+          description: The converted file.
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        '400':
+          description: Not a table.
+  /files/convert-optional:
+    post:
+      operationId: convertOptionalFile
+      tags: [files]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [label]
+              properties:
+                label:
+                  type: string
+                file:
+                  type: string
+                  format: binary
+      responses:
+        '200':
+          description: The converted file.
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        '400':
+          description: Not a table.
+  /files/preview:
+    post:
+      operationId: previewFile
+      tags: [files]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        '200':
+          $ref: '#/components/responses/Done'
+  /audio/octets:
+    post:
+      operationId: sendOctets
+      tags: [audio]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: array
+                  items:
+                    type: integer
+                  contentMediaType: application/octet-stream
+      responses:
+        '200':
+          $ref: '#/components/responses/Text'
+  /audio/title:
+    post:
+      operationId: sendTitle
+      tags: [audio]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [title]
+              properties:
+                title:
+                  type: string
+      responses:
+        '200':
+          $ref: '#/components/responses/Text'
+  /audio/octets-json:
+    post:
+      operationId: describeOctets
+      tags: [audio]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: array
+                  items:
+                    type: integer
+                  contentMediaType: application/octet-stream
+      responses:
+        '200':
+          $ref: '#/components/responses/Done'
+  /sensors:
+    patch:
+      operationId: updateSensor
+      tags: [sensors]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SensorUpdate'
+            examples:
+              rename:
+                value:
+                  name: power
+      responses:
+        '200':
+          $ref: '#/components/responses/Done'
+  /events:
+    post:
+      operationId: sendEvent
+      tags: [events]
+      parameters:
+        - name: ce-time
+          in: header
+          required: true
+          schema:
+            type: string
+            format: date-time
+          example: '2020-12-31T23:59:59Z'
+      responses:
+        '200':
+          $ref: '#/components/responses/Done'
+  /exports/{id}:
+    post:
+      operationId: exportRows
+      tags: [exports]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExportRequest'
+            examples:
+              filtered:
+                value:
+                  kuery: 'user.name: root'
+      responses:
+        '200':
+          description: The rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  rows:
+                    type: integer
+            text/csv:
+              schema:
+                type: string
+                format: binary
+        '400':
+          description: No such export.
+          content:
+            application/json:
+              schema:
+                type: string
+  /mappings:
+    post:
+      operationId: createMapping
+      tags: [mappings]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [sourceTemplate, inner]
+              properties:
+                sourceTemplate:
+                  type: string
+                  example:
+                    temperature: 21
+                targetTemplate:
+                  type: string
+                  example:
+                    value: 21
+                inner:
+                  $ref: '#/components/schemas/InnerMapping'
+      responses:
+        '200':
+          $ref: '#/components/responses/Done'
+  /incidents:
+    post:
+      operationId: createIncident
+      tags: [incidents]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title, severity, urgency]
+              properties:
+                title:
+                  type: string
+                severity:
+                  type: [string, 'null']
+                  enum: [low, high, null]
+                  example: high
+                urgency:
+                  anyOf:
+                    - $ref: '#/components/schemas/Urgency'
+                    - type: 'null'
+                  example: later
+      responses:
+        '200':
+          $ref: '#/components/responses/Done'
+  /feedback:
+    post:
+      operationId: sendFeedback
+      tags: [feedback]
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [name, subject]
+              properties:
+                name:
+                  type: [string, 'null']
+                subject:
+                  type: string
+      responses:
+        '200':
+          $ref: '#/components/responses/Done'
+  /variables/{path}:
+    post:
+      operationId: updateVariable
+      tags: [variables]
+      parameters:
+        - name: path
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [value]
+              properties:
+                path:
+                  type: string
+                value:
+                  type: string
+      responses:
+        '200':
+          $ref: '#/components/responses/Text'
+    put:
+      operationId: replaceVariable
+      tags: [variables]
+      parameters:
+        - name: path
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [value]
+              properties:
+                path:
+                  type: string
+                value:
+                  type: string
+      responses:
+        '200':
+          $ref: '#/components/responses/Done'
+  /layouts:
+    post:
+      operationId: createLayout
+      tags: [layouts]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [version, model]
+              properties:
+                version:
+                  const: 1
+                model:
+                  type: string
+            example:
+              version: 1
+              model: m2
+      responses:
+        '200':
+          $ref: '#/components/responses/Done'
+  /login:
+    post:
+      operationId: login
+      tags: [layouts]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [login]
+              properties:
+                login:
+                  type: string
+                password:
+                  type: string
+                remember:
+                  type: string
+              example:
+                login: admin
+                password: 123
+                remember: true
+      responses:
+        '200':
+          $ref: '#/components/responses/Done'
+  /labels:
+    get:
+      operationId: getLabels
+      tags: [labels]
+      parameters:
+        - name: before
+          in: query
+          schema:
+            type: string
+          example: 1970-01-01T00:00:00+00:00 or an integer
+        - name: after
+          in: query
+          schema:
+            type: string
+          example: 1970-01-01T00:00:00+00:00
+      responses:
+        '200':
+          $ref: '#/components/responses/Done'
+  /routes:
+    put:
+      operationId: replaceRoutes
+      tags: [routes]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RouteConfig'
+      responses:
+        '200':
+          $ref: '#/components/responses/Done'
+  /documents:
+    post:
+      operationId: updateDocuments
+      tags: [documents]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [entries]
+              properties:
+                entries:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/EntryUpdate'
+      responses:
+        '200':
+          $ref: '#/components/responses/Done'
+  /batch:
+    post:
+      operationId: sendBatch
+      tags: [batch]
+      requestBody:
+        required: true
+        content:
+          multipart/mixed;boundary=request-separator:
+            schema:
+              type: string
+            example: |-
+              --request-separator
+              GET Addresses HTTP/1.1
+              --request-separator--
+      responses:
+        '200':
+          description: The batch response.
+          content:
+            multipart/mixed:
+              schema:
+                type: string
+        '400':
+          description: Not a batch.
+  /batch/sampled:
+    post:
+      operationId: sendSampledBatch
+      tags: [batch]
+      x-codeSamples:
+        - lang: curl
+          source: curl --data-binary @batch.txt https://example.com/batch/sampled
+      requestBody:
+        required: true
+        content:
+          multipart/mixed;boundary=request-separator:
+            schema:
+              type: string
+            example: |-
+              --request-separator
+              GET Addresses HTTP/1.1
+              --request-separator--
+      responses:
+        '200':
+          description: The batch response.
+          content:
+            multipart/mixed:
+              schema:
+                type: string
+        '400':
+          description: Not a batch.
+  /batch/dash-sampled:
+    post:
+      operationId: sendDashSampledBatch
+      tags: [batch]
+      x-code-samples:
+        - lang: curl
+          source: curl --data-binary @batch.txt https://example.com/batch/dash-sampled
+      requestBody:
+        required: true
+        content:
+          multipart/mixed;boundary=request-separator:
+            schema:
+              type: string
+            example: |-
+              --request-separator
+              GET Addresses HTTP/1.1
+              --request-separator--
+      responses:
+        '200':
+          description: The batch response.
+          content:
+            multipart/mixed:
+              schema:
+                type: string
+  /batch/receipts:
+    post:
+      operationId: sendReceiptedBatch
+      tags: [batch]
+      requestBody:
+        required: true
+        content:
+          multipart/mixed;boundary=request-separator:
+            schema:
+              type: string
+            example: |-
+              --request-separator
+              GET Addresses HTTP/1.1
+              --request-separator--
+      responses:
+        '200':
+          description: The batch was taken.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id]
+                properties:
+                  id:
+                    type: string
+  /batch/unanswered:
+    post:
+      operationId: sendUnansweredBatch
+      tags: [batch]
+      requestBody:
+        required: true
+        content:
+          multipart/mixed;boundary=request-separator:
+            schema:
+              type: string
+            example: |-
+              --request-separator
+              GET Addresses HTTP/1.1
+              --request-separator--
+      responses:
+        '204':
+          description: The batch was taken.
+  /fragments:
+    post:
+      operationId: createFragment
+      tags: [fragment]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Fragment'
+      responses:
+        '200':
+          $ref: '#/components/responses/Done'
+  /credentials:
+    post:
+      operationId: createCredentials
+      tags: [credentials]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [credentials]
+              properties:
+                credentials:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/Credential'
+      responses:
+        '200':
+          $ref: '#/components/responses/Done'
+  /activities:
+    get:
+      operationId: listActivities
+      tags: [activities]
+      parameters:
+        - name: user
+          in: query
+          required: true
+          schema:
+            type: array
+            items:
+              $ref: '#/components/schemas/Address'
+        - name: optionalUser
+          in: query
+          schema:
+            type: array
+            items:
+              type: string
+              example: 0xdd
+        - name: employees
+          in: query
+          schema:
+            type: array
+            items:
+              type: integer
+              example: [5]
+        - name: counts
+          in: query
+          schema:
+            type: array
+            items:
+              type: integer
+              example: '5'
+      responses:
+        '200':
+          $ref: '#/components/responses/Done'
+components:
+  responses:
+    Done:
+      description: Done.
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              ok:
+                type: boolean
+    Text:
+      description: Text.
+      content:
+        text/plain:
+          schema:
+            type: string
+  schemas:
+    Attestation:
+      type: object
+      required: [id, rawId, kind]
+      properties:
+        id:
+          type: [string, 'null']
+        rawId:
+          format: byte
+        kind:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/CredentialKind'
+    CredentialKind:
+      type: string
+      enum: [public-key]
+    Proof:
+      oneOf:
+        - $ref: '#/components/schemas/CodeProof'
+        - $ref: '#/components/schemas/KeyProof'
+      discriminator:
+        propertyName: type
+        mapping:
+          code: '#/components/schemas/CodeProof'
+          key: '#/components/schemas/KeyProof'
+    CodeProof:
+      type: object
+      required: [type, code]
+      properties:
+        type:
+          type: string
+        code:
+          type: [string, 'null']
+    KeyProof:
+      type: object
+      required: [type, key]
+      properties:
+        type:
+          type: string
+        key:
+          type: string
+    SensorUpdate:
+      type: object
+      required: [name, unit, resolution, owner]
+      properties:
+        name:
+          type: string
+        unit:
+          type: string
+          example: EUR/kWh
+        resolution:
+          type: integer
+          example: 14
+        owner:
+          type: [string, 'null']
+        zone:
+          type: string
+          example: north
+    ExportRequest:
+      type: [object, 'null']
+      properties:
+        kuery:
+          type: string
+          example: 'a: 1'
+    InnerMapping:
+      type: object
+      required: [template]
+      properties:
+        template:
+          type: string
+          example:
+            humidity: 40
+        spare:
+          type: string
+          example:
+            humidity: 41
+    Urgency:
+      type: string
+      enum: [now, later]
+    RouteConfig:
+      type: object
+      required: [revision, routes]
+      properties:
+        revision:
+          type: integer
+        routes:
+          type: array
+          items:
+            $ref: '#/components/schemas/Route'
+      example:
+        revision: 12
+        routes: []
+    Route:
+      type: object
+      required: [id, backends]
+      properties:
+        id:
+          type: string
+        backends:
+          type: array
+          items:
+            type: string
+        deny_cidrs:
+          type: array
+          items:
+            type: string
+      example:
+        id: postgres
+        backends: ['10.0.0.12:5432']
+        deny_cidrs: []
+    EntryUpdate:
+      allOf:
+        - type: object
+          required: [id]
+          properties:
+            global:
+              type: boolean
+              example: false
+            id:
+              type: string
+            name:
+              type: string
+              example: Example Entry
+        - $ref: '#/components/schemas/EntryCreate'
+    EntryCreate:
+      allOf:
+        - type: object
+          required: [name]
+          properties:
+            global:
+              type: boolean
+              example: false
+            name:
+              type: string
+              example: Example Entry
+        - $ref: '#/components/schemas/EntryRequired'
+        - $ref: '#/components/schemas/EntryOptional'
+    EntryRequired:
+      type: object
+      required: [kind]
+      properties:
+        kind:
+          type: string
+    EntryOptional:
+      type: object
+      properties:
+        pinned:
+          type: boolean
+    Credential:
+      allOf:
+        - type: object
+          required: [data]
+          properties:
+            data:
+              type: string
+        - $ref: '#/components/schemas/Creatable'
+    Creatable:
+      type: object
+      required: [createdBy, label]
+      properties:
+        createdBy:
+          $ref: '#/components/schemas/UserId'
+        label:
+          type: string
+    UserId:
+      type: string
+      readOnly: true
+    Address:
+      type: string
+      example: 0xdd
+    Fragment:
+      type: object
+      discriminator:
+        propertyName: type
+        mapping:
+          BasicFragment: '#/components/schemas/BasicFragment'
+          FormFragment: '#/components/schemas/FormFragment'
+      properties:
+        type:
+          type: string
+        cacheable:
+          type: boolean
+    BasicFragment:
+      description: A fragment that adds nothing to its base.
+      type: object
+      allOf:
+        - $ref: '#/components/schemas/Fragment'
+    FormFragment:
+      type: object
+      allOf:
+        - $ref: '#/components/schemas/Fragment'
+        - type: object
+          properties:
+            fieldTypes:
+              type: array
+              items:
+                type: string

@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "webhookx-admin",
+  "corpus_spec_ref": "83fa1c649ebda6d94f82aebf582470ddd6d6abb7",
+  "corpus_spec_url": "https://raw.githubusercontent.com/webhookx-io/webhookx/83fa1c649ebda6d94f82aebf582470ddd6d6abb7/openapi.yml"
+}

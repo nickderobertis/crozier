@@ -1,0 +1,20 @@
+openapi: 3.0.3
+info: {title: Invoices, version: '1'}
+paths:
+  /invoices:
+    post:
+      operationId: createInvoice
+      tags: [invoices]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Invoice'}
+      responses:
+        '204': {description: ok}
+components:
+  schemas:
+    Invoice:
+      type: object
+      properties:
+        taxRate: {type: integer, multipleOf: 0.01}
