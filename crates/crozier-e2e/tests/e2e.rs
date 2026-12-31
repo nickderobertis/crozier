@@ -38236,6 +38236,11 @@ sdk_env_full_schema!("e2e.rs";
     aptos_dev_api_matches_fern_output,
     konfig_factorial_matches_fern_output,
     paybox_matches_fern_output,
+    docs_privacytracker_matches_fern_output,
+    dappsteros_app_management_matches_fern_output,
+    intellifi_brain_matches_fern_output,
+    mysftpgo_matches_fern_output,
+    ecn_viewer_matches_fern_output,
     ;
     "the SDK it generates documents no call that sends a request":
     a_path_parameter_object_with_a_model_field_documents_no_example_at_all,

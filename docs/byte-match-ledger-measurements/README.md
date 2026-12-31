@@ -2855,8 +2855,8 @@ that is. Each was compared with its stored tree; no Fern ran for them.
 
 | outcome | rows | specs |
 |---|---:|---:|
-| `match` | 19 | 9 in both modes, and `d4c7707cabc0` in `python-enums` |
-| `differs` | 22 | 11 in both modes |
+| `match` | 23 | 11 in both modes, and `d4c7707cabc0` in `python-enums` |
+| `differs` | 18 | 9 in both modes |
 
 No remaining difference comes from one of the 17 causes: `detail` names each cause left and
 the task that owns it. Five of the matching specs are goldens, corpus rows 7465 to 7469. A

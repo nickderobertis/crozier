@@ -841,7 +841,10 @@ sdk_env_full_schema!("bodies_responses.rs";
     request_bodies_are_taken_and_sent_as_the_pair_sends_them [
         "client.batches.run_batch(": "NameError: name 'client' is not defined",
     ],
-    typed_request_bodies_match_the_pair_in_both_enum_modes,
+    // `inline-body-allof-ref-union-lends-branches`, a known Fern bug matched for now. Certified pair: Fern matches.
+    typed_request_bodies_match_the_pair_in_both_enum_modes [
+        "POST /quotes": "'service' is not one of ['wasm']",
+    ],
     a_body_with_nullable_null_members_matches_the_pair_in_both_enum_modes,
     an_optional_array_body_is_annotated_bare_unless_it_admits_null,
 );

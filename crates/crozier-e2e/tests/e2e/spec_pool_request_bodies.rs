@@ -351,9 +351,14 @@ fn an_inline_string_enum_body_declares_its_enum() {
 }
 
 sdk_env_full_schema!("spec_pool_request_bodies.rs";
+    // The known Fern bug the journey names: every branch is sent under the last one's tag. Certified pair: Fern matches.
+    an_unmapped_union_parent_lends_the_body_its_branches [
+        "POST /quotes": "'service' is not one of ['wasm']",
+    ],
+    ;
+    "it generates the one document the twin above validates whole":
     a_map_body_of_an_inline_enum_declares_its_value_and_uses_its_example,
     a_map_body_of_inline_objects_declares_a_model_for_its_value,
-    an_unmapped_union_parent_lends_the_body_its_branches,
     an_inheritance_union_is_sent_as_a_body_and_copied_where_annotated,
     an_array_body_is_worked_from_its_own_example_then_its_items,
     a_component_body_is_worked_from_the_example_it_declares,
