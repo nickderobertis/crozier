@@ -1,0 +1,3 @@
+
+
+PublicResourceId = str

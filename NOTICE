@@ -2428,3 +2428,32 @@ Certified literals-overlay witnesses:
     https://raw.githubusercontent.com/shawakash/payBox/86764797250394654c6748ccbcda554d38c31326/openapi/src/swagger/swagger.yaml
     MIT (the document's own info.license); corpus row 7549 retains the publisher's immutable document
     (SHA-256 dcbc329275a0159c57a72c57591f7dcb98e7ee76b2d2d595057b53b998911120).
+
+  uol-esis/Th1nk: backend/openapi/openapi.yaml
+    https://raw.githubusercontent.com/uol-esis/Th1nk/9dbc296637fe88c9e4914d72ecf3bfdd327929d7/backend/openapi/openapi.yaml
+    MIT (repository LICENSE at the pinned revision); corpus row 7565 retains the publisher's immutable document
+    (SHA-256 257ac2d9358326d3bead3199a9d02b5b4483083875111d9b9251ef8b9c1ea58a).
+    Redistribution grant retained in licenses/publisher-uol-esis-th1nk-c86e608ac6f5.txt.
+
+  couchbaselabs/couchbase-cloud-go-client: api/openapi.yaml
+    https://raw.githubusercontent.com/couchbaselabs/couchbase-cloud-go-client/7bc0ce52672f82b19d8a35d8cd98e55c87782c48/api/openapi.yaml
+    Apache-2.0 (repository LICENSE at the pinned revision); corpus row 7566 retains the publisher's immutable document
+    (SHA-256 3166fd2b445f35c619c00e29e5117948cbd5694646dd6ad4e95c9b80e1960cb1).
+    Redistribution grant retained in licenses/publisher-couchbaselabs-couchbase-cloud-go-client-d18cea79ec29.txt.
+
+  input-output-hk/prism-playground: openapi-generator/derereferenced_openapi.yml/openapi/openapi.yaml
+    https://raw.githubusercontent.com/input-output-hk/prism-playground/84c3326cd4afd8a58f6321d2b4b1d53376087311/openapi-generator/derereferenced_openapi.yml/openapi/openapi.yaml
+    Apache-2.0 (repository LICENSE at the pinned revision); corpus row 7567 retains the publisher's immutable document
+    (SHA-256 3fb5114882c314de69c0e9349c895133722652c7ec9fc7384eb0efa1ba76f5ea).
+    Redistribution grant retained in licenses/publisher-input-output-hk-prism-playground-c71d239df917.txt.
+
+  autobrr/upbrr: internal/webserver/openapi/release-workflow-v1.json
+    https://raw.githubusercontent.com/autobrr/upbrr/67e16fbba46febde85420c17b23cb29999282c2f/internal/webserver/openapi/release-workflow-v1.json
+    GPL-2.0 (repository LICENSE at the pinned revision); corpus row 7568 retains the publisher's immutable document
+    (SHA-256 4f448fa201068112c7f8973093fea9625635bdd5cd13631de63667a18b36ee44).
+    Redistribution grant retained in licenses/publisher-autobrr-upbrr-b90ed8150a6d.txt.
+
+  Eltako/eltako-openapi-specifications: series64ipm/1.3.0/ELKTAO-SERIES-64IPM-OpenAPI.yaml
+    https://raw.githubusercontent.com/Eltako/eltako-openapi-specifications/6613d1d525f8e7234ac7b8f2c29ac9f1f9501f2e/series64ipm/1.3.0/ELKTAO-SERIES-64IPM-OpenAPI.yaml
+    MIT (the document's own info.license); corpus row 7569 retains the publisher's immutable document
+    (SHA-256 f1375d43d14b20f35a2de24503faea77a7448efae36afda792442266e60f62d5).

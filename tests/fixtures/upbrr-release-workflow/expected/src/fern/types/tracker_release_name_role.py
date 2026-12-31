@@ -1,0 +1,3 @@
+
+
+TrackerReleaseNameRole = str
