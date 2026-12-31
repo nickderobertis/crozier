@@ -299,7 +299,9 @@ fn documented(ep: &Endpoint) -> Vec<(String, Documented<'_>)> {
             Documented {
                 type_ref: &pp.type_ref,
                 constraints: pp.constraints.as_deref(),
-                names: vec![pp.wire_name.clone()],
+                // The importer's name for a path parameter another argument
+                // claims is its placeholder too.
+                names: vec![pp.wire_name.clone(), format!("{}PathParam", pp.wire_name)],
                 body: false,
             },
         ));

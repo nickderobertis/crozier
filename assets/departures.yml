@@ -461,6 +461,28 @@
     declares.
   evidence: docs/departures/evidence/dangling-mapping-variant-fields.md
 
+- id: date-array-query-serialization
+  kind: fern-defect
+  trigger: >-
+    A query parameter that is an array of `format: date` or `format: date-time`
+    strings, sent one entry per item (it does not declare `explode: false`): its
+    `params` entry in `raw_client.py`, and the import of `serialize_datetime`
+    where nothing else in the file uses it.
+  fern: >-
+    The one item's serializer applied to the whole argument:
+    `str(dates) if dates is not None else None`, or
+    `serialize_datetime(datetimes) if datetimes is not None else None`.
+  crozier: >-
+    The argument as it is (`"dates": dates`), which the runtime's query encoder
+    writes one entry per item, a single value included.
+  reason: >-
+    The method takes `typing.Union[dt.date, typing.Sequence[dt.date]]`, and the
+    certified SDK cannot send the sequence: through its own client a list of
+    dates reaches the server as the text `[datetime.date(1994, 2, 13), ...]`, and
+    a list of date-times raises `AttributeError: 'list' object has no attribute
+    'tzinfo'` before any request, a runtime failure under the defect rule.
+  evidence: docs/departures/evidence/date-array-query-serialization.md
+
 - id: date-header-constructor-example
   kind: fern-defect
   trigger: >-

@@ -648,6 +648,10 @@ mod spec_pool_naming_remote;
 /// arguments and worked example of a request body, over one small document.
 #[path = "e2e/spec_pool_request_bodies.rs"]
 mod spec_pool_request_bodies;
+/// The `request-call-details` group of the downloaded specs' Fern screen: what
+/// surrounds a request body, over one small document.
+#[path = "e2e/spec_pool_request_details.rs"]
+mod spec_pool_request_details;
 /// The two causes the spec-pool witness search's final screen found outside its
 /// groups: a path parameter's referenced example beside a success body Fern
 /// reads as none, and a header key beside anonymous operations.
@@ -19185,8 +19189,23 @@ fn readme_marks_referenced_object_bodies_as_complex() {
     let raw_client = std::fs::read_to_string(out.join("src/acme/widgets/raw_client.py"))
         .expect("raw client is generated");
     assert!(
+        raw_client.contains("\"content-type\": \"application/json\""),
+        "a body whose exampled schema nothing else uses states its content type, required or not: {raw_client}"
+    );
+}
+
+/// The example drops the header only where the schema survives as a public type,
+/// here as the item of another operation's response.
+#[test]
+fn an_exampled_optional_body_used_elsewhere_leaves_the_content_type_to_the_transport() {
+    let (_dir, out) = generate_ok(
+        "openapi: 3.0.3\ninfo: { title: Widget API, version: 1.0.0 }\npaths:\n  /widgets:\n    get:\n      operationId: listWidgets\n      tags: [widgets]\n      responses:\n        '200':\n          description: Listed\n          content:\n            application/json:\n              schema: { type: array, items: { $ref: '#/components/schemas/CreateWidget' } }\n    post:\n      operationId: createWidget\n      tags: [widgets]\n      requestBody:\n        content:\n          application/json:\n            schema: { $ref: '#/components/schemas/CreateWidget' }\n      responses:\n        '204': { description: Created }\ncomponents:\n  schemas:\n    CreateWidget:\n      type: object\n      description: A widget creation request.\n      example: { name: example }\n      properties:\n        name: { type: string }\n        note: { type: string }\n      required: [name]\n",
+    );
+    let raw_client = std::fs::read_to_string(out.join("src/acme/widgets/raw_client.py"))
+        .expect("raw client is generated");
+    assert!(
         !raw_client.contains("\"content-type\": \"application/json\""),
-        "example-backed optional bodies should leave content type to the transport: {raw_client}"
+        "a surviving exampled schema leaves the header out: {raw_client}"
     );
 }
 

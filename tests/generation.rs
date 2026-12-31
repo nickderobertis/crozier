@@ -17788,3 +17788,221 @@ components:
         files["src/acme/types/manifest_pages.py"]
     );
 }
+
+/// Render `spec` and assert that each file holds each fragment, both with their
+/// whitespace collapsed, since the generator's own output is not wrapped.
+#[track_caller]
+fn rendered_with(
+    spec: &str,
+    expected: &[(&str, &str)],
+) -> std::collections::BTreeMap<String, String> {
+    let files = render_project(spec, "fern", "default-package-name");
+    let flat = |text: &str| text.split_whitespace().collect::<String>();
+    for (rel, fragment) in expected {
+        let text = files.get(*rel).unwrap_or_else(|| panic!("no {rel}"));
+        assert!(
+            flat(text)
+                .replace(",)", ")")
+                .replace(",}", "}")
+                .contains(&flat(fragment)),
+            "{rel}: no `{fragment}` in\n{text}"
+        );
+    }
+    files.into_iter().collect()
+}
+
+/// What surrounds a request body — its content type, its form parts, its names and
+/// its worked values — over the document `spec_pool_request_details.rs` drives
+/// through the binary, whose tests name each cause.
+#[test]
+fn request_call_details_follow_the_certified_pair() {
+    let raw = "src/fern/raw_client.py";
+    let client = "src/fern/client.py";
+    let files = rendered_with(
+        include_str!("../crates/crozier-e2e/tests/e2e/spec_pool_request_details.yml"),
+        &[
+            (client, "group_ids=[\"admins\", \"editors\"]"),
+            (raw, "\"content-type\": \"application/json\", \"Accept-Language\": \"en-GB\""),
+            (raw, "\"content-type\": \"application/json\", \"X-Label-Format\": \"pdf\""),
+            (raw, "\"uploads\": (None, json.dumps(jsonable_encoder(uploads)), \"application/octet-stream\")"),
+            (raw, "\"offsets\": (None, jsonable_encoder(offsets), \"application/octet-stream\")"),
+            (raw, "approved: typing.Optional[bool] = OMIT"),
+            (raw, "resources/{encode_path_param(node_)}"),
+            (client, "node_=\"node\""),
+            ("src/fern/types/get_promotion_response.py", "class GetPromotionResponse(UniversalBaseModel)"),
+            (client, "emails=Emails(primary=\"ada@example.com\")"),
+            (client, "workspace_id=\"workspace_id\""),
+            (raw, "\"files\": jsonable_encoder(files) if files is not OMIT else OMIT"),
+            (client, "resource_type=\"resource_type\", issue=\"issue\""),
+            (raw, "data={\"logo\": logo"),
+            ("src/fern/themes/types/post_theme_changed_payload.py", "class PostThemeChangedPayload"),
+            ("src/fern/types/post_theme_untagged_payload.py", "class PostThemeUntaggedPayload"),
+            (raw, "\"email\": report_error_request_email"),
+            (client, "request=[[48.5, 9.25], [1.5, 2.5]]"),
+            (raw, "file: typing.List[core.File]"),
+        ],
+    );
+    let json_header = |method: &str| {
+        let text = &files[raw];
+        let start = text.find(&format!("def {method}(")).unwrap();
+        let body = &text[start..];
+        body[..body.find("try:").unwrap()].contains("\"content-type\": \"application/json\"")
+    };
+    for (method, states) in [
+        ("calculate_rates", true),
+        ("find_points", false),
+        ("create_database", true),
+        ("put_database", false),
+        ("delete_subscribers", false),
+        ("block_subscribers", false),
+    ] {
+        assert_eq!(json_header(method), states, "{method}");
+    }
+}
+
+/// The causes the `request-call-details` goldens hold (`sinch_contacts`,
+/// `froglet`, `claudius_sdk`, `mojaloop_connection_manager`,
+/// `ballerina_paypal_payments`, `latere_apps`, `mem0_search`, `speakeasy_blah`),
+/// each reduced to the shape that decides it.
+#[test]
+fn request_bodies_read_their_components_as_the_certified_pair_does() {
+    let raw = "src/fern/raw_client.py";
+    let client = "src/fern/client.py";
+    let spec = r##"openapi: 3.0.3
+info: {title: Harbor, version: "1"}
+paths:
+  /berths/{id}:
+    patch:
+      operationId: updateBerth
+      parameters: [{name: id, in: path, required: true, schema: {type: string}}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: "#/components/schemas/UpdateBerth"}}}
+      responses: {"204": {description: ok}}
+  /manifests:
+    post:
+      operationId: publishManifest
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: "#/components/schemas/Manifest"}}}
+      responses: {"204": {description: ok}}
+  /signals:
+    get:
+      operationId: listSignals
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties:
+                  type: array
+                  items: {type: object, required: [label], properties: {label: {type: string}}}
+  /ingress:
+    post:
+      operationId: createIngress
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: "#/components/schemas/CreateIngress"}}}
+      responses: {"204": {description: ok}}
+  /captures/{capture_id}:
+    post:
+      operationId: capture
+      parameters: [{name: capture_id, in: path, required: true, schema: {type: string}}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: "#/components/schemas/Capture"}}}
+      responses: {"204": {description: ok}}
+  /apps:
+    post:
+      operationId: createApp
+      requestBody:
+        required: false
+        content: {application/json: {schema: {$ref: "#/components/schemas/AppCreate"}}}
+      responses: {"204": {description: ok}}
+  /search:
+    post:
+      operationId: search
+      x-codegen-request-body-name: data
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: "#/components/schemas/Search"}}}
+      responses: {"204": {description: ok}}
+  /forms:
+    post:
+      operationId: sendForm
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema: {type: object, properties: {strings: {type: string, description: ""}}}
+      responses: {"204": {description: ok}}
+components:
+  schemas:
+    Berth: {type: object, required: [id], properties: {id: {type: string}}}
+    UpdateBerth: {allOf: [{$ref: "#/components/schemas/Berth"}]}
+    Manifest:
+      type: object
+      required: [name, holds]
+      properties:
+        name: {type: string}
+        holds: {type: array, items: {type: string}}
+      example: {name: Tern, holds: []}
+    CreateIngress: {$ref: "#/components/schemas/Ingress"}
+    Ingress:
+      description: An ingress
+      allOf: [{$ref: "#/components/schemas/UrlEntry"}]
+    UrlEntry: {type: object, required: [url], properties: {url: {type: string}}}
+    Purchase:
+      type: object
+      properties: {invoice_id: {type: string}, note: {type: string}}
+    Instruction:
+      type: object
+      properties: {fee: {type: string}, invoice_id: {type: string}}
+    Capture:
+      allOf:
+        - {$ref: "#/components/schemas/Purchase"}
+        - {$ref: "#/components/schemas/Instruction"}
+      example: {invoice_id: INV-1, note: Thanks, fee: "2"}
+    AppCreate:
+      type: object
+      description: An app
+      required: [name]
+      properties: {name: {type: string}}
+      example: {name: tern}
+    Search:
+      type: object
+      description: A search
+      required: [query]
+      properties: {query: {type: string}}
+"##;
+    let files = rendered_with(
+        spec,
+        &[
+            (raw, "id_: str, *, id: str"),
+            (client, "name=\"Tern\", holds=[\"holds\"]"),
+            (
+                raw,
+                "typing.Dict[str, typing.List[ListSignalsResponseValueItem]]",
+            ),
+            (raw, "def create_ingress(self, *, url: str"),
+            (client, "note=\"Thanks\", fee=\"2\", invoice_id=\"INV-1\""),
+            (
+                raw,
+                "json={\"name\": name}, headers={\"content-type\": \"application/json\"}",
+            ),
+            (
+                raw,
+                "json={\"query\": query}, headers={\"content-type\": \"application/json\"}",
+            ),
+        ],
+    );
+    assert!(files.contains_key("src/fern/types/list_signals_response_value_item.py"));
+    // An empty description is a line of its own under the parameter.
+    assert!(
+        files[client].contains("strings : typing.Optional[str]\n\n"),
+        "{}",
+        files[client]
+    );
+}

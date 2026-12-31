@@ -7397,8 +7397,10 @@ fn append_request_call_args(lines: &mut Vec<String>, ep: &Endpoint, imports: &mu
                 if let Some(content_type) = &f.form_content_type {
                     if f.form_json {
                         imports.add_core("jsonable_encoder", "jsonable_encoder");
-                        let array_part = matches!(&f.type_ref, TypeRef::List(_))
-                            || matches!(&f.type_ref, TypeRef::Optional(inner) if matches!(inner.as_ref(), TypeRef::List(_)));
+                        // A list of no known item type is JSON text all the same:
+                        // FlexMeasures' `uploaded-files` lists `{type: file}` (e2e
+                        // `an_encoded_list_of_unknown_items_is_json_text`).
+                        let array_part = is_typed_list(&f.type_ref);
                         let encoded = if (array_part || is_datetime_part(&f.type_ref))
                             && !is_json_like_media_type(content_type)
                         {
@@ -7438,8 +7440,10 @@ fn append_request_call_args(lines: &mut Vec<String>, ep: &Endpoint, imports: &mu
                     }
                     continue;
                 }
-                let repeated =
-                    form.multipart && !f.is_file && !f.form_json && is_list_type(&f.type_ref);
+                let repeated = form.multipart
+                    && !f.is_file
+                    && !f.form_json
+                    && (f.form_repeated || is_list_type(&f.type_ref));
                 // A urlencoded field whose `encoding` declares a JSON content type
                 // goes into the form as JSON text, where Fern's passes the value
                 // to httpx as is (`form-json-encoded-field`).
@@ -7554,6 +7558,16 @@ fn append_request_call_args(lines: &mut Vec<String>, ep: &Endpoint, imports: &mu
             _ => false,
         }
     }
+    /// Whether a part is a list whose items have a type of their own.
+    fn is_typed_list(t: &TypeRef) -> bool {
+        match t {
+            TypeRef::List(item) => **item != TypeRef::Primitive(Prim::Any),
+            TypeRef::Optional(inner) => {
+                matches!(inner.as_ref(), TypeRef::List(_)) && is_typed_list(inner)
+            }
+            _ => false,
+        }
+    }
     fn type_serializes_as(t: &TypeRef, primitive: Prim) -> bool {
         match t {
             TypeRef::Primitive(value) => *value == primitive,
@@ -7571,6 +7585,11 @@ fn append_request_call_args(lines: &mut Vec<String>, ep: &Endpoint, imports: &mu
     let titled_whole_body = matches!(&ep.request_body, Some(RequestBody::Single(_)))
         && ep.body_schema_shape == BodySchemaShape::Ref
         && ep.body_schema_titled;
+    // `x-codegen-request-body-name` drops the header only from a body whose schema
+    // survives as a public type: mem0's `POST /v1/memories/search/` names its body
+    // `data` over a component nothing else uses, and keeps the header (e2e
+    // `mem0_search_matches_fern_output`).
+    let codegen_named_survivor = ep.body_codegen_named && !ep.body_schema_dropped;
     let content_type: Option<String> = match &ep.request_body {
         Some(_) if ep.body_content_type_override.is_some() => ep.body_content_type_override.clone(),
         Some(RequestBody::Bytes { content_type }) => Some(content_type.clone()),
@@ -7619,9 +7638,14 @@ fn append_request_call_args(lines: &mut Vec<String>, ep: &Endpoint, imports: &mu
         // The shape reads the first media type's schema, so the selected JSON
         // media must name no component either: a body offering an inline
         // `application/xml` object before `application/json: $ref` is a `$ref` body.
+        // So is one written as an `allOf` of a single `$ref`, which the shape reads
+        // as that `$ref`: the described `Database` wrapper of commodity-api's
+        // `POST /database` (e2e
+        // `an_inline_wrapper_of_one_reference_sends_the_content_type`).
         Some(RequestBody::Inline(_))
-            if ep.body_schema_shape == BodySchemaShape::Other
+            if (ep.body_schema_shape == BodySchemaShape::Other
                 && ep.reference_body_type.is_none()
+                || ep.body_inline_wrapper)
                 && !ep.body_collapses_to_type_reference =>
         {
             Some("application/json".to_string())
@@ -7635,7 +7659,7 @@ fn append_request_call_args(lines: &mut Vec<String>, ep: &Endpoint, imports: &mu
             if ep.body_schema_shape == BodySchemaShape::Ref
                 && ep.body_schema_titled
                 && !ep.body_collapses_to_type_reference
-                && !ep.body_codegen_named =>
+                && !codegen_named_survivor =>
         {
             Some("application/json".to_string())
         }
@@ -7673,6 +7697,10 @@ fn append_request_call_args(lines: &mut Vec<String>, ep: &Endpoint, imports: &mu
                         && !ep.body_schema_is_success_response
                         && matches!(body, RequestBody::Inline(_))
                     || !ep.header_params.is_empty()
+                    // A header sent as a constant is still a parameter of the
+                    // operation (e2e
+                    // `a_constant_header_counts_as_a_parameter_beside_a_body`).
+                    || !ep.constant_headers.is_empty()
                     || !ep.path_params.is_empty()
                     || !ep.query_params.is_empty()
                     || (body.content_type_header()
@@ -7713,7 +7741,7 @@ fn append_request_call_args(lines: &mut Vec<String>, ep: &Endpoint, imports: &mu
                                     && ep.query_params.is_empty()
                                     && matches!(body, RequestBody::Inline(fields)
                                         if fields.iter().any(|field| field.spec_required))))
-                        && !ep.body_codegen_named
+                        && !codegen_named_survivor
                         // An inline union body that neither names nor describes
                         // itself drops the header, however its `requestBody` is
                         // documented, whatever its auth and whether or not it is
@@ -7796,13 +7824,13 @@ fn append_request_call_args(lines: &mut Vec<String>, ep: &Endpoint, imports: &mu
                                 && ep.body_schema_metadata_missing
                                 && ep.body_schema_is_open
                                 && !ep.body_schema_is_success_response))
-                        // A documented schema example drops the header, except for a
-                        // flattened body whose Request Body Object declares `required:
-                        // true`: AppVeyor's single-use `ProjectAddition` and AssemblyAI's
-                        // `TranscriptParams` keep it.
+                        // A documented schema example drops the header only where the
+                        // schema survives as a public type: AppVeyor's single-use
+                        // `ProjectAddition` keeps it, and so does latere's `AppCreate`,
+                        // whose body is `required: false` (the `latere_apps` golden).
                         && (!(ep.body_schema_has_example
                                 && ep.body_schema_documented
-                                && !(ep.body_schema_dropped && ep.body_declared_required)
+                                && !ep.body_schema_dropped
                                 && !ep.body_schema_example_wrapped
                             || ep.body_schema_example_wrapped
                                 && matches!(body, RequestBody::Inline(fields)
@@ -17732,6 +17760,7 @@ mod tests {
             convert: true,
             is_file: false,
             form_json: false,
+            form_repeated: false,
             form_content_type: None,
             urlencoded_json: false,
             collision_prefix: None,
@@ -18129,6 +18158,7 @@ mod tests {
             request_body_doc: None,
             request_body_schema_doc: None,
             body_codegen_named: false,
+            body_inline_wrapper: false,
             body_description_missing: false,
             body_declared_required: false,
             body_component_ref: false,
@@ -18606,6 +18636,7 @@ mod tests {
                 convert: false,
                 is_file: false,
                 form_json: false,
+                form_repeated: false,
                 form_content_type: None,
                 urlencoded_json: false,
                 collision_prefix: None,
@@ -18633,6 +18664,7 @@ mod tests {
                 convert: false,
                 is_file: false,
                 form_json: false,
+                form_repeated: false,
                 form_content_type: None,
                 urlencoded_json: false,
                 collision_prefix: None,
@@ -18661,6 +18693,7 @@ mod tests {
                 convert: true,
                 is_file: false,
                 form_json: false,
+                form_repeated: false,
                 form_content_type: None,
                 urlencoded_json: false,
                 collision_prefix: None,
@@ -18743,6 +18776,7 @@ mod tests {
             convert: false,
             is_file: false,
             form_json: false,
+            form_repeated: false,
             form_content_type: None,
             urlencoded_json: false,
             collision_prefix: None,
@@ -18786,6 +18820,7 @@ mod tests {
                 convert: false,
                 is_file: false,
                 form_json: false,
+                form_repeated: false,
                 form_content_type: None,
                 urlencoded_json: false,
                 collision_prefix: None,
@@ -18812,6 +18847,7 @@ mod tests {
                 convert: false,
                 is_file: false,
                 form_json: false,
+                form_repeated: false,
                 form_content_type: None,
                 urlencoded_json: false,
                 collision_prefix: None,
@@ -20781,6 +20817,7 @@ mod tests {
                 convert: false,
                 is_file: false,
                 form_json: false,
+                form_repeated: false,
                 form_content_type: None,
                 urlencoded_json: false,
                 collision_prefix: None,
@@ -20807,6 +20844,7 @@ mod tests {
                 convert: false,
                 is_file: false,
                 form_json: false,
+                form_repeated: false,
                 form_content_type: None,
                 urlencoded_json: false,
                 collision_prefix: None,
@@ -20876,6 +20914,7 @@ mod tests {
                 convert: false,
                 is_file: false,
                 form_json: false,
+                form_repeated: false,
                 form_content_type: None,
                 urlencoded_json: false,
                 collision_prefix: None,
@@ -20973,6 +21012,7 @@ mod tests {
                 convert: true,
                 is_file: false,
                 form_json: false,
+                form_repeated: false,
                 form_content_type: None,
                 urlencoded_json: false,
                 collision_prefix: None,
@@ -20999,6 +21039,7 @@ mod tests {
                 convert: false,
                 is_file: false,
                 form_json: false,
+                form_repeated: false,
                 form_content_type: None,
                 urlencoded_json: false,
                 collision_prefix: None,
@@ -21060,6 +21101,7 @@ mod tests {
                 convert: false,
                 is_file: true,
                 form_json: false,
+                form_repeated: false,
                 form_content_type: Some("application/vnd.3gpp.5gnas".to_string()),
                 urlencoded_json: false,
                 collision_prefix: None,
@@ -21301,6 +21343,7 @@ mod tests {
                 convert: false,
                 is_file: false,
                 form_json: false,
+                form_repeated: false,
                 form_content_type: None,
                 urlencoded_json: false,
                 collision_prefix: None,

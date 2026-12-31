@@ -550,7 +550,12 @@ mod tests {
                 ),
                 Some(accepted)
             );
-            assert!(crate::ir::example_literal(&example).is_none());
+            // The literal keeps the member as `null`, which a call reads as no value
+            // (Fern's own tree for twenty's `PersonEmails` passes the others).
+            assert_eq!(
+                crate::ir::example_literal(&example).as_deref(),
+                Some("{\"Window\": {\"lookback\": null}}")
+            );
             assert!(substitutions(&doc)[0].is_empty());
         }
     }
