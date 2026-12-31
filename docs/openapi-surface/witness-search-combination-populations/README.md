@@ -62,7 +62,7 @@ A key reads `exhausted` where every candidate row is settled, or is `unfetchable
 | `combo-anyof-beside-properties` | `witness` | corpus row 7310 `comfy-org-kling-lip-sync` declares the whole combination and byte-matches the pair in both enum modes; every candidate is settled (3155 rows), and 3 are permanently unfetchable |
 | `combo-array-defs-pointer` | `exhausted` | every candidate is settled (119 rows; 0 pending documents both refuse), and 1 are permanently unfetchable |
 | `combo-array-unresolved-nested-pointer` | `search-incomplete` | 4 certified-screen-pending documents are unsettled |
-| `combo-body-property-named-as-path-param` | `search-incomplete` | 3120 certified-screen-pending documents are unsettled |
+| `combo-body-property-named-as-path-param` | `search-incomplete` | 3112 certified-screen-pending documents are unsettled |
 | `combo-header-array-accepted-placements` | `search-incomplete` | 36 certified-screen-pending documents are unsettled |
 | `combo-header-string-default` | `search-incomplete` | 104 certified-screen-pending documents are unsettled |
 | `combo-map-beside-oneof` | `search-incomplete` | 8 certified-screen-pending documents are unsettled |
