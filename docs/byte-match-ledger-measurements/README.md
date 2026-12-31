@@ -2863,3 +2863,34 @@ the task that owns it. Five of the matching specs are goldens, corpus rows 7465 
 sixth, `7d563b9a8294`, is not one: its only grant limits what a copy may be used for,
 which [`docs/corpus-licensing.md`](../corpus-licensing.md) refuses, so only its hash, its
 source and its two results are recorded here.
+
+## Merged schemas of the downloaded specs (2026-12-31)
+
+The downloaded-spec screen of 2026-12-28 attributed 22 causes to how a component built with
+`allOf` gets its fields: which parent supplies a property, what a restated property becomes,
+and which descriptions carry over. crozier follows the pair on all 22. Each of the 27 rows of
+[`causes.tsv`](causes.tsv) (one per cause and spec) names the function that holds the rule and
+the test or golden that holds it. Three causes are known Fern bugs, matched for now
+([`docs/matching.md`](../matching.md)): `allof-union-branch-parent-lent-without-override`,
+`allof-inline-typed-mapped-oneof-lends-nothing` and `allof-inline-mapped-base-lends-nothing`.
+The other 19 are `fixed`.
+
+[`comparisons.tsv`](comparisons.tsv) holds the 44 comparisons of the 22 specs that show one of
+them, each in both enum modes against its stored tree; no Fern ran for them.
+
+| outcome | rows | specs |
+|---|---:|---:|
+| `match` | 22 | 11 |
+| `differs` | 22 | 11 |
+
+No remaining difference comes from one of the 22 causes: `detail` names each cause left and
+the task that owns it. A 23rd spec, `5031c30df4f7`, matches too since the worked call leaves
+out a `null` its component's example holds, and its two rows are re-taken.
+
+Seven of the matching specs are goldens, corpus rows 7605 to 7611. `d5dc51667d15` byte-matches
+and is not one: it is a 3GPP specification whose own text reserves all rights, which the
+repository that carries it cannot grant ([`docs/corpus-licensing.md`](../corpus-licensing.md)),
+so only its hash, its source and its two results are recorded here.
+`crates/crozier-e2e/tests/e2e/merged_schemas.yml` shows every cause in one document written
+for them; it compares clean with the pair's own output in both enum modes (two Fern
+generations of that document, 2026-12-31).
