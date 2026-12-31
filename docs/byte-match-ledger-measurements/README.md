@@ -29,7 +29,7 @@ then those of 21 more
 ([2026-12-29](#tagged-unions-of-the-downloaded-specs-2026-12-29)),
 and those of the 25 whose worked calls differed
 ([2026-12-30](#worked-example-calls-of-the-downloaded-specs-2026-12-30)),
-and of the 18 whose example values did
+and of the 20 whose example values did
 ([2026-12-30](#example-values-of-the-downloaded-specs-2026-12-30)).
 
 Every pair tree used came from the certified-tree store
@@ -2701,17 +2701,14 @@ ran for them.
 
 | outcome | rows | specs |
 |---|---:|---:|
-| `match` | 20 | 10 |
-| `differs` | 30 | 15 |
-| `crozier-refuses` | 2 | 1 |
+| `match` | 26 | 13 |
+| `differs` | 26 | 13 |
 
 - **`differs`**: no remaining difference comes from one of the 23 causes. `detail` names the
   causes that do remain and the task of the same plan that owns each.
-- **`crozier-refuses`**: `e5477342e0d2`, for the reason and the owner
-  [`crozier-refusal-causes.tsv`](crozier-refusal-causes.tsv) names. Compared through a copy whose form
-  properties are renamed, 2 files differ, neither from these causes. Its `pair_tree` reads
-  `spec-pool archive (fern-trees-2026-12-28)`, because the message comes from ruff, which
-  `just recorded-comparisons` does not compare.
+- **`e5477342e0d2`** was refused when these causes closed, because two arguments of one method took one
+  name (`form-field-query-name-collision`). [That cause is closed](#call-details-of-the-downloaded-specs-2026-12-30),
+  so crozier generates from it and its rows are ordinary comparisons.
 - **`5180900048ee`** was listed for `required-nullable-enum-example-none` by the search that grouped the
   differences, but it has no required nullable property and its stored trees pass no `None`. It has no
   row for that cause.
@@ -2868,18 +2865,18 @@ source and its two results are recorded here.
 
 ## Example values of the downloaded specs (2026-12-30)
 
-18 of the downloaded specs that Fern accepts showed one of 17 causes in how a declared example
+20 of the downloaded specs that Fern accepts showed one of 17 causes in how a declared example
 becomes a Python value: a number given for a string, an empty list or map, a union, a nested
 model, or an untyped value. crozier follows the pair on all 17, and none is a Fern bug or a
 departure. Each has a row in [`causes.tsv`](causes.tsv) for every spec showing it, naming the
 function that holds the rule and the test or golden that holds the fix.
 
-[`comparisons.tsv`](comparisons.tsv) holds the 36 comparisons of these specs, both enum modes of
+[`comparisons.tsv`](comparisons.tsv) holds the 40 comparisons of these specs, both enum modes of
 each. No Fern ran for them.
 
 | outcome | rows | specs |
 |---|---:|---:|
-| `match` | 16 | 8 |
+| `match` | 20 | 10 |
 | `differs` | 20 | 10 |
 
 No remaining difference comes from one of the 17 causes: `detail` names each cause left and the task

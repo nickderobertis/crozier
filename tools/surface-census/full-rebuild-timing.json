@@ -1,61 +1,61 @@
 {
   "schema": 1,
-  "commit": "928de60fce45a345c9a8bdcbaea2c9a1a41d069d",
-  "measured_at": "2026-12-31T00:39:40Z",
-  "reason": "assets/departures.yml changed beyond its entries' prose, and no function digest can attribute it",
-  "jobs": 4,
+  "commit": "9e6fb2e162e9b9c943aa7f837ac60545d4d5fb0d",
+  "measured_at": "2026-12-31T17:04:09Z",
+  "reason": "crates/crozier-e2e/tests/e2e/spec_pool_example_calls.rs: `read` changed, and the golden tests reach it",
+  "jobs": 3,
   "cpus": 20,
-  "golden_tests": 574,
+  "golden_tests": 584,
   "fixtures": 41,
-  "seconds": 3730.446,
-  "lock_wait_seconds_excluded": 8.316,
+  "seconds": 5005.99,
+  "lock_wait_seconds_excluded": 0.0,
   "phases": {
-    "build": 8.331,
-    "golden_tests": 2928.783,
-    "fixtures": 176.829,
-    "derivation": 368.01,
-    "other": 248.492
+    "build": 616.836,
+    "golden_tests": 3346.371,
+    "fixtures": 163.897,
+    "derivation": 511.381,
+    "other": 367.505
   },
   "slowest_golden_tests": [
     {
       "test": "googleapis_contentwarehouse_v1_matches_fern_output",
-      "seconds": 99.143
-    },
-    {
-      "test": "registered_literals_apis_guru_openapi_directory_d8d536ea_matches_fern_output",
-      "seconds": 95.559
+      "seconds": 106.451
     },
     {
       "test": "immich_matches_fern_output",
-      "seconds": 95.259
+      "seconds": 90.097
     },
     {
       "test": "registered_literals_apis_guru_openapi_directory_79291d99_matches_fern_output",
-      "seconds": 90.165
+      "seconds": 87.255
+    },
+    {
+      "test": "registered_literals_apis_guru_openapi_directory_d8d536ea_matches_fern_output",
+      "seconds": 84.502
     },
     {
       "test": "free5gc_pdu_session_matches_fern_output",
-      "seconds": 89.342
-    },
-    {
-      "test": "letta_matches_fern_output",
-      "seconds": 68.923
-    },
-    {
-      "test": "webflow_v2_matches_fern_output",
-      "seconds": 61.378
+      "seconds": 72.167
     },
     {
       "test": "registered_literals_msgbyte_tianji_1843a239_matches_fern_output",
-      "seconds": 61.196
+      "seconds": 66.741
     },
     {
       "test": "nextgen_matches_fern_output",
-      "seconds": 56.634
+      "seconds": 65.393
     },
     {
-      "test": "mimo_code_opencode_matches_fern_output",
-      "seconds": 52.602
+      "test": "netbox_dev_matches_fern_output",
+      "seconds": 63.265
+    },
+    {
+      "test": "letta_matches_fern_output",
+      "seconds": 62.893
+    },
+    {
+      "test": "ecommerce_ai_skills_runtime_matches_fern_output",
+      "seconds": 52.751
     }
   ]
 }
