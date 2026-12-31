@@ -8,7 +8,7 @@
 
 Fern CLI 5.216.0 with `fernapi/fern-python-sdk` 5.42.0
 (`assets/scaffolding/metadata.json`) generated the registered golden
-`tests/fixtures/speakeasy_blah/expected` from the vendored document under
+`tests/fixtures/speakeasy-blah/expected` from the vendored document under
 `tests/fixtures/corpus-sources/`. Its methods take one value or many:
 
 ```python
