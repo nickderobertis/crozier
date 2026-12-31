@@ -1143,7 +1143,7 @@ pub(super) fn region(id: Mechanism, pair: &Pair<'_>) -> Result<Option<Region>, S
             Some(_) => {}
         }
     }
-    Ok(wrapped_single_item_region(id, pair).or_else(|| moved_line_region(id, pair)))
+    Ok(wrapped_repeated_item_region(id, pair).or_else(|| moved_line_region(id, pair)))
 }
 
 /// Each line's indent and the line opening the constructor that holds it: the
@@ -1273,7 +1273,7 @@ fn moved_line_region(id: Mechanism, pair: &Pair<'_>) -> Option<Region> {
 /// judged as if crozier's value stood on Fern's one line.
 /// Driven by `comparison_rules.rs`
 /// `a_rejected_list_of_several_items_is_explained_where_it_wraps`.
-fn wrapped_single_item_region(id: Mechanism, pair: &Pair<'_>) -> Option<Region> {
+fn wrapped_repeated_item_region(id: Mechanism, pair: &Pair<'_>) -> Option<Region> {
     let (fern, crozier) = (pair.fern, pair.crozier);
     let mut to_fern = vec![None; crozier.len()];
     for op in pair.alignment().iter() {

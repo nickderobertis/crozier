@@ -102,7 +102,7 @@ hearthchain's `Transaction` body (`4fbb31b4d457`) requires `proofs`, a list of
 properties crozier passes (`allof-required-body-argument`). In its client
 docstrings the pair writes `proofs=["proofs"],` on one line; crozier's valid
 128-character value wraps over three lines, followed by those two arguments.
-`rejected_examples::wrapped_single_item_region` pairs the wrapped list with
+`rejected_examples::wrapped_repeated_item_region` pairs the wrapped list with
 Fern's one line where the line before is the one the alignment pairs and the
 line after is no deeper than the list on either side, so the next argument is
 left to its own rule.
