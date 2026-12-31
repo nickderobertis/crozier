@@ -1693,32 +1693,46 @@ fn date_spellings(value: &str) -> [String; 3] {
     ]
 }
 
-/// A parameter whose declared example YAML reads as a timestamp, and how each
-/// side writes it.
+/// What a timestamp parameter's schema types its value as.
+#[derive(Clone, Copy)]
+enum TimestampKind {
+    /// `format: date`.
+    Date,
+    /// Any other: a date-time, or a string.
+    DateTime,
+}
+
+/// A parameter whose declared example YAML reads as a timestamp, from which
+/// each side's spelling follows.
 struct TimestampParameter<'a> {
     parameter: &'a Parameter,
-    /// Whether the parameter is a `format: date` one.
-    date: bool,
-    /// Crozier's spellings of the declared value.
-    spellings: [String; 3],
+    kind: TimestampKind,
+    /// The declared value.
+    value: &'a str,
 }
 
 impl TimestampParameter<'_> {
     /// The constructor a wrapped call opens with.
     fn opener(&self) -> &'static str {
-        if self.date {
-            "=datetime.date.fromisoformat("
-        } else {
-            "=datetime.datetime.fromisoformat("
+        match self.kind {
+            TimestampKind::Date => "=datetime.date.fromisoformat(",
+            TimestampKind::DateTime => "=datetime.datetime.fromisoformat(",
         }
     }
 
     /// Fern's placeholder for the parameter's type, on one line and wrapped.
     fn placeholders(&self) -> [&'static str; 2] {
-        if self.date {
-            [FERN_DATE, FERN_DATE_WRAPPED]
-        } else {
-            [FERN_DATETIME, FERN_DATETIME_WRAPPED]
+        match self.kind {
+            TimestampKind::Date => [FERN_DATE, FERN_DATE_WRAPPED],
+            TimestampKind::DateTime => [FERN_DATETIME, FERN_DATETIME_WRAPPED],
+        }
+    }
+
+    /// Crozier's spellings of the declared value.
+    fn spellings(&self) -> [String; 3] {
+        match self.kind {
+            TimestampKind::Date => date_spellings(self.value),
+            TimestampKind::DateTime => timestamp_spellings(self.value),
         }
     }
 }
@@ -1737,12 +1751,12 @@ fn timestamp_parameters(source: &OpenApi) -> Vec<TimestampParameter<'_>> {
                 });
             Some(TimestampParameter {
                 parameter,
-                date,
-                spellings: if date {
-                    date_spellings(value)
+                kind: if date {
+                    TimestampKind::Date
                 } else {
-                    timestamp_spellings(value)
+                    TimestampKind::DateTime
                 },
+                value,
             })
         })
         .collect()
@@ -1767,7 +1781,7 @@ pub(super) fn unquoted_timestamp_parameter_example(
         let indent = &fern[..fern.len() - fern.trim_start().len()];
         return parameters.iter().any(|declared| {
             declared.placeholders()[1] == fern.trim_start()
-                && crozier == format!("{indent}{}", declared.spellings[2])
+                && crozier == format!("{indent}{}", declared.spellings()[2])
         });
     }
     let (Some((fern_indent, fern_name, fern_value)), Some((indent, name, value))) =
@@ -1782,7 +1796,7 @@ pub(super) fn unquoted_timestamp_parameter_example(
         parameter_keyword(declared.parameter, name)
             && (fern_value == declared.placeholders()[0]
                 || fern_value == format!("{:?}", declared.parameter.name))
-            && declared.spellings[..2]
+            && declared.spellings()[..2]
                 .iter()
                 .any(|spelled| spelled == value)
     })
@@ -1821,7 +1835,7 @@ pub(super) fn unquoted_timestamp_parameter_line(pair: &Pair<'_>, at: usize) -> b
                 .is_some_and(|name| parameter_keyword(declared.parameter, name))
                 && lines
                     .get(index + 1)
-                    .is_some_and(|next| *next == format!("{indent}    {}", declared.spellings[2]))
+                    .is_some_and(|next| *next == format!("{indent}    {}", declared.spellings()[2]))
                 && lines.get(index + 2) == Some(&format!("{indent}),").as_str())
         })
     };
@@ -1832,7 +1846,7 @@ pub(super) fn unquoted_timestamp_parameter_line(pair: &Pair<'_>, at: usize) -> b
         if let Some((_, name, value)) = keyword_argument_line(line) {
             return optional.iter().any(|declared| {
                 parameter_keyword(declared.parameter, name)
-                    && declared.spellings[..2]
+                    && declared.spellings()[..2]
                         .iter()
                         .any(|spelled| spelled == value)
             });
