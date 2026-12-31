@@ -5889,6 +5889,22 @@ fn required_method_parameters(context: &Context) -> RequiredParameters {
     found
 }
 
+/// Whether `arguments` are all required by one client method named `method`,
+/// one of them a typeless (`typing.Any`) value.
+fn passes_a_typeless_value(context: &Context, method: &str, arguments: &[&str]) -> bool {
+    context
+        .required_parameters()
+        .get(method)
+        .is_some_and(|sets| {
+            sets.iter().any(|set| {
+                arguments.iter().all(|argument| set.contains_key(*argument))
+                    && arguments
+                        .iter()
+                        .any(|argument| set.get(*argument) == Some(&true))
+            })
+        })
+}
+
 /// `typeless-body-required-arguments`: a worked call passing only arguments
 /// its method requires, one of them a typeless (`typing.Any`) body value, where
 /// Fern writes the bare call (Aether's
@@ -5930,16 +5946,8 @@ fn typeless_body_required_arguments(pair: &Pair<'_>) -> Result<Option<Region>, S
         let Some(arguments) = arguments.filter(|arguments| !arguments.is_empty()) else {
             continue;
         };
-        let required = pair.context.required_parameters();
         // Only a call passing a typeless body value is one Fern writes bare.
-        if !required.get(method).is_some_and(|sets| {
-            sets.iter().any(|set| {
-                arguments.iter().all(|argument| set.contains_key(*argument))
-                    && arguments
-                        .iter()
-                        .any(|argument| set.get(*argument) == Some(&true))
-            })
-        }) {
+        if !passes_a_typeless_value(pair.context, method, &arguments) {
             continue;
         }
         let fern_call = format!("{indent}{call})");

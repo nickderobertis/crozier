@@ -8,7 +8,7 @@
 //! `collection_id`, which binding to the signature refuses. crozier's Markdown
 //! call passes the docstring's argument, with the import it needs.
 
-use super::{argument_blocks, import_statement, Pair, Region, DOCS_FILES};
+use super::{argument_blocks, import_statement, passes_a_typeless_value, Pair, Region, DOCS_FILES};
 
 /// Whether `text` names `name` as a whole identifier.
 fn names(text: &str, name: &str) -> bool {
@@ -191,6 +191,14 @@ pub(super) fn region(pair: &Pair<'_>) -> Result<Option<Region>, String> {
             continue;
         }
         let omitted_names: Vec<&str> = omitted.iter().map(|(name, _)| *name).collect();
+        // A bare call missing one-line arguments, one of them typeless, is
+        // `typeless-body-required-arguments`'s.
+        if fern_close == fern_at
+            && omitted.iter().all(|(_, block)| block.len() == 1)
+            && passes_a_typeless_value(pair.context, method, &omitted_names)
+        {
+            continue;
+        }
         if !markdown && omits_a_file_part(lines, fence, &omitted_names) {
             continue;
         }
