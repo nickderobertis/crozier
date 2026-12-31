@@ -8331,6 +8331,29 @@ fn referenced_example_literal(
     schema_example_literal(target).or_else(|| first_referenced_member_example(target, schemas))
 }
 
+/// The example a required property offering one `$ref`, or an array of one,
+/// beside `null` takes from the component: the bond API's `maturityDuration`
+/// (`anyOf: [$ref BigIntString, null]`) and `holders` (`anyOf: [array of $ref
+/// Address, null]`) are worked by the certified pair with `BigIntString`'s
+/// example and a list of `Address`'s. Driven by
+/// `property_types::a_required_nullable_reference_is_worked_by_its_component`.
+fn nullable_reference_example(
+    property: &Schema,
+    schemas: &IndexMap<String, Schema>,
+) -> Option<String> {
+    let member = sole_non_null_member(property)?;
+    let component_example = |schema: &Schema| {
+        let target = resolve_ref_from_schemas(schemas, schema.reference.as_deref()?)?;
+        referenced_example_literal(target, schemas).filter(|_| scalar_schema(target))
+    };
+    component_example(member).or_else(|| {
+        Some(format!(
+            "[{}]",
+            component_example(member.items.as_deref()?)?
+        ))
+    })
+}
+
 /// Whether `schema` is a one-`$ref` `allOf` declaring no structure of its own
 /// (no properties, items or alternatives) beside an example: Fern reads the
 /// property as the type the `$ref` names and drops that example. The wallet
@@ -11764,7 +11787,14 @@ fn hoist_inline_object(
                 })
                 // …and an inline union whose first member annotates a scalar
                 // `$ref` by that scalar's.
-                .or_else(|| first_scalar_ref_member_example(prop_schema, hoister.schemas?)),
+                .or_else(|| first_scalar_ref_member_example(prop_schema, hoister.schemas?))
+                // …and a required one offering a component beside `null` by that
+                // component's.
+                .or_else(|| {
+                    spec_required
+                        .then(|| nullable_reference_example(prop_schema, hoister.schemas?))
+                        .flatten()
+                }),
             media_example: false,
             schema_body_example: false,
             docstring: declared_doc(
@@ -12051,6 +12081,9 @@ impl InlineHoister<'_> {
         let item_schema = schema.items.as_deref()?;
         if item_schema.reference.is_some() || !is_inline_struct(item_schema) {
             return None;
+        }
+        if let Some(element) = sole_component_element(item_schema) {
+            return Some(sequence_of(schema, element));
         }
         self.hoist_object(item_name, item_schema);
         // The element keeps its own nullability, as a scalar element's does:
@@ -12897,7 +12930,24 @@ impl InlineHoister<'_> {
             self.hoist_object(&nested, prop_schema);
             return TypeRef::Named(nested);
         }
-        if prop_schema.reference.is_none() {
+        // An open map beside alternatives is the map, as a component's is: the
+        // reservoir API's `data` is `additionalProperties: true` beside a
+        // `oneOf` of two references, and the certified pair types it
+        // `Optional[Dict[str, Any]]`. Driven by
+        // `property_types::an_open_map_beside_alternatives_is_the_map`.
+        let alternatives_unread = prop_schema.additional_properties
+            == Some(AdditionalProperties::Bool(true))
+            && prefer_map_to_union(prop_schema);
+        if prop_schema.reference.is_none() && !alternatives_unread {
+            // A lone `$ref` alternative is that component, its nullability left to
+            // the field, as it is on a component's property: a Directus body's
+            // `data` (`anyOf: [$ref Flows]`), ProJoint's nullable `new_chat`
+            // (`oneOf: [$ref Chat]`) and InsightUBC's described `stats` name the
+            // component in the certified pair, with no alias of their own. Driven
+            // by `property_types::a_lone_reference_alternative_is_the_component`.
+            if let Some(reference) = lone_unmapped_reference(prop_schema) {
+                return TypeRef::Named(ref_to_class(reference));
+            }
             if let Some(members) = prop_schema.one_of.as_ref().or(prop_schema.any_of.as_ref()) {
                 let name = self.declared_or(naming::child_class_name(parent, prop), prop_schema);
                 let non_null: Vec<&Schema> = members
@@ -13088,7 +13138,11 @@ impl InlineHoister<'_> {
                                 .count()
                                 > 1
                         })
-                    || value.items.as_deref().is_some_and(is_inline_struct);
+                    || value.items.as_deref().is_some_and(|items| {
+                        is_inline_struct(items)
+                            || items.reference.is_none() && string_enum_values(items).is_some()
+                    })
+                    || nested_map_object(value).is_some();
                 if value.reference.is_none() && value.declared_type_name().is_none() && structured {
                     if let Some(schemas) = self.schemas {
                         // Operation-scoped maps use the component builder's
@@ -13139,6 +13193,27 @@ impl InlineHoister<'_> {
             .cloned()
         {
             if let Some(element) = self.hoist_named_copy(&item_name, &target) {
+                return Some(sequence_of(array, element));
+            }
+        }
+        if let Some(element) = sole_component_element(item_schema) {
+            return Some(sequence_of(array, element));
+        }
+        // A map element's inline value is a type of its own, as on a component's
+        // property.
+        if let Some(schemas) = self
+            .schemas
+            .filter(|_| is_map_of_named_value(item_schema) && !is_optional(item_schema))
+        {
+            let mut builder = Builder {
+                types: Vec::new(),
+                schemas,
+                strip_discriminant: std::collections::HashMap::new(),
+                building_types: std::collections::HashSet::new(),
+                copying_refs: Vec::new(),
+            };
+            if let Some(element) = builder.map_member_type(&item_name, item_schema) {
+                self.out.extend(builder.types);
                 return Some(sequence_of(array, element));
             }
         }
@@ -14290,9 +14365,12 @@ fn merged_inline_all_of(schema: &Schema) -> Option<Schema> {
 /// {videofile}}]`, and the pair's `upload_legacy` takes an optional `videofile`
 /// and nothing of the parent's. (The dropped parent fields leave the method
 /// unable to send the parent's required `name` and `channelId`: a Fern defect
-/// crozier matches.) `None` for any other schema.
+/// crozier matches.) A `$ref` naming nothing is a parent here too: readeck's
+/// import bodies write theirs `#components/schemas/baseImport`. `None` for any
+/// other schema.
 fn multipart_inline_members_beside_parents(schema: &Schema) -> Option<Schema> {
     let members = schema.all_of.as_deref()?;
+    let parent = |member: &Schema| member.reference.is_some() || member.unresolved_reference();
     let plain = |member: &Schema| {
         member.reference.is_none()
             && member.all_of.is_none()
@@ -14304,11 +14382,9 @@ fn multipart_inline_members_beside_parents(schema: &Schema) -> Option<Schema> {
         || !schema.properties.is_empty()
         || schema.one_of.is_some()
         || schema.any_of.is_some()
-        || !members.iter().any(|member| member.reference.is_some())
+        || !members.iter().any(parent)
         || !members.iter().any(plain)
-        || !members
-            .iter()
-            .all(|member| member.reference.is_some() || plain(member))
+        || !members.iter().all(|member| parent(member) || plain(member))
     {
         return None;
     }
@@ -19811,11 +19887,13 @@ impl Builder<'_> {
                         }
                         self.add_named(name, &member);
                     } else {
+                        // Documented by the member alone (see
+                        // [`crate::openapi::normalize_lone_one_of_object`]).
                         self.add_object(
                             name,
                             module,
                             &variants[0],
-                            clean_doc(variants[0].description.as_deref()).or(docstring),
+                            clean_doc(variants[0].description.as_deref()),
                         );
                     }
                     return;
@@ -19865,13 +19943,12 @@ impl Builder<'_> {
                         self.push_alias(name, module, optional_type_ref(target), docstring);
                         return;
                     }
+                    // The member documents it alone, the description beside the
+                    // composition lost: the bond API's `TbdReserve` has no
+                    // docstring in the certified pair. Driven by
+                    // `property_types::a_lone_object_drops_the_description_beside_it`.
                     if variants.len() > 1 && is_inline_object(only) {
-                        self.add_object(
-                            name,
-                            module,
-                            only,
-                            clean_doc(only.description.as_deref()).or(docstring),
-                        );
+                        self.add_object(name, module, only, clean_doc(only.description.as_deref()));
                         return;
                     }
                 }
@@ -20442,6 +20519,10 @@ impl Builder<'_> {
                     self.push_alias(name, module, sequence_of(schema, element), docstring);
                     return;
                 }
+                if let Some(element) = sole_component_element(items) {
+                    self.push_alias(name, module, sequence_of(schema, element), docstring);
+                    return;
+                }
                 // An inline string enum element is an enum class of its own:
                 // Groupe PSA's `AlarmTypeEnum` is an array of two strings, and Fern
                 // declares `AlarmTypeEnumItem` for them.
@@ -20476,21 +20557,26 @@ impl Builder<'_> {
                 // measurement's `LinkPatch` element is `{type: object, oneOf:
                 // [{properties: …}, {properties: …}]}`, and Fern declares
                 // `LinkPatchItem = Union[LinkPatchItemZero, LinkPatchItemOne]`.
-                let untyped_object_members = items
-                    .one_of
-                    .as_ref()
-                    .or(items.any_of.as_ref())
-                    .is_some_and(|members| {
-                        members.len() > 1
-                            && members.iter().all(|member| {
-                                member.reference.is_none()
-                                    && member.ty.is_none()
-                                    && !member.properties.is_empty()
-                            })
-                    });
+                // So are members declaring `type: object`: the recruit API's
+                // `JsonPatchDocument` offers three, and the certified pair declares
+                // `JsonPatchDocumentItemValue`, `…From` and `…Op`. Driven by
+                // `property_types::a_container_names_the_inline_type_it_holds`.
+                let object_members =
+                    items
+                        .one_of
+                        .as_ref()
+                        .or(items.any_of.as_ref())
+                        .is_some_and(|members| {
+                            members.len() > 1
+                                && members.iter().all(|member| {
+                                    member.reference.is_none()
+                                        && is_object_type(member)
+                                        && !member.properties.is_empty()
+                                })
+                        });
                 if items.reference.is_none()
                     && (union_variants(items).is_some_and(|(variants, _)| variants.len() > 1)
-                        || untyped_object_members)
+                        || object_members)
                 {
                     self.add_named(&item_name, items);
                     self.push_alias(
@@ -21922,6 +22008,11 @@ impl Builder<'_> {
                             .and_then(|reference| resolve_ref_from_schemas(self.schemas, reference))
                             .and_then(|target| referenced_example_literal(target, self.schemas))?;
                         Some(format!("[{item}]"))
+                    })
+                    .or_else(|| {
+                        spec_required
+                            .then(|| nullable_reference_example(prop_schema, self.schemas))
+                            .flatten()
                     }),
                 admits_only_empty_object: admits_only_empty_object_in(
                     prop_schema,
@@ -21937,6 +22028,27 @@ impl Builder<'_> {
                 max_length: string_lengths(prop_schema).1,
             });
         }
+    }
+
+    /// The enum `{Owner}{Prop}ValueItem` an inline string enum becomes as the
+    /// element of a map's array value: JFrog Distribution's
+    /// `DestinationPermission.principals.users` maps to arrays of one, and the
+    /// certified pair types it
+    /// `Dict[str, List[DestinationPermissionPrincipalsUsersValueItem]]`. Driven by
+    /// `property_types::a_container_names_the_inline_type_it_holds`.
+    fn map_array_enum(&mut self, value_name: &str, items: &Schema) -> Option<TypeRef> {
+        if items.reference.is_some() {
+            return None;
+        }
+        let values = string_enum_values(items)?;
+        let name = format!("{value_name}Item");
+        self.types.push(TypeDecl::Enum(build_enum(
+            items,
+            &name,
+            values,
+            inline_enum_doc(items.description.as_deref()),
+        )));
+        Some(TypeRef::Named(name))
     }
 
     /// A map whose value is a map or array of an inline union: the union is
@@ -21977,6 +22089,24 @@ impl Builder<'_> {
             Nested::Map => "ValueValue",
             Nested::Array => "ValueItem",
         };
+        if let (Nested::Map, Some((object, nullable))) = (&nested, nested_map_object(container)) {
+            let name = format!("{owner}{}{suffix}", naming::class_name(prop));
+            self.add_object(
+                &name,
+                naming::module_name(&name),
+                object,
+                clean_doc(object.description.as_deref()),
+            );
+            let named = TypeRef::Named(name);
+            let value = if nullable {
+                optional_type_ref(named)
+            } else {
+                named
+            };
+            let string = || Box::new(TypeRef::Primitive(Prim::Str));
+            let inner = TypeRef::Dict(string(), Box::new(value));
+            return Some(TypeRef::Dict(string(), Box::new(inner)));
+        }
         let members = leaf.one_of.as_ref().or(leaf.any_of.as_ref())?;
         if leaf.reference.is_some()
             || is_optional(leaf)
@@ -23078,6 +23208,13 @@ impl Builder<'_> {
                         )
                     };
                     let value: &Schema = sole_composition_beside_null(value).unwrap_or(value);
+                    // One member beside `null` is that member, optional, with no
+                    // alias, as on a map admitting no null itself.
+                    if let Some(member) =
+                        simple_nullable_member(value).filter(|member| !is_inline_struct(member))
+                    {
+                        return optional_map(base_type_ref(member));
+                    }
                     if let Some(alternatives) = value.one_of.as_ref().or(value.any_of.as_ref()) {
                         if let Some(decl) = self.discriminated_union(
                             &value_name,
@@ -23145,6 +23282,9 @@ impl Builder<'_> {
                     // `Dict[str, Optional[List[DatasetEventClassificationsValueItem]]]`.
                     if value.ty.as_ref().and_then(TypeField::primary) == Some("array") {
                         if let Some(items) = value.items.as_deref() {
+                            if let Some(element) = self.map_array_enum(&value_name, items) {
+                                return optional_map(sequence_of(value, element));
+                            }
                             if items.reference.is_none() && is_inline_struct(items) {
                                 let item_name = format!("{value_name}Item");
                                 self.add_object(
@@ -23372,6 +23512,12 @@ impl Builder<'_> {
                     // `Dict[str, List[BatchedFacetDataTopicMapsValueItem]]`.
                     if value.ty.as_ref().and_then(TypeField::primary) == Some("array") {
                         if let Some(items) = value.items.as_deref() {
+                            if let Some(element) = self.map_array_enum(&value_name, items) {
+                                return TypeRef::Dict(
+                                    Box::new(TypeRef::Primitive(Prim::Str)),
+                                    Box::new(sequence_of(value, element)),
+                                );
+                            }
                             if items.reference.is_none() && is_inline_struct(items) {
                                 let item_name = format!("{value_name}Item");
                                 self.add_object(
@@ -23701,6 +23847,18 @@ impl Builder<'_> {
                         };
                         return TypeRef::List(Box::new(optional_type_ref(element)));
                     }
+                    // An element that is a map of an inline union, object or enum
+                    // names its value `{Owner}{Prop}ItemValue`: studylife's
+                    // `perWeekPerCourse` maps to `type: [number, string]` and
+                    // SDX's `notifications` to an object, and the certified pair
+                    // declares each value under that name. Driven by
+                    // `property_types::a_container_names_the_inline_type_it_holds`.
+                    if is_map_of_named_value(items) && !is_optional(items) {
+                        let name = format!("{owner}{}Item", naming::class_name(prop));
+                        if let Some(element) = self.map_member_type(&name, items) {
+                            return sequence_of(prop_schema, element);
+                        }
+                    }
                     let item_alternatives = if is_map(items) {
                         None
                     } else {
@@ -23753,6 +23911,16 @@ impl Builder<'_> {
                         // `List[Optional[…AutoModerationRulesItem]]` over an alias
                         // of the five rule responses alone.
                         let dropped_null = members.iter().any(is_null_variant);
+                        // Properties beside the alternatives are lost with the
+                        // element, the types they nest declared all the same:
+                        // PAN's service routes write a `name` enum beside a
+                        // `oneOf`, and the certified pair declares
+                        // `ServiceRouteRouteServiceItemName`, which nothing uses.
+                        // Driven by
+                        // `property_types::a_container_names_the_inline_type_it_holds`.
+                        for (nested_prop, nested_schema) in &items.properties {
+                            self.field_type_ref(&name, nested_prop, nested_schema);
+                        }
                         let variants = members
                             .iter()
                             .enumerate()
@@ -23803,8 +23971,8 @@ impl Builder<'_> {
                     // SeamlessLink]`, and the certified field is
                     // `List[SeamlessLink]` (#907, epilot's
                     // `PortalExtensionConfig.links`).
-                    if let Some(reference) = bare_sole_all_of_ref(items) {
-                        return sequence_of(prop_schema, TypeRef::Named(ref_to_class(reference)));
+                    if let Some(element) = sole_component_element(items) {
+                        return sequence_of(prop_schema, element);
                     }
                     if described_all_of_ref(items).is_some() {
                         let name = format!("{owner}{}Item", naming::class_name(prop));
@@ -24137,6 +24305,20 @@ impl Builder<'_> {
                             {
                                 let value: &Schema =
                                     sole_composition_beside_null(value).unwrap_or(value);
+                                // One member beside `null` is that member made
+                                // optional, with no alias, as on a map without the
+                                // outer `null`: OpenHands' `provider_tokens_set` is
+                                // the certified pair's
+                                // `Optional[Dict[str, Optional[str]]]`. Driven by
+                                // `property_types::null_is_carried_where_the_value_admits_it`.
+                                if let Some(member) = simple_nullable_member(value)
+                                    .filter(|member| !is_inline_struct(member))
+                                {
+                                    return TypeRef::Dict(
+                                        Box::new(TypeRef::Primitive(Prim::Str)),
+                                        Box::new(optional_type_ref(base_type_ref(member))),
+                                    );
+                                }
                                 if let (None, Some(value_members)) = (
                                     value.reference.as_ref(),
                                     value.one_of.as_ref().or(value.any_of.as_ref()),
@@ -24858,7 +25040,12 @@ impl Builder<'_> {
         let value_module = naming::module_name(&value_name);
         let docstring = clean_doc(value.description.as_deref());
         if let Some(members) = value.one_of.as_ref().or(value.any_of.as_ref()) {
-            let nullable = members.iter().any(is_null_variant);
+            // A 3.0 `nullable: true` beside the alternatives says the same:
+            // GlitchTip's `IngestRequest.query_string` offers, third, a map the
+            // certified pair types
+            // `Dict[str, Optional[IngestRequestQueryStringTwoValue]]`. Driven by
+            // `property_types::null_is_carried_where_the_value_admits_it`.
+            let nullable = members.iter().any(is_null_variant) || value.nullable == Some(true);
             if let Some(decl) =
                 self.discriminated_union(&value_name, &value_module, value, docstring.clone())
             {
@@ -25503,6 +25690,16 @@ fn is_map_of_inline_structure(schema: &Schema) -> bool {
                         || is_inline_struct(value)
                         || is_array_of_inline_union(value))
         )
+}
+/// [`is_map_of_inline_structure`], or a map of an inline string enum, which is a
+/// type of its own as well.
+fn is_map_of_named_value(schema: &Schema) -> bool {
+    schema.reference.is_none()
+        && (is_map_of_inline_structure(schema)
+            || is_map(schema)
+                && map_value(schema).is_some_and(|value| {
+                    value.reference.is_none() && string_enum_values(value).is_some()
+                }))
 }
 
 /// An array whose element is an inline `oneOf`/`anyOf`, which a map's value
@@ -27416,6 +27613,23 @@ fn optional_type_ref(base: TypeRef) -> TypeRef {
     }
 }
 
+/// The inline object a map of maps holds at its leaves, where `map` is the inner
+/// map, and whether it stands beside `null`: Tailscale's `PATCH
+/// …/device-attributes` body maps `nodes` to maps of `anyOf: [object, null]`, and
+/// the certified pair types it `Dict[str, Dict[str, Optional[…NodesValueValue]]]`.
+/// Driven by `property_types::a_container_names_the_inline_type_it_holds`.
+fn nested_map_object(map: &Schema) -> Option<(&Schema, bool)> {
+    if map.reference.is_some() || !is_map(map) || is_optional(map) {
+        return None;
+    }
+    let leaf = map_value(map).filter(|leaf| leaf.reference.is_none())?;
+    let (object, nullable) = match simple_nullable_member(leaf) {
+        Some(member) => (member, true),
+        None => (leaf, is_optional(leaf)),
+    };
+    (is_inline_struct(object) && !untyped_properties_only(object)).then_some((object, nullable))
+}
+
 /// A map's value schema, where `additionalProperties` is one.
 fn map_value(schema: &Schema) -> Option<&Schema> {
     match &schema.additional_properties {
@@ -27497,7 +27711,16 @@ fn referenced_schema_accepts_none(schema: &Schema, schemas: &IndexMap<String, Sc
         let Some(target) = resolve_ref_from_schemas(schemas, reference) else {
             return false;
         };
-        if target.nullable_at_references() {
+        // Only the end of a chain decides: a `nullable` written beside a
+        // component's own `$ref` is ignored as any reference's sibling is.
+        // Kibana's `ECSMappingOrUndefined` (`$ref ECSMapping` beside
+        // `nullable: true`) is the bare alias to the certified pair. A component
+        // that is `type: "null"` admits nothing else: Flagsmith's
+        // `Union[SignUpTypeEnum, BlankEnum, Optional[NullEnum]]`. Driven by
+        // `property_types::null_is_carried_where_the_value_admits_it`.
+        if target.reference.is_none()
+            && (target.nullable_at_references() || is_null_variant(target))
+        {
             return true;
         }
         current = target;
@@ -27879,6 +28102,29 @@ fn schemaless_multipart_beside_urlencoded(rb: &crate::openapi::RequestBody) -> b
             .content
             .get("application/x-www-form-urlencoded")
             .is_some_and(|media| media.schema.is_some())
+}
+
+/// The component an array element composes through one `$ref`, where the element
+/// adds no shape of its own: a description, a `readOnly` or a `type: object`
+/// beside the `allOf` is unread, and a `nullable: true` makes the element
+/// optional. ShipEngine's described elements, Tourhunter's typed
+/// `TransferSession.settings` ones and Fireblocks' bare `GET /network_ids` ones
+/// are each the component in the certified pair, wherever the array stands.
+/// Driven by `property_types::an_element_naming_one_component_is_that_component`.
+fn sole_component_element(items: &Schema) -> Option<TypeRef> {
+    let untyped = Schema {
+        ty: items
+            .ty
+            .clone()
+            .filter(|ty| !matches!(ty, TypeField::Single(name) if name == "object")),
+        ..items.clone()
+    };
+    let named = TypeRef::Named(ref_to_class(nullable_annotated_sole_all_of_ref(&untyped)?));
+    Some(if is_optional(items) {
+        optional_type_ref(named)
+    } else {
+        named
+    })
 }
 
 /// The reference of an `allOf` holding one `$ref` beside nothing at all.
@@ -29478,13 +29724,30 @@ pub(crate) fn required_nullable_unknown_body(schema: &Schema) -> bool {
     is_unknown(schema) && schema.nullable == Some(true)
 }
 
+/// Whether `name` is a type JSON Schema defines. Any other is no type at all to
+/// Fern: superdesk's web-publisher posts a body of `type: bool` and readeck
+/// declares fields of `type: color`, each the certified pair's `typing.Any`.
+/// Driven by `property_types::a_schema_naming_no_type_is_unknown`.
+fn is_type_name(name: &str) -> bool {
+    matches!(
+        name,
+        "string" | "number" | "integer" | "boolean" | "object" | "array" | "null"
+    )
+}
+
 fn is_unknown(schema: &Schema) -> bool {
     schema.reference.is_none()
-        && schema.ty.as_ref().is_none_or(|ty| ty.primary().is_none())
+        && schema
+            .ty
+            .as_ref()
+            .and_then(TypeField::primary)
+            .is_none_or(|name| !is_type_name(name))
         && schema.one_of.is_none()
         && schema.any_of.is_none()
         && schema.all_of.is_none()
-        && schema.enum_values.is_none()
+        // An `enum` types a schema that names no type, and not one naming an
+        // unrecognized one.
+        && (schema.enum_values.is_none() || schema.ty.is_some())
         && schema.const_value.is_none()
         && schema.properties.is_empty()
         && schema.additional_properties.is_none()
@@ -29610,9 +29873,18 @@ fn inline_enum_value(value: &Schema) -> Option<Vec<String>> {
 /// The string values of a string enum schema, if it is one. Public specs sometimes
 /// omit `type: string` on an enum whose values are all strings; Fern still treats
 /// that as a string enum.
+///
+/// A string `const` beside an `enum` leaves its own value alone, the only one
+/// the schema validates: Identus' `CredentialFormat` lists three values beside
+/// `const: jwt_vc_json`, and the certified pair's enum has that one member.
+/// Driven by `property_types::a_const_narrows_the_enum_beside_it`.
 fn string_enum_values(schema: &Schema) -> Option<Vec<String>> {
     let const_values;
-    let values = if let Some(values) = schema.enum_values.as_ref() {
+    let values = if let Some(values) = schema
+        .enum_values
+        .as_ref()
+        .filter(|_| !matches!(&schema.const_value, Some(serde_json::Value::String(_))))
+    {
         values
     } else {
         const_values = if let Some(value) = &schema.const_value {
@@ -33844,7 +34116,7 @@ mod tests {
             declaration,
             TypeDecl::Object(object)
                 if object.name == "Wrapped"
-                    && object.docstring.as_deref() == Some("A wrapped record.")
+                    && object.docstring.is_none()
                     && object.fields.len() == 1
                     && object.fields[0].wire_name == "value"
         )));
@@ -44631,7 +44903,7 @@ mod merged_schema_tests {
     use super::{build, Ir, Prim, TypeDecl, TypeRef};
 
     /// Load and lower a 3.1 document of `schemas`, with `paths` under its one path.
-    fn lowered_with(paths: &str, schemas: &str) -> Ir {
+    pub(super) fn lowered_with(paths: &str, schemas: &str) -> Ir {
         let directory = tempfile::tempdir().expect("temporary spec");
         let spec = directory.path().join("openapi.yml");
         let document = format!(
@@ -44652,29 +44924,31 @@ mod merged_schema_tests {
         build(&doc, &config)
     }
 
-    fn lowered(schemas: &str) -> Ir {
+    pub(super) fn lowered(schemas: &str) -> Ir {
         lowered_with(" {}", schemas)
     }
 
     #[track_caller]
-    fn decl<'a>(ir: &'a Ir, name: &str) -> &'a TypeDecl {
+    pub(super) fn decl<'a>(ir: &'a Ir, name: &str) -> &'a TypeDecl {
         ir.types
             .iter()
             .find(|decl| decl.name() == name)
             .unwrap_or_else(|| panic!("no {name}"))
     }
 
-    fn declared(ir: &Ir, name: &str) -> bool {
+    pub(super) fn declared(ir: &Ir, name: &str) -> bool {
         ir.types.iter().any(|decl| decl.name() == name)
     }
 
-    fn spelled(ty: &TypeRef) -> String {
+    pub(super) fn spelled(ty: &TypeRef) -> String {
         match ty {
             TypeRef::Primitive(Prim::Str) => "str".into(),
             TypeRef::Primitive(prim) => format!("{prim:?}").to_lowercase(),
             TypeRef::Named(name) => name.clone(),
             TypeRef::Optional(inner) => format!("{}?", spelled(inner)),
             TypeRef::List(inner) => format!("[{}]", spelled(inner)),
+            TypeRef::Dict(_, value) => format!("{{{}}}", spelled(value)),
+            TypeRef::Union(members) => members.iter().map(spelled).collect::<Vec<_>>().join(" | "),
             other => format!("{other:?}"),
         }
     }
@@ -44682,7 +44956,7 @@ mod merged_schema_tests {
     /// Each field of a model, or of a tagged union's one wrapper, as `wire: type`,
     /// `?` marking an optional one.
     #[track_caller]
-    fn fields(ir: &Ir, name: &str) -> Vec<String> {
+    pub(super) fn fields(ir: &Ir, name: &str) -> Vec<String> {
         let fields = match decl(ir, name) {
             TypeDecl::Object(object) => &object.fields,
             TypeDecl::DiscriminatedUnion(union) => &union.members[0].fields,
@@ -44710,7 +44984,7 @@ mod merged_schema_tests {
     }
 
     #[track_caller]
-    fn alias(ir: &Ir, name: &str) -> String {
+    pub(super) fn alias(ir: &Ir, name: &str) -> String {
         match decl(ir, name) {
             TypeDecl::Alias(alias) => spelled(&alias.target),
             other => panic!("{name} is no alias: {other:?}"),
@@ -44718,7 +44992,7 @@ mod merged_schema_tests {
     }
 
     #[track_caller]
-    fn documented<'a>(ir: &'a Ir, name: &str) -> Option<&'a str> {
+    pub(super) fn documented<'a>(ir: &'a Ir, name: &str) -> Option<&'a str> {
         match decl(ir, name) {
             TypeDecl::Object(object) => object.docstring.as_deref(),
             TypeDecl::Alias(alias) => alias.docstring.as_deref(),
@@ -45019,7 +45293,7 @@ mod merged_schema_tests {
         assert_eq!(shelters.fields[1].docstring.as_deref(), Some("Worn."));
         let shapes = fields(&ir, "Shelters");
         assert_eq!(shapes[4], "names?: [str]");
-        assert!(shapes[3].contains("Int"), "{shapes:?}");
+        assert_eq!(shapes[3], "counts?: {int}");
     }
 
     #[test]
@@ -45182,5 +45456,435 @@ mod merged_schema_tests {
             "{:?}",
             ir.endpoints[0]
         );
+    }
+}
+
+/// What a property, a list item, a map value or a response is typed, and when
+/// each is nullable or named (the `property-types` causes of
+/// `docs/byte-match-ledger-measurements/`): the crate's own proof of what
+/// `crates/crozier-e2e/tests/e2e/property_types.rs` drives through the binary.
+#[cfg(test)]
+mod property_type_tests {
+    use super::merged_schema_tests::{
+        alias, decl, declared, documented, fields, lowered, lowered_with, spelled,
+    };
+    use super::{Ir, RequestBody, TypeDecl};
+
+    const LABEL: &str = "
+    Label: {type: object, properties: {text: {type: string}}}
+    Grower: {type: object, properties: {name: {type: string}}}";
+
+    fn with_label(schemas: &str) -> String {
+        format!("{LABEL}{schemas}")
+    }
+
+    /// Each value of the enum `name`.
+    #[track_caller]
+    fn values(ir: &Ir, name: &str) -> Vec<String> {
+        match decl(ir, name) {
+            TypeDecl::Enum(declared) => declared
+                .members
+                .iter()
+                .map(|value| value.value.clone())
+                .collect(),
+            other => panic!("{name} is no enum: {other:?}"),
+        }
+    }
+
+    /// The one operation of a document whose body is `schema`, and its reply
+    /// `reply`, each a flow mapping.
+    fn posted(media: &str, schema: &str, reply: &str) -> Ir {
+        let paths = format!(
+            "
+  /crates:
+    post:
+      operationId: createCrate
+      requestBody: {{required: true, content: {{{media}: {{schema: {schema}}}}}}}
+      responses:
+        '200': {{description: Done., content: {{application/json: {{schema: {reply}}}}}}}"
+        );
+        lowered_with(&paths, LABEL)
+    }
+
+    /// Each body argument as `wire: type`, with its example.
+    #[track_caller]
+    fn arguments(ir: &Ir) -> Vec<(String, Option<String>)> {
+        let fields = match ir.endpoints[0].request_body.as_ref().expect("a body") {
+            RequestBody::Inline(fields) => fields,
+            RequestBody::Form(form) => &form.fields,
+            other => panic!("no arguments: {other:?}"),
+        };
+        fields
+            .iter()
+            .map(|field| {
+                let ty = spelled(&field.type_ref);
+                (
+                    format!("{}: {}", field.wire_name, ty.trim_end_matches('?')),
+                    field.example.clone(),
+                )
+            })
+            .collect()
+    }
+
+    #[track_caller]
+    fn argument_types(ir: &Ir) -> Vec<String> {
+        arguments(ir).into_iter().map(|(field, _)| field).collect()
+    }
+    #[test]
+    fn an_element_composing_one_reference_is_the_component_wherever_it_stands() {
+        const SOLE: &str = "allOf: [{$ref: '#/components/schemas/Label'}]";
+        let ir = lowered(&with_label(&format!(
+            "
+    Transfer:
+      type: object
+      properties:
+        described: {{type: array, items: {{description: One., {SOLE}}}}}
+        typed: {{type: array, items: {{type: object, {SOLE}}}}}
+        orNone: {{type: array, items: {{nullable: true, {SOLE}}}}}
+    Described: {{type: array, items: {{description: One., {SOLE}}}}}
+    OrNone: {{type: array, items: {{nullable: true, {SOLE}}}}}"
+        )));
+        assert_eq!(
+            fields(&ir, "Transfer"),
+            [
+                "described?: [Label]",
+                "typed?: [Label]",
+                "orNone?: [Label?]"
+            ]
+        );
+        assert_eq!(alias(&ir, "Described"), "[Label]");
+        assert_eq!(alias(&ir, "OrNone"), "[Label?]");
+
+        let body = format!(
+            "{{type: object, properties: {{described: {{type: array, items: {{description: One., {SOLE}}}}}}}}}"
+        );
+        for reply in ["", "description: One.,", "type: object,"] {
+            let ir = posted(
+                "application/json",
+                &body,
+                &format!("{{type: array, items: {{{reply} {SOLE}}}}}"),
+            );
+            assert_eq!(argument_types(&ir), ["described: [Label]"]);
+            let returned = ir.endpoints[0].response.as_ref().expect("a reply");
+            assert_eq!(spelled(returned), "[Label]", "{reply}");
+        }
+    }
+
+    #[test]
+    fn a_body_property_offering_one_reference_or_an_open_map_declares_nothing() {
+        const SOLE: &str = "oneOf: [{$ref: '#/components/schemas/Grower'}]";
+        let ir = posted(
+            "application/json",
+            &format!(
+                "{{type: object, properties: {{plain: {{{SOLE}}}, orNone: {{nullable: true, {SOLE}}}, described: {{description: Who., {SOLE}}}, open: {{additionalProperties: true, oneOf: [{{$ref: '#/components/schemas/Grower'}}, {{$ref: '#/components/schemas/Label'}}]}}}}}}"
+            ),
+            "{type: object}",
+        );
+        assert_eq!(
+            argument_types(&ir),
+            [
+                "plain: Grower",
+                "orNone: Grower",
+                "described: Grower",
+                "open: {Any}"
+            ]
+            .map(|field| field.replace("Any", "any"))
+        );
+        assert!(!declared(&ir, "CreateCrateRequestPlain"));
+        assert!(!declared(&ir, "CreateCrateRequestOpen"));
+    }
+
+    #[test]
+    fn an_inline_type_in_a_container_is_named_for_the_path_to_it() {
+        let schemas = "
+    Office:
+      type: object
+      properties:
+        weeks: {type: array, items: {type: object, additionalProperties: {type: [number, string]}}}
+        notices: {type: array, items: {type: object, additionalProperties: {type: object, properties: {email: {type: string}}}}}
+        grades: {type: array, items: {type: object, additionalProperties: {type: string, enum: [good, poor]}}}
+        users: {type: object, additionalProperties: {type: array, items: {type: string, enum: [pick, pack]}}}
+        guests: {type: object, nullable: true, additionalProperties: {type: array, items: {type: string, enum: [look]}}}
+        named: {type: object, additionalProperties: {type: array, items: {$ref: '#/components/schemas/Label'}}}
+        shelves:
+          type: object
+          additionalProperties:
+            type: object
+            additionalProperties: {anyOf: [{type: object, properties: {weight: {type: number}}}, {type: 'null'}]}
+        plain:
+          type: object
+          additionalProperties:
+            type: object
+            additionalProperties: {type: object, properties: {weight: {type: number}}}
+        routes:
+          type: array
+          items:
+            type: object
+            properties: {name: {type: string, enum: [dns, ntp]}}
+            oneOf: [{type: object, properties: {v4: {type: string}}}, {type: object, properties: {v6: {type: string}}}]
+    Patch:
+      type: array
+      items:
+        type: object
+        oneOf:
+          - {type: object, properties: {op: {type: string}, value: {type: string}}}
+          - {type: object, properties: {op: {type: string}, from: {type: string}}}";
+        let ir = lowered(&with_label(schemas));
+        assert_eq!(
+            fields(&ir, "Office"),
+            [
+                "weeks?: [{OfficeWeeksItemValue}]",
+                "notices?: [{OfficeNoticesItemValue}]",
+                "grades?: [{OfficeGradesItemValue}]",
+                "users?: {[OfficeUsersValueItem]}",
+                "guests?: {[OfficeGuestsValueItem]?}",
+                "named?: {[Label]}",
+                "shelves?: {{OfficeShelvesValueValue?}}",
+                "plain?: {{OfficePlainValueValue}}",
+                "routes?: [OfficeRoutesItem]",
+            ]
+        );
+        assert_eq!(alias(&ir, "OfficeWeeksItemValue"), "float | str");
+        assert_eq!(values(&ir, "OfficeUsersValueItem"), ["pick", "pack"]);
+        assert_eq!(values(&ir, "OfficeRoutesItemName"), ["dns", "ntp"]);
+        assert_eq!(fields(&ir, "OfficeShelvesValueValue"), ["weight?: float"]);
+        assert_eq!(alias(&ir, "Patch"), "[PatchItem]");
+
+        let ir = posted(
+            "application/json",
+            "{type: object, properties: {weeks: {type: array, items: {type: object, additionalProperties: {type: [number, string]}}}, users: {type: object, additionalProperties: {type: array, items: {type: string, enum: [pick]}}}, shelves: {type: object, additionalProperties: {type: object, additionalProperties: {type: object, properties: {weight: {type: number}}}}}}}",
+            "{type: object}",
+        );
+        assert_eq!(
+            argument_types(&ir),
+            [
+                "weeks: [{CreateCrateRequestWeeksItemValue}]",
+                "users: {[CreateCrateRequestUsersValueItem]}",
+                "shelves: {{CreateCrateRequestShelvesValueValue}}",
+            ]
+        );
+    }
+
+    #[test]
+    fn a_value_admitting_null_is_optional_where_it_is_used() {
+        let ir = lowered(&with_label(
+            "
+    Nothing: {oneOf: [{type: 'null'}], type: 'null'}
+    PlainNothing: {type: 'null'}
+    Kind: {anyOf: [{$ref: '#/components/schemas/Label'}, {$ref: '#/components/schemas/Nothing'}]}
+    PlainKind: {anyOf: [{$ref: '#/components/schemas/Label'}, {$ref: '#/components/schemas/PlainNothing'}]}
+    Mapping: {type: object, additionalProperties: {$ref: '#/components/schemas/Label'}}
+    MappingOrNothing: {$ref: '#/components/schemas/Mapping', nullable: true}
+    Rule:
+      type: object
+      required: [mapping]
+      properties:
+        mapping: {$ref: '#/components/schemas/MappingOrNothing'}
+        tokens:
+          anyOf:
+            - {type: object, additionalProperties: {anyOf: [{type: string}, {type: 'null'}]}}
+            - {type: 'null'}
+        olderTokens: {type: object, nullable: true, additionalProperties: {anyOf: [{type: string}, {type: 'null'}]}}
+        query:
+          anyOf:
+            - {type: string}
+            - {type: object, additionalProperties: {nullable: true, anyOf: [{type: string}, {type: integer}]}}",
+        ));
+        assert_eq!(alias(&ir, "Kind"), "Label | Nothing?");
+        assert_eq!(alias(&ir, "PlainKind"), "Label | PlainNothing?");
+        assert_eq!(alias(&ir, "MappingOrNothing"), "Mapping");
+        assert_eq!(
+            fields(&ir, "Rule"),
+            [
+                "mapping: MappingOrNothing",
+                "tokens?: {str?}",
+                "olderTokens?: {str?}",
+                "query?: RuleQuery",
+            ]
+        );
+        assert_eq!(alias(&ir, "RuleQuery"), "str | {RuleQueryOneValue?}");
+    }
+
+    #[test]
+    fn a_schema_whose_type_cannot_be_read_is_unknown() {
+        let ir = lowered(
+            "
+    Swatch:
+      type: object
+      required: [tint, chosen]
+      properties:
+        tint: {type: color, description: The tint.}
+        chosen: {type: color, enum: [red, green]}
+        age: {type: uint64, description: How old.}
+        place: {format: string}
+        tags: {type: array, items: {format: string}}
+        held: {$ref: '#components/schemas/Base'}
+        outline: {type: object, description: The outline., properties: {type: object}}
+        filling: {type: [object, string], description: The filling., properties: {shade: true}}
+    Base: {type: object, properties: {source: {type: string}}}
+    Import: {allOf: [{$ref: '#components/schemas/Base'}, {type: object, properties: {batch: {type: string}}}]}
+    Route: {description: Drawn., properties: {type: object, properties: {trace: {type: string}}}}
+    Flag: {type: [object, boolean], description: A flag., required: [title], properties: {title: {type: string}, default: true}}",
+        );
+        assert_eq!(
+            fields(&ir, "Swatch"),
+            [
+                "tint: any",
+                "chosen: any",
+                "age?: any",
+                "place?: any",
+                "tags?: [any]",
+                "held?: any",
+                "outline: any",
+                "filling?: SwatchFilling",
+            ]
+        );
+        let TypeDecl::Object(swatch) = decl(&ir, "Swatch") else {
+            panic!("no model");
+        };
+        let documented_fields: Vec<_> = swatch
+            .fields
+            .iter()
+            .filter(|field| field.docstring.is_some())
+            .map(|field| field.wire_name.as_str())
+            .collect();
+        assert_eq!(documented_fields, ["age", "filling"]);
+        assert_eq!(fields(&ir, "Import"), ["batch?: str"]);
+        assert_eq!(alias(&ir, "Route"), "any");
+        assert_eq!(documented(&ir, "Route"), Some("Drawn."));
+        assert_eq!(alias(&ir, "Flag"), "{any} | bool");
+        assert_eq!(documented(&ir, "Flag"), None);
+
+        // A multipart body composed of a reference that names nothing keeps the
+        // part written beside it.
+        let ir = posted(
+            "multipart/form-data",
+            "{allOf: [{$ref: '#components/schemas/Label'}, {properties: {data: {type: string, format: binary}}}]}",
+            "{type: object}",
+        );
+        assert_eq!(argument_types(&ir).len(), 1);
+        assert!(argument_types(&ir)[0].starts_with("data: "));
+    }
+
+    #[test]
+    fn an_array_parameters_elements_of_format_string_are_strings() {
+        let parameter =
+            "{name: elements, in: query, schema: {type: array, items: {format: string}}}";
+        let paths = format!(
+            "
+  /patients:
+    parameters: [{{$ref: '#/components/parameters/Shared'}}, {parameter}]
+    get:
+      operationId: listPatients
+      parameters: [{}, {{name: plain, in: query, schema: {{type: string}}}}]
+      responses: {{'204': {{description: Done.}}}}",
+            parameter.replace("elements", "own")
+        );
+        let ir = lowered_with(
+            &paths,
+            &format!(
+                "{LABEL}
+  parameters:
+    Shared: {}",
+                parameter.replace("elements", "shared")
+            ),
+        );
+        let mut query: Vec<_> = ir.endpoints[0]
+            .query_params
+            .iter()
+            .map(|parameter| {
+                format!(
+                    "{}: {}",
+                    parameter.wire_name,
+                    spelled(&parameter.type_ref).trim_end_matches('?')
+                )
+            })
+            .collect();
+        query.sort();
+        assert!(
+            !query.iter().any(|parameter| parameter.contains("any")),
+            "{query:?}"
+        );
+        assert_eq!(query.len(), 4, "{query:?}");
+    }
+
+    #[test]
+    fn a_composition_of_one_object_is_documented_by_the_object() {
+        const URL: &str = "type: object, properties: {url: {type: string}}";
+        let ir = lowered(&format!(
+            "
+    Link: {{description: Outer., oneOf: [{{{URL}}}]}}
+    AnyLink: {{description: Outer., anyOf: [{{{URL}}}]}}
+    OwnLink: {{description: Outer., oneOf: [{{description: Own., {URL}}}]}}
+    OrNone: {{description: Outer., anyOf: [{{{URL}}}, {{type: 'null'}}]}}
+    OwnOrNone: {{description: Outer., anyOf: [{{description: Own., {URL}}}, {{type: 'null'}}]}}"
+        ));
+        for (name, doc) in [
+            ("Link", None),
+            ("AnyLink", None),
+            ("OwnLink", Some("Own.")),
+            ("OrNone", None),
+            ("OwnOrNone", Some("Own.")),
+        ] {
+            assert_eq!(documented(&ir, name), doc, "{name}");
+        }
+    }
+
+    #[test]
+    fn a_const_is_the_only_value_of_the_enum_beside_it() {
+        let ir = lowered(
+            "
+    Listed: {type: string, enum: [cwt, jwt], const: jwt}
+    Stray: {type: string, enum: [cwt, jwt], const: paper}
+    Whole: {type: string, enum: [cwt, jwt]}",
+        );
+        assert_eq!(values(&ir, "Listed"), ["jwt"]);
+        assert_eq!(values(&ir, "Stray"), ["paper"]);
+        assert_eq!(values(&ir, "Whole"), ["cwt", "jwt"]);
+    }
+
+    #[test]
+    fn a_required_component_beside_null_is_worked_by_its_example() {
+        let schemas = "
+    Amount: {type: string, examples: ['100']}
+    Auction:
+      type: object
+      required: [amount, holders, text]
+      properties:
+        amount: {anyOf: [{$ref: '#/components/schemas/Amount'}, {type: 'null'}]}
+        holders: {anyOf: [{type: array, items: {$ref: '#/components/schemas/Amount'}}, {type: 'null'}]}
+        text: {anyOf: [{type: string}, {type: 'null'}]}
+        later: {anyOf: [{$ref: '#/components/schemas/Amount'}, {type: 'null'}]}";
+        let ir = lowered(schemas);
+        let TypeDecl::Object(auction) = decl(&ir, "Auction") else {
+            panic!("no model");
+        };
+        let examples: Vec<_> = auction
+            .fields
+            .iter()
+            .map(|field| field.example.as_deref())
+            .collect();
+        assert_eq!(examples, [Some("\"100\""), Some("[\"100\"]"), None, None]);
+
+        let paths = "
+  /auctions:
+    post:
+      operationId: createAuction
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [amount]
+              properties:
+                amount: {anyOf: [{$ref: '#/components/schemas/Amount'}, {type: 'null'}]}
+                later: {anyOf: [{$ref: '#/components/schemas/Amount'}, {type: 'null'}]}
+      responses: {'204': {description: Done.}}";
+        let ir = lowered_with(paths, schemas);
+        let worked: Vec<_> = arguments(&ir)
+            .into_iter()
+            .map(|(_, example)| example)
+            .collect();
+        assert_eq!(worked, [Some("\"100\"".to_string()), None]);
     }
 }

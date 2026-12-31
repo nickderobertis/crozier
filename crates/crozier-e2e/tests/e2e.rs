@@ -415,6 +415,14 @@ mod merged_schemas;
 // llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
 
 // llmlint: ignore-block[expensive_tests_stay_behind_their_own_edge] Each of these journeys generates one small document through the binary in both modes, on the crozier-e2e edge every other golden comparison shares; splitting that edge is the drafted follow-up "Give crozier-e2e's generator-replay journeys an Nx edge narrower than e2eReads".
+/// What a property, a list item, a map value or a response is typed, and when
+/// each is nullable or named, in the shapes the downloaded specs showed, over
+/// one document written for all of them.
+#[path = "e2e/property_types.rs"]
+mod property_types;
+// llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
+
+// llmlint: ignore-block[expensive_tests_stay_behind_their_own_edge] Each of these journeys generates one small document through the binary in both modes, on the crozier-e2e edge every other golden comparison shares; splitting that edge is the drafted follow-up "Give crozier-e2e's generator-replay journeys an Nx edge narrower than e2eReads".
 /// The spec-pool witness search's `union-nullable` group of output differences
 /// (union hoisting, union branch merging, nullability), each over one small
 /// document written for its shape.
