@@ -1,0 +1,5 @@
+
+
+from .secret_with_tolerance_provider_config import SecretWithToleranceProviderConfig
+
+SlackProviderConfig = SecretWithToleranceProviderConfig

@@ -2007,8 +2007,8 @@ fn strongly_connected(edges: &indexmap::IndexMap<String, Vec<ReferenceStep>>) ->
 
 /// The inline property schemas crozier's model drops as a union variant's
 /// discriminant ([`crate::ir::document_discriminant_strips`]): each stripped
-/// class's own `properties` entry and those of its inline `allOf` members. A
-/// `$ref`'d base keeps its own declaration, so it is not one of them.
+/// class's own `properties` entry and those of its inline `allOf` members, a
+/// base only variants extend among them.
 fn variant_discriminants(
     root: &serde_json::Value,
 ) -> std::collections::HashSet<*const serde_json::Value> {
@@ -4129,11 +4129,13 @@ components:
         // A mapped variant's own tag and its inline `allOf` member's.
         assert!(at("/components/schemas/Hush/allOf/1/properties/kind"));
         assert!(at("/components/schemas/Bare/properties/kind"));
-        // A `$ref`'d base keeps its declaration, and a variant also referenced
-        // on its own keeps its tag on that standalone model.
-        assert!(!at("/components/schemas/Base/properties/kind"));
+        // A base only variants extend loses the tag with them, so its null-only
+        // enum names no class: the certified pair generates this document, with
+        // no `kind` on `Base`. A variant also referenced on its own keeps its
+        // tag on that standalone model.
+        assert!(at("/components/schemas/Base/properties/kind"));
         assert!(!at("/components/schemas/Loud/properties/kind"));
-        assert_eq!(found.len(), 2);
+        assert_eq!(found.len(), 3);
         // Something not a document strips nothing.
         assert!(variant_discriminants(&serde_json::json!({"openapi": 3})).is_empty());
     }

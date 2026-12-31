@@ -645,6 +645,10 @@ mod spec_pool_naming_remote;
 /// reads as none, and a header key beside anonymous operations.
 #[path = "e2e/spec_pool_search_causes.rs"]
 mod spec_pool_search_causes;
+/// The `unions-with-inheritance` group of the downloaded specs' Fern screen: the
+/// causes no golden registered here holds, over small documents.
+#[path = "e2e/spec_pool_unions_inheritance.rs"]
+mod spec_pool_unions_inheritance;
 // llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
 
 /// `fixtures-report.sh` and `departures-ledger.sh`, run as their recipes run them.
@@ -11175,6 +11179,11 @@ const CORPORA: &[&Corpus] = &[
     &PROSODY_MOD_REST,
     &ONOS_TESTDEVICE_1_0_X,
     &BITDEVKIT_GETTING_STARTED,
+    &WEBHOOKX_ADMIN,
+    &SPLUNK_CLOUD_ACTION,
+    &ASYNC_UDS_API,
+    &DWOLLA_FUNDING_SOURCES,
+    &VALETUDO_HTTPCLIENT,
     &LITERALS_HASHGRAPH_63BA2735,
     &LITERALS_SAMEPAGE_BEA1554A,
     &LITERALS_EASA_FC03FD3C,
@@ -37005,6 +37014,105 @@ const BITDEVKIT_GETTING_STARTED: Corpus = Corpus {
 fn bitdevkit_getting_started_matches_fern_output() {
     assert_committed_corpus_matches(&BITDEVKIT_GETTING_STARTED);
 }
+
+/// `webhookx-admin`: corpus row 7505. WebhookX's admin API: a discriminator mapping whose
+/// targets are bare references to other components (`mapped-union-target-ref-alias`), and a
+/// response union whose two members extend different parents and declare the same properties of
+/// their own, of which Fern keeps the last (`union-allof-members-alike-by-own-properties`, a
+/// known Fern bug crozier matches).
+const WEBHOOKX_ADMIN: Corpus = Corpus {
+    api: "webhookx-admin",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn webhookx_admin_matches_fern_output() {
+    assert_committed_corpus_matches(&WEBHOOKX_ADMIN);
+}
+
+/// `splunk-cloud-action`: corpus row 7506. Splunk Cloud's action service: the variants of a
+/// mapped union restate a tag their shared base requires, which the base then loses
+/// (`discriminant-strip-base-bare-restatement`), and a variant requires properties that base
+/// leaves optional, written after its own
+/// (`mapped-variant-promoted-required-own-fields-first`).
+const SPLUNK_CLOUD_ACTION: Corpus = Corpus {
+    api: "splunk-cloud-action",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn splunk_cloud_action_matches_fern_output() {
+    assert_committed_corpus_matches(&SPLUNK_CLOUD_ACTION);
+}
+
+/// `async-uds-api`: corpus row 7507. UDS's partner API: an inline response's nullable property
+/// that says `type: object` beside its sole `allOf` reference is the component it names
+/// (`typed-nullable-sole-allof-ref-property`).
+const ASYNC_UDS_API: Corpus = Corpus {
+    api: "async-uds-api",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn async_uds_api_matches_fern_output() {
+    assert_committed_corpus_matches(&ASYNC_UDS_API);
+}
+
+/// `dwolla-funding-sources`: corpus row 7508. Dwolla's funding-sources API: a union member that
+/// is a free-form object declaring null is an optional map
+/// (`nullable-free-form-union-member-optional`).
+const DWOLLA_FUNDING_SOURCES: Corpus = Corpus {
+    api: "dwolla-funding-sources",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn dwolla_funding_sources_matches_fern_output() {
+    assert_committed_corpus_matches(&DWOLLA_FUNDING_SOURCES);
+}
+
+/// `valetudo-httpclient`: corpus row 7509. The Valetudo robot-vacuum REST API as an MCP
+/// server's client vendors it: identical inline `allOf` members of a union are one member
+/// (`identical-inline-allof-union-members-collapse`).
+const VALETUDO_HTTPCLIENT: Corpus = Corpus {
+    api: "valetudo-httpclient",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn valetudo_httpclient_matches_fern_output() {
+    assert_committed_corpus_matches(&VALETUDO_HTTPCLIENT);
+}
 // llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
 
 sdk_env_full_schema!("e2e.rs";
@@ -37906,6 +38014,11 @@ sdk_env_full_schema!("e2e.rs";
     prosody_mod_rest_matches_fern_output,
     onos_testdevice_1_0_x_matches_fern_output,
     bitdevkit_getting_started_matches_fern_output,
+    webhookx_admin_matches_fern_output,
+    splunk_cloud_action_matches_fern_output,
+    async_uds_api_matches_fern_output,
+    dwolla_funding_sources_matches_fern_output,
+    valetudo_httpclient_matches_fern_output,
     ;
     "the SDK it generates documents no call that sends a request":
     a_path_parameter_object_with_a_model_field_documents_no_example_at_all,

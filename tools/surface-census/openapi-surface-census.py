@@ -27,7 +27,7 @@ Four rules make the number honest; none of them a `grep` obeys.
   `default`, `enum`, `const`) are never descended into for the same reason.
 * **A missing source is a hard failure, not a silent skip.** A missing committed
   document would otherwise report as declaring nothing,
-  and 533 of the 564 registered sources live in `corpus-sources/` (a split
+  and 538 of the 569 registered sources live in `corpus-sources/` (a split
   `tools/surface-census/tests/surface_census_test.py` holds to the registry, so it cannot drift). Pass
   `--allow-missing` to downgrade that to a warning, or `--original-fixtures-only` to
   census only the original fixture directories on purpose.
@@ -2238,6 +2238,7 @@ CASES: dict[str, tuple[Case, ...]] = {
     ),
     "hoist_union_variant": (
         Case("0", hole="H-sibling-identity"),
+        Case("0a", hole="H-undeclared-conjunction"),
         Case("1", block="hoist_union_variant/oneOf", selector="schema.oneOf>schema.$ref"),
         Case("2", block="hoist_union_variant/anyOf", selector="schema.anyOf>schema.$ref"),
         Case("2e", hole="H-undeclared-conjunction"),
@@ -2385,6 +2386,7 @@ CASES: dict[str, tuple[Case, ...]] = {
             block="hoist_union_variant/anyOf",
             selector="schema.anyOf>schema.type:primary=array&schema.items>!schema.additionalProperties&!schema.properties:non-empty&schema.properties&schema.type:primary=object",
         ),
+        Case("7i", hole="H-undeclared-conjunction"),
         # Numbered after the table was published, and listed where the body
         # reads it — between the `type: array` guard and case 8 — so the
         # numbers rows and tests already cite for cases 8 to 12 hold.
@@ -2710,7 +2712,7 @@ PORT_PINS = (
         "CASES",
         "src/ir.rs::hoist_union_variant",
         "that the ordered hoist_union_variant case reading still covers the same gates, arms and fallthroughs",
-        "600ba5c078eeba1a",
+        "71979a4a28aa1b2d",
     ),
     PortPin(
         "CASES.prop_type_ref",
@@ -2948,7 +2950,7 @@ PORT_PINS = (
         "_candidate_tag_values",
         "src/ir.rs::inferred_discriminant_property",
         "that tag inference still applies the same required-property exceptions for referenced and inline members",
-        "480fee0efb12c2c7",
+        "9db70ed71a217e99",
     ),
     PortPin(
         "untyped_enum_tag",
@@ -3053,7 +3055,7 @@ PORT_PINS = (
         "is_closed_empty_object",
         "src/ir.rs::is_closed_empty_object",
         "that explicit empty object schemas still meet the same closure conditions",
-        "f393f2bc0afc90f1",
+        "ce6905e09c8a17c3",
     ),
     PortPin(
         "is_object_type",
@@ -3172,7 +3174,7 @@ PORT_PINS = (
         "inheritance_union",
         "src/ir.rs::inheritance_discriminated_union",
         "that a discriminator base with a non-empty mapping, its targets resolving or naming no component, is still the inheritance union",
-        "8809e117f0a7671d",
+        "11001ce9a59f57db",
     ),
 )
 
@@ -6215,21 +6217,27 @@ def _simple_nullable_member(node: dict[Any, Any]) -> dict[Any, Any] | None:
     return sole
 
 
+def _composed_alternatives(node: Any) -> list[Any] | None:
+    """The alternatives of a member `is_composed_member` of `src/ir.rs` takes, else `None`."""
+    if not isinstance(node, dict):
+        return None
+    alternatives = node.get("oneOf") if isinstance(node.get("oneOf"), list) else node.get("anyOf")
+    if (
+        "$ref" in node
+        or "allOf" in node
+        or node.get("properties")
+        or _is_map(node)
+        or not isinstance(alternatives, list)
+        or len(alternatives) < 2
+        or _simple_nullable_member(node) is not None
+    ):
+        return None
+    return alternatives
+
+
 def _last_composed_variant(node: Any) -> Any:
     """`last_composed_variant` of `src/ir.rs`: descend a composed member to its last alternative."""
-    while isinstance(node, dict):
-        alternatives = node.get("oneOf") if isinstance(node.get("oneOf"), list) else node.get("anyOf")
-        composed = (
-            "$ref" not in node
-            and "allOf" not in node
-            and not node.get("properties")
-            and not _is_map(node)
-            and isinstance(alternatives, list)
-            and len(alternatives) > 1
-            and _simple_nullable_member(node) is None
-        )
-        if not composed:
-            break
+    while (alternatives := _composed_alternatives(node)) is not None:
         node = alternatives[-1]
     return node
 
@@ -6242,7 +6250,8 @@ def _inferred_discriminant_property(node: dict[Any, Any], schemas: dict[Any, Any
     and a candidate wins when every resolved member carries a readable tag for it
     and the tags are all distinct; a tag written as a `$ref` is read as its
     target. What "readable" means depends on whether the union references
-    components at all: where it does, a member either tags itself with a
+    components at all, and a member that references a component which is itself a
+    union has none. Where the union does reference components, a member either tags itself with a
     one-member `enum` (required, or written on an inline member) or the property
     is one of the four `src/ir.rs` supports by name, or every member is a `$ref`
     whose typed tag `required` leaves out; where it does not, a one-member `enum`
@@ -6255,7 +6264,13 @@ def _inferred_discriminant_property(node: dict[Any, Any], schemas: dict[Any, Any
         return None
     references_components = any(isinstance(member, dict) and isinstance(member.get("$ref"), str) for member in members)
     only_references = all(isinstance(member, dict) and isinstance(member.get("$ref"), str) for member in members)
-    resolved = [_last_composed_variant(_resolved_member(member, schemas)) for member in members]
+    targets = [_resolved_member(member, schemas) for member in members]
+    if any(
+        isinstance(member, dict) and isinstance(member.get("$ref"), str) and _composed_alternatives(target) is not None
+        for member, target in zip(members, targets, strict=True)
+    ):
+        return None
+    resolved = [_last_composed_variant(target) for target in targets]
     if not resolved or not isinstance(resolved[0], dict):
         return None
     first_properties = resolved[0].get("properties")
@@ -6334,7 +6349,10 @@ def _candidate_tag_values(
                 supported = singleton_enum
             else:
                 supported = (
-                    candidate in required_names(variant) and written(field, "const") and isinstance(field["const"], str)
+                    candidate in required_names(variant)
+                    and not untyped_const_tag(field)
+                    and written(field, "const")
+                    and isinstance(field["const"], str)
                 )
             if not supported:
                 return None
@@ -6405,6 +6423,17 @@ def _mapping_targets_resolve(mapping: dict[Any, Any], schemas: dict[Any, Any]) -
         if not isinstance(schemas.get(reference.rsplit("/")[-1]), dict):
             return False
     return True
+
+
+def _alias_chain_resolves(reference: Any, schemas: dict[Any, Any]) -> bool:
+    """A mapping target that is only a `$ref` is the component it ends at: `discriminated_union`
+    of `src/ir.rs` follows eight hops, each `self.schemas.get(target_key)?`."""
+    target = schemas.get(reference.rsplit("/")[-1])
+    for _ in range(8):
+        if not isinstance(target, dict) or not isinstance(target.get("$ref"), str):
+            break
+        target = schemas.get(target["$ref"].rsplit("/")[-1])
+    return isinstance(target, dict)
 
 
 def _written_discriminator(node: dict[Any, Any]) -> dict[Any, Any] | None:
@@ -6525,7 +6554,10 @@ def discriminated_union_head(node: dict[Any, Any], schemas: dict[Any, Any]) -> s
             )
             and all(_dangling_component_pointer(target, schemas) for target in mapping.values())
         )
-        if not all_dangling and not _mapping_targets_resolve(mapping, schemas):
+        if not all_dangling and not (
+            _mapping_targets_resolve(mapping, schemas)
+            and all(_alias_chain_resolves(target, schemas) for target in mapping.values())
+        ):
             return None
     else:
         for member in members:
@@ -6856,13 +6888,13 @@ def fern_reads_date_time(value: str) -> bool:
 
 
 def is_closed_empty_object(schema: Any) -> bool:
-    """`is_closed_empty_object` of `src/ir.rs`: closed, object-typed, no `properties`."""
+    """`is_closed_empty_object` of `src/ir.rs`: closed, object-typed, no `properties` or composition."""
     return (
         isinstance(schema, dict)
         and "$ref" not in schema
         and (primary_type(schema.get("type")) == "object" or schema.get("type") is None)
         and "properties" not in schema
-        and "allOf" not in schema
+        and not any(written(schema, keyword) for keyword in ("allOf", "oneOf", "anyOf"))
         and schema.get("additionalProperties") is False
     )
 

@@ -1,0 +1,13 @@
+
+
+import typing
+
+from .get_api_v2ntpclient_status_response_state_one import GetApiV2NtpclientStatusResponseStateOne
+from .get_api_v2ntpclient_status_response_state_three import GetApiV2NtpclientStatusResponseStateThree
+from .get_api_v2ntpclient_status_response_state_two import GetApiV2NtpclientStatusResponseStateTwo
+
+GetApiV2NtpclientStatusResponseState = typing.Union[
+    GetApiV2NtpclientStatusResponseStateOne,
+    GetApiV2NtpclientStatusResponseStateTwo,
+    GetApiV2NtpclientStatusResponseStateThree,
+]

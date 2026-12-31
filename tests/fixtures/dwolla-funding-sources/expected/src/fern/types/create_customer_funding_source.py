@@ -1,0 +1,17 @@
+
+
+import typing
+
+from .create_customer_bank_funding_source_with_account_numbers import CreateCustomerBankFundingSourceWithAccountNumbers
+from .create_customer_bank_funding_source_with_plaid import CreateCustomerBankFundingSourceWithPlaid
+from .create_customer_card_funding_source_with_exchange import CreateCustomerCardFundingSourceWithExchange
+from .create_customer_exchange_funding_source import CreateCustomerExchangeFundingSource
+from .create_customer_virtual_account_funding_source import CreateCustomerVirtualAccountFundingSource
+
+CreateCustomerFundingSource = typing.Union[
+    CreateCustomerBankFundingSourceWithAccountNumbers,
+    CreateCustomerBankFundingSourceWithPlaid,
+    CreateCustomerExchangeFundingSource,
+    CreateCustomerVirtualAccountFundingSource,
+    CreateCustomerCardFundingSourceWithExchange,
+]

@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "splunk-cloud-action",
+  "corpus_spec_ref": "fbd3bb5e6a6006d44d163efa7ae28451fb28329b",
+  "corpus_spec_url": "https://raw.githubusercontent.com/splunk/splunk-cloud-sdk-js/fbd3bb5e6a6006d44d163efa7ae28451fb28329b/src/services/action/v1beta2/openapi.yaml"
+}
