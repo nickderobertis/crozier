@@ -15,6 +15,7 @@ from .types.attributes import Attributes
 from .types.check_permissions_request_value import CheckPermissionsRequestValue
 from .types.create_quote_request_kind import CreateQuoteRequestKind
 from .types.deployment import Deployment
+from .types.describe_volume_request import DescribeVolumeRequest
 from .types.flag_snapshot import FlagSnapshot
 from .types.item_ids import ItemIds
 from .types.level import Level
@@ -22,9 +23,13 @@ from .types.merge_branch_operation_type import MergeBranchOperationType
 from .types.pet import Pet
 from .types.priority import Priority
 from .types.put_flag_overrides_request_value import PutFlagOverridesRequestValue
+from .types.raise_volume_request import RaiseVolumeRequest
 from .types.refresh_request import RefreshRequest
 from .types.resources import Resources
+from .types.set_mute_request import SetMuteRequest
 from .types.set_status_request_body import SetStatusRequestBody
+from .types.set_volume_request import SetVolumeRequest
+from .types.try_mute_request import TryMuteRequest
 from .types.unit import Unit
 from .types.update_pet_request import UpdatePetRequest
 
@@ -753,6 +758,135 @@ class FernApi:
         )
         """
         _response = self._raw_client.set_status(id, request=request, request_options=request_options)
+        return _response.data
+
+    def raise_volume(
+        self, *, request: RaiseVolumeRequest, request_options: typing.Optional[RequestOptions] = None
+    ) -> None:
+        """
+        Parameters
+        ----------
+        request : RaiseVolumeRequest
+
+        request_options : typing.Optional[RequestOptions]
+            Request-specific configuration.
+
+        Returns
+        -------
+        None
+
+        Examples
+        --------
+        from fern import FernApi
+
+        client = FernApi()
+        client.raise_volume(
+            request="quiet",
+        )
+        """
+        _response = self._raw_client.raise_volume(request=request, request_options=request_options)
+        return _response.data
+
+    def set_volume(self, *, request: SetVolumeRequest, request_options: typing.Optional[RequestOptions] = None) -> None:
+        """
+        Parameters
+        ----------
+        request : SetVolumeRequest
+
+        request_options : typing.Optional[RequestOptions]
+            Request-specific configuration.
+
+        Returns
+        -------
+        None
+
+        Examples
+        --------
+        from fern import FernApi
+
+        client = FernApi()
+        client.set_volume(
+            request="quiet",
+        )
+        """
+        _response = self._raw_client.set_volume(request=request, request_options=request_options)
+        return _response.data
+
+    def describe_volume(
+        self, *, request: DescribeVolumeRequest, request_options: typing.Optional[RequestOptions] = None
+    ) -> None:
+        """
+        Parameters
+        ----------
+        request : DescribeVolumeRequest
+
+        request_options : typing.Optional[RequestOptions]
+            Request-specific configuration.
+
+        Returns
+        -------
+        None
+
+        Examples
+        --------
+        from fern import FernApi
+
+        client = FernApi()
+        client.describe_volume(
+            request="quiet",
+        )
+        """
+        _response = self._raw_client.describe_volume(request=request, request_options=request_options)
+        return _response.data
+
+    def try_mute(self, *, request: TryMuteRequest, request_options: typing.Optional[RequestOptions] = None) -> None:
+        """
+        Parameters
+        ----------
+        request : TryMuteRequest
+
+        request_options : typing.Optional[RequestOptions]
+            Request-specific configuration.
+
+        Returns
+        -------
+        None
+
+        Examples
+        --------
+        from fern import FernApi
+
+        client = FernApi()
+        client.try_mute(
+            request="quiet",
+        )
+        """
+        _response = self._raw_client.try_mute(request=request, request_options=request_options)
+        return _response.data
+
+    def set_mute(self, *, request: SetMuteRequest, request_options: typing.Optional[RequestOptions] = None) -> None:
+        """
+        Parameters
+        ----------
+        request : SetMuteRequest
+
+        request_options : typing.Optional[RequestOptions]
+            Request-specific configuration.
+
+        Returns
+        -------
+        None
+
+        Examples
+        --------
+        from fern import FernApi
+
+        client = FernApi()
+        client.set_mute(
+            request="quiet",
+        )
+        """
+        _response = self._raw_client.set_mute(request=request, request_options=request_options)
         return _response.data
 
     @property
@@ -1693,6 +1827,181 @@ class AsyncFernApi:
         asyncio.run(main())
         """
         _response = await self._raw_client.set_status(id, request=request, request_options=request_options)
+        return _response.data
+
+    async def raise_volume(
+        self, *, request: RaiseVolumeRequest, request_options: typing.Optional[RequestOptions] = None
+    ) -> None:
+        """
+        Parameters
+        ----------
+        request : RaiseVolumeRequest
+
+        request_options : typing.Optional[RequestOptions]
+            Request-specific configuration.
+
+        Returns
+        -------
+        None
+
+        Examples
+        --------
+        import asyncio
+
+        from fern import AsyncFernApi
+
+        client = AsyncFernApi()
+
+
+        async def main() -> None:
+            await client.raise_volume(
+                request="quiet",
+            )
+
+
+        asyncio.run(main())
+        """
+        _response = await self._raw_client.raise_volume(request=request, request_options=request_options)
+        return _response.data
+
+    async def set_volume(
+        self, *, request: SetVolumeRequest, request_options: typing.Optional[RequestOptions] = None
+    ) -> None:
+        """
+        Parameters
+        ----------
+        request : SetVolumeRequest
+
+        request_options : typing.Optional[RequestOptions]
+            Request-specific configuration.
+
+        Returns
+        -------
+        None
+
+        Examples
+        --------
+        import asyncio
+
+        from fern import AsyncFernApi
+
+        client = AsyncFernApi()
+
+
+        async def main() -> None:
+            await client.set_volume(
+                request="quiet",
+            )
+
+
+        asyncio.run(main())
+        """
+        _response = await self._raw_client.set_volume(request=request, request_options=request_options)
+        return _response.data
+
+    async def describe_volume(
+        self, *, request: DescribeVolumeRequest, request_options: typing.Optional[RequestOptions] = None
+    ) -> None:
+        """
+        Parameters
+        ----------
+        request : DescribeVolumeRequest
+
+        request_options : typing.Optional[RequestOptions]
+            Request-specific configuration.
+
+        Returns
+        -------
+        None
+
+        Examples
+        --------
+        import asyncio
+
+        from fern import AsyncFernApi
+
+        client = AsyncFernApi()
+
+
+        async def main() -> None:
+            await client.describe_volume(
+                request="quiet",
+            )
+
+
+        asyncio.run(main())
+        """
+        _response = await self._raw_client.describe_volume(request=request, request_options=request_options)
+        return _response.data
+
+    async def try_mute(
+        self, *, request: TryMuteRequest, request_options: typing.Optional[RequestOptions] = None
+    ) -> None:
+        """
+        Parameters
+        ----------
+        request : TryMuteRequest
+
+        request_options : typing.Optional[RequestOptions]
+            Request-specific configuration.
+
+        Returns
+        -------
+        None
+
+        Examples
+        --------
+        import asyncio
+
+        from fern import AsyncFernApi
+
+        client = AsyncFernApi()
+
+
+        async def main() -> None:
+            await client.try_mute(
+                request="quiet",
+            )
+
+
+        asyncio.run(main())
+        """
+        _response = await self._raw_client.try_mute(request=request, request_options=request_options)
+        return _response.data
+
+    async def set_mute(
+        self, *, request: SetMuteRequest, request_options: typing.Optional[RequestOptions] = None
+    ) -> None:
+        """
+        Parameters
+        ----------
+        request : SetMuteRequest
+
+        request_options : typing.Optional[RequestOptions]
+            Request-specific configuration.
+
+        Returns
+        -------
+        None
+
+        Examples
+        --------
+        import asyncio
+
+        from fern import AsyncFernApi
+
+        client = AsyncFernApi()
+
+
+        async def main() -> None:
+            await client.set_mute(
+                request="quiet",
+            )
+
+
+        asyncio.run(main())
+        """
+        _response = await self._raw_client.set_mute(request=request, request_options=request_options)
         return _response.data
 
     @property

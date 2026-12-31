@@ -15,6 +15,7 @@ if typing.TYPE_CHECKING:
     from .cover_url import CoverUrl
     from .create_quote_request_kind import CreateQuoteRequestKind
     from .deployment import Deployment
+    from .describe_volume_request import DescribeVolumeRequest
     from .dog import Dog
     from .flag_snapshot import FlagSnapshot
     from .flag_snapshot_value import FlagSnapshotValue
@@ -25,10 +26,14 @@ if typing.TYPE_CHECKING:
     from .pet import Pet, Pet_Cat, Pet_Dog
     from .priority import Priority
     from .put_flag_overrides_request_value import PutFlagOverridesRequestValue
+    from .raise_volume_request import RaiseVolumeRequest
     from .refresh_request import RefreshRequest
     from .report_lines import ReportLines
     from .resource import Resource
+    from .set_mute_request import SetMuteRequest
     from .set_status_request_body import SetStatusRequestBody
+    from .set_volume_request import SetVolumeRequest
+    from .try_mute_request import TryMuteRequest
     from .unit import Unit
     from .update_pet_request import UpdatePetRequest, UpdatePetRequest_Cat, UpdatePetRequest_Dog
     from .workload import Workload, Workload_Service, Workload_Wasm
@@ -43,6 +48,7 @@ _dynamic_imports: typing.Dict[str, str] = {
     "CoverUrl": ".cover_url",
     "CreateQuoteRequestKind": ".create_quote_request_kind",
     "Deployment": ".deployment",
+    "DescribeVolumeRequest": ".describe_volume_request",
     "Dog": ".dog",
     "FlagSnapshot": ".flag_snapshot",
     "FlagSnapshotValue": ".flag_snapshot_value",
@@ -55,11 +61,15 @@ _dynamic_imports: typing.Dict[str, str] = {
     "Pet_Dog": ".pet",
     "Priority": ".priority",
     "PutFlagOverridesRequestValue": ".put_flag_overrides_request_value",
+    "RaiseVolumeRequest": ".raise_volume_request",
     "RefreshRequest": ".refresh_request",
     "ReportLines": ".report_lines",
     "Resource": ".resource",
     "Resources": ".resources",
+    "SetMuteRequest": ".set_mute_request",
     "SetStatusRequestBody": ".set_status_request_body",
+    "SetVolumeRequest": ".set_volume_request",
+    "TryMuteRequest": ".try_mute_request",
     "Unit": ".unit",
     "UpdatePetRequest": ".update_pet_request",
     "UpdatePetRequest_Cat": ".update_pet_request",
@@ -102,6 +112,7 @@ __all__ = [
     "CoverUrl",
     "CreateQuoteRequestKind",
     "Deployment",
+    "DescribeVolumeRequest",
     "Dog",
     "FlagSnapshot",
     "FlagSnapshotValue",
@@ -114,11 +125,15 @@ __all__ = [
     "Pet_Dog",
     "Priority",
     "PutFlagOverridesRequestValue",
+    "RaiseVolumeRequest",
     "RefreshRequest",
     "ReportLines",
     "Resource",
     "Resources",
+    "SetMuteRequest",
     "SetStatusRequestBody",
+    "SetVolumeRequest",
+    "TryMuteRequest",
     "Unit",
     "UpdatePetRequest",
     "UpdatePetRequest_Cat",

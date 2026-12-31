@@ -323,6 +323,59 @@ paths:
             schema: {type: string, enum: [start, stop], example: stop}
       responses:
         "204": {description: Set}
+  /volume:
+    put:
+      operationId: setVolume
+      summary: An inline string enum alone sends no content type of its own
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: string, enum: [quiet, loud]}
+      responses:
+        "204": {description: Set}
+    post:
+      operationId: raiseVolume
+      summary: A titled one sends it
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {title: Volume level, type: string, enum: [quiet, loud]}
+      responses:
+        "204": {description: Set}
+    patch:
+      operationId: describeVolume
+      summary: So does a described one
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {description: How loud., type: string, enum: [quiet, loud]}
+      responses:
+        "204": {description: Set}
+  /mute:
+    put:
+      operationId: setMute
+      summary: A description on the request body sends none
+      requestBody:
+        required: true
+        description: How loud.
+        content:
+          application/json:
+            schema: {type: string, enum: [quiet, loud]}
+      responses:
+        "204": {description: Set}
+    post:
+      operationId: tryMute
+      summary: An optional one is a required argument
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {type: string, enum: [quiet, loud]}
+      responses:
+        "204": {description: Set}
 components:
   schemas:
     FlagSnapshot:

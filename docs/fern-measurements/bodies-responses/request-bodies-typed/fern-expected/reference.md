@@ -1,5 +1,5 @@
 # Reference
-<details><summary><code>client.<a href="src/fern/client.py#L130-L158">put_flag_overrides</a>(...)</code></summary>
+<details><summary><code>client.<a href="src/fern/client.py#L135-L163">put_flag_overrides</a>(...)</code></summary>
 <dl>
 <dd>
 
@@ -59,7 +59,7 @@ client.put_flag_overrides(
 </dl>
 </details>
 
-<details><summary><code>client.<a href="src/fern/client.py#L160-L183">put_flags</a>(...)</code></summary>
+<details><summary><code>client.<a href="src/fern/client.py#L165-L188">put_flags</a>(...)</code></summary>
 <dl>
 <dd>
 
@@ -119,7 +119,7 @@ client.put_flags(
 </dl>
 </details>
 
-<details><summary><code>client.<a href="src/fern/client.py#L185-L217">check_permissions</a>(...)</code></summary>
+<details><summary><code>client.<a href="src/fern/client.py#L190-L222">check_permissions</a>(...)</code></summary>
 <dl>
 <dd>
 
@@ -181,7 +181,7 @@ client.check_permissions(
 </dl>
 </details>
 
-<details><summary><code>client.<a href="src/fern/client.py#L219-L263">create_quote</a>(...)</code></summary>
+<details><summary><code>client.<a href="src/fern/client.py#L224-L268">create_quote</a>(...)</code></summary>
 <dl>
 <dd>
 
@@ -264,7 +264,7 @@ client.create_quote(
 </dl>
 </details>
 
-<details><summary><code>client.<a href="src/fern/client.py#L265-L290">add_pet</a>(...)</code></summary>
+<details><summary><code>client.<a href="src/fern/client.py#L270-L295">add_pet</a>(...)</code></summary>
 <dl>
 <dd>
 
@@ -324,7 +324,7 @@ client.add_pet(
 </dl>
 </details>
 
-<details><summary><code>client.<a href="src/fern/client.py#L292-L317">update_pet</a>(...)</code></summary>
+<details><summary><code>client.<a href="src/fern/client.py#L297-L322">update_pet</a>(...)</code></summary>
 <dl>
 <dd>
 
@@ -384,7 +384,7 @@ client.update_pet(
 </dl>
 </details>
 
-<details><summary><code>client.<a href="src/fern/client.py#L319-L353">check_addresses</a>(...)</code></summary>
+<details><summary><code>client.<a href="src/fern/client.py#L324-L358">check_addresses</a>(...)</code></summary>
 <dl>
 <dd>
 
@@ -451,7 +451,7 @@ client.check_addresses(
 </dl>
 </details>
 
-<details><summary><code>client.<a href="src/fern/client.py#L355-L378">post_items</a>(...)</code></summary>
+<details><summary><code>client.<a href="src/fern/client.py#L360-L383">post_items</a>(...)</code></summary>
 <dl>
 <dd>
 
@@ -511,7 +511,7 @@ client.post_items(
 </dl>
 </details>
 
-<details><summary><code>client.<a href="src/fern/client.py#L380-L405">put_keys</a>(...)</code></summary>
+<details><summary><code>client.<a href="src/fern/client.py#L385-L410">put_keys</a>(...)</code></summary>
 <dl>
 <dd>
 
@@ -571,7 +571,7 @@ client.put_keys(
 </dl>
 </details>
 
-<details><summary><code>client.<a href="src/fern/client.py#L407-L434">put_resources</a>(...)</code></summary>
+<details><summary><code>client.<a href="src/fern/client.py#L412-L439">put_resources</a>(...)</code></summary>
 <dl>
 <dd>
 
@@ -633,7 +633,7 @@ client.put_resources(
 </dl>
 </details>
 
-<details><summary><code>client.<a href="src/fern/client.py#L436-L459">put_unit</a>(...)</code></summary>
+<details><summary><code>client.<a href="src/fern/client.py#L441-L464">put_unit</a>(...)</code></summary>
 <dl>
 <dd>
 
@@ -691,7 +691,7 @@ client.put_unit(
 </dl>
 </details>
 
-<details><summary><code>client.<a href="src/fern/client.py#L461-L484">patch_attributes</a>(...)</code></summary>
+<details><summary><code>client.<a href="src/fern/client.py#L466-L489">patch_attributes</a>(...)</code></summary>
 <dl>
 <dd>
 
@@ -752,7 +752,7 @@ client.patch_attributes(
 </dl>
 </details>
 
-<details><summary><code>client.<a href="src/fern/client.py#L486-L511">put_value</a>(...)</code></summary>
+<details><summary><code>client.<a href="src/fern/client.py#L491-L516">put_value</a>(...)</code></summary>
 <dl>
 <dd>
 
@@ -812,7 +812,7 @@ client.put_value(
 </dl>
 </details>
 
-<details><summary><code>client.<a href="src/fern/client.py#L513-L538">receive_webhook</a>(...)</code></summary>
+<details><summary><code>client.<a href="src/fern/client.py#L518-L543">receive_webhook</a>(...)</code></summary>
 <dl>
 <dd>
 
@@ -872,7 +872,7 @@ client.receive_webhook(
 </dl>
 </details>
 
-<details><summary><code>client.<a href="src/fern/client.py#L540-L566">deploy</a>(...) -> Deployment</code></summary>
+<details><summary><code>client.<a href="src/fern/client.py#L545-L571">deploy</a>(...) -> Deployment</code></summary>
 <dl>
 <dd>
 
@@ -930,7 +930,7 @@ client.deploy(
 </dl>
 </details>
 
-<details><summary><code>client.<a href="src/fern/client.py#L568-L591">refresh</a>(...)</code></summary>
+<details><summary><code>client.<a href="src/fern/client.py#L573-L596">refresh</a>(...)</code></summary>
 <dl>
 <dd>
 
@@ -988,7 +988,7 @@ client.refresh(
 </dl>
 </details>
 
-<details><summary><code>client.<a href="src/fern/client.py#L593-L621">save_workspace</a>(...)</code></summary>
+<details><summary><code>client.<a href="src/fern/client.py#L598-L626">save_workspace</a>(...)</code></summary>
 <dl>
 <dd>
 
@@ -1055,7 +1055,7 @@ client.save_workspace(
 </dl>
 </details>
 
-<details><summary><code>client.<a href="src/fern/client.py#L623-L651">run_branch_operation</a>(...)</code></summary>
+<details><summary><code>client.<a href="src/fern/client.py#L628-L656">run_branch_operation</a>(...)</code></summary>
 <dl>
 <dd>
 
@@ -1122,7 +1122,7 @@ client.run_branch_operation(
 </dl>
 </details>
 
-<details><summary><code>client.<a href="src/fern/client.py#L653-L676">raise_level</a>(...)</code></summary>
+<details><summary><code>client.<a href="src/fern/client.py#L658-L681">raise_level</a>(...)</code></summary>
 <dl>
 <dd>
 
@@ -1180,7 +1180,7 @@ client.raise_level(
 </dl>
 </details>
 
-<details><summary><code>client.<a href="src/fern/client.py#L678-L701">put_level</a>(...)</code></summary>
+<details><summary><code>client.<a href="src/fern/client.py#L683-L706">put_level</a>(...)</code></summary>
 <dl>
 <dd>
 
@@ -1238,7 +1238,7 @@ client.put_level(
 </dl>
 </details>
 
-<details><summary><code>client.<a href="src/fern/client.py#L703-L726">put_priority</a>(...)</code></summary>
+<details><summary><code>client.<a href="src/fern/client.py#L708-L731">put_priority</a>(...)</code></summary>
 <dl>
 <dd>
 
@@ -1296,7 +1296,7 @@ client.put_priority(
 </dl>
 </details>
 
-<details><summary><code>client.<a href="src/fern/client.py#L728-L756">set_status</a>(...)</code></summary>
+<details><summary><code>client.<a href="src/fern/client.py#L733-L761">set_status</a>(...)</code></summary>
 <dl>
 <dd>
 
@@ -1344,6 +1344,296 @@ client.set_status(
 <dd>
 
 **request:** `SetStatusRequestBody` 
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**request_options:** `typing.Optional[RequestOptions]` — Request-specific configuration.
+    
+</dd>
+</dl>
+</dd>
+</dl>
+
+
+</dd>
+</dl>
+</details>
+
+<details><summary><code>client.<a href="src/fern/client.py#L763-L788">raise_volume</a>(...)</code></summary>
+<dl>
+<dd>
+
+#### 🔌 Usage
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+```python
+from fern import FernApi, RaiseVolumeRequest
+from fern.environment import FernApiEnvironment
+
+client = FernApi(
+    environment=FernApiEnvironment.DEFAULT,
+)
+
+client.raise_volume(
+    request=RaiseVolumeRequest.QUIET,
+)
+
+```
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### ⚙️ Parameters
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+**request:** `RaiseVolumeRequest` 
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**request_options:** `typing.Optional[RequestOptions]` — Request-specific configuration.
+    
+</dd>
+</dl>
+</dd>
+</dl>
+
+
+</dd>
+</dl>
+</details>
+
+<details><summary><code>client.<a href="src/fern/client.py#L790-L813">set_volume</a>(...)</code></summary>
+<dl>
+<dd>
+
+#### 🔌 Usage
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+```python
+from fern import FernApi, SetVolumeRequest
+from fern.environment import FernApiEnvironment
+
+client = FernApi(
+    environment=FernApiEnvironment.DEFAULT,
+)
+
+client.set_volume(
+    request=SetVolumeRequest.QUIET,
+)
+
+```
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### ⚙️ Parameters
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+**request:** `SetVolumeRequest` 
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**request_options:** `typing.Optional[RequestOptions]` — Request-specific configuration.
+    
+</dd>
+</dl>
+</dd>
+</dl>
+
+
+</dd>
+</dl>
+</details>
+
+<details><summary><code>client.<a href="src/fern/client.py#L815-L840">describe_volume</a>(...)</code></summary>
+<dl>
+<dd>
+
+#### 🔌 Usage
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+```python
+from fern import FernApi, DescribeVolumeRequest
+from fern.environment import FernApiEnvironment
+
+client = FernApi(
+    environment=FernApiEnvironment.DEFAULT,
+)
+
+client.describe_volume(
+    request=DescribeVolumeRequest.QUIET,
+)
+
+```
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### ⚙️ Parameters
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+**request:** `DescribeVolumeRequest` — How loud.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**request_options:** `typing.Optional[RequestOptions]` — Request-specific configuration.
+    
+</dd>
+</dl>
+</dd>
+</dl>
+
+
+</dd>
+</dl>
+</details>
+
+<details><summary><code>client.<a href="src/fern/client.py#L842-L865">try_mute</a>(...)</code></summary>
+<dl>
+<dd>
+
+#### 🔌 Usage
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+```python
+from fern import FernApi, TryMuteRequest
+from fern.environment import FernApiEnvironment
+
+client = FernApi(
+    environment=FernApiEnvironment.DEFAULT,
+)
+
+client.try_mute(
+    request=TryMuteRequest.QUIET,
+)
+
+```
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### ⚙️ Parameters
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+**request:** `TryMuteRequest` 
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**request_options:** `typing.Optional[RequestOptions]` — Request-specific configuration.
+    
+</dd>
+</dl>
+</dd>
+</dl>
+
+
+</dd>
+</dl>
+</details>
+
+<details><summary><code>client.<a href="src/fern/client.py#L867-L890">set_mute</a>(...)</code></summary>
+<dl>
+<dd>
+
+#### 🔌 Usage
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+```python
+from fern import FernApi, SetMuteRequest
+from fern.environment import FernApiEnvironment
+
+client = FernApi(
+    environment=FernApiEnvironment.DEFAULT,
+)
+
+client.set_mute(
+    request=SetMuteRequest.QUIET,
+)
+
+```
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### ⚙️ Parameters
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+**request:** `SetMuteRequest` 
     
 </dd>
 </dl>

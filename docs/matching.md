@@ -2462,7 +2462,9 @@ shape of its own, so under the user's Fern-bug rule crozier matches it.
 **What a body's type and worked call come from.** Measured on
 [`request-bodies-typed`](fern-measurements/bodies-responses/request-bodies-typed/openapi.yml)
 and pinned by `crates/crozier-e2e/tests/e2e/spec_pool_request_bodies.rs`. An
-inline enum or object a map holds is a type of its own, a scalar's `properties`
+inline enum or object a map holds is a type of its own, and so is an inline string
+enum body, which is always a required argument and names its content type, where
+nothing else forces the header, only if titled or described. A scalar's `properties`
 say nothing, and a `oneOf` of one object is that object's fields. The worked call
 takes the body's own `example`, then its component's or its array item's, with
 these exceptions: a string enum's own example is unread, though its media type's

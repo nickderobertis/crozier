@@ -310,7 +310,9 @@ fn a_union_of_one_object_spreads_that_objects_fields() {
     });
 }
 
-/// Cause `inline-string-enum-request-body`: an inline string enum is a type of its own.
+/// Cause `inline-string-enum-request-body`: an inline string enum is a type of its own
+/// and a required argument, and an operation taking it alone names the content type only
+/// where the enum is titled or described.
 #[test]
 fn an_inline_string_enum_body_declares_its_enum() {
     in_both_modes(|out, enums| {
@@ -327,6 +329,24 @@ fn an_inline_string_enum_body_declares_its_enum() {
             call(out, "set_status"),
             format!("client.set_status(id=\"id\",request={start},)")
         );
+        assert_eq!(arguments(out, "try_mute"), ["request: TryMuteRequest"]);
+        let raw = read(out, "src/fern/raw_client.py");
+        for (method, names_content_type) in [
+            ("set_status", true),
+            ("raise_volume", true),
+            ("describe_volume", true),
+            ("set_volume", false),
+            ("set_mute", false),
+            ("try_mute", false),
+        ] {
+            let body = &raw[raw.find(&format!("    def {method}(")).expect(method)..];
+            let body = &body[..body.find("request_options=request_options").unwrap()];
+            assert_eq!(
+                body.contains("\"content-type\": \"application/json\""),
+                names_content_type,
+                "{method}: {body}"
+            );
+        }
     });
 }
 

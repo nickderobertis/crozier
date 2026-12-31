@@ -1858,17 +1858,23 @@ impl BodySchemaShape {
             // and the same members undescribed drop it under a `discriminator`
             // too (measured in
             // `docs/fern-measurements/bodies-responses/inline-union-body-content-type/`).
-            && schema.description.is_none()
-            && schema
-                .title
-                .as_deref()
-                .is_none_or(|title| title.trim().is_empty())
+            && !titled_or_described(schema)
         {
             Self::InlinePlainUnion
         } else {
             Self::Other
         }
     }
+}
+
+/// Whether a schema carries a `title` or a `description` of its own, which keeps the
+/// `content-type` header of an operation posting it inline and nothing else.
+fn titled_or_described(schema: &Schema) -> bool {
+    schema.description.is_some()
+        || schema
+            .title
+            .as_deref()
+            .is_some_and(|title| !title.trim().is_empty())
 }
 
 /// One API operation, resolved into the shape the raw client needs.
@@ -10568,8 +10574,10 @@ fn resolve_request_body(
     }
     // A body that is an inline string enum declares it: DappsterOS' `PUT
     // /compose/{id}/status` posts `{type: string, enum: [start, restart, stop]}`
-    // and takes `request: SetComposeAppStatusRequestBody`. A nullable one is not
-    // measured and keeps its scalar type.
+    // and takes `request: SetComposeAppStatusRequestBody`. The argument is required
+    // whatever the body declares, and the header follows an inline union's rule (e2e
+    // `an_inline_string_enum_body_declares_its_enum`). A nullable enum is not measured
+    // and keeps its scalar type.
     if let Some(values) =
         string_enum_values(schema).filter(|_| schema.enum_values.is_some() && !is_optional(schema))
     {
@@ -10581,9 +10589,9 @@ fn resolve_request_body(
         )));
         let mut body = single_with_override(
             TypeRef::Named(own_type_name),
-            required,
-            false,
             true,
+            false,
+            titled_or_described(schema),
             content_type_override,
         );
         work_from_component_example(&mut body, doc, media, schema);
