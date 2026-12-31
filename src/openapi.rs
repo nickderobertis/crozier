@@ -839,9 +839,14 @@ pub struct Operation {
     #[serde(rename = "x-crozier-sdk-group-name", default)]
     sdk_group_name_crozier: Option<SdkGroupName>,
     /// `x-codeSamples`: whether the operation declares code samples. The
-    /// certified pair works an optional raw byte body only where it does.
-    #[serde(rename = "x-codeSamples", default)]
-    pub x_code_samples: Option<serde_json::Value>,
+    /// certified pair works an optional raw byte body, and an upload answering a
+    /// file or text, only where it does.
+    #[serde(rename = "x-codeSamples", default, deserialize_with = "declared")]
+    x_code_samples: bool,
+    /// `x-code-samples`: the other spelling of [`Self::x_code_samples`], which
+    /// the pair reads alike.
+    #[serde(rename = "x-code-samples", default, deserialize_with = "declared")]
+    x_code_samples_dashed: bool,
     /// `x-fern-sdk-group-name`: the Fern spelling of the group override. Superseded
     /// by `x-crozier-sdk-group-name` when both appear (see
     /// [`Operation::sdk_group_name`]).
@@ -991,7 +996,19 @@ where
     deserializer.deserialize_map(ResponsesVisitor)
 }
 
+/// Whether a key read only for its presence is declared: any value but `null`.
+fn declared<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> std::result::Result<bool, D::Error> {
+    Option::<serde::de::IgnoredAny>::deserialize(deserializer).map(|value| value.is_some())
+}
+
 impl Operation {
+    /// Whether the operation declares code samples, in either spelling.
+    pub fn has_code_samples(&self) -> bool {
+        self.x_code_samples || self.x_code_samples_dashed
+    }
+
     /// The operation's audience labels, canonicalizing on the `x-crozier-audiences`
     /// spelling: it wins outright when present, and only when it is absent does the
     /// `x-fern-audiences` fallback apply (see the [dual-header

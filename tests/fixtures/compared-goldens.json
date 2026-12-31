@@ -1666,6 +1666,7 @@
     "tests/fixtures/apivideo-android-uploader/expected": {},
     "tests/fixtures/appwrite.io-client/expected": {},
     "tests/fixtures/appwrite.io-server/expected": {},
+    "tests/fixtures/aptos-dev-api/expected": {},
     "tests/fixtures/apts-shortlinker/expected": {},
     "tests/fixtures/arlas-subscriptions/expected": {},
     "tests/fixtures/async-uds-api/expected": {},
@@ -1965,6 +1966,7 @@
     },
     "tests/fixtures/helios-verifiable-api/expected": {},
     "tests/fixtures/helixdb-http-api/expected": {},
+    "tests/fixtures/hookdeck-outpost-previous/expected": {},
     "tests/fixtures/hse/expected": {},
     "tests/fixtures/hse/expected-literals": {
       "excluded": [
@@ -2005,6 +2007,7 @@
         ".crozier-overlay.json"
       ]
     },
+    "tests/fixtures/konfig-factorial/expected": {},
     "tests/fixtures/konfig-lucca-organization/expected": {},
     "tests/fixtures/konfig-uploadcare-upload/expected": {},
     "tests/fixtures/kong-mcp-registry/expected": {},
@@ -2234,6 +2237,7 @@
         ".crozier-overlay.json"
       ]
     },
+    "tests/fixtures/paybox/expected": {},
     "tests/fixtures/paypal-catalog-products/expected": {},
     "tests/fixtures/paypal-disputes/expected": {},
     "tests/fixtures/paypal-partner-referrals/expected": {},
@@ -3017,6 +3021,7 @@
       ]
     },
     "tests/fixtures/sundsvall-case-management/expected": {},
+    "tests/fixtures/sundsvall-contactsettings/expected": {},
     "tests/fixtures/sundsvall-eventlog/expected": {},
     "tests/fixtures/supabase-api-v1/expected": {},
     "tests/fixtures/supabase-api-v1/expected-literals": {

@@ -43,6 +43,16 @@ pub(super) fn names(source: &OpenApi) -> Vec<String> {
     out
 }
 
+/// Whether `keyword` passes the body property `wire`: by its own argument
+/// name, or by the one a property sharing a parameter's name takes, prefixed
+/// with its operation's request (`submit_error_page_request_name`).
+fn passes(wire: &str, keyword: &str) -> bool {
+    argument_names(wire, keyword)
+        || keyword
+            .match_indices("_request_")
+            .any(|(at, joint)| at > 0 && argument_names(wire, &keyword[at + joint.len()..]))
+}
+
 /// `docstring-required-nullable-none`: a line only crozier writes in a client
 /// docstring, `<name>=None,`, for a required nullable body property.
 pub(super) fn added(pair: &Pair<'_>, crozier: &str) -> bool {
@@ -58,13 +68,13 @@ pub(super) fn added(pair: &Pair<'_>, crozier: &str) -> bool {
     pair.context
         .derived("required_nullable_names", || names(source))
         .iter()
-        .any(|wire| argument_names(wire, name))
+        .any(|wire| passes(wire, name))
 }
 
 /// Whether `line` passes a required nullable property of `names` as `None`.
 pub(super) fn none_argument(line: &str, names: &[String]) -> bool {
     keyword_argument_line(line).is_some_and(|(_, name, value)| {
-        value == "None" && names.iter().any(|wire| argument_names(wire, name))
+        value == "None" && names.iter().any(|wire| passes(wire, name))
     })
 }
 
@@ -365,6 +375,17 @@ mod tests {
         assert!(claims(&context, client, "            expected=None,"));
         // Nullable through the component it references.
         assert!(claims(&context, client, "            seal=None,"));
+        // Named after its operation's request, beside a parameter of its name.
+        assert!(claims(
+            &context,
+            client,
+            "            create_commit_request_expected=None,"
+        ));
+        assert!(!claims(
+            &context,
+            client,
+            "            create_commit_request_binding=None,"
+        ));
         // Required but not nullable, nullable but not required, a value that
         // is not None, or a file that is no client docstring.
         assert!(!claims(&context, client, "            binding=None,"));

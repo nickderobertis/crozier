@@ -2371,3 +2371,30 @@ Certified literals-overlay witnesses:
     MIT (repository LICENSE at the pinned revision); corpus row 7509 retains the publisher's immutable document
     (SHA-256 ea0843a3f46e2d6465340efa898c9026ecf0ccecc373390cddac7ec7af9bf154).
     Redistribution grant retained in licenses/publisher-alekseykapustyanenko-nihfix-valetudo-mcp-585641b8d43c.txt.
+
+  hookdeck/outpost: .speakeasy/logs/changes/old.openapi.yaml
+    https://raw.githubusercontent.com/hookdeck/outpost/d0342dbf8643eebe24919ec4331ea51778d5aa2a/.speakeasy/logs/changes/old.openapi.yaml
+    Apache-2.0 (repository LICENSE at the pinned revision); corpus row 7545 retains the publisher's immutable document
+    (SHA-256 4bea6853be3d9e39f748ba70fdbe67a22f7ddf7f81cebc5a9f1c2dd95977f40d).
+    Redistribution grant retained in licenses/publisher-hookdeck-outpost-c6494c19546f.txt.
+
+  Sundsvallskommun/api-service-contactsettings: src/integration-test/resources/OpenApiSpecificationIT/openapi.yaml
+    https://raw.githubusercontent.com/Sundsvallskommun/api-service-contactsettings/a6151b2349cae8cd242cfbbd171342c84290ba49/src/integration-test/resources/OpenApiSpecificationIT/openapi.yaml
+    MIT (the document's own info.license); corpus row 7546 retains the publisher's immutable document
+    (SHA-256 4c8567b3dc35e76fb57234b5fc560a00ffcabffc5f1f0822788f067e24f3998d).
+
+  1040803788/aptos: ecosystem/indexer-server/typescript/src/api/v1/openapi.yaml
+    https://raw.githubusercontent.com/1040803788/aptos/c9468859083b1c97134da6e8c0e84eea426e382e/ecosystem/indexer-server/typescript/src/api/v1/openapi.yaml
+    Apache 2.0 (the document's own info.license); corpus row 7547 retains the publisher's immutable document
+    (SHA-256 62d7e651fe895a45e3ad9206b1e6d9288cd5f1e1f1dab42630cfc19bc2b37d22).
+
+  konfig-dev/konfig: sdks/db/intermediate-fixed-specs/factorial/openapi.yaml
+    https://raw.githubusercontent.com/konfig-dev/konfig/bec3d36b9a341f30707a4ab3d9de6c4154809ada/sdks/db/intermediate-fixed-specs/factorial/openapi.yaml
+    MIT (repository LICENSE at the pinned revision); corpus row 7548 retains the publisher's immutable document
+    (SHA-256 b57eeb466e5a4619b346b5205d7bed42cb2ff304a7454c3dff5744455fa55fd4).
+    Redistribution grant retained in licenses/publisher-konfig-dev-konfig-7b718ca9eb2c.txt.
+
+  shawakash/payBox: openapi/src/swagger/swagger.yaml
+    https://raw.githubusercontent.com/shawakash/payBox/86764797250394654c6748ccbcda554d38c31326/openapi/src/swagger/swagger.yaml
+    MIT (the document's own info.license); corpus row 7549 retains the publisher's immutable document
+    (SHA-256 dcbc329275a0159c57a72c57591f7dcb98e7ee76b2d2d595057b53b998911120).

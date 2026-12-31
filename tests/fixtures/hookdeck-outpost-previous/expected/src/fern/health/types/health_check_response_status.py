@@ -1,0 +1,15 @@
+
+
+import typing
+
+from ...core import enum
+
+T_Result = typing.TypeVar("T_Result")
+
+
+class HealthCheckResponseStatus(enum.StrEnum):
+    HEALTHY = "healthy"
+
+    def visit(self, healthy: typing.Callable[[], T_Result]) -> T_Result:
+        if self is HealthCheckResponseStatus.HEALTHY:
+            return healthy()

@@ -27,7 +27,7 @@ Four rules make the number honest; none of them a `grep` obeys.
   `default`, `enum`, `const`) are never descended into for the same reason.
 * **A missing source is a hard failure, not a silent skip.** A missing committed
   document would otherwise report as declaring nothing,
-  and 538 of the 569 registered sources live in `corpus-sources/` (a split
+  and 543 of the 574 registered sources live in `corpus-sources/` (a split
   `tools/surface-census/tests/surface_census_test.py` holds to the registry, so it cannot drift). Pass
   `--allow-missing` to downgrade that to a warning, or `--original-fixtures-only` to
   census only the original fixture directories on purpose.
@@ -96,6 +96,8 @@ _NULL = {"", "~", "null", "Null", "NULL"}
 _TRUE = {"true", "True", "TRUE"}
 _FALSE = {"false", "False", "FALSE"}
 _INT = re.compile(r"[-+]?[0-9]+$")
+# YAML's hexadecimal integer (`0xdd`), which Fern's and crozier's parsers read.
+_HEX = re.compile(r"0x[0-9a-fA-F]+$")
 _FLOAT = re.compile(r"[-+]?(?:[0-9]*\.[0-9]+|[0-9]+\.[0-9]*)(?:[eE][-+]?[0-9]+)?$")
 _EXP = re.compile(r"[-+]?[0-9]+[eE][-+]?[0-9]+$")
 # A block-mapping key ends at the first ':' that is followed by a space or the
@@ -760,6 +762,8 @@ class _YamlReader:
             return False
         if _INT.match(text):
             return int(text)
+        if _HEX.match(text):
+            return int(text, 16)
         if _FLOAT.match(text) or _EXP.match(text):
             return float(text)
         if re.fullmatch(r"\d{4}-\d{2}-\d{2}(?:[Tt ]\d{2}:\d{2}.*)?", text):
