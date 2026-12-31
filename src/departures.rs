@@ -4523,8 +4523,8 @@ fn sole_closed_empty_object_block(pair: &Pair<'_>) -> Option<Region> {
 /// Driven by `comparison_rules.rs`
 /// `equal_looking_closed_empty_bodies_are_each_explained`.
 fn closed_empty_object_example_line(pair: &Pair<'_>, fern: &str, crozier: &str) -> bool {
-    if !keyword_argument(fern, &format!("{{{KEY_VALUE_PLACEHOLDER}}},"))
-        .is_some_and(|(indent, keyword)| crozier == format!("{indent}{keyword}={{}},"))
+    if keyword_argument(fern, &format!("{{{KEY_VALUE_PLACEHOLDER}}},"))
+        .is_none_or(|(indent, keyword)| crozier != format!("{indent}{keyword}={{}},"))
     {
         return false;
     }

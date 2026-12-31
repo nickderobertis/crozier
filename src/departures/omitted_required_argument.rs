@@ -107,7 +107,8 @@ fn preludes_match(
 /// closing line on each side.
 pub(super) fn region(pair: &Pair<'_>) -> Result<Option<Region>, String> {
     let markdown = DOCS_FILES.contains(&pair.rel);
-    if !markdown && !(pair.rel.ends_with("client.py") && !pair.rel.ends_with("raw_client.py")) {
+    let documented_method = pair.rel.ends_with("client.py") && !pair.rel.ends_with("raw_client.py");
+    if !markdown && !documented_method {
         return Ok(None);
     }
     let lines = pair.crozier;
