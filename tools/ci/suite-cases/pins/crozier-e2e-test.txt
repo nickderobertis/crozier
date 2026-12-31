@@ -346,6 +346,7 @@ crozier-e2e::e2e contribly_com_matches_fern_output
 crozier-e2e::e2e cookie_parameters_matches_fern_output
 crozier-e2e::e2e corpus_fixture_aliases_resolve_to_registered_goldens
 crozier-e2e::e2e corpus_registration_readers_accept_rustfmt_wrapping
+crozier-e2e::e2e cpad_team1_matches_fern_output
 crozier-e2e::e2e cphos_ai_question_matches_fern_output
 crozier-e2e::e2e cradl_matches_fern_output
 crozier-e2e::e2e crozier_base_path_alias_matches_and_wins
@@ -543,6 +544,7 @@ crozier-e2e::e2e eos_extra_fields_forbid_flat_matches_fern
 crozier-e2e::e2e eos_extra_fields_forbid_matches_fern_output
 crozier-e2e::e2e eos_matches_fern_output
 crozier-e2e::e2e eozilla_matches_fern_output
+crozier-e2e::e2e epilot_blueprint_manifest_matches_fern_output
 crozier-e2e::e2e epilot_event_catalog_matches_fern_output
 crozier-e2e::e2e eqivo_apostrophe_enums_matches_fern_output
 crozier-e2e::e2e ere_ps_app_matches_fern_output
@@ -1107,6 +1109,31 @@ crozier-e2e::e2e mcp_handle_matches_fern_output
 crozier-e2e::e2e mcuapi_matches_fern_output
 crozier-e2e::e2e med_anvisa_price_matches_fern_output
 crozier-e2e::e2e meow_sci_gatos_sim_matches_fern_output
+crozier-e2e::e2e merged_schemas::a_documented_call_and_a_response_read_through_the_merge
+crozier-e2e::e2e merged_schemas::a_mapped_variant_declares_a_restated_inherited_field_once
+crozier-e2e::e2e merged_schemas::a_referenced_union_parent_lends_its_branches
+crozier-e2e::e2e merged_schemas::a_restated_property_takes_only_what_the_pair_carries_over
+crozier-e2e::e2e merged_schemas::a_sole_inline_element_is_the_type_it_documents
+crozier-e2e::e2e merged_schemas::a_union_parent_lends_its_branches_last_declarations_and_not_their_bases
+crozier-e2e::e2e merged_schemas::an_annotated_object_reference_is_a_copy_of_the_object
+crozier-e2e::e2e merged_schemas::an_annotated_scalar_reference_is_the_primitive_its_chain_ends_at
+crozier-e2e::e2e merged_schemas::an_inline_member_with_a_mapped_discriminator_lends_nothing
+crozier-e2e::e2e merged_schemas::an_untyped_enum_in_a_union_branch_keeps_the_propertys_own_type
+crozier-e2e::e2e merged_schemas::every_journey_has_its_full_schema_twin
+crozier-e2e::e2e merged_schemas::inlined_parents_order_their_fields_as_the_pair_does
+crozier-e2e::e2e merged_schemas::restating_a_required_nullable_property_without_null_is_no_override
+crozier-e2e::e2e merged_schemas::sdk_env_full_schema::a_documented_call_and_a_response_read_through_the_merge
+crozier-e2e::e2e merged_schemas::sdk_env_full_schema::a_mapped_variant_declares_a_restated_inherited_field_once
+crozier-e2e::e2e merged_schemas::sdk_env_full_schema::a_referenced_union_parent_lends_its_branches
+crozier-e2e::e2e merged_schemas::sdk_env_full_schema::a_restated_property_takes_only_what_the_pair_carries_over
+crozier-e2e::e2e merged_schemas::sdk_env_full_schema::a_sole_inline_element_is_the_type_it_documents
+crozier-e2e::e2e merged_schemas::sdk_env_full_schema::a_union_parent_lends_its_branches_last_declarations_and_not_their_bases
+crozier-e2e::e2e merged_schemas::sdk_env_full_schema::an_annotated_object_reference_is_a_copy_of_the_object
+crozier-e2e::e2e merged_schemas::sdk_env_full_schema::an_annotated_scalar_reference_is_the_primitive_its_chain_ends_at
+crozier-e2e::e2e merged_schemas::sdk_env_full_schema::an_inline_member_with_a_mapped_discriminator_lends_nothing
+crozier-e2e::e2e merged_schemas::sdk_env_full_schema::an_untyped_enum_in_a_union_branch_keeps_the_propertys_own_type
+crozier-e2e::e2e merged_schemas::sdk_env_full_schema::inlined_parents_order_their_fields_as_the_pair_does
+crozier-e2e::e2e merged_schemas::sdk_env_full_schema::restating_a_required_nullable_property_without_null_is_no_override
 crozier-e2e::e2e mermade_openapi_converter_matches_fern_output
 crozier-e2e::e2e mi_music_matches_fern_output
 crozier-e2e::e2e microcks_local_matches_fern_output
@@ -1264,6 +1291,7 @@ crozier-e2e::e2e openfigi_com_matches_fern_output
 crozier-e2e::e2e openfoodfacts_taxonomy_editor_matches_fern_output
 crozier-e2e::e2e openiap_opencore_matches_fern_output
 crozier-e2e::e2e openintegrationhub_secret_service_matches_fern_output
+crozier-e2e::e2e openiotrsp_matches_fern_output
 crozier-e2e::e2e openlinksw_osdb_matches_fern_output
 crozier-e2e::e2e openparser_ocr_matches_fern_output
 crozier-e2e::e2e opentosca_license_engine_matches_fern_output
@@ -1358,6 +1386,7 @@ crozier-e2e::e2e pottery_studio_shapes::sdk_env_full_schema::a_several_line_oper
 crozier-e2e::e2e pottery_studio_shapes::sdk_env_full_schema::an_all_of_around_one_array_is_that_array
 crozier-e2e::e2e power_pro_v3_matches_fern_output
 crozier-e2e::e2e primitive_default_refusal_recovers_with_declared_types
+crozier-e2e::e2e prisma_access_scep_profiles_matches_fern_output
 crozier-e2e::e2e prisma_cloud_entitlement_matches_fern_output
 crozier-e2e::e2e probe_manifest_accepts_a_valid_differential_pair_and_refusal
 crozier-e2e::e2e probe_manifest_refuses_a_differential_pair_that_does_not_isolate_its_feature
@@ -1875,6 +1904,7 @@ crozier-e2e::e2e shared_request_component_enums_remain_root_types
 crozier-e2e::e2e sharry_matches_fern_output
 crozier-e2e::e2e short_io_matches_fern_output
 crozier-e2e::e2e short_multiple_request_enum_imports_stay_flat
+crozier-e2e::e2e shumoku_matches_fern_output
 crozier-e2e::e2e sibling_comparisons::a_missing_sibling_container_file_fails_actionably_and_recovers
 crozier-e2e::e2e sibling_comparisons::every_journey_has_its_full_schema_twin
 crozier-e2e::e2e sibling_comparisons::sdk_env_full_schema::a_missing_sibling_container_file_fails_actionably_and_recovers
@@ -2110,6 +2140,7 @@ crozier-e2e::e2e swagger_petstore_distribution_flat_matches_fern
 crozier-e2e::e2e swagger_petstore_flat_matches_fern
 crozier-e2e::e2e swagger_petstore_matches_fern_output
 crozier-e2e::e2e swagger_petstore_organization_flat_matches_fern
+crozier-e2e::e2e synack_asset_v2_matches_fern_output
 crozier-e2e::e2e synthwerk_llm_matches_fern_output
 crozier-e2e::e2e tag_based_grouping_matches_fern_output
 crozier-e2e::e2e tag_prefixed_multi_segment_operation_ids_drop_the_tag_segment
@@ -2400,6 +2431,7 @@ crozier-e2e::e2e wso2_api_manager_admin_matches_fern_output
 crozier-e2e::e2e x_prefixed_headers_collide_under_fern_header_naming_and_recover_when_renamed
 crozier-e2e::e2e xero_payroll_au_matches_fern_output
 crozier-e2e::e2e xfsc_oidc_identity_resolver_matches_fern_output
+crozier-e2e::e2e xyz_hub_matches_fern_output
 crozier-e2e::e2e yaml::tests::a_continuation_shallower_than_its_key_reads_as_folded
 crozier-e2e::e2e yaml::tests::a_control_character_reads_only_inside_quotes
 crozier-e2e::e2e yaml::tests::a_flow_value_against_its_plain_key_reads_as_spaced
