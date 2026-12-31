@@ -4351,6 +4351,7 @@ fn following() { let other = 42; }
             8: "eight",
             9: "nine",
             11: "eleven",
+            13: "thirteen",
             94: "ninety-four",
             95: "ninety-five",
             99: "ninety-nine",
@@ -4385,6 +4386,7 @@ fn following() { let other = 42; }
             133: "one-hundred-and-thirty-three",
             134: "one-hundred-and-thirty-four",
             136: "one-hundred-and-thirty-six",
+            138: "one-hundred-and-thirty-eight",
         }
         rows_of = [cells for rows in self.case_rows().values() for cells in rows]
         selectors = [c for c in rows_of if re.fullmatch(r"`(.+)`", c[2])]

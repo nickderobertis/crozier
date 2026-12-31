@@ -2551,6 +2551,8 @@ CASES: dict[str, tuple[Case, ...]] = {
             block="prop_type_ref",
             selector="schema.properties>schema.additionalProperties=false&schema.properties",
         ),
+        Case("21", hole="H-undeclared-conjunction"),
+        Case("22", hole="H-undeclared-conjunction"),
         Case("9", block="prop_type_ref", selector="schema.properties>schema.oneOf", opens="prop_type_ref/oneOf"),
         Case("10", block="prop_type_ref", selector="schema.properties>schema.anyOf", opens="prop_type_ref/anyOf"),
         Case("11a", block="prop_type_ref/oneOf", selector="schema.properties>schema.oneOf:sole-non-null-member"),
