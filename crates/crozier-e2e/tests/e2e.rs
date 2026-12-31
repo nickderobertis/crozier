@@ -38395,6 +38395,13 @@ sdk_env_full_schema!("e2e.rs";
     intellifi_brain_matches_fern_output,
     mysftpgo_matches_fern_output,
     ecn_viewer_matches_fern_output,
+    xyz_hub_matches_fern_output,
+    prisma_access_scep_profiles_matches_fern_output,
+    cpad_team1_matches_fern_output,
+    epilot_blueprint_manifest_matches_fern_output,
+    openiotrsp_matches_fern_output,
+    shumoku_matches_fern_output,
+    synack_asset_v2_matches_fern_output,
     ;
     "the SDK it generates documents no call that sends a request":
     a_path_parameter_object_with_a_model_field_documents_no_example_at_all,

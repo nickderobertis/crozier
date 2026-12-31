@@ -13,7 +13,6 @@ use super::crozier;
 
 const TRAIL_OFFICE: &str = include_str!("merged_schemas.yml");
 
-/// Generate `spec` in `mode` into `dir/out-{mode}`, asserting success.
 fn generate(dir: &Path, spec: &str, mode: &str) -> PathBuf {
     std::fs::write(dir.join("openapi.yml"), spec).expect("write spec");
     let out = dir.join(format!("out-{mode}"));
@@ -27,7 +26,6 @@ fn generate(dir: &Path, spec: &str, mode: &str) -> PathBuf {
     out
 }
 
-/// Generate the document in both enum modes, handing each package to `check`.
 fn in_both_modes(check: impl Fn(&Path)) {
     let dir = tempfile::tempdir().expect("tempdir");
     for mode in ["python-enums", "literals"] {
