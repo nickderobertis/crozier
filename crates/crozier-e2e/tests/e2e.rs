@@ -635,6 +635,8 @@ mod spec_pool_cortexware;
 /// calls, over one small document.
 #[path = "e2e/spec_pool_example_calls.rs"]
 mod spec_pool_example_calls;
+#[path = "e2e/spec_pool_example_values.rs"]
+mod spec_pool_example_values;
 /// The `names-imports-docs` group of the downloaded specs' Fern screen: the causes
 /// no golden registered here holds, over small documents.
 #[path = "e2e/spec_pool_names_imports_docs.rs"]
@@ -11206,6 +11208,11 @@ const CORPORA: &[&Corpus] = &[
     &APTOS_DEV_API,
     &KONFIG_FACTORIAL,
     &PAYBOX,
+    &TH1NK_BACKEND,
+    &COUCHBASE_CLOUD,
+    &PRISM_AGENT_DEREFERENCED,
+    &UPBRR_RELEASE_WORKFLOW,
+    &ELTAKO_SERIES64IPM,
     &LITERALS_HASHGRAPH_63BA2735,
     &LITERALS_SAMEPAGE_BEA1554A,
     &LITERALS_EASA_FC03FD3C,
@@ -37353,6 +37360,102 @@ const ECN_VIEWER: Corpus = Corpus {
 fn ecn_viewer_matches_fern_output() {
     assert_committed_corpus_matches(&ECN_VIEWER);
 }
+
+/// `th1nk-backend`: corpus row 7565. Th1nk's table-conversion API: a list of a tagged union
+/// whose example gives values to the properties written beside the `oneOf`
+/// (`union-example-shared-base-values`).
+const TH1NK_BACKEND: Corpus = Corpus {
+    api: "th1nk-backend",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn th1nk_backend_matches_fern_output() {
+    assert_committed_corpus_matches(&TH1NK_BACKEND);
+}
+
+/// `couchbase-cloud`: corpus row 7566. Couchbase's public cloud API: an optional model with
+/// required fields whose example is the empty object
+/// (`empty-object-example-for-model-with-required-fields`).
+const COUCHBASE_CLOUD: Corpus = Corpus {
+    api: "couchbase-cloud",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn couchbase_cloud_matches_fern_output() {
+    assert_committed_corpus_matches(&COUCHBASE_CLOUD);
+}
+
+/// `prism-agent-dereferenced`: corpus row 7567. The Prism identity agent's API with its
+/// references resolved: an untyped property whose example the README keeps on one line
+/// (`readme-untyped-example-dict-wrapped`), and a string given for a union of models
+/// (`object-union-scalar-example-first-member`).
+const PRISM_AGENT_DEREFERENCED: Corpus = Corpus {
+    api: "prism-agent-dereferenced",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn prism_agent_dereferenced_matches_fern_output() {
+    assert_committed_corpus_matches(&PRISM_AGENT_DEREFERENCED);
+}
+
+/// `upbrr-release-workflow`: corpus row 7568. upbrr's release-workflow API: a body whose
+/// example gives the empty object for models with required fields
+/// (`empty-object-example-for-model-with-required-fields`).
+const UPBRR_RELEASE_WORKFLOW: Corpus = Corpus {
+    api: "upbrr-release-workflow",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn upbrr_release_workflow_matches_fern_output() {
+    assert_committed_corpus_matches(&UPBRR_RELEASE_WORKFLOW);
+}
+
+/// `eltako-series64ipm`: corpus row 7569. ELTAKO's Series 64-IPM relay API: untyped values
+/// whose examples are not objects (`untyped-value-example-not-an-object`), and an untyped field
+/// of a model that the README keeps on one line (`readme-untyped-model-field-dict-flat`).
+const ELTAKO_SERIES64IPM: Corpus = Corpus {
+    api: "eltako-series64ipm",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn eltako_series64ipm_matches_fern_output() {
+    assert_committed_corpus_matches(&ELTAKO_SERIES64IPM);
+}
 // llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
 
 sdk_env_full_schema!("e2e.rs";
@@ -38270,6 +38373,11 @@ sdk_env_full_schema!("e2e.rs";
     intellifi_brain_matches_fern_output,
     mysftpgo_matches_fern_output,
     ecn_viewer_matches_fern_output,
+    th1nk_backend_matches_fern_output,
+    couchbase_cloud_matches_fern_output,
+    prism_agent_dereferenced_matches_fern_output,
+    upbrr_release_workflow_matches_fern_output,
+    eltako_series64ipm_matches_fern_output,
     speakeasy_blah_matches_fern_output,
     mem0_search_matches_fern_output,
     froglet_matches_fern_output,

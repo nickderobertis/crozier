@@ -1777,6 +1777,7 @@
       ]
     },
     "tests/fixtures/cookie-parameters/expected": {},
+    "tests/fixtures/couchbase-cloud/expected": {},
     "tests/fixtures/cphos-ai-question/expected": {},
     "tests/fixtures/cradl/expected": {},
     "tests/fixtures/crozier-property-name/expected": {},
@@ -1840,6 +1841,7 @@
     "tests/fixtures/ego-microservices/expected": {},
     "tests/fixtures/electric-sql/expected": {},
     "tests/fixtures/elexis-server/expected": {},
+    "tests/fixtures/eltako-series64ipm/expected": {},
     "tests/fixtures/embedpdf-cloudpdf/expected": {},
     "tests/fixtures/enum-name-sanitization/expected": {},
     "tests/fixtures/enum-name-sanitization/expected-literals": {
@@ -2273,6 +2275,7 @@
     "tests/fixtures/portfoliooptimizer.io/expected": {},
     "tests/fixtures/power-pro-v3/expected": {},
     "tests/fixtures/powerx-capability/expected": {},
+    "tests/fixtures/prism-agent-dereferenced/expected": {},
     "tests/fixtures/prisma-cloud-entitlement/expected": {},
     "tests/fixtures/prometheus-x-edge-computing/expected": {},
     "tests/fixtures/prosody-mod-rest/expected": {},
@@ -3078,6 +3081,7 @@
     "tests/fixtures/tamoss/expected": {},
     "tests/fixtures/taptech-offices/expected": {},
     "tests/fixtures/tf26-campaigns/expected": {},
+    "tests/fixtures/th1nk-backend/expected": {},
     "tests/fixtures/thingsboard-dashboards/expected": {},
     "tests/fixtures/thrivecart/expected": {},
     "tests/fixtures/timelyapp-entry/expected": {},
@@ -3124,6 +3128,7 @@
         ".crozier-overlay.json"
       ]
     },
+    "tests/fixtures/upbrr-release-workflow/expected": {},
     "tests/fixtures/upkeeper/expected": {},
     "tests/fixtures/valetudo-httpclient/expected": {},
     "tests/fixtures/vault-courier-sys/expected": {},

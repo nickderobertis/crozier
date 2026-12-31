@@ -1,0 +1,8 @@
+
+
+import typing
+
+from .device_guid import DeviceGuid
+from .service_device_creation_info_device_guid_one import ServiceDeviceCreationInfoDeviceGuidOne
+
+ServiceDeviceCreationInfoDeviceGuid = typing.Union[DeviceGuid, ServiceDeviceCreationInfoDeviceGuidOne]

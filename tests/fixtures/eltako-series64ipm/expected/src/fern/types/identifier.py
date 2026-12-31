@@ -1,0 +1,6 @@
+
+
+Identifier = str
+"""
+Characteristic identifier.
+"""

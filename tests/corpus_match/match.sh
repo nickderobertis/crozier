@@ -217,6 +217,11 @@ inventory=(
   aptos_dev_api_matches_fern_output
   konfig_factorial_matches_fern_output
   paybox_matches_fern_output
+  th1nk_backend_matches_fern_output
+  couchbase_cloud_matches_fern_output
+  prism_agent_dereferenced_matches_fern_output
+  upbrr_release_workflow_matches_fern_output
+  eltako_series64ipm_matches_fern_output
   registered_literals_hashgraph_guardian_63ba2735_matches_fern_output
   registered_literals_samepage_network_openai_samepage_bea1554a_matches_fern_output
   registered_literals_francineo_easa_dxcomponents_fc03fd3c_matches_fern_output

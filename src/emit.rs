@@ -3525,6 +3525,7 @@ fn readme_example_parts(ir: &Ir, ep: &Endpoint, pkg: &str) -> Option<(String, St
         declared_request_example: false,
         untyped_arguments: BTreeSet::new(),
         separating: None,
+        enclosing_field: None,
         sdk_first_party: true,
     };
     let lines = build_documentation_example(
@@ -3755,6 +3756,7 @@ fn readme_file(ir: &Ir) -> Option<GeneratedFile> {
             declared_request_example: false,
             untyped_arguments: BTreeSet::new(),
             separating: None,
+            enclosing_field: None,
             sdk_first_party: true,
         };
         build_documentation_example(
@@ -3794,6 +3796,7 @@ fn readme_file(ir: &Ir) -> Option<GeneratedFile> {
             declared_request_example: false,
             untyped_arguments: BTreeSet::new(),
             separating: None,
+            enclosing_field: None,
             sdk_first_party: true,
         };
         build_documentation_example(
@@ -4076,6 +4079,7 @@ fn reference_entry(
         declared_request_example: false,
         untyped_arguments: BTreeSet::new(),
         separating: None,
+        enclosing_field: None,
         sdk_first_party: true,
     };
     let example = (!root_binary_download_undocumented(ep))
@@ -9539,6 +9543,7 @@ fn client_stream_docstring(
         declared_request_example: false,
         untyped_arguments: BTreeSet::new(),
         separating: None,
+        enclosing_field: None,
         sdk_first_party: cx.sdk_first_party,
     };
     if let Some(ex_lines) = build_example(ep, is_async, cx.module, cx.pkg, cx.client_name, &mut ctx)
@@ -9660,6 +9665,7 @@ fn client_binary_stream_docstring(
         declared_request_example: false,
         untyped_arguments: BTreeSet::new(),
         separating: None,
+        enclosing_field: None,
         sdk_first_party: cx.sdk_first_party,
     };
     if let Some(ex_lines) = (!root_binary_download_undocumented(ep))
@@ -9753,6 +9759,7 @@ fn client_docstring(cx: &ClientCtx, ep: &Endpoint, mp: &MethodParams, is_async: 
         declared_request_example: false,
         untyped_arguments: BTreeSet::new(),
         separating: None,
+        enclosing_field: None,
         sdk_first_party: cx.sdk_first_party,
     };
     // With an example, one blank line separates the `Returns` block from
@@ -10172,6 +10179,9 @@ struct ExampleCtx<'a> {
     /// beside Fern's so that no other alternative accepts the value
     /// ([`separating_field`]).
     separating: Option<(String, String)>,
+    /// The wire name of the field whose example is being rendered, which names
+    /// the placeholder of an empty list nested in that example.
+    enclosing_field: Option<String>,
     /// Whether Fern's isort pass files the SDK's own imports as first-party,
     /// which it does when ruff can find the package: always in the packaged tree
     /// (`src/<pkg>/`), and in the flat tree only for a package named `fern`,
@@ -10228,6 +10238,7 @@ pub(crate) fn declared_example_substitution(
         declared_request_example: false,
         untyped_arguments: BTreeSet::new(),
         separating: None,
+        enclosing_field: None,
         sdk_first_party: true,
     };
     let fallback = ctx.value(type_ref, Slot::Plain).flat();
@@ -10438,14 +10449,19 @@ impl<'a> ExampleCtx<'a> {
             };
             return Some(Example::Atom(literal));
         }
-        if example.starts_with('{') && self.resolves_to_any(t) {
-            let value: serde_json::Value = serde_json::from_str(example).ok()?;
+        if self.resolves_to_any(t) {
+            // Any JSON kind is an example of an unknown: FlexMeasures' `values`
+            // is a list of numbers and its `attributes` a string
+            // (`spec_pool_example_values.rs`
+            // `an_untyped_property_passes_its_example_less_empty_values`).
+            let value = parse_example_value(example)?;
             // A `null` member is no argument: Primula Tracker's student update
             // declares `{transition_date: …, transition_room_override_id: null}`
             // for its `Union[Any]` body, and the golden passes only the date.
             let value = fern_unknown_example(value)?;
             let rendered = example_from_json_as(value, !self.documentation);
-            return Some(if self.reference {
+            // Both Markdown writers keep an unknown value on one line.
+            return Some(if self.documentation {
                 Example::Atom(rendered.flat())
             } else {
                 rendered
@@ -10468,6 +10484,18 @@ impl<'a> ExampleCtx<'a> {
             let values: Vec<serde_json::Value> = serde_json::from_value(value).ok()?;
             if values.is_empty() && self.resolves_to_object(inner) {
                 return Some(self.value(t, Slot::Plain));
+            }
+            // An empty list of typed items gives no value at any depth, and its
+            // placeholder is named for the field holding the example: StorageOS'
+            // `nodeToDriveMapping: {node3: []}` is worked `"node3":
+            // ["nodeToDriveMapping"]` (`spec_pool_example_values.rs`
+            // `an_empty_list_in_a_map_takes_the_propertys_name`).
+            if let Some(field) = self
+                .enclosing_field
+                .clone()
+                .filter(|_| values.is_empty() && !self.resolves_to_any(inner))
+            {
+                return Some(self.value(t, Slot::Named(&field)));
             }
             let mut unique = Vec::with_capacity(values.len());
             for value in values {
@@ -10578,11 +10606,9 @@ impl<'a> ExampleCtx<'a> {
                 // free5gc's declared `GlobalRanNodeId` sets all three ids.
                 let set = |field: &ExampleField| {
                     field.requirement != Requirement::Optional
-                        || values.get(&field.wire_name).is_some_and(|value| {
-                            !value.is_null()
-                                && (!value.as_object().is_some_and(serde_json::Map::is_empty)
-                                    || is_any_type(&field.type_ref))
-                        })
+                        || values
+                            .get(&field.wire_name)
+                            .is_some_and(|value| self.example_selects(field, value))
                 };
                 let wanted = demanded_model_fields(&object.demands, &fields, &set);
                 let mut values = values.clone();
@@ -10720,7 +10746,34 @@ impl<'a> ExampleCtx<'a> {
         }
     }
 
-    /// A discriminated union's example: the wrapper of the member the example's
+    /// A discriminated union's example. One whose tag names a member is worked as
+    /// that member ([`Self::tagged_member_from_example`]). One that is no object,
+    /// has no tag, or has a tag no member carries is no example, so the union is
+    /// worked as if it had none: FlexMeasures' `consumption_capacity: {sensor:
+    /// 42}` is `VariableQuantityOpenApi_QuantityString(value="string")`.
+    /// Driven by `spec_pool_example_values.rs` `a_union_example_without_a_known_tag_works_the_first_member`.
+    fn union_value_from_example(
+        &mut self,
+        union: &crate::ir::DiscriminatedUnion,
+        example: &str,
+    ) -> Option<Example> {
+        let example = parse_example_value(example)?;
+        let member = example
+            .get(&union.discriminant_property)
+            .and_then(serde_json::Value::as_str)
+            .and_then(|tag| {
+                union
+                    .members
+                    .iter()
+                    .find(|member| member.discriminant == tag)
+            });
+        match (member, example.as_object()) {
+            (Some(member), Some(values)) => self.tagged_member_from_example(union, member, values),
+            _ => Some(self.value(&TypeRef::Named(union.name.clone()), Slot::Plain)),
+        }
+    }
+
+    /// The wrapper of the member the example's
     /// discriminant value selects, constructed from the example's values as a
     /// model is. Supabase's `DiskRequestBody` example `{attributes: {type: gp3,
     /// size_gb: 100, iops: 3000, throughput_mibps: 125}}` is
@@ -10730,23 +10783,19 @@ impl<'a> ExampleCtx<'a> {
     /// are unions of inline alternatives; a member flattened from a `$ref`
     /// keeps the synthesized example, as HelixDB's `QueryRequest_Read` does
     /// beside a declared request example. So do a wrapper holding a union
-    /// whole, a union with a shared base, and a member whose tag is an enum of
-    /// its own.
-    fn union_value_from_example(
+    /// whole and a member whose tag is an enum of its own.
+    ///
+    /// The `Base` fields of a union declaring them take the example's values,
+    /// whichever way the member itself is built: Th1nk's table structures are
+    /// `Structure_FillEmptyRow(row_index=[1], name="Fill Header", …)`.
+    /// Driven by `spec_pool_example_values.rs` `a_tagged_example_gives_the_shared_properties_their_values`.
+    fn tagged_member_from_example(
         &mut self,
         union: &crate::ir::DiscriminatedUnion,
-        example: &str,
+        member: &crate::ir::UnionMember,
+        values: &serde_json::Map<String, serde_json::Value>,
     ) -> Option<Example> {
-        if !union.base_fields.is_empty() {
-            return None;
-        }
-        let values = parse_example_value(example)?;
-        let values = values.as_object()?;
-        let discriminant = values.get(&union.discriminant_property)?.as_str()?;
-        let member = union
-            .members
-            .iter()
-            .find(|member| member.discriminant == discriminant)?;
+        let discriminant = member.discriminant.as_str();
         // A tag the synthesized example writes back (see `value`) is not
         // measured from an example, so that member keeps the synthesized one.
         let writes_tag = member.declared_discriminant.is_some()
@@ -10783,6 +10832,7 @@ impl<'a> ExampleCtx<'a> {
                     union,
                     union.members.first(),
                     Slot::Plain,
+                    Some(values),
                 ));
             }
             let mut matched = union.clone();
@@ -10794,8 +10844,12 @@ impl<'a> ExampleCtx<'a> {
                 let chosen = matched.members.remove(index);
                 matched.members.insert(0, chosen);
             }
-            let mut value =
-                self.discriminated_union_value(&matched, matched.members.first(), Slot::Plain);
+            let mut value = self.discriminated_union_value(
+                &matched,
+                matched.members.first(),
+                Slot::Plain,
+                Some(values),
+            );
             // An optional tag typed by its one value (no enum of its own) is
             // passed back by the docstring writer as the string the example
             // gives it, after every other argument, where the IR says so (see
@@ -10822,7 +10876,42 @@ impl<'a> ExampleCtx<'a> {
             }
             return Some(value);
         }
-        Some(self.member_from_values(member, values))
+        let base = if self.documentation {
+            self.base_args_from_values(&union.base_fields, values)
+        } else {
+            Vec::new()
+        };
+        let mut value = self.member_from_values(member, values);
+        if let Example::Call(_, args) = &mut value {
+            if self.documentation {
+                args.splice(0..0, base);
+            } else {
+                args.extend(self.base_args_from_values(&union.base_fields, values));
+            }
+        }
+        Some(value)
+    }
+
+    /// The arguments a union wrapper's call passes for its `Base` fields where an
+    /// example's `values` build it: each value the example gives one, and a
+    /// required field it leaves out as [`Self::wrapper_base_args`] works it.
+    fn base_args_from_values(
+        &mut self,
+        base_fields: &[Field],
+        values: &serde_json::Map<String, serde_json::Value>,
+    ) -> Vec<(Option<String>, Example)> {
+        base_fields
+            .iter()
+            .flat_map(|field| {
+                if values.contains_key(&field.wire_name) {
+                    self.example_call_args(vec![union_example_field(field)], values, &[])
+                } else {
+                    self.wrapper_base_args(std::slice::from_ref(field), &|field| {
+                        field.spec_required
+                    })
+                }
+            })
+            .collect()
     }
 
     /// A union member constructed from an example's `values`, as a model is.
@@ -10835,26 +10924,90 @@ impl<'a> ExampleCtx<'a> {
             .fields
             .iter()
             .filter(|field| !field.read_only)
-            .map(|field| ExampleField {
-                py_name: field.py_name.clone(),
-                wire_name: field.wire_name.clone(),
-                type_ref: field.type_ref.clone(),
-                requirement: match (field.spec_required, field.optional) {
-                    (true, false) => Requirement::Required,
-                    (true, true) => Requirement::RequiredNullable,
-                    (false, _) => Requirement::Optional,
-                },
-                example: field.example.clone(),
-                parent_example: false,
-                parent_declared_example: field.parent_declared_example,
-                deprecated: field.deprecated,
-                lengths: (field.min_length, field.max_length),
-                union_member_example: field.union_member_example,
-            })
+            .map(union_example_field)
             .collect();
         self.record_ref(&member.class_name);
         let args = self.example_call_args(fields, values, &[]);
         Example::Call(member.class_name.clone(), args)
+    }
+
+    /// Whether an example's `value` gives the optional `field` an argument.
+    ///
+    /// A `null` gives none, nor does anything for a field whose schema is
+    /// deprecated. An empty object selects nothing where the field is a model
+    /// Fern can leave empty (`mosip-esignet`'s `claims.id_token: {}`). It does
+    /// where the type has something to write for it: a map of strings or of
+    /// unknown values, whose `{"key": "value"}` placeholder it is (ADME
+    /// seismic's `ExtensionProperties: {}`, Hangang's `headers: {}`); a field of
+    /// unknown type, whose `{}` is a value like any other (Langfuse's
+    /// `OtelSpan.status`); and a model requiring a field, worked from
+    /// placeholders (Couchbase Cloud's `azure: {}`). An empty array of unknown
+    /// items has nothing to write (JFrog's `queries: []`).
+    /// Driven by `spec_pool_example_values.rs` `an_empty_untyped_list_leaves_its_model_out` and
+    /// `a_value_the_field_cannot_take_leaves_its_own_example_or_placeholder`.
+    fn example_selects(&self, field: &ExampleField, value: &serde_json::Value) -> bool {
+        if field.deprecated {
+            return false;
+        }
+        match value {
+            serde_json::Value::Null => false,
+            serde_json::Value::Object(values) if values.is_empty() => {
+                is_any_type(&field.type_ref)
+                    || self.resolves_to_unknown_map(&field.type_ref)
+                    || self.resolves_to_string_map(&field.type_ref)
+                    || self.requires_a_field(&field.type_ref)
+            }
+            serde_json::Value::Array(items) if items.is_empty() => !matches!(
+                self.underlying(&field.type_ref),
+                TypeRef::List(item) | TypeRef::Set(item) if self.resolves_to_any(item)
+            ),
+            _ => true,
+        }
+    }
+
+    /// Whether `value` is no example of a model's field typed `t`, which is then
+    /// worked as if the example left it out: an empty array or an empty map, and
+    /// a value of a JSON kind the type does not hold. A list is given an array
+    /// alone (AmLight's `label_range: 100` is worked `["label_range"]`), a map
+    /// an object (VCF's `userInputSpec: "{}"` is worked `{"key": "value"}`),
+    /// and a string no number, boolean or object (ShipEngine's `postal_code:
+    /// 91521`), as a top-level body field is.
+    /// Driven by `spec_pool_example_values.rs`
+    /// `a_value_the_field_cannot_take_leaves_its_own_example_or_placeholder`.
+    fn holds_no_example_of(&self, t: &TypeRef, value: &serde_json::Value) -> bool {
+        match self.underlying(t) {
+            _ if value.as_array().is_some_and(Vec::is_empty) => true,
+            TypeRef::List(_) | TypeRef::Set(_) => !value.is_array(),
+            TypeRef::Dict(..) => match value {
+                serde_json::Value::Object(values) => {
+                    values.is_empty()
+                        && (self.resolves_to_unknown_map(t) || self.resolves_to_string_map(t))
+                }
+                _ => true,
+            },
+            TypeRef::Primitive(Prim::Str) => {
+                value.is_number() || value.is_boolean() || value.is_object()
+            }
+            _ => false,
+        }
+    }
+
+    /// Whether the type is, through optionality and aliases, a map of strings.
+    fn resolves_to_string_map(&self, t: &TypeRef) -> bool {
+        matches!(self.underlying(t), TypeRef::Dict(_, value) if self.resolves_to_string(value))
+    }
+
+    /// Whether the type is, through optionality and aliases, a model with a
+    /// field its constructor requires.
+    fn requires_a_field(&self, t: &TypeRef) -> bool {
+        let TypeRef::Named(name) = self.underlying(t) else {
+            return false;
+        };
+        matches!(self.find(name), Some(TypeDecl::Object(object))
+            if self
+                .object_fields(object)
+                .iter()
+                .any(|field| field.requirement == Requirement::Required))
     }
 
     /// The keyword arguments of a model constructor built from an example's
@@ -10867,42 +11020,19 @@ impl<'a> ExampleCtx<'a> {
         values: &serde_json::Map<String, serde_json::Value>,
         forced: &[String],
     ) -> Vec<(Option<String>, Example)> {
-        let empty_object_passed: Vec<String> = fields
-            .iter()
-            .filter(|field| {
-                self.resolves_to_unknown_map(&field.type_ref) || is_any_type(&field.type_ref)
-            })
-            .map(|field| field.wire_name.clone())
-            .collect();
-        fields
+        let selected: Vec<ExampleField> = fields
             .into_iter()
-            // An example value of `{}` selects nothing: Fern renders no
-            // argument for an optional model field the example leaves
-            // empty (`mosip-esignet`'s `claims.id_token: {}`). A map to
-            // unknown values is the exception: there `{}` is Fern's
-            // `{"key": "value"}` placeholder (ADME seismic's
-            // `ExtensionProperties: {}`). So is a field of unknown type, whose
-            // `{}` is a value like any other and is passed as written (Langfuse's
-            // `OtelSpan.status`, `nullable` with no `type`, given `status: {}`).
-            // Nor does `null`, but for a required nullable field, which every
-            // writer passes as `None` (`docstring-required-nullable-none`: the
-            // pair's docstring leaves it out, sending a body without a
-            // property the schema requires); and an optional
-            // field whose schema is deprecated is left out even where the
-            // example names it.
             .filter(|field| {
                 let value = values.get(&field.wire_name);
                 field.requirement == Requirement::Required
                     || forced.contains(&field.wire_name)
                     || field.requirement == Requirement::RequiredNullable
                         && value.is_some_and(serde_json::Value::is_null)
-                    || !field.deprecated
-                        && value.is_some_and(|value| {
-                            !value.is_null()
-                                && (!value.as_object().is_some_and(serde_json::Map::is_empty)
-                                    || empty_object_passed.contains(&field.wire_name))
-                        })
+                    || value.is_some_and(|value| self.example_selects(field, value))
             })
+            .collect();
+        selected
+            .into_iter()
             .filter_map(
                 |ExampleField {
                      py_name,
@@ -10910,10 +11040,19 @@ impl<'a> ExampleCtx<'a> {
                      type_ref,
                      requirement,
                      example,
+                     own_example,
                      lengths,
                      ..
                  }| {
                     let recorded = self.recorded();
+                    // A value of unknown type stays on its line in Markdown,
+                    // wherever it sits (Zooz's artillery `json={"name": …}`;
+                    // `the_readme_keeps_an_untyped_value_on_one_line`).
+                    if is_any_type(&type_ref) {
+                        self.untyped_arguments.insert(py_name.clone());
+                    }
+                    let own_example =
+                        own_example.filter(|example| !matches!(example.as_str(), "[]" | "{}"));
                     let rendered = match values.get(&wire_name) {
                         Some(serde_json::Value::Null)
                             if requirement == Requirement::RequiredNullable =>
@@ -10932,7 +11071,8 @@ impl<'a> ExampleCtx<'a> {
                         // synthesizes one from the field name rather than
                         // rendering `[]` (`mosip-esignet`'s
                         // `permittedAuthorizeScopes: []`); nor does an empty
-                        // object an unknown map is given.
+                        // object a map is given, nor a value of a JSON kind the
+                        // type does not hold (`holds_no_example_of`).
                         // A field declaring its own example passes that instead,
                         // as a top-level body field does (see
                         // `ir::apply_body_example`): unicourt's case-track
@@ -10940,29 +11080,24 @@ impl<'a> ExampleCtx<'a> {
                         // `[1, 3, 5]` in its schema, which the certified pair
                         // passes (measured in
                         // docs/fern-measurements/handed-off/example-values/example-value-source/).
-                        Some(serde_json::Value::Array(items)) if items.is_empty() => {
-                            if example
-                                .as_deref()
-                                .is_some_and(|example| !matches!(example, "[]" | "{}"))
-                            {
-                                self.field_example(
-                                    &type_ref,
-                                    &wire_name,
-                                    example.as_deref(),
-                                    lengths,
-                                )
-                            } else {
-                                self.value(&type_ref, Slot::Named(&wire_name))
-                            }
-                        }
-                        Some(serde_json::Value::Object(fields))
-                            if fields.is_empty() && self.resolves_to_unknown_map(&type_ref) =>
-                        {
-                            self.value(&type_ref, Slot::Named(&wire_name))
+                        // Only the property's own: the `["192.0.2.0/24"]` that
+                        // Hangang's `HttpRoute` example lends `deny_cidrs` does
+                        // not replace the `[]` its `Config` example gives it. An
+                        // empty map never does: SumUp's `affiliate.tags: {}` is
+                        // `{"key": "value"}` though `tags` declares two entries.
+                        Some(value) if self.holds_no_example_of(&type_ref, value) => {
+                            let own_example = own_example
+                                .filter(|_| value.as_object().is_none_or(|map| !map.is_empty()));
+                            self.field_example(
+                                &type_ref,
+                                &wire_name,
+                                own_example.as_deref(),
+                                lengths,
+                            )
                         }
                         Some(value) => {
                             let literal = value.to_string();
-                            self.value_from_example(&type_ref, &literal)
+                            self.value_from_field_example(&type_ref, &wire_name, &literal)
                                 .unwrap_or_else(|| {
                                     example_from_json_as(value.clone(), !self.documentation)
                                 })
@@ -11080,10 +11215,16 @@ impl<'a> ExampleCtx<'a> {
                         })) * 5
                     }
                     Some(TypeDecl::Object(object)) => {
-                        let Some(values) = value.as_object() else {
-                            return 0;
+                        // A scalar fits no model, so every model scores alike
+                        // for one and the first is worked, with no values:
+                        // PRISM's `Json` is `https://example.com` over six
+                        // models, and the certified pair passes `Arr()`
+                        // (`a_scalar_for_a_union_of_models_works_its_first_member`).
+                        let fields = match value.as_object() {
+                            Some(_) => self.object_fields(object),
+                            None => Vec::new(),
                         };
-                        self.object_fields(object)
+                        fields
                             .iter()
                             .map(
                                 |ExampleField {
@@ -11091,7 +11232,7 @@ impl<'a> ExampleCtx<'a> {
                                      type_ref,
                                      ..
                                  }| {
-                                    match values.get(wire_name).filter(|field| !field.is_null()) {
+                                    match value.get(wire_name).filter(|field| !field.is_null()) {
                                         Some(field) => {
                                             1 + self.fern_example_score(
                                                 type_ref,
@@ -11453,9 +11594,9 @@ impl<'a> ExampleCtx<'a> {
                 .filter(|source| hoisted.as_deref() != Some(*source))
                 .map(|source| ctx.find(source));
             match source {
-                Some(Some(TypeDecl::Object(object))) if !object.example_fields.is_empty() => {
-                    Some(ctx.discriminated_union_value(union, Some(member), Slot::Named(wire)))
-                }
+                Some(Some(TypeDecl::Object(object))) if !object.example_fields.is_empty() => Some(
+                    ctx.discriminated_union_value(union, Some(member), Slot::Named(wire), None),
+                ),
                 // A plain component object without an example of its own is the
                 // tag's member synthesized (Kong's `TimeRange_Relative`).
                 Some(Some(TypeDecl::Object(_))) => {
@@ -11742,6 +11883,11 @@ impl<'a> ExampleCtx<'a> {
                 Some(TypeDecl::Alias(alias)) => self.example_has_no_value(&alias.target),
                 _ => false,
             },
+            // A union is worked by its first member
+            // (`a_union_led_by_an_unexampled_member_empties_its_list`).
+            TypeRef::Union(variants) => variants
+                .first()
+                .is_some_and(|first| self.example_has_no_value(first)),
             _ => false,
         }
     }
@@ -12171,12 +12317,14 @@ impl<'a> ExampleCtx<'a> {
 
     /// A discriminated union's synthesized value: `member` (callers pass its
     /// first, or the one an example's tag names), built from that member's
-    /// required fields.
+    /// required fields. The union's `Base` fields take the `values` of the example
+    /// that chose the member, where there is one.
     fn discriminated_union_value(
         &mut self,
         u: &crate::ir::DiscriminatedUnion,
         member: Option<&crate::ir::UnionMember>,
         slot: Slot,
+        values: Option<&serde_json::Map<String, serde_json::Value>>,
     ) -> Example {
         match member {
             // A wrapper holding a union whole passes its payload as `value`,
@@ -12292,8 +12440,22 @@ impl<'a> ExampleCtx<'a> {
                 // Markdown import line names types in the order they are reached:
                 // opik's `reference.md` imports `AutomationRuleEvaluatorWriteAction`,
                 // a base field's enum, ahead of the member's own `code` types.
-                let base_args = if self.documentation {
-                    self.wrapper_base_args(&u.base_fields, &shown)
+                let base_args = |ctx: &mut Self| match values {
+                    Some(values) => ctx.base_args_from_values(&u.base_fields, values),
+                    None => {
+                        let passed: BTreeSet<&str> = u
+                            .base_fields
+                            .iter()
+                            .filter(|field| shown(field) || ctx.base_field_is_exampled(u, field))
+                            .map(|field| field.wire_name.as_str())
+                            .collect();
+                        ctx.wrapper_base_args(&u.base_fields, &|field| {
+                            passed.contains(field.wire_name.as_str())
+                        })
+                    }
+                };
+                let leading = if self.documentation {
+                    base_args(self)
                 } else {
                     Vec::new()
                 };
@@ -12338,9 +12500,9 @@ impl<'a> ExampleCtx<'a> {
                     args.push((Some(py_name), value));
                 }
                 if self.documentation {
-                    args.splice(0..0, base_args);
+                    args.splice(0..0, leading);
                 } else {
-                    args.extend(self.wrapper_base_args(&u.base_fields, &shown));
+                    args.extend(base_args(self));
                 }
                 // The Markdown writers leave out a tag the IR marks
                 // undocumented (see `DeclaredDiscriminant::documentation`).
@@ -12410,6 +12572,43 @@ impl<'a> ExampleCtx<'a> {
         }
     }
 
+    /// Whether an optional `Base` field of the union `u` declares an example the
+    /// synthesized call passes: a scalar's own or its component's, where it has
+    /// the field's type (Madaster's `isActive` gives the boolean `"true"`); and
+    /// one of a model, a list of them, or another union, whose schema or own
+    /// property declares one (its `names`, `images`, and the pet store's
+    /// `friend`). A list's own example does not count (`profileUrls`), nor does
+    /// a field leading back into a union being built.
+    /// Driven by `spec_pool_example_values.rs` `a_synthesized_member_passes_the_exampled_base_properties`.
+    fn base_field_is_exampled(&self, u: &crate::ir::DiscriminatedUnion, field: &Field) -> bool {
+        if self.field_examples_ignored || field.spec_required || field.deprecated {
+            return false;
+        }
+        let t = self.underlying(&field.type_ref);
+        if self.example_is_scalar(t) || self.example_is_temporal(t) {
+            return field
+                .example
+                .as_deref()
+                .and_then(parse_example_value)
+                .is_some_and(|value| !value.is_null() && self.example_matches_type(t, &value));
+        }
+        let item = match t {
+            TypeRef::List(item) | TypeRef::Set(item) => self.underlying(item),
+            _ => t,
+        };
+        if self.resolves_to_building(item) || *item == TypeRef::Named(u.name.clone()) {
+            return false;
+        }
+        self.object_declares_example(item)
+            || self.object_declares_field_example(item)
+            || self.discriminated_union_of(item).is_some_and(|union| {
+                union
+                    .base_fields
+                    .iter()
+                    .any(|field| field.example.is_some())
+            })
+    }
+
     /// The arguments a discriminated wrapper's call passes for its `Base` fields,
     /// each valued by its example or else its type, not its name: the pair's
     /// `name="string"`.
@@ -12421,8 +12620,12 @@ impl<'a> ExampleCtx<'a> {
         base_fields
             .iter()
             .filter(|f| shown(f))
-            .map(|f| {
-                let value = if f.optional && (self.field_examples_ignored || f.example.is_none()) {
+            .filter_map(|f| {
+                let recorded = self.recorded();
+                let required_null = f.spec_required
+                    && f.optional
+                    && (self.field_examples_ignored || f.example.is_none());
+                let value = if required_null {
                     Example::Atom("None".to_string())
                 } else if f.admits_only_empty_object {
                     self.empty_object()
@@ -12436,7 +12639,16 @@ impl<'a> ExampleCtx<'a> {
                 } else {
                     self.value(&f.type_ref, Slot::Plain)
                 };
-                (Some(f.py_name.clone()), value)
+                // An optional field whose model has nothing to pass is no
+                // argument, as a model's own is (see `example_call_args`).
+                if !f.spec_required
+                    && matches!(&value, Example::Call(_, args) if args.is_empty())
+                    && !self.resolves_to_discriminated_union(&f.type_ref)
+                {
+                    self.restore_recorded(recorded);
+                    return None;
+                }
+                Some((Some(f.py_name.clone()), value))
             })
             .collect()
     }
@@ -12632,7 +12844,7 @@ impl<'a> ExampleCtx<'a> {
                     .filter(|member| !holds_itself(member))
                     .or_else(|| u.members.iter().find(|member| !holds_itself(member)))
                     .or(u.members.first());
-                self.discriminated_union_value(u, member, slot)
+                self.discriminated_union_value(u, member, slot, None)
             }
             None => Example::Dict(vec![(
                 "key".to_string(),
@@ -12737,6 +12949,20 @@ impl<'a> ExampleCtx<'a> {
             .map(|sample| Example::Atom(format!("\"{sample}\"")))
     }
 
+    /// [`Self::value_from_example`] of the field whose wire name is `wire`, which
+    /// names the placeholder of an empty list nested in the example.
+    fn value_from_field_example(
+        &mut self,
+        ty: &TypeRef,
+        wire: &str,
+        example: &str,
+    ) -> Option<Example> {
+        let enclosing = self.enclosing_field.replace(wire.to_string());
+        let value = self.value_from_example(ty, example);
+        self.enclosing_field = enclosing;
+        value
+    }
+
     fn field_example(
         &mut self,
         ty: &TypeRef,
@@ -12767,7 +12993,7 @@ impl<'a> ExampleCtx<'a> {
                     || example.starts_with(['{', '['])
                     || self.example_is_temporal(ty) =>
             {
-                self.value_from_example(ty, example)
+                self.value_from_field_example(ty, wire, example)
             }
             _ => None,
         };
@@ -12898,6 +13124,7 @@ impl<'a> ExampleCtx<'a> {
                     (false, _) => Requirement::Optional,
                 },
                 example: f.example.clone(),
+                own_example: own_property_example(f),
                 parent_example: obj.example_fields.contains(&f.wire_name),
                 parent_declared_example: f.parent_declared_example,
                 deprecated: f.deprecated,
@@ -12941,6 +13168,37 @@ struct Recorded {
     datetime_precedes_tag_import: bool,
 }
 
+/// The example a property's own schema declares, which an example of the object
+/// holding it may have replaced on the field.
+fn own_property_example(field: &Field) -> Option<String> {
+    match &field.example_source {
+        crate::ir::FieldExampleSource::Property => field.example.clone(),
+        crate::ir::FieldExampleSource::Object { property } => property.clone(),
+    }
+}
+
+/// A discriminated union's field, its member's own or its `Base`'s, as example
+/// synthesis reads a model's.
+fn union_example_field(field: &Field) -> ExampleField {
+    ExampleField {
+        py_name: field.py_name.clone(),
+        wire_name: field.wire_name.clone(),
+        type_ref: field.type_ref.clone(),
+        requirement: match (field.spec_required, field.optional) {
+            (true, false) => Requirement::Required,
+            (true, true) => Requirement::RequiredNullable,
+            (false, _) => Requirement::Optional,
+        },
+        example: field.example.clone(),
+        own_example: own_property_example(field),
+        parent_example: false,
+        parent_declared_example: field.parent_declared_example,
+        deprecated: field.deprecated,
+        lengths: (field.min_length, field.max_length),
+        union_member_example: field.union_member_example,
+    }
+}
+
 /// Whether a model field's property is required, as example synthesis reads it.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Requirement {
@@ -12957,6 +13215,7 @@ enum Requirement {
 }
 
 /// One field of a model, as example synthesis reads it: the field and its marks.
+#[derive(Clone)]
 struct ExampleField {
     /// The keyword the model constructor takes.
     py_name: String,
@@ -12966,8 +13225,12 @@ struct ExampleField {
     type_ref: TypeRef,
     /// Whether the property is required, and how Python types it.
     requirement: Requirement,
-    /// The field's own example literal.
+    /// The example literal the field is worked from: its own, or the value the
+    /// model's schema-level example gives it.
     example: Option<String>,
+    /// The example the property's own schema declares, whatever
+    /// [`Self::example`] holds.
+    own_example: Option<String>,
     /// Whether the model's schema-level example names the field.
     parent_example: bool,
     /// [`crate::ir::Field::parent_declared_example`].
@@ -14346,30 +14609,16 @@ fn build_example_inner(
                         {
                             return None;
                         }
-                        // A typeless field takes the value its body schema's
-                        // own example gives it: yeti's `NewUserRequest`
-                        // (`username: {title: Username}`) is worked
-                        // `username="username"`, as its example spells. So
-                        // does one typed by an alias of nothing but typeless
-                        // members: yeti's `hops` (`$ref Hops`, `anyOf: [{},
-                        // {}]`) is worked `hops=0`.
-                        if f.schema_body_example
-                            && ctx.resolves_to_any(&f.type_ref)
-                            && !example.starts_with('{')
-                        {
-                            let value: serde_json::Value = serde_json::from_str(example).ok()?;
-                            let rendered = example_from_json_as(value, !documentation);
-                            return Some(if reference {
-                                Example::Atom(rendered.flat())
-                            } else {
-                                rendered
-                            });
-                        }
                         if reference_fields.is_some()
                             || ep.body_schema_is_beta && !ep.body_schema_example_wrapped
                             || f.media_example
                             || f.union_member_example
-                            || example.starts_with('{') && ctx.resolves_to_any(&f.type_ref)
+                            // A typeless field takes the value it is given,
+                            // whatever its JSON kind: yeti's `NewUserRequest`
+                            // (`username: {title: Username}`) is worked
+                            // `username="username"`, as its example spells, and
+                            // its `hops` (`anyOf: [{}, {}]`) `hops=0`.
+                            || ctx.resolves_to_any(&f.type_ref)
                             || ctx.example_is_scalar(&f.type_ref)
                             || ctx.example_is_composite(&f.type_ref)
                             || ctx.example_is_temporal(&f.type_ref)
@@ -14384,7 +14633,7 @@ fn build_example_inner(
                             // `schema-example-on-ref-to-object` probe).
                             || example.starts_with('{') && ctx.object_declares_example(&f.type_ref)
                         {
-                            ctx.value_from_example(&f.type_ref, example)
+                            ctx.value_from_field_example(&f.type_ref, &f.wire_name, example)
                         } else {
                             None
                         }
@@ -19154,6 +19403,7 @@ mod tests {
             declared_request_example: false,
             untyped_arguments: std::collections::BTreeSet::new(),
             separating: None,
+            enclosing_field: None,
             sdk_first_party: true,
         }
     }
@@ -19956,8 +20206,16 @@ mod tests {
                 name: "Shape".to_string(),
                 module: "shape".to_string(),
                 discriminant_property: "kind".to_string(),
-                members: Vec::new(),
-                variant_targets: Vec::new(),
+                members: vec![crate::ir::UnionMember {
+                    class_name: "Shape_Payload".to_string(),
+                    discriminant: "payload".to_string(),
+                    fields: vec![model_field("id", TypeRef::Primitive(Prim::Int), true)],
+                    declared_discriminant: None,
+                    source: Some("Payload".to_string()),
+                    docstring: None,
+                    layout: crate::ir::UnionMemberLayout::Flattened,
+                }],
+                variant_targets: vec!["Payload".to_string()],
                 docstring: None,
             }),
         ];
@@ -20064,9 +20322,16 @@ mod tests {
                 .flat(),
             "Payload(id=7)"
         );
-        assert!(ctx
-            .value_from_example(&TypeRef::Named("Shape".to_string()), "{}")
-            .is_none());
+        // An example with no tag, with a tag no member carries, or that is no
+        // object is none, so the union's first member is worked.
+        for untagged in ["{}", r#"{"kind":"unknown","id":7}"#, r#""25 kW""#] {
+            assert_eq!(
+                ctx.value_from_example(&TypeRef::Named("Shape".to_string()), untagged)
+                    .expect("a union without a usable tag is synthesized")
+                    .flat(),
+                "Shape_Payload(id=1)"
+            );
+        }
         assert_eq!(
             ctx.value_from_example(
                 &TypeRef::Named("Event".to_string()),
@@ -24083,6 +24348,81 @@ mod snippet_rendering_tests {
         assert_contains(
             &file(&ir, "src/fern/feedback/client.py"),
             &call.replace('\n', "\n        "),
+        );
+    }
+
+    /// Assert each document the `example-values` e2e journeys generate works its
+    /// calls as `reference.md` spells them, and each `docstring` in its client.
+    fn assert_worked_values(cases: &[(&str, &str)], docstrings: &[(&str, &str)]) {
+        let ir = built(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("tests/support/spec_pool_example_values/values.yml"),
+        );
+        let reference = file(&ir, "reference.md");
+        for (method, arguments) in cases {
+            assert_contains(&reference, &format!("{method}(\n{arguments}"));
+        }
+        for (tag, text) in docstrings {
+            assert_contains(&file(&ir, &format!("src/fern/{tag}/client.py")), text);
+        }
+    }
+
+    #[test]
+    fn a_tagged_unions_example_works_the_member_it_names_or_the_first() {
+        assert_worked_values(
+            &[
+                (
+                    "create_deployment",
+                    "    request=[\n        Deployment_Ova(\n            component_type=\"componentType\",\n        ),\n        Deployment_Image(\n            image=\"image\",\n        )\n    ],\n",
+                ),
+                (
+                    "create_schedule",
+                    "    name=\"night\",\n    model=Model(\n        power=Quantity_Fixed(\n            amount=\"amount\",\n        ),\n        consumption=Quantity_Fixed(\n            amount=\"amount\",\n        ),\n        production=Quantity_Fixed(\n",
+                ),
+                (
+                    "create_structure",
+                    "    id=1,\n    structures=[\n        Structure_RemoveHeader(\n            name=\"Resolve header\",\n            description=\"Resolves the header\",\n            rows=[\n                1\n            ],\n        ),\n        Structure_FillRow(\n            name=\"string\",\n            row=1,\n        )\n    ],\n",
+                ),
+                (
+                    "create_pet",
+                    "    request=Pet_Cat(\n        name=\"Guru\",\n        nickname=\"Goo\",\n        chip_id=27,\n        labels=Labels(\n            en=\"english name\",\n        ),\n        images=[\n            Image()\n        ],\n        owner=Owner_Person(\n            email=\"guru@example.com\",\n            surname=\"surname\",\n        ),\n        lives=1,\n    ),\n",
+                ),
+            ],
+            &[],
+        );
+    }
+
+    #[test]
+    fn a_value_its_field_cannot_take_is_worked_as_none_given() {
+        assert_worked_values(
+            &[
+                (
+                    "create_route",
+                    "    route=Route(\n        user_input={\n            \"key\": \"value\"\n        },\n        label_range=[\n            \"label_range\"\n        ],\n        postal_code=\"78756-3717\",\n        city=\"city\",\n        headers={\n            \"key\": \"value\"\n        },\n        deny_cidrs=[\n            \"deny_cidrs\"\n        ],\n        days=[\n            1,\n            3\n        ],\n        azure=Azure(\n            size=\"size\",\n        ),\n    ),\n",
+                ),
+                ("create_distribution", "    name=\"nightly\",\n)"),
+                (
+                    "create_pool",
+                    "    drive_mapping={\n        \"node1\": [\n            \"/drive1\"\n        ],\n        \"node2\": [\n            \"driveMapping\"\n        ]\n    },\n",
+                ),
+                ("apply_patch", "    request=[],\n)"),
+                (
+                    "create_service",
+                    "    service=Service(\n        id=\"service-1\",\n        endpoint=Elements(),\n    ),\n    fallback=Fallback(\n        id=\"fallback-1\",\n    ),\n)",
+                ),
+            ],
+            &[],
+        );
+    }
+
+    #[test]
+    fn an_untyped_field_takes_an_example_of_any_kind() {
+        assert_worked_values(
+            &[(
+                "create_credential",
+                "    schema={\"type\": \"object\", \"properties\": {\"email\": {\"type\": \"string\", \"format\": \"email\"}, \"name\": {\"type\": \"string\"}}, \"additionalProperties\": False},\n    values=[-11.28, 4],\n    attributes=\"{\\\"floor\\\": false}\",\n",
+            )],
+            &[("credentials", "values=[-11.28, 4],")],
         );
     }
 

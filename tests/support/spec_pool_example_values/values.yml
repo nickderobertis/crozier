@@ -1,0 +1,429 @@
+# One operation per shape of a declared example that the downloaded-spec screen
+# found Fern to read differently. Written by hand from each cause's trigger; see
+# crates/crozier-e2e/tests/e2e/spec_pool_example_values.rs.
+openapi: 3.0.3
+info: { title: Example values, version: 1.0.0 }
+servers: [{ url: "https://example.com" }]
+paths:
+  /deployments:
+    post:
+      tags: [deployments]
+      operationId: createDeployment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: array
+              items: { $ref: "#/components/schemas/Deployment" }
+            example:
+              - { deploymentType: deploymentType, componentType: componentType }
+              - { deploymentType: IMAGE, image: image-1 }
+      responses: { "204": { description: Done } }
+  /schedules:
+    post:
+      tags: [schedules]
+      operationId: createSchedule
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Schedule" }
+            example:
+              name: night
+              model:
+                power: 25 kW
+                consumption: { sensor: 42 }
+                production: { kind: retired, sensor: 7 }
+      responses: { "204": { description: Done } }
+  /structures:
+    post:
+      tags: [structures]
+      operationId: createStructure
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Table" }
+      responses: { "204": { description: Done } }
+  /pets:
+    post:
+      tags: [pets]
+      operationId: createPet
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Pet" }
+      responses: { "204": { description: Done } }
+  /routes:
+    post:
+      tags: [routes]
+      operationId: createRoute
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [route]
+              properties:
+                route: { $ref: "#/components/schemas/Route" }
+            example:
+              route:
+                user_input: "{}"
+                label_range: 100
+                postal_code: 91521
+                city: 7
+                headers: {}
+                deny_cidrs: []
+                days: []
+                azure: {}
+                notes: {}
+      responses: { "204": { description: Done } }
+  /distributions:
+    post:
+      tags: [distributions]
+      operationId: createDistribution
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string }
+                spec: { $ref: "#/components/schemas/DistributionSpec" }
+            example:
+              name: nightly
+              spec: { queries: [] }
+      responses: { "204": { description: Done } }
+  /pools:
+    post:
+      tags: [pools]
+      operationId: createPool
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [driveMapping]
+              properties:
+                driveMapping:
+                  type: object
+                  additionalProperties: { type: array, items: { type: string } }
+                  example: { node1: [/drive1], node2: [] }
+      responses: { "204": { description: Done } }
+  /credentials:
+    post:
+      tags: [credentials]
+      operationId: createCredential
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [schema, values, attributes]
+              properties:
+                schema:
+                  description: Any JSON Schema.
+                  example: { type: object, properties: { email: { type: string, format: email }, name: { type: string } }, additionalProperties: false }
+                values:
+                  description: One number or several.
+                  example: [-11.28, 4]
+                attributes:
+                  description: Any value.
+                  example: '{"floor": false}'
+      responses: { "204": { description: Done } }
+  /channels:
+    put:
+      tags: [channels]
+      operationId: putChannels
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [config]
+              properties:
+                config: { $ref: "#/components/schemas/Channels" }
+            example:
+              config:
+                settings: { name: mickey, species: dog }
+                channels:
+                  - { enabled: true, endpointId: 14, feature: latching, identifier: inputChannel2 }
+                  - { enabled: false, endpointId: null, tags: [], identifier: inputBridged }
+      responses: { "204": { description: Done } }
+  /patches:
+    patch:
+      tags: [patches]
+      operationId: applyPatch
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                oneOf:
+                  - { $ref: "#/components/schemas/PatchValue" }
+                  - { $ref: "#/components/schemas/PatchFrom" }
+      responses: { "204": { description: Done } }
+  /patches/moves:
+    patch:
+      tags: [patches]
+      operationId: applyMoves
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                oneOf:
+                  - { $ref: "#/components/schemas/PatchFrom" }
+                  - { $ref: "#/components/schemas/PatchValue" }
+      responses: { "204": { description: Done } }
+  /services:
+    post:
+      tags: [services]
+      operationId: createService
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [service]
+              properties:
+                service: { $ref: "#/components/schemas/Service" }
+                fallback: { $ref: "#/components/schemas/Fallback" }
+            example:
+              service: { id: service-1, endpoint: "https://example.com" }
+              fallback: { id: fallback-1, endpoint: "https://example.com" }
+      responses: { "204": { description: Done } }
+components:
+  schemas:
+    Deployment:
+      type: object
+      oneOf:
+        - { $ref: "#/components/schemas/OvaDeployment" }
+        - { $ref: "#/components/schemas/ImageDeployment" }
+      discriminator:
+        propertyName: deploymentType
+        mapping:
+          OVA: "#/components/schemas/OvaDeployment"
+          IMAGE: "#/components/schemas/ImageDeployment"
+    OvaDeployment:
+      type: object
+      required: [deploymentType, componentType]
+      properties:
+        deploymentType: { type: string }
+        componentType: { type: string }
+      example: { deploymentType: deploymentType, componentType: componentType }
+    ImageDeployment:
+      type: object
+      required: [deploymentType, image]
+      properties:
+        deploymentType: { type: string }
+        image: { type: string }
+    Quantity:
+      oneOf:
+        - { $ref: "#/components/schemas/Fixed" }
+        - { $ref: "#/components/schemas/Measured" }
+      discriminator:
+        propertyName: kind
+        mapping:
+          fixed: "#/components/schemas/Fixed"
+          measured: "#/components/schemas/Measured"
+    Fixed:
+      type: object
+      required: [kind, amount]
+      properties:
+        kind: { type: string }
+        amount: { type: string }
+    Measured:
+      type: object
+      required: [kind, sensor]
+      properties:
+        kind: { type: string }
+        sensor: { type: integer }
+    Model:
+      type: object
+      properties:
+        power: { $ref: "#/components/schemas/Quantity" }
+        consumption: { $ref: "#/components/schemas/Quantity" }
+        production: { $ref: "#/components/schemas/Quantity" }
+    Schedule:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string }
+        model: { $ref: "#/components/schemas/Model" }
+    Structure:
+      type: object
+      required: [name]
+      properties:
+        kind: { type: string }
+        name: { type: string }
+        description: { type: string }
+        position: { type: integer }
+      oneOf:
+        - { $ref: "#/components/schemas/FillRow" }
+        - { $ref: "#/components/schemas/RemoveHeader" }
+      discriminator:
+        propertyName: kind
+        mapping:
+          FILL_ROW: "#/components/schemas/FillRow"
+          REMOVE_HEADER: "#/components/schemas/RemoveHeader"
+    Table:
+      type: object
+      required: [id, structures]
+      properties:
+        id: { type: integer }
+        structures: { type: array, items: { $ref: "#/components/schemas/Structure" } }
+      example:
+        id: 1
+        structures:
+          - { kind: REMOVE_HEADER, name: Resolve header, description: Resolves the header, rows: [0, 1], start: 3 }
+          - { kind: FILL_ROW, row: 4 }
+    FillRow:
+      type: object
+      required: [kind, row]
+      properties:
+        kind: { type: string }
+        row: { type: integer }
+    RemoveHeader:
+      type: object
+      required: [kind, rows]
+      properties:
+        kind: { type: string }
+        rows: { type: array, items: { type: integer } }
+        start: { type: integer }
+    Pet:
+      type: object
+      required: [petType, name]
+      properties:
+        petType: { type: string }
+        name: { type: string, example: Guru }
+        nickname: { type: string, example: Goo }
+        chipId: { $ref: "#/components/schemas/ChipId" }
+        labels: { $ref: "#/components/schemas/Labels" }
+        images: { type: array, items: { $ref: "#/components/schemas/Image" } }
+        owner: { $ref: "#/components/schemas/Owner" }
+        profileUrls: { type: array, items: { type: string }, example: ["https://example.com/a"] }
+        isActive: { type: boolean, example: "true" }
+        category: { $ref: "#/components/schemas/Category" }
+        cover: { $ref: "#/components/schemas/Image" }
+        former: { type: string, deprecated: true, example: Old }
+        friend: { $ref: "#/components/schemas/Pet" }
+      discriminator:
+        propertyName: petType
+        mapping:
+          cat: "#/components/schemas/Cat"
+    Cat:
+      allOf:
+        - { $ref: "#/components/schemas/Pet" }
+        - type: object
+          required: [lives]
+          properties:
+            lives: { type: integer }
+            toy: { type: string, example: mouse }
+    ChipId: { type: integer, example: 27 }
+    Labels:
+      type: object
+      properties: { en: { type: string }, nl: { type: string } }
+      example: { en: english name }
+    Image:
+      type: object
+      properties: { file: { type: string, example: logo.png } }
+    Category:
+      type: object
+      required: [title]
+      properties: { title: { type: string } }
+    Owner:
+      type: object
+      required: [ownerType]
+      properties:
+        ownerType: { type: string }
+        email: { type: string, example: guru@example.com }
+      discriminator:
+        propertyName: ownerType
+        mapping:
+          person: "#/components/schemas/Person"
+    Person:
+      allOf:
+        - { $ref: "#/components/schemas/Owner" }
+        - type: object
+          required: [surname]
+          properties: { surname: { type: string } }
+    PostalCode: { type: string, example: 78756-3717 }
+    Route:
+      type: object
+      properties:
+        user_input: { type: object }
+        label_range: { type: array, items: { type: string } }
+        postal_code: { $ref: "#/components/schemas/PostalCode" }
+        city: { type: string }
+        headers: { type: object, additionalProperties: { type: string } }
+        deny_cidrs: { type: array, items: { type: string } }
+        days: { type: array, items: { type: integer }, example: [1, 3] }
+        azure: { $ref: "#/components/schemas/Azure" }
+        notes: { $ref: "#/components/schemas/Notes" }
+      example:
+        deny_cidrs: [192.0.2.0/24]
+    Azure:
+      type: object
+      required: [size]
+      properties: { size: { type: string }, zone: { type: string } }
+    Notes:
+      type: object
+      properties: { text: { type: string } }
+    DistributionSpec:
+      type: object
+      properties:
+        queries: { type: array, items: {} }
+    Channels:
+      type: object
+      properties:
+        settings: { description: Any settings. }
+        channels: { description: The channels. }
+    PatchValue:
+      type: object
+      required: [path, value]
+      properties:
+        path: { type: string }
+        value: {}
+    PatchFrom:
+      type: object
+      required: [path, from]
+      properties:
+        path: { type: string }
+        from: { type: string }
+    Endpoint:
+      oneOf:
+        - { $ref: "#/components/schemas/Elements" }
+        - { $ref: "#/components/schemas/Text" }
+      example: https://example.com
+    Elements:
+      type: object
+      properties: { elements: { type: array, items: { type: string } } }
+    Text:
+      type: object
+      required: [text]
+      properties: { text: { type: string } }
+    Service:
+      type: object
+      required: [id, endpoint]
+      properties:
+        id: { type: string }
+        endpoint: { $ref: "#/components/schemas/Endpoint" }
+    Fallback:
+      type: object
+      properties:
+        id: { type: string }
+        endpoint: { $ref: "#/components/schemas/Endpoint" }

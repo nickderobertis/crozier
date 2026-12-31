@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "upbrr-release-workflow",
+  "corpus_spec_ref": "67e16fbba46febde85420c17b23cb29999282c2f",
+  "corpus_spec_url": "https://raw.githubusercontent.com/autobrr/upbrr/67e16fbba46febde85420c17b23cb29999282c2f/internal/webserver/openapi/release-workflow-v1.json"
+}

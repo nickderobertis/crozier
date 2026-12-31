@@ -2471,6 +2471,19 @@ these exceptions: a string enum's own example is unread, though its media type's
 is read; an empty object is no example; and Fern's importer builds no example for
 an operation answering text or a file, so none of these is read there.
 
+**When a declared example is no value for its field.** Pinned by
+`crates/crozier-e2e/tests/e2e/spec_pool_example_values.rs`, over the shapes 18
+downloaded specs declare. An empty list, or a value of a JSON kind the type does
+not hold, is no example: the field takes its own declared example, else its
+placeholder, and never the one its component's example lends it. An empty map
+takes the placeholder even where the property declares entries. `{}` for an
+optional model works the model if it requires a property and leaves the argument
+out if it does not. A tagged union whose example names no member is worked as if
+it had none; one whose tag names a member gives the shared properties the
+example's values. An untyped property is the opposite case: any JSON kind is its
+example, less nulls and empty lists, and the README and `reference.md` keep it on
+one line.
+
 <a id="followed-bare-required-members"></a>
 **Bodies whose bare `required` member is followed (a known Fern bug crozier
 matches).** A body `allOf` member that is only `{required: [...]}` makes the
