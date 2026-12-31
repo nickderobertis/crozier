@@ -1200,6 +1200,7 @@ tests/fixtures/contribly-com/expected	crozier-e2e::e2e	contribly_com_matches_fer
 tests/fixtures/contribly-com/expected	crozier-e2e::e2e	overlay_goldens::overlay_goldens_match_fern_output
 tests/fixtures/contribly-com/expected-literals	crozier-e2e::e2e	overlay_goldens::overlay_goldens_match_fern_output
 tests/fixtures/cookie-parameters/expected	crozier-e2e::e2e	cookie_parameters_matches_fern_output
+tests/fixtures/cpad-team1/expected	crozier-e2e::e2e	cpad_team1_matches_fern_output
 tests/fixtures/cphos-ai-question/expected	crozier-e2e::e2e	cphos_ai_question_matches_fern_output
 tests/fixtures/cradl/expected	crozier-e2e::e2e	cradl_matches_fern_output
 tests/fixtures/crozier-property-name/expected	crozier-e2e::e2e	crozier_property_name_matches_fern_output
@@ -1266,6 +1267,7 @@ tests/fixtures/eos.local-extra-fields-forbid/expected	crozier-e2e::e2e	eos_extra
 tests/fixtures/eos.local-extra-fields-forbid/expected-flat	crozier-e2e::e2e	eos_extra_fields_forbid_flat_matches_fern
 tests/fixtures/eos.local/expected	crozier-e2e::e2e	eos_matches_fern_output
 tests/fixtures/eozilla/expected	crozier-e2e::e2e	eozilla_matches_fern_output
+tests/fixtures/epilot-blueprint-manifest/expected	crozier-e2e::e2e	epilot_blueprint_manifest_matches_fern_output
 tests/fixtures/epilot-event-catalog/expected	crozier-e2e::e2e	epilot_event_catalog_matches_fern_output
 tests/fixtures/eqivo-apostrophe-enums/expected	crozier-e2e::e2e	eqivo_apostrophe_enums_matches_fern_output
 tests/fixtures/eqivo-apostrophe-enums/expected	crozier-e2e::e2e	overlay_goldens::overlay_goldens_match_fern_output
@@ -1514,6 +1516,7 @@ tests/fixtures/openiap-opencore/expected	crozier-e2e::e2e	openiap_opencore_match
 tests/fixtures/openiap-opencore/expected	crozier-e2e::e2e	overlay_goldens::overlay_goldens_match_fern_output
 tests/fixtures/openiap-opencore/expected-literals	crozier-e2e::e2e	overlay_goldens::overlay_goldens_match_fern_output
 tests/fixtures/openintegrationhub-secret-service/expected	crozier-e2e::e2e	openintegrationhub_secret_service_matches_fern_output
+tests/fixtures/openiotrsp/expected	crozier-e2e::e2e	openiotrsp_matches_fern_output
 tests/fixtures/openlinksw-osdb/expected	crozier-e2e::e2e	openlinksw_osdb_matches_fern_output
 tests/fixtures/openparser-ocr/expected	crozier-e2e::e2e	openparser_ocr_matches_fern_output
 tests/fixtures/openparser-ocr/expected	crozier-e2e::e2e	overlay_goldens::overlay_goldens_match_fern_output
@@ -1553,6 +1556,7 @@ tests/fixtures/placeframe-api/expected	crozier-e2e::e2e	placeframe_api_matches_f
 tests/fixtures/polygres-runtime/expected	crozier-e2e::e2e	polygres_runtime_matches_fern_output
 tests/fixtures/portfoliooptimizer.io/expected	crozier-e2e::e2e	portfoliooptimizer_io_matches_fern_output
 tests/fixtures/power-pro-v3/expected	crozier-e2e::e2e	power_pro_v3_matches_fern_output
+tests/fixtures/prisma-access-scep-profiles/expected	crozier-e2e::e2e	prisma_access_scep_profiles_matches_fern_output
 tests/fixtures/prisma-cloud-entitlement/expected	crozier-e2e::e2e	prisma_cloud_entitlement_matches_fern_output
 tests/fixtures/prometheus-x-edge-computing/expected	crozier-e2e::e2e	prometheus_x_edge_computing_matches_fern_output
 tests/fixtures/prosody-mod-rest/expected	crozier-e2e::e2e	prosody_mod_rest_matches_fern_output
@@ -2034,6 +2038,7 @@ tests/fixtures/sference/expected	crozier-e2e::e2e	sference_matches_fern_output
 tests/fixtures/sftpgo/expected	crozier-e2e::e2e	sftpgo_matches_fern_output
 tests/fixtures/sharry/expected	crozier-e2e::e2e	sharry_matches_fern_output
 tests/fixtures/short-io/expected	crozier-e2e::e2e	short_io_matches_fern_output
+tests/fixtures/shumoku/expected	crozier-e2e::e2e	shumoku_matches_fern_output
 tests/fixtures/sigstore-rekor/expected	crozier-e2e::e2e	sigstore_rekor_matches_fern_output
 tests/fixtures/sim-logs/expected	crozier-e2e::e2e	sim_logs_matches_fern_output
 tests/fixtures/sim-tables/expected	crozier-e2e::e2e	sim_tables_matches_fern_output
@@ -2087,6 +2092,7 @@ tests/fixtures/swagger-petstore-organization/expected-flat	crozier-e2e::e2e	comp
 tests/fixtures/swagger-petstore-organization/expected-flat	crozier-e2e::e2e	swagger_petstore_organization_flat_matches_fern
 tests/fixtures/swagger-petstore/expected	crozier-e2e::e2e	swagger_petstore_matches_fern_output
 tests/fixtures/swagger-petstore/expected-flat	crozier-e2e::e2e	swagger_petstore_flat_matches_fern
+tests/fixtures/synack-asset-v2/expected	crozier-e2e::e2e	synack_asset_v2_matches_fern_output
 tests/fixtures/synthwerk-llm/expected	crozier-e2e::e2e	overlay_goldens::overlay_goldens_match_fern_output
 tests/fixtures/synthwerk-llm/expected	crozier-e2e::e2e	synthwerk_llm_matches_fern_output
 tests/fixtures/synthwerk-llm/expected-literals	crozier-e2e::e2e	overlay_goldens::overlay_goldens_match_fern_output
@@ -2166,6 +2172,7 @@ tests/fixtures/writeonly-fields/expected	crozier-e2e::e2e	writeonly_fields_match
 tests/fixtures/wso2-api-manager-admin/expected	crozier-e2e::e2e	wso2_api_manager_admin_matches_fern_output
 tests/fixtures/xero.com-xero-payroll-au/expected	crozier-e2e::e2e	xero_payroll_au_matches_fern_output
 tests/fixtures/xfsc-oidc-identity-resolver/expected	crozier-e2e::e2e	xfsc_oidc_identity_resolver_matches_fern_output
+tests/fixtures/xyz-hub/expected	crozier-e2e::e2e	xyz_hub_matches_fern_output
 tests/fixtures/yasosu-public/expected	crozier-e2e::e2e	yasosu_public_matches_fern_output
 tests/fixtures/yoshrote-jobbers/expected	crozier-e2e::e2e	yoshrote_jobbers_matches_fern_output
 tests/fixtures/yourbrand-ticketing/expected	crozier-e2e::e2e	yourbrand_ticketing_matches_fern_output

@@ -2428,3 +2428,44 @@ Certified literals-overlay witnesses:
     https://raw.githubusercontent.com/shawakash/payBox/86764797250394654c6748ccbcda554d38c31326/openapi/src/swagger/swagger.yaml
     MIT (the document's own info.license); corpus row 7549 retains the publisher's immutable document
     (SHA-256 dcbc329275a0159c57a72c57591f7dcb98e7ee76b2d2d595057b53b998911120).
+
+  heremaps/xyz-hub: xyz-hub-service/src/main/resources/openapi.yaml
+    https://raw.githubusercontent.com/heremaps/xyz-hub/1f4c6f2c4a7220201cd9cc0c069254059ea4adda/xyz-hub-service/src/main/resources/openapi.yaml
+    Apache-2.0 (repository LICENSE at the pinned revision); corpus row 7605 retains the publisher's immutable document
+    (SHA-256 1c6c6a2bcac9928bbbf2222ed64ab1be01163ca464624ff2da26bce3df5c7acc).
+    Redistribution grant retained in licenses/publisher-heremaps-xyz-hub-cfc7749b96f6.txt.
+
+  PaloAltoNetworks/pan.dev: openapi-specs/access/prisma-access-config/SCEPProfiles.yaml
+    https://raw.githubusercontent.com/PaloAltoNetworks/pan.dev/4e989cdd4bbda669dc73c0d3f5db90bb4989bee3/openapi-specs/access/prisma-access-config/SCEPProfiles.yaml
+    MIT (repository LICENSE at the pinned revision); corpus row 7606 retains the publisher's immutable document
+    (SHA-256 4868926fe417a9f18e65306534ce042c2fd095ebf37df565ebb56db4274e46b4).
+    Redistribution grant retained in licenses/publisher-paloaltonetworks-pan-dev-283becab2c1c.txt.
+
+  BITSSAP20224Y/CPAD_Team1: docs/openapi.yaml
+    https://raw.githubusercontent.com/BITSSAP20224Y/CPAD_Team1/1077d9ccd092a3cb822c81e98374120350d64c37/docs/openapi.yaml
+    MIT (the document's own info.license); corpus row 7607 retains the publisher's immutable document
+    (SHA-256 51043f5dede7a635ee471612f0f0983447225fa8baeae899441f6ddfa389ed0f).
+
+  epilot-dev/sdk-js: clients/blueprint-manifest-client/src/openapi.json
+    https://raw.githubusercontent.com/epilot-dev/sdk-js/c829a7f25426de43b81e17d530a42354364607f2/clients/blueprint-manifest-client/src/openapi.json
+    MIT (repository LICENSE at the pinned revision); corpus row 7608 retains the publisher's immutable document
+    (SHA-256 59d4f56207680106033e3f9621cfe0b6b50dd6ea6a0297498c09e6faf50135a3).
+    Redistribution grant retained in licenses/publisher-epilot-dev-sdk-js-9703a67b4297.txt.
+
+  openiotrsp/openiotrsp: api/openapi.yaml
+    https://raw.githubusercontent.com/openiotrsp/openiotrsp/4d31f1efc89a88faa427d84e96afaba62e9d14b2/api/openapi.yaml
+    Apache-2.0 (repository LICENSE at the pinned revision); corpus row 7609 retains the publisher's immutable document
+    (SHA-256 77062e845aeea590677d822463b91d74fd867dacc52566340f6b6a01db518cd0).
+    Redistribution grant retained in licenses/publisher-openiotrsp-openiotrsp-c71d239df917.txt.
+
+  konoe-akitoshi/shumoku: apps/server/api/openapi.json
+    https://raw.githubusercontent.com/konoe-akitoshi/shumoku/56c2e230e2bb5fb009226a7d0373021959154ce1/apps/server/api/openapi.json
+    AGPL-3.0 (repository LICENSE at the pinned revision); corpus row 7610 retains the publisher's immutable document
+    (SHA-256 a55bea1b0bb15faf1fe9a1875a31d562c5b58e14a476f8306b6f1762ceeadfc4).
+    Redistribution grant retained in licenses/publisher-konoe-akitoshi-shumoku-6e2e018881ca.txt.
+
+  synack/synack-docs: asset-v2-openapi.yaml
+    https://raw.githubusercontent.com/synack/synack-docs/3ab8fcbb204a5e1e0028e49dd02449dd81b732b9/asset-v2-openapi.yaml
+    MIT (repository LICENSE at the pinned revision, whose copyright line reads "Copyright (c) 2023 Mintlify"); corpus row 7611 retains the publisher's immutable document
+    (SHA-256 f16d01a3a9d685f9863046d68092992c988364a87e348c77c71db3106f429e6a).
+    Redistribution grant retained in licenses/publisher-synack-synack-docs-25b2b8ffd5ed.txt.

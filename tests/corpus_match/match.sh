@@ -217,6 +217,13 @@ inventory=(
   aptos_dev_api_matches_fern_output
   konfig_factorial_matches_fern_output
   paybox_matches_fern_output
+  xyz_hub_matches_fern_output
+  prisma_access_scep_profiles_matches_fern_output
+  cpad_team1_matches_fern_output
+  epilot_blueprint_manifest_matches_fern_output
+  openiotrsp_matches_fern_output
+  shumoku_matches_fern_output
+  synack_asset_v2_matches_fern_output
   registered_literals_hashgraph_guardian_63ba2735_matches_fern_output
   registered_literals_samepage_network_openai_samepage_bea1554a_matches_fern_output
   registered_literals_francineo_easa_dxcomponents_fc03fd3c_matches_fern_output

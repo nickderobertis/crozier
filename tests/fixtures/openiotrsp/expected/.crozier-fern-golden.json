@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "openiotrsp",
+  "corpus_spec_ref": "4d31f1efc89a88faa427d84e96afaba62e9d14b2",
+  "corpus_spec_url": "https://raw.githubusercontent.com/openiotrsp/openiotrsp/4d31f1efc89a88faa427d84e96afaba62e9d14b2/api/openapi.yaml"
+}

@@ -1,0 +1,8 @@
+
+
+import typing
+
+from .create_plan_request_manifest_file_path import CreatePlanRequestManifestFilePath
+from .create_plan_request_s3ref import CreatePlanRequestS3Ref
+
+CreatePlanRequest = typing.Union[CreatePlanRequestS3Ref, CreatePlanRequestManifestFilePath]

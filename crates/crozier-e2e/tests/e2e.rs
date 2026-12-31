@@ -11209,6 +11209,13 @@ const CORPORA: &[&Corpus] = &[
     &APTOS_DEV_API,
     &KONFIG_FACTORIAL,
     &PAYBOX,
+    &XYZ_HUB,
+    &PRISMA_ACCESS_SCEP_PROFILES,
+    &CPAD_TEAM1,
+    &EPILOT_BLUEPRINT_MANIFEST,
+    &OPENIOTRSP,
+    &SHUMOKU,
+    &SYNACK_ASSET_V2,
     &LITERALS_HASHGRAPH_63BA2735,
     &LITERALS_SAMEPAGE_BEA1554A,
     &LITERALS_EASA_FC03FD3C,
@@ -37331,6 +37338,146 @@ const ECN_VIEWER: Corpus = Corpus {
 #[test]
 fn ecn_viewer_matches_fern_output() {
     assert_committed_corpus_matches(&ECN_VIEWER);
+}
+
+/// `xyz-hub`: corpus row 7605. HERE's XYZ Hub API: an inline `allOf` member with a mapped
+/// discriminator lends the `features` it declares to nobody
+/// (`allof-inline-mapped-base-lends-nothing`, a known Fern bug crozier matches). The
+/// first golden with one object that declares `schema.discriminator:inheritance-union`
+/// and `schema.additionalProperties=true` or `schema.example:undeclared-field`, and with
+/// one that declares `schema.allOf:annotated-ref` and `schema.deprecated`.
+const XYZ_HUB: Corpus = Corpus {
+    api: "xyz-hub",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn xyz_hub_matches_fern_output() {
+    assert_committed_corpus_matches(&XYZ_HUB);
+}
+
+/// `prisma-access-scep-profiles`: corpus row 7606. Prisma Access's SCEP-profile API: a
+/// response that is the `allOf` of one inline array returns that array
+/// (`response-sole-inline-allof-array`). The first golden with one object that declares
+/// `schema.default` and `schema.enum:empty-member`.
+const PRISMA_ACCESS_SCEP_PROFILES: Corpus = Corpus {
+    api: "prisma-access-scep-profiles",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn prisma_access_scep_profiles_matches_fern_output() {
+    assert_committed_corpus_matches(&PRISMA_ACCESS_SCEP_PROFILES);
+}
+
+/// `cpad-team1`: corpus row 7607. A course project's API: an inline `allOf` member that
+/// is itself an `allOf` lends a model beside a `$ref` only its inline properties, as
+/// written (`nested-allof-inside-inline-member`). The first golden with one object that
+/// declares `parameter.allowEmptyValue` and `parameter.in=path`, `schema.uniqueItems` and
+/// `schema.minimum`, or `schema.maxItems` and `schema.writeOnly`.
+const CPAD_TEAM1: Corpus = Corpus {
+    api: "cpad-team1",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn cpad_team1_matches_fern_output() {
+    assert_committed_corpus_matches(&CPAD_TEAM1);
+}
+
+/// `epilot-blueprint-manifest`: corpus row 7608. epilot's blueprint-manifest API: of two
+/// parents that share a property, the one whose field the model restates is inlined first
+/// (`overlapping-parents-own-conflict-first`).
+const EPILOT_BLUEPRINT_MANIFEST: Corpus = Corpus {
+    api: "epilot-blueprint-manifest",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn epilot_blueprint_manifest_matches_fern_output() {
+    assert_committed_corpus_matches(&EPILOT_BLUEPRINT_MANIFEST);
+}
+
+/// `openiotrsp`: corpus row 7609. Open IoT RSP's eSIM API: a boolean body property that
+/// an `allOf` branch narrows with an untyped `enum` stays a boolean
+/// (`allof-union-branch-untyped-enum-retypes-own-property`).
+const OPENIOTRSP: Corpus = Corpus {
+    api: "openiotrsp",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn openiotrsp_matches_fern_output() {
+    assert_committed_corpus_matches(&OPENIOTRSP);
+}
+
+/// `shumoku`: corpus row 7610. Shumoku's network-diagram server API: a component
+/// annotated as nullable is a copy whose nested enums and objects are types of its own
+/// (`nullable-annotated-copy-hoists-own-nested-types`).
+const SHUMOKU: Corpus = Corpus {
+    api: "shumoku",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn shumoku_matches_fern_output() {
+    assert_committed_corpus_matches(&SHUMOKU);
+}
+
+/// `synack-asset-v2`: corpus row 7611. Synack's asset API: an `allOf` of one inline
+/// element is documented by that element alone, so an undescribed one leaves the model
+/// without a docstring (`sole-inline-allof-element-description`). The first golden with
+/// one object that declares `schema.$ref` and `schema.required`.
+const SYNACK_ASSET_V2: Corpus = Corpus {
+    api: "synack-asset-v2",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn synack_asset_v2_matches_fern_output() {
+    assert_committed_corpus_matches(&SYNACK_ASSET_V2);
 }
 // llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
 

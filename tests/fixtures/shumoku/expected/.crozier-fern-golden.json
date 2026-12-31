@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "shumoku",
+  "corpus_spec_ref": "56c2e230e2bb5fb009226a7d0373021959154ce1",
+  "corpus_spec_url": "https://raw.githubusercontent.com/konoe-akitoshi/shumoku/56c2e230e2bb5fb009226a7d0373021959154ce1/apps/server/api/openapi.json"
+}

@@ -1,0 +1,15 @@
+
+
+import typing
+
+from .scep_profiles_certificate_attributes_dnsname import ScepProfilesCertificateAttributesDnsname
+from .scep_profiles_certificate_attributes_rfc822name import ScepProfilesCertificateAttributesRfc822Name
+from .scep_profiles_certificate_attributes_uniform_resource_identifier import (
+    ScepProfilesCertificateAttributesUniformResourceIdentifier,
+)
+
+ScepProfilesCertificateAttributes = typing.Union[
+    ScepProfilesCertificateAttributesRfc822Name,
+    ScepProfilesCertificateAttributesDnsname,
+    ScepProfilesCertificateAttributesUniformResourceIdentifier,
+]

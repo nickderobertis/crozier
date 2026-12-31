@@ -1775,6 +1775,7 @@
       ]
     },
     "tests/fixtures/cookie-parameters/expected": {},
+    "tests/fixtures/cpad-team1/expected": {},
     "tests/fixtures/cphos-ai-question/expected": {},
     "tests/fixtures/cradl/expected": {},
     "tests/fixtures/crozier-property-name/expected": {},
@@ -1866,6 +1867,7 @@
     "tests/fixtures/eos.local-extra-fields-forbid/expected-flat": {},
     "tests/fixtures/eos.local/expected": {},
     "tests/fixtures/eozilla/expected": {},
+    "tests/fixtures/epilot-blueprint-manifest/expected": {},
     "tests/fixtures/epilot-event-catalog/expected": {},
     "tests/fixtures/eqivo-apostrophe-enums/expected": {},
     "tests/fixtures/eqivo-apostrophe-enums/expected-literals": {
@@ -2219,6 +2221,7 @@
       ]
     },
     "tests/fixtures/openintegrationhub-secret-service/expected": {},
+    "tests/fixtures/openiotrsp/expected": {},
     "tests/fixtures/openlinksw-osdb/expected": {},
     "tests/fixtures/openparser-ocr/expected": {},
     "tests/fixtures/openparser-ocr/expected-literals": {
@@ -2266,6 +2269,7 @@
     "tests/fixtures/polygres-runtime/expected": {},
     "tests/fixtures/portfoliooptimizer.io/expected": {},
     "tests/fixtures/power-pro-v3/expected": {},
+    "tests/fixtures/prisma-access-scep-profiles/expected": {},
     "tests/fixtures/prisma-cloud-entitlement/expected": {},
     "tests/fixtures/prometheus-x-edge-computing/expected": {},
     "tests/fixtures/prosody-mod-rest/expected": {},
@@ -2983,6 +2987,7 @@
     "tests/fixtures/sftpgo/expected": {},
     "tests/fixtures/sharry/expected": {},
     "tests/fixtures/short-io/expected": {},
+    "tests/fixtures/shumoku/expected": {},
     "tests/fixtures/sigstore-rekor/expected": {},
     "tests/fixtures/sim-logs/expected": {},
     "tests/fixtures/sim-tables/expected": {},
@@ -3057,6 +3062,7 @@
     "tests/fixtures/swagger-petstore-organization/expected-flat": {},
     "tests/fixtures/swagger-petstore/expected": {},
     "tests/fixtures/swagger-petstore/expected-flat": {},
+    "tests/fixtures/synack-asset-v2/expected": {},
     "tests/fixtures/synthwerk-llm/expected": {},
     "tests/fixtures/synthwerk-llm/expected-literals": {
       "excluded": [
@@ -3161,6 +3167,7 @@
     "tests/fixtures/wso2-api-manager-admin/expected": {},
     "tests/fixtures/xero.com-xero-payroll-au/expected": {},
     "tests/fixtures/xfsc-oidc-identity-resolver/expected": {},
+    "tests/fixtures/xyz-hub/expected": {},
     "tests/fixtures/yasosu-public/expected": {},
     "tests/fixtures/yoshrote-jobbers/expected": {},
     "tests/fixtures/yourbrand-ticketing/expected": {},

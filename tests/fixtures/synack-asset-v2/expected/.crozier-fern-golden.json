@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "synack-asset-v2",
+  "corpus_spec_ref": "3ab8fcbb204a5e1e0028e49dd02449dd81b732b9",
+  "corpus_spec_url": "https://raw.githubusercontent.com/synack/synack-docs/3ab8fcbb204a5e1e0028e49dd02449dd81b732b9/asset-v2-openapi.yaml"
+}
