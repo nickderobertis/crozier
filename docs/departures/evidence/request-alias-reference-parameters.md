@@ -149,3 +149,18 @@ record](../../byte-match-ledger-measurements/README.md#closeout-at-the-finished-
 | `output:3e72b04d9e7d/form-reference-documents-whole-request` | couriourc/openapi-server/openapi.json (`3e72b04d9e7d`) | literals | 0 | 81 | 0 | 1 (reference.md:764) |
 | `output:61ee364c4204/form-reference-documents-whole-request` | reeli/swagger-faker/source/openapi.json (`61ee364c4204`) | python-enums | 0 | 82 | 0 | 1 (reference.md:764) |
 | `output:61ee364c4204/form-reference-documents-whole-request` | reeli/swagger-faker/source/openapi.json (`61ee364c4204`) | literals | 0 | 81 | 0 | 1 (reference.md:764) |
+
+## A query parameter between the fields
+
+An SMB endpoint (sha256 prefix `5522f4a1`, `POST /api/smb-share/smb/write`) flattens its
+body into `filepath`, `smb_host` and more, with the query parameter `dependencies`
+between them. The stored tree (the certified pair, Fern CLI 5.216.0 / fern-python-sdk
+5.42.0) documents `**request:**` for `write_file`, whose signature has no `request`. The
+rule accepts the run of rows only where each is a parameter of the method and the rows
+Fern also lists keep their text and place.
+
+The journey `comparison_rules::a_reference_lists_the_fields_around_a_query_parameter`
+holds the rule, with a near miss it reports.
+
+The [measurement record](../../byte-match-ledger-measurements/causes.tsv) holds this gap
+as `output:5522f4a1924e/request-parameter-row-with-query-between-fields`.

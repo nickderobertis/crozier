@@ -134,6 +134,39 @@ pub(super) fn optional_array_body_signature(
     let Some(source) = pair.context.source_document.as_ref() else {
         return Ok(None);
     };
+    Ok(optional_body_signature(pair, list_type).filter(|_| declares_optional_array_body(source)))
+}
+
+/// `unrequired-typeless-object-body-optional` where the signature Fern writes
+/// on one line is too long for one with crozier's optional annotation, so the
+/// formatter gives each argument its own (redkik's `oauth_login`). A signature
+/// Fern itself writes one argument a line is the line rule's.
+/// Driven by `comparison_rules.rs`
+/// `an_optional_bare_object_body_is_explained_where_its_type_wraps`.
+pub(super) fn typeless_object_body_signature(
+    pair: &Pair<'_>,
+) -> Result<Option<super::Region>, String> {
+    if !super::is_client_module(pair.rel) {
+        return Ok(None);
+    }
+    let Some(source) = pair.context.source_document.as_ref() else {
+        return Ok(None);
+    };
+    if !super::kept_types::declares_optional_bare_object_body(source) {
+        return Ok(None);
+    }
+    Ok(
+        optional_body_signature(pair, |ty| ty == super::kept_types::BARE_OBJECT)
+            .filter(|region| region.fern.len() == 1),
+    )
+}
+
+/// The first method signature whose only change is that Fern's `request: <type>`,
+/// of a type `admits` takes, is crozier's `typing.Optional[<type>] = None`.
+fn optional_body_signature(
+    pair: &Pair<'_>,
+    admits: impl Fn(&str) -> bool,
+) -> Option<super::Region> {
     let fern = def_blocks(pair.fern);
     let crozier = def_blocks(pair.crozier);
     for (name, fern_range) in &fern {
@@ -161,7 +194,7 @@ pub(super) fn optional_array_body_signature(
                     }
                     let kept = fern_argument
                         .strip_prefix("request: ")
-                        .filter(|ty| list_type(ty))
+                        .filter(|ty| admits(ty))
                         .is_some_and(|ty| {
                             argument
                                 .strip_prefix("request: ")
@@ -172,14 +205,14 @@ pub(super) fn optional_array_body_signature(
                     changed += usize::from(kept);
                     kept
                 });
-        if same && changed == 1 && declares_optional_array_body(source) {
-            return Ok(Some(super::Region {
+        if same && changed == 1 {
+            return Some(super::Region {
                 fern: fern_range.clone(),
                 crozier: range.clone(),
-            }));
+            });
         }
     }
-    Ok(None)
+    None
 }
 
 #[cfg(test)]

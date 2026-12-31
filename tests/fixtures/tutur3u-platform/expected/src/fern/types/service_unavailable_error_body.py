@@ -1,0 +1,8 @@
+
+
+import typing
+
+from .app_session_configuration_error import AppSessionConfigurationError
+from .contact_data_layer_not_ready import ContactDataLayerNotReady
+
+ServiceUnavailableErrorBody = typing.Union[AppSessionConfigurationError, ContactDataLayerNotReady]

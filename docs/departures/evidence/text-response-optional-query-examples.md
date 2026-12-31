@@ -74,3 +74,19 @@ for `dir`'s `{"type": "string"}`, and the call still binds because `dir` is a
 keyword of `export_configuration`. The rule counts `application/octet-stream`,
 `application/pdf` and the `image/`, `audio/` and `video/` families as downloads.
 A vendor JSON type (`application/vnd.kiln+json`) is still not one.
+
+## An example on the referenced schema, and an empty call
+
+OpenFairDB's exports (sha256 prefix `4c454390`) answer `text/csv` and `text/calendar`
+and take optional query parameters whose examples stand on their referenced schemas. The
+stored tree (the certified pair, Fern CLI 5.216.0 / fern-python-sdk 5.42.0) calls
+`client.export.export_places_as_csv()`; crozier passes the declared `ids`, `tags` and
+`status`. Both calls bind, and every value is the document's own. The rule reads the
+parameter's schema through its `$ref` and accepts a call Fern writes empty.
+
+The journey
+`comparison_rules::a_text_answers_optional_queries_pass_their_components_examples` holds
+the rule, with a near miss it reports.
+
+The [measurement record](../../byte-match-ledger-measurements/causes.tsv) holds this gap
+as `output:4c454390b099/text-response-query-example-from-ref-schema`.

@@ -104,6 +104,9 @@ fn reduce(
     let mut opener_at = 0;
     let mut dropped_import = false;
     let mut in_parenthesized_import = false;
+    // Where the parenthesized import being read opens: its line, its place in
+    // the reduction, and the edits made before it.
+    let mut import_opened = (0, 0, 0);
     for (index, line) in lines.iter().enumerate().take(close + 1).skip(start) {
         let line = *line;
         if let Some(argument) = arguments.iter().find(|argument| argument.contains(&index)) {
@@ -126,8 +129,28 @@ fn reduce(
             // line of a name only the argument uses goes.
             if trimmed.starts_with("from ") && trimmed.ends_with(" import (") {
                 in_parenthesized_import = true;
+                import_opened = (index, reduced.len(), edits.len());
             } else if trimmed == ")" {
+                let (open, at, before) = import_opened;
+                // An import left with one name goes back on one line.
+                let left = reduced
+                    .get(at + 1)
+                    .filter(|_| {
+                        in_parenthesized_import && edits.len() > before && reduced.len() == at + 2
+                    })
+                    .map(|name| name.trim().trim_end_matches(',').to_string());
                 in_parenthesized_import = false;
+                if let Some(name) = left {
+                    let opening = lines[open].trim_end_matches('(');
+                    reduced.truncate(at);
+                    reduced.push(format!("{opening}{name}"));
+                    edits.truncate(before);
+                    edits.push(Edit {
+                        crozier: open..index + 1,
+                        reduced: at..at + 1,
+                    });
+                    continue;
+                }
             } else if in_parenthesized_import
                 && trimmed
                     .strip_suffix(',')
@@ -635,6 +658,24 @@ pub(super) fn allof_required_body_argument(pair: &Pair<'_>) -> Result<Option<Reg
     };
     let schemas = &source.components.schemas;
     let mut inherited: Vec<String> = Vec::new();
+    // The same names of each member of a union body, by the class the call
+    // constructs (shiftsnext's `RegularShiftExchangePost`, vonage's
+    // `CreateCallRequestNcco`).
+    let mut inherited_by_member: Vec<(String, String)> = Vec::new();
+    let required_through_all_of = |schema: &crate::openapi::Schema| -> Vec<String> {
+        let root = resolved(source, schema);
+        if root.all_of.is_none() {
+            return Vec::new();
+        }
+        let (demands, _) = crate::example_values::BodyDemands::of(schema, schemas, false, true);
+        demands
+            .required
+            .map(|required| *required)
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|name| !root.required.contains(name))
+            .collect()
+    };
     for (operation, _) in source_operations(source) {
         let Some(body) = operation.request_body.as_ref() else {
             continue;
@@ -643,29 +684,45 @@ pub(super) fn allof_required_body_argument(pair: &Pair<'_>) -> Result<Option<Reg
             let Some(schema) = media.schema.as_ref() else {
                 continue;
             };
+            inherited.extend(required_through_all_of(schema));
             let root = resolved(source, schema);
-            if root.all_of.is_none() {
-                continue;
+            for member in root.one_of.iter().chain(&root.any_of).flatten() {
+                let Some(component) = member
+                    .reference
+                    .as_deref()
+                    .and_then(|reference| reference.strip_prefix("#/components/schemas/"))
+                else {
+                    continue;
+                };
+                let class = crate::naming::class_name(component);
+                inherited_by_member.extend(
+                    required_through_all_of(member)
+                        .into_iter()
+                        .map(|name| (class.clone(), name)),
+                );
             }
-            let (demands, _) = crate::example_values::BodyDemands::of(schema, schemas, false, true);
-            inherited.extend(
-                demands
-                    .required
-                    .map(|required| *required)
-                    .unwrap_or_default()
-                    .into_iter()
-                    .filter(|name| !root.required.contains(name)),
-            );
         }
     }
-    if inherited.is_empty() {
+    if inherited.is_empty() && inherited_by_member.is_empty() {
         return Ok(None);
     }
     let found = region(pair, |_, argument| {
-        (opens_method_call(argument.opener)
-            && inherited
-                .iter()
-                .any(|wire| super::argument_names(wire, argument.name)))
+        let passes = |wire: &str| super::argument_names(wire, argument.name);
+        let constructed = argument
+            .opener
+            .strip_prefix("request=")
+            .and_then(|class| class.strip_suffix('('));
+        // A member's required nullable argument passed `None` is
+        // `docstring-required-nullable-none`'s.
+        let none = argument.lines == [argument.lines[0]]
+            && argument.lines[0].trim_end().ends_with("=None,");
+        (opens_method_call(argument.opener) && inherited.iter().any(|wire| passes(wire))
+            || !none
+                && constructed.is_some_and(|constructed| {
+                    inherited_by_member
+                        .iter()
+                        .any(|(class, wire)| class == constructed && passes(wire))
+                }))
         .then_some(FernSide::Absent)
     })?;
     // An argument the catalog already explained before crozier#1092 (a

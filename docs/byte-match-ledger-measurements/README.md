@@ -2923,6 +2923,37 @@ that is. Each was compared with its stored tree; no Fern ran for them.
 No remaining difference comes from one of the 29 causes: `detail` names each cause left and
 the task that owns it. Nine of the matching specs are goldens, corpus rows 7485 to 7493.
 
+## Comparison rules of the downloaded specs (2026-12-31)
+
+31 of the causes the downloaded-spec screen of 2026-12-28 found are places where crozier's
+output was already the wanted one and the pair's was not, and `crozier compare` did not say
+so. No generated output changed for any of them. Each has a row in
+[`causes.tsv`](causes.tsv) for every spec showing it, classified `catalogued-departure`, which
+names the recogniser and the golden or journey that holds it.
+
+29 widen a departure the catalog already held; its evidence note names the spec. One of those,
+`closed-empty-object-example-rule-imprecise`, narrows it: the rule had excused
+`request={}` for an open object. Two are new entries:
+
+- [`range-success-binary-response`](../departures/evidence/range-success-binary-response.md): a
+  file answered only under `2XX`, which the pair's method throws away. The screen's trial edit
+  matched the pair; crozier keeps streaming the file.
+- [`none-variant-snippet-name`](../departures/evidence/none-variant-snippet-name.md): a snippet
+  that imports a class the package does not define.
+
+[`comparisons.tsv`](comparisons.tsv) holds the 65 comparisons of the 33 specs that show one of
+them: both enum modes, and `python-enums` alone for `d89d1fee8bb1`, whose only stored tree that
+is. Each was compared with its stored tree; no Fern ran for them.
+
+| outcome | rows | specs |
+|---|---:|---:|
+| `match` | 53 | 26 in both modes, and `d89d1fee8bb1` in `python-enums` |
+| `differs` | 12 | 6 in both modes |
+
+No remaining difference comes from one of the 31 causes: `detail` names each cause left and the
+task of the same plan that owns it. Eleven of the matching specs are goldens, corpus rows 7645 to
+7655.
+
 ## Merged schemas of the downloaded specs (2026-12-31)
 
 The downloaded-spec screen of 2026-12-28 attributed 22 causes to how a component built with

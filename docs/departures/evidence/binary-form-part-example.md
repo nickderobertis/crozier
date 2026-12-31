@@ -37,3 +37,17 @@ non-bytes parameter, another file and a shifted indent.
 `bodies_responses::required_binary_reference_part_is_exampled_as_bytes` holds
 the untouched tree to the certified one under the ledger, which pins every
 occurrence.
+
+## A list of binary parts
+
+A document whose `files` part is an array of a binary component (sha256 prefix
+`d89d1fee`, `python_enums`) is worked `files=["files"]` by the stored tree (the
+certified pair, Fern CLI 5.216.0 / fern-python-sdk 5.42.0) for a parameter annotated
+`typing.List[bytes]`, the same contradiction one level down. crozier passes
+`files=[b"files"]`. The rule reads the annotation from the method's own signature.
+
+The journey `comparison_rules::a_list_of_binary_parts_is_passed_bytes` holds the rule,
+with a near miss it reports.
+
+The [measurement record](../../byte-match-ledger-measurements/causes.tsv) holds this gap
+as `output:d89d1fee8bb1/binary-list-form-part-example`.

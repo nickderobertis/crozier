@@ -2187,7 +2187,7 @@ table, with this header and this column order:
 
 ## Parity repair proof index
 
-These 93 rows are the generator categories and the scenarios later
+These 95 rows are the generator categories and the scenarios later
 parity repairs closed: the base-path and string-map example gaps, the
 parameter fix's additional scenarios, and every scenario whose correction is a
 Fern defect. Other
@@ -2301,6 +2301,8 @@ corrections the shared comparison engine applies. All other bytes must match.
 | self-aliased-variant-value | Discriminated-union wrapper for a mapped value whose component only re-aliases the union | Fern defect | `parity-fixes` | tests/fixtures/komga/expected | `komga_matches_fern_output` | `self-aliased-variant-value` |
 | nullable-object-variant-example | Discriminated-union wrapper of a nullable object member: worked examples construct the member from its example, where the pair writes the wrapper with no value | Fern defect | `sibling-comparisons-and-runtime` | docs/fern-measurements/sibling-comparisons/nullable-object-variant-example/fern-expected | `sibling_comparisons::sibling_comparison_documents_match_the_certified_pair` | `nullable-object-variant-example` |
 | prefixed-body-argument-names-path-parameter | A body argument renamed `<model>_<name>` that spells a path parameter: the path argument takes a trailing `_`; the README and reference.md worked calls' path keyword corrected | Fern behaviour + Fern defect | `accept-refused-specs` | docs/fern-measurements/naming-acceptance/prefixed-body-argument-in-path/fern-expected | `naming_acceptance::naming_acceptance_documents_generate_as_the_certified_pair_does` | `renamed-path-argument-example-keyword` |
+| range-success-binary-response | A binary body answered only under the range `2XX`: crozier's method streams the file where the pair's returns `None` | Fern defect | `comparison-rules` | tests/fixtures/ballerina-microsoft-teams/expected | `ballerina_microsoft_teams_matches_fern_output; comparison_rules::a_file_answered_under_a_status_range_is_streamed` | `range-success-binary-response` |
+| none-variant-snippet-name | A discriminated-union variant tagged `none`: the README.md and reference.md worked calls name the class the package defines | Fern defect | `comparison-rules` | docs/fern-measurements/worked-examples/none-tagged-variant/fern-expected | `worked_examples::a_none_tagged_variant_is_constructed_by_its_class_name; comparison_rules::a_none_tagged_variant_is_named_as_the_package_defines_it` | `none-variant-snippet-name` |
 
 Additional boundaries of these rows are held by the same gate: the
 `empty-body-guard` row also uses

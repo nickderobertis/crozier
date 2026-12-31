@@ -134,6 +134,35 @@ fn value_wrapper(lines: &mut Vec<String>, wrapper: &str, alias: &str) -> bool {
     true
 }
 
+/// The width the generated package's formatter wraps at.
+const LINE_WIDTH: usize = 120;
+
+/// The module's closing `update_forward_refs` call for `wrapper`, laid out as the
+/// formatter lays a call out: on one line where it fits (Madaster's
+/// `BaseChildReference_Material`), its arguments on one line of their own where
+/// they do, and one to a line otherwise (Komga's). Only the one layout the width
+/// decides is Fern's.
+/// Driven by `comparison_rules.rs`
+/// `a_self_aliased_variants_forward_references_are_explained_on_one_line`.
+fn forward_refs_call(wrapper: &str, names: &[&str]) -> Vec<String> {
+    let arguments: Vec<String> = std::iter::once(wrapper.to_owned())
+        .chain(names.iter().map(|name| format!("{name}={name}")))
+        .collect();
+    let joined = arguments.join(", ");
+    let whole = format!("update_forward_refs({joined})");
+    if whole.len() <= LINE_WIDTH {
+        return vec![whole];
+    }
+    let mut lines = vec!["update_forward_refs(".to_owned()];
+    if joined.len() + 4 <= LINE_WIDTH {
+        lines.push(format!("    {joined}"));
+    } else {
+        lines.extend(arguments.iter().map(|argument| format!("    {argument},")));
+    }
+    lines.push(")".to_owned());
+    lines
+}
+
 /// The region rule: in a types module, Fern's file is crozier's once each
 /// such wrapper holds its `value`, and the module closes with the aliases'
 /// imports and one `update_forward_refs` call per wrapper naming the union and
@@ -207,10 +236,7 @@ pub(super) fn region(pair: &Pair<'_>) -> Result<Option<Region>, String> {
             names.push(&union);
             names.sort_unstable();
             for wrapper in classes {
-                lines.push("update_forward_refs(".to_owned());
-                lines.push(format!("    {wrapper},"));
-                lines.extend(names.iter().map(|name| format!("    {name}={name},")));
-                lines.push(")".to_owned());
+                lines.extend(forward_refs_call(wrapper, &names));
             }
             lines.extend(std::iter::repeat_n(String::new(), closing));
             if lines
@@ -285,12 +311,9 @@ mod tests {
             lines.push("from .flag_on import FlagOn".to_owned());
             lines.push(String::new());
             for class in ["Flag_Off", "Flag_On"] {
-                lines.push("update_forward_refs(".to_owned());
-                lines.push(format!("    {class},"));
-                lines.push("    Flag=Flag,".to_owned());
-                lines.push("    FlagOff=FlagOff,".to_owned());
-                lines.push("    FlagOn=FlagOn,".to_owned());
-                lines.push(")".to_owned());
+                lines.push(format!(
+                    "update_forward_refs({class}, Flag=Flag, FlagOff=FlagOff, FlagOn=FlagOn)"
+                ));
             }
         }
         // The file's closing newline.
@@ -332,8 +355,55 @@ mod tests {
             r##""FlagOn": {"properties": {"x": {"type": "string"}}, "allOf""##,
         );
         assert_eq!(outcome(&fern, &crozier, &owned), None);
+        // Nor a closing call the formatter would not have laid out that way.
+        let mut exploded = fern.clone();
+        let call = exploded
+            .iter()
+            .position(|line| line.starts_with("update_forward_refs(Flag_On,"))
+            .expect("a closing call");
+        exploded.splice(
+            call..=call,
+            [
+                "update_forward_refs(",
+                "    Flag_On,",
+                "    Flag=Flag,",
+                "    FlagOff=FlagOff,",
+                "    FlagOn=FlagOn,",
+                ")",
+            ]
+            .map(str::to_owned),
+        );
+        assert_eq!(outcome(&exploded, &crozier, DOCUMENT), None);
         // Nor identical files.
         assert_eq!(outcome(&crozier, &crozier, DOCUMENT), None);
+    }
+
+    #[test]
+    fn a_closing_call_takes_the_layout_its_width_gives() {
+        assert_eq!(
+            forward_refs_call("Flag_On", &["Flag", "FlagOn"]),
+            ["update_forward_refs(Flag_On, Flag=Flag, FlagOn=FlagOn)"]
+        );
+        // 101 columns of arguments: past the width with the call's name, within it alone.
+        let name = "N".repeat(45);
+        assert_eq!(
+            forward_refs_call("Flag_On", &[&name]),
+            [
+                "update_forward_refs(".to_owned(),
+                format!("    Flag_On, {name}={name}"),
+                ")".to_owned()
+            ]
+        );
+        let long = "L".repeat(60);
+        assert_eq!(
+            forward_refs_call("Flag_On", &[&long]),
+            [
+                "update_forward_refs(".to_owned(),
+                "    Flag_On,".to_owned(),
+                format!("    {long}={long},"),
+                ")".to_owned()
+            ]
+        );
     }
 
     /// A base the `discriminator` alone makes the union of its subtypes:
@@ -409,12 +479,9 @@ mod tests {
             lines.push("from .name_field import NameField".to_owned());
             lines.push(String::new());
             for class in ["Field_Usage", "Field_Name"] {
-                lines.push("update_forward_refs(".to_owned());
-                lines.push(format!("    {class},"));
-                lines.push("    Field=Field,".to_owned());
-                lines.push("    NameField=NameField,".to_owned());
-                lines.push("    UsageField=UsageField,".to_owned());
-                lines.push(")".to_owned());
+                lines.push(format!(
+                    "update_forward_refs({class}, Field=Field, NameField=NameField, UsageField=UsageField)"
+                ));
             }
         }
         lines.push(String::new());

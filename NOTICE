@@ -2511,6 +2511,71 @@ Certified literals-overlay witnesses:
     (SHA-256 45c5f8cacef6283f05bc6b2eb4d984dcec5d3abc7c7743e37713b76b9f49768c).
     Redistribution grant retained in licenses/publisher-ballerina-platform-module-ballerinax-paypal-payments-c71d239df917.txt.
 
+  ballerina-platform/module-ballerinax-microsoft.teams: docs/spec/aligned_ballerina_openapi.json
+    https://raw.githubusercontent.com/ballerina-platform/module-ballerinax-microsoft.teams/3da7f68479d79cd11f8d44378b9f2b4b2ba7d05c/docs/spec/aligned_ballerina_openapi.json
+    Apache-2.0 (repository LICENSE at the pinned revision); corpus row 7645 retains the publisher's immutable document
+    (SHA-256 10102c34e06bc93b9586d5cfe7bece106c5db0b12d8d3b992efe5616dcb5434d).
+    Redistribution grant retained in licenses/publisher-ballerina-platform-module-ballerinax-microsoft-teams-c71d239df917.txt.
+
+  LeonardoPantani/UNIPI-GatchaAndGames: services/admin/openapi_server/openapi/openapi.yaml
+    https://raw.githubusercontent.com/LeonardoPantani/UNIPI-GatchaAndGames/102d893f60d3959a9a9785860ce190e26ef63268/services/admin/openapi_server/openapi/openapi.yaml
+    GPL-3.0 (repository LICENSE at the pinned revision); corpus row 7646 retains the publisher's immutable document
+    (SHA-256 2fe49c51ba807605f4f5ea5279387309c8fd558a8595c074999c43270a3791f8).
+    Redistribution grant retained in licenses/publisher-leonardopantani-unipi-gatchaandgames-3972dc9744f6.txt.
+
+  konfig-dev/konfig: sdks/db/intermediate-fixed-specs/redkik/openapi.yaml
+    https://raw.githubusercontent.com/konfig-dev/konfig/bec3d36b9a341f30707a4ab3d9de6c4154809ada/sdks/db/intermediate-fixed-specs/redkik/openapi.yaml
+    MIT (repository LICENSE at the pinned revision); corpus row 7647 retains the publisher's immutable document
+    (SHA-256 4ee2137b68295f2c7fcdd1eb3e3917adac793d577dfe7fe853fdf17618dbec3a).
+    Redistribution grant retained in licenses/publisher-konfig-dev-konfig-7b718ca9eb2c.txt.
+
+  tutur3u/platform: apps/backend/api/openapi.yaml
+    https://raw.githubusercontent.com/tutur3u/platform/58c806c6cb9005badf6df4facb484f5096975b0c/apps/backend/api/openapi.yaml
+    Apache-2.0 (repository LICENSE at the pinned revision); corpus row 7648 retains the publisher's immutable document
+    (SHA-256 59112914ae0606ce9d4f11e6436a8fe3df3f9b04b171b5ae173fdcbd192b4494).
+    Redistribution grant retained in licenses/publisher-tutur3u-platform-7e03ff5fd78a.txt.
+
+  abeykoon/Marketplace-API: modules/devportal/resources/dev-portal-swagger.yaml
+    https://raw.githubusercontent.com/abeykoon/Marketplace-API/a5cd4fd948c037ef80542d998c531632221629c0/modules/devportal/resources/dev-portal-swagger.yaml
+    Apache 2.0 (the document's own info.license); corpus row 7649 retains the publisher's immutable document
+    (SHA-256 62810d853fc3c9cad73246ec8b75ccac64ff797940f6bf5d861c552bfe979b67).
+
+  Sundsvallskommun/api-service-caremanagement: src/integration-test/resources/api/openapi.yaml
+    https://raw.githubusercontent.com/Sundsvallskommun/api-service-caremanagement/945dbc37f3e09256780be32c6dcc9f3685bb5bd9/src/integration-test/resources/api/openapi.yaml
+    MIT (repository LICENSE at the pinned revision); corpus row 7650 retains the publisher's immutable document
+    (SHA-256 703a5244878a84b058a13f59d0ea4b9f26c25d63739c5c438e37b16e41cb377e).
+    Redistribution grant retained in licenses/publisher-sundsvallskommun-api-service-caremanagement-5ac0b53ec19a.txt.
+
+  UCLALibrary/prl-harvester: src/main/resources/openapi.yaml
+    https://raw.githubusercontent.com/UCLALibrary/prl-harvester/b27c3c8e14fa257b227e61554dd616add441aac2/src/main/resources/openapi.yaml
+    BSD-3-Clause (repository LICENSE at the pinned revision); corpus row 7651 retains the publisher's immutable document
+    (SHA-256 9c9e2fdbd572d4ea24bb685135c1a396b4bc3639fdbac0cb5355b97f896adf3f).
+    Redistribution grant retained in licenses/publisher-uclalibrary-prl-harvester-4377f95079ff.txt.
+
+  client-api/billingo-python: .github/specs/openapi.yml
+    https://raw.githubusercontent.com/client-api/billingo-python/d856314cee1f3e73114e63e814459c42d51af074/.github/specs/openapi.yml
+    Apache-2.0 (repository LICENSE at the pinned revision); corpus row 7652 retains the publisher's immutable document
+    (SHA-256 a7da6852143c2bed286a56dec5d2d353ecb865f780686204a63a21e5d15637b3).
+    Redistribution grant retained in licenses/publisher-client-api-billingo-python-c71d239df917.txt.
+
+  VeriWorkly/veriworkly: apps/docs-platform/openapi.yaml
+    https://raw.githubusercontent.com/VeriWorkly/veriworkly/be86aa4bec930d27bc6a309e02667993bc17579e/apps/docs-platform/openapi.yaml
+    MIT (repository LICENSE at the pinned revision); corpus row 7653 retains the publisher's immutable document
+    (SHA-256 c587fc361481a04178349419b5dc4ed8a71115775b3d17b7d0c22b8039e9ada5).
+    Redistribution grant retained in licenses/publisher-veriworkly-veriworkly-58285309bd50.txt.
+
+  Sundsvallskommun/api-service-billing-data-collector: src/integration-test/resources/openapi/openapi.yaml
+    https://raw.githubusercontent.com/Sundsvallskommun/api-service-billing-data-collector/22efdad111568b912b73b4252d88f6091f671e47/src/integration-test/resources/openapi/openapi.yaml
+    MIT (repository LICENSE at the pinned revision); corpus row 7654 retains the publisher's immutable document
+    (SHA-256 cfe7ba3b4ffc18694760c7f1c7e217c718ecc81c48ee7eb8c01bcbf077b5956d).
+    Redistribution grant retained in licenses/publisher-sundsvallskommun-api-service-billing-data-collector-5ac0b53ec19a.txt.
+
+  APIs-guru/openapi-directory: APIs/apideck.com/file-storage/10.0.0/openapi.yaml
+    https://raw.githubusercontent.com/APIs-guru/openapi-directory/f04b8d0bcd39c52e1cf3ad7a5fe744709832ae49/APIs/apideck.com/file-storage/10.0.0/openapi.yaml
+    CC0-1.0 (the aggregation's LICENSE at the pinned revision; the document's own info.license is Apache 2.0); corpus row 7655 retains the publisher's immutable document
+    (SHA-256 e8fabbe0db83bbd10b1cd6882ae46c1fd5a46ebaa43bab8857075b18a5d21f60).
+    Redistribution grant retained in licenses/publisher-apis-guru-openapi-directory-a2010f343487.txt.
+
   heremaps/xyz-hub: xyz-hub-service/src/main/resources/openapi.yaml
     https://raw.githubusercontent.com/heremaps/xyz-hub/1f4c6f2c4a7220201cd9cc0c069254059ea4adda/xyz-hub-service/src/main/resources/openapi.yaml
     Apache-2.0 (repository LICENSE at the pinned revision); corpus row 7605 retains the publisher's immutable document

@@ -1143,7 +1143,7 @@ pub(super) fn region(id: Mechanism, pair: &Pair<'_>) -> Result<Option<Region>, S
             Some(_) => {}
         }
     }
-    Ok(wrapped_single_item_region(id, pair).or_else(|| moved_line_region(id, pair)))
+    Ok(wrapped_repeated_item_region(id, pair).or_else(|| moved_line_region(id, pair)))
 }
 
 /// Each line's indent and the line opening the constructor that holds it: the
@@ -1265,12 +1265,15 @@ fn moved_line_region(id: Mechanism, pair: &Pair<'_>) -> Option<Region> {
     None
 }
 
-/// A one-item list whose repaired value is too long for one line: Fern's
+/// A list of one item, or of one item repeated (the two placeholders
+/// `minItems: 2` calls for), whose repaired value is too long for one line: Fern's
 /// `<indent>name=["name"],` where crozier's formatter wraps
 /// `<indent>name=[`, `<indent>    "repaired"`, `<indent>],` (walletd's
 /// `addresses`, whose `Hash256` pattern rejects the name). The repair is
 /// judged as if crozier's value stood on Fern's one line.
-fn wrapped_single_item_region(id: Mechanism, pair: &Pair<'_>) -> Option<Region> {
+/// Driven by `comparison_rules.rs`
+/// `a_rejected_list_of_several_items_is_explained_where_it_wraps`.
+fn wrapped_repeated_item_region(id: Mechanism, pair: &Pair<'_>) -> Option<Region> {
     let (fern, crozier) = (pair.fern, pair.crozier);
     let mut to_fern = vec![None; crozier.len()];
     for op in pair.alignment().iter() {
@@ -1280,10 +1283,24 @@ fn wrapped_single_item_region(id: Mechanism, pair: &Pair<'_>) -> Option<Region> 
     }
     (1..crozier.len().saturating_sub(2)).find_map(|at| {
         let open = crozier[at];
-        if !open.ends_with("=[") || crozier[at + 2].trim() != "]," {
+        if !open.ends_with("=[") {
+            return None;
+        }
+        // One item, or the same item repeated, up to the list's close.
+        let items = crozier[at + 1..]
+            .iter()
+            .take_while(|line| **line == crozier[at + 1] && line.trim() != "],")
+            .count();
+        let close = at + 1 + items;
+        if items == 0 || crozier.get(close).map(|line| line.trim()) != Some("],") {
             return None;
         }
         let value = crozier[at + 1].trim();
+        let value = if items == 1 {
+            value.to_string()
+        } else {
+            vec![value.trim_end_matches(','); items].join(", ")
+        };
         let unwrapped = format!("{open}{value}],");
         let indent = |line: &str| line.len() - line.trim_start().len();
         // The line after the list: the same on both sides, or, where the line
@@ -1292,17 +1309,18 @@ fn wrapped_single_item_region(id: Mechanism, pair: &Pair<'_>) -> Option<Region> 
         // and `sender=`, `allof-required-body-argument`) stays a difference of
         // its own.
         let closes_alike = |line: usize| {
-            fern.get(line + 1) == crozier.get(at + 3)
+            fern.get(line + 1) == crozier.get(close + 1)
                 || to_fern[at - 1] == Some(line - 1)
-                    && fern
-                        .get(line + 1)
-                        .zip(crozier.get(at + 3))
-                        .is_some_and(|(next, after)| {
+                    && fern.get(line + 1).zip(crozier.get(close + 1)).is_some_and(
+                        |(next, after)| {
                             indent(next) <= indent(open) && indent(after) == indent(open)
-                        })
+                        },
+                    )
         };
         let line = (1..fern.len()).find(|&line| {
             fern[line - 1] == crozier[at - 1]
+                // A line crozier's file already has is another list's.
+                && !to_fern.contains(&Some(line))
                 && closes_alike(line)
                 && fern[line] != unwrapped
                 && indexed(id, pair, fern[line], &unwrapped)
@@ -1318,7 +1336,7 @@ fn wrapped_single_item_region(id: Mechanism, pair: &Pair<'_>) -> Option<Region> 
         })?;
         Some(Region {
             fern: line..line + 1,
-            crozier: at..at + 3,
+            crozier: at..close + 1,
         })
     })
 }

@@ -128,3 +128,18 @@ variant: an `allOf` holding a `$ref` to a base whose `discriminator.propertyName
 names the property beside a member redeclaring it as a described one-value
 `enum` (`collapsed_anyof_property_description_admits_a_variant_discriminant_description`
 in `src/departures.rs`).
+
+## A property whose Python name differs
+
+A document (sha256 prefix `f2c880b5`) describes a required property whose `anyOf` of
+number constants collapses to one Python type, and whose wire name is not its Python
+name. The stored tree (the certified pair, Fern CLI 5.216.0 / fern-python-sdk 5.42.0)
+writes the `typing_extensions.Annotated[…]` field with its aliases and no description.
+crozier writes `description=` in the same `pydantic.Field` and the docstring. Both parse
+alike; the text is the document's own.
+
+The journey `comparison_rules::an_aliased_collapsed_property_keeps_its_description`
+holds the rule, with a near miss it reports.
+
+The [measurement record](../../byte-match-ledger-measurements/causes.tsv) holds this gap
+as `output:f2c880b5c7cd/aliased-collapsed-anyof-description`.

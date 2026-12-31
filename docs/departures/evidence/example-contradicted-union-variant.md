@@ -100,3 +100,27 @@ another list's keyword, and an import difference in a file with no
 contradicted alternative. Its unit tests are in that module; the
 `crozier compare` journey is in
 `crates/crozier-e2e/tests/e2e/invalid_example_compare.rs`.
+
+## A member whose required enum the example omits
+
+PandaDoc's section upload (sha256 prefix `c5c97a55`) declares its recipients as items
+such as `{role: Client, email: client@pandadoc.com}`, typed by a union of
+`CreateDocumentRecipient` and `CreateDocumentRecipientGroup`. The stored tree (the
+certified pair, Fern CLI 5.216.0 / fern-python-sdk 5.42.0) constructs the group,
+inventing its `name` and its `type`. Validated with `jsonschema` 4 against each
+component of the document:
+
+```text
+CreateDocumentRecipient       {role, email}  valid
+CreateDocumentRecipientGroup  {role, email}  'name' is a required property; 'type' is a required property
+```
+
+crozier's `CreateDocumentRecipient(role="Client", email="client@pandadoc.com")` is the
+item the document declares.
+
+The journey
+`comparison_rules::a_union_with_a_discriminator_still_constructs_the_member_its_example_fits`
+holds the rule, with a near miss it reports.
+
+The [measurement record](../../byte-match-ledger-measurements/causes.tsv) holds this gap
+as `output:c5c97a55b982/union-example-heuristic-required-enum`.

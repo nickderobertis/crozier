@@ -430,14 +430,16 @@ fn kept_arguments_call(
     })
 }
 
-/// [`kept_arguments_call`] for falsy optional examples (ruling 2), then
+/// [`kept_arguments_call`] for every line the one-line form admits
+/// ([`kept_added_line`]: falsy optional examples, ruling 2, and a required
+/// nullable property's declared example), then
 /// [`declared_body_over_fallback`]: the `declared-example-over-placeholder`
 /// regions.
 pub(super) fn declared_example_regions(pair: &Pair<'_>) -> Result<Option<super::Region>, String> {
     if let Some(region) = kept_arguments_call(pair, &|pair, index| {
         pair.crozier
             .get(index)
-            .is_some_and(|line| kept_falsy_optional_line(pair, line))
+            .is_some_and(|line| kept_added_line(pair, line))
     }) {
         return Ok(Some(region));
     }
@@ -1006,7 +1008,7 @@ fn dict_argument_blocks<'l>(lines: &[&'l str]) -> Vec<(&'l str, std::ops::Range<
 /// A Python literal's text with every whitespace character outside its
 /// string literals removed, and each trailing comma before a closing bracket:
 /// one spelling for the one-line and the wrapped forms of a value.
-fn compact_literal(text: &str) -> String {
+pub(super) fn compact_literal(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut quote = None;
     let mut escaped = false;
@@ -1153,6 +1155,17 @@ fn kept_free_form_object_example(pair: &Pair<'_>) -> Option<super::Region> {
                     crozier: range.clone(),
                 })
         })
+}
+
+/// [`kept_arguments_call`] for `text-response-optional-query-examples`.
+/// Driven by `comparison_rules.rs`
+/// `a_text_answers_optional_queries_pass_their_components_examples`.
+pub(super) fn text_response_call(pair: &Pair<'_>) -> Result<Option<super::Region>, String> {
+    Ok(kept_arguments_call(pair, &|pair, index| {
+        pair.crozier
+            .get(index)
+            .is_some_and(|line| super::text_response_optional_query_examples(pair, line))
+    }))
 }
 
 /// [`kept_arguments_call`] for optional timestamp examples (ruling 3).
@@ -1671,11 +1684,81 @@ fn timestamp_spellings(value: &str) -> [String; 3] {
     ]
 }
 
+/// [`timestamp_spellings`] for a `format: date` value.
+fn date_spellings(value: &str) -> [String; 3] {
+    [
+        format!("{value:?}"),
+        format!("datetime.date.fromisoformat({value:?})"),
+        format!("{value:?},"),
+    ]
+}
+
+/// What a timestamp parameter's schema types its value as.
+#[derive(Clone, Copy)]
+enum TimestampKind {
+    /// `format: date`.
+    Date,
+    /// Any other: a date-time, or a string.
+    DateTime,
+}
+
+/// A parameter whose declared example YAML reads as a timestamp, from which
+/// each side's spelling follows.
+struct TimestampParameter<'a> {
+    parameter: &'a Parameter,
+    kind: TimestampKind,
+    /// The declared value.
+    value: &'a str,
+}
+
+impl TimestampParameter<'_> {
+    /// The constructor a wrapped call opens with.
+    fn opener(&self) -> &'static str {
+        match self.kind {
+            TimestampKind::Date => "=datetime.date.fromisoformat(",
+            TimestampKind::DateTime => "=datetime.datetime.fromisoformat(",
+        }
+    }
+
+    /// Fern's placeholder for the parameter's type, on one line and wrapped.
+    fn placeholders(&self) -> [&'static str; 2] {
+        match self.kind {
+            TimestampKind::Date => [FERN_DATE, FERN_DATE_WRAPPED],
+            TimestampKind::DateTime => [FERN_DATETIME, FERN_DATETIME_WRAPPED],
+        }
+    }
+
+    /// Crozier's spellings of the declared value.
+    fn spellings(&self) -> [String; 3] {
+        match self.kind {
+            TimestampKind::Date => date_spellings(self.value),
+            TimestampKind::DateTime => timestamp_spellings(self.value),
+        }
+    }
+}
+
 /// Every parameter carrying an unquoted timestamp example, with it.
-fn timestamp_parameters(source: &OpenApi) -> Vec<(&Parameter, &str)> {
+/// Driven by `comparison_rules.rs`
+/// `an_unquoted_date_parameter_keeps_its_declared_date`.
+fn timestamp_parameters(source: &OpenApi) -> Vec<TimestampParameter<'_>> {
     source_operations(source)
         .flat_map(|(_, parameters)| parameters)
-        .filter_map(|parameter| Some((parameter, unquoted_timestamps(source, parameter)?)))
+        .filter_map(|parameter| {
+            let value = unquoted_timestamps(source, parameter)?;
+            let date = crate::example_values::full_date(value)
+                && parameter.schema.as_ref().is_some_and(|schema| {
+                    resolve(source, schema).format.as_deref() == Some("date")
+                });
+            Some(TimestampParameter {
+                parameter,
+                kind: if date {
+                    TimestampKind::Date
+                } else {
+                    TimestampKind::DateTime
+                },
+                value,
+            })
+        })
         .collect()
 }
 
@@ -1694,11 +1777,12 @@ pub(super) fn unquoted_timestamp_parameter_example(
     };
     let parameters = timestamp_parameters(source);
     // The string line of a wrapped `fromisoformat` call.
-    if fern.trim_start() == FERN_DATETIME_WRAPPED {
+    if [FERN_DATE_WRAPPED, FERN_DATETIME_WRAPPED].contains(&fern.trim_start()) {
         let indent = &fern[..fern.len() - fern.trim_start().len()];
-        return parameters
-            .iter()
-            .any(|(_, value)| crozier == format!("{indent}{}", timestamp_spellings(value)[2]));
+        return parameters.iter().any(|declared| {
+            declared.placeholders()[1] == fern.trim_start()
+                && crozier == format!("{indent}{}", declared.spellings()[2])
+        });
     }
     let (Some((fern_indent, fern_name, fern_value)), Some((indent, name, value))) =
         (keyword_argument_line(fern), keyword_argument_line(crozier))
@@ -1708,10 +1792,11 @@ pub(super) fn unquoted_timestamp_parameter_example(
     if fern_indent != indent || fern_name != name || fern_value == value {
         return false;
     }
-    parameters.iter().any(|(parameter, declared)| {
-        parameter_keyword(parameter, name)
-            && (fern_value == FERN_DATETIME || fern_value == format!("{:?}", parameter.name))
-            && timestamp_spellings(declared)[..2]
+    parameters.iter().any(|declared| {
+        parameter_keyword(declared.parameter, name)
+            && (fern_value == declared.placeholders()[0]
+                || fern_value == format!("{:?}", declared.parameter.name))
+            && declared.spellings()[..2]
                 .iter()
                 .any(|spelled| spelled == value)
     })
@@ -1728,33 +1813,29 @@ pub(super) fn unquoted_timestamp_parameter_line(pair: &Pair<'_>, at: usize) -> b
         return false;
     };
     let all = timestamp_parameters(source);
-    let optional: Vec<_> = all
+    let optional: Vec<&TimestampParameter<'_>> = all
         .iter()
-        .filter(|(parameter, _)| parameter.required != Some(true))
-        .copied()
+        .filter(|declared| declared.parameter.required != Some(true))
         .collect();
+    let all: Vec<&TimestampParameter<'_>> = all.iter().collect();
     let lines = pair.crozier;
     let Some(line) = lines.get(at) else {
         return false;
     };
-    // `<name>=datetime.datetime.fromisoformat(`, `"<iso>",`, `),` for one of
-    // `parameters`.
-    let wrapped = |index: usize, parameters: &[(&Parameter, &str)]| -> bool {
+    // `<name>=datetime.datetime.fromisoformat(` (`datetime.date` for a date),
+    // `"<iso>",`, `),` for one of `parameters`.
+    let wrapped = |index: usize, parameters: &[&TimestampParameter<'_>]| -> bool {
         let Some(line) = lines.get(index) else {
             return false;
         };
-        let Some(name) = line
-            .trim_start()
-            .strip_suffix("=datetime.datetime.fromisoformat(")
-        else {
-            return false;
-        };
         let indent = &line[..line.len() - line.trim_start().len()];
-        parameters.iter().any(|(parameter, declared)| {
-            parameter_keyword(parameter, name)
-                && lines.get(index + 1).is_some_and(|next| {
-                    *next == format!("{indent}    {}", timestamp_spellings(declared)[2])
-                })
+        parameters.iter().any(|declared| {
+            line.trim_start()
+                .strip_suffix(declared.opener())
+                .is_some_and(|name| parameter_keyword(declared.parameter, name))
+                && lines
+                    .get(index + 1)
+                    .is_some_and(|next| *next == format!("{indent}    {}", declared.spellings()[2]))
                 && lines.get(index + 2) == Some(&format!("{indent}),").as_str())
         })
     };
@@ -1763,28 +1844,14 @@ pub(super) fn unquoted_timestamp_parameter_line(pair: &Pair<'_>, at: usize) -> b
             return false;
         };
         if let Some((_, name, value)) = keyword_argument_line(line) {
-            return optional.iter().any(|(parameter, declared)| {
-                parameter_keyword(parameter, name)
-                    && timestamp_spellings(declared)[..2]
+            return optional.iter().any(|declared| {
+                parameter_keyword(declared.parameter, name)
+                    && declared.spellings()[..2]
                         .iter()
                         .any(|spelled| spelled == value)
             });
         }
-        // `<name>=datetime.datetime.fromisoformat(`, `"<iso>",`, `),`.
-        let Some(name) = line
-            .trim_start()
-            .strip_suffix("=datetime.datetime.fromisoformat(")
-        else {
-            return false;
-        };
-        let indent = &line[..line.len() - line.trim_start().len()];
-        optional.iter().any(|(parameter, declared)| {
-            parameter_keyword(parameter, name)
-                && lines.get(index + 1).is_some_and(|next| {
-                    *next == format!("{indent}    {}", timestamp_spellings(declared)[2])
-                })
-                && lines.get(index + 2) == Some(&format!("{indent}),").as_str())
-        })
+        wrapped(index, &optional)
     };
     let imports = |index: usize| {
         lines
@@ -1873,113 +1940,117 @@ pub(super) fn declared_examples_array_parameter_value(
 }
 
 // llmlint: ignore[changed_behavior_has_e2e] A rule-level boundary: its rejections need a reference tree Fern never writes, so its unit tests feed this rule the crafted input, parity.rs's a_difference_no_rule_explains_still_fails_beside_a_departure proves the comparison reports what a rule declines, and the registered corpus rows prove its acceptance through real SDK trees.
-/// Every date-time property a schema-level object example gives an unquoted
-/// timestamp, other than the `2000-01-23T04:56:07` sentinel the certified pair
-/// and crozier both drop: its wire name and the declared value.
-fn timestamp_properties(source: &OpenApi) -> Vec<(String, String)> {
-    let Some(unquoted) = source.yaml_unquoted_timestamps.as_ref() else {
-        return Vec::new();
-    };
-    let mut out = Vec::new();
-    visit_source_schemas(Some(source), &mut |schema| {
-        let Some(example) = schema.example.as_ref().and_then(Value::as_object) else {
-            return;
-        };
-        for (wire, property) in &schema.properties {
-            let Some(value) = example.get(wire).and_then(Value::as_str) else {
-                continue;
-            };
-            if resolve(source, property).format.as_deref() == Some("date-time")
-                && unquoted.contains(value)
-                && crate::emit::yaml_resolves_as_timestamp(value)
-                && !value.starts_with("2000-01-23T04:56:07")
-            {
-                out.push((wire.clone(), value.to_string()));
-            }
-        }
-    });
-    // A property `$ref`ing a date-time component takes the component's own
-    // example the same way: Plaid's `sentOn` names `FDXTimestamp`.
-    visit_source_schemas(Some(source), &mut |schema| {
-        for (wire, property) in &schema.properties {
-            if property.reference.is_none() {
-                continue;
-            }
-            let target = resolve(source, property);
-            let Some(value) = target.example.as_ref().and_then(Value::as_str) else {
-                continue;
-            };
-            if target.format.as_deref() == Some("date-time")
-                && unquoted.contains(value)
-                && crate::emit::yaml_resolves_as_timestamp(value)
-                && !value.starts_with("2000-01-23T04:56:07")
-            {
-                out.push((wire.clone(), value.to_string()));
-            }
-        }
-    });
-    out
+/// A property the document gives an unquoted YAML timestamp.
+struct UnquotedProperty {
+    wire: String,
+    value: String,
+    /// Whether the value is the property's own example or a request media
+    /// example's, which a parameter of the same name and value may declare too
+    /// (Debezium's `from`).
+    own: bool,
 }
 
-/// Every `format: date` property a schema-level object example gives an
-/// unquoted YAML date, which YAML reads as a date and the certified pair as no
-/// example: its wire name and the declared value. No date is excepted: crozier
-/// keeps every one it reads, `2000-01-23` included (#937, cjavdev's believe
-/// `date_of_birth: 1977-03-15` and update examples' `2000-01-23`).
-fn date_properties(source: &OpenApi) -> Vec<(String, String)> {
+/// Every `format: <format>` property the document gives an unquoted YAML
+/// timestamp `accepts` admits. The value is read from an object example of the property's schema, from the property's
+/// own `example` or first `examples` entry (or those of the component it
+/// `$ref`s: Plaid's `sentOn` names `FDXTimestamp`), and from a request media
+/// type's `example` or named `examples` (Infobip's `createStatisticsReport`
+/// writes `start_date: 2017-01-01` unquoted beside `$ref:
+/// StatisticsReportSettings`).
+/// Driven by `comparison_rules.rs`
+/// `a_declared_timestamp_is_explained_wherever_the_document_gives_it`.
+fn unquoted_properties(
+    source: &OpenApi,
+    format: &str,
+    accepts: impl Fn(&str) -> bool,
+) -> Vec<UnquotedProperty> {
     let Some(unquoted) = source.yaml_unquoted_timestamps.as_ref() else {
         return Vec::new();
     };
+    let admitted = |wire: &str, property: &Schema, value: &Value, own: bool| {
+        let value = value.as_str()?;
+        (resolve(source, property).format.as_deref() == Some(format)
+            && unquoted.contains(value)
+            && accepts(value))
+        .then(|| UnquotedProperty {
+            wire: wire.to_string(),
+            value: value.to_string(),
+            own,
+        })
+    };
     let mut out = Vec::new();
-    visit_source_schemas(Some(source), &mut |schema| {
-        let Some(example) = schema.example.as_ref().and_then(Value::as_object) else {
-            return;
-        };
+    let mut read_object = |schema: &Schema, example: &Value, own: bool| {
         for (wire, property) in &schema.properties {
-            let Some(value) = example.get(wire).and_then(Value::as_str) else {
-                continue;
-            };
-            if resolve(source, property).format.as_deref() == Some("date")
-                && unquoted.contains(value)
-                && crate::example_values::full_date(value)
-            {
-                out.push((wire.clone(), value.to_string()));
-            }
+            out.extend(
+                example
+                    .get(wire)
+                    .and_then(|value| admitted(wire, property, value, own)),
+            );
+        }
+    };
+    visit_source_schemas(Some(source), &mut |schema| {
+        if let Some(example) = &schema.example {
+            read_object(schema, example, false);
         }
     });
-    // A request media type's own example is read the same way: Infobip's
-    // `createStatisticsReport` writes `start_date: 2017-01-01` unquoted beside
-    // `$ref: StatisticsReportSettings`.
     for (operation, _) in source_operations(source) {
-        let Some(body) = operation.request_body.as_ref() else {
-            continue;
-        };
-        for media in body.content.values() {
-            let (Some(example), Some(schema)) = (
-                media.example.as_ref().and_then(Value::as_object),
-                media.schema.as_ref(),
-            ) else {
+        for media in operation
+            .request_body
+            .iter()
+            .flat_map(|body| body.content.values())
+        {
+            let Some(schema) = media.schema.as_ref() else {
                 continue;
             };
-            for (wire, property) in &resolve(source, schema).properties {
-                let Some(value) = example.get(wire).and_then(Value::as_str) else {
-                    continue;
-                };
-                if resolve(source, property).format.as_deref() == Some("date")
-                    && unquoted.contains(value)
-                    && crate::example_values::full_date(value)
-                {
-                    out.push((wire.clone(), value.to_string()));
-                }
+            let named = media.examples.values().filter_map(|example| {
+                example.value.as_ref().or_else(|| {
+                    let name = example
+                        .reference
+                        .as_deref()?
+                        .strip_prefix("#/components/examples/")?;
+                    source.components.examples.get(name)?.value.as_ref()
+                })
+            });
+            for example in media.example.iter().chain(named) {
+                read_object(resolve(source, schema), example, true);
             }
         }
     }
+    visit_source_schemas(Some(source), &mut |schema| {
+        for (wire, property) in &schema.properties {
+            let target = resolve(source, property);
+            let own = property.reference.is_none() || target.example.is_none();
+            out.extend(
+                target
+                    .example
+                    .as_ref()
+                    .or_else(|| target.examples.first())
+                    .and_then(|value| admitted(wire, property, value, own)),
+            );
+        }
+    });
     out
 }
 
+/// The [`unquoted_properties`] of type date-time, other than the
+/// `2000-01-23T04:56:07` sentinel the certified pair and crozier both drop.
+fn timestamp_properties(source: &OpenApi) -> Vec<UnquotedProperty> {
+    unquoted_properties(source, "date-time", |value| {
+        crate::emit::yaml_resolves_as_timestamp(value) && !value.starts_with("2000-01-23T04:56:07")
+    })
+}
+
+/// The [`unquoted_properties`] of type date, which YAML reads as a date and the
+/// certified pair as no example. No date is excepted: crozier keeps every one it
+/// reads, `2000-01-23` included (#937, cjavdev's believe `date_of_birth:
+/// 1977-03-15` and update examples' `2000-01-23`).
+fn date_properties(source: &OpenApi) -> Vec<UnquotedProperty> {
+    unquoted_properties(source, "date", crate::example_values::full_date)
+}
+
 /// `declared-timestamp-property-example`: Fern's date-time placeholder beside
-/// crozier's line passing the timestamp a schema-level object example declares
-/// for that same date-time property, as a keyword argument or as the string
+/// crozier's line passing the timestamp the document declares for that same
+/// date-time property ([`unquoted_properties`]), as a keyword argument or as the string
 /// line of a wrapped `fromisoformat` call.
 pub(super) fn declared_timestamp_property_example(
     pair: &Pair<'_>,
@@ -1999,26 +2070,31 @@ pub(super) fn declared_timestamp_property_example(
         let indent = &fern[..fern.len() - fern.trim_start().len()];
         return dates
             .iter()
-            .any(|(_, value)| crozier == format!("{indent}{value:?},"));
+            .any(|declared| crozier == format!("{indent}{:?},", declared.value));
     }
     if let (Some((fern_indent, fern_name, FERN_DATE)), Some((indent, name, value))) =
         (keyword_argument_line(fern), keyword_argument_line(crozier))
     {
         return fern_indent == indent
             && fern_name == name
-            && dates.iter().any(|(wire, declared)| {
-                argument_names(wire, name)
-                    && value == format!("datetime.date.fromisoformat({declared:?})")
+            && dates.iter().any(|declared| {
+                argument_names(&declared.wire, name)
+                    && value == format!("datetime.date.fromisoformat({:?})", declared.value)
             });
     }
     let properties = pair
         .context
         .derived("timestamp_properties", || timestamp_properties(source));
+    // `unquoted-timestamp-parameter-example` keeps a line a parameter explains.
+    let kept = |declared: &UnquotedProperty| {
+        !declared.own || !unquoted_timestamp_parameter_example(pair, fern, crozier)
+    };
     if fern.trim_start() == FERN_DATETIME_WRAPPED {
         let indent = &fern[..fern.len() - fern.trim_start().len()];
-        return properties
-            .iter()
-            .any(|(_, value)| crozier == format!("{indent}{}", timestamp_spellings(value)[2]));
+        return properties.iter().any(|declared| {
+            crozier == format!("{indent}{}", timestamp_spellings(&declared.value)[2])
+                && kept(declared)
+        });
     }
     let (Some((fern_indent, fern_name, fern_value)), Some((indent, name, value))) =
         (keyword_argument_line(fern), keyword_argument_line(crozier))
@@ -2028,17 +2104,49 @@ pub(super) fn declared_timestamp_property_example(
     fern_indent == indent
         && fern_name == name
         && fern_value == FERN_DATETIME
-        && properties.iter().any(|(wire, declared)| {
-            argument_names(wire, name) && timestamp_spellings(declared)[1] == value
+        && properties.iter().any(|declared| {
+            argument_names(&declared.wire, name)
+                && timestamp_spellings(&declared.value)[1] == value
+                && kept(declared)
         })
 }
 
 // llmlint: ignore[changed_behavior_has_e2e] A rule-level boundary: its rejections need a reference tree Fern never writes, so its unit tests feed this rule the crafted input, parity.rs's a_difference_no_rule_explains_still_fails_beside_a_departure proves the comparison reports what a rule declines, and the registered corpus rows prove its acceptance through real SDK trees.
-/// Every optional query parameter of the two shapes ruling 4 leaves out where the
+/// The example an annotated component takes from an inline member of its `allOf`
+/// (shiftsnext's `UserId: allOf: [$ref StringId, {example: user1}]`).
+/// Driven by `comparison_rules.rs`
+/// `a_minimal_call_leaves_out_an_example_an_all_of_member_annotates`.
+fn annotated_member_example<'a>(source: &'a OpenApi, schema: &'a Schema) -> Option<&'a Value> {
+    let members = resolve(source, schema).all_of.as_deref()?;
+    members
+        .iter()
+        .any(|member| member.reference.is_some())
+        .then(|| {
+            members
+                .iter()
+                .filter(|member| member.reference.is_none())
+                .find_map(|member| member.example.as_ref())
+        })?
+}
+
+/// Whether `name` is the argument a worked call of `rel` passes `parameter` as:
+/// Fern's Markdown spells a `[]` parameter `<name>_array`.
+fn worked_call_keyword(rel: &str, parameter: &Parameter, name: &str) -> bool {
+    parameter_keyword(parameter, name)
+        || super::DOCS_FILES.contains(&rel)
+            && parameter
+                .name
+                .strip_suffix("[]")
+                .zip(name.strip_suffix("_array"))
+                .is_some_and(|(wire, name)| argument_names(wire, name))
+}
+
+/// Every optional query parameter of the shapes ruling 4 leaves out where the
 /// certified pair passes them, with the literal the pair writes: one annotating a
-/// `$ref` through `allOf`, worked from the target's example (Kong's `sort`), and an
+/// `$ref` through `allOf`, worked from the target's example (Kong's `sort`), an
 /// array over `$ref` items with a parameter-level array example (ro-crate-api's
-/// `entityType`).
+/// `entityType`), and a `$ref`, or an array of one, whose component takes its
+/// example from an inline `allOf` member ([`annotated_member_example`]).
 fn minimal_call_omissions(source: &OpenApi) -> Vec<(&Parameter, String)> {
     let mut out = Vec::new();
     for (_, parameters) in source_operations(source) {
@@ -2069,6 +2177,14 @@ fn minimal_call_omissions(source: &OpenApi) -> Vec<(&Parameter, String)> {
                 // and the pair passes the chain's root example, `Hash`'s, over
                 // any example beside an alias (`after: $ref TransactionId`).
                 root.example.as_ref()
+            } else if let Some(example) = schema
+                .reference
+                .is_some()
+                .then(|| annotated_member_example(source, schema))
+                .flatten()
+                .filter(|_| parameter.example.is_none())
+            {
+                Some(example)
             } else if let ([member], true) = (
                 references.as_slice(),
                 schema.properties.is_empty() && parameter.example.is_none(),
@@ -2105,6 +2221,16 @@ fn minimal_call_omissions(source: &OpenApi) -> Vec<(&Parameter, String)> {
                     .as_deref()
                     .is_some_and(|items| items.reference.is_some())
             {
+                if let (None, Some(literal)) = (
+                    &parameter.example,
+                    schema
+                        .items
+                        .as_deref()
+                        .and_then(|items| annotated_member_example(source, items))
+                        .and_then(crate::ir::example_literal),
+                ) {
+                    out.push((parameter, format!("[{literal}]")));
+                }
                 parameter.example.as_ref().filter(|value| value.is_array())
             } else {
                 None
@@ -2172,7 +2298,7 @@ pub(super) fn minimal_call_optional_parameter(
                     (line + 1, value.to_string())
                 };
                 let declared = omissions.iter().any(|(parameter, literal)| {
-                    parameter_keyword(parameter, name)
+                    worked_call_keyword(pair.rel, parameter, name)
                         && argument_value(literal) == argument_value(&written)
                 });
                 if !declared || !super::documented_example_line(pair.rel, fern, fern[line]) {
@@ -2272,7 +2398,7 @@ fn emptied_call_region(
                 (name, value.to_string(), index + 1)
             };
             let declared = omissions.iter().any(|(parameter, literal)| {
-                parameter_keyword(parameter, name)
+                worked_call_keyword(pair.rel, parameter, name)
                     && argument_value(literal) == argument_value(&value)
             });
             if !declared {

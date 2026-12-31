@@ -666,3 +666,5 @@ bodies-responses/request-bodies-typed	docs/fern-measurements/bodies-responses/re
 bodies-responses/request-bodies-typed/expected-literals	docs/fern-measurements/bodies-responses/request-bodies-typed/openapi.yml	literals	packaged	fern-expected:docs/fern-measurements/bodies-responses/request-bodies-typed/fern-expected
 bodies-responses/nullable-null-member-body	docs/fern-measurements/bodies-responses/nullable-null-member-body/openapi.yml	python-enums	packaged	-
 bodies-responses/nullable-null-member-body/expected-literals	docs/fern-measurements/bodies-responses/nullable-null-member-body/openapi.yml	literals	packaged	fern-expected:docs/fern-measurements/bodies-responses/nullable-null-member-body/fern-expected
+worked-examples/none-tagged-variant	docs/fern-measurements/worked-examples/none-tagged-variant/openapi.yml	python-enums	packaged	-
+worked-examples/none-tagged-variant/expected-literals	docs/fern-measurements/worked-examples/none-tagged-variant/openapi.yml	literals	packaged	fern-expected:docs/fern-measurements/worked-examples/none-tagged-variant/fern-expected

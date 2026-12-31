@@ -115,3 +115,18 @@ the closeout re-measure of 2026-12-27
 `fernapi/fern-python-sdk` 5.41.3, the pair certified when it was taken; where it
 says "the certified pair" it means that pair. It has not been re-measured at
 the current certified pair, Fern CLI 5.216.0 / fern-python-sdk 5.42.0.
+
+## An example an `allOf` member annotates
+
+A shift-planning document (sha256 prefix `356c4f64`) types the optional query parameters
+`user_id` and `group_ids[]` by components whose `allOf` holds an inline member giving
+the example. The stored tree (the certified pair, Fern CLI 5.216.0 / fern-python-sdk
+5.42.0) passes `user_id="user1"` and `group_ids=["group1"]` (`group_ids_array=` in
+Markdown, a name the method does not have); crozier leaves both out by the ruling above.
+
+The journey
+`comparison_rules::a_minimal_call_leaves_out_an_example_an_all_of_member_annotates`
+holds the rule, with a near miss it reports.
+
+The [measurement record](../../byte-match-ledger-measurements/causes.tsv) holds this gap
+as `output:356c4f642257/minimal-call-annotated-member-example`.

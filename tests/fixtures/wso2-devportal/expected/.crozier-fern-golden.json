@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "wso2-devportal",
+  "corpus_spec_ref": "a5cd4fd948c037ef80542d998c531632221629c0",
+  "corpus_spec_url": "https://raw.githubusercontent.com/abeykoon/Marketplace-API/a5cd4fd948c037ef80542d998c531632221629c0/modules/devportal/resources/dev-portal-swagger.yaml"
+}

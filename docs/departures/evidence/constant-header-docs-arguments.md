@@ -67,3 +67,19 @@ whose operations declare such a header (`letta` `reference.md:21619`, the
 `compare_reports_the_parameter_docs_departures_and_fails_on_any_other_difference`
 in `crates/crozier-e2e/tests/e2e/compare.rs` drives it, and shows the comparison
 failing when one more line of either file differs.
+
+## A description of several paragraphs
+
+The HSI Order API (sha256 prefix `43cecbc3`, `POST /shipmentorders/labels`) defaults its
+`Accept` header to a string and describes it over several paragraphs and a table. The
+stored tree (the certified pair, Fern CLI 5.216.0 / fern-python-sdk 5.42.0) documents
+`**accept:** typing.Literal` with that whole text, for a method that takes no `accept`.
+The rule reads the parameter's block to its closing tags, however long the description
+is, and still only for a header the document defaults.
+
+The journey
+`comparison_rules::a_constant_headers_description_is_explained_over_several_paragraphs`
+holds the rule, with a near miss it reports.
+
+The [measurement record](../../byte-match-ledger-measurements/causes.tsv) holds this gap
+as `output:43cecbc3c30d/constant-header-docs-multi-paragraph`.

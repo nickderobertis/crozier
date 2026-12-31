@@ -313,6 +313,14 @@ mod gap_ledger_departures_c2;
 mod worked_call_validity;
 // llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
 
+// llmlint: ignore-block[expensive_tests_stay_behind_their_own_edge] Each of these journeys generates one small document through the binary and runs `crozier compare` over it, on the crozier-e2e edge every other golden comparison shares; splitting that edge is the drafted follow-up "Give crozier-e2e's generator-replay journeys an Nx edge narrower than e2eReads".
+/// The downloaded specs' differences crozier's own departure rules missed: each
+/// widened or added rule, over one small document showing its causes, beside a
+/// near miss it leaves unmatched.
+#[path = "e2e/comparison_rules.rs"]
+mod comparison_rules;
+// llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
+
 // llmlint: ignore-block[expensive_tests_stay_behind_their_own_edge] Each of these journeys generates one small document through the binary, on the crozier-e2e edge every other golden comparison shares; splitting that edge is the drafted follow-up "Give crozier-e2e's generator-replay journeys an Nx edge narrower than e2eReads".
 /// The spec-pool witness search's `multipart-misc` group: multipart and form
 /// bodies, imports, XML tests and query typing crozier now writes as the
@@ -11646,6 +11654,17 @@ const CORPORA: &[&Corpus] = &[
     &LATERE_APPS,
     &MOJALOOP_CONNECTION_MANAGER,
     &BALLERINA_PAYPAL_PAYMENTS,
+    &BALLERINA_MICROSOFT_TEAMS,
+    &GATCHA_GAMES_ADMIN,
+    &KONFIG_REDKIK,
+    &TUTUR3U_PLATFORM,
+    &WSO2_DEVPORTAL,
+    &SUNDSVALL_CAREMANAGEMENT,
+    &PRL_HARVESTER,
+    &BILLINGO_PYTHON,
+    &VERIWORKLY,
+    &SUNDSVALL_BILLING_DATA_COLLECTOR,
+    &APIDECK_FILE_STORAGE_10,
 ];
 
 #[test]
@@ -38762,6 +38781,17 @@ sdk_env_full_schema!("e2e.rs";
     latere_apps_matches_fern_output,
     mojaloop_connection_manager_matches_fern_output,
     ballerina_paypal_payments_matches_fern_output,
+    ballerina_microsoft_teams_matches_fern_output,
+    gatcha_games_admin_matches_fern_output,
+    konfig_redkik_matches_fern_output,
+    tutur3u_platform_matches_fern_output,
+    wso2_devportal_matches_fern_output,
+    sundsvall_caremanagement_matches_fern_output,
+    prl_harvester_matches_fern_output,
+    billingo_python_matches_fern_output,
+    veriworkly_matches_fern_output,
+    sundsvall_billing_data_collector_matches_fern_output,
+    apideck_file_storage_10_matches_fern_output,
     xyz_hub_matches_fern_output,
     prisma_access_scep_profiles_matches_fern_output,
     cpad_team1_matches_fern_output,
@@ -38980,4 +39010,213 @@ const BALLERINA_PAYPAL_PAYMENTS: Corpus = Corpus {
 #[test]
 fn ballerina_paypal_payments_matches_fern_output() {
     assert_committed_corpus_matches(&BALLERINA_PAYPAL_PAYMENTS);
+}
+
+/// `ballerina-microsoft-teams`: corpus row 7645. Microsoft Teams' Graph API as
+/// Ballerina's connector aligns it: files answered under the range `2XX`, which Fern
+/// throws away and crozier streams (`range-success-binary-response`).
+const BALLERINA_MICROSOFT_TEAMS: Corpus = Corpus {
+    api: "ballerina-microsoft-teams",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn ballerina_microsoft_teams_matches_fern_output() {
+    assert_committed_corpus_matches(&BALLERINA_MICROSOFT_TEAMS);
+}
+
+/// `gatcha-games-admin`: corpus row 7646. A game's administration API: two operations
+/// of one client pass alike a list of UUIDs whose repaired values wrap
+/// (`repeated-wrapped-name-example-overlaps`).
+const GATCHA_GAMES_ADMIN: Corpus = Corpus {
+    api: "gatcha-games-admin",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn gatcha_games_admin_matches_fern_output() {
+    assert_committed_corpus_matches(&GATCHA_GAMES_ADMIN);
+}
+
+/// `konfig-redkik`: corpus row 7647. Konfig's corrected copy of Redkik's user API: a
+/// `required: false` body of a bare `type: object`, whose optional annotation wraps the
+/// signature Fern keeps on one line (`bare-inline-object-body-required`).
+const KONFIG_REDKIK: Corpus = Corpus {
+    api: "konfig-redkik",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn konfig_redkik_matches_fern_output() {
+    assert_committed_corpus_matches(&KONFIG_REDKIK);
+}
+
+/// `tutur3u-platform`: corpus row 7648. Tuturuuu's backend API: a required nullable
+/// property with a declared example is its operation's only argument
+/// (`sole-required-nullable-example-argument`).
+const TUTUR3U_PLATFORM: Corpus = Corpus {
+    api: "tutur3u-platform",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn tutur3u_platform_matches_fern_output() {
+    assert_committed_corpus_matches(&TUTUR3U_PLATFORM);
+}
+
+/// `wso2-devportal`: corpus row 7649. WSO2 API Manager's developer portal API: a
+/// download whose only arguments are required query parameters, all of which Fern's
+/// call leaves out (`omitted-required-arguments-bare-call`).
+const WSO2_DEVPORTAL: Corpus = Corpus {
+    api: "wso2-devportal",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn wso2_devportal_matches_fern_output() {
+    assert_committed_corpus_matches(&WSO2_DEVPORTAL);
+}
+
+/// `sundsvall-caremanagement`: corpus row 7650. Sundsvall's care-management API:
+/// unquoted dates given as properties' own examples, which Fern loses
+/// (`declared-timestamp-departure-misses-sources`).
+const SUNDSVALL_CAREMANAGEMENT: Corpus = Corpus {
+    api: "sundsvall-caremanagement",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn sundsvall_caremanagement_matches_fern_output() {
+    assert_committed_corpus_matches(&SUNDSVALL_CAREMANAGEMENT);
+}
+
+/// `prl-harvester`: corpus row 7651. UCLA Library's harvester API: a list item whose
+/// `allOf` holds an `anyOf` of required alternatives, none of which Fern's worked model
+/// passes (`nested-anyof-arm-argument`).
+const PRL_HARVESTER: Corpus = Corpus {
+    api: "prl-harvester",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn prl_harvester_matches_fern_output() {
+    assert_committed_corpus_matches(&PRL_HARVESTER);
+}
+
+/// `billingo-python`: corpus row 7652. Billingo's invoicing API: optional `format:
+/// date` query parameters with unquoted examples, which Fern's calls leave out
+/// (`unquoted-date-parameter-example`).
+const BILLINGO_PYTHON: Corpus = Corpus {
+    api: "billingo-python",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn billingo_python_matches_fern_output() {
+    assert_committed_corpus_matches(&BILLINGO_PYTHON);
+}
+
+/// `veriworkly`: corpus row 7653. VeriWorkly's resume API: an unquoted date-time inside
+/// a request body's own example, which Fern loses
+/// (`declared-timestamp-departure-misses-sources`).
+const VERIWORKLY: Corpus = Corpus {
+    api: "veriworkly",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn veriworkly_matches_fern_output() {
+    assert_committed_corpus_matches(&VERIWORKLY);
+}
+
+/// `sundsvall-billing-data-collector`: corpus row 7654. Sundsvall's billing data
+/// collector: required `format: date` query parameters with unquoted examples, for
+/// which Fern writes its placeholder (`unquoted-date-required-parameter`).
+const SUNDSVALL_BILLING_DATA_COLLECTOR: Corpus = Corpus {
+    api: "sundsvall-billing-data-collector",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn sundsvall_billing_data_collector_matches_fern_output() {
+    assert_committed_corpus_matches(&SUNDSVALL_BILLING_DATA_COLLECTOR);
+}
+
+/// `apideck-file-storage-10`: corpus row 7655. Apideck's file-storage API: a download
+/// answered as `*/*` whose required query parameter Fern's docstring call leaves out
+/// (`wildcard-download-docstring-omits-required-query`).
+const APIDECK_FILE_STORAGE_10: Corpus = Corpus {
+    api: "apideck-file-storage-10",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn apideck_file_storage_10_matches_fern_output() {
+    assert_committed_corpus_matches(&APIDECK_FILE_STORAGE_10);
 }
