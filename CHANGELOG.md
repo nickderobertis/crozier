@@ -6,6 +6,18 @@ Commit messages; do not edit released sections by hand.
 
 ## [Unreleased]
 
+## [0.0.210](https://github.com/nickderobertis/crozier/compare/v0.0.209...v0.0.210) - 2026-12-31
+
+### Fixed
+
+- *(generator)* refuse the downloaded specs whose faults Fern refuses ([#1246](https://github.com/nickderobertis/crozier/pull/1246))
+
+## [0.0.209](https://github.com/nickderobertis/crozier/compare/v0.0.208...v0.0.209) - 2026-12-31
+
+### Fixed
+
+- *(generator)* match Fern's unions whose members share a parent ([#1244](https://github.com/nickderobertis/crozier/pull/1244))
+
 ## [0.0.208](https://github.com/nickderobertis/crozier/compare/v0.0.207...v0.0.208) - 2026-12-31
 
 ### Fixed
