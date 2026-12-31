@@ -2857,8 +2857,8 @@ that is. Each was compared with its stored tree; no Fern ran for them.
 
 | outcome | rows | specs |
 |---|---:|---:|
-| `match` | 23 | 11 in both modes, and `d4c7707cabc0` in `python-enums` |
-| `differs` | 18 | 9 in both modes |
+| `match` | 29 | 14 in both modes, and `d4c7707cabc0` in `python-enums` |
+| `differs` | 12 | 6 in both modes |
 
 No remaining difference comes from one of the 17 causes: `detail` names each cause left and
 the task that owns it. Five of the matching specs are goldens, corpus rows 7465 to 7469. A
@@ -2879,8 +2879,8 @@ each. No Fern ran for them.
 
 | outcome | rows | specs |
 |---|---:|---:|
-| `match` | 14 | 7 |
-| `differs` | 22 | 11 |
+| `match` | 16 | 8 |
+| `differs` | 20 | 10 |
 
 No remaining difference comes from one of the 17 causes: `detail` names each cause left and the task
 of the same plan that owns it. Five of the matching specs are goldens, corpus rows 7565 to 7569.
@@ -2911,8 +2911,7 @@ query, and the values its worked call passes. crozier follows the pair on 28 of 
 departs on `query-date-array-one-or-many-scalar-serializer`
 ([`date-array-query-serialization`](../departures/evidence/date-array-query-serialization.md)).
 Each row of [`causes.tsv`](causes.tsv) names the function that holds the rule and the test
-or golden that holds it. Two are known Fern bugs, matched for now
-([`docs/matching.md`](../matching.md)): `followed-bare-required-member-in-body` and
+or golden that holds it. Two are known Fern bugs, matched for now: `followed-bare-required-member-in-body` and
 `multipart-list-of-binary-component`.
 
 [`comparisons.tsv`](comparisons.tsv) holds the 57 comparisons of the 29 specs that show one
