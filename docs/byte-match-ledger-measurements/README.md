@@ -2777,3 +2777,27 @@ whose only stored tree that is. No Fern ran for them.
 No remaining difference comes from one of the 18 causes: `detail` names each cause left and
 the task that owns it. Six of the specs matching in both modes are goldens, corpus rows 7525
 to 7530; the seventh, `685e06b8a994`, is another version of the Dub API of row 7530.
+
+## Typed request bodies of the downloaded specs (2026-12-30)
+
+The downloaded-spec screen of 2026-12-28 attributed 17 causes to the types, arguments and
+worked examples of request bodies. crozier follows the pair on all 17. Each row of
+[`causes.tsv`](causes.tsv) names the function that holds the rule and the test or golden
+that holds it. `inline-body-allof-ref-union-lends-branches` is a known Fern bug, matched for
+now ([`docs/matching.md`](../matching.md)); the other 16 are `fixed`, and
+`inheritance-union-component-body` already was, by `request-bodies-sent` (#1235).
+
+[`comparisons.tsv`](comparisons.tsv) holds the 41 comparisons of the 21 specs that show one
+of them: both enum modes, and `python-enums` alone for `d4c7707cabc0`, whose only stored tree
+that is. Each was compared with its stored tree; no Fern ran for them.
+
+| outcome | rows | specs |
+|---|---:|---:|
+| `match` | 19 | 9 in both modes, and `d4c7707cabc0` in `python-enums` |
+| `differs` | 22 | 11 in both modes |
+
+No remaining difference comes from one of the 17 causes: `detail` names each cause left and
+the task that owns it. Five of the matching specs are goldens, corpus rows 7465 to 7469. A
+sixth, `7d563b9a8294`, is not one: its only grant limits what a copy may be used for,
+which [`docs/corpus-licensing.md`](../corpus-licensing.md) refuses, so only its hash, its
+source and its two results are recorded here.
