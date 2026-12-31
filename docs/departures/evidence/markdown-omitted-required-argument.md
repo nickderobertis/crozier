@@ -85,8 +85,10 @@ In `62810d85` and `d1b013a8` Fern's call holds nothing at all
 (`client.import_export.export_an_application()`), and in `d1b013a8` crozier's import
 line names the classes of the values it passes beside `FernApi`. The rule reads both. A
 call that `unsatisfied-body-example-arguments` or `optional-raw-body-example-argument`
-explains stays theirs, and a required file part stays
-`multipart-object-required-file-example`'s.
+explains stays theirs, a required file part stays
+`multipart-object-required-file-example`'s, and a call holding nothing whose missing
+arguments include a typeless value stays `typeless-body-required-arguments`'s
+(`worked_examples::typeless_body_values_keep_required_arguments`).
 
 The journeys
 `comparison_rules::a_download_passes_its_required_query_enum_in_docstrings`,
