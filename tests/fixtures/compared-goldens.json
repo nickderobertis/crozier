@@ -1776,6 +1776,7 @@
       ]
     },
     "tests/fixtures/deepsearch-ds-v2/expected": {},
+    "tests/fixtures/deplio-public/expected": {},
     "tests/fixtures/descope-authzcache/expected": {},
     "tests/fixtures/dfe-lead-provider/expected": {},
     "tests/fixtures/didhub-api/expected": {},
@@ -1794,7 +1795,9 @@
     "tests/fixtures/dragoscv-mmo/expected": {},
     "tests/fixtures/drawings-anomaly-detection/expected": {},
     "tests/fixtures/dstack-rest-plugin/expected": {},
+    "tests/fixtures/dub-openapi-deduped/expected": {},
     "tests/fixtures/duragraph/expected": {},
+    "tests/fixtures/dynatrace-automation/expected": {},
     "tests/fixtures/dystore-api/expected": {},
     "tests/fixtures/dystore-api/expected-literals": {
       "excluded": [
@@ -2936,6 +2939,7 @@
     },
     "tests/fixtures/saas-pattern-groups/expected": {},
     "tests/fixtures/sac-backend/expected": {},
+    "tests/fixtures/sayfirst-contract/expected": {},
     "tests/fixtures/scaleapi-llm-engine/expected": {},
     "tests/fixtures/scaleapi-llm-engine/expected-literals": {
       "excluded": [
@@ -2962,6 +2966,7 @@
     "tests/fixtures/ska-oso-panel-decision/expected": {},
     "tests/fixtures/skool-entry/expected": {},
     "tests/fixtures/skool/expected": {},
+    "tests/fixtures/slabs-notes/expected": {},
     "tests/fixtures/slurmdb-rest/expected": {},
     "tests/fixtures/sourcefuse-bpmn-service/expected": {},
     "tests/fixtures/sourcefuse-bpmn-service/expected-literals": {
@@ -3130,6 +3135,7 @@
     "tests/fixtures/xero.com-xero-payroll-au/expected": {},
     "tests/fixtures/xfsc-oidc-identity-resolver/expected": {},
     "tests/fixtures/yasosu-public/expected": {},
+    "tests/fixtures/yoshrote-jobbers/expected": {},
     "tests/fixtures/yourbrand-ticketing/expected": {},
     "tests/fixtures/ziptax-node/expected": {},
     "tests/fixtures/zoernert-vsi/expected": {},

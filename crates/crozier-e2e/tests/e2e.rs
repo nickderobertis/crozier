@@ -351,6 +351,10 @@ mod gap_ledger_golden_requests;
 /// first of a `oneOf`'s satisfied alternatives.
 #[path = "e2e/gap_ledger_golden_values.rs"]
 mod gap_ledger_golden_values;
+/// Unions and enums in parameters, error bodies, response items and event
+/// streams the downloaded-spec screen measured, over a small document.
+#[path = "e2e/parameter_and_error_unions.rs"]
+mod parameter_and_error_unions;
 // llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
 
 // llmlint: ignore-block[expensive_tests_stay_behind_their_own_edge] Each of these journeys generates one small document through the binary, on the crozier-e2e edge every other golden comparison shares; splitting that edge is the drafted follow-up "Give crozier-e2e's generator-replay journeys an Nx edge narrower than e2eReads".
@@ -11155,6 +11159,12 @@ const CORPORA: &[&Corpus] = &[
     &AUCTION_NATION,
     &APTS_SHORTLINKER,
     &PIXLSTASH,
+    &YOSHROTE_JOBBERS,
+    &SLABS_NOTES,
+    &SAYFIRST_CONTRACT,
+    &DYNATRACE_AUTOMATION,
+    &DEPLIO_PUBLIC,
+    &DUB_OPENAPI_DEDUPED,
     &GOOGLEAPIS_ML_V1,
     &BIOLM_LLTP,
     &DRAWINGS_ANOMALY_DETECTION,
@@ -36696,6 +36706,120 @@ fn pixlstash_matches_fern_output() {
     assert_committed_corpus_matches(&PIXLSTASH);
 }
 
+/// `yoshrote-jobbers`: corpus row 7525. The Jobbers task-queue API: the first golden with one
+/// object that declares `schema.contentMediaType` and `schema.maxLength`, or
+/// `schema.minLength`; its form field of a string or a binary string is `bytes`.
+const YOSHROTE_JOBBERS: Corpus = Corpus {
+    api: "yoshrote-jobbers",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn yoshrote_jobbers_matches_fern_output() {
+    assert_committed_corpus_matches(&YOSHROTE_JOBBERS);
+}
+
+/// `slabs-notes`: corpus row 7526. Slabs' notes API: a query parameter that is a union of an
+/// int64 integer and a one-valued string enum, converted before it is sent.
+const SLABS_NOTES: Corpus = Corpus {
+    api: "slabs-notes",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn slabs_notes_matches_fern_output() {
+    assert_committed_corpus_matches(&SLABS_NOTES);
+}
+
+/// `sayfirst-contract`: corpus row 7527. Sayfirst's control-plane contract: the first golden
+/// with one object that declares `schema.$defs` and `schema.allOf`; its unions of references
+/// that name nothing are unknown values.
+const SAYFIRST_CONTRACT: Corpus = Corpus {
+    api: "sayfirst-contract",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn sayfirst_contract_matches_fern_output() {
+    assert_committed_corpus_matches(&SAYFIRST_CONTRACT);
+}
+
+/// `dynatrace-automation`: corpus row 7528. Dynatrace's Automation API 1.704.1: the first
+/// golden with one object that declares `schema.anyOf:sole-member` and `schema.default`,
+/// `schema.nullable` or `schema.readOnly`, and `schema.deprecated` and `schema.uniqueItems`; a
+/// union whose one member is empty is an unknown value.
+const DYNATRACE_AUTOMATION: Corpus = Corpus {
+    api: "dynatrace-automation",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn dynatrace_automation_matches_fern_output() {
+    assert_committed_corpus_matches(&DYNATRACE_AUTOMATION);
+}
+
+/// `deplio-public`: corpus row 7529. Deplio's public API: the first golden with one object that
+/// declares `schema.default` and `schema.example:date-string`; a query union whose last member
+/// is an `allOf` of one reference is that component.
+const DEPLIO_PUBLIC: Corpus = Corpus {
+    api: "deplio-public",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn deplio_public_matches_fern_output() {
+    assert_committed_corpus_matches(&DEPLIO_PUBLIC);
+}
+
+/// `dub-openapi-deduped`: corpus row 7530. Dub's API as spiceflow's SDK experiment dedupes it:
+/// the first golden with one object that declares `schema.default` and
+/// `schema.enum:wildcard-member`; a query `anyOf` of one-valued enums stays a union.
+const DUB_OPENAPI_DEDUPED: Corpus = Corpus {
+    api: "dub-openapi-deduped",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn dub_openapi_deduped_matches_fern_output() {
+    assert_committed_corpus_matches(&DUB_OPENAPI_DEDUPED);
+}
+
 /// `googleapis-ml-v1`: corpus row 7585. Google's AI Platform Training & Prediction API: a
 /// property description holding three double quotes, which Fern escapes in every docstring
 /// (`docstring-triple-quote-escape`).
@@ -37766,6 +37890,12 @@ sdk_env_full_schema!("e2e.rs";
     auction_nation_matches_fern_output,
     apts_shortlinker_matches_fern_output,
     pixlstash_matches_fern_output,
+    yoshrote_jobbers_matches_fern_output,
+    slabs_notes_matches_fern_output,
+    sayfirst_contract_matches_fern_output,
+    dynatrace_automation_matches_fern_output,
+    deplio_public_matches_fern_output,
+    dub_openapi_deduped_matches_fern_output,
     googleapis_ml_v1_matches_fern_output,
     biolm_lltp_matches_fern_output,
     drawings_anomaly_detection_matches_fern_output,

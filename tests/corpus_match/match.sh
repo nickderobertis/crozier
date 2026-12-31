@@ -186,6 +186,12 @@ inventory=(
   auction_nation_matches_fern_output
   apts_shortlinker_matches_fern_output
   pixlstash_matches_fern_output
+  yoshrote_jobbers_matches_fern_output
+  slabs_notes_matches_fern_output
+  sayfirst_contract_matches_fern_output
+  dynatrace_automation_matches_fern_output
+  deplio_public_matches_fern_output
+  dub_openapi_deduped_matches_fern_output
   googleapis_ml_v1_matches_fern_output
   biolm_lltp_matches_fern_output
   drawings_anomaly_detection_matches_fern_output

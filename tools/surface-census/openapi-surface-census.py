@@ -27,7 +27,7 @@ Four rules make the number honest; none of them a `grep` obeys.
   `default`, `enum`, `const`) are never descended into for the same reason.
 * **A missing source is a hard failure, not a silent skip.** A missing committed
   document would otherwise report as declaring nothing,
-  and 527 of the 558 registered sources live in `corpus-sources/` (a split
+  and 533 of the 564 registered sources live in `corpus-sources/` (a split
   `tools/surface-census/tests/surface_census_test.py` holds to the registry, so it cannot drift). Pass
   `--allow-missing` to downgrade that to a warning, or `--original-fixtures-only` to
   census only the original fixture directories on purpose.
@@ -3102,7 +3102,7 @@ PORT_PINS = (
         "Census.parameter_shape_predicates",
         "src/ir.rs::hoist_param_enum",
         "that parameter item unions still satisfy the same hoisting conditions",
-        "2dbe92356fbcf3d5",
+        "60f8311a549c8367",
     ),
     PortPin(
         "global_headers",
@@ -3137,7 +3137,7 @@ PORT_PINS = (
         "Census.__init__",
         "src/ir.rs::is_auth_managed_header",
         "that apiKey header schemes still suppress promotion by wire name",
-        "bcb49ca94e6e4d7d",
+        "be33736f48e01682",
     ),
     PortPin(
         "own_deprecated",

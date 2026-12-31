@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "dynatrace-automation",
+  "corpus_spec_ref": "1627c66a839c41f6f283d8b22ec975737084fa6a",
+  "corpus_spec_url": "https://raw.githubusercontent.com/dynatrace-oss/terraform-provider-dynatrace/1627c66a839c41f6f283d8b22ec975737084fa6a/documentation/schema-history/automation/openapi-1.704.1.yaml"
+}

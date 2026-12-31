@@ -1,0 +1,3029 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "FastAPI",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/": {
+      "get": {
+        "summary": "Read Root",
+        "description": "Serve the index page.",
+        "operationId": "read_root__get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RootResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/submit-task": {
+      "post": {
+        "summary": "Submit Task",
+        "description": "Handle task submission.",
+        "operationId": "submit_task_submit_task_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Task"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Submit Task Submit Task Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/schedule-task": {
+      "post": {
+        "summary": "Schedule Task",
+        "description": "Schedule a task to run at a specific UTC datetime.",
+        "operationId": "schedule_task_schedule_task_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScheduleTaskRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Schedule Task Schedule Task Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/task-status/{task_id}": {
+      "get": {
+        "summary": "Get Task Status",
+        "description": "Retrieve the status of a specific task.\n\nIf the task is the root of a DAG (has ``dag_callbacks``), the response\nincludes a ``dag_diagram`` field containing a mermaid flowchart of the\nfull DAG structure rooted at this task.",
+        "operationId": "get_task_status_task_status__task_id__get",
+        "parameters": [
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Task Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Get Task Status Task Status  Task Id  Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/task/{task_id}/cancel": {
+      "post": {
+        "summary": "Cancel Task",
+        "description": "Cancel a running task by publishing to its cancellation channel.",
+        "operationId": "cancel_task_task__task_id__cancel_post",
+        "parameters": [
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Task Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Cancel Task Task  Task Id  Cancel Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/tasks/cancel": {
+      "post": {
+        "summary": "Cancel Tasks",
+        "description": "Cancel multiple tasks by publishing to each task's cancellation channel.",
+        "operationId": "cancel_tasks_tasks_cancel_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkCancelRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Cancel Tasks Tasks Cancel Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/task-list": {
+      "get": {
+        "summary": "Get Task List",
+        "description": "Retrieve the list of all tasks.",
+        "operationId": "get_task_list_task_list_get",
+        "parameters": [
+          {
+            "name": "queue",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Queue"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "exclusiveMinimum": 0,
+              "default": 10,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 26,
+                  "maxLength": 26,
+                  "pattern": "[0-7][0123456789ABCDEFGHJKMNPQRSTVWXYZ]{25}"
+                },
+                {
+                  "type": "string",
+                  "contentMediaType": "application/octet-stream",
+                  "minLength": 16,
+                  "maxLength": 16
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start"
+            }
+          },
+          {
+            "name": "order_by",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/PaginationOrder",
+              "default": "submitted_at"
+            }
+          },
+          {
+            "name": "task_name",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Task Name"
+            }
+          },
+          {
+            "name": "task_version",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Task Version"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/TaskStatus"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Get Task List Task List Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/queues/{role}": {
+      "get": {
+        "summary": "Get Queues",
+        "description": "Retrieve the list of all queues for a given role.",
+        "operationId": "get_queues_queues__role__get",
+        "parameters": [
+          {
+            "name": "role",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Role"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Get Queues Queues  Role  Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Set Queues",
+        "description": "Set the list of all queues for a given role.",
+        "operationId": "set_queues_queues__role__post",
+        "parameters": [
+          {
+            "name": "role",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Role"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "title": "Queues"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Set Queues Queues  Role  Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/queues": {
+      "get": {
+        "summary": "Get All Queues",
+        "description": "Retrieve the list of all queues.",
+        "operationId": "get_all_queues_queues_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Get All Queues Queues Get"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Create Queue",
+        "description": "Create a new queue with its configuration. Returns 409 if the queue already exists.",
+        "operationId": "create_queue_queues_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QueueConfig"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Create Queue Queues Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/queues/{queue_name}/config": {
+      "get": {
+        "summary": "Get Queue Config",
+        "description": "Retrieve the configuration for a specific queue.",
+        "operationId": "get_queue_config_queues__queue_name__config_get",
+        "parameters": [
+          {
+            "name": "queue_name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Queue Name"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Get Queue Config Queues  Queue Name  Config Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/queues/{queue_name}": {
+      "put": {
+        "summary": "Update Queue",
+        "description": "Create or update the configuration for a queue. The name in the body is ignored; the path name is used.",
+        "operationId": "update_queue_queues__queue_name__put",
+        "parameters": [
+          {
+            "name": "queue_name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Queue Name"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QueueConfig"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Update Queue Queues  Queue Name  Put"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete Queue",
+        "description": "Delete a queue and remove it from all roles. Returns 404 if the queue does not exist.",
+        "operationId": "delete_queue_queues__queue_name__delete",
+        "parameters": [
+          {
+            "name": "queue_name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Queue Name"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Delete Queue Queues  Queue Name  Delete"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/dead-letter-queue": {
+      "get": {
+        "summary": "Get Dead Letter Queue",
+        "description": "Search the dead letter queue.\n\nReturns tasks that have exhausted retries or been permanently failed, optionally\nfiltered by queue, task name, or version. Results include the task summary and\nthe most recent error message.",
+        "operationId": "get_dead_letter_queue_dead_letter_queue_get",
+        "parameters": [
+          {
+            "name": "queue",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filter by queue name.",
+              "title": "Queue"
+            },
+            "description": "Filter by queue name."
+          },
+          {
+            "name": "task_name",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filter by task name.",
+              "title": "Task Name"
+            },
+            "description": "Filter by task name."
+          },
+          {
+            "name": "task_version",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filter by task version.",
+              "title": "Task Version"
+            },
+            "description": "Filter by task version."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "exclusiveMinimum": 0,
+              "description": "Maximum number of entries to return.",
+              "default": 100,
+              "title": "Limit"
+            },
+            "description": "Maximum number of entries to return."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Get Dead Letter Queue Dead Letter Queue Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Remove From Dlq",
+        "description": "Bulk remove tasks from the dead letter queue by task ID.",
+        "operationId": "remove_from_dlq_dead_letter_queue_delete",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DLQRemoveRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Remove From Dlq Dead Letter Queue Delete"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/dead-letter-queue/{task_id}/history": {
+      "get": {
+        "summary": "Get Dlq Task History",
+        "description": "Retrieve the full failure history for a dead-lettered task.\n\nReturns every recorded failure event for the task in chronological order,\nincluding the retry attempt number, timestamp, and error message for each failure.",
+        "operationId": "get_dlq_task_history_dead_letter_queue__task_id__history_get",
+        "parameters": [
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Task Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Get Dlq Task History Dead Letter Queue  Task Id  History Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/dead-letter-queue/resubmit": {
+      "post": {
+        "summary": "Resubmit From Dlq",
+        "description": "Bulk resubmit tasks from the dead letter queue back into their active queues.",
+        "operationId": "resubmit_from_dlq_dead_letter_queue_resubmit_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DLQResubmitRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Resubmit From Dlq Dead Letter Queue Resubmit Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/active-tasks": {
+      "get": {
+        "summary": "Get Active Tasks",
+        "description": "Retrieve tasks currently being executed (those with an active heartbeat record).",
+        "operationId": "get_active_tasks_active_tasks_get",
+        "parameters": [
+          {
+            "name": "queue",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Queue"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Get Active Tasks Active Tasks Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/scheduled-tasks": {
+      "get": {
+        "summary": "Get Scheduled Tasks",
+        "description": "Retrieve scheduled tasks filtered by queue, and optionally by task name or version.",
+        "operationId": "get_scheduled_tasks_scheduled_tasks_get",
+        "parameters": [
+          {
+            "name": "queue",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Queue"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "exclusiveMinimum": 0,
+              "default": 10,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 26,
+                  "maxLength": 26,
+                  "pattern": "[0-7][0123456789ABCDEFGHJKMNPQRSTVWXYZ]{25}"
+                },
+                {
+                  "type": "string",
+                  "contentMediaType": "application/octet-stream",
+                  "minLength": 16,
+                  "maxLength": 16
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start"
+            }
+          },
+          {
+            "name": "order_by",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/PaginationOrder",
+              "default": "submitted_at"
+            }
+          },
+          {
+            "name": "task_name",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Task Name"
+            }
+          },
+          {
+            "name": "task_version",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Task Version"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/TaskStatus"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Get Scheduled Tasks Scheduled Tasks Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/roles": {
+      "get": {
+        "summary": "Get All Roles",
+        "description": "Retrieve the list of all roles.",
+        "operationId": "get_all_roles_roles_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Get All Roles Roles Get"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Create Role",
+        "description": "Create a new role with an initial set of queues. Returns 409 if the role already exists.",
+        "operationId": "create_role_roles_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Create Role Roles Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/roles/{role_name}": {
+      "get": {
+        "summary": "Get Role",
+        "description": "Retrieve the queues assigned to a specific role.",
+        "operationId": "get_role_roles__role_name__get",
+        "parameters": [
+          {
+            "name": "role_name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Role Name"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Get Role Roles  Role Name  Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Update Role",
+        "description": "Replace the queue list for a role. Returns 404 if the role does not exist.",
+        "operationId": "update_role_roles__role_name__put",
+        "parameters": [
+          {
+            "name": "role_name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Role Name"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "title": "Queues"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Update Role Roles  Role Name  Put"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete Role",
+        "description": "Delete a role. Queue configs are preserved. Returns 404 if the role does not exist.",
+        "operationId": "delete_role_roles__role_name__delete",
+        "parameters": [
+          {
+            "name": "role_name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Role Name"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Delete Role Roles  Role Name  Delete"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/roles/{role_name}/refresh": {
+      "post": {
+        "summary": "Refresh Role",
+        "description": "Bump the refresh tag for a role, causing workers to reload their queue list on the next poll.",
+        "operationId": "refresh_role_roles__role_name__refresh_post",
+        "parameters": [
+          {
+            "name": "role_name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Role Name"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Refresh Role Roles  Role Name  Refresh Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/task-routing/{task_name}/{task_version}": {
+      "get": {
+        "summary": "Get Task Routing",
+        "description": "Retrieve the routing configuration for a specific task type.",
+        "operationId": "get_task_routing_task_routing__task_name___task_version__get",
+        "parameters": [
+          {
+            "name": "task_name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Task Name"
+            }
+          },
+          {
+            "name": "task_version",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Task Version"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Get Task Routing Task Routing  Task Name   Task Version  Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Update Task Routing",
+        "description": "Create or update the routing configuration for a task type. Path parameters override body values.",
+        "operationId": "update_task_routing_task_routing__task_name___task_version__put",
+        "parameters": [
+          {
+            "name": "task_name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Task Name"
+            }
+          },
+          {
+            "name": "task_version",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Task Version"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoutingConfig"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Update Task Routing Task Routing  Task Name   Task Version  Put"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete Task Routing",
+        "description": "Remove the routing configuration for a task type. Returns 404 if it does not exist.",
+        "operationId": "delete_task_routing_task_routing__task_name___task_version__delete",
+        "parameters": [
+          {
+            "name": "task_name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Task Name"
+            }
+          },
+          {
+            "name": "task_version",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Task Version"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Delete Task Routing Task Routing  Task Name   Task Version  Delete"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/submit-dag": {
+      "post": {
+        "summary": "Submit Dag",
+        "description": "Submit an ad-hoc DAG defined as a mermaid flowchart.\n\nParses the diagram, assigns ULIDs to each node, initialises fan-in Redis\nsets, and enqueues all root tasks.  Returns the IDs of the submitted root\ntasks.",
+        "operationId": "submit_dag_submit_dag_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubmitDAGRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Submit Dag Submit Dag Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/cron-dags": {
+      "post": {
+        "summary": "Create Cron Dag",
+        "description": "Create a new cron-scheduled DAG entry.",
+        "operationId": "create_cron_dag_cron_dags_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CronDAGRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Create Cron Dag Cron Dags Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "summary": "List Cron Dags",
+        "description": "List all cron-scheduled DAG entries ordered by next run time.",
+        "operationId": "list_cron_dags_cron_dags_get",
+        "parameters": [
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 50,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response List Cron Dags Cron Dags Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/cron-dags/{cron_id}": {
+      "get": {
+        "summary": "Get Cron Dag",
+        "description": "Retrieve a single cron-scheduled DAG entry by ID.",
+        "operationId": "get_cron_dag_cron_dags__cron_id__get",
+        "parameters": [
+          {
+            "name": "cron_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Cron Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Get Cron Dag Cron Dags  Cron Id  Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Update Cron Dag",
+        "description": "Replace the diagram and settings for a cron-scheduled DAG entry.\n\nThe entry ``id`` and ``created_at`` are preserved; the schedule is reset\nto the next occurrence of the (possibly updated) cron expression.",
+        "operationId": "update_cron_dag_cron_dags__cron_id__put",
+        "parameters": [
+          {
+            "name": "cron_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Cron Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CronDAGRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Update Cron Dag Cron Dags  Cron Id  Put"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete Cron Dag",
+        "description": "Delete a cron-scheduled DAG entry. Returns 404 if not found.",
+        "operationId": "delete_cron_dag_cron_dags__cron_id__delete",
+        "parameters": [
+          {
+            "name": "cron_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Cron Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Delete Cron Dag Cron Dags  Cron Id  Delete"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/dags": {
+      "get": {
+        "summary": "List Dags",
+        "description": "List all DAG runs ordered by submission time (oldest first).",
+        "operationId": "list_dags_dags_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "exclusiveMinimum": 0,
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response List Dags Dags Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/dags/{dag_run_id}": {
+      "get": {
+        "summary": "Get Dag",
+        "description": "Get details of a single DAG run including the IDs of all tasks within it.",
+        "operationId": "get_dag_dags__dag_run_id__get",
+        "parameters": [
+          {
+            "name": "dag_run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Dag Run Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Get Dag Dags  Dag Run Id  Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/dags/{dag_run_id}/cancel": {
+      "post": {
+        "summary": "Cancel Dag",
+        "description": "Cancel every non-terminal task in a DAG run.\n\nSCHEDULED/SUBMITTED tasks are cancelled immediately; STARTED tasks are signalled\nvia a single DAG-wide pub/sub broadcast rather than one message per task. Pass\n``?verbose=true`` for a per-task breakdown; the default response is a fixed-size\naggregate summary regardless of run size.",
+        "operationId": "cancel_dag_dags__dag_run_id__cancel_post",
+        "parameters": [
+          {
+            "name": "dag_run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Dag Run Id"
+            }
+          },
+          {
+            "name": "verbose",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Verbose"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Cancel Dag Dags  Dag Run Id  Cancel Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/dags/{dag_run_id}/resume-check": {
+      "get": {
+        "summary": "Check Dag Resumable",
+        "description": "Read-only check for whether a DAG run can currently be resumed.\n\nNo side effects -- safe to poll for driving a \"Resume\" button's enabled state.",
+        "operationId": "check_dag_resumable_dags__dag_run_id__resume_check_get",
+        "parameters": [
+          {
+            "name": "dag_run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Dag Run Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Check Dag Resumable Dags  Dag Run Id  Resume Check Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/dags/{dag_run_id}/resume": {
+      "post": {
+        "summary": "Resume Dag",
+        "description": "Retry every FAILED/STALLED/CANCELLED/DROPPED task in a DAG run from its stored parameters.\n\nRequires the run's task history, DAG run index, and (if the run uses fan-in)\nfan-in tracking to not have been expunged by Cleaner age-based cleanup or fan-in\nTTL expiry -- see GET /dags/{dag_run_id}/resume-check and\ndocs/dag-resume-design.md for what each unresumable reason means.",
+        "operationId": "resume_dag_dags__dag_run_id__resume_post",
+        "parameters": [
+          {
+            "name": "dag_run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Dag Run Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Resume Dag Dags  Dag Run Id  Resume Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "BackoffStrategy": {
+        "type": "string",
+        "enum": [
+          "constant",
+          "linear",
+          "exponential",
+          "exponential_jitter"
+        ],
+        "title": "BackoffStrategy",
+        "description": "Backoff strategy to use when retrying a task."
+      },
+      "BulkCancelRequest": {
+        "properties": {
+          "task_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Task Ids",
+            "description": "List of task IDs to cancel."
+          }
+        },
+        "type": "object",
+        "required": [
+          "task_ids"
+        ],
+        "title": "BulkCancelRequest",
+        "description": "Request body for bulk task cancellation."
+      },
+      "ConcurrencyPolicy": {
+        "type": "string",
+        "enum": [
+          "always",
+          "skip_if_running"
+        ],
+        "title": "ConcurrencyPolicy",
+        "description": "Controls what happens when a cron fires and the previous run is still active."
+      },
+      "CronDAGRequest": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Human-readable name for the cron entry."
+          },
+          "cron_expr": {
+            "type": "string",
+            "title": "Cron Expr",
+            "description": "Standard 5-field cron expression (e.g. '0 6 * * *')."
+          },
+          "diagram": {
+            "type": "string",
+            "title": "Diagram",
+            "description": "Mermaid flowchart text describing the DAG."
+          },
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled",
+            "description": "Whether the entry fires on schedule.",
+            "default": true
+          },
+          "concurrency_policy": {
+            "$ref": "#/components/schemas/ConcurrencyPolicy",
+            "description": "What to do when a new run fires while the previous one is still active.",
+            "default": "always"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "cron_expr",
+          "diagram"
+        ],
+        "title": "CronDAGRequest",
+        "description": "Request body for creating or updating a cron-scheduled DAG."
+      },
+      "DAGTaskSpec": {
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 26,
+                "minLength": 26,
+                "pattern": "[0-7][0123456789ABCDEFGHJKMNPQRSTVWXYZ]{25}"
+              },
+              {
+                "type": "string",
+                "maxLength": 16,
+                "minLength": 16,
+                "contentMediaType": "application/octet-stream"
+              }
+            ],
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "queue": {
+            "type": "string",
+            "title": "Queue",
+            "default": "default"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version",
+            "default": 0
+          },
+          "parameters": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Parameters",
+            "default": {}
+          },
+          "dag_callbacks": {
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/SimpleCallback"
+                },
+                {
+                  "$ref": "#/components/schemas/FanInCallback"
+                },
+                {
+                  "$ref": "#/components/schemas/DynamicFanOutCallback"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "type",
+                "mapping": {
+                  "dynamic_fanout": "#/components/schemas/DynamicFanOutCallback",
+                  "fan_in": "#/components/schemas/FanInCallback",
+                  "simple": "#/components/schemas/SimpleCallback"
+                }
+              }
+            },
+            "type": "array",
+            "title": "Dag Callbacks",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "DAGTaskSpec",
+        "description": "Serialisable specification for a single task node.\n\nThe `id` is pre-assigned at DAG construction time so that fan-in sets can\nreference it before the task is ever submitted."
+      },
+      "DLQRemoveRequest": {
+        "properties": {
+          "task_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Task Ids",
+            "description": "List of task IDs to remove."
+          }
+        },
+        "type": "object",
+        "required": [
+          "task_ids"
+        ],
+        "title": "DLQRemoveRequest",
+        "description": "Request body for bulk removal from the dead letter queue."
+      },
+      "DLQResubmitRequest": {
+        "properties": {
+          "task_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Ids",
+            "description": "Explicit list of task IDs to resubmit."
+          },
+          "queue": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Queue",
+            "description": "Resubmit only tasks from this queue."
+          },
+          "task_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Name",
+            "description": "Resubmit only tasks with this name."
+          },
+          "task_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Version",
+            "description": "Resubmit only tasks with this version."
+          },
+          "reset_retry_count": {
+            "type": "boolean",
+            "title": "Reset Retry Count",
+            "description": "Reset retry_attempt to 0 before resubmitting.",
+            "default": true
+          },
+          "limit": {
+            "type": "integer",
+            "maximum": 1000.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Limit",
+            "description": "Maximum number of tasks to resubmit (filter mode only).",
+            "default": 100
+          }
+        },
+        "type": "object",
+        "title": "DLQResubmitRequest",
+        "description": "Filter criteria for bulk resubmission from the dead letter queue.\n\nProvide either `task_ids` for an explicit list, or one or more of `queue`,\n`task_name`, and `task_version` to select by filter. At least one field\nmust be set to prevent accidentally resubmitting the entire queue."
+      },
+      "DeadLetterPolicy": {
+        "type": "string",
+        "enum": [
+          "none",
+          "save"
+        ],
+        "title": "DeadLetterPolicy",
+        "description": "Dead letter policy to use when a task fails."
+      },
+      "DynamicFanOutCallback": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "dynamic_fanout",
+            "title": "Type",
+            "default": "dynamic_fanout"
+          },
+          "arm_root": {
+            "$ref": "#/components/schemas/DAGTaskSpec"
+          },
+          "collector": {
+            "$ref": "#/components/schemas/DAGTaskSpec"
+          },
+          "items_key": {
+            "type": "string",
+            "title": "Items Key",
+            "default": "items"
+          },
+          "fan_in_ttl": {
+            "type": "integer",
+            "title": "Fan In Ttl",
+            "default": 86400
+          },
+          "propagate_fan_in": {
+            "type": "boolean",
+            "title": "Propagate Fan In",
+            "default": true
+          },
+          "error_callback": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DAGTaskSpec"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "arm_root",
+          "collector"
+        ],
+        "title": "DynamicFanOutCallback",
+        "description": "Declarative dynamic fan-out driven by the dispatcher task's result data.\n\nThe processor reads arm parameters from the dispatcher task's results and\nspawns one arm instance per entry.\n\n``arm_root`` is a template ``DAGTaskSpec`` for the root of each arm chain.\nEach entry in ``dispatcher.results[items_key]`` (a list of dicts) is\nshallow-merged into the arm root's parameters (entry values take precedence\nover the template's static parameters).\n\n``collector`` is submitted once all arm terminals have completed (fan-in).\n\n``propagate_fan_in`` mirrors the same field on ``DynamicFanOut``: when\n``True`` (the default), if this dispatcher is itself an arm of an outer\nfan-in, the outer fan-in responsibility is transferred to ``collector``\nso the outer fan-in waits for the collector rather than the dispatcher.\n\nThis callback type is produced by the mermaid parser when it encounters a\n``-->>`` fan-out edge.  Task functions that need runtime control over arm\nstructure should continue to use ``DynamicFanOut`` / ``TaskResult`` instead."
+      },
+      "FanInCallback": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "fan_in",
+            "title": "Type",
+            "default": "fan_in"
+          },
+          "task": {
+            "$ref": "#/components/schemas/DAGTaskSpec"
+          },
+          "fan_in_key": {
+            "type": "string",
+            "title": "Fan In Key"
+          },
+          "error_callback": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DAGTaskSpec"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "task",
+          "fan_in_key"
+        ],
+        "title": "FanInCallback",
+        "description": "Submit `task` only once all fan-in predecessors have completed.\n\n`fan_in_key` is a Redis key for a set of pending predecessor task IDs.\nEach predecessor removes its own ID via `TaskStateProtocol.fan_in_complete`;\nwhen the set becomes empty the collector task is submitted."
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "PaginationOrder": {
+        "type": "string",
+        "enum": [
+          "submitted_at",
+          "task_id"
+        ],
+        "title": "PaginationOrder",
+        "description": "Supported fields to order task list by."
+      },
+      "QueueConfig": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "max_concurrent": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Concurrent",
+            "default": 10
+          },
+          "rate_numerator": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate Numerator"
+          },
+          "rate_denominator": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate Denominator"
+          },
+          "rate_period": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RatePeriod"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "QueueConfig",
+        "description": "Configuration for a task queue."
+      },
+      "RatePeriod": {
+        "type": "string",
+        "enum": [
+          "second",
+          "minute",
+          "hour",
+          "day"
+        ],
+        "title": "RatePeriod",
+        "description": "Enumeration of rate limiting periods."
+      },
+      "RoleRequest": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Role name."
+          },
+          "queues": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Queues",
+            "description": "Queues assigned to this role."
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "queues"
+        ],
+        "title": "RoleRequest",
+        "description": "Request body for creating a role."
+      },
+      "RootResponse": {
+        "properties": {
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "description": "Welcome message."
+          },
+          "tasks": {
+            "items": {
+              "prefixItems": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ],
+              "type": "array",
+              "maxItems": 2,
+              "minItems": 2
+            },
+            "type": "array",
+            "title": "Tasks",
+            "description": "List of registered tasks with their versions."
+          }
+        },
+        "type": "object",
+        "required": [
+          "message",
+          "tasks"
+        ],
+        "title": "RootResponse",
+        "description": "Response model for the root endpoint."
+      },
+      "RoutingConfig": {
+        "properties": {
+          "task_name": {
+            "type": "string",
+            "title": "Task Name",
+            "default": ""
+          },
+          "task_version": {
+            "type": "integer",
+            "title": "Task Version",
+            "default": 0
+          },
+          "strategy": {
+            "$ref": "#/components/schemas/RoutingStrategy"
+          },
+          "queues": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Queues"
+          },
+          "weights": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weights"
+          }
+        },
+        "type": "object",
+        "required": [
+          "strategy",
+          "queues"
+        ],
+        "title": "RoutingConfig",
+        "description": "Queue routing configuration for a task type."
+      },
+      "RoutingStrategy": {
+        "type": "string",
+        "enum": [
+          "single",
+          "weighted"
+        ],
+        "title": "RoutingStrategy",
+        "description": "Queue routing strategy for a task type."
+      },
+      "ScheduleTaskRequest": {
+        "properties": {
+          "task": {
+            "$ref": "#/components/schemas/Task"
+          },
+          "run_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Run At",
+            "description": "UTC datetime when the task should be executed."
+          }
+        },
+        "type": "object",
+        "required": [
+          "task",
+          "run_at"
+        ],
+        "title": "ScheduleTaskRequest",
+        "description": "Request body for scheduling a task at a specific time."
+      },
+      "SimpleCallback": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "simple",
+            "title": "Type",
+            "default": "simple"
+          },
+          "task": {
+            "$ref": "#/components/schemas/DAGTaskSpec"
+          },
+          "error_callback": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DAGTaskSpec"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "task"
+        ],
+        "title": "SimpleCallback",
+        "description": "Submit `task` immediately when the parent task completes."
+      },
+      "SubmitDAGRequest": {
+        "properties": {
+          "diagram": {
+            "type": "string",
+            "title": "Diagram",
+            "description": "Mermaid flowchart text describing the DAG."
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name",
+            "description": "Human-readable name for this DAG run. Defaults to the generated dag_run_id if omitted."
+          }
+        },
+        "type": "object",
+        "required": [
+          "diagram"
+        ],
+        "title": "SubmitDAGRequest",
+        "description": "Request body for ad-hoc DAG submission from a mermaid diagram."
+      },
+      "Task": {
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 26,
+                "minLength": 26,
+                "pattern": "[0-7][0123456789ABCDEFGHJKMNPQRSTVWXYZ]{25}"
+              },
+              {
+                "type": "string",
+                "maxLength": 16,
+                "minLength": 16,
+                "contentMediaType": "application/octet-stream"
+              }
+            ],
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "queue": {
+            "type": "string",
+            "title": "Queue",
+            "default": "default"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version",
+            "default": 0
+          },
+          "parameters": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Parameters",
+            "default": {}
+          },
+          "results": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Results",
+            "default": {}
+          },
+          "errors": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Errors",
+            "default": []
+          },
+          "retry_attempt": {
+            "type": "integer",
+            "title": "Retry Attempt",
+            "default": 0
+          },
+          "status": {
+            "$ref": "#/components/schemas/TaskStatus",
+            "default": "unsubmitted"
+          },
+          "submitted_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Submitted At"
+          },
+          "retried_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retried At"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "heartbeat_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Heartbeat At"
+          },
+          "completed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
+          },
+          "task_config": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaskConfig"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "dag_callbacks": {
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/SimpleCallback"
+                },
+                {
+                  "$ref": "#/components/schemas/FanInCallback"
+                },
+                {
+                  "$ref": "#/components/schemas/DynamicFanOutCallback"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "type",
+                "mapping": {
+                  "dynamic_fanout": "#/components/schemas/DynamicFanOutCallback",
+                  "fan_in": "#/components/schemas/FanInCallback",
+                  "simple": "#/components/schemas/SimpleCallback"
+                }
+              }
+            },
+            "type": "array",
+            "title": "Dag Callbacks"
+          },
+          "parent_ids": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 26,
+                  "minLength": 26,
+                  "pattern": "[0-7][0123456789ABCDEFGHJKMNPQRSTVWXYZ]{25}"
+                },
+                {
+                  "type": "string",
+                  "maxLength": 16,
+                  "minLength": 16,
+                  "contentMediaType": "application/octet-stream"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Parent Ids"
+          },
+          "cron_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 26,
+                "minLength": 26,
+                "pattern": "[0-7][0123456789ABCDEFGHJKMNPQRSTVWXYZ]{25}"
+              },
+              {
+                "type": "string",
+                "maxLength": 16,
+                "minLength": 16,
+                "contentMediaType": "application/octet-stream"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cron Id"
+          },
+          "dag_run_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 26,
+                "minLength": 26,
+                "pattern": "[0-7][0123456789ABCDEFGHJKMNPQRSTVWXYZ]{25}"
+              },
+              {
+                "type": "string",
+                "maxLength": 16,
+                "minLength": 16,
+                "contentMediaType": "application/octet-stream"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dag Run Id"
+          },
+          "dag_run_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dag Run Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "Task",
+        "description": "A task to be executed."
+      },
+      "TaskConfig": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version",
+            "default": 0
+          },
+          "max_concurrent": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Concurrent",
+            "default": 1
+          },
+          "timeout": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timeout"
+          },
+          "max_retries": {
+            "type": "integer",
+            "title": "Max Retries",
+            "default": 3
+          },
+          "retry_delay": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retry Delay"
+          },
+          "backoff_strategy": {
+            "$ref": "#/components/schemas/BackoffStrategy",
+            "default": "exponential"
+          },
+          "max_retry_delay": {
+            "type": "integer",
+            "title": "Max Retry Delay",
+            "default": 3600
+          },
+          "on_shutdown": {
+            "$ref": "#/components/schemas/TaskShutdownPolicy",
+            "default": "stop"
+          },
+          "dead_letter_policy": {
+            "$ref": "#/components/schemas/DeadLetterPolicy",
+            "default": "none"
+          },
+          "cleanup_on": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/TaskStatus"
+                },
+                "type": "array",
+                "uniqueItems": true
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cleanup On"
+          },
+          "max_heartbeat_interval": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "duration"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Heartbeat Interval"
+          },
+          "function": {
+            "type": "string",
+            "title": "Function",
+            "readOnly": true
+          },
+          "expected_exceptions": {
+            "anyOf": [
+              {
+                "items": {},
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Exceptions"
+          },
+          "dependency_graph": {
+            "type": "array",
+            "title": "Dependency Graph",
+            "readOnly": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "function"
+        ],
+        "title": "TaskConfig",
+        "description": "Configuration for a task."
+      },
+      "TaskShutdownPolicy": {
+        "type": "string",
+        "enum": [
+          "continue",
+          "stop",
+          "resubmit"
+        ],
+        "title": "TaskShutdownPolicy",
+        "description": "Possible ways to handle tasks when the worker is being shut down."
+      },
+      "TaskStatus": {
+        "type": "string",
+        "enum": [
+          "unsubmitted",
+          "submitted",
+          "started",
+          "completed",
+          "cancelled",
+          "stalled",
+          "failed",
+          "dropped",
+          "scheduled"
+        ],
+        "title": "TaskStatus",
+        "description": "Enumeration of task statuses."
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    }
+  }
+}

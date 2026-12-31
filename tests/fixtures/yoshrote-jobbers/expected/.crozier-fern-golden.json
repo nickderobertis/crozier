@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "yoshrote-jobbers",
+  "corpus_spec_ref": "3afee095d7ee78ab6a712fed7609c31d485acb1f",
+  "corpus_spec_url": "https://raw.githubusercontent.com/yoshrote/jobbers/3afee095d7ee78ab6a712fed7609c31d485acb1f/openapi.json"
+}
