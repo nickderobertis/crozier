@@ -6,6 +6,12 @@ Commit messages; do not edit released sections by hand.
 
 ## [Unreleased]
 
+## [0.0.208](https://github.com/nickderobertis/crozier/compare/v0.0.207...v0.0.208) - 2026-12-31
+
+### Fixed
+
+- *(generator)* match Fern's unions in parameters, errors and events ([#1242](https://github.com/nickderobertis/crozier/pull/1242))
+
 ## [0.0.207](https://github.com/nickderobertis/crozier/compare/v0.0.206...v0.0.207) - 2026-12-30
 
 ### Fixed
