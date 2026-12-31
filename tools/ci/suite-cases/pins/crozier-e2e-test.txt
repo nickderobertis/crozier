@@ -2452,6 +2452,7 @@ crozier-e2e::e2e worked_call_validity::sdk_env_full_schema::an_object_typed_unkn
 crozier-e2e::e2e worked_call_validity::sdk_env_full_schema::an_unknown_body_several_tagged_members_accept_passes_the_first_members_tag
 crozier-e2e::e2e worked_call_validity::sdk_env_full_schema::json_content_query_parameters_are_passed_json_text
 crozier-e2e::e2e worked_date_time_examples_always_parse
+crozier-e2e::e2e worked_examples::a_none_tagged_variant_is_constructed_by_its_class_name
 crozier-e2e::e2e worked_examples::binary_body_examples_are_bytes_in_every_writer
 crozier-e2e::e2e worked_examples::composite_path_parameters_keep_valid_worked_values
 crozier-e2e::e2e worked_examples::datetime_or_constant_unions_are_worked_from_the_constant
@@ -2475,6 +2476,7 @@ crozier-e2e::e2e worked_examples::reference_compositions_list_the_later_member_f
 crozier-e2e::e2e worked_examples::reference_lists_the_flattened_body_after_the_queries
 crozier-e2e::e2e worked_examples::required_selector_properties_stay_arguments
 crozier-e2e::e2e worked_examples::restated_and_typeless_fields_use_their_own_descriptions
+crozier-e2e::e2e worked_examples::sdk_env_full_schema::a_none_tagged_variant_is_constructed_by_its_class_name
 crozier-e2e::e2e worked_examples::sdk_env_full_schema::binary_body_examples_are_bytes_in_every_writer
 crozier-e2e::e2e worked_examples::sdk_env_full_schema::composite_path_parameters_keep_valid_worked_values
 crozier-e2e::e2e worked_examples::sdk_env_full_schema::datetime_or_constant_unions_are_worked_from_the_constant
