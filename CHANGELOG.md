@@ -6,6 +6,12 @@ Commit messages; do not edit released sections by hand.
 
 ## [Unreleased]
 
+## [0.0.211](https://github.com/nickderobertis/crozier/compare/v0.0.210...v0.0.211) - 2026-12-31
+
+### Fixed
+
+- *(generator)* match which worked example calls Fern writes ([#1248](https://github.com/nickderobertis/crozier/pull/1248))
+
 ## [0.0.210](https://github.com/nickderobertis/crozier/compare/v0.0.209...v0.0.210) - 2026-12-31
 
 ### Fixed
