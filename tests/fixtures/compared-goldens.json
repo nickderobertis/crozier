@@ -1225,6 +1225,12 @@
       ]
     },
     "docs/fern-measurements/worked-examples/nested-union-pairs/fern-expected": {},
+    "docs/fern-measurements/worked-examples/none-tagged-variant/expected-literals/fern-expected": {
+      "excluded": [
+        ".crozier-overlay.json"
+      ]
+    },
+    "docs/fern-measurements/worked-examples/none-tagged-variant/fern-expected": {},
     "docs/fern-measurements/worked-examples/nullable-tagged-members/expected-literals/fern-expected": {
       "excluded": [
         ".crozier-overlay.json"

@@ -639,6 +639,8 @@ docs/fern-measurements/worked-examples/nested-argument-widths/expected-literals/
 docs/fern-measurements/worked-examples/nested-argument-widths/fern-expected	crozier-e2e::e2e	worked_examples::worked_call_arguments_count_their_comma_in_the_width
 docs/fern-measurements/worked-examples/nested-union-pairs/expected-literals/fern-expected	crozier-e2e::e2e	worked_examples::nested_bounded_lists_are_padded_to_their_own_length
 docs/fern-measurements/worked-examples/nested-union-pairs/fern-expected	crozier-e2e::e2e	worked_examples::nested_bounded_lists_are_padded_to_their_own_length
+docs/fern-measurements/worked-examples/none-tagged-variant/expected-literals/fern-expected	crozier-e2e::e2e	worked_examples::a_none_tagged_variant_is_constructed_by_its_class_name
+docs/fern-measurements/worked-examples/none-tagged-variant/fern-expected	crozier-e2e::e2e	worked_examples::a_none_tagged_variant_is_constructed_by_its_class_name
 docs/fern-measurements/worked-examples/nullable-tagged-members/expected-literals/fern-expected	crozier-e2e::e2e	worked_examples::nullable_tagged_members_keep_the_wrapper_on_a_flat_wire
 docs/fern-measurements/worked-examples/nullable-tagged-members/fern-expected	crozier-e2e::e2e	worked_examples::nullable_tagged_members_keep_the_wrapper_on_a_flat_wire
 docs/fern-measurements/worked-examples/numeric-dict-pairs/expected-literals/fern-expected	crozier-e2e::e2e	worked_examples::documentation_maps_spread_every_pair

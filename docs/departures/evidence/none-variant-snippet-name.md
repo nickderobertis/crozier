@@ -30,6 +30,12 @@ crozier  CollectorApiDatastoreConfigAuthentication_None   imports
 
 There is no other reading: the snippet's first statement fails.
 
+The smallest document showing it, generated at the certified pair with `just
+fern-references measurements worked-examples/none-tagged-variant`, is
+[`none-tagged-variant`](../../fern-measurements/worked-examples/none-tagged-variant/openapi.yml),
+held in both enum modes by
+`worked_examples::a_none_tagged_variant_is_constructed_by_its_class_name`.
+
 ## The parity rule
 
 The rule pairs two aligned lines of `README.md` or `reference.md` that differ

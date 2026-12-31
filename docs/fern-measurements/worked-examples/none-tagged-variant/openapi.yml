@@ -1,0 +1,54 @@
+openapi: 3.0.3
+info:
+  title: Tide Gauges
+  version: 1.0.0
+servers:
+  - url: https://gauges.example.com
+paths:
+  /gauges:
+    post:
+      operationId: registerGauge
+      tags: [gauges]
+      summary: Register a gauge whose access takes the variant tagged none.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [access]
+              properties:
+                access:
+                  $ref: '#/components/schemas/GaugeAccess'
+      responses:
+        '200':
+          description: Registered.
+          content:
+            application/json:
+              schema:
+                type: boolean
+components:
+  schemas:
+    GaugeAccess:
+      oneOf:
+        - $ref: '#/components/schemas/OpenAccess'
+        - $ref: '#/components/schemas/KeyAccess'
+      discriminator:
+        propertyName: kind
+        mapping:
+          none: '#/components/schemas/OpenAccess'
+          key: '#/components/schemas/KeyAccess'
+    OpenAccess:
+      type: object
+      required: [kind]
+      properties:
+        kind:
+          type: string
+    KeyAccess:
+      type: object
+      required: [kind, key]
+      properties:
+        kind:
+          type: string
+        key:
+          type: string

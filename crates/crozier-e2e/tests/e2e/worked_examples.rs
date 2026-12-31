@@ -464,6 +464,28 @@ fn declared_examples_construct_the_alternative_they_satisfy() {
     );
 }
 
+/// The `none-variant-snippet-name` departure: the class of a variant tagged
+/// `none` is `GaugeAccess_None` in the package and every docstring, which the
+/// pair's Markdown imports and constructs as `GaugeAccess_None_`.
+#[test]
+fn a_none_tagged_variant_is_constructed_by_its_class_name() {
+    holds(
+        "none-tagged-variant",
+        &[
+            (
+                "none-variant-snippet-name",
+                "README.md",
+                "from fern import FernApi, GaugeAccess_None\n",
+            ),
+            (
+                "none-variant-snippet-name",
+                "reference.md",
+                "    access=GaugeAccess_None(),\n",
+            ),
+        ],
+    );
+}
+
 /// The `required-selector-body-arguments` departure: a flattened body whose
 /// `$ref` parent's `oneOf` requires one of its own properties keeps each as an
 /// optional argument sent under its wire name, where the pair's method takes
@@ -1375,6 +1397,7 @@ sdk_env_full_schema!("worked_examples.rs";
     typeless_body_values_keep_required_arguments,
     datetime_or_constant_unions_are_worked_from_the_constant,
     declared_examples_construct_the_alternative_they_satisfy,
+    a_none_tagged_variant_is_constructed_by_its_class_name,
     required_selector_properties_stay_arguments,
     inline_member_required_overrides_stay_required_arguments,
     nested_bounded_lists_are_padded_to_their_own_length,
