@@ -14,7 +14,7 @@
 //!   crozier writes (`boolean-header-wire-text`,
 //!   `object-query-parameter-form-style`, `form-json-encoded-field`,
 //!   `multipart-related-content-type`, `required-null-json-body`,
-//!   `length-bounded-datetime-query-offset`).
+//!   `length-bounded-datetime-query-offset`, `date-array-query-serialization`).
 
 use super::{Pair, Region};
 
@@ -663,6 +663,137 @@ pub(super) fn length_bounded_datetime_query_wrapped(
         }
     }
     Ok(None)
+}
+
+/// The scalar serializer the certified pair applies to the whole of the query
+/// array `wire`, whose items `source` declares dates or date-times: `str` or
+/// `serialize_datetime`. An array joined into one value (`explode: false`) is not
+/// one of them.
+fn date_array_query_serializer(
+    source: &crate::openapi::OpenApi,
+    wire: &str,
+) -> Option<&'static str> {
+    let resolved = |schema: &'_ crate::openapi::Schema| {
+        let target = schema
+            .reference
+            .as_deref()
+            .and_then(|reference| reference.strip_prefix("#/components/schemas/"))
+            .and_then(|name| source.components.schemas.get(name));
+        target.unwrap_or(schema).clone()
+    };
+    super::source_operations(source).find_map(|(_, parameters)| {
+        parameters.iter().find_map(|parameter| {
+            if parameter.name != wire
+                || !super::is_query(parameter)
+                || parameter.explode == Some(false)
+            {
+                return None;
+            }
+            let items = resolved(parameter.schema.as_ref()?).items?;
+            match resolved(&items).format.as_deref()? {
+                "date" => Some("str"),
+                "date-time" => Some("serialize_datetime"),
+                _ => None,
+            }
+        })
+    })
+}
+
+/// The indent, wire name and argument of a `params` entry passing its argument
+/// as it is: `"<wire>": <name>,`.
+fn plain_entry(line: &str) -> Option<(&str, &str, &str)> {
+    let entry = line.trim_start();
+    let indent = &line[..line.len() - entry.len()];
+    let (wire, name) = entry
+        .strip_prefix('"')?
+        .strip_suffix(',')?
+        .split_once("\": ")?;
+    (!wire.contains('"') && is_python_name(name)).then_some((indent, wire, name))
+}
+
+/// `date-array-query-serialization`: crozier's `params` entry passes a date or
+/// date-time array as it is, where Fern's applies the item's serializer to the
+/// whole argument, guarded as an optional one whether or not it is.
+pub(super) fn date_array_query_serialization(pair: &Pair<'_>, fern: &str, crozier: &str) -> bool {
+    let Some(source) = pair.context.source_document.as_ref() else {
+        return false;
+    };
+    is_raw_client(pair.rel)
+        && plain_entry(crozier).is_some_and(|(indent, wire, name)| {
+            date_array_query_serializer(source, wire).is_some_and(|call| {
+                fern == format!(
+                    "{indent}\"{wire}\": {call}({name}) if {name} is not None else None,"
+                )
+            })
+        })
+}
+
+/// `date-array-query-serialization` where one line cannot pair with one: Fern's
+/// entry wrapped over three lines, the n-th such entry for the n-th of crozier's,
+/// and the import of `serialize_datetime` only those entries use.
+pub(super) fn date_array_query_serialization_region(
+    pair: &Pair<'_>,
+) -> Result<Option<Region>, String> {
+    const IMPORT: &str = "import serialize_datetime";
+    let Some(source) = pair.context.source_document.as_ref() else {
+        return Ok(None);
+    };
+    if !is_raw_client(pair.rel) {
+        return Ok(None);
+    }
+    let wrapped = |lines: &[&str], start: usize, entry: &[String; 3]| {
+        lines
+            .get(start..start + 3)
+            .is_some_and(|found| found.iter().zip(entry).all(|(line, own)| line == own))
+    };
+    let mut departs = false;
+    for (start, line) in pair.crozier.iter().enumerate() {
+        let Some((indent, wire, name)) = plain_entry(line) else {
+            continue;
+        };
+        let Some(call) = date_array_query_serializer(source, wire) else {
+            continue;
+        };
+        departs |= call == "serialize_datetime";
+        let entry = [
+            format!("{indent}\"{wire}\": {call}({name})"),
+            format!("{indent}if {name} is not None"),
+            format!("{indent}else None,"),
+        ];
+        let reverted = (0..start)
+            .filter(|index| wrapped(pair.crozier, *index, &entry))
+            .count();
+        let found = (0..pair.fern.len())
+            .filter(|index| wrapped(pair.fern, *index, &entry))
+            .nth(reverted);
+        if let Some(index) = found {
+            return Ok(Some(Region {
+                fern: index..index + 3,
+                crozier: start..start + 1,
+            }));
+        }
+    }
+    // The import Fern writes for these entries alone, after the same line.
+    if !departs
+        || pair
+            .crozier
+            .iter()
+            .any(|line| line.contains("serialize_datetime"))
+    {
+        return Ok(None);
+    }
+    let import = pair
+        .fern
+        .iter()
+        .position(|line| line.starts_with("from ") && line.ends_with(IMPORT));
+    Ok(import.filter(|index| *index > 0).and_then(|index| {
+        let before = pair.fern[index - 1];
+        let after = pair.crozier.iter().position(|line| *line == before)? + 1;
+        Some(Region {
+            fern: index..index + 1,
+            crozier: after..after,
+        })
+    }))
 }
 
 /// A `params` entry crozier adds for an object query parameter in the `form`
@@ -1565,6 +1696,146 @@ mod tests {
             &entry("since", "", ","),
             &entry("since", offset, " if since else None,")
         ));
+    }
+
+    /// `days` is an array of dates, `moments` a `$ref` to one of date-times;
+    /// `joined`, `names` and `day` are not such arrays.
+    fn date_array_context() -> Context {
+        let list = |format: &str| serde_json::json!({"type": "array", "items": {"type": "string", "format": format}});
+        let query = |name: &str, schema: serde_json::Value| serde_json::json!({"name": name, "in": "query", "schema": schema});
+        let mut joined = query("joined", list("date"));
+        joined["explode"] = serde_json::json!(false);
+        let document = serde_json::json!({
+            "openapi": "3.0.3",
+            "info": {"title": "Almanac", "version": "1"},
+            "paths": {"/tides": {"get": {
+                "operationId": "listTides",
+                "parameters": [
+                    query("days", list("date")),
+                    query("moments", serde_json::json!({"$ref": "#/components/schemas/Moments"})),
+                    joined,
+                    query("names", list("uuid")),
+                    query("day", serde_json::json!({"type": "string", "format": "date"}))
+                ],
+                "responses": {"204": {"description": "None."}}
+            }}},
+            "components": {"schemas": {"Moments": list("date-time")}}
+        });
+        Context::default().with_source_document(serde_json::from_value(document).expect("a source"))
+    }
+
+    #[test]
+    fn a_date_array_query_is_passed_whole_and_no_other_entry_is_explained() {
+        let context = date_array_context();
+        let holds = |rel, fern: &str, crozier: &str| {
+            let pair = Pair {
+                rel,
+                fern: &[],
+                crozier: &[],
+                context: &context,
+            };
+            date_array_query_serialization(&pair, fern, crozier)
+        };
+        let raw = "src/fern/raw_client.py";
+        let fern = |name: &str, call: &str| {
+            format!("    \"{name}\": {call}({name}) if {name} is not None else None,")
+        };
+        let plain = |name: &str| format!("    \"{name}\": {name},");
+        assert!(holds(raw, &fern("days", "str"), &plain("days")));
+        assert!(holds(
+            raw,
+            &fern("moments", "serialize_datetime"),
+            &plain("moments")
+        ));
+        // The other format's serializer, and a file that sends no request.
+        assert!(!holds(
+            raw,
+            &fern("days", "serialize_datetime"),
+            &plain("days")
+        ));
+        assert!(!holds(
+            "src/fern/client.py",
+            &fern("days", "str"),
+            &plain("days")
+        ));
+        // A value sent joined, items of no date, a scalar, an undeclared name.
+        for name in ["joined", "names", "day", "elsewhere"] {
+            assert!(!holds(raw, &fern(name, "str"), &plain(name)), "{name}");
+        }
+        // Fern's unguarded entry is not the measured one, nor is another argument.
+        assert!(!holds(raw, "    \"days\": str(days),", &plain("days")));
+        assert!(!holds(raw, &fern("days", "str"), "    \"days\": other,"));
+        let sourceless = Context::default();
+        let pair = Pair {
+            rel: raw,
+            fern: &[],
+            crozier: &[],
+            context: &sourceless,
+        };
+        assert!(!date_array_query_serialization(
+            &pair,
+            &fern("days", "str"),
+            &plain("days")
+        ));
+        assert_eq!(date_array_query_serialization_region(&pair), Ok(None));
+    }
+
+    #[test]
+    fn a_wrapped_date_array_query_and_its_import_pair_with_crozier_s() {
+        let context = date_array_context();
+        let region = |rel, fern: &[&str], crozier: &[&str]| {
+            date_array_query_serialization_region(&Pair {
+                rel,
+                fern,
+                crozier,
+                context: &context,
+            })
+            .unwrap()
+        };
+        let raw = "src/fern/raw_client.py";
+        let wrapped = [
+            "    \"moments\": serialize_datetime(moments)",
+            "    if moments is not None",
+            "    else None,",
+        ];
+        let fern = [&wrapped[..], &["    sync,"], &wrapped[..]].concat();
+        assert_eq!(
+            region(raw, &fern, &["    \"moments\": moments,", "    sync,"]),
+            Some(Region {
+                fern: 0..3,
+                crozier: 0..1
+            })
+        );
+        // The first entry reverted already, the second is the next.
+        let half = [&wrapped[..], &["    sync,", "    \"moments\": moments,"]].concat();
+        assert_eq!(
+            region(raw, &fern, &half),
+            Some(Region {
+                fern: 4..7,
+                crozier: 4..5
+            })
+        );
+        let before = "from ..core.api_error import ApiError";
+        let import = "from ..core.datetime_utils import serialize_datetime";
+        let entry = "    \"moments\": moments,";
+        let one_line =
+            "    \"moments\": serialize_datetime(moments) if moments is not None else None,";
+        assert_eq!(
+            region(raw, &[before, import, one_line], &[before, entry]),
+            Some(Region {
+                fern: 1..2,
+                crozier: 1..1
+            })
+        );
+        // A file crozier imports it in too, one with no such entry, and a file
+        // that sends no request keep Fern's import unexplained.
+        for (rel, crozier) in [
+            (raw, vec![before, import, entry]),
+            (raw, vec![before, "    \"days\": days,"]),
+            ("src/fern/client.py", vec![before, entry]),
+        ] {
+            assert_eq!(region(rel, &[before, import, one_line], &crozier), None);
+        }
     }
 
     #[test]

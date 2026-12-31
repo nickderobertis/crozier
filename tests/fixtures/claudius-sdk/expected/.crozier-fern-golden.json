@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "claudius-sdk",
+  "corpus_spec_ref": "cd1738c5767e414ff6553484a92478ba16d5f052",
+  "corpus_spec_url": "https://raw.githubusercontent.com/crisogray/claudius/cd1738c5767e414ff6553484a92478ba16d5f052/packages/sdk/openapi.json"
+}

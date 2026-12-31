@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "prism-agent-dereferenced",
+  "corpus_spec_ref": "84c3326cd4afd8a58f6321d2b4b1d53376087311",
+  "corpus_spec_url": "https://raw.githubusercontent.com/input-output-hk/prism-playground/84c3326cd4afd8a58f6321d2b4b1d53376087311/openapi-generator/derereferenced_openapi.yml/openapi/openapi.yaml"
+}

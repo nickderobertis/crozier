@@ -1,0 +1,3 @@
+
+
+WorkflowEventScope = str

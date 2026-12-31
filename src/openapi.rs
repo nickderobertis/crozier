@@ -1650,6 +1650,10 @@ pub struct RequestBody {
     /// True when this body was resolved from `components.requestBodies`.
     #[serde(skip)]
     pub component_ref: bool,
+    /// True when its JSON schema was written inline as an `allOf` of one `$ref`,
+    /// which `normalize_request_bodies` reads as that `$ref`.
+    #[serde(skip)]
+    pub inline_wrapper: bool,
     /// Whether the body is required.
     #[serde(default, deserialize_with = "de_boolean")]
     pub required: Option<bool>,
@@ -6498,14 +6502,16 @@ fn normalize_request_bodies(doc: &mut OpenApi) {
             let Some(op) = slot else { continue };
             if let Some(request_body) = &mut op.request_body {
                 *request_body = resolve_request_body(request_body, &defs);
+                let mut inline_wrapper = false;
                 for (media_type, media) in &mut request_body.content {
                     if let Some(schema) = &mut media.schema {
-                        collapse_sole_composition_member(
+                        inline_wrapper |= collapse_sole_composition_member(
                             schema,
                             crate::ir::is_json_like_media_type(media_type),
                         );
                     }
                 }
+                request_body.inline_wrapper = inline_wrapper;
             }
         }
     }
@@ -6528,8 +6534,10 @@ fn normalize_request_bodies(doc: &mut OpenApi) {
 /// whatever `title`, `description` or `default` sits beside it (not re-measured
 /// at the certified pair). A nullable
 /// wrapper is left to the request-body resolver, which reads the nullability,
-/// and a form body's wrapper is left alone: no measurement reaches it.
-fn collapse_sole_composition_member(schema: &mut Schema, json: bool) {
+/// and a form body's wrapper is left alone: no measurement reaches it. Returns
+/// whether such an `allOf` was collapsed, which keeps the content type an inline
+/// body sends ([`RequestBody::inline_wrapper`]).
+fn collapse_sole_composition_member(schema: &mut Schema, json: bool) -> bool {
     let sole = |members: &Option<Vec<Schema>>| {
         members
             .as_ref()
@@ -6548,7 +6556,7 @@ fn collapse_sole_composition_member(schema: &mut Schema, json: bool) {
         Some(member) => (member, false),
         None => match sole_ref() {
             Some(member) => (member, true),
-            None => return,
+            None => return false,
         },
     };
     if schema.reference.is_some()
@@ -6568,20 +6576,21 @@ fn collapse_sole_composition_member(schema: &mut Schema, json: bool) {
             all_of || member.reference.is_none() || !discriminator.mapping.is_empty()
         })
     {
-        return;
+        return false;
     }
     // A nullable one-member `oneOf`/`anyOf` naming a component stays as it is:
     // Fern keeps the component and makes it optional (keyserv's
     // `{nullable: true, oneOf: [$ref ProductCreateModify]}`, the `R3`
     // measurement), which collapsing to the bare `$ref` would lose.
     if !all_of && schema.nullable == Some(true) && member.reference.is_some() {
-        return;
+        return false;
     }
     if all_of {
         member.title.clone_from(&schema.title);
         member.description.clone_from(&schema.description);
     }
     *schema = member;
+    all_of
 }
 
 /// Resolve a response that is a `$ref` into `components.responses` to the

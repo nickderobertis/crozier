@@ -1,0 +1,19 @@
+
+
+import typing
+
+from .central_down_button_dimmer_logic_configuration import CentralDownButtonDimmerLogicConfiguration
+from .central_up_button_dimmer_logic_configuration import CentralUpButtonDimmerLogicConfiguration
+from .directional_down_button_dimmer_logic_configuration import DirectionalDownButtonDimmerLogicConfiguration
+from .directional_up_button_dimmer_logic_configuration import DirectionalUpButtonDimmerLogicConfiguration
+from .scene_button_dimmer_logic_configuration import SceneButtonDimmerLogicConfiguration
+from .universal_button_dimmer_logic_configuration import UniversalButtonDimmerLogicConfiguration
+
+ConfigurationLogicConfiguration = typing.Union[
+    UniversalButtonDimmerLogicConfiguration,
+    DirectionalUpButtonDimmerLogicConfiguration,
+    DirectionalDownButtonDimmerLogicConfiguration,
+    CentralUpButtonDimmerLogicConfiguration,
+    CentralDownButtonDimmerLogicConfiguration,
+    SceneButtonDimmerLogicConfiguration,
+]

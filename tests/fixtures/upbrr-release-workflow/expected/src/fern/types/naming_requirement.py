@@ -1,0 +1,3 @@
+
+
+NamingRequirement = str

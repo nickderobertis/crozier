@@ -28,7 +28,9 @@ specs came after it
 then those of 21 more
 ([2026-12-29](#tagged-unions-of-the-downloaded-specs-2026-12-29)),
 and those of the 25 whose worked calls differed
-([2026-12-30](#worked-example-calls-of-the-downloaded-specs-2026-12-30)).
+([2026-12-30](#worked-example-calls-of-the-downloaded-specs-2026-12-30)),
+and of the 20 whose example values did
+([2026-12-30](#example-values-of-the-downloaded-specs-2026-12-30)).
 
 Every pair tree used came from the certified-tree store
 (`~/.cache/crozier/certified-trees/fern-5.216.0_python-5.42.0/`) or was
@@ -2699,17 +2701,14 @@ ran for them.
 
 | outcome | rows | specs |
 |---|---:|---:|
-| `match` | 20 | 10 |
-| `differs` | 30 | 15 |
-| `crozier-refuses` | 2 | 1 |
+| `match` | 26 | 13 |
+| `differs` | 26 | 13 |
 
 - **`differs`**: no remaining difference comes from one of the 23 causes. `detail` names the
   causes that do remain and the task of the same plan that owns each.
-- **`crozier-refuses`**: `e5477342e0d2`, for the reason and the owner
-  [`crozier-refusal-causes.tsv`](crozier-refusal-causes.tsv) names. Compared through a copy whose form
-  properties are renamed, 2 files differ, neither from these causes. Its `pair_tree` reads
-  `spec-pool archive (fern-trees-2026-12-28)`, because the message comes from ruff, which
-  `just recorded-comparisons` does not compare.
+- **`e5477342e0d2`** was refused when these causes closed, because two arguments of one method took one
+  name (`form-field-query-name-collision`). [That cause is closed](#call-details-of-the-downloaded-specs-2026-12-30),
+  so crozier generates from it and its rows are ordinary comparisons.
 - **`5180900048ee`** was listed for `required-nullable-enum-example-none` by the search that grouped the
   differences, but it has no required nullable property and its stored trees pass no `None`. It has no
   row for that cause.
@@ -2855,14 +2854,74 @@ that is. Each was compared with its stored tree; no Fern ran for them.
 
 | outcome | rows | specs |
 |---|---:|---:|
-| `match` | 23 | 11 in both modes, and `d4c7707cabc0` in `python-enums` |
-| `differs` | 18 | 9 in both modes |
+| `match` | 29 | 14 in both modes, and `d4c7707cabc0` in `python-enums` |
+| `differs` | 12 | 6 in both modes |
 
 No remaining difference comes from one of the 17 causes: `detail` names each cause left and
 the task that owns it. Five of the matching specs are goldens, corpus rows 7465 to 7469. A
 sixth, `7d563b9a8294`, is not one: its only grant limits what a copy may be used for,
 which [`docs/corpus-licensing.md`](../corpus-licensing.md) refuses, so only its hash, its
 source and its two results are recorded here.
+
+## Example values of the downloaded specs (2026-12-30)
+
+20 of the downloaded specs that Fern accepts showed one of 17 causes in how a declared example
+becomes a Python value: a number given for a string, an empty list or map, a union, a nested
+model, or an untyped value. crozier follows the pair on all 17, and none is a Fern bug or a
+departure. Each has a row in [`causes.tsv`](causes.tsv) for every spec showing it, naming the
+function that holds the rule and the test or golden that holds the fix.
+
+[`comparisons.tsv`](comparisons.tsv) holds the 40 comparisons of these specs, both enum modes of
+each. No Fern ran for them.
+
+| outcome | rows | specs |
+|---|---:|---:|
+| `match` | 20 | 10 |
+| `differs` | 20 | 10 |
+
+No remaining difference comes from one of the 17 causes: `detail` names each cause left and the task
+of the same plan that owns it. Five of the matching specs are goldens, corpus rows 7565 to 7569.
+
+Two causes sit under a difference another task owns, so the spec's own comparison cannot show the
+repair yet. Each was shown on a copy of the document rewritten to avoid the other cause:
+
+- **`list-example-union-first-member-unknown-required`** (`bcb5d0964539`): the item's members declare
+  `type: object`, which leaves the item untyped (`array-component-inline-union-typed-object-members`).
+  With that `type` removed from the three members, all 183 files match the stored tree.
+- **`number-example-for-string-field`** (`ff09ec0fa152`): the address holding `postal_code` is an array
+  item crozier declares a model for (`annotated-sole-ref-array-item`). With the annotations beside
+  each item's lone `$ref` removed, the three worked calls of `reference.md` and the docstrings pass
+  `postal_code="78756-3717"`, as the stored tree does.
+
+Two neighbours of the causes were settled by goldens already committed:
+
+- An empty map never takes the property's own example, as an empty list does: SumUp's
+  `affiliate.tags: {}` is worked `{"key": "value"}`, though `tags` declares two entries.
+- An empty object leaves out an optional model that requires nothing (`mosip-esignet`'s
+  `claims.id_token`).
+
+## Call details of the downloaded specs (2026-12-30)
+
+The downloaded-spec screen of 2026-12-28 attributed 29 causes to what surrounds a request
+body: its content type, its form parts, the names its fields share with the path and the
+query, and the values its worked call passes. crozier follows the pair on 28 of them, and
+departs on `query-date-array-one-or-many-scalar-serializer`
+([`date-array-query-serialization`](../departures/evidence/date-array-query-serialization.md)).
+Each row of [`causes.tsv`](causes.tsv) names the function that holds the rule and the test
+or golden that holds it. Two are known Fern bugs, matched for now: `followed-bare-required-member-in-body` and
+`multipart-list-of-binary-component`.
+
+[`comparisons.tsv`](comparisons.tsv) holds the 57 comparisons of the 29 specs that show one
+of them: both enum modes, and `python-enums` alone for `d89d1fee8bb1`, whose only stored tree
+that is. Each was compared with its stored tree; no Fern ran for them.
+
+| outcome | rows | specs |
+|---|---:|---:|
+| `match` | 26 | 13 in both modes |
+| `differs` | 31 | 15 in both modes, and `d89d1fee8bb1` in `python-enums` |
+
+No remaining difference comes from one of the 29 causes: `detail` names each cause left and
+the task that owns it. Nine of the matching specs are goldens, corpus rows 7485 to 7493.
 
 ## Merged schemas of the downloaded specs (2026-12-31)
 

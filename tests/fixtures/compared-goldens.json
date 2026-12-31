@@ -1706,6 +1706,7 @@
       ]
     },
     "tests/fixtures/ballerina-optimizely/expected": {},
+    "tests/fixtures/ballerina-paypal-payments/expected": {},
     "tests/fixtures/barchart-alerting/expected": {},
     "tests/fixtures/basic-auth/expected": {},
     "tests/fixtures/benchling-api-v2-alpha/expected": {},
@@ -1757,6 +1758,7 @@
       ]
     },
     "tests/fixtures/cisco-secure-access-rules/expected": {},
+    "tests/fixtures/claudius-sdk/expected": {},
     "tests/fixtures/clerk-backend/expected": {},
     "tests/fixtures/client-class-name/expected": {},
     "tests/fixtures/client-class-name/expected-flat": {},
@@ -1777,6 +1779,7 @@
       ]
     },
     "tests/fixtures/cookie-parameters/expected": {},
+    "tests/fixtures/couchbase-cloud/expected": {},
     "tests/fixtures/cpad-team1/expected": {},
     "tests/fixtures/cphos-ai-question/expected": {},
     "tests/fixtures/cradl/expected": {},
@@ -1842,6 +1845,7 @@
     "tests/fixtures/ego-microservices/expected": {},
     "tests/fixtures/electric-sql/expected": {},
     "tests/fixtures/elexis-server/expected": {},
+    "tests/fixtures/eltako-series64ipm/expected": {},
     "tests/fixtures/embedpdf-cloudpdf/expected": {},
     "tests/fixtures/enum-name-sanitization/expected": {},
     "tests/fixtures/enum-name-sanitization/expected-literals": {
@@ -1907,6 +1911,7 @@
     "tests/fixtures/frankfurter/expected": {},
     "tests/fixtures/free5gc-namf-communication/expected": {},
     "tests/fixtures/free5gc-pdu-session/expected": {},
+    "tests/fixtures/froglet/expected": {},
     "tests/fixtures/ft-aslan-downite/expected": {},
     "tests/fixtures/ft-aslan-downite/expected-literals": {
       "excluded": [
@@ -2050,6 +2055,7 @@
       ]
     },
     "tests/fixtures/latere-account/expected": {},
+    "tests/fixtures/latere-apps/expected": {},
     "tests/fixtures/lattice-admin/expected": {},
     "tests/fixtures/letta/expected": {},
     "tests/fixtures/listennotes/expected": {},
@@ -2083,6 +2089,7 @@
       ]
     },
     "tests/fixtures/med-anvisa-price/expected": {},
+    "tests/fixtures/mem0-search/expected": {},
     "tests/fixtures/meow-sci-gatos-sim/expected": {},
     "tests/fixtures/meow-sci-gatos-sim/expected-literals": {
       "excluded": [
@@ -2120,6 +2127,7 @@
         ".crozier-overlay.json"
       ]
     },
+    "tests/fixtures/mojaloop-connection-manager/expected": {},
     "tests/fixtures/moonshot-web-api/expected": {},
     "tests/fixtures/mosip-esignet/expected": {},
     "tests/fixtures/myprojointapi/expected": {},
@@ -2278,6 +2286,8 @@
     "tests/fixtures/polygres-runtime/expected": {},
     "tests/fixtures/portfoliooptimizer.io/expected": {},
     "tests/fixtures/power-pro-v3/expected": {},
+    "tests/fixtures/powerx-capability/expected": {},
+    "tests/fixtures/prism-agent-dereferenced/expected": {},
     "tests/fixtures/prisma-access-scep-profiles/expected": {},
     "tests/fixtures/prisma-cloud-entitlement/expected": {},
     "tests/fixtures/prometheus-x-edge-computing/expected": {},
@@ -3000,6 +3010,7 @@
     "tests/fixtures/sigstore-rekor/expected": {},
     "tests/fixtures/sim-logs/expected": {},
     "tests/fixtures/sim-tables/expected": {},
+    "tests/fixtures/sinch-contacts/expected": {},
     "tests/fixtures/ska-oso-panel-decision/expected": {},
     "tests/fixtures/skool-entry/expected": {},
     "tests/fixtures/skool/expected": {},
@@ -3017,6 +3028,7 @@
         ".crozier-overlay.json"
       ]
     },
+    "tests/fixtures/speakeasy-blah/expected": {},
     "tests/fixtures/speech-ai-forge/expected": {},
     "tests/fixtures/speech-ai-forge/expected-literals": {
       "excluded": [
@@ -3085,6 +3097,7 @@
     "tests/fixtures/tamoss/expected": {},
     "tests/fixtures/taptech-offices/expected": {},
     "tests/fixtures/tf26-campaigns/expected": {},
+    "tests/fixtures/th1nk-backend/expected": {},
     "tests/fixtures/thingsboard-dashboards/expected": {},
     "tests/fixtures/thrivecart/expected": {},
     "tests/fixtures/timelyapp-entry/expected": {},
@@ -3131,6 +3144,7 @@
         ".crozier-overlay.json"
       ]
     },
+    "tests/fixtures/upbrr-release-workflow/expected": {},
     "tests/fixtures/upkeeper/expected": {},
     "tests/fixtures/valetudo-httpclient/expected": {},
     "tests/fixtures/vault-courier-sys/expected": {},

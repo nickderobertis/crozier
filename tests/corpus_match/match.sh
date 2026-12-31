@@ -217,6 +217,11 @@ inventory=(
   aptos_dev_api_matches_fern_output
   konfig_factorial_matches_fern_output
   paybox_matches_fern_output
+  th1nk_backend_matches_fern_output
+  couchbase_cloud_matches_fern_output
+  prism_agent_dereferenced_matches_fern_output
+  upbrr_release_workflow_matches_fern_output
+  eltako_series64ipm_matches_fern_output
   xyz_hub_matches_fern_output
   prisma_access_scep_profiles_matches_fern_output
   cpad_team1_matches_fern_output
@@ -666,6 +671,15 @@ inventory=(
   loonfs_matches_fern_output
   happy_hamster_matches_fern_output
   seldon_wrapper_matches_fern_output
+  speakeasy_blah_matches_fern_output
+  mem0_search_matches_fern_output
+  froglet_matches_fern_output
+  sinch_contacts_matches_fern_output
+  powerx_capability_matches_fern_output
+  claudius_sdk_matches_fern_output
+  latere_apps_matches_fern_output
+  mojaloop_connection_manager_matches_fern_output
+  ballerina_paypal_payments_matches_fern_output
 )
 
 filter="test(=${inventory[0]})"

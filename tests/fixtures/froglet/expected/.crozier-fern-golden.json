@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "froglet",
+  "corpus_spec_ref": "fb316cfa343bb11b2cadaaf71cc6351ecbfac705",
+  "corpus_spec_url": "https://raw.githubusercontent.com/armanas/froglet/fb316cfa343bb11b2cadaaf71cc6351ecbfac705/docs/openapi.yaml"
+}

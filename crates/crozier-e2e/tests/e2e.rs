@@ -650,6 +650,8 @@ mod spec_pool_cortexware;
 /// calls, over one small document.
 #[path = "e2e/spec_pool_example_calls.rs"]
 mod spec_pool_example_calls;
+#[path = "e2e/spec_pool_example_values.rs"]
+mod spec_pool_example_values;
 /// The `names-imports-docs` group of the downloaded specs' Fern screen: the causes
 /// no golden registered here holds, over small documents.
 #[path = "e2e/spec_pool_names_imports_docs.rs"]
@@ -663,6 +665,10 @@ mod spec_pool_naming_remote;
 /// arguments and worked example of a request body, over one small document.
 #[path = "e2e/spec_pool_request_bodies.rs"]
 mod spec_pool_request_bodies;
+/// The `request-call-details` group of the downloaded specs' Fern screen: what
+/// surrounds a request body, over one small document.
+#[path = "e2e/spec_pool_request_details.rs"]
+mod spec_pool_request_details;
 /// The two causes the spec-pool witness search's final screen found outside its
 /// groups: a path parameter's referenced example beside a success body Fern
 /// reads as none, and a header key beside anonymous operations.
@@ -11217,6 +11223,11 @@ const CORPORA: &[&Corpus] = &[
     &APTOS_DEV_API,
     &KONFIG_FACTORIAL,
     &PAYBOX,
+    &TH1NK_BACKEND,
+    &COUCHBASE_CLOUD,
+    &PRISM_AGENT_DEREFERENCED,
+    &UPBRR_RELEASE_WORKFLOW,
+    &ELTAKO_SERIES64IPM,
     &XYZ_HUB,
     &PRISMA_ACCESS_SCEP_PROFILES,
     &CPAD_TEAM1,
@@ -11626,6 +11637,15 @@ const CORPORA: &[&Corpus] = &[
     &LOONFS,
     &HAPPY_HAMSTER,
     &SELDON_WRAPPER,
+    &SPEAKEASY_BLAH,
+    &MEM0_SEARCH,
+    &FROGLET,
+    &SINCH_CONTACTS,
+    &POWERX_CAPABILITY,
+    &CLAUDIUS_SDK,
+    &LATERE_APPS,
+    &MOJALOOP_CONNECTION_MANAGER,
+    &BALLERINA_PAYPAL_PAYMENTS,
 ];
 
 #[test]
@@ -19217,8 +19237,23 @@ fn readme_marks_referenced_object_bodies_as_complex() {
     let raw_client = std::fs::read_to_string(out.join("src/acme/widgets/raw_client.py"))
         .expect("raw client is generated");
     assert!(
+        raw_client.contains("\"content-type\": \"application/json\""),
+        "a body whose exampled schema nothing else uses states its content type, required or not: {raw_client}"
+    );
+}
+
+/// The example drops the header only where the schema survives as a public type,
+/// here as the item of another operation's response.
+#[test]
+fn an_exampled_optional_body_used_elsewhere_leaves_the_content_type_to_the_transport() {
+    let (_dir, out) = generate_ok(
+        "openapi: 3.0.3\ninfo: { title: Widget API, version: 1.0.0 }\npaths:\n  /widgets:\n    get:\n      operationId: listWidgets\n      tags: [widgets]\n      responses:\n        '200':\n          description: Listed\n          content:\n            application/json:\n              schema: { type: array, items: { $ref: '#/components/schemas/CreateWidget' } }\n    post:\n      operationId: createWidget\n      tags: [widgets]\n      requestBody:\n        content:\n          application/json:\n            schema: { $ref: '#/components/schemas/CreateWidget' }\n      responses:\n        '204': { description: Created }\ncomponents:\n  schemas:\n    CreateWidget:\n      type: object\n      description: A widget creation request.\n      example: { name: example }\n      properties:\n        name: { type: string }\n        note: { type: string }\n      required: [name]\n",
+    );
+    let raw_client = std::fs::read_to_string(out.join("src/acme/widgets/raw_client.py"))
+        .expect("raw client is generated");
+    assert!(
         !raw_client.contains("\"content-type\": \"application/json\""),
-        "example-backed optional bodies should leave content type to the transport: {raw_client}"
+        "a surviving exampled schema leaves the header out: {raw_client}"
     );
 }
 
@@ -37358,6 +37393,102 @@ fn ecn_viewer_matches_fern_output() {
     assert_committed_corpus_matches(&ECN_VIEWER);
 }
 
+/// `th1nk-backend`: corpus row 7565. Th1nk's table-conversion API: a list of a tagged union
+/// whose example gives values to the properties written beside the `oneOf`
+/// (`union-example-shared-base-values`).
+const TH1NK_BACKEND: Corpus = Corpus {
+    api: "th1nk-backend",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn th1nk_backend_matches_fern_output() {
+    assert_committed_corpus_matches(&TH1NK_BACKEND);
+}
+
+/// `couchbase-cloud`: corpus row 7566. Couchbase's public cloud API: an optional model with
+/// required fields whose example is the empty object
+/// (`empty-object-example-for-model-with-required-fields`).
+const COUCHBASE_CLOUD: Corpus = Corpus {
+    api: "couchbase-cloud",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn couchbase_cloud_matches_fern_output() {
+    assert_committed_corpus_matches(&COUCHBASE_CLOUD);
+}
+
+/// `prism-agent-dereferenced`: corpus row 7567. The Prism identity agent's API with its
+/// references resolved: an untyped property whose example the README keeps on one line
+/// (`readme-untyped-example-dict-wrapped`), and a string given for a union of models
+/// (`object-union-scalar-example-first-member`).
+const PRISM_AGENT_DEREFERENCED: Corpus = Corpus {
+    api: "prism-agent-dereferenced",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn prism_agent_dereferenced_matches_fern_output() {
+    assert_committed_corpus_matches(&PRISM_AGENT_DEREFERENCED);
+}
+
+/// `upbrr-release-workflow`: corpus row 7568. upbrr's release-workflow API: a body whose
+/// example gives the empty object for models with required fields
+/// (`empty-object-example-for-model-with-required-fields`).
+const UPBRR_RELEASE_WORKFLOW: Corpus = Corpus {
+    api: "upbrr-release-workflow",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn upbrr_release_workflow_matches_fern_output() {
+    assert_committed_corpus_matches(&UPBRR_RELEASE_WORKFLOW);
+}
+
+/// `eltako-series64ipm`: corpus row 7569. ELTAKO's Series 64-IPM relay API: untyped values
+/// whose examples are not objects (`untyped-value-example-not-an-object`), and an untyped field
+/// of a model that the README keeps on one line (`readme-untyped-model-field-dict-flat`).
+const ELTAKO_SERIES64IPM: Corpus = Corpus {
+    api: "eltako-series64ipm",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn eltako_series64ipm_matches_fern_output() {
+    assert_committed_corpus_matches(&ELTAKO_SERIES64IPM);
+}
+
 /// `xyz-hub`: corpus row 7605. HERE's XYZ Hub API: an inline `allOf` member with a mapped
 /// discriminator lends the `features` it declares to nobody
 /// (`allof-inline-mapped-base-lends-nothing`, a known Fern bug crozier matches). The
@@ -37779,6 +37910,7 @@ sdk_env_full_schema!("e2e.rs";
     reference_preserves_terminal_description_paragraphs,
     readme_skips_binary_endpoints_for_worked_examples,
     readme_marks_referenced_object_bodies_as_complex,
+    an_exampled_optional_body_used_elsewhere_leaves_the_content_type_to_the_transport,
     inline_response_array_objects_hoist_through_the_cli,
     openapi_31_null_types_generate_optional_fields,
     openapi_31_null_only_array_items_collapse_to_bare_any,
@@ -38616,6 +38748,20 @@ sdk_env_full_schema!("e2e.rs";
     intellifi_brain_matches_fern_output,
     mysftpgo_matches_fern_output,
     ecn_viewer_matches_fern_output,
+    th1nk_backend_matches_fern_output,
+    couchbase_cloud_matches_fern_output,
+    prism_agent_dereferenced_matches_fern_output,
+    upbrr_release_workflow_matches_fern_output,
+    eltako_series64ipm_matches_fern_output,
+    speakeasy_blah_matches_fern_output,
+    mem0_search_matches_fern_output,
+    froglet_matches_fern_output,
+    sinch_contacts_matches_fern_output,
+    powerx_capability_matches_fern_output,
+    claudius_sdk_matches_fern_output,
+    latere_apps_matches_fern_output,
+    mojaloop_connection_manager_matches_fern_output,
+    ballerina_paypal_payments_matches_fern_output,
     xyz_hub_matches_fern_output,
     prisma_access_scep_profiles_matches_fern_output,
     cpad_team1_matches_fern_output,
@@ -38658,3 +38804,180 @@ sdk_env_full_schema!("e2e.rs";
     "it generates only a flat module tree, which no documented call can import":
     layout_resolves_flag_then_env_then_generator_then_shared_then_default,
 );
+
+/// `speakeasy-blah`: corpus row 7485. Speakeasy's SDK test API: a form property with an
+/// empty description, which keeps its documentation slot
+/// (`form-field-empty-description-slot`), and query arrays of dates and of date-times,
+/// which Fern serializes as one value and crozier sends item by item
+/// (`query-date-array-one-or-many-scalar-serializer`, the departure
+/// `date-array-query-serialization`).
+const SPEAKEASY_BLAH: Corpus = Corpus {
+    api: "speakeasy-blah",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn speakeasy_blah_matches_fern_output() {
+    assert_committed_corpus_matches(&SPEAKEASY_BLAH);
+}
+
+/// `mem0-search`: corpus row 7486. mem0's memory API: a body named by
+/// `x-codegen-request-body-name` over a component nothing else uses, which states its
+/// content type (`codegen-named-body-content-type-dropped-schema`).
+const MEM0_SEARCH: Corpus = Corpus {
+    api: "mem0-search",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn mem0_search_matches_fern_output() {
+    assert_committed_corpus_matches(&MEM0_SEARCH);
+}
+
+/// `froglet`: corpus row 7487. Froglet's provider API: a component body whose example
+/// gives an array of strings `[]`, worked with the array's placeholder
+/// (`schema-example-empty-list-body-field`), beside an inline body whose `allOf` parent
+/// is a union (`inline-body-allof-ref-union-lends-branches`).
+const FROGLET: Corpus = Corpus {
+    api: "froglet",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn froglet_matches_fern_output() {
+    assert_committed_corpus_matches(&FROGLET);
+}
+
+/// `sinch-contacts`: corpus row 7488. Sinch's sample messaging API: a path parameter
+/// named as a property of a body component that is only an `allOf` of one `$ref`, which
+/// takes a trailing underscore (`alias-body-path-parameter-underscore`). The screen
+/// fetched the same bytes from Davillar/sinch, since deleted.
+const SINCH_CONTACTS: Corpus = Corpus {
+    api: "sinch-contacts",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn sinch_contacts_matches_fern_output() {
+    assert_committed_corpus_matches(&SINCH_CONTACTS);
+}
+
+/// `powerx-capability`: corpus row 7489. PowerX's capability registry: the same path
+/// parameter over an alias body, an array component beside it
+/// (`alias-body-path-parameter-underscore`).
+const POWERX_CAPABILITY: Corpus = Corpus {
+    api: "powerx-capability",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn powerx_capability_matches_fern_output() {
+    assert_committed_corpus_matches(&POWERX_CAPABILITY);
+}
+
+/// `claudius-sdk`: corpus row 7490. Claudius' agent server: a response that maps names to
+/// arrays of an inline object, whose item is a model of its own
+/// (`response-map-of-inline-object-array-value`).
+const CLAUDIUS_SDK: Corpus = Corpus {
+    api: "claudius-sdk",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn claudius_sdk_matches_fern_output() {
+    assert_committed_corpus_matches(&CLAUDIUS_SDK);
+}
+
+/// `latere-apps`: corpus row 7491. Latere's apps API: an optional JSON body over a
+/// described and exampled component nothing else uses, which states its content type
+/// (`dropped-body-schema-example-keeps-content-type`).
+const LATERE_APPS: Corpus = Corpus {
+    api: "latere-apps",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn latere_apps_matches_fern_output() {
+    assert_committed_corpus_matches(&LATERE_APPS);
+}
+
+/// `mojaloop-connection-manager`: corpus row 7492. Mojaloop's connection manager: a body
+/// component that is a `$ref` to an annotated alias, whose method takes the fields of the
+/// model the chain ends at (`body-ref-to-annotated-alias-component`).
+const MOJALOOP_CONNECTION_MANAGER: Corpus = Corpus {
+    api: "mojaloop-connection-manager",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn mojaloop_connection_manager_matches_fern_output() {
+    assert_committed_corpus_matches(&MOJALOOP_CONNECTION_MANAGER);
+}
+
+/// `ballerina-paypal-payments`: corpus row 7493. PayPal's payments API as Ballerina's
+/// connector flattens it: a body whose two `allOf` parents both declare a property, which
+/// the worked call passes where the second declares it
+/// (`second-ref-parent-places-restated-property`).
+const BALLERINA_PAYPAL_PAYMENTS: Corpus = Corpus {
+    api: "ballerina-paypal-payments",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn ballerina_paypal_payments_matches_fern_output() {
+    assert_committed_corpus_matches(&BALLERINA_PAYPAL_PAYMENTS);
+}
